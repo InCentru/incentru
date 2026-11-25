@@ -26,7 +26,7 @@ func runTrust(args []string, stdout, stderr io.Writer, getenv func(string) strin
 	flags.Usage = func() {
 		fmt.Fprint(stderr, "Usage: incentru trust [--state-dir DIR] <fingerprint>\n\n"+
 			"Pin a running node to the administrators' keys: the 32-character fingerprint an\n"+
-			"administrator sees in the console under Settings → Administrators. Until it is pinned,\n"+
+			"administrator sees in the console under Organisation → Security → Member approvals. Until it is pinned,\n"+
 			"the node encrypts for no member device. A pin only moves forward.\n\n")
 		flags.PrintDefaults()
 	}
@@ -69,10 +69,10 @@ func runTrust(args []string, stdout, stderr io.Writer, getenv func(string) strin
 func normaliseFingerprint(s string) (string, error) {
 	fp := strings.ToLower(strings.NewReplacer(" ", "", "-", "").Replace(strings.TrimSpace(s)))
 	if len(fp) == 16 && roster.ValidFingerprint(fp+strings.Repeat("0", 16)) {
-		return "", errors.New("that is the administrators' code; give the full 32-character fingerprint shown in the console (Settings → Administrators)")
+		return "", errors.New("that is the administrators' code; give the full 32-character fingerprint shown in the console (Organisation → Security → Member approvals)")
 	}
 	if !roster.ValidFingerprint(fp) {
-		return "", errors.New("that is not an administrators' fingerprint: 32 hex characters, from the console (Settings → Administrators)")
+		return "", errors.New("that is not an administrators' fingerprint: 32 hex characters, from the console (Organisation → Security → Member approvals)")
 	}
 	return fp, nil
 }

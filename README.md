@@ -204,7 +204,7 @@ control plane names: from that version it verifies each later version the contro
 keeps the newest in `<state-dir>/admins.json`, never going back to an older one. A node enrolled
 with a key that pins nothing logs so and trusts no member device until its owner pins it: run
 `incentru trust <fingerprint>` on the running node, with the 32-character fingerprint an
-administrator sees in the console under Settings → Administrators. A pin only moves forward.
+administrator sees in the console under Organisation → Security → Member approvals. A pin only moves forward.
 `incentru status` prints the `administrators:` code (16 characters in groups of 4): compare
 it with the code an administrator sees. A pinned node also wraps the org key to a recovery kit only
 when its verified administrators' keys list that kit.
