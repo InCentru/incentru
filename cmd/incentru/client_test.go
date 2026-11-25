@@ -83,9 +83,13 @@ func TestClientMCPConfig(t *testing.T) {
 	}
 	bin, _ := os.Executable()
 	bin, _ = filepath.EvalSymlinks(bin)
-	if !strings.Contains(c.ClaudeCode, bin) || !strings.Contains(c.ClaudeCode, " mcp --state-dir ") ||
-		!strings.Contains(c.ClaudeDesktop, `"mcp"`) || !filepath.IsAbs(bin) {
+	if len(c.Tools) < 7 || c.Instructions == "" || !filepath.IsAbs(bin) {
 		t.Fatalf("config: %+v", c)
+	}
+	for _, x := range c.Tools {
+		if !strings.Contains(x.Snippet, bin) || !strings.Contains(x.Snippet, "--state-dir") {
+			t.Errorf("%s snippet: %s", x.ID, x.Snippet)
+		}
 	}
 }
 

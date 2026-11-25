@@ -19,11 +19,11 @@ curl -fsSL https://get.incentru.com | sh      # or a release binary
 incentru demo                                 # leave it running: it prints what the systems receive
 ```
 
-In another terminal, add an MCP server called `incentru` that runs `incentru mcp` to your AI tool
-(Cursor, VS Code, Claude, Codex, Gemini CLI or any MCP client, with any model), for example:
+In another terminal, connect your AI tool (any MCP client, with any model). `incentru setup` lists the
+tools; `--write` adds the `incentru` MCP server to the tool's configuration:
 
 ```sh
-claude mcp add incentru -- incentru mcp      # or: codex mcp add incentru -- incentru mcp
+incentru setup cursor --write      # or: vscode, codex, gemini, claude-code, claude-desktop, lm-studio, generic
 ```
 
 Then ask it: *Who in Example Org has no manager? Set Jonas Berg's manager to Omar Haddad.*
@@ -119,6 +119,8 @@ will sign with a fresh key in a GitHub-hosted job.
 | `connection list\|add\|set\|show\|remove\|test` | Keep connections on this node itself. See Standalone. |
 | `client` | Open the InCentru Client, a local dashboard on 127.0.0.1. See InCentru Client. |
 | `mcp` | Serve this node's connections to AI tools over MCP, on stdin and stdout. See Use with AI tools. |
+| `setup [tool]` | List AI tools, or print (`--write`: add) the MCP configuration for one. See Use with AI tools. |
+| `instructions` | Print a short guide for an AI tool's rules file (`--write`: put it in the file). See Use with AI tools. |
 | `settings [masking]` | Show or change this node's own settings. See Standalone. |
 | `status` | Show the agent's identity and connection, or that it runs standalone. |
 | `health` | Exit 0 if the agent reached the control plane recently, or runs standalone. For container and service probes. |
@@ -401,8 +403,8 @@ Under `org_key: never` the node refuses a sealed chat.
 ## InCentru Client
 
 `incentru client` starts a local dashboard to set up this node: add, change, test and remove
-connections, change the masking settings, copy the MCP configuration for Claude Code and Claude
-Desktop, and join an organisation with a setup key. It is not a data viewer and not a control plane:
+connections, change the masking settings, copy the MCP configuration for your AI tool (the AI tools
+page has one block per tool, and the agent instructions), and join an organisation with a setup key. It is not a data viewer and not a control plane:
 it runs no actions and shows no records. Nothing else starts it (`up`, the service and the Helm chart
 never do), and it runs until Ctrl-C.
 
@@ -436,17 +438,46 @@ take the place of the local ones while the node runs.
 ## Use with AI tools (MCP)
 
 `incentru mcp` serves the connections this node keeps (`incentru connection`) to AI tools
-over the Model Context Protocol, on stdin and stdout. The client starts it:
+over the Model Context Protocol, on stdin and stdout. The AI tool starts it. Any MCP client works,
+with any model. `incentru setup` lists the tools, and `incentru setup <id>` prints the configuration
+for one (and an add command, where the tool has one):
 
-```sh
-claude mcp add incentru -- incentru mcp            # Claude Code
-```
+| Tool | Command | Where it goes |
+|---|---|---|
+| Cursor | `incentru setup cursor` | `~/.cursor/mcp.json`; `--project`: `.cursor/mcp.json` |
+| Claude Code | `incentru setup claude-code` | `claude mcp add --scope user …` (user scope); `--project`: `.mcp.json` |
+| Claude Desktop | `incentru setup claude-desktop` | `claude_desktop_config.json` |
+| VS Code | `incentru setup vscode` | `code --add-mcp …` (user profile); `--project`: `.vscode/mcp.json` |
+| Codex | `incentru setup codex` | `~/.codex/config.toml` |
+| Gemini CLI | `incentru setup gemini` | `~/.gemini/settings.json`; `--project`: `.gemini/settings.json` |
+| LM Studio | `incentru setup lm-studio` | `~/.lmstudio/mcp.json` |
+| Any other MCP client | `incentru setup generic` | the generic `mcpServers` JSON, to paste |
 
-```json
-{ "mcpServers": { "incentru": { "command": "incentru", "args": ["mcp"] } } }
-```
+With `--write`, `incentru setup <id>` adds the server to the tool's file (user scope by default;
+`--project` for the project's file; `--file PATH` to choose one). It keeps the other servers and keys
+(JSON keys come out sorted), copies the old file to `<file>.bak`, and refuses a file with comments:
+it prints the snippet to paste instead. A file that is the tool's own user store (Claude Code's
+`~/.claude.json`, VS Code's user profile) is never written; it prints the tool's add command.
+`--command` sets the binary's path (default: its absolute path), and `--state-dir` and `--locks-file`
+are passed on to the server.
 
-(the second is Claude Desktop's `claude_desktop_config.json`). The tools are `connections`,
+`incentru instructions` prints a short guide for an AI tool's rules file: use incentru's MCP server,
+call `connections` and `discover` first, pass placeholders such as `[name 2]` back unchanged, use
+`dry_run` before a change, and respect the locks. `incentru instructions --write` puts it in
+`AGENTS.md`, or in `--file F` (`CLAUDE.md`, `GEMINI.md`, `.cursor/rules/incentru.mdc`,
+`.github/copilot-instructions.md`), between `<!-- incentru:start -->` and `<!-- incentru:end -->`
+markers, and replaces it there next time.
+
+### Local models
+
+Any MCP-capable chat app that runs a local model works the same way. For LM Studio, run
+`incentru setup lm-studio`. A model served by Ollama or a similar runtime works through any
+MCP-capable client: run `incentru setup generic` and add what it prints to that client. Prefer models
+that support tool calling.
+
+### Tools and masking
+
+The tools are `connections`,
 `test_connection`, `discover`, `search` and one per action, named `<connection>__<action>`. An action's
 `read_only` in its manifest becomes MCP's read-only hint, and every other action is marked destructive,
 so the client asks before it writes; `dry_run` checks a write without sending it. With the `read_only`

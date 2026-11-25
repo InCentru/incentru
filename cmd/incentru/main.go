@@ -28,11 +28,14 @@ Commands:
               connections: a first run with no account and no real systems
   up          Enrol with a setup key if needed, then run; with no key and no enrolment, run
               standalone, without a control plane
-  client      Open the InCentru Client, a local dashboard to set up connections, masking, Claude
-              and joining an organisation (127.0.0.1 only)
+  client      Open the InCentru Client, a local dashboard to set up connections, masking, AI
+              tools and joining an organisation (127.0.0.1 only)
   connection  Add, change, test and remove the connections this node keeps itself
-  mcp         Serve this node's connections to AI tools (Claude Code, Claude Desktop) over MCP,
-              on stdin and stdout
+  mcp         Serve this node's connections to any MCP-capable AI tool on stdin and stdout
+  setup       Print or write the MCP configuration for an AI tool (cursor, claude-code,
+              claude-desktop, vscode, codex, gemini, lm-studio, generic)
+  instructions
+              Print a short guide for an AI tool's rules file, such as AGENTS.md
   settings    Show or change this node's own settings (masking)
   recover     Restore the org key from the organisation's recovery kit, typed without echo
   trust       Pin this node to the administrators' keys, by the fingerprint the console shows
@@ -79,6 +82,10 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		return runConnection(ctx, args[1:], stdout, stderr, getenv)
 	case "mcp":
 		return runMCP(ctx, args[1:], stdin, stdout, stderr, getenv)
+	case "setup":
+		return runSetup(args[1:], stdout, stderr, getenv)
+	case "instructions":
+		return runInstructions(args[1:], stdout, stderr)
 	case "settings":
 		return runSettings(args[1:], stdout, stderr, getenv)
 	case "recover":

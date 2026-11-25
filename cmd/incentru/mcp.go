@@ -5,15 +5,15 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
-	"strings"
 
 	"github.com/InCentru/incentru/internal/agent"
+	"github.com/InCentru/incentru/internal/aitools"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/identity"
 	"github.com/InCentru/incentru/internal/local"
@@ -103,17 +103,16 @@ func enrolled(directory string) bool {
 	return err == nil && state.Enrolled()
 }
 
-// mcpSetup is how to add this node to Claude: a `claude mcp add` command for Claude Code, and the
-// JSON for Claude Desktop's configuration file. The binary is named by its absolute path, since
-// Claude Desktop has no PATH; --state-dir is given only when the state directory was chosen, and
-// --locks-file only when the lock file was.
-func mcpSetup(directory string, explicitDir bool, locksFile string) (claudeCode, desktopJSON string, err error) {
-	bin, err := os.Executable()
-	if err != nil {
-		return "", "", fmt.Errorf("this program's path cannot be found: %w", err)
-	}
-	if resolved, err := filepath.EvalSymlinks(bin); err == nil {
-		bin = resolved
+// mcpServer is the command an AI tool starts to reach this node: the binary by its absolute path,
+// since desktop apps have no PATH, then `mcp`, with --state-dir only when the state directory was
+// chosen and --locks-file only when the lock file was. command, when given, replaces the binary.
+func mcpServer(directory string, explicitDir bool, locksFile, command string) (aitools.Server, error) {
+	bin := command
+	if bin == "" {
+		var err error
+		if bin, err = binaryPath(); err != nil {
+			return aitools.Server{}, err
+		}
 	}
 	args := []string{"mcp"}
 	if explicitDir {
@@ -128,25 +127,28 @@ func mcpSetup(directory string, explicitDir bool, locksFile string) (claudeCode,
 		}
 		args = append(args, "--locks-file", locksFile)
 	}
-	line := "claude mcp add incentru -- " + shellQuote(bin)
-	for _, a := range args {
-		line += " " + shellQuote(a)
-	}
-	type server struct {
-		Command string   `json:"command"`
-		Args    []string `json:"args"`
-	}
-	raw, err := json.MarshalIndent(map[string]any{"mcpServers": map[string]server{"incentru": {bin, args}}}, "", "  ")
-	if err != nil {
-		return "", "", err
-	}
-	return line, string(raw), nil
+	return aitools.Server{Command: bin, Args: args}, nil
 }
 
-// shellQuote quotes s for a POSIX shell when it needs quoting.
-func shellQuote(s string) string {
-	if s != "" && strings.Trim(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_./=:@") == "" {
-		return s
+// binaryPath is this program's absolute path. When `incentru` on the PATH is this same file, that
+// path is used as it is, so a link a package manager keeps (Homebrew's, say) still works after an
+// upgrade; otherwise the program's own path, with links resolved.
+func binaryPath() (string, error) {
+	bin, err := os.Executable()
+	if err != nil {
+		return "", fmt.Errorf("this program's path cannot be found: %w", err)
 	}
-	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+	if onPath, err := exec.LookPath("incentru"); err == nil {
+		if abs, err := filepath.Abs(onPath); err == nil {
+			a, errA := os.Stat(abs)
+			b, errB := os.Stat(bin)
+			if errA == nil && errB == nil && os.SameFile(a, b) {
+				return abs, nil
+			}
+		}
+	}
+	if resolved, err := filepath.EvalSymlinks(bin); err == nil {
+		bin = resolved
+	}
+	return bin, nil
 }
