@@ -42,7 +42,7 @@ jobs:
         with:
           version: "~> v2"
           args: release --clean
-      # Releases are published by hand for now (.goreleaser.yaml), so the files are kept here.
+      # Releases are published by hand (.goreleaser.yaml), so the files are kept here.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: release-${{ github.ref_name }}
