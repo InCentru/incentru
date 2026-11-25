@@ -1,0 +1,235 @@
+{
+  "description": "Keyed fingerprints (contracts/fingerprints.md), lower-case hex. Checked by control_plane/tests/test_fingerprints.py. For bulk-row the value is the canonical JSON of the inputs; for run-search it is the normalised text of `raw` (search_values lists the rule), as UTF-8. sealed_terms: a search term sealed in the browser to a node's P-256 key (DER, base64); the node opens `blob` with `info` as HKDF info and AES-GCM additional data, normalises it to `normalised`, and fingerprints it (purpose run-search, scope runs, under org_key) to `hash`.",
+  "org_key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "keys": [
+    {
+      "purpose": "bulk-row",
+      "key": "f101acaa07c4b4218c43a363baf8c85cbcf94be2ef05dc1a7825c15d70dddf16"
+    },
+    {
+      "purpose": "run-search",
+      "key": "7e67c61a96370d5b1e006cf39e4b1c681905861c10b18eaa3c8dfe1862f2cc6f"
+    }
+  ],
+  "fingerprints": [
+    {
+      "name": "two inputs, keys sorted",
+      "purpose": "bulk-row",
+      "scope": "workflow:42",
+      "inputs": {
+        "username": "jdoe",
+        "id": 7
+      },
+      "value": "{\"id\":7,\"username\":\"jdoe\"}",
+      "fingerprint": "54945d7fa611b327695aa0a8c691cd602f5d0e869b554b9a51329fdd0028e6ec"
+    },
+    {
+      "name": "the same row in another workflow",
+      "purpose": "bulk-row",
+      "scope": "workflow:43",
+      "inputs": {
+        "username": "jdoe",
+        "id": 7
+      },
+      "value": "{\"id\":7,\"username\":\"jdoe\"}",
+      "fingerprint": "d2cd97fba57271b8f26c9826895cc6f65e1929c518f89f0aef073e1ada25937b"
+    },
+    {
+      "name": "no inputs",
+      "purpose": "bulk-row",
+      "scope": "workflow:42",
+      "inputs": {},
+      "value": "{}",
+      "fingerprint": "4d9ae01843918769c611879806122a9f8896a694ebd5db9cd2671dc60c4fc8c0"
+    },
+    {
+      "name": "non-ASCII text is escaped",
+      "purpose": "bulk-row",
+      "scope": "workflow:42",
+      "inputs": {
+        "name": "Zoë"
+      },
+      "value": "{\"name\":\"Zo\\u00eb\"}",
+      "fingerprint": "d02023e68856457ca8ec675495a3a9732020bc6d8f1fb1bbb24a659d3c135938"
+    },
+    {
+      "name": "a list keeps its order",
+      "purpose": "bulk-row",
+      "scope": "workflow:42",
+      "inputs": {
+        "groups": [
+          "b",
+          "a"
+        ],
+        "u": "x"
+      },
+      "value": "{\"groups\":[\"b\",\"a\"],\"u\":\"x\"}",
+      "fingerprint": "2accc503e838d151376b5d1934f04900bf1bc124a61b09b97fa775e41ade89d4"
+    },
+    {
+      "name": "null, booleans and a float",
+      "purpose": "bulk-row",
+      "scope": "workflow:42",
+      "inputs": {
+        "a": null,
+        "b": true,
+        "c": 1.5
+      },
+      "value": "{\"a\":null,\"b\":true,\"c\":1.5}",
+      "fingerprint": "09ac6451b031169181d2c01208bae0be0d8f1f0a195d4b7e4c083af898729909"
+    },
+    {
+      "name": "a search value, normalised",
+      "purpose": "run-search",
+      "scope": "runs",
+      "raw": "  JDoe@Example.ORG ",
+      "value": "jdoe@example.org",
+      "fingerprint": "48e20776b019d4c31b5da2d809ba263472e849d8e470f0ec7c7a80bf7ffa6edc"
+    },
+    {
+      "name": "non-ASCII search value, NFC and case folded",
+      "purpose": "run-search",
+      "scope": "runs",
+      "raw": "Stéphane STRASSE",
+      "value": "stéphane strasse",
+      "fingerprint": "0affa1a8c3d7e5e2c67ab24273ec71a824df7c67b9b3c94d92005c0bbfaa2276"
+    },
+    {
+      "name": "a number as its decimal text",
+      "purpose": "run-search",
+      "scope": "runs",
+      "raw": 1042,
+      "value": "1042",
+      "fingerprint": "22b998eebc783cc31d1741585e92049e2565f92556ab1c02d5d100103ab6c5a8"
+    }
+  ],
+  "search_values": [
+    {
+      "raw": "  Jane.Doe ",
+      "values": [
+        "jane.doe"
+      ]
+    },
+    {
+      "raw": "ÉCOLE",
+      "values": [
+        "école"
+      ]
+    },
+    {
+      "raw": "École",
+      "values": [
+        "école"
+      ]
+    },
+    {
+      "raw": "Straße",
+      "values": [
+        "strasse"
+      ]
+    },
+    {
+      "raw": 7,
+      "values": [
+        "7"
+      ]
+    },
+    {
+      "raw": 2.5,
+      "values": [
+        "2.5"
+      ]
+    },
+    {
+      "raw": true,
+      "values": []
+    },
+    {
+      "raw": null,
+      "values": []
+    },
+    {
+      "raw": "",
+      "values": []
+    },
+    {
+      "raw": "   ",
+      "values": []
+    },
+    {
+      "raw": [
+        "a",
+        "A ",
+        "b"
+      ],
+      "values": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "raw": {
+        "$sealed": "x"
+      },
+      "values": []
+    },
+    {
+      "raw": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "values": []
+    },
+    {
+      "raw": "\u001fJDoe\u001f",
+      "values": [
+        "jdoe"
+      ]
+    },
+    {
+      "raw": "﻿jdoe",
+      "values": [
+        "﻿jdoe"
+      ]
+    },
+    {
+      "raw": "ΌΣΟΣ",
+      "values": [
+        "όσοσ"
+      ]
+    },
+    {
+      "raw": "ς",
+      "values": [
+        "σ"
+      ]
+    },
+    {
+      "raw": "ﬁ",
+      "values": [
+        "fi"
+      ]
+    },
+    {
+      "raw": "İ",
+      "values": [
+        "i̇"
+      ]
+    },
+    {
+      "raw": " x　",
+      "values": [
+        "x"
+      ]
+    }
+  ],
+  "sealed_terms": [
+    {
+      "name": "a search term sealed in the browser to a node",
+      "recipient_pkcs8_b64": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgHWBeoX5XAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWChRANCAAShV2eJQdFBYJg8rbl7AmVxwCe6FC/ZxumIu2fK9sdtXCuGfckSCKhIJhctSCxFEjRGr2LucXsKQsUwT3QiMZn/",
+      "recipient_spki_b64": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEoVdniUHRQWCYPK25ewJlccAnuhQv2cbpiLtnyvbHbVwrhn3JEgioSCYXLUgsRRI0Rq9i7nF7CkLFME90IjGZ/w==",
+      "info": "incentru-seal:v1:run-search",
+      "plaintext": "  Jane.Doe ",
+      "blob": "incentru-seal:v1:MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEfugTDkNzin8ZTPFzitta4r9w2CpOpX6bGZHTIOQX-sy2m8sRMrFlpmvUE3c0tv0I0eKzJrvr9m6XzCO7qqr_DQ==:-Ydu1K3XUoho5yP7:55jsIkscQI7EI1Rcpl3CTzTFdod9_-SSi_03",
+      "normalised": "jane.doe",
+      "hash": "f414b0f6e49e8e3e3fba905270db88639841a092d30fb2646804aa2fdbe79dfa"
+    }
+  ]
+}

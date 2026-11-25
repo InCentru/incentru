@@ -1,0 +1,223 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package demo
+
+import (
+	"context"
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+// APIKeyHeader is the header the helpdesk API reads its key from.
+const APIKeyHeader = "X-API-Key"
+
+// Ticket is a helpdesk ticket.
+type Ticket struct {
+	ID        int    `json:"id"`
+	Subject   string `json:"subject"`
+	Requester string `json:"requester_email"`
+	Assignee  string `json:"assignee_email,omitempty"`
+	Status    string `json:"status"` // open or closed
+	Note      string `json:"note,omitempty"`
+	Created   string `json:"created"`
+}
+
+// API is Example Org's helpdesk: tickets raised by people, which the API key may list, read,
+// open and change. It is for the demo only.
+type API struct {
+	// Key is the API key callers send in X-API-Key.
+	Key string
+	// Log is told about each change, with the values the API received.
+	Log func(format string, a ...any)
+
+	mu      sync.Mutex
+	tickets []Ticket
+}
+
+// NewAPI returns the helpdesk with a few open tickets, reached with key.
+func NewAPI(key string) *API {
+	day := func(n int) string { return time.Date(2026, 11, n, 9, 0, 0, 0, time.UTC).Format(time.RFC3339) }
+	return &API{Key: key, tickets: []Ticket{
+		{1, "Laptop will not start after the update", Email("mei.chen"), Email("hana.sato"), "open", "", day(18)},
+		{2, "Access to the sales dashboard", Email("felix.novak"), "", "open", "", day(19)},
+		{3, "New starter needs a laptop and accounts", Email("jonas.berg"), "", "open", "", day(23)},
+		{4, "VPN drops every hour", Email("amara.okafor"), Email("hana.sato"), "closed", "Router firmware updated", day(12)},
+	}}
+}
+
+func (a *API) log(format string, v ...any) {
+	if a.Log != nil {
+		a.Log(format, v...)
+	}
+}
+
+const apiIndex = `{"name":"Example Org helpdesk","endpoints":[
+"GET /tickets?status=open|closed&requester_email=<email>",
+"GET /tickets/<id>",
+"POST /tickets {\"subject\",\"requester_email\",\"assignee_email\",\"note\"}",
+"PATCH /tickets/<id> {\"status\",\"assignee_email\",\"note\"}"]}`
+
+func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if subtle.ConstantTimeCompare([]byte(r.Header.Get(APIKeyHeader)), []byte(a.Key)) != 1 {
+		a.fail(w, http.StatusUnauthorized, "send the API key in "+APIKeyHeader)
+		return
+	}
+	path := strings.Trim(r.URL.Path, "/")
+	switch {
+	case path == "" && r.Method == http.MethodGet:
+		fmt.Fprintln(w, strings.ReplaceAll(apiIndex, "\n", ""))
+	case path == "tickets" && r.Method == http.MethodGet:
+		a.list(w, r)
+	case path == "tickets" && r.Method == http.MethodPost:
+		a.create(w, r)
+	case strings.HasPrefix(path, "tickets/"):
+		id, err := strconv.Atoi(strings.TrimPrefix(path, "tickets/"))
+		if err != nil {
+			a.fail(w, http.StatusNotFound, "no such ticket")
+			return
+		}
+		switch r.Method {
+		case http.MethodGet:
+			a.get(w, id)
+		case http.MethodPatch:
+			a.change(w, r, id)
+		default:
+			a.fail(w, http.StatusMethodNotAllowed, "use GET or PATCH")
+		}
+	default:
+		a.fail(w, http.StatusNotFound, "see GET / for the endpoints")
+	}
+}
+
+func (a *API) fail(w http.ResponseWriter, status int, msg string) {
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(map[string]string{"error": msg})
+}
+
+func (a *API) reply(w http.ResponseWriter, status int, v any) {
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(v)
+}
+
+func (a *API) list(w http.ResponseWriter, r *http.Request) {
+	status, requester := r.URL.Query().Get("status"), r.URL.Query().Get("requester_email")
+	a.mu.Lock()
+	out := []Ticket{}
+	for _, t := range a.tickets {
+		if (status == "" || t.Status == status) && (requester == "" || strings.EqualFold(t.Requester, requester)) {
+			out = append(out, t)
+		}
+	}
+	a.mu.Unlock()
+	a.log("helpdesk: listed %d tickets", len(out))
+	a.reply(w, http.StatusOK, map[string]any{"tickets": out})
+}
+
+func (a *API) get(w http.ResponseWriter, id int) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	i := slices.IndexFunc(a.tickets, func(t Ticket) bool { return t.ID == id })
+	if i < 0 {
+		a.fail(w, http.StatusNotFound, "no such ticket")
+		return
+	}
+	a.reply(w, http.StatusOK, a.tickets[i])
+}
+
+type ticketChange struct {
+	Subject   *string `json:"subject"`
+	Requester *string `json:"requester_email"`
+	Assignee  *string `json:"assignee_email"`
+	Status    *string `json:"status"`
+	Note      *string `json:"note"`
+}
+
+func (a *API) create(w http.ResponseWriter, r *http.Request) {
+	var in ticketChange
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		a.fail(w, http.StatusBadRequest, "send a JSON object")
+		return
+	}
+	if in.Subject == nil || *in.Subject == "" || in.Requester == nil || !strings.Contains(*in.Requester, "@") {
+		a.fail(w, http.StatusBadRequest, "a ticket needs a subject and the requester's email address")
+		return
+	}
+	a.mu.Lock()
+	t := Ticket{ID: len(a.tickets) + 1, Subject: *in.Subject, Requester: *in.Requester, Status: "open",
+		Created: time.Now().UTC().Format(time.RFC3339)}
+	if in.Assignee != nil {
+		t.Assignee = *in.Assignee
+	}
+	if in.Note != nil {
+		t.Note = *in.Note
+	}
+	a.tickets = append(a.tickets, t)
+	a.mu.Unlock()
+	a.log("helpdesk: opened ticket %d for %s: %q", t.ID, t.Requester, t.Subject)
+	a.reply(w, http.StatusCreated, t)
+}
+
+func (a *API) change(w http.ResponseWriter, r *http.Request, id int) {
+	var in ticketChange
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		a.fail(w, http.StatusBadRequest, "send a JSON object")
+		return
+	}
+	if in.Status != nil && *in.Status != "open" && *in.Status != "closed" {
+		a.fail(w, http.StatusBadRequest, "status is open or closed")
+		return
+	}
+	a.mu.Lock()
+	i := slices.IndexFunc(a.tickets, func(t Ticket) bool { return t.ID == id })
+	if i < 0 {
+		a.mu.Unlock()
+		a.fail(w, http.StatusNotFound, "no such ticket")
+		return
+	}
+	t := &a.tickets[i]
+	var shown []string
+	if in.Status != nil {
+		t.Status = *in.Status
+		shown = append(shown, "status "+t.Status)
+	}
+	if in.Assignee != nil {
+		t.Assignee = *in.Assignee
+		shown = append(shown, "assignee "+t.Assignee)
+	}
+	if in.Note != nil {
+		t.Note = *in.Note
+		shown = append(shown, fmt.Sprintf("note %q", t.Note))
+	}
+	out := *t
+	a.mu.Unlock()
+	a.log("helpdesk: changed ticket %d: %s", id, strings.Join(shown, ", "))
+	a.reply(w, http.StatusOK, out)
+}
+
+// ListenAndServe listens on address and serves until ctx ends; it returns the address it listens
+// on, and reports a serving error on errs.
+func (a *API) ListenAndServe(ctx context.Context, address string, errs chan<- error) (string, error) {
+	l, err := net.Listen("tcp", address)
+	if err != nil {
+		return "", fmt.Errorf("the demo helpdesk cannot listen on %s: %w", address, err)
+	}
+	srv := &http.Server{Handler: a, ReadHeaderTimeout: 10 * time.Second}
+	go func() { <-ctx.Done(); srv.Close() }()
+	go func() {
+		if err := srv.Serve(l); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			errs <- err
+		}
+	}()
+	return l.Addr().String(), nil
+}

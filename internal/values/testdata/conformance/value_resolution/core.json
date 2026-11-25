@@ -1,0 +1,92 @@
+[
+  {
+    "name": "literal string",
+    "ref": { "ref": "literal", "value": "hello" },
+    "expect": "hello"
+  },
+  {
+    "name": "literal integer",
+    "ref": { "ref": "literal", "value": 42 },
+    "expect": 42
+  },
+  {
+    "name": "literal object passes through unchanged",
+    "ref": { "ref": "literal", "value": { "a": [1, 2], "b": null } },
+    "expect": { "a": [1, 2], "b": null }
+  },
+  {
+    "name": "literal with transform",
+    "ref": { "ref": "literal", "value": "abc", "transform": ["upper"] },
+    "expect": "ABC"
+  },
+  {
+    "name": "workflow input",
+    "context": { "inputs": { "username": "JDoe" } },
+    "ref": { "ref": "input", "name": "username" },
+    "expect": "JDoe"
+  },
+  {
+    "name": "input with chained transforms (lower then ldap_escape)",
+    "context": { "inputs": { "username": "J*Doe" } },
+    "ref": { "ref": "input", "name": "username", "transform": ["lower", "ldap_escape"] },
+    "expect": "j\\2adoe"
+  },
+  {
+    "name": "run variable",
+    "context": { "vars": { "counter": 7 } },
+    "ref": { "ref": "var", "name": "counter" },
+    "expect": 7
+  },
+  {
+    "name": "step output scalar",
+    "context": { "steps": { "search": { "output": { "count": 3 } } } },
+    "ref": { "ref": "step", "node": "search", "path": "output.count" },
+    "expect": 3
+  },
+  {
+    "name": "step output list index then field",
+    "context": {
+      "steps": { "search": { "output": { "entries": [{ "mail": "a@x" }, { "mail": "b@x" }] } } }
+    },
+    "ref": { "ref": "step", "node": "search", "path": "output.entries[1].mail" },
+    "expect": "b@x"
+  },
+  {
+    "name": "step empty path returns the whole record",
+    "context": { "steps": { "s": { "output": { "k": 1 } } } },
+    "ref": { "ref": "step", "node": "s", "path": "" },
+    "expect": { "output": { "k": 1 } }
+  },
+  {
+    "name": "concat of literal and input",
+    "context": { "inputs": { "u": "jdoe" } },
+    "ref": {
+      "ref": "concat",
+      "parts": [{ "ref": "literal", "value": "user:" }, { "ref": "input", "name": "u" }]
+    },
+    "expect": "user:jdoe"
+  },
+  {
+    "name": "concat coerces non-strings (int, bool, null)",
+    "ref": {
+      "ref": "concat",
+      "parts": [
+        { "ref": "literal", "value": "n=" },
+        { "ref": "literal", "value": 5 },
+        { "ref": "literal", "value": " ok=" },
+        { "ref": "literal", "value": true },
+        { "ref": "literal", "value": null }
+      ]
+    },
+    "expect": "n=5 ok=true"
+  },
+  {
+    "name": "concat with an outer transform",
+    "ref": {
+      "ref": "concat",
+      "parts": [{ "ref": "literal", "value": "Hello " }, { "ref": "literal", "value": "World" }],
+      "transform": ["upper"]
+    },
+    "expect": "HELLO WORLD"
+  }
+]

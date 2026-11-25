@@ -1,0 +1,80 @@
+# Release builds: static binaries for every supported platform, their checksums, and a multi-arch
+# container image. `goreleaser release --snapshot --clean` builds everything locally into dist/.
+version: 2
+
+project_name: incentru
+
+builds:
+  - id: incentru
+    main: ./cmd/incentru
+    binary: incentru
+    env: [CGO_ENABLED=0]
+    flags: [-trimpath]
+    ldflags:
+      - -s -w -X github.com/InCentru/incentru/internal/version.Version={{ .Version }}
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+
+archives:
+  # The bare binary, which install.sh downloads, named for the platform it runs on.
+  - id: binary
+    formats: [binary]
+    name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+# deb and rpm packages: the binary in /usr/bin, a systemd unit (the same one "incentru
+# service install" writes), and a settings file that upgrades leave alone.
+nfpms:
+  - id: packages
+    package_name: incentru
+    ids: [incentru]
+    formats: [deb, rpm]
+    file_name_template: "{{ .PackageName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    vendor: InCentru
+    homepage: https://github.com/InCentru/incentru
+    maintainer: InCentru <noreply@incentru.invalid>
+    description: The InCentru agent runs workflow steps next to the systems they reach.
+    license: Apache-2.0
+    bindir: /usr/bin
+    contents:
+      - src: internal/service/incentru.service
+        dst: /usr/lib/systemd/system/incentru.service
+      - src: packaging/incentru.env
+        dst: /etc/incentru/incentru.env
+        type: config|noreplace
+        file_info: { mode: 0600 }
+    scripts:
+      postinstall: packaging/postinstall.sh
+      preremove: packaging/preremove.sh
+
+# Signatures, keyless (Sigstore): in the release workflow cosign signs with the workflow's own
+# identity, so a verifier checks who built the file, not a key that could leak. Verify with
+#   cosign verify-blob --bundle checksums.txt.sigstore.json \
+#     --certificate-identity-regexp 'https://github.com/InCentru/incentru/' \
+#     --certificate-oidc-issuer https://token.actions.githubusercontent.com checksums.txt
+signs:
+  - cmd: cosign
+    artifacts: checksum
+    signature: "${artifact}.sigstore.json"
+    args: [sign-blob, "--bundle=${signature}", "${artifact}", --yes]
+
+docker_signs:
+  - cmd: cosign
+    artifacts: manifests
+    args: [sign, "${artifact}@${digest}", --yes]
+
+dockers_v2:
+  - images: ["{{ .Env.INCENTRU_AGENT_IMAGE }}"]
+    tags: ["{{ .Version }}", latest]
+    dockerfile: Dockerfile
+    platforms: [linux/amd64, linux/arm64]
+
+release:
+  # Published by hand while the project has no public download page.
+  disable: true
+
+changelog:
+  disable: true

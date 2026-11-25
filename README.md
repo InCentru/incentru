@@ -1,0 +1,489 @@
+# incentru
+
+The InCentru agent runs next to your systems (directories, databases, internal APIs) and carries out the
+tasks an InCentru control plane assigns to it. It is a single static binary that makes one outbound
+connection on port 443 and holds your credentials locally: secrets are resolved on the agent and are never
+sent to the control plane in clear text.
+
+> **Status: pre-release.** The agent is being built and nothing here is ready for production use. The
+> commands below describe the intended interface; so far only `preflight` and `version` exist.
+
+## Quickstart: 60 seconds, no account
+
+Let your AI tool work on a directory and an API without the model seeing the people in them. `incentru demo` starts
+Example Org's sample systems on your machine (an LDAP directory and a helpdesk API, with invented
+people) and adds them as connections:
+
+```sh
+curl -fsSL https://get.incentru.com | sh      # or a release binary
+incentru demo                                 # leave it running: it prints what the systems receive
+```
+
+In another terminal, add an MCP server called `incentru` that runs `incentru mcp` to your AI tool
+(Cursor, VS Code, Claude, Codex, Gemini CLI or any MCP client, with any model), for example:
+
+```sh
+claude mcp add incentru -- incentru mcp      # or: codex mcp add incentru -- incentru mcp
+```
+
+Then ask it: *Who in Example Org has no manager? Set Jonas Berg's manager to Omar Haddad.*
+
+The model reads people as placeholders (`[name 1]`, `[email 2]`, `[id 3]`) and passes them back in
+its calls; `incentru` fills in the real values on the way to the system, so the demo terminal shows
+`directory: changed uid=jonas.berg,…: set manager to uid=omar.haddad,…` while the model never saw
+either entry in the directory's answers. The credentials are made for the run and sealed on your
+machine. Writes are marked destructive, so the tool asks first. Stop the demo with Ctrl-C and remove its connections
+with `incentru demo --remove`.
+
+For your own systems, `incentru connection add` asks for what the connector needs and tests it; see
+[Standalone](#standalone-without-a-control-plane).
+
+## Install and connect
+
+Create a setup key in the InCentru console (**Agents → Add agent**). The key is used once to enrol;
+after that the agent identifies itself with its own certificate, kept in its state directory.
+
+**Linux, as a systemd service** (any of these leaves the same service behind):
+
+```sh
+# the deb or rpm package
+sudo apt install ./incentru_<version>_linux_amd64.deb     # or: sudo dnf install ./…rpm
+sudo sh -c 'echo INCENTRU_SETUP_KEY=inc_... >> /etc/incentru/incentru.env'
+sudo systemctl enable --now incentru
+
+# or the binary, which installs itself
+sudo ./incentru service install --setup-key inc_...
+
+# or the install script, which downloads and checks the binary first
+curl -fsSL <download base>/install.sh | sudo INCENTRU_SETUP_KEY='inc_...' sh
+```
+
+Settings live in `/etc/incentru/incentru.env` and the identity in `/var/lib/incentru`.
+`sudo incentru service uninstall` removes the service and keeps the identity; add `--purge` to
+delete it as well.
+
+**Container:**
+
+```sh
+docker run -d --restart unless-stopped -v incentru:/var/lib/incentru \
+  -e INCENTRU_SETUP_KEY='inc_...' ghcr.io/incentru/incentru up
+```
+
+**Kubernetes:** `helm install incentru ./deploy/helm/incentru --set setupKey='inc_...'`.
+Each replica is its own agent, enrolled under its pod name, with its identity on its own volume.
+
+**Anything else:** `incentru up --setup-key inc_...` enrols and stays connected. To keep the key
+out of the process list, use `--setup-key-file PATH` or the `INCENTRU_SETUP_KEY` environment variable.
+
+### Verifying a release
+
+`checksums.txt` lists every file's SHA-256 and is signed keyless with cosign by the release workflow:
+
+```sh
+cosign verify-blob --bundle checksums.txt.sigstore.json \
+  --certificate-identity-regexp '^https://github.com/InCentru/incentru/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com checksums.txt
+sha256sum --ignore-missing -c checksums.txt
+cosign verify ghcr.io/incentru/incentru:<version> \
+  --certificate-identity-regexp '^https://github.com/InCentru/incentru/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+## Updates
+
+On Linux a node updates itself to the release the control plane offers. The installed binary is never
+modified: signed releases are staged under `<state>/releases/<version>/`, and at `up` start the installed
+binary runs the newest staged one. The node checks an Ed25519 signature against the release keys built
+into it (`internal/update/release_keys.json`), downloads over its own mTLS stream, checks the SHA-256 and
+that the new build runs, waits up to 15 minutes for running tasks to finish, and restarts. A staged build
+that does not reach the control plane in 3 starts is marked bad, and the node goes back to the one before.
+
+`incentru status` shows an `update:` line. `INCENTRU_SELF_UPDATE=false` turns self-update off (the
+Helm chart sets it so by default, as `selfUpdate`). The locks `approve_updates` (never update
+automatically) and `pinned_version` (never update to another version) hold a node back, and each refusal
+is recorded as a lock refusal. Deleting `<state>/releases` returns the node to the installed build.
+
+Releases are signed by the `node-release` workflow with the private seed in the GitHub Actions secret
+`INCENTRU_RELEASE_SIGNING_KEY`. Make a key with
+`go run ./tools/release keygen -keys internal/update/release_keys.json | gh secret set INCENTRU_RELEASE_SIGNING_KEY -R InCentru/incentru`,
+and check a release directory with `go run ./tools/release verify -dir D`. On the dev setup the signing job
+runs on the self-hosted runner of the VM that also hosts the dev control plane; public releases
+will sign with a fresh key in a GitHub-hosted job.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `demo` | Start Example Org's sample directory and helpdesk API on this machine and add them as connections. See Quickstart. |
+| `up` | Enrol if needed, then run. Not enrolled and with no setup key, it runs standalone, without a control plane. |
+| `connection list\|add\|set\|show\|remove\|test` | Keep connections on this node itself. See Standalone. |
+| `client` | Open the InCentru Client, a local dashboard on 127.0.0.1. See InCentru Client. |
+| `mcp` | Serve this node's connections to AI tools over MCP, on stdin and stdout. See Use with AI tools. |
+| `settings [masking]` | Show or change this node's own settings. See Standalone. |
+| `status` | Show the agent's identity and connection, or that it runs standalone. |
+| `health` | Exit 0 if the agent reached the control plane recently, or runs standalone. For container and service probes. |
+| `service install\|uninstall` | Install or remove the agent as a systemd service (Linux). |
+| `preflight` | Check that this machine can reach the control plane (DNS, proxy, TLS). |
+| `version` | Print the version. |
+
+## Networks and proxies
+
+The agent only makes outbound connections. It honours `HTTPS_PROXY` and `NO_PROXY`, and accepts an extra CA
+bundle for networks that inspect TLS. Run `incentru preflight` to see what the agent can reach.
+
+## Local state
+
+The agent keeps its identity and keys in `/var/lib/incentru` (or the directory given with
+`--state-dir` or `INCENTRU_STATE_DIR`). Run by a user other than root, where that directory does not
+exist, it uses `incentru` in the user's config directory instead (`~/.config/incentru` on
+Linux). Protect that directory like any other credential store.
+
+## Standalone, without a control plane
+
+A node works alone: it keeps its connections, their secrets and its settings itself.
+
+```sh
+incentru connection add http --name crm --set base_url=https://crm.example.test --secret api_key
+incentru connection test crm
+incentru connection list
+incentru settings masking --level layout --exception email=standin@crm
+incentru up        # with no setup key and no enrolment: runs standalone
+```
+
+- On a terminal, `incentru connection add` with nothing else asks for the connector, the name and
+  each field the connector needs (secrets without echo), then tests the connection.
+- `--set field=value` gives text and `--json field=<json>` any JSON value. A secret-shaped field (a
+  password, a token, a key) must be given with `--secret field`, typed without echo or read from
+  standard input one line per field, or `--secret-file field=path`, so that it stays out of shell
+  history.
+- Secrets are sealed in `local.json` under a key only this node holds, `local.key` (owner-only, created
+  with the first secret). A copy of `local.json` alone opens nothing. A local secret opens only on this
+  node's own runs, never in a task from a control plane.
+- `connection show` never shows a secret; `connection test` runs the connector's test under the same
+  locks as `up`.
+- `settings masking` sets what the node hands to a model, never looser than `masking_floor`.
+- Enrolling keeps the local connections and settings. Nothing is imported to the control plane until
+  the owner chooses which, in the Client (`incentru client`, which asks right after joining) or
+  with `incentru connection import (--all | <name>...)` (`--decline` keeps them local only;
+  `--personal=false` says they use a service account rather than your own credentials). `up` then
+  opens each chosen secret with the local key, seals it to the node's own key and sends it; the
+  control plane hands it back to this node, which seals it under the org key. So the secret never
+  leaves the node in clear. A node locked `org_key: never` or tagged `local` cannot import.
+  `connection list` and `status` show how each stands; an imported connection's local copy keeps
+  working but can no longer be changed (change it in the organisation). Answers are kept in
+  `imports.json`. While enrolled, the control plane's masking settings take the place of the local
+  ones.
+
+## Secrets
+
+Connection secrets typed in the console are sealed in the browser to an agent's key and stored by the
+control plane only as references the org's agents can open. The key that opens them, the org key, is
+created on the first agent and passed to each new agent of the organisation, wrapped to that agent's own
+key, so the control plane never holds it in clear.
+
+Only nodes the organisation trusts with it hold the org key. The control plane grants it to nodes
+with a tag the org gives keys to (every org starts with `key-holder`, which the bundled node carries)
+and says so when the node connects. A node takes the key only while that grant stands, and drops it
+once the grant is withdrawn. A node tagged `local` (a laptop, say) or locked with `org_key: never`
+never asks for it.
+
+**Restoring the org key from a recovery kit.** If every node that held the org key is gone, the
+organisation's recovery kit brings it back. When a node that may hold the key connects with no copy
+and no holder is online, the control plane sends it the kit's copy of the org key, and the node logs
+"received the recovery copy of the org key". Then, on that node, run `incentru recover` (in a
+container, `docker exec -it <node> incentru recover`) and type the kit when asked; the input
+is hidden. The node opens the copy, holds the key and sends the control plane its own copy. It says
+"this is not your organisation's current kit" when the kit is not the one the organisation has now,
+and "no recovery copy received (a node that holds the key may be online)" when nothing was sent. A
+node locked `org_key: never` refuses. The kit never goes to disk, the logs or the control plane: the
+command passes it to the running node over a socket in the state directory (`control.sock`,
+readable by the node's user only).
+
+**Pinning the administrators' keys.** A node encrypts for a member's device only when an
+administrator approved it, and it checks that approval against the administrators' keys it trusts.
+It trusts the version of those keys its setup key pins (the key's `admins` field), never one the
+control plane names: from that version it verifies each later version the control plane sends and
+keeps the newest in `<state-dir>/admins.json`, never going back to an older one. A node enrolled
+with a key that pins nothing logs so and trusts no member device until its owner pins it: run
+`incentru trust <fingerprint>` on the running node, with the 32-character fingerprint an
+administrator sees in the console under Settings → Administrators. A pin only moves forward.
+`incentru status` prints the `administrators:` code (16 characters in groups of 4): compare
+it with the code an administrator sees. A pinned node also wraps the org key to a recovery kit only
+when its verified administrators' keys list that kit.
+
+**Admitting a node to the org key.** A pinned node wraps the org key to another node only when an
+administrator admitted that node. An administrator does that by making the setup key in the
+console: the browser keeps the key's secret, gives the control plane only its public key, and signs
+a statement (`incentru-setup-key:v1`) naming the key, its public key, tags, locks and expiry. The
+node that enrols with the key signs its encryption key with the secret. Before it shares, a
+key-holding node checks the statement's signature against its verified administrators' keys and
+the enrolling node's proof against the statement's key. So a node enrolled with a setup key minted
+through the API, by a script, or by a since-removed administrator runs without the org key, and so
+does one whose setup key had expired when a holder was asked to share, tags it `local` or locks it
+`org_key: never`. Refusals are recorded as `org_key` lock refusals. Anyone holding the setup key
+text is admitted, as intended: keep it as secret as a password.
+
+| Variable | Effect |
+|---|---|
+| `INCENTRU_SHARE_ORG_KEY=false` | Sets the lock `org_key: hold`: this agent holds the org key but does not pass it to new agents. |
+| `INCENTRU_SECRET_<NAME>` | A secret workflows can use by name: `smtp.password` is `INCENTRU_SECRET_SMTP_PASSWORD`. |
+| `INCENTRU_MASKING_FLOOR` | Sets the lock `masking_floor` (`layout`, `masked` or `real`): the control plane's masking settings are never applied looser than this level. An invalid value stops the agent before it enrols. |
+| `INCENTRU_LOCKS_FILE` | The node locks file (or `--locks-file`); default `/etc/incentru/locks.json`. See Locks. |
+| `INCENTRU_SECRETS_DIR` | A directory of named secrets, one file per name. |
+| `INCENTRU_STREAM_ENDPOINT` | `host:port` (or a host, meaning port 443) of the control plane's agent stream (or `--stream-endpoint`), when it has moved since the agent enrolled and the old address no longer answers. The agent keeps the new one. While the old address still answers, the control plane tells the agent the new one itself. |
+
+## Local policy
+
+Some limits are set on the agent and cannot be changed remotely: which hosts the agent may connect to, and
+whether values may be returned to the control plane in clear text (`INCENTRU_ALLOW_SURFACE=false`, the lock
+`no_secret_exposure`, masks them all). See `incentru up --help`.
+
+Actions never reach link-local addresses, which hold cloud metadata services. With
+`INCENTRU_PUBLIC_EGRESS_ONLY=true` (the lock `egress.public_only`) they reach public addresses only: private, loopback and shared
+(100.64.0.0/10) addresses are refused. Use it for an agent that runs beside a control plane serving
+several organisations, never for one that works inside a private network.
+
+## Locks
+
+Locks are settings the node's owner fixes on the machine. The control plane can tighten them but never
+loosen them. They are read from a JSON file, `/etc/incentru/locks.json` by default (root-owned), or
+the path in `--locks-file` / `INCENTRU_LOCKS_FILE`. A missing default file means no locks. A missing file
+that was named explicitly, an unknown key or a bad value stops the agent before it enrols: a lock this
+build does not understand is never dropped.
+
+```json
+{"masking_floor":"masked",
+ "egress":{"public_only":true,"allow":["api.example.org","*.example.org","10.20.0.0/16"]},
+ "org_key":"never", "connectors":["http","ldap"], "read_only":true,
+ "no_secret_exposure":true, "approve_updates":true, "pinned_version":"1.4.2"}
+```
+
+| Key | Effect |
+|---|---|
+| `masking_floor` | `layout`, `masked` or `real`: masking is never applied looser than this. |
+| `egress.public_only` | Actions reach public addresses only. |
+| `egress.allow` | The only places actions may reach: exact host names, `*.suffix`, IPs and CIDRs. Host entries match the name dialled, IP and CIDR entries the resolved address. |
+| `org_key` | `share` (or left out): the default. `hold`: the node holds the org key but never wraps it for others. `never`: it never holds it. |
+| `connectors` | The connector keys this node runs. An empty list means none. |
+| `read_only` | Only actions that read run. HTTP GET and HEAD count as reads. Dry runs are always allowed. |
+| `no_secret_exposure` | Surface tasks are always masked. |
+| `approve_updates` | The node never updates automatically: it refuses every offered update. |
+| `pinned_version` | The agent refuses to start on any other version, and never updates to another one. |
+
+Locks from the file, the environment variables above and a setup key are merged, and the stricter value
+wins. A setup key can add locks but never remove one, and cannot carry `egress.allow` or `pinned_version`;
+the locks it adds are kept in `setup-key-locks.json` in the state directory. The node reports its locks
+when it connects.
+
+An attempt a lock forbids fails the task with `ERROR_CODE_LOCAL_POLICY` and no side effects. It is
+recorded three ways: a warning in the log, a line in `lock-refusals.jsonl` in the state directory (which
+moves to `lock-refusals.jsonl.1` at 1 MiB), and a `LockRefused` message to the control plane.
+`incentru status` prints a `locks:` line with what is in force.
+
+`incentru service install --locks-file PATH` (or `INCENTRU_LOCKS` holding the JSON, which `install.sh`
+passes on) validates the file and writes it to `/etc/incentru/locks.json`; without either, an
+existing lock file is kept. With Helm, set `locks` in the values (the same JSON as a YAML map); the chart
+mounts it read-only at that path.
+
+## Run data
+
+When the control plane asks, the node seals the data of a run step under the org key. A step's outputs
+come back as `{"$sealed":"<id>"}` markers with encrypted blobs, and every error message is sealed. What
+stays clear is metadata: the branch label, the count, the error code and the durations. Only nodes that
+declare the `sealed-run-data` capability are asked. A node without the org key releases such a task
+rather than run it.
+
+In an error message the node sends in clear, the run's values that the task holds (the run's inputs,
+variables and step outputs in its scope, and the input it was given) are replaced by placeholders, so
+the control plane keeps "entry already exists: uid=[value 1]", which still says what went wrong.
+Values shorter than 3 characters are left as they are. A sealed message is sealed as it is.
+
+The node also keeps a local copy, the run history, in `<state-dir>/history/`: one file per UTC day,
+readable by the node's user only. It holds ciphertext, and the org key is only ever in memory, so a
+copied disk reveals nothing. By default it keeps 30 days and at most 1 GiB; while it is over the cap,
+new runs are not recorded. Change it with `incentru settings history --keep-days N --max-mb M`.
+`--keep-days 0` turns recording off. Changes apply at the next start.
+
+Reading sealed data needs a connected node that holds the org key.
+
+## Fingerprints
+
+The control plane can ask a node that holds the org key for keyed fingerprints of values, to
+recognise a value it has seen before: a bulk row already done (`bulk-row`) or a term in the run
+history (`run-search`). For each value the node computes
+
+    K = HKDF-SHA256(org key, salt empty, info "incentru-fingerprint:v1:" + purpose, 32 bytes)
+    fingerprint = HMAC-SHA256(K, u32be(len(scope)) || scope || value), lower-case hex
+
+The values arrive from the control plane and are hashed as given. Only the org key's id and the
+fingerprints go back. The control plane never holds the org key, so it cannot test a guess against a
+fingerprint it keeps. A node declares the `fingerprint` capability only where it can hold the key
+(not under `org_key: never`, not when tagged local). It fails the task when it does not hold the key
+or its owner locked `org_key: never`, for an unknown purpose, for more than 1000 values, or for a
+value over 64 KiB; its error messages give an index or a size, never a value. After the org key is
+rotated, old fingerprints no longer match.
+
+A run-search term typed in the console never reaches the control plane in clear: the browser seals
+it to one node's encryption key (HKDF info and associated data `incentru-seal:v1:run-search`, so a
+term never opens as a connection secret), and only a node that declares
+`fingerprint-sealed-term` is sent it. The node opens it, normalises it as the control plane
+normalises indexed values (NFC, strip the whitespace Python's `str.strip` removes, full case
+folding, NFC; 1 to 256 code points; `contracts/fingerprints.md` in the incentru repo) and returns
+its one `run-search` fingerprint. A term that does not open, or is empty or too long, fails the
+task with a fixed message; the node never quotes or logs the term.
+
+## Showing run data
+
+To show a member run data sealed under the org key, the control plane sends a node that holds the
+key a `View`: the member's user id, their device (`device-<fingerprint>`), the device's approval
+and the blobs the page needs. The node opens each blob and seals it again to that device alone, with
+`incentru-seal:v1` and info `"incentru-view:v1:" + device + ":" + blob id`, so only the member's
+browser can read it. It seals only to a key it has checked itself:
+
+- With an approval, the approval must verify against the administrators' keys the node's owner
+  pinned (an administrator who has been removed no longer approves), and must name the same user
+  and device as the View. The node seals to the encryption key in the approval.
+- Without one, the device must be an administrator device of that user in the pinned head.
+
+A node with no pin refuses every View: its owner pins it with `incentru trust <fingerprint>`.
+Which blobs a member may see is the control plane's decision, as with its other permissions. A View
+carries at most 1000 blobs and 2 MiB of ciphertext. The node releases it when it holds no org key or
+another one than a blob names, and fails it under `org_key: never`, for an approval that does not
+verify or names someone else, or for a blob that does not open. It logs one line per View (task,
+user, device, who approved the device, number of blobs) and never a value.
+
+A blob larger than that (a table of many thousand rows) is queried instead: a node that declares
+`view-query` takes a `View` with `query` set and exactly one blob of at most 4 MiB − 64 KiB. It
+checks the device as above, opens the blob, masks the value of every secret-named key at every
+depth (`🔒 •••`), takes the rows at `path`, projects them to the columns, keeps those that match the
+filter (the text the person typed, sealed in their browser to this node with info
+`incentru-seal:v1:view-filter`), sorts them on `sort_key` and returns one page of at most `limit`
+rows and 1 MiB, sealed to the device with info `"incentru-view-query:v1:" + device + ":" + nonce`.
+It refuses a sort key or path segment that is secret-named. The rules are the control plane's
+`contracts/member-trust.md` "Querying one blob for a device"; `internal/agent/testdata/view-query.json`
+holds its cases. The log line gives counts and whether there was a filter, never the filter or a
+cell.
+
+A node that declares `view-chat` also shows a sealed assistant chat to the person whose chat it is:
+a `View` with `chat` (`ViewChat`: `chat_id` and the kind, `message` or `turn`, of every blob) has
+each blob open under that kind's chat context for the chat and for the person the verified
+approval (or head) names, so a blob of another person's chat, another chat or another kind does
+not open and the View fails. A chat's state is never shown. The blobs are sealed to the device as
+for run data, and the log line gives the chat id and counts of messages and turns.
+
+## Sealed assistant chats
+
+When an organisation keeps assistant chats encrypted, the control plane never holds a readable
+transcript, and it never builds the model request. Each turn goes as a `Chat` with `chat_id` set to a
+node that holds the org key and declares `sealed-chat` (never one tagged `local`). The node opens
+the chat's state (the transcript and the stand-in table), adds what the control plane sends (the
+person's new message, tool results, with run data opened from its blobs), builds the request from the
+parts the control plane sends as incentru's `contracts/assistant-chat.md` says (the relevance
+ranking is ported in `internal/assistant` and tested against the contract's vectors), masks it, asks
+the model and seals what it gets back. Each blob is sealed under a key derived from the org key with
+`incentru-chat:v1:<kind>:<key_id>:<org_id>:<chat_id>:<user_id>`, where `org_id` is the node's own,
+so a blob opens only as the kind (`state`, `message`, `turn`), chat and person it was made for.
+
+Only the model's tool calls come back in clear, with real values, because the control plane runs
+them. When the model call fails, the task says the node's own words; what the provider said goes only
+into a sealed turn record. Limits:
+
+- The control plane writes the system text, the tool list and the last-turn prompt, so it can steer
+  the model, for example into copying the transcript into a tool call's arguments, which come back
+  in clear.
+- It keeps the blobs, so it can hand back an older state and roll a chat back.
+- The state and turn record each hold the whole transcript, so a very long chat reaches the 4 MiB
+  output limit and its turns fail.
+- `View` does not open chat blobs yet.
+
+Under `org_key: never` the node refuses a sealed chat.
+
+## InCentru Client
+
+`incentru client` starts a local dashboard to set up this node: add, change, test and remove
+connections, change the masking settings, copy the MCP configuration for Claude Code and Claude
+Desktop, and join an organisation with a setup key. It is not a data viewer and not a control plane:
+it runs no actions and shows no records. Nothing else starts it (`up`, the service and the Helm chart
+never do), and it runs until Ctrl-C.
+
+```sh
+incentru client                 # prints a link and opens it in the browser, if there is one
+incentru client --no-browser --port 8765
+```
+
+Its protections:
+- It listens on 127.0.0.1 only; there is no option to change that.
+- The link carries a one-time token in its fragment, which never reaches the server's logs or a
+  Referer. The page trades it for a session once; the link then stops working, and an unused one
+  expires after 10 minutes. Run `incentru client` again for a new link.
+- Every request must name `127.0.0.1:<port>` or `localhost:<port>` as its Host, so a DNS-rebinding
+  page cannot reach it.
+- No cross-origin access: no CORS headers, requests from other origins are refused, and the API takes
+  JSON with the session in an `Authorization` header only. A strict Content-Security-Policy applies.
+
+Secrets typed into it are sealed on the node as `connection add` seals them, and never shown again.
+On a remote machine, forward the port over SSH and open the link locally:
+
+```sh
+ssh -L 8765:127.0.0.1:8765 server    # then, on the server: incentru client --no-browser --port 8765
+```
+
+Run it as the user who owns the state directory (with `sudo -u incentru` for the service's), or
+pass `--state-dir`. Joining an organisation enrols the node; restart `incentru up` (or
+`sudo systemctl restart incentru`) to connect. On an enrolled node, the control plane's settings
+take the place of the local ones while the node runs.
+
+## Use with AI tools (MCP)
+
+`incentru mcp` serves the connections this node keeps (`incentru connection`) to AI tools
+over the Model Context Protocol, on stdin and stdout. The client starts it:
+
+```sh
+claude mcp add incentru -- incentru mcp            # Claude Code
+```
+
+```json
+{ "mcpServers": { "incentru": { "command": "incentru", "args": ["mcp"] } } }
+```
+
+(the second is Claude Desktop's `claude_desktop_config.json`). The tools are `connections`,
+`test_connection`, `discover`, `search` and one per action, named `<connection>__<action>`. An action's
+`read_only` in its manifest becomes MCP's read-only hint, and every other action is marked destructive,
+so the client asks before it writes; `dry_run` checks a write without sending it. With the `read_only`
+lock on, write actions are not offered at all.
+
+Everything runs as `connection test` does: under the owner's locks, with secrets opened by the node's
+local key only. Results are masked on the node (see Masking) before the client sees them, and lists
+longer than `--rows` (default 20) are sent compact. The client passes placeholders such as `[email 1]`
+back unchanged and the node fills in the real values; placeholders last for one session. A standalone
+node uses its own masking settings; an enrolled one uses what the control plane last sent, and the
+masking floor holds either way. Run it as the user who owns the state directory, or pass
+`--state-dir`.
+
+## Masking
+
+The agent that hands data to an AI model masks it first, so real values stay on the node. Each value is
+left out, replaced by a placeholder such as `[name 2]` (the same value always gets the same placeholder in
+a chat), or sent as it is. The level decides for every field: `layout` hides every value, `masked` hides
+every value except plain fields such as `status` or `count`, `real` hides nothing. Exceptions can decide
+for one field, on one connection or everywhere. A secret-shaped field (a password, a token, an API key)
+is never sent. Long lists are sent compact: the count, the field names and the first 5 rows. When the
+model names a placeholder in a tool call, the agent puts the real value back.
+
+Masking is on by default at level `masked`; the control plane can change the settings, but never past
+`INCENTRU_MASKING_FLOOR` when it is set. Field names (object keys) are never masked, so data used as a
+key is sent as it is.
+
+## Building
+
+```sh
+CGO_ENABLED=0 go build ./cmd/incentru
+```
+
+## Licence and trademark
+
+The code is licensed under [Apache-2.0](LICENSE). "InCentru" and the InCentru logo are trademarks and are
+not covered by that licence; see [TRADEMARK.md](TRADEMARK.md).
+
+Contributions are welcome under the terms in [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems
+as described in [SECURITY.md](SECURITY.md).

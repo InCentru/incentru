@@ -1,0 +1,110 @@
+[
+  {
+    "name": "if_true_bool",
+    "control": "if",
+    "inputs": {"c": true},
+    "value": {"ref": "input", "name": "c"},
+    "edges": ["true", "false"],
+    "expect_label": "true",
+    "expect_activated": ["true"]
+  },
+  {
+    "name": "if_false_bool",
+    "control": "if",
+    "inputs": {"c": false},
+    "value": {"ref": "input", "name": "c"},
+    "edges": ["true", "false"],
+    "expect_label": "false",
+    "expect_activated": ["false"]
+  },
+  {
+    "name": "if_truthy_number_takes_true",
+    "control": "if",
+    "inputs": {"count": 3},
+    "value": {"ref": "input", "name": "count"},
+    "edges": ["true", "false"],
+    "expect_label": "true",
+    "expect_activated": ["true"]
+  },
+  {
+    "name": "if_zero_takes_false",
+    "control": "if",
+    "inputs": {"count": 0},
+    "value": {"ref": "input", "name": "count"},
+    "edges": ["true", "false"],
+    "expect_label": "false",
+    "expect_activated": ["false"]
+  },
+  {
+    "name": "if_non_empty_list_takes_true",
+    "control": "if",
+    "inputs": {"rows": [1, 2]},
+    "value": {"ref": "input", "name": "rows"},
+    "edges": ["true", "false"],
+    "expect_label": "true",
+    "expect_activated": ["true"]
+  },
+  {
+    "name": "if_empty_string_takes_false",
+    "control": "if",
+    "inputs": {"s": ""},
+    "value": {"ref": "input", "name": "s"},
+    "edges": ["true", "false"],
+    "expect_label": "false",
+    "expect_activated": ["false"]
+  },
+  {
+    "name": "switch_matching_case",
+    "control": "switch",
+    "inputs": {"dept": "it"},
+    "value": {"ref": "input", "name": "dept"},
+    "edges": ["it", "hr", "default"],
+    "expect_label": "it",
+    "expect_activated": ["it"]
+  },
+  {
+    "name": "switch_unmatched_takes_default",
+    "control": "switch",
+    "inputs": {"dept": "finance"},
+    "value": {"ref": "input", "name": "dept"},
+    "edges": ["it", "hr", "default"],
+    "expect_label": "",
+    "expect_activated": ["default"]
+  },
+  {
+    "name": "switch_unmatched_without_default_prunes_all",
+    "control": "switch",
+    "inputs": {"dept": "finance"},
+    "value": {"ref": "input", "name": "dept"},
+    "edges": ["it", "hr"],
+    "expect_label": "",
+    "expect_activated": []
+  },
+  {
+    "name": "switch_empty_selector_takes_default",
+    "control": "switch",
+    "inputs": {"dept": ""},
+    "value": {"ref": "input", "name": "dept"},
+    "edges": ["it", "default"],
+    "expect_label": "",
+    "expect_activated": ["default"]
+  },
+  {
+    "name": "switch_boolean_selector",
+    "control": "switch",
+    "inputs": {"flag": true},
+    "value": {"ref": "input", "name": "flag"},
+    "edges": ["true", "default"],
+    "expect_label": "true",
+    "expect_activated": ["true"]
+  },
+  {
+    "name": "switch_number_selector",
+    "control": "switch",
+    "inputs": {"n": 2},
+    "value": {"ref": "input", "name": "n"},
+    "edges": ["1", "2", "default"],
+    "expect_label": "2",
+    "expect_activated": ["2"]
+  }
+]

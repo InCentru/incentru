@@ -1,0 +1,5453 @@
+[
+  {
+    "name": "pick_fields map",
+    "op": "pick_fields",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "fields": {
+        "who": "name",
+        "team": "team"
+      }
+    },
+    "expect": {
+      "items": [
+        {
+          "who": "Ada Example",
+          "team": "ops"
+        },
+        {
+          "who": "Ben Example",
+          "team": "dev"
+        },
+        {
+          "who": "Cy Example",
+          "team": "ops"
+        }
+      ],
+      "count": 3
+    }
+  },
+  {
+    "name": "pick_fields csv",
+    "op": "pick_fields",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "fields": "id, mail"
+    },
+    "expect": {
+      "items": [
+        {
+          "id": 1,
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "mail": "cy@example.org"
+        }
+      ],
+      "count": 3
+    }
+  },
+  {
+    "name": "pick_fields list",
+    "op": "pick_fields",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "fields": [
+        "id",
+        "name"
+      ]
+    },
+    "expect": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example"
+        }
+      ],
+      "count": 3
+    }
+  },
+  {
+    "name": "pick_fields nested/missing",
+    "op": "pick_fields",
+    "config": {
+      "items": [
+        {
+          "a": {
+            "b": 1
+          }
+        },
+        {
+          "a": 5
+        },
+        3
+      ],
+      "fields": {
+        "x": "a.b",
+        "y": "zzz"
+      }
+    },
+    "expect": {
+      "items": [
+        {
+          "x": 1,
+          "y": null
+        },
+        {
+          "x": null,
+          "y": null
+        },
+        {
+          "x": null,
+          "y": null
+        }
+      ],
+      "count": 3
+    }
+  },
+  {
+    "name": "pick_fields bad type",
+    "op": "pick_fields",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "fields": 5
+    },
+    "expect_error": true
+  },
+  {
+    "name": "pick_fields empty",
+    "op": "pick_fields",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "fields": " , "
+    },
+    "expect_error": true
+  },
+  {
+    "name": "pick_fields items not list",
+    "op": "pick_fields",
+    "config": {
+      "items": "x",
+      "fields": "a"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "unique by team",
+    "op": "unique",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "by": "team"
+    },
+    "expect": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        }
+      ],
+      "count": 2
+    }
+  },
+  {
+    "name": "unique no by",
+    "op": "unique",
+    "config": {
+      "items": [
+        1,
+        1.0,
+        "1",
+        true,
+        [
+          1
+        ],
+        [
+          1
+        ],
+        {
+          "a": 1
+        },
+        {
+          "a": 1
+        },
+        null,
+        null
+      ]
+    },
+    "expect": {
+      "items": [
+        1,
+        1.0,
+        "1",
+        true,
+        [
+          1
+        ],
+        {
+          "a": 1
+        },
+        null
+      ],
+      "count": 7
+    }
+  },
+  {
+    "name": "unique ints vs floats",
+    "op": "unique",
+    "config": {
+      "items": [
+        {
+          "k": 1
+        },
+        {
+          "k": 1.0
+        },
+        {
+          "k": 2
+        }
+      ],
+      "by": "k"
+    },
+    "expect": {
+      "items": [
+        {
+          "k": 1
+        },
+        {
+          "k": 1.0
+        },
+        {
+          "k": 2
+        }
+      ],
+      "count": 3
+    }
+  },
+  {
+    "name": "limit offset",
+    "op": "limit",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "count": 1,
+      "offset": "1"
+    },
+    "expect": {
+      "items": [
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        }
+      ],
+      "count": 1
+    }
+  },
+  {
+    "name": "limit beyond",
+    "op": "limit",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "count": 10,
+      "offset": 2
+    },
+    "expect": {
+      "items": [
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "count": 1
+    }
+  },
+  {
+    "name": "limit offset beyond",
+    "op": "limit",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "count": 2,
+      "offset": 7
+    },
+    "expect": {
+      "items": [],
+      "count": 0
+    }
+  },
+  {
+    "name": "limit float count",
+    "op": "limit",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "count": 2.9
+    },
+    "expect": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        }
+      ],
+      "count": 2
+    }
+  },
+  {
+    "name": "limit negative",
+    "op": "limit",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "count": -1
+    },
+    "expect_error": true
+  },
+  {
+    "name": "limit missing count",
+    "op": "limit",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ]
+    },
+    "expect_error": true
+  },
+  {
+    "name": "limit bad offset",
+    "op": "limit",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "count": 1,
+      "offset": "x"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "limit empty offset",
+    "op": "limit",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "count": 2,
+      "offset": ""
+    },
+    "expect": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        }
+      ],
+      "count": 2
+    }
+  },
+  {
+    "name": "group team",
+    "op": "group",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "by": "team"
+    },
+    "expect": {
+      "groups": [
+        {
+          "key": "ops",
+          "items": [
+            {
+              "id": 1,
+              "name": "Ada Example",
+              "team": "ops",
+              "mail": "ada@example.org"
+            },
+            {
+              "id": 3,
+              "name": "Cy Example",
+              "team": "ops",
+              "mail": "cy@example.org"
+            }
+          ],
+          "count": 2
+        },
+        {
+          "key": "dev",
+          "items": [
+            {
+              "id": 2,
+              "name": "Ben Example",
+              "team": "dev",
+              "mail": "ben@example.org"
+            }
+          ],
+          "count": 1
+        }
+      ],
+      "count": 2
+    }
+  },
+  {
+    "name": "group mixed keys",
+    "op": "group",
+    "config": {
+      "items": [
+        {
+          "k": 1
+        },
+        {
+          "k": 1.0
+        },
+        {
+          "k": "1"
+        },
+        {
+          "k": null
+        },
+        {},
+        {
+          "k": 1
+        }
+      ],
+      "by": "k"
+    },
+    "expect": {
+      "groups": [
+        {
+          "key": 1,
+          "items": [
+            {
+              "k": 1
+            },
+            {
+              "k": 1
+            }
+          ],
+          "count": 2
+        },
+        {
+          "key": 1.0,
+          "items": [
+            {
+              "k": 1.0
+            }
+          ],
+          "count": 1
+        },
+        {
+          "key": "1",
+          "items": [
+            {
+              "k": "1"
+            }
+          ],
+          "count": 1
+        },
+        {
+          "key": null,
+          "items": [
+            {
+              "k": null
+            },
+            {}
+          ],
+          "count": 2
+        }
+      ],
+      "count": 4
+    }
+  },
+  {
+    "name": "find mail",
+    "op": "find",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "field": "mail",
+      "value": "cy@example.org"
+    },
+    "expect": {
+      "item": {
+        "id": 3,
+        "name": "Cy Example",
+        "team": "ops",
+        "mail": "cy@example.org"
+      },
+      "found": true
+    }
+  },
+  {
+    "name": "find none",
+    "op": "find",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "field": "id",
+      "value": 9
+    },
+    "expect": {
+      "item": null,
+      "found": false
+    }
+  },
+  {
+    "name": "find id string",
+    "op": "find",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "field": "id",
+      "value": "2"
+    },
+    "expect": {
+      "item": {
+        "id": 2,
+        "name": "Ben Example",
+        "team": "dev",
+        "mail": "ben@example.org"
+      },
+      "found": true
+    }
+  },
+  {
+    "name": "find bad op",
+    "op": "find",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "field": "id",
+      "op": "zzz"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "lookup",
+    "op": "lookup",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "key": "mail",
+      "in": [
+        {
+          "mail": "ADA@example.org",
+          "seat": "A1"
+        }
+      ],
+      "as": "seat"
+    },
+    "expect": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org",
+          "seat": {
+            "mail": "ADA@example.org",
+            "seat": "A1"
+          }
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org",
+          "seat": null
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org",
+          "seat": null
+        }
+      ],
+      "count": 3,
+      "matched": 1
+    }
+  },
+  {
+    "name": "lookup defaults",
+    "op": "lookup",
+    "config": {
+      "items": [
+        {
+          "k": 1
+        },
+        5,
+        {
+          "k": null
+        },
+        "x"
+      ],
+      "key": "k",
+      "in": [
+        {
+          "k": 1,
+          "z": 1
+        },
+        {
+          "k": 1,
+          "z": 2
+        },
+        {
+          "k": "5"
+        }
+      ]
+    },
+    "expect": {
+      "items": [
+        {
+          "k": 1,
+          "match": {
+            "k": 1,
+            "z": 1
+          }
+        },
+        {
+          "value": 5,
+          "match": null
+        },
+        {
+          "k": null,
+          "match": null
+        },
+        {
+          "value": "x",
+          "match": null
+        }
+      ],
+      "count": 4,
+      "matched": 1
+    }
+  },
+  {
+    "name": "lookup in_key",
+    "op": "lookup",
+    "config": {
+      "items": [
+        {
+          "a": "X"
+        }
+      ],
+      "key": "a",
+      "in_key": "b",
+      "in": [
+        {
+          "b": "x",
+          "v": 1
+        }
+      ]
+    },
+    "expect": {
+      "items": [
+        {
+          "a": "X",
+          "match": {
+            "b": "x",
+            "v": 1
+          }
+        }
+      ],
+      "count": 1,
+      "matched": 1
+    }
+  },
+  {
+    "name": "lookup in not list",
+    "op": "lookup",
+    "config": {
+      "items": [],
+      "key": "a",
+      "in": 3
+    },
+    "expect_error": true
+  },
+  {
+    "name": "compare",
+    "op": "compare",
+    "config": {
+      "before": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "after": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "ops",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 4,
+          "name": "Di Example"
+        }
+      ],
+      "key": "id"
+    },
+    "expect": {
+      "added": [
+        {
+          "id": 4,
+          "name": "Di Example"
+        }
+      ],
+      "removed": [
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "changed": [
+        {
+          "key": 2,
+          "before": {
+            "id": 2,
+            "name": "Ben Example",
+            "team": "dev",
+            "mail": "ben@example.org"
+          },
+          "after": {
+            "id": 2,
+            "name": "Ben Example",
+            "team": "ops",
+            "mail": "ben@example.org"
+          },
+          "fields": [
+            "team"
+          ]
+        }
+      ],
+      "unchanged": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        }
+      ],
+      "counts": {
+        "added": 1,
+        "removed": 1,
+        "changed": 1,
+        "unchanged": 1
+      }
+    }
+  },
+  {
+    "name": "compare no key",
+    "op": "compare",
+    "config": {
+      "before": [
+        {}
+      ],
+      "after": [],
+      "key": "id"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "compare no key after",
+    "op": "compare",
+    "config": {
+      "before": [],
+      "after": [
+        {
+          "x": 1
+        }
+      ],
+      "key": "id"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "compare non-dict entries",
+    "op": "compare",
+    "config": {
+      "before": [
+        {
+          "id": "A",
+          "x": 1
+        }
+      ],
+      "after": [
+        {
+          "id": "a",
+          "x": 2,
+          "y": 3
+        }
+      ],
+      "key": "id"
+    },
+    "expect": {
+      "added": [],
+      "removed": [],
+      "changed": [
+        {
+          "key": "a",
+          "before": {
+            "id": "A",
+            "x": 1
+          },
+          "after": {
+            "id": "a",
+            "x": 2,
+            "y": 3
+          },
+          "fields": [
+            "id",
+            "x",
+            "y"
+          ]
+        }
+      ],
+      "unchanged": [],
+      "counts": {
+        "added": 0,
+        "removed": 0,
+        "changed": 1,
+        "unchanged": 0
+      }
+    }
+  },
+  {
+    "name": "compare before not list",
+    "op": "compare",
+    "config": {
+      "before": 1,
+      "after": [],
+      "key": "id"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "compare dup keys",
+    "op": "compare",
+    "config": {
+      "before": [
+        {
+          "id": 1,
+          "v": 1
+        },
+        {
+          "id": 1,
+          "v": 2
+        }
+      ],
+      "after": [
+        {
+          "id": 1,
+          "v": 1
+        }
+      ],
+      "key": "id"
+    },
+    "expect": {
+      "added": [],
+      "removed": [],
+      "changed": [],
+      "unchanged": [
+        {
+          "id": 1,
+          "v": 1
+        }
+      ],
+      "counts": {
+        "added": 0,
+        "removed": 0,
+        "changed": 0,
+        "unchanged": 1
+      }
+    }
+  },
+  {
+    "name": "text join sep",
+    "op": "text",
+    "config": {
+      "op": "join",
+      "value": [
+        "a",
+        "b"
+      ],
+      "separator": "-"
+    },
+    "expect": {
+      "value": "a-b"
+    }
+  },
+  {
+    "name": "text join default sep",
+    "op": "text",
+    "config": {
+      "op": "join",
+      "value": [
+        "a",
+        1,
+        2.0,
+        null,
+        true,
+        [
+          1,
+          "x"
+        ],
+        {
+          "k": "v"
+        }
+      ]
+    },
+    "expect": {
+      "value": "a, 1, 2.0, , True, [1, 'x'], {'k': 'v'}"
+    }
+  },
+  {
+    "name": "text join empty sep",
+    "op": "text",
+    "config": {
+      "op": "join",
+      "value": [
+        "a",
+        "b"
+      ],
+      "separator": ""
+    },
+    "expect": {
+      "value": "ab"
+    }
+  },
+  {
+    "name": "text join field",
+    "op": "text",
+    "config": {
+      "op": "join",
+      "value": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "field": "name",
+      "separator": "; "
+    },
+    "expect": {
+      "value": "Ada Example; Ben Example; Cy Example"
+    }
+  },
+  {
+    "name": "text join not list",
+    "op": "text",
+    "config": {
+      "op": "join",
+      "value": "abc"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "text split sep",
+    "op": "text",
+    "config": {
+      "op": "split",
+      "value": "a, b",
+      "separator": ","
+    },
+    "expect": {
+      "value": [
+        "a",
+        "b"
+      ]
+    }
+  },
+  {
+    "name": "text split ws",
+    "op": "text",
+    "config": {
+      "op": "split",
+      "value": "  a   b\tc\n",
+      "separator": ""
+    },
+    "expect": {
+      "value": [
+        "a",
+        "b",
+        "c"
+      ]
+    }
+  },
+  {
+    "name": "text split none",
+    "op": "text",
+    "config": {
+      "op": "split",
+      "value": "a b"
+    },
+    "expect": {
+      "value": [
+        "a",
+        "b"
+      ]
+    }
+  },
+  {
+    "name": "text split nonstring",
+    "op": "text",
+    "config": {
+      "op": "split",
+      "value": 1.5,
+      "separator": "."
+    },
+    "expect": {
+      "value": [
+        "1",
+        "5"
+      ]
+    }
+  },
+  {
+    "name": "text split null",
+    "op": "text",
+    "config": {
+      "op": "split",
+      "value": null,
+      "separator": ","
+    },
+    "expect": {
+      "value": [
+        ""
+      ]
+    }
+  },
+  {
+    "name": "text split trailing",
+    "op": "text",
+    "config": {
+      "op": "split",
+      "value": "a,,b,",
+      "separator": ","
+    },
+    "expect": {
+      "value": [
+        "a",
+        "",
+        "b",
+        ""
+      ]
+    }
+  },
+  {
+    "name": "text replace",
+    "op": "text",
+    "config": {
+      "op": "replace",
+      "value": "a b",
+      "find": " ",
+      "with": "."
+    },
+    "expect": {
+      "value": "a.b"
+    }
+  },
+  {
+    "name": "text replace delete",
+    "op": "text",
+    "config": {
+      "op": "replace",
+      "value": "a-b-c",
+      "find": "-"
+    },
+    "expect": {
+      "value": "abc"
+    }
+  },
+  {
+    "name": "text replace empty find",
+    "op": "text",
+    "config": {
+      "op": "replace",
+      "value": "abc",
+      "find": ""
+    },
+    "expect_error": true
+  },
+  {
+    "name": "text upper",
+    "op": "text",
+    "config": {
+      "op": "upper",
+      "value": "Ștefan abc"
+    },
+    "expect": {
+      "value": "ȘTEFAN ABC"
+    }
+  },
+  {
+    "name": "text lower",
+    "op": "text",
+    "config": {
+      "op": "lower",
+      "value": "ȘTEFAN ABC"
+    },
+    "expect": {
+      "value": "ștefan abc"
+    }
+  },
+  {
+    "name": "text upper number",
+    "op": "text",
+    "config": {
+      "op": "upper",
+      "value": true
+    },
+    "expect": {
+      "value": "TRUE"
+    }
+  },
+  {
+    "name": "text trim",
+    "op": "text",
+    "config": {
+      "op": "trim",
+      "value": "  hi \n"
+    },
+    "expect": {
+      "value": "hi"
+    }
+  },
+  {
+    "name": "text length list",
+    "op": "text",
+    "config": {
+      "op": "length",
+      "value": [
+        1,
+        2,
+        3
+      ]
+    },
+    "expect": {
+      "value": 3
+    }
+  },
+  {
+    "name": "text length str",
+    "op": "text",
+    "config": {
+      "op": "length",
+      "value": "héllo"
+    },
+    "expect": {
+      "value": 5
+    }
+  },
+  {
+    "name": "text length none",
+    "op": "text",
+    "config": {
+      "op": "length",
+      "value": null
+    },
+    "expect": {
+      "value": 0
+    }
+  },
+  {
+    "name": "text length number",
+    "op": "text",
+    "config": {
+      "op": "length",
+      "value": 12345
+    },
+    "expect": {
+      "value": 5
+    }
+  },
+  {
+    "name": "text slice",
+    "op": "text",
+    "config": {
+      "op": "slice",
+      "value": "abcdef",
+      "start": 1,
+      "length": 3
+    },
+    "expect": {
+      "value": "bcd"
+    }
+  },
+  {
+    "name": "text slice no length",
+    "op": "text",
+    "config": {
+      "op": "slice",
+      "value": "abcdef",
+      "start": 2
+    },
+    "expect": {
+      "value": "cdef"
+    }
+  },
+  {
+    "name": "text slice negative start",
+    "op": "text",
+    "config": {
+      "op": "slice",
+      "value": "abcdef",
+      "start": -2
+    },
+    "expect": {
+      "value": ""
+    }
+  },
+  {
+    "name": "text slice negative start length",
+    "op": "text",
+    "config": {
+      "op": "slice",
+      "value": "abcdef",
+      "start": -3,
+      "length": 2
+    },
+    "expect": {
+      "value": "de"
+    }
+  },
+  {
+    "name": "text slice unicode",
+    "op": "text",
+    "config": {
+      "op": "slice",
+      "value": "ăâîșț",
+      "start": 1,
+      "length": 2
+    },
+    "expect": {
+      "value": "âî"
+    }
+  },
+  {
+    "name": "text slice beyond",
+    "op": "text",
+    "config": {
+      "op": "slice",
+      "value": "abc",
+      "start": 5,
+      "length": 2
+    },
+    "expect": {
+      "value": ""
+    }
+  },
+  {
+    "name": "text slice negative length",
+    "op": "text",
+    "config": {
+      "op": "slice",
+      "value": "abcdef",
+      "start": 4,
+      "length": -2
+    },
+    "expect": {
+      "value": ""
+    }
+  },
+  {
+    "name": "text slice bad start",
+    "op": "text",
+    "config": {
+      "op": "slice",
+      "value": "abc",
+      "start": "x"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "text contains",
+    "op": "text",
+    "config": {
+      "op": "contains",
+      "value": "Hello World",
+      "find": "WORLD"
+    },
+    "expect": {
+      "value": true
+    }
+  },
+  {
+    "name": "text contains no",
+    "op": "text",
+    "config": {
+      "op": "contains",
+      "value": "Hello",
+      "find": "z"
+    },
+    "expect": {
+      "value": false
+    }
+  },
+  {
+    "name": "text contains empty find",
+    "op": "text",
+    "config": {
+      "op": "contains",
+      "value": "Hello"
+    },
+    "expect": {
+      "value": true
+    }
+  },
+  {
+    "name": "text unknown",
+    "op": "text",
+    "config": {
+      "op": "shout",
+      "value": "x"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "text no op",
+    "op": "text",
+    "config": {},
+    "expect_error": true
+  },
+  {
+    "name": "math divide str",
+    "op": "math",
+    "config": {
+      "op": "divide",
+      "a": "9",
+      "b": 2
+    },
+    "expect": {
+      "value": 4.5
+    }
+  },
+  {
+    "name": "math round",
+    "op": "math",
+    "config": {
+      "op": "round",
+      "a": 4.56,
+      "b": 1
+    },
+    "expect": {
+      "value": 4.6
+    }
+  },
+  {
+    "name": "math round half even",
+    "op": "math",
+    "config": {
+      "op": "round",
+      "a": 2.5
+    },
+    "expect": {
+      "value": 2
+    }
+  },
+  {
+    "name": "math round half even 2",
+    "op": "math",
+    "config": {
+      "op": "round",
+      "a": 0.125,
+      "b": 2
+    },
+    "expect": {
+      "value": 0.12
+    }
+  },
+  {
+    "name": "math round neg digits",
+    "op": "math",
+    "config": {
+      "op": "round",
+      "a": 1250,
+      "b": -2
+    },
+    "expect": {
+      "value": 1200
+    }
+  },
+  {
+    "name": "math round neg digits 2",
+    "op": "math",
+    "config": {
+      "op": "round",
+      "a": 1350.5,
+      "b": -2
+    },
+    "expect": {
+      "value": 1400
+    }
+  },
+  {
+    "name": "math round 2.675",
+    "op": "math",
+    "config": {
+      "op": "round",
+      "a": 2.675,
+      "b": 2
+    },
+    "expect": {
+      "value": 2.67
+    }
+  },
+  {
+    "name": "math round float result",
+    "op": "math",
+    "config": {
+      "op": "round",
+      "a": 3.14159,
+      "b": 3
+    },
+    "expect": {
+      "value": 3.142
+    }
+  },
+  {
+    "name": "math divide zero",
+    "op": "math",
+    "config": {
+      "op": "divide",
+      "a": 1,
+      "b": 0
+    },
+    "expect_error": true
+  },
+  {
+    "name": "math add ints",
+    "op": "math",
+    "config": {
+      "op": "add",
+      "a": 1,
+      "b": 2
+    },
+    "expect": {
+      "value": 3
+    }
+  },
+  {
+    "name": "math add floats",
+    "op": "math",
+    "config": {
+      "op": "add",
+      "a": 0.1,
+      "b": 0.2
+    },
+    "expect": {
+      "value": 0.30000000000000004
+    }
+  },
+  {
+    "name": "math add floats whole",
+    "op": "math",
+    "config": {
+      "op": "add",
+      "a": 1.5,
+      "b": 1.5
+    },
+    "expect": {
+      "value": 3
+    }
+  },
+  {
+    "name": "math subtract",
+    "op": "math",
+    "config": {
+      "op": "subtract",
+      "a": 10,
+      "b": 2.5
+    },
+    "expect": {
+      "value": 7.5
+    }
+  },
+  {
+    "name": "math multiply",
+    "op": "math",
+    "config": {
+      "op": "multiply",
+      "a": 2.0,
+      "b": 3
+    },
+    "expect": {
+      "value": 6
+    }
+  },
+  {
+    "name": "math multiply float",
+    "op": "math",
+    "config": {
+      "op": "multiply",
+      "a": 1.1,
+      "b": 3
+    },
+    "expect": {
+      "value": 3.3000000000000003
+    }
+  },
+  {
+    "name": "math divide whole",
+    "op": "math",
+    "config": {
+      "op": "divide",
+      "a": 10,
+      "b": 5
+    },
+    "expect": {
+      "value": 2
+    }
+  },
+  {
+    "name": "math divide frac",
+    "op": "math",
+    "config": {
+      "op": "divide",
+      "a": 1,
+      "b": 3
+    },
+    "expect": {
+      "value": 0.3333333333333333
+    }
+  },
+  {
+    "name": "math min",
+    "op": "math",
+    "config": {
+      "op": "min",
+      "a": 3,
+      "b": 2.5
+    },
+    "expect": {
+      "value": 2.5
+    }
+  },
+  {
+    "name": "math max",
+    "op": "math",
+    "config": {
+      "op": "max",
+      "a": 3,
+      "b": 7
+    },
+    "expect": {
+      "value": 7
+    }
+  },
+  {
+    "name": "math abs",
+    "op": "math",
+    "config": {
+      "op": "abs",
+      "a": -4.5
+    },
+    "expect": {
+      "value": 4.5
+    }
+  },
+  {
+    "name": "math abs int",
+    "op": "math",
+    "config": {
+      "op": "abs",
+      "a": "-4"
+    },
+    "expect": {
+      "value": 4
+    }
+  },
+  {
+    "name": "math float 2.0",
+    "op": "math",
+    "config": {
+      "op": "add",
+      "a": 2.0,
+      "b": 0
+    },
+    "expect": {
+      "value": 2
+    }
+  },
+  {
+    "name": "math neg zero",
+    "op": "math",
+    "config": {
+      "op": "multiply",
+      "a": -1,
+      "b": 0
+    },
+    "expect": {
+      "value": 0
+    }
+  },
+  {
+    "name": "math bool a",
+    "op": "math",
+    "config": {
+      "op": "add",
+      "a": true,
+      "b": 1
+    },
+    "expect_error": true
+  },
+  {
+    "name": "math missing a",
+    "op": "math",
+    "config": {
+      "op": "add",
+      "b": 1
+    },
+    "expect_error": true
+  },
+  {
+    "name": "math missing b",
+    "op": "math",
+    "config": {
+      "op": "add",
+      "a": 1
+    },
+    "expect_error": true
+  },
+  {
+    "name": "math unknown",
+    "op": "math",
+    "config": {
+      "op": "pow",
+      "a": 1,
+      "b": 2
+    },
+    "expect_error": true
+  },
+  {
+    "name": "math unknown no b",
+    "op": "math",
+    "config": {
+      "op": "pow",
+      "a": 1
+    },
+    "expect_error": true
+  },
+  {
+    "name": "math big",
+    "op": "math",
+    "config": {
+      "op": "multiply",
+      "a": 10000000000.0,
+      "b": 10000000000.0
+    },
+    "expect": {
+      "value": 100000000000000000000
+    }
+  },
+  {
+    "name": "math underscore",
+    "op": "math",
+    "config": {
+      "op": "add",
+      "a": "1_000",
+      "b": 1
+    },
+    "expect": {
+      "value": 1001
+    }
+  },
+  {
+    "name": "math whitespace str",
+    "op": "math",
+    "config": {
+      "op": "add",
+      "a": " 2 ",
+      "b": "3e2"
+    },
+    "expect": {
+      "value": 302
+    }
+  },
+  {
+    "name": "math blank str",
+    "op": "math",
+    "config": {
+      "op": "add",
+      "a": "  ",
+      "b": 1
+    },
+    "expect_error": true
+  },
+  {
+    "name": "date add",
+    "op": "date",
+    "config": {
+      "op": "add",
+      "value": "2026-01-31",
+      "amount": 1,
+      "unit": "days"
+    },
+    "expect": {
+      "value": "2026-02-01T00:00:00+00:00"
+    }
+  },
+  {
+    "name": "date add hours tz",
+    "op": "date",
+    "config": {
+      "op": "add",
+      "value": "2026-01-31T09:00:00+02:00",
+      "amount": 36,
+      "unit": "hours"
+    },
+    "expect": {
+      "value": "2026-02-01T21:00:00+02:00"
+    }
+  },
+  {
+    "name": "date add Z",
+    "op": "date",
+    "config": {
+      "op": "add",
+      "value": "2026-01-31T09:00:00Z",
+      "amount": -90,
+      "unit": "minutes"
+    },
+    "expect": {
+      "value": "2026-01-31T07:30:00+00:00"
+    }
+  },
+  {
+    "name": "date add weeks frac",
+    "op": "date",
+    "config": {
+      "op": "add",
+      "value": "2026-01-31T09:00",
+      "amount": 1.5,
+      "unit": "weeks"
+    },
+    "expect": {
+      "value": "2026-02-10T21:00:00+00:00"
+    }
+  },
+  {
+    "name": "date add fraction secs",
+    "op": "date",
+    "config": {
+      "op": "add",
+      "value": "2026-01-31T09:00:00.123456",
+      "amount": 0.5,
+      "unit": "minutes"
+    },
+    "expect": {
+      "value": "2026-01-31T09:00:30+00:00"
+    }
+  },
+  {
+    "name": "date add default unit",
+    "op": "date",
+    "config": {
+      "op": "add",
+      "value": "2026-01-31",
+      "amount": 3
+    },
+    "expect": {
+      "value": "2026-02-03T00:00:00+00:00"
+    }
+  },
+  {
+    "name": "date add month end",
+    "op": "date",
+    "config": {
+      "op": "add",
+      "value": "2026-02-28 23:59:59",
+      "amount": 1,
+      "unit": "minutes"
+    },
+    "expect": {
+      "value": "2026-03-01T00:00:59+00:00"
+    }
+  },
+  {
+    "name": "date add basic",
+    "op": "date",
+    "config": {
+      "op": "add",
+      "value": "20260131T0930",
+      "amount": 1,
+      "unit": "hours"
+    },
+    "expect": {
+      "value": "2026-01-31T10:30:00+00:00"
+    }
+  },
+  {
+    "name": "date add offset hhmm",
+    "op": "date",
+    "config": {
+      "op": "add",
+      "value": "2026-01-31T09:00:00+0530",
+      "amount": 1,
+      "unit": "days"
+    },
+    "expect": {
+      "value": "2026-02-01T09:00:00+05:30"
+    }
+  },
+  {
+    "name": "date add neg offset",
+    "op": "date",
+    "config": {
+      "op": "add",
+      "value": "2026-01-31T09:00:00-08:00",
+      "amount": 1,
+      "unit": "days"
+    },
+    "expect": {
+      "value": "2026-02-01T09:00:00-08:00"
+    }
+  },
+  {
+    "name": "date add out of range",
+    "op": "date",
+    "config": {
+      "op": "add",
+      "value": "9999-12-31",
+      "amount": 5,
+      "unit": "days"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "date add huge",
+    "op": "date",
+    "config": {
+      "op": "add",
+      "value": "2026-01-01",
+      "amount": 1000000000000.0,
+      "unit": "weeks"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "date add before year 1",
+    "op": "date",
+    "config": {
+      "op": "add",
+      "value": "0001-01-01",
+      "amount": -1,
+      "unit": "days"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "date add bad amount",
+    "op": "date",
+    "config": {
+      "op": "add",
+      "value": "2026-01-31",
+      "amount": "x"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "date add missing amount",
+    "op": "date",
+    "config": {
+      "op": "add",
+      "value": "2026-01-31"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "date bad unit",
+    "op": "date",
+    "config": {
+      "op": "add",
+      "value": "2026-01-31",
+      "amount": 1,
+      "unit": "years"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "date bad unit format ok",
+    "op": "date",
+    "config": {
+      "op": "format",
+      "value": "2026-01-31",
+      "unit": "years"
+    },
+    "expect": {
+      "value": "31 January 2026"
+    }
+  },
+  {
+    "name": "date not a date",
+    "op": "date",
+    "config": {
+      "op": "add",
+      "value": "soon",
+      "amount": 1
+    },
+    "expect_error": true
+  },
+  {
+    "name": "date bad day",
+    "op": "date",
+    "config": {
+      "op": "add",
+      "value": "2026-02-30",
+      "amount": 1
+    },
+    "expect_error": true
+  },
+  {
+    "name": "date bad month",
+    "op": "date",
+    "config": {
+      "op": "add",
+      "value": "2026-13-01",
+      "amount": 1
+    },
+    "expect_error": true
+  },
+  {
+    "name": "date bad hour",
+    "op": "date",
+    "config": {
+      "op": "add",
+      "value": "2026-01-01T25:00",
+      "amount": 1
+    },
+    "expect_error": true
+  },
+  {
+    "name": "date difference weeks",
+    "op": "date",
+    "config": {
+      "op": "difference",
+      "value": "2026-01-01",
+      "other": "2026-01-08",
+      "unit": "weeks"
+    },
+    "expect": {
+      "value": 1
+    }
+  },
+  {
+    "name": "date difference days frac",
+    "op": "date",
+    "config": {
+      "op": "difference",
+      "value": "2026-01-01",
+      "other": "2026-01-02T12:00",
+      "unit": "days"
+    },
+    "expect": {
+      "value": 1.5
+    }
+  },
+  {
+    "name": "date difference negative hours",
+    "op": "date",
+    "config": {
+      "op": "difference",
+      "value": "2026-01-02",
+      "other": "2026-01-01",
+      "unit": "hours"
+    },
+    "expect": {
+      "value": -24
+    }
+  },
+  {
+    "name": "date difference round 2",
+    "op": "date",
+    "config": {
+      "op": "difference",
+      "value": "2026-01-01",
+      "other": "2026-01-01T00:00:01",
+      "unit": "minutes"
+    },
+    "expect": {
+      "value": 0.02
+    }
+  },
+  {
+    "name": "date difference third",
+    "op": "date",
+    "config": {
+      "op": "difference",
+      "value": "2026-01-01",
+      "other": "2026-01-02",
+      "unit": "weeks"
+    },
+    "expect": {
+      "value": 0.14
+    }
+  },
+  {
+    "name": "date difference tz",
+    "op": "date",
+    "config": {
+      "op": "difference",
+      "value": "2026-01-01T00:00:00+02:00",
+      "other": "2026-01-01T00:00:00Z",
+      "unit": "hours"
+    },
+    "expect": {
+      "value": 2
+    }
+  },
+  {
+    "name": "date difference micro",
+    "op": "date",
+    "config": {
+      "op": "difference",
+      "value": "2026-01-01T00:00:00.000001",
+      "other": "2026-01-01T00:00:00.5",
+      "unit": "minutes"
+    },
+    "expect": {
+      "value": 0.01
+    }
+  },
+  {
+    "name": "date difference far",
+    "op": "date",
+    "config": {
+      "op": "difference",
+      "value": "0001-01-01",
+      "other": "9999-12-31",
+      "unit": "days"
+    },
+    "expect": {
+      "value": 3652058
+    }
+  },
+  {
+    "name": "date difference bad other",
+    "op": "date",
+    "config": {
+      "op": "difference",
+      "value": "2026-01-01",
+      "other": "later"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "date format dmy",
+    "op": "date",
+    "config": {
+      "op": "format",
+      "value": "2026-01-31",
+      "format": "%d/%m/%Y"
+    },
+    "expect": {
+      "value": "31/01/2026"
+    }
+  },
+  {
+    "name": "date format default",
+    "op": "date",
+    "config": {
+      "op": "format",
+      "value": "2026-01-31"
+    },
+    "expect": {
+      "value": "31 January 2026"
+    }
+  },
+  {
+    "name": "date format names",
+    "op": "date",
+    "config": {
+      "op": "format",
+      "value": "2026-03-05T14:07:09",
+      "format": "%A %a %B %b %e %d %j %y %Y %u %w"
+    },
+    "expect": {
+      "value": "Thursday Thu March Mar  5 05 064 26 2026 4 4"
+    }
+  },
+  {
+    "name": "date format clock",
+    "op": "date",
+    "config": {
+      "op": "format",
+      "value": "2026-03-05T00:07:09.042",
+      "format": "%H:%M:%S.%f %I %p %%"
+    },
+    "expect": {
+      "value": "00:07:09.042000 12 AM %"
+    }
+  },
+  {
+    "name": "date format pm",
+    "op": "date",
+    "config": {
+      "op": "format",
+      "value": "2026-03-05T13:07:09",
+      "format": "%I:%M %p"
+    },
+    "expect": {
+      "value": "01:07 PM"
+    }
+  },
+  {
+    "name": "date format zone",
+    "op": "date",
+    "config": {
+      "op": "format",
+      "value": "2026-03-05T13:07:09+05:30",
+      "format": "%z %Z"
+    },
+    "expect": {
+      "value": "+0530 UTC+05:30"
+    }
+  },
+  {
+    "name": "date format zone utc",
+    "op": "date",
+    "config": {
+      "op": "format",
+      "value": "2026-03-05T13:07:09Z",
+      "format": "%z %Z"
+    },
+    "expect": {
+      "value": "+0000 UTC"
+    }
+  },
+  {
+    "name": "date format compound",
+    "op": "date",
+    "config": {
+      "op": "format",
+      "value": "2026-03-05T13:07:09",
+      "format": "%F %T %D %R"
+    },
+    "expect": {
+      "value": "2026-03-05 13:07:09 03/05/26 13:07"
+    }
+  },
+  {
+    "name": "date unknown op",
+    "op": "date",
+    "config": {
+      "op": "later",
+      "value": "2026-01-01"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "date unknown op bad date",
+    "op": "date",
+    "config": {
+      "op": "later",
+      "value": "zzz"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "stop message",
+    "op": "stop",
+    "config": {
+      "message": "nobody to notify"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "stop default",
+    "op": "stop",
+    "config": {},
+    "expect_error": true
+  },
+  {
+    "name": "stop long",
+    "op": "stop",
+    "config": {
+      "message": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "stop number",
+    "op": "stop",
+    "config": {
+      "message": 5
+    },
+    "expect_error": true
+  },
+  {
+    "name": "filter eq default",
+    "op": "filter",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "field": "team",
+      "value": "ops"
+    },
+    "expect": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "count": 2
+    }
+  },
+  {
+    "name": "filter ne",
+    "op": "filter",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "field": "team",
+      "op": "ne",
+      "value": "ops"
+    },
+    "expect": {
+      "items": [
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        }
+      ],
+      "count": 1
+    }
+  },
+  {
+    "name": "filter bool eq 'true'",
+    "op": "filter",
+    "config": {
+      "items": [
+        {
+          "u": "a",
+          "enabled": true
+        },
+        {
+          "u": "b",
+          "enabled": false
+        }
+      ],
+      "field": "enabled",
+      "op": "eq",
+      "value": "true"
+    },
+    "expect": {
+      "items": [
+        {
+          "u": "a",
+          "enabled": true
+        }
+      ],
+      "count": 1
+    }
+  },
+  {
+    "name": "filter bool eq 'True'",
+    "op": "filter",
+    "config": {
+      "items": [
+        {
+          "u": "a",
+          "enabled": true
+        },
+        {
+          "u": "b",
+          "enabled": false
+        }
+      ],
+      "field": "enabled",
+      "op": "eq",
+      "value": "True"
+    },
+    "expect": {
+      "items": [
+        {
+          "u": "a",
+          "enabled": true
+        }
+      ],
+      "count": 1
+    }
+  },
+  {
+    "name": "filter bool eq True",
+    "op": "filter",
+    "config": {
+      "items": [
+        {
+          "u": "a",
+          "enabled": true
+        },
+        {
+          "u": "b",
+          "enabled": false
+        }
+      ],
+      "field": "enabled",
+      "op": "eq",
+      "value": true
+    },
+    "expect": {
+      "items": [
+        {
+          "u": "a",
+          "enabled": true
+        }
+      ],
+      "count": 1
+    }
+  },
+  {
+    "name": "filter bool ne",
+    "op": "filter",
+    "config": {
+      "items": [
+        {
+          "u": "a",
+          "enabled": true
+        },
+        {
+          "u": "b",
+          "enabled": false
+        }
+      ],
+      "field": "enabled",
+      "op": "ne",
+      "value": "true"
+    },
+    "expect": {
+      "items": [
+        {
+          "u": "b",
+          "enabled": false
+        }
+      ],
+      "count": 1
+    }
+  },
+  {
+    "name": "filter bool vs number",
+    "op": "filter",
+    "config": {
+      "items": [
+        {
+          "a": true
+        },
+        {
+          "a": 1
+        },
+        {
+          "a": 1.0
+        },
+        {
+          "a": "1"
+        }
+      ],
+      "field": "a",
+      "value": 1
+    },
+    "expect": {
+      "items": [
+        {
+          "a": true
+        },
+        {
+          "a": 1
+        },
+        {
+          "a": 1.0
+        },
+        {
+          "a": "1"
+        }
+      ],
+      "count": 4
+    }
+  },
+  {
+    "name": "filter eq number str",
+    "op": "filter",
+    "config": {
+      "items": [
+        {
+          "a": 1
+        },
+        {
+          "a": 1.0
+        },
+        {
+          "a": "1"
+        },
+        {
+          "a": "1.0"
+        }
+      ],
+      "field": "a",
+      "value": "1"
+    },
+    "expect": {
+      "items": [
+        {
+          "a": 1
+        },
+        {
+          "a": "1"
+        }
+      ],
+      "count": 2
+    }
+  },
+  {
+    "name": "filter eq null value",
+    "op": "filter",
+    "config": {
+      "items": [
+        {
+          "a": null
+        },
+        {},
+        {
+          "a": 0
+        }
+      ],
+      "field": "a"
+    },
+    "expect": {
+      "items": [
+        {
+          "a": null
+        },
+        {}
+      ],
+      "count": 2
+    }
+  },
+  {
+    "name": "filter eq list",
+    "op": "filter",
+    "config": {
+      "items": [
+        {
+          "a": [
+            1,
+            2
+          ]
+        },
+        {
+          "a": [
+            1
+          ]
+        }
+      ],
+      "field": "a",
+      "value": [
+        1,
+        2
+      ]
+    },
+    "expect": {
+      "items": [
+        {
+          "a": [
+            1,
+            2
+          ]
+        }
+      ],
+      "count": 1
+    }
+  },
+  {
+    "name": "filter eq dict",
+    "op": "filter",
+    "config": {
+      "items": [
+        {
+          "a": {
+            "x": 1
+          }
+        },
+        {
+          "a": {
+            "x": 2
+          }
+        }
+      ],
+      "field": "a",
+      "value": {
+        "x": 1
+      }
+    },
+    "expect": {
+      "items": [
+        {
+          "a": {
+            "x": 1
+          }
+        }
+      ],
+      "count": 1
+    }
+  },
+  {
+    "name": "filter contains str",
+    "op": "filter",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "field": "mail",
+      "op": "contains",
+      "value": "ben"
+    },
+    "expect": {
+      "items": [
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        }
+      ],
+      "count": 1
+    }
+  },
+  {
+    "name": "filter contains list",
+    "op": "filter",
+    "config": {
+      "items": [
+        {
+          "t": [
+            "a",
+            "b"
+          ]
+        },
+        {
+          "t": [
+            "c"
+          ]
+        },
+        {
+          "t": []
+        }
+      ],
+      "field": "t",
+      "op": "contains",
+      "value": "b"
+    },
+    "expect": {
+      "items": [
+        {
+          "t": [
+            "a",
+            "b"
+          ]
+        }
+      ],
+      "count": 1
+    }
+  },
+  {
+    "name": "filter contains list number",
+    "op": "filter",
+    "config": {
+      "items": [
+        {
+          "t": [
+            1,
+            2
+          ]
+        },
+        {
+          "t": [
+            3
+          ]
+        }
+      ],
+      "field": "t",
+      "op": "contains",
+      "value": 1.0
+    },
+    "expect": {
+      "items": [
+        {
+          "t": [
+            1,
+            2
+          ]
+        }
+      ],
+      "count": 1
+    }
+  },
+  {
+    "name": "filter contains falsy",
+    "op": "filter",
+    "config": {
+      "items": [
+        {
+          "t": 0
+        },
+        {
+          "t": false
+        },
+        {
+          "t": null
+        },
+        {
+          "t": ""
+        }
+      ],
+      "field": "t",
+      "op": "contains",
+      "value": ""
+    },
+    "expect": {
+      "items": [
+        {
+          "t": 0
+        },
+        {
+          "t": false
+        },
+        {
+          "t": null
+        },
+        {
+          "t": ""
+        }
+      ],
+      "count": 4
+    }
+  },
+  {
+    "name": "filter contains zero",
+    "op": "filter",
+    "config": {
+      "items": [
+        {
+          "t": 0
+        },
+        {
+          "t": 10
+        }
+      ],
+      "field": "t",
+      "op": "contains",
+      "value": "0"
+    },
+    "expect": {
+      "items": [
+        {
+          "t": 10
+        }
+      ],
+      "count": 1
+    }
+  },
+  {
+    "name": "filter starts_with",
+    "op": "filter",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "field": "name",
+      "op": "starts_with",
+      "value": "B"
+    },
+    "expect": {
+      "items": [
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        }
+      ],
+      "count": 1
+    }
+  },
+  {
+    "name": "filter ends_with",
+    "op": "filter",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "field": "mail",
+      "op": "ends_with",
+      "value": "org"
+    },
+    "expect": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "count": 3
+    }
+  },
+  {
+    "name": "filter gt",
+    "op": "filter",
+    "config": {
+      "items": [
+        {
+          "v": 10
+        },
+        {
+          "v": "9"
+        },
+        {
+          "v": "abc"
+        },
+        {
+          "v": null
+        },
+        {
+          "x": 1
+        },
+        {
+          "v": 2.5
+        },
+        {
+          "v": true
+        },
+        {
+          "v": "Apple"
+        },
+        {
+          "v": "banana"
+        }
+      ],
+      "field": "v",
+      "op": "gt",
+      "value": 5
+    },
+    "expect": {
+      "items": [
+        {
+          "v": 10
+        },
+        {
+          "v": "9"
+        },
+        {
+          "v": "abc"
+        },
+        {
+          "v": true
+        },
+        {
+          "v": "Apple"
+        },
+        {
+          "v": "banana"
+        }
+      ],
+      "count": 6
+    }
+  },
+  {
+    "name": "filter gte",
+    "op": "filter",
+    "config": {
+      "items": [
+        {
+          "v": 10
+        },
+        {
+          "v": "9"
+        },
+        {
+          "v": "abc"
+        },
+        {
+          "v": null
+        },
+        {
+          "x": 1
+        },
+        {
+          "v": 2.5
+        },
+        {
+          "v": true
+        },
+        {
+          "v": "Apple"
+        },
+        {
+          "v": "banana"
+        }
+      ],
+      "field": "v",
+      "op": "gte",
+      "value": "10"
+    },
+    "expect": {
+      "items": [
+        {
+          "v": 10
+        },
+        {
+          "v": "abc"
+        },
+        {
+          "v": true
+        },
+        {
+          "v": "Apple"
+        },
+        {
+          "v": "banana"
+        }
+      ],
+      "count": 5
+    }
+  },
+  {
+    "name": "filter lt",
+    "op": "filter",
+    "config": {
+      "items": [
+        {
+          "v": 10
+        },
+        {
+          "v": "9"
+        },
+        {
+          "v": "abc"
+        },
+        {
+          "v": null
+        },
+        {
+          "x": 1
+        },
+        {
+          "v": 2.5
+        },
+        {
+          "v": true
+        },
+        {
+          "v": "Apple"
+        },
+        {
+          "v": "banana"
+        }
+      ],
+      "field": "v",
+      "op": "lt",
+      "value": 10
+    },
+    "expect": {
+      "items": [
+        {
+          "v": "9"
+        },
+        {
+          "v": 2.5
+        }
+      ],
+      "count": 2
+    }
+  },
+  {
+    "name": "filter lte",
+    "op": "filter",
+    "config": {
+      "items": [
+        {
+          "v": 10
+        },
+        {
+          "v": "9"
+        },
+        {
+          "v": "abc"
+        },
+        {
+          "v": null
+        },
+        {
+          "x": 1
+        },
+        {
+          "v": 2.5
+        },
+        {
+          "v": true
+        },
+        {
+          "v": "Apple"
+        },
+        {
+          "v": "banana"
+        }
+      ],
+      "field": "v",
+      "op": "lte",
+      "value": "b"
+    },
+    "expect": {
+      "items": [
+        {
+          "v": 10
+        },
+        {
+          "v": "9"
+        },
+        {
+          "v": "abc"
+        },
+        {
+          "v": 2.5
+        },
+        {
+          "v": true
+        },
+        {
+          "v": "Apple"
+        }
+      ],
+      "count": 6
+    }
+  },
+  {
+    "name": "filter gt text",
+    "op": "filter",
+    "config": {
+      "items": [
+        {
+          "v": 10
+        },
+        {
+          "v": "9"
+        },
+        {
+          "v": "abc"
+        },
+        {
+          "v": null
+        },
+        {
+          "x": 1
+        },
+        {
+          "v": 2.5
+        },
+        {
+          "v": true
+        },
+        {
+          "v": "Apple"
+        },
+        {
+          "v": "banana"
+        }
+      ],
+      "field": "v",
+      "op": "gt",
+      "value": "Apple"
+    },
+    "expect": {
+      "items": [
+        {
+          "v": "abc"
+        },
+        {
+          "v": true
+        },
+        {
+          "v": "banana"
+        }
+      ],
+      "count": 3
+    }
+  },
+  {
+    "name": "filter gt null",
+    "op": "filter",
+    "config": {
+      "items": [
+        {
+          "v": 10
+        },
+        {
+          "v": "9"
+        },
+        {
+          "v": "abc"
+        },
+        {
+          "v": null
+        },
+        {
+          "x": 1
+        },
+        {
+          "v": 2.5
+        },
+        {
+          "v": true
+        },
+        {
+          "v": "Apple"
+        },
+        {
+          "v": "banana"
+        }
+      ],
+      "field": "v",
+      "op": "gt"
+    },
+    "expect": {
+      "items": [],
+      "count": 0
+    }
+  },
+  {
+    "name": "filter exists",
+    "op": "filter",
+    "config": {
+      "items": [
+        {
+          "a": 0
+        },
+        {
+          "a": ""
+        },
+        {
+          "a": []
+        },
+        {
+          "a": null
+        },
+        {},
+        {
+          "a": false
+        },
+        {
+          "a": {}
+        },
+        {
+          "a": "x"
+        },
+        {
+          "a": [
+            0
+          ]
+        }
+      ],
+      "field": "a",
+      "op": "exists"
+    },
+    "expect": {
+      "items": [
+        {
+          "a": 0
+        },
+        {
+          "a": false
+        },
+        {
+          "a": {}
+        },
+        {
+          "a": "x"
+        },
+        {
+          "a": [
+            0
+          ]
+        }
+      ],
+      "count": 5
+    }
+  },
+  {
+    "name": "filter missing",
+    "op": "filter",
+    "config": {
+      "items": [
+        {
+          "a": 0
+        },
+        {
+          "a": ""
+        },
+        {
+          "a": []
+        },
+        {
+          "a": null
+        },
+        {},
+        {
+          "a": false
+        },
+        {
+          "a": {}
+        },
+        {
+          "a": "x"
+        },
+        {
+          "a": [
+            0
+          ]
+        }
+      ],
+      "field": "a",
+      "op": "missing"
+    },
+    "expect": {
+      "items": [
+        {
+          "a": ""
+        },
+        {
+          "a": []
+        },
+        {
+          "a": null
+        },
+        {}
+      ],
+      "count": 4
+    }
+  },
+  {
+    "name": "filter nested",
+    "op": "filter",
+    "config": {
+      "items": [
+        {
+          "a": {
+            "b": 1
+          }
+        },
+        {
+          "a": {
+            "b": 2
+          }
+        },
+        {
+          "a": 3
+        }
+      ],
+      "field": "a.b",
+      "value": 2
+    },
+    "expect": {
+      "items": [
+        {
+          "a": {
+            "b": 2
+          }
+        }
+      ],
+      "count": 1
+    }
+  },
+  {
+    "name": "filter empty field",
+    "op": "filter",
+    "config": {
+      "items": [
+        1,
+        "1",
+        2
+      ],
+      "value": 1
+    },
+    "expect": {
+      "items": [
+        1,
+        "1"
+      ],
+      "count": 2
+    }
+  },
+  {
+    "name": "filter unknown op",
+    "op": "filter",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "field": "id",
+      "op": "like"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "filter items missing",
+    "op": "filter",
+    "config": {
+      "field": "id"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "filter numeric op",
+    "op": "filter",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "field": "id",
+      "op": 5
+    },
+    "expect_error": true
+  },
+  {
+    "name": "sort asc",
+    "op": "sort",
+    "config": {
+      "items": [
+        {
+          "v": 10
+        },
+        {
+          "v": "9"
+        },
+        {
+          "v": "abc"
+        },
+        {
+          "v": null
+        },
+        {
+          "x": 1
+        },
+        {
+          "v": 2.5
+        },
+        {
+          "v": true
+        },
+        {
+          "v": "Apple"
+        },
+        {
+          "v": "banana"
+        }
+      ],
+      "by": "v"
+    },
+    "expect": {
+      "items": [
+        {
+          "v": 2.5
+        },
+        {
+          "v": "9"
+        },
+        {
+          "v": 10
+        },
+        {
+          "v": "abc"
+        },
+        {
+          "v": "Apple"
+        },
+        {
+          "v": "banana"
+        },
+        {
+          "v": true
+        },
+        {
+          "v": null
+        },
+        {
+          "x": 1
+        }
+      ],
+      "count": 9
+    }
+  },
+  {
+    "name": "sort desc",
+    "op": "sort",
+    "config": {
+      "items": [
+        {
+          "v": 10
+        },
+        {
+          "v": "9"
+        },
+        {
+          "v": "abc"
+        },
+        {
+          "v": null
+        },
+        {
+          "x": 1
+        },
+        {
+          "v": 2.5
+        },
+        {
+          "v": true
+        },
+        {
+          "v": "Apple"
+        },
+        {
+          "v": "banana"
+        }
+      ],
+      "by": "v",
+      "descending": true
+    },
+    "expect": {
+      "items": [
+        {
+          "v": true
+        },
+        {
+          "v": "banana"
+        },
+        {
+          "v": "Apple"
+        },
+        {
+          "v": "abc"
+        },
+        {
+          "v": 10
+        },
+        {
+          "v": "9"
+        },
+        {
+          "v": 2.5
+        },
+        {
+          "v": null
+        },
+        {
+          "x": 1
+        }
+      ],
+      "count": 9
+    }
+  },
+  {
+    "name": "sort desc str",
+    "op": "sort",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "by": "name",
+      "descending": "true"
+    },
+    "expect": {
+      "items": [
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        }
+      ],
+      "count": 3
+    }
+  },
+  {
+    "name": "sort desc One",
+    "op": "sort",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "by": "id",
+      "descending": 1
+    },
+    "expect": {
+      "items": [
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        }
+      ],
+      "count": 3
+    }
+  },
+  {
+    "name": "sort desc no",
+    "op": "sort",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "by": "id",
+      "descending": "yes"
+    },
+    "expect": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "count": 3
+    }
+  },
+  {
+    "name": "sort stable",
+    "op": "sort",
+    "config": {
+      "items": [
+        {
+          "k": 1,
+          "i": "a"
+        },
+        {
+          "k": 1,
+          "i": "b"
+        },
+        {
+          "k": 0,
+          "i": "c"
+        }
+      ],
+      "by": "k",
+      "descending": true
+    },
+    "expect": {
+      "items": [
+        {
+          "k": 1,
+          "i": "a"
+        },
+        {
+          "k": 1,
+          "i": "b"
+        },
+        {
+          "k": 0,
+          "i": "c"
+        }
+      ],
+      "count": 3
+    }
+  },
+  {
+    "name": "sort stable asc",
+    "op": "sort",
+    "config": {
+      "items": [
+        {
+          "k": 1,
+          "i": "a"
+        },
+        {
+          "k": 1,
+          "i": "b"
+        },
+        {
+          "k": 0,
+          "i": "c"
+        }
+      ],
+      "by": "k"
+    },
+    "expect": {
+      "items": [
+        {
+          "k": 0,
+          "i": "c"
+        },
+        {
+          "k": 1,
+          "i": "a"
+        },
+        {
+          "k": 1,
+          "i": "b"
+        }
+      ],
+      "count": 3
+    }
+  },
+  {
+    "name": "sort case",
+    "op": "sort",
+    "config": {
+      "items": [
+        {
+          "k": "b"
+        },
+        {
+          "k": "A"
+        },
+        {
+          "k": "a"
+        },
+        {
+          "k": "B"
+        }
+      ],
+      "by": "k"
+    },
+    "expect": {
+      "items": [
+        {
+          "k": "A"
+        },
+        {
+          "k": "a"
+        },
+        {
+          "k": "b"
+        },
+        {
+          "k": "B"
+        }
+      ],
+      "count": 4
+    }
+  },
+  {
+    "name": "sort scalars",
+    "op": "sort",
+    "config": {
+      "items": [
+        3,
+        1,
+        2,
+        null,
+        "x"
+      ],
+      "by": ""
+    },
+    "expect": {
+      "items": [
+        1,
+        2,
+        3,
+        "x",
+        null
+      ],
+      "count": 5
+    }
+  },
+  {
+    "name": "sort unicode",
+    "op": "sort",
+    "config": {
+      "items": [
+        {
+          "k": "é"
+        },
+        {
+          "k": "z"
+        },
+        {
+          "k": "Ș"
+        },
+        {
+          "k": "straße"
+        },
+        {
+          "k": "STRASSE"
+        }
+      ],
+      "by": "k"
+    },
+    "expect": {
+      "items": [
+        {
+          "k": "straße"
+        },
+        {
+          "k": "STRASSE"
+        },
+        {
+          "k": "z"
+        },
+        {
+          "k": "é"
+        },
+        {
+          "k": "Ș"
+        }
+      ],
+      "count": 5
+    }
+  },
+  {
+    "name": "sort items bad",
+    "op": "sort",
+    "config": {
+      "items": {},
+      "by": "a"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "aggregate count ints",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        {
+          "n": 1
+        },
+        {
+          "n": 2
+        },
+        {
+          "n": 4
+        }
+      ],
+      "op": "count",
+      "field": "n"
+    },
+    "expect": {
+      "value": 3
+    }
+  },
+  {
+    "name": "aggregate count empty",
+    "op": "aggregate",
+    "config": {
+      "items": [],
+      "op": "count",
+      "field": "n"
+    },
+    "expect": {
+      "value": 0
+    }
+  },
+  {
+    "name": "aggregate count floats",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        {
+          "n": 0.5
+        },
+        {
+          "n": 1.25
+        },
+        {
+          "n": "2"
+        }
+      ],
+      "op": "count",
+      "field": "n"
+    },
+    "expect": {
+      "value": 3
+    }
+  },
+  {
+    "name": "aggregate sum ints",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        {
+          "n": 1
+        },
+        {
+          "n": 2
+        },
+        {
+          "n": 4
+        }
+      ],
+      "op": "sum",
+      "field": "n"
+    },
+    "expect": {
+      "value": 7
+    }
+  },
+  {
+    "name": "aggregate sum empty",
+    "op": "aggregate",
+    "config": {
+      "items": [],
+      "op": "sum",
+      "field": "n"
+    },
+    "expect": {
+      "value": 0
+    }
+  },
+  {
+    "name": "aggregate sum floats",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        {
+          "n": 0.5
+        },
+        {
+          "n": 1.25
+        },
+        {
+          "n": "2"
+        }
+      ],
+      "op": "sum",
+      "field": "n"
+    },
+    "expect": {
+      "value": 3.75
+    }
+  },
+  {
+    "name": "aggregate avg ints",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        {
+          "n": 1
+        },
+        {
+          "n": 2
+        },
+        {
+          "n": 4
+        }
+      ],
+      "op": "avg",
+      "field": "n"
+    },
+    "expect": {
+      "value": 2.3333333333333335
+    }
+  },
+  {
+    "name": "aggregate avg empty",
+    "op": "aggregate",
+    "config": {
+      "items": [],
+      "op": "avg",
+      "field": "n"
+    },
+    "expect": {
+      "value": null
+    }
+  },
+  {
+    "name": "aggregate avg floats",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        {
+          "n": 0.5
+        },
+        {
+          "n": 1.25
+        },
+        {
+          "n": "2"
+        }
+      ],
+      "op": "avg",
+      "field": "n"
+    },
+    "expect": {
+      "value": 1.25
+    }
+  },
+  {
+    "name": "aggregate min ints",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        {
+          "n": 1
+        },
+        {
+          "n": 2
+        },
+        {
+          "n": 4
+        }
+      ],
+      "op": "min",
+      "field": "n"
+    },
+    "expect": {
+      "value": 1
+    }
+  },
+  {
+    "name": "aggregate min empty",
+    "op": "aggregate",
+    "config": {
+      "items": [],
+      "op": "min",
+      "field": "n"
+    },
+    "expect": {
+      "value": null
+    }
+  },
+  {
+    "name": "aggregate min floats",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        {
+          "n": 0.5
+        },
+        {
+          "n": 1.25
+        },
+        {
+          "n": "2"
+        }
+      ],
+      "op": "min",
+      "field": "n"
+    },
+    "expect": {
+      "value": 0.5
+    }
+  },
+  {
+    "name": "aggregate max ints",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        {
+          "n": 1
+        },
+        {
+          "n": 2
+        },
+        {
+          "n": 4
+        }
+      ],
+      "op": "max",
+      "field": "n"
+    },
+    "expect": {
+      "value": 4
+    }
+  },
+  {
+    "name": "aggregate max empty",
+    "op": "aggregate",
+    "config": {
+      "items": [],
+      "op": "max",
+      "field": "n"
+    },
+    "expect": {
+      "value": null
+    }
+  },
+  {
+    "name": "aggregate max floats",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        {
+          "n": 0.5
+        },
+        {
+          "n": 1.25
+        },
+        {
+          "n": "2"
+        }
+      ],
+      "op": "max",
+      "field": "n"
+    },
+    "expect": {
+      "value": 2
+    }
+  },
+  {
+    "name": "aggregate first ints",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        {
+          "n": 1
+        },
+        {
+          "n": 2
+        },
+        {
+          "n": 4
+        }
+      ],
+      "op": "first",
+      "field": "n"
+    },
+    "expect": {
+      "value": 1
+    }
+  },
+  {
+    "name": "aggregate first empty",
+    "op": "aggregate",
+    "config": {
+      "items": [],
+      "op": "first",
+      "field": "n"
+    },
+    "expect": {
+      "value": null
+    }
+  },
+  {
+    "name": "aggregate first floats",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        {
+          "n": 0.5
+        },
+        {
+          "n": 1.25
+        },
+        {
+          "n": "2"
+        }
+      ],
+      "op": "first",
+      "field": "n"
+    },
+    "expect": {
+      "value": 0.5
+    }
+  },
+  {
+    "name": "aggregate last ints",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        {
+          "n": 1
+        },
+        {
+          "n": 2
+        },
+        {
+          "n": 4
+        }
+      ],
+      "op": "last",
+      "field": "n"
+    },
+    "expect": {
+      "value": 4
+    }
+  },
+  {
+    "name": "aggregate last empty",
+    "op": "aggregate",
+    "config": {
+      "items": [],
+      "op": "last",
+      "field": "n"
+    },
+    "expect": {
+      "value": null
+    }
+  },
+  {
+    "name": "aggregate last floats",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        {
+          "n": 0.5
+        },
+        {
+          "n": 1.25
+        },
+        {
+          "n": "2"
+        }
+      ],
+      "op": "last",
+      "field": "n"
+    },
+    "expect": {
+      "value": "2"
+    }
+  },
+  {
+    "name": "aggregate unique ints",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        {
+          "n": 1
+        },
+        {
+          "n": 2
+        },
+        {
+          "n": 4
+        }
+      ],
+      "op": "unique",
+      "field": "n"
+    },
+    "expect": {
+      "value": [
+        1,
+        2,
+        4
+      ]
+    }
+  },
+  {
+    "name": "aggregate unique empty",
+    "op": "aggregate",
+    "config": {
+      "items": [],
+      "op": "unique",
+      "field": "n"
+    },
+    "expect": {
+      "value": []
+    }
+  },
+  {
+    "name": "aggregate unique floats",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        {
+          "n": 0.5
+        },
+        {
+          "n": 1.25
+        },
+        {
+          "n": "2"
+        }
+      ],
+      "op": "unique",
+      "field": "n"
+    },
+    "expect": {
+      "value": [
+        0.5,
+        1.25,
+        "2"
+      ]
+    }
+  },
+  {
+    "name": "aggregate default count",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        {
+          "n": 1
+        },
+        {},
+        {
+          "n": null
+        },
+        {
+          "n": 0
+        }
+      ]
+    },
+    "expect": {
+      "value": 4
+    }
+  },
+  {
+    "name": "aggregate sum 0.1x10",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        {
+          "n": 0.1
+        },
+        {
+          "n": 0.1
+        },
+        {
+          "n": 0.1
+        },
+        {
+          "n": 0.1
+        },
+        {
+          "n": 0.1
+        },
+        {
+          "n": 0.1
+        },
+        {
+          "n": 0.1
+        },
+        {
+          "n": 0.1
+        },
+        {
+          "n": 0.1
+        },
+        {
+          "n": 0.1
+        }
+      ],
+      "op": "sum",
+      "field": "n"
+    },
+    "expect": {
+      "value": 1
+    }
+  },
+  {
+    "name": "aggregate avg 0.1x10",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        {
+          "n": 0.1
+        },
+        {
+          "n": 0.1
+        },
+        {
+          "n": 0.1
+        },
+        {
+          "n": 0.1
+        },
+        {
+          "n": 0.1
+        },
+        {
+          "n": 0.1
+        },
+        {
+          "n": 0.1
+        },
+        {
+          "n": 0.1
+        },
+        {
+          "n": 0.1
+        },
+        {
+          "n": 0.1
+        }
+      ],
+      "op": "avg",
+      "field": "n"
+    },
+    "expect": {
+      "value": 0.1
+    }
+  },
+  {
+    "name": "aggregate sum cancel",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        {
+          "n": 1e+100
+        },
+        {
+          "n": 1.0
+        },
+        {
+          "n": -1e+100
+        }
+      ],
+      "op": "sum",
+      "field": "n"
+    },
+    "expect": {
+      "value": 1
+    }
+  },
+  {
+    "name": "aggregate sum whole floats",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        {
+          "n": 1.5
+        },
+        {
+          "n": 2.5
+        }
+      ],
+      "op": "sum",
+      "field": "n"
+    },
+    "expect": {
+      "value": 4
+    }
+  },
+  {
+    "name": "aggregate avg whole",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        {
+          "n": 2
+        },
+        {
+          "n": 4
+        }
+      ],
+      "op": "avg",
+      "field": "n"
+    },
+    "expect": {
+      "value": 3
+    }
+  },
+  {
+    "name": "aggregate avg frac",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        {
+          "n": 1
+        },
+        {
+          "n": 2
+        }
+      ],
+      "op": "avg",
+      "field": "n"
+    },
+    "expect": {
+      "value": 1.5
+    }
+  },
+  {
+    "name": "aggregate sum scalars",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        1,
+        2,
+        3
+      ],
+      "op": "sum"
+    },
+    "expect": {
+      "value": 6
+    }
+  },
+  {
+    "name": "aggregate sum bad",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        {
+          "n": 1
+        },
+        {
+          "n": "x"
+        }
+      ],
+      "op": "sum",
+      "field": "n"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "aggregate sum bad no field",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        1,
+        "x"
+      ],
+      "op": "sum"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "aggregate sum bool bad",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        {
+          "n": true
+        }
+      ],
+      "op": "max",
+      "field": "n"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "aggregate unique mixed",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        {
+          "n": 1
+        },
+        {
+          "n": 1.0
+        },
+        {
+          "n": "1"
+        },
+        {
+          "n": [
+            1
+          ]
+        },
+        {
+          "n": [
+            1
+          ]
+        },
+        {
+          "n": {
+            "a": 1,
+            "b": [
+              2.0
+            ]
+          }
+        },
+        {
+          "n": {
+            "b": [
+              2.0
+            ],
+            "a": 1
+          }
+        }
+      ],
+      "op": "unique",
+      "field": "n"
+    },
+    "expect": {
+      "value": [
+        1,
+        1.0,
+        "1",
+        [
+          1
+        ],
+        {
+          "a": 1,
+          "b": [
+            2.0
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "aggregate unique unicode",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        "é",
+        "é",
+        "😀",
+        "😀"
+      ],
+      "op": "unique"
+    },
+    "expect": {
+      "value": [
+        "é",
+        "😀"
+      ]
+    }
+  },
+  {
+    "name": "aggregate first falsy",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        {
+          "n": 0
+        },
+        {
+          "n": 1
+        }
+      ],
+      "op": "first",
+      "field": "n"
+    },
+    "expect": {
+      "value": 0
+    }
+  },
+  {
+    "name": "aggregate unknown",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        {
+          "n": 1
+        },
+        {
+          "n": 2
+        },
+        {
+          "n": 4
+        }
+      ],
+      "op": "median",
+      "field": "n"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "aggregate big",
+    "op": "aggregate",
+    "config": {
+      "items": [
+        {
+          "n": 1e+20
+        },
+        {
+          "n": 1e+20
+        }
+      ],
+      "op": "max",
+      "field": "n"
+    },
+    "expect": {
+      "value": 100000000000000000000
+    }
+  },
+  {
+    "name": "merge lists",
+    "op": "merge",
+    "config": {
+      "b": [
+        3,
+        4
+      ],
+      "a": [
+        1,
+        2
+      ],
+      "c": []
+    },
+    "expect": {
+      "items": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "count": 4
+    }
+  },
+  {
+    "name": "merge lists order",
+    "op": "merge",
+    "config": {
+      "b": [
+        "b"
+      ],
+      "B": [
+        "B"
+      ],
+      "a": [
+        "a"
+      ],
+      "10": [
+        "10"
+      ],
+      "9": [
+        "9"
+      ]
+    },
+    "expect": {
+      "items": [
+        "10",
+        "9",
+        "B",
+        "a",
+        "b"
+      ],
+      "count": 5
+    }
+  },
+  {
+    "name": "merge objects",
+    "op": "merge",
+    "config": {
+      "a": {
+        "x": 1,
+        "y": 1
+      },
+      "b": {
+        "y": 2,
+        "z": 3
+      }
+    },
+    "expect": {
+      "value": {
+        "x": 1,
+        "y": 2,
+        "z": 3
+      }
+    }
+  },
+  {
+    "name": "merge mixed",
+    "op": "merge",
+    "config": {
+      "a": [
+        1
+      ],
+      "b": {
+        "x": 1
+      }
+    },
+    "expect_error": true
+  },
+  {
+    "name": "merge scalar",
+    "op": "merge",
+    "config": {
+      "a": 1
+    },
+    "expect_error": true
+  },
+  {
+    "name": "merge empty",
+    "op": "merge",
+    "config": {},
+    "expect": {
+      "items": [],
+      "count": 0
+    }
+  },
+  {
+    "name": "merge one list",
+    "op": "merge",
+    "config": {
+      "a": [
+        1,
+        [
+          2
+        ]
+      ]
+    },
+    "expect": {
+      "items": [
+        1,
+        [
+          2
+        ]
+      ],
+      "count": 2
+    }
+  },
+  {
+    "name": "pluck name",
+    "op": "pluck",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ],
+      "field": "name"
+    },
+    "expect": {
+      "items": [
+        "Ada Example",
+        "Ben Example",
+        "Cy Example"
+      ],
+      "count": 3
+    }
+  },
+  {
+    "name": "pluck nested missing",
+    "op": "pluck",
+    "config": {
+      "items": [
+        {
+          "a": {
+            "b": 1
+          }
+        },
+        {
+          "a": 2
+        },
+        {}
+      ],
+      "field": "a.b"
+    },
+    "expect": {
+      "items": [
+        1,
+        null,
+        null
+      ],
+      "count": 3
+    }
+  },
+  {
+    "name": "pluck no field",
+    "op": "pluck",
+    "config": {
+      "items": [
+        {
+          "id": 1,
+          "name": "Ada Example",
+          "team": "ops",
+          "mail": "ada@example.org"
+        },
+        {
+          "id": 2,
+          "name": "Ben Example",
+          "team": "dev",
+          "mail": "ben@example.org"
+        },
+        {
+          "id": 3,
+          "name": "Cy Example",
+          "team": "ops",
+          "mail": "cy@example.org"
+        }
+      ]
+    },
+    "expect_error": true
+  },
+  {
+    "name": "pluck items bad",
+    "op": "pluck",
+    "config": {
+      "items": null,
+      "field": "a"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "pluck number field",
+    "op": "pluck",
+    "config": {
+      "items": [
+        {
+          "1": "one"
+        }
+      ],
+      "field": 1
+    },
+    "expect": {
+      "items": [
+        "one"
+      ],
+      "count": 1
+    }
+  },
+  {
+    "name": "group nested",
+    "op": "group",
+    "config": {
+      "items": [
+        {
+          "a": {
+            "b": "x"
+          }
+        },
+        {
+          "a": {
+            "b": "y"
+          }
+        },
+        {
+          "a": {
+            "b": "x"
+          }
+        }
+      ],
+      "by": "a.b"
+    },
+    "expect": {
+      "groups": [
+        {
+          "key": "x",
+          "items": [
+            {
+              "a": {
+                "b": "x"
+              }
+            },
+            {
+              "a": {
+                "b": "x"
+              }
+            }
+          ],
+          "count": 2
+        },
+        {
+          "key": "y",
+          "items": [
+            {
+              "a": {
+                "b": "y"
+              }
+            }
+          ],
+          "count": 1
+        }
+      ],
+      "count": 2
+    }
+  },
+  {
+    "name": "group no by",
+    "op": "group",
+    "config": {
+      "items": [
+        1,
+        2,
+        1
+      ]
+    },
+    "expect": {
+      "groups": [
+        {
+          "key": 1,
+          "items": [
+            1,
+            1
+          ],
+          "count": 2
+        },
+        {
+          "key": 2,
+          "items": [
+            2
+          ],
+          "count": 1
+        }
+      ],
+      "count": 2
+    }
+  },
+  {
+    "name": "unknown op",
+    "op": "frobnicate",
+    "config": {},
+    "expect_error": true
+  }
+]

@@ -1,0 +1,59 @@
+[
+  {
+    "name": "flat config of ValueRefs (back-compat)",
+    "context": { "inputs": { "u": "alice" } },
+    "config": {
+      "dn": { "ref": "literal", "value": "cn=x" },
+      "name": { "ref": "input", "name": "u" }
+    },
+    "expect": { "dn": "cn=x", "name": "alice" }
+  },
+  {
+    "name": "nested object with a ValueRef leaf (an LDAP modify changes map)",
+    "context": { "inputs": { "m": "a@example.org" } },
+    "config": {
+      "dn": { "ref": "literal", "value": "uid=alice,ou=people,dc=example,dc=org" },
+      "changes": {
+        "mail": { "op": "replace", "values": [{ "ref": "input", "name": "m" }] }
+      }
+    },
+    "expect": {
+      "dn": "uid=alice,ou=people,dc=example,dc=org",
+      "changes": { "mail": { "op": "replace", "values": ["a@example.org"] } }
+    }
+  },
+  {
+    "name": "bare scalars pass through unchanged",
+    "config": { "scope": "subtree", "page_size": 500, "recurse": true, "note": null },
+    "expect": { "scope": "subtree", "page_size": 500, "recurse": true, "note": null }
+  },
+  {
+    "name": "list of ValueRefs resolves element-wise",
+    "config": {
+      "attributes": [
+        { "ref": "literal", "value": "mail" },
+        { "ref": "literal", "value": "cn" }
+      ]
+    },
+    "expect": { "attributes": ["mail", "cn"] }
+  },
+  {
+    "name": "transform applies on a nested leaf",
+    "context": { "inputs": { "u": "AB" } },
+    "config": {
+      "changes": { "uid": { "op": "replace", "values": [{ "ref": "input", "name": "u", "transform": ["lower"] }] } }
+    },
+    "expect": { "changes": { "uid": { "op": "replace", "values": ["ab"] } } }
+  },
+  {
+    "name": "a dict with a non-tag 'ref' key is a plain object, not a ValueRef",
+    "config": { "meta": { "ref": "ticket-123", "count": 2 } },
+    "expect": { "meta": { "ref": "ticket-123", "count": 2 } }
+  },
+  {
+    "name": "a secret nested in config resolves on the agent (never the cloud)",
+    "context": { "secrets": { "svc_pw": "s3cret" } },
+    "config": { "auth": { "header": { "ref": "secret", "name": "svc_pw" } } },
+    "expect": { "auth": { "header": "s3cret" } }
+  }
+]

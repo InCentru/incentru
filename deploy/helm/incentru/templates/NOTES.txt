@@ -1,0 +1,6 @@
+{{ .Values.replicas }} InCentru agent(s) are starting. Each enrols with the setup key on its first start
+and then appears on the console's Agents page under its pod name ({{ include "incentru.fullname" . }}-0, …).
+
+  kubectl logs statefulset/{{ include "incentru.fullname" . }}
+
+The setup key is needed only until every replica has enrolled.

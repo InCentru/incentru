@@ -1,0 +1,520 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+// Package masking decides what a model may be sent, and hides the rest behind placeholders.
+//
+// It is the one implementation: the node that hands data to a model masks it first. A value is
+// one of three things for the model: left out (never), replaced by a placeholder such as
+// "[name 2]" (standin) or sent as it is (real). The data level decides that for every field; an
+// exception names a field, on one connection or everywhere, and decides it instead. A
+// secret-shaped field is always left out, whatever any rule says. The operator's floor is a level
+// the settings can never be looser than.
+//
+// Placeholders are stable inside a chat: the same value always gets the same token, so the model
+// can refer to "[name 2]" and pass it back as a tool argument, where Table.Reveal puts the real
+// value in.
+package masking
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"sort"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+)
+
+// Levels, strictest first.
+const (
+	Layout = "layout"
+	Masked = "masked"
+	Real   = "real"
+)
+
+// Rules, strictest first.
+const (
+	Never   = "never"
+	Standin = "standin"
+)
+
+// Withheld is what the model reads in place of a field it is never sent: it knows the field is
+// there and that it cannot have it, so it does not go looking.
+const Withheld = "[never sent to the model]"
+
+var levelOrder = map[string]int{Layout: 0, Masked: 1, Real: 2}
+var ruleOrder = map[string]int{Never: 0, Standin: 1, Real: 2}
+
+// PlainFields identify nobody and are sent as they are at the masked level. A field nobody
+// classed is treated as identifying. List items take the list's field, so a list of names or
+// DNs (such as members) must never be here.
+var PlainFields = []string{
+	"active", "count", "created", "created_at", "disabled", "enabled", "kind", "locked",
+	"ok", "state", "status", "total", "type", "updated", "updated_at",
+}
+
+// secretKey matches field names that hold secret material; such a field is never sent.
+var secretKey = regexp.MustCompile(`(?i)pass(word|wd)?|secret|token|credential|api[_-]?key|unicodepwd|userpassword`)
+
+// SecretShaped reports whether a field's name says it holds a secret (a password, token, key).
+func SecretShaped(field string) bool { return secretKey.MatchString(field) }
+
+// kinds name a placeholder by the field it hides: enough for the model to reason with.
+var kinds = []struct {
+	re   *regexp.Regexp
+	kind string
+}{
+	{regexp.MustCompile(`(?i)mail`), "email"},
+	{regexp.MustCompile(`(?i)phone|mobile`), "phone"},
+	{regexp.MustCompile(`(?i)name|cn$|uid|login|user`), "name"},
+	{regexp.MustCompile(`(?i)group|team|department|unit`), "group"},
+	{regexp.MustCompile(`(?i)(^|_)(id|dn|guid)$`), "id"},
+}
+
+var tokenRE = regexp.MustCompile(`\[(?:email|phone|name|group|id|value) \d+\]`)
+
+func kindOf(field string) string {
+	for _, k := range kinds {
+		if k.re.MatchString(field) {
+			return k.kind
+		}
+	}
+	return "value"
+}
+
+// Exception decides for one field instead of the level. Conn "" applies it on every connection.
+type Exception struct {
+	Field string
+	Conn  string
+	Rule  string
+}
+
+// Settings are what the masking runs with.
+type Settings struct {
+	Level      string
+	Exceptions []Exception
+	// Plain holds lower-case field names that identify nobody.
+	Plain map[string]bool
+	// Floor is the operator's lock: a level the settings are never looser than. "" is no floor.
+	Floor string
+}
+
+// Default is what a node uses before the control plane sends anything: on, level masked.
+func Default(floor string) Settings {
+	return Settings{Level: Masked, Plain: plainSet(nil), Floor: floor}
+}
+
+// ValidLevel reports whether l names a level.
+func ValidLevel(l string) bool { _, ok := levelOrder[l]; return ok }
+
+func plainSet(extra []string) map[string]bool {
+	p := make(map[string]bool, len(PlainFields)+len(extra))
+	for _, f := range PlainFields {
+		p[f] = true
+	}
+	for _, f := range extra {
+		if f = strings.ToLower(strings.TrimSpace(f)); f != "" {
+			p[f] = true
+		}
+	}
+	return p
+}
+
+// From converts the control plane's settings. An unknown level becomes layout, the strictest; an
+// exception with an unknown rule is dropped.
+func From(m *agentv2.Masking, floor string) Settings {
+	s := Settings{Level: m.GetLevel(), Plain: plainSet(m.GetPlainFields()), Floor: floor}
+	if !ValidLevel(s.Level) {
+		s.Level = Layout
+	}
+	for _, e := range m.GetExceptions() {
+		if _, ok := ruleOrder[e.GetRule()]; !ok || strings.TrimSpace(e.GetField()) == "" {
+			continue
+		}
+		s.Exceptions = append(s.Exceptions, Exception{
+			Field: strings.ToLower(strings.TrimSpace(e.GetField())), Conn: e.GetConnectionId(), Rule: e.GetRule(),
+		})
+	}
+	return s
+}
+
+// Rule is what happens to the value of field on connection conn: never, standin or real.
+func (s Settings) Rule(field, conn string) string {
+	if secretKey.MatchString(field) {
+		return Never
+	}
+	r := s.rule(field, conn)
+	if s.Floor != "" {
+		r = stricter(r, ruleAt(s.Floor, field, s.Plain))
+	}
+	return r
+}
+
+func (s Settings) rule(field, conn string) string {
+	name := strings.ToLower(field)
+	found := ""
+	for _, e := range s.Exceptions {
+		if e.Field == name && (e.Conn == "" || e.Conn == conn) {
+			found = stricter(found, e.Rule)
+		}
+	}
+	if found != "" { // the strictest exception that names the field decides, over the level
+		return found
+	}
+	return ruleAt(s.Level, name, s.Plain)
+}
+
+func ruleAt(level, field string, plain map[string]bool) string {
+	switch {
+	case level == Real:
+		return Real
+	case level == Masked && plain[strings.ToLower(field)]:
+		return Real
+	}
+	return Standin
+}
+
+func stricter(a, b string) string {
+	if a == "" {
+		return b
+	}
+	if ruleOrder[b] < ruleOrder[a] {
+		return b
+	}
+	return a
+}
+
+// Loosened lists what the floor overrides in these settings, for a log line.
+func (s Settings) Loosened() []string {
+	if s.Floor == "" {
+		return nil
+	}
+	var out []string
+	if levelOrder[s.Level] > levelOrder[s.Floor] {
+		out = append(out, "level "+s.Level)
+	}
+	for _, e := range s.Exceptions {
+		if ruleOrder[e.Rule] > ruleOrder[ruleAt(s.Floor, e.Field, s.Plain)] {
+			out = append(out, fmt.Sprintf("%s=%s", e.Field, e.Rule))
+		}
+	}
+	return out
+}
+
+// Table is a chat's placeholders: {"[name 1]": "Ada Example", ...}.
+type Table struct {
+	m      map[string]any
+	byVal  map[string]string
+	counts map[string]int
+}
+
+// NewTable returns an empty table.
+func NewTable() *Table {
+	return &Table{m: map[string]any{}, byVal: map[string]string{}, counts: map[string]int{}}
+}
+
+// ParseTable reads a table as JSON; empty input gives an empty table. Numbers stay json.Number.
+func ParseTable(raw []byte) (*Table, error) {
+	t := NewTable()
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return t, nil
+	}
+	d := json.NewDecoder(bytes.NewReader(raw))
+	d.UseNumber()
+	var m map[string]any
+	if err := d.Decode(&m); err != nil {
+		return nil, err
+	}
+	for tok, v := range m {
+		t.m[tok] = v
+		t.byVal[valueKey(v)] = tok
+		if kind, _, ok := strings.Cut(strings.TrimPrefix(tok, "["), " "); ok {
+			t.counts[kind]++
+		}
+	}
+	return t, nil
+}
+
+// Map returns the table's entries.
+func (t *Table) Map() map[string]any { return t.m }
+
+// Len is the number of placeholders.
+func (t *Table) Len() int { return len(t.m) }
+
+func valueKey(v any) string {
+	switch x := v.(type) {
+	case string:
+		return "s:" + x
+	case json.Number:
+		return "n:" + x.String()
+	case float64, float32, int, int64, int32, uint64, uint32:
+		return fmt.Sprintf("n:%v", x)
+	}
+	return fmt.Sprintf("%T:%v", v, v)
+}
+
+// Token is the placeholder for value, made on first sight.
+func (t *Table) Token(value any, field string) string {
+	k := valueKey(value)
+	if tok, ok := t.byVal[k]; ok {
+		return tok
+	}
+	kind := kindOf(field)
+	t.counts[kind]++
+	tok := fmt.Sprintf("[%s %d]", kind, t.counts[kind])
+	for { // never reuse a token, even in a table that skipped numbers
+		if _, taken := t.m[tok]; !taken {
+			break
+		}
+		t.counts[kind]++
+		tok = fmt.Sprintf("[%s %d]", kind, t.counts[kind])
+	}
+	t.m[tok] = value
+	t.byVal[k] = tok
+	return tok
+}
+
+// Reveal returns v with every placeholder in it replaced by what it stands for. A string that is
+// exactly one placeholder becomes the hidden value itself, so a number comes back a number.
+func (t *Table) Reveal(v any) any {
+	switch x := v.(type) {
+	case string:
+		if real, ok := t.m[x]; ok {
+			return real
+		}
+		return tokenRE.ReplaceAllStringFunc(x, func(tok string) string {
+			if real, ok := t.m[tok]; ok {
+				return fmt.Sprint(real)
+			}
+			return tok
+		})
+	case []any:
+		out := make([]any, len(x))
+		for i, item := range x {
+			out[i] = t.Reveal(item)
+		}
+		return out
+	case map[string]any:
+		out := make(map[string]any, len(x))
+		for k, item := range x {
+			out[k] = t.Reveal(item)
+		}
+		return out
+	}
+	return v
+}
+
+// HideKnown returns text with every value the table already hides replaced by its placeholder:
+// what a person types about somebody the model knows only as a placeholder stays one. Values of
+// fewer than 3 characters are left alone; longer values win over shorter ones, case is ignored,
+// and the text is read once, so a placeholder already put in is never rewritten.
+func (t *Table) HideKnown(text string) string {
+	var hidden []string
+	for _, v := range t.m {
+		if s, ok := v.(string); ok {
+			hidden = append(hidden, s)
+		}
+	}
+	return replaceKnown(text, hidden, func(value string) string { return t.byVal[valueKey(value)] })
+}
+
+// HideValues returns text with each of values in it replaced by a placeholder: "[value 1]" for
+// the first value it names, "[value 2]" for the next, the same value always the same placeholder.
+// Matching is HideKnown's: values of fewer than 3 characters are left alone, case is ignored and
+// the longest value wins. It keeps the values of a run out of the text that is sent about it,
+// such as an error message, while the text still says what went wrong.
+func HideValues(text string, values []string) string {
+	toks := map[string]string{}
+	return replaceKnown(text, values, func(value string) string {
+		k := fold(value)
+		if tok, ok := toks[k]; ok {
+			return tok
+		}
+		toks[k] = fmt.Sprintf("[value %d]", len(toks)+1)
+		return toks[k]
+	})
+}
+
+// TrimPartial returns text without the end that could be the start of one of values, case
+// ignored. A text cut short can end inside a value, where no match finds it; trimmed, it keeps
+// no part of the value in clear.
+func TrimPartial(text string, values []string) string {
+	ft := fold(text)
+	longest := 0
+	starts := make([]string, 0, len(values))
+	for _, v := range values {
+		if v == "" {
+			continue
+		}
+		fv := fold(v)
+		starts = append(starts, fv)
+		longest = max(longest, utf8.RuneCountInString(fv))
+	}
+	sort.Strings(starts)
+	// The runes of text and of its fold line up one to one, so the n-th rune from the end starts
+	// both ends. Each end one rune longer than the last; the longest that starts a value is cut.
+	cut, at, fat := len(text), len(text), len(ft)
+	for n := 0; n < longest && at > 0; n++ {
+		_, size := utf8.DecodeLastRuneInString(text[:at])
+		_, fsize := utf8.DecodeLastRuneInString(ft[:fat])
+		at, fat = at-size, fat-fsize
+		end := ft[fat:]
+		if i := sort.SearchStrings(starts, end); i < len(starts) && strings.HasPrefix(starts[i], end) {
+			cut = at
+		}
+	}
+	return text[:cut]
+}
+
+// minKnown is the fewest characters a value has for HideKnown and HideValues to hide it.
+const minKnown = 3
+
+// replaceKnown replaces each of values that text contains, reading text once: case is ignored
+// and, at one position, the longest value wins. tok gives the replacement for the value matched
+// (of values that differ only in case, the one sorted first).
+func replaceKnown(text string, values []string, tok func(value string) string) string {
+	ft := fold(text)
+	byFold := map[string]string{}
+	for _, v := range values {
+		if utf8.RuneCountInString(v) < minKnown {
+			continue
+		}
+		if fv := fold(v); strings.Contains(ft, fv) {
+			if have, ok := byFold[fv]; !ok || v < have {
+				byFold[fv] = v
+			}
+		}
+	}
+	if len(byFold) == 0 {
+		return text
+	}
+	// The values the text contains, folded, by their first rune, longest first.
+	byFirst := map[rune][]string{}
+	for fv := range byFold {
+		r, _ := utf8.DecodeRuneInString(fv)
+		byFirst[r] = append(byFirst[r], fv)
+	}
+	for _, l := range byFirst {
+		sort.Slice(l, func(i, j int) bool {
+			li, lj := utf8.RuneCountInString(l[i]), utf8.RuneCountInString(l[j])
+			if li != lj {
+				return li > lj
+			}
+			return l[i] < l[j]
+		})
+	}
+	// text and ft hold the same runes in the same order, so i and fi step through them together.
+	var b strings.Builder
+	i, fi := 0, 0
+	step := func(runes int) {
+		for ; runes > 0 && i < len(text); runes-- {
+			_, size := utf8.DecodeRuneInString(text[i:])
+			_, fsize := utf8.DecodeRuneInString(ft[fi:])
+			i, fi = i+size, fi+fsize
+		}
+	}
+	for i < len(text) {
+		r, _ := utf8.DecodeRuneInString(ft[fi:])
+		hit := ""
+		for _, fv := range byFirst[r] {
+			if strings.HasPrefix(ft[fi:], fv) {
+				hit = fv
+				break
+			}
+		}
+		if hit == "" {
+			from := i
+			step(1)
+			b.WriteString(text[from:i])
+			continue
+		}
+		b.WriteString(tok(byFold[hit]))
+		step(utf8.RuneCountInString(hit))
+	}
+	return b.String()
+}
+
+// fold maps every rune of s to the smallest rune it equals with case ignored, as (?i) matches.
+func fold(s string) string {
+	return strings.Map(func(r rune) rune {
+		least := r
+		for f := unicode.SimpleFold(r); f != r; f = unicode.SimpleFold(f) {
+			least = min(least, f)
+		}
+		return least
+	}, s)
+}
+
+// Mask returns v as the model may see it, on connection conn, as the value of field. Keys are
+// kept; a key that is never sent gets Withheld. nil and booleans say nothing about anybody and
+// pass. When rows > 0, a list longer than rows is sent compact: {"count": n, "fields": [the
+// union of the items' keys, when they are objects], "rows": [the first rows items]}; only the
+// rows that are sent get placeholders.
+func Mask(v any, t *Table, s Settings, conn, field string, rows int) any {
+	switch x := v.(type) {
+	case map[string]any:
+		keys := make([]string, 0, len(x))
+		for k := range x {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys) // placeholder numbers do not depend on map order
+		out := make(map[string]any, len(x))
+		for _, k := range keys {
+			if s.Rule(k, conn) == Never {
+				out[k] = Withheld
+				continue
+			}
+			out[k] = Mask(x[k], t, s, conn, k, rows)
+		}
+		return out
+	case []any:
+		if rows > 0 && len(x) > rows {
+			return compact(x, t, s, conn, field, rows)
+		}
+		out := make([]any, len(x))
+		for i, item := range x {
+			out[i] = Mask(item, t, s, conn, field, rows)
+		}
+		return out
+	case nil, bool:
+		return v
+	}
+	switch s.Rule(field, conn) {
+	case Real:
+		return v
+	case Never:
+		return nil
+	}
+	return t.Token(v, field)
+}
+
+func compact(items []any, t *Table, s Settings, conn, field string, rows int) map[string]any {
+	out := map[string]any{"count": len(items)}
+	seen := map[string]bool{}
+	fields := []string{}
+	objects := false
+	for _, item := range items {
+		if m, ok := item.(map[string]any); ok {
+			objects = true
+			for k := range m {
+				if !seen[k] {
+					seen[k] = true
+					fields = append(fields, k)
+				}
+			}
+		}
+	}
+	if objects {
+		sort.Strings(fields)
+		out["fields"] = fields
+	}
+	sent := make([]any, rows)
+	for i := range rows {
+		sent[i] = Mask(items[i], t, s, conn, field, rows)
+	}
+	out["rows"] = sent
+	return out
+}

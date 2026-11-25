@@ -1,0 +1,8 @@
+apiVersion: v2
+name: incentru
+description: The InCentru agent, which runs workflow steps next to the systems they reach.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+home: https://github.com/InCentru/incentru
+license: Apache-2.0

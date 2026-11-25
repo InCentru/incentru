@@ -1,0 +1,159 @@
+{
+  "key": "google_workspace",
+  "version": "1.0.0",
+  "name": "Google Workspace",
+  "connection_defaults": {
+    "service_account_json": null, "subject": null, "customer_id": null, "domain": null, "timeout_s": null
+  },
+  "checks": [
+    {"if": "!truthy(conn.service_account_json) || !truthy(conn.subject)", "error": "'Google Workspace connection requires service_account_json and subject'"}
+  ],
+  "base_url": "'https://admin.googleapis.com/admin/directory/v1'",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "auth": [
+    {"type": "jwt_bearer",
+     "token_url": "'https://oauth2.googleapis.com/token'",
+     "service_account": "type(conn.service_account_json) == string ? conn.service_account_json : toJSON(conn.service_account_json)",
+     "subject": "text(conn.subject)",
+     "scope": "'https://www.googleapis.com/auth/admin.directory.user https://www.googleapis.com/auth/admin.directory.group https://www.googleapis.com/auth/admin.directory.group.member https://www.googleapis.com/auth/admin.directory.orgunit'"}
+  ],
+  "error_message": "type(get(body, 'error.message')) == string ? body.error.message : (type(get(body, 'error')) == string ? body.error : '')",
+  "actions": {
+    "list_users": {
+      "read_only": true,
+      "defaults": {"max_results": 200, "page_token": null, "query": null, "org_unit_path": null},
+      "vars": [
+        {"name": "query", "expr": "truthy(input.org_unit_path) ? cel.bind(clause, \"orgUnitPath='\" + text(input.org_unit_path) + \"'\", truthy(input.query) ? (text(input.query) + ' ' + clause).trim() : clause) : input.query"}
+      ],
+      "requests": [{"name": "list", "method": "GET", "path": "'/users'", "query": {
+        "domain": "truthy(conn.domain) ? conn.domain : null",
+        "customer": "truthy(conn.domain) ? null : first([conn.customer_id, 'my_customer'])",
+        "maxResults": "int(input.max_results)", "pageToken": "input.page_token", "orderBy": "'email'",
+        "query": "truthy(v.query) ? v.query : null"
+      }}],
+      "output": "cel.bind(users, objects(get(r.list.body, 'users', [])), {'users': users, 'rows': users.map(u, {'primaryEmail': get(u, 'primaryEmail'), 'fullName': get(u, 'name.fullName'), 'givenName': get(u, 'name.givenName'), 'familyName': get(u, 'name.familyName'), 'orgUnitPath': get(u, 'orgUnitPath'), 'suspended': get(u, 'suspended', false), 'isAdmin': get(u, 'isAdmin', false), 'lastLoginTime': get(u, 'lastLoginTime'), 'id': get(u, 'id')}), 'next_page_token': get(r.list.body, 'nextPageToken'), 'count': size(users)})"
+    },
+    "get_user": {
+      "read_only": true,
+      "require": ["user_key"],
+      "requests": [{"name": "get", "method": "GET", "path": "'/users/' + seg(input.user_key)"}],
+      "output": "{'user': obj(r.get.body)}"
+    },
+    "create_user": {
+      "defaults": {"password": null, "change_password_at_next_login": null, "org_unit_path": null, "fields": null},
+      "require": ["primary_email", "given_name", "family_name"],
+      "checks": [
+        {"if": "truthy(input.password) && type(input.password) != string", "error": "\"'password' must be a string\""}
+      ],
+      "requests": [{"name": "create", "method": "POST", "path": "'/users'",
+        "json": "merge(merge(merge({'primaryEmail': input.primary_email, 'name': {'givenName': input.given_name, 'familyName': input.family_name}}, truthy(input.password) ? {'password': input.password, 'changePasswordAtNextLogin': truthy(input.change_password_at_next_login)} : {}), truthy(input.org_unit_path) ? {'orgUnitPath': input.org_unit_path} : {}), obj(input.fields))"}],
+      "output": "{'user': obj(r.create.body), 'created': true}"
+    },
+    "update_user": {
+      "defaults": {"changes": null},
+      "require": ["user_key"],
+      "checks": [
+        {"if": "type(input.changes) != map || size(input.changes) == 0", "error": "\"'changes' is required and must be a non-empty object\""}
+      ],
+      "requests": [{"name": "patch", "method": "PATCH", "path": "'/users/' + seg(input.user_key)", "json": "input.changes"}],
+      "output": "{'user': obj(r.patch.body), 'updated': true}"
+    },
+    "suspend_user": {
+      "require": ["user_key"],
+      "requests": [{"method": "PATCH", "path": "'/users/' + seg(input.user_key)", "json": "{'suspended': true}"}],
+      "output": "{'user_key': input.user_key, 'suspended': true}"
+    },
+    "unsuspend_user": {
+      "require": ["user_key"],
+      "requests": [{"method": "PATCH", "path": "'/users/' + seg(input.user_key)", "json": "{'suspended': false}"}],
+      "output": "{'user_key': input.user_key, 'suspended': false}"
+    },
+    "delete_user": {
+      "require": ["user_key"],
+      "requests": [{"method": "DELETE", "path": "'/users/' + seg(input.user_key)"}],
+      "output": "{'user_key': input.user_key, 'deleted': true}"
+    },
+    "set_password": {
+      "defaults": {"password": null, "change_password_at_next_login": null},
+      "require": ["user_key"],
+      "checks": [
+        {"if": "type(input.password) != string || input.password == ''", "error": "\"'password' is required and must be a non-empty string\""}
+      ],
+      "requests": [{"method": "PATCH", "path": "'/users/' + seg(input.user_key)",
+        "json": "{'password': input.password, 'changePasswordAtNextLogin': truthy(input.change_password_at_next_login)}"}],
+      "output": "{'user_key': input.user_key, 'ok': true}"
+    },
+    "move_user": {
+      "require": ["user_key", "org_unit_path"],
+      "requests": [{"method": "PATCH", "path": "'/users/' + seg(input.user_key)", "json": "{'orgUnitPath': input.org_unit_path}"}],
+      "output": "{'user_key': input.user_key, 'org_unit_path': input.org_unit_path, 'moved': true}"
+    },
+    "list_groups": {
+      "read_only": true,
+      "defaults": {"max_results": 200, "page_token": null, "user_key": null, "query": null},
+      "requests": [{"name": "list", "method": "GET", "path": "'/groups'", "query": {
+        "maxResults": "int(input.max_results)", "pageToken": "input.page_token",
+        "userKey": "truthy(input.user_key) ? input.user_key : null",
+        "domain": "!truthy(input.user_key) && truthy(conn.domain) ? conn.domain : null",
+        "customer": "!truthy(input.user_key) && !truthy(conn.domain) ? first([conn.customer_id, 'my_customer']) : null",
+        "query": "!truthy(input.user_key) && truthy(input.query) ? input.query : null"
+      }}],
+      "output": "cel.bind(groups, objects(get(r.list.body, 'groups', [])), {'groups': groups, 'rows': groups.map(g, {'email': get(g, 'email'), 'name': get(g, 'name'), 'description': get(g, 'description'), 'directMembersCount': get(g, 'directMembersCount'), 'id': get(g, 'id')}), 'next_page_token': get(r.list.body, 'nextPageToken'), 'count': size(groups)})"
+    },
+    "get_group": {
+      "read_only": true,
+      "require": ["group_key"],
+      "requests": [{"name": "get", "method": "GET", "path": "'/groups/' + seg(input.group_key)"}],
+      "output": "{'group': obj(r.get.body)}"
+    },
+    "group_add_member": {
+      "defaults": {"role": "MEMBER"},
+      "require": ["group_key", "member_key"],
+      "requests": [{"name": "add", "method": "POST", "path": "'/groups/' + seg(input.group_key) + '/members'",
+        "json": "{'email': input.member_key, 'role': input.role}", "ok_status": [409]}],
+      "output": "{'group_key': input.group_key, 'member_key': input.member_key, 'changed': r.add.status != 409.0}"
+    },
+    "group_remove_member": {
+      "require": ["group_key", "member_key"],
+      "requests": [{"name": "remove", "method": "DELETE", "path": "'/groups/' + seg(input.group_key) + '/members/' + seg(input.member_key)", "ok_status": [404]}],
+      "output": "{'group_key': input.group_key, 'member_key': input.member_key, 'changed': r.remove.status != 404.0}"
+    },
+    "list_org_units": {
+      "read_only": true,
+      "defaults": {"type": "all", "org_unit_path": null},
+      "requests": [{"name": "list", "method": "GET", "path": "'/customer/' + seg(first([conn.customer_id, 'my_customer'])) + '/orgunits'", "query": {
+        "type": "input.type", "orgUnitPath": "truthy(input.org_unit_path) && input.org_unit_path != '/' ? input.org_unit_path : null"
+      }}],
+      "output": "cel.bind(ous, objects(get(r.list.body, 'organizationUnits', [])), {'org_units': ous, 'rows': ous.map(o, {'orgUnitPath': get(o, 'orgUnitPath'), 'name': get(o, 'name'), 'description': get(o, 'description')}), 'count': size(ous)})"
+    }
+  },
+  "test": {
+    "requests": [{"method": "GET", "path": "'/users'", "query": {
+      "domain": "truthy(conn.domain) ? conn.domain : null",
+      "customer": "truthy(conn.domain) ? null : first([conn.customer_id, 'my_customer'])",
+      "maxResults": "1"
+    }}],
+    "output": "{'ok': true, 'subject': conn.subject}"
+  },
+  "discover": {
+    "requests": [{"name": "ous", "method": "GET", "path": "'/customer/' + seg(first([conn.customer_id, 'my_customer'])) + '/orgunits'", "query": {"type": "'all'"}, "optional": true}],
+    "output": "{'naming_contexts': truthy(conn.domain) ? [conn.domain] : [], 'containers': ([{'dn': '/', 'path': '/ (top)'}] + ('ous' in r && r.ous.status < 300.0 ? objects(get(r.ous.body, 'organizationUnits', [])).filter(o, truthy(get(o, 'orgUnitPath'))).map(o, cel.bind(parts, text(o.orgUnitPath).split('/').filter(p, p != ''), {'dn': o.orgUnitPath, 'path': size(parts) > 0 ? parts.join(' / ') : '/'})) : [])).sortBy(c, c.path), 'object_classes': [{'name': 'user', 'must': [], 'may': []}, {'name': 'group', 'must': [], 'may': []}], 'attributes': ['primaryEmail', 'name.givenName', 'name.familyName', 'name.fullName', 'id', 'orgUnitPath', 'suspended', 'isAdmin', 'aliases', 'phones', 'recoveryEmail', 'recoveryPhone', 'lastLoginTime', 'creationTime'].map(n, {'name': n, 'is_common': true, 'is_identity': n in ['primaryEmail', 'name.givenName', 'name.familyName', 'name.fullName', 'id']})}"
+  },
+  "search": {
+    "vars": [
+      {"name": "q", "expr": "regexReplace(text(input.query), '[^A-Za-z0-9@._\\\\- ]+', '').trim()"}
+    ],
+    "requests": [
+      {"name": "email", "when": "v.q != ''", "method": "GET", "path": "'/users'", "optional": true, "query": {
+        "domain": "truthy(conn.domain) ? conn.domain : null", "customer": "truthy(conn.domain) ? null : first([conn.customer_id, 'my_customer'])",
+        "maxResults": "int(input.limit)", "query": "'email:' + v.q + '*'", "orderBy": "'email'"}},
+      {"name": "given", "when": "v.q != '' && size(uniqueBy(objects(get(r, 'email.body.users', [])), 'primaryEmail')) < int(input.limit)", "method": "GET", "path": "'/users'", "optional": true, "query": {
+        "domain": "truthy(conn.domain) ? conn.domain : null", "customer": "truthy(conn.domain) ? null : first([conn.customer_id, 'my_customer'])",
+        "maxResults": "int(input.limit)", "query": "'givenName:' + v.q + '*'", "orderBy": "'email'"}},
+      {"name": "family", "when": "v.q != '' && size(uniqueBy(objects(get(r, 'email.body.users', [])) + objects(get(r, 'given.body.users', [])), 'primaryEmail')) < int(input.limit)", "method": "GET", "path": "'/users'", "optional": true, "query": {
+        "domain": "truthy(conn.domain) ? conn.domain : null", "customer": "truthy(conn.domain) ? null : first([conn.customer_id, 'my_customer'])",
+        "maxResults": "int(input.limit)", "query": "'familyName:' + v.q + '*'", "orderBy": "'email'"}}
+    ],
+    "output": "cel.bind(all, uniqueBy(objects(get(r, 'email.body.users', [])) + objects(get(r, 'given.body.users', [])) + objects(get(r, 'family.body.users', [])), 'primaryEmail'), cel.bind(items, all.slice(0, math.least(size(all), int(input.limit))).map(u, cel.bind(full, get(u, 'name.fullName'), {'dn': u.primaryEmail, 'label': truthy(full) && full != u.primaryEmail ? text(full) + ' <' + u.primaryEmail + '>' : u.primaryEmail})), {'items': items, 'has_more': size(items) >= int(input.limit)}))"
+  }
+}

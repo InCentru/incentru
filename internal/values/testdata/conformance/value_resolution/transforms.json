@@ -1,0 +1,52 @@
+[
+  {
+    "name": "lower",
+    "ref": { "ref": "literal", "value": "AbC", "transform": ["lower"] },
+    "expect": "abc"
+  },
+  {
+    "name": "upper",
+    "ref": { "ref": "literal", "value": "AbC", "transform": ["upper"] },
+    "expect": "ABC"
+  },
+  {
+    "name": "capitalize",
+    "ref": { "ref": "literal", "value": "hello world", "transform": ["capitalize"] },
+    "expect": "Hello world"
+  },
+  {
+    "name": "title",
+    "ref": { "ref": "literal", "value": "hello world", "transform": ["title"] },
+    "expect": "Hello World"
+  },
+  {
+    "name": "trim",
+    "ref": { "ref": "literal", "value": "  hi  ", "transform": ["trim"] },
+    "expect": "hi"
+  },
+  {
+    "name": "first_word",
+    "ref": { "ref": "literal", "value": "hello world foo", "transform": ["first_word"] },
+    "expect": "hello"
+  },
+  {
+    "name": "remove_special drops non-alphanumerics (incl. spaces)",
+    "ref": { "ref": "literal", "value": "a!b@c#1 2", "transform": ["remove_special"] },
+    "expect": "abc12"
+  },
+  {
+    "name": "ldap_escape (RFC 4515, backslash first)",
+    "ref": { "ref": "literal", "value": "a*b(c)\\d", "transform": ["ldap_escape"] },
+    "expect": "a\\2ab\\28c\\29\\5cd"
+  },
+  {
+    "name": "html_escape (& < > \" ')",
+    "ref": { "ref": "literal", "value": "<a>&\"'", "transform": ["html_escape"] },
+    "expect": "&lt;a&gt;&amp;&quot;&#x27;"
+  },
+  {
+    "name": "shell_escape (POSIX single-arg quoting)",
+    "ref": { "ref": "literal", "value": "a b'c", "transform": ["shell_escape"] },
+    "expect": "'a b'\"'\"'c'"
+  }
+]

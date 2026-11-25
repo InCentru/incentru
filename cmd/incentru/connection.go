@@ -1,0 +1,838 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package main
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log/slog"
+	"maps"
+	"os"
+	"slices"
+	"strings"
+	"text/tabwriter"
+	"time"
+
+	"golang.org/x/term"
+
+	"github.com/InCentru/incentru/internal/agent"
+	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/locks"
+	"github.com/InCentru/incentru/internal/masking"
+	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/secrets"
+)
+
+const connectionUsage = `Usage: incentru connection <command> [options]
+
+The connections this node keeps itself, without a control plane. Their secrets are sealed under
+a key only this node holds.
+
+Commands:
+  list                       List the local connections
+  add <connector> --name N   Add a connection
+  set <name>                 Change a connection's fields
+  show <name>                Print a connection; secrets are never shown
+  remove <name>              Remove a connection
+  test <name>                Check that a connection works
+  import (--all | <name>...) Choose connections to bring into the organisation this node joined
+
+On a terminal, add asks for the connector, the name and the fields the connector needs that are
+not given, then tests the connection.
+
+Fields, for add and set:
+  --set field=value          a text value
+  --json field=<json>        a JSON value: a number, true or false, a list or an object
+  --secret field             a secret, typed without echo on a terminal, otherwise read from
+                             standard input, one line per --secret in the order given
+  --secret-file field=path   a secret read from a file
+  --unset field              (set only) remove a field
+
+Every command takes --state-dir. Run "incentru connection <command> -h" for its options.
+`
+
+// stdin is where secrets are read from; tests replace it.
+var stdin io.Reader = os.Stdin
+
+// stdinIsTerminal says whether a person is typing on stdin, who can be asked for what a command
+// lacks; tests replace it.
+var stdinIsTerminal = func() bool {
+	f, ok := stdin.(*os.File)
+	return ok && term.IsTerminal(int(f.Fd()))
+}
+
+// stdinLines reads stdin line by line, one reader for every prompt and secret of a command.
+var stdinLines struct {
+	from io.Reader
+	r    *bufio.Reader
+}
+
+func stdinReader() *bufio.Reader {
+	if stdinLines.r == nil || stdinLines.from != stdin {
+		stdinLines.from, stdinLines.r = stdin, bufio.NewReader(stdin)
+	}
+	return stdinLines.r
+}
+
+// multi is a flag that may be given more than once.
+type multi []string
+
+func (m *multi) String() string     { return strings.Join(*m, ",") }
+func (m *multi) Set(v string) error { *m = append(*m, v); return nil }
+
+// localFlags are the options every local command takes.
+type localFlags struct {
+	flags     *flag.FlagSet
+	dir       *string
+	locksFile *string
+}
+
+func newLocalFlags(name string, stderr io.Writer) localFlags {
+	flags := flag.NewFlagSet(name, flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	return localFlags{
+		flags: flags,
+		dir:   flags.String("state-dir", "", stateDirHelp),
+		locksFile: flags.String("locks-file", "", "the owner's lock file (or set INCENTRU_LOCKS_FILE; default "+
+			locks.DefaultFile+")"),
+	}
+}
+
+// parse parses flags given before or after the positional arguments. It returns the positional
+// arguments, or the exit code when there is nothing more to do.
+func (l localFlags) parse(args []string) ([]string, int, bool) {
+	var positional []string
+	for len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		positional, args = append(positional, args[0]), args[1:]
+	}
+	if err := l.flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return nil, 0, false
+		}
+		return nil, 2, false
+	}
+	return append(positional, l.flags.Args()...), 0, true
+}
+
+// open opens the local store in the state directory and reads it.
+func (l localFlags) open(getenv func(string) string) (*local.Store, local.Data, string, error) {
+	directory := stateDir(*l.dir, getenv)
+	store, err := local.Open(directory)
+	if err != nil {
+		return nil, local.Data{}, "", err
+	}
+	data, err := store.Load()
+	return store, data, directory, err
+}
+
+func runConnection(ctx context.Context, args []string, stdout, stderr io.Writer, getenv func(string) string) int {
+	if len(args) == 0 {
+		fmt.Fprint(stderr, connectionUsage)
+		return 2
+	}
+	switch args[0] {
+	case "list":
+		return connectionList(args[1:], stdout, stderr, getenv)
+	case "add":
+		return connectionEdit(args[1:], true, stdout, stderr, getenv)
+	case "set":
+		return connectionEdit(args[1:], false, stdout, stderr, getenv)
+	case "show":
+		return connectionShow(args[1:], stdout, stderr, getenv)
+	case "remove":
+		return connectionRemove(args[1:], stdout, stderr, getenv)
+	case "test":
+		return connectionTest(ctx, args[1:], stdout, stderr, getenv)
+	case "import":
+		return connectionImport(args[1:], stdout, stderr, getenv)
+	case "help", "-h", "--help":
+		fmt.Fprint(stdout, connectionUsage)
+		return 0
+	default:
+		fmt.Fprintf(stderr, "incentru: unknown connection command %q\n\n%s", args[0], connectionUsage)
+		return 2
+	}
+}
+
+// complain prints a command's error and returns its exit code.
+func complain(stderr io.Writer, code int, format string, a ...any) int {
+	fmt.Fprintf(stderr, "incentru: "+format+"\n", a...)
+	return code
+}
+
+func connectionList(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
+	l := newLocalFlags("connection list", stderr)
+	if _, code, ok := l.parse(args); !ok {
+		return code
+	}
+	_, data, directory, err := l.open(getenv)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	if len(data.Connections) == 0 {
+		fmt.Fprintln(stdout, "no local connections")
+		return 0
+	}
+	ic, err := loadImportContext(directory)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	enrolled := ic.state.OrgID != ""
+	w := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
+	if enrolled {
+		fmt.Fprintln(w, "NAME\tCONNECTOR\tSECRETS\tIMPORT\tID")
+	} else {
+		fmt.Fprintln(w, "NAME\tCONNECTOR\tSECRETS\tID")
+	}
+	for _, c := range data.Connections {
+		n := 0
+		for _, v := range c.Config {
+			if local.IsSecret(v) {
+				n++
+			}
+		}
+		if !enrolled {
+			fmt.Fprintf(w, "%s\t%s\t%d\t%s\n", c.Name, c.Connector, n, c.ID)
+			continue
+		}
+		status, out := ic.status(c)
+		if status == local.ImportImported {
+			status += " as " + out.Name
+		}
+		fmt.Fprintf(w, "%s\t%s\t%d\t%s\t%s\n", c.Name, c.Connector, n, status, c.ID)
+	}
+	w.Flush()
+	return 0
+}
+
+// fieldFlags are the options that give a connection's fields.
+type fieldFlags struct {
+	set, json, secret, secretFile, unset multi
+}
+
+func (f *fieldFlags) register(flags *flag.FlagSet, withUnset bool) {
+	flags.Var(&f.set, "set", "field=value: a text value (repeatable)")
+	flags.Var(&f.json, "json", "field=<json>: a JSON value (repeatable)")
+	flags.Var(&f.secret, "secret", "field: a secret, typed without echo or read from standard input (repeatable)")
+	flags.Var(&f.secretFile, "secret-file", "field=path: a secret read from a file (repeatable)")
+	if withUnset {
+		flags.Var(&f.unset, "unset", "field: remove a field (repeatable)")
+	}
+}
+
+func (f *fieldFlags) empty() bool {
+	return len(f.set)+len(f.json)+len(f.secret)+len(f.secretFile)+len(f.unset) == 0
+}
+
+func splitField(flagName, v string) (field, value string, err error) {
+	field, value, ok := strings.Cut(v, "=")
+	if field = strings.TrimSpace(field); !ok || field == "" {
+		return "", "", fmt.Errorf("--%s takes field=value, not %q", flagName, v)
+	}
+	return field, value, nil
+}
+
+// secretValue is a secret to seal into a connection's field.
+type secretValue struct{ field, value string }
+
+// fieldChanges are the changes to a connection's fields, read and checked for duplicates but not
+// yet applied.
+type fieldChanges struct {
+	plain   map[string]any
+	secrets []secretValue
+	unset   []string
+}
+
+// apply changes c's config as the flags say. Every value is read and checked first; secrets are
+// then sealed under the store's local key, which is created when the first secret is kept.
+func (f *fieldFlags) apply(store *local.Store, c *local.Connection, stderr io.Writer) error {
+	ch, err := f.changes(stderr)
+	if err != nil {
+		return err
+	}
+	return applyChanges(store, c, ch)
+}
+
+// changes reads the flags' values, secrets from standard input and secret files included.
+func (f *fieldFlags) changes(stderr io.Writer) (fieldChanges, error) {
+	seen := map[string]string{}
+	once := func(flag, field string) error {
+		if field == "" {
+			return fmt.Errorf("--%s needs a field name", flag)
+		}
+		if prev, ok := seen[field]; ok {
+			return fmt.Errorf("%s is given twice (--%s and --%s)", field, prev, flag)
+		}
+		seen[field] = flag
+		return nil
+	}
+	ch := fieldChanges{plain: map[string]any{}}
+	for _, v := range f.set {
+		field, value, err := splitField("set", v)
+		if err != nil {
+			return ch, err
+		}
+		if err := once("set", field); err != nil {
+			return ch, err
+		}
+		if masking.SecretShaped(field) { // refused before any secret is read
+			return ch, secretByFlag(field)
+		}
+		ch.plain[field] = value
+	}
+	for _, v := range f.json {
+		field, raw, err := splitField("json", v)
+		if err != nil {
+			return ch, err
+		}
+		if err := once("json", field); err != nil {
+			return ch, err
+		}
+		if masking.SecretShaped(field) {
+			return ch, secretByFlag(field)
+		}
+		var value any
+		if err := json.Unmarshal([]byte(raw), &value); err != nil {
+			return ch, fmt.Errorf("the value for %s is not JSON: %v", field, err)
+		}
+		if err := plainJSON(field, value); err != nil {
+			return ch, err
+		}
+		ch.plain[field] = value
+	}
+	for _, field := range f.unset {
+		field = strings.TrimSpace(field)
+		if err := once("unset", field); err != nil {
+			return ch, err
+		}
+		ch.unset = append(ch.unset, field)
+	}
+	in := stdinReader()
+	for _, field := range f.secret {
+		field = strings.TrimSpace(field)
+		if err := once("secret", field); err != nil {
+			return ch, err
+		}
+		value, err := readSecret(in, field, stderr)
+		if err != nil {
+			return ch, err
+		}
+		ch.secrets = append(ch.secrets, secretValue{field, value})
+	}
+	for _, v := range f.secretFile {
+		field, path, err := splitField("secret-file", v)
+		if err != nil {
+			return ch, err
+		}
+		if err := once("secret-file", field); err != nil {
+			return ch, err
+		}
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return ch, fmt.Errorf("the secret file for %s cannot be read: %w", field, err)
+		}
+		ch.secrets = append(ch.secrets, secretValue{field, strings.TrimRight(string(raw), "\r\n")})
+	}
+	return ch, nil
+}
+
+// applyChanges checks ch and applies it to c: a secret-shaped field must be a secret, a plain value
+// may hold no secret, and a secret may not be empty. Secrets are sealed under the store's local key,
+// which is created when the first secret is kept. Nothing changes when a check fails.
+func applyChanges(store *local.Store, c *local.Connection, ch fieldChanges) error {
+	if c.Config == nil {
+		c.Config = map[string]any{}
+	}
+	for _, field := range slices.Sorted(maps.Keys(ch.plain)) {
+		if masking.SecretShaped(field) {
+			return secretByFlag(field)
+		}
+		if err := plainJSON(field, ch.plain[field]); err != nil {
+			return err
+		}
+	}
+	for _, s := range ch.secrets {
+		if s.value == "" {
+			return fmt.Errorf("the secret for %s is empty", s.field)
+		}
+	}
+
+	for _, field := range ch.unset {
+		delete(c.Config, field)
+	}
+	for field, value := range ch.plain {
+		c.Config[field] = value
+	}
+	if len(ch.secrets) == 0 {
+		return nil
+	}
+	env, err := store.Key()
+	if err != nil {
+		return fmt.Errorf("the local key cannot be read or created: %w", err)
+	}
+	for _, s := range ch.secrets {
+		if err := local.SetSecret(env, c, s.field, s.value); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func secretByFlag(field string) error {
+	return fmt.Errorf("give %s with --secret or --secret-file, so that it stays out of shell history "+
+		"and is kept sealed", field)
+}
+
+// plainJSON refuses a --json value that holds a secret: a secret-shaped key at any depth, or
+// something that passes for a sealed reference.
+func plainJSON(field string, v any) error {
+	switch v := v.(type) {
+	case map[string]any:
+		if local.IsSecret(v) {
+			return fmt.Errorf("the value for %s looks like a sealed reference: give the secret with "+
+				"--secret or --secret-file", field)
+		}
+		for k, inner := range v {
+			if masking.SecretShaped(k) {
+				return fmt.Errorf("the value for %s holds %s: give that secret as its own field with "+
+					"--secret or --secret-file", field, k)
+			}
+			if err := plainJSON(field, inner); err != nil {
+				return err
+			}
+		}
+	case []any:
+		for _, inner := range v {
+			if err := plainJSON(field, inner); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// readSecret reads one secret: without echo from a terminal, otherwise a line of in.
+func readSecret(in *bufio.Reader, field string, stderr io.Writer) (string, error) {
+	if f, ok := stdin.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
+		fmt.Fprintf(stderr, "%s: ", field)
+		raw, err := term.ReadPassword(int(f.Fd()))
+		fmt.Fprintln(stderr)
+		if err != nil {
+			return "", fmt.Errorf("the secret for %s cannot be read: %w", field, err)
+		}
+		return string(raw), nil
+	}
+	line, err := in.ReadString('\n')
+	if err != nil && (!errors.Is(err, io.EOF) || line == "") {
+		return "", fmt.Errorf("no value for the secret %s on standard input", field)
+	}
+	return strings.TrimRight(line, "\r\n"), nil
+}
+
+// connectionEdit is add (a new connection) and set (a change to one).
+func connectionEdit(args []string, add bool, stdout, stderr io.Writer, getenv func(string) string) int {
+	command := "connection set"
+	if add {
+		command = "connection add"
+	}
+	l := newLocalFlags(command, stderr)
+	var fields fieldFlags
+	fields.register(l.flags, !add)
+	name := l.flags.String("name", "", "the connection's name: lower-case letters, digits, '-' and '_'")
+	positional, code, ok := l.parse(args)
+	if !ok {
+		return code
+	}
+	store, data, directory, err := l.open(getenv)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	now := time.Now().UTC()
+
+	if !add {
+		if len(positional) != 1 {
+			return complain(stderr, 2, "give the connection's name: connection set <name> [fields]")
+		}
+		i := data.Find(positional[0])
+		if i < 0 {
+			return complain(stderr, 1, "there is no local connection called %q", positional[0])
+		}
+		if fields.empty() {
+			return complain(stderr, 2, "give the fields to change (--set, --json, --secret, --secret-file, --unset)")
+		}
+		c := data.Connections[i]
+		ic, err := loadImportContext(directory)
+		if err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		if err := ic.refuseImported(c); err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		c.Config = cloneConfig(c.Config)
+		if err := fields.apply(store, &c, stderr); err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		c.Updated = now
+		data.Connections[i] = c
+		if err := store.Save(data); err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		fmt.Fprintf(stdout, "updated %s\n", c.Name)
+		return 0
+	}
+
+	interactive := stdinIsTerminal()
+	if interactive && len(positional) == 0 {
+		key, err := askConnector(directory, *l.locksFile, getenv, stderr)
+		if err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		positional = []string{key}
+	}
+	if len(positional) != 1 {
+		return complain(stderr, 2, "give the connector: connection add <connector> --name <name> [fields]")
+	}
+	if interactive && *name == "" {
+		answer, err := ask(stderr, "Name", freeName(data, positional[0]))
+		if err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		*name = answer
+	}
+	c, err := newConnection(directory, *l.locksFile, getenv, data, positional[0], *name, now)
+	if err != nil {
+		var u usageError
+		if errors.As(err, &u) {
+			return complain(stderr, 2, "%v", err)
+		}
+		return complain(stderr, 1, "%v", err)
+	}
+	ch, err := fields.changes(stderr)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	if interactive {
+		if err := askRequired(directory, *l.locksFile, getenv, c, &ch, stderr); err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+	}
+	if err := applyChanges(store, &c, ch); err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	data.Connections = append(data.Connections, c)
+	if err := store.Save(data); err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	fmt.Fprintf(stdout, "added %s\n", c.Name)
+	if interactive {
+		log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelError}))
+		if _, err := testConnection(context.Background(), directory, *l.locksFile, getenv, store, data, c, log); err != nil {
+			fmt.Fprintf(stdout, "the test says it %v\nchange it with: incentru connection set %s --set field=value\n", err, c.Name)
+		} else {
+			fmt.Fprintln(stdout, "tested: it works")
+		}
+	}
+	return 0
+}
+
+// ask prints a question on stderr and reads the answer from stdin; an empty answer is def.
+func ask(stderr io.Writer, question, def string) (string, error) {
+	if def != "" {
+		fmt.Fprintf(stderr, "%s [%s]: ", question, def)
+	} else {
+		fmt.Fprintf(stderr, "%s: ", question)
+	}
+	line, err := stdinReader().ReadString('\n')
+	if err != nil && (!errors.Is(err, io.EOF) || line == "") {
+		return "", errors.New("no answer on standard input")
+	}
+	if answer := strings.TrimSpace(line); answer != "" {
+		return answer, nil
+	}
+	return def, nil
+}
+
+// askConnector lists the connectors this node may use and asks which one.
+func askConnector(directory, locksFile string, getenv func(string) string, stderr io.Writer) (string, error) {
+	_, registry, err := nodeLocks(directory, locksFile, getenv)
+	if err != nil {
+		return "", err
+	}
+	var keys []string
+	for _, c := range registry.Declared() {
+		keys = append(keys, c.GetKey())
+	}
+	fmt.Fprintf(stderr, "Connectors: %s\n", strings.Join(keys, ", "))
+	for {
+		key, err := ask(stderr, "Connector", "")
+		if err != nil {
+			return "", err
+		}
+		if _, ok := registry.Get(key); ok {
+			return key, nil
+		}
+		fmt.Fprintf(stderr, "there is no connector %q here\n", key)
+	}
+}
+
+// freeName is a name for a new connection to key that no connection has yet.
+func freeName(data local.Data, key string) string {
+	base := strings.ReplaceAll(key, ".", "-")
+	if local.ValidName(base) != nil {
+		return ""
+	}
+	name := base
+	for n := 2; data.Find(name) >= 0; n++ {
+		name = fmt.Sprintf("%s-%d", base, n)
+	}
+	return name
+}
+
+// askRequired asks for each field c's connector needs that ch does not give: a secret without
+// echo, other fields as a line. It then names the optional fields, which can be set later.
+func askRequired(directory, locksFile string, getenv func(string) string, c local.Connection,
+	ch *fieldChanges, stderr io.Writer) error {
+	_, registry, err := nodeLocks(directory, locksFile, getenv)
+	if err != nil {
+		return err
+	}
+	conn, ok := registry.Get(c.Connector)
+	if !ok {
+		return nil
+	}
+	m := conn.Manifest()
+	given := func(field string) bool {
+		if _, ok := ch.plain[field]; ok {
+			return true
+		}
+		return slices.ContainsFunc(ch.secrets, func(s secretValue) bool { return s.field == field })
+	}
+	for _, field := range m.Required {
+		if given(field) {
+			continue
+		}
+		for {
+			var value string
+			if masking.SecretShaped(field) {
+				value, err = readSecret(stdinReader(), field, stderr)
+			} else {
+				value, err = ask(stderr, field, "")
+			}
+			if err != nil {
+				return err
+			}
+			if value == "" {
+				fmt.Fprintf(stderr, "%s is required\n", field)
+				continue
+			}
+			if masking.SecretShaped(field) {
+				ch.secrets = append(ch.secrets, secretValue{field, value})
+			} else {
+				ch.plain[field] = value
+			}
+			break
+		}
+	}
+	var optional []string
+	for _, field := range m.Fields {
+		if !given(field) && !slices.Contains(m.Required, field) {
+			optional = append(optional, field)
+		}
+	}
+	if len(optional) > 0 {
+		fmt.Fprintf(stderr, "Optional fields, for connection set: %s\n", strings.Join(optional, ", "))
+	}
+	return nil
+}
+
+// usageError is a mistake in what the user gave, as opposed to a refusal or a failure.
+type usageError struct{ error }
+
+// newConnection makes a new, empty connection called name to the connector key, refusing a bad or
+// taken name (a usageError), a connector the owner's locks forbid (recorded as a refusal) and an
+// unknown connector (a usageError).
+func newConnection(directory, locksFile string, getenv func(string) string, data local.Data,
+	key, name string, now time.Time) (local.Connection, error) {
+	if err := local.ValidName(name); err != nil {
+		return local.Connection{}, usageError{err}
+	}
+	if data.Find(name) >= 0 {
+		return local.Connection{}, fmt.Errorf("a local connection called %q exists already; change it with connection set", name)
+	}
+	_, registry, err := nodeLocks(directory, locksFile, getenv)
+	if err != nil {
+		return local.Connection{}, err
+	}
+	if _, ok := registry.Get(key); !ok {
+		if _, known := connector.Builtin().Get(key); known {
+			what := "the connector " + key
+			locks.NewRecorder(directory, quietLog()).Record(locks.Refusal{Lock: locks.Connectors, What: what})
+			return local.Connection{}, lockRefusal{fmt.Errorf("this node's owner locked %s: %s", locks.Connectors, what)}
+		}
+		var keys []string
+		for _, c := range registry.Declared() {
+			keys = append(keys, c.GetKey())
+		}
+		return local.Connection{}, usageError{fmt.Errorf("unknown connector %q; this node has: %s", key, strings.Join(keys, ", "))}
+	}
+	return local.Connection{ID: local.NewID(), Name: name, Connector: key, Config: map[string]any{}, Created: now, Updated: now}, nil
+}
+
+// lockRefusal is a change the owner's locks forbid.
+type lockRefusal struct{ error }
+
+// removeConnection removes the i-th connection and the masking exceptions that name it.
+func removeConnection(data *local.Data, i int) local.Connection {
+	c := data.Connections[i]
+	data.Connections = slices.Delete(data.Connections, i, i+1)
+	if m := data.Settings.Masking; m != nil { // its masking exceptions go with it
+		m.Exceptions = slices.DeleteFunc(m.Exceptions, func(e local.Exception) bool { return e.ConnectionID == c.ID })
+	}
+	return c
+}
+
+func cloneConfig(m map[string]any) map[string]any {
+	out := make(map[string]any, len(m))
+	for k, v := range m {
+		out[k] = v
+	}
+	return out
+}
+
+// quietLog drops log lines: a local command prints its own messages.
+func quietLog() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
+
+// oneConnection parses a command that names one connection and finds it.
+func oneConnection(command string, args []string, stderr io.Writer, getenv func(string) string) (
+	l localFlags, store *local.Store, data local.Data, i int, code int, ok bool) {
+	l = newLocalFlags(command, stderr)
+	positional, code, ok := l.parse(args)
+	if !ok {
+		return l, nil, data, -1, code, false
+	}
+	if len(positional) != 1 {
+		return l, nil, data, -1, complain(stderr, 2, "give the connection's name: %s <name>", command), false
+	}
+	store, data, _, err := l.open(getenv)
+	if err != nil {
+		return l, nil, data, -1, complain(stderr, 1, "%v", err), false
+	}
+	if i = data.Find(positional[0]); i < 0 {
+		return l, nil, data, -1, complain(stderr, 1, "there is no local connection called %q", positional[0]), false
+	}
+	return l, store, data, i, 0, true
+}
+
+func connectionShow(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
+	_, _, data, i, code, ok := oneConnection("connection show", args, stderr, getenv)
+	if !ok {
+		return code
+	}
+	c := data.Connections[i]
+	config := map[string]any{}
+	for k, v := range c.Config {
+		if local.IsSecret(v) {
+			v = "(secret)"
+		}
+		config[k] = v
+	}
+	raw, err := json.MarshalIndent(struct {
+		Name      string         `json:"name"`
+		Connector string         `json:"connector"`
+		ID        string         `json:"id"`
+		Config    map[string]any `json:"config"`
+		Created   time.Time      `json:"created"`
+		Updated   time.Time      `json:"updated"`
+	}{c.Name, c.Connector, c.ID, config, c.Created, c.Updated}, "", "  ")
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	fmt.Fprintln(stdout, string(raw))
+	return 0
+}
+
+func connectionRemove(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
+	_, store, data, i, code, ok := oneConnection("connection remove", args, stderr, getenv)
+	if !ok {
+		return code
+	}
+	c := removeConnection(&data, i)
+	if err := store.Save(data); err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	fmt.Fprintf(stdout, "removed %s\n", c.Name)
+	return 0
+}
+
+// connectionTest runs the connector's test on this node, under the locks `up` applies.
+func connectionTest(ctx context.Context, args []string, stdout, stderr io.Writer, getenv func(string) string) int {
+	l, store, data, i, code, ok := oneConnection("connection test", args, stderr, getenv)
+	if !ok {
+		return code
+	}
+	directory := stateDir(*l.dir, getenv)
+	log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
+	out, err := testConnection(ctx, directory, *l.locksFile, getenv, store, data, data.Connections[i], log)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	fmt.Fprintln(stdout, "works")
+	if len(out) > 0 && string(out) != "{}" && string(out) != `{"ok":true}` {
+		var v any
+		if json.Unmarshal(out, &v) == nil {
+			if pretty, err := json.MarshalIndent(v, "", "  "); err == nil {
+				out = pretty
+			}
+		}
+		fmt.Fprintln(stdout, string(out))
+	}
+	return 0
+}
+
+// testConnectionFailed is a test that ran and reported that the connection does not work.
+type testConnectionFailed struct{ message string }
+
+func (t testConnectionFailed) Error() string { return "does not work: " + t.message }
+
+// testConnection runs the connector's test of c on this node, under the locks `up` applies. It
+// returns the test's output, or a testConnectionFailed when the connection does not work.
+func testConnection(ctx context.Context, directory, locksFile string, getenv func(string) string,
+	store *local.Store, data local.Data, c local.Connection, log *slog.Logger) ([]byte, error) {
+	inForce, registry, err := nodeLocks(directory, locksFile, getenv)
+	if err != nil {
+		return nil, err
+	}
+	var env *secrets.Envelope
+	if store.HasKey() {
+		if env, err = store.Key(); err != nil {
+			return nil, fmt.Errorf("the local key cannot be read: %v", err)
+		}
+	}
+	conn, err := c.Proto()
+	if err != nil {
+		return nil, err
+	}
+	a := agent.New(agent.Config{
+		Registry: registry, Log: log, Locks: inForce, Recorder: locks.NewRecorder(directory, quietLog()),
+		Secrets: agent.LocalSecrets(getenv, getenv("INCENTRU_SECRETS_DIR")),
+		Local:   env, Masking: data.Settings.Masking.Proto(),
+	})
+	connector.SetRefusalHook(a.RecordRefusal)
+	r := a.RunLocal(ctx, &agentv2.Task{TaskId: "local-test-" + c.Name, Kind: &agentv2.Task_TestConnection{
+		TestConnection: &agentv2.TestConnection{Connector: c.Connector, Connection: conn}}})
+	if s := r.GetSucceeded(); s != nil {
+		return s.GetOutputJson(), nil
+	}
+	msg := r.GetFailed().GetError().GetMessage()
+	if msg == "" {
+		msg = "the test gave no result"
+	}
+	return nil, testConnectionFailed{msg}
+}

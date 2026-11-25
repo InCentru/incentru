@@ -1,0 +1,5084 @@
+[
+ {
+  "name": "lower of \"they're bill's\"",
+  "ref": {
+   "ref": "literal",
+   "value": "they're bill's",
+   "transform": [
+    "lower"
+   ]
+  },
+  "expect": "they're bill's"
+ },
+ {
+  "name": "upper of \"they're bill's\"",
+  "ref": {
+   "ref": "literal",
+   "value": "they're bill's",
+   "transform": [
+    "upper"
+   ]
+  },
+  "expect": "THEY'RE BILL'S"
+ },
+ {
+  "name": "capitalize of \"they're bill's\"",
+  "ref": {
+   "ref": "literal",
+   "value": "they're bill's",
+   "transform": [
+    "capitalize"
+   ]
+  },
+  "expect": "They're bill's"
+ },
+ {
+  "name": "title of \"they're bill's\"",
+  "ref": {
+   "ref": "literal",
+   "value": "they're bill's",
+   "transform": [
+    "title"
+   ]
+  },
+  "expect": "They'Re Bill'S"
+ },
+ {
+  "name": "trim of \"they're bill's\"",
+  "ref": {
+   "ref": "literal",
+   "value": "they're bill's",
+   "transform": [
+    "trim"
+   ]
+  },
+  "expect": "they're bill's"
+ },
+ {
+  "name": "first_word of \"they're bill's\"",
+  "ref": {
+   "ref": "literal",
+   "value": "they're bill's",
+   "transform": [
+    "first_word"
+   ]
+  },
+  "expect": "they're"
+ },
+ {
+  "name": "ascii_fold of \"they're bill's\"",
+  "ref": {
+   "ref": "literal",
+   "value": "they're bill's",
+   "transform": [
+    "ascii_fold"
+   ]
+  },
+  "expect": "they're bill's"
+ },
+ {
+  "name": "format_word of \"they're bill's\"",
+  "ref": {
+   "ref": "literal",
+   "value": "they're bill's",
+   "transform": [
+    "format_word"
+   ]
+  },
+  "expect": "They're"
+ },
+ {
+  "name": "remove_special of \"they're bill's\"",
+  "ref": {
+   "ref": "literal",
+   "value": "they're bill's",
+   "transform": [
+    "remove_special"
+   ]
+  },
+  "expect": "theyrebills"
+ },
+ {
+  "name": "ldap_escape of \"they're bill's\"",
+  "ref": {
+   "ref": "literal",
+   "value": "they're bill's",
+   "transform": [
+    "ldap_escape"
+   ]
+  },
+  "expect": "they're bill's"
+ },
+ {
+  "name": "dn_escape of \"they're bill's\"",
+  "ref": {
+   "ref": "literal",
+   "value": "they're bill's",
+   "transform": [
+    "dn_escape"
+   ]
+  },
+  "expect": "they're bill's"
+ },
+ {
+  "name": "html_escape of \"they're bill's\"",
+  "ref": {
+   "ref": "literal",
+   "value": "they're bill's",
+   "transform": [
+    "html_escape"
+   ]
+  },
+  "expect": "they&#x27;re bill&#x27;s"
+ },
+ {
+  "name": "shell_escape of \"they're bill's\"",
+  "ref": {
+   "ref": "literal",
+   "value": "they're bill's",
+   "transform": [
+    "shell_escape"
+   ]
+  },
+  "expect": "'they'\"'\"'re bill'\"'\"'s'"
+ },
+ {
+  "name": "truncate:3 of \"they're bill's\"",
+  "ref": {
+   "ref": "literal",
+   "value": "they're bill's",
+   "transform": [
+    "truncate:3"
+   ]
+  },
+  "expect": "the"
+ },
+ {
+  "name": "substring:1:4 of \"they're bill's\"",
+  "ref": {
+   "ref": "literal",
+   "value": "they're bill's",
+   "transform": [
+    "substring:1:4"
+   ]
+  },
+  "expect": "hey"
+ },
+ {
+  "name": "truncate: 2 of \"they're bill's\"",
+  "ref": {
+   "ref": "literal",
+   "value": "they're bill's",
+   "transform": [
+    "truncate: 2"
+   ]
+  },
+  "expect": "th"
+ },
+ {
+  "name": "truncate:+1 of \"they're bill's\"",
+  "ref": {
+   "ref": "literal",
+   "value": "they're bill's",
+   "transform": [
+    "truncate:+1"
+   ]
+  },
+  "expect": "t"
+ },
+ {
+  "name": "truncate:1_0 of \"they're bill's\"",
+  "ref": {
+   "ref": "literal",
+   "value": "they're bill's",
+   "transform": [
+    "truncate:1_0"
+   ]
+  },
+  "expect": "they're bi"
+ },
+ {
+  "name": "truncate:٣ of \"they're bill's\"",
+  "ref": {
+   "ref": "literal",
+   "value": "they're bill's",
+   "transform": [
+    "truncate:٣"
+   ]
+  },
+  "expect": "the"
+ },
+ {
+  "name": "truncate:-1 of \"they're bill's\"",
+  "ref": {
+   "ref": "literal",
+   "value": "they're bill's",
+   "transform": [
+    "truncate:-1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "substring:4:1 of \"they're bill's\"",
+  "ref": {
+   "ref": "literal",
+   "value": "they're bill's",
+   "transform": [
+    "substring:4:1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "truncate:x of \"they're bill's\"",
+  "ref": {
+   "ref": "literal",
+   "value": "they're bill's",
+   "transform": [
+    "truncate:x"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "lower of 'straße'",
+  "ref": {
+   "ref": "literal",
+   "value": "straße",
+   "transform": [
+    "lower"
+   ]
+  },
+  "expect": "straße"
+ },
+ {
+  "name": "upper of 'straße'",
+  "ref": {
+   "ref": "literal",
+   "value": "straße",
+   "transform": [
+    "upper"
+   ]
+  },
+  "expect": "STRASSE"
+ },
+ {
+  "name": "capitalize of 'straße'",
+  "ref": {
+   "ref": "literal",
+   "value": "straße",
+   "transform": [
+    "capitalize"
+   ]
+  },
+  "expect": "Straße"
+ },
+ {
+  "name": "title of 'straße'",
+  "ref": {
+   "ref": "literal",
+   "value": "straße",
+   "transform": [
+    "title"
+   ]
+  },
+  "expect": "Straße"
+ },
+ {
+  "name": "trim of 'straße'",
+  "ref": {
+   "ref": "literal",
+   "value": "straße",
+   "transform": [
+    "trim"
+   ]
+  },
+  "expect": "straße"
+ },
+ {
+  "name": "first_word of 'straße'",
+  "ref": {
+   "ref": "literal",
+   "value": "straße",
+   "transform": [
+    "first_word"
+   ]
+  },
+  "expect": "straße"
+ },
+ {
+  "name": "ascii_fold of 'straße'",
+  "ref": {
+   "ref": "literal",
+   "value": "straße",
+   "transform": [
+    "ascii_fold"
+   ]
+  },
+  "expect": "strasse"
+ },
+ {
+  "name": "format_word of 'straße'",
+  "ref": {
+   "ref": "literal",
+   "value": "straße",
+   "transform": [
+    "format_word"
+   ]
+  },
+  "expect": "Straße"
+ },
+ {
+  "name": "remove_special of 'straße'",
+  "ref": {
+   "ref": "literal",
+   "value": "straße",
+   "transform": [
+    "remove_special"
+   ]
+  },
+  "expect": "strae"
+ },
+ {
+  "name": "ldap_escape of 'straße'",
+  "ref": {
+   "ref": "literal",
+   "value": "straße",
+   "transform": [
+    "ldap_escape"
+   ]
+  },
+  "expect": "straße"
+ },
+ {
+  "name": "dn_escape of 'straße'",
+  "ref": {
+   "ref": "literal",
+   "value": "straße",
+   "transform": [
+    "dn_escape"
+   ]
+  },
+  "expect": "straße"
+ },
+ {
+  "name": "html_escape of 'straße'",
+  "ref": {
+   "ref": "literal",
+   "value": "straße",
+   "transform": [
+    "html_escape"
+   ]
+  },
+  "expect": "straße"
+ },
+ {
+  "name": "shell_escape of 'straße'",
+  "ref": {
+   "ref": "literal",
+   "value": "straße",
+   "transform": [
+    "shell_escape"
+   ]
+  },
+  "expect": "'straße'"
+ },
+ {
+  "name": "truncate:3 of 'straße'",
+  "ref": {
+   "ref": "literal",
+   "value": "straße",
+   "transform": [
+    "truncate:3"
+   ]
+  },
+  "expect": "str"
+ },
+ {
+  "name": "substring:1:4 of 'straße'",
+  "ref": {
+   "ref": "literal",
+   "value": "straße",
+   "transform": [
+    "substring:1:4"
+   ]
+  },
+  "expect": "tra"
+ },
+ {
+  "name": "truncate: 2 of 'straße'",
+  "ref": {
+   "ref": "literal",
+   "value": "straße",
+   "transform": [
+    "truncate: 2"
+   ]
+  },
+  "expect": "st"
+ },
+ {
+  "name": "truncate:+1 of 'straße'",
+  "ref": {
+   "ref": "literal",
+   "value": "straße",
+   "transform": [
+    "truncate:+1"
+   ]
+  },
+  "expect": "s"
+ },
+ {
+  "name": "truncate:1_0 of 'straße'",
+  "ref": {
+   "ref": "literal",
+   "value": "straße",
+   "transform": [
+    "truncate:1_0"
+   ]
+  },
+  "expect": "straße"
+ },
+ {
+  "name": "truncate:٣ of 'straße'",
+  "ref": {
+   "ref": "literal",
+   "value": "straße",
+   "transform": [
+    "truncate:٣"
+   ]
+  },
+  "expect": "str"
+ },
+ {
+  "name": "truncate:-1 of 'straße'",
+  "ref": {
+   "ref": "literal",
+   "value": "straße",
+   "transform": [
+    "truncate:-1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "substring:4:1 of 'straße'",
+  "ref": {
+   "ref": "literal",
+   "value": "straße",
+   "transform": [
+    "substring:4:1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "truncate:x of 'straße'",
+  "ref": {
+   "ref": "literal",
+   "value": "straße",
+   "transform": [
+    "truncate:x"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "lower of 'ǆemal'",
+  "ref": {
+   "ref": "literal",
+   "value": "ǆemal",
+   "transform": [
+    "lower"
+   ]
+  },
+  "expect": "ǆemal"
+ },
+ {
+  "name": "upper of 'ǆemal'",
+  "ref": {
+   "ref": "literal",
+   "value": "ǆemal",
+   "transform": [
+    "upper"
+   ]
+  },
+  "expect": "ǄEMAL"
+ },
+ {
+  "name": "capitalize of 'ǆemal'",
+  "ref": {
+   "ref": "literal",
+   "value": "ǆemal",
+   "transform": [
+    "capitalize"
+   ]
+  },
+  "expect": "ǅemal"
+ },
+ {
+  "name": "title of 'ǆemal'",
+  "ref": {
+   "ref": "literal",
+   "value": "ǆemal",
+   "transform": [
+    "title"
+   ]
+  },
+  "expect": "ǅemal"
+ },
+ {
+  "name": "trim of 'ǆemal'",
+  "ref": {
+   "ref": "literal",
+   "value": "ǆemal",
+   "transform": [
+    "trim"
+   ]
+  },
+  "expect": "ǆemal"
+ },
+ {
+  "name": "first_word of 'ǆemal'",
+  "ref": {
+   "ref": "literal",
+   "value": "ǆemal",
+   "transform": [
+    "first_word"
+   ]
+  },
+  "expect": "ǆemal"
+ },
+ {
+  "name": "ascii_fold of 'ǆemal'",
+  "ref": {
+   "ref": "literal",
+   "value": "ǆemal",
+   "transform": [
+    "ascii_fold"
+   ]
+  },
+  "expect": "dzemal"
+ },
+ {
+  "name": "format_word of 'ǆemal'",
+  "ref": {
+   "ref": "literal",
+   "value": "ǆemal",
+   "transform": [
+    "format_word"
+   ]
+  },
+  "expect": "ǅemal"
+ },
+ {
+  "name": "remove_special of 'ǆemal'",
+  "ref": {
+   "ref": "literal",
+   "value": "ǆemal",
+   "transform": [
+    "remove_special"
+   ]
+  },
+  "expect": "emal"
+ },
+ {
+  "name": "ldap_escape of 'ǆemal'",
+  "ref": {
+   "ref": "literal",
+   "value": "ǆemal",
+   "transform": [
+    "ldap_escape"
+   ]
+  },
+  "expect": "ǆemal"
+ },
+ {
+  "name": "dn_escape of 'ǆemal'",
+  "ref": {
+   "ref": "literal",
+   "value": "ǆemal",
+   "transform": [
+    "dn_escape"
+   ]
+  },
+  "expect": "ǆemal"
+ },
+ {
+  "name": "html_escape of 'ǆemal'",
+  "ref": {
+   "ref": "literal",
+   "value": "ǆemal",
+   "transform": [
+    "html_escape"
+   ]
+  },
+  "expect": "ǆemal"
+ },
+ {
+  "name": "shell_escape of 'ǆemal'",
+  "ref": {
+   "ref": "literal",
+   "value": "ǆemal",
+   "transform": [
+    "shell_escape"
+   ]
+  },
+  "expect": "'ǆemal'"
+ },
+ {
+  "name": "truncate:3 of 'ǆemal'",
+  "ref": {
+   "ref": "literal",
+   "value": "ǆemal",
+   "transform": [
+    "truncate:3"
+   ]
+  },
+  "expect": "ǆem"
+ },
+ {
+  "name": "substring:1:4 of 'ǆemal'",
+  "ref": {
+   "ref": "literal",
+   "value": "ǆemal",
+   "transform": [
+    "substring:1:4"
+   ]
+  },
+  "expect": "ema"
+ },
+ {
+  "name": "truncate: 2 of 'ǆemal'",
+  "ref": {
+   "ref": "literal",
+   "value": "ǆemal",
+   "transform": [
+    "truncate: 2"
+   ]
+  },
+  "expect": "ǆe"
+ },
+ {
+  "name": "truncate:+1 of 'ǆemal'",
+  "ref": {
+   "ref": "literal",
+   "value": "ǆemal",
+   "transform": [
+    "truncate:+1"
+   ]
+  },
+  "expect": "ǆ"
+ },
+ {
+  "name": "truncate:1_0 of 'ǆemal'",
+  "ref": {
+   "ref": "literal",
+   "value": "ǆemal",
+   "transform": [
+    "truncate:1_0"
+   ]
+  },
+  "expect": "ǆemal"
+ },
+ {
+  "name": "truncate:٣ of 'ǆemal'",
+  "ref": {
+   "ref": "literal",
+   "value": "ǆemal",
+   "transform": [
+    "truncate:٣"
+   ]
+  },
+  "expect": "ǆem"
+ },
+ {
+  "name": "truncate:-1 of 'ǆemal'",
+  "ref": {
+   "ref": "literal",
+   "value": "ǆemal",
+   "transform": [
+    "truncate:-1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "substring:4:1 of 'ǆemal'",
+  "ref": {
+   "ref": "literal",
+   "value": "ǆemal",
+   "transform": [
+    "substring:4:1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "truncate:x of 'ǆemal'",
+  "ref": {
+   "ref": "literal",
+   "value": "ǆemal",
+   "transform": [
+    "truncate:x"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "lower of 'ÆSA Æsa'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÆSA Æsa",
+   "transform": [
+    "lower"
+   ]
+  },
+  "expect": "æsa æsa"
+ },
+ {
+  "name": "upper of 'ÆSA Æsa'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÆSA Æsa",
+   "transform": [
+    "upper"
+   ]
+  },
+  "expect": "ÆSA ÆSA"
+ },
+ {
+  "name": "capitalize of 'ÆSA Æsa'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÆSA Æsa",
+   "transform": [
+    "capitalize"
+   ]
+  },
+  "expect": "Æsa æsa"
+ },
+ {
+  "name": "title of 'ÆSA Æsa'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÆSA Æsa",
+   "transform": [
+    "title"
+   ]
+  },
+  "expect": "Æsa Æsa"
+ },
+ {
+  "name": "trim of 'ÆSA Æsa'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÆSA Æsa",
+   "transform": [
+    "trim"
+   ]
+  },
+  "expect": "ÆSA Æsa"
+ },
+ {
+  "name": "first_word of 'ÆSA Æsa'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÆSA Æsa",
+   "transform": [
+    "first_word"
+   ]
+  },
+  "expect": "ÆSA"
+ },
+ {
+  "name": "ascii_fold of 'ÆSA Æsa'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÆSA Æsa",
+   "transform": [
+    "ascii_fold"
+   ]
+  },
+  "expect": "AESA Aesa"
+ },
+ {
+  "name": "format_word of 'ÆSA Æsa'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÆSA Æsa",
+   "transform": [
+    "format_word"
+   ]
+  },
+  "expect": "Æsa"
+ },
+ {
+  "name": "remove_special of 'ÆSA Æsa'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÆSA Æsa",
+   "transform": [
+    "remove_special"
+   ]
+  },
+  "expect": "SAsa"
+ },
+ {
+  "name": "ldap_escape of 'ÆSA Æsa'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÆSA Æsa",
+   "transform": [
+    "ldap_escape"
+   ]
+  },
+  "expect": "ÆSA Æsa"
+ },
+ {
+  "name": "dn_escape of 'ÆSA Æsa'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÆSA Æsa",
+   "transform": [
+    "dn_escape"
+   ]
+  },
+  "expect": "ÆSA Æsa"
+ },
+ {
+  "name": "html_escape of 'ÆSA Æsa'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÆSA Æsa",
+   "transform": [
+    "html_escape"
+   ]
+  },
+  "expect": "ÆSA Æsa"
+ },
+ {
+  "name": "shell_escape of 'ÆSA Æsa'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÆSA Æsa",
+   "transform": [
+    "shell_escape"
+   ]
+  },
+  "expect": "'ÆSA Æsa'"
+ },
+ {
+  "name": "truncate:3 of 'ÆSA Æsa'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÆSA Æsa",
+   "transform": [
+    "truncate:3"
+   ]
+  },
+  "expect": "ÆSA"
+ },
+ {
+  "name": "substring:1:4 of 'ÆSA Æsa'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÆSA Æsa",
+   "transform": [
+    "substring:1:4"
+   ]
+  },
+  "expect": "SA "
+ },
+ {
+  "name": "truncate: 2 of 'ÆSA Æsa'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÆSA Æsa",
+   "transform": [
+    "truncate: 2"
+   ]
+  },
+  "expect": "ÆS"
+ },
+ {
+  "name": "truncate:+1 of 'ÆSA Æsa'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÆSA Æsa",
+   "transform": [
+    "truncate:+1"
+   ]
+  },
+  "expect": "Æ"
+ },
+ {
+  "name": "truncate:1_0 of 'ÆSA Æsa'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÆSA Æsa",
+   "transform": [
+    "truncate:1_0"
+   ]
+  },
+  "expect": "ÆSA Æsa"
+ },
+ {
+  "name": "truncate:٣ of 'ÆSA Æsa'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÆSA Æsa",
+   "transform": [
+    "truncate:٣"
+   ]
+  },
+  "expect": "ÆSA"
+ },
+ {
+  "name": "truncate:-1 of 'ÆSA Æsa'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÆSA Æsa",
+   "transform": [
+    "truncate:-1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "substring:4:1 of 'ÆSA Æsa'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÆSA Æsa",
+   "transform": [
+    "substring:4:1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "truncate:x of 'ÆSA Æsa'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÆSA Æsa",
+   "transform": [
+    "truncate:x"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "lower of '  Đặng  Vũ '",
+  "ref": {
+   "ref": "literal",
+   "value": "  Đặng  Vũ ",
+   "transform": [
+    "lower"
+   ]
+  },
+  "expect": "  đặng  vũ "
+ },
+ {
+  "name": "upper of '  Đặng  Vũ '",
+  "ref": {
+   "ref": "literal",
+   "value": "  Đặng  Vũ ",
+   "transform": [
+    "upper"
+   ]
+  },
+  "expect": "  ĐẶNG  VŨ "
+ },
+ {
+  "name": "capitalize of '  Đặng  Vũ '",
+  "ref": {
+   "ref": "literal",
+   "value": "  Đặng  Vũ ",
+   "transform": [
+    "capitalize"
+   ]
+  },
+  "expect": "  đặng  vũ "
+ },
+ {
+  "name": "title of '  Đặng  Vũ '",
+  "ref": {
+   "ref": "literal",
+   "value": "  Đặng  Vũ ",
+   "transform": [
+    "title"
+   ]
+  },
+  "expect": "  Đặng  Vũ "
+ },
+ {
+  "name": "trim of '  Đặng  Vũ '",
+  "ref": {
+   "ref": "literal",
+   "value": "  Đặng  Vũ ",
+   "transform": [
+    "trim"
+   ]
+  },
+  "expect": "Đặng  Vũ"
+ },
+ {
+  "name": "first_word of '  Đặng  Vũ '",
+  "ref": {
+   "ref": "literal",
+   "value": "  Đặng  Vũ ",
+   "transform": [
+    "first_word"
+   ]
+  },
+  "expect": "Đặng"
+ },
+ {
+  "name": "ascii_fold of '  Đặng  Vũ '",
+  "ref": {
+   "ref": "literal",
+   "value": "  Đặng  Vũ ",
+   "transform": [
+    "ascii_fold"
+   ]
+  },
+  "expect": "  Dang  Vu "
+ },
+ {
+  "name": "format_word of '  Đặng  Vũ '",
+  "ref": {
+   "ref": "literal",
+   "value": "  Đặng  Vũ ",
+   "transform": [
+    "format_word"
+   ]
+  },
+  "expect": "Đang"
+ },
+ {
+  "name": "remove_special of '  Đặng  Vũ '",
+  "ref": {
+   "ref": "literal",
+   "value": "  Đặng  Vũ ",
+   "transform": [
+    "remove_special"
+   ]
+  },
+  "expect": "ngV"
+ },
+ {
+  "name": "ldap_escape of '  Đặng  Vũ '",
+  "ref": {
+   "ref": "literal",
+   "value": "  Đặng  Vũ ",
+   "transform": [
+    "ldap_escape"
+   ]
+  },
+  "expect": "  Đặng  Vũ "
+ },
+ {
+  "name": "dn_escape of '  Đặng  Vũ '",
+  "ref": {
+   "ref": "literal",
+   "value": "  Đặng  Vũ ",
+   "transform": [
+    "dn_escape"
+   ]
+  },
+  "expect": "\\  Đặng  Vũ\\ "
+ },
+ {
+  "name": "html_escape of '  Đặng  Vũ '",
+  "ref": {
+   "ref": "literal",
+   "value": "  Đặng  Vũ ",
+   "transform": [
+    "html_escape"
+   ]
+  },
+  "expect": "  Đặng  Vũ "
+ },
+ {
+  "name": "shell_escape of '  Đặng  Vũ '",
+  "ref": {
+   "ref": "literal",
+   "value": "  Đặng  Vũ ",
+   "transform": [
+    "shell_escape"
+   ]
+  },
+  "expect": "'  Đặng  Vũ '"
+ },
+ {
+  "name": "truncate:3 of '  Đặng  Vũ '",
+  "ref": {
+   "ref": "literal",
+   "value": "  Đặng  Vũ ",
+   "transform": [
+    "truncate:3"
+   ]
+  },
+  "expect": "  Đ"
+ },
+ {
+  "name": "substring:1:4 of '  Đặng  Vũ '",
+  "ref": {
+   "ref": "literal",
+   "value": "  Đặng  Vũ ",
+   "transform": [
+    "substring:1:4"
+   ]
+  },
+  "expect": " Đặ"
+ },
+ {
+  "name": "truncate: 2 of '  Đặng  Vũ '",
+  "ref": {
+   "ref": "literal",
+   "value": "  Đặng  Vũ ",
+   "transform": [
+    "truncate: 2"
+   ]
+  },
+  "expect": "  "
+ },
+ {
+  "name": "truncate:+1 of '  Đặng  Vũ '",
+  "ref": {
+   "ref": "literal",
+   "value": "  Đặng  Vũ ",
+   "transform": [
+    "truncate:+1"
+   ]
+  },
+  "expect": " "
+ },
+ {
+  "name": "truncate:1_0 of '  Đặng  Vũ '",
+  "ref": {
+   "ref": "literal",
+   "value": "  Đặng  Vũ ",
+   "transform": [
+    "truncate:1_0"
+   ]
+  },
+  "expect": "  Đặng  Vũ"
+ },
+ {
+  "name": "truncate:٣ of '  Đặng  Vũ '",
+  "ref": {
+   "ref": "literal",
+   "value": "  Đặng  Vũ ",
+   "transform": [
+    "truncate:٣"
+   ]
+  },
+  "expect": "  Đ"
+ },
+ {
+  "name": "truncate:-1 of '  Đặng  Vũ '",
+  "ref": {
+   "ref": "literal",
+   "value": "  Đặng  Vũ ",
+   "transform": [
+    "truncate:-1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "substring:4:1 of '  Đặng  Vũ '",
+  "ref": {
+   "ref": "literal",
+   "value": "  Đặng  Vũ ",
+   "transform": [
+    "substring:4:1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "truncate:x of '  Đặng  Vũ '",
+  "ref": {
+   "ref": "literal",
+   "value": "  Đặng  Vũ ",
+   "transform": [
+    "truncate:x"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "lower of 'Țăndărică'",
+  "ref": {
+   "ref": "literal",
+   "value": "Țăndărică",
+   "transform": [
+    "lower"
+   ]
+  },
+  "expect": "țăndărică"
+ },
+ {
+  "name": "upper of 'Țăndărică'",
+  "ref": {
+   "ref": "literal",
+   "value": "Țăndărică",
+   "transform": [
+    "upper"
+   ]
+  },
+  "expect": "ȚĂNDĂRICĂ"
+ },
+ {
+  "name": "capitalize of 'Țăndărică'",
+  "ref": {
+   "ref": "literal",
+   "value": "Țăndărică",
+   "transform": [
+    "capitalize"
+   ]
+  },
+  "expect": "Țăndărică"
+ },
+ {
+  "name": "title of 'Țăndărică'",
+  "ref": {
+   "ref": "literal",
+   "value": "Țăndărică",
+   "transform": [
+    "title"
+   ]
+  },
+  "expect": "Țăndărică"
+ },
+ {
+  "name": "trim of 'Țăndărică'",
+  "ref": {
+   "ref": "literal",
+   "value": "Țăndărică",
+   "transform": [
+    "trim"
+   ]
+  },
+  "expect": "Țăndărică"
+ },
+ {
+  "name": "first_word of 'Țăndărică'",
+  "ref": {
+   "ref": "literal",
+   "value": "Țăndărică",
+   "transform": [
+    "first_word"
+   ]
+  },
+  "expect": "Țăndărică"
+ },
+ {
+  "name": "ascii_fold of 'Țăndărică'",
+  "ref": {
+   "ref": "literal",
+   "value": "Țăndărică",
+   "transform": [
+    "ascii_fold"
+   ]
+  },
+  "expect": "Tandarica"
+ },
+ {
+  "name": "format_word of 'Țăndărică'",
+  "ref": {
+   "ref": "literal",
+   "value": "Țăndărică",
+   "transform": [
+    "format_word"
+   ]
+  },
+  "expect": "Tandarica"
+ },
+ {
+  "name": "remove_special of 'Țăndărică'",
+  "ref": {
+   "ref": "literal",
+   "value": "Țăndărică",
+   "transform": [
+    "remove_special"
+   ]
+  },
+  "expect": "ndric"
+ },
+ {
+  "name": "ldap_escape of 'Țăndărică'",
+  "ref": {
+   "ref": "literal",
+   "value": "Țăndărică",
+   "transform": [
+    "ldap_escape"
+   ]
+  },
+  "expect": "Țăndărică"
+ },
+ {
+  "name": "dn_escape of 'Țăndărică'",
+  "ref": {
+   "ref": "literal",
+   "value": "Țăndărică",
+   "transform": [
+    "dn_escape"
+   ]
+  },
+  "expect": "Țăndărică"
+ },
+ {
+  "name": "html_escape of 'Țăndărică'",
+  "ref": {
+   "ref": "literal",
+   "value": "Țăndărică",
+   "transform": [
+    "html_escape"
+   ]
+  },
+  "expect": "Țăndărică"
+ },
+ {
+  "name": "shell_escape of 'Țăndărică'",
+  "ref": {
+   "ref": "literal",
+   "value": "Țăndărică",
+   "transform": [
+    "shell_escape"
+   ]
+  },
+  "expect": "'Țăndărică'"
+ },
+ {
+  "name": "truncate:3 of 'Țăndărică'",
+  "ref": {
+   "ref": "literal",
+   "value": "Țăndărică",
+   "transform": [
+    "truncate:3"
+   ]
+  },
+  "expect": "Țăn"
+ },
+ {
+  "name": "substring:1:4 of 'Țăndărică'",
+  "ref": {
+   "ref": "literal",
+   "value": "Țăndărică",
+   "transform": [
+    "substring:1:4"
+   ]
+  },
+  "expect": "ănd"
+ },
+ {
+  "name": "truncate: 2 of 'Țăndărică'",
+  "ref": {
+   "ref": "literal",
+   "value": "Țăndărică",
+   "transform": [
+    "truncate: 2"
+   ]
+  },
+  "expect": "Ță"
+ },
+ {
+  "name": "truncate:+1 of 'Țăndărică'",
+  "ref": {
+   "ref": "literal",
+   "value": "Țăndărică",
+   "transform": [
+    "truncate:+1"
+   ]
+  },
+  "expect": "Ț"
+ },
+ {
+  "name": "truncate:1_0 of 'Țăndărică'",
+  "ref": {
+   "ref": "literal",
+   "value": "Țăndărică",
+   "transform": [
+    "truncate:1_0"
+   ]
+  },
+  "expect": "Țăndărică"
+ },
+ {
+  "name": "truncate:٣ of 'Țăndărică'",
+  "ref": {
+   "ref": "literal",
+   "value": "Țăndărică",
+   "transform": [
+    "truncate:٣"
+   ]
+  },
+  "expect": "Țăn"
+ },
+ {
+  "name": "truncate:-1 of 'Țăndărică'",
+  "ref": {
+   "ref": "literal",
+   "value": "Țăndărică",
+   "transform": [
+    "truncate:-1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "substring:4:1 of 'Țăndărică'",
+  "ref": {
+   "ref": "literal",
+   "value": "Țăndărică",
+   "transform": [
+    "substring:4:1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "truncate:x of 'Țăndărică'",
+  "ref": {
+   "ref": "literal",
+   "value": "Țăndărică",
+   "transform": [
+    "truncate:x"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "lower of 'Ștefan-Călin'",
+  "ref": {
+   "ref": "literal",
+   "value": "Ștefan-Călin",
+   "transform": [
+    "lower"
+   ]
+  },
+  "expect": "ștefan-călin"
+ },
+ {
+  "name": "upper of 'Ștefan-Călin'",
+  "ref": {
+   "ref": "literal",
+   "value": "Ștefan-Călin",
+   "transform": [
+    "upper"
+   ]
+  },
+  "expect": "ȘTEFAN-CĂLIN"
+ },
+ {
+  "name": "capitalize of 'Ștefan-Călin'",
+  "ref": {
+   "ref": "literal",
+   "value": "Ștefan-Călin",
+   "transform": [
+    "capitalize"
+   ]
+  },
+  "expect": "Ștefan-călin"
+ },
+ {
+  "name": "title of 'Ștefan-Călin'",
+  "ref": {
+   "ref": "literal",
+   "value": "Ștefan-Călin",
+   "transform": [
+    "title"
+   ]
+  },
+  "expect": "Ștefan-Călin"
+ },
+ {
+  "name": "trim of 'Ștefan-Călin'",
+  "ref": {
+   "ref": "literal",
+   "value": "Ștefan-Călin",
+   "transform": [
+    "trim"
+   ]
+  },
+  "expect": "Ștefan-Călin"
+ },
+ {
+  "name": "first_word of 'Ștefan-Călin'",
+  "ref": {
+   "ref": "literal",
+   "value": "Ștefan-Călin",
+   "transform": [
+    "first_word"
+   ]
+  },
+  "expect": "Ștefan-Călin"
+ },
+ {
+  "name": "ascii_fold of 'Ștefan-Călin'",
+  "ref": {
+   "ref": "literal",
+   "value": "Ștefan-Călin",
+   "transform": [
+    "ascii_fold"
+   ]
+  },
+  "expect": "Stefan-Calin"
+ },
+ {
+  "name": "format_word of 'Ștefan-Călin'",
+  "ref": {
+   "ref": "literal",
+   "value": "Ștefan-Călin",
+   "transform": [
+    "format_word"
+   ]
+  },
+  "expect": "Stefan-calin"
+ },
+ {
+  "name": "remove_special of 'Ștefan-Călin'",
+  "ref": {
+   "ref": "literal",
+   "value": "Ștefan-Călin",
+   "transform": [
+    "remove_special"
+   ]
+  },
+  "expect": "tefanClin"
+ },
+ {
+  "name": "ldap_escape of 'Ștefan-Călin'",
+  "ref": {
+   "ref": "literal",
+   "value": "Ștefan-Călin",
+   "transform": [
+    "ldap_escape"
+   ]
+  },
+  "expect": "Ștefan-Călin"
+ },
+ {
+  "name": "dn_escape of 'Ștefan-Călin'",
+  "ref": {
+   "ref": "literal",
+   "value": "Ștefan-Călin",
+   "transform": [
+    "dn_escape"
+   ]
+  },
+  "expect": "Ștefan-Călin"
+ },
+ {
+  "name": "html_escape of 'Ștefan-Călin'",
+  "ref": {
+   "ref": "literal",
+   "value": "Ștefan-Călin",
+   "transform": [
+    "html_escape"
+   ]
+  },
+  "expect": "Ștefan-Călin"
+ },
+ {
+  "name": "shell_escape of 'Ștefan-Călin'",
+  "ref": {
+   "ref": "literal",
+   "value": "Ștefan-Călin",
+   "transform": [
+    "shell_escape"
+   ]
+  },
+  "expect": "'Ștefan-Călin'"
+ },
+ {
+  "name": "truncate:3 of 'Ștefan-Călin'",
+  "ref": {
+   "ref": "literal",
+   "value": "Ștefan-Călin",
+   "transform": [
+    "truncate:3"
+   ]
+  },
+  "expect": "Ște"
+ },
+ {
+  "name": "substring:1:4 of 'Ștefan-Călin'",
+  "ref": {
+   "ref": "literal",
+   "value": "Ștefan-Călin",
+   "transform": [
+    "substring:1:4"
+   ]
+  },
+  "expect": "tef"
+ },
+ {
+  "name": "truncate: 2 of 'Ștefan-Călin'",
+  "ref": {
+   "ref": "literal",
+   "value": "Ștefan-Călin",
+   "transform": [
+    "truncate: 2"
+   ]
+  },
+  "expect": "Șt"
+ },
+ {
+  "name": "truncate:+1 of 'Ștefan-Călin'",
+  "ref": {
+   "ref": "literal",
+   "value": "Ștefan-Călin",
+   "transform": [
+    "truncate:+1"
+   ]
+  },
+  "expect": "Ș"
+ },
+ {
+  "name": "truncate:1_0 of 'Ștefan-Călin'",
+  "ref": {
+   "ref": "literal",
+   "value": "Ștefan-Călin",
+   "transform": [
+    "truncate:1_0"
+   ]
+  },
+  "expect": "Ștefan-Căl"
+ },
+ {
+  "name": "truncate:٣ of 'Ștefan-Călin'",
+  "ref": {
+   "ref": "literal",
+   "value": "Ștefan-Călin",
+   "transform": [
+    "truncate:٣"
+   ]
+  },
+  "expect": "Ște"
+ },
+ {
+  "name": "truncate:-1 of 'Ștefan-Călin'",
+  "ref": {
+   "ref": "literal",
+   "value": "Ștefan-Călin",
+   "transform": [
+    "truncate:-1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "substring:4:1 of 'Ștefan-Călin'",
+  "ref": {
+   "ref": "literal",
+   "value": "Ștefan-Călin",
+   "transform": [
+    "substring:4:1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "truncate:x of 'Ștefan-Călin'",
+  "ref": {
+   "ref": "literal",
+   "value": "Ștefan-Călin",
+   "transform": [
+    "truncate:x"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "lower of 'ΣΑΣ ΟΔΟΣ'",
+  "ref": {
+   "ref": "literal",
+   "value": "ΣΑΣ ΟΔΟΣ",
+   "transform": [
+    "lower"
+   ]
+  },
+  "expect": "σας οδος"
+ },
+ {
+  "name": "upper of 'ΣΑΣ ΟΔΟΣ'",
+  "ref": {
+   "ref": "literal",
+   "value": "ΣΑΣ ΟΔΟΣ",
+   "transform": [
+    "upper"
+   ]
+  },
+  "expect": "ΣΑΣ ΟΔΟΣ"
+ },
+ {
+  "name": "capitalize of 'ΣΑΣ ΟΔΟΣ'",
+  "ref": {
+   "ref": "literal",
+   "value": "ΣΑΣ ΟΔΟΣ",
+   "transform": [
+    "capitalize"
+   ]
+  },
+  "expect": "Σας οδος"
+ },
+ {
+  "name": "title of 'ΣΑΣ ΟΔΟΣ'",
+  "ref": {
+   "ref": "literal",
+   "value": "ΣΑΣ ΟΔΟΣ",
+   "transform": [
+    "title"
+   ]
+  },
+  "expect": "Σας Οδος"
+ },
+ {
+  "name": "trim of 'ΣΑΣ ΟΔΟΣ'",
+  "ref": {
+   "ref": "literal",
+   "value": "ΣΑΣ ΟΔΟΣ",
+   "transform": [
+    "trim"
+   ]
+  },
+  "expect": "ΣΑΣ ΟΔΟΣ"
+ },
+ {
+  "name": "first_word of 'ΣΑΣ ΟΔΟΣ'",
+  "ref": {
+   "ref": "literal",
+   "value": "ΣΑΣ ΟΔΟΣ",
+   "transform": [
+    "first_word"
+   ]
+  },
+  "expect": "ΣΑΣ"
+ },
+ {
+  "name": "ascii_fold of 'ΣΑΣ ΟΔΟΣ'",
+  "ref": {
+   "ref": "literal",
+   "value": "ΣΑΣ ΟΔΟΣ",
+   "transform": [
+    "ascii_fold"
+   ]
+  },
+  "expect": "ΣΑΣ ΟΔΟΣ"
+ },
+ {
+  "name": "format_word of 'ΣΑΣ ΟΔΟΣ'",
+  "ref": {
+   "ref": "literal",
+   "value": "ΣΑΣ ΟΔΟΣ",
+   "transform": [
+    "format_word"
+   ]
+  },
+  "expect": "Σας"
+ },
+ {
+  "name": "remove_special of 'ΣΑΣ ΟΔΟΣ'",
+  "ref": {
+   "ref": "literal",
+   "value": "ΣΑΣ ΟΔΟΣ",
+   "transform": [
+    "remove_special"
+   ]
+  },
+  "expect": ""
+ },
+ {
+  "name": "ldap_escape of 'ΣΑΣ ΟΔΟΣ'",
+  "ref": {
+   "ref": "literal",
+   "value": "ΣΑΣ ΟΔΟΣ",
+   "transform": [
+    "ldap_escape"
+   ]
+  },
+  "expect": "ΣΑΣ ΟΔΟΣ"
+ },
+ {
+  "name": "dn_escape of 'ΣΑΣ ΟΔΟΣ'",
+  "ref": {
+   "ref": "literal",
+   "value": "ΣΑΣ ΟΔΟΣ",
+   "transform": [
+    "dn_escape"
+   ]
+  },
+  "expect": "ΣΑΣ ΟΔΟΣ"
+ },
+ {
+  "name": "html_escape of 'ΣΑΣ ΟΔΟΣ'",
+  "ref": {
+   "ref": "literal",
+   "value": "ΣΑΣ ΟΔΟΣ",
+   "transform": [
+    "html_escape"
+   ]
+  },
+  "expect": "ΣΑΣ ΟΔΟΣ"
+ },
+ {
+  "name": "shell_escape of 'ΣΑΣ ΟΔΟΣ'",
+  "ref": {
+   "ref": "literal",
+   "value": "ΣΑΣ ΟΔΟΣ",
+   "transform": [
+    "shell_escape"
+   ]
+  },
+  "expect": "'ΣΑΣ ΟΔΟΣ'"
+ },
+ {
+  "name": "truncate:3 of 'ΣΑΣ ΟΔΟΣ'",
+  "ref": {
+   "ref": "literal",
+   "value": "ΣΑΣ ΟΔΟΣ",
+   "transform": [
+    "truncate:3"
+   ]
+  },
+  "expect": "ΣΑΣ"
+ },
+ {
+  "name": "substring:1:4 of 'ΣΑΣ ΟΔΟΣ'",
+  "ref": {
+   "ref": "literal",
+   "value": "ΣΑΣ ΟΔΟΣ",
+   "transform": [
+    "substring:1:4"
+   ]
+  },
+  "expect": "ΑΣ "
+ },
+ {
+  "name": "truncate: 2 of 'ΣΑΣ ΟΔΟΣ'",
+  "ref": {
+   "ref": "literal",
+   "value": "ΣΑΣ ΟΔΟΣ",
+   "transform": [
+    "truncate: 2"
+   ]
+  },
+  "expect": "ΣΑ"
+ },
+ {
+  "name": "truncate:+1 of 'ΣΑΣ ΟΔΟΣ'",
+  "ref": {
+   "ref": "literal",
+   "value": "ΣΑΣ ΟΔΟΣ",
+   "transform": [
+    "truncate:+1"
+   ]
+  },
+  "expect": "Σ"
+ },
+ {
+  "name": "truncate:1_0 of 'ΣΑΣ ΟΔΟΣ'",
+  "ref": {
+   "ref": "literal",
+   "value": "ΣΑΣ ΟΔΟΣ",
+   "transform": [
+    "truncate:1_0"
+   ]
+  },
+  "expect": "ΣΑΣ ΟΔΟΣ"
+ },
+ {
+  "name": "truncate:٣ of 'ΣΑΣ ΟΔΟΣ'",
+  "ref": {
+   "ref": "literal",
+   "value": "ΣΑΣ ΟΔΟΣ",
+   "transform": [
+    "truncate:٣"
+   ]
+  },
+  "expect": "ΣΑΣ"
+ },
+ {
+  "name": "truncate:-1 of 'ΣΑΣ ΟΔΟΣ'",
+  "ref": {
+   "ref": "literal",
+   "value": "ΣΑΣ ΟΔΟΣ",
+   "transform": [
+    "truncate:-1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "substring:4:1 of 'ΣΑΣ ΟΔΟΣ'",
+  "ref": {
+   "ref": "literal",
+   "value": "ΣΑΣ ΟΔΟΣ",
+   "transform": [
+    "substring:4:1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "truncate:x of 'ΣΑΣ ΟΔΟΣ'",
+  "ref": {
+   "ref": "literal",
+   "value": "ΣΑΣ ΟΔΟΣ",
+   "transform": [
+    "truncate:x"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "lower of 'İstanbul'",
+  "ref": {
+   "ref": "literal",
+   "value": "İstanbul",
+   "transform": [
+    "lower"
+   ]
+  },
+  "expect": "i̇stanbul"
+ },
+ {
+  "name": "upper of 'İstanbul'",
+  "ref": {
+   "ref": "literal",
+   "value": "İstanbul",
+   "transform": [
+    "upper"
+   ]
+  },
+  "expect": "İSTANBUL"
+ },
+ {
+  "name": "capitalize of 'İstanbul'",
+  "ref": {
+   "ref": "literal",
+   "value": "İstanbul",
+   "transform": [
+    "capitalize"
+   ]
+  },
+  "expect": "İstanbul"
+ },
+ {
+  "name": "title of 'İstanbul'",
+  "ref": {
+   "ref": "literal",
+   "value": "İstanbul",
+   "transform": [
+    "title"
+   ]
+  },
+  "expect": "İstanbul"
+ },
+ {
+  "name": "trim of 'İstanbul'",
+  "ref": {
+   "ref": "literal",
+   "value": "İstanbul",
+   "transform": [
+    "trim"
+   ]
+  },
+  "expect": "İstanbul"
+ },
+ {
+  "name": "first_word of 'İstanbul'",
+  "ref": {
+   "ref": "literal",
+   "value": "İstanbul",
+   "transform": [
+    "first_word"
+   ]
+  },
+  "expect": "İstanbul"
+ },
+ {
+  "name": "ascii_fold of 'İstanbul'",
+  "ref": {
+   "ref": "literal",
+   "value": "İstanbul",
+   "transform": [
+    "ascii_fold"
+   ]
+  },
+  "expect": "Istanbul"
+ },
+ {
+  "name": "format_word of 'İstanbul'",
+  "ref": {
+   "ref": "literal",
+   "value": "İstanbul",
+   "transform": [
+    "format_word"
+   ]
+  },
+  "expect": "Istanbul"
+ },
+ {
+  "name": "remove_special of 'İstanbul'",
+  "ref": {
+   "ref": "literal",
+   "value": "İstanbul",
+   "transform": [
+    "remove_special"
+   ]
+  },
+  "expect": "stanbul"
+ },
+ {
+  "name": "ldap_escape of 'İstanbul'",
+  "ref": {
+   "ref": "literal",
+   "value": "İstanbul",
+   "transform": [
+    "ldap_escape"
+   ]
+  },
+  "expect": "İstanbul"
+ },
+ {
+  "name": "dn_escape of 'İstanbul'",
+  "ref": {
+   "ref": "literal",
+   "value": "İstanbul",
+   "transform": [
+    "dn_escape"
+   ]
+  },
+  "expect": "İstanbul"
+ },
+ {
+  "name": "html_escape of 'İstanbul'",
+  "ref": {
+   "ref": "literal",
+   "value": "İstanbul",
+   "transform": [
+    "html_escape"
+   ]
+  },
+  "expect": "İstanbul"
+ },
+ {
+  "name": "shell_escape of 'İstanbul'",
+  "ref": {
+   "ref": "literal",
+   "value": "İstanbul",
+   "transform": [
+    "shell_escape"
+   ]
+  },
+  "expect": "'İstanbul'"
+ },
+ {
+  "name": "truncate:3 of 'İstanbul'",
+  "ref": {
+   "ref": "literal",
+   "value": "İstanbul",
+   "transform": [
+    "truncate:3"
+   ]
+  },
+  "expect": "İst"
+ },
+ {
+  "name": "substring:1:4 of 'İstanbul'",
+  "ref": {
+   "ref": "literal",
+   "value": "İstanbul",
+   "transform": [
+    "substring:1:4"
+   ]
+  },
+  "expect": "sta"
+ },
+ {
+  "name": "truncate: 2 of 'İstanbul'",
+  "ref": {
+   "ref": "literal",
+   "value": "İstanbul",
+   "transform": [
+    "truncate: 2"
+   ]
+  },
+  "expect": "İs"
+ },
+ {
+  "name": "truncate:+1 of 'İstanbul'",
+  "ref": {
+   "ref": "literal",
+   "value": "İstanbul",
+   "transform": [
+    "truncate:+1"
+   ]
+  },
+  "expect": "İ"
+ },
+ {
+  "name": "truncate:1_0 of 'İstanbul'",
+  "ref": {
+   "ref": "literal",
+   "value": "İstanbul",
+   "transform": [
+    "truncate:1_0"
+   ]
+  },
+  "expect": "İstanbul"
+ },
+ {
+  "name": "truncate:٣ of 'İstanbul'",
+  "ref": {
+   "ref": "literal",
+   "value": "İstanbul",
+   "transform": [
+    "truncate:٣"
+   ]
+  },
+  "expect": "İst"
+ },
+ {
+  "name": "truncate:-1 of 'İstanbul'",
+  "ref": {
+   "ref": "literal",
+   "value": "İstanbul",
+   "transform": [
+    "truncate:-1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "substring:4:1 of 'İstanbul'",
+  "ref": {
+   "ref": "literal",
+   "value": "İstanbul",
+   "transform": [
+    "substring:4:1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "truncate:x of 'İstanbul'",
+  "ref": {
+   "ref": "literal",
+   "value": "İstanbul",
+   "transform": [
+    "truncate:x"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "lower of 'ﬁne'",
+  "ref": {
+   "ref": "literal",
+   "value": "ﬁne",
+   "transform": [
+    "lower"
+   ]
+  },
+  "expect": "ﬁne"
+ },
+ {
+  "name": "upper of 'ﬁne'",
+  "ref": {
+   "ref": "literal",
+   "value": "ﬁne",
+   "transform": [
+    "upper"
+   ]
+  },
+  "expect": "FINE"
+ },
+ {
+  "name": "capitalize of 'ﬁne'",
+  "ref": {
+   "ref": "literal",
+   "value": "ﬁne",
+   "transform": [
+    "capitalize"
+   ]
+  },
+  "expect": "Fine"
+ },
+ {
+  "name": "title of 'ﬁne'",
+  "ref": {
+   "ref": "literal",
+   "value": "ﬁne",
+   "transform": [
+    "title"
+   ]
+  },
+  "expect": "Fine"
+ },
+ {
+  "name": "trim of 'ﬁne'",
+  "ref": {
+   "ref": "literal",
+   "value": "ﬁne",
+   "transform": [
+    "trim"
+   ]
+  },
+  "expect": "ﬁne"
+ },
+ {
+  "name": "first_word of 'ﬁne'",
+  "ref": {
+   "ref": "literal",
+   "value": "ﬁne",
+   "transform": [
+    "first_word"
+   ]
+  },
+  "expect": "ﬁne"
+ },
+ {
+  "name": "ascii_fold of 'ﬁne'",
+  "ref": {
+   "ref": "literal",
+   "value": "ﬁne",
+   "transform": [
+    "ascii_fold"
+   ]
+  },
+  "expect": "fine"
+ },
+ {
+  "name": "format_word of 'ﬁne'",
+  "ref": {
+   "ref": "literal",
+   "value": "ﬁne",
+   "transform": [
+    "format_word"
+   ]
+  },
+  "expect": "Fine"
+ },
+ {
+  "name": "remove_special of 'ﬁne'",
+  "ref": {
+   "ref": "literal",
+   "value": "ﬁne",
+   "transform": [
+    "remove_special"
+   ]
+  },
+  "expect": "ne"
+ },
+ {
+  "name": "ldap_escape of 'ﬁne'",
+  "ref": {
+   "ref": "literal",
+   "value": "ﬁne",
+   "transform": [
+    "ldap_escape"
+   ]
+  },
+  "expect": "ﬁne"
+ },
+ {
+  "name": "dn_escape of 'ﬁne'",
+  "ref": {
+   "ref": "literal",
+   "value": "ﬁne",
+   "transform": [
+    "dn_escape"
+   ]
+  },
+  "expect": "ﬁne"
+ },
+ {
+  "name": "html_escape of 'ﬁne'",
+  "ref": {
+   "ref": "literal",
+   "value": "ﬁne",
+   "transform": [
+    "html_escape"
+   ]
+  },
+  "expect": "ﬁne"
+ },
+ {
+  "name": "shell_escape of 'ﬁne'",
+  "ref": {
+   "ref": "literal",
+   "value": "ﬁne",
+   "transform": [
+    "shell_escape"
+   ]
+  },
+  "expect": "'ﬁne'"
+ },
+ {
+  "name": "truncate:3 of 'ﬁne'",
+  "ref": {
+   "ref": "literal",
+   "value": "ﬁne",
+   "transform": [
+    "truncate:3"
+   ]
+  },
+  "expect": "ﬁne"
+ },
+ {
+  "name": "substring:1:4 of 'ﬁne'",
+  "ref": {
+   "ref": "literal",
+   "value": "ﬁne",
+   "transform": [
+    "substring:1:4"
+   ]
+  },
+  "expect": "ne"
+ },
+ {
+  "name": "truncate: 2 of 'ﬁne'",
+  "ref": {
+   "ref": "literal",
+   "value": "ﬁne",
+   "transform": [
+    "truncate: 2"
+   ]
+  },
+  "expect": "ﬁn"
+ },
+ {
+  "name": "truncate:+1 of 'ﬁne'",
+  "ref": {
+   "ref": "literal",
+   "value": "ﬁne",
+   "transform": [
+    "truncate:+1"
+   ]
+  },
+  "expect": "ﬁ"
+ },
+ {
+  "name": "truncate:1_0 of 'ﬁne'",
+  "ref": {
+   "ref": "literal",
+   "value": "ﬁne",
+   "transform": [
+    "truncate:1_0"
+   ]
+  },
+  "expect": "ﬁne"
+ },
+ {
+  "name": "truncate:٣ of 'ﬁne'",
+  "ref": {
+   "ref": "literal",
+   "value": "ﬁne",
+   "transform": [
+    "truncate:٣"
+   ]
+  },
+  "expect": "ﬁne"
+ },
+ {
+  "name": "truncate:-1 of 'ﬁne'",
+  "ref": {
+   "ref": "literal",
+   "value": "ﬁne",
+   "transform": [
+    "truncate:-1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "substring:4:1 of 'ﬁne'",
+  "ref": {
+   "ref": "literal",
+   "value": "ﬁne",
+   "transform": [
+    "substring:4:1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "truncate:x of 'ﬁne'",
+  "ref": {
+   "ref": "literal",
+   "value": "ﬁne",
+   "transform": [
+    "truncate:x"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "lower of 'a b\\xa0c\\x1fd'",
+  "ref": {
+   "ref": "literal",
+   "value": "a b c\u001fd",
+   "transform": [
+    "lower"
+   ]
+  },
+  "expect": "a b c\u001fd"
+ },
+ {
+  "name": "upper of 'a b\\xa0c\\x1fd'",
+  "ref": {
+   "ref": "literal",
+   "value": "a b c\u001fd",
+   "transform": [
+    "upper"
+   ]
+  },
+  "expect": "A B C\u001fD"
+ },
+ {
+  "name": "capitalize of 'a b\\xa0c\\x1fd'",
+  "ref": {
+   "ref": "literal",
+   "value": "a b c\u001fd",
+   "transform": [
+    "capitalize"
+   ]
+  },
+  "expect": "A b c\u001fd"
+ },
+ {
+  "name": "title of 'a b\\xa0c\\x1fd'",
+  "ref": {
+   "ref": "literal",
+   "value": "a b c\u001fd",
+   "transform": [
+    "title"
+   ]
+  },
+  "expect": "A B C\u001fD"
+ },
+ {
+  "name": "trim of 'a b\\xa0c\\x1fd'",
+  "ref": {
+   "ref": "literal",
+   "value": "a b c\u001fd",
+   "transform": [
+    "trim"
+   ]
+  },
+  "expect": "a b c\u001fd"
+ },
+ {
+  "name": "first_word of 'a b\\xa0c\\x1fd'",
+  "ref": {
+   "ref": "literal",
+   "value": "a b c\u001fd",
+   "transform": [
+    "first_word"
+   ]
+  },
+  "expect": "a"
+ },
+ {
+  "name": "ascii_fold of 'a b\\xa0c\\x1fd'",
+  "ref": {
+   "ref": "literal",
+   "value": "a b c\u001fd",
+   "transform": [
+    "ascii_fold"
+   ]
+  },
+  "expect": "a b c\u001fd"
+ },
+ {
+  "name": "format_word of 'a b\\xa0c\\x1fd'",
+  "ref": {
+   "ref": "literal",
+   "value": "a b c\u001fd",
+   "transform": [
+    "format_word"
+   ]
+  },
+  "expect": "A"
+ },
+ {
+  "name": "remove_special of 'a b\\xa0c\\x1fd'",
+  "ref": {
+   "ref": "literal",
+   "value": "a b c\u001fd",
+   "transform": [
+    "remove_special"
+   ]
+  },
+  "expect": "abcd"
+ },
+ {
+  "name": "ldap_escape of 'a b\\xa0c\\x1fd'",
+  "ref": {
+   "ref": "literal",
+   "value": "a b c\u001fd",
+   "transform": [
+    "ldap_escape"
+   ]
+  },
+  "expect": "a b c\u001fd"
+ },
+ {
+  "name": "dn_escape of 'a b\\xa0c\\x1fd'",
+  "ref": {
+   "ref": "literal",
+   "value": "a b c\u001fd",
+   "transform": [
+    "dn_escape"
+   ]
+  },
+  "expect": "a b c\u001fd"
+ },
+ {
+  "name": "html_escape of 'a b\\xa0c\\x1fd'",
+  "ref": {
+   "ref": "literal",
+   "value": "a b c\u001fd",
+   "transform": [
+    "html_escape"
+   ]
+  },
+  "expect": "a b c\u001fd"
+ },
+ {
+  "name": "shell_escape of 'a b\\xa0c\\x1fd'",
+  "ref": {
+   "ref": "literal",
+   "value": "a b c\u001fd",
+   "transform": [
+    "shell_escape"
+   ]
+  },
+  "expect": "'a b c\u001fd'"
+ },
+ {
+  "name": "truncate:3 of 'a b\\xa0c\\x1fd'",
+  "ref": {
+   "ref": "literal",
+   "value": "a b c\u001fd",
+   "transform": [
+    "truncate:3"
+   ]
+  },
+  "expect": "a b"
+ },
+ {
+  "name": "substring:1:4 of 'a b\\xa0c\\x1fd'",
+  "ref": {
+   "ref": "literal",
+   "value": "a b c\u001fd",
+   "transform": [
+    "substring:1:4"
+   ]
+  },
+  "expect": " b "
+ },
+ {
+  "name": "truncate: 2 of 'a b\\xa0c\\x1fd'",
+  "ref": {
+   "ref": "literal",
+   "value": "a b c\u001fd",
+   "transform": [
+    "truncate: 2"
+   ]
+  },
+  "expect": "a "
+ },
+ {
+  "name": "truncate:+1 of 'a b\\xa0c\\x1fd'",
+  "ref": {
+   "ref": "literal",
+   "value": "a b c\u001fd",
+   "transform": [
+    "truncate:+1"
+   ]
+  },
+  "expect": "a"
+ },
+ {
+  "name": "truncate:1_0 of 'a b\\xa0c\\x1fd'",
+  "ref": {
+   "ref": "literal",
+   "value": "a b c\u001fd",
+   "transform": [
+    "truncate:1_0"
+   ]
+  },
+  "expect": "a b c\u001fd"
+ },
+ {
+  "name": "truncate:٣ of 'a b\\xa0c\\x1fd'",
+  "ref": {
+   "ref": "literal",
+   "value": "a b c\u001fd",
+   "transform": [
+    "truncate:٣"
+   ]
+  },
+  "expect": "a b"
+ },
+ {
+  "name": "truncate:-1 of 'a b\\xa0c\\x1fd'",
+  "ref": {
+   "ref": "literal",
+   "value": "a b c\u001fd",
+   "transform": [
+    "truncate:-1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "substring:4:1 of 'a b\\xa0c\\x1fd'",
+  "ref": {
+   "ref": "literal",
+   "value": "a b c\u001fd",
+   "transform": [
+    "substring:4:1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "truncate:x of 'a b\\xa0c\\x1fd'",
+  "ref": {
+   "ref": "literal",
+   "value": "a b c\u001fd",
+   "transform": [
+    "truncate:x"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "lower of \"x'y\"",
+  "ref": {
+   "ref": "literal",
+   "value": "x'y",
+   "transform": [
+    "lower"
+   ]
+  },
+  "expect": "x'y"
+ },
+ {
+  "name": "upper of \"x'y\"",
+  "ref": {
+   "ref": "literal",
+   "value": "x'y",
+   "transform": [
+    "upper"
+   ]
+  },
+  "expect": "X'Y"
+ },
+ {
+  "name": "capitalize of \"x'y\"",
+  "ref": {
+   "ref": "literal",
+   "value": "x'y",
+   "transform": [
+    "capitalize"
+   ]
+  },
+  "expect": "X'y"
+ },
+ {
+  "name": "title of \"x'y\"",
+  "ref": {
+   "ref": "literal",
+   "value": "x'y",
+   "transform": [
+    "title"
+   ]
+  },
+  "expect": "X'Y"
+ },
+ {
+  "name": "trim of \"x'y\"",
+  "ref": {
+   "ref": "literal",
+   "value": "x'y",
+   "transform": [
+    "trim"
+   ]
+  },
+  "expect": "x'y"
+ },
+ {
+  "name": "first_word of \"x'y\"",
+  "ref": {
+   "ref": "literal",
+   "value": "x'y",
+   "transform": [
+    "first_word"
+   ]
+  },
+  "expect": "x'y"
+ },
+ {
+  "name": "ascii_fold of \"x'y\"",
+  "ref": {
+   "ref": "literal",
+   "value": "x'y",
+   "transform": [
+    "ascii_fold"
+   ]
+  },
+  "expect": "x'y"
+ },
+ {
+  "name": "format_word of \"x'y\"",
+  "ref": {
+   "ref": "literal",
+   "value": "x'y",
+   "transform": [
+    "format_word"
+   ]
+  },
+  "expect": "X'y"
+ },
+ {
+  "name": "remove_special of \"x'y\"",
+  "ref": {
+   "ref": "literal",
+   "value": "x'y",
+   "transform": [
+    "remove_special"
+   ]
+  },
+  "expect": "xy"
+ },
+ {
+  "name": "ldap_escape of \"x'y\"",
+  "ref": {
+   "ref": "literal",
+   "value": "x'y",
+   "transform": [
+    "ldap_escape"
+   ]
+  },
+  "expect": "x'y"
+ },
+ {
+  "name": "dn_escape of \"x'y\"",
+  "ref": {
+   "ref": "literal",
+   "value": "x'y",
+   "transform": [
+    "dn_escape"
+   ]
+  },
+  "expect": "x'y"
+ },
+ {
+  "name": "html_escape of \"x'y\"",
+  "ref": {
+   "ref": "literal",
+   "value": "x'y",
+   "transform": [
+    "html_escape"
+   ]
+  },
+  "expect": "x&#x27;y"
+ },
+ {
+  "name": "shell_escape of \"x'y\"",
+  "ref": {
+   "ref": "literal",
+   "value": "x'y",
+   "transform": [
+    "shell_escape"
+   ]
+  },
+  "expect": "'x'\"'\"'y'"
+ },
+ {
+  "name": "truncate:3 of \"x'y\"",
+  "ref": {
+   "ref": "literal",
+   "value": "x'y",
+   "transform": [
+    "truncate:3"
+   ]
+  },
+  "expect": "x'y"
+ },
+ {
+  "name": "substring:1:4 of \"x'y\"",
+  "ref": {
+   "ref": "literal",
+   "value": "x'y",
+   "transform": [
+    "substring:1:4"
+   ]
+  },
+  "expect": "'y"
+ },
+ {
+  "name": "truncate: 2 of \"x'y\"",
+  "ref": {
+   "ref": "literal",
+   "value": "x'y",
+   "transform": [
+    "truncate: 2"
+   ]
+  },
+  "expect": "x'"
+ },
+ {
+  "name": "truncate:+1 of \"x'y\"",
+  "ref": {
+   "ref": "literal",
+   "value": "x'y",
+   "transform": [
+    "truncate:+1"
+   ]
+  },
+  "expect": "x"
+ },
+ {
+  "name": "truncate:1_0 of \"x'y\"",
+  "ref": {
+   "ref": "literal",
+   "value": "x'y",
+   "transform": [
+    "truncate:1_0"
+   ]
+  },
+  "expect": "x'y"
+ },
+ {
+  "name": "truncate:٣ of \"x'y\"",
+  "ref": {
+   "ref": "literal",
+   "value": "x'y",
+   "transform": [
+    "truncate:٣"
+   ]
+  },
+  "expect": "x'y"
+ },
+ {
+  "name": "truncate:-1 of \"x'y\"",
+  "ref": {
+   "ref": "literal",
+   "value": "x'y",
+   "transform": [
+    "truncate:-1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "substring:4:1 of \"x'y\"",
+  "ref": {
+   "ref": "literal",
+   "value": "x'y",
+   "transform": [
+    "substring:4:1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "truncate:x of \"x'y\"",
+  "ref": {
+   "ref": "literal",
+   "value": "x'y",
+   "transform": [
+    "truncate:x"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "lower of ''",
+  "ref": {
+   "ref": "literal",
+   "value": "",
+   "transform": [
+    "lower"
+   ]
+  },
+  "expect": ""
+ },
+ {
+  "name": "upper of ''",
+  "ref": {
+   "ref": "literal",
+   "value": "",
+   "transform": [
+    "upper"
+   ]
+  },
+  "expect": ""
+ },
+ {
+  "name": "capitalize of ''",
+  "ref": {
+   "ref": "literal",
+   "value": "",
+   "transform": [
+    "capitalize"
+   ]
+  },
+  "expect": ""
+ },
+ {
+  "name": "title of ''",
+  "ref": {
+   "ref": "literal",
+   "value": "",
+   "transform": [
+    "title"
+   ]
+  },
+  "expect": ""
+ },
+ {
+  "name": "trim of ''",
+  "ref": {
+   "ref": "literal",
+   "value": "",
+   "transform": [
+    "trim"
+   ]
+  },
+  "expect": ""
+ },
+ {
+  "name": "first_word of ''",
+  "ref": {
+   "ref": "literal",
+   "value": "",
+   "transform": [
+    "first_word"
+   ]
+  },
+  "expect": ""
+ },
+ {
+  "name": "ascii_fold of ''",
+  "ref": {
+   "ref": "literal",
+   "value": "",
+   "transform": [
+    "ascii_fold"
+   ]
+  },
+  "expect": ""
+ },
+ {
+  "name": "format_word of ''",
+  "ref": {
+   "ref": "literal",
+   "value": "",
+   "transform": [
+    "format_word"
+   ]
+  },
+  "expect": ""
+ },
+ {
+  "name": "remove_special of ''",
+  "ref": {
+   "ref": "literal",
+   "value": "",
+   "transform": [
+    "remove_special"
+   ]
+  },
+  "expect": ""
+ },
+ {
+  "name": "ldap_escape of ''",
+  "ref": {
+   "ref": "literal",
+   "value": "",
+   "transform": [
+    "ldap_escape"
+   ]
+  },
+  "expect": ""
+ },
+ {
+  "name": "dn_escape of ''",
+  "ref": {
+   "ref": "literal",
+   "value": "",
+   "transform": [
+    "dn_escape"
+   ]
+  },
+  "expect": ""
+ },
+ {
+  "name": "html_escape of ''",
+  "ref": {
+   "ref": "literal",
+   "value": "",
+   "transform": [
+    "html_escape"
+   ]
+  },
+  "expect": ""
+ },
+ {
+  "name": "shell_escape of ''",
+  "ref": {
+   "ref": "literal",
+   "value": "",
+   "transform": [
+    "shell_escape"
+   ]
+  },
+  "expect": "''"
+ },
+ {
+  "name": "truncate:3 of ''",
+  "ref": {
+   "ref": "literal",
+   "value": "",
+   "transform": [
+    "truncate:3"
+   ]
+  },
+  "expect": ""
+ },
+ {
+  "name": "substring:1:4 of ''",
+  "ref": {
+   "ref": "literal",
+   "value": "",
+   "transform": [
+    "substring:1:4"
+   ]
+  },
+  "expect": ""
+ },
+ {
+  "name": "truncate: 2 of ''",
+  "ref": {
+   "ref": "literal",
+   "value": "",
+   "transform": [
+    "truncate: 2"
+   ]
+  },
+  "expect": ""
+ },
+ {
+  "name": "truncate:+1 of ''",
+  "ref": {
+   "ref": "literal",
+   "value": "",
+   "transform": [
+    "truncate:+1"
+   ]
+  },
+  "expect": ""
+ },
+ {
+  "name": "truncate:1_0 of ''",
+  "ref": {
+   "ref": "literal",
+   "value": "",
+   "transform": [
+    "truncate:1_0"
+   ]
+  },
+  "expect": ""
+ },
+ {
+  "name": "truncate:٣ of ''",
+  "ref": {
+   "ref": "literal",
+   "value": "",
+   "transform": [
+    "truncate:٣"
+   ]
+  },
+  "expect": ""
+ },
+ {
+  "name": "truncate:-1 of ''",
+  "ref": {
+   "ref": "literal",
+   "value": "",
+   "transform": [
+    "truncate:-1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "substring:4:1 of ''",
+  "ref": {
+   "ref": "literal",
+   "value": "",
+   "transform": [
+    "substring:4:1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "truncate:x of ''",
+  "ref": {
+   "ref": "literal",
+   "value": "",
+   "transform": [
+    "truncate:x"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "lower of 'safe-path/x.txt'",
+  "ref": {
+   "ref": "literal",
+   "value": "safe-path/x.txt",
+   "transform": [
+    "lower"
+   ]
+  },
+  "expect": "safe-path/x.txt"
+ },
+ {
+  "name": "upper of 'safe-path/x.txt'",
+  "ref": {
+   "ref": "literal",
+   "value": "safe-path/x.txt",
+   "transform": [
+    "upper"
+   ]
+  },
+  "expect": "SAFE-PATH/X.TXT"
+ },
+ {
+  "name": "capitalize of 'safe-path/x.txt'",
+  "ref": {
+   "ref": "literal",
+   "value": "safe-path/x.txt",
+   "transform": [
+    "capitalize"
+   ]
+  },
+  "expect": "Safe-path/x.txt"
+ },
+ {
+  "name": "title of 'safe-path/x.txt'",
+  "ref": {
+   "ref": "literal",
+   "value": "safe-path/x.txt",
+   "transform": [
+    "title"
+   ]
+  },
+  "expect": "Safe-Path/X.Txt"
+ },
+ {
+  "name": "trim of 'safe-path/x.txt'",
+  "ref": {
+   "ref": "literal",
+   "value": "safe-path/x.txt",
+   "transform": [
+    "trim"
+   ]
+  },
+  "expect": "safe-path/x.txt"
+ },
+ {
+  "name": "first_word of 'safe-path/x.txt'",
+  "ref": {
+   "ref": "literal",
+   "value": "safe-path/x.txt",
+   "transform": [
+    "first_word"
+   ]
+  },
+  "expect": "safe-path/x.txt"
+ },
+ {
+  "name": "ascii_fold of 'safe-path/x.txt'",
+  "ref": {
+   "ref": "literal",
+   "value": "safe-path/x.txt",
+   "transform": [
+    "ascii_fold"
+   ]
+  },
+  "expect": "safe-path/x.txt"
+ },
+ {
+  "name": "format_word of 'safe-path/x.txt'",
+  "ref": {
+   "ref": "literal",
+   "value": "safe-path/x.txt",
+   "transform": [
+    "format_word"
+   ]
+  },
+  "expect": "Safe-path/x.txt"
+ },
+ {
+  "name": "remove_special of 'safe-path/x.txt'",
+  "ref": {
+   "ref": "literal",
+   "value": "safe-path/x.txt",
+   "transform": [
+    "remove_special"
+   ]
+  },
+  "expect": "safepathxtxt"
+ },
+ {
+  "name": "ldap_escape of 'safe-path/x.txt'",
+  "ref": {
+   "ref": "literal",
+   "value": "safe-path/x.txt",
+   "transform": [
+    "ldap_escape"
+   ]
+  },
+  "expect": "safe-path/x.txt"
+ },
+ {
+  "name": "dn_escape of 'safe-path/x.txt'",
+  "ref": {
+   "ref": "literal",
+   "value": "safe-path/x.txt",
+   "transform": [
+    "dn_escape"
+   ]
+  },
+  "expect": "safe-path/x.txt"
+ },
+ {
+  "name": "html_escape of 'safe-path/x.txt'",
+  "ref": {
+   "ref": "literal",
+   "value": "safe-path/x.txt",
+   "transform": [
+    "html_escape"
+   ]
+  },
+  "expect": "safe-path/x.txt"
+ },
+ {
+  "name": "shell_escape of 'safe-path/x.txt'",
+  "ref": {
+   "ref": "literal",
+   "value": "safe-path/x.txt",
+   "transform": [
+    "shell_escape"
+   ]
+  },
+  "expect": "safe-path/x.txt"
+ },
+ {
+  "name": "truncate:3 of 'safe-path/x.txt'",
+  "ref": {
+   "ref": "literal",
+   "value": "safe-path/x.txt",
+   "transform": [
+    "truncate:3"
+   ]
+  },
+  "expect": "saf"
+ },
+ {
+  "name": "substring:1:4 of 'safe-path/x.txt'",
+  "ref": {
+   "ref": "literal",
+   "value": "safe-path/x.txt",
+   "transform": [
+    "substring:1:4"
+   ]
+  },
+  "expect": "afe"
+ },
+ {
+  "name": "truncate: 2 of 'safe-path/x.txt'",
+  "ref": {
+   "ref": "literal",
+   "value": "safe-path/x.txt",
+   "transform": [
+    "truncate: 2"
+   ]
+  },
+  "expect": "sa"
+ },
+ {
+  "name": "truncate:+1 of 'safe-path/x.txt'",
+  "ref": {
+   "ref": "literal",
+   "value": "safe-path/x.txt",
+   "transform": [
+    "truncate:+1"
+   ]
+  },
+  "expect": "s"
+ },
+ {
+  "name": "truncate:1_0 of 'safe-path/x.txt'",
+  "ref": {
+   "ref": "literal",
+   "value": "safe-path/x.txt",
+   "transform": [
+    "truncate:1_0"
+   ]
+  },
+  "expect": "safe-path/"
+ },
+ {
+  "name": "truncate:٣ of 'safe-path/x.txt'",
+  "ref": {
+   "ref": "literal",
+   "value": "safe-path/x.txt",
+   "transform": [
+    "truncate:٣"
+   ]
+  },
+  "expect": "saf"
+ },
+ {
+  "name": "truncate:-1 of 'safe-path/x.txt'",
+  "ref": {
+   "ref": "literal",
+   "value": "safe-path/x.txt",
+   "transform": [
+    "truncate:-1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "substring:4:1 of 'safe-path/x.txt'",
+  "ref": {
+   "ref": "literal",
+   "value": "safe-path/x.txt",
+   "transform": [
+    "substring:4:1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "truncate:x of 'safe-path/x.txt'",
+  "ref": {
+   "ref": "literal",
+   "value": "safe-path/x.txt",
+   "transform": [
+    "truncate:x"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "lower of 'a(b)*c\\\\'",
+  "ref": {
+   "ref": "literal",
+   "value": "a(b)*c\\",
+   "transform": [
+    "lower"
+   ]
+  },
+  "expect": "a(b)*c\\"
+ },
+ {
+  "name": "upper of 'a(b)*c\\\\'",
+  "ref": {
+   "ref": "literal",
+   "value": "a(b)*c\\",
+   "transform": [
+    "upper"
+   ]
+  },
+  "expect": "A(B)*C\\"
+ },
+ {
+  "name": "capitalize of 'a(b)*c\\\\'",
+  "ref": {
+   "ref": "literal",
+   "value": "a(b)*c\\",
+   "transform": [
+    "capitalize"
+   ]
+  },
+  "expect": "A(b)*c\\"
+ },
+ {
+  "name": "title of 'a(b)*c\\\\'",
+  "ref": {
+   "ref": "literal",
+   "value": "a(b)*c\\",
+   "transform": [
+    "title"
+   ]
+  },
+  "expect": "A(B)*C\\"
+ },
+ {
+  "name": "trim of 'a(b)*c\\\\'",
+  "ref": {
+   "ref": "literal",
+   "value": "a(b)*c\\",
+   "transform": [
+    "trim"
+   ]
+  },
+  "expect": "a(b)*c\\"
+ },
+ {
+  "name": "first_word of 'a(b)*c\\\\'",
+  "ref": {
+   "ref": "literal",
+   "value": "a(b)*c\\",
+   "transform": [
+    "first_word"
+   ]
+  },
+  "expect": "a(b)*c\\"
+ },
+ {
+  "name": "ascii_fold of 'a(b)*c\\\\'",
+  "ref": {
+   "ref": "literal",
+   "value": "a(b)*c\\",
+   "transform": [
+    "ascii_fold"
+   ]
+  },
+  "expect": "a(b)*c\\"
+ },
+ {
+  "name": "format_word of 'a(b)*c\\\\'",
+  "ref": {
+   "ref": "literal",
+   "value": "a(b)*c\\",
+   "transform": [
+    "format_word"
+   ]
+  },
+  "expect": "A(b)*c\\"
+ },
+ {
+  "name": "remove_special of 'a(b)*c\\\\'",
+  "ref": {
+   "ref": "literal",
+   "value": "a(b)*c\\",
+   "transform": [
+    "remove_special"
+   ]
+  },
+  "expect": "abc"
+ },
+ {
+  "name": "ldap_escape of 'a(b)*c\\\\'",
+  "ref": {
+   "ref": "literal",
+   "value": "a(b)*c\\",
+   "transform": [
+    "ldap_escape"
+   ]
+  },
+  "expect": "a\\28b\\29\\2ac\\5c"
+ },
+ {
+  "name": "dn_escape of 'a(b)*c\\\\'",
+  "ref": {
+   "ref": "literal",
+   "value": "a(b)*c\\",
+   "transform": [
+    "dn_escape"
+   ]
+  },
+  "expect": "a(b)*c\\\\"
+ },
+ {
+  "name": "html_escape of 'a(b)*c\\\\'",
+  "ref": {
+   "ref": "literal",
+   "value": "a(b)*c\\",
+   "transform": [
+    "html_escape"
+   ]
+  },
+  "expect": "a(b)*c\\"
+ },
+ {
+  "name": "shell_escape of 'a(b)*c\\\\'",
+  "ref": {
+   "ref": "literal",
+   "value": "a(b)*c\\",
+   "transform": [
+    "shell_escape"
+   ]
+  },
+  "expect": "'a(b)*c\\'"
+ },
+ {
+  "name": "truncate:3 of 'a(b)*c\\\\'",
+  "ref": {
+   "ref": "literal",
+   "value": "a(b)*c\\",
+   "transform": [
+    "truncate:3"
+   ]
+  },
+  "expect": "a(b"
+ },
+ {
+  "name": "substring:1:4 of 'a(b)*c\\\\'",
+  "ref": {
+   "ref": "literal",
+   "value": "a(b)*c\\",
+   "transform": [
+    "substring:1:4"
+   ]
+  },
+  "expect": "(b)"
+ },
+ {
+  "name": "truncate: 2 of 'a(b)*c\\\\'",
+  "ref": {
+   "ref": "literal",
+   "value": "a(b)*c\\",
+   "transform": [
+    "truncate: 2"
+   ]
+  },
+  "expect": "a("
+ },
+ {
+  "name": "truncate:+1 of 'a(b)*c\\\\'",
+  "ref": {
+   "ref": "literal",
+   "value": "a(b)*c\\",
+   "transform": [
+    "truncate:+1"
+   ]
+  },
+  "expect": "a"
+ },
+ {
+  "name": "truncate:1_0 of 'a(b)*c\\\\'",
+  "ref": {
+   "ref": "literal",
+   "value": "a(b)*c\\",
+   "transform": [
+    "truncate:1_0"
+   ]
+  },
+  "expect": "a(b)*c\\"
+ },
+ {
+  "name": "truncate:٣ of 'a(b)*c\\\\'",
+  "ref": {
+   "ref": "literal",
+   "value": "a(b)*c\\",
+   "transform": [
+    "truncate:٣"
+   ]
+  },
+  "expect": "a(b"
+ },
+ {
+  "name": "truncate:-1 of 'a(b)*c\\\\'",
+  "ref": {
+   "ref": "literal",
+   "value": "a(b)*c\\",
+   "transform": [
+    "truncate:-1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "substring:4:1 of 'a(b)*c\\\\'",
+  "ref": {
+   "ref": "literal",
+   "value": "a(b)*c\\",
+   "transform": [
+    "substring:4:1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "truncate:x of 'a(b)*c\\\\'",
+  "ref": {
+   "ref": "literal",
+   "value": "a(b)*c\\",
+   "transform": [
+    "truncate:x"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "lower of '#lead trail '",
+  "ref": {
+   "ref": "literal",
+   "value": "#lead trail ",
+   "transform": [
+    "lower"
+   ]
+  },
+  "expect": "#lead trail "
+ },
+ {
+  "name": "upper of '#lead trail '",
+  "ref": {
+   "ref": "literal",
+   "value": "#lead trail ",
+   "transform": [
+    "upper"
+   ]
+  },
+  "expect": "#LEAD TRAIL "
+ },
+ {
+  "name": "capitalize of '#lead trail '",
+  "ref": {
+   "ref": "literal",
+   "value": "#lead trail ",
+   "transform": [
+    "capitalize"
+   ]
+  },
+  "expect": "#lead trail "
+ },
+ {
+  "name": "title of '#lead trail '",
+  "ref": {
+   "ref": "literal",
+   "value": "#lead trail ",
+   "transform": [
+    "title"
+   ]
+  },
+  "expect": "#Lead Trail "
+ },
+ {
+  "name": "trim of '#lead trail '",
+  "ref": {
+   "ref": "literal",
+   "value": "#lead trail ",
+   "transform": [
+    "trim"
+   ]
+  },
+  "expect": "#lead trail"
+ },
+ {
+  "name": "first_word of '#lead trail '",
+  "ref": {
+   "ref": "literal",
+   "value": "#lead trail ",
+   "transform": [
+    "first_word"
+   ]
+  },
+  "expect": "#lead"
+ },
+ {
+  "name": "ascii_fold of '#lead trail '",
+  "ref": {
+   "ref": "literal",
+   "value": "#lead trail ",
+   "transform": [
+    "ascii_fold"
+   ]
+  },
+  "expect": "#lead trail "
+ },
+ {
+  "name": "format_word of '#lead trail '",
+  "ref": {
+   "ref": "literal",
+   "value": "#lead trail ",
+   "transform": [
+    "format_word"
+   ]
+  },
+  "expect": "#lead"
+ },
+ {
+  "name": "remove_special of '#lead trail '",
+  "ref": {
+   "ref": "literal",
+   "value": "#lead trail ",
+   "transform": [
+    "remove_special"
+   ]
+  },
+  "expect": "leadtrail"
+ },
+ {
+  "name": "ldap_escape of '#lead trail '",
+  "ref": {
+   "ref": "literal",
+   "value": "#lead trail ",
+   "transform": [
+    "ldap_escape"
+   ]
+  },
+  "expect": "#lead trail "
+ },
+ {
+  "name": "dn_escape of '#lead trail '",
+  "ref": {
+   "ref": "literal",
+   "value": "#lead trail ",
+   "transform": [
+    "dn_escape"
+   ]
+  },
+  "expect": "\\#lead trail\\ "
+ },
+ {
+  "name": "html_escape of '#lead trail '",
+  "ref": {
+   "ref": "literal",
+   "value": "#lead trail ",
+   "transform": [
+    "html_escape"
+   ]
+  },
+  "expect": "#lead trail "
+ },
+ {
+  "name": "shell_escape of '#lead trail '",
+  "ref": {
+   "ref": "literal",
+   "value": "#lead trail ",
+   "transform": [
+    "shell_escape"
+   ]
+  },
+  "expect": "'#lead trail '"
+ },
+ {
+  "name": "truncate:3 of '#lead trail '",
+  "ref": {
+   "ref": "literal",
+   "value": "#lead trail ",
+   "transform": [
+    "truncate:3"
+   ]
+  },
+  "expect": "#le"
+ },
+ {
+  "name": "substring:1:4 of '#lead trail '",
+  "ref": {
+   "ref": "literal",
+   "value": "#lead trail ",
+   "transform": [
+    "substring:1:4"
+   ]
+  },
+  "expect": "lea"
+ },
+ {
+  "name": "truncate: 2 of '#lead trail '",
+  "ref": {
+   "ref": "literal",
+   "value": "#lead trail ",
+   "transform": [
+    "truncate: 2"
+   ]
+  },
+  "expect": "#l"
+ },
+ {
+  "name": "truncate:+1 of '#lead trail '",
+  "ref": {
+   "ref": "literal",
+   "value": "#lead trail ",
+   "transform": [
+    "truncate:+1"
+   ]
+  },
+  "expect": "#"
+ },
+ {
+  "name": "truncate:1_0 of '#lead trail '",
+  "ref": {
+   "ref": "literal",
+   "value": "#lead trail ",
+   "transform": [
+    "truncate:1_0"
+   ]
+  },
+  "expect": "#lead trai"
+ },
+ {
+  "name": "truncate:٣ of '#lead trail '",
+  "ref": {
+   "ref": "literal",
+   "value": "#lead trail ",
+   "transform": [
+    "truncate:٣"
+   ]
+  },
+  "expect": "#le"
+ },
+ {
+  "name": "truncate:-1 of '#lead trail '",
+  "ref": {
+   "ref": "literal",
+   "value": "#lead trail ",
+   "transform": [
+    "truncate:-1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "substring:4:1 of '#lead trail '",
+  "ref": {
+   "ref": "literal",
+   "value": "#lead trail ",
+   "transform": [
+    "substring:4:1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "truncate:x of '#lead trail '",
+  "ref": {
+   "ref": "literal",
+   "value": "#lead trail ",
+   "transform": [
+    "truncate:x"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "lower of '<a href=\"x\">\\'&\\'</a>'",
+  "ref": {
+   "ref": "literal",
+   "value": "<a href=\"x\">'&'</a>",
+   "transform": [
+    "lower"
+   ]
+  },
+  "expect": "<a href=\"x\">'&'</a>"
+ },
+ {
+  "name": "upper of '<a href=\"x\">\\'&\\'</a>'",
+  "ref": {
+   "ref": "literal",
+   "value": "<a href=\"x\">'&'</a>",
+   "transform": [
+    "upper"
+   ]
+  },
+  "expect": "<A HREF=\"X\">'&'</A>"
+ },
+ {
+  "name": "capitalize of '<a href=\"x\">\\'&\\'</a>'",
+  "ref": {
+   "ref": "literal",
+   "value": "<a href=\"x\">'&'</a>",
+   "transform": [
+    "capitalize"
+   ]
+  },
+  "expect": "<a href=\"x\">'&'</a>"
+ },
+ {
+  "name": "title of '<a href=\"x\">\\'&\\'</a>'",
+  "ref": {
+   "ref": "literal",
+   "value": "<a href=\"x\">'&'</a>",
+   "transform": [
+    "title"
+   ]
+  },
+  "expect": "<A Href=\"X\">'&'</A>"
+ },
+ {
+  "name": "trim of '<a href=\"x\">\\'&\\'</a>'",
+  "ref": {
+   "ref": "literal",
+   "value": "<a href=\"x\">'&'</a>",
+   "transform": [
+    "trim"
+   ]
+  },
+  "expect": "<a href=\"x\">'&'</a>"
+ },
+ {
+  "name": "first_word of '<a href=\"x\">\\'&\\'</a>'",
+  "ref": {
+   "ref": "literal",
+   "value": "<a href=\"x\">'&'</a>",
+   "transform": [
+    "first_word"
+   ]
+  },
+  "expect": "<a"
+ },
+ {
+  "name": "ascii_fold of '<a href=\"x\">\\'&\\'</a>'",
+  "ref": {
+   "ref": "literal",
+   "value": "<a href=\"x\">'&'</a>",
+   "transform": [
+    "ascii_fold"
+   ]
+  },
+  "expect": "<a href=\"x\">'&'</a>"
+ },
+ {
+  "name": "format_word of '<a href=\"x\">\\'&\\'</a>'",
+  "ref": {
+   "ref": "literal",
+   "value": "<a href=\"x\">'&'</a>",
+   "transform": [
+    "format_word"
+   ]
+  },
+  "expect": "<a"
+ },
+ {
+  "name": "remove_special of '<a href=\"x\">\\'&\\'</a>'",
+  "ref": {
+   "ref": "literal",
+   "value": "<a href=\"x\">'&'</a>",
+   "transform": [
+    "remove_special"
+   ]
+  },
+  "expect": "ahrefxa"
+ },
+ {
+  "name": "ldap_escape of '<a href=\"x\">\\'&\\'</a>'",
+  "ref": {
+   "ref": "literal",
+   "value": "<a href=\"x\">'&'</a>",
+   "transform": [
+    "ldap_escape"
+   ]
+  },
+  "expect": "<a href=\"x\">'&'</a>"
+ },
+ {
+  "name": "dn_escape of '<a href=\"x\">\\'&\\'</a>'",
+  "ref": {
+   "ref": "literal",
+   "value": "<a href=\"x\">'&'</a>",
+   "transform": [
+    "dn_escape"
+   ]
+  },
+  "expect": "\\<a href=\\\"x\\\"\\>'&'\\</a\\>"
+ },
+ {
+  "name": "html_escape of '<a href=\"x\">\\'&\\'</a>'",
+  "ref": {
+   "ref": "literal",
+   "value": "<a href=\"x\">'&'</a>",
+   "transform": [
+    "html_escape"
+   ]
+  },
+  "expect": "&lt;a href=&quot;x&quot;&gt;&#x27;&amp;&#x27;&lt;/a&gt;"
+ },
+ {
+  "name": "shell_escape of '<a href=\"x\">\\'&\\'</a>'",
+  "ref": {
+   "ref": "literal",
+   "value": "<a href=\"x\">'&'</a>",
+   "transform": [
+    "shell_escape"
+   ]
+  },
+  "expect": "'<a href=\"x\">'\"'\"'&'\"'\"'</a>'"
+ },
+ {
+  "name": "truncate:3 of '<a href=\"x\">\\'&\\'</a>'",
+  "ref": {
+   "ref": "literal",
+   "value": "<a href=\"x\">'&'</a>",
+   "transform": [
+    "truncate:3"
+   ]
+  },
+  "expect": "<a "
+ },
+ {
+  "name": "substring:1:4 of '<a href=\"x\">\\'&\\'</a>'",
+  "ref": {
+   "ref": "literal",
+   "value": "<a href=\"x\">'&'</a>",
+   "transform": [
+    "substring:1:4"
+   ]
+  },
+  "expect": "a h"
+ },
+ {
+  "name": "truncate: 2 of '<a href=\"x\">\\'&\\'</a>'",
+  "ref": {
+   "ref": "literal",
+   "value": "<a href=\"x\">'&'</a>",
+   "transform": [
+    "truncate: 2"
+   ]
+  },
+  "expect": "<a"
+ },
+ {
+  "name": "truncate:+1 of '<a href=\"x\">\\'&\\'</a>'",
+  "ref": {
+   "ref": "literal",
+   "value": "<a href=\"x\">'&'</a>",
+   "transform": [
+    "truncate:+1"
+   ]
+  },
+  "expect": "<"
+ },
+ {
+  "name": "truncate:1_0 of '<a href=\"x\">\\'&\\'</a>'",
+  "ref": {
+   "ref": "literal",
+   "value": "<a href=\"x\">'&'</a>",
+   "transform": [
+    "truncate:1_0"
+   ]
+  },
+  "expect": "<a href=\"x"
+ },
+ {
+  "name": "truncate:٣ of '<a href=\"x\">\\'&\\'</a>'",
+  "ref": {
+   "ref": "literal",
+   "value": "<a href=\"x\">'&'</a>",
+   "transform": [
+    "truncate:٣"
+   ]
+  },
+  "expect": "<a "
+ },
+ {
+  "name": "truncate:-1 of '<a href=\"x\">\\'&\\'</a>'",
+  "ref": {
+   "ref": "literal",
+   "value": "<a href=\"x\">'&'</a>",
+   "transform": [
+    "truncate:-1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "substring:4:1 of '<a href=\"x\">\\'&\\'</a>'",
+  "ref": {
+   "ref": "literal",
+   "value": "<a href=\"x\">'&'</a>",
+   "transform": [
+    "substring:4:1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "truncate:x of '<a href=\"x\">\\'&\\'</a>'",
+  "ref": {
+   "ref": "literal",
+   "value": "<a href=\"x\">'&'</a>",
+   "transform": [
+    "truncate:x"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "lower of 'naïve café'",
+  "ref": {
+   "ref": "literal",
+   "value": "naïve café",
+   "transform": [
+    "lower"
+   ]
+  },
+  "expect": "naïve café"
+ },
+ {
+  "name": "upper of 'naïve café'",
+  "ref": {
+   "ref": "literal",
+   "value": "naïve café",
+   "transform": [
+    "upper"
+   ]
+  },
+  "expect": "NAÏVE CAFÉ"
+ },
+ {
+  "name": "capitalize of 'naïve café'",
+  "ref": {
+   "ref": "literal",
+   "value": "naïve café",
+   "transform": [
+    "capitalize"
+   ]
+  },
+  "expect": "Naïve café"
+ },
+ {
+  "name": "title of 'naïve café'",
+  "ref": {
+   "ref": "literal",
+   "value": "naïve café",
+   "transform": [
+    "title"
+   ]
+  },
+  "expect": "Naïve Café"
+ },
+ {
+  "name": "trim of 'naïve café'",
+  "ref": {
+   "ref": "literal",
+   "value": "naïve café",
+   "transform": [
+    "trim"
+   ]
+  },
+  "expect": "naïve café"
+ },
+ {
+  "name": "first_word of 'naïve café'",
+  "ref": {
+   "ref": "literal",
+   "value": "naïve café",
+   "transform": [
+    "first_word"
+   ]
+  },
+  "expect": "naïve"
+ },
+ {
+  "name": "ascii_fold of 'naïve café'",
+  "ref": {
+   "ref": "literal",
+   "value": "naïve café",
+   "transform": [
+    "ascii_fold"
+   ]
+  },
+  "expect": "naive cafe"
+ },
+ {
+  "name": "format_word of 'naïve café'",
+  "ref": {
+   "ref": "literal",
+   "value": "naïve café",
+   "transform": [
+    "format_word"
+   ]
+  },
+  "expect": "Naive"
+ },
+ {
+  "name": "remove_special of 'naïve café'",
+  "ref": {
+   "ref": "literal",
+   "value": "naïve café",
+   "transform": [
+    "remove_special"
+   ]
+  },
+  "expect": "navecaf"
+ },
+ {
+  "name": "ldap_escape of 'naïve café'",
+  "ref": {
+   "ref": "literal",
+   "value": "naïve café",
+   "transform": [
+    "ldap_escape"
+   ]
+  },
+  "expect": "naïve café"
+ },
+ {
+  "name": "dn_escape of 'naïve café'",
+  "ref": {
+   "ref": "literal",
+   "value": "naïve café",
+   "transform": [
+    "dn_escape"
+   ]
+  },
+  "expect": "naïve café"
+ },
+ {
+  "name": "html_escape of 'naïve café'",
+  "ref": {
+   "ref": "literal",
+   "value": "naïve café",
+   "transform": [
+    "html_escape"
+   ]
+  },
+  "expect": "naïve café"
+ },
+ {
+  "name": "shell_escape of 'naïve café'",
+  "ref": {
+   "ref": "literal",
+   "value": "naïve café",
+   "transform": [
+    "shell_escape"
+   ]
+  },
+  "expect": "'naïve café'"
+ },
+ {
+  "name": "truncate:3 of 'naïve café'",
+  "ref": {
+   "ref": "literal",
+   "value": "naïve café",
+   "transform": [
+    "truncate:3"
+   ]
+  },
+  "expect": "naï"
+ },
+ {
+  "name": "substring:1:4 of 'naïve café'",
+  "ref": {
+   "ref": "literal",
+   "value": "naïve café",
+   "transform": [
+    "substring:1:4"
+   ]
+  },
+  "expect": "aïv"
+ },
+ {
+  "name": "truncate: 2 of 'naïve café'",
+  "ref": {
+   "ref": "literal",
+   "value": "naïve café",
+   "transform": [
+    "truncate: 2"
+   ]
+  },
+  "expect": "na"
+ },
+ {
+  "name": "truncate:+1 of 'naïve café'",
+  "ref": {
+   "ref": "literal",
+   "value": "naïve café",
+   "transform": [
+    "truncate:+1"
+   ]
+  },
+  "expect": "n"
+ },
+ {
+  "name": "truncate:1_0 of 'naïve café'",
+  "ref": {
+   "ref": "literal",
+   "value": "naïve café",
+   "transform": [
+    "truncate:1_0"
+   ]
+  },
+  "expect": "naïve café"
+ },
+ {
+  "name": "truncate:٣ of 'naïve café'",
+  "ref": {
+   "ref": "literal",
+   "value": "naïve café",
+   "transform": [
+    "truncate:٣"
+   ]
+  },
+  "expect": "naï"
+ },
+ {
+  "name": "truncate:-1 of 'naïve café'",
+  "ref": {
+   "ref": "literal",
+   "value": "naïve café",
+   "transform": [
+    "truncate:-1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "substring:4:1 of 'naïve café'",
+  "ref": {
+   "ref": "literal",
+   "value": "naïve café",
+   "transform": [
+    "substring:4:1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "truncate:x of 'naïve café'",
+  "ref": {
+   "ref": "literal",
+   "value": "naïve café",
+   "transform": [
+    "truncate:x"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "lower of 'ÅNGSTRÖM'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÅNGSTRÖM",
+   "transform": [
+    "lower"
+   ]
+  },
+  "expect": "ångström"
+ },
+ {
+  "name": "upper of 'ÅNGSTRÖM'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÅNGSTRÖM",
+   "transform": [
+    "upper"
+   ]
+  },
+  "expect": "ÅNGSTRÖM"
+ },
+ {
+  "name": "capitalize of 'ÅNGSTRÖM'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÅNGSTRÖM",
+   "transform": [
+    "capitalize"
+   ]
+  },
+  "expect": "Ångström"
+ },
+ {
+  "name": "title of 'ÅNGSTRÖM'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÅNGSTRÖM",
+   "transform": [
+    "title"
+   ]
+  },
+  "expect": "Ångström"
+ },
+ {
+  "name": "trim of 'ÅNGSTRÖM'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÅNGSTRÖM",
+   "transform": [
+    "trim"
+   ]
+  },
+  "expect": "ÅNGSTRÖM"
+ },
+ {
+  "name": "first_word of 'ÅNGSTRÖM'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÅNGSTRÖM",
+   "transform": [
+    "first_word"
+   ]
+  },
+  "expect": "ÅNGSTRÖM"
+ },
+ {
+  "name": "ascii_fold of 'ÅNGSTRÖM'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÅNGSTRÖM",
+   "transform": [
+    "ascii_fold"
+   ]
+  },
+  "expect": "ANGSTROM"
+ },
+ {
+  "name": "format_word of 'ÅNGSTRÖM'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÅNGSTRÖM",
+   "transform": [
+    "format_word"
+   ]
+  },
+  "expect": "Angstrom"
+ },
+ {
+  "name": "remove_special of 'ÅNGSTRÖM'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÅNGSTRÖM",
+   "transform": [
+    "remove_special"
+   ]
+  },
+  "expect": "NGSTRM"
+ },
+ {
+  "name": "ldap_escape of 'ÅNGSTRÖM'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÅNGSTRÖM",
+   "transform": [
+    "ldap_escape"
+   ]
+  },
+  "expect": "ÅNGSTRÖM"
+ },
+ {
+  "name": "dn_escape of 'ÅNGSTRÖM'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÅNGSTRÖM",
+   "transform": [
+    "dn_escape"
+   ]
+  },
+  "expect": "ÅNGSTRÖM"
+ },
+ {
+  "name": "html_escape of 'ÅNGSTRÖM'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÅNGSTRÖM",
+   "transform": [
+    "html_escape"
+   ]
+  },
+  "expect": "ÅNGSTRÖM"
+ },
+ {
+  "name": "shell_escape of 'ÅNGSTRÖM'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÅNGSTRÖM",
+   "transform": [
+    "shell_escape"
+   ]
+  },
+  "expect": "'ÅNGSTRÖM'"
+ },
+ {
+  "name": "truncate:3 of 'ÅNGSTRÖM'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÅNGSTRÖM",
+   "transform": [
+    "truncate:3"
+   ]
+  },
+  "expect": "ÅNG"
+ },
+ {
+  "name": "substring:1:4 of 'ÅNGSTRÖM'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÅNGSTRÖM",
+   "transform": [
+    "substring:1:4"
+   ]
+  },
+  "expect": "NGS"
+ },
+ {
+  "name": "truncate: 2 of 'ÅNGSTRÖM'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÅNGSTRÖM",
+   "transform": [
+    "truncate: 2"
+   ]
+  },
+  "expect": "ÅN"
+ },
+ {
+  "name": "truncate:+1 of 'ÅNGSTRÖM'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÅNGSTRÖM",
+   "transform": [
+    "truncate:+1"
+   ]
+  },
+  "expect": "Å"
+ },
+ {
+  "name": "truncate:1_0 of 'ÅNGSTRÖM'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÅNGSTRÖM",
+   "transform": [
+    "truncate:1_0"
+   ]
+  },
+  "expect": "ÅNGSTRÖM"
+ },
+ {
+  "name": "truncate:٣ of 'ÅNGSTRÖM'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÅNGSTRÖM",
+   "transform": [
+    "truncate:٣"
+   ]
+  },
+  "expect": "ÅNG"
+ },
+ {
+  "name": "truncate:-1 of 'ÅNGSTRÖM'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÅNGSTRÖM",
+   "transform": [
+    "truncate:-1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "substring:4:1 of 'ÅNGSTRÖM'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÅNGSTRÖM",
+   "transform": [
+    "substring:4:1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "truncate:x of 'ÅNGSTRÖM'",
+  "ref": {
+   "ref": "literal",
+   "value": "ÅNGSTRÖM",
+   "transform": [
+    "truncate:x"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "lower of 'abc😀def'",
+  "ref": {
+   "ref": "literal",
+   "value": "abc😀def",
+   "transform": [
+    "lower"
+   ]
+  },
+  "expect": "abc😀def"
+ },
+ {
+  "name": "upper of 'abc😀def'",
+  "ref": {
+   "ref": "literal",
+   "value": "abc😀def",
+   "transform": [
+    "upper"
+   ]
+  },
+  "expect": "ABC😀DEF"
+ },
+ {
+  "name": "capitalize of 'abc😀def'",
+  "ref": {
+   "ref": "literal",
+   "value": "abc😀def",
+   "transform": [
+    "capitalize"
+   ]
+  },
+  "expect": "Abc😀def"
+ },
+ {
+  "name": "title of 'abc😀def'",
+  "ref": {
+   "ref": "literal",
+   "value": "abc😀def",
+   "transform": [
+    "title"
+   ]
+  },
+  "expect": "Abc😀Def"
+ },
+ {
+  "name": "trim of 'abc😀def'",
+  "ref": {
+   "ref": "literal",
+   "value": "abc😀def",
+   "transform": [
+    "trim"
+   ]
+  },
+  "expect": "abc😀def"
+ },
+ {
+  "name": "first_word of 'abc😀def'",
+  "ref": {
+   "ref": "literal",
+   "value": "abc😀def",
+   "transform": [
+    "first_word"
+   ]
+  },
+  "expect": "abc😀def"
+ },
+ {
+  "name": "ascii_fold of 'abc😀def'",
+  "ref": {
+   "ref": "literal",
+   "value": "abc😀def",
+   "transform": [
+    "ascii_fold"
+   ]
+  },
+  "expect": "abc😀def"
+ },
+ {
+  "name": "format_word of 'abc😀def'",
+  "ref": {
+   "ref": "literal",
+   "value": "abc😀def",
+   "transform": [
+    "format_word"
+   ]
+  },
+  "expect": "Abc😀def"
+ },
+ {
+  "name": "remove_special of 'abc😀def'",
+  "ref": {
+   "ref": "literal",
+   "value": "abc😀def",
+   "transform": [
+    "remove_special"
+   ]
+  },
+  "expect": "abcdef"
+ },
+ {
+  "name": "ldap_escape of 'abc😀def'",
+  "ref": {
+   "ref": "literal",
+   "value": "abc😀def",
+   "transform": [
+    "ldap_escape"
+   ]
+  },
+  "expect": "abc😀def"
+ },
+ {
+  "name": "dn_escape of 'abc😀def'",
+  "ref": {
+   "ref": "literal",
+   "value": "abc😀def",
+   "transform": [
+    "dn_escape"
+   ]
+  },
+  "expect": "abc😀def"
+ },
+ {
+  "name": "html_escape of 'abc😀def'",
+  "ref": {
+   "ref": "literal",
+   "value": "abc😀def",
+   "transform": [
+    "html_escape"
+   ]
+  },
+  "expect": "abc😀def"
+ },
+ {
+  "name": "shell_escape of 'abc😀def'",
+  "ref": {
+   "ref": "literal",
+   "value": "abc😀def",
+   "transform": [
+    "shell_escape"
+   ]
+  },
+  "expect": "'abc😀def'"
+ },
+ {
+  "name": "truncate:3 of 'abc😀def'",
+  "ref": {
+   "ref": "literal",
+   "value": "abc😀def",
+   "transform": [
+    "truncate:3"
+   ]
+  },
+  "expect": "abc"
+ },
+ {
+  "name": "substring:1:4 of 'abc😀def'",
+  "ref": {
+   "ref": "literal",
+   "value": "abc😀def",
+   "transform": [
+    "substring:1:4"
+   ]
+  },
+  "expect": "bc😀"
+ },
+ {
+  "name": "truncate: 2 of 'abc😀def'",
+  "ref": {
+   "ref": "literal",
+   "value": "abc😀def",
+   "transform": [
+    "truncate: 2"
+   ]
+  },
+  "expect": "ab"
+ },
+ {
+  "name": "truncate:+1 of 'abc😀def'",
+  "ref": {
+   "ref": "literal",
+   "value": "abc😀def",
+   "transform": [
+    "truncate:+1"
+   ]
+  },
+  "expect": "a"
+ },
+ {
+  "name": "truncate:1_0 of 'abc😀def'",
+  "ref": {
+   "ref": "literal",
+   "value": "abc😀def",
+   "transform": [
+    "truncate:1_0"
+   ]
+  },
+  "expect": "abc😀def"
+ },
+ {
+  "name": "truncate:٣ of 'abc😀def'",
+  "ref": {
+   "ref": "literal",
+   "value": "abc😀def",
+   "transform": [
+    "truncate:٣"
+   ]
+  },
+  "expect": "abc"
+ },
+ {
+  "name": "truncate:-1 of 'abc😀def'",
+  "ref": {
+   "ref": "literal",
+   "value": "abc😀def",
+   "transform": [
+    "truncate:-1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "substring:4:1 of 'abc😀def'",
+  "ref": {
+   "ref": "literal",
+   "value": "abc😀def",
+   "transform": [
+    "substring:4:1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "truncate:x of 'abc😀def'",
+  "ref": {
+   "ref": "literal",
+   "value": "abc😀def",
+   "transform": [
+    "truncate:x"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "lower of '١٢'",
+  "ref": {
+   "ref": "literal",
+   "value": "١٢",
+   "transform": [
+    "lower"
+   ]
+  },
+  "expect": "١٢"
+ },
+ {
+  "name": "upper of '١٢'",
+  "ref": {
+   "ref": "literal",
+   "value": "١٢",
+   "transform": [
+    "upper"
+   ]
+  },
+  "expect": "١٢"
+ },
+ {
+  "name": "capitalize of '١٢'",
+  "ref": {
+   "ref": "literal",
+   "value": "١٢",
+   "transform": [
+    "capitalize"
+   ]
+  },
+  "expect": "١٢"
+ },
+ {
+  "name": "title of '١٢'",
+  "ref": {
+   "ref": "literal",
+   "value": "١٢",
+   "transform": [
+    "title"
+   ]
+  },
+  "expect": "١٢"
+ },
+ {
+  "name": "trim of '١٢'",
+  "ref": {
+   "ref": "literal",
+   "value": "١٢",
+   "transform": [
+    "trim"
+   ]
+  },
+  "expect": "١٢"
+ },
+ {
+  "name": "first_word of '١٢'",
+  "ref": {
+   "ref": "literal",
+   "value": "١٢",
+   "transform": [
+    "first_word"
+   ]
+  },
+  "expect": "١٢"
+ },
+ {
+  "name": "ascii_fold of '١٢'",
+  "ref": {
+   "ref": "literal",
+   "value": "١٢",
+   "transform": [
+    "ascii_fold"
+   ]
+  },
+  "expect": "١٢"
+ },
+ {
+  "name": "format_word of '١٢'",
+  "ref": {
+   "ref": "literal",
+   "value": "١٢",
+   "transform": [
+    "format_word"
+   ]
+  },
+  "expect": "١٢"
+ },
+ {
+  "name": "remove_special of '١٢'",
+  "ref": {
+   "ref": "literal",
+   "value": "١٢",
+   "transform": [
+    "remove_special"
+   ]
+  },
+  "expect": ""
+ },
+ {
+  "name": "ldap_escape of '١٢'",
+  "ref": {
+   "ref": "literal",
+   "value": "١٢",
+   "transform": [
+    "ldap_escape"
+   ]
+  },
+  "expect": "١٢"
+ },
+ {
+  "name": "dn_escape of '١٢'",
+  "ref": {
+   "ref": "literal",
+   "value": "١٢",
+   "transform": [
+    "dn_escape"
+   ]
+  },
+  "expect": "١٢"
+ },
+ {
+  "name": "html_escape of '١٢'",
+  "ref": {
+   "ref": "literal",
+   "value": "١٢",
+   "transform": [
+    "html_escape"
+   ]
+  },
+  "expect": "١٢"
+ },
+ {
+  "name": "shell_escape of '١٢'",
+  "ref": {
+   "ref": "literal",
+   "value": "١٢",
+   "transform": [
+    "shell_escape"
+   ]
+  },
+  "expect": "'١٢'"
+ },
+ {
+  "name": "truncate:3 of '١٢'",
+  "ref": {
+   "ref": "literal",
+   "value": "١٢",
+   "transform": [
+    "truncate:3"
+   ]
+  },
+  "expect": "١٢"
+ },
+ {
+  "name": "substring:1:4 of '١٢'",
+  "ref": {
+   "ref": "literal",
+   "value": "١٢",
+   "transform": [
+    "substring:1:4"
+   ]
+  },
+  "expect": "٢"
+ },
+ {
+  "name": "truncate: 2 of '١٢'",
+  "ref": {
+   "ref": "literal",
+   "value": "١٢",
+   "transform": [
+    "truncate: 2"
+   ]
+  },
+  "expect": "١٢"
+ },
+ {
+  "name": "truncate:+1 of '١٢'",
+  "ref": {
+   "ref": "literal",
+   "value": "١٢",
+   "transform": [
+    "truncate:+1"
+   ]
+  },
+  "expect": "١"
+ },
+ {
+  "name": "truncate:1_0 of '١٢'",
+  "ref": {
+   "ref": "literal",
+   "value": "١٢",
+   "transform": [
+    "truncate:1_0"
+   ]
+  },
+  "expect": "١٢"
+ },
+ {
+  "name": "truncate:٣ of '١٢'",
+  "ref": {
+   "ref": "literal",
+   "value": "١٢",
+   "transform": [
+    "truncate:٣"
+   ]
+  },
+  "expect": "١٢"
+ },
+ {
+  "name": "truncate:-1 of '١٢'",
+  "ref": {
+   "ref": "literal",
+   "value": "١٢",
+   "transform": [
+    "truncate:-1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "substring:4:1 of '١٢'",
+  "ref": {
+   "ref": "literal",
+   "value": "١٢",
+   "transform": [
+    "substring:4:1"
+   ]
+  },
+  "expect_error": true
+ },
+ {
+  "name": "truncate:x of '١٢'",
+  "ref": {
+   "ref": "literal",
+   "value": "١٢",
+   "transform": [
+    "truncate:x"
+   ]
+  },
+  "expect_error": true
+ }
+]

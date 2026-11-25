@@ -1,0 +1,31 @@
+{
+  "$comment": "Canonical transform names for the ONE flow format. The node's registry (internal/values in the incentru repository), the control-plane authoring validator (control_plane/.../engine/transforms.py) and the console preview (console-ui/lib/transforms-fe.ts) MUST all equal `transforms` (the full name set = bare + parameterized). `parameterized` lists the transforms that take colon-separated integer args, e.g. `truncate:20` / `substring:0:8`. Drift is caught by tests on every side.",
+  "transforms": [
+    "ascii_fold",
+    "capitalize",
+    "dn_escape",
+    "first_word",
+    "format_word",
+    "html_escape",
+    "ldap_escape",
+    "lower",
+    "remove_special",
+    "shell_escape",
+    "substring",
+    "title",
+    "trim",
+    "truncate",
+    "upper"
+  ],
+  "parameterized": {
+    "$note": "A truncate/substring must run BEFORE any escaping transform (ldap_escape/dn_escape/html_escape/shell_escape) — cutting an already-escaped value can strand a partial escape and corrupt the query. The console appends the escape LAST automatically, so authored chains are safe; keep it so in hand-authored chains.",
+    "truncate": {
+      "args": ["length"],
+      "description": "Keep the first <length> characters, e.g. truncate:20 (AD sAMAccountName's 20-char cap)."
+    },
+    "substring": {
+      "args": ["start", "end"],
+      "description": "Characters in the half-open range [start, end), e.g. substring:0:8."
+    }
+  }
+}

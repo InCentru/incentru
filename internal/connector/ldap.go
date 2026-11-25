@@ -1,0 +1,1067 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package connector
+
+import (
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"net"
+	"net/url"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf16"
+	"unicode/utf8"
+
+	"github.com/go-ldap/ldap/v3"
+
+	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+)
+
+// LDAP runs directory operations against LDAP and Active Directory. Each call opens a connection,
+// binds with the connection's credentials, does one operation and closes.
+//
+// TLS is verified unless the connection sets tls_validate to "none"; ca_cert trusts a private CA.
+// Every DN a write touches must parse and, when the connection has a base_dn, lie at or under it.
+// search takes a complete filter: values in it are escaped by the flow (the ldap_escape
+// transform), never here.
+type LDAP struct {
+	// Dial opens a connection; nil uses the network.
+	Dial func(ctx context.Context, network, address string) (net.Conn, error)
+}
+
+// NewLDAP returns the LDAP connector with the guarded dialer.
+func NewLDAP() LDAP {
+	return LDAP{Dial: GuardedDial}
+}
+
+// ldapFields are the connection fields the LDAP connector reads; uri, bind_dn and bind_password are required.
+var ldapFields = []string{"uri", "bind_dn", "bind_password", "base_dn", "ca_cert", "connect_timeout_s",
+	"directory_type", "start_tls", "tls_validate", "use_ssl"}
+
+func (LDAP) Manifest() Manifest {
+	return Manifest{Key: "ldap", Version: "1.0.0", Actions: []Action{
+		{Key: "search", ReadOnly: true}, {Key: "add"}, {Key: "modify"}, {Key: "delete"},
+		{Key: "move"}, {Key: "set_password"}, {Key: "unlock"}, {Key: "enable"}, {Key: "disable"},
+		{Key: "group_add_member"}, {Key: "group_remove_member"},
+		{Key: "find_available", ReadOnly: true}, {Key: "clone"},
+	}, Fields: ldapFields, Required: ldapFields[:3]}
+}
+
+const (
+	// Active Directory userAccountControl ACCOUNTDISABLE.
+	uacAccountDisable = 0x2
+	// The OpenLDAP ppolicy value that locks an account.
+	ppolicyLocked = "000001010000Z"
+	discoveryMax  = 2000
+)
+
+// cloneSkip are never copied by clone: naming, credentials, server-managed attributes and
+// membership back-links. Lower case.
+var cloneSkip = map[string]bool{}
+
+func init() {
+	for _, a := range strings.Fields(`objectclass dn distinguishedname userpassword unicodepwd
+		pwdhistory pwdlastset objectguid objectsid entryuuid entrydn entrycsn creatorsname
+		modifiersname createtimestamp modifytimestamp whencreated whenchanged pwdchangedtime
+		pwdaccountlockedtime useraccountcontrol badpasswordtime badpwdcount lastlogon logoncount
+		memberof primarygroupid`) {
+		cloneSkip[a] = true
+	}
+}
+
+var (
+	identityAttrs = set("mail", "sn", "givenname", "cn", "displayname", "samaccountname", "uid",
+		"userprincipalname", "useraccountcontrol")
+	commonAttrs = set("mail", "sn", "givenname", "cn", "displayname", "samaccountname", "uid",
+		"userprincipalname", "useraccountcontrol", "telephonenumber", "mobile", "title",
+		"department", "company", "manager", "description", "member", "memberof", "objectclass",
+		"ou", "o")
+	attrName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9-]*$`)
+	scopes   = map[string]int{"base": ldap.ScopeBaseObject, "level": ldap.ScopeSingleLevel,
+		"subtree": ldap.ScopeWholeSubtree}
+)
+
+func set(xs ...string) map[string]bool {
+	m := make(map[string]bool, len(xs))
+	for _, x := range xs {
+		m[x] = true
+	}
+	return m
+}
+
+func (l LDAP) Invoke(ctx context.Context, call Call) (map[string]any, error) {
+	in, conn := call.Input, call.Connection
+	if err := adRefusal(l.Precheck(call)); err != nil {
+		return nil, err
+	}
+	switch call.Action {
+	case "search":
+		return l.search(ctx, conn, in)
+	case "add":
+		return l.add(ctx, conn, in)
+	case "modify":
+		return l.modify(ctx, conn, in)
+	case "delete":
+		return l.del(ctx, conn, in)
+	case "move":
+		return l.move(ctx, conn, in)
+	case "set_password":
+		return l.setPassword(ctx, conn, in)
+	case "unlock":
+		return l.unlock(ctx, conn, in)
+	case "enable", "disable":
+		return l.setEnabled(ctx, conn, in, call.Action == "enable")
+	case "group_add_member", "group_remove_member":
+		return l.groupChange(ctx, conn, in, call.Action == "group_add_member")
+	case "find_available":
+		return l.findAvailable(ctx, conn, in)
+	case "clone":
+		return l.clone(ctx, conn, in)
+	}
+	return nil, invalidf("unknown action %q", call.Action)
+}
+
+func invalidf(format string, args ...any) *Error {
+	e := Errorf(agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT, format, args...)
+	e.NoSideEffects = true
+	return e
+}
+
+// --- connection ---------------------------------------------------------------------------------
+
+func ldapAddress(conn map[string]any) (string, bool, error) {
+	raw := strings.TrimSpace(str(conn["uri"]))
+	useSSL, _ := conn["use_ssl"].(bool)
+	if raw == "" {
+		return "", false, invalidf("the LDAP connection needs a uri")
+	}
+	if !strings.Contains(raw, "://") {
+		raw = "ldap://" + raw
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" || (u.Scheme != "ldap" && u.Scheme != "ldaps") {
+		return "", false, invalidf("the LDAP uri must look like ldap://host:389 or ldaps://host:636")
+	}
+	secure := useSSL || u.Scheme == "ldaps"
+	port := u.Port()
+	if port == "" {
+		port = "389"
+		if secure {
+			port = "636"
+		}
+	}
+	return net.JoinHostPort(u.Hostname(), port), secure, nil
+}
+
+func ldapTLS(conn map[string]any, host string) (*tls.Config, error) {
+	cfg := &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}
+	if str(conn["tls_validate"]) == "none" {
+		cfg.InsecureSkipVerify = true // an operator's explicit choice, for closed test directories
+		return cfg, nil
+	}
+	if pem := str(conn["ca_cert"]); pem != "" {
+		pool := x509.NewCertPool()
+		if !pool.AppendCertsFromPEM([]byte(pem)) {
+			return nil, invalidf("the connection's ca_cert holds no PEM certificate")
+		}
+		cfg.RootCAs = pool
+	}
+	return cfg, nil
+}
+
+// open connects and binds.
+func (l LDAP) open(ctx context.Context, conn map[string]any) (*ldap.Conn, error) {
+	bindDN, password := str(conn["bind_dn"]), str(conn["bind_password"])
+	if bindDN == "" || password == "" {
+		return nil, invalidf("the LDAP connection needs bind_dn and bind_password")
+	}
+	address, secure, err := ldapAddress(conn)
+	if err != nil {
+		return nil, err
+	}
+	host, _, _ := net.SplitHostPort(address)
+	tlsConfig, err := ldapTLS(conn, host)
+	if err != nil {
+		return nil, err
+	}
+	timeout := time.Duration(num(conn["connect_timeout_s"], 10)) * time.Second
+	dctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	dial := l.Dial
+	if dial == nil {
+		dial = (&net.Dialer{}).DialContext
+	}
+	raw, err := dial(dctx, "tcp", address)
+	if err != nil {
+		return nil, &Error{Code: agentv2.ErrorCode_ERROR_CODE_UNREACHABLE,
+			Message: "cannot reach the directory: " + err.Error(), NoSideEffects: true}
+	}
+	if secure {
+		tc := tls.Client(raw, tlsConfig)
+		if err := tc.HandshakeContext(dctx); err != nil {
+			_ = raw.Close()
+			return nil, &Error{Code: agentv2.ErrorCode_ERROR_CODE_UNREACHABLE,
+				Message: "TLS with the directory failed: " + err.Error(), NoSideEffects: true}
+		}
+		raw = tc
+	}
+	c := ldap.NewConn(raw, secure)
+	c.Start()
+	c.SetTimeout(60 * time.Second)
+	if deadline, ok := ctx.Deadline(); ok {
+		c.SetTimeout(time.Until(deadline))
+	}
+	if on, _ := conn["start_tls"].(bool); on && !secure {
+		if err := c.StartTLS(tlsConfig); err != nil {
+			_ = c.Close()
+			return nil, &Error{Code: agentv2.ErrorCode_ERROR_CODE_UNREACHABLE,
+				Message: "StartTLS with the directory failed: " + err.Error(), NoSideEffects: true}
+		}
+	}
+	if err := c.Bind(bindDN, password); err != nil {
+		_ = c.Close()
+		e := ldapError("bind", err)
+		e.NoSideEffects = true
+		return nil, e
+	}
+	return c, nil
+}
+
+// ldapError types a directory failure.
+func ldapError(what string, err error) *Error {
+	code := agentv2.ErrorCode_ERROR_CODE_PERMANENT
+	var le *ldap.Error
+	if errors.As(err, &le) {
+		switch le.ResultCode {
+		case ldap.LDAPResultInvalidCredentials, ldap.LDAPResultInsufficientAccessRights,
+			ldap.LDAPResultInappropriateAuthentication, ldap.LDAPResultConfidentialityRequired:
+			code = agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED
+		case ldap.LDAPResultNoSuchObject:
+			code = agentv2.ErrorCode_ERROR_CODE_NOT_FOUND
+		case ldap.LDAPResultEntryAlreadyExists, ldap.LDAPResultAttributeOrValueExists:
+			code = agentv2.ErrorCode_ERROR_CODE_CONFLICT
+		case ldap.LDAPResultBusy, ldap.LDAPResultUnavailable, ldap.LDAPResultServerDown,
+			ldap.LDAPResultTimeLimitExceeded, ldap.ErrorNetwork:
+			code = agentv2.ErrorCode_ERROR_CODE_TRANSIENT
+		case ldap.LDAPResultTimeout:
+			code = agentv2.ErrorCode_ERROR_CODE_TIMEOUT
+		}
+	}
+	return &Error{Code: code, Message: fmt.Sprintf("LDAP %s failed: %v", what, err)}
+}
+
+// usable says whether a search returned entries to use: it succeeded, or stopped at a size limit.
+func usable(res *ldap.SearchResult, err error) bool {
+	if err == nil {
+		return res != nil
+	}
+	return res != nil && (errors.Is(err, ldap.ErrSizeLimitExceeded) ||
+		ldap.IsErrorWithCode(err, ldap.LDAPResultSizeLimitExceeded))
+}
+
+func isAD(conn map[string]any) bool { return str(conn["directory_type"]) == "active_directory" }
+
+// --- DNs ----------------------------------------------------------------------------------------
+
+func requireDN(in map[string]any, key string) (string, error) {
+	dn := str(in[key])
+	if dn == "" {
+		return "", invalidf("%q is required and must be a non-empty string", key)
+	}
+	return dn, nil
+}
+
+// boundary checks that dn parses and, when the connection has a base_dn, lies at or under it.
+func boundary(conn map[string]any, dn, what string) error {
+	target, err := ldap.ParseDN(dn)
+	if err != nil {
+		return invalidf("%s %q is not a valid DN: %v", what, dn, err)
+	}
+	baseDN := str(conn["base_dn"])
+	if baseDN == "" {
+		return nil
+	}
+	base, err := ldap.ParseDN(baseDN)
+	if err != nil {
+		return invalidf("the connection's base_dn %q is not a valid DN", baseDN)
+	}
+	if !base.EqualFold(target) && !base.AncestorOfFold(target) {
+		return invalidf("%s %q is outside this connection's write boundary (base_dn %q)", what, dn, baseDN)
+	}
+	return nil
+}
+
+func writeDN(conn, in map[string]any, key string) (string, error) {
+	dn, err := requireDN(in, key)
+	if err != nil {
+		return "", err
+	}
+	return dn, boundary(conn, dn, key)
+}
+
+// --- values -------------------------------------------------------------------------------------
+
+func num(v any, def int) int {
+	switch x := v.(type) {
+	case float64:
+		return int(x)
+	case int:
+		return x
+	case string:
+		if n, err := strconv.Atoi(x); err == nil {
+			return n
+		}
+	}
+	return def
+}
+
+func strings_(v any) ([]string, bool) {
+	switch x := v.(type) {
+	case nil:
+		return nil, true
+	case []any:
+		out := make([]string, 0, len(x))
+		for _, e := range x {
+			out = append(out, fmt.Sprint(e))
+		}
+		return out, true
+	case []string:
+		return x, true
+	case string:
+		return []string{x}, true
+	case float64, bool:
+		return []string{fmt.Sprint(x)}, true
+	}
+	return nil, false
+}
+
+// value is an attribute value as JSON: text, or base64 for binary values.
+func value(raw []byte) any {
+	if utf8.Valid(raw) {
+		return string(raw)
+	}
+	return base64.StdEncoding.EncodeToString(raw)
+}
+
+// credentialAttrs are never read out of the directory, whatever a search asks for: password hashes
+// and their history would otherwise reach the control plane in a step's output. Lower case.
+var credentialAttrs = set("userpassword", "unicodepwd", "authpassword", "pwdhistory",
+	"ntpwdhistory", "lmpwdhistory", "supplementalcredentials", "dbcspwd", "sambantpassword",
+	"sambalmpassword")
+
+func entryJSON(e *ldap.Entry) (map[string]any, map[string]any) {
+	attrs := map[string]any{}
+	row := map[string]any{"dn": e.DN}
+	for _, a := range e.Attributes {
+		if credentialAttrs[strings.ToLower(a.Name)] {
+			continue
+		}
+		vals := make([]any, len(a.ByteValues))
+		for i, raw := range a.ByteValues {
+			vals[i] = value(raw)
+		}
+		attrs[a.Name] = vals
+		if len(vals) == 1 {
+			row[a.Name] = vals[0]
+		} else {
+			row[a.Name] = vals
+		}
+	}
+	return attrs, row
+}
+
+func scopeOf(in map[string]any) (int, error) {
+	s := str(in["scope"])
+	if s == "" {
+		s = "subtree"
+	}
+	scope, ok := scopes[s]
+	if !ok {
+		return 0, invalidf("invalid scope %q", s)
+	}
+	return scope, nil
+}
+
+func baseOf(conn, in map[string]any) (string, error) {
+	if b := str(in["base_dn"]); b != "" {
+		return b, nil
+	}
+	if b := str(conn["base_dn"]); b != "" {
+		return b, nil
+	}
+	return "", invalidf("no base_dn given and the connection has no default base_dn")
+}
+
+// --- actions ------------------------------------------------------------------------------------
+
+func (l LDAP) search(ctx context.Context, conn, in map[string]any) (map[string]any, error) {
+	filter := str(in["filter"])
+	if filter == "" {
+		return nil, invalidf("'filter' is required (escape values with the ldap_escape transform)")
+	}
+	base, err := baseOf(conn, in)
+	if err != nil {
+		return nil, err
+	}
+	scope, err := scopeOf(in)
+	if err != nil {
+		return nil, err
+	}
+	attributes, ok := strings_(in["attributes"])
+	if !ok {
+		return nil, invalidf("'attributes' must be a list of names")
+	}
+	sizeLimit := max(1, num(in["size_limit"], 1000))
+	pageSize := min(max(1, num(in["page_size"], 500)), sizeLimit)
+
+	c, err := l.open(ctx, conn)
+	if err != nil {
+		return nil, err
+	}
+	defer c.Close()
+	req := ldap.NewSearchRequest(base, scope, ldap.NeverDerefAliases, sizeLimit, 0, false, filter, attributes, nil)
+	res, err := c.SearchWithPaging(req, uint32(pageSize))
+	if !usable(res, err) {
+		return nil, ldapError("search", err)
+	}
+	entries, rows := []any{}, []any{}
+	for _, e := range res.Entries[:min(len(res.Entries), sizeLimit)] {
+		attrs, row := entryJSON(e)
+		entries = append(entries, map[string]any{"dn": e.DN, "attributes": attrs})
+		rows = append(rows, row)
+	}
+	return map[string]any{"entries": entries, "rows": rows, "count": len(entries)}, nil
+}
+
+func (l LDAP) add(ctx context.Context, conn, in map[string]any) (map[string]any, error) {
+	dn, err := writeDN(conn, in, "dn")
+	if err != nil {
+		return nil, err
+	}
+	classes, ok := strings_(in["object_class"])
+	if !ok || len(classes) == 0 {
+		return nil, invalidf("'object_class' is required and must be a non-empty list")
+	}
+	attrs, _ := in["attributes"].(map[string]any)
+	req := ldap.NewAddRequest(dn, nil)
+	req.Attribute("objectClass", classes)
+	for _, name := range sortedKeys(attrs) {
+		vals, ok := strings_(attrs[name])
+		if !ok {
+			return nil, invalidf("the value of %q must be text or a list", name)
+		}
+		if len(vals) > 0 {
+			req.Attribute(name, vals)
+		}
+	}
+	c, err := l.open(ctx, conn)
+	if err != nil {
+		return nil, err
+	}
+	defer c.Close()
+	if err := c.Add(req); err != nil {
+		return nil, ldapError("add", err)
+	}
+	return map[string]any{"dn": dn, "created": true}, nil
+}
+
+func sortedKeys(m map[string]any) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	return keys
+}
+
+func (l LDAP) modify(ctx context.Context, conn, in map[string]any) (map[string]any, error) {
+	dn, err := writeDN(conn, in, "dn")
+	if err != nil {
+		return nil, err
+	}
+	changes, _ := in["changes"].(map[string]any)
+	if len(changes) == 0 {
+		return nil, invalidf("'changes' is required and must be a non-empty object")
+	}
+	req := ldap.NewModifyRequest(dn, nil)
+	names := sortedKeys(changes)
+	for _, name := range names {
+		spec, _ := changes[name].(map[string]any)
+		if spec == nil || spec["op"] == nil {
+			return nil, invalidf("the change for %q must be an object with an 'op'", name)
+		}
+		vals, ok := strings_(spec["values"])
+		if !ok {
+			return nil, invalidf("'values' for %q must be a list", name)
+		}
+		switch str(spec["op"]) {
+		case "replace":
+			req.Replace(name, vals)
+		case "add":
+			req.Add(name, vals)
+		case "delete":
+			req.Delete(name, vals)
+		default:
+			return nil, invalidf("invalid modify op %v for %q", spec["op"], name)
+		}
+	}
+	c, err := l.open(ctx, conn)
+	if err != nil {
+		return nil, err
+	}
+	defer c.Close()
+	if err := c.Modify(req); err != nil {
+		return nil, ldapError("modify", err)
+	}
+	return map[string]any{"dn": dn, "modified": true}, nil
+}
+
+func (l LDAP) del(ctx context.Context, conn, in map[string]any) (map[string]any, error) {
+	dn, err := writeDN(conn, in, "dn")
+	if err != nil {
+		return nil, err
+	}
+	c, err := l.open(ctx, conn)
+	if err != nil {
+		return nil, err
+	}
+	defer c.Close()
+	if err := c.Del(ldap.NewDelRequest(dn, nil)); err != nil {
+		return nil, ldapError("delete", err)
+	}
+	return map[string]any{"dn": dn, "deleted": true}, nil
+}
+
+// rdnOf is the first RDN of dn, as written.
+func rdnOf(dn string) string {
+	for i := 0; i < len(dn); i++ {
+		switch dn[i] {
+		case '\\':
+			i++
+		case ',':
+			return dn[:i]
+		}
+	}
+	return dn
+}
+
+func (l LDAP) move(ctx context.Context, conn, in map[string]any) (map[string]any, error) {
+	dn, err := writeDN(conn, in, "dn")
+	if err != nil {
+		return nil, err
+	}
+	parent := strings.TrimSpace(str(in["new_parent_dn"]))
+	if parent == "" {
+		return nil, invalidf("move requires a new_parent_dn (target container)")
+	}
+	rdn := rdnOf(dn)
+	newDN := rdn + "," + parent
+	if err := boundary(conn, newDN, "new_parent_dn"); err != nil {
+		return nil, err
+	}
+	c, err := l.open(ctx, conn)
+	if err != nil {
+		return nil, err
+	}
+	defer c.Close()
+	if err := c.ModifyDN(ldap.NewModifyDNRequest(dn, rdn, true, parent)); err != nil {
+		return nil, ldapError("move", err)
+	}
+	return map[string]any{"dn": dn, "new_dn": newDN, "moved": true}, nil
+}
+
+// adPassword is a password as Active Directory's unicodePwd takes it: quoted, UTF-16LE.
+func adPassword(pw string) string {
+	units := utf16.Encode([]rune(`"` + pw + `"`))
+	b := make([]byte, 2*len(units))
+	for i, u := range units {
+		b[2*i], b[2*i+1] = byte(u), byte(u>>8)
+	}
+	return string(b)
+}
+
+func (l LDAP) setPassword(ctx context.Context, conn, in map[string]any) (map[string]any, error) {
+	dn, err := writeDN(conn, in, "dn")
+	if err != nil {
+		return nil, err
+	}
+	pw := str(in["password"])
+	if pw == "" {
+		return nil, invalidf("'password' is required and must be a non-empty string")
+	}
+	c, err := l.open(ctx, conn)
+	if err != nil {
+		return nil, err
+	}
+	defer c.Close()
+	if isAD(conn) {
+		req := ldap.NewModifyRequest(dn, nil)
+		req.Replace("unicodePwd", []string{adPassword(pw)})
+		if err := c.Modify(req); err != nil {
+			return nil, ldapError("set_password", err)
+		}
+	} else if _, err := c.PasswordModify(ldap.NewPasswordModifyRequest(dn, "", pw)); err != nil {
+		// The password-modify operation honours password policy; without it, replace userPassword.
+		req := ldap.NewModifyRequest(dn, nil)
+		req.Replace("userPassword", []string{pw})
+		if err := c.Modify(req); err != nil {
+			return nil, ldapError("set_password", err)
+		}
+	}
+	return map[string]any{"dn": dn, "ok": true}, nil
+}
+
+func (l LDAP) unlock(ctx context.Context, conn, in map[string]any) (map[string]any, error) {
+	dn, err := writeDN(conn, in, "dn")
+	if err != nil {
+		return nil, err
+	}
+	req := ldap.NewModifyRequest(dn, nil)
+	if isAD(conn) {
+		req.Replace("lockoutTime", []string{"0"})
+	} else {
+		req.Delete("pwdAccountLockedTime", nil)
+	}
+	c, err := l.open(ctx, conn)
+	if err != nil {
+		return nil, err
+	}
+	defer c.Close()
+	if err := c.Modify(req); err != nil && !ldap.IsErrorWithCode(err, ldap.LDAPResultNoSuchAttribute) {
+		return nil, ldapError("unlock", err)
+	}
+	return map[string]any{"dn": dn, "ok": true}, nil
+}
+
+func (l LDAP) setEnabled(ctx context.Context, conn, in map[string]any, enabled bool) (map[string]any, error) {
+	dn, err := writeDN(conn, in, "dn")
+	if err != nil {
+		return nil, err
+	}
+	c, err := l.open(ctx, conn)
+	if err != nil {
+		return nil, err
+	}
+	defer c.Close()
+	req := ldap.NewModifyRequest(dn, nil)
+	switch {
+	case isAD(conn):
+		res, err := c.Search(ldap.NewSearchRequest(dn, ldap.ScopeBaseObject, ldap.NeverDerefAliases,
+			1, 0, false, "(objectClass=*)", []string{"userAccountControl"}, nil))
+		if err != nil {
+			return nil, ldapError("read userAccountControl", err)
+		}
+		if len(res.Entries) == 0 {
+			return nil, Errorf(agentv2.ErrorCode_ERROR_CODE_NOT_FOUND, "no such entry: %s", dn)
+		}
+		current, _ := strconv.Atoi(res.Entries[0].GetAttributeValue("userAccountControl"))
+		next := current | uacAccountDisable
+		if enabled {
+			next = current &^ uacAccountDisable
+		}
+		req.Replace("userAccountControl", []string{strconv.Itoa(next)})
+	case enabled:
+		req.Delete("pwdAccountLockedTime", nil)
+	default:
+		req.Replace("pwdAccountLockedTime", []string{ppolicyLocked})
+	}
+	if err := c.Modify(req); err != nil {
+		if enabled && !isAD(conn) && ldap.IsErrorWithCode(err, ldap.LDAPResultNoSuchAttribute) {
+			return map[string]any{"dn": dn, "enabled": true}, nil // not locked
+		}
+		if !isAD(conn) && ldap.IsErrorWithCode(err, ldap.LDAPResultUndefinedAttributeType) {
+			return nil, Errorf(agentv2.ErrorCode_ERROR_CODE_PERMANENT, "this directory does not "+
+				"support the standard account-lock attribute 'pwdAccountLockedTime': load slapd's "+
+				"ppolicy overlay, or disable accounts another way")
+		}
+		return nil, ldapError(map[bool]string{true: "enable", false: "disable"}[enabled], err)
+	}
+	return map[string]any{"dn": dn, "enabled": enabled}, nil
+}
+
+func (l LDAP) groupChange(ctx context.Context, conn, in map[string]any, add bool) (map[string]any, error) {
+	group, err := writeDN(conn, in, "group_dn")
+	if err != nil {
+		return nil, err
+	}
+	member, err := writeDN(conn, in, "member_dn")
+	if err != nil {
+		return nil, err
+	}
+	c, err := l.open(ctx, conn)
+	if err != nil {
+		return nil, err
+	}
+	defer c.Close()
+	req := ldap.NewModifyRequest(group, nil)
+	if add {
+		req.Add("member", []string{member})
+	} else {
+		req.Delete("member", []string{member})
+	}
+	out := map[string]any{"group_dn": group, "member_dn": member, "changed": true}
+	if err := c.Modify(req); err != nil {
+		// Already a member, or already not one: the end state holds. OpenLDAP answers 20/16,
+		// Active Directory 68/53.
+		benign := []uint16{ldap.LDAPResultNoSuchAttribute, ldap.LDAPResultUnwillingToPerform}
+		if add {
+			benign = []uint16{ldap.LDAPResultAttributeOrValueExists, ldap.LDAPResultEntryAlreadyExists}
+		}
+		if ldap.IsErrorAnyOf(err, benign...) {
+			out["changed"] = false
+			return out, nil
+		}
+		return nil, ldapError("group membership change", err)
+	}
+	return out, nil
+}
+
+func (l LDAP) findAvailable(ctx context.Context, conn, in map[string]any) (map[string]any, error) {
+	attribute := str(in["attribute"])
+	if !attrName.MatchString(attribute) {
+		return nil, invalidf("'attribute' must be a valid LDAP attribute name")
+	}
+	candidate := strings.TrimSpace(str(in["candidate"]))
+	if candidate == "" {
+		return nil, invalidf("'candidate' is required and must be a non-empty string")
+	}
+	base, err := baseOf(conn, in)
+	if err != nil {
+		return nil, err
+	}
+	scope, err := scopeOf(in)
+	if err != nil {
+		return nil, err
+	}
+	start := num(in["start"], 2)
+	tries := min(max(1, num(in["max_tries"], 100)), 1000)
+	c, err := l.open(ctx, conn)
+	if err != nil {
+		return nil, err
+	}
+	defer c.Close()
+	for n := 0; n <= tries; n++ {
+		v := candidate
+		if n > 0 {
+			v = candidate + strconv.Itoa(start+n-1)
+		}
+		res, err := c.Search(ldap.NewSearchRequest(base, scope, ldap.NeverDerefAliases, 1, 0, false,
+			"("+attribute+"="+ldap.EscapeFilter(v)+")", []string{"objectClass"}, nil))
+		if !usable(res, err) && !ldap.IsErrorWithCode(err, ldap.LDAPResultNoSuchObject) {
+			return nil, ldapError("search", err)
+		}
+		if res == nil || len(res.Entries) == 0 {
+			return map[string]any{"value": v, "attribute": attribute, "tries": n + 1}, nil
+		}
+	}
+	return nil, Errorf(agentv2.ErrorCode_ERROR_CODE_CONFLICT, "no available %s within %d tries from %q",
+		attribute, tries, candidate)
+}
+
+func (l LDAP) clone(ctx context.Context, conn, in map[string]any) (map[string]any, error) {
+	dn, err := requireDN(in, "dn")
+	if err != nil {
+		return nil, err
+	}
+	if err := boundary(conn, dn, "dn"); err != nil {
+		return nil, err
+	}
+	newDN, err := writeDN(conn, in, "new_dn")
+	if err != nil {
+		return nil, err
+	}
+	if strings.EqualFold(newDN, dn) {
+		return nil, invalidf("new_dn must differ from the source dn")
+	}
+	overrides, _ := in["overrides"].(map[string]any)
+	skip := map[string]bool{}
+	for k := range cloneSkip {
+		skip[k] = true
+	}
+	extra, _ := strings_(in["skip_attributes"])
+	for _, a := range extra {
+		skip[strings.ToLower(a)] = true
+	}
+	replay := true
+	if v, ok := in["replay_memberships"].(bool); ok {
+		replay = v
+	}
+
+	c, err := l.open(ctx, conn)
+	if err != nil {
+		return nil, err
+	}
+	defer c.Close()
+	res, err := c.Search(ldap.NewSearchRequest(dn, ldap.ScopeBaseObject, ldap.NeverDerefAliases, 1, 0,
+		false, "(objectClass=*)", []string{"*"}, nil))
+	if err != nil || len(res.Entries) == 0 {
+		return nil, Errorf(agentv2.ErrorCode_ERROR_CODE_NOT_FOUND, "no such entry: %s", dn)
+	}
+	src := res.Entries[0]
+	classes := src.GetAttributeValues("objectClass")
+	if len(classes) == 0 {
+		return nil, invalidf("the source entry has no objectClass")
+	}
+	attrs := map[string][]string{}
+	for _, a := range src.Attributes {
+		if !skip[strings.ToLower(a.Name)] {
+			vals := make([]string, len(a.ByteValues))
+			for i, b := range a.ByteValues {
+				vals[i] = string(b)
+			}
+			attrs[a.Name] = vals
+		}
+	}
+	if name, val, ok := strings.Cut(rdnOf(newDN), "="); ok {
+		setFold(attrs, strings.TrimSpace(name), []string{strings.TrimSpace(val)})
+	}
+	for _, name := range sortedKeys(overrides) {
+		vals, ok := strings_(overrides[name])
+		if !ok {
+			return nil, invalidf("the override for %q must be text or a list", name)
+		}
+		setFold(attrs, name, vals)
+	}
+	if err := adRefusal(adCloneProblems(conn, classes, overrides)); err != nil {
+		return nil, err
+	}
+	req := ldap.NewAddRequest(newDN, nil)
+	req.Attribute("objectClass", classes)
+	names := make([]string, 0, len(attrs))
+	for name := range attrs {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	for _, name := range names {
+		if len(attrs[name]) > 0 {
+			req.Attribute(name, attrs[name])
+		}
+	}
+	if err := c.Add(req); err != nil {
+		return nil, ldapError("clone add", err)
+	}
+	replayed := 0
+	if base, _ := baseOf(conn, in); replay && base != "" {
+		groups, err := c.Search(ldap.NewSearchRequest(base, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases,
+			500, 0, false, "(member="+ldap.EscapeFilter(dn)+")", []string{"objectClass"}, nil))
+		if usable(groups, err) {
+			for _, g := range groups.Entries {
+				m := ldap.NewModifyRequest(g.DN, nil)
+				m.Add("member", []string{newDN})
+				if err := c.Modify(m); err == nil || ldap.IsErrorAnyOf(err,
+					ldap.LDAPResultAttributeOrValueExists, ldap.LDAPResultEntryAlreadyExists) {
+					replayed++
+				}
+			}
+		}
+	}
+	return map[string]any{"dn": newDN, "created": true, "replayed_memberships": replayed}, nil
+}
+
+// setFold sets attrs[name], replacing any key that differs from name only in case.
+func setFold(attrs map[string][]string, name string, vals []string) {
+	for k := range attrs {
+		if strings.EqualFold(k, name) {
+			delete(attrs, k)
+		}
+	}
+	attrs[name] = vals
+}
+
+// --- test, discover, search ---------------------------------------------------------------------
+
+// Test binds and asks the directory who the connection is.
+func (l LDAP) Test(ctx context.Context, conn map[string]any) (map[string]any, error) {
+	c, err := l.open(ctx, conn)
+	if err != nil {
+		return nil, err
+	}
+	defer c.Close()
+	out := map[string]any{"ok": true, "whoami": nil}
+	if who, err := c.WhoAmI(nil); err == nil {
+		out["whoami"] = who.AuthzID
+	}
+	return out, nil
+}
+
+var (
+	schemaName = regexp.MustCompile(`NAME\s+(?:'([^']+)'|\(\s*'([^']+)')`)
+	schemaMust = regexp.MustCompile(`MUST\s+(?:\(([^)]*)\)|(\S+))`)
+	schemaMay  = regexp.MustCompile(`MAY\s+(?:\(([^)]*)\)|(\S+))`)
+)
+
+func schemaList(re *regexp.Regexp, def string) []string {
+	m := re.FindStringSubmatch(def)
+	if m == nil {
+		return []string{}
+	}
+	raw := m[1] + m[2]
+	out := []string{}
+	for _, f := range strings.FieldsFunc(raw, func(r rune) bool { return r == '$' || r == ' ' }) {
+		if f = strings.Trim(f, "'"); f != "" {
+			out = append(out, f)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+func schemaNameOf(def string) string {
+	m := schemaName.FindStringSubmatch(def)
+	if m == nil {
+		return ""
+	}
+	return m[1] + m[2]
+}
+
+// friendlyPath is a container's ou/cn/o values, top-down: "Staff / Users".
+func friendlyPath(dn string) string {
+	parsed, err := ldap.ParseDN(dn)
+	if err != nil {
+		return dn
+	}
+	var parts []string
+	for i := len(parsed.RDNs) - 1; i >= 0; i-- {
+		for _, a := range parsed.RDNs[i].Attributes {
+			if t := strings.ToLower(a.Type); (t == "ou" || t == "cn" || t == "o") && a.Value != "" {
+				parts = append(parts, a.Value)
+			}
+		}
+	}
+	if len(parts) == 0 {
+		return dn
+	}
+	return strings.Join(parts, " / ")
+}
+
+// Discover describes the directory's structure: naming contexts, containers, object classes and
+// attributes. Never records.
+func (l LDAP) Discover(ctx context.Context, conn map[string]any) (map[string]any, error) {
+	c, err := l.open(ctx, conn)
+	if err != nil {
+		return nil, err
+	}
+	defer c.Close()
+	root, err := c.Search(ldap.NewSearchRequest("", ldap.ScopeBaseObject, ldap.NeverDerefAliases, 1, 0,
+		false, "(objectClass=*)", []string{"namingContexts", "subschemaSubentry"}, nil))
+	if err != nil || len(root.Entries) == 0 {
+		return nil, ldapError("read the root DSE", err)
+	}
+	contexts := root.Entries[0].GetAttributeValues("namingContexts")
+	classes, attributes := []any{}, []any{}
+	if sub := root.Entries[0].GetAttributeValue("subschemaSubentry"); sub != "" {
+		schema, err := c.Search(ldap.NewSearchRequest(sub, ldap.ScopeBaseObject, ldap.NeverDerefAliases,
+			1, 0, false, "(objectClass=subschema)", []string{"objectClasses", "attributeTypes"}, nil))
+		if err == nil && len(schema.Entries) > 0 {
+			defs := schema.Entries[0].GetAttributeValues("objectClasses")
+			type oc struct {
+				name      string
+				must, may []string
+			}
+			var ocs []oc
+			for _, d := range defs {
+				if n := schemaNameOf(d); n != "" {
+					ocs = append(ocs, oc{n, schemaList(schemaMust, d), schemaList(schemaMay, d)})
+				}
+			}
+			slices.SortFunc(ocs, func(a, b oc) int { return strings.Compare(a.name, b.name) })
+			for _, o := range ocs[:min(len(ocs), discoveryMax)] {
+				classes = append(classes, map[string]any{"name": o.name, "must": o.must, "may": o.may})
+			}
+			var names []string
+			for _, d := range schema.Entries[0].GetAttributeValues("attributeTypes") {
+				if n := schemaNameOf(d); n != "" {
+					names = append(names, n)
+				}
+			}
+			slices.Sort(names)
+			for _, n := range names[:min(len(names), discoveryMax)] {
+				low := strings.ToLower(n)
+				attributes = append(attributes, map[string]any{"name": n,
+					"is_common": commonAttrs[low], "is_identity": identityAttrs[low]})
+			}
+		}
+	}
+	seen := map[string]bool{}
+	type container struct{ dn, path string }
+	var found []container
+	for _, base := range contexts {
+		// One search per class: a class the schema lacks would void an OR of them.
+		for _, class := range []string{"organizationalUnit", "organizationalRole", "container", "domain"} {
+			res, err := c.Search(ldap.NewSearchRequest(base, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases,
+				discoveryMax, 0, false, "(objectClass="+class+")", []string{"1.1"}, nil))
+			if !usable(res, err) {
+				continue
+			}
+			for _, e := range res.Entries {
+				if e.DN != "" && !seen[e.DN] {
+					seen[e.DN] = true
+					found = append(found, container{e.DN, friendlyPath(e.DN)})
+				}
+			}
+		}
+	}
+	slices.SortFunc(found, func(a, b container) int { return strings.Compare(a.path, b.path) })
+	containers := make([]any, len(found))
+	for i, f := range found {
+		containers[i] = map[string]any{"dn": f.dn, "path": f.path}
+	}
+	if contexts == nil {
+		contexts = []string{}
+	}
+	return map[string]any{"naming_contexts": contexts, "containers": containers,
+		"object_classes": classes, "attributes": attributes}, nil
+}
+
+// Search finds entries whose common identity attributes contain the query, escaped.
+func (l LDAP) Search(ctx context.Context, conn map[string]any, q Query) (map[string]any, error) {
+	text := ldap.EscapeFilter(strings.TrimSpace(q.Text))
+	items := []any{}
+	if text == "" {
+		return map[string]any{"items": items, "has_more": false}, nil
+	}
+	base := str(conn["base_dn"])
+	if base == "" {
+		return nil, invalidf("entity search needs a base_dn on the connection")
+	}
+	c, err := l.open(ctx, conn)
+	if err != nil {
+		return nil, err
+	}
+	defer c.Close()
+	seen := map[string]bool{}
+	// One search per attribute: one the schema lacks would void an OR of them.
+	for _, attr := range []string{"cn", "uid", "mail", "sAMAccountName", "displayName"} {
+		if len(items) >= q.Limit {
+			break
+		}
+		res, err := c.Search(ldap.NewSearchRequest(base, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases,
+			q.Limit, 0, false, "("+attr+"=*"+text+"*)", []string{"cn", "mail", "displayName"}, nil))
+		if !usable(res, err) {
+			continue
+		}
+		for _, e := range res.Entries {
+			if seen[e.DN] || len(items) >= q.Limit {
+				continue
+			}
+			seen[e.DN] = true
+			label := e.DN
+			for _, a := range []string{"displayName", "cn", "mail"} {
+				if v := strings.TrimSpace(e.GetAttributeValue(a)); v != "" {
+					label = v
+					break
+				}
+			}
+			items = append(items, map[string]any{"dn": e.DN, "label": label})
+		}
+	}
+	return map[string]any{"items": items, "has_more": len(items) >= q.Limit}, nil
+}

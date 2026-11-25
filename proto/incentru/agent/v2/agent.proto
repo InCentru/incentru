@@ -1,0 +1,1407 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+// The protocol an InCentru agent speaks to its control plane.
+//
+// An agent enrols once over HTTPS, then keeps one Connect stream open. The agent opens every
+// connection. Comments in this file state what an agent does; nothing else is specified here.
+//
+// Conventions:
+//   - Durations are milliseconds and relative. The agent measures them on its monotonic clock. If
+//     the wall clock advanced further than the monotonic clock, the agent adds the difference to
+//     the age of every lease.
+//   - A `bytes` field whose name ends in `_json` holds exactly one UTF-8 JSON value.
+//   - Certificates, signing requests and public keys are DER.
+//   - Strings are valid UTF-8 and contain no NUL. The agent replaces any byte sequence that is
+//     not before sending.
+//   - No encoded message is larger than 4 MiB. The agent never sends one: a Result that would be
+//     larger is sent as Failed with ERROR_CODE_PERMANENT and no output.
+//   - The agent bounds every limit, interval and delay it is given with limits of its own.
+//   - Unknown fields and enum values are ignored. An unknown message kind is ignored, except that
+//     a task of an unknown kind is released (RELEASE_REASON_UNSUPPORTED).
+
+syntax = "proto3";
+
+package incentru.agent.v2;
+
+option go_package = "github.com/InCentru/incentru/internal/proto/agentv2;agentv2";
+
+service AgentService {
+  // The agent's single long-lived stream, authenticated by its client certificate. The agent has
+  // one stream at a time and reads nothing more from a stream once it opens the next.
+  //
+  // Opening. The agent sends Hello and nothing else until it receives Welcome, or a Close in its
+  // place. If neither arrives within 30 s it ends the stream. After Welcome its first message is
+  // a Status that lists every task it holds.
+  //
+  // Running. The agent sends Status on the configured interval, runs the tasks it is assigned,
+  // and reports one Result for each. If a Status is not acknowledged within three status
+  // intervals of the agent finishing sending it, the agent ends the stream.
+  //
+  // Reconnecting. When a stream ends, the agent opens a new one after a jittered backoff that
+  // grows from 1 s to 60 s and resets after a Welcome, unless the last message it received was a
+  // Close that says otherwise. Tasks it holds keep running across the reconnect. Only a Close
+  // tells the agent that its identity or version is refused: a failed connection, a TLS error or
+  // a transport status never does, and never makes it enrol again. An agent whose certificate
+  // has expired does not connect. If it has a setup key it enrols again, at most once per
+  // process; otherwise it reports that it must be enrolled again.
+  //
+  // A new process holds nothing from an earlier one.
+  rpc Connect(stream AgentMessage) returns (stream ControlMessage);
+
+  // Downloads one file of a signed node release, authenticated by the client certificate like
+  // Connect. The agent calls it only after an UpdateOffer and only for the file the offer's
+  // manifest lists for its own OS and architecture. The control plane serves only files of the
+  // release it currently offers, in chunks of at most 1 MiB.
+  rpc FetchRelease(FetchReleaseRequest) returns (stream ReleaseChunk);
+}
+
+// ─── Enrolment ──────────────────────────────────────────────────────────────────────────────
+
+// Body of `POST {control plane URL}/agent/v2/enroll`, encoded as proto3 JSON. The agent ignores
+// unknown JSON fields in an answer and does not follow redirects.
+//
+// The agent enrols when it has no identity, and at no other time except where this file says so.
+//
+// Answers:
+//   - 200: an EnrollResponse.
+//   - 400, 403, 426 with a JSON EnrollError whose `message` is not empty: the request (400),
+//     the setup key (403) or this agent's version (426) was not accepted. The agent reports the
+//     message and does not retry.
+//   - anything else, including a 200 the agent does not accept, a 4xx without such a body, and
+//     any network error: the agent sends the same request again after a backoff.
+message EnrollRequest {
+  // The identifier carried by the setup key.
+  string key_id = 1;
+  // Proof that the agent has the setup key, without sending its secret: an Ed25519 signature
+  // (RFC 8032, without prehash or context) made with the private key whose seed is the setup
+  // key's 32-byte secret. The signed bytes are the 24 ASCII bytes `incentru-agent-enroll-v2`,
+  // with no length prefix or terminator, followed by `key_id`, `csr`, `encryption_public_key`
+  // and `name`, in that order, each preceded by its length in bytes as a 4-byte big-endian
+  // integer. The agent discards the setup key once enrolment succeeds, unless it was started
+  // with the key in its configuration.
+  bytes key_proof = 2;
+  // PKCS #10 request for an ECDSA P-256 key generated on the agent. The private key never leaves
+  // the agent. The agent expects no part of the request's subject in its certificate. The agent
+  // stores the key before it first sends the request; a later process that finds a stored key
+  // and no certificate sends the same request.
+  bytes csr = 3;
+  // Display name; the host name unless the operator chose one.
+  string name = 4;
+  AgentInfo agent = 5;
+  // The key that secrets meant for this agent are encrypted to: a SubjectPublicKeyInfo holding an
+  // ECDH P-256 key generated on the agent. It is long-lived and is not the certificate's key.
+  bytes encryption_public_key = 6;
+}
+
+// The agent accepts the response only if the leaf certificate carries the key of its `csr`, has
+// `agent_id` as its subject common name and is valid at the agent's current time, and if
+// `stream_endpoint` is not empty. It stores `agent_id` and `org_id` with its identity; they never
+// change.
+message EnrollResponse {
+  string agent_id = 1;
+  string org_id = 2;
+  // The agent's client certificate, leaf first, then any intermediates.
+  repeated bytes certificate_chain = 3;
+  // When present, the only roots the agent accepts for control plane endpoints from now on.
+  // When absent, the agent uses the system roots.
+  repeated bytes server_roots = 4;
+  // `host:port` of the Connect endpoint. The agent does not assume it is the enrolment host: the
+  // stream may be served on a hostname of its own.
+  string stream_endpoint = 5;
+  // The node's tags at enrolment, which the setup key fixes.
+  repeated string tags = 6;
+  // Lock names from the setup key: `no-keys`, `read-only`, `no-secret-exposure` and
+  // `approved-updates` (see NodeLocks for what each one sets). The agent adds them to its locks and
+  // never removes one; it logs and ignores a name it does not know.
+  repeated string locks = 7;
+  // Whether credentials are imported by default. Absent means false: nothing is imported by default.
+  bool import_default = 8;
+}
+
+message EnrollError {
+  // For the operator.
+  string message = 1;
+}
+
+// ─── Agent → control plane ──────────────────────────────────────────────────────────────────
+
+message AgentMessage {
+  oneof kind {
+    Hello hello = 1;
+    Status status = 2;
+    Result result = 3;
+    CertificateRequest certificate_request = 4;
+    Unregister unregister = 5;
+    OrgKeyWrapped org_key_wrapped = 6;
+    LockRefused lock_refused = 7;
+    AdminKeysStatus admin_keys_status = 8;
+    ImportConnections import_connections = 9;
+    UpdateReport update_report = 10;
+  }
+}
+
+// First message on every stream.
+message Hello {
+  // The revision of this file the agent was built from. This file is revision 1.
+  uint32 revision = 1;
+  AgentInfo agent = 2;
+  // Chosen at random when the process starts and kept across reconnects of that process.
+  string instance_id = 3;
+  // Optional protocol features the agent implements.
+  repeated string capabilities = 4;
+  // The connectors the agent can run.
+  repeated Connector connectors = 5;
+  // The value transforms the agent implements.
+  repeated string transforms = 6;
+  // The most tasks the agent will run at once in each slot class, as set by its operator. An
+  // agent whose operator set nothing declares one class named `default`.
+  repeated Slots slots = 7;
+  Resources resources = 8;
+  // The settings this node's owner locked on the machine. The control plane can tighten them
+  // but never loosen them: the agent refuses any change that would, and reports LockRefused.
+  NodeLocks locks = 9;
+  // Which administrators' keys this node trusts; see AdminKeys. Sent by agents declaring the
+  // capability "admin-keys".
+  //
+  // Agents declaring the capability "self-update" accept UpdateOffer, call FetchRelease and send
+  // UpdateReport.
+  AdminKeysStatus admin_keys = 10;
+}
+
+// Settings a node's owner fixes on the machine, in a local file or with install flags. Setup
+// keys may add locks but never remove them. Empty fields mean no lock.
+//
+// The control plane's lock names map to these fields: `no-keys` is `org_key: "never"`,
+// `read-only` is `read_only`, `no-secret-exposure` is `no_secret_exposure` and
+// `approved-updates` is `approve_updates`.
+message NodeLocks {
+  // layout, masked or real: masking is never looser than this.
+  string masking_floor = 1;
+  // Actions reach public addresses only.
+  bool public_egress_only = 2;
+  // When set, actions reach only these hosts: exact names, *.suffix names, IPs or CIDRs.
+  repeated string egress_allow = 3;
+  // "" (the node may share the org key), "hold" (it holds the key but never wraps it for
+  // others) or "never" (it never holds the key).
+  string org_key = 4;
+  // When present, the only connectors the node runs.
+  ConnectorLock connectors = 5;
+  // Only actions that read run.
+  bool read_only = 6;
+  // Secret values never leave the node, not even to the user who started a task.
+  bool no_secret_exposure = 7;
+  // Updates need the owner's approval. For now the agent never updates itself while this is
+  // set, and refuses every UpdateOffer with LockRefused.
+  bool approve_updates = 8;
+  // The only version the owner allows to run. The agent refuses an UpdateOffer for any other
+  // version with LockRefused.
+  string pinned_version = 9;
+}
+
+message ConnectorLock {
+  repeated string keys = 1;
+}
+
+// The agent refused something because a lock forbids it. Sent once per attempt.
+message LockRefused {
+  // The NodeLocks field name of the lock.
+  string lock = 1;
+  // What was refused, safe to show: never a secret value.
+  string what = 2;
+  string task_id = 3;
+  uint32 attempt = 4;
+  uint64 at_unix_ms = 5;
+}
+
+message AgentInfo {
+  // Semantic version of the build.
+  string version = 1;
+  // GOOS and GOARCH of the build.
+  string os = 2;
+  string arch = 3;
+  string hostname = 4;
+}
+
+message Connector {
+  string key = 1;
+  string version = 2;
+  // SHA-256 of the connector's manifest file, byte for byte.
+  bytes digest = 3;
+}
+
+message Slots {
+  string slot_class = 1;
+  uint32 count = 2;
+}
+
+message Resources {
+  // CPUs and memory available to the agent process, after container limits.
+  uint32 cpu_count = 1;
+  uint64 memory_bytes = 2;
+}
+
+// The agent's state. Sent every AgentConfig.status_interval_ms, and at once when `state`
+// changes.
+message Status {
+  // Starts at 1 and increases by one with each Status the process sends.
+  uint64 seq = 1;
+  AgentState state = 2;
+  // Tasks the agent can still accept in each slot class.
+  repeated Slots free_slots = 3;
+  // Every task the agent holds: accepted, and its Result not yet acknowledged.
+  repeated HeldTask tasks = 4;
+  Load load = 5;
+  // Streams the process has opened after its first.
+  uint64 reconnects = 6;
+}
+
+enum AgentState {
+  AGENT_STATE_UNSPECIFIED = 0;
+  AGENT_STATE_ACTIVE = 1;
+  // The agent accepts no new tasks and is finishing the ones that are running. Entered on Drain
+  // and when the process is asked to stop. A draining agent that holds no tasks is drained.
+  AGENT_STATE_DRAINING = 2;
+}
+
+message HeldTask {
+  string task_id = 1;
+  uint32 attempt = 2;
+  TaskState state = 3;
+}
+
+enum TaskState {
+  TASK_STATE_UNSPECIFIED = 0;
+  // Accepted, not started: waiting for a local limit.
+  TASK_STATE_WAITING = 1;
+  TASK_STATE_RUNNING = 2;
+  // Finished; its Result has not been acknowledged yet.
+  TASK_STATE_FINISHED = 3;
+}
+
+message Load {
+  // Share of the available CPU in use, in thousandths: 0 to 1000.
+  uint32 cpu_permille = 1;
+  uint64 memory_used_bytes = 2;
+}
+
+// The outcome of one assignment. The agent produces exactly one Result for each (task_id,
+// attempt) it was assigned and never changes it, whatever happens to the task afterwards. It
+// sends that Result, and sends it again unchanged on every new stream, and on the same stream
+// three status intervals after it last finished sending it, until a ResultAck for it arrives.
+//
+// A value the agent resolved from a secret never appears in a Result. The only exception is the
+// value of a Surface that the task's Egress and the agent's local policy both allow.
+message Result {
+  string task_id = 1;
+  uint32 attempt = 2;
+  // Time spent executing, excluding time spent waiting.
+  uint64 duration_ms = 3;
+  oneof outcome {
+    Succeeded succeeded = 4;
+    Failed failed = 5;
+    Released released = 6;
+    Cancelled cancelled = 7;
+  }
+}
+
+message Succeeded {
+  // The task's output, as described on each task kind. Empty when there is none. An output
+  // larger than the task allows is reported as Failed with ERROR_CODE_PERMANENT in its place.
+  bytes output_json = 1;
+  reserved 2;
+  reserved "case_id";
+  // The label a Branch took: "true" or "false" for an `if`, the matching case for a `switch`, or
+  // "" when no case matched. Set for Branch only, which has no output.
+  string branch = 3;
+  // How many items a ForEach ran. Set for ForEach only, so the control plane can count without
+  // reading the output.
+  uint64 count = 4;
+  // The blobs the markers in `output_json` stand for, when the task's run data is sealed (see
+  // Task.seal_run_data): marker id → blob.
+  map<string, SealedData> sealed = 5;
+}
+
+message Failed {
+  TaskError error = 1;
+  // True only when the agent is certain the task changed nothing outside the agent.
+  bool no_side_effects = 2;
+  // ForEach only: `{"results": [...]}` for the items that completed before the failure.
+  bytes output_json = 3;
+  // The blobs the markers in `output_json` stand for, as on Succeeded.
+  map<string, SealedData> sealed = 4;
+}
+
+// The agent did not start the task and never will under this attempt.
+message Released {
+  ReleaseReason reason = 1;
+}
+
+// The agent started the task and stopped it before it finished: on Cancel, when its lease ran
+// out, or at the end of a drain.
+message Cancelled {
+  // True only when the agent is certain the task changed nothing outside the agent.
+  bool no_side_effects = 1;
+}
+
+enum ReleaseReason {
+  RELEASE_REASON_UNSPECIFIED = 0;
+  // No free slot in the task's slot class.
+  RELEASE_REASON_NO_CAPACITY = 1;
+  // The agent cannot run this task: unknown task kind, slot class, connector, action or
+  // transform, or an assignment that this file says is released.
+  RELEASE_REASON_UNSUPPORTED = 2;
+  RELEASE_REASON_DRAINING = 3;
+  // The lease ran out, or a Cancel arrived, before the task started.
+  RELEASE_REASON_NOT_STARTED = 4;
+  // A secret the task refers to cannot be resolved on this agent.
+  RELEASE_REASON_SECRET_UNAVAILABLE = 5;
+  // The task's run data is sealed (Task.seal_run_data, or a non-empty Scope.sealed) and the
+  // agent holds no org key, or holds another one than a blob's key_id names; or a View's blobs
+  // need a key the agent doesn't hold; or a sealed Chat's state or blobs need a key it doesn't
+  // hold.
+  RELEASE_REASON_ORG_KEY_UNAVAILABLE = 6;
+}
+
+message TaskError {
+  ErrorCode code = 1;
+  // Safe to show to an operator. At most 4 KiB. "" when `message_sealed` is set. The values of
+  // the run the task holds (its scope and the input it was given) are replaced by placeholders
+  // such as "[value 1]", numbered as the message names them.
+  string message = 2;
+  // ERROR_CODE_RATE_LIMITED: how long the target asked callers to wait. 0 when unknown.
+  uint64 retry_after_ms = 3;
+  // The message, sealed, when the task's run data is sealed (Task.seal_run_data). Its plaintext
+  // is the UTF-8 message itself, not JSON.
+  SealedData message_sealed = 4;
+}
+
+// Run data sealed under the org key, in the format `incentru-run-data:v1`. Only an agent that
+// holds the org key opens it; the control plane stores and forwards the bytes and never reads
+// them.
+//
+//   key        = HKDF-SHA256(ikm = the org key material string as UTF-8 bytes (the same input
+//                the `incentru-env:v1` envelope uses), salt = `salt`,
+//                info = "incentru-run-data:v1"), 32 bytes
+//   ciphertext = AES-256-GCM(key, nonce = 12 zero bytes, plaintext,
+//                aad = "incentru-run-data:v1:" + key_id), with the 16-byte tag appended
+//
+// A fixed nonce is safe because every blob has a fresh random salt, so each key encrypts exactly
+// one plaintext. The plaintext is a JSON value, except in TaskError.message_sealed.
+//
+// A blob is bound to the org key, not to a run or a task: the control plane may hand a blob it
+// stored for one run to another run of the same org (a subworkflow's inputs, a bulk run's cohort,
+// a repeated run). A control plane could therefore move a blob between runs of one org; it
+// already controls what those runs do. The format is distinct from `incentru-env:v1`, so a secret
+// reference never opens as run data and run data never opens as a secret.
+message SealedData {
+  // The org key's id, as in `incentru-env:v1`: hex of HKDF-SHA256(the material, zero salt,
+  // info "incentru/envelope/key-id/v1"), 16 bytes.
+  string key_id = 1;
+  // 32 random bytes.
+  bytes salt = 2;
+  bytes ciphertext = 3;
+}
+
+enum ErrorCode {
+  ERROR_CODE_UNSPECIFIED = 0;
+  // The task's input is wrong; the same input will fail again.
+  ERROR_CODE_INVALID_INPUT = 1;
+  ERROR_CODE_NOT_FOUND = 2;
+  // The target is in a state that conflicts with the request, such as an object that already exists.
+  ERROR_CODE_CONFLICT = 3;
+  // The target refused the agent's credentials or their permissions.
+  ERROR_CODE_PERMISSION_DENIED = 4;
+  ERROR_CODE_RATE_LIMITED = 5;
+  // A failure of the target that may not repeat.
+  ERROR_CODE_TRANSIENT = 6;
+  // A failure that will repeat.
+  ERROR_CODE_PERMANENT = 7;
+  // The agent could not reach the target at all.
+  ERROR_CODE_UNREACHABLE = 8;
+  // Task.timeout_ms elapsed.
+  ERROR_CODE_TIMEOUT = 9;
+  // The agent itself failed: a fault in the agent, or a local resource ran out.
+  ERROR_CODE_AGENT = 10;
+  // The agent's local policy forbids what the task asked for.
+  ERROR_CODE_LOCAL_POLICY = 11;
+  // A value or condition did not resolve: a missing input, variable or step, a bad path, a
+  // transform on the wrong type, an expression that failed. The message names the reference,
+  // key, path or expression, never a value. Always reported with `no_side_effects`.
+  ERROR_CODE_RESOLUTION = 12;
+}
+
+// Asks for a new client certificate for the same agent. The agent sends this when a third of
+// its certificate's lifetime remains, and when it receives RenewCertificate.
+//
+// The agent generates one new key, stores it, and sends the request with the same `csr` again
+// on every new stream, whenever it receives RenewCertificate, and once an hour on the same
+// stream, but never more than once a minute, until a Certificate for that key arrives. A
+// Certificate for any other key is ignored.
+message CertificateRequest {
+  // PKCS #10 request for a new ECDSA P-256 key generated on the agent.
+  bytes csr = 1;
+}
+
+// The org key wrapped to one agent's encryption key: the answer to CreateOrgKey (for this agent)
+// or to ShareOrgKey (for the agent it named). See OrgKey.
+// Where this node stands with the administrators' keys (see AdminKeys). The agent sends it in
+// Hello and again after it processes each AdminKeys, and after its owner pins it locally.
+message AdminKeysStatus {
+  // The 32-hex fingerprint of the roster version this node is pinned to, or "" when its owner
+  // has pinned none (it then trusts no member device).
+  string pin = 1;
+  // The 32-hex fingerprint of the newest version the node has verified, or "" for none yet.
+  string head = 2;
+  // Why the node refused the last AdminKeys, or "" when it accepted it.
+  string problem = 3;
+}
+
+// Connections the node's owner chose to bring into the organisation from the node's own store.
+// The agent sends it only after a Welcome that allowed it to hold the org key, and sends it again,
+// with the same meaning, until an ImportOutcome has arrived for each local_id. At most 50
+// connections per message.
+message ImportConnections {
+  repeated ImportedConnection connections = 1;
+}
+
+message ImportedConnection {
+  // The connection's id in the node's own store; stable across resends.
+  string local_id = 1;
+  string name = 2;
+  string connector = 3;
+  // The config as JSON. Non-secret fields are in clear. Each secret field is
+  // `{"sealed": "<incentru-seal:v1 blob>"}`, sealed to this agent's own encryption key with info
+  // `incentru-seal:v1`, so only this agent can open it and seal it under the org key.
+  bytes config_json = 4;
+  // The connection uses its owner's own credentials rather than a service account.
+  bool personal = 5;
+}
+
+message OrgKeyWrapped {
+  // The agent the copy is for.
+  string agent_id = 1;
+  string key_id = 2;
+  bytes wrapped = 3;
+  // This agent's signature over the copy (see OrgKeySigner), or empty when it has no admission
+  // key (it enrolled before agents kept one). The control plane keeps it with the copy, the
+  // recovery kit's copy included, and relays it in OrgKey.signer.
+  bytes signature = 4;
+}
+
+// Asks to be removed. The agent first stops accepting tasks and stops the ones it holds, then
+// sends this and waits up to 30 s for Close. If no Close arrives it reports that and deletes
+// nothing.
+message Unregister {}
+
+// ─── Control plane → agent ──────────────────────────────────────────────────────────────────
+
+message ControlMessage {
+  oneof kind {
+    Welcome welcome = 1;
+    Assign assign = 2;
+    Cancel cancel = 3;
+    AgentConfig config = 4;
+    Drain drain = 5;
+    Resume resume = 6;
+    Certificate certificate = 7;
+    RenewCertificate renew_certificate = 8;
+    StatusAck status_ack = 9;
+    ResultAck result_ack = 10;
+    Close close = 11;
+    OrgKey org_key = 12;
+    CreateOrgKey create_org_key = 13;
+    ShareOrgKey share_org_key = 14;
+    AdminKeys admin_keys = 15;
+    ImportResult import_result = 16;
+    UpdateOffer update_offer = 17;
+  }
+}
+
+// Answers Hello. The agent applies `config`.
+message Welcome {
+  AgentConfig config = 1;
+  // The address agents use for the stream, as host:port, when the control plane knows it. An
+  // agent that enrolled with another address (the agent hostname moved) takes this one from its
+  // next connection, but only once a TLS handshake to it succeeds with its own certificate and
+  // the server roots it holds, so an address it cannot reach never strands it. Empty: no change.
+  string stream_endpoint = 2;
+  // The node's current tags.
+  repeated string tags = 3;
+  // The control plane's decision whether this node may hold the org key: it has a tag the key is
+  // granted to, is not tagged `local` and has no `no-keys` lock. Absent means false: the node may
+  // not hold the key, so an older control plane that never sets it denies by default.
+  bool may_hold_org_key = 4;
+}
+
+// The agent applies a config when its `version` is higher than the last one it applied on this
+// stream, and always applies the one in Welcome.
+message AgentConfig {
+  uint64 version = 1;
+  // 0 keeps the interval in use; the agent starts with 10 s. The agent never uses an interval
+  // longer than 20 s, whatever this says, so that intermediaries never see the stream idle for
+  // longer than that.
+  uint32 status_interval_ms = 2;
+  // Tasks to run at once in each slot class. The agent uses the lower of this and what it
+  // declared in Hello. A class that is absent keeps the declared count.
+  repeated Slots slots = 3;
+  // Tasks to run at once per connector key. A connector that is absent, or mapped to 0, is not
+  // limited.
+  map<string, uint32> connector_concurrency = 4;
+  LogLevel log_level = 5;
+  // What the agent may hand to a model. Absent keeps the settings in use; before any arrive the
+  // agent uses level `masked` with no exceptions. The agent applies these only as far as its own
+  // masking floor allows.
+  Masking masking = 6;
+}
+
+// Placeholder masking: how the agent hides values before it hands data to a model. A value is
+// left out (`never`), replaced by a placeholder such as `[name 2]` (`standin`) or sent as it is
+// (`real`). The level decides that for every field: `layout` hides every value, `masked` hides
+// every value except those of plain fields, `real` hides nothing. A secret-shaped field is always
+// left out, whatever the level or an exception says.
+message Masking {
+  // `layout`, `masked` or `real`. An unknown level is taken as `layout`.
+  string level = 1;
+  // An exception decides for its field instead of the level; the strictest that matches wins.
+  repeated MaskingException exceptions = 2;
+  // Fields that identify nobody, sent as they are at level `masked`. Adds to the agent's own list.
+  repeated string plain_fields = 3;
+}
+
+message MaskingException {
+  // Field name; matched without regard to case.
+  string field = 1;
+  // The connection the exception applies to; empty applies it on every connection.
+  string connection_id = 2;
+  // `never`, `standin` or `real`. An exception with another rule is ignored.
+  string rule = 3;
+}
+
+enum LogLevel {
+  // Keep the level the operator configured.
+  LOG_LEVEL_UNSPECIFIED = 0;
+  LOG_LEVEL_DEBUG = 1;
+  LOG_LEVEL_INFO = 2;
+  LOG_LEVEL_WARN = 3;
+  LOG_LEVEL_ERROR = 4;
+}
+
+// One task to run under one assignment.
+//
+// The agent accepts the task if it is active, has a free slot in the task's slot class and can
+// run it; otherwise it releases it with a Result. It never queues a task it has no slot for.
+//
+// `attempt` identifies the assignment. It is never 0 and never repeats for a task_id. For one
+// task_id:
+//   - An Assign for an attempt the agent holds, or whose Result it is still sending, is ignored.
+//   - An Assign whose attempt is lower than the one the agent holds is released.
+//   - An Assign with a higher attempt than one the agent holds makes the agent stop the older
+//     attempt and report it, whether or not it accepts the new one. If it accepts, the new
+//     attempt takes the older one's slot and starts only after the older one has stopped.
+// An Assign whose `attempt` or `lease_ttl_ms` is 0 is released.
+message Assign {
+  Task task = 1;
+  uint32 attempt = 2;
+  // The lease. It runs from receipt of this message. Each StatusAck extends the lease of every
+  // task its Status listed, except those the ack names, to `lease_ttl_ms` after that Status was
+  // sent; an ack never shortens a lease. When the lease runs out the agent stops the task and
+  // reports what happened.
+  uint64 lease_ttl_ms = 3;
+  Limits limits = 4;
+}
+
+message Limits {
+  // Names the system the task talks to. The limits below are shared by every task that carries
+  // the same target; the agent applies the most recent values it received for it. An empty
+  // target carries no limits.
+  string target = 1;
+  // Tasks for this target the agent runs at once. 0 means no limit.
+  uint32 max_concurrency = 2;
+  // Token bucket for requests to this target. A rate of 0 means no limit; a burst of 0 means 1.
+  double rate_per_second = 3;
+  uint32 burst = 4;
+}
+
+message Task {
+  string task_id = 1;
+  // The slot class the task occupies while the agent holds it.
+  string slot_class = 2;
+  // The longest the task may execute. 0 means the agent's default.
+  uint64 timeout_ms = 3;
+  // Passed to the target wherever the target can deduplicate requests. The same key always
+  // denotes the same intended effect.
+  string idempotency_key = 4;
+  // The agent runs an action only if its connector marks the action read-only. For any other
+  // action it validates the input, sends nothing to the target, and reports
+  // `{"dry_run": true, "skipped": true, "would_invoke": {"connector": ..., "action": ...}}`.
+  // When the connector knows the target will refuse the input (such as Active Directory's
+  // limits), it adds `"problems": [...]`, one plain sentence each.
+  bool dry_run = 5;
+  reserved 6;
+  Egress egress = 7;
+  // The largest output the task may report. The agent uses the lower of this and its own
+  // maximum; 0 means its own maximum.
+  uint64 max_output_bytes = 8;
+  // What the unresolved forms resolve against: Invoke.config_json, Surface.config_json,
+  // ForEach.items_json, Branch and Compute. Absent for tasks in resolved form.
+  Scope scope = 9;
+  // Report the task's run data sealed under the org key (see SealedData). The agent seals when
+  // this is true or Scope.sealed is not empty, so ciphertext that came in never leaves in clear.
+  // It releases the task with RELEASE_REASON_ORG_KEY_UNAVAILABLE when it holds no org key, or
+  // another one than a blob in Scope.sealed names. The control plane sets it only for agents
+  // that declare the capability "sealed-run-data", and only on run steps (Invoke, ForEach,
+  // Surface, Branch, Compute), never on Poll, Seal, Discover, TestConnection, Search, Chat,
+  // Preview, Fingerprint or View.
+  //
+  // A sealed result carries markers (see Scope) in `output_json` and the blobs in `sealed`:
+  //   - Compute value_json and output_ref_json: `{"value": M}`.
+  //   - Compute run_outputs_json: `{"outputs": {name: M, ...}}`, one blob per output; the names
+  //     are the definition's and stay clear.
+  //   - Compute data_op, any other kind, and Failed.output_json: `M`, one blob for the whole
+  //     output.
+  // An empty output stays empty. Succeeded.branch and Succeeded.count, the error code,
+  // retry_after_ms, no_side_effects and duration_ms stay clear: they are metadata. Every error
+  // message is sealed into TaskError.message_sealed.
+  bool seal_run_data = 25;
+  // The run and the workflow node the task belongs to, when it belongs to one. Metadata, in
+  // clear; the agent keeps them with its local copy of the run data.
+  string run_id = 26;
+  string step_id = 27;
+  oneof kind {
+    Invoke invoke = 10;
+    ForEach for_each = 13;
+    Surface surface = 14;
+    Discover discover = 15;
+    TestConnection test_connection = 16;
+    Search search = 17;
+    Seal seal = 19;
+    Poll poll = 20;
+    Chat chat = 21;
+    Branch branch = 22;
+    Compute compute = 23;
+    Preview preview = 24;
+    Fingerprint fingerprint = 28;
+    View view = 29;
+    Intake intake = 30;
+  }
+  reserved 11, 12, 18;
+}
+
+// The run data a task's values resolve against. Each entry is its own JSON value.
+//
+// Any entry may hold sealed run data as a marker: a JSON object with exactly one member,
+// `{"$sealed": "<id>"}`, standing for the blob `sealed[id]`. Before it resolves anything, the
+// agent replaces each marker in inputs_json, vars_json and steps_json whose id is a key of
+// `sealed` with the blob's decrypted value. A marker whose id is not a key of `sealed` stays as
+// it is. Decrypted values are not searched for markers again (resolution stays one pass). The
+// agent writes the same markers into sealed results (see Task.seal_run_data), with ids of 16
+// random bytes in lowercase hex, so the control plane can store each blob by id and pass back the
+// ones a later task reads.
+message Scope {
+  // The run's inputs, an object.
+  bytes inputs_json = 1;
+  // The run's variables: name → JSON value.
+  map<string, bytes> vars_json = 2;
+  // The output of each step that succeeded and that the task refers to: node id → JSON value.
+  map<string, bytes> steps_json = 3;
+  // The blobs the markers in this Scope stand for: marker id → blob.
+  map<string, SealedData> sealed = 4;
+}
+
+// Values arrive in one of two forms. In the resolved form the control plane resolved them and
+// secrets sit in slots beside the data. In the unresolved form the task carries the node's
+// configuration as written, with its value references, and the agent resolves it against
+// Task.scope; secrets in it become slots on the agent the same way. Resolution is one pass: a
+// value read from the run or a target is never resolved again, whatever it contains.
+
+// A value in a task that contains secret material, in the resolved form. The task holds null at
+// `pointer`; just before it uses the value, the agent puts there the concatenation of `parts`, as a string. A part the
+// agent cannot resolve releases the task with RELEASE_REASON_SECRET_UNAVAILABLE. Secret material
+// is never reported back: the agent removes it from outputs and error messages.
+message SecretSlot {
+  // An RFC 6901 JSON pointer into the value the slot belongs to.
+  string pointer = 1;
+  repeated SecretPart parts = 2;
+}
+
+message SecretPart {
+  oneof kind {
+    string text = 1;
+    // A secret the agent holds under this name.
+    string secret_name = 2;
+    // A value an earlier task produced sealed for this agent's org (for example a generated
+    // password), which the agent decrypts.
+    string sealed = 3;
+  }
+}
+
+message Egress {
+  // False: a Surface task must mask its value. True: the agent may still mask it under its
+  // local policy.
+  bool allow_surface = 1;
+}
+
+// A configured target system. Secrets appear in `config_json` only as references, which the
+// agent resolves locally.
+message Connection {
+  string id = 1;
+  // An object matching the connector's config schema.
+  bytes config_json = 2;
+}
+
+// Run one connector action. Output: the action's output object.
+//
+// Exactly one of `input_json` (resolved form) and `config_json` (unresolved form) is set; a task
+// with both is released with RELEASE_REASON_UNSUPPORTED.
+message Invoke {
+  string connector = 1;
+  string action = 2;
+  // An object matching the action's input schema. Values are final, except where `secrets` puts
+  // secret material.
+  bytes input_json = 3;
+  // Absent for connectors that need none.
+  Connection connection = 4;
+  // Pointers into `input_json`.
+  repeated SecretSlot secrets = 5;
+  // The node's configuration, unresolved. The agent resolves it against Task.scope, secrets
+  // included, into the action's input. A value that does not resolve fails the task with
+  // ERROR_CODE_RESOLUTION.
+  bytes config_json = 6;
+}
+
+// Run each Invoke in order. Item n uses the task's idempotency key followed by `/` and n in
+// decimal; a task with no key gives its items none. Output: `{"results": [...], "count": n}`
+// with one result per item, and Succeeded.count. The task fails with the first item that fails;
+// see Failed.output_json.
+//
+// In the unresolved form `items` is empty: `items_json` resolves against Task.scope to a list,
+// and `invoke.config_json` resolves once per item, with `item` and `index` in scope. Every item
+// resolves before any item runs.
+message ForEach {
+  repeated Invoke items = 1;
+  reserved 2 to 6;
+  reserved "item_name", "index_name", "compute";
+  // A value that resolves to a list. More than `max_items` entries fails with
+  // ERROR_CODE_RESOLUTION.
+  bytes items_json = 7;
+  // The action each item runs, in the unresolved form.
+  Invoke invoke = 8;
+  // The most items it runs. 0 means 10000.
+  uint32 max_items = 9;
+}
+
+// Return a value that contains secret material. Output: `{"value": ..., "masked": bool}`. See
+// Egress.
+message Surface {
+  bytes value_json = 1;
+  // Pointers into `value_json`; the empty pointer is the whole value.
+  repeated SecretSlot secrets = 2;
+  // The value, unresolved, in place of `value_json`, under the same rule as Invoke.config_json.
+  bytes config_json = 3;
+}
+
+// Evaluate an `if` or `switch` condition against Task.scope. No output: Succeeded.branch is the
+// label. An `if` reports "true" or "false"; a `switch` reports its selector's label only when it
+// is one of `cases`, else "", so the selector's own value never leaves the agent.
+message Branch {
+  bool switch = 1;
+  // The condition or selector, unresolved.
+  bytes value_json = 2;
+  repeated string cases = 3;
+}
+
+// Compute a value from the run on the agent, against Task.scope.
+message Compute {
+  oneof kind {
+    // Any value, with the full rules; secrets are refused. Output: `{"value": ...}`.
+    bytes value_json = 1;
+    // One reference with the structural rules of outputs and set_var: literal, input, step and
+    // concat only. Output: `{"value": ...}`.
+    bytes output_ref_json = 2;
+    // A workflow's outputs, a list of `{"name", "value"}` with the structural rules. One that
+    // does not resolve is null. Output: `{"outputs": {name: value}}`.
+    bytes run_outputs_json = 3;
+    DataOp data_op = 4;
+  }
+}
+
+// A data operation (filter, sort, aggregate, ...). Each top-level value of `config_json` resolves
+// with the structural rules, then the operation runs. Output: the operation's object. An
+// operation the agent does not know is released with RELEASE_REASON_UNSUPPORTED.
+message DataOp {
+  string op = 1;
+  bytes config_json = 2;
+}
+
+// Resolve a value against author-pinned sample data for the builder's preview, ignoring
+// Task.scope. Secrets show as a mask and are never looked up. Output:
+// `{"value": <display string>, "masked": bool}`.
+message Preview {
+  bytes value_json = 1;
+  // `{"input", "steps", "vars"}`, with `item` and `index` inside a for_each body.
+  bytes sample_json = 2;
+}
+
+// Describe the target's structure. Output: the connector's discovery document. It contains
+// structure and metadata, never records.
+message Discover {
+  string connector = 1;
+  Connection connection = 2;
+}
+
+// Check that the connection works. Succeeds, with an optional object of details as output, or
+// fails with a TaskError.
+message TestConnection {
+  string connector = 1;
+  Connection connection = 2;
+}
+
+// Look up entities in the target. Output: `{"items": [...], "has_more": bool}`.
+message Search {
+  string connector = 1;
+  Connection connection = 2;
+  // The kind of entity, from the connector's manifest.
+  string entity = 3;
+  // Free text typed by a person. The agent treats it as data and escapes it for the target.
+  string query = 4;
+  // 0 means the connector's default.
+  uint32 limit = 5;
+}
+
+// Re-encrypt values that were sealed to this agent's encryption key so that the agent can
+// resolve them later, bound to this connector, connection and field. Output:
+// `{"refs": {field: secret reference}}`.
+message Seal {
+  string connector = 1;
+  string connection_id = 2;
+  repeated SealedField fields = 3;
+}
+
+message SealedField {
+  // The config field the value belongs to.
+  string field = 1;
+  bytes sealed = 2;
+}
+
+// Compute keyed fingerprints of values under a key derived from the org key, so that the
+// control plane can recognise a value it has seen before without holding the org key (it
+// cannot test a guess against a stored fingerprint). For each value:
+//   K = HKDF-SHA256(ikm = the org key's 32 bytes, salt = empty,
+//                   info = "incentru-fingerprint:v1:" + purpose, L = 32)
+//   fingerprint = HMAC-SHA256(K, u32be(len(scope)) || scope || value), lower-case hex.
+// Purposes: "bulk-row" and "run-search". Sent only to agents that declare the capability
+// "fingerprint", which they do only while they can hold the org key. The agent fails the task
+// when it does not hold the org key, when its owner locked org_key: never, for an unknown
+// purpose, for more than 1000 values, or for a value over 64 KiB. Output:
+// `{"key_id": "<id of the org key used>", "hashes": ["<hex>", ...]}`, one per value, in order.
+message Fingerprint {
+  // Selects the derived key.
+  string purpose = 1;
+  // Bound into every fingerprint: UTF-8, its length counted in bytes.
+  string scope = 2;
+  // At most 1000, each at most 64 KiB. The agent hashes the bytes as given and never
+  // re-encodes them.
+  repeated bytes values = 3;
+  // A run-search term sealed in the browser to this node's encryption key, as the
+  // UTF-8 blob `incentru-seal:v1:...` with HKDF info and associated data
+  // "incentru-seal:v1:run-search". When set, `values` is empty and `purpose` is "run-search".
+  // Sent only to agents that declare "fingerprint-sealed-term". The agent opens it, normalises
+  // the text (NFC, strip, case fold, NFC; 1 to 256 code points; contracts/fingerprints.md) and
+  // returns one hash. It fails the task with a fixed message, never quoting the term, when the
+  // blob does not open or the text is empty or too long.
+  bytes sealed_term = 4;
+}
+
+// Open run inputs that reach the control plane sealed, apply the input contract to them, and
+// seal the result again under the org key (contracts/run-inputs.md), so that the
+// control plane starts runs with inputs it never sees in clear. Sent only to agents that declare
+// the capability "intake", which they do only while they hold the org key; never with
+// seal_run_data or a Scope (the agent releases such a task with RELEASE_REASON_UNSUPPORTED).
+// The source is either a blob sealed to this node's encryption key (incentru-seal:v1, with the
+// HKDF info and AEAD associated data in `info`), or run data sealed under the org key for an
+// assistant chat's tool call (`sealed`, opened with `context`; the agent refuses any context but
+// a chat call's). The agent releases a task whose org-key source names another key with
+// RELEASE_REASON_ORG_KEY_UNAVAILABLE.
+// Modes:
+//   - "values": a JSON object of input values (info "incentru-seal:v1:run-inputs").
+//   - "payload": `{"content_type", "body_b64"}` of a webhook body (info
+//     "incentru-seal:v1:webhook"), mapped with `input_map_json`.
+//   - "rows": a JSON array of at most 5000 row objects (info "incentru-seal:v1:bulk-rows"),
+//     shaped with `presets_json` as the fixed values, deduplicated, and fingerprinted for the
+//     bulk ledger under `fingerprint_scope`.
+// Output, with each blob in Succeeded.sealed under the id its marker names:
+//   - "values"/"payload": `{"key_id", "inputs": {"$sealed": id}, "search": [{"field", "hash"}]}`;
+//   - "rows": `{"key_id", "rows": [{"inputs": {"$sealed": id} | null, "ledger": hash,
+//     "search": [...], "duplicate_of": index | null, "error": null}]}`; a duplicate row has no
+//     blob and names the index of its first occurrence.
+// Failures are fixed messages that name only declared fields, types and row numbers, never a
+// value.
+message Intake {
+  oneof source {
+    // An incentru-seal:v1 blob (UTF-8) sealed to this node's encryption key.
+    bytes sealed_for_node = 1;
+    // Run data under the org key, sealed for an assistant chat call.
+    SealedData sealed = 2;
+  }
+  // The HKDF info of `sealed_for_node`; it must match the mode.
+  string info = 3;
+  // "values", "form", "payload" or "rows".
+  string mode = 4;
+  // The definition's `inputs` array, as JSON.
+  bytes declared_json = 5;
+  // Mode "form": the presets (JSON object); mode "rows": the values fixed for every row.
+  bytes presets_json = 6;
+  // Mode "form": the inputs whose preset a submitted value never replaces.
+  repeated string locked = 7;
+  // The webhook trigger's input_map (JSON object of input name → dotted path).
+  bytes input_map_json = 8;
+  reserved 9;
+  // Mode "rows": the bulk ledger scope, `workflow:{id}`.
+  string fingerprint_scope = 10;
+  // The associated-data context of `sealed`: "incentru-chat:v1:call:<key_id>:<org>:<chat>:<user>".
+  string context = 11;
+}
+
+// Open run data sealed under the org key and seal it again for one member's device, so that a
+// page can show it and only that device can read it (contracts/member-trust.md).
+// The agent seals only to an encryption key it has checked itself, never to one the control
+// plane sends (the task carries none):
+//   - With an approval: the approval must verify against the administrators' head the agent
+//     has pinned, and its user and device must equal `user` and `device`. The agent seals to
+//     the encryption key in the approval.
+//   - Without one: `device` must be an administrator device of `user` in that head, and the
+//     agent seals to the head's encryption key for it.
+// An agent with no pin, or no head, refuses every View. Which blobs a member may see is the
+// control plane's decision; the agent checks only that the device is approved for `user`.
+// Sent only to agents that declare the capability "view" and whose AdminKeysStatus has a head,
+// never with seal_run_data or a Scope (the agent releases such a task with
+// RELEASE_REASON_UNSUPPORTED). The agent releases the task with
+// RELEASE_REASON_ORG_KEY_UNAVAILABLE when it holds no org key, or another one than a blob
+// names, and fails it under the owner lock org_key: never.
+// Output: `{"device": "device-…", "sealed": {"<id>": "incentru-seal:v1:…", ...}}`. Each value
+// is the blob's plaintext sealed as by the contract's incentru-seal:v1 to the device's
+// encryption key, with info (HKDF info and AEAD additional data)
+// "incentru-view:v1:" + device + ":" + id. The plaintext is the exact bytes the blob opens to:
+// a JSON value, or UTF-8 text for a blob that came from TaskError.message_sealed.
+// With `chat` (capability "view-chat") the blobs are a sealed assistant chat's,
+// and the output and re-seal info are the same. A chat blob's plaintext is the exact bytes it
+// opens to: a JSON string for a "message", a JSON object {"sent", "answer"} (or
+// {"sent", "error"}) for a "turn".
+// Error messages never contain plaintext.
+message View {
+  // The control plane's id of the person viewing. The approval (or the head) must name them.
+  string user = 1;
+  // The device to seal for: `device-<fingerprint>`.
+  string device = 2;
+  // An administrator's approval of the device, with exactly one signature. Absent when the
+  // device is an administrator device of `user` in the agent's head.
+  SignedStatement approval = 3;
+  // The blobs to show: id → blob, as stored. At most 1000, at most 2 MiB of ciphertext in all.
+  // An id is 1 to 64 characters of [A-Za-z0-9_-].
+  map<string, SealedData> sealed = 4;
+  // Set to query one large blob instead (capability `view-query`, contracts/member-trust.md
+  // "Querying one blob for a device"): `sealed` then holds exactly one blob, of
+  // at most 4 MiB - 64 KiB of ciphertext.
+  ViewQuery query = 5;
+  // Set when `sealed` holds a sealed assistant chat's blobs, not run data
+  // (contracts/assistant-chat.md). Each blob opens with the chat context of its kind for chat
+  // `chat.chat_id` and person `user`, so a node shows a chat's blobs only to a device of the
+  // person whose chat it is. Never together with `query`. Sent only to agents that declare
+  // "view-chat".
+  ViewChat chat = 6;
+}
+
+// The sealed assistant chat whose blobs a View shows.
+message ViewChat {
+  // The chat's id, 1 to 64 characters of [A-Za-z0-9_-].
+  string chat_id = 1;
+  // The kind of each blob in View.sealed, by blob id: "message" or "turn". Every blob has
+  // exactly one; no other id appears. A chat's state is never shown.
+  map<string, string> kinds = 2;
+}
+
+// Filter, sort and page the rows inside one blob, and seal only that page to the device. Output:
+// `{"device", "query": nonce, "sealed": "incentru-seal:v1:..."}`, sealed with HKDF info and AEAD
+// associated data `incentru-view-query:v1:<device>:<nonce>`. Its plaintext is
+// `{"query", "columns", "rows", "matched", "total", "truncated"}`; `query` echoes this message's
+// fields with the opened filter text (or null).
+message ViewQuery {
+  // 16 random bytes from the browser, base64url without padding: ^[A-Za-z0-9_-]{22}$.
+  string nonce = 1;
+  // Where the rows are inside the blob: dot and bracket segments (`a.b[0].c`); empty = the blob.
+  // At most 512 characters.
+  string path = 2;
+  // The column keys to project each row to (at most 64, each at most 128 characters); empty =
+  // the keys of the first row when it is an object, else `value`.
+  repeated string columns = 3;
+  // The column to sort on; empty keeps the source order.
+  string sort_key = 4;
+  bool sort_desc = 5;
+  uint32 offset = 6;
+  // 1 to 100.
+  uint32 limit = 7;
+  // The filter text sealed in the browser to this node's encryption key (`incentru-seal:v1:...`,
+  // HKDF info `incentru-seal:v1:view-filter`); empty = no filter. 1 to 256 code points opened.
+  bytes sealed_filter = 8;
+}
+
+// Ask the connector for changes since `cursor`. Output:
+// `{"events": [...], "cursor": string, "has_more": bool}`. Each event is an object with a
+// string `id` that is the same every time the connector reports that change.
+message Poll {
+  string connector = 1;
+  Connection connection = 2;
+  // The poll trigger, from the connector's manifest.
+  string trigger = 3;
+  bytes config_json = 4;
+  // Empty on the first poll: the agent then reports no events, only the cursor to start from and,
+  // where the connector can tell, `list_found` (whether the configured list exists), `found` (how
+  // many items it holds), `matched` (how many carry the cursor field) and `fields` (the field
+  // names of the first item). Never an item's values.
+  string cursor = 5;
+  // The most events to report; `has_more` says whether more remain. 0 means the agent's default.
+  uint32 max_events = 6;
+}
+
+// Ask a model, with the agent masking what it sends (see Masking). `model` is an Invoke of a
+// model action whose input holds `messages` with the real values:
+//   - a `system` or `assistant` message is sent as it is;
+//   - a `user` message's string content has every value the table already hides replaced by its
+//     placeholder;
+//   - a `tool` message with `data` and/or `words` (and an optional `connection_id`) is sent with
+//     `content` set to the JSON of the masked `data` (at the agent's level; a list longer than 5
+//     items becomes `{"count": n, "fields": [...], "rows": [the first 5]}`) merged with the
+//     masked `words` (level `real` within the node's floor, so only secret-shaped fields are
+//     left out), and those three keys dropped; a `tool` message that already has `content` is sent as it is.
+// Output: `{"answer": ..., "shown": ..., "sent": ..., "placeholders": ...}`: the action's output
+// as the model wrote it, the same with placeholders taken back (also inside each
+// `tool_calls[].function.arguments`), the masked input that was sent, and the updated table.
+//
+// A sealed chat (`chat_id` set) keeps its transcript and table under the org key, so the control
+// plane never holds them readable (contracts/assistant-chat.md in the control plane's repository
+// is the full text). It is sent only to agents that declare the capability "sealed-chat", never
+// with seal_run_data or a Scope (such a task is released with RELEASE_REASON_UNSUPPORTED), and
+// `model.input_json` and `placeholders_json` must be empty. The agent opens `state` (absent for a
+// new chat), appends `append_json` with each `{"$sealed": id}` marker replaced by its value from
+// `blobs` (run data, opened as SealedData), builds the model request from `parts_json` as the
+// contract says (refusing a `v` other than 1), masks it as above, asks the model and reveals its
+// answer. Each blob it opens or makes for the chat is sealed as SealedData is, but with
+// `incentru-chat:v1:<kind>:<key_id>:<org_id>:<chat_id>:<user_id>` as both the HKDF info and the
+// GCM additional data, where kind is `state`, `message` or `turn` and org_id is the agent's own
+// from Welcome, so a blob opens only as the kind, chat and person it was made for.
+// Output: `{"state": B, "said": [B, ...], "shown": B | null, "turn": B, "calls": [...]}`, where
+// B is `{"key_id", "salt", "ciphertext"}` with salt and ciphertext in standard base64:
+//   - state (kind state): `{"transcript": [...], "placeholders": {...}}`, with the model's
+//     message added as it wrote it;
+//   - said (kind message): one per `user` entry of append, the entry's content as a JSON string;
+//   - shown (kind message): the model's text with placeholders taken back, as a JSON string, or
+//     null when it wrote none;
+//   - turn (kind turn): `{"sent": <the masked request>, "answer": <the answer as written>}`;
+//   - calls: the model's tool calls with placeholders taken back, in clear, because the control
+//     plane runs them; an array, empty when there are none.
+// On a failed model call the task fails with the call's code and the agent's own short words;
+// whatever the provider said goes only into `Failed.output_json` as `{"turn": B}`, a turn blob
+// of `{"sent", "error"}`. The agent releases the task with RELEASE_REASON_ORG_KEY_UNAVAILABLE
+// when it holds no org key, or another one than `state` or a blob names, and fails it under the
+// owner lock org_key: never.
+message Chat {
+  Invoke model = 1;
+  // The chat's placeholder table, `{"[name 1]": "Ada Example", ...}`; empty for a new chat.
+  bytes placeholders_json = 2;
+  // The sealed chat's id; empty for a clear chat. An id is 1 to 64 characters of [A-Za-z0-9_-].
+  string chat_id = 3;
+  // The person whose chat it is, 1 to 64 characters of [A-Za-z0-9_-].
+  string user_id = 4;
+  // The chat's sealed state (kind state); absent for a new chat.
+  SealedData state = 5;
+  // A JSON array of transcript entries to add before the turn, oldest first.
+  bytes append_json = 6;
+  // A JSON object `{"v": 1, ...}` the model request is built from.
+  bytes parts_json = 7;
+  // The run data behind the markers in `append_json`, by id (as Scope.sealed).
+  map<string, SealedData> blobs = 8;
+}
+
+// Stop a task. The agent reports Cancelled if the task had started and Released if it had not.
+// A Cancel for a task that has already finished changes nothing: its Result stands. If the task
+// finishes while it is being stopped, the agent reports what actually happened. A Cancel for an
+// assignment the agent does not hold is ignored.
+message Cancel {
+  string task_id = 1;
+  uint32 attempt = 2;
+}
+
+// Enter AGENT_STATE_DRAINING. The agent releases, with RELEASE_REASON_DRAINING, every task that
+// has not started and every new assignment, lets running tasks finish for up to `deadline_ms`,
+// then stops the rest; 0 stops them at once. A later Drain can only bring the deadline forward.
+// The agent stays connected, and stays draining until it receives Resume or the process ends.
+message Drain {
+  uint64 deadline_ms = 1;
+}
+
+// Leave AGENT_STATE_DRAINING, unless the process itself was asked to stop.
+message Resume {}
+
+// ─── The org key ────────────────────────────────────────────────────────────────────────────
+//
+// Each org has one key that encrypts the secrets its agents resolve: 32 random bytes, used in
+// base64url (unpadded) as `incentru-env:v1` key material, and named by that format's key id.
+// It exists in clear only on agents. The control plane stores and relays copies wrapped to each
+// agent's encryption key.
+//
+// A wrapped copy is `incentru-seal:v1` with the agent's encryption key as recipient, except that
+// the HKDF info and the AES-GCM associated data are both the ASCII string
+// `incentru-orgkey:v1:<agent id>:<key id>`. Its plaintext is the key material string.
+
+// This agent's copy of the org key. The control plane sends it after Welcome when it has one.
+// The agent unwraps it and keeps it while the process runs; it ignores a copy whose agent id is
+// not its own or whose key id does not match the key it unwraps.
+//
+// The control plane knows every agent's and the kit's encryption key, so it could wrap a key of
+// its own choosing to any of them. A node pinned to the administrators' keys (see AdminKeys)
+// therefore takes a copy, or restores the kit's copy, only when it opens to the key this node
+// created, restored or took before, or when `signer` shows an agent an administrator admitted
+// made it. An unpinned node takes any copy and warns.
+message OrgKey {
+  string agent_id = 1;
+  string key_id = 2;
+  bytes wrapped = 3;
+  // The agent that made this copy. Absent for a copy made before agents signed them.
+  OrgKeySigner signer = 4;
+}
+
+// The agent that made a copy of the org key, and its signature over it.
+//
+// Each agent keeps the ECDSA P-256 key of the signing request it enrolled with (its admission
+// key) after renewals. The signature is ECDSA P-256 / SHA-256, raw r‖s (64 bytes), by that key,
+// over the ASCII context `incentru-orgkey-copy:v1` followed by the org id, the recipient's agent
+// id, the recipient's encryption key (SPKI DER, as in ShareOrgKey), the key id and the SHA-256
+// of `wrapped`, each preceded by its length as a 4-byte big-endian integer. The recipient
+// rebuilds those bytes from what it knows, so nothing but the signature travels.
+//
+// The checking node verifies `admission` against its verified administrators' keys with
+// `encryption_public_key` (as ShareOrgKey does, except that the setup key's expiry is not
+// checked: the signer was admitted when it enrolled), takes the signing key from the csr, and
+// checks the signature. The control plane keeps the signer's admission with the copy, since the
+// signer may since have been removed.
+message OrgKeySigner {
+  string agent_id = 1;
+  // The signer's encryption key, as in EnrollRequest.encryption_public_key.
+  bytes encryption_public_key = 2;
+  NodeAdmission admission = 3;
+  bytes signature = 4;
+}
+
+// The org has no key. If the agent holds none either, it generates one and answers with
+// OrgKeyWrapped for itself; if it holds one, it answers with a copy of that one.
+message CreateOrgKey {}
+
+// Wrap the org key to another agent of the org. The agent answers OrgKeyWrapped, or sends
+// nothing when it holds no key or its operator turned sharing off.
+// A node pinned to the administrators' keys (see AdminKeys) wraps to a `recovery-` id only when
+// that id and encryption key are the recovery kit its verified head lists, and to another agent
+// only when `admission` shows an administrator admitted it (see NodeAdmission).
+message ShareOrgKey {
+  string agent_id = 1;
+  // The other agent's encryption key, as in EnrollRequest.encryption_public_key.
+  bytes encryption_public_key = 2;
+  // How an administrator admitted the other agent to the org key. Absent when its setup key was
+  // not made and signed in the console (one minted through the API, say): a pinned node then
+  // shares nothing with it.
+  NodeAdmission admission = 3;
+}
+
+// An administrator's consent that an agent holds the org key (contracts/member-trust.md, "Setup
+// keys"). The administrator's browser made the setup key: it kept the secret, gave the control
+// plane only the Ed25519 public key, and signed a statement naming that key. The agent that
+// enrolled with the key signed its encryption key with the secret (EnrollRequest.key_proof). A
+// key-holding agent checks the statement's signature against its verified administrators' keys
+// and the proof against the statement's public key, so the control plane can vouch for neither.
+message NodeAdmission {
+  // The setup key's statement, signed under the context `incentru-setup-key:v1` by exactly one
+  // administrator's device of the org.
+  SignedStatement setup_key = 1;
+  // The other agent's EnrollRequest csr, name and key_proof, byte for byte as it sent them.
+  bytes csr = 2;
+  string name = 3;
+  bytes key_proof = 4;
+}
+
+// ─── Updates ────────────────────────────────────────────────────────────────────────────────
+//
+// A node release is a manifest listing one build per OS and architecture with its SHA-256 and
+// size, signed with Ed25519 by the agent's release key. The agent has the public keys it trusts
+// built in, so the control plane relays releases but can never make a node run a build the key
+// did not sign.
+
+// The release the node should run. Sent after Welcome, and whenever the release changes, to
+// agents declaring the capability "self-update" whose version differs.
+//
+// The agent ignores an offer while it handles another one. It refuses the offer with
+// LockRefused when a lock forbids it (`approve_updates`, or `pinned_version` naming another
+// version), and ignores it when the version is not newer than its own, when it marked that
+// version bad, or when self-update is turned off on the machine. Otherwise it verifies the
+// signature with the keys it trusts and that the manifest names `version`, downloads its file
+// with FetchRelease, checks the hash and that the build runs, stages it, reports
+// OUTCOME_DOWNLOADED, waits for its tasks to finish (at most 15 minutes) and restarts into it.
+// After the next Welcome it reports OUTCOME_APPLIED. A staged build that fails to reach a
+// Welcome in three starts is marked bad and the node goes back to the build before it.
+message UpdateOffer {
+  // Semantic version, without a leading "v".
+  string version = 1;
+  // The manifest's JSON bytes, schema `incentru-agent-release-v1`.
+  bytes manifest = 2;
+  // The signature file's JSON bytes: the key id and the Ed25519 signature over
+  // "incentru-agent-release-v1\n" followed by `manifest`.
+  bytes signature = 3;
+}
+
+message FetchReleaseRequest {
+  string version = 1;
+  string os = 2;
+  string arch = 3;
+}
+
+message ReleaseChunk {
+  bytes data = 1;
+}
+
+// What happened to an update. Sent once per outcome; an outcome reached while disconnected is
+// sent after the next Welcome.
+message UpdateReport {
+  string from_version = 1;
+  string to_version = 2;
+  Outcome outcome = 3;
+  // Safe to show.
+  string message = 4;
+  uint64 at_unix_ms = 5;
+
+  enum Outcome {
+    OUTCOME_UNSPECIFIED = 0;
+    // Verified and staged; the node restarts into it once its tasks finish.
+    OUTCOME_DOWNLOADED = 1;
+    // The node runs the new version.
+    OUTCOME_APPLIED = 2;
+    // The release was refused or could not be staged; `message` says why.
+    OUTCOME_FAILED = 3;
+    // The new version did not start; the node went back to the one before.
+    OUTCOME_ROLLED_BACK = 4;
+  }
+}
+
+// ─── The administrators' keys ───────────────────────────────────────────────────────────────
+//
+// contracts/member-trust.md (v1) in the control plane's repository defines the roster and
+// approval statements. A roster version is the JSON statement listing the org's administrators'
+// devices (and at most one recovery kit), signed under the context `incentru-admins:v1`.
+
+// Every version of the org's administrators' roster the control plane holds, oldest first. The
+// control plane sends it after Welcome to agents declaring the capability "admin-keys", and
+// again whenever the roster changes. An empty list means the org has no roster yet.
+//
+// The node trusts only the version its owner pinned, from the setup key's `admins` field or a
+// local command, never a fingerprint the control plane names. It verifies the chain from that
+// version onwards (each version follows the one before, links to its digest and is signed by an
+// administrator of it), keeps the newest version as its head, and never moves back: it refuses
+// the whole message when the chain is broken, forks from or omits its head, or names another
+// org. A node with no pin keeps no head.
+message AdminKeys {
+  repeated SignedStatement versions = 1;
+}
+
+// Answers ImportConnections. The agent records each outcome by local_id.
+message ImportResult {
+  repeated ImportOutcome outcomes = 1;
+}
+
+message ImportOutcome {
+  string local_id = 1;
+  // The connection's id in the organisation. An outcome with one is final.
+  string connection_id = 2;
+  // The connection's name in the organisation, which may differ from the local name.
+  string name = 3;
+  // Why the import was refused, when connection_id is empty. The owner may choose again.
+  string problem = 4;
+}
+
+// A statement and its signatures, as the contract signs them.
+message SignedStatement {
+  // The exact statement bytes that were signed.
+  bytes statement = 1;
+  repeated StatementSignature signatures = 2;
+}
+
+message StatementSignature {
+  // The holder id of the signer (`device-…` or `recovery-…`).
+  string signer = 1;
+  // ECDSA P-256 over SHA-256, raw r‖s (64 bytes).
+  bytes signature = 2;
+}
+
+// Answers CertificateRequest. The agent checks that the leaf carries the key it asked for, has
+// its own agent id as its subject common name and is valid at the agent's current time, stores
+// the certificate, then reconnects with it. It keeps the previous certificate and key until it
+// has received a Welcome on a stream opened with the new ones, and goes back to them if the new
+// ones are refused.
+message Certificate {
+  // Leaf first, then any intermediates.
+  repeated bytes certificate_chain = 1;
+  // See EnrollResponse.server_roots. Absent means no change. The agent adopts new roots only
+  // after a connection has verified under them.
+  repeated bytes server_roots = 2;
+}
+
+// Asks the agent to send a CertificateRequest now.
+message RenewCertificate {}
+
+// Acknowledges the Status with this `seq`; see Assign.lease_ttl_ms.
+message StatusAck {
+  uint64 seq = 1;
+  // Tasks listed in that Status whose leases are not extended. The agent treats each as a
+  // Cancel.
+  repeated HeldTask not_held = 2;
+}
+
+// Acknowledges a Result. The agent stops repeating it and no longer holds the task. When
+// `accepted` is false the result was not used; the agent takes no further action for it. A
+// ResultAck for a Result the agent has not sent is ignored.
+message ResultAck {
+  string task_id = 1;
+  uint32 attempt = 2;
+  bool accepted = 3;
+}
+
+// The last message on a stream that is ended on purpose. It may arrive in place of Welcome.
+message Close {
+  CloseReason reason = 1;
+  // For the agent's log and its `status` output.
+  string message = 2;
+  // How long to wait before reconnecting. 0 means the agent's normal backoff.
+  uint64 retry_after_ms = 3;
+}
+
+// An unknown reason means: reconnect after `retry_after_ms`.
+enum CloseReason {
+  CLOSE_REASON_UNSPECIFIED = 0;
+  // Reconnect.
+  CLOSE_REASON_RESTARTING = 1;
+  // This agent's identity opened another stream. Reconnect. After three of these within ten
+  // minutes, two processes share one identity: the agent reports the conflict and waits
+  // `retry_after_ms`, and at least five minutes, before each further attempt.
+  CLOSE_REASON_SUPERSEDED = 2;
+  // The protocol revision or agent version is not accepted. The agent keeps running and retries
+  // no sooner than `retry_after_ms`; `message` says which versions are accepted.
+  CLOSE_REASON_UNSUPPORTED_VERSION = 3;
+  // The identity is not accepted. An agent that was trying a new certificate goes back to the
+  // previous one, discards the new one, and applies the rest of this rule only if that is
+  // refused too. Otherwise the agent stops every task it holds. If it has a setup key it enrols
+  // again, at most once per process, keeping its encryption key. If it has none, or that
+  // enrolment is not accepted, it keeps its identity and reconnects no sooner than
+  // `retry_after_ms`, and at least five minutes, later.
+  CLOSE_REASON_IDENTITY_REJECTED = 4;
+  // Answers Unregister: the agent deletes its identity and local state and does not reconnect.
+  // An agent that did not send Unregister treats this as CLOSE_REASON_IDENTITY_REJECTED and
+  // deletes nothing.
+  CLOSE_REASON_UNREGISTERED = 5;
+}

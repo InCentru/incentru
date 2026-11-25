@@ -1,0 +1,65 @@
+# The InCentru agent. Each replica is its own agent: it enrols once with the setup key and keeps
+# its identity on its own volume, so a restarted pod comes back as the same agent.
+#
+#   helm install incentru ./deploy/helm/incentru --set setupKey='<setup key>'
+
+image:
+  repository: ghcr.io/incentru/incentru
+  # Defaults to the chart's appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+# More than one replica needs a setup key that allows that many uses (set "Uses" when you create
+# it in the console), since each replica enrols separately.
+replicas: 1
+
+# The setup key from the console (Agents → Add agent). Needed only until each replica has enrolled.
+setupKey: ""
+# Or the name of an existing Secret holding it, under the key below.
+existingSecret: ""
+existingSecretKey: setup-key
+
+# Further settings, e.g. INCENTRU_SLOTS, INCENTRU_ALLOW_SURFACE: "false", or
+# INCENTRU_MASKING_FLOOR: "masked" (the control plane cannot loosen masking past it).
+env: {}
+
+# Whether the agent updates itself to the release the control plane offers. Off by default: a chart
+# user upgrades with helm (a new image tag), and a self-updated build would not survive a pod
+# rescheduled onto a fresh volume.
+selfUpdate: false
+
+# Node locks: settings fixed on the node that the control plane can tighten but never loosen. The
+# lock file's JSON written as a YAML map; when set, it is mounted at /etc/incentru/locks.json.
+# Keys: masking_floor, egress.public_only, egress.allow, org_key, connectors, read_only,
+# no_secret_exposure, approve_updates, pinned_version. Example:
+#   locks:
+#     masking_floor: masked
+#     egress: { public_only: true, allow: [api.example.org, "*.example.org"] }
+#     read_only: true
+locks: {}
+
+# A ConfigMap holding a CA certificate (PEM) the agent should trust on top of the system's: for
+# a control plane whose certificate comes from a private CA.
+ca:
+  configMap: ""
+  key: ca.crt
+
+# Names the pod resolves itself, e.g. a control plane that has no DNS name yet:
+#   - ip: 10.0.0.5
+#     hostnames: [incentru.example.org, agents.incentru.example.org]
+hostAliases: []
+
+persistence:
+  size: 64Mi
+  storageClass: ""
+
+resources:
+  requests: { cpu: 50m, memory: 64Mi }
+  limits: { memory: 256Mi }
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+podAnnotations: {}

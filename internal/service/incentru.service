@@ -1,0 +1,21 @@
+[Unit]
+Description=InCentru agent
+Documentation=https://github.com/InCentru/incentru
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=incentru
+EnvironmentFile=/etc/incentru/incentru.env
+ExecStart=/usr/bin/incentru up
+Restart=always
+RestartSec=5
+TimeoutStopSec=40
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/incentru
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

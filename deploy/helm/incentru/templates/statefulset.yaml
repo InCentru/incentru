@@ -1,0 +1,129 @@
+{{- if not (or .Values.setupKey .Values.existingSecret) }}
+{{- fail "set setupKey, or existingSecret naming a Secret that holds it" }}
+{{- end }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "incentru.fullname" . }}
+  labels: {{- include "incentru.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ include "incentru.fullname" . }}
+  replicas: {{ .Values.replicas }}
+  # Replicas are independent agents: start them together.
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels: {{- include "incentru.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "incentru.selector" . | nindent 8 }}
+      {{- if or .Values.podAnnotations .Values.locks }}
+      annotations:
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- if .Values.locks }}
+        # A changed lock file restarts the pod, since a subPath mount never updates in place.
+        checksum/locks: {{ toJson .Values.locks | sha256sum }}
+        {{- end }}
+      {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      automountServiceAccountToken: false
+      # Lets running tasks finish when a pod stops.
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: agent
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: [up]
+          env:
+            # A directory of its own inside the volume. The agent creates it owner-only and
+            # refuses one that is not, which the root of a volume rarely is (fsGroup opens it to
+            # the group).
+            - name: INCENTRU_STATE_DIR
+              value: /var/lib/incentru/state
+            {{- if .Values.ca.configMap }}
+            # A CA to trust on top of the system's, for a control plane with a private one.
+            - name: SSL_CERT_FILE
+              value: /etc/incentru/ca/{{ .Values.ca.key }}
+            {{- end }}
+            # Each replica enrols under its pod's name, which a StatefulSet keeps across restarts.
+            - name: INCENTRU_AGENT_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - name: INCENTRU_SETUP_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "incentru.secretName" . }}
+                  key: {{ .Values.existingSecretKey }}
+            - name: INCENTRU_SELF_UPDATE
+              value: {{ .Values.selfUpdate | quote }}
+            {{- range $name, $value := .Values.env }}
+            - name: {{ $name }}
+              value: {{ $value | quote }}
+            {{- end }}
+          livenessProbe:
+            exec: { command: [/usr/local/bin/incentru, health] }
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: state
+              mountPath: /var/lib/incentru
+            {{- if .Values.ca.configMap }}
+            - name: ca
+              mountPath: /etc/incentru/ca
+              readOnly: true
+            {{- end }}
+            {{- if .Values.locks }}
+            - name: locks
+              mountPath: /etc/incentru/locks.json
+              subPath: locks.json
+              readOnly: true
+            {{- end }}
+      {{- if or .Values.ca.configMap .Values.locks }}
+      volumes:
+        {{- if .Values.ca.configMap }}
+        - name: ca
+          configMap: { name: {{ .Values.ca.configMap }} }
+        {{- end }}
+        {{- if .Values.locks }}
+        - name: locks
+          configMap: { name: {{ include "incentru.fullname" . }}-locks }
+        {{- end }}
+      {{- end }}
+      {{- with .Values.hostAliases }}
+      hostAliases: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity: {{- toYaml . | nindent 8 }}
+      {{- end }}
+  volumeClaimTemplates:
+    - metadata:
+        name: state
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.persistence.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.persistence.size }}

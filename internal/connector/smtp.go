@@ -1,0 +1,255 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package connector
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"crypto/tls"
+	"encoding/hex"
+	"fmt"
+	"mime"
+	"mime/quotedprintable"
+	"net"
+	"net/mail"
+	"net/smtp"
+	"strconv"
+	"strings"
+	"time"
+
+	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+)
+
+// SMTP sends mail through the connection's relay. Recipients, subject and body come from the run
+// and may not contain line breaks where a header is built from them. Failures are reported without
+// the relay's own words, which can repeat the login.
+type SMTP struct {
+	Dial func(ctx context.Context, network, address string) (net.Conn, error)
+}
+
+// NewSMTP returns the SMTP connector with the guarded dialer.
+func NewSMTP() SMTP {
+	return SMTP{Dial: GuardedDial}
+}
+
+// smtpFields are the connection fields the SMTP connector reads; host and from_address are required.
+var smtpFields = []string{"host", "from_address", "password", "port", "security", "username"}
+
+func (SMTP) Manifest() Manifest {
+	return Manifest{Key: "smtp", Version: "1.0.0", Actions: []Action{{Key: "send"}}, Fields: smtpFields, Required: smtpFields[:2]}
+}
+
+const smtpTimeout = 30 * time.Second
+
+func recipients(v any, field string) ([]string, error) {
+	list, ok := strings_(v)
+	if !ok {
+		return nil, invalidf("'%s' must be a string or a list of strings", field)
+	}
+	var out []string
+	for _, a := range list {
+		a = strings.TrimSpace(a)
+		if a == "" {
+			continue
+		}
+		if strings.ContainsAny(a, "\r\n") {
+			return nil, invalidf("a '%s' address contains a line break", field)
+		}
+		if _, err := mail.ParseAddress(a); err != nil {
+			return nil, invalidf("'%s' holds an address that is not one: %q", field, a)
+		}
+		out = append(out, a)
+	}
+	return out, nil
+}
+
+func headerValue(v any, field string) (string, error) {
+	s := fmt.Sprint(v)
+	if v == nil {
+		s = ""
+	}
+	if strings.ContainsAny(s, "\r\n") {
+		return "", invalidf("'%s' contains a line break", field)
+	}
+	return s, nil
+}
+
+func qp(s string) string {
+	var b bytes.Buffer
+	w := quotedprintable.NewWriter(&b)
+	_, _ = w.Write([]byte(s))
+	_ = w.Close()
+	return b.String()
+}
+
+func boundaryString() string {
+	b := make([]byte, 12)
+	_, _ = rand.Read(b)
+	return "incentru-" + hex.EncodeToString(b)
+}
+
+// message builds the mail and its envelope recipients.
+func message(conn, in map[string]any) ([]byte, string, []string, error) {
+	to, err := recipients(in["to"], "to")
+	if err != nil {
+		return nil, "", nil, err
+	}
+	if len(to) == 0 {
+		return nil, "", nil, invalidf("'to' is required (at least one recipient)")
+	}
+	cc, err := recipients(in["cc"], "cc")
+	if err != nil {
+		return nil, "", nil, err
+	}
+	from, err := headerValue(conn["from_address"], "from_address")
+	if err != nil || from == "" {
+		return nil, "", nil, invalidf("the connection needs a from_address")
+	}
+	sender, err := mail.ParseAddress(from)
+	if err != nil {
+		return nil, "", nil, invalidf("the connection's from_address is not an address")
+	}
+	subject, err := headerValue(in["subject"], "subject")
+	if err != nil {
+		return nil, "", nil, err
+	}
+	var b bytes.Buffer
+	fmt.Fprintf(&b, "From: %s\r\nTo: %s\r\n", from, strings.Join(to, ", "))
+	if len(cc) > 0 {
+		fmt.Fprintf(&b, "Cc: %s\r\n", strings.Join(cc, ", "))
+	}
+	fmt.Fprintf(&b, "Subject: %s\r\nDate: %s\r\nMIME-Version: 1.0\r\n",
+		mime.QEncoding.Encode("utf-8", subject), time.Now().Format(time.RFC1123Z))
+	text := str(in["body"])
+	if html := str(in["body_html"]); html != "" {
+		bound := boundaryString()
+		fmt.Fprintf(&b, "Content-Type: multipart/alternative; boundary=%q\r\n\r\n", bound)
+		for _, part := range []struct{ kind, body string }{{"plain", text}, {"html", html}} {
+			fmt.Fprintf(&b, "--%s\r\nContent-Type: text/%s; charset=utf-8\r\n"+
+				"Content-Transfer-Encoding: quoted-printable\r\n\r\n%s\r\n", bound, part.kind, qp(part.body))
+		}
+		fmt.Fprintf(&b, "--%s--\r\n", bound)
+	} else {
+		fmt.Fprintf(&b, "Content-Type: text/plain; charset=utf-8\r\n"+
+			"Content-Transfer-Encoding: quoted-printable\r\n\r\n%s\r\n", qp(text))
+	}
+	return b.Bytes(), sender.Address, append(to, cc...), nil
+}
+
+func envelopeAddress(a string) string {
+	if p, err := mail.ParseAddress(a); err == nil {
+		return p.Address
+	}
+	return a
+}
+
+// client connects to the relay, secures the connection and logs in.
+func (s SMTP) client(ctx context.Context, conn map[string]any) (*smtp.Client, error) {
+	host := str(conn["host"])
+	if host == "" {
+		return nil, invalidf("the connection needs a host")
+	}
+	port := num(conn["port"], 587)
+	security := str(conn["security"])
+	if security == "" {
+		security = "starttls"
+	}
+	address := net.JoinHostPort(host, strconv.Itoa(port))
+	unreachable := &Error{Code: agentv2.ErrorCode_ERROR_CODE_UNREACHABLE, NoSideEffects: true,
+		Message: fmt.Sprintf("cannot reach the SMTP relay %s", address)}
+	dctx, cancel := context.WithTimeout(ctx, smtpTimeout)
+	defer cancel()
+	dial := s.Dial
+	if dial == nil {
+		dial = (&net.Dialer{}).DialContext
+	}
+	raw, err := dial(dctx, "tcp", address)
+	if err != nil {
+		return nil, unreachable
+	}
+	_ = raw.SetDeadline(time.Now().Add(smtpTimeout))
+	tlsConfig := &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}
+	if security == "tls" {
+		tc := tls.Client(raw, tlsConfig)
+		if err := tc.HandshakeContext(dctx); err != nil {
+			_ = raw.Close()
+			return nil, unreachable
+		}
+		raw = tc
+	}
+	c, err := smtp.NewClient(raw, host)
+	if err != nil {
+		_ = raw.Close()
+		return nil, unreachable
+	}
+	if security == "starttls" {
+		if err := c.StartTLS(tlsConfig); err != nil {
+			_ = c.Close()
+			return nil, &Error{Code: agentv2.ErrorCode_ERROR_CODE_UNREACHABLE, NoSideEffects: true,
+				Message: "the SMTP relay did not complete STARTTLS"}
+		}
+	}
+	if user := str(conn["username"]); user != "" {
+		// smtp.PlainAuth refuses to send the password over a connection that is not encrypted,
+		// unless the relay is on this machine.
+		if err := c.Auth(smtp.PlainAuth("", user, str(conn["password"]), host)); err != nil {
+			_ = c.Close()
+			return nil, &Error{Code: agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED, NoSideEffects: true,
+				Message: "the SMTP relay refused the login"}
+		}
+	}
+	return c, nil
+}
+
+func (s SMTP) Invoke(ctx context.Context, call Call) (map[string]any, error) {
+	if call.Action != "send" {
+		return nil, invalidf("unknown action %q", call.Action)
+	}
+	body, from, rcpts, err := message(call.Connection, call.Input)
+	if err != nil {
+		return nil, err
+	}
+	c, err := s.client(ctx, call.Connection)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = c.Quit() }()
+	failed := func(step string) error {
+		return Errorf(agentv2.ErrorCode_ERROR_CODE_PERMANENT, "the SMTP relay refused the message (%s)", step)
+	}
+	if err := c.Mail(from); err != nil {
+		return nil, failed("sender")
+	}
+	for _, r := range rcpts {
+		if err := c.Rcpt(envelopeAddress(r)); err != nil {
+			return nil, failed("recipient")
+		}
+	}
+	w, err := c.Data()
+	if err != nil {
+		return nil, failed("data")
+	}
+	if _, err := w.Write(body); err != nil {
+		return nil, failed("data")
+	}
+	if err := w.Close(); err != nil {
+		return nil, failed("data")
+	}
+	out := make([]any, len(rcpts))
+	for i, r := range rcpts {
+		out[i] = r
+	}
+	return map[string]any{"sent": true, "recipients": out}, nil
+}
+
+// Test connects, secures the connection and logs in.
+func (s SMTP) Test(ctx context.Context, conn map[string]any) (map[string]any, error) {
+	c, err := s.client(ctx, conn)
+	if err != nil {
+		return nil, err
+	}
+	_ = c.Quit()
+	return map[string]any{"ok": true, "host": str(conn["host"]), "port": num(conn["port"], 587)}, nil
+}

@@ -1,0 +1,61 @@
+# Every `uses:` is pinned to a full commit SHA; the trailing comment records the version.
+name: node-release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: node-release
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Self-hosted, because GitHub-hosted minutes cost money. This VM also hosts the dev control plane,
+    # so public releases must sign in a GitHub-hosted job, with a fresh key.
+    runs-on: [self-hosted, vm]
+    env:
+      # Until the signing key exists, the workflow builds but does not sign, so main stays green.
+      HAS_KEY: ${{ secrets.INCENTRU_RELEASE_SIGNING_KEY != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e  # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Version
+        id: version
+        run: echo "v=0.0.0-main.$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Build
+        env:
+          V: ${{ steps.version.outputs.v }}
+        run: |
+          for arch in amd64 arm64; do
+            CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath \
+              -ldflags "-s -w -X github.com/InCentru/incentru/internal/version.Version=$V" \
+              -o dist/node-release/incentru_linux_$arch ./cmd/incentru
+          done
+      - name: No signing key
+        if: env.HAS_KEY != 'true'
+        run: echo "::notice::INCENTRU_RELEASE_SIGNING_KEY is not set; the release is built but not signed or published."
+      - name: Sign
+        if: env.HAS_KEY == 'true'
+        env:
+          INCENTRU_RELEASE_SIGNING_KEY: ${{ secrets.INCENTRU_RELEASE_SIGNING_KEY }}
+          V: ${{ steps.version.outputs.v }}
+        run: go run ./tools/release sign -dir dist/node-release -version "$V" -commit "$GITHUB_SHA"
+      - name: Verify
+        if: env.HAS_KEY == 'true'
+        run: go run ./tools/release verify -dir dist/node-release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: env.HAS_KEY == 'true'
+        with:
+          name: node-release
+          path: dist/node-release
+          retention-days: 30
+          if-no-files-found: error

@@ -1,0 +1,12 @@
+{
+  "comment": "One enrolment proof, for implementations on both sides. The secret is the bytes 00..1f.",
+  "setup_key": "inc_eyJ2IjoxLCJ1cmwiOiJodHRwczovL2NwLmV4YW1wbGUudGVzdCIsImlkIjoia183SHEyIiwic2VjcmV0IjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EeEFSRWhNVUZSWVhHQmthR3h3ZEhoOCJ9m5IVTg",
+  "key_id": "k_7Hq2",
+  "secret_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "public_key_hex": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+  "csr_hex": "6373722d6279746573",
+  "encryption_public_key_hex": "656e632d6b6579",
+  "name": "host-1 é",
+  "signed_bytes_hex": "696e63656e7472752d6167656e742d656e726f6c6c2d7632000000066b5f37487132000000096373722d627974657300000007656e632d6b657900000009686f73742d3120c3a9",
+  "proof_hex": "d13daf79c2c8a9adbdc8466fe348cb744f90d840cb52070e2aae2077ef090274164aea01d9b2ac45c21629dfb5e1c00dcbc9af1f58e7a6f36715c50a686e050c"
+}

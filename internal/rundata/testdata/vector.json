@@ -1,0 +1,7 @@
+{
+  "material": "dGVzdC1vcmcta2V5LW1hdGVyaWFsLTMyLWJ5dGVzISE",
+  "key_id": "f4ca5a8e5c9ca89dc8e4ab14432d992e",
+  "salt": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+  "plaintext": "{\"name\":\"Ada\",\"n\":3}",
+  "ciphertext": "4638f53697606cfc76f7155ef7828575496ac57f1200450ba1d3a2f66bff3f77312eb43b"
+}

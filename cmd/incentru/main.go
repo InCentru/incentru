@@ -1,0 +1,156 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+// Command incentru is the InCentru agent.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"runtime"
+	"strings"
+	"syscall"
+
+	"github.com/InCentru/incentru/internal/preflight"
+	"github.com/InCentru/incentru/internal/setupkey"
+	"github.com/InCentru/incentru/internal/version"
+)
+
+const usage = `Usage: incentru <command> [options]
+
+Commands:
+  demo        Start Example Org's sample directory and helpdesk API on this machine and add them as
+              connections: a first run with no account and no real systems
+  up          Enrol with a setup key if needed, then run; with no key and no enrolment, run
+              standalone, without a control plane
+  client      Open the InCentru Client, a local dashboard to set up connections, masking, Claude
+              and joining an organisation (127.0.0.1 only)
+  connection  Add, change, test and remove the connections this node keeps itself
+  mcp         Serve this node's connections to AI tools (Claude Code, Claude Desktop) over MCP,
+              on stdin and stdout
+  settings    Show or change this node's own settings (masking)
+  recover     Restore the org key from the organisation's recovery kit, typed without echo
+  trust       Pin this node to the administrators' keys, by the fingerprint the console shows
+  health      Exit 0 if the running agent reached the control plane recently, or runs standalone
+  status      Print this agent's identity and connection
+  preflight   Check that this machine can reach the control plane
+  service     Install or remove the agent as a systemd service (Linux)
+  version     Print the version
+
+Run "incentru <command> -h" for a command's options.
+`
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	os.Exit(run(ctx, os.Args[1:], os.Stdout, os.Stderr, os.Getenv))
+}
+
+// run is main without the process: it returns the exit code.
+func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv func(string) string) int {
+	if len(args) == 0 {
+		fmt.Fprint(stderr, usage)
+		return 2
+	}
+	switch args[0] {
+	case "version", "--version":
+		fmt.Fprintf(stdout, "incentru %s %s/%s\n", version.Version, runtime.GOOS, runtime.GOARCH)
+		return 0
+	case "preflight":
+		return runPreflight(ctx, args[1:], stdout, stderr, getenv)
+	case "demo":
+		return runDemo(ctx, args[1:], stdout, stderr, getenv)
+	case "up":
+		return runUp(ctx, args[1:], stderr, getenv)
+	case "service":
+		return runService(args[1:], stdout, stderr, getenv)
+	case "health":
+		return runHealth(args[1:], stdout, stderr, getenv)
+	case "status":
+		return runStatus(args[1:], stdout, stderr, getenv)
+	case "client":
+		return runClient(ctx, args[1:], stdout, stderr, getenv)
+	case "connection":
+		return runConnection(ctx, args[1:], stdout, stderr, getenv)
+	case "mcp":
+		return runMCP(ctx, args[1:], stdin, stdout, stderr, getenv)
+	case "settings":
+		return runSettings(args[1:], stdout, stderr, getenv)
+	case "recover":
+		return runRecover(args[1:], stdout, stderr, getenv)
+	case "trust":
+		return runTrust(args[1:], stdout, stderr, getenv)
+	case "help", "-h", "--help":
+		fmt.Fprint(stdout, usage)
+		return 0
+	default:
+		fmt.Fprintf(stderr, "incentru: unknown command %q\n\n%s", args[0], usage)
+		return 2
+	}
+}
+
+func runPreflight(ctx context.Context, args []string, stdout, stderr io.Writer,
+	getenv func(string) string) int {
+	flags := flag.NewFlagSet("preflight", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	keyText := flags.String("setup-key", "", "the setup key (or set INCENTRU_SETUP_KEY)")
+	keyFile := flags.String("setup-key-file", "", "a file holding the setup key")
+	address := flags.String("management-url", "", "the control plane's https address, when no setup key is at hand")
+	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+
+	target := *address
+	var options preflight.Options
+	text, err := setupKeyText(*keyText, *keyFile, getenv)
+	if err != nil {
+		fmt.Fprintf(stderr, "incentru: %v\n", err)
+		return 2
+	}
+	if text != "" {
+		key, err := setupkey.Parse(text)
+		if err != nil {
+			fmt.Fprintf(stderr, "incentru: %v\n", err)
+			return 2
+		}
+		if target == "" {
+			target = key.URL
+		}
+		options.Pin = key.CAPin
+	}
+	if target == "" {
+		fmt.Fprintln(stderr, "incentru: give a setup key (--setup-key, --setup-key-file or "+
+			"INCENTRU_SETUP_KEY) or the control plane's address (--management-url)")
+		return 2
+	}
+
+	report := preflight.Check(ctx, target, options)
+	fmt.Fprint(stdout, report.String())
+	if !report.OK() {
+		return 1
+	}
+	return 0
+}
+
+// setupKeyText finds the setup key: the flag, then the file, then the environment.
+func setupKeyText(fromFlag, file string, getenv func(string) string) (string, error) {
+	if fromFlag != "" {
+		return fromFlag, nil
+	}
+	if file != "" {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			return "", fmt.Errorf("the setup key file cannot be read: %w", err)
+		}
+		return strings.TrimSpace(string(raw)), nil
+	}
+	return getenv("INCENTRU_SETUP_KEY"), nil
+}

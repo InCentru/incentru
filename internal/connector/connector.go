@@ -1,0 +1,259 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+// Package connector defines what a connector is to the agent and holds the built-in ones.
+package connector
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"time"
+
+	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+)
+
+// Call is one action to run.
+type Call struct {
+	Action string
+	// Input is the action's input, final: secrets are already in place.
+	Input map[string]any
+	// Connection is the connection's config, or nil.
+	Connection map[string]any
+	// IdempotencyKey is passed to the target wherever it can deduplicate requests.
+	IdempotencyKey string
+	// Seal encrypts a value the action produced under the org key and returns its reference, or
+	// is nil when the agent holds no org key. The value itself must never be returned.
+	Seal func(name, value string) (string, error)
+}
+
+// Error is a failure with a typed code. Message is safe to show to an operator.
+type Error struct {
+	Code       agentv2.ErrorCode
+	Message    string
+	RetryAfter time.Duration
+	// NoSideEffects says nothing reached the target, so the control plane may retry freely.
+	NoSideEffects bool
+}
+
+func (e *Error) Error() string { return e.Message }
+
+// Errorf returns an *Error with code.
+func Errorf(code agentv2.ErrorCode, format string, args ...any) *Error {
+	return &Error{Code: code, Message: fmt.Sprintf(format, args...)}
+}
+
+// Action describes one action of a connector.
+type Action struct {
+	Key string `json:"key"`
+	// ReadOnly actions run during a dry run; others are skipped.
+	ReadOnly bool `json:"read_only"`
+}
+
+// Manifest is what a connector declares about itself.
+type Manifest struct {
+	Key     string   `json:"key"`
+	Version string   `json:"version"`
+	Actions []Action `json:"actions"`
+	// Fields are the connection fields the connector reads, for forms; secret-shaped ones are typed as secrets.
+	Fields []string `json:"fields,omitempty"`
+	// Required are the fields a connection cannot work without, for forms and prompts.
+	Required []string `json:"required,omitempty"`
+}
+
+// Connector runs actions against one kind of target.
+type Connector interface {
+	Manifest() Manifest
+	// Invoke runs call. A returned error that is not an *Error is reported as ERROR_CODE_PERMANENT.
+	Invoke(ctx context.Context, call Call) (map[string]any, error)
+}
+
+// Tester is a connector that can check that a connection works. The output is an optional object
+// of details; a connection that does not work is an error.
+type Tester interface {
+	Test(ctx context.Context, connection map[string]any) (map[string]any, error)
+}
+
+// Discoverer is a connector that can describe its target's structure: entity kinds, attributes,
+// containers. The document holds structure and metadata, never records.
+type Discoverer interface {
+	Discover(ctx context.Context, connection map[string]any) (map[string]any, error)
+}
+
+// Query is a search for entities, typed by a person.
+type Query struct {
+	// Entity is the kind of entity, from the connector's manifest; empty means its default.
+	Entity string
+	// Text is data: the connector escapes it for the target.
+	Text string
+	// Limit is at least 1.
+	Limit int
+}
+
+// Searcher is a connector that can look up entities. The output is
+// `{"items": [...], "has_more": bool}`.
+type Searcher interface {
+	Search(ctx context.Context, connection map[string]any, q Query) (map[string]any, error)
+}
+
+// PollQuery asks for the changes since Cursor.
+type PollQuery struct {
+	// Trigger is the poll trigger's key, from the connector's manifest.
+	Trigger string
+	Config  map[string]any
+	// Cursor is empty on the first poll: the connector then reports no events, only the cursor to
+	// start from.
+	Cursor    string
+	MaxEvents int
+}
+
+// Poller is a connector with poll triggers. The output is
+// `{"events": [...], "cursor": string, "has_more": bool}`.
+type Poller interface {
+	Poll(ctx context.Context, connection map[string]any, q PollQuery) (map[string]any, error)
+}
+
+// Partial is a connector that implements Tester, Discoverer or Searcher for some targets only:
+// Supports says whether it has "test", "discover" or "search".
+type Partial interface {
+	Supports(op string) bool
+}
+
+// Registry holds the connectors an agent can run, by key.
+type Registry struct {
+	byKey map[string]Connector
+}
+
+// NewRegistry returns a registry of connectors.
+func NewRegistry(connectors ...Connector) *Registry {
+	r := &Registry{byKey: map[string]Connector{}}
+	for _, c := range connectors {
+		r.byKey[c.Manifest().Key] = c
+	}
+	return r
+}
+
+// Builtin returns the connectors compiled into the agent.
+func Builtin() *Registry {
+	cs := []Connector{Echo{}, Noop{}, NewHTTP(), NewLDAP(), Secret{}, NewSMTP(), NewSQL()}
+	decl, err := LoadDeclarative()
+	if err != nil {
+		panic(err) // the manifests are compiled in, and a test loads every one
+	}
+	return NewRegistry(append(cs, decl...)...)
+}
+
+// Get returns the connector for key.
+func (r *Registry) Get(key string) (Connector, bool) {
+	c, ok := r.byKey[key]
+	return c, ok
+}
+
+// Action returns the action of connector key named action.
+func (r *Registry) Action(key, action string) (Connector, Action, bool) {
+	c, ok := r.byKey[key]
+	if !ok {
+		return nil, Action{}, false
+	}
+	for _, a := range c.Manifest().Actions {
+		if a.Key == action {
+			return c, a, true
+		}
+	}
+	return nil, Action{}, false
+}
+
+// Only returns a copy holding just the connectors keys names, for the owner's connectors lock.
+func (r *Registry) Only(keys []string) *Registry {
+	out := &Registry{byKey: map[string]Connector{}}
+	for _, k := range keys {
+		if c, ok := r.byKey[k]; ok {
+			out.byKey[k] = c
+		}
+	}
+	return out
+}
+
+// ReadsOnlyCall is a connector whose action reads or writes depending on its input; the HTTP
+// connector's request reads with GET and HEAD.
+type ReadsOnlyCall interface {
+	ReadsOnly(action string, input map[string]any) bool
+}
+
+// Prechecker is a connector that can find, without contacting the target, input the target will
+// refuse because of its own system limits. Each problem is a plain sentence. A dry run reports
+// them; a run is refused with them before anything is sent.
+type Prechecker interface {
+	Precheck(call Call) []string
+}
+
+// IsReadOnly reports whether running action with input only reads.
+func IsReadOnly(c Connector, action Action, input map[string]any) bool {
+	if action.ReadOnly {
+		return true
+	}
+	r, ok := c.(ReadsOnlyCall)
+	return ok && r.ReadsOnly(action.Key, input)
+}
+
+// Declared returns the connectors as Hello declares them, sorted by key.
+func (r *Registry) Declared() []*agentv2.Connector {
+	keys := make([]string, 0, len(r.byKey))
+	for k := range r.byKey {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	out := make([]*agentv2.Connector, 0, len(keys))
+	for _, k := range keys {
+		m := r.byKey[k].Manifest()
+		m.Fields, m.Required = nil, nil // for forms only: the digest stays what it was before connectors listed them
+		raw, _ := json.Marshal(m)
+		digest := sha256.Sum256(raw)
+		out = append(out, &agentv2.Connector{Key: m.Key, Version: m.Version, Digest: digest[:]})
+	}
+	return out
+}
+
+// Echo returns its input's message, after the connection's optional prefix.
+type Echo struct{}
+
+func (Echo) Manifest() Manifest {
+	return Manifest{Key: "echo", Version: "1.0.0", Actions: []Action{{Key: "echo", ReadOnly: true}}, Fields: []string{"prefix"}}
+}
+
+func (Echo) Invoke(_ context.Context, call Call) (map[string]any, error) {
+	message := call.Input["message"]
+	if prefix, _ := call.Connection["prefix"].(string); prefix != "" {
+		message = fmt.Sprintf("%s%v", prefix, message)
+	}
+	return map[string]any{"message": message}, nil
+}
+
+// Test reports the connection's prefix, so that a test shows which config it ran with.
+func (Echo) Test(_ context.Context, connection map[string]any) (map[string]any, error) {
+	return map[string]any{"ok": true, "prefix": connection["prefix"]}, nil
+}
+
+// Discover describes one entity kind with one attribute.
+func (Echo) Discover(context.Context, map[string]any) (map[string]any, error) {
+	return map[string]any{"entities": []any{map[string]any{"key": "message", "attributes": []any{"text"}}}}, nil
+}
+
+// Search finds one entity: the query, after the connection's optional prefix.
+func (Echo) Search(_ context.Context, connection map[string]any, q Query) (map[string]any, error) {
+	prefix, _ := connection["prefix"].(string)
+	return map[string]any{"items": []any{map[string]any{"text": prefix + q.Text}}, "has_more": false}, nil
+}
+
+// Noop does nothing and reports {"ok": true}.
+type Noop struct{}
+
+func (Noop) Manifest() Manifest {
+	return Manifest{Key: "noop", Version: "1.0.0", Actions: []Action{{Key: "noop", ReadOnly: true}}}
+}
+
+func (Noop) Invoke(context.Context, Call) (map[string]any, error) {
+	return map[string]any{"ok": true}, nil
+}

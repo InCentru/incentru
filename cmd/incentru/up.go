@@ -1,0 +1,590 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"time"
+
+	"github.com/InCentru/incentru/internal/agent"
+	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/control"
+	"github.com/InCentru/incentru/internal/history"
+	"github.com/InCentru/incentru/internal/identity"
+	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/locks"
+	"github.com/InCentru/incentru/internal/masking"
+	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/roster"
+	"github.com/InCentru/incentru/internal/secrets"
+	"github.com/InCentru/incentru/internal/update"
+	"github.com/InCentru/incentru/internal/version"
+)
+
+const defaultStateDir = "/var/lib/incentru"
+
+const stateDirHelp = "the agent's state directory (or set INCENTRU_STATE_DIR; default " + defaultStateDir +
+	" as root or where it exists, otherwise incentru in the user's config directory)"
+
+// healthWindow is how old the heartbeat may be for `health` to pass: three times the longest
+// status interval.
+const healthWindow = 60 * time.Second
+
+func stateDir(fromFlag string, getenv func(string) string) string {
+	if fromFlag != "" {
+		return fromFlag
+	}
+	if d := getenv("INCENTRU_STATE_DIR"); d != "" {
+		return d
+	}
+	if os.Geteuid() == 0 {
+		return defaultStateDir
+	}
+	if _, err := os.Stat(defaultStateDir); err == nil {
+		return defaultStateDir
+	}
+	// A user who is not root, on Linux without the service or on another system: the state is
+	// kept in the user's own config directory (created owner-only when first used).
+	if d, err := os.UserConfigDir(); err == nil {
+		return filepath.Join(d, "incentru")
+	}
+	return defaultStateDir
+}
+
+func agentInfo() *agentv2.AgentInfo {
+	host, _ := os.Hostname()
+	return &agentv2.AgentInfo{Version: version.Version, Os: runtime.GOOS, Arch: runtime.GOARCH, Hostname: host}
+}
+
+func runUp(ctx context.Context, args []string, stderr io.Writer, getenv func(string) string) int {
+	flags := flag.NewFlagSet("up", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	keyText := flags.String("setup-key", "", "the setup key, needed only to enrol (or set INCENTRU_SETUP_KEY)")
+	keyFile := flags.String("setup-key-file", "", "a file holding the setup key")
+	dir := flags.String("state-dir", "", stateDirHelp)
+	name := flags.String("name", "", "the agent's name when it enrols (or set INCENTRU_AGENT_NAME; default: the host name)")
+	slots := flags.Int("slots", 0, "the most tasks to run at once (or set INCENTRU_SLOTS; default 8)")
+	endpoint := flags.String("stream-endpoint", "", "host:port of the control plane's agent stream, "+
+		"replacing the one given at enrolment (or set INCENTRU_STREAM_ENDPOINT)")
+	locksFile := flags.String("locks-file", "", "the owner's lock file (or set INCENTRU_LOCKS_FILE; default "+
+		locks.DefaultFile+", where a missing file means no locks)")
+	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	log := slog.New(slog.NewTextHandler(stderr, nil))
+	fail := func(format string, a ...any) int {
+		log.Error(fmt.Sprintf(format, a...))
+		return 1
+	}
+
+	if *slots == 0 {
+		*slots, _ = strconv.Atoi(getenv("INCENTRU_SLOTS"))
+	}
+	if *slots <= 0 {
+		*slots = 8
+	}
+	directory := stateDir(*dir, getenv)
+	if err := os.MkdirAll(directory, 0o700); err != nil {
+		return fail("the state directory cannot be created: %v", err)
+	}
+	// A newer release this node staged runs in place of this build; this returns only
+	// when this build is the one to run. The owner's pinned version is checked after it, on the
+	// build that actually runs.
+	launchStaged(*locksFile, directory, getenv, log)
+	// The owner's locks are checked before anything else, enrolment included: a lock this build
+	// cannot apply must stop the agent, never be dropped.
+	inForce, err := ownerLocks(*locksFile, directory, getenv)
+	if err != nil {
+		return fail("%v", err)
+	}
+	log.Info("locks in force", "locks", inForce.Summary())
+	store, err := identity.Open(directory)
+	if err != nil {
+		return fail("%v", err)
+	}
+	state, err := store.Load()
+	if err != nil && !errors.Is(err, identity.ErrNone) {
+		return fail("%v", err)
+	}
+	info := agentInfo()
+	// What the node keeps without a control plane. Enrolling keeps it: none of it is imported
+	// until the owner chooses which.
+	localStore, err := local.Open(directory)
+	if err != nil {
+		return fail("%v", err)
+	}
+	localData, err := localStore.Load()
+	if err != nil {
+		return fail("%v", err)
+	}
+	var localKey *secrets.Envelope
+	if localStore.HasKey() { // never created here: a node with no local secret needs none
+		if localKey, err = localStore.Key(); err != nil {
+			return fail("the local key cannot be read: %v", err)
+		}
+	}
+	keepDays, maxMB := historyLimits(localData.Settings.History)
+	var runHistory *history.Store
+	if keepDays > 0 {
+		if runHistory, err = history.Open(filepath.Join(directory, "history"), keepDays, maxMB<<20, log); err != nil {
+			return fail("the run history cannot be opened: %v", err)
+		}
+	}
+	log.Info("run history", "summary", historySummary(localData.Settings.History, directory))
+	agentConfig := func(registry *connector.Registry, inForce locks.Locks) agent.Config {
+		return agent.Config{
+			Store: store, State: state, Registry: registry, Slots: *slots, Info: info,
+			Log: log, StateDir: directory,
+			Secrets:  agent.LocalSecrets(getenv, getenv("INCENTRU_SECRETS_DIR")),
+			Locks:    inForce,
+			Recorder: locks.NewRecorder(directory, log),
+			Local:    localKey,
+			Masking:  localData.Settings.Masking.Proto(),
+			History:  runHistory,
+		}
+	}
+
+	if !state.Enrolled() {
+		text, err := setupKeyText(*keyText, *keyFile, getenv)
+		if err != nil {
+			return fail("%v", err)
+		}
+		if text == "" {
+			log.Warn("not enrolled and no setup key: running standalone, without a control plane")
+			registry, err := nodeRegistry(directory, inForce, log)
+			if err != nil {
+				return fail("%v", err)
+			}
+			log.Info("local connections", "count", len(localData.Connections))
+			a := agent.New(agentConfig(registry, inForce))
+			connector.SetRefusalHook(a.RecordRefusal)
+			log.Info("starting standalone", "version", version.Version)
+			if err := a.RunStandalone(ctx); err != nil {
+				return fail("%v", err)
+			}
+			log.Info("stopped")
+			return 0
+		}
+		state, inForce, err = enrolNode(ctx, enrolInput{
+			directory: directory, keyText: text, name: *name, getenv: getenv, store: store, state: state,
+			info: info, inForce: inForce, log: log,
+		})
+		if err != nil {
+			return fail("%v", err)
+		}
+		if n := len(localData.Connections); n > 0 {
+			log.Info(fmt.Sprintf("this node keeps %d local connections (%s); none is imported until "+
+				"the owner chooses which", n, strings.Join(localData.Names(), ", ")))
+		}
+	}
+	if ic, err := loadImportContext(directory); err == nil {
+		if _, _, undecided := ic.counts(localData); undecided > 0 {
+			log.Info(fmt.Sprintf("%d local connections are not chosen yet: choose which to import "+
+				"with `incentru client` or `incentru connection import`", undecided))
+		}
+	}
+
+	// The control plane's agent hostname can change after enrolment; the operator then says where
+	// the stream is now, and the agent keeps that from then on.
+	if override := streamEndpoint(*endpoint, getenv); override != "" && override != state.StreamEndpoint {
+		if err := validEndpoint(override); err != nil {
+			return fail("%v", err)
+		}
+		log.Info("the stream endpoint changes", "from", state.StreamEndpoint, "to", override)
+		state.StreamEndpoint = override
+		if err := store.Save(state); err != nil {
+			return fail("%v", err)
+		}
+	}
+
+	registry, err := nodeRegistry(directory, inForce, log)
+	if err != nil {
+		return fail("%v", err)
+	}
+	admins, err := roster.Load(directory)
+	if err != nil {
+		return fail("the administrators' keys: %v", err)
+	}
+	cfg := agentConfig(registry, inForce)
+	cfg.Admins = admins
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var restart atomic.Bool
+	if update.Enabled(getenv) {
+		cfg.Updater = &update.Updater{Store: update.Open(directory), Version: version.Version, Locks: inForce, Log: log}
+		cfg.Restart = func() { restart.Store(true); cancel() }
+		go confirmAfter(ctx, cfg.Updater, confirmUptime)
+	}
+	a := agent.New(cfg)
+	connector.SetRefusalHook(a.RecordRefusal)
+	log.Info("starting", "version", version.Version, "agent_id", state.AgentID, "slots", *slots)
+	go control.Serve(ctx, filepath.Join(directory, control.SocketFile), a, log)
+	if err := a.Run(ctx); err != nil {
+		return fail("%v", err)
+	}
+	if restart.Load() {
+		base, err := update.Base(getenv)
+		if err == nil {
+			log.Info("restarting into the update", "binary", base)
+			err = update.Exec(base, os.Args, os.Environ())
+		}
+		// The service manager starts the agent again, and the staged release runs then.
+		return fail("the agent cannot restart itself: %v", err)
+	}
+	log.Info("stopped")
+	return 0
+}
+
+// confirmUptime is how long a staged release runs before it counts as good even without
+// reaching the control plane, so a control plane that is down never rolls a node back.
+const confirmUptime = 5 * time.Minute
+
+func confirmAfter(ctx context.Context, u *update.Updater, d time.Duration) {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-t.C:
+		u.Confirm()
+	case <-ctx.Done():
+	}
+}
+
+// launchStaged execs the release this node staged when it should run instead of this build. It
+// returns when this build is the one to run, including when the staged one cannot start, which
+// it then marks bad.
+func launchStaged(locksFile, directory string, getenv func(string) string, log *slog.Logger) {
+	l, err := mergedLocks(locksFile, directory, getenv)
+	if err != nil {
+		return // ownerLocks reports it next
+	}
+	self, err := os.Executable()
+	if err != nil {
+		return
+	}
+	path, err := update.Decide(update.Launch{StateDir: directory, Self: self, Version: version.Version,
+		Pin: l.PinnedVersion, Enabled: update.Enabled(getenv)})
+	if err != nil {
+		log.Warn("the staged release cannot be chosen; running the installed build", "problem", err)
+		return
+	}
+	if path == "" {
+		return
+	}
+	staged := filepath.Base(filepath.Dir(path))
+	log.Info("running the staged release", "version", staged, "installed", version.Version)
+	err = update.Exec(path, os.Args, update.ExecEnv(os.Environ(), self))
+	log.Warn("the staged release cannot start; running the installed build", "version", staged, "problem", err)
+	_ = update.Open(directory).MarkBad(staged, version.Version, agentv2.UpdateReport_OUTCOME_FAILED,
+		fmt.Sprintf("version %s cannot start: %v", staged, err))
+}
+
+// nodeRegistry applies the locks in force (the control plane can tighten them but never loosen
+// them) and returns the connectors they leave.
+func nodeRegistry(directory string, inForce locks.Locks, log *slog.Logger) (*connector.Registry, error) {
+	connector.SetPublicEgressOnly(inForce.Egress.PublicOnly)
+	if err := connector.SetEgressAllow(inForce.Egress.Allow); err != nil {
+		return nil, err
+	}
+	registry := connector.Builtin()
+	if inForce.Connectors != nil {
+		registry = registry.Only(*inForce.Connectors)
+	}
+	if err := locks.SaveInForce(directory, inForce); err != nil && log != nil {
+		log.Warn("the locks in force cannot be written for status", "problem", err)
+	}
+	return registry, nil
+}
+
+// nodeLocks applies, for a command that runs connectors on this node, the locks `up` applies:
+// the owner's, and those setup keys and the control plane added.
+func nodeLocks(directory, locksFile string, getenv func(string) string) (locks.Locks, *connector.Registry, error) {
+	inForce, err := ownerLocks(locksFile, directory, getenv)
+	if err != nil {
+		return locks.Locks{}, nil, err
+	}
+	registry, err := nodeRegistry(directory, inForce, nil)
+	return inForce, registry, err
+}
+
+// ownerLocks merges the lock file, the environment and the locks setup keys added, and checks
+// that this build may run under them.
+func ownerLocks(fromFlag, directory string, getenv func(string) string) (locks.Locks, error) {
+	l, err := mergedLocks(fromFlag, directory, getenv)
+	if err != nil {
+		return locks.Locks{}, err
+	}
+	if pin, have := l.PinnedVersion, strings.TrimPrefix(version.Version, "v"); pin != "" && pin != have {
+		return locks.Locks{}, fmt.Errorf("this node's owner pinned version %s; this build is %s", pin, have)
+	}
+	return l, nil
+}
+
+// mergedLocks merges the lock file, the environment and the locks setup keys added.
+func mergedLocks(fromFlag, directory string, getenv func(string) string) (locks.Locks, error) {
+	path, required := fromFlag, fromFlag != ""
+	if path == "" {
+		path = getenv("INCENTRU_LOCKS_FILE")
+		required = path != ""
+	}
+	if path == "" {
+		path = locks.DefaultFile
+	}
+	fromFile, err := locks.Load(path, required)
+	if err != nil {
+		return locks.Locks{}, err
+	}
+	fromEnv, err := locks.FromEnv(getenv)
+	if err != nil {
+		return locks.Locks{}, err
+	}
+	added, err := locks.LoadAdded(directory)
+	if err != nil {
+		return locks.Locks{}, err
+	}
+	return fromFile.Merge(fromEnv).Merge(added), nil
+}
+
+func runHealth(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
+	flags := flag.NewFlagSet("health", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	dir := flags.String("state-dir", "", stateDirHelp)
+	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	path := filepath.Join(stateDir(*dir, getenv), agent.HealthFile)
+	info, err := os.Stat(path)
+	if err != nil {
+		fmt.Fprintln(stdout, "unhealthy: the agent has not reached the control plane")
+		return 1
+	}
+	standalone := isStandaloneBeat(path)
+	if age := time.Since(info.ModTime()); age > healthWindow {
+		if standalone {
+			fmt.Fprintf(stdout, "unhealthy: the standalone agent last wrote its heartbeat %s ago\n", age.Round(time.Second))
+		} else {
+			fmt.Fprintf(stdout, "unhealthy: last heard from the control plane %s ago\n", age.Round(time.Second))
+		}
+		return 1
+	}
+	if standalone {
+		fmt.Fprintln(stdout, "healthy (standalone)")
+		return 0
+	}
+	fmt.Fprintln(stdout, "healthy")
+	return 0
+}
+
+// isStandaloneBeat reports whether the heartbeat at path was written by a standalone node.
+func isStandaloneBeat(path string) bool {
+	raw, err := os.ReadFile(path)
+	return err == nil && strings.HasPrefix(string(raw), agent.StandalonePrefix)
+}
+
+func runStatus(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
+	flags := flag.NewFlagSet("status", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	dir := flags.String("state-dir", "", stateDirHelp)
+	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	directory := stateDir(*dir, getenv)
+	store, err := identity.Open(directory)
+	if err != nil {
+		fmt.Fprintf(stderr, "incentru: %v\n", err)
+		return 1
+	}
+	state, err := store.Load()
+	localData, haveLocal := loadLocal(directory)
+	if errors.Is(err, identity.ErrNone) || (err == nil && !state.Enrolled()) {
+		if !haveLocal && !isStandaloneBeat(filepath.Join(directory, agent.HealthFile)) {
+			fmt.Fprintln(stdout, "not enrolled")
+			return 1
+		}
+		fmt.Fprintf(stdout, "standalone (not enrolled)\nlocal:          %s\nmasking:        %s\n",
+			connections(len(localData.Connections)), maskingSummary(localData.Settings.Masking))
+		if l, err := locks.Load(filepath.Join(directory, locks.InForceFile), false); err == nil {
+			fmt.Fprintf(stdout, "locks:          %s\n", l.Summary())
+		}
+		if info, err := os.Stat(filepath.Join(directory, agent.HealthFile)); err == nil {
+			fmt.Fprintf(stdout, "heartbeat:      %s ago\n", time.Since(info.ModTime()).Round(time.Second))
+		} else {
+			fmt.Fprintln(stdout, "heartbeat:      never")
+		}
+		return 0
+	}
+	if err != nil {
+		fmt.Fprintf(stderr, "incentru: %v\n", err)
+		return 1
+	}
+	_, notAfter, _ := state.Validity()
+	fmt.Fprintf(stdout, "agent:          %s (%s)\norg:            %s\ncontrol plane:  %s\nstream:         %s\ncertificate:    valid until %s\n",
+		state.Name, state.AgentID, state.OrgID, state.URL, state.StreamEndpoint, notAfter.UTC().Format(time.RFC3339))
+	if len(state.Tags) > 0 {
+		fmt.Fprintf(stdout, "tags:           %s\n", strings.Join(state.Tags, ", "))
+	}
+	importDefault := "off"
+	if state.ImportDefault {
+		importDefault = "on"
+	}
+	fmt.Fprintf(stdout, "import default: %s\n", importDefault)
+	if n := len(localData.Connections); n > 0 {
+		line := connections(n) + ", not imported"
+		if ic, err := loadImportContext(directory); err == nil {
+			imported, pending, undecided := ic.counts(localData)
+			line = fmt.Sprintf("%s (%d imported, %d pending, %d not chosen)", connections(n),
+				imported, pending, undecided)
+		}
+		fmt.Fprintf(stdout, "local:          %s\n", line)
+	}
+	if l, err := locks.Load(filepath.Join(directory, locks.InForceFile), false); err == nil {
+		fmt.Fprintf(stdout, "locks:          %s\n", l.Summary())
+	}
+	fmt.Fprintf(stdout, "administrators: %s\n", adminsSummary(directory))
+	fmt.Fprintf(stdout, "update:         %s\n", updateSummary(directory, getenv))
+	if info, err := os.Stat(filepath.Join(directory, agent.HealthFile)); err == nil {
+		fmt.Fprintf(stdout, "last contact:   %s ago\n", time.Since(info.ModTime()).Round(time.Second))
+	} else {
+		fmt.Fprintln(stdout, "last contact:   never")
+	}
+	return 0
+}
+
+// loadLocal reads the node's local data; have is false when it has none, or it cannot be read.
+func loadLocal(directory string) (data local.Data, have bool) {
+	if _, err := os.Stat(filepath.Join(directory, local.DataFile)); err != nil {
+		return local.Data{}, false
+	}
+	s, err := local.Open(directory)
+	if err != nil {
+		return local.Data{}, false
+	}
+	data, err = s.Load()
+	return data, err == nil
+}
+
+// connections counts local connections in words.
+func connections(n int) string {
+	if n == 1 {
+		return "1 connection"
+	}
+	return strconv.Itoa(n) + " connections"
+}
+
+// maskingSummary names the masking level a node's own settings give.
+func maskingSummary(m *local.Masking) string {
+	if m == nil {
+		return masking.Masked + " (default)"
+	}
+	return m.Level
+}
+
+// historyLimits is how many days and megabytes of run history a node's settings give.
+func historyLimits(h *local.History) (keepDays int, maxMB int64) {
+	keepDays, maxMB = history.DefaultKeepDays, history.DefaultMaxBytes>>20
+	if h != nil && h.KeepDays != nil {
+		keepDays = *h.KeepDays
+	}
+	if h != nil && h.MaxMB != nil {
+		maxMB = *h.MaxMB
+	}
+	return keepDays, maxMB
+}
+
+// historySummary names what a node's settings keep of its run history.
+func historySummary(h *local.History, directory string) string {
+	keepDays, maxMB := historyLimits(h)
+	if keepDays == 0 {
+		return "off"
+	}
+	return fmt.Sprintf("kept %d days, at most %d MB, in %s", keepDays, maxMB, filepath.Join(directory, "history"))
+}
+
+// streamEndpoint is the stream endpoint the operator gives, by flag or environment, if any, as
+// host:port. A bare host (the control plane's agent hostname setting) means port 443.
+func streamEndpoint(flagValue string, getenv func(string) string) string {
+	value := strings.TrimSpace(flagValue)
+	if value == "" {
+		value = strings.TrimSpace(getenv("INCENTRU_STREAM_ENDPOINT"))
+	}
+	value = strings.TrimSuffix(strings.TrimPrefix(value, "https://"), "/")
+	if value != "" && !strings.Contains(value, ":") {
+		value += ":443"
+	}
+	return value
+}
+
+// validEndpoint accepts host:port, the form an enrolment answer gives.
+func validEndpoint(endpoint string) error {
+	host, port, err := net.SplitHostPort(endpoint)
+	if err != nil || host == "" || port == "" {
+		return fmt.Errorf("the stream endpoint %q is not host:port", endpoint)
+	}
+	if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
+		return fmt.Errorf("the stream endpoint %q has no usable port", endpoint)
+	}
+	return nil
+}
+
+// adminsSummary says which administrators' keys the node trusts, with the code its owner compares
+// with an administrator's.
+func adminsSummary(directory string) string {
+	f, err := roster.Load(directory)
+	switch {
+	case err != nil:
+		return err.Error()
+	case f.Pin == "":
+		return "not pinned (this node encrypts for no member device; pin it with incentru trust <fingerprint>)"
+	case f.Head == nil:
+		return fmt.Sprintf("pinned to %s, not received yet", f.Pin)
+	}
+	return fmt.Sprintf("code %s, version %d (fingerprint %s)", roster.Code(f.Head.Fingerprint()), f.Head.Seq, f.Head.Fingerprint())
+}
+
+// updateSummary says which build runs and what the last update did.
+func updateSummary(directory string, getenv func(string) string) string {
+	if !update.Enabled(getenv) {
+		return "self-update is off on this machine"
+	}
+	st, err := update.Open(directory).Load()
+	if err != nil {
+		return err.Error()
+	}
+	line := "the installed build " + version.Version + " runs"
+	if update.Newer(st.Current, version.Version) {
+		line = fmt.Sprintf("release %s runs (installed build %s)", st.Current, version.Version)
+		if !st.Confirmed {
+			line += ", not confirmed yet"
+		}
+	}
+	if r := st.Report; r != nil {
+		outcome := strings.ToLower(strings.TrimPrefix(r.Outcome.String(), "OUTCOME_"))
+		line += fmt.Sprintf("; last update %s → %s %s %s ago", r.From, r.To, strings.ReplaceAll(outcome, "_", " "),
+			time.Since(time.UnixMilli(int64(r.AtUnixMs))).Round(time.Second))
+		if r.Message != "" {
+			line += ": " + r.Message
+		}
+	}
+	return line
+}

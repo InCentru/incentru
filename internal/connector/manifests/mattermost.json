@@ -1,0 +1,90 @@
+{
+  "key": "mattermost",
+  "version": "1.0.0",
+  "name": "Mattermost",
+  "connection_defaults": {
+    "base_url": null, "access_token": null, "timeout_s": null, "verify_tls": null, "ca_cert": null
+  },
+  "checks": [
+    {"if": "!present(conn.base_url)", "error": "'A Mattermost connection needs the address of the server, e.g. https://chat.example.org'"},
+    {"if": "!present(conn.access_token)", "error": "'A Mattermost connection needs an access token'"}
+  ],
+  "base_url": "trimRight(text(conn.base_url), '/') + '/api/v4'",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "verify_tls": "conn.verify_tls != false",
+  "ca_cert": "type(conn.ca_cert) == string ? conn.ca_cert : ''",
+  "auth": [
+    {"type": "header", "header": "Authorization", "value": "'Bearer ' + text(conn.access_token)"}
+  ],
+  "error_message": "type(get(body, 'message')) == string ? body.message : ''",
+  "actions": {
+    "post_message": {
+      "defaults": {"root_id": null},
+      "require": ["channel_id", "message"],
+      "requests": [
+        {"name": "post", "method": "POST", "path": "'/posts'",
+         "json": "compact({'channel_id': input.channel_id, 'message': input.message, 'root_id': present(input.root_id) ? input.root_id : null})"}
+      ],
+      "output": "{'post_id': get(r.post.body, 'id'), 'channel_id': get(r.post.body, 'channel_id'), 'posted': true}"
+    },
+    "find_user_by_email": {
+      "read_only": true,
+      "require": ["email"],
+      "requests": [
+        {"name": "find", "method": "GET", "path": "'/users/email/' + seg(input.email)", "ok_status": [404]}
+      ],
+      "output": "cel.bind(u, r.find.status == 404.0 ? {} : obj(r.find.body), {'found': size(u) > 0, 'user_id': get(u, 'id'), 'username': get(u, 'username'), 'email': get(u, 'email'), 'first_name': get(u, 'first_name'), 'last_name': get(u, 'last_name'), 'deactivated': int(get(u, 'delete_at', 0)) > 0})"
+    },
+    "add_to_channel": {
+      "require": ["channel_id", "user_id"],
+      "requests": [
+        {"method": "POST", "path": "'/channels/' + seg(input.channel_id) + '/members'", "json": "{'user_id': input.user_id}"}
+      ],
+      "output": "{'channel_id': input.channel_id, 'user_id': input.user_id, 'added': true}"
+    },
+    "remove_from_channel": {
+      "require": ["channel_id", "user_id"],
+      "requests": [
+        {"method": "DELETE", "path": "'/channels/' + seg(input.channel_id) + '/members/' + seg(input.user_id)"}
+      ],
+      "output": "{'channel_id': input.channel_id, 'user_id': input.user_id, 'removed': true}"
+    },
+    "list_channels": {
+      "read_only": true,
+      "defaults": {"page": 0, "per_page": 100},
+      "require": ["team_id"],
+      "requests": [
+        {"name": "list", "method": "GET", "path": "'/teams/' + seg(input.team_id) + '/channels'", "query": {
+          "page": "int(input.page)", "per_page": "int(input.per_page)"}}
+      ],
+      "output": "cel.bind(cs, objects(r.list.body), {'channels': cs.map(c, {'id': get(c, 'id'), 'name': get(c, 'name'), 'display_name': get(c, 'display_name'), 'type': get(c, 'type'), 'purpose': get(c, 'purpose')}), 'next_page': size(cs) >= int(input.per_page) ? dyn(int(input.page) + 1) : null, 'count': size(cs)})"
+    },
+    "create_user": {
+      "defaults": {"first_name": null, "last_name": null},
+      "require": ["username", "email", "password"],
+      "requests": [
+        {"name": "create", "method": "POST", "path": "'/users'",
+         "json": "compact({'username': input.username, 'email': input.email, 'password': input.password, 'first_name': input.first_name, 'last_name': input.last_name})"}
+      ],
+      "output": "{'user_id': get(r.create.body, 'id'), 'username': get(r.create.body, 'username'), 'created': true}"
+    },
+    "deactivate_user": {
+      "require": ["user_id"],
+      "requests": [
+        {"method": "DELETE", "path": "'/users/' + seg(input.user_id)"}
+      ],
+      "output": "{'user_id': input.user_id, 'deactivated': true}"
+    },
+    "activate_user": {
+      "require": ["user_id"],
+      "requests": [
+        {"method": "PUT", "path": "'/users/' + seg(input.user_id) + '/active'", "json": "{'active': true}"}
+      ],
+      "output": "{'user_id': input.user_id, 'deactivated': false}"
+    }
+  },
+  "test": {
+    "requests": [{"name": "me", "method": "GET", "path": "'/users/me'"}],
+    "output": "{'ok': true, 'username': get(r.me.body, 'username')}"
+  }
+}

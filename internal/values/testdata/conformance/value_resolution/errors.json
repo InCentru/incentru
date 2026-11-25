@@ -1,0 +1,99 @@
+[
+  {
+    "name": "missing input",
+    "context": { "inputs": {} },
+    "ref": { "ref": "input", "name": "nope" },
+    "expect_error": true
+  },
+  {
+    "name": "missing var",
+    "ref": { "ref": "var", "name": "nope" },
+    "expect_error": true
+  },
+  {
+    "name": "missing step node",
+    "ref": { "ref": "step", "node": "nope", "path": "output" },
+    "expect_error": true
+  },
+  {
+    "name": "step path bad key",
+    "context": { "steps": { "s": { "output": { "a": 1 } } } },
+    "ref": { "ref": "step", "node": "s", "path": "output.missing" },
+    "expect_error": true
+  },
+  {
+    "name": "step path index out of range",
+    "context": { "steps": { "s": { "output": { "items": [1] } } } },
+    "ref": { "ref": "step", "node": "s", "path": "output.items[5]" },
+    "expect_error": true
+  },
+  {
+    "name": "step path index on a non-list",
+    "context": { "steps": { "s": { "output": { "a": 1 } } } },
+    "ref": { "ref": "step", "node": "s", "path": "output[0]" },
+    "expect_error": true
+  },
+  {
+    "name": "transform on a non-string value",
+    "ref": { "ref": "literal", "value": 5, "transform": ["upper"] },
+    "expect_error": true
+  },
+  {
+    "name": "unknown transform (rejected at validation)",
+    "ref": { "ref": "literal", "value": "x", "transform": ["rm -rf"] },
+    "expect_error": true
+  },
+  {
+    "name": "secret requested with no secrets backend",
+    "ref": { "ref": "secret", "name": "bind_pw" },
+    "expect_error": true
+  },
+  {
+    "name": "expr invalid syntax",
+    "ref": { "ref": "expr", "expr": "1 +" },
+    "expect_error": true
+  },
+  {
+    "name": "expr undefined variable",
+    "ref": { "ref": "expr", "expr": "ghost.value" },
+    "expect_error": true
+  },
+  {
+    "name": "malformed ref: extra field (extra=forbid)",
+    "ref": { "ref": "literal", "value": "x", "bogus": 1 },
+    "expect_error": true
+  },
+  {
+    "name": "malformed ref: unknown ref kind",
+    "ref": { "ref": "nonsense", "value": "x" },
+    "expect_error": true
+  },
+  {
+    "name": "secret ref in template vars (rejected: secrets never enter the expr namespace)",
+    "context": { "secrets": { "api_key": "sk-supersecret" } },
+    "ref": {
+      "ref": "template",
+      "template": "{{ s }}",
+      "vars": { "s": { "ref": "secret", "name": "api_key" } }
+    },
+    "expect_error": true
+  },
+  {
+    "name": "secret nested in a concat inside template vars (transitive rejection)",
+    "context": { "secrets": { "api_key": "sk-supersecret" } },
+    "ref": {
+      "ref": "template",
+      "template": "{{ s }}",
+      "vars": {
+        "s": {
+          "ref": "concat",
+          "parts": [
+            { "ref": "literal", "value": "x" },
+            { "ref": "secret", "name": "api_key" }
+          ]
+        }
+      }
+    },
+    "expect_error": true
+  }
+]

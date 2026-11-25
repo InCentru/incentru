@@ -1,0 +1,74 @@
+[
+  {
+    "name": "expr arithmetic",
+    "ref": { "ref": "expr", "expr": "1 + 2 * 3" },
+    "expect": 7
+  },
+  {
+    "name": "expr comparison on a step output",
+    "context": { "steps": { "search": { "output": { "count": 3 } } } },
+    "ref": { "ref": "expr", "expr": "steps.search.output.count > 0" },
+    "expect": true
+  },
+  {
+    "name": "expr string equality on an input",
+    "context": { "inputs": { "dept": "eng" } },
+    "ref": { "ref": "expr", "expr": "input.dept == \"eng\"" },
+    "expect": true
+  },
+  {
+    "name": "expr boolean composition",
+    "context": { "inputs": { "dept": "eng" }, "steps": { "s": { "output": { "count": 0 } } } },
+    "ref": { "ref": "expr", "expr": "steps.s.output.count > 0 && input.dept == \"eng\"" },
+    "expect": false
+  },
+  {
+    "name": "expr size() builtin over a list",
+    "context": { "steps": { "s": { "output": { "entries": [1, 2, 3] } } } },
+    "ref": { "ref": "expr", "expr": "size(steps.s.output.entries)" },
+    "expect": 3
+  },
+  {
+    "name": "expr ternary",
+    "context": { "steps": { "s": { "output": { "count": 2 } } } },
+    "ref": { "ref": "expr", "expr": "steps.s.output.count > 0 ? \"found\" : \"none\"" },
+    "expect": "found"
+  },
+  {
+    "name": "expr returns a list",
+    "ref": { "ref": "expr", "expr": "[1, 2, 3]" },
+    "expect": [1, 2, 3]
+  },
+  {
+    "name": "expr returns a map",
+    "ref": { "ref": "expr", "expr": "{\"a\": 1, \"b\": 2}" },
+    "expect": { "a": 1, "b": 2 }
+  },
+  {
+    "name": "template interpolates two inputs",
+    "context": { "inputs": { "user": "jdoe", "domain": "corp.com" } },
+    "ref": { "ref": "template", "template": "{{ input.user }}@{{ input.domain }}" },
+    "expect": "jdoe@corp.com"
+  },
+  {
+    "name": "template literal text passes through unchanged",
+    "ref": { "ref": "template", "template": "no expressions here" },
+    "expect": "no expressions here"
+  },
+  {
+    "name": "template with a local var namespace",
+    "context": { "inputs": { "name": "Sam" } },
+    "ref": {
+      "ref": "template",
+      "template": "{{ greeting }} {{ input.name }}",
+      "vars": { "greeting": { "ref": "literal", "value": "Hi" } }
+    },
+    "expect": "Hi Sam"
+  },
+  {
+    "name": "template with an outer transform",
+    "context": { "inputs": { "u": "jdoe" } },
+    "ref": { "ref": "template", "template": "{{ input.u }}", "transform": ["upper"] },
+    "expect": "JDOE"
+  }
+]

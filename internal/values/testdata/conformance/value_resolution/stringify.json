@@ -1,0 +1,4002 @@
+[
+  {
+    "name": "concat of input n",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "concat",
+      "parts": [
+        {
+          "ref": "literal",
+          "value": "<"
+        },
+        {
+          "ref": "input",
+          "name": "n"
+        },
+        {
+          "ref": "literal",
+          "value": ">"
+        }
+      ]
+    },
+    "expect": "<3>"
+  },
+  {
+    "name": "concat of input f",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "concat",
+      "parts": [
+        {
+          "ref": "literal",
+          "value": "<"
+        },
+        {
+          "ref": "input",
+          "name": "f"
+        },
+        {
+          "ref": "literal",
+          "value": ">"
+        }
+      ]
+    },
+    "expect": "<2.0>"
+  },
+  {
+    "name": "concat of input g",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "concat",
+      "parts": [
+        {
+          "ref": "literal",
+          "value": "<"
+        },
+        {
+          "ref": "input",
+          "name": "g"
+        },
+        {
+          "ref": "literal",
+          "value": ">"
+        }
+      ]
+    },
+    "expect": "<0.1>"
+  },
+  {
+    "name": "concat of input big",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "concat",
+      "parts": [
+        {
+          "ref": "literal",
+          "value": "<"
+        },
+        {
+          "ref": "input",
+          "name": "big"
+        },
+        {
+          "ref": "literal",
+          "value": ">"
+        }
+      ]
+    },
+    "expect": "<1e+16>"
+  },
+  {
+    "name": "concat of input tiny",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "concat",
+      "parts": [
+        {
+          "ref": "literal",
+          "value": "<"
+        },
+        {
+          "ref": "input",
+          "name": "tiny"
+        },
+        {
+          "ref": "literal",
+          "value": ">"
+        }
+      ]
+    },
+    "expect": "<1.5e-07>"
+  },
+  {
+    "name": "concat of input b",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "concat",
+      "parts": [
+        {
+          "ref": "literal",
+          "value": "<"
+        },
+        {
+          "ref": "input",
+          "name": "b"
+        },
+        {
+          "ref": "literal",
+          "value": ">"
+        }
+      ]
+    },
+    "expect": "<true>"
+  },
+  {
+    "name": "concat of input z",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "concat",
+      "parts": [
+        {
+          "ref": "literal",
+          "value": "<"
+        },
+        {
+          "ref": "input",
+          "name": "z"
+        },
+        {
+          "ref": "literal",
+          "value": ">"
+        }
+      ]
+    },
+    "expect": "<>"
+  },
+  {
+    "name": "concat of input s",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "concat",
+      "parts": [
+        {
+          "ref": "literal",
+          "value": "<"
+        },
+        {
+          "ref": "input",
+          "name": "s"
+        },
+        {
+          "ref": "literal",
+          "value": ">"
+        }
+      ]
+    },
+    "expect": "<it's>"
+  },
+  {
+    "name": "concat of input q",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "concat",
+      "parts": [
+        {
+          "ref": "literal",
+          "value": "<"
+        },
+        {
+          "ref": "input",
+          "name": "q"
+        },
+        {
+          "ref": "literal",
+          "value": ">"
+        }
+      ]
+    },
+    "expect": "<say \"hi\">"
+  },
+  {
+    "name": "concat of input l",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "concat",
+      "parts": [
+        {
+          "ref": "literal",
+          "value": "<"
+        },
+        {
+          "ref": "input",
+          "name": "l"
+        },
+        {
+          "ref": "literal",
+          "value": ">"
+        }
+      ]
+    },
+    "expect": "<['a', 1, True, None, 1.0]>"
+  },
+  {
+    "name": "concat of input m",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "concat",
+      "parts": [
+        {
+          "ref": "literal",
+          "value": "<"
+        },
+        {
+          "ref": "input",
+          "name": "m"
+        },
+        {
+          "ref": "literal",
+          "value": ">"
+        }
+      ]
+    },
+    "expect": "<{'a': 1, 'b': [True, None]}>"
+  },
+  {
+    "name": "concat of input neg",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "concat",
+      "parts": [
+        {
+          "ref": "literal",
+          "value": "<"
+        },
+        {
+          "ref": "input",
+          "name": "neg"
+        },
+        {
+          "ref": "literal",
+          "value": ">"
+        }
+      ]
+    },
+    "expect": "<-2.5>"
+  },
+  {
+    "name": "concat of input e",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "concat",
+      "parts": [
+        {
+          "ref": "literal",
+          "value": "<"
+        },
+        {
+          "ref": "input",
+          "name": "e"
+        },
+        {
+          "ref": "literal",
+          "value": ">"
+        }
+      ]
+    },
+    "expect": "<[]>"
+  },
+  {
+    "name": "template of input n",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "<{{ input.n }}>"
+    },
+    "expect": "<3>"
+  },
+  {
+    "name": "template of input f",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "<{{ input.f }}>"
+    },
+    "expect": "<2.0>"
+  },
+  {
+    "name": "template of input g",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "<{{ input.g }}>"
+    },
+    "expect": "<0.1>"
+  },
+  {
+    "name": "template of input big",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "<{{ input.big }}>"
+    },
+    "expect": "<1e+16>"
+  },
+  {
+    "name": "template of input tiny",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "<{{ input.tiny }}>"
+    },
+    "expect": "<1.5e-07>"
+  },
+  {
+    "name": "template of input b",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "<{{ input.b }}>"
+    },
+    "expect": "<True>"
+  },
+  {
+    "name": "template of input z",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "<{{ input.z }}>"
+    },
+    "expect": "<>"
+  },
+  {
+    "name": "template of input s",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "<{{ input.s }}>"
+    },
+    "expect": "<it's>"
+  },
+  {
+    "name": "template of input q",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "<{{ input.q }}>"
+    },
+    "expect": "<say \"hi\">"
+  },
+  {
+    "name": "template of input l",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "<{{ input.l }}>"
+    },
+    "expect": "<['a', 1, True, None, 1.0]>"
+  },
+  {
+    "name": "template of input m",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "<{{ input.m }}>"
+    },
+    "expect": "<{'a': 1, 'b': [True, None]}>"
+  },
+  {
+    "name": "template of input neg",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "<{{ input.neg }}>"
+    },
+    "expect": "<-2.5>"
+  },
+  {
+    "name": "template of input e",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "<{{ input.e }}>"
+    },
+    "expect": "<[]>"
+  },
+  {
+    "name": "expr input.n == 3",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "input.n == 3"
+    },
+    "expect": true
+  },
+  {
+    "name": "template {{ input.n == 3 }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ input.n == 3 }}"
+    },
+    "expect": "True"
+  },
+  {
+    "name": "expr input.f * 2.0",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "input.f * 2.0"
+    },
+    "expect": 4.0
+  },
+  {
+    "name": "template {{ input.f * 2.0 }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ input.f * 2.0 }}"
+    },
+    "expect": "4.0"
+  },
+  {
+    "name": "expr input.n + 1",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "input.n + 1"
+    },
+    "expect": 4
+  },
+  {
+    "name": "template {{ input.n + 1 }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ input.n + 1 }}"
+    },
+    "expect": "4"
+  },
+  {
+    "name": "expr input.n * 1.5",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "input.n * 1.5"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "template {{ input.n * 1.5 }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ input.n * 1.5 }}"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "expr input.n == 3.0",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "input.n == 3.0"
+    },
+    "expect_error": true,
+    "note": "cel-python has no heterogeneous numeric equality or ordering (it errors); cel-go follows the CEL spec and compares int and double by value. The node's result is the CEL spec's.",
+    "node": {
+      "expect": true
+    }
+  },
+  {
+    "name": "template {{ input.n == 3.0 }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ input.n == 3.0 }}"
+    },
+    "expect_error": true,
+    "note": "cel-python has no heterogeneous numeric equality or ordering (it errors); cel-go follows the CEL spec and compares int and double by value. The node's result is the CEL spec's.",
+    "node": {
+      "expect": "True"
+    }
+  },
+  {
+    "name": "expr input.f == 2",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "input.f == 2"
+    },
+    "expect_error": true,
+    "note": "cel-python has no heterogeneous numeric equality or ordering (it errors); cel-go follows the CEL spec and compares int and double by value. The node's result is the CEL spec's.",
+    "node": {
+      "expect": true
+    }
+  },
+  {
+    "name": "template {{ input.f == 2 }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ input.f == 2 }}"
+    },
+    "expect_error": true,
+    "note": "cel-python has no heterogeneous numeric equality or ordering (it errors); cel-go follows the CEL spec and compares int and double by value. The node's result is the CEL spec's.",
+    "node": {
+      "expect": "True"
+    }
+  },
+  {
+    "name": "expr size(input.l)",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "size(input.l)"
+    },
+    "expect": 5
+  },
+  {
+    "name": "template {{ size(input.l) }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ size(input.l) }}"
+    },
+    "expect": "5"
+  },
+  {
+    "name": "expr input.s + \"x\"",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "input.s + \"x\""
+    },
+    "expect": "it'sx"
+  },
+  {
+    "name": "template {{ input.s + \"x\" }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ input.s + \"x\" }}"
+    },
+    "expect": "it'sx"
+  },
+  {
+    "name": "expr [1, 2.0]",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "[1, 2.0]"
+    },
+    "expect": [
+      1,
+      2.0
+    ]
+  },
+  {
+    "name": "template {{ [1, 2.0] }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ [1, 2.0] }}"
+    },
+    "expect": "[1, 2.0]"
+  },
+  {
+    "name": "expr {\"a\": 1}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "{\"a\": 1}"
+    },
+    "expect": {
+      "a": 1
+    }
+  },
+  {
+    "name": "template {{ {\"a\": 1} }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ {\"a\": 1} }}"
+    },
+    "expect": "{'a': 1}"
+  },
+  {
+    "name": "expr 7 / 2",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "7 / 2"
+    },
+    "expect": 3
+  },
+  {
+    "name": "template {{ 7 / 2 }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ 7 / 2 }}"
+    },
+    "expect": "3"
+  },
+  {
+    "name": "expr 7.0 / 2.0",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "7.0 / 2.0"
+    },
+    "expect": 3.5
+  },
+  {
+    "name": "template {{ 7.0 / 2.0 }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ 7.0 / 2.0 }}"
+    },
+    "expect": "3.5"
+  },
+  {
+    "name": "expr 1 / 0",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "1 / 0"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "template {{ 1 / 0 }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ 1 / 0 }}"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "expr input.missing",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "input.missing"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "template {{ input.missing }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ input.missing }}"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "expr has(input.n)",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "has(input.n)"
+    },
+    "expect": true
+  },
+  {
+    "name": "template {{ has(input.n) }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ has(input.n) }}"
+    },
+    "expect": "True"
+  },
+  {
+    "name": "expr has(input.missing)",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "has(input.missing)"
+    },
+    "expect": false
+  },
+  {
+    "name": "template {{ has(input.missing) }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ has(input.missing) }}"
+    },
+    "expect": "False"
+  },
+  {
+    "name": "expr input.s.startsWith(\"it\")",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "input.s.startsWith(\"it\")"
+    },
+    "expect": true
+  },
+  {
+    "name": "template {{ input.s.startsWith(\"it\") }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ input.s.startsWith(\"it\") }}"
+    },
+    "expect": "True"
+  },
+  {
+    "name": "expr int(input.f)",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "int(input.f)"
+    },
+    "expect": 2
+  },
+  {
+    "name": "template {{ int(input.f) }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ int(input.f) }}"
+    },
+    "expect": "2"
+  },
+  {
+    "name": "expr string(input.n)",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "string(input.n)"
+    },
+    "expect": "3"
+  },
+  {
+    "name": "template {{ string(input.n) }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ string(input.n) }}"
+    },
+    "expect": "3"
+  },
+  {
+    "name": "expr double(input.n)",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "double(input.n)"
+    },
+    "expect": 3.0
+  },
+  {
+    "name": "template {{ double(input.n) }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ double(input.n) }}"
+    },
+    "expect": "3.0"
+  },
+  {
+    "name": "expr input.l[0]",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "input.l[0]"
+    },
+    "expect": "a"
+  },
+  {
+    "name": "template {{ input.l[0] }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ input.l[0] }}"
+    },
+    "expect": "a"
+  },
+  {
+    "name": "expr input.l[9]",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "input.l[9]"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "template {{ input.l[9] }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ input.l[9] }}"
+    },
+    "expect_error": true
+  },
+  {
+    "name": "expr input.m.b",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "input.m.b"
+    },
+    "expect": [
+      true,
+      null
+    ]
+  },
+  {
+    "name": "template {{ input.m.b }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ input.m.b }}"
+    },
+    "expect": "[True, None]"
+  },
+  {
+    "name": "expr input.z == null",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "input.z == null"
+    },
+    "expect": true
+  },
+  {
+    "name": "template {{ input.z == null }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ input.z == null }}"
+    },
+    "expect": "True"
+  },
+  {
+    "name": "expr input.n > 2 && input.b",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "input.n > 2 && input.b"
+    },
+    "expect": true
+  },
+  {
+    "name": "template {{ input.n > 2 && input.b }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ input.n > 2 && input.b }}"
+    },
+    "expect": "True"
+  },
+  {
+    "name": "expr input.l.filter(x, x == 1)",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "input.l.filter(x, x == 1)"
+    },
+    "expect_error": true,
+    "note": "cel-python has no heterogeneous numeric equality or ordering (it errors); cel-go follows the CEL spec and compares int and double by value. The node's result is the CEL spec's.",
+    "node": {
+      "expect": [
+        1,
+        1.0
+      ]
+    }
+  },
+  {
+    "name": "template {{ input.l.filter(x, x == 1) }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ input.l.filter(x, x == 1) }}"
+    },
+    "expect_error": true,
+    "note": "cel-python has no heterogeneous numeric equality or ordering (it errors); cel-go follows the CEL spec and compares int and double by value. The node's result is the CEL spec's.",
+    "node": {
+      "expect": "[1, 1.0]"
+    }
+  },
+  {
+    "name": "expr input.l.map(x, string(x))",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "input.l.map(x, string(x))"
+    },
+    "expect": [
+      "a",
+      "1",
+      "True",
+      "None",
+      "1.0"
+    ],
+    "note": "cel-python's string() takes null and prints True/None; in the CEL spec, which cel-go follows, string(null) has no overload, so this fails on the node.",
+    "node": {
+      "expect_error": true
+    }
+  },
+  {
+    "name": "template {{ input.l.map(x, string(x)) }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ input.l.map(x, string(x)) }}"
+    },
+    "expect": "['a', '1', 'True', 'None', '1.0']",
+    "note": "cel-python's string() takes null and prints True/None; in the CEL spec, which cel-go follows, string(null) has no overload, so this fails on the node.",
+    "node": {
+      "expect_error": true
+    }
+  },
+  {
+    "name": "expr input.e.size() == 0",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "input.e.size() == 0"
+    },
+    "expect": true
+  },
+  {
+    "name": "template {{ input.e.size() == 0 }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ input.e.size() == 0 }}"
+    },
+    "expect": "True"
+  },
+  {
+    "name": "expr \"a\" in input.m",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "\"a\" in input.m"
+    },
+    "expect": true
+  },
+  {
+    "name": "template {{ \"a\" in input.m }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ \"a\" in input.m }}"
+    },
+    "expect": "True"
+  },
+  {
+    "name": "expr input.s.contains(\"'\")",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "input.s.contains(\"'\")"
+    },
+    "expect": true
+  },
+  {
+    "name": "template {{ input.s.contains(\"'\") }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ input.s.contains(\"'\") }}"
+    },
+    "expect": "True"
+  },
+  {
+    "name": "expr input.s.matches(\"^it\")",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "input.s.matches(\"^it\")"
+    },
+    "expect": true
+  },
+  {
+    "name": "template {{ input.s.matches(\"^it\") }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ input.s.matches(\"^it\") }}"
+    },
+    "expect": "True"
+  },
+  {
+    "name": "expr input.big",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "input.big"
+    },
+    "expect": 1e+16
+  },
+  {
+    "name": "template {{ input.big }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ input.big }}"
+    },
+    "expect": "1e+16"
+  },
+  {
+    "name": "expr input.tiny",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "input.tiny"
+    },
+    "expect": 1.5e-07
+  },
+  {
+    "name": "template {{ input.tiny }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ input.tiny }}"
+    },
+    "expect": "1.5e-07"
+  },
+  {
+    "name": "expr -input.neg",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "-input.neg"
+    },
+    "expect": 2.5
+  },
+  {
+    "name": "template {{ -input.neg }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ -input.neg }}"
+    },
+    "expect": "2.5"
+  },
+  {
+    "name": "expr input.n % 2",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "input.n % 2"
+    },
+    "expect": 1
+  },
+  {
+    "name": "template {{ input.n % 2 }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ input.n % 2 }}"
+    },
+    "expect": "1"
+  },
+  {
+    "name": "expr uint(3)",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "uint(3)"
+    },
+    "expect": 3
+  },
+  {
+    "name": "template {{ uint(3) }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ uint(3) }}"
+    },
+    "expect": "3"
+  },
+  {
+    "name": "expr input.n < input.f",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "input.n < input.f"
+    },
+    "expect_error": true,
+    "note": "cel-python has no heterogeneous numeric equality or ordering (it errors); cel-go follows the CEL spec and compares int and double by value. The node's result is the CEL spec's.",
+    "node": {
+      "expect": false
+    }
+  },
+  {
+    "name": "template {{ input.n < input.f }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ input.n < input.f }}"
+    },
+    "expect_error": true,
+    "note": "cel-python has no heterogeneous numeric equality or ordering (it errors); cel-go follows the CEL spec and compares int and double by value. The node's result is the CEL spec's.",
+    "node": {
+      "expect": "False"
+    }
+  },
+  {
+    "name": "expr input.s < \"z\"",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "expr",
+      "expr": "input.s < \"z\""
+    },
+    "expect": true
+  },
+  {
+    "name": "template {{ input.s < \"z\" }}",
+    "context": {
+      "inputs": {
+        "n": 3,
+        "f": 2.0,
+        "g": 0.1,
+        "big": 1e+16,
+        "tiny": 1.5e-07,
+        "b": true,
+        "z": null,
+        "s": "it's",
+        "q": "say \"hi\"",
+        "l": [
+          "a",
+          1,
+          true,
+          null,
+          1.0
+        ],
+        "m": {
+          "a": 1,
+          "b": [
+            true,
+            null
+          ]
+        },
+        "neg": -2.5,
+        "e": []
+      }
+    },
+    "ref": {
+      "ref": "template",
+      "template": "{{ input.s < \"z\" }}"
+    },
+    "expect": "True"
+  }
+]

@@ -1,0 +1,9 @@
+{{- if .Values.locks }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "incentru.fullname" . }}-locks
+  labels: {{- include "incentru.labels" . | nindent 4 }}
+data:
+  locks.json: {{ toJson .Values.locks | quote }}
+{{- end }}

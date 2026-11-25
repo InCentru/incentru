@@ -1,0 +1,225 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"sync"
+	"time"
+
+	"github.com/InCentru/incentru/internal/demo"
+	"github.com/InCentru/incentru/internal/local"
+)
+
+const demoUsage = `Usage: incentru demo [options]
+
+Start Example Org's sample systems on this machine: an LDAP directory and a helpdesk API, with
+invented people. They are added as the local connections demo-directory and demo-api, with fresh
+credentials sealed on this machine, and run until you stop this command (Ctrl-C). No account is
+needed and nothing leaves the machine.
+
+Then add an MCP server to your AI tool that runs "incentru mcp", and ask it: who in Example Org
+has no manager?
+
+Options:
+`
+
+// The demo's connection names.
+const (
+	demoDirectoryName = "demo-directory"
+	demoAPIName       = "demo-api"
+)
+
+// demoSystems are the running sample systems and the connections that reach them.
+type demoSystems struct {
+	directoryAddress, apiAddress string
+	errs                         chan error
+}
+
+// startDemo starts the sample systems on the addresses given and points the demo connections at
+// them, with credentials made for this run. Each line of log is a request a system received.
+func startDemo(ctx context.Context, store *local.Store, directory, locksFile string, getenv func(string) string,
+	directoryAddress, apiAddress string, log func(string)) (*demoSystems, error) {
+	password, key := randomSecret(), randomSecret()
+	var mu sync.Mutex
+	logf := func(format string, a ...any) {
+		mu.Lock()
+		defer mu.Unlock()
+		log(fmt.Sprintf(format, a...))
+	}
+	dir := demo.NewDirectory(password)
+	dir.Log = logf
+	api := demo.NewAPI(key)
+	api.Log = logf
+
+	s := &demoSystems{errs: make(chan error, 2)}
+	var err error
+	if s.directoryAddress, err = dir.ListenAndServe(ctx, directoryAddress, s.errs); err != nil {
+		return nil, fmt.Errorf("%v (choose another with --directory-address)", err)
+	}
+	if s.apiAddress, err = api.ListenAndServe(ctx, apiAddress, s.errs); err != nil {
+		return nil, fmt.Errorf("%v (choose another with --api-address)", err)
+	}
+
+	data, err := store.Load()
+	if err != nil {
+		return nil, err
+	}
+	conns := []struct {
+		name, connector string
+		ch              fieldChanges
+	}{
+		{demoDirectoryName, "ldap", fieldChanges{
+			plain: map[string]any{"uri": "ldap://" + s.directoryAddress, "bind_dn": demo.AdminDN,
+				"base_dn": demo.BaseDN, "directory_type": "openldap"},
+			secrets: []secretValue{{"bind_password", password}}}},
+		{demoAPIName, "http", fieldChanges{
+			plain:   map[string]any{"base_url": "http://" + s.apiAddress, "auth_type": "api_key"},
+			secrets: []secretValue{{"api_key", key}}}},
+	}
+	ic, err := loadImportContext(directory)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now().UTC()
+	for _, want := range conns {
+		var c local.Connection
+		i := data.Find(want.name)
+		if i >= 0 {
+			c = data.Connections[i]
+			if c.Connector != want.connector {
+				return nil, fmt.Errorf("a local connection called %s exists already and is not the demo's; "+
+					"remove it first (incentru connection remove %s)", want.name, want.name)
+			}
+			if err := ic.refuseImported(c); err != nil {
+				return nil, err
+			}
+			c.Config = cloneConfig(c.Config)
+			c.Updated = now
+		} else if c, err = newConnection(directory, locksFile, getenv, data, want.connector, want.name, now); err != nil {
+			return nil, err
+		}
+		if err := applyChanges(store, &c, want.ch); err != nil {
+			return nil, err
+		}
+		if i >= 0 {
+			data.Connections[i] = c
+		} else {
+			data.Connections = append(data.Connections, c)
+		}
+	}
+	if err := store.Save(data); err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+func randomSecret() string {
+	b := make([]byte, 24)
+	rand.Read(b)
+	return base64.RawURLEncoding.EncodeToString(b)
+}
+
+func runDemo(ctx context.Context, args []string, stdout, stderr io.Writer, getenv func(string) string) int {
+	l := newLocalFlags("demo", stderr)
+	l.flags.Usage = func() {
+		fmt.Fprint(l.flags.Output(), demoUsage)
+		l.flags.PrintDefaults()
+	}
+	directoryAddress := l.flags.String("directory-address", "127.0.0.1:10389", "where the sample LDAP directory listens")
+	apiAddress := l.flags.String("api-address", "127.0.0.1:10080", "where the sample helpdesk API listens")
+	remove := l.flags.Bool("remove", false, "remove the demo connections and stop")
+	positional, code, ok := l.parse(args)
+	if !ok {
+		return code
+	}
+	if len(positional) > 0 {
+		return complain(stderr, 2, "demo takes no arguments, only options")
+	}
+	store, data, directory, err := l.open(getenv)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+
+	if *remove {
+		ic, err := loadImportContext(directory)
+		if err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		removed := 0
+		for _, name := range []string{demoDirectoryName, demoAPIName} {
+			if i := data.Find(name); i >= 0 {
+				if err := ic.refuseImported(data.Connections[i]); err != nil {
+					return complain(stderr, 1, "%v", err)
+				}
+				removeConnection(&data, i)
+				removed++
+			}
+		}
+		if err := store.Save(data); err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		fmt.Fprintf(stdout, "removed %d demo connections\n", removed)
+		return 0
+	}
+
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	s, err := startDemo(ctx, store, directory, *l.locksFile, getenv, *directoryAddress, *apiAddress, func(line string) {
+		fmt.Fprintf(stdout, "%s  %s\n", time.Now().Format("15:04:05"), line)
+	})
+	if err != nil {
+		var u usageError
+		if errors.As(err, &u) {
+			return complain(stderr, 2, "%v", err)
+		}
+		return complain(stderr, 1, "%v", err)
+	}
+
+	data, err = store.Load()
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	quiet := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelError}))
+	for _, name := range []string{demoDirectoryName, demoAPIName} {
+		c := data.Connections[data.Find(name)]
+		if _, err := testConnection(ctx, directory, *l.locksFile, getenv, store, data, c, quiet); err != nil {
+			return complain(stderr, 1, "the demo connection %s %v", name, err)
+		}
+	}
+
+	fmt.Fprintf(stdout, `Example Org's sample systems are running on this machine, with invented people:
+  %-15s an LDAP directory at ldap://%s
+  %-15s a helpdesk API at http://%s
+Their credentials are sealed in %s; the model never sees them.
+
+Connect your AI tool once, in another terminal: add an MCP server called incentru that runs
+"incentru mcp" (standard input and output). With a command-line tool, for example:
+  claude mcp add incentru -- incentru mcp
+  codex mcp add incentru -- incentru mcp
+  gemini mcp add incentru incentru mcp
+
+Then ask it:
+  Who in Example Org has no manager?
+  Set Jonas Berg's manager to Omar Haddad, and open a helpdesk ticket for Daniel Mensah's access review.
+
+The model sees placeholders such as [name 1] and [email 2], never the people. What each system
+really receives is printed below. Stop with Ctrl-C; "incentru demo --remove" removes the demo connections.
+
+`, demoDirectoryName, s.directoryAddress, demoAPIName, s.apiAddress, directory)
+
+	select {
+	case <-ctx.Done():
+		fmt.Fprintln(stdout, "\nstopped; run incentru demo again to bring the sample systems back")
+		return 0
+	case err := <-s.errs:
+		return complain(stderr, 1, "the demo stopped: %v", err)
+	}
+}

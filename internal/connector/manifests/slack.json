@@ -1,0 +1,98 @@
+{
+  "key": "slack",
+  "version": "1.0.0",
+  "name": "Slack",
+  "connection_defaults": {
+    "bot_token": null, "base_url": null, "timeout_s": null
+  },
+  "checks": [
+    {"if": "!present(conn.bot_token)", "error": "'A Slack connection needs a bot token (it starts with xoxb-)'"}
+  ],
+  "base_url": "trimRight(text(first([conn.base_url, 'https://slack.com/api'])), '/')",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "auth": [
+    {"type": "header", "header": "Authorization", "value": "'Bearer ' + text(conn.bot_token)"}
+  ],
+  "error_message": "type(get(body, 'error')) == string ? body.error : ''",
+  "actions": {
+    "send_message": {
+      "defaults": {"thread_ts": null},
+      "require": ["channel", "text"],
+      "requests": [
+        {"name": "send", "method": "POST", "path": "'/chat.postMessage'",
+         "json": "compact({'channel': input.channel, 'text': input.text, 'thread_ts': present(input.thread_ts) ? input.thread_ts : null})",
+         "after": [
+           {"if": "get(r.send.body, 'ok') != true", "error": "'Slack would not post the message: ' + text(get(r.send.body, 'error', 'unknown error'))"}
+         ]}
+      ],
+      "output": "{'channel': get(r.send.body, 'channel'), 'ts': get(r.send.body, 'ts'), 'sent': true}"
+    },
+    "find_user_by_email": {
+      "read_only": true,
+      "require": ["email"],
+      "requests": [
+        {"name": "find", "method": "GET", "path": "'/users.lookupByEmail'", "query": {"email": "input.email"},
+         "after": [
+           {"if": "get(r.find.body, 'ok') != true && get(r.find.body, 'error') != 'users_not_found'", "error": "'Slack would not look the person up: ' + text(get(r.find.body, 'error', 'unknown error'))"}
+         ]}
+      ],
+      "output": "cel.bind(u, obj(get(r.find.body, 'user')), {'found': get(r.find.body, 'ok') == true, 'user_id': get(u, 'id'), 'name': get(u, 'name'), 'real_name': get(u, 'real_name'), 'email': get(u, 'profile.email'), 'deleted': get(u, 'deleted', false)})"
+    },
+    "list_channels": {
+      "read_only": true,
+      "defaults": {"types": "public_channel", "limit": 200, "cursor": null, "exclude_archived": true},
+      "requests": [
+        {"name": "list", "method": "GET", "path": "'/conversations.list'", "query": {
+          "types": "text(input.types)", "limit": "int(input.limit)", "cursor": "input.cursor",
+          "exclude_archived": "truthy(input.exclude_archived) ? 'true' : 'false'"},
+         "after": [
+           {"if": "get(r.list.body, 'ok') != true", "error": "'Slack would not list the channels: ' + text(get(r.list.body, 'error', 'unknown error'))"}
+         ]}
+      ],
+      "output": "cel.bind(cs, objects(get(r.list.body, 'channels', [])), {'channels': cs.map(c, {'id': get(c, 'id'), 'name': get(c, 'name'), 'is_private': get(c, 'is_private', false), 'is_archived': get(c, 'is_archived', false), 'num_members': get(c, 'num_members')}), 'next_cursor': first([get(r.list.body, 'response_metadata.next_cursor')]), 'count': size(cs)})"
+    },
+    "create_channel": {
+      "defaults": {"is_private": false},
+      "require": ["name"],
+      "requests": [
+        {"name": "create", "method": "POST", "path": "'/conversations.create'",
+         "json": "{'name': input.name, 'is_private': truthy(input.is_private)}",
+         "after": [
+           {"if": "get(r.create.body, 'ok') != true", "error": "'Slack would not create the channel: ' + text(get(r.create.body, 'error', 'unknown error'))"}
+         ]}
+      ],
+      "output": "{'channel_id': get(r.create.body, 'channel.id'), 'name': get(r.create.body, 'channel.name'), 'created': true}"
+    },
+    "invite_to_channel": {
+      "require": ["channel", "user_id"],
+      "requests": [
+        {"name": "invite", "method": "POST", "path": "'/conversations.invite'",
+         "json": "{'channel': input.channel, 'users': input.user_id}",
+         "after": [
+           {"if": "get(r.invite.body, 'ok') != true && get(r.invite.body, 'error') != 'already_in_channel'", "error": "'Slack would not add the person to the channel: ' + text(get(r.invite.body, 'error', 'unknown error'))"}
+         ]}
+      ],
+      "output": "{'channel': input.channel, 'user_id': input.user_id, 'changed': get(r.invite.body, 'ok') == true}"
+    },
+    "remove_from_channel": {
+      "require": ["channel", "user_id"],
+      "requests": [
+        {"name": "kick", "method": "POST", "path": "'/conversations.kick'",
+         "json": "{'channel': input.channel, 'user': input.user_id}",
+         "after": [
+           {"if": "get(r.kick.body, 'ok') != true && get(r.kick.body, 'error') != 'not_in_channel'", "error": "'Slack would not remove the person from the channel: ' + text(get(r.kick.body, 'error', 'unknown error'))"}
+         ]}
+      ],
+      "output": "{'channel': input.channel, 'user_id': input.user_id, 'changed': get(r.kick.body, 'ok') == true}"
+    }
+  },
+  "test": {
+    "requests": [
+      {"name": "who", "method": "POST", "path": "'/auth.test'",
+       "after": [
+         {"if": "get(r.who.body, 'ok') != true", "error": "'Slack did not accept the token: ' + text(get(r.who.body, 'error', 'unknown error'))"}
+       ]}
+    ],
+    "output": "{'ok': true, 'team': get(r.who.body, 'team'), 'user': get(r.who.body, 'user')}"
+  }
+}

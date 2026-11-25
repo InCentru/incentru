@@ -1,0 +1,258 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package client
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+type fakeOps struct{ Ops }
+
+func (fakeOps) Overview(context.Context) (Overview, error) { return Overview{Version: "test"}, nil }
+func (fakeOps) RemoveConnection(context.Context, string) error {
+	return Problemf(http.StatusNotFound, "there is no local connection called \"x\"")
+}
+func (fakeOps) SaveConnection(_ context.Context, e ConnectionEdit) (ConnectionView, error) {
+	return ConnectionView{Name: e.Name, Connector: e.Connector}, nil
+}
+
+// lastKit is the kit fakeOps.Recover was given, to check the handler wipes it.
+var lastKit []byte
+
+func (fakeOps) Recover(_ context.Context, kit []byte) (string, error) {
+	lastKit = kit
+	if string(kit) != "good-kit" {
+		return "", Problemf(http.StatusConflict, "this is not your organisation's current kit")
+	}
+	return "key-1", nil
+}
+
+func (fakeOps) ChooseImports(_ context.Context, choices []ImportChoice) ([]ConnectionView, error) {
+	var out []ConnectionView
+	for _, c := range choices {
+		v := ConnectionView{Name: c.Name, Import: "declined", Personal: c.Personal}
+		if c.Import {
+			v.Import = "pending"
+		}
+		out = append(out, v)
+	}
+	return out, nil
+}
+
+type harness struct {
+	t    *testing.T
+	s    *Server
+	now  time.Time
+	host string
+}
+
+func newHarness(t *testing.T) *harness {
+	h := &harness{t: t, now: time.Now()}
+	s, err := Start(Config{Ops: fakeOps{}, Now: func() time.Time { return h.now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.ln.Close() })
+	h.s, h.host = s, fmt.Sprintf("127.0.0.1:%d", s.port)
+	return h
+}
+
+func (h *harness) do(method, path, body string, header map[string]string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(method, path, strings.NewReader(body))
+	r.Host = h.host
+	if body != "" {
+		r.Header.Set("Content-Type", "application/json")
+	}
+	for k, v := range header {
+		if k == "Host" {
+			r.Host = v
+			continue
+		}
+		r.Header.Set(k, v)
+	}
+	w := httptest.NewRecorder()
+	h.s.Handler().ServeHTTP(w, r)
+	return w
+}
+
+func (h *harness) link() string {
+	_, t, _ := strings.Cut(h.s.URL(), "#t=")
+	return t
+}
+
+func (h *harness) session() string {
+	w := h.do("POST", "/api/session", `{"token":"`+h.link()+`"}`, nil)
+	if w.Code != 200 {
+		h.t.Fatalf("exchange: %d %s", w.Code, w.Body)
+	}
+	var out struct{ Session string }
+	json.Unmarshal(w.Body.Bytes(), &out)
+	return out.Session
+}
+
+func TestListensOnLoopbackOnly(t *testing.T) {
+	h := newHarness(t)
+	if ip := h.s.Addr().(*net.TCPAddr).IP; !ip.Equal(net.IPv4(127, 0, 0, 1)) {
+		t.Fatalf("listens on %v", ip)
+	}
+	if !strings.HasPrefix(h.s.URL(), "http://"+h.host+"/#t=") {
+		t.Fatalf("link %q", h.s.URL())
+	}
+}
+
+func TestLinkWorksOnce(t *testing.T) {
+	h := newHarness(t)
+	token := h.link()
+	if w := h.do("POST", "/api/session", `{"token":"wrong"}`, nil); w.Code != 403 {
+		t.Fatalf("wrong token: %d", w.Code)
+	}
+	session := h.session()
+	if w := h.do("POST", "/api/session", `{"token":"`+token+`"}`, nil); w.Code != 403 {
+		t.Fatalf("second exchange: %d", w.Code)
+	}
+	if w := h.do("GET", "/api/overview", "", nil); w.Code != 401 {
+		t.Fatalf("no bearer: %d", w.Code)
+	}
+	if w := h.do("GET", "/api/overview", "", map[string]string{"Authorization": "Bearer nope"}); w.Code != 401 {
+		t.Fatalf("wrong bearer: %d", w.Code)
+	}
+	w := h.do("GET", "/api/overview", "", map[string]string{"Authorization": "Bearer " + session})
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"version":"test"`) {
+		t.Fatalf("with bearer: %d %s", w.Code, w.Body)
+	}
+	if w.Header().Get("Cache-Control") != "no-store" {
+		t.Fatal("an API answer may be cached")
+	}
+}
+
+func TestLinkExpires(t *testing.T) {
+	h := newHarness(t)
+	h.now = h.now.Add(LinkLifetime + time.Second)
+	if w := h.do("POST", "/api/session", `{"token":"`+h.link()+`"}`, nil); w.Code != 403 {
+		t.Fatalf("late exchange: %d", w.Code)
+	}
+}
+
+func TestHostIsChecked(t *testing.T) {
+	h := newHarness(t)
+	port := fmt.Sprint(h.s.port)
+	for _, path := range []string{"/", "/app.js", "/api/overview", "/api/session"} {
+		if w := h.do("GET", path, "", map[string]string{"Host": "evil.example:" + port}); w.Code != http.StatusMisdirectedRequest {
+			t.Fatalf("%s with a foreign host: %d", path, w.Code)
+		}
+	}
+	if w := h.do("GET", "/", "", map[string]string{"Host": "127.0.0.1:1"}); w.Code != http.StatusMisdirectedRequest {
+		t.Fatalf("another port: %d", w.Code)
+	}
+	if w := h.do("GET", "/", "", map[string]string{"Host": "localhost:" + port}); w.Code != 200 {
+		t.Fatalf("localhost: %d", w.Code)
+	}
+}
+
+func TestNoCrossOrigin(t *testing.T) {
+	h := newHarness(t)
+	session := h.session()
+	bearer := "Bearer " + session
+	if w := h.do("GET", "/api/overview", "", map[string]string{"Authorization": bearer, "Origin": "http://evil.example"}); w.Code != 403 {
+		t.Fatalf("foreign origin: %d", w.Code)
+	}
+	if w := h.do("GET", "/api/overview", "", map[string]string{"Authorization": bearer, "Sec-Fetch-Site": "cross-site"}); w.Code != 403 {
+		t.Fatalf("cross-site fetch: %d", w.Code)
+	}
+	if w := h.do("GET", "/api/overview", "", map[string]string{"Authorization": bearer,
+		"Origin": "http://" + h.host, "Sec-Fetch-Site": "same-origin"}); w.Code != 200 {
+		t.Fatalf("same origin: %d", w.Code)
+	}
+	w := h.do("OPTIONS", "/api/overview", "", map[string]string{"Origin": "http://" + h.host,
+		"Access-Control-Request-Method": "PUT"})
+	if w.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("OPTIONS: %d", w.Code)
+	}
+	for k := range w.Header() {
+		if strings.HasPrefix(k, "Access-Control-") {
+			t.Fatalf("a CORS header: %s", k)
+		}
+	}
+}
+
+func TestBodiesAreJSONAndSmall(t *testing.T) {
+	h := newHarness(t)
+	bearer := "Bearer " + h.session()
+	w := h.do("POST", "/api/connections", "", map[string]string{"Authorization": bearer, "Content-Type": "text/plain"})
+	if w.Code != http.StatusUnsupportedMediaType {
+		t.Fatalf("text/plain: %d", w.Code)
+	}
+	big := `{"name":"` + strings.Repeat("a", maxBody) + `"}`
+	if w := h.do("POST", "/api/connections", big, map[string]string{"Authorization": bearer}); w.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("a large body: %d", w.Code)
+	}
+	w = h.do("POST", "/api/connections", `{"name":"a","connector":"http"}`, map[string]string{"Authorization": bearer})
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"name":"a"`) {
+		t.Fatalf("save: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestProblemKeepsItsStatus(t *testing.T) {
+	h := newHarness(t)
+	w := h.do("DELETE", "/api/connections/x", "{}", map[string]string{"Authorization": "Bearer " + h.session()})
+	if w.Code != 404 || !strings.Contains(w.Body.String(), "no local connection") {
+		t.Fatalf("problem: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestSecurityHeaders(t *testing.T) {
+	h := newHarness(t)
+	w := h.do("GET", "/", "", nil)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "app.js") {
+		t.Fatalf("index: %d", w.Code)
+	}
+	for k, want := range map[string]string{
+		"Content-Security-Policy": "frame-ancestors 'none'",
+		"X-Frame-Options":         "DENY",
+		"X-Content-Type-Options":  "nosniff",
+		"Referrer-Policy":         "no-referrer",
+	} {
+		if !strings.Contains(w.Header().Get(k), want) {
+			t.Fatalf("%s is %q", k, w.Header().Get(k))
+		}
+	}
+}
+
+func TestImportChoicesReachTheNode(t *testing.T) {
+	h := newHarness(t)
+	w := h.do("POST", "/api/imports", `{"choices":[{"name":"mail","import":true,"personal":true}]}`,
+		map[string]string{"Authorization": "Bearer " + h.session()})
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"import":"pending"`) || !strings.Contains(w.Body.String(), `"personal":true`) {
+		t.Fatalf("imports: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestRecoverHandsTheKitToTheNodeAndWipesIt(t *testing.T) {
+	h := newHarness(t)
+	auth := map[string]string{"Authorization": "Bearer " + h.session()}
+	// "good-kit" and "bad-kit" in base64, as the page sends them.
+	w := h.do("POST", "/api/recover", `{"kit":"Z29vZC1raXQ="}`, auth)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"key_id":"key-1"`) {
+		t.Fatalf("recover: %d %s", w.Code, w.Body)
+	}
+	if string(lastKit) != strings.Repeat("\x00", len("good-kit")) {
+		t.Fatalf("the kit was not wiped: %q", lastKit)
+	}
+	w = h.do("POST", "/api/recover", `{"kit":"YmFkLWtpdA=="}`, auth)
+	if w.Code != 409 || !strings.Contains(w.Body.String(), "not your organisation's current kit") {
+		t.Fatalf("wrong kit: %d %s", w.Code, w.Body)
+	}
+	w = h.do("POST", "/api/recover", `{"kit":"`+strings.Repeat("A", 2000)+`"}`, auth)
+	if w.Code != 413 {
+		t.Fatalf("long kit: %d %s", w.Code, w.Body)
+	}
+}

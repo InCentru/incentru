@@ -1,0 +1,125 @@
+# Every `uses:` is pinned to a full commit SHA; the trailing comment records the version.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Tool versions, pinned so that a tool release cannot change the verdict on an unchanged tree.
+  BUF_VERSION: "1.75.0"
+  PROTOC_GEN_GO_VERSION: "v1.36.12"
+  GO_LICENSES_VERSION: "v2.0.1"
+  GOVULNCHECK_VERSION: "v1.9.0"
+
+# Three jobs on the self-hosted runners. Go's build and module caches persist in each runner's home,
+# so a job starts warm; nothing goes through GitHub's cache service.
+jobs:
+  test:
+    runs-on: [self-hosted, vm]   # self-hosted on the test VM, to save Actions minutes
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e  # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false   # GOCACHE and the module cache stay on the runner between jobs
+      - name: gofmt
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then echo "$unformatted"; exit 1; fi
+      - run: go vet ./...
+      - name: Test without cgo, as the agent is built
+        run: CGO_ENABLED=0 go test ./...
+      - name: Test with the race detector
+        run: go test -race ./...
+
+  # The connectors against real targets. The credentials are throwaway values for these containers.
+  connectors:
+    runs-on: [self-hosted, vm]   # self-hosted on the test VM, to save Actions minutes
+    services:
+      openldap:
+        image: osixia/openldap:1.5.0
+        env: { LDAP_ORGANISATION: Example, LDAP_DOMAIN: example.org, LDAP_ADMIN_PASSWORD: admin }
+        ports: ["11389:389"]
+      mailpit:
+        image: axllent/mailpit:v1.30.5
+        ports: ["11025:1025", "18025:8025"]
+      postgres:
+        image: postgres:18-bookworm
+        env: { POSTGRES_PASSWORD: test-pg-pass, POSTGRES_DB: app }
+        ports: ["15432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-retries 30
+      mysql:
+        image: mysql:8.4
+        env: { MYSQL_ROOT_PASSWORD: test-my-pass, MYSQL_DATABASE: app }
+        ports: ["13306:3306"]
+        options: --health-cmd "mysqladmin ping -ptest-my-pass" --health-interval 2s --health-retries 60
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env: { ACCEPT_EULA: "Y", MSSQL_SA_PASSWORD: Test-mssql-Pass1 }
+        ports: ["11433:1433"]
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Test-mssql-Pass1 -Q 'SELECT 1'"
+          --health-interval 3s --health-retries 60
+    env:
+      INCENTRU_TEST_LDAP_URI: ldap://127.0.0.1:11389
+      INCENTRU_TEST_SMTP: 127.0.0.1:11025:18025
+      INCENTRU_TEST_SQL: >-
+        [{"dialect":"postgresql","host":"127.0.0.1","port":15432,"database":"app","user":"postgres","password":"test-pg-pass","tls_mode":"disable"},
+        {"dialect":"mysql","host":"127.0.0.1","port":13306,"database":"app","user":"root","password":"test-my-pass","tls_mode":"require"},
+        {"dialect":"sqlserver","host":"127.0.0.1","port":11433,"database":"master","user":"sa","password":"Test-mssql-Pass1","tls_mode":"require"}]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e  # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false   # GOCACHE and the module cache stay on the runner between jobs
+      - name: Wait for the directory
+        run: for i in $(seq 30); do nc -z 127.0.0.1 11389 && break; sleep 2; done
+      - run: go test -count=1 -run 'Against|Through' -v ./internal/connector/
+
+  # Everything that is neither a test nor needs a target system, in one job that shares one warm
+  # build cache: the protocol, licenses, known vulnerabilities, and a static build for every OS and
+  # architecture the agent ships for.
+  checks:
+    runs-on: [self-hosted, vm]   # self-hosted on the test VM, to save Actions minutes
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e  # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false   # GOCACHE and the module cache stay on the runner between jobs
+      - uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6  # v1.7.0
+        with:
+          version: ${{ env.BUF_VERSION }}
+          setup_only: true
+      - run: go install "google.golang.org/protobuf/cmd/protoc-gen-go@${PROTOC_GEN_GO_VERSION}"
+      - run: buf lint
+      - name: Generated code is up to date
+        run: buf generate && git diff --exit-code -- internal/proto
+      - name: The repository holds the agent's side of the protocol only
+        run: |
+          if git ls-files | grep -E '_grpc\.pb\.go$' || git grep -nE 'ServiceServer\b' -- '*.go'; then
+            echo "generated or hand-written server code found" >&2
+            exit 1
+          fi
+      - run: go install "github.com/google/go-licenses/v2@${GO_LICENSES_VERSION}"
+      # The agent ships as one statically linked binary, so copyleft that reaches the whole work
+      # (GPL, LGPL, AGPL) is not acceptable. MPL-2.0 is file-level and fine to link unmodified.
+      - run: go-licenses check ./... --allowed_licenses=Apache-2.0,MIT,BSD-2-Clause,BSD-3-Clause,ISC,MPL-2.0
+      - run: go run "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}" ./...
+      - name: Static build for every target
+        run: |
+          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
+            echo "::group::$target"
+            CGO_ENABLED=0 GOOS="${target%/*}" GOARCH="${target#*/}" go build ./...
+            echo "::endgroup::"
+          done

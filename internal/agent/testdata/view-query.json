@@ -1,0 +1,1198 @@
+{
+  "description": "Filtering, sorting and paging one opened blob for a device (contracts/member-trust.md \"Querying one blob for a device\"). For each case a node opens `blob`, runs `query` (its `filter` is the opened filter text) and must answer `expected`. `max_bytes`, when given, stands for the 1 MiB page limit. No cryptography here: the page is sealed as in view.json.",
+  "cases": [
+    {
+      "name": "default columns from the first row",
+      "blob": [
+        {
+          "name": "Ada",
+          "dept": "Research",
+          "age": 36,
+          "active": true
+        },
+        {
+          "name": "bob",
+          "dept": "Sales",
+          "age": 41,
+          "active": false
+        },
+        {
+          "name": "Cleo",
+          "dept": "research",
+          "age": 9,
+          "active": true
+        },
+        {
+          "name": "dan",
+          "dept": null,
+          "age": 100,
+          "active": true
+        }
+      ],
+      "query": {
+        "path": "",
+        "columns": [],
+        "sort": null,
+        "offset": 0,
+        "limit": 10,
+        "filter": null
+      },
+      "expected": {
+        "columns": [
+          "name",
+          "dept",
+          "age",
+          "active"
+        ],
+        "rows": [
+          {
+            "name": "Ada",
+            "dept": "Research",
+            "age": 36,
+            "active": true
+          },
+          {
+            "name": "bob",
+            "dept": "Sales",
+            "age": 41,
+            "active": false
+          },
+          {
+            "name": "Cleo",
+            "dept": "research",
+            "age": 9,
+            "active": true
+          },
+          {
+            "name": "dan",
+            "dept": null,
+            "age": 100,
+            "active": true
+          }
+        ],
+        "matched": 4,
+        "total": 4,
+        "truncated": false
+      }
+    },
+    {
+      "name": "columns from the spec, missing keys are null",
+      "blob": [
+        {
+          "name": "Ada",
+          "dept": "Research",
+          "age": 36,
+          "active": true
+        },
+        {
+          "name": "bob",
+          "dept": "Sales",
+          "age": 41,
+          "active": false
+        },
+        {
+          "name": "Cleo",
+          "dept": "research",
+          "age": 9,
+          "active": true
+        },
+        {
+          "name": "dan",
+          "dept": null,
+          "age": 100,
+          "active": true
+        }
+      ],
+      "query": {
+        "path": "",
+        "columns": [
+          "name",
+          "city"
+        ],
+        "sort": null,
+        "offset": 0,
+        "limit": 2,
+        "filter": null
+      },
+      "expected": {
+        "columns": [
+          "name",
+          "city"
+        ],
+        "rows": [
+          {
+            "name": "Ada",
+            "city": null
+          },
+          {
+            "name": "bob",
+            "city": null
+          }
+        ],
+        "matched": 4,
+        "total": 4,
+        "truncated": false
+      }
+    },
+    {
+      "name": "rows at a path, with an index",
+      "blob": {
+        "result": {
+          "pages": [
+            {
+              "items": [
+                {
+                  "name": "Ada",
+                  "dept": "Research",
+                  "age": 36,
+                  "active": true
+                },
+                {
+                  "name": "bob",
+                  "dept": "Sales",
+                  "age": 41,
+                  "active": false
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "query": {
+        "path": "result.pages[0].items",
+        "columns": [],
+        "sort": null,
+        "offset": 0,
+        "limit": 10,
+        "filter": null
+      },
+      "expected": {
+        "columns": [
+          "name",
+          "dept",
+          "age",
+          "active"
+        ],
+        "rows": [
+          {
+            "name": "Ada",
+            "dept": "Research",
+            "age": 36,
+            "active": true
+          },
+          {
+            "name": "bob",
+            "dept": "Sales",
+            "age": 41,
+            "active": false
+          }
+        ],
+        "matched": 2,
+        "total": 2,
+        "truncated": false
+      }
+    },
+    {
+      "name": "a value that is not a list gives no rows",
+      "blob": {
+        "rows": {
+          "name": "Ada"
+        }
+      },
+      "query": {
+        "path": "rows",
+        "columns": [],
+        "sort": null,
+        "offset": 0,
+        "limit": 10,
+        "filter": null
+      },
+      "expected": {
+        "columns": [
+          "value"
+        ],
+        "rows": [],
+        "matched": 0,
+        "total": 0,
+        "truncated": false
+      }
+    },
+    {
+      "name": "rows that are not objects become value",
+      "blob": [
+        "x",
+        3,
+        null
+      ],
+      "query": {
+        "path": "",
+        "columns": [],
+        "sort": null,
+        "offset": 0,
+        "limit": 10,
+        "filter": null
+      },
+      "expected": {
+        "columns": [
+          "value"
+        ],
+        "rows": [
+          {
+            "value": "x"
+          },
+          {
+            "value": 3
+          },
+          {
+            "value": null
+          }
+        ],
+        "matched": 3,
+        "total": 3,
+        "truncated": false
+      }
+    },
+    {
+      "name": "filter is a case-insensitive substring of any cell",
+      "blob": [
+        {
+          "name": "Ada",
+          "dept": "Research",
+          "age": 36,
+          "active": true
+        },
+        {
+          "name": "bob",
+          "dept": "Sales",
+          "age": 41,
+          "active": false
+        },
+        {
+          "name": "Cleo",
+          "dept": "research",
+          "age": 9,
+          "active": true
+        },
+        {
+          "name": "dan",
+          "dept": null,
+          "age": 100,
+          "active": true
+        }
+      ],
+      "query": {
+        "path": "",
+        "columns": [],
+        "sort": null,
+        "offset": 0,
+        "limit": 10,
+        "filter": "RESEARCH"
+      },
+      "expected": {
+        "columns": [
+          "name",
+          "dept",
+          "age",
+          "active"
+        ],
+        "rows": [
+          {
+            "name": "Ada",
+            "dept": "Research",
+            "age": 36,
+            "active": true
+          },
+          {
+            "name": "Cleo",
+            "dept": "research",
+            "age": 9,
+            "active": true
+          }
+        ],
+        "matched": 2,
+        "total": 4,
+        "truncated": false
+      }
+    },
+    {
+      "name": "filter matches numbers and booleans by their text",
+      "blob": [
+        {
+          "name": "Ada",
+          "dept": "Research",
+          "age": 36,
+          "active": true
+        },
+        {
+          "name": "bob",
+          "dept": "Sales",
+          "age": 41,
+          "active": false
+        },
+        {
+          "name": "Cleo",
+          "dept": "research",
+          "age": 9,
+          "active": true
+        },
+        {
+          "name": "dan",
+          "dept": null,
+          "age": 100,
+          "active": true
+        }
+      ],
+      "query": {
+        "path": "",
+        "columns": [],
+        "sort": null,
+        "offset": 0,
+        "limit": 10,
+        "filter": "4"
+      },
+      "expected": {
+        "columns": [
+          "name",
+          "dept",
+          "age",
+          "active"
+        ],
+        "rows": [
+          {
+            "name": "bob",
+            "dept": "Sales",
+            "age": 41,
+            "active": false
+          }
+        ],
+        "matched": 1,
+        "total": 4,
+        "truncated": false
+      }
+    },
+    {
+      "name": "filter matches true and false",
+      "blob": [
+        {
+          "name": "Ada",
+          "dept": "Research",
+          "age": 36,
+          "active": true
+        },
+        {
+          "name": "bob",
+          "dept": "Sales",
+          "age": 41,
+          "active": false
+        },
+        {
+          "name": "Cleo",
+          "dept": "research",
+          "age": 9,
+          "active": true
+        },
+        {
+          "name": "dan",
+          "dept": null,
+          "age": 100,
+          "active": true
+        }
+      ],
+      "query": {
+        "path": "",
+        "columns": [],
+        "sort": null,
+        "offset": 0,
+        "limit": 10,
+        "filter": "fals"
+      },
+      "expected": {
+        "columns": [
+          "name",
+          "dept",
+          "age",
+          "active"
+        ],
+        "rows": [
+          {
+            "name": "bob",
+            "dept": "Sales",
+            "age": 41,
+            "active": false
+          }
+        ],
+        "matched": 1,
+        "total": 4,
+        "truncated": false
+      }
+    },
+    {
+      "name": "filter never matches objects, lists or null",
+      "blob": [
+        {
+          "name": "a",
+          "tags": [
+            "needle"
+          ],
+          "meta": {
+            "k": "needle"
+          }
+        },
+        {
+          "name": "needle",
+          "tags": [],
+          "meta": null
+        }
+      ],
+      "query": {
+        "path": "",
+        "columns": [],
+        "sort": null,
+        "offset": 0,
+        "limit": 10,
+        "filter": "needle"
+      },
+      "expected": {
+        "columns": [
+          "name",
+          "tags",
+          "meta"
+        ],
+        "rows": [
+          {
+            "name": "needle",
+            "tags": [],
+            "meta": null
+          }
+        ],
+        "matched": 1,
+        "total": 2,
+        "truncated": false
+      }
+    },
+    {
+      "name": "a secret-named column is masked and never matched",
+      "blob": [
+        {
+          "user": "ada",
+          "password": "hunter2"
+        },
+        {
+          "user": "hunter",
+          "password": "x"
+        }
+      ],
+      "query": {
+        "path": "",
+        "columns": [],
+        "sort": null,
+        "offset": 0,
+        "limit": 10,
+        "filter": "hunter"
+      },
+      "expected": {
+        "columns": [
+          "user",
+          "password"
+        ],
+        "rows": [
+          {
+            "user": "hunter",
+            "password": "🔒 •••"
+          }
+        ],
+        "matched": 1,
+        "total": 2,
+        "truncated": false
+      }
+    },
+    {
+      "name": "secret-named keys are masked at every depth",
+      "blob": [
+        {
+          "user": "ada",
+          "detail": {
+            "api_key": "k1",
+            "note": "n"
+          }
+        }
+      ],
+      "query": {
+        "path": "",
+        "columns": [],
+        "sort": null,
+        "offset": 0,
+        "limit": 10,
+        "filter": null
+      },
+      "expected": {
+        "columns": [
+          "user",
+          "detail"
+        ],
+        "rows": [
+          {
+            "user": "ada",
+            "detail": {
+              "api_key": "🔒 •••",
+              "note": "n"
+            }
+          }
+        ],
+        "matched": 1,
+        "total": 1,
+        "truncated": false
+      }
+    },
+    {
+      "name": "numbers sort as numbers",
+      "blob": [
+        {
+          "name": "Ada",
+          "dept": "Research",
+          "age": 36,
+          "active": true
+        },
+        {
+          "name": "bob",
+          "dept": "Sales",
+          "age": 41,
+          "active": false
+        },
+        {
+          "name": "Cleo",
+          "dept": "research",
+          "age": 9,
+          "active": true
+        },
+        {
+          "name": "dan",
+          "dept": null,
+          "age": 100,
+          "active": true
+        }
+      ],
+      "query": {
+        "path": "",
+        "columns": [],
+        "sort": {
+          "key": "age",
+          "desc": false
+        },
+        "offset": 0,
+        "limit": 10,
+        "filter": null
+      },
+      "expected": {
+        "columns": [
+          "name",
+          "dept",
+          "age",
+          "active"
+        ],
+        "rows": [
+          {
+            "name": "Cleo",
+            "dept": "research",
+            "age": 9,
+            "active": true
+          },
+          {
+            "name": "Ada",
+            "dept": "Research",
+            "age": 36,
+            "active": true
+          },
+          {
+            "name": "bob",
+            "dept": "Sales",
+            "age": 41,
+            "active": false
+          },
+          {
+            "name": "dan",
+            "dept": null,
+            "age": 100,
+            "active": true
+          }
+        ],
+        "matched": 4,
+        "total": 4,
+        "truncated": false
+      }
+    },
+    {
+      "name": "text sorts lower-cased",
+      "blob": [
+        {
+          "name": "Ada",
+          "dept": "Research",
+          "age": 36,
+          "active": true
+        },
+        {
+          "name": "bob",
+          "dept": "Sales",
+          "age": 41,
+          "active": false
+        },
+        {
+          "name": "Cleo",
+          "dept": "research",
+          "age": 9,
+          "active": true
+        },
+        {
+          "name": "dan",
+          "dept": null,
+          "age": 100,
+          "active": true
+        }
+      ],
+      "query": {
+        "path": "",
+        "columns": [],
+        "sort": {
+          "key": "name",
+          "desc": false
+        },
+        "offset": 0,
+        "limit": 10,
+        "filter": null
+      },
+      "expected": {
+        "columns": [
+          "name",
+          "dept",
+          "age",
+          "active"
+        ],
+        "rows": [
+          {
+            "name": "Ada",
+            "dept": "Research",
+            "age": 36,
+            "active": true
+          },
+          {
+            "name": "bob",
+            "dept": "Sales",
+            "age": 41,
+            "active": false
+          },
+          {
+            "name": "Cleo",
+            "dept": "research",
+            "age": 9,
+            "active": true
+          },
+          {
+            "name": "dan",
+            "dept": null,
+            "age": 100,
+            "active": true
+          }
+        ],
+        "matched": 4,
+        "total": 4,
+        "truncated": false
+      }
+    },
+    {
+      "name": "descending",
+      "blob": [
+        {
+          "name": "Ada",
+          "dept": "Research",
+          "age": 36,
+          "active": true
+        },
+        {
+          "name": "bob",
+          "dept": "Sales",
+          "age": 41,
+          "active": false
+        },
+        {
+          "name": "Cleo",
+          "dept": "research",
+          "age": 9,
+          "active": true
+        },
+        {
+          "name": "dan",
+          "dept": null,
+          "age": 100,
+          "active": true
+        }
+      ],
+      "query": {
+        "path": "",
+        "columns": [],
+        "sort": {
+          "key": "age",
+          "desc": true
+        },
+        "offset": 0,
+        "limit": 10,
+        "filter": null
+      },
+      "expected": {
+        "columns": [
+          "name",
+          "dept",
+          "age",
+          "active"
+        ],
+        "rows": [
+          {
+            "name": "dan",
+            "dept": null,
+            "age": 100,
+            "active": true
+          },
+          {
+            "name": "bob",
+            "dept": "Sales",
+            "age": 41,
+            "active": false
+          },
+          {
+            "name": "Ada",
+            "dept": "Research",
+            "age": 36,
+            "active": true
+          },
+          {
+            "name": "Cleo",
+            "dept": "research",
+            "age": 9,
+            "active": true
+          }
+        ],
+        "matched": 4,
+        "total": 4,
+        "truncated": false
+      }
+    },
+    {
+      "name": "ties keep source order in both directions",
+      "blob": [
+        {
+          "name": "Ada",
+          "dept": "Research",
+          "age": 36,
+          "active": true
+        },
+        {
+          "name": "bob",
+          "dept": "Sales",
+          "age": 41,
+          "active": false
+        },
+        {
+          "name": "Cleo",
+          "dept": "research",
+          "age": 9,
+          "active": true
+        },
+        {
+          "name": "dan",
+          "dept": null,
+          "age": 100,
+          "active": true
+        }
+      ],
+      "query": {
+        "path": "",
+        "columns": [
+          "name",
+          "active"
+        ],
+        "sort": {
+          "key": "active",
+          "desc": true
+        },
+        "offset": 0,
+        "limit": 10,
+        "filter": null
+      },
+      "expected": {
+        "columns": [
+          "name",
+          "active"
+        ],
+        "rows": [
+          {
+            "name": "Ada",
+            "active": true
+          },
+          {
+            "name": "Cleo",
+            "active": true
+          },
+          {
+            "name": "dan",
+            "active": true
+          },
+          {
+            "name": "bob",
+            "active": false
+          }
+        ],
+        "matched": 4,
+        "total": 4,
+        "truncated": false
+      }
+    },
+    {
+      "name": "null sorts as the empty text",
+      "blob": [
+        {
+          "name": "Ada",
+          "dept": "Research",
+          "age": 36,
+          "active": true
+        },
+        {
+          "name": "bob",
+          "dept": "Sales",
+          "age": 41,
+          "active": false
+        },
+        {
+          "name": "Cleo",
+          "dept": "research",
+          "age": 9,
+          "active": true
+        },
+        {
+          "name": "dan",
+          "dept": null,
+          "age": 100,
+          "active": true
+        }
+      ],
+      "query": {
+        "path": "",
+        "columns": [
+          "name",
+          "dept"
+        ],
+        "sort": {
+          "key": "dept",
+          "desc": false
+        },
+        "offset": 0,
+        "limit": 10,
+        "filter": null
+      },
+      "expected": {
+        "columns": [
+          "name",
+          "dept"
+        ],
+        "rows": [
+          {
+            "name": "dan",
+            "dept": null
+          },
+          {
+            "name": "Ada",
+            "dept": "Research"
+          },
+          {
+            "name": "Cleo",
+            "dept": "research"
+          },
+          {
+            "name": "bob",
+            "dept": "Sales"
+          }
+        ],
+        "matched": 4,
+        "total": 4,
+        "truncated": false
+      }
+    },
+    {
+      "name": "a number and a text compare as text",
+      "blob": [
+        {
+          "v": 10
+        },
+        {
+          "v": "9"
+        },
+        {
+          "v": 2
+        }
+      ],
+      "query": {
+        "path": "",
+        "columns": [],
+        "sort": {
+          "key": "v",
+          "desc": false
+        },
+        "offset": 0,
+        "limit": 10,
+        "filter": null
+      },
+      "expected": {
+        "columns": [
+          "v"
+        ],
+        "rows": [
+          {
+            "v": 10
+          },
+          {
+            "v": 2
+          },
+          {
+            "v": "9"
+          }
+        ],
+        "matched": 3,
+        "total": 3,
+        "truncated": false
+      }
+    },
+    {
+      "name": "null sorts before numbers",
+      "blob": [
+        {
+          "v": 10
+        },
+        {
+          "v": null
+        },
+        {
+          "v": 2
+        },
+        {}
+      ],
+      "query": {
+        "path": "",
+        "columns": [],
+        "sort": {
+          "key": "v",
+          "desc": false
+        },
+        "offset": 0,
+        "limit": 10,
+        "filter": null
+      },
+      "expected": {
+        "columns": [
+          "v"
+        ],
+        "rows": [
+          {
+            "v": null
+          },
+          {
+            "v": null
+          },
+          {
+            "v": 2
+          },
+          {
+            "v": 10
+          }
+        ],
+        "matched": 4,
+        "total": 4,
+        "truncated": false
+      }
+    },
+    {
+      "name": "descending puts null after numbers",
+      "blob": [
+        {
+          "v": 10
+        },
+        {
+          "v": null
+        },
+        {
+          "v": 2
+        }
+      ],
+      "query": {
+        "path": "",
+        "columns": [],
+        "sort": {
+          "key": "v",
+          "desc": true
+        },
+        "offset": 0,
+        "limit": 10,
+        "filter": null
+      },
+      "expected": {
+        "columns": [
+          "v"
+        ],
+        "rows": [
+          {
+            "v": 10
+          },
+          {
+            "v": 2
+          },
+          {
+            "v": null
+          }
+        ],
+        "matched": 3,
+        "total": 3,
+        "truncated": false
+      }
+    },
+    {
+      "name": "offset and limit after filter and sort",
+      "blob": [
+        {
+          "name": "Ada",
+          "dept": "Research",
+          "age": 36,
+          "active": true
+        },
+        {
+          "name": "bob",
+          "dept": "Sales",
+          "age": 41,
+          "active": false
+        },
+        {
+          "name": "Cleo",
+          "dept": "research",
+          "age": 9,
+          "active": true
+        },
+        {
+          "name": "dan",
+          "dept": null,
+          "age": 100,
+          "active": true
+        }
+      ],
+      "query": {
+        "path": "",
+        "columns": [
+          "name"
+        ],
+        "sort": {
+          "key": "name",
+          "desc": false
+        },
+        "offset": 1,
+        "limit": 2,
+        "filter": "a"
+      },
+      "expected": {
+        "columns": [
+          "name"
+        ],
+        "rows": [
+          {
+            "name": "dan"
+          }
+        ],
+        "matched": 2,
+        "total": 4,
+        "truncated": false
+      }
+    },
+    {
+      "name": "an offset past the end gives no rows",
+      "blob": [
+        {
+          "name": "Ada",
+          "dept": "Research",
+          "age": 36,
+          "active": true
+        },
+        {
+          "name": "bob",
+          "dept": "Sales",
+          "age": 41,
+          "active": false
+        },
+        {
+          "name": "Cleo",
+          "dept": "research",
+          "age": 9,
+          "active": true
+        },
+        {
+          "name": "dan",
+          "dept": null,
+          "age": 100,
+          "active": true
+        }
+      ],
+      "query": {
+        "path": "",
+        "columns": [],
+        "sort": null,
+        "offset": 10,
+        "limit": 10,
+        "filter": null
+      },
+      "expected": {
+        "columns": [
+          "name",
+          "dept",
+          "age",
+          "active"
+        ],
+        "rows": [],
+        "matched": 4,
+        "total": 4,
+        "truncated": false
+      }
+    },
+    {
+      "name": "a page over the size limit is cut",
+      "blob": [
+        {
+          "n": "aaaaaaaaaa"
+        },
+        {
+          "n": "bbbbbbbbbb"
+        },
+        {
+          "n": "cccccccccc"
+        }
+      ],
+      "query": {
+        "path": "",
+        "columns": [],
+        "sort": null,
+        "offset": 0,
+        "limit": 3,
+        "filter": null
+      },
+      "max_bytes": 40,
+      "expected": {
+        "columns": [
+          "n"
+        ],
+        "rows": [
+          {
+            "n": "aaaaaaaaaa"
+          },
+          {
+            "n": "bbbbbbbbbb"
+          }
+        ],
+        "matched": 3,
+        "total": 3,
+        "truncated": true
+      }
+    }
+  ]
+}

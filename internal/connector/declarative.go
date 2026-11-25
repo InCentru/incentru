@@ -1,0 +1,1363 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package connector
+
+import (
+	"bytes"
+	"context"
+	"crypto"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"crypto/tls"
+	"crypto/x509"
+	"embed"
+	"encoding/base64"
+	"encoding/json"
+	"encoding/pem"
+	"errors"
+	"fmt"
+	"io"
+	"math"
+	"net/http"
+	"net/url"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"cel.dev/cel-go/cel"
+	"cel.dev/cel-go/common/types"
+	"cel.dev/cel-go/common/types/ref"
+	"cel.dev/cel-go/common/types/traits"
+	"cel.dev/cel-go/ext"
+
+	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+)
+
+// A declarative connector is a manifest: how to authenticate, which requests each action makes and
+// how its output is built from their responses. Expressions in a manifest are CEL, over:
+//
+//   - conn: the connection's config, its secrets resolved, with the manifest's connection_defaults
+//     beneath it;
+//   - input: the action's input, with the action's defaults beneath it;
+//   - v: the action's vars, evaluated in order;
+//   - r: the responses so far, by request name: {status, body, headers}, header names lower case;
+//   - call: {idempotency_key}, the step's key (the same on every delivery of the step), or a random
+//     one when the task has none: for targets that deduplicate by a client-chosen id.
+//
+// Requests stay on the connection's base URL and go through the guarded dialer; redirects are not
+// followed. A response that is not a success, and not one the request allows, fails the action
+// with an error typed by its status.
+
+//go:embed manifests/*.json
+var declarativeFS embed.FS
+
+// DeclManifest is a declarative connector.
+type DeclManifest struct {
+	Key     string `json:"key"`
+	Version string `json:"version"`
+	// Name is how errors name the target, e.g. "Okta".
+	Name               string         `json:"name"`
+	ConnectionDefaults map[string]any `json:"connection_defaults"`
+	// Checks run before anything is sent, with conn bound.
+	Checks []DeclCheck `json:"checks"`
+	// BaseURL is a CEL string: the URL every request path is relative to.
+	BaseURL string `json:"base_url"`
+	// TimeoutS is a CEL number of seconds; empty means 30.
+	TimeoutS string `json:"timeout_s"`
+	// VerifyTLS is a CEL bool; empty means true. CACert is a CEL string of PEM, or empty.
+	VerifyTLS string `json:"verify_tls"`
+	CACert    string `json:"ca_cert"`
+	// Auth rules: the first whose When holds applies.
+	Auth []DeclAuth `json:"auth"`
+	// ErrorMessage is a CEL string over `body`, the error response's body: the target's own
+	// account of the failure.
+	ErrorMessage string             `json:"error_message"`
+	Headers      map[string]string  `json:"headers"`
+	Actions      map[string]*DeclOp `json:"actions"`
+	Test         *DeclOp            `json:"test"`
+	Discover     *DeclOp            `json:"discover"`
+	Search       *DeclOp            `json:"search"`
+}
+
+// DeclCheck refuses the operation when If holds: before anything is sent, or, as a request's
+// After, once its response is in.
+type DeclCheck struct {
+	If    string `json:"if"`
+	Error string `json:"error"`
+	// Code is "not_found" or, by default, invalid input.
+	Code string `json:"code"`
+}
+
+// DeclAuth is one way to authenticate.
+type DeclAuth struct {
+	When string `json:"when"`
+	// Type: header, basic, oauth2_client_credentials, oauth2_password, jwt_bearer or error.
+	Type string `json:"type"`
+	// header: the header and its value.
+	Header string `json:"header"`
+	Value  string `json:"value"`
+	// basic and oauth2_password: the account.
+	Username string `json:"username"`
+	Password string `json:"password"`
+	// oauth2: the token endpoint and client.
+	TokenURL     string `json:"token_url"`
+	ClientID     string `json:"client_id"`
+	ClientSecret string `json:"client_secret"`
+	Scope        string `json:"scope"`
+	// ClientAuth: "body" (default) puts the client's id and secret in the form, "basic" in an
+	// Authorization header.
+	ClientAuth string `json:"client_auth"`
+	// jwt_bearer: a Google-style service account key (JSON) and the subject to act as.
+	ServiceAccount string `json:"service_account"`
+	Subject        string `json:"subject"`
+	// error: why the connection cannot authenticate.
+	Error string `json:"error"`
+}
+
+// DeclOp is an action, or the test, discover or search operation.
+type DeclOp struct {
+	ReadOnly bool           `json:"read_only"`
+	Defaults map[string]any `json:"defaults"`
+	// Require names inputs that must be non-empty strings; they are trimmed.
+	Require  []string    `json:"require"`
+	Checks   []DeclCheck `json:"checks"`
+	Vars     []DeclVar   `json:"vars"`
+	Requests []DeclReq   `json:"requests"`
+	// Output is a CEL expression for the output object.
+	Output string `json:"output"`
+}
+
+// DeclVar is a named CEL value.
+type DeclVar struct {
+	Name string `json:"name"`
+	Expr string `json:"expr"`
+}
+
+// DeclReq is one request.
+type DeclReq struct {
+	Name string `json:"name"`
+	// When is a CEL bool; the request is skipped when it does not hold.
+	When   string `json:"when"`
+	Method string `json:"method"`
+	// Path is a CEL string relative to the base URL; seg() encodes a path segment.
+	Path string `json:"path"`
+	// Query values are CEL; null and empty values are left out, a list repeats the parameter.
+	Query   map[string]string `json:"query"`
+	Headers map[string]string `json:"headers"`
+	// JSON is a CEL value sent as the body.
+	JSON string `json:"json"`
+	// OK lists statuses beyond 2xx that do not fail the action.
+	OK []int `json:"ok_status"`
+	// OKIf is a CEL bool over `resp`, the response: when it holds, the response does not fail the
+	// action whatever its status.
+	OKIf string `json:"ok_if"`
+	// Optional requests never fail the action.
+	Optional bool `json:"optional"`
+	// After checks run once the response is in, before the next request.
+	After []DeclCheck `json:"after"`
+}
+
+// Declarative is a connector run from a manifest.
+type Declarative struct {
+	m      *DeclManifest
+	client func(verify bool, ca string, timeout time.Duration) (*http.Client, error)
+}
+
+// LoadDeclarative reads the manifests compiled into the agent.
+func LoadDeclarative() ([]Connector, error) {
+	entries, err := declarativeFS.ReadDir("manifests")
+	if err != nil {
+		return nil, err
+	}
+	var out []Connector
+	for _, e := range entries {
+		raw, err := declarativeFS.ReadFile("manifests/" + e.Name())
+		if err != nil {
+			return nil, err
+		}
+		d, err := NewDeclarative(raw)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", e.Name(), err)
+		}
+		out = append(out, d)
+	}
+	return out, nil
+}
+
+// NewDeclarative parses a manifest and compiles every expression in it.
+func NewDeclarative(raw []byte) (*Declarative, error) {
+	var m DeclManifest
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&m); err != nil {
+		return nil, err
+	}
+	if m.Key == "" || m.BaseURL == "" {
+		return nil, errors.New("a declarative manifest needs a key and a base_url")
+	}
+	d := &Declarative{m: &m, client: guardedClient}
+	for _, expr := range m.expressions() {
+		if _, err := program(expr); err != nil {
+			return nil, fmt.Errorf("expression %q: %w", expr, err)
+		}
+	}
+	return d, nil
+}
+
+func (m *DeclManifest) expressions() []string {
+	var out []string
+	add := func(xs ...string) {
+		for _, x := range xs {
+			if x != "" {
+				out = append(out, x)
+			}
+		}
+	}
+	checks := func(cs []DeclCheck) {
+		for _, c := range cs {
+			add(c.If, c.Error)
+		}
+	}
+	add(m.BaseURL, m.TimeoutS, m.VerifyTLS, m.CACert, m.ErrorMessage)
+	checks(m.Checks)
+	for _, h := range m.Headers {
+		add(h)
+	}
+	for _, a := range m.Auth {
+		add(a.When, a.Value, a.Username, a.Password, a.TokenURL, a.ClientID, a.ClientSecret, a.Scope,
+			a.ServiceAccount, a.Subject, a.Error)
+	}
+	ops := []*DeclOp{m.Test, m.Discover, m.Search}
+	for _, op := range m.Actions {
+		ops = append(ops, op)
+	}
+	for _, op := range ops {
+		if op == nil {
+			continue
+		}
+		checks(op.Checks)
+		add(op.Output)
+		for _, v := range op.Vars {
+			add(v.Expr)
+		}
+		for _, r := range op.Requests {
+			add(r.When, r.Path, r.JSON, r.OKIf)
+			checks(r.After)
+			for _, q := range r.Query {
+				add(q)
+			}
+			for _, h := range r.Headers {
+				add(h)
+			}
+		}
+	}
+	return out
+}
+
+func (d *Declarative) Manifest() Manifest {
+	m := Manifest{Key: d.m.Key, Version: d.m.Version}
+	keys := make([]string, 0, len(d.m.Actions))
+	for k := range d.m.Actions {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	for _, k := range keys {
+		m.Actions = append(m.Actions, Action{Key: k, ReadOnly: d.m.Actions[k].ReadOnly})
+	}
+	m.Fields = d.m.connectionFields()
+	m.Required = d.m.requiredFields()
+	return m
+}
+
+var requiredCheck = regexp.MustCompile(`^\s*!\s*present\(conn\.([A-Za-z_][A-Za-z0-9_]*)\)\s*$`)
+
+// requiredFields are the connection fields a check refuses to go without: those of a check that
+// is exactly !present(conn.x).
+func (m *DeclManifest) requiredFields() []string {
+	var out []string
+	for _, c := range m.Checks {
+		if g := requiredCheck.FindStringSubmatch(c.If); g != nil && !slices.Contains(out, g[1]) {
+			out = append(out, g[1])
+		}
+	}
+	return out
+}
+
+var connRef = regexp.MustCompile(`\bconn(?:\.([A-Za-z_][A-Za-z0-9_]*)|\["([A-Za-z0-9_]+)"\])`)
+
+// connectionFields are the connection fields the manifest uses: its defaults and every conn.x its
+// expressions read, sorted.
+func (m *DeclManifest) connectionFields() []string {
+	set := map[string]bool{}
+	for k := range m.ConnectionDefaults {
+		set[k] = true
+	}
+	for _, e := range m.expressions() {
+		for _, g := range connRef.FindAllStringSubmatch(e, -1) {
+			set[g[1]+g[2]] = true
+		}
+	}
+	out := make([]string, 0, len(set))
+	for k := range set {
+		out = append(out, k)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// Supports says whether the manifest has the operation: "test", "discover" or "search".
+func (d *Declarative) Supports(op string) bool {
+	switch op {
+	case "test":
+		return d.m.Test != nil
+	case "discover":
+		return d.m.Discover != nil
+	case "search":
+		return d.m.Search != nil
+	}
+	return false
+}
+
+func (d *Declarative) Invoke(ctx context.Context, call Call) (map[string]any, error) {
+	op, ok := d.m.Actions[call.Action]
+	if !ok {
+		return nil, invalidf("unknown action %q", call.Action)
+	}
+	return d.run(ctx, op, call.Connection, call.Input, call.IdempotencyKey)
+}
+
+func (d *Declarative) Test(ctx context.Context, conn map[string]any) (map[string]any, error) {
+	return d.run(ctx, d.m.Test, conn, map[string]any{}, "")
+}
+
+func (d *Declarative) Discover(ctx context.Context, conn map[string]any) (map[string]any, error) {
+	return d.run(ctx, d.m.Discover, conn, map[string]any{}, "")
+}
+
+func (d *Declarative) Search(ctx context.Context, conn map[string]any, q Query) (map[string]any, error) {
+	in := map[string]any{"query": strings.TrimSpace(q.Text), "limit": float64(q.Limit), "entity": q.Entity}
+	return d.run(ctx, d.m.Search, conn, in, "")
+}
+
+// --- running an operation -----------------------------------------------------------------------
+
+type declRun struct {
+	d      *Declarative
+	conn   map[string]any
+	input  map[string]any
+	vars   map[string]any
+	resps  map[string]any
+	call   map[string]any
+	client *http.Client
+	base   *url.URL
+	auth   func(*http.Request) error
+}
+
+func (r *declRun) activation(extra map[string]any) map[string]any {
+	act := map[string]any{"conn": r.conn, "input": r.input, "v": r.vars, "r": r.resps, "call": r.call}
+	for k, v := range extra {
+		act[k] = v
+	}
+	return act
+}
+
+func (r *declRun) eval(expr string, extra map[string]any) (any, error) {
+	return evaluate(expr, r.activation(extra))
+}
+
+func (r *declRun) evalString(expr string) (string, error) {
+	v, err := r.eval(expr, nil)
+	if err != nil {
+		return "", err
+	}
+	if v == nil {
+		return "", nil
+	}
+	if s, ok := v.(string); ok {
+		return s, nil
+	}
+	return scalarText(v), nil
+}
+
+func withDefaults(defaults, values map[string]any) map[string]any {
+	out := map[string]any{}
+	for k, v := range defaults {
+		out[k] = v
+	}
+	for k, v := range values {
+		if v != nil {
+			out[k] = v
+		} else if _, ok := out[k]; !ok {
+			out[k] = nil
+		}
+	}
+	return out
+}
+
+func (d *Declarative) manifestError(err error) *Error {
+	return Errorf(agentv2.ErrorCode_ERROR_CODE_AGENT, "the %s connector's manifest failed: %v", d.m.Key, err)
+}
+
+func (d *Declarative) run(ctx context.Context, op *DeclOp, conn, input map[string]any, key string) (map[string]any, error) {
+	if op == nil {
+		return nil, &Error{Code: agentv2.ErrorCode_ERROR_CODE_PERMANENT, NoSideEffects: true,
+			Message: "the " + d.m.Key + " connector does not support this"}
+	}
+	if key == "" {
+		var b [16]byte
+		_, _ = rand.Read(b[:])
+		key = fmt.Sprintf("%x", b)
+	}
+	r := &declRun{d: d, conn: withDefaults(d.m.ConnectionDefaults, conn), vars: map[string]any{},
+		resps: map[string]any{}, call: map[string]any{"idempotency_key": key}}
+	r.input = withDefaults(op.Defaults, input)
+	for _, name := range op.Require {
+		s, ok := r.input[name].(string)
+		if !ok || strings.TrimSpace(s) == "" {
+			return nil, invalidf("%q is required and must be a non-empty string", name)
+		}
+		r.input[name] = strings.TrimSpace(s)
+	}
+	for _, checks := range [][]DeclCheck{d.m.Checks, op.Checks} {
+		if err := r.check(checks); err != nil {
+			return nil, err
+		}
+	}
+	for _, v := range op.Vars {
+		val, err := r.eval(v.Expr, nil)
+		if err != nil {
+			return nil, d.manifestError(err)
+		}
+		r.vars[v.Name] = val
+	}
+	if len(op.Requests) > 0 {
+		if err := r.prepare(ctx); err != nil {
+			return nil, err
+		}
+	}
+	for i, req := range op.Requests {
+		if err := r.send(ctx, req, i); err != nil {
+			return nil, err
+		}
+	}
+	out, err := r.eval(op.Output, nil)
+	if err != nil {
+		return nil, d.manifestError(err)
+	}
+	obj, ok := out.(map[string]any)
+	if !ok {
+		return nil, d.manifestError(errors.New("the output is not an object"))
+	}
+	return obj, nil
+}
+
+func (r *declRun) check(checks []DeclCheck) error {
+	for _, c := range checks {
+		hit, err := r.eval(c.If, nil)
+		if err != nil {
+			return r.d.manifestError(err)
+		}
+		if hit != true {
+			continue
+		}
+		msg, err := r.evalString(c.Error)
+		if err != nil {
+			return r.d.manifestError(err)
+		}
+		if c.Code == "not_found" {
+			return &Error{Code: agentv2.ErrorCode_ERROR_CODE_NOT_FOUND, Message: msg}
+		}
+		return invalidf("%s", msg)
+	}
+	return nil
+}
+
+func (r *declRun) prepare(ctx context.Context) error {
+	m := r.d.m
+	base, err := r.evalString(m.BaseURL)
+	if err != nil {
+		return r.d.manifestError(err)
+	}
+	u, err := url.Parse(base)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+		return invalidf("the connection does not give a usable %s address", m.Name)
+	}
+	r.base = u
+	timeout := 30.0
+	if m.TimeoutS != "" {
+		if v, err := r.eval(m.TimeoutS, nil); err == nil {
+			if f, ok := toFloat(v); ok && f > 0 {
+				timeout = min(f, 300)
+			}
+		}
+	}
+	verify := true
+	if m.VerifyTLS != "" {
+		if v, err := r.eval(m.VerifyTLS, nil); err == nil && v == false {
+			verify = false
+		}
+	}
+	ca := ""
+	if m.CACert != "" {
+		ca, _ = r.evalString(m.CACert)
+	}
+	r.client, err = r.d.client(verify, ca, time.Duration(timeout*float64(time.Second)))
+	if err != nil {
+		return err
+	}
+	return r.authenticate(ctx)
+}
+
+func toFloat(v any) (float64, bool) {
+	switch x := v.(type) {
+	case float64:
+		return x, true
+	case int64:
+		return float64(x), true
+	case uint64:
+		return float64(x), true
+	case string:
+		f, err := strconv.ParseFloat(x, 64)
+		return f, err == nil
+	}
+	return 0, false
+}
+
+// scalarText is a value as a query parameter or header: whole numbers without a decimal point.
+func scalarText(v any) string {
+	switch x := v.(type) {
+	case string:
+		return x
+	case float64:
+		if x == math.Trunc(x) && math.Abs(x) < 1e15 {
+			return strconv.FormatInt(int64(x), 10)
+		}
+		return strconv.FormatFloat(x, 'f', -1, 64)
+	case bool:
+		return strconv.FormatBool(x)
+	}
+	return fmt.Sprint(v)
+}
+
+// scoped joins a path onto the base URL and refuses one that would leave it.
+func (r *declRun) scoped(path string) (*url.URL, error) {
+	p, err := url.Parse(path)
+	if err != nil || p.Scheme != "" || p.Host != "" || strings.HasPrefix(path, "//") {
+		return nil, Errorf(agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT, "the request path %q is not relative", path)
+	}
+	root := *r.base
+	if p.Path != "" { // an empty path is the base itself
+		// Joined escaped, so that an encoded slash in the base or the path stays one.
+		root.Path = strings.TrimSuffix(root.Path, "/") + "/" + strings.TrimPrefix(p.Path, "/")
+		root.RawPath = strings.TrimSuffix(r.base.EscapedPath(), "/") + "/" + strings.TrimPrefix(p.EscapedPath(), "/")
+	}
+	root.RawQuery = p.RawQuery
+	// A dot segment, even percent-encoded, would climb out; an encoded slash keeps a value one segment.
+	dots := slices.ContainsFunc(strings.Split(p.EscapedPath(), "/"), func(s string) bool {
+		u, err := url.PathUnescape(s)
+		return err != nil || u == "." || u == ".."
+	})
+	if dots || root.Host != r.base.Host || root.Scheme != r.base.Scheme ||
+		!strings.HasPrefix(root.Path, strings.TrimSuffix(r.base.Path, "/")) {
+		return nil, Errorf(agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT, "the request would leave the %s API", r.d.m.Name)
+	}
+	return &root, nil
+}
+
+func (r *declRun) send(ctx context.Context, req DeclReq, i int) error {
+	name := req.Name
+	if name == "" {
+		name = "r" + strconv.Itoa(i)
+	}
+	if req.When != "" {
+		ok, err := r.eval(req.When, nil)
+		if err != nil {
+			return r.d.manifestError(err)
+		}
+		if ok != true {
+			return nil
+		}
+	}
+	path, err := r.evalString(req.Path)
+	if err != nil {
+		return r.d.manifestError(err)
+	}
+	target, err := r.scoped(path)
+	if err != nil {
+		return err
+	}
+	q := target.Query()
+	keys := make([]string, 0, len(req.Query))
+	for k := range req.Query {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	for _, k := range keys {
+		v, err := r.eval(req.Query[k], nil)
+		if err != nil {
+			return r.d.manifestError(err)
+		}
+		values := []any{v}
+		if list, ok := v.([]any); ok {
+			values = list
+		}
+		for _, x := range values {
+			if x == nil || x == "" {
+				continue
+			}
+			q.Add(k, scalarText(x))
+		}
+	}
+	target.RawQuery = encodeQuery(q)
+	var body io.Reader
+	if req.JSON != "" {
+		v, err := r.eval(req.JSON, nil)
+		if err != nil {
+			return r.d.manifestError(err)
+		}
+		raw, err := json.Marshal(v)
+		if err != nil {
+			return r.d.manifestError(err)
+		}
+		body = bytes.NewReader(raw)
+	}
+	method := strings.ToUpper(req.Method)
+	hr, err := http.NewRequestWithContext(ctx, method, target.String(), body)
+	if err != nil {
+		return r.d.manifestError(err)
+	}
+	hr.Header.Set("Accept", "application/json")
+	hr.Header.Set("User-Agent", "incentru")
+	if body != nil {
+		hr.Header.Set("Content-Type", "application/json")
+	}
+	for _, hs := range []map[string]string{r.d.m.Headers, req.Headers} {
+		for k, expr := range hs {
+			v, err := r.evalString(expr)
+			if err != nil {
+				return r.d.manifestError(err)
+			}
+			if v != "" {
+				hr.Header.Set(k, v)
+			}
+		}
+	}
+	if err := r.auth(hr); err != nil {
+		return err
+	}
+	resp, err := r.client.Do(hr)
+	if err != nil {
+		if req.Optional {
+			return nil
+		}
+		code := agentv2.ErrorCode_ERROR_CODE_UNREACHABLE
+		if errors.Is(err, context.DeadlineExceeded) {
+			code = agentv2.ErrorCode_ERROR_CODE_TIMEOUT
+		}
+		return &Error{Code: code, Message: fmt.Sprintf("%s %s %s failed: %v", r.d.m.Name, method, path, unwrap(err))}
+	}
+	parsed, err := readResponse(resp)
+	if err != nil {
+		return err
+	}
+	r.resps[name] = parsed
+	status := resp.StatusCode
+	if status < 300 || slices.Contains(req.OK, status) || req.Optional {
+		return r.check(req.After)
+	}
+	if req.OKIf != "" {
+		if ok, err := r.eval(req.OKIf, map[string]any{"resp": parsed}); err == nil && ok == true {
+			return r.check(req.After)
+		}
+	}
+	detail := ""
+	if r.d.m.ErrorMessage != "" {
+		if v, err := r.eval(r.d.m.ErrorMessage, map[string]any{"body": parsed["body"]}); err == nil {
+			if s, ok := v.(string); ok {
+				detail = s
+			}
+		}
+	}
+	if detail == "" {
+		detail = "HTTP " + strconv.Itoa(status)
+	}
+	return httpError(status, resp.Header, fmt.Sprintf("%s %s %s failed: %s", r.d.m.Name, method, path, detail))
+}
+
+// encodeQuery is url.Values.Encode, but keeps the `$` of OData's parameter names ($top, $filter).
+func encodeQuery(q url.Values) string {
+	keys := make([]string, 0, len(q))
+	for k := range q {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	var b strings.Builder
+	for _, k := range keys {
+		name := strings.ReplaceAll(url.QueryEscape(k), "%24", "$")
+		for _, v := range q[k] {
+			if b.Len() > 0 {
+				b.WriteByte('&')
+			}
+			b.WriteString(name + "=" + url.QueryEscape(v))
+		}
+	}
+	return b.String()
+}
+
+func readResponse(resp *http.Response) (map[string]any, error) {
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, MaxResponseBytes+1))
+	if err != nil {
+		return nil, &Error{Code: agentv2.ErrorCode_ERROR_CODE_TRANSIENT, Message: "reading the response failed: " + err.Error()}
+	}
+	if len(raw) > MaxResponseBytes {
+		return nil, Errorf(agentv2.ErrorCode_ERROR_CODE_PERMANENT, "the response is larger than %d bytes", MaxResponseBytes)
+	}
+	headers := map[string]any{}
+	for k, v := range resp.Header {
+		headers[strings.ToLower(k)] = strings.Join(v, ", ")
+	}
+	var body any
+	if trimmed := bytes.TrimSpace(raw); len(trimmed) > 0 {
+		if err := json.Unmarshal(trimmed, &body); err != nil {
+			body = string(raw)
+		}
+	}
+	return map[string]any{"status": float64(resp.StatusCode), "body": body, "headers": headers}, nil
+}
+
+// httpError types a failed response by its status.
+func httpError(status int, h http.Header, msg string) *Error {
+	e := &Error{Code: agentv2.ErrorCode_ERROR_CODE_PERMANENT, Message: msg}
+	switch {
+	case status == 400 || status == 422:
+		e.Code = agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT
+	case status == 401 || status == 403:
+		e.Code = agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED
+	case status == 404:
+		e.Code = agentv2.ErrorCode_ERROR_CODE_NOT_FOUND
+	case status == 409:
+		e.Code = agentv2.ErrorCode_ERROR_CODE_CONFLICT
+	case status == 429:
+		e.Code = agentv2.ErrorCode_ERROR_CODE_RATE_LIMITED
+		if s, err := strconv.Atoi(h.Get("Retry-After")); err == nil {
+			e.RetryAfter = time.Duration(s) * time.Second
+		}
+	case status >= 500:
+		e.Code = agentv2.ErrorCode_ERROR_CODE_TRANSIENT
+	}
+	return e
+}
+
+func guardedClient(verify bool, ca string, timeout time.Duration) (*http.Client, error) {
+	cfg := &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: !verify} // an operator's explicit choice
+	if strings.TrimSpace(ca) != "" {
+		pool := x509.NewCertPool()
+		if !pool.AppendCertsFromPEM([]byte(ca)) {
+			return nil, invalidf("the connection's ca_cert holds no PEM certificate")
+		}
+		cfg.RootCAs = pool
+	}
+	transport := &http.Transport{DialContext: GuardedDial, TLSClientConfig: cfg,
+		ForceAttemptHTTP2: true, TLSHandshakeTimeout: 15 * time.Second}
+	return &http.Client{Transport: transport, Timeout: timeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, nil
+}
+
+// --- authentication -----------------------------------------------------------------------------
+
+type cachedToken struct {
+	token   string
+	expires time.Time
+}
+
+var tokenCache sync.Map // sha256 of the grant → cachedToken
+
+func (r *declRun) authenticate(ctx context.Context) error {
+	r.auth = func(*http.Request) error { return nil }
+	for _, a := range r.d.m.Auth {
+		if a.When != "" {
+			ok, err := r.eval(a.When, nil)
+			if err != nil {
+				return r.d.manifestError(err)
+			}
+			if ok != true {
+				continue
+			}
+		}
+		switch a.Type {
+		case "error":
+			msg, _ := r.evalString(a.Error)
+			return invalidf("%s", msg)
+		case "header":
+			v, err := r.evalString(a.Value)
+			if err != nil {
+				return r.d.manifestError(err)
+			}
+			r.auth = func(h *http.Request) error { h.Header.Set(a.Header, v); return nil }
+		case "basic":
+			user, err1 := r.evalString(a.Username)
+			pass, err2 := r.evalString(a.Password)
+			if err := errors.Join(err1, err2); err != nil {
+				return r.d.manifestError(err)
+			}
+			r.auth = func(h *http.Request) error { h.SetBasicAuth(user, pass); return nil }
+		case "oauth2_client_credentials", "oauth2_password", "jwt_bearer":
+			token, err := r.token(ctx, a)
+			if err != nil {
+				return err
+			}
+			r.auth = func(h *http.Request) error { h.Header.Set("Authorization", "Bearer "+token); return nil }
+		default:
+			return r.d.manifestError(fmt.Errorf("unknown auth type %q", a.Type))
+		}
+		return nil
+	}
+	return nil
+}
+
+func (r *declRun) token(ctx context.Context, a DeclAuth) (string, error) {
+	tokenURL, err := r.evalString(a.TokenURL)
+	if err != nil {
+		return "", r.d.manifestError(err)
+	}
+	form := url.Values{}
+	var basicID, basicSecret string
+	field := func(expr string) (string, error) {
+		if expr == "" {
+			return "", nil
+		}
+		return r.evalString(expr)
+	}
+	scope, err := field(a.Scope)
+	if err != nil {
+		return "", r.d.manifestError(err)
+	}
+	if scope != "" {
+		form.Set("scope", scope)
+	}
+	switch a.Type {
+	case "jwt_bearer":
+		key, err := field(a.ServiceAccount)
+		if err != nil {
+			return "", r.d.manifestError(err)
+		}
+		subject, err := field(a.Subject)
+		if err != nil {
+			return "", r.d.manifestError(err)
+		}
+		assertion, aud, err := serviceAccountAssertion(key, subject, scope, tokenURL)
+		if err != nil {
+			return "", err
+		}
+		tokenURL = aud
+		form.Del("scope")
+		form.Set("grant_type", "urn:ietf:params:oauth:grant-type:jwt-bearer")
+		form.Set("assertion", assertion)
+	default:
+		id, err1 := field(a.ClientID)
+		secret, err2 := field(a.ClientSecret)
+		if err := errors.Join(err1, err2); err != nil {
+			return "", r.d.manifestError(err)
+		}
+		if a.Type == "oauth2_password" {
+			user, err1 := field(a.Username)
+			pass, err2 := field(a.Password)
+			if err := errors.Join(err1, err2); err != nil {
+				return "", r.d.manifestError(err)
+			}
+			form.Set("grant_type", "password")
+			form.Set("username", user)
+			form.Set("password", pass)
+		} else {
+			form.Set("grant_type", "client_credentials")
+		}
+		if a.ClientAuth == "basic" {
+			basicID, basicSecret = id, secret
+		} else {
+			if id != "" {
+				form.Set("client_id", id)
+			}
+			if secret != "" {
+				form.Set("client_secret", secret)
+			}
+		}
+	}
+	u, err := url.Parse(tokenURL)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+		return "", invalidf("the %s token endpoint is not a usable address", r.d.m.Name)
+	}
+	sum := sha256.Sum256([]byte(tokenURL + "\x00" + form.Encode() + "\x00" + basicID + "\x00" + basicSecret))
+	cacheKey := string(sum[:])
+	if c, ok := tokenCache.Load(cacheKey); ok && time.Now().Before(c.(cachedToken).expires) {
+		return c.(cachedToken).token, nil
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, tokenURL, strings.NewReader(form.Encode()))
+	if err != nil {
+		return "", r.d.manifestError(err)
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Accept", "application/json")
+	if basicID != "" {
+		req.SetBasicAuth(url.QueryEscape(basicID), url.QueryEscape(basicSecret))
+	}
+	resp, err := r.client.Do(req)
+	if err != nil {
+		return "", &Error{Code: agentv2.ErrorCode_ERROR_CODE_UNREACHABLE, NoSideEffects: true,
+			Message: fmt.Sprintf("%s auth request failed: %v", r.d.m.Name, unwrap(err))}
+	}
+	parsed, err := readResponse(resp)
+	if err != nil {
+		return "", err
+	}
+	body, _ := parsed["body"].(map[string]any)
+	if resp.StatusCode >= 300 {
+		detail := ""
+		if body != nil {
+			for _, k := range []string{"error_description", "errorSummary", "error"} {
+				if s, ok := body[k].(string); ok && s != "" {
+					detail = s
+					break
+				}
+			}
+		}
+		if detail == "" {
+			detail = "HTTP " + strconv.Itoa(resp.StatusCode)
+		}
+		e := httpError(resp.StatusCode, resp.Header, r.d.m.Name+" auth failed: "+detail)
+		if resp.StatusCode == 400 {
+			e.Code = agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED // a refused grant
+		}
+		e.NoSideEffects = true
+		return "", e
+	}
+	token, _ := body["access_token"].(string)
+	if token == "" {
+		return "", Errorf(agentv2.ErrorCode_ERROR_CODE_PERMANENT, "%s auth returned no access_token", r.d.m.Name)
+	}
+	ttl := 300.0
+	if f, ok := toFloat(body["expires_in"]); ok && f > 0 {
+		ttl = f
+	}
+	// Renewed a minute early, or a quarter of its life early for a short-lived one (Keycloak's
+	// admin tokens last 60 s).
+	life := time.Duration((ttl - min(60, ttl/4)) * float64(time.Second))
+	tokenCache.Store(cacheKey, cachedToken{token, time.Now().Add(life)})
+	return token, nil
+}
+
+// serviceAccountAssertion signs an RFC 7523 assertion with a Google-style service account key.
+// It returns the assertion and the token endpoint it is for.
+func serviceAccountAssertion(keyJSON, subject, scope, fallbackURL string) (string, string, error) {
+	var key struct {
+		ClientEmail  string `json:"client_email"`
+		PrivateKey   string `json:"private_key"`
+		PrivateKeyID string `json:"private_key_id"`
+		TokenURI     string `json:"token_uri"`
+	}
+	if err := json.Unmarshal([]byte(keyJSON), &key); err != nil || key.ClientEmail == "" || key.PrivateKey == "" {
+		return "", "", invalidf("the service account key is not a service account JSON key")
+	}
+	block, _ := pem.Decode([]byte(key.PrivateKey))
+	if block == nil {
+		return "", "", invalidf("the service account key holds no private key")
+	}
+	parsed, err := x509.ParsePKCS8PrivateKey(block.Bytes)
+	if err != nil {
+		parsed, err = x509.ParsePKCS1PrivateKey(block.Bytes)
+	}
+	priv, ok := parsed.(*rsa.PrivateKey)
+	if err != nil || !ok {
+		return "", "", invalidf("the service account's private key is not an RSA key")
+	}
+	aud := key.TokenURI
+	if aud == "" {
+		aud = fallbackURL
+	}
+	now := time.Now().Unix()
+	claims := map[string]any{"iss": key.ClientEmail, "scope": scope, "aud": aud, "iat": now, "exp": now + 3600}
+	if subject != "" {
+		claims["sub"] = subject
+	}
+	header := map[string]any{"alg": "RS256", "typ": "JWT"}
+	if key.PrivateKeyID != "" {
+		header["kid"] = key.PrivateKeyID
+	}
+	enc := func(v any) string {
+		raw, _ := json.Marshal(v)
+		return base64.RawURLEncoding.EncodeToString(raw)
+	}
+	signing := enc(header) + "." + enc(claims)
+	digest := sha256.Sum256([]byte(signing))
+	sig, err := rsa.SignPKCS1v15(rand.Reader, priv, crypto.SHA256, digest[:])
+	if err != nil {
+		return "", "", Errorf(agentv2.ErrorCode_ERROR_CODE_AGENT, "cannot sign the service account assertion")
+	}
+	return signing + "." + base64.RawURLEncoding.EncodeToString(sig), aud, nil
+}
+
+// --- expressions --------------------------------------------------------------------------------
+
+var (
+	celEnv     *cel.Env
+	celOnce    sync.Once
+	celErr     error
+	celProgs   sync.Map // expression → cel.Program
+	linkNextRe = regexp.MustCompile(`<([^>]+)>;\s*rel="?next"?`)
+)
+
+func env() (*cel.Env, error) {
+	celOnce.Do(func() {
+		dyn := cel.DynType
+		celEnv, celErr = cel.NewEnv(
+			cel.Variable("conn", cel.MapType(cel.StringType, dyn)),
+			cel.Variable("input", cel.MapType(cel.StringType, dyn)),
+			cel.Variable("v", cel.MapType(cel.StringType, dyn)),
+			cel.Variable("r", cel.MapType(cel.StringType, dyn)),
+			cel.Variable("body", dyn),
+			cel.Variable("resp", dyn),
+			cel.Variable("call", cel.MapType(cel.StringType, dyn)),
+			cel.OptionalTypes(),
+			ext.Strings(), ext.Lists(), ext.Bindings(), ext.Encoders(), ext.Math(),
+			cel.Function("seg", cel.Overload("seg_dyn", []*cel.Type{dyn}, cel.StringType,
+				cel.UnaryBinding(func(v ref.Val) ref.Val {
+					return types.String(strings.ReplaceAll(url.PathEscape(textOf(v)), "%40", "@"))
+				}))),
+			cel.Function("get", cel.Overload("get_dyn_string", []*cel.Type{dyn, cel.StringType}, dyn,
+				cel.BinaryBinding(func(obj, path ref.Val) ref.Val { return lookup(obj, string(path.(types.String)), types.NullValue) })),
+				cel.Overload("get_dyn_string_dyn", []*cel.Type{dyn, cel.StringType, dyn}, dyn,
+					cel.FunctionBinding(func(args ...ref.Val) ref.Val {
+						return lookup(args[0], string(args[1].(types.String)), args[2])
+					}))),
+			cel.Function("text", cel.Overload("text_dyn", []*cel.Type{dyn}, cel.StringType,
+				cel.UnaryBinding(func(v ref.Val) ref.Val { return types.String(textOf(v)) }))),
+			cel.Function("present", cel.Overload("present_dyn", []*cel.Type{dyn}, cel.BoolType,
+				cel.UnaryBinding(func(v ref.Val) ref.Val {
+					switch x := v.(type) {
+					case types.Null:
+						return types.False
+					case types.String:
+						return types.Bool(strings.TrimSpace(string(x)) != "")
+					case traits.Sizer:
+						return types.Bool(x.Size().(types.Int) > 0)
+					}
+					return types.True
+				}))),
+			cel.Function("first", cel.Overload("first_list", []*cel.Type{cel.ListType(dyn)}, dyn,
+				cel.UnaryBinding(func(v ref.Val) ref.Val {
+					// The first value that is present: not null, not an empty string.
+					it := v.(traits.Lister).Iterator()
+					for it.HasNext() == types.True {
+						x := it.Next()
+						if s, ok := x.(types.String); ok && strings.TrimSpace(string(s)) == "" {
+							continue
+						}
+						if _, null := x.(types.Null); !null {
+							return x
+						}
+					}
+					return types.NullValue
+				}))),
+			cel.Function("linkNext", cel.Overload("linknext_dyn_string", []*cel.Type{dyn, cel.StringType}, dyn,
+				cel.BinaryBinding(func(resp, param ref.Val) ref.Val {
+					link := textOf(lookup(resp, "headers.link", types.String("")))
+					m := linkNextRe.FindStringSubmatch(link)
+					if m == nil {
+						return types.NullValue
+					}
+					u, err := url.Parse(m[1])
+					if err != nil || u.Query().Get(string(param.(types.String))) == "" {
+						return types.NullValue
+					}
+					return types.String(u.Query().Get(string(param.(types.String))))
+				}))),
+			cel.Function("merge", cel.Overload("merge_map_map", []*cel.Type{dyn, dyn}, dyn,
+				cel.BinaryBinding(func(a, b ref.Val) ref.Val {
+					out := map[string]any{}
+					for _, m := range []ref.Val{a, b} {
+						if n, ok := native(m).(map[string]any); ok {
+							for k, v := range n {
+								out[k] = v
+							}
+						}
+					}
+					return types.DefaultTypeAdapter.NativeToValue(out)
+				}))),
+			cel.Function("compact", cel.Overload("compact_dyn", []*cel.Type{dyn}, dyn,
+				cel.UnaryBinding(func(a ref.Val) ref.Val {
+					// The object without its null members.
+					out := map[string]any{}
+					if n, ok := native(a).(map[string]any); ok {
+						for k, v := range n {
+							if v != nil {
+								out[k] = v
+							}
+						}
+					}
+					return types.DefaultTypeAdapter.NativeToValue(out)
+				}))),
+			cel.Function("walk", cel.Overload("walk_dyn_string", []*cel.Type{dyn, cel.StringType}, dyn,
+				cel.BinaryBinding(func(list, key ref.Val) ref.Val {
+					// Every object in a tree, depth first, its children under key.
+					var out []any
+					var visit func(any, int)
+					visit = func(v any, depth int) {
+						items, _ := v.([]any)
+						for _, it := range items {
+							m, ok := it.(map[string]any)
+							if !ok || depth > 32 {
+								continue
+							}
+							out = append(out, m)
+							visit(m[string(key.(types.String))], depth+1)
+						}
+					}
+					visit(native(list), 0)
+					if out == nil {
+						out = []any{}
+					}
+					return types.DefaultTypeAdapter.NativeToValue(out)
+				}))),
+			cel.Function("objects", cel.Overload("objects_dyn", []*cel.Type{dyn}, cel.ListType(dyn),
+				cel.UnaryBinding(func(v ref.Val) ref.Val {
+					// The objects in a list; anything else gives an empty list.
+					out := []any{}
+					list, _ := native(v).([]any)
+					for _, x := range list {
+						if m, ok := x.(map[string]any); ok {
+							out = append(out, m)
+						}
+					}
+					return types.DefaultTypeAdapter.NativeToValue(out)
+				}))),
+			cel.Function("obj", cel.Overload("obj_dyn", []*cel.Type{dyn}, dyn,
+				cel.UnaryBinding(func(v ref.Val) ref.Val {
+					// The value if it is an object, else an empty object.
+					if m, ok := native(v).(map[string]any); ok {
+						return types.DefaultTypeAdapter.NativeToValue(m)
+					}
+					return types.DefaultTypeAdapter.NativeToValue(map[string]any{})
+				}))),
+			cel.Function("joinPresent", cel.Overload("joinpresent_list_string", []*cel.Type{cel.ListType(dyn), cel.StringType}, cel.StringType,
+				cel.BinaryBinding(func(list, sep ref.Val) ref.Val {
+					// The present values, as text, joined.
+					var parts []string
+					items, _ := native(list).([]any)
+					for _, x := range items {
+						if t := strings.TrimSpace(scalarText(x)); x != nil && t != "" {
+							parts = append(parts, scalarText(x))
+						}
+					}
+					return types.String(strings.Join(parts, string(sep.(types.String))))
+				}))),
+			cel.Function("trimRight", cel.Overload("trimright_string_string", []*cel.Type{cel.StringType, cel.StringType}, cel.StringType,
+				cel.BinaryBinding(func(s, cut ref.Val) ref.Val {
+					return types.String(strings.TrimRight(string(s.(types.String)), string(cut.(types.String))))
+				}))),
+			cel.Function("odataQuote", cel.Overload("odataquote_string", []*cel.Type{cel.StringType}, cel.StringType,
+				cel.UnaryBinding(func(v ref.Val) ref.Val {
+					return types.String(strings.ReplaceAll(string(v.(types.String)), "'", "''"))
+				}))),
+			cel.Function("toJSON", cel.Overload("tojson_dyn", []*cel.Type{dyn}, cel.StringType,
+				cel.UnaryBinding(func(v ref.Val) ref.Val {
+					raw, err := json.Marshal(native(v))
+					if err != nil {
+						return types.NewErr("toJSON: %v", err)
+					}
+					return types.String(raw)
+				}))),
+			cel.Function("uniqueBy", cel.Overload("uniqueby_list_string", []*cel.Type{cel.ListType(dyn), cel.StringType}, cel.ListType(dyn),
+				cel.BinaryBinding(func(list, key ref.Val) ref.Val {
+					// The objects with a present key, the first of each value kept.
+					seen := map[string]bool{}
+					out := []any{}
+					items, _ := native(list).([]any)
+					for _, x := range items {
+						m, ok := x.(map[string]any)
+						if !ok {
+							continue
+						}
+						k, ok := m[string(key.(types.String))]
+						if !ok || k == nil || k == "" || seen[scalarText(k)] {
+							continue
+						}
+						seen[scalarText(k)] = true
+						out = append(out, m)
+					}
+					return types.DefaultTypeAdapter.NativeToValue(out)
+				}))),
+			cel.Function("regexReplace", cel.Overload("regexreplace_string_string_string", []*cel.Type{cel.StringType, cel.StringType, cel.StringType}, cel.StringType,
+				cel.FunctionBinding(func(args ...ref.Val) ref.Val {
+					re, err := cachedRegexp(string(args[1].(types.String)))
+					if err != nil {
+						return types.NewErr("regexReplace: %v", err)
+					}
+					return types.String(re.ReplaceAllLiteralString(string(args[0].(types.String)), string(args[2].(types.String))))
+				}))),
+			cel.Function("truthy", cel.Overload("truthy_dyn", []*cel.Type{dyn}, cel.BoolType,
+				cel.UnaryBinding(func(v ref.Val) ref.Val {
+					// Python's bool(): null, false, zero and empty values are false.
+					switch x := native(v).(type) {
+					case nil:
+						return types.False
+					case bool:
+						return types.Bool(x)
+					case float64:
+						return types.Bool(x != 0)
+					case string:
+						return types.Bool(x != "")
+					case []any:
+						return types.Bool(len(x) > 0)
+					case map[string]any:
+						return types.Bool(len(x) > 0)
+					}
+					return types.True
+				}))),
+			cel.Function("origin", cel.Overload("origin_string", []*cel.Type{cel.StringType}, cel.StringType,
+				cel.UnaryBinding(func(v ref.Val) ref.Val {
+					u, err := url.Parse(string(v.(types.String)))
+					if err != nil || u.Host == "" {
+						return v
+					}
+					return types.String(u.Scheme + "://" + u.Host)
+				}))),
+			cel.Function("host", cel.Overload("host_string", []*cel.Type{cel.StringType}, cel.StringType,
+				cel.UnaryBinding(func(v ref.Val) ref.Val {
+					u, err := url.Parse(string(v.(types.String)))
+					if err != nil || u.Host == "" {
+						return v
+					}
+					return types.String(u.Host)
+				}))),
+		)
+	})
+	return celEnv, celErr
+}
+
+var regexps sync.Map // pattern → *regexp.Regexp
+
+func cachedRegexp(pattern string) (*regexp.Regexp, error) {
+	if re, ok := regexps.Load(pattern); ok {
+		return re.(*regexp.Regexp), nil
+	}
+	re, err := regexp.Compile(pattern)
+	if err != nil {
+		return nil, err
+	}
+	regexps.Store(pattern, re)
+	return re, nil
+}
+
+func textOf(v ref.Val) string {
+	switch x := v.(type) {
+	case types.String:
+		return string(x)
+	case types.Null:
+		return ""
+	}
+	return scalarText(native(v))
+}
+
+// lookup follows a dotted path through maps, giving def where anything on the way is missing.
+func lookup(obj ref.Val, path string, def ref.Val) ref.Val {
+	cur := native(obj)
+	for _, part := range strings.Split(path, ".") {
+		m, ok := cur.(map[string]any)
+		if !ok {
+			return def
+		}
+		if cur, ok = m[part]; !ok || cur == nil {
+			return def
+		}
+	}
+	return types.DefaultTypeAdapter.NativeToValue(cur)
+}
+
+func program(expr string) (cel.Program, error) {
+	if p, ok := celProgs.Load(expr); ok {
+		return p.(cel.Program), nil
+	}
+	e, err := env()
+	if err != nil {
+		return nil, err
+	}
+	ast, iss := e.Compile(expr)
+	if iss.Err() != nil {
+		return nil, iss.Err()
+	}
+	p, err := e.Program(ast, cel.CostLimit(1_000_000))
+	if err != nil {
+		return nil, err
+	}
+	celProgs.Store(expr, p)
+	return p, nil
+}
+
+func evaluate(expr string, act map[string]any) (any, error) {
+	p, err := program(expr)
+	if err != nil {
+		return nil, err
+	}
+	out, _, err := p.Eval(act)
+	if err != nil {
+		return nil, err
+	}
+	return native(out), nil
+}
+
+// native turns a CEL value into plain Go values: maps, lists, strings, float64, bools and nil.
+func native(v ref.Val) any {
+	switch x := v.(type) {
+	case nil, types.Null:
+		return nil
+	case types.Bool:
+		return bool(x)
+	case types.Int:
+		return float64(x)
+	case types.Uint:
+		return float64(x)
+	case types.Double:
+		return float64(x)
+	case types.String:
+		return string(x)
+	case types.Bytes:
+		return base64.StdEncoding.EncodeToString(x)
+	case traits.Mapper:
+		out := map[string]any{}
+		it := x.Iterator()
+		for it.HasNext() == types.True {
+			k := it.Next()
+			out[textOf(k)] = native(x.Get(k))
+		}
+		return out
+	case traits.Lister:
+		out := []any{}
+		it := x.Iterator()
+		for it.HasNext() == types.True {
+			out = append(out, native(it.Next()))
+		}
+		return out
+	}
+	if n, ok := v.Value().(string); ok {
+		return n
+	}
+	return v.Value()
+}
+
+// RequiredInput names the inputs action of c needs: a declarative action's Require. It is nil
+// for a built-in connector.
+func RequiredInput(c Connector, action string) []string {
+	d, ok := c.(*Declarative)
+	if !ok {
+		return nil
+	}
+	if op := d.m.Actions[action]; op != nil {
+		return op.Require
+	}
+	return nil
+}

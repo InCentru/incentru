@@ -1,0 +1,220 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package client
+
+import (
+	"context"
+	"embed"
+	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
+	"net/http"
+	"time"
+
+	"github.com/InCentru/incentru/internal/secrets"
+)
+
+//go:embed web
+var web embed.FS
+
+// maxKitBody is the largest body POST /api/recover reads: a kit is 69 characters, base64 in JSON.
+const maxKitBody = 1 << 10
+
+// joinTimeout bounds joining an organisation, retries included.
+const joinTimeout = 60 * time.Second
+
+func (s *Server) routes() http.Handler {
+	mux := http.NewServeMux()
+	static, _ := fs.Sub(web, "web")
+	mux.Handle("GET /", http.FileServerFS(static))
+
+	mux.HandleFunc("POST /api/session", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Token string `json:"token"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		session, ok := s.exchange(in.Token)
+		if !ok {
+			fail(w, http.StatusForbidden, "this link was used already or has expired: run `incentru client` again for a new one")
+			return
+		}
+		reply(w, map[string]string{"session": session})
+	})
+	mux.HandleFunc("GET /api/overview", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (Overview, error) { return s.ops.Overview(r.Context()) }))
+	})
+	mux.HandleFunc("GET /api/connectors", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() ([]ConnectorInfo, error) { return s.ops.Connectors(r.Context()) }))
+	})
+	mux.HandleFunc("GET /api/connections", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() ([]ConnectionView, error) { return s.ops.Connections(r.Context()) }))
+	})
+	mux.HandleFunc("POST /api/connections", func(w http.ResponseWriter, r *http.Request) {
+		var edit ConnectionEdit
+		if !decode(w, r, &edit) {
+			return
+		}
+		edit.New = true
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (ConnectionView, error) { return s.ops.SaveConnection(r.Context(), edit) }))
+	})
+	mux.HandleFunc("PUT /api/connections/{name}", func(w http.ResponseWriter, r *http.Request) {
+		var edit ConnectionEdit
+		if !decode(w, r, &edit) {
+			return
+		}
+		edit.Name, edit.New, edit.Connector = r.PathValue("name"), false, ""
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (ConnectionView, error) { return s.ops.SaveConnection(r.Context(), edit) }))
+	})
+	mux.HandleFunc("DELETE /api/connections/{name}", func(w http.ResponseWriter, r *http.Request) {
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (map[string]bool, error) {
+			return map[string]bool{"removed": true}, s.ops.RemoveConnection(r.Context(), r.PathValue("name"))
+		}))
+	})
+	mux.HandleFunc("POST /api/connections/{name}/test", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (TestResult, error) { return s.ops.TestConnection(r.Context(), r.PathValue("name")) }))
+	})
+	mux.HandleFunc("GET /api/masking", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (MaskingView, error) { return s.ops.Masking(r.Context()) }))
+	})
+	mux.HandleFunc("PUT /api/masking", func(w http.ResponseWriter, r *http.Request) {
+		var edit MaskingEdit
+		if !decode(w, r, &edit) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (MaskingView, error) { return s.ops.SetMasking(r.Context(), edit) }))
+	})
+	mux.HandleFunc("GET /api/mcp", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (MCPConfig, error) { return s.ops.MCPConfig(r.Context()) }))
+	})
+	mux.HandleFunc("POST /api/join", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			SetupKey string `json:"setup_key"`
+			Name     string `json:"name"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), joinTimeout)
+		defer cancel()
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (JoinResult, error) { return s.ops.Join(ctx, in.SetupKey, in.Name) }))
+	})
+	mux.HandleFunc("POST /api/recover", func(w http.ResponseWriter, r *http.Request) {
+		kit, ok := readKit(w, r)
+		defer secrets.Wipe(kit)
+		if !ok {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (map[string]string, error) {
+			keyID, err := s.ops.Recover(r.Context(), kit)
+			return map[string]string{"key_id": keyID}, err
+		}))
+	})
+	mux.HandleFunc("POST /api/imports", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Choices []ImportChoice `json:"choices"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() ([]ConnectionView, error) { return s.ops.ChooseImports(r.Context(), in.Choices) }))
+	})
+	return mux
+}
+
+type result struct {
+	value any
+	err   error
+}
+
+func call[T any](f func() (T, error)) result {
+	v, err := f()
+	return result{v, err}
+}
+
+// answer writes a call's value, or its error: a Problem as it is, anything else as a 500.
+func answer(w http.ResponseWriter, s *Server, r result) {
+	if r.err == nil {
+		reply(w, r.value)
+		return
+	}
+	var p *Problem
+	if errors.As(r.err, &p) {
+		fail(w, p.Status, p.Message)
+		return
+	}
+	s.log.Warn("a Client request failed", "error", r.err)
+	fail(w, http.StatusInternalServerError, "the request failed: "+r.err.Error())
+}
+
+// decode reads a JSON body into v, answering a bad one itself.
+func decode(w http.ResponseWriter, r *http.Request, v any) bool {
+	dec := json.NewDecoder(r.Body)
+	if err := dec.Decode(v); err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			fail(w, http.StatusRequestEntityTooLarge, "the request is too large")
+			return false
+		}
+		fail(w, http.StatusBadRequest, "the request is not valid JSON")
+		return false
+	}
+	return true
+}
+
+// readKit reads {"kit": "<base64>"} into a buffer it wipes, and returns the kit as bytes for the
+// caller to wipe. The kit never becomes a string, so it can be wiped once the node has it.
+func readKit(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+	body := make([]byte, maxKitBody)
+	defer secrets.Wipe(body)
+	n, err := io.ReadFull(r.Body, body)
+	switch {
+	case err == nil:
+		fail(w, http.StatusRequestEntityTooLarge, "that is too long for a recovery kit")
+		return nil, false
+	case !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF):
+		fail(w, http.StatusBadRequest, "the request could not be read")
+		return nil, false
+	}
+	var in struct {
+		Kit []byte `json:"kit"`
+	}
+	if err := json.Unmarshal(body[:n], &in); err != nil {
+		secrets.Wipe(in.Kit)
+		fail(w, http.StatusBadRequest, "the request is not valid JSON")
+		return nil, false
+	}
+	if len(in.Kit) == 0 {
+		fail(w, http.StatusBadRequest, "type the recovery kit")
+		return nil, false
+	}
+	return in.Kit, true
+}
+
+func reply(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(v)
+}
+
+func fail(w http.ResponseWriter, status int, message string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(map[string]string{"error": message})
+}

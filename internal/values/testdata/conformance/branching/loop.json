@@ -1,0 +1,267 @@
+[
+  {
+    "name": "list of names",
+    "context": {
+      "inputs": {
+        "users": [
+          "ana",
+          "bo"
+        ]
+      }
+    },
+    "items": {
+      "ref": "input",
+      "name": "users"
+    },
+    "config": {
+      "name": {
+        "ref": "var",
+        "name": "item"
+      },
+      "pos": {
+        "ref": "var",
+        "name": "index"
+      },
+      "label": {
+        "ref": "template",
+        "template": "{{ index }}:{{ item }}"
+      }
+    },
+    "expect": [
+      {
+        "name": "ana",
+        "pos": 0,
+        "label": "0:ana"
+      },
+      {
+        "name": "bo",
+        "pos": 1,
+        "label": "1:bo"
+      }
+    ]
+  },
+  {
+    "name": "list of objects with expr",
+    "context": {
+      "inputs": {
+        "rows": [
+          {
+            "id": 1
+          },
+          {
+            "id": 2.5
+          }
+        ]
+      }
+    },
+    "items": {
+      "ref": "input",
+      "name": "rows"
+    },
+    "config": {
+      "id": {
+        "ref": "expr",
+        "expr": "item.id"
+      },
+      "next": {
+        "ref": "expr",
+        "expr": "index + 1"
+      }
+    },
+    "expect": [
+      {
+        "id": 1,
+        "next": 1
+      },
+      {
+        "id": 2.5,
+        "next": 2
+      }
+    ]
+  },
+  {
+    "name": "empty list",
+    "context": {
+      "inputs": {
+        "rows": []
+      }
+    },
+    "items": {
+      "ref": "input",
+      "name": "rows"
+    },
+    "config": {
+      "x": {
+        "ref": "var",
+        "name": "item"
+      }
+    },
+    "expect": []
+  },
+  {
+    "name": "items from a step output",
+    "context": {
+      "steps": {
+        "s": {
+          "output": {
+            "entries": [
+              {
+                "mail": "a@x"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "items": {
+      "ref": "step",
+      "node": "s",
+      "path": "output.entries"
+    },
+    "config": {
+      "to": {
+        "ref": "concat",
+        "parts": [
+          {
+            "ref": "step",
+            "node": "s",
+            "path": "output.entries[0].mail"
+          },
+          {
+            "ref": "literal",
+            "value": "/"
+          },
+          {
+            "ref": "expr",
+            "expr": "item.mail"
+          }
+        ]
+      }
+    },
+    "expect": [
+      {
+        "to": "a@x/a@x"
+      }
+    ]
+  },
+  {
+    "name": "items that are not a list",
+    "context": {
+      "inputs": {
+        "rows": "abc"
+      }
+    },
+    "items": {
+      "ref": "input",
+      "name": "rows"
+    },
+    "config": {},
+    "expect_error": true
+  },
+  {
+    "name": "items that are an object",
+    "context": {
+      "inputs": {
+        "rows": {
+          "a": 1
+        }
+      }
+    },
+    "items": {
+      "ref": "input",
+      "name": "rows"
+    },
+    "config": {},
+    "expect_error": true
+  },
+  {
+    "name": "items from a missing input",
+    "context": {},
+    "items": {
+      "ref": "input",
+      "name": "rows"
+    },
+    "config": {},
+    "expect_error": true
+  },
+  {
+    "name": "items over the cap",
+    "context": {
+      "inputs": {
+        "rows": [
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    "items": {
+      "ref": "input",
+      "name": "rows"
+    },
+    "config": {},
+    "max_items": 2,
+    "expect_error": true
+  },
+  {
+    "name": "items at the cap",
+    "context": {
+      "inputs": {
+        "rows": [
+          1,
+          2
+        ]
+      }
+    },
+    "items": {
+      "ref": "input",
+      "name": "rows"
+    },
+    "config": {
+      "v": {
+        "ref": "var",
+        "name": "item"
+      }
+    },
+    "max_items": 2,
+    "expect": [
+      {
+        "v": 1
+      },
+      {
+        "v": 2
+      }
+    ]
+  },
+  {
+    "name": "item data that looks like a reference stays data",
+    "context": {
+      "inputs": {
+        "rows": [
+          {
+            "ref": "secret",
+            "name": "x"
+          }
+        ]
+      }
+    },
+    "items": {
+      "ref": "input",
+      "name": "rows"
+    },
+    "config": {
+      "v": {
+        "ref": "var",
+        "name": "item"
+      }
+    },
+    "expect": [
+      {
+        "v": {
+          "ref": "secret",
+          "name": "x"
+        }
+      }
+    ]
+  }
+]

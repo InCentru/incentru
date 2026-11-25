@@ -1,0 +1,145 @@
+{
+  "key": "okta",
+  "version": "1.0.0",
+  "name": "Okta",
+  "connection_defaults": {
+    "org_url": null, "api_token": null, "client_id": null, "client_secret": null, "scopes": null, "timeout_s": null
+  },
+  "checks": [
+    {"if": "!present(conn.org_url)", "error": "'Okta connection requires org_url'"}
+  ],
+  "base_url": "trimRight(text(conn.org_url), '/') + '/api/v1'",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "auth": [
+    {"when": "present(conn.api_token)", "type": "header", "header": "Authorization",
+     "value": "'SSWS ' + text(conn.api_token)"},
+    {"when": "present(conn.client_id) && present(conn.client_secret)", "type": "oauth2_client_credentials",
+     "token_url": "trimRight(text(conn.org_url), '/') + '/oauth2/v1/token'",
+     "client_id": "text(conn.client_id)", "client_secret": "text(conn.client_secret)",
+     "scope": "text(first([conn.scopes, 'okta.users.manage okta.groups.manage okta.users.read okta.groups.read']))"},
+    {"type": "error", "error": "'Okta connection needs an api_token (SSWS) or client_id + client_secret (OAuth)'"}
+  ],
+  "error_message": "type(get(body, 'errorSummary')) == string && body.errorSummary != '' ? body.errorSummary + cel.bind(c, objects(get(body, 'errorCauses', [])).filter(x, type(get(x, 'errorSummary')) == string).map(x, x.errorSummary), size(c) > 0 ? ': ' + c.join('; ') : '') : ''",
+  "actions": {
+    "list_users": {
+      "read_only": true,
+      "defaults": {"limit": 100, "after": null, "filter": null, "search": null},
+      "requests": [
+        {"name": "list", "method": "GET", "path": "'/users'", "query": {
+          "limit": "int(input.limit)",
+          "after": "input.after",
+          "filter": "present(input.filter) ? input.filter : null",
+          "q": "!present(input.filter) && present(input.search) ? input.search : null"
+        }}
+      ],
+      "vars": [],
+      "output": "cel.bind(users, objects(r.list.body), {'users': users, 'rows': users.map(u, {'id': get(u, 'id'), 'login': get(u, 'profile.login'), 'email': get(u, 'profile.email'), 'firstName': get(u, 'profile.firstName'), 'lastName': get(u, 'profile.lastName'), 'status': get(u, 'status')}), 'next_after': linkNext(r.list, 'after'), 'count': size(users)})"
+    },
+    "get_user": {
+      "read_only": true,
+      "require": ["user_id"],
+      "requests": [{"name": "get", "method": "GET", "path": "'/users/' + seg(input.user_id)"}],
+      "output": "{'user': obj(r.get.body)}"
+    },
+    "create_user": {
+      "defaults": {"login": null, "password": null, "activate": true, "profile": null},
+      "require": ["email", "first_name", "last_name"],
+      "checks": [
+        {"if": "present(input.password) && type(input.password) != string", "error": "\"'password' must be a string\""}
+      ],
+      "vars": [
+        {"name": "profile", "expr": "merge({'firstName': input.first_name, 'lastName': input.last_name, 'email': input.email, 'login': first([input.login, input.email])}, obj(input.profile))"}
+      ],
+      "requests": [
+        {"name": "create", "method": "POST", "path": "'/users'",
+         "query": {"activate": "truthy(input.activate) ? 'true' : 'false'"},
+         "json": "present(input.password) ? {'profile': v.profile, 'credentials': {'password': {'value': input.password}}} : {'profile': v.profile}"}
+      ],
+      "output": "{'user_id': text(get(obj(r.create.body), 'id', '')), 'user': obj(r.create.body), 'created': true}"
+    },
+    "update_user": {
+      "defaults": {"changes": null},
+      "require": ["user_id"],
+      "checks": [
+        {"if": "type(input.changes) != map || size(input.changes) == 0", "error": "\"'changes' is required and must be a non-empty object\""}
+      ],
+      "requests": [{"method": "POST", "path": "'/users/' + seg(input.user_id)", "json": "input.changes"}],
+      "output": "{'user_id': input.user_id, 'updated': true}"
+    },
+    "activate_user": {
+      "require": ["user_id"],
+      "requests": [{"method": "POST", "path": "'/users/' + seg(input.user_id) + '/lifecycle/activate'", "query": {"sendEmail": "'false'"}}],
+      "output": "{'user_id': input.user_id, 'activated': true}"
+    },
+    "suspend_user": {
+      "require": ["user_id"],
+      "requests": [{"method": "POST", "path": "'/users/' + seg(input.user_id) + '/lifecycle/suspend'"}],
+      "output": "{'user_id': input.user_id, 'suspended': true}"
+    },
+    "unsuspend_user": {
+      "require": ["user_id"],
+      "requests": [{"method": "POST", "path": "'/users/' + seg(input.user_id) + '/lifecycle/unsuspend'"}],
+      "output": "{'user_id': input.user_id, 'suspended': false}"
+    },
+    "deactivate_user": {
+      "require": ["user_id"],
+      "requests": [{"method": "POST", "path": "'/users/' + seg(input.user_id) + '/lifecycle/deactivate'", "query": {"sendEmail": "'false'"}}],
+      "output": "{'user_id': input.user_id, 'deactivated': true}"
+    },
+    "delete_user": {
+      "require": ["user_id"],
+      "requests": [
+        {"method": "POST", "path": "'/users/' + seg(input.user_id) + '/lifecycle/deactivate'", "query": {"sendEmail": "'false'"}, "optional": true},
+        {"method": "DELETE", "path": "'/users/' + seg(input.user_id)"}
+      ],
+      "output": "{'user_id': input.user_id, 'deleted': true}"
+    },
+    "set_password": {
+      "defaults": {"password": null},
+      "require": ["user_id"],
+      "checks": [
+        {"if": "type(input.password) != string || input.password == ''", "error": "\"'password' is required and must be a non-empty string\""}
+      ],
+      "requests": [{"method": "POST", "path": "'/users/' + seg(input.user_id)", "json": "{'credentials': {'password': {'value': input.password}}}"}],
+      "output": "{'user_id': input.user_id, 'ok': true}"
+    },
+    "list_groups": {
+      "read_only": true,
+      "defaults": {"limit": 100, "after": null, "search": null},
+      "requests": [
+        {"name": "list", "method": "GET", "path": "'/groups'", "query": {
+          "limit": "int(input.limit)", "after": "input.after", "q": "present(input.search) ? input.search : null"
+        }}
+      ],
+      "output": "cel.bind(groups, objects(r.list.body), {'groups': groups, 'rows': groups.map(g, {'id': get(g, 'id'), 'name': get(g, 'profile.name'), 'description': get(g, 'profile.description'), 'type': get(g, 'type')}), 'next_after': linkNext(r.list, 'after'), 'count': size(groups)})"
+    },
+    "get_group": {
+      "read_only": true,
+      "require": ["group_id"],
+      "requests": [{"name": "get", "method": "GET", "path": "'/groups/' + seg(input.group_id)"}],
+      "output": "{'group': obj(r.get.body)}"
+    },
+    "group_add_member": {
+      "require": ["group_id", "user_id"],
+      "requests": [{"method": "PUT", "path": "'/groups/' + seg(input.group_id) + '/users/' + seg(input.user_id)"}],
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': true}"
+    },
+    "group_remove_member": {
+      "require": ["group_id", "user_id"],
+      "requests": [{"name": "remove", "method": "DELETE", "path": "'/groups/' + seg(input.group_id) + '/users/' + seg(input.user_id)", "ok_status": [404]}],
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': r.remove.status != 404.0}"
+    }
+  },
+  "test": {
+    "requests": [{"method": "GET", "path": "'/users'", "query": {"limit": "1"}}],
+    "output": "{'ok': true, 'org': trimRight(text(conn.org_url), '/')}"
+  },
+  "discover": {
+    "requests": [{"name": "groups", "method": "GET", "path": "'/groups'", "query": {"limit": "200"}, "optional": true}],
+    "output": "{'naming_contexts': [host(trimRight(text(conn.org_url), '/'))], 'containers': ('groups' in r && r.groups.status < 300.0 ? objects(r.groups.body).filter(g, present(get(g, 'id'))).map(g, {'dn': text(g.id), 'path': text(first([get(g, 'profile.name'), g.id]))}) : []).sortBy(c, c.path), 'object_classes': [{'name': 'user', 'must': [], 'may': []}, {'name': 'group', 'must': [], 'may': []}], 'attributes': ['login', 'email', 'firstName', 'lastName', 'displayName', 'secondEmail', 'mobilePhone', 'title', 'department', 'manager', 'employeeNumber'].map(n, {'name': n, 'is_common': true, 'is_identity': n in ['login', 'email', 'firstName', 'lastName', 'displayName']})}"
+  },
+  "search": {
+    "requests": [{"name": "users", "when": "present(input.query)", "method": "GET", "path": "'/users'", "query": {"q": "input.query", "limit": "int(input.limit)"}}],
+    "output": "cel.bind(items, 'users' in r ? objects(r.users.body).filter(u, present(get(u, 'id'))).map(u, cel.bind(p, obj(get(u, 'profile')), cel.bind(name, text(first([joinPresent([get(p, 'firstName'), get(p, 'lastName')], ' '), get(p, 'login'), text(u.id)])), cel.bind(email, first([get(p, 'email'), get(p, 'login')]), {'dn': text(u.id), 'label': email != null ? name + ' <' + text(email) + '>' : name})))) : [], {'items': items, 'has_more': size(items) >= int(input.limit)})"
+  }
+}

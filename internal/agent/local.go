@@ -1,0 +1,68 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package agent
+
+import (
+	"context"
+	"time"
+
+	"github.com/InCentru/incentru/internal/locks"
+	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+)
+
+// standaloneBeat is how often a standalone node writes its heartbeat.
+const standaloneBeat = 20 * time.Second
+
+// StandalonePrefix starts the heartbeat of a node that runs without a control plane.
+const StandalonePrefix = "standalone "
+
+// RunLocal runs t on this node without a control plane: for the CLI, and for local clients such
+// as MCP. Connection secrets open with the local key (Config.Local) only, the owner's locks apply
+// as they do to a stream task, and nothing is sent anywhere. It runs Invoke, TestConnection,
+// Discover and Search; any other kind fails.
+func (a *Agent) RunLocal(ctx context.Context, t *agentv2.Task) *agentv2.Result {
+	switch t.GetKind().(type) {
+	case *agentv2.Task_Invoke, *agentv2.Task_TestConnection, *agentv2.Task_Discover, *agentv2.Task_Search:
+	default:
+		return failed(agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT, "this kind of task is not supported on a local run", 0, true)
+	}
+	if lock, what := a.lockRefusal(t); lock != "" {
+		a.cfg.Recorder.Record(locks.Refusal{Lock: lock, What: what, TaskID: t.GetTaskId()})
+		return refusedResult(lock, what)
+	}
+	if a.check(t) != agentv2.ReleaseReason_RELEASE_REASON_UNSPECIFIED {
+		return failed(agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT, "this node cannot run the task: its connector "+
+			"or action is unknown, or the owner's locks leave it out", 0, true)
+	}
+	timeout := DefaultTimeout
+	if ms := t.GetTimeoutMs(); ms > 0 {
+		timeout = time.Duration(ms) * time.Millisecond
+	}
+	ctx, cancel := context.WithTimeoutCause(ctx, timeout, errTimeout)
+	defer cancel()
+	r := a.run(ctx, &task{assign: &agentv2.Assign{Task: t, Attempt: 1}, local: true})
+	if r.GetReleased().GetReason() == agentv2.ReleaseReason_RELEASE_REASON_SECRET_UNAVAILABLE {
+		return failed(agentv2.ErrorCode_ERROR_CODE_PERMANENT, "a secret the task needs cannot be opened "+
+			"with this node's local key", 0, true)
+	}
+	if r.GetCancelled() != nil || r.GetReleased() != nil {
+		return failed(agentv2.ErrorCode_ERROR_CODE_TRANSIENT, "the task was stopped", 0, false)
+	}
+	return r
+}
+
+// RunStandalone keeps a node that has no control plane alive until ctx ends: it writes the
+// heartbeat, with StandalonePrefix, so that `health` passes.
+func (a *Agent) RunStandalone(ctx context.Context) error {
+	tick := time.NewTicker(standaloneBeat)
+	defer tick.Stop()
+	for {
+		a.writeHeartbeat(StandalonePrefix)
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-tick.C:
+		}
+	}
+}
