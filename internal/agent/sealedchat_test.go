@@ -161,9 +161,10 @@ func TestSealedChatTakesTurnsAndKeepsTheTranscriptSealed(t *testing.T) {
 	if openChat(t, k, chatMessage, "c1", "u1", out["shown"]) != "Looking up ada@example.org." {
 		t.Fatal("shown is not revealed")
 	}
+	// find matches its words against the catalogue, so no value from the chat is revealed into it.
 	args := out["calls"].([]any)[0].(map[string]any)["function"].(map[string]any)["arguments"]
-	if args != `{"mail":"ada@example.org"}` {
-		t.Fatalf("calls are not revealed: %v", args)
+	if args != `{"mail":"[email 1]"}` {
+		t.Fatalf("a find call does not keep its stand-ins: %v", args)
 	}
 	state = openChat(t, k, chatState, "c1", "u1", out["state"]).(map[string]any)
 	if n := len(state["transcript"].([]any)); n != 4 {
@@ -266,21 +267,55 @@ func TestHelloDeclaresSealedChat(t *testing.T) {
 	}
 }
 
-func TestASealedChatKeepsStandInsInCallsThatSaveADefinition(t *testing.T) {
+func TestASealedChatKeepsStandInsInDefinitionsAndSealsRunInputs(t *testing.T) {
 	a, k := chatNode(t)
 	srv, _ := fakeModel(t, 200, `{"model":"m","choices":[{"finish_reason":"tool_calls","message":{"content":null,"tool_calls":[
 		{"id":"c1","type":"function","function":{"name":"build_workflow","arguments":"{\"to\":\"[name 1]\"}"}},
-		{"id":"c2","type":"function","function":{"name":"run_workflow_10","arguments":"{\"to\":\"[name 1]\"}"}}]}}]}`)
-	raw, _ := json.Marshal(map[string]any{"transcript": []any{}, "placeholders": map[string]any{"[name 1]": "Ada Example"}})
+		{"id":"c2","type":"function","function":{"name":"run_workflow_10","arguments":"{\"to\":\"[name 1]\"}"}},
+		{"id":"c3","type":"function","function":{"name":"try_workflow","arguments":"{\"workflow_id\":\"10\",\"inputs\":{\"to\":\"[name 1]\"}}"}},
+		{"id":"c4","type":"function","function":{"name":"read_run","arguments":"{\"run_id\":\"[id 1]\"}"}}]}}]}`)
+	raw, _ := json.Marshal(map[string]any{"transcript": []any{},
+		"placeholders": map[string]any{"[name 1]": "Ada Example", "[id 1]": "run_42"}})
 	state, err := rundata.SealAs(k, chatContext(chatState, k.ID(), chatOrg, "c1", "u1"), raw)
 	if err != nil {
 		t.Fatal(err)
 	}
 	a.onAssign(chatTask("t1", srv.URL, &agentv2.Chat{ChatId: "c1", UserId: "u1", PartsJson: smallParts(t), State: state,
 		AppendJson: []byte(`[{"role":"user","content":"send it to Ada Example"}]`)}))
-	calls := outputOf(t, result(t, a, "t1"))["calls"].([]any)
-	args := func(i int) any { return calls[i].(map[string]any)["function"].(map[string]any)["arguments"] }
-	if len(calls) != 2 || args(0) != `{"to":"[name 1]"}` || args(1) != `{"to":"Ada Example"}` {
+	out := outputOf(t, result(t, a, "t1"))
+	calls := out["calls"].([]any)
+	if len(calls) != 4 {
 		t.Fatalf("calls %v", calls)
+	}
+	args := func(i int) map[string]any {
+		var v map[string]any
+		if err := json.Unmarshal([]byte(calls[i].(map[string]any)["function"].(map[string]any)["arguments"].(string)), &v); err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	blobs := out["blobs"].(map[string]any)
+	opened := func(marker any) any {
+		id, _ := marker.(map[string]any)["$sealed"].(string)
+		if blobs[id] == nil {
+			t.Fatalf("no call blob for %v in %v", marker, blobs)
+		}
+		return openChat(t, k, chatCall, "c1", "u1", blobs[id])
+	}
+	if to := args(0)["to"]; to != "[name 1]" {
+		t.Fatalf("a definition took a revealed value: %v", to)
+	}
+	if got, _ := json.Marshal(opened(args(1))); string(got) != `{"to":"Ada Example"}` {
+		t.Fatalf("run_workflow_10 inputs %s", got)
+	}
+	try := args(2)
+	if got, _ := json.Marshal(opened(try["inputs"])); try["workflow_id"] != "10" || string(got) != `{"to":"Ada Example"}` {
+		t.Fatalf("try_workflow %v, inputs %s", try, got)
+	}
+	if id := args(3)["run_id"]; id != "run_42" {
+		t.Fatalf("read_run is not revealed: %v", id)
+	}
+	if len(blobs) != 2 || strings.Contains(string(result(t, a, "t1").GetSucceeded().GetOutputJson()), "Ada Example") {
+		t.Fatalf("run inputs left the node in clear, or stray blobs: %v", blobs)
 	}
 }
