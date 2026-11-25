@@ -1132,8 +1132,8 @@ type NodeLocks struct {
 	ReadOnly bool `protobuf:"varint,6,opt,name=read_only,json=readOnly,proto3" json:"read_only,omitempty"`
 	// Secret values never leave the node, not even to the user who started a task.
 	NoSecretExposure bool `protobuf:"varint,7,opt,name=no_secret_exposure,json=noSecretExposure,proto3" json:"no_secret_exposure,omitempty"`
-	// Updates need the owner's approval. For now the agent never updates itself while this is
-	// set, and refuses every UpdateOffer with LockRefused.
+	// Updates need the owner's approval. While this is set, the agent never updates itself and
+	// refuses every UpdateOffer with LockRefused.
 	ApproveUpdates bool `protobuf:"varint,8,opt,name=approve_updates,json=approveUpdates,proto3" json:"approve_updates,omitempty"`
 	// The only version the owner allows to run. The agent refuses an UpdateOffer for any other
 	// version with LockRefused.

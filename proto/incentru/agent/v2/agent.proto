@@ -191,8 +191,8 @@ message NodeLocks {
   bool read_only = 6;
   // Secret values never leave the node, not even to the user who started a task.
   bool no_secret_exposure = 7;
-  // Updates need the owner's approval. For now the agent never updates itself while this is
-  // set, and refuses every UpdateOffer with LockRefused.
+  // Updates need the owner's approval. While this is set, the agent never updates itself and
+  // refuses every UpdateOffer with LockRefused.
   bool approve_updates = 8;
   // The only version the owner allows to run. The agent refuses an UpdateOffer for any other
   // version with LockRefused.
