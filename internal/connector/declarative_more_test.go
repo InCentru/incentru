@@ -13,8 +13,7 @@ import (
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
 
-// The manifests added with the homelab demo services. The seven with a self-hosted
-// demo were also run against it; these tests pin the requests they send.
+// Each test pins the requests a manifest sends to its service.
 
 func TestGiteaManifestFindsTeamsByNameAndUsesTheTokenScheme(t *testing.T) {
 	f := newFakeService(t, func(w http.ResponseWriter, r *http.Request, body string) {

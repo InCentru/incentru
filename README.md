@@ -106,9 +106,7 @@ is recorded as a lock refusal. Deleting `<state>/releases` returns the node to t
 Releases are signed by the `node-release` workflow with the private seed in the GitHub Actions secret
 `INCENTRU_RELEASE_SIGNING_KEY`. Make a key with
 `go run ./tools/release keygen -keys internal/update/release_keys.json | gh secret set INCENTRU_RELEASE_SIGNING_KEY -R InCentru/incentru`,
-and check a release directory with `go run ./tools/release verify -dir D`. On the dev setup the signing job
-runs on the self-hosted runner of the VM that also hosts the dev control plane; public releases
-will sign with a fresh key in a GitHub-hosted job.
+and check a release directory with `go run ./tools/release verify -dir D`.
 
 ## Commands
 
