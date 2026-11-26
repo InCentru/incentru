@@ -742,7 +742,8 @@ func readResponse(resp *http.Response) (map[string]any, error) {
 		headers[strings.ToLower(k)] = strings.Join(v, ", ")
 	}
 	var body any
-	if trimmed := bytes.TrimSpace(raw); len(trimmed) > 0 {
+	// Some APIs (Microsoft Graph's $count) start a plain-text body with a UTF-8 byte order mark.
+	if trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf"))); len(trimmed) > 0 {
 		if err := json.Unmarshal(trimmed, &body); err != nil {
 			body = string(raw)
 		}

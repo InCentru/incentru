@@ -99,7 +99,7 @@ func TestEntraIDTestReportsAppPermissionsAndCounts(t *testing.T) {
 	token := fakeJWT(map[string]any{"app_displayname": "Example Org sync", "roles": []any{"User.ReadWrite.All"}})
 	srv := fakeAPI(t, token, map[string]string{
 		"/v1.0/users":         `{"value":[]}`,
-		"/v1.0/users/$count":  `214`,
+		"/v1.0/users/$count":  "\ufeff214",
 		"/v1.0/groups/$count": `38`,
 	})
 	out, checks := testChecks(t, declarative(t, "entra_id"), map[string]any{"tenant_id": "example.org",
