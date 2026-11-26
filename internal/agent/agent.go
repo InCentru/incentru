@@ -463,7 +463,9 @@ func (a *Agent) hello() *agentv2.Hello {
 		// sealed to it, applies the input contract and seals them again under the org key.
 		// sealed-message: a sealed chat's typed message arrives sealed to the node, and the tool
 		// arguments named in parts.seal_args leave sealed under the org key.
-		capabilities = append(capabilities, "org-key", "sealed-run-data", "org-key-recovery", "fingerprint", "fingerprint-sealed-term", "view", "view-query", "view-chat", "sealed-chat", "intake", "sealed-message")
+		// intake-edit: the node takes intake mode edit, a directory edit checked against the
+		// scopes and attributes the task allows.
+		capabilities = append(capabilities, "org-key", "sealed-run-data", "org-key-recovery", "fingerprint", "fingerprint-sealed-term", "view", "view-query", "view-chat", "sealed-chat", "intake", "intake-edit", "sealed-message")
 	}
 	if a.cfg.Updater != nil {
 		// self-update: the node takes UpdateOffer, downloads with FetchRelease and sends

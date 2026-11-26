@@ -28,13 +28,15 @@ const (
 	// ViewFilterSealInfo is the HKDF info of a View query's filter text, sealed in the browser to
 	// one node. It differs from the others, so a filter never opens as anything else.
 	ViewFilterSealInfo = "incentru-seal:v1:view-filter"
-	// RunInputsSealInfo, BulkRowsSealInfo and WebhookSealInfo are the HKDF infos of run inputs
-	// sealed to one intake node (contracts/run-inputs.md): a JSON object of input
-	// values from the browser, a JSON array of bulk rows from the browser, and a webhook body
-	// sealed by the control plane as it arrives.
-	RunInputsSealInfo = "incentru-seal:v1:run-inputs"
-	BulkRowsSealInfo  = "incentru-seal:v1:bulk-rows"
-	WebhookSealInfo   = "incentru-seal:v1:webhook"
+	// RunInputsSealInfo, BulkRowsSealInfo, WebhookSealInfo and DirectoryEditSealInfo are the
+	// HKDF infos of run inputs sealed to one intake node (contracts/run-inputs.md): a JSON object
+	// of input values from the browser, a JSON array of bulk rows from the browser, a webhook body
+	// sealed by the control plane as it arrives, and a JSON object of one directory edit's inputs
+	// from the browser.
+	RunInputsSealInfo     = "incentru-seal:v1:run-inputs"
+	BulkRowsSealInfo      = "incentru-seal:v1:bulk-rows"
+	WebhookSealInfo       = "incentru-seal:v1:webhook"
+	DirectoryEditSealInfo = "incentru-seal:v1:directory-edit"
 	// ChatMessageSealInfo is the HKDF info of a message typed into a sealed assistant chat,
 	// sealed in the browser to the chat's node (contracts/assistant-chat.md).
 	ChatMessageSealInfo = "incentru-seal:v1:chat-message"

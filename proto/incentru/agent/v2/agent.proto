@@ -935,8 +935,14 @@ message Fingerprint {
 //   - "rows": a JSON array of at most 5000 row objects (info "incentru-seal:v1:bulk-rows"),
 //     shaped with `presets_json` as the fixed values, deduplicated, and fingerprinted for the
 //     bulk ledger under `fingerprint_scope`.
+//   - "edit": a JSON object of one directory edit's inputs (info
+//     "incentru-seal:v1:directory-edit"), prepared as "values" and then checked against
+//     `edit_json`: `dn`, and `new_parent_dn` when present, must be DNs within one and the same
+//     scope, and every key of `changes` one of the attributes. Sent only to agents that also
+//     declare "intake-edit".
 // Output, with each blob in Succeeded.sealed under the id its marker names:
-//   - "values"/"payload": `{"key_id", "inputs": {"$sealed": id}, "search": [{"field", "hash"}]}`;
+//   - "values"/"payload"/"edit": `{"key_id", "inputs": {"$sealed": id}, "search": [{"field",
+//     "hash"}]}`; "edit" has an empty `search`;
 //   - "rows": `{"key_id", "rows": [{"inputs": {"$sealed": id} | null, "ledger": hash,
 //     "search": [...], "duplicate_of": index | null, "error": null}]}`; a duplicate row has no
 //     blob and names the index of its first occurrence.
@@ -951,7 +957,7 @@ message Intake {
   }
   // The HKDF info of `sealed_for_node`; it must match the mode.
   string info = 3;
-  // "values", "form", "payload" or "rows".
+  // "values", "form", "payload", "rows" or "edit".
   string mode = 4;
   // The definition's `inputs` array, as JSON.
   bytes declared_json = 5;
@@ -966,6 +972,8 @@ message Intake {
   string fingerprint_scope = 10;
   // The associated-data context of `sealed`: "incentru-chat:v1:call:<key_id>:<org>:<chat>:<user>".
   string context = 11;
+  // Mode "edit": what the edit may reach, as JSON: {"scopes": [base DN, ...], "attributes": [name, ...]}.
+  bytes edit_json = 12;
 }
 
 // Open run data sealed under the org key and seal it again for one member's device, so that a

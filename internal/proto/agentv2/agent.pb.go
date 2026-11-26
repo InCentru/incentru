@@ -5185,9 +5185,15 @@ func (x *Fingerprint) GetSealedTerm() []byte {
 //   - "rows": a JSON array of at most 5000 row objects (info "incentru-seal:v1:bulk-rows"),
 //     shaped with `presets_json` as the fixed values, deduplicated, and fingerprinted for the
 //     bulk ledger under `fingerprint_scope`.
+//   - "edit": a JSON object of one directory edit's inputs (info
+//     "incentru-seal:v1:directory-edit"), prepared as "values" and then checked against
+//     `edit_json`: `dn`, and `new_parent_dn` when present, must be DNs within one and the same
+//     scope, and every key of `changes` one of the attributes. Sent only to agents that also
+//     declare "intake-edit".
 //
 // Output, with each blob in Succeeded.sealed under the id its marker names:
-//   - "values"/"payload": `{"key_id", "inputs": {"$sealed": id}, "search": [{"field", "hash"}]}`;
+//   - "values"/"payload"/"edit": `{"key_id", "inputs": {"$sealed": id}, "search": [{"field",
+//     "hash"}]}`; "edit" has an empty `search`;
 //   - "rows": `{"key_id", "rows": [{"inputs": {"$sealed": id} | null, "ledger": hash,
 //     "search": [...], "duplicate_of": index | null, "error": null}]}`; a duplicate row has no
 //     blob and names the index of its first occurrence.
@@ -5203,7 +5209,7 @@ type Intake struct {
 	Source isIntake_Source `protobuf_oneof:"source"`
 	// The HKDF info of `sealed_for_node`; it must match the mode.
 	Info string `protobuf:"bytes,3,opt,name=info,proto3" json:"info,omitempty"`
-	// "values", "form", "payload" or "rows".
+	// "values", "form", "payload", "rows" or "edit".
 	Mode string `protobuf:"bytes,4,opt,name=mode,proto3" json:"mode,omitempty"`
 	// The definition's `inputs` array, as JSON.
 	DeclaredJson []byte `protobuf:"bytes,5,opt,name=declared_json,json=declaredJson,proto3" json:"declared_json,omitempty"`
@@ -5216,7 +5222,9 @@ type Intake struct {
 	// Mode "rows": the bulk ledger scope, `workflow:{id}`.
 	FingerprintScope string `protobuf:"bytes,10,opt,name=fingerprint_scope,json=fingerprintScope,proto3" json:"fingerprint_scope,omitempty"`
 	// The associated-data context of `sealed`: "incentru-chat:v1:call:<key_id>:<org>:<chat>:<user>".
-	Context       string `protobuf:"bytes,11,opt,name=context,proto3" json:"context,omitempty"`
+	Context string `protobuf:"bytes,11,opt,name=context,proto3" json:"context,omitempty"`
+	// Mode "edit": what the edit may reach, as JSON: {"scopes": [base DN, ...], "attributes": [name, ...]}.
+	EditJson      []byte `protobuf:"bytes,12,opt,name=edit_json,json=editJson,proto3" json:"edit_json,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5330,6 +5338,13 @@ func (x *Intake) GetContext() string {
 		return x.Context
 	}
 	return ""
+}
+
+func (x *Intake) GetEditJson() []byte {
+	if x != nil {
+		return x.EditJson
+	}
+	return nil
 }
 
 type isIntake_Source interface {
@@ -7564,7 +7579,7 @@ const file_incentru_agent_v2_agent_proto_rawDesc = "" +
 	"\x05scope\x18\x02 \x01(\tR\x05scope\x12\x16\n" +
 	"\x06values\x18\x03 \x03(\fR\x06values\x12\x1f\n" +
 	"\vsealed_term\x18\x04 \x01(\fR\n" +
-	"sealedTerm\"\xf0\x02\n" +
+	"sealedTerm\"\x8d\x03\n" +
 	"\x06Intake\x12(\n" +
 	"\x0fsealed_for_node\x18\x01 \x01(\fH\x00R\rsealedForNode\x127\n" +
 	"\x06sealed\x18\x02 \x01(\v2\x1d.incentru.agent.v2.SealedDataH\x00R\x06sealed\x12\x12\n" +
@@ -7576,7 +7591,8 @@ const file_incentru_agent_v2_agent_proto_rawDesc = "" +
 	"\x0einput_map_json\x18\b \x01(\fR\finputMapJson\x12+\n" +
 	"\x11fingerprint_scope\x18\n" +
 	" \x01(\tR\x10fingerprintScope\x12\x18\n" +
-	"\acontext\x18\v \x01(\tR\acontextB\b\n" +
+	"\acontext\x18\v \x01(\tR\acontext\x12\x1b\n" +
+	"\tedit_json\x18\f \x01(\fR\beditJsonB\b\n" +
 	"\x06sourceJ\x04\b\t\x10\n" +
 	"\"\xee\x02\n" +
 	"\x04View\x12\x12\n" +

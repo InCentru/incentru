@@ -16,6 +16,7 @@ const (
 	ModeForm    = "form"
 	ModePayload = "payload"
 	ModeRows    = "rows"
+	ModeEdit    = "edit"
 )
 
 // MaxRows is bulk_runs.MAX_ROWS: the rows one bulk run takes at most.
@@ -32,6 +33,9 @@ type Spec struct {
 	Locked map[string]bool
 	// Mode payload: the trigger's input map.
 	InputMap any
+	// Mode edit: the base DNs an edit may reach, and the attributes it may change.
+	Scopes     []string
+	Attributes []string
 }
 
 // Prepared is one run's inputs after the contract.
@@ -52,10 +56,10 @@ const NotOpened = "inputs did not open"
 const notRows = "rows are not a JSON array of objects"
 
 // Run opens nothing: it takes the plaintext of the sealed inputs and applies the contract for the
-// mode. Mode values and payload give one Prepared; mode rows one per row, in order.
+// mode. Mode values, form, payload and edit give one Prepared; mode rows one per row, in order.
 func Run(spec Spec, plaintext []byte) ([]Prepared, error) {
 	switch spec.Mode {
-	case ModeValues, ModeForm:
+	case ModeValues, ModeForm, ModeEdit:
 		v, err := values.Decode(plaintext)
 		if err != nil {
 			return nil, fail(NotOpened)
@@ -68,6 +72,9 @@ func Run(spec Spec, plaintext []byte) ([]Prepared, error) {
 			if given, err = Resolve(spec.Inputs, spec.Presets, given, spec.Locked); err != nil {
 				return nil, err
 			}
+		}
+		if spec.Mode == ModeEdit {
+			return edit(spec, given)
 		}
 		return one(spec, given)
 	case ModePayload:
