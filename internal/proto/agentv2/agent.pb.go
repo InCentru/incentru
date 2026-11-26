@@ -4821,8 +4821,13 @@ func (x *Discover) GetConnection() *Connection {
 	return nil
 }
 
-// Check that the connection works. Succeeds, with an optional object of details as output, or
-// fails with a TaskError.
+// Check that the connection works. A connection that cannot be reached or signed in to fails
+// with a TaskError. Otherwise it succeeds with an object as output:
+// `{"ok": true, "checks": [{"key", "ok": true|false|null, "title", "detail"?, "actions"?, "fix"?}],
+// "counts": {"people", "groups", "folders"}, "counts_capped"?: [kinds]}`. `ok` is null when the
+// agent could not tell. `actions` are the connector's own action keys a check gates, and `fix`
+// is given only when `ok` is false. `counts_capped` lists the kinds whose count stopped at its
+// limit. The checks only read: nothing in the target changes.
 type TestConnection struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Connector     string                 `protobuf:"bytes,1,opt,name=connector,proto3" json:"connector,omitempty"`
