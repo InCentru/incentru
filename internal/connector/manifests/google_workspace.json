@@ -128,12 +128,12 @@
     }
   },
   "test": {
-    "requests": [{"method": "GET", "path": "'/users'", "query": {
-      "domain": "truthy(conn.domain) ? conn.domain : null",
-      "customer": "truthy(conn.domain) ? null : first([conn.customer_id, 'my_customer'])",
-      "maxResults": "1"
-    }}],
-    "output": "{'ok': true, 'subject': conn.subject}"
+    "requests": [
+      {"method": "GET", "path": "'/users'", "query": {"domain": "truthy(conn.domain) ? conn.domain : null", "customer": "truthy(conn.domain) ? null : first([conn.customer_id, 'my_customer'])", "maxResults": "1"}},
+      {"name": "admin", "method": "GET", "path": "'/users/' + seg(conn.subject)", "query": {"fields": "'isAdmin,isDelegatedAdmin'"}, "optional": true},
+      {"name": "orgunits", "method": "GET", "path": "'/customer/' + seg(first([conn.customer_id, 'my_customer'])) + '/orgunits'", "query": {"type": "'all'"}, "optional": true}
+    ],
+    "output": "cel.bind(me, has(r.admin) && r.admin.status == 200.0 ? obj(r.admin.body) : {}, cel.bind(isAdmin, 'isAdmin' in me && me.isAdmin == true, cel.bind(delegated, 'isDelegatedAdmin' in me && me.isDelegatedAdmin == true, {'ok': true, 'subject': conn.subject, 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached Google Workspace'}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in as ' + text(conn.subject), ?'detail': isAdmin ? optional.of('A super administrator') : optional.none()}] + ('isAdmin' in me && !(delegated && !isAdmin) ? [probe('allow.accounts', isAdmin, 'Can create, change and suspend accounts', \"Can't create, change or suspend accounts\", 'Make ' + text(conn.subject) + ' an administrator with the user and group management privileges in the Google Admin console.', ['create_user', 'update_user', 'suspend_user', 'unsuspend_user', 'delete_user', 'move_user']), probe('allow.password', isAdmin, 'Can reset passwords', \"Can't reset passwords\", 'Make ' + text(conn.subject) + ' an administrator with the user and group management privileges in the Google Admin console.', ['set_password']), probe('allow.groups', isAdmin, 'Can change group members', \"Can't change group members\", 'Make ' + text(conn.subject) + ' an administrator with the user and group management privileges in the Google Admin console.', ['group_add_member', 'group_remove_member'])] : []), 'counts': {?'folders': has(r.orgunits) && r.orgunits.status == 200.0 ? optional.of('organizationUnits' in obj(r.orgunits.body) ? size(r.orgunits.body.organizationUnits) : 0) : optional.none()}})))"
   },
   "discover": {
     "requests": [{"name": "ous", "method": "GET", "path": "'/customer/' + seg(first([conn.customer_id, 'my_customer'])) + '/orgunits'", "query": {"type": "'all'"}, "optional": true}],

@@ -103,8 +103,14 @@ func TestLDAPAgainstADirectory(t *testing.T) {
 		t.Fatalf("move: %v", out)
 	}
 
-	if out, err := l.Test(ctx, conn); err != nil || out["ok"] != true {
+	out, err := l.Test(ctx, conn)
+	if err != nil || out["ok"] != true {
 		t.Fatalf("test: %v %v", out, err)
+	}
+	checks := out["checks"].([]any)
+	if checks[0].(map[string]any)["key"] != "reach" || checks[1].(map[string]any)["title"] != "Signed in as admin" ||
+		checks[2].(map[string]any)["ok"] != nil || out["counts"].(map[string]any)["people"].(int) < 1 {
+		t.Fatalf("test checks: %v", out)
 	}
 	disc, err := l.Discover(ctx, conn)
 	if err != nil || len(disc["containers"].([]any)) < 2 || len(disc["object_classes"].([]any)) == 0 {

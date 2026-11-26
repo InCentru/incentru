@@ -131,8 +131,10 @@
     }
   },
   "test": {
-    "requests": [{"method": "GET", "path": "'/users'", "query": {"limit": "1"}}],
-    "output": "{'ok': true, 'org': trimRight(text(conn.org_url), '/')}"
+    "requests": [
+      {"method": "GET", "path": "'/users'", "query": {"limit": "1"}}
+    ],
+    "output": "cel.bind(scp, 'scp' in token ? token.scp : [], {'ok': true, 'org': trimRight(text(conn.org_url), '/'), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached ' + host(trimRight(text(conn.org_url), '/'))}, {'key': 'sign_in', 'ok': true, 'title': present(conn.api_token) ? 'Signed in with an API token' : 'Signed in as the app ' + text(conn.client_id)}] + ('scp' in token ? [probe('allow.accounts', 'okta.users.manage' in scp, 'Can create, change and deactivate accounts', \"Can't create, change or deactivate accounts\", 'Grant the \"okta.users.manage\" scope to the app in Okta.', ['create_user', 'update_user', 'activate_user', 'deactivate_user', 'suspend_user', 'unsuspend_user', 'delete_user']), probe('allow.password', 'okta.users.manage' in scp, 'Can reset passwords', \"Can't reset passwords\", 'Grant the \"okta.users.manage\" scope to the app in Okta.', ['set_password']), probe('allow.groups', 'okta.groups.manage' in scp, 'Can change group members', \"Can't change group members\", 'Grant the \"okta.groups.manage\" scope to the app in Okta.', ['group_add_member', 'group_remove_member'])] : [])})"
   },
   "discover": {
     "requests": [{"name": "groups", "method": "GET", "path": "'/groups'", "query": {"limit": "200"}, "optional": true}],

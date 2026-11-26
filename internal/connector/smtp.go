@@ -251,5 +251,22 @@ func (s SMTP) Test(ctx context.Context, conn map[string]any) (map[string]any, er
 		return nil, err
 	}
 	_ = c.Quit()
-	return map[string]any{"ok": true, "host": str(conn["host"]), "port": num(conn["port"], 587)}, nil
+	out := map[string]any{"ok": true, "host": str(conn["host"]), "port": num(conn["port"], 587)}
+	return withChecks(out, smtpChecks(conn), nil), nil
+}
+
+// smtpChecks reports the relay reached and, when a user name is set, the login.
+func smtpChecks(conn map[string]any) []any {
+	where := net.JoinHostPort(str(conn["host"]), strconv.Itoa(num(conn["port"], 587)))
+	switch str(conn["security"]) {
+	case "", "tls", "starttls":
+		where += ", over an encrypted connection"
+	default:
+		where += ", without encryption"
+	}
+	checks := []any{check("reach", "Reached the mail server", where)}
+	if user := str(conn["username"]); user != "" {
+		checks = append(checks, check("sign_in", "Signed in as "+user, ""))
+	}
+	return checks
 }

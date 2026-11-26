@@ -262,7 +262,33 @@ func (h HTTP) Test(ctx context.Context, conn map[string]any) (map[string]any, er
 		return nil, Errorf(agentv2.ErrorCode_ERROR_CODE_UNREACHABLE, "the server answered HTTP %d", status)
 	}
 	base, _ := url.Parse(str(conn["base_url"]))
-	return map[string]any{"ok": true, "status": status, "url": base.Redacted()}, nil
+	out = map[string]any{"ok": true, "status": status, "url": base.Redacted()}
+	return withChecks(out, httpChecks(base, conn), nil), nil
+}
+
+// httpChecks reports what the test reached and, when the connection signs requests, how.
+func httpChecks(base *url.URL, conn map[string]any) []any {
+	secure := "without encryption"
+	if base.Scheme == "https" {
+		secure = "over an encrypted connection"
+	}
+	checks := []any{check("reach", "Reached "+base.Hostname(), secure)}
+	how := ""
+	switch str(conn["auth_type"]) {
+	case "bearer":
+		how = "with a bearer token"
+	case "basic":
+		how = "with a user name and password"
+		if user := str(conn["username"]); user != "" {
+			how += " as " + user
+		}
+	case "api_key":
+		how = "with an API key"
+	}
+	if how != "" {
+		checks = append(checks, check("sign_in", "Signed in", how))
+	}
+	return checks
 }
 
 func scopedURL(base, path string) (*url.URL, error) {
