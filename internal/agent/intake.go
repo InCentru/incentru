@@ -31,8 +31,8 @@ var intakeInfo = map[string]string{
 // intakeHeadroom is kept free under MaxOutputBytes for the rest of the result message.
 const intakeHeadroom = 64 << 10
 
-// runIntake opens run inputs sealed to this node, or a chat call's arguments sealed under the org
-// key, applies the workflow's input contract to them, and seals each run's prepared inputs again
+// runIntake opens run inputs sealed to this node, a chat call's arguments sealed under the org
+// key, or (mode cohort) a finished cohort query's outputs under the org key, applies the workflow's input contract to them, and seals each run's prepared inputs again
 // as plain run data (contracts/run-inputs.md). The output holds only markers,
 // fingerprints and the key id; the blobs go back in Succeeded.sealed. No message and no log line
 // carries a value.
@@ -46,12 +46,18 @@ func (a *Agent) runIntake(taskID string, in *agentv2.Intake) (map[string]any, ma
 	if k == nil || material == "" {
 		return nil, nil, permanent("this node no longer holds the org key")
 	}
-	info, ok := intakeInfo[in.GetMode()]
-	if !ok {
+	mode := in.GetMode()
+	info, ok := intakeInfo[mode]
+	if !ok && mode != intake.ModeCohort {
 		return nil, nil, invalid("unknown intake mode")
+	}
+	// A run's outputs open as inputs only in mode cohort, and mode cohort takes nothing else.
+	if _, fromRun := in.GetSource().(*agentv2.Intake_RunOutputs); fromRun != (mode == intake.ModeCohort) {
+		return nil, nil, invalid(intake.NotOpened)
 	}
 
 	var plain []byte
+	var outputs map[string]any
 	switch src := in.GetSource().(type) {
 	case *agentv2.Intake_SealedForNode:
 		if in.GetInfo() != info {
@@ -75,6 +81,19 @@ func (a *Agent) runIntake(taskID string, in *agentv2.Intake) (map[string]any, ma
 			return nil, nil, invalid(intake.NotOpened)
 		}
 		plain = opened
+	case *agentv2.Intake_RunOutputs:
+		outputs = map[string]any{}
+		for name, blob := range src.RunOutputs.GetOutputs() {
+			opened, err := rundata.Open(k, blob)
+			if err != nil {
+				return nil, nil, invalid(intake.NotOpened)
+			}
+			v, err := values.Decode(opened)
+			if err != nil {
+				return nil, nil, invalid(intake.NotOpened)
+			}
+			outputs[name] = v
+		}
 	default:
 		return nil, nil, invalid("the intake has no sealed inputs")
 	}
@@ -83,7 +102,12 @@ func (a *Agent) runIntake(taskID string, in *agentv2.Intake) (map[string]any, ma
 	if err != nil {
 		return nil, nil, err
 	}
-	prepared, err := intake.Run(spec, plain)
+	var prepared []intake.Prepared
+	if mode == intake.ModeCohort {
+		prepared, err = intake.Cohort(spec, outputs)
+	} else {
+		prepared, err = intake.Run(spec, plain)
+	}
 	if err != nil {
 		return nil, nil, invalid("%s", intake.Message(err))
 	}
@@ -124,7 +148,8 @@ func (a *Agent) runIntake(taskID string, in *agentv2.Intake) (map[string]any, ma
 	}
 
 	output := map[string]any{"key_id": secrets.KeyID(material)}
-	if in.GetMode() != intake.ModeRows {
+	bulk := mode == intake.ModeRows || mode == intake.ModeCohort
+	if !bulk {
 		m, err := marker(prepared[0])
 		if err != nil {
 			return nil, nil, err
@@ -137,7 +162,7 @@ func (a *Agent) runIntake(taskID string, in *agentv2.Intake) (map[string]any, ma
 	} else {
 		scope := in.GetFingerprintScope()
 		if scope == "" {
-			return nil, nil, invalid("a rows intake needs a fingerprint_scope")
+			return nil, nil, invalid("a bulk intake needs a fingerprint_scope")
 		}
 		ledger, err := ledgerHashes(material, scope, prepared)
 		if err != nil {
@@ -145,6 +170,11 @@ func (a *Agent) runIntake(taskID string, in *agentv2.Intake) (map[string]any, ma
 		}
 		rows := make([]any, len(prepared))
 		for i, p := range prepared {
+			if p.Err != "" {
+				// A cohort row that did not prepare: its message, and nothing sealed.
+				rows[i] = map[string]any{"inputs": nil, "ledger": nil, "search": []any{}, "duplicate_of": nil, "error": p.Err}
+				continue
+			}
 			// Every row has its blob, a repeat too: the control plane records a repeat as
 			// skipped, and the contract's result has a marker on each row.
 			row := map[string]any{"ledger": ledger[i], "duplicate_of": nil}
@@ -166,35 +196,51 @@ func (a *Agent) runIntake(taskID string, in *agentv2.Intake) (map[string]any, ma
 		return nil, nil, connector.Errorf(agentv2.ErrorCode_ERROR_CODE_AGENT, "the intake result cannot be encoded")
 	}
 	if len(raw)+size > MaxOutputBytes-intakeHeadroom {
+		switch mode {
+		case intake.ModeCohort:
+			return nil, nil, invalid("too many rows for one bulk: narrow the cohort query")
+		case intake.ModeRows:
+			return nil, nil, invalid("too many rows for one bulk: split the file")
+		}
 		return nil, nil, invalid("the prepared inputs are larger than the control plane accepts")
 	}
-	a.log.Info("took an intake", "task_id", taskID, "mode", in.GetMode(), "runs", len(sealed))
+	a.log.Info("took an intake", "task_id", taskID, "mode", mode, "runs", len(sealed))
 	return output, sealed, nil
 }
 
 // ledgerHashes is each row's bulk-ledger fingerprint: its canonical inputs under the bulk-row
-// purpose and the workflow's scope, as bulk_row_memory computes them for a clear bulk.
+// purpose and the workflow's scope, as bulk_row_memory computes them for a clear bulk. A row that
+// did not prepare has none ("").
 func ledgerHashes(material, scope string, prepared []intake.Prepared) ([]string, error) {
-	out := make([]string, 0, len(prepared))
-	for start := 0; start < len(prepared); start += fingerprint.MaxValues {
-		end := min(start+fingerprint.MaxValues, len(prepared))
+	var index []int
+	for i, p := range prepared {
+		if p.Err == "" {
+			index = append(index, i)
+		}
+	}
+	out := make([]string, len(prepared))
+	for start := 0; start < len(index); start += fingerprint.MaxValues {
+		end := min(start+fingerprint.MaxValues, len(index))
 		chunk := make([][]byte, 0, end-start)
-		for _, p := range prepared[start:end] {
-			chunk = append(chunk, p.Canonical)
+		for _, i := range index[start:end] {
+			chunk = append(chunk, prepared[i].Canonical)
 		}
 		hashes, err := fingerprint.Hashes(material, "bulk-row", scope, chunk)
 		if err != nil {
 			return nil, invalid("a row cannot be fingerprinted for the bulk ledger")
 		}
-		out = append(out, hashes...)
+		for j, h := range hashes {
+			out[index[start+j]] = h
+		}
 	}
 	return out, nil
 }
 
 // chatCallContext reports whether context is a chat call blob's for this key and organisation:
-// "incentru-chat:v1:call:<key id>:<org>:<chat>:<user>". The node opens no other kind of org-key
-// blob for an Intake, so a control plane cannot have it re-seal a run's outputs or a chat's
-// state as new inputs.
+// "incentru-chat:v1:call:<key id>:<org>:<chat>:<user>". The `sealed` source opens no other kind
+// of org-key blob, so a control plane cannot have it re-seal a chat's state as new inputs. A
+// run's outputs open as inputs only through `run_outputs` in mode cohort, whose result again
+// holds only markers, fingerprints and fixed messages.
 func chatCallContext(context, keyID, orgID string) bool {
 	if orgID == "" {
 		return false
@@ -252,6 +298,23 @@ func intakeSpec(in *agentv2.Intake) (intake.Spec, error) {
 	}
 	if spec.InputMap, err = decode("input_map_json", in.GetInputMapJson()); err != nil {
 		return spec, err
+	}
+	if v, err = decode("column_map_json", in.GetColumnMapJson()); err != nil {
+		return spec, err
+	}
+	if v != nil {
+		m, ok := v.(map[string]any)
+		if !ok {
+			return spec, invalid("column_map_json is not a JSON object of strings")
+		}
+		spec.ColumnMap = make(map[string]string, len(m))
+		for input, column := range m {
+			col, ok := column.(string)
+			if !ok {
+				return spec, invalid("column_map_json is not a JSON object of strings")
+			}
+			spec.ColumnMap[input] = col
+		}
 	}
 	return spec, nil
 }

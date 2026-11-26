@@ -187,6 +187,9 @@ func (a *Agent) check(t *agentv2.Task) agentv2.ReleaseReason {
 		if src := k.Intake.GetSealed(); src != nil && !keyOpens(a.runDataKey(), map[string]*agentv2.SealedData{"source": src}) {
 			return agentv2.ReleaseReason_RELEASE_REASON_ORG_KEY_UNAVAILABLE
 		}
+		if ro := k.Intake.GetRunOutputs(); ro != nil && !keyOpens(a.runDataKey(), ro.GetOutputs()) {
+			return agentv2.ReleaseReason_RELEASE_REASON_ORG_KEY_UNAVAILABLE
+		}
 	case *agentv2.Task_ForEach:
 		for _, inv := range k.ForEach.GetItems() {
 			if _, _, ok := a.cfg.Registry.Action(inv.GetConnector(), inv.GetAction()); !ok {
