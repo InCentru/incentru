@@ -171,3 +171,15 @@ func sqlRoundTrip(t *testing.T, conn map[string]any) {
 	}
 	do("execute", map[string]any{"statement": "DROP TABLE people"})
 }
+
+func TestSQLChecksNameTheDatabaseAndTheAccount(t *testing.T) {
+	checks := sqlChecks(map[string]any{"user": "reporting", "database": "sales"}, "postgresql", "16.2")
+	reach, in := checks[0].(map[string]any), checks[1].(map[string]any)
+	if len(checks) != 2 || reach["title"] != "Reached the database" || reach["detail"] != "postgresql 16.2" ||
+		in["title"] != "Signed in as reporting" || in["detail"] != "sales" {
+		t.Fatalf("checks: %v", checks)
+	}
+	if got := sqlChecks(map[string]any{}, "mysql", "8.0"); len(got) != 1 {
+		t.Fatalf("checks: %v", got)
+	}
+}

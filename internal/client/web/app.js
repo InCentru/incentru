@@ -193,6 +193,24 @@ function chooseImports(choices) {
   return api("POST", "/api/imports", { choices });
 }
 
+// checksList shows a test's checks as lines of text, then what it found.
+function checksList(output) {
+  const ul = el("ul", {});
+  for (const c of output.checks) {
+    const mark = c.ok === true ? "✓" : c.ok === false ? "✕" : "?";
+    const item = el("li", {}, mark + " " + (c.title || ""));
+    if (c.detail) item.append(el("div", { class: "hint" }, c.detail));
+    if (c.ok === false && c.fix) item.append(el("div", { class: "hint" }, "Fix: " + c.fix));
+    ul.append(item);
+  }
+  const counts = output.counts || {};
+  const capped = output.counts_capped || [];
+  const found = ["people", "groups", "folders"].filter((k) => typeof counts[k] === "number")
+    .map((k) => counts[k] + (capped.includes(k) ? "+" : "") + " " + k);
+  if (found.length) ul.append(el("li", {}, "Found: " + found.join(", ")));
+  return ul;
+}
+
 function connectionRow(c, body, refresh, enrolled) {
   const result = el("div");
   const test = el("button", { type: "button" }, "Test");
@@ -202,7 +220,9 @@ function connectionRow(c, body, refresh, enrolled) {
     try {
       const r = await api("POST", "/api/connections/" + encodeURIComponent(c.name) + "/test", {});
       result.replaceChildren(r.works ? "Works" : "Does not work: " + (r.message || ""));
-      if (r.output !== undefined && r.output !== null) {
+      if (r.output && Array.isArray(r.output.checks)) {
+        result.append(checksList(r.output));
+      } else if (r.output !== undefined && r.output !== null) {
         result.append(el("pre", { class: "mono" }, JSON.stringify(r.output, null, 2)));
       }
     } catch (e) {

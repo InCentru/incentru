@@ -71,7 +71,8 @@ type Connector interface {
 }
 
 // Tester is a connector that can check that a connection works. The output is an optional object
-// of details; a connection that does not work is an error.
+// of details, which may carry "checks" and "counts" as described for TestConnection in
+// agent.proto; a connection that cannot be reached or signed in to is an error.
 type Tester interface {
 	Test(ctx context.Context, connection map[string]any) (map[string]any, error)
 }

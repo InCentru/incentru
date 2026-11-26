@@ -196,6 +196,44 @@ func TestHTTPTestPassesOnAnyAnswerButRefusedCredentialsAndServerErrors(t *testin
 	}
 }
 
+func TestHTTPTestReportsWhatItReachedAndHowItSignedIn(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	defer srv.Close()
+	host := strings.Split(strings.TrimPrefix(srv.URL, "http://"), ":")[0]
+	byKey := func(conn map[string]any) map[string]map[string]any {
+		out, err := NewHTTP().Test(context.Background(), conn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := map[string]map[string]any{}
+		for _, c := range out["checks"].([]any) {
+			m := c.(map[string]any)
+			got[m["key"].(string)] = m
+		}
+		return got
+	}
+	got := byKey(map[string]any{"base_url": srv.URL, "auth_type": "basic", "username": "ann", "password": "pw"})
+	if got["reach"]["title"] != "Reached "+host || got["reach"]["detail"] != "without encryption" ||
+		got["sign_in"]["title"] != "Signed in" || got["sign_in"]["detail"] != "with a user name and password as ann" {
+		t.Fatalf("checks: %v", got)
+	}
+	for _, c := range got {
+		if strings.Contains(fmt.Sprint(c), "pw") && c["key"] != "sign_in" {
+			t.Fatalf("a check leaks: %v", c)
+		}
+	}
+	for _, none := range []string{"", "none"} {
+		got = byKey(map[string]any{"base_url": srv.URL, "auth_type": none})
+		if _, ok := got["sign_in"]; ok || got["reach"] == nil {
+			t.Fatalf("auth %q: %v", none, got)
+		}
+	}
+	if d := httpChecks(&url.URL{Scheme: "https", Host: "api.example.org"}, map[string]any{"auth_type": "api_key"}); d[0].(map[string]any)["detail"] != "over an encrypted connection" ||
+		d[1].(map[string]any)["detail"] != "with an API key" {
+		t.Fatalf("checks: %v", d)
+	}
+}
+
 func TestHTTPPollReportsTheItemsAfterTheCursor(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.RequestURI() != "/api/tickets?state=open" {
