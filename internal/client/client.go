@@ -81,6 +81,9 @@ type Ops interface {
 	// CheckUpdate fetches the latest release's signed manifest and compares it with this build.
 	// It runs only when asked.
 	CheckUpdate(ctx context.Context) (UpdateCheck, error)
+	// ApplyUpdate installs the latest release in the state directory, where the Client and AI
+	// tools run it from their next start, and restarts the Client into it.
+	ApplyUpdate(ctx context.Context) (UpdateResult, error)
 	// SetHistory sets how much run history is kept; a nil field stays as it is.
 	SetHistory(ctx context.Context, keepDays *int, maxMB *int64) (MachineView, error)
 	// SetBackground runs the Client in the background for this user, at every sign-in, or stops
@@ -228,6 +231,17 @@ type UpdateCheck struct {
 	Newer   bool   `json:"newer"`
 	How     string `json:"how"`
 	Command string `json:"command,omitempty"`
+	// CanApply is set when the Client can install the release itself (ApplyUpdate).
+	CanApply bool `json:"can_apply"`
+}
+
+// UpdateResult is a release installed for the Client and AI tools.
+type UpdateResult struct {
+	// Version is the release that runs from the next start; the running one when none was newer.
+	Version string `json:"version"`
+	// Restarting is set when the Client restarts into the release.
+	Restarting bool   `json:"restarting"`
+	Note       string `json:"note,omitempty"`
 }
 
 // BackgroundResult is the background Client switched on or off.

@@ -316,10 +316,10 @@ with, with the real values filled in. Run `incentru` on its own to open it. It h
 - **AI sessions**: what AI tools received as placeholders, with the real values behind them, shown
   only to the person at this machine (see Reveals below).
 - **This machine**: the version, how incentru runs here, whether `incentru up` runs, a "Check for
-  updates" button (it reads the latest release's signed manifest, only when clicked, and shows how
-  to update), running the Client at sign-in, the system service (installing it needs an
-  administrator, so the Client shows the command), run history limits, and the locks: each one in
-  force, who set it, and your own locks.
+  updates" button (it reads the latest release's signed manifest, only when clicked; on Linux an
+  Update button installs it, elsewhere it shows how to update), running the Client at sign-in, the
+  system service (installing it needs an administrator, so the Client shows the command), run
+  history limits, and the locks: each one in force, who set it, and your own locks.
 - **InCentru Cloud**: optional; check that this machine can reach the control plane, join an
   organisation with a setup key, choose which connections to bring, Stay connected (runs `incentru
   up` in the background for your user), pin the administrators' keys, recover the org key, and
@@ -703,6 +703,17 @@ binary runs the newest staged one. The node checks an Ed25519 signature against 
 into it, downloads over its own mTLS stream, checks the SHA-256 and
 that the new build runs, waits up to 15 minutes for running tasks to finish, and restarts. A staged build
 that does not reach the control plane in 3 starts is marked bad, and the node goes back to the one before.
+
+On a Linux machine that is not enrolled, the Client's Update button (This machine, after Check for
+updates) or `incentru update` installs the latest release the same way, for your user: it checks the
+signature and the SHA-256, checks that the new build runs, and stages it under
+`<state>/releases/<version>/`. The Client restarts into it; `incentru mcp` and the other commands run it
+from their next start, so an AI tool that is open uses it once it restarts its MCP server. The
+installed program stays as it is, so no root is needed, and the install script, `brew upgrade` or a new
+package still replace it; a newer installed program runs in place of an older staged release. A staged
+release that does not start properly in 3 starts is marked bad, and the machine goes back to the
+build before it. `incentru update --check` only says whether a newer release is out. The
+`approve_updates` lock does not stop an update you ask for; `pinned_version` does.
 
 `incentru status` shows an `update:` line. `INCENTRU_SELF_UPDATE=false` turns self-update off (the
 Helm chart sets it so by default, as `selfUpdate`). The locks `approve_updates` (never update

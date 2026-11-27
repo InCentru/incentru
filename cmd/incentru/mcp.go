@@ -25,6 +25,7 @@ import (
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/secrets"
+	"github.com/InCentru/incentru/internal/update"
 )
 
 // runMCP serves this node's local connections to AI tools over MCP on stdin and stdout, under
@@ -80,6 +81,7 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 	cfg := mcp.Config{
 		Load: store.Load, Registry: registry, Locks: inForce, Run: a.RunLocal,
 		Masking: a.Masking(), Rows: *rows, Log: log,
+		Initialized: func() { confirmStandalone(directory, log) },
 		Activity: func(e activity.Entry) {
 			if err := recorder.Record(e); err != nil {
 				log.Warn("the activity log cannot be written", "error", err)
@@ -185,7 +187,7 @@ func mcpServer(directory string, explicitDir bool, locksFile, command string) (a
 // path is used as it is, so a link a package manager keeps (Homebrew's, say) still works after an
 // upgrade; otherwise the program's own path, with links resolved.
 func binaryPath() (string, error) {
-	bin, err := os.Executable()
+	bin, err := update.Base(os.Getenv) // the installed program, also when a staged release runs
 	if err != nil {
 		return "", fmt.Errorf("this program's path cannot be found: %w", err)
 	}

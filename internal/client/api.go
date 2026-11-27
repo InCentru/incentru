@@ -282,6 +282,11 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/machine/check-update", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (UpdateCheck, error) { return s.ops.CheckUpdate(r.Context()) }))
 	})
+	// The download can take minutes, so it does not hold the write lock; ApplyUpdate runs one at
+	// a time by itself.
+	mux.HandleFunc("POST /api/machine/update", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (UpdateResult, error) { return s.ops.ApplyUpdate(r.Context()) }))
+	})
 	mux.HandleFunc("PUT /api/settings/history", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			KeepDays *int   `json:"keep_days"`
