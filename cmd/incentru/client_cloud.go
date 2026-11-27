@@ -157,8 +157,10 @@ func (o *nodeOps) Leave(ctx context.Context, confirm string) (client.Overview, e
 		return client.Overview{}, client.Problemf(http.StatusConflict,
 			"the system service holds this node: an administrator removes it with `sudo incentru service uninstall --purge`")
 	}
+	// The background node serves the default state directory only, so a Client on another
+	// directory leaves it alone.
 	sys := userService(io.Discard)
-	if background.Node.Installed(sys) {
+	if !o.explicitDir && background.Node.Installed(sys) {
 		if err := background.Node.Uninstall(sys); err != nil && !errors.Is(err, background.ErrUnsupported) {
 			return client.Overview{}, err
 		}
