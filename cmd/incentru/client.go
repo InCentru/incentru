@@ -13,10 +13,12 @@ import (
 	"maps"
 	"net/http"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/InCentru/incentru/internal/aitools"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/control"
 	"github.com/InCentru/incentru/internal/identity"
@@ -408,8 +410,21 @@ func (o *nodeOps) SetMasking(ctx context.Context, edit client.MaskingEdit) (clie
 }
 
 func (o *nodeOps) MCPConfig(ctx context.Context) (client.MCPConfig, error) {
-	code, desktop, err := mcpSetup(o.directory, o.explicitDir, o.locksFile)
-	return client.MCPConfig{ClaudeCode: code, ClaudeDesktop: desktop}, err
+	srv, err := mcpServer(o.directory, o.explicitDir, o.locksFile, "")
+	if err != nil {
+		return client.MCPConfig{}, err
+	}
+	env := aitoolsEnv(o.getenv)
+	cfg := client.MCPConfig{Instructions: aitools.Guide}
+	for _, t := range aitools.Tools() {
+		file := t.ProjectFile
+		if t.UserFile != nil {
+			file = t.UserFile(env)
+		}
+		cfg.Tools = append(cfg.Tools, client.AITool{ID: t.ID, Name: t.Name, How: t.How, File: file,
+			Snippet: t.Snippet(srv), Command: t.AddCommand(srv, runtime.GOOS)})
+	}
+	return cfg, nil
 }
 
 // Recover hands the kit to the running node through its control socket, as `incentru

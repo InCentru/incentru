@@ -25,7 +25,7 @@ invented people. They are added as the local connections demo-directory and demo
 credentials sealed on this machine, and run until you stop this command (Ctrl-C). No account is
 needed and nothing leaves the machine.
 
-Then add an MCP server to your AI tool that runs "incentru mcp", and ask it: who in Example Org
+Then connect your AI tool with "incentru setup <tool>", and ask it: who in Example Org
 has no manager?
 
 Options:
@@ -200,11 +200,10 @@ func runDemo(ctx context.Context, args []string, stdout, stderr io.Writer, geten
   %-15s a helpdesk API at http://%s
 Their credentials are sealed in %s; the model never sees them.
 
-Connect your AI tool once, in another terminal: add an MCP server called incentru that runs
-"incentru mcp" (standard input and output). With a command-line tool, for example:
-  claude mcp add incentru -- incentru mcp
-  codex mcp add incentru -- incentru mcp
-  gemini mcp add incentru incentru mcp
+Connect your AI tool once, in another terminal:
+  incentru setup <tool> --write
+with cursor, claude-code, claude-desktop, vscode, codex, gemini or lm-studio ("incentru setup"
+lists them). For any other MCP client, add a server called incentru that runs "incentru mcp".
 
 Then ask it:
   Who in Example Org has no manager?
