@@ -21,17 +21,22 @@ const DefaultPort = 7437
 // portFile is where a running Client tells the other incentru processes of its port.
 const portFile = "client.json"
 
-// WritePort records that a Client listens on port, for the links `incentru mcp` hands out.
-func WritePort(stateDir string, port int) error {
-	raw, err := json.Marshal(map[string]int{"port": port})
+// WriteClient records that a Client listens on port with launch key key, for the other
+// incentru processes of this user: the links `incentru mcp` hands out, and `incentru` opening it.
+func WriteClient(stateDir string, port int, key string) error {
+	raw, err := json.Marshal(clientFile{Port: port, Key: key})
 	if err != nil {
 		return err
 	}
 	return fileutil.WriteAtomic(stateDir, portFile, raw, 0o600)
 }
 
-// RemovePort forgets the recorded port, when the Client stops.
-func RemovePort(stateDir string) error {
+// RemoveClient forgets the recorded Client when it stops, unless another Client has recorded
+// itself since.
+func RemoveClient(stateDir, key string) error {
+	if _, k, ok := ReadClient(stateDir); ok && k != key {
+		return nil
+	}
 	err := os.Remove(filepath.Join(stateDir, portFile))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -39,19 +44,31 @@ func RemovePort(stateDir string) error {
 	return err
 }
 
-// ReadPort returns the port a running Client recorded, or DefaultPort.
-func ReadPort(stateDir string) int {
+type clientFile struct {
+	Port int    `json:"port"`
+	Key  string `json:"key,omitempty"`
+}
+
+// ReadClient returns the port and launch key a running Client recorded; ok is false when none
+// did.
+func ReadClient(stateDir string) (port int, key string, ok bool) {
 	raw, err := os.ReadFile(filepath.Join(stateDir, portFile))
 	if err != nil {
-		return DefaultPort
+		return 0, "", false
 	}
-	var v struct {
-		Port int `json:"port"`
-	}
+	var v clientFile
 	if json.Unmarshal(raw, &v) != nil || v.Port < 1 || v.Port > 65535 {
-		return DefaultPort
+		return 0, "", false
 	}
-	return v.Port
+	return v.Port, v.Key, true
+}
+
+// ReadPort returns the port a running Client recorded, or DefaultPort.
+func ReadPort(stateDir string) int {
+	if port, _, ok := ReadClient(stateDir); ok {
+		return port
+	}
+	return DefaultPort
 }
 
 // SessionLink is the Client's address of line n of an AI session. It opens nothing without a

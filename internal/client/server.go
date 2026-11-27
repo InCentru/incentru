@@ -6,7 +6,6 @@ package client
 import (
 	"context"
 	"crypto/rand"
-	"crypto/subtle"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -34,6 +33,9 @@ type Config struct {
 	Port int // 0 picks a free port
 	Log  *slog.Logger
 	Now  func() time.Time
+	// StateDir is where the browser sessions are kept, so they outlive a restart. Empty keeps
+	// them in memory only.
+	StateDir string
 }
 
 // Server is the Client's HTTP server, listening on 127.0.0.1 only.
@@ -46,10 +48,15 @@ type Server struct {
 	srv     *http.Server
 	handler http.Handler
 
-	mu        sync.Mutex
-	link      string // the one-time token; empty once used
-	linkUntil time.Time
-	session   string // the session token; empty until the link is used
+	key      string // the launch key, for the incentru processes on this machine
+	stateDir string
+	stop     chan struct{}
+	stopOnce sync.Once
+
+	mu       sync.Mutex
+	first    string               // the one-time token made at start
+	links    map[string]time.Time // one-time tokens not yet used, and when each expires
+	sessions map[string]*session  // by the SHA-256 of the session token
 
 	write sync.Mutex // serialises the handlers that change the node
 }
@@ -69,14 +76,20 @@ func Start(cfg Config) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the Client cannot listen on 127.0.0.1: %w", err)
 	}
-	link, err := token()
+	key, err := token()
 	if err != nil {
 		ln.Close()
 		return nil, err
 	}
 	s := &Server{
 		ops: cfg.Ops, log: cfg.Log, now: cfg.Now, ln: ln, port: ln.Addr().(*net.TCPAddr).Port,
-		link: link, linkUntil: cfg.Now().Add(LinkLifetime),
+		key: key, stateDir: cfg.StateDir, stop: make(chan struct{}),
+		links: map[string]time.Time{}, sessions: map[string]*session{},
+	}
+	s.loadSessions()
+	if s.first, err = s.newLink(); err != nil {
+		ln.Close()
+		return nil, err
 	}
 	s.handler = s.guard(s.routes())
 	s.srv = &http.Server{
@@ -102,21 +115,25 @@ func token() (string, error) {
 // Addr is the address the Client listens on.
 func (s *Server) Addr() net.Addr { return s.ln.Addr() }
 
-// URL is the one-time link to open. The token is in the fragment, so the browser never sends it
-// in a request line, a log or a Referer.
 // Port is the port the Client listens on.
 func (s *Server) Port() int { return s.port }
 
-func (s *Server) URL() string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return fmt.Sprintf("http://127.0.0.1:%d/#t=%s", s.port, s.link)
+// Key is the launch key: with it, another incentru process on this machine asks the running
+// Client for a new link or tells it to stop. It is never sent to a browser.
+func (s *Server) Key() string { return s.key }
+
+// URL is the one-time link made at start. The token is in the fragment, so the browser never
+// sends it in a request line, a log or a Referer.
+func (s *Server) URL() string { return s.linkURL(s.first) }
+
+func (s *Server) linkURL(t string) string {
+	return fmt.Sprintf("http://127.0.0.1:%d/#t=%s", s.port, t)
 }
 
 // Handler is the Client's handler, with every check; for tests.
 func (s *Server) Handler() http.Handler { return s.handler }
 
-// Serve serves the Client until ctx is done, then shuts it down.
+// Serve serves the Client until ctx is done or it is told to stop, then shuts it down.
 func (s *Server) Serve(ctx context.Context) error {
 	done := make(chan error, 1)
 	go func() { done <- s.srv.Serve(s.ln) }()
@@ -124,38 +141,18 @@ func (s *Server) Serve(ctx context.Context) error {
 	case err := <-done:
 		return err
 	case <-ctx.Done():
-		shut, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		err := s.srv.Shutdown(shut)
-		<-done
-		return err
+	case <-s.stop:
 	}
+	shut, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	err := s.srv.Shutdown(shut)
+	<-done
+	return err
 }
 
-// exchange trades the one-time token for a session token. The link works once and only for
-// LinkLifetime; a new session replaces the old one.
-func (s *Server) exchange(t string) (string, bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.link == "" || t == "" || s.now().After(s.linkUntil) ||
-		subtle.ConstantTimeCompare([]byte(t), []byte(s.link)) != 1 {
-		return "", false
-	}
-	s.link = "" // voided whatever follows
-	session, err := token()
-	if err != nil {
-		return "", false
-	}
-	s.session = session
-	return session, true
-}
-
-func (s *Server) authorised(r *http.Request) bool {
-	t, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return ok && s.session != "" && subtle.ConstantTimeCompare([]byte(t), []byte(s.session)) == 1
-}
+// keyless are the routes that need no session: the link exchange, and the two that need the
+// launch key instead.
+var keyless = map[string]bool{"/api/session": true, "/api/link": true, "/api/stop": true}
 
 // guard applies the Client's protections to every request: the Host must be this listener (no
 // DNS rebinding), nothing cross-origin is allowed, and /api needs the session.
@@ -194,8 +191,8 @@ func (s *Server) guard(next http.Handler) http.Handler {
 		}
 		if r.URL.Path == "/api" || strings.HasPrefix(r.URL.Path, "/api/") {
 			h.Set("Cache-Control", "no-store")
-			if !(r.Method == http.MethodPost && r.URL.Path == "/api/session") && !s.authorised(r) {
-				fail(w, http.StatusUnauthorized, "open the link `incentru client` printed; each link works once")
+			if !(r.Method == http.MethodPost && keyless[r.URL.Path]) && !s.authorised(r) {
+				fail(w, http.StatusUnauthorized, "run `incentru` to open the Client; each link works once")
 				return
 			}
 			if r.Method != http.MethodGet && r.Method != http.MethodHead {

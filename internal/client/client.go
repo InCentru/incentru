@@ -5,7 +5,8 @@
 // to set up a node's connections and masking, the MCP configuration for AI tools, and joining an
 // organisation. It is not a control plane. It shows real data only to the person at this machine,
 // and only what AI tools worked on as placeholders: their sessions, with the values filled in.
-// Nothing starts it but `incentru client`, so a server never runs it.
+// It runs for one user, started by `incentru`, `incentru client` or that user's service manager;
+// `incentru up` never starts it.
 package client
 
 import (

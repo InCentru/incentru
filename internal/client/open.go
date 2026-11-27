@@ -12,6 +12,9 @@ import (
 // OpenBrowser opens url in the desktop's browser, when there is a desktop. It does not wait for
 // the browser.
 func OpenBrowser(url string, getenv func(string) string) error {
+	if !HasBrowser(runtime.GOOS, getenv) {
+		return errors.New("there is no display")
+	}
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "darwin":
@@ -19,9 +22,6 @@ func OpenBrowser(url string, getenv func(string) string) error {
 	case "windows":
 		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
 	default:
-		if getenv("DISPLAY") == "" && getenv("WAYLAND_DISPLAY") == "" {
-			return errors.New("there is no display")
-		}
 		cmd = exec.Command("xdg-open", url)
 	}
 	if err := cmd.Start(); err != nil {
@@ -29,4 +29,18 @@ func OpenBrowser(url string, getenv func(string) string) error {
 	}
 	go cmd.Wait()
 	return nil
+}
+
+// HasBrowser reports whether a browser can be opened for this user on goos: on Linux and the
+// BSDs that needs a display, and on macOS a session that is not over SSH.
+func HasBrowser(goos string, getenv func(string) string) bool {
+	display := getenv("DISPLAY") != "" || getenv("WAYLAND_DISPLAY") != ""
+	switch goos {
+	case "windows":
+		return true
+	case "darwin":
+		return display || (getenv("SSH_CONNECTION") == "" && getenv("SSH_TTY") == "")
+	default:
+		return display
+	}
 }

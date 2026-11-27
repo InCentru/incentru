@@ -109,7 +109,22 @@ case ":${PATH:-}:" in
 	echo "  echo 'export PATH=\"${dir}:\$PATH\"' >> ~/.profile"
 	;;
 esac
+
+# The Client runs in the background for this user (a systemd user service or a launch agent) and
+# is opened in the browser when there is one. It never runs as root.
+opened=
+if [ "$(id -u)" -ne 0 ]; then
+	"${dir}/incentru" client --install --no-browser >/dev/null 2>&1 || true
+	if { [ "$os" = darwin ] && [ -z "${SSH_CONNECTION:-}${SSH_TTY:-}" ]; } ||
+		[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+		"${dir}/incentru" >/dev/null 2>&1 && opened=1
+	fi
+fi
 echo
+if [ -n "$opened" ]; then
+	echo "The InCentru Client is open in your browser."
+fi
 echo "Next:"
+echo "  ${cmd}          open the Client"
 echo "  ${cmd} demo     try it on a sample system"
 echo "  ${cmd} setup    connect it to your AI tool"

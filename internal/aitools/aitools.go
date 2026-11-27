@@ -460,9 +460,9 @@ const Guide = `## Systems reached through incentru
   the user what would change, and make the change only after they agree.
 - When a result ends with a link to the incentru Client, offer it to the user (for example: open
   the 3 people in the Client). There they see the result with the real values, on their machine;
-  it needs the Client running (` + "`incentru client`" + `). To show the user a plan, a table or an
-  answer with the real values, write it with the placeholders, call ` + "`show_user`" + ` and give them its
-  link. ` + "`show_user`" + ` only reads.
+  the Client runs in the background, and ` + "`incentru`" + ` opens it. To show the user a plan, a
+  table or an answer with the real values, write it with the placeholders, call ` + "`show_user`" + ` and
+  give them its link. ` + "`show_user`" + ` only reads.
 - If a lock or read-only mode refuses an action, say so. Don't look for a way around it.
 - A placeholder is filled in only on the system its value came from, or on one the user allowed a
   flow to. If a call is refused because a value would go to another system, tell the user which

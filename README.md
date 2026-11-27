@@ -110,7 +110,7 @@ incentru up        # with no setup key and no enrolment: runs standalone
   locks as `up`.
 - `settings masking` sets what the node hands to a model, never looser than `masking_floor`.
 - Enrolling keeps the local connections and settings. Nothing is imported to the control plane until
-  the owner chooses which, in the Client (`incentru client`, which asks right after joining) or
+  the owner chooses which, in the Client (run `incentru`; it asks right after joining) or
   with `incentru connection import (--all | <name>...)` (`--decline` keeps them local only;
   `--personal=false` says they use a service account rather than your own credentials). `up` then
   opens each chosen secret with the local key, seals it to the node's own key and sends it; the
@@ -235,8 +235,8 @@ mounts it read-only at that path.
 
 ## InCentru Client
 
-`incentru client` starts a local page to set up this machine for any AI tool and to see what AI tools
-worked with, with the real values filled in. It has these screens:
+The Client is a local page to set up this machine for any AI tool and to see what AI tools worked
+with, with the real values filled in. Run `incentru` on its own to open it. It has these screens:
 
 - **Start**: three steps (add a system, choose what AI sees, connect your AI tool), this machine's
   state, and `incentru demo` for a quick look.
@@ -303,23 +303,36 @@ names and counts only, never inputs, results or values, and moves to `activity.l
 Client's counts come from it.
 
 ```sh
-incentru client                 # prints a link and opens it in the browser, if there is one
+incentru                        # opens the Client, starting it in the background if needed
+incentru client --install       # runs it in the background for you, from now on and at sign-in
+incentru client --uninstall     # stops and removes it, and signs every browser out
+incentru client                 # runs it in this terminal, until Ctrl-C
 incentru client --no-browser --port 8765
 ```
 
-It listens on 127.0.0.1:7437 by default; `--port N` chooses another and `--port 0` a free one. If the
-port is taken it says so, since another Client may be running. While it runs it records its port in
-`client.json` in the state directory, so the links AI tools hand out point at it. The browser keeps
-its session in localStorage, so a link opened in another tab is signed in while the Client runs. Each
-start issues a new one-time link and a new session. A link opened without a session is remembered
-and opened once the one-time link has been used.
+The install script and `incentru setup <tool> --write` set the Client up to run in the background
+for your user: a systemd user service on Linux (`systemctl --user status incentru-client`), a launch
+agent on macOS, and a sign-in entry on Windows. Where there is no such service manager, `incentru`
+starts the Client when it is needed, as do the AI sessions' links, and it keeps running until the
+machine restarts. `incentru client --background` is the command the service runs: no browser and no
+link printed. The Client never runs as root, and `incentru up` never starts it.
+
+It listens on 127.0.0.1:7437 by default; `--port N` chooses another and `--port 0` a free one. If a
+Client already runs for the same state directory, `incentru client` opens that one instead. While
+it runs it records its port and a launch key in `client.json` in the state directory (readable by
+you only), so the links AI tools hand out point at it and `incentru` can ask it for a new link.
+The browser keeps its session in localStorage, so a link opened in another tab is signed in, and the
+Client keeps the sessions (as SHA-256 hashes, in `client-sessions.json`) across restarts, updates
+and reboots. A session ends after 30 days without use; `incentru client --uninstall` ends them all.
+A link opened without a session is remembered and opened once a one-time link has been used.
 
 Its protections:
 - It listens on 127.0.0.1 only; there is no option to change that. Real values reach the browser only
   with a session.
 - The link carries a one-time token in its fragment, which never reaches the server's logs or a
   Referer. The page trades it for a session once; the link then stops working, and an unused one
-  expires after 10 minutes. Run `incentru client` again for a new link.
+  expires after 10 minutes. Run `incentru` again for a new link. Only a process that can read
+  `client.json` gets one.
 - Every request must name `127.0.0.1:<port>` or `localhost:<port>` as its Host, so a DNS-rebinding
   page cannot reach it.
 - No cross-origin access: no CORS headers, requests from other origins are refused, and the API takes
@@ -329,7 +342,7 @@ Secrets typed into it are sealed on the node as `connection add` seals them, and
 On a remote machine, forward the port over SSH and open the link locally:
 
 ```sh
-ssh -L 8765:127.0.0.1:8765 server    # then, on the server: incentru client --no-browser --port 8765
+ssh -L 7437:127.0.0.1:7437 server    # then, on the server: incentru (or incentru client --no-browser)
 ```
 
 Run it as the user who owns the state directory (with `sudo -u incentru` for the service's), or

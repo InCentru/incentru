@@ -184,7 +184,7 @@
     document.getElementById("app").hidden = true;
     const gate = document.getElementById("gate");
     gate.hidden = false;
-    gate.replaceChildren("Open the link ", el("span", { class: "mono" }, "incentru client"), " printed; each link works once.");
+    gate.replaceChildren("Run ", el("span", { class: "mono" }, "incentru"), " to open the Client; each link works once.");
     if (extra) gate.append(errorBox(extra));
   }
 

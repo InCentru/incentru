@@ -21,15 +21,19 @@ import (
 	"github.com/InCentru/incentru/internal/version"
 )
 
-const usage = `Usage: incentru <command> [options]
+const usage = `Usage: incentru [<command> [options]]
+
+Run on its own, incentru opens the InCentru Client in the browser, starting it in the background
+when it is not running.
 
 Commands:
   demo        Start Example Org's sample directory and helpdesk API on this machine and add them as
               connections: a first run with no account and no real systems
   up          Enrol with a setup key if needed, then run; with no key and no enrolment, run
               standalone, without a control plane
-  client      Open the InCentru Client, a local dashboard to set up connections, masking, AI
-              tools and joining an organisation (127.0.0.1 only)
+  client      Run the InCentru Client, a local dashboard to set up connections, masking, AI
+              tools and joining an organisation (127.0.0.1 only); --install runs it in the
+              background for this user
   connection  Add, change, test and remove the connections this node keeps itself
   mcp         Serve this node's connections to any MCP-capable AI tool on stdin and stdout
   setup       Print or write the MCP configuration for an AI tool (cursor, claude-code,
@@ -57,8 +61,7 @@ func main() {
 // run is main without the process: it returns the exit code.
 func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv func(string) string) int {
 	if len(args) == 0 {
-		fmt.Fprint(stderr, usage)
-		return 2
+		return openClient(ctx, stdout, stderr, getenv)
 	}
 	switch args[0] {
 	case "version", "--version":

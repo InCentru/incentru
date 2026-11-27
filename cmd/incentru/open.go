@@ -1,0 +1,190 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"time"
+
+	"github.com/InCentru/incentru/internal/background"
+	"github.com/InCentru/incentru/internal/client"
+)
+
+// clientStartWait is how long `incentru` waits for a Client it started to answer.
+const clientStartWait = 5 * time.Second
+
+// Replaced in tests, which start no processes and use no service manager.
+var (
+	spawnClient = spawnBackgroundClient
+	userService = systemUserService
+)
+
+// openClient is `incentru` with no command: it opens the Client in the browser, starting it in
+// the background first when it is not running.
+func openClient(ctx context.Context, stdout, stderr io.Writer, getenv func(string) string) int {
+	dir := stateDir("", getenv)
+	explicit := getenv("INCENTRU_STATE_DIR") != ""
+	link, err := ensureClient(ctx, dir, explicit, stderr)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	showLink(stdout, link, false, getenv)
+	fmt.Fprintln(stdout, "Run 'incentru help' for the commands.")
+	return 0
+}
+
+// showLink opens link in the browser, or prints it with how to reach it from another machine.
+func showLink(stdout io.Writer, link string, noBrowser bool, getenv func(string) string) {
+	if !noBrowser && client.OpenBrowser(link, getenv) == nil {
+		fmt.Fprintln(stdout, "The InCentru Client is open in your browser.")
+		return
+	}
+	fmt.Fprintf(stdout, "InCentru Client: %s\n", link)
+	fmt.Fprintln(stdout, "The link works once, within 10 minutes.")
+	if !client.HasBrowser(runtime.GOOS, getenv) {
+		port := strconv.Itoa(linkPort(link))
+		fmt.Fprintf(stdout, "On a server: ssh -L %s:127.0.0.1:%s <this host>, then open the link on your own machine.\n", port, port)
+	}
+}
+
+func linkPort(link string) int {
+	var port int
+	if _, err := fmt.Sscanf(link, "http://127.0.0.1:%d/", &port); err != nil {
+		return client.DefaultPort
+	}
+	return port
+}
+
+// ensureClient returns a new link to the Client running on dir, starting the Client when none
+// answers: through the user's service manager where it is installed for the default state
+// directory, otherwise as a process of its own.
+func ensureClient(ctx context.Context, dir string, explicitDir bool, stderr io.Writer) (string, error) {
+	if link, err := askLink(ctx, dir); err == nil {
+		return link, nil
+	}
+	sys := userService(stderr)
+	started := false
+	if !explicitDir && background.Installed(sys) {
+		started = background.Start(sys) == nil
+	}
+	if !started {
+		if err := spawnClient(dir); err != nil {
+			return "", fmt.Errorf("the Client cannot start: %w", err)
+		}
+	}
+	deadline := time.Now().Add(clientStartWait)
+	for {
+		if link, err := askLink(ctx, dir); err == nil {
+			return link, nil
+		}
+		if time.Now().After(deadline) {
+			return "", errors.New("the Client did not start; run 'incentru client' to see why")
+		}
+		select {
+		case <-ctx.Done():
+			return "", ctx.Err()
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+}
+
+// askLink asks the Client running on dir for a new one-time link, with its launch key.
+func askLink(ctx context.Context, dir string) (string, error) {
+	var out struct {
+		URL string `json:"url"`
+	}
+	if err := callClient(ctx, dir, "/api/link", &out); err != nil {
+		return "", err
+	}
+	if out.URL == "" {
+		return "", errors.New("the Client gave no link")
+	}
+	return out.URL, nil
+}
+
+// stopClient tells the Client running on dir to stop.
+func stopClient(ctx context.Context, dir string) error {
+	return callClient(ctx, dir, "/api/stop", nil)
+}
+
+func callClient(ctx context.Context, dir, path string, out any) error {
+	port, key, ok := client.ReadClient(dir)
+	if !ok || key == "" {
+		return errors.New("no Client is running")
+	}
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
+		fmt.Sprintf("http://127.0.0.1:%d%s", port, path), bytes.NewReader([]byte("{}")))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+key)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := (&http.Client{}).Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("the Client answered %s", resp.Status)
+	}
+	if out == nil {
+		return nil
+	}
+	return json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(out)
+}
+
+// spawnBackgroundClient starts `incentru client --background` as a process of its own, which
+// outlives this one. It inherits the environment, so it serves dir. Its messages go to
+// client.log in dir.
+func spawnBackgroundClient(dir string) error {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	logFile, err := os.OpenFile(filepath.Join(dir, "client.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	if err != nil {
+		return err
+	}
+	defer logFile.Close()
+	cmd := exec.Command(exe, "client", "--background")
+	cmd.Stdout, cmd.Stderr = logFile, logFile
+	detach(cmd)
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	return cmd.Process.Release()
+}
+
+// systemUserService is this user's service manager, its commands' messages going to stderr.
+func systemUserService(stderr io.Writer) background.System {
+	home, _ := os.UserHomeDir()
+	config, _ := os.UserConfigDir()
+	return background.System{
+		Home: home, ConfigDir: config, GOOS: runtime.GOOS, UID: os.Getuid(),
+		Run: func(name string, args ...string) error {
+			cmd := exec.Command(name, args...)
+			cmd.Stdout, cmd.Stderr = io.Discard, stderr
+			return cmd.Run()
+		},
+		Check: func(name string, args ...string) error {
+			return exec.Command(name, args...).Run()
+		},
+	}
+}
