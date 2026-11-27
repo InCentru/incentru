@@ -49,6 +49,7 @@ func (r *Recorder) Record(e Entry) error {
 		e.Time = time.Now()
 	}
 	e.Tool = ToolName(e.Tool)
+	e.Connection, e.Action = clip(e.Connection), clip(e.Action)
 	line, err := json.Marshal(e)
 	if err != nil {
 		return err
@@ -72,6 +73,15 @@ func (r *Recorder) Record(e Entry) error {
 // ToolName is an AI tool's self-reported name as the log keeps it: printable ASCII, at most 64
 // characters, or "unknown".
 func ToolName(name string) string {
+	if s := clip(name); s != "" {
+		return s
+	}
+	return "unknown"
+}
+
+// clip keeps a name the log records short and on one line: printable ASCII, at most 64
+// characters. Connection names come from the AI tool's arguments, so they are clipped too.
+func clip(name string) string {
 	var b strings.Builder
 	for _, c := range name {
 		if c >= 0x20 && c < 0x7f {
@@ -81,10 +91,7 @@ func ToolName(name string) string {
 			break
 		}
 	}
-	if s := strings.TrimSpace(b.String()); s != "" {
-		return s
-	}
-	return "unknown"
+	return strings.TrimSpace(b.String())
 }
 
 // Read returns the entries in dir's log from since on, oldest first. A line it cannot read is

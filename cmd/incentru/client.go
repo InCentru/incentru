@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/InCentru/incentru/internal/activity"
 	"io"
 	"log/slog"
 	"maps"
@@ -21,6 +20,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/aitools"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/control"

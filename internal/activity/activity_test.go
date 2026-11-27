@@ -63,3 +63,15 @@ func TestToolName(t *testing.T) {
 		t.Fatal("ToolName")
 	}
 }
+
+func TestRecordClipsNames(t *testing.T) {
+	dir := t.TempDir()
+	r := &Recorder{Dir: dir}
+	if err := r.Record(Entry{Tool: "t", Connection: strings.Repeat("x", 5000) + "\n", Action: "find"}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Read(dir, time.Time{})
+	if err != nil || len(got) != 1 || len(got[0].Connection) != 64 || got[0].Action != "find" {
+		t.Fatalf("%+v %v", got, err)
+	}
+}

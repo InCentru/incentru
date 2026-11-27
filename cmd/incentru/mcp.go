@@ -6,13 +6,13 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/InCentru/incentru/internal/activity"
 	"io"
 	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
 
+	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/agent"
 	"github.com/InCentru/incentru/internal/aitools"
 	"github.com/InCentru/incentru/internal/connector"
