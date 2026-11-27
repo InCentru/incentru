@@ -124,7 +124,5 @@ echo
 if [ -n "$opened" ]; then
 	echo "The InCentru Client is open in your browser."
 fi
-echo "Next:"
-echo "  ${cmd}          open the Client"
-echo "  ${cmd} demo     try it on a sample system"
-echo "  ${cmd} setup    connect it to your AI tool"
+echo "Next: run '${cmd}' to open the Client. Try the demo, add incentru to your AI tool and"
+echo "connect your systems there; or see '${cmd} --help'."

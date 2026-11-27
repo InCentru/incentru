@@ -11,6 +11,7 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/InCentru/incentru/internal/reveal"
@@ -22,6 +23,9 @@ var web embed.FS
 
 // maxKitBody is the largest body POST /api/recover reads: a kit is 69 characters, base64 in JSON.
 const maxKitBody = 1 << 10
+
+// maxOpenAPIBody is the largest body POST /api/openapi/summary reads.
+const maxOpenAPIBody = 1 << 20
 
 // joinTimeout bounds joining an organisation, retries included.
 const joinTimeout = 60 * time.Second
@@ -125,7 +129,16 @@ func (s *Server) routes() http.Handler {
 		answer(w, s, call(func() (Preview, error) { return s.ops.MaskingPreview(r.Context(), edit) }))
 	})
 	mux.HandleFunc("GET /api/activity", func(w http.ResponseWriter, r *http.Request) {
-		answer(w, s, call(func() (ActivityView, error) { return s.ops.Activity(r.Context()) }))
+		days := 1
+		if v := r.URL.Query().Get("days"); v != "" {
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 1 || n > 90 {
+				fail(w, http.StatusBadRequest, "days must be between 1 and 90")
+				return
+			}
+			days = n
+		}
+		answer(w, s, call(func() (ActivityView, error) { return s.ops.Activity(r.Context(), days) }))
 	})
 	mux.HandleFunc("GET /api/masking", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (MaskingView, error) { return s.ops.Masking(r.Context()) }))
@@ -235,6 +248,137 @@ func (s *Server) routes() http.Handler {
 		s.write.Lock()
 		defer s.write.Unlock()
 		answer(w, s, call(func() (SessionsView, error) { return s.ops.SetReveal(r.Context(), *in.KeepHours) }))
+	})
+	mux.HandleFunc("GET /api/demo", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (DemoView, error) { return s.ops.Demo(r.Context()) }))
+	})
+	mux.HandleFunc("POST /api/demo/start", func(w http.ResponseWriter, r *http.Request) {
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (DemoView, error) { return s.ops.StartDemo(r.Context()) }))
+	})
+	mux.HandleFunc("POST /api/demo/stop", func(w http.ResponseWriter, r *http.Request) {
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (DemoView, error) { return s.ops.StopDemo(r.Context()) }))
+	})
+	mux.HandleFunc("DELETE /api/demo", func(w http.ResponseWriter, r *http.Request) {
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (DemoView, error) { return s.ops.RemoveDemo(r.Context()) }))
+	})
+	mux.HandleFunc("POST /api/mcp/setup", func(w http.ResponseWriter, r *http.Request) {
+		var in ToolSetup
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (ToolSetupResult, error) { return s.ops.SetUpTool(r.Context(), in) }))
+	})
+	mux.HandleFunc("GET /api/machine", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (MachineView, error) { return s.ops.Machine(r.Context()) }))
+	})
+	mux.HandleFunc("POST /api/machine/check-update", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (UpdateCheck, error) { return s.ops.CheckUpdate(r.Context()) }))
+	})
+	mux.HandleFunc("PUT /api/settings/history", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			KeepDays *int   `json:"keep_days"`
+			MaxMB    *int64 `json:"max_mb"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (MachineView, error) { return s.ops.SetHistory(r.Context(), in.KeepDays, in.MaxMB) }))
+	})
+	mux.HandleFunc("PUT /api/machine/background", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			On bool `json:"on"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (BackgroundResult, error) { return s.ops.SetBackground(r.Context(), in.On) }))
+	})
+	mux.HandleFunc("GET /api/locks", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (LocksView, error) { return s.ops.Locks(r.Context()) }))
+	})
+	mux.HandleFunc("PUT /api/locks", func(w http.ResponseWriter, r *http.Request) {
+		var in UserLocks
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (LocksView, error) { return s.ops.SetLocks(r.Context(), in) }))
+	})
+	mux.HandleFunc("POST /api/openapi/summary", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Document string `json:"document"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		answer(w, s, call(func() (map[string]string, error) {
+			text, err := s.ops.OpenAPISummary(r.Context(), []byte(in.Document))
+			return map[string]string{"description": text}, err
+		}))
+	})
+	mux.HandleFunc("POST /api/preflight", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			SetupKey      string `json:"setup_key"`
+			ManagementURL string `json:"management_url"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), joinTimeout)
+		defer cancel()
+		answer(w, s, call(func() (PreflightReport, error) { return s.ops.Preflight(ctx, in.SetupKey, in.ManagementURL) }))
+	})
+	mux.HandleFunc("POST /api/trust", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Fingerprint string `json:"fingerprint"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (map[string]string, error) {
+			code, err := s.ops.Trust(r.Context(), in.Fingerprint)
+			return map[string]string{"code": code}, err
+		}))
+	})
+	mux.HandleFunc("GET /api/node", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (NodeView, error) { return s.ops.Node(r.Context()) }))
+	})
+	mux.HandleFunc("PUT /api/node", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			On bool `json:"on"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (NodeView, error) { return s.ops.SetNode(r.Context(), in.On) }))
+	})
+	mux.HandleFunc("POST /api/leave", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Confirm string `json:"confirm"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (Overview, error) { return s.ops.Leave(r.Context(), in.Confirm) }))
 	})
 	return mux
 }

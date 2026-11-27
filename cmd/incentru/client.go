@@ -31,6 +31,7 @@ import (
 	"github.com/InCentru/incentru/internal/control"
 	"github.com/InCentru/incentru/internal/identity"
 	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/roster"
@@ -92,7 +93,8 @@ func runClient(ctx context.Context, args []string, stdout, stderr io.Writer, get
 	}
 	log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 	ops := &nodeOps{
-		directory: dir, locksFile: *l.locksFile, explicitDir: explicitDir, getenv: getenv, log: log,
+		directory: dir, locksFile: *l.locksFile, explicitDir: explicitDir, getenv: getenv, log: log, base: ctx,
+		inBackground: *bg,
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return complain(stderr, 1, "the state directory cannot be made: %v", err)
@@ -112,6 +114,8 @@ func runClient(ctx context.Context, args []string, stdout, stderr io.Writer, get
 		}
 		defer func() { _ = client.RemoveClient(dir, s.Key()) }()
 	}
+	go ops.resumeDemo(ctx)
+	defer ops.demo.stop()
 	if !*bg {
 		fmt.Fprintf(stdout, "InCentru Client: %s\n", s.URL())
 		fmt.Fprintln(stdout, "The link works once, within 10 minutes. Stop the Client with Ctrl-C.")
@@ -209,6 +213,11 @@ type nodeOps struct {
 
 	mu    sync.Mutex
 	tests map[string]client.TestResult // each connection's last test, while the Client runs
+
+	inBackground bool            // this Client runs for the service manager
+	base         context.Context // the Client's own; what it starts runs until it is done
+	demo         clientDemo
+	demoAddrs    [2]string // where the sample systems listen, when not where `incentru demo` has them
 }
 
 func (o *nodeOps) open() (*local.Store, local.Data, error) {
@@ -390,6 +399,9 @@ func (o *nodeOps) buildConnection(store *local.Store, data local.Data, ic import
 	if err := applyChanges(store, &c, ch); err != nil {
 		return local.Connection{}, -1, client.Problemf(http.StatusBadRequest, "%v", err)
 	}
+	if edit.Description != nil {
+		c.Description = strings.TrimSpace(*edit.Description)
+	}
 	return c, i, nil
 }
 
@@ -561,7 +573,8 @@ func (o *nodeOps) Connection(ctx context.Context, name string) (client.Connectio
 		return client.ConnectionDetail{}, err
 	}
 	c := data.Connections[i]
-	d := client.ConnectionDetail{ConnectionView: view(c, ic), Fields: []client.FieldState{}, Actions: []client.ActionView{}}
+	d := client.ConnectionDetail{ConnectionView: view(c, ic), Fields: []client.FieldState{}, Actions: []client.ActionView{},
+		Description: c.Description}
 	inForce, registry, err := nodeLocks(o.directory, o.locksFile, o.getenv)
 	if err != nil {
 		return client.ConnectionDetail{}, err
@@ -605,14 +618,39 @@ func (o *nodeOps) Connection(ctx context.Context, name string) (client.Connectio
 	return d, nil
 }
 
-func (o *nodeOps) Activity(ctx context.Context) (client.ActivityView, error) {
+func (o *nodeOps) Activity(ctx context.Context, days int) (client.ActivityView, error) {
+	if days < 1 {
+		days = 1
+	}
 	now := time.Now()
 	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	entries, err := activity.Read(o.directory, midnight)
+	since := midnight.AddDate(0, 0, 1-days)
+	entries, err := activity.Read(o.directory, since)
 	if err != nil {
 		return client.ActivityView{}, err
 	}
-	return client.ActivityView{Today: activity.Summarise(entries), LogPath: filepath.Join(o.directory, activity.File)}, nil
+	today := slices.IndexFunc(entries, func(e activity.Entry) bool { return !e.Time.Before(midnight) })
+	if today < 0 {
+		today = len(entries)
+	}
+	v := client.ActivityView{Today: activity.Summarise(entries[today:]), LogPath: filepath.Join(o.directory, activity.File),
+		Days: days, Entries: []activity.Entry{}, Refusals: []client.LockRefusal{}}
+	for i := len(entries) - 1; i >= 0; i-- {
+		if len(v.Entries) == client.MaxActivity {
+			v.More = true
+			break
+		}
+		v.Entries = append(v.Entries, entries[i])
+	}
+	refusals, err := locks.ReadRefusals(o.directory, since)
+	if err != nil {
+		return client.ActivityView{}, err
+	}
+	for i := len(refusals) - 1; i >= 0 && len(v.Refusals) < client.MaxActivity; i-- {
+		r := refusals[i]
+		v.Refusals = append(v.Refusals, client.LockRefusal{Time: r.At, Lock: r.Lock, What: r.What})
+	}
+	return v, nil
 }
 
 // errRevealLocked is what the AI sessions screen answers on a machine whose owner switched
@@ -951,10 +989,23 @@ func (o *nodeOps) MCPConfig(ctx context.Context) (client.MCPConfig, error) {
 		if t.UserFile != nil {
 			file = t.UserFile(env)
 		}
-		cfg.Tools = append(cfg.Tools, client.AITool{ID: t.ID, Name: t.Name, How: t.How, File: file,
-			Snippet: t.Snippet(srv), Command: t.AddCommand(srv, runtime.GOOS)})
+		v := client.AITool{ID: t.ID, Name: t.Name, How: t.How, File: file,
+			Snippet: t.Snippet(srv), Command: t.AddCommand(srv, runtime.GOOS),
+			CanWrite: t.UserFile != nil || t.AddArgs(srv) != nil, ProjectFile: t.ProjectFile, ProjectRules: t.RulesFile()}
+		if t.RulesUserFile != nil {
+			v.RulesFile = t.RulesUserFile(env)
+		}
+		cfg.Tools = append(cfg.Tools, v)
 	}
 	return cfg, nil
+}
+
+func (o *nodeOps) OpenAPISummary(ctx context.Context, document []byte) (string, error) {
+	text, err := describeOpenAPI(document)
+	if err != nil {
+		return "", client.Problemf(http.StatusBadRequest, "the document %v", err)
+	}
+	return text, nil
 }
 
 // Recover hands the kit to the running node through its control socket, as `incentru
@@ -998,7 +1049,7 @@ func (o *nodeOps) Join(ctx context.Context, setupKey, name string) (client.JoinR
 		return client.JoinResult{}, client.Problemf(http.StatusBadRequest, "the node could not join: %v", err)
 	}
 	r := client.JoinResult{AgentID: state.AgentID, OrgID: state.OrgID, ControlPlane: state.URL,
-		Next: "Restart the node to connect: restart `incentru up` (or `sudo systemctl restart incentru`)."}
+		Next: "Keep this machine connected: switch on Stay connected below, or run `incentru up`."}
 	if f, err := roster.Load(o.directory); err == nil && f.Pin != "" {
 		r.AdminsCode = roster.Code(f.Pin)
 	}

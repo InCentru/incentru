@@ -31,8 +31,9 @@ type Ops interface {
 	TestDraft(ctx context.Context, edit ConnectionEdit) (TestResult, error)
 	// MaskingPreview masks ExampleRecord with the edit's settings, and saves nothing.
 	MaskingPreview(ctx context.Context, edit MaskingEdit) (Preview, error)
-	// Activity is what AI tools asked of this machine today.
-	Activity(ctx context.Context) (ActivityView, error)
+	// Activity is what AI tools asked of this machine: today's counts, and each request of the
+	// last days (today only when days is 0 or 1), newest first.
+	Activity(ctx context.Context, days int) (ActivityView, error)
 	Masking(ctx context.Context) (MaskingView, error)
 	SetMasking(ctx context.Context, edit MaskingEdit) (MaskingView, error)
 	MCPConfig(ctx context.Context) (MCPConfig, error)
@@ -55,6 +56,191 @@ type Ops interface {
 	ClearSessions(ctx context.Context, id string) error
 	// SetReveal sets how many hours AI sessions are kept; 0 keeps none and deletes what is kept.
 	SetReveal(ctx context.Context, keepHours int) (SessionsView, error)
+
+	// Demo is the sample systems: whether they run, where, and the last requests they received.
+	Demo(ctx context.Context) (DemoView, error)
+	// StartDemo starts the sample systems and points the demo connections at them; they run
+	// while the Client runs, and again each time it starts, until StopDemo.
+	StartDemo(ctx context.Context) (DemoView, error)
+	// StopDemo stops the sample systems; the demo connections stay.
+	StopDemo(ctx context.Context) (DemoView, error)
+	// RemoveDemo stops the sample systems and removes the demo connections.
+	RemoveDemo(ctx context.Context) (DemoView, error)
+
+	// SetUpTool adds incentru to an AI tool, for every project or for one, and the guide to the
+	// tool's rules file when asked; or only the guide.
+	SetUpTool(ctx context.Context, setup ToolSetup) (ToolSetupResult, error)
+
+	// OpenAPISummary summarises an OpenAPI or Swagger document (JSON or YAML) as a connection's
+	// description, and saves nothing.
+	OpenAPISummary(ctx context.Context, document []byte) (string, error)
+
+	// Machine is this machine's incentru: its version, how it runs, its updates and settings.
+	Machine(ctx context.Context) (MachineView, error)
+	// CheckUpdate fetches the latest release's signed manifest and compares it with this build.
+	// It runs only when asked.
+	CheckUpdate(ctx context.Context) (UpdateCheck, error)
+	// SetHistory sets how much run history is kept; a nil field stays as it is.
+	SetHistory(ctx context.Context, keepDays *int, maxMB *int64) (MachineView, error)
+	// SetBackground runs the Client in the background for this user, at every sign-in, or stops
+	// doing so. Closing says this Client stops once it has answered.
+	SetBackground(ctx context.Context, on bool) (BackgroundResult, error)
+
+	// Preflight checks that this machine can reach a control plane: the one a setup key names,
+	// or the address given. It saves nothing.
+	Preflight(ctx context.Context, setupKey, address string) (PreflightReport, error)
+	// Trust pins the running node to the administrators' keys by their fingerprint, and returns
+	// the code to compare with the console's.
+	Trust(ctx context.Context, fingerprint string) (string, error)
+	// Node is whether `incentru up` runs in the background for this user, to keep the node
+	// connected, and why it cannot be switched here when it cannot.
+	Node(ctx context.Context) (NodeView, error)
+	// SetNode runs `incentru up` in the background for this user, at every sign-in, or stops it.
+	SetNode(ctx context.Context, on bool) (NodeView, error)
+	// Leave takes this machine out of its organisation: it stops the user's node and deletes
+	// what joining wrote, keeping the local connections and settings. confirm is the node's name.
+	Leave(ctx context.Context, confirm string) (Overview, error)
+
+	// Locks are the locks in force and where each comes from.
+	Locks(ctx context.Context) (LocksView, error)
+	// SetLocks replaces the locks the user added for themselves. They only add to the others.
+	SetLocks(ctx context.Context, mine UserLocks) (LocksView, error)
+}
+
+// PreflightReport is whether this machine can reach a control plane, line by line.
+type PreflightReport struct {
+	OK     bool   `json:"ok"`
+	Target string `json:"target"`
+	Text   string `json:"text"`
+}
+
+// NodeView is the node that runs in the background for this user. Problem says why it cannot be
+// switched from the Client, and Command what to run instead.
+type NodeView struct {
+	On      bool   `json:"on"`
+	Running bool   `json:"running"`
+	Status  string `json:"status"`
+	Problem string `json:"problem,omitempty"`
+	Command string `json:"command,omitempty"`
+}
+
+// LocksView is every lock: what is in force and who set it. Mine are the user's own locks.
+type LocksView struct {
+	Locks       []LockView `json:"locks"`
+	Mine        UserLocks  `json:"mine"`
+	MachineFile string     `json:"machine_file"`
+	UserFile    string     `json:"user_file"`
+	// Connectors are the connector keys this build has, for the connectors lock.
+	Connectors []string `json:"connectors"`
+}
+
+// LockView is one lock. Value is what is in force, or "" when it is off. Sources say who set
+// it; Fixed explains a source the user cannot change. Editable says the user may add it.
+type LockView struct {
+	Name     string   `json:"name"`
+	Title    string   `json:"title"`
+	Effect   string   `json:"effect"`
+	Value    string   `json:"value"`
+	Sources  []string `json:"sources"`
+	Fixed    string   `json:"fixed,omitempty"`
+	Editable bool     `json:"editable"`
+}
+
+// UserLocks are the locks a user may add for themselves. A nil list is no lock; an empty
+// connectors list runs no connector.
+type UserLocks struct {
+	ReadOnly         bool      `json:"read_only"`
+	NoSecretExposure bool      `json:"no_secret_exposure"`
+	ApproveUpdates   bool      `json:"approve_updates"`
+	PublicEgressOnly bool      `json:"public_egress_only"`
+	OrgKey           string    `json:"org_key"`
+	Connectors       *[]string `json:"connectors"`
+	EgressAllow      *[]string `json:"egress_allow"`
+}
+
+// MachineView is this machine's incentru at a glance.
+type MachineView struct {
+	Version   string `json:"version"`
+	Platform  string `json:"platform"`
+	StateDir  string `json:"state_dir"`
+	Chip      string `json:"chip"`
+	Enrolled  bool   `json:"enrolled"`
+	AgentName string `json:"agent_name,omitempty"`
+	AgentID   string `json:"agent_id,omitempty"`
+	OrgID     string `json:"org_id,omitempty"`
+	// ControlPlane, CertificateUntil and Admins are set when the node is enrolled.
+	ControlPlane     string     `json:"control_plane,omitempty"`
+	CertificateUntil *time.Time `json:"certificate_until,omitempty"`
+	Admins           string     `json:"admins,omitempty"`
+	// Node says in plain words whether `incentru up` runs here and when it was last heard from.
+	Node        string `json:"node"`
+	NodeRunning bool   `json:"node_running"`
+	Update      string `json:"update"`
+	// Background says the Client runs in the background at sign-in; BackgroundProblem says why
+	// that cannot be switched here, or is "".
+	Background        bool   `json:"background"`
+	BackgroundProblem string `json:"background_problem,omitempty"`
+	// SystemService says the system service for `incentru up` is installed; it needs an
+	// administrator to change, with ServiceCommand.
+	SystemService       bool   `json:"system_service"`
+	SystemServiceActive bool   `json:"system_service_active"`
+	ServiceCommand      string `json:"service_command"`
+	HistoryKeepDays     int    `json:"history_keep_days"`
+	HistoryMaxMB        int64  `json:"history_max_mb"`
+	RevealKeepHours     int    `json:"reveal_keep_hours"`
+}
+
+// UpdateCheck is the latest release, and how to install it here.
+type UpdateCheck struct {
+	Current string `json:"current"`
+	Latest  string `json:"latest"`
+	Newer   bool   `json:"newer"`
+	How     string `json:"how"`
+	Command string `json:"command,omitempty"`
+}
+
+// BackgroundResult is the background Client switched on or off.
+type BackgroundResult struct {
+	Background bool   `json:"background"`
+	Closing    bool   `json:"closing"`
+	Message    string `json:"message"`
+}
+
+// ToolSetup is what to set up for one AI tool. Project is an absolute path to a project's
+// directory, or "" for every project. Rules adds the guide to the tool's rules file too;
+// RulesOnly adds only the guide.
+type ToolSetup struct {
+	ID        string `json:"id"`
+	Project   string `json:"project,omitempty"`
+	Rules     bool   `json:"rules"`
+	RulesOnly bool   `json:"rules_only"`
+}
+
+// ToolSetupResult is what setting up an AI tool did: the files written, the command run, and
+// what to tell the user.
+type ToolSetupResult struct {
+	Files    []string `json:"files"`
+	Ran      string   `json:"ran,omitempty"`
+	Messages []string `json:"messages"`
+}
+
+// DemoView is the sample systems of the demo. Lines are the requests they received, oldest
+// first: what each system really receives, which the model never sees.
+type DemoView struct {
+	Running          bool       `json:"running"`
+	DirectoryAddress string     `json:"directory_address,omitempty"`
+	APIAddress       string     `json:"api_address,omitempty"`
+	DirectoryName    string     `json:"directory_name"`
+	APIName          string     `json:"api_name"`
+	Connections      bool       `json:"connections"`
+	Problem          string     `json:"problem,omitempty"`
+	Lines            []DemoLine `json:"lines"`
+}
+
+// DemoLine is one request a sample system received.
+type DemoLine struct {
+	Time time.Time `json:"time"`
+	Text string    `json:"text"`
 }
 
 // SessionsView is the AI sessions screen: what is kept and for how long. Locked is set when the
@@ -175,6 +361,9 @@ type ConnectionEdit struct {
 	Set       map[string]any    `json:"set,omitempty"`
 	Secrets   map[string]string `json:"secrets,omitempty"`
 	Unset     []string          `json:"unset,omitempty"`
+	// Description, when given, replaces what the connection's system offers, as AI tools get
+	// it; "" removes it.
+	Description *string `json:"description,omitempty"`
 }
 
 // TestResult is the outcome of a connection's test. It carries counts from the target's
@@ -214,6 +403,8 @@ type ConnectionDetail struct {
 	Fields   []FieldState `json:"fields"`
 	Actions  []ActionView `json:"actions"`
 	LastTest *TestResult  `json:"last_test,omitempty"`
+	// Description is what the connection's system offers, sent to AI tools as written.
+	Description string `json:"description"`
 }
 
 // Preview is ExampleRecord and what the model would see of it.
@@ -253,10 +444,26 @@ func ExampleRecord() map[string]any {
 	}
 }
 
-// ActivityView is today's activity and where the log is.
+// ActivityView is today's activity, the requests and refusals of the last days, newest first,
+// and where the log is. The log holds no values, so neither does this.
 type ActivityView struct {
 	Today   activity.Summary `json:"today"`
 	LogPath string           `json:"log_path"`
+	Days    int              `json:"days"`
+	Entries []activity.Entry `json:"entries"`
+	// More says there were more requests than Entries holds.
+	More     bool          `json:"more"`
+	Refusals []LockRefusal `json:"refusals"`
+}
+
+// MaxActivity is the most requests an ActivityView lists.
+const MaxActivity = 500
+
+// LockRefusal is an attempt a lock refused.
+type LockRefusal struct {
+	Time time.Time `json:"time"`
+	Lock string    `json:"lock"`
+	What string    `json:"what"`
 }
 
 // Exception is a masking rule for one field, on one connection or (Connection empty) on all.
@@ -313,6 +520,15 @@ type AITool struct {
 	File    string `json:"file,omitempty"`
 	Snippet string `json:"snippet"`
 	Command string `json:"command,omitempty"`
+	// CanWrite says the Client can add incentru for every project, by writing File or running
+	// Command.
+	CanWrite bool `json:"can_write"`
+	// ProjectFile is the file in a project's directory that gives that project incentru, or "".
+	ProjectFile string `json:"project_file,omitempty"`
+	// RulesFile is the rules file the tool reads in every project, or ""; ProjectRules is the
+	// one it reads in a project's directory.
+	RulesFile    string `json:"rules_file,omitempty"`
+	ProjectRules string `json:"project_rules"`
 }
 
 // JoinResult is a node enrolled in an organisation.

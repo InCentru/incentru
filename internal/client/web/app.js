@@ -15,7 +15,7 @@
   const SVGNS = "http://www.w3.org/2000/svg";
   const TITLES = {
     start: "Start", connections: "Connections", "what-ai-sees": "What AI sees", sessions: "AI sessions",
-    "ai-tools": "AI tools", cloud: "InCentru Cloud",
+    "ai-tools": "AI tools", activity: "Activity", machine: "This machine", cloud: "InCentru Cloud",
   };
 
   const Screens = {};

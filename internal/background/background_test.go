@@ -136,3 +136,22 @@ func TestInstallOnWindows(t *testing.T) {
 		t.Fatal(r.calls, err)
 	}
 }
+
+func TestNodeService(t *testing.T) {
+	unit := Node.UnitText("/usr/local/bin/incentru")
+	if !strings.Contains(unit, "Description=InCentru node\n") || !strings.Contains(unit, "ExecStart=/usr/local/bin/incentru up\n") {
+		t.Fatalf("unit:\n%s", unit)
+	}
+	plist := Node.PlistText("/usr/local/bin/incentru", "/tmp/incentru.log")
+	if !strings.Contains(plist, "<string>com.incentru</string>") || !strings.Contains(plist, "<string>up</string>") {
+		t.Fatalf("plist:\n%s", plist)
+	}
+	s := System{ConfigDir: "/home/u/.config", Home: "/home/u", GOOS: "linux"}
+	if Node.UnitPath(s) != "/home/u/.config/systemd/user/incentru.service" || s.UnitPath() == Node.UnitPath(s) {
+		t.Fatalf("paths %s %s", Node.UnitPath(s), s.UnitPath())
+	}
+	win := System{GOOS: "windows", Run: func(string, ...string) error { return nil }}
+	if _, err := Node.Install(win, `C:\incentru.exe`); err != ErrUnsupported {
+		t.Fatalf("windows: %v", err)
+	}
+}

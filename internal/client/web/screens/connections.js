@@ -109,7 +109,11 @@
     const form = el("div", { class: "sec s14" }, el("h3", {}, "Settings"));
     const saveBtn = el("button", { type: "button", class: "btn", disabled: true }, "Save changes");
     const state = el("span", { class: "faint t125" }, "No changes");
-    const changed = () => rows.some((r) => (r.secret ? r.input && r.input.value !== "" : r.input.value !== r.start));
+    const about = el("textarea", { class: "in ta", id: "cdesc", disabled: managed, spellcheck: false,
+      placeholder: "The endpoints, objects and fields this system offers, in your words" }, c.description || "");
+    const aboutStart = c.description || "";
+    const changed = () => about.value.trim() !== aboutStart ||
+      rows.some((r) => (r.secret ? r.input && r.input.value !== "" : r.input.value !== r.start));
     const refreshSave = () => {
       const dirty = changed();
       saveBtn.disabled = !dirty;
@@ -153,6 +157,26 @@
     };
     declared.forEach((f, i) => form.append(f.secret ? secretRow(f, i) : plainRow(f.name, i)));
     Object.keys(config).filter((k) => !known.has(k)).forEach((k, i) => form.append(plainRow(k, 100 + i)));
+    about.addEventListener("input", refreshSave);
+    const openapi = el("input", { type: "file", accept: ".json,.yaml,.yml,application/json", "aria-label": "OpenAPI document", hidden: true });
+    const fromDoc = el("button", { type: "button", class: "btn sm", disabled: managed }, "Fill in from an OpenAPI document");
+    fromDoc.addEventListener("click", () => openapi.click());
+    openapi.addEventListener("change", async () => {
+      const f = openapi.files && openapi.files[0];
+      openapi.value = "";
+      if (!f) return;
+      if (f.size > 1000000) { toast("That document is larger than 1 MB.", true); return; }
+      try {
+        const r = await api("POST", "/api/openapi/summary", { document: await f.text() });
+        about.value = r.description || "";
+        refreshSave();
+      } catch (e) {
+        toast(e.message, true);
+      }
+    });
+    form.append(el("div", { class: "fl" }, el("label", { for: "cdesc" }, "What it offers"), about,
+      el("span", { class: "hrow" }, fromDoc, openapi,
+        el("span", { class: "faint t12" }, "AI tools get this as written: put no data or secrets in it."))));
     if (managed) {
       form.append(el("p", { class: "faint t125" }, "The organisation manages this connection, so it can’t be changed here."));
     } else {
@@ -171,7 +195,9 @@
       }
       saveBtn.disabled = true;
       try {
-        await api("PUT", "/api/connections/" + q, { set, secrets, unset });
+        const edit = { set, secrets, unset };
+        if (about.value.trim() !== aboutStart) edit.description = about.value.trim();
+        await api("PUT", "/api/connections/" + q, edit);
         toast("Saved.");
         window.App.route();
       } catch (e) {
@@ -201,8 +227,8 @@
     if (actions.some((a) => a.locked)) {
       doBox.append(el("p", { class: "faint t125" }, "Locked means a setting on this machine or in the organisation turns it off."));
     }
-    doBox.append(el("p", { class: "faint t125" }, "An AI can check a change without making it. To turn changes off entirely, set ",
-      el("span", { class: "mono t12" }, "\"read_only\": true"), " in this machine's locks file."));
+    doBox.append(el("p", { class: "faint t125" }, "An AI can check a change without making it. To turn changes off entirely, switch on Reads only in ",
+      el("a", { href: "#machine", class: "ul" }, "your locks"), "."));
 
     const note = importText(c);
     const remove = el("button", { type: "button", class: "btn quiet danger" }, "Remove connection");

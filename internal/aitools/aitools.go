@@ -59,11 +59,17 @@ type Tool struct {
 	// without asking, for every project or for one; empty when incentru doesn't write them.
 	AllowUserFile    func(Env) string
 	AllowProjectFile string
+	// RulesUserFile is the rules file the tool reads in every project, or nil when it has none;
+	// RulesProjectFile is the one it reads in a project's directory.
+	RulesUserFile    func(Env) string
+	RulesProjectFile string
 
 	format format
 	key    string // the JSON object that holds the servers, or the TOML table prefix
 	stdio  bool   // the entry carries "type": "stdio"
 	add    func(Server, string) string
+	// addArgs is the add command as program and arguments, run with no shell.
+	addArgs func(Server) []string
 	// allowRule is the tool's permission rule for an incentru tool name, or a name prefix
 	// ending in "*".
 	allowRule func(string) string
@@ -164,6 +170,11 @@ func Tools() []Tool {
 			add: func(s Server, goos string) string {
 				return "claude mcp add --scope user " + Name + " -- " + commandLine(s, goos)
 			},
+			addArgs: func(s Server) []string {
+				return append([]string{"claude", "mcp", "add", "--scope", "user", Name, "--", s.Command}, args(s)...)
+			},
+			// https://code.claude.com/docs/en/memory
+			RulesUserFile: home(".claude", "CLAUDE.md"), RulesProjectFile: "CLAUDE.md",
 		},
 		{
 			// https://modelcontextprotocol.io/docs/develop/connect-local-servers
@@ -195,6 +206,13 @@ func Tools() []Tool {
 				}{Name, entry{Type: "stdio", Command: s.Command, Args: args(s)}}, false)
 				return "code --add-mcp " + quote(strings.TrimSpace(string(raw)), goos)
 			},
+			addArgs: func(s Server) []string {
+				raw, _ := marshal(struct {
+					Name string `json:"name"`
+					entry
+				}{Name, entry{Type: "stdio", Command: s.Command, Args: args(s)}}, false)
+				return []string{"code", "--add-mcp", strings.TrimSpace(string(raw))}
+			},
 		},
 		{
 			// https://developers.openai.com/codex/mcp; $CODEX_HOME moves ~/.codex
@@ -205,6 +223,13 @@ func Tools() []Tool {
 					return filepath.Join(e.CodexHome, "config.toml")
 				}
 				return filepath.Join(e.Home, ".codex", "config.toml")
+			},
+			// https://developers.openai.com/codex/guides/agents-md
+			RulesUserFile: func(e Env) string {
+				if e.CodexHome != "" {
+					return filepath.Join(e.CodexHome, "AGENTS.md")
+				}
+				return filepath.Join(e.Home, ".codex", "AGENTS.md")
 			},
 			format: formatTOML, key: "mcp_servers",
 			add: func(s Server, goos string) string {
@@ -218,7 +243,9 @@ func Tools() []Tool {
 			How:         "Add this to ~/.gemini/settings.json, or to .gemini/settings.json in your project, or run the command.",
 			UserFile:    home(".gemini", "settings.json"),
 			ProjectFile: ".gemini/settings.json",
-			format:      formatJSON, key: "mcpServers",
+			// https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/gemini-md.md
+			RulesUserFile: home(".gemini", "GEMINI.md"), RulesProjectFile: "GEMINI.md",
+			format: formatJSON, key: "mcpServers",
 			add: func(s Server, goos string) string {
 				return "gemini mcp add --scope user " + Name + " " + commandLine(s, goos)
 			},
@@ -260,6 +287,24 @@ func (t Tool) AddCommand(s Server, goos string) string {
 		return ""
 	}
 	return t.add(s, goos)
+}
+
+// AddArgs is the add command as a program and its arguments, to run without a shell, or nil
+// when the tool has none or incentru writes its file instead.
+func (t Tool) AddArgs(s Server) []string {
+	if t.addArgs == nil {
+		return nil
+	}
+	return t.addArgs(s)
+}
+
+// RulesFile is the rules file the tool reads in a project's directory: AGENTS.md unless the
+// tool reads a file of its own.
+func (t Tool) RulesFile() string {
+	if t.RulesProjectFile != "" {
+		return t.RulesProjectFile
+	}
+	return "AGENTS.md"
 }
 
 // Snippet is what to paste into the tool's configuration.

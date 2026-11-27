@@ -31,9 +31,9 @@ Commands:
               connections: a first run with no account and no real systems
   up          Enrol with a setup key if needed, then run; with no key and no enrolment, run
               standalone, without a control plane
-  client      Run the InCentru Client, a local dashboard to set up connections, masking, AI
-              tools and joining an organisation (127.0.0.1 only); --install runs it in the
-              background for this user
+  client      Run the InCentru Client, a local dashboard for everything here (127.0.0.1 only):
+              the demo, connections, masking, AI tools, AI sessions, activity, locks, updates
+              and InCentru Cloud; --install runs it in the background for this user
   connection  Add, change, test and remove the connections this node keeps itself
   mcp         Serve this node's connections to any MCP-capable AI tool on stdin and stdout
   setup       Print or write the MCP configuration for an AI tool (cursor, claude-code,

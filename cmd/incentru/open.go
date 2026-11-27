@@ -151,6 +151,11 @@ func callClient(ctx context.Context, dir, path string, out any) error {
 // outlives this one. It inherits the environment, so it serves dir. Its messages go to
 // client.log in dir.
 func spawnBackgroundClient(dir string) error {
+	return spawnIncentru(dir, "client", "--background")
+}
+
+// spawnIncentru starts this program with args, detached, writing to client.log in dir.
+func spawnIncentru(dir string, args ...string) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
@@ -163,7 +168,7 @@ func spawnBackgroundClient(dir string) error {
 		return err
 	}
 	defer logFile.Close()
-	cmd := exec.Command(exe, "client", "--background")
+	cmd := exec.Command(exe, args...)
 	cmd.Stdout, cmd.Stderr = logFile, logFile
 	detach(cmd)
 	if err := cmd.Start(); err != nil {

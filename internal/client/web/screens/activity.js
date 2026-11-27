@@ -1,0 +1,89 @@
+/*
+ * Copyright 2026 The InCentru owners
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+// Activity: each request AI tools made through incentru, and what the locks refused. The log
+// holds no values: only which tool, which connection and action, and counts.
+(function () {
+  "use strict";
+  const { el, api, plural, ago, humanize } = window.App;
+
+  let days = 1;
+  let tool = "";
+  let conn = "";
+
+  function entryRow(e) {
+    const what = [e.connection, e.action].filter(Boolean).join(" · ");
+    const tags = [];
+    if (e.reveal) tags.push("shown to you");
+    if (e.change) tags.push("change");
+    if (e.dry_run) tags.push("dry run");
+    if (e.refused) tags.push("refused");
+    else if (!e.ok) tags.push("failed");
+    const counts = [];
+    if (e.hidden) counts.push(plural(e.hidden, "value") + " hidden");
+    if (e.texts) counts.push(plural(e.texts, "text") + " held back");
+    if (e.revealed) counts.push(plural(e.revealed, "value") + " shown");
+    return el("div", { class: "rl" },
+      el("span", { class: "faint t125 mono" }, ago(e.time)),
+      el("span", { class: "who" }, el("span", { class: "mono t13" }, e.tool), what ? el("span", { class: "mute t125" }, "  " + what) : null),
+      tags.map((t) => el("span", { class: "tag" }, t)),
+      counts.length ? el("span", { class: "faint t125" }, counts.join(", ")) : null);
+  }
+
+  async function render(arg, ctx) {
+    const v = await api("GET", "/api/activity?days=" + days);
+    ctx.header({ title: "Activity", sub: "What AI tools asked of this machine. No values are kept here." });
+    const entries = v.entries || [];
+    const tools = [...new Set(entries.map((e) => e.tool))].sort();
+    const conns = [...new Set(entries.map((e) => e.connection).filter(Boolean))].sort();
+    if (!tools.includes(tool)) tool = "";
+    if (!conns.includes(conn)) conn = "";
+
+    const seg = el("span", { class: "seg", role: "group", "aria-label": "Days" },
+      [[1, "Today"], [7, "7 days"], [30, "30 days"]].map(([n, label]) =>
+        el("button", { type: "button", "aria-pressed": String(days === n), on: { click: () => { days = n; window.App.route(); } } }, label)));
+    const pick = (label, values, current, set) => {
+      const s = el("select", { class: "in", "aria-label": label },
+        el("option", { value: "" }, "Every " + label.toLowerCase()),
+        values.map((x) => el("option", { value: x, selected: x === current }, x)));
+      s.addEventListener("change", () => { set(s.value); draw(); });
+      return s;
+    };
+    const list = el("div", {});
+    const count = el("p", { class: "faint t125" });
+    const draw = () => {
+      const shown = entries.filter((e) => (!tool || e.tool === tool) && (!conn || e.connection === conn));
+      list.replaceChildren(...(shown.length ? shown.map(entryRow) : [el("p", { class: "faint t13" }, "No requests in this time.")]));
+      count.textContent = plural(shown.length, "request") + (v.more ? ", the latest " + entries.length + " only" : "");
+    };
+    draw();
+
+    const t = v.today || {};
+    const fig = (n, label) => el("p", { class: "fig" }, el("b", {}, String(n || 0)), el("span", { class: "faint t12" }, label));
+    const main = el("section", { class: "pnl pad stack s10 w-main", "aria-labelledby": "acts" },
+      el("div", { class: "hrow" }, el("h2", { id: "acts", class: "h2 grow" }, "Requests"), seg),
+      el("div", { class: "fgrid" }, pick("Tool", tools, tool, (x) => { tool = x; }), pick("Connection", conns, conn, (x) => { conn = x; })),
+      count, list,
+      el("p", { class: "faint t125" }, "The log is ", el("span", { class: "mono t12" }, v.log_path), "."));
+
+    const refusals = v.refusals || [];
+    const side = el("aside", { class: "w-side stack" },
+      el("section", { class: "pnl pad stack", "aria-labelledby": "atoday" },
+        el("h2", { id: "atoday", class: "h2" }, "Today"),
+        el("div", { class: "hrow" }, fig(t.requests, "requests"), fig(t.changes, "changes"), fig(t.hidden, "values hidden"), fig(t.reveals, "shown to you"))),
+      el("section", { class: "pnl pad stack s10", "aria-labelledby": "aref" },
+        el("h2", { id: "aref", class: "h2" }, "Refused by a lock"),
+        refusals.length
+          ? el("div", {}, refusals.map((r) => el("div", { class: "rl" },
+            el("span", { class: "faint t125 mono" }, ago(r.time)),
+            el("span", { class: "who t13" }, r.what),
+            el("span", { class: "tag" }, humanize(r.lock)))))
+          : el("p", { class: "faint t13" }, "Nothing was refused in this time."),
+        el("a", { href: "#machine", class: "ul t125" }, "See the locks")));
+    return el("div", { class: "cols stretch" }, main, side);
+  }
+
+  window.Screens.activity = { render };
+})();

@@ -3,10 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// InCentru Cloud: join an organisation, choose which connections to bring, restore the key.
+// InCentru Cloud: check the way there, join an organisation, choose which connections to bring,
+// keep the node connected, pin the administrators' keys, restore the key and leave.
 (function () {
   "use strict";
-  const { el, icon, api, toast, errorBox, initials } = window.App;
+  const { el, icon, api, toast, errorBox, initials, codeRow } = window.App;
 
   let lastJoin = null; // the answer to the most recent join, shown once
 
@@ -76,6 +77,19 @@
     const name = el("input", { class: "in", id: "nm", autocomplete: "off", placeholder: "my-machine" });
     const out = el("div", { class: "stack" });
     const joinBtn = el("button", { type: "button", class: "btn pri" }, "Join");
+    const checkBtn = el("button", { type: "button", class: "btn" }, "Check this machine can reach it");
+    checkBtn.addEventListener("click", async () => {
+      checkBtn.disabled = true;
+      out.replaceChildren(el("p", { class: "faint t13" }, "Checking…"));
+      try {
+        const r = await api("POST", "/api/preflight", { setup_key: key.value.trim() });
+        out.replaceChildren(el("p", { class: "t13" }, r.ok ? "This machine can reach " + r.target + "." : "This machine cannot reach " + r.target + " as it should:"),
+          el("pre", { class: "term" }, r.text));
+      } catch (e) {
+        out.replaceChildren(errorBox(e.message));
+      }
+      checkBtn.disabled = false;
+    });
     const pane = el("section", { class: "pnl w-wide", "aria-labelledby": "join" });
 
     const first = step(nowMark(1),
@@ -85,7 +99,7 @@
         el("p", { class: "faint t13 full" }, "The key works once and comes from an administrator you trust.")));
     const second = choiceStep(todoMark(2), o, el("p", { class: "faint t125" }, "Your connections appear here once you have joined."));
     const foot = el("div", { class: "foot" },
-      el("span", { class: "faint t125 flex1" }, "AI masking then follows the organisation’s settings, never looser than this machine’s minimum."), joinBtn);
+      el("span", { class: "faint t125 flex1" }, "AI masking then follows the organisation’s settings, never looser than this machine’s minimum."), checkBtn, joinBtn);
     pane.append(head, first, second, out, foot);
 
     joinBtn.addEventListener("click", async () => {
@@ -130,7 +144,83 @@
       const body = await choices(o);
       if (body) pane.append(choiceStep(nowMark(2), o, body));
     }
+    pane.append(await stayConnected());
     return pane;
+  }
+
+  // stayConnected runs `incentru up` in the background for this user, so the node stays
+  // connected; where an administrator runs it, it says how.
+  async function stayConnected() {
+    const box = el("div", { class: "pad-xl stack s10" });
+    const draw = (n) => {
+      const seg = el("span", { class: "seg", role: "group", "aria-label": "Stay connected" },
+        [["On", true], ["Off", false]].map(([label, val]) => el("button", {
+          type: "button", "aria-pressed": String(n.on === val), disabled: !!n.problem,
+          on: { click: async (e) => {
+            e.currentTarget.disabled = true;
+            try { draw(await api("PUT", "/api/node", { on: val })); toast(val ? "The node stays connected" : "The node no longer runs in the background"); } catch (err) { toast(err.message, true); draw(n); }
+          } },
+        }, label)));
+      box.replaceChildren(
+        el("div", { class: "hrow" }, el("span", { class: "grow" }, el("span", { class: "w500" }, "Stay connected"), el("br"),
+          el("span", { class: "mute t13" }, "Runs incentru up in the background for you, at every sign-in, so the organisation reaches this machine.")), seg),
+        el("p", { class: "faint t125" }, n.status),
+        n.problem ? el("p", { class: "faint t125" }, n.problem) : null,
+        n.command ? codeRow(n.command) : null);
+    };
+    try { draw(await api("GET", "/api/node")); } catch (e) { box.replaceChildren(errorBox(e.message)); }
+    return box;
+  }
+
+  // trust pins the node to the administrators' keys by the fingerprint the console shows.
+  function trust() {
+    const fp = el("input", { class: "in", id: "fp", autocomplete: "off", spellcheck: false, placeholder: "32 hex characters" });
+    const pin = el("button", { type: "button", class: "btn" }, "Pin");
+    const out = el("div", { class: "stack" });
+    pin.addEventListener("click", async () => {
+      pin.disabled = true;
+      try {
+        const r = await api("POST", "/api/trust", { fingerprint: fp.value });
+        out.replaceChildren(el("p", { class: "t13" }, "Pinned, code " + r.code + ". Compare it with the code an administrator sees in the console."));
+      } catch (e) {
+        out.replaceChildren(errorBox(e.message));
+      }
+      pin.disabled = false;
+    });
+    return el("details", { class: "pnl pad" },
+      el("summary", {}, icon("chevron", 13, 2), "Pin the administrators’ keys"),
+      el("div", { class: "stack s10 mt8" },
+        el("p", { class: "mute t13" }, "Until it is pinned, this node encrypts for no member device. The fingerprint is in the console under Organisation → Security → Member approvals. A pin only moves forward."),
+        el("div", { class: "fl" }, el("label", { for: "fp" }, "Fingerprint"), fp,
+          el("span", { class: "faint t12" }, "The node must be running (incentru up).")),
+        el("div", {}, pin), out));
+  }
+
+  // leave takes the machine out of the organisation, once its name is typed.
+  function leave(o) {
+    const name = o.agent_name || o.agent_id;
+    const typed = el("input", { class: "in", id: "lv", autocomplete: "off", spellcheck: false, placeholder: name });
+    const go = el("button", { type: "button", class: "btn danger", disabled: true }, "Leave the organisation");
+    typed.addEventListener("input", () => { go.disabled = typed.value.trim() !== name; });
+    const out = el("div", { class: "stack" });
+    go.addEventListener("click", async () => {
+      go.disabled = true;
+      try {
+        await api("POST", "/api/leave", { confirm: typed.value.trim() });
+        toast("This machine has left the organisation.");
+        window.App.route();
+      } catch (e) {
+        out.replaceChildren(errorBox(e.message));
+        go.disabled = false;
+      }
+    });
+    return el("details", { class: "pnl pad" },
+      el("summary", {}, icon("chevron", 13, 2), "Leave the organisation"),
+      el("div", { class: "stack s10 mt8" },
+        el("p", { class: "mute t13" }, "Stops the node and deletes what joining wrote on this machine: its identity, the administrators’ keys, the organisation’s locks and masking, and the sealed run history. Your connections and settings stay, on this machine only."),
+        el("p", { class: "mute t13" }, "The organisation still lists this machine until an administrator removes it. If no other machine holds the organisation’s key, keep its recovery kit: without it the key is lost."),
+        el("div", { class: "fl" }, el("label", { for: "lv" }, "Type " + name + " to confirm"), typed),
+        el("div", {}, go), out));
   }
 
   // recover restores the organisation key from the recovery kit. The kit goes to the node once and
@@ -183,7 +273,8 @@
       el("p", { class: "li" }, icon("stack", 15, 1.7), el("span", {}, "Many machines, one team, one audit log")),
       el("p", { class: "faint t125" }, "Your data and passwords stay on your machines, as they do now."),
       el("p", { class: "t13" }, "No organisation yet? Join the waitlist at ", el("span", { class: "mono ul" }, "incentru.com"), "."));
-    return el("div", { class: "cols" }, main, el("aside", { class: "w-side stack" }, why, recover()));
+    const side = o.enrolled ? [why, trust(), recover(), leave(o)] : [why, recover()];
+    return el("div", { class: "cols" }, main, el("aside", { class: "w-side stack" }, side));
   }
 
   window.Screens.cloud = { render };

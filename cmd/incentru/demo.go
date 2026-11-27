@@ -23,7 +23,8 @@ const demoUsage = `Usage: incentru demo [options]
 Start Example Org's sample systems on this machine: an LDAP directory and a helpdesk API, with
 invented people. They are added as the local connections demo-directory and demo-api, with fresh
 credentials sealed on this machine, and run until you stop this command (Ctrl-C). No account is
-needed and nothing leaves the machine.
+needed and nothing leaves the machine. The InCentru Client (run "incentru") starts and stops
+the same demo with a button.
 
 Then connect your AI tool with "incentru setup <tool>", and ask it: who in Example Org
 has no manager?
@@ -64,10 +65,10 @@ func startDemo(ctx context.Context, store *local.Store, directory, locksFile str
 	s := &demoSystems{directory: dir, api: api, errs: make(chan error, 2)}
 	var err error
 	if s.directoryAddress, err = dir.ListenAndServe(ctx, directoryAddress, s.errs); err != nil {
-		return nil, fmt.Errorf("%v (choose another with --directory-address)", err)
+		return nil, fmt.Errorf("%w (choose another with --directory-address)", err)
 	}
 	if s.apiAddress, err = api.ListenAndServe(ctx, apiAddress, s.errs); err != nil {
-		return nil, fmt.Errorf("%v (choose another with --api-address)", err)
+		return nil, fmt.Errorf("%w (choose another with --api-address)", err)
 	}
 
 	data, err := store.Load()
@@ -135,6 +136,26 @@ func startDemo(ctx context.Context, store *local.Store, directory, locksFile str
 	return s, nil
 }
 
+// removeDemoConnections removes the demo connections and saves the store, and says how many
+// there were. A demo connection brought into an organisation stays.
+func removeDemoConnections(store *local.Store, data local.Data, directory string) (int, error) {
+	ic, err := loadImportContext(directory)
+	if err != nil {
+		return 0, err
+	}
+	removed := 0
+	for _, name := range []string{demoDirectoryName, demoAPIName} {
+		if i := data.Find(name); i >= 0 {
+			if err := ic.refuseImported(data.Connections[i]); err != nil {
+				return 0, err
+			}
+			removeConnection(&data, i)
+			removed++
+		}
+	}
+	return removed, store.Save(data)
+}
+
 func randomSecret() string {
 	b := make([]byte, 24)
 	rand.Read(b)
@@ -163,21 +184,8 @@ func runDemo(ctx context.Context, args []string, stdout, stderr io.Writer, geten
 	}
 
 	if *remove {
-		ic, err := loadImportContext(directory)
+		removed, err := removeDemoConnections(store, data, directory)
 		if err != nil {
-			return complain(stderr, 1, "%v", err)
-		}
-		removed := 0
-		for _, name := range []string{demoDirectoryName, demoAPIName} {
-			if i := data.Find(name); i >= 0 {
-				if err := ic.refuseImported(data.Connections[i]); err != nil {
-					return complain(stderr, 1, "%v", err)
-				}
-				removeConnection(&data, i)
-				removed++
-			}
-		}
-		if err := store.Save(data); err != nil {
 			return complain(stderr, 1, "%v", err)
 		}
 		fmt.Fprintf(stdout, "removed %d demo connections\n", removed)
