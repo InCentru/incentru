@@ -335,9 +335,10 @@ func ownerLocks(fromFlag, directory string, getenv func(string) string) (locks.L
 	return l, nil
 }
 
-// mergedLocks merges the lock file, the environment and the locks setup keys added.
-func mergedLocks(fromFlag, directory string, getenv func(string) string) (locks.Locks, error) {
-	path, required := fromFlag, fromFlag != ""
+// lockFile is the machine's lock file: the one named by flag or INCENTRU_LOCKS_FILE, which must
+// exist, or the default one.
+func lockFile(fromFlag string, getenv func(string) string) (path string, required bool) {
+	path, required = fromFlag, fromFlag != ""
 	if path == "" {
 		path = getenv("INCENTRU_LOCKS_FILE")
 		required = path != ""
@@ -345,6 +346,13 @@ func mergedLocks(fromFlag, directory string, getenv func(string) string) (locks.
 	if path == "" {
 		path = locks.DefaultFile
 	}
+	return path, required
+}
+
+// mergedLocks merges the lock file, the environment, the locks setup keys added and the user's
+// own locks.
+func mergedLocks(fromFlag, directory string, getenv func(string) string) (locks.Locks, error) {
+	path, required := lockFile(fromFlag, getenv)
 	fromFile, err := locks.Load(path, required)
 	if err != nil {
 		return locks.Locks{}, err
@@ -357,7 +365,11 @@ func mergedLocks(fromFlag, directory string, getenv func(string) string) (locks.
 	if err != nil {
 		return locks.Locks{}, err
 	}
-	return fromFile.Merge(fromEnv).Merge(added), nil
+	mine, err := locks.LoadUser(directory)
+	if err != nil {
+		return locks.Locks{}, err
+	}
+	return fromFile.Merge(fromEnv).Merge(added).Merge(mine), nil
 }
 
 func runHealth(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
