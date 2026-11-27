@@ -19,8 +19,10 @@ We can only merge a contribution after its author has signed the InCentru Contri
 (CLA). The CLA lets the project use and relicense your contribution while you keep the copyright to it.
 You sign once, and it covers your later contributions too.
 
-The CLA text and the signing step will be linked from this page before the repository opens to outside
-contributions.
+Read the agreement in [CLA.md](CLA.md). To sign it, add a comment with the text that CLA.md gives to
+your pull request; a check named `cla` records it and passes once every author of the pull request's
+commits has signed. Link each commit to your GitHub account by using an email address that the account
+lists.
 
 ## Sending a change
 
