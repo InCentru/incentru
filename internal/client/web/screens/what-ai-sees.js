@@ -111,7 +111,7 @@
             return b;
           }));
         const rows = TEXT_RULES.map(([rule, label]) => el("div", { class: "rl" },
-          el("span", { class: "who" }, el("span", {}, label), t.in_force === rule ? el("span", { class: "tag" }, "in force") : null),
+          el("span", { class: "who" }, el("span", {}, label), t.in_force === rule ? [" ", el("span", { class: "tag" }, "in force")] : null),
           t.choices[rule] === null ? el("span", { class: "faint t125" }, "Turned off by this machine’s minimum") : el("span", { role: "note" }, cellFor(t.choices[rule]))));
         return el("div", { class: "stack s6" }, el("div", { class: "hrow" }, el("span", { class: "mono flex1" }, t.field), seg), ...rows);
       }), el("p", { class: "faint t125" }, "Names hidden replaces the people this record holds (requester, assignee, the person’s own name) with their placeholders; anyone else the text names is sent as written."));

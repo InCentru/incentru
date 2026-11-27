@@ -3266,7 +3266,8 @@ type MaskingException struct {
 	Field string `protobuf:"bytes,1,opt,name=field,proto3" json:"field,omitempty"`
 	// The connection the exception applies to; empty applies it on every connection.
 	ConnectionId string `protobuf:"bytes,2,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
-	// `never`, `standin` or `real`. An exception with another rule is ignored.
+	// `never`, `standin`, `record` or `real`. An exception with another rule is ignored. `record`
+	// sends a free-text field with the values its own record holds replaced by their placeholders.
 	Rule          string `protobuf:"bytes,3,opt,name=rule,proto3" json:"rule,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
