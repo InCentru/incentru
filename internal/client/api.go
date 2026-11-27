@@ -317,6 +317,35 @@ func (s *Server) routes() http.Handler {
 		defer s.write.Unlock()
 		answer(w, s, call(func() (LocksView, error) { return s.ops.SetLocks(r.Context(), in) }))
 	})
+	mux.HandleFunc("POST /api/locks/try", func(w http.ResponseWriter, r *http.Request) {
+		var in TryRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		answer(w, s, call(func() (TrialView, error) { return s.ops.TryLocks(r.Context(), in) }))
+	})
+	mux.HandleFunc("GET /api/locks/trial", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (TrialView, error) { return s.ops.LockTrial(r.Context()) }))
+	})
+	mux.HandleFunc("PUT /api/locks/trial", func(w http.ResponseWriter, r *http.Request) {
+		var in UserLocks
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (TrialView, error) { return s.ops.StartLockTrial(r.Context(), in) }))
+	})
+	mux.HandleFunc("DELETE /api/locks/trial", func(w http.ResponseWriter, r *http.Request) {
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (LocksView, error) { return s.ops.EndLockTrial(r.Context(), false) }))
+	})
+	mux.HandleFunc("POST /api/locks/trial/turn-on", func(w http.ResponseWriter, r *http.Request) {
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (LocksView, error) { return s.ops.EndLockTrial(r.Context(), true) }))
+	})
 	mux.HandleFunc("POST /api/openapi/summary", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			Document string `json:"document"`
