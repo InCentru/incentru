@@ -9,7 +9,6 @@
   "use strict";
 
   const KEY = "incentru-session";
-  const GATE = "Open the link `incentru client` printed; each link works once.";
   const SVGNS = "http://www.w3.org/2000/svg";
   const TITLES = {
     start: "Start", connections: "Connections", "what-ai-sees": "What AI sees",
@@ -167,7 +166,7 @@
     document.getElementById("app").hidden = true;
     const gate = document.getElementById("gate");
     gate.hidden = false;
-    gate.replaceChildren(GATE);
+    gate.replaceChildren("Open the link ", el("span", { class: "mono" }, "incentru client"), " printed; each link works once.");
     if (extra) gate.append(errorBox(extra));
   }
 

@@ -52,7 +52,7 @@
       try {
         await api("POST", "/api/imports", { choices: picks.map((p) => ({ name: p.c.name, import: p.bring, personal: p.personal })) });
         box.replaceChildren(el("p", { class: "faint t13" },
-          "Chosen. The node sends them when `incentru up` runs and holds the organisation's key; the Connections screen shows how each stands."));
+          "Chosen. The node sends them when ", el("span", { class: "mono" }, "incentru up"), " runs and holds the organisation's key; the Connections screen shows how each stands."));
         await window.App.refreshOverview();
       } catch (e) {
         box.append(errorBox(e.message));

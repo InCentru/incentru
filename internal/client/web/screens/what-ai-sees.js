@@ -112,7 +112,7 @@
 
     const previewPanel = el("section", { class: "pnl pad-l w-main stack", "aria-labelledby": "pv" },
       el("div", { class: "hrow base" }, el("h2", { id: "pv", class: "h2" }, "How a person reaches the AI"),
-        el("span", { class: "faint t12" }, "Invented example")),
+        el("span", { class: "faint t12" }, "An invented example, not your data")),
       cmp, noteP);
 
     // plain fields and exceptions
