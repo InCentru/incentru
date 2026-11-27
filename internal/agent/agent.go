@@ -468,7 +468,9 @@ func (a *Agent) hello() *agentv2.Hello {
 	// admin-keys: the node verifies the administrators' keys from its pin, so the
 	// control plane sends it AdminKeys.
 	// record-heads: the node reports the heads of its activity and lock refusal records.
-	capabilities := []string{"values", "admin-keys", "record-heads"}
+	// chat-reach: in a chat's tool calls the node fills placeholders in only where Chat.reach_json
+	// says their values may go, and marks the other calls refused.
+	capabilities := []string{"values", "admin-keys", "record-heads", "chat-reach"}
 	if a.cfg.Locks.OrgKey != locks.OrgKeyNever && !local {
 		// sealed-run-data: the node seals run data under the org key. The control
 		// plane sets Task.seal_run_data only for nodes that declare it. org-key-recovery: the node

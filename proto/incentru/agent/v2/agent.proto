@@ -1145,15 +1145,42 @@ message Poll {
 //     items becomes `{"count": n, "fields": [...], "rows": [the first 5]}`) merged with the
 //     masked `words` (level `real` within the node's floor, so only secret-shaped fields are
 //     left out), and those three keys dropped; a `tool` message that already has `content` is sent as it is.
-// Output: `{"answer": ..., "shown": ..., "sent": ..., "placeholders": ...}`: the action's output
-// as the model wrote it, the same with placeholders taken back (also inside each
-// `tool_calls[].function.arguments`), the masked input that was sent, and the updated table.
+//     Such a message may also carry `from`, `{"<JSON pointer into the message, such as
+//     /data/output/email; "" is all of it>": ["3", "7"]}`: the agent records those connections
+//     as where each value at a place came from (the longest pointer that covers the place wins),
+//     as well as `connection_id`, and drops `from` with the other keys.
+// Output: `{"answer": ..., "shown": ..., "sent": ..., "placeholders": ..., "origins": ...}`: the
+// action's output as the model wrote it, the same with placeholders taken back, the masked input
+// that was sent, the updated table, and the connections each placeholder's value came from.
+//
+// Placeholders are taken back in full in the model's text, but in a tool call's arguments only
+// where the value may go. `reach_json` says, for each tool, which connections a value at each
+// place of a call's arguments can get to: `connections` maps JSON pointers into the arguments
+// (`""` is all of them) to connection ids, and the longest pointer that covers a place wins. When
+// the reach depends on an argument, the tool gives `by` (a pointer to that argument) and `of` (the
+// argument's value as text, mapped to such a pointer map). For example:
+//   {"tools": {"run_workflow_12": {"connections": {"": ["3", "7"], "/email": ["3"]}},
+//              "try_workflow": {"by": "/workflow_id", "of": {"12": {"/inputs": ["3", "7"]}}},
+//              "read_run": {"connections": {"": []}}},
+//    "flows": [{"from": "7", "to": "3", "kinds": ["email"]}],
+//    "connections": {"3": "Example Helpdesk", "7": "Example Directory"}}
+// The agent fills a placeholder in at a place only when the place's reach is known and every
+// connection in it is one the value came from, or one that a flow from one of those connections
+// allows for the placeholder's kind (empty `kinds` is every kind). A place that reaches no
+// connection (`[]`) takes every placeholder the table holds; a value that came from no
+// connection is filled in only there. The reach is unknown, and nothing is filled in, for a place
+// no pointer covers, a tool `reach_json` does not list, a `by` value `of` does not list, and an
+// empty `reach_json`. When any placeholder in a call is not filled in, the agent leaves the call's
+// arguments exactly as the model wrote them and adds `"refused": {"message": ..., "stopped":
+// [{"tokens": [...], "kind": ..., "from": [...], "to": [...] | null}]}` to the call, `to` being
+// null when the reach is unknown; the refusal holds no value. The control plane must not run a
+// refused call. Calls to the tools that keep stand-ins (sealed chats, below) are never refused.
 //
 // A sealed chat (`chat_id` set) keeps its transcript and table under the org key, so the control
 // plane never holds them readable (contracts/assistant-chat.md in the control plane's repository
 // is the full text). It is sent only to agents that declare the capability "sealed-chat", never
 // with seal_run_data or a Scope (such a task is released with RELEASE_REASON_UNSUPPORTED), and
-// `model.input_json` and `placeholders_json` must be empty. The agent opens `state` (absent for a
+// `model.input_json`, `placeholders_json` and `origins_json` must be empty. The agent opens `state` (absent for a
 // new chat), appends `append_json` with each `{"$sealed": id}` marker replaced by its value from
 // `blobs` (run data, opened as SealedData), builds the model request from `parts_json` as the
 // contract says (refusing a `v` other than 1), masks it as above, asks the model and reveals its
@@ -1163,14 +1190,15 @@ message Poll {
 // from Welcome, so a blob opens only as the kind, chat and person it was made for.
 // Output: `{"state": B, "said": [B, ...], "shown": B | null, "turn": B, "calls": [...]}`, where
 // B is `{"key_id", "salt", "ciphertext"}` with salt and ciphertext in standard base64:
-//   - state (kind state): `{"transcript": [...], "placeholders": {...}}`, with the model's
-//     message added as it wrote it;
+//   - state (kind state): `{"transcript": [...], "placeholders": {...}, "origins": {...}}`, with
+//     the model's message added as it wrote it;
 //   - said (kind message): one per `user` entry of append, the entry's content as a JSON string;
 //   - shown (kind message): the model's text with placeholders taken back, as a JSON string, or
 //     null when it wrote none;
 //   - turn (kind turn): `{"sent": <the masked request>, "answer": <the answer as written>}`;
-//   - calls: the model's tool calls with placeholders taken back, in clear, because the control
-//     plane runs them; an array, empty when there are none.
+//   - calls: the model's tool calls with placeholders taken back where they may go, and
+//     `refused` where they may not (above), in clear, because the control plane runs them; an
+//     array, empty when there are none.
 // On a failed model call the task fails with the call's code and the agent's own short words;
 // whatever the provider said goes only into `Failed.output_json` as `{"turn": B}`, a turn blob
 // of `{"sent", "error"}`. The agent releases the task with RELEASE_REASON_ORG_KEY_UNAVAILABLE
@@ -1192,6 +1220,12 @@ message Chat {
   bytes parts_json = 7;
   // The run data behind the markers in `append_json`, by id (as Scope.sealed).
   map<string, SealedData> blobs = 8;
+  // A clear chat's origins, `{"[email 2]": ["3", "7"]}`, as the last turn's output gave them;
+  // empty for a new chat. A sealed chat keeps them in its state and sends none.
+  bytes origins_json = 9;
+  // Where each tool's calls can carry values, the flows between connections and their names (see
+  // above).
+  bytes reach_json = 10;
 }
 
 // Stop a task. The agent reports Cancelled if the task had started and Released if it had not.
