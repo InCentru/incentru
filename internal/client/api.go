@@ -40,10 +40,32 @@ func (s *Server) routes() http.Handler {
 		}
 		session, ok := s.exchange(in.Token)
 		if !ok {
-			fail(w, http.StatusForbidden, "this link was used already or has expired: run `incentru client` again for a new one")
+			fail(w, http.StatusForbidden, "this link was used already or has expired: run `incentru` for a new one")
 			return
 		}
 		reply(w, map[string]string{"session": session})
+	})
+	// The launch key, from client.json, lets an incentru process on this machine get a new link
+	// for the browser, or stop this Client.
+	mux.HandleFunc("POST /api/link", func(w http.ResponseWriter, r *http.Request) {
+		if !s.launcher(r) {
+			fail(w, http.StatusUnauthorized, "this needs the Client's launch key")
+			return
+		}
+		t, err := s.newLink()
+		if err != nil {
+			fail(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		reply(w, map[string]string{"url": s.linkURL(t)})
+	})
+	mux.HandleFunc("POST /api/stop", func(w http.ResponseWriter, r *http.Request) {
+		if !s.launcher(r) {
+			fail(w, http.StatusUnauthorized, "this needs the Client's launch key")
+			return
+		}
+		reply(w, map[string]bool{"stopping": true})
+		s.stopOnce.Do(func() { close(s.stop) })
 	})
 	mux.HandleFunc("GET /api/overview", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (Overview, error) { return s.ops.Overview(r.Context()) }))

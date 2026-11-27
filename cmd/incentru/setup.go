@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -17,6 +18,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/InCentru/incentru/internal/aitools"
+	"github.com/InCentru/incentru/internal/background"
 	"github.com/InCentru/incentru/internal/fileutil"
 )
 
@@ -137,6 +139,7 @@ func runSetup(args []string, stdout, stderr io.Writer, getenv func(string) strin
 		}
 		fmt.Fprintf(stdout, "Added incentru to %s\nRestart %s, or reload its MCP servers, to use it.\n", target, t.Name)
 	}
+	clientSetup(stateDir(*l.dir, getenv), *l.dir != "" || getenv("INCENTRU_STATE_DIR") != "", stdout, stderr)
 	if *file != "" {
 		return 0
 	}
@@ -302,4 +305,27 @@ func runInstructions(args []string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintf(stdout, "Added the incentru guide to %s\n", *file)
 	return 0
+}
+
+// clientSetup is replaced in tests, which use no service manager.
+var clientSetup = setUpBackgroundClient
+
+// setUpBackgroundClient runs the Client in the background for this user, when it is not set up
+// already and there is a service manager for it, so the links an AI session gives open.
+func setUpBackgroundClient(dir string, explicitDir bool, stdout, stderr io.Writer) {
+	if explicitDir || os.Geteuid() == 0 || background.Installed(userService(stderr)) {
+		return
+	}
+	started, err := installClient(context.Background(), dir, stderr)
+	if errors.Is(err, background.ErrUnsupported) {
+		return
+	}
+	if err == nil && !started {
+		err = spawnClient(dir)
+	}
+	if err != nil {
+		fmt.Fprintf(stderr, "incentru: the Client cannot run in the background (%v); 'incentru' starts it when it is needed\n", err)
+		return
+	}
+	fmt.Fprintln(stdout, "The InCentru Client runs in the background; run 'incentru' to open it.")
 }

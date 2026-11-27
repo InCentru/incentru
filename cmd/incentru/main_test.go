@@ -26,8 +26,8 @@ func TestVersionAndUsage(t *testing.T) {
 	if code != 0 || !strings.HasPrefix(out, "incentru ") {
 		t.Errorf("version: code %d, output %q", code, out)
 	}
-	if code, _, errOut := invoke(t, nil); code != 2 || !strings.Contains(errOut, "Usage:") {
-		t.Errorf("no command: code %d, stderr %q", code, errOut)
+	if code, out, _ := invoke(t, nil, "help"); code != 0 || !strings.Contains(out, "Usage:") {
+		t.Errorf("help: code %d, output %q", code, out)
 	}
 	if code, _, errOut := invoke(t, nil, "frobnicate"); code != 2 || !strings.Contains(errOut, `unknown command "frobnicate"`) {
 		t.Errorf("unknown command: code %d, stderr %q", code, errOut)

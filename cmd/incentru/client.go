@@ -7,12 +7,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"log/slog"
 	"maps"
 	"net/http"
 	"net/url"
+	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -23,6 +25,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/aitools"
+	"github.com/InCentru/incentru/internal/background"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/control"
@@ -40,6 +43,9 @@ func runClient(ctx context.Context, args []string, stdout, stderr io.Writer, get
 	l := newLocalFlags("client", stderr)
 	port := l.flags.Int("port", client.DefaultPort, "the port on 127.0.0.1 to listen on; 0 picks a free one")
 	noBrowser := l.flags.Bool("no-browser", false, "print the link without opening a browser")
+	bg := l.flags.Bool("background", false, "run for a service manager: no browser, no link printed")
+	install := l.flags.Bool("install", false, "run the Client in the background for this user, from now on and at every sign-in")
+	uninstall := l.flags.Bool("uninstall", false, "stop the background Client, remove it and sign every browser out")
 	positional, code, ok := l.parse(args)
 	if !ok {
 		return code
@@ -50,33 +56,149 @@ func runClient(ctx context.Context, args []string, stdout, stderr io.Writer, get
 	if *port < 0 || *port > 65535 {
 		return complain(stderr, 2, "--port must be between 0 and 65535")
 	}
+	portGiven := false
+	l.flags.Visit(func(f *flag.Flag) { portGiven = portGiven || f.Name == "port" })
+	explicitDir := *l.dir != "" || getenv("INCENTRU_STATE_DIR") != ""
+	dir := stateDir(*l.dir, getenv)
+	switch {
+	case *install && *uninstall:
+		return complain(stderr, 2, "give --install or --uninstall, not both")
+	case *install || *uninstall:
+		if *bg || portGiven {
+			return complain(stderr, 2, "--install and --uninstall take no other options but --no-browser")
+		}
+		if explicitDir {
+			return complain(stderr, 2, "the background Client serves the default state directory: "+
+				"leave out --state-dir and INCENTRU_STATE_DIR")
+		}
+		if *install {
+			return installBackground(ctx, dir, !*noBrowser, stdout, stderr, getenv)
+		}
+		return uninstallBackground(ctx, dir, stdout, stderr)
+	}
+	if *bg {
+		leaveConsole()
+	}
+	// One Client per state directory: when it already runs, open it rather than a second one.
+	if !portGiven {
+		if link, err := askLink(ctx, dir); err == nil {
+			if *bg {
+				return 0
+			}
+			fmt.Fprintln(stdout, "The InCentru Client is already running.")
+			showLink(stdout, link, *noBrowser, getenv)
+			return 0
+		}
+	}
 	log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 	ops := &nodeOps{
-		directory: stateDir(*l.dir, getenv), locksFile: *l.locksFile,
-		explicitDir: *l.dir != "" || getenv("INCENTRU_STATE_DIR") != "", getenv: getenv, log: log,
+		directory: dir, locksFile: *l.locksFile, explicitDir: explicitDir, getenv: getenv, log: log,
 	}
-	s, err := client.Start(client.Config{Ops: ops, Port: *port, Log: log})
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return complain(stderr, 1, "the state directory cannot be made: %v", err)
+	}
+	s, err := client.Start(client.Config{Ops: ops, Port: *port, Log: log, StateDir: dir})
 	if errors.Is(err, syscall.EADDRINUSE) {
 		return complain(stderr, 1, "port %d is in use: another Client may be running; use --port", *port)
 	}
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
-	// AI sessions link to the Client on this port.
-	if err := client.WritePort(ops.directory, s.Port()); err != nil {
-		log.Warn("links from AI sessions may not reach this Client", "error", err)
+	// AI sessions link to the Client on this port, and `incentru` asks it for links. A Client on a
+	// port of its own leaves the record of one already running alone.
+	if _, err := askLink(ctx, dir); err != nil {
+		if err := client.WriteClient(dir, s.Port(), s.Key()); err != nil {
+			log.Warn("links from AI sessions may not reach this Client", "error", err)
+		}
+		defer func() { _ = client.RemoveClient(dir, s.Key()) }()
 	}
-	defer func() { _ = client.RemovePort(ops.directory) }()
-	fmt.Fprintf(stdout, "InCentru Client: %s\n", s.URL())
-	fmt.Fprintln(stdout, "The link works once, within 10 minutes. Stop the Client with Ctrl-C.")
-	if !*noBrowser {
-		if err := client.OpenBrowser(s.URL(), getenv); err != nil {
-			fmt.Fprintf(stdout, "Open the link in a browser on this machine (%v).\n", err)
+	if !*bg {
+		fmt.Fprintf(stdout, "InCentru Client: %s\n", s.URL())
+		fmt.Fprintln(stdout, "The link works once, within 10 minutes. Stop the Client with Ctrl-C.")
+		if !*noBrowser {
+			if err := client.OpenBrowser(s.URL(), getenv); err != nil {
+				fmt.Fprintf(stdout, "Open the link in a browser on this machine (%v).\n", err)
+			}
 		}
 	}
 	if err := s.Serve(ctx); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return complain(stderr, 1, "%v", err)
 	}
+	return 0
+}
+
+// installBackground sets the Client up to run in the background for this user, then opens it.
+func installBackground(ctx context.Context, dir string, browse bool, stdout, stderr io.Writer,
+	getenv func(string) string) int {
+	if os.Geteuid() == 0 {
+		return complain(stderr, 2, "run it as your own user, not as root")
+	}
+	started, err := installClient(ctx, dir, stderr)
+	switch {
+	case errors.Is(err, background.ErrUnsupported):
+		fmt.Fprintln(stdout, "This system has no per-user service manager; 'incentru' starts the Client when it is needed.")
+	case err != nil:
+		return complain(stderr, 1, "%v", err)
+	default:
+		if !started {
+			if err := spawnClient(dir); err != nil {
+				return complain(stderr, 1, "the Client cannot start: %v", err)
+			}
+		}
+		fmt.Fprintln(stdout, "The InCentru Client runs in the background; run 'incentru' to open it.")
+	}
+	if !browse {
+		return 0
+	}
+	link, err := ensureClient(ctx, dir, false, stderr)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	showLink(stdout, link, false, getenv)
+	return 0
+}
+
+// installClient stops a Client already running on dir, so the service manager's takes over, and
+// installs the background Client. started is false where the caller starts it.
+func installClient(ctx context.Context, dir string, stderr io.Writer) (started bool, err error) {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return false, fmt.Errorf("the state directory cannot be made: %w", err)
+	}
+	if f, err := os.CreateTemp(dir, ".write-check-*"); err != nil {
+		return false, fmt.Errorf("the state directory %s cannot be written: %w", dir, err)
+	} else {
+		f.Close()
+		os.Remove(f.Name())
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return false, err
+	}
+	if exe, err = filepath.EvalSymlinks(exe); err != nil {
+		return false, err
+	}
+	if stopClient(ctx, dir) == nil {
+		for deadline := time.Now().Add(clientStartWait); time.Now().Before(deadline); {
+			if _, err := askLink(ctx, dir); err != nil {
+				break
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+	}
+	return background.Install(userService(stderr), exe)
+}
+
+// uninstallBackground removes the background Client, stops it and signs every browser out.
+func uninstallBackground(ctx context.Context, dir string, stdout, stderr io.Writer) int {
+	err := background.Uninstall(userService(stderr))
+	if err != nil && !errors.Is(err, background.ErrUnsupported) {
+		return complain(stderr, 1, "%v", err)
+	}
+	_ = stopClient(ctx, dir)
+	if err := client.ForgetSessions(dir); err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	fmt.Fprintln(stdout, "The InCentru Client no longer runs in the background; every browser is signed out.")
 	return 0
 }
 

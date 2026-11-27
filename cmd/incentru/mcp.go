@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync"
 
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/agent"
@@ -87,7 +88,19 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 	}
 	if keeper != nil {
 		cfg.Reveal = keeper
+		explicitDir := *l.dir != "" || getenv("INCENTRU_STATE_DIR") != ""
+		var once sync.Once
 		cfg.Link = func(n int) string {
+			// The link should open: start the Client in the background if it is not running.
+			if !explicitDir {
+				once.Do(func() {
+					go func() {
+						if _, err := ensureClient(ctx, directory, false, io.Discard); err != nil {
+							log.Debug("the Client is not running", "error", err)
+						}
+					}()
+				})
+			}
 			return client.SessionLink(client.ReadPort(directory), keeper.ID(), n)
 		}
 	}

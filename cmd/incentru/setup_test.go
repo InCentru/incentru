@@ -35,9 +35,13 @@ func TestSetupWrite(t *testing.T) {
 	if err := os.WriteFile(file, []byte(`{"mcpServers":{"other":{"command":"x"}}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	before := clientSetups
 	code, out, errs := runText(t, "setup", "cursor", "--write", "--file", file, "--command", "/opt/incentru")
 	if code != 0 || !strings.Contains(out, "Added incentru") {
 		t.Fatalf("%d %s %s", code, out, errs)
+	}
+	if clientSetups != before+1 {
+		t.Error("writing the configuration does not set the background Client up")
 	}
 	got, _ := os.ReadFile(file)
 	if !strings.Contains(string(got), `"/opt/incentru"`) || !strings.Contains(string(got), `"other"`) {
@@ -71,7 +75,7 @@ func TestInstructionsWrite(t *testing.T) {
 		t.Errorf("file = %s", got)
 	}
 	if code, out, _ := runText(t, "instructions"); code != 0 || !strings.Contains(out, "placeholders") ||
-		!strings.Contains(out, "incentru client") || !strings.Contains(out, "show_user") {
+		!strings.Contains(out, "`incentru` opens it") || !strings.Contains(out, "show_user") {
 		t.Errorf("print: %s", out)
 	}
 }

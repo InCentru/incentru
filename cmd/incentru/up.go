@@ -196,7 +196,7 @@ func runUp(ctx context.Context, args []string, stderr io.Writer, getenv func(str
 	if ic, err := loadImportContext(directory); err == nil {
 		if _, _, undecided := ic.counts(localData); undecided > 0 {
 			log.Info(fmt.Sprintf("%d local connections are not chosen yet: choose which to import "+
-				"with `incentru client` or `incentru connection import`", undecided))
+				"in the Client (run `incentru`) or with `incentru connection import`", undecided))
 		}
 	}
 

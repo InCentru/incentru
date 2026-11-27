@@ -540,7 +540,7 @@ func (s *server) showUser(args map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	where := "in the incentru Client (`incentru client`)"
+	where := "in the incentru Client (`incentru` opens it)"
 	if s.cfg.Link != nil {
 		where += ": " + s.cfg.Link(n)
 	}
