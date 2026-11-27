@@ -15,7 +15,7 @@ imagePullSecrets: []
 # it in the console), since each replica enrols separately.
 replicas: 1
 
-# The setup key from the console (Agents → Add agent). Needed only until each replica has enrolled.
+# The setup key from the console (Nodes → Add a node). Needed only until each replica has enrolled.
 setupKey: ""
 # Or the name of an existing Secret holding it, under the key below.
 existingSecret: ""

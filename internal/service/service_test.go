@@ -45,7 +45,7 @@ func TestInstallWritesTheServiceAndStartsItWithASetupKey(t *testing.T) {
 		t.Fatalf("env file mode = %v, want 0600", info.Mode().Perm())
 	}
 	env, _ := readEnv(filepath.Join(root, EnvPath))
-	if env["INCENTRU_SETUP_KEY"] != "inc_example" || env["INCENTRU_AGENT_NAME"] != "edge-1" ||
+	if env["INCENTRU_SETUP_KEY"] != "inc_example" || env["INCENTRU_NAME"] != "edge-1" ||
 		env["INCENTRU_STATE_DIR"] != StateDir {
 		t.Fatalf("env = %v", env)
 	}

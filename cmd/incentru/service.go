@@ -47,7 +47,7 @@ func runService(args []string, stdout, stderr io.Writer, getenv func(string) str
 		flags.SetOutput(stderr)
 		keyText := flags.String("setup-key", "", "the setup key (or set INCENTRU_SETUP_KEY)")
 		keyFile := flags.String("setup-key-file", "", "a file holding the setup key")
-		name := flags.String("name", "", "the name the agent enrols under (default: the host name)")
+		name := flags.String("name", "", "the name the node enrols under (default: the host name)")
 		locksFile := flags.String("locks-file", "", "a lock file to install as "+service.LocksPath+
 			" (or set INCENTRU_LOCKS to its JSON); without one an existing lock file is kept")
 		if err := flags.Parse(args[1:]); err != nil {
@@ -78,17 +78,17 @@ func runService(args []string, stdout, stderr io.Writer, getenv func(string) str
 			fmt.Fprintf(stderr, "incentru: cannot find this binary's path: %v\n", err)
 			return 1
 		}
-		agentName := *name
-		if agentName == "" {
-			agentName = getenv("INCENTRU_AGENT_NAME")
+		nodeName := *name
+		if nodeName == "" {
+			nodeName = getenv("INCENTRU_NAME")
 		}
-		started, err := service.Install(system, service.Options{Binary: binary, SetupKey: key, Name: agentName, Locks: lockText})
+		started, err := service.Install(system, service.Options{Binary: binary, SetupKey: key, Name: nodeName, Locks: lockText})
 		if err != nil {
 			fmt.Fprintf(stderr, "incentru: %v\n", err)
 			return 1
 		}
 		if started {
-			fmt.Fprintln(stdout, "The agent is running as the incentru service.")
+			fmt.Fprintln(stdout, "incentru is running as a service.")
 			fmt.Fprintln(stdout, "  systemctl status incentru")
 			fmt.Fprintln(stdout, "  incentru status --state-dir "+service.StateDir)
 		} else {
@@ -100,7 +100,7 @@ func runService(args []string, stdout, stderr io.Writer, getenv func(string) str
 	case "uninstall":
 		flags := flag.NewFlagSet("service uninstall", flag.ContinueOnError)
 		flags.SetOutput(stderr)
-		purge := flags.Bool("purge", false, "also delete the agent's identity and settings")
+		purge := flags.Bool("purge", false, "also delete the node's identity and settings")
 		if err := flags.Parse(args[1:]); err != nil {
 			if errors.Is(err, flag.ErrHelp) {
 				return 0

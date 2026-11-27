@@ -56,7 +56,7 @@ spec:
               value: /etc/incentru/ca/{{ .Values.ca.key }}
             {{- end }}
             # Each replica enrols under its pod's name, which a StatefulSet keeps across restarts.
-            - name: INCENTRU_AGENT_NAME
+            - name: INCENTRU_NAME
               valueFrom: { fieldRef: { fieldPath: metadata.name } }
             - name: INCENTRU_SETUP_KEY
               valueFrom:
