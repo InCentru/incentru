@@ -864,6 +864,43 @@ func (t testConnectionFailed) Error() string { return "does not work: " + t.mess
 // returns the test's output, or a testConnectionFailed when the connection does not work.
 func testConnection(ctx context.Context, directory, locksFile string, getenv func(string) string,
 	store *local.Store, data local.Data, c local.Connection, log *slog.Logger) ([]byte, error) {
+	r, err := runOnConnection(ctx, directory, locksFile, getenv, store, data, c, log, "local-test-",
+		func(conn *agentv2.Connection) *agentv2.Task {
+			return &agentv2.Task{Kind: &agentv2.Task_TestConnection{
+				TestConnection: &agentv2.TestConnection{Connector: c.Connector, Connection: conn}}}
+		})
+	if err != nil {
+		return nil, err
+	}
+	if s := r.GetSucceeded(); s != nil {
+		return s.GetOutputJson(), nil
+	}
+	msg := r.GetFailed().GetError().GetMessage()
+	if msg == "" {
+		msg = "the test gave no result"
+	}
+	return nil, testConnectionFailed{msg}
+}
+
+// discoverConnection asks the target to describe itself, and returns the description, or nil
+// when the connector cannot or the target does not answer.
+func discoverConnection(ctx context.Context, directory, locksFile string, getenv func(string) string,
+	store *local.Store, data local.Data, c local.Connection, log *slog.Logger) []byte {
+	r, err := runOnConnection(ctx, directory, locksFile, getenv, store, data, c, log, "local-discover-",
+		func(conn *agentv2.Connection) *agentv2.Task {
+			return &agentv2.Task{Kind: &agentv2.Task_Discover{
+				Discover: &agentv2.Discover{Connector: c.Connector, Connection: conn}}}
+		})
+	if err != nil {
+		return nil
+	}
+	return r.GetSucceeded().GetOutputJson()
+}
+
+// runOnConnection runs the task task makes on c, on a local agent with the owner's locks.
+func runOnConnection(ctx context.Context, directory, locksFile string, getenv func(string) string,
+	store *local.Store, data local.Data, c local.Connection, log *slog.Logger, idPrefix string,
+	task func(*agentv2.Connection) *agentv2.Task) (*agentv2.Result, error) {
 	inForce, registry, err := nodeLocks(directory, locksFile, getenv)
 	if err != nil {
 		return nil, err
@@ -884,14 +921,7 @@ func testConnection(ctx context.Context, directory, locksFile string, getenv fun
 		Local:   env, Masking: data.Settings.Masking.Proto(),
 	})
 	connector.SetRefusalHook(a.RecordRefusal)
-	r := a.RunLocal(ctx, &agentv2.Task{TaskId: "local-test-" + c.Name, Kind: &agentv2.Task_TestConnection{
-		TestConnection: &agentv2.TestConnection{Connector: c.Connector, Connection: conn}}})
-	if s := r.GetSucceeded(); s != nil {
-		return s.GetOutputJson(), nil
-	}
-	msg := r.GetFailed().GetError().GetMessage()
-	if msg == "" {
-		msg = "the test gave no result"
-	}
-	return nil, testConnectionFailed{msg}
+	t := task(conn)
+	t.TaskId = idPrefix + c.Name
+	return a.RunLocal(ctx, t), nil
 }

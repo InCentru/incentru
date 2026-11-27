@@ -12,12 +12,15 @@ import (
 	"log/slog"
 	"maps"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/aitools"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/control"
@@ -71,6 +74,9 @@ type nodeOps struct {
 	explicitDir          bool // the state directory was chosen, by flag or INCENTRU_STATE_DIR
 	getenv               func(string) string
 	log                  *slog.Logger
+
+	mu    sync.Mutex
+	tests map[string]client.TestResult // each connection's last test, while the Client runs
 }
 
 func (o *nodeOps) open() (*local.Store, local.Data, error) {
@@ -112,7 +118,10 @@ func (o *nodeOps) Overview(ctx context.Context) (client.Overview, error) {
 		Connections: len(data.Connections), Masking: maskingSummary(data.Settings.Masking),
 		MaskingFloor: inForce.MaskingFloor, Locks: inForce.Summary(), AgentName: state.Name,
 	}
+	v.MaskingChosen = data.Settings.Masking != nil
+	v.Chip = "Standalone · only you, on 127.0.0.1"
 	if v.Enrolled {
+		v.Chip = "Node of " + hostOf(state.URL)
 		v.OrgID, v.AgentID, v.ControlPlane = state.OrgID, state.AgentID, state.URL
 		ic, err := loadImportContext(o.directory)
 		if err != nil {
@@ -198,39 +207,15 @@ func (o *nodeOps) SaveConnection(ctx context.Context, edit client.ConnectionEdit
 	if err != nil {
 		return client.ConnectionView{}, err
 	}
-	ch, err := editChanges(edit)
-	if err != nil {
-		return client.ConnectionView{}, client.Problemf(http.StatusBadRequest, "%v", err)
-	}
 	ic, err := loadImportContext(o.directory)
 	if err != nil {
 		return client.ConnectionView{}, err
 	}
-	now := time.Now().UTC()
-	var c local.Connection
-	i := data.Find(edit.Name)
-	if edit.New {
-		if i >= 0 {
-			return client.ConnectionView{}, client.Problemf(http.StatusConflict, "a local connection called %q exists already", edit.Name)
-		}
-		if c, err = newConnection(o.directory, o.locksFile, o.getenv, data, edit.Connector, edit.Name, now); err != nil {
-			return client.ConnectionView{}, problem(err)
-		}
-	} else {
-		if i < 0 {
-			return client.ConnectionView{}, client.Problemf(http.StatusNotFound, "there is no local connection called %q", edit.Name)
-		}
-		c = data.Connections[i]
-		if err := ic.refuseImported(c); err != nil {
-			return client.ConnectionView{}, problem(err)
-		}
-		c.Config = cloneConfig(c.Config)
-		c.Updated = now
+	c, i, err := o.buildConnection(store, data, ic, edit)
+	if err != nil {
+		return client.ConnectionView{}, err
 	}
-	if err := applyChanges(store, &c, ch); err != nil {
-		return client.ConnectionView{}, client.Problemf(http.StatusBadRequest, "%v", err)
-	}
-	if edit.New {
+	if i < 0 {
 		data.Connections = append(data.Connections, c)
 	} else {
 		data.Connections[i] = c
@@ -239,6 +224,41 @@ func (o *nodeOps) SaveConnection(ctx context.Context, edit client.ConnectionEdit
 		return client.ConnectionView{}, err
 	}
 	return view(c, ic), nil
+}
+
+// buildConnection makes the connection edit asks for, in memory, with its secrets sealed, and
+// returns it with its index in data (-1 for a new one). It saves nothing.
+func (o *nodeOps) buildConnection(store *local.Store, data local.Data, ic importContext,
+	edit client.ConnectionEdit) (local.Connection, int, error) {
+	ch, err := editChanges(edit)
+	if err != nil {
+		return local.Connection{}, -1, client.Problemf(http.StatusBadRequest, "%v", err)
+	}
+	now := time.Now().UTC()
+	var c local.Connection
+	i := data.Find(edit.Name)
+	if edit.New {
+		if i >= 0 {
+			return local.Connection{}, -1, client.Problemf(http.StatusConflict, "a local connection called %q exists already", edit.Name)
+		}
+		if c, err = newConnection(o.directory, o.locksFile, o.getenv, data, edit.Connector, edit.Name, now); err != nil {
+			return local.Connection{}, -1, problem(err)
+		}
+	} else {
+		if i < 0 {
+			return local.Connection{}, -1, client.Problemf(http.StatusNotFound, "there is no local connection called %q", edit.Name)
+		}
+		c = data.Connections[i]
+		if err := ic.refuseImported(c); err != nil {
+			return local.Connection{}, -1, problem(err)
+		}
+		c.Config = cloneConfig(c.Config)
+		c.Updated = now
+	}
+	if err := applyChanges(store, &c, ch); err != nil {
+		return local.Connection{}, -1, client.Problemf(http.StatusBadRequest, "%v", err)
+	}
+	return c, i, nil
 }
 
 // editChanges checks the Client's edit as the CLI checks its flags: each field once, with a name.
@@ -317,19 +337,163 @@ func (o *nodeOps) TestConnection(ctx context.Context, name string) (client.TestR
 	if i < 0 {
 		return client.TestResult{}, client.Problemf(http.StatusNotFound, "there is no local connection called %q", name)
 	}
-	out, err := testConnection(ctx, o.directory, o.locksFile, o.getenv, store, data, data.Connections[i], o.log)
+	r, err := o.test(ctx, store, data, data.Connections[i])
+	if err != nil {
+		return client.TestResult{}, err
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.tests == nil {
+		o.tests = map[string]client.TestResult{}
+	}
+	o.tests[name] = r
+	return r, nil
+}
+
+// TestDraft builds the connection edit describes in memory and tests it. Nothing is saved: the
+// draft's secrets are sealed only in the connection it tests.
+func (o *nodeOps) TestDraft(ctx context.Context, edit client.ConnectionEdit) (client.TestResult, error) {
+	store, data, err := o.open()
+	if err != nil {
+		return client.TestResult{}, err
+	}
+	edit.New = true
+	if edit.Name == "" {
+		edit.Name = "draft"
+	}
+	c, _, err := o.buildConnection(store, data, importContext{}, edit)
+	if err != nil {
+		return client.TestResult{}, err
+	}
+	return o.test(ctx, store, data, c)
+}
+
+// test tests c and, when it works, counts what the target describes of itself.
+func (o *nodeOps) test(ctx context.Context, store *local.Store, data local.Data, c local.Connection) (client.TestResult, error) {
+	now := time.Now().UTC()
+	_, err := testConnection(ctx, o.directory, o.locksFile, o.getenv, store, data, c, o.log)
 	var failed testConnectionFailed
 	if errors.As(err, &failed) {
-		return client.TestResult{Works: false, Message: failed.message}, nil
+		return client.TestResult{Works: false, Message: failed.message, Counts: []client.Count{}, Tested: now}, nil
 	}
 	if err != nil {
 		return client.TestResult{}, err
 	}
-	r := client.TestResult{Works: true}
-	if len(out) > 0 && json.Valid(out) && string(out) != "{}" && string(out) != `{"ok":true}` {
-		r.Output = out
+	counts := []client.Count{}
+	if raw := discoverConnection(ctx, o.directory, o.locksFile, o.getenv, store, data, c, o.log); len(raw) > 0 {
+		var v map[string]any
+		if json.Unmarshal(raw, &v) == nil {
+			counts = summariseDiscover(v)
+		}
 	}
-	return r, nil
+	return client.TestResult{Works: true, Counts: counts, Tested: now}, nil
+}
+
+// summariseDiscover counts a target's description: the length of each list in it, and the
+// attributes of its entities as "fields". Values are never kept.
+func summariseDiscover(v map[string]any) []client.Count {
+	out := []client.Count{}
+	for _, k := range slices.Sorted(maps.Keys(v)) {
+		switch x := v[k].(type) {
+		case []any:
+			out = append(out, client.Count{Label: k, N: len(x)})
+			if k == "entities" {
+				fields := 0
+				for _, e := range x {
+					if m, ok := e.(map[string]any); ok {
+						if a, ok := m["attributes"].([]any); ok {
+							fields += len(a)
+						}
+					}
+				}
+				out = append(out, client.Count{Label: "fields", N: fields})
+			}
+		case float64:
+			out = append(out, client.Count{Label: k, N: int(x)})
+		}
+	}
+	return out
+}
+
+func (o *nodeOps) Connection(ctx context.Context, name string) (client.ConnectionDetail, error) {
+	_, data, err := o.open()
+	if err != nil {
+		return client.ConnectionDetail{}, err
+	}
+	i := data.Find(name)
+	if i < 0 {
+		return client.ConnectionDetail{}, client.Problemf(http.StatusNotFound, "there is no local connection called %q", name)
+	}
+	ic, err := loadImportContext(o.directory)
+	if err != nil {
+		return client.ConnectionDetail{}, err
+	}
+	c := data.Connections[i]
+	d := client.ConnectionDetail{ConnectionView: view(c, ic), Fields: []client.FieldState{}, Actions: []client.ActionView{}}
+	inForce, registry, err := nodeLocks(o.directory, o.locksFile, o.getenv)
+	if err != nil {
+		return client.ConnectionDetail{}, err
+	}
+	seen := map[string]bool{}
+	field := func(f string) {
+		if seen[f] {
+			return
+		}
+		seen[f] = true
+		_, set := c.Config[f]
+		d.Fields = append(d.Fields, client.FieldState{Name: f, Secret: masking.SecretShaped(f) || local.IsSecret(c.Config[f]), Set: set})
+	}
+	if conn, ok := registry.Get(c.Connector); ok {
+		m := conn.Manifest()
+		for _, f := range m.Fields {
+			field(f)
+		}
+		for _, a := range m.Actions {
+			v := client.ActionView{Key: a.Key, Kind: "read"}
+			if !a.ReadOnly {
+				v.Kind, v.Locked = "change", inForce.ReadOnly
+			}
+			d.Actions = append(d.Actions, v)
+		}
+	}
+	for _, f := range slices.Sorted(maps.Keys(c.Config)) {
+		field(f)
+	}
+	o.mu.Lock()
+	if r, ok := o.tests[name]; ok {
+		d.LastTest = &r
+	}
+	o.mu.Unlock()
+	return d, nil
+}
+
+func (o *nodeOps) Activity(ctx context.Context) (client.ActivityView, error) {
+	now := time.Now()
+	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	entries, err := activity.Read(o.directory, midnight)
+	if err != nil {
+		return client.ActivityView{}, err
+	}
+	return client.ActivityView{Today: activity.Summarise(entries), LogPath: filepath.Join(o.directory, activity.File)}, nil
+}
+
+func (o *nodeOps) MaskingPreview(ctx context.Context, edit client.MaskingEdit) (client.Preview, error) {
+	_, data, err := o.open()
+	if err != nil {
+		return client.Preview{}, err
+	}
+	m, err := maskingFromEdit(data, edit)
+	if err != nil {
+		return client.Preview{}, err
+	}
+	inForce, err := ownerLocks(o.locksFile, o.directory, o.getenv)
+	if err != nil {
+		return client.Preview{}, err
+	}
+	settings := masking.From(m.Proto(), inForce.MaskingFloor)
+	example := client.ExampleRecord()
+	masked, _ := masking.Mask(example, masking.NewTable(), settings, "", "", 1).(map[string]any)
+	return client.Preview{Example: example, Masked: masked}, nil
 }
 
 func (o *nodeOps) maskingView(data local.Data, floor string) client.MaskingView {
@@ -369,11 +533,28 @@ func (o *nodeOps) SetMasking(ctx context.Context, edit client.MaskingEdit) (clie
 	if err != nil {
 		return client.MaskingView{}, err
 	}
+	m, err := maskingFromEdit(data, edit)
+	if err != nil {
+		return client.MaskingView{}, err
+	}
+	floor, err := checkMaskingFloor(*m, o.directory, o.locksFile, o.getenv)
+	if err != nil {
+		return client.MaskingView{}, problem(err)
+	}
+	data.Settings.Masking = m
+	if err := store.Save(data); err != nil {
+		return client.MaskingView{}, err
+	}
+	return o.maskingView(data, floor), nil
+}
+
+// maskingFromEdit checks the Client's masking edit and makes the settings it asks for.
+func maskingFromEdit(data local.Data, edit client.MaskingEdit) (*local.Masking, error) {
 	if !masking.ValidLevel(edit.Level) {
-		return client.MaskingView{}, client.Problemf(http.StatusBadRequest, "the level must be %s, %s or %s",
+		return nil, client.Problemf(http.StatusBadRequest, "the level must be %s, %s or %s",
 			masking.Layout, masking.Masked, masking.Real)
 	}
-	m := local.Masking{Level: edit.Level}
+	m := &local.Masking{Level: edit.Level}
 	for _, f := range edit.Plain {
 		if f = strings.ToLower(strings.TrimSpace(f)); f != "" {
 			m.PlainFields = append(m.PlainFields, f)
@@ -382,31 +563,31 @@ func (o *nodeOps) SetMasking(ctx context.Context, edit client.MaskingEdit) (clie
 	for _, e := range edit.Exceptions {
 		field := strings.ToLower(strings.TrimSpace(e.Field))
 		if field == "" {
-			return client.MaskingView{}, client.Problemf(http.StatusBadRequest, "an exception needs a field")
+			return nil, client.Problemf(http.StatusBadRequest, "an exception needs a field")
 		}
 		if e.Rule != masking.Never && e.Rule != masking.Standin && e.Rule != masking.Real {
-			return client.MaskingView{}, client.Problemf(http.StatusBadRequest, "the rule for %s must be %s, %s or %s",
+			return nil, client.Problemf(http.StatusBadRequest, "the rule for %s must be %s, %s or %s",
 				field, masking.Never, masking.Standin, masking.Real)
 		}
 		x := local.Exception{Field: field, Rule: e.Rule}
 		if e.Connection != "" {
 			i := data.Find(e.Connection)
 			if i < 0 {
-				return client.MaskingView{}, client.Problemf(http.StatusBadRequest, "there is no local connection called %q", e.Connection)
+				return nil, client.Problemf(http.StatusBadRequest, "there is no local connection called %q", e.Connection)
 			}
 			x.ConnectionID = data.Connections[i].ID
 		}
 		m.Exceptions = append(m.Exceptions, x)
 	}
-	floor, err := checkMaskingFloor(m, o.directory, o.locksFile, o.getenv)
-	if err != nil {
-		return client.MaskingView{}, problem(err)
+	return m, nil
+}
+
+// hostOf is a control plane URL's host, or the URL as it is.
+func hostOf(raw string) string {
+	if u, err := url.Parse(raw); err == nil && u.Host != "" {
+		return u.Host
 	}
-	data.Settings.Masking = &m
-	if err := store.Save(data); err != nil {
-		return client.MaskingView{}, err
-	}
-	return o.maskingView(data, floor), nil
+	return raw
 }
 
 func (o *nodeOps) MCPConfig(ctx context.Context) (client.MCPConfig, error) {
