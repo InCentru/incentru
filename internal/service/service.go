@@ -34,13 +34,23 @@ const (
 )
 
 // System is what an install changes on the machine. Root prefixes every path (empty on a real
-// install; a temporary directory in tests), and Run runs a command such as systemctl.
+// install; a temporary directory in tests), and Run runs a command such as systemctl. Check runs
+// a command whose failure is an answer rather than an error, such as asking whether a user
+// exists, so its output is not shown; unset, Run is used.
 type System struct {
-	Root string
-	Run  func(name string, args ...string) error
+	Root  string
+	Run   func(name string, args ...string) error
+	Check func(name string, args ...string) error
 }
 
 func (s System) path(p string) string { return filepath.Join(s.Root, p) }
+
+func (s System) check(name string, args ...string) error {
+	if s.Check != nil {
+		return s.Check(name, args...)
+	}
+	return s.Run(name, args...)
+}
 
 // Options are what "service install" was given.
 type Options struct {
@@ -73,7 +83,7 @@ func Install(s System, o Options) (bool, error) {
 	if !filepath.IsAbs(o.Binary) {
 		return false, fmt.Errorf("the binary path %q is not absolute", o.Binary)
 	}
-	if err := s.Run("id", "-u", User); err != nil {
+	if err := s.check("id", "-u", User); err != nil {
 		if err := s.Run("useradd", "--system", "--home-dir", StateDir, "--shell",
 			"/usr/sbin/nologin", User); err != nil {
 			return false, fmt.Errorf("create the %s user: %w", User, err)
