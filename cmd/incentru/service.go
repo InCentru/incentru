@@ -18,6 +18,19 @@ import (
 	"github.com/InCentru/incentru/internal/service"
 )
 
+// notStarted is what "service install" prints when there is nothing to enrol with: incentru
+// works on its own first, and joining InCentru Cloud is the second option.
+var notStarted = `incentru is installed. It works on its own, with no account; as your own user:
+  incentru demo                  try it with Example Org's sample systems
+  incentru connection add        add one of your own systems
+  incentru setup <tool> --write  connect your AI tool ("incentru setup" lists them;
+                                 any MCP client can run "incentru mcp")
+
+The service is not started: it runs this machine as a node of InCentru Cloud, which needs a
+setup key. To join, run 'incentru service install --setup-key <key>', or put
+INCENTRU_SETUP_KEY=<key> in ` + service.EnvPath + ` and run 'systemctl enable --now incentru'.
+`
+
 const serviceUsage = `Usage: incentru service <install|uninstall> [options]
 
   install     Run this binary as the incentru systemd service, enrolled with a setup key
@@ -35,11 +48,18 @@ func runService(args []string, stdout, stderr io.Writer, getenv func(string) str
 			"elsewhere run 'incentru up' under the system's own service manager, or use the container image")
 		return 2
 	}
-	system := service.System{Run: func(name string, args ...string) error {
-		cmd := exec.Command(name, args...)
-		cmd.Stdout, cmd.Stderr = io.Discard, stderr
-		return cmd.Run()
-	}}
+	system := service.System{
+		Run: func(name string, args ...string) error {
+			cmd := exec.Command(name, args...)
+			cmd.Stdout, cmd.Stderr = io.Discard, stderr
+			return cmd.Run()
+		},
+		Check: func(name string, args ...string) error {
+			cmd := exec.Command(name, args...)
+			cmd.Stdout, cmd.Stderr = io.Discard, io.Discard
+			return cmd.Run()
+		},
+	}
 
 	switch args[0] {
 	case "install":
@@ -92,9 +112,7 @@ func runService(args []string, stdout, stderr io.Writer, getenv func(string) str
 			fmt.Fprintln(stdout, "  systemctl status incentru")
 			fmt.Fprintln(stdout, "  incentru status --state-dir "+service.StateDir)
 		} else {
-			fmt.Fprintln(stdout, "Installed, not started: there is no setup key yet.")
-			fmt.Fprintln(stdout, "Run 'incentru service install --setup-key <key>', or put INCENTRU_SETUP_KEY=<key> in "+
-				service.EnvPath+" and run 'systemctl enable --now incentru'.")
+			fmt.Fprint(stdout, notStarted)
 		}
 		return 0
 	case "uninstall":
