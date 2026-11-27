@@ -1049,7 +1049,7 @@ func (o *nodeOps) Join(ctx context.Context, setupKey, name string) (client.JoinR
 		return client.JoinResult{}, client.Problemf(http.StatusBadRequest, "the node could not join: %v", err)
 	}
 	r := client.JoinResult{AgentID: state.AgentID, OrgID: state.OrgID, ControlPlane: state.URL,
-		Next: "Restart the node to connect: restart `incentru up` (or `sudo systemctl restart incentru`)."}
+		Next: "Keep this machine connected: switch on Stay connected below, or run `incentru up`."}
 	if f, err := roster.Load(o.directory); err == nil && f.Pin != "" {
 		r.AdminsCode = roster.Code(f.Pin)
 	}

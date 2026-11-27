@@ -1,9 +1,10 @@
 // Copyright 2026 The InCentru owners
 // SPDX-License-Identifier: Apache-2.0
 
-// Package background runs the InCentru Client in the background for the user who installs it:
-// a systemd user service on Linux, a launch agent on macOS, and a sign-in entry on Windows.
-// Nothing here needs root, and it is separate from the system service of `incentru up`.
+// Package background runs incentru in the background for the user who installs it: the Client,
+// and `incentru up` for a node of that user's own. Each is a systemd user service on Linux, a
+// launch agent on macOS, and (the Client only) a sign-in entry on Windows. Nothing here needs
+// root, and it is separate from the system service of `incentru up`.
 package background
 
 import (
@@ -18,7 +19,7 @@ import (
 // session without a systemd user instance.
 var ErrUnsupported = errors.New("this system has no per-user service manager")
 
-// Names of the service.
+// Names of the Client's service.
 const (
 	UnitName = "incentru-client"
 	Label    = "com.incentru.client"
@@ -44,39 +45,73 @@ func (s System) check(name string, args ...string) error {
 	return s.Run(name, args...)
 }
 
+// Service is one program that runs in the background: its systemd unit name, its launchd
+// label, its description, the arguments it runs with, a note for the unit file, and whether it
+// has a sign-in entry on Windows.
+type Service struct {
+	Unit, Label, Description string
+	Args                     []string
+	Note                     string
+	Windows                  bool
+}
+
+// Client is the InCentru Client.
+var Client = Service{
+	Unit: UnitName, Label: Label, Description: "InCentru Client", Args: []string{"client", "--background"},
+	Note: "# A Client that keeps failing, such as when another program has its port, is not restarted\n" +
+		"# again after five tries in two minutes.\n",
+	Windows: true,
+}
+
+// Node is `incentru up` for a node in the user's own state directory.
+var Node = Service{
+	Unit: "incentru", Label: "com.incentru", Description: "InCentru node", Args: []string{"up"},
+	Note: "# A node that keeps failing is not restarted again after five tries in two minutes.\n",
+}
+
 // UnitPath is where the systemd user unit goes.
-func (s System) UnitPath() string {
-	return filepath.Join(s.ConfigDir, "systemd", "user", UnitName+".service")
+func (v Service) UnitPath(s System) string {
+	return filepath.Join(s.ConfigDir, "systemd", "user", v.Unit+".service")
 }
 
 // PlistPath is where the launch agent goes.
-func (s System) PlistPath() string {
-	return filepath.Join(s.Home, "Library", "LaunchAgents", Label+".plist")
+func (v Service) PlistPath(s System) string {
+	return filepath.Join(s.Home, "Library", "LaunchAgents", v.Label+".plist")
 }
 
 // LogPath is where the launch agent's messages go on macOS.
-func (s System) LogPath() string {
-	return filepath.Join(s.Home, "Library", "Logs", UnitName+".log")
+func (v Service) LogPath(s System) string {
+	return filepath.Join(s.Home, "Library", "Logs", v.Unit+".log")
 }
 
-// Unit is the systemd user unit that runs binary.
-func Unit(binary string) string {
+// UnitPath is where the Client's systemd user unit goes.
+func (s System) UnitPath() string { return Client.UnitPath(s) }
+
+// PlistPath is where the Client's launch agent goes.
+func (s System) PlistPath() string { return Client.PlistPath(s) }
+
+// LogPath is where the Client's messages go on macOS.
+func (s System) LogPath() string { return Client.LogPath(s) }
+
+// Unit is the systemd user unit that runs the Client from binary.
+func Unit(binary string) string { return Client.UnitText(binary) }
+
+// UnitText is the systemd user unit that runs the service from binary.
+func (v Service) UnitText(binary string) string {
 	return fmt.Sprintf(`[Unit]
-Description=InCentru Client
+Description=%s
 Documentation=https://github.com/InCentru/incentru
-# A Client that keeps failing, such as when another program has its port, is not restarted
-# again after five tries in two minutes.
-StartLimitIntervalSec=120
+%sStartLimitIntervalSec=120
 StartLimitBurst=5
 
 [Service]
-ExecStart=%s client --background
+ExecStart=%s %s
 Restart=on-failure
 RestartSec=5
 
 [Install]
 WantedBy=default.target
-`, systemdQuote(binary))
+`, v.Description, v.Note, systemdQuote(binary), strings.Join(v.Args, " "))
 }
 
 // systemdQuote makes path one word of an ExecStart line.
@@ -88,8 +123,16 @@ func systemdQuote(path string) string {
 	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(path) + `"`
 }
 
-// Plist is the launch agent that runs binary, its messages going to logPath.
-func Plist(binary, logPath string) string {
+// Plist is the launch agent that runs the Client from binary, its messages going to logPath.
+func Plist(binary, logPath string) string { return Client.PlistText(binary, logPath) }
+
+// PlistText is the launch agent that runs the service from binary, its messages going to
+// logPath.
+func (v Service) PlistText(binary, logPath string) string {
+	var args strings.Builder
+	for _, a := range append([]string{binary}, v.Args...) {
+		fmt.Fprintf(&args, "\t\t<string>%s</string>\n", xmlEscape(a))
+	}
 	return fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -98,10 +141,7 @@ func Plist(binary, logPath string) string {
 	<string>%s</string>
 	<key>ProgramArguments</key>
 	<array>
-		<string>%s</string>
-		<string>client</string>
-		<string>--background</string>
-	</array>
+%s	</array>
 	<key>RunAtLoad</key>
 	<true/>
 	<key>KeepAlive</key>
@@ -113,55 +153,64 @@ func Plist(binary, logPath string) string {
 	<string>%s</string>
 </dict>
 </plist>
-`, Label, xmlEscape(binary), xmlEscape(logPath))
+`, v.Label, args.String(), xmlEscape(logPath))
 }
 
 func xmlEscape(s string) string {
 	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&apos;").Replace(s)
 }
 
+// RunEntry is the command Windows runs at sign-in for the Client.
+func RunEntry(binary string) string { return Client.RunEntry(binary) }
+
 // RunEntry is the command Windows runs at sign-in.
-func RunEntry(binary string) string {
-	return `"` + binary + `" client --background`
+func (v Service) RunEntry(binary string) string {
+	return `"` + binary + `" ` + strings.Join(v.Args, " ")
 }
+
+// RegAdd is the reg command that adds the Client's sign-in entry.
+func RegAdd(binary string) []string { return Client.RegAdd(binary) }
 
 // RegAdd is the reg command that adds the sign-in entry.
-func RegAdd(binary string) []string {
-	return []string{"add", RunKey, "/v", UnitName, "/t", "REG_SZ", "/d", RunEntry(binary), "/f"}
+func (v Service) RegAdd(binary string) []string {
+	return []string{"add", RunKey, "/v", v.Unit, "/t", "REG_SZ", "/d", v.RunEntry(binary), "/f"}
 }
 
-// Install sets the Client up to run in the background as this user, from binary, and starts it
+// Install sets the Client up to run in the background; see Service.Install.
+func Install(s System, binary string) (started bool, err error) { return Client.Install(s, binary) }
+
+// Install sets the service up to run in the background as this user, from binary, and starts it
 // where the service manager can. started is false on Windows, where the caller starts it.
-func Install(s System, binary string) (started bool, err error) {
-	switch s.GOOS {
-	case "linux":
+func (v Service) Install(s System, binary string) (started bool, err error) {
+	switch {
+	case s.GOOS == "linux":
 		if s.check("systemctl", "--user", "show-environment") != nil {
 			return false, ErrUnsupported
 		}
-		if err := writeFile(s.UnitPath(), Unit(binary)); err != nil {
+		if err := writeFile(v.UnitPath(s), v.UnitText(binary)); err != nil {
 			return false, err
 		}
-		for _, args := range [][]string{{"daemon-reload"}, {"enable", UnitName}, {"restart", UnitName}} {
+		for _, args := range [][]string{{"daemon-reload"}, {"enable", v.Unit}, {"restart", v.Unit}} {
 			if err := s.Run("systemctl", append([]string{"--user"}, args...)...); err != nil {
 				return false, fmt.Errorf("systemctl --user %s: %w", strings.Join(args, " "), err)
 			}
 		}
 		return true, nil
-	case "darwin":
-		if err := os.MkdirAll(filepath.Dir(s.LogPath()), 0o755); err != nil {
+	case s.GOOS == "darwin":
+		if err := os.MkdirAll(filepath.Dir(v.LogPath(s)), 0o755); err != nil {
 			return false, err
 		}
-		if err := writeFile(s.PlistPath(), Plist(binary, s.LogPath())); err != nil {
+		if err := writeFile(v.PlistPath(s), v.PlistText(binary, v.LogPath(s))); err != nil {
 			return false, err
 		}
 		domain := fmt.Sprintf("gui/%d", s.UID)
-		_ = s.check("launchctl", "bootout", domain+"/"+Label) // a running one picks up a new binary
-		if err := s.Run("launchctl", "bootstrap", domain, s.PlistPath()); err != nil {
+		_ = s.check("launchctl", "bootout", domain+"/"+v.Label) // a running one picks up a new binary
+		if err := s.Run("launchctl", "bootstrap", domain, v.PlistPath(s)); err != nil {
 			return false, fmt.Errorf("launchctl bootstrap: %w", err)
 		}
 		return true, nil
-	case "windows":
-		if err := s.Run("reg", RegAdd(binary)...); err != nil {
+	case s.GOOS == "windows" && v.Windows:
+		if err := s.Run("reg", v.RegAdd(binary)...); err != nil {
 			return false, fmt.Errorf("reg add: %w", err)
 		}
 		return false, nil
@@ -170,14 +219,17 @@ func Install(s System, binary string) (started bool, err error) {
 }
 
 // Installed reports whether the Client is set up to run in the background.
-func Installed(s System) bool {
-	switch s.GOOS {
-	case "linux":
-		return exists(s.UnitPath())
-	case "darwin":
-		return exists(s.PlistPath())
-	case "windows":
-		return s.check("reg", "query", RunKey, "/v", UnitName) == nil
+func Installed(s System) bool { return Client.Installed(s) }
+
+// Installed reports whether the service is set up to run in the background.
+func (v Service) Installed(s System) bool {
+	switch {
+	case s.GOOS == "linux":
+		return exists(v.UnitPath(s))
+	case s.GOOS == "darwin":
+		return exists(v.PlistPath(s))
+	case s.GOOS == "windows" && v.Windows:
+		return s.check("reg", "query", RunKey, "/v", v.Unit) == nil
 	}
 	return false
 }
@@ -194,24 +246,27 @@ func Start(s System) error {
 	return ErrUnsupported
 }
 
-// Uninstall removes the background Client and stops it where the service manager runs it.
-func Uninstall(s System) error {
-	switch s.GOOS {
-	case "linux":
-		_ = s.check("systemctl", "--user", "disable", "--now", UnitName)
-		if err := remove(s.UnitPath()); err != nil {
+// Uninstall removes the background Client; see Service.Uninstall.
+func Uninstall(s System) error { return Client.Uninstall(s) }
+
+// Uninstall removes the service and stops it where the service manager runs it.
+func (v Service) Uninstall(s System) error {
+	switch {
+	case s.GOOS == "linux":
+		_ = s.check("systemctl", "--user", "disable", "--now", v.Unit)
+		if err := remove(v.UnitPath(s)); err != nil {
 			return err
 		}
 		_ = s.check("systemctl", "--user", "daemon-reload")
 		return nil
-	case "darwin":
-		_ = s.check("launchctl", "bootout", fmt.Sprintf("gui/%d/%s", s.UID, Label))
-		return remove(s.PlistPath())
-	case "windows":
-		if !Installed(s) {
+	case s.GOOS == "darwin":
+		_ = s.check("launchctl", "bootout", fmt.Sprintf("gui/%d/%s", s.UID, v.Label))
+		return remove(v.PlistPath(s))
+	case s.GOOS == "windows" && v.Windows:
+		if !v.Installed(s) {
 			return nil
 		}
-		if err := s.Run("reg", "delete", RunKey, "/v", UnitName, "/f"); err != nil {
+		if err := s.Run("reg", "delete", RunKey, "/v", v.Unit, "/f"); err != nil {
 			return fmt.Errorf("reg delete: %w", err)
 		}
 		return nil

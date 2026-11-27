@@ -86,10 +86,42 @@ type Ops interface {
 	// doing so. Closing says this Client stops once it has answered.
 	SetBackground(ctx context.Context, on bool) (BackgroundResult, error)
 
+	// Preflight checks that this machine can reach a control plane: the one a setup key names,
+	// or the address given. It saves nothing.
+	Preflight(ctx context.Context, setupKey, address string) (PreflightReport, error)
+	// Trust pins the running node to the administrators' keys by their fingerprint, and returns
+	// the code to compare with the console's.
+	Trust(ctx context.Context, fingerprint string) (string, error)
+	// Node is whether `incentru up` runs in the background for this user, to keep the node
+	// connected, and why it cannot be switched here when it cannot.
+	Node(ctx context.Context) (NodeView, error)
+	// SetNode runs `incentru up` in the background for this user, at every sign-in, or stops it.
+	SetNode(ctx context.Context, on bool) (NodeView, error)
+	// Leave takes this machine out of its organisation: it stops the user's node and deletes
+	// what joining wrote, keeping the local connections and settings. confirm is the node's name.
+	Leave(ctx context.Context, confirm string) (Overview, error)
+
 	// Locks are the locks in force and where each comes from.
 	Locks(ctx context.Context) (LocksView, error)
 	// SetLocks replaces the locks the user added for themselves. They only add to the others.
 	SetLocks(ctx context.Context, mine UserLocks) (LocksView, error)
+}
+
+// PreflightReport is whether this machine can reach a control plane, line by line.
+type PreflightReport struct {
+	OK     bool   `json:"ok"`
+	Target string `json:"target"`
+	Text   string `json:"text"`
+}
+
+// NodeView is the node that runs in the background for this user. Problem says why it cannot be
+// switched from the Client, and Command what to run instead.
+type NodeView struct {
+	On      bool   `json:"on"`
+	Running bool   `json:"running"`
+	Status  string `json:"status"`
+	Problem string `json:"problem,omitempty"`
+	Command string `json:"command,omitempty"`
 }
 
 // LocksView is every lock: what is in force and who set it. Mine are the user's own locks.

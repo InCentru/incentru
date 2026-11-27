@@ -329,6 +329,57 @@ func (s *Server) routes() http.Handler {
 			return map[string]string{"description": text}, err
 		}))
 	})
+	mux.HandleFunc("POST /api/preflight", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			SetupKey      string `json:"setup_key"`
+			ManagementURL string `json:"management_url"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), joinTimeout)
+		defer cancel()
+		answer(w, s, call(func() (PreflightReport, error) { return s.ops.Preflight(ctx, in.SetupKey, in.ManagementURL) }))
+	})
+	mux.HandleFunc("POST /api/trust", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Fingerprint string `json:"fingerprint"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (map[string]string, error) {
+			code, err := s.ops.Trust(r.Context(), in.Fingerprint)
+			return map[string]string{"code": code}, err
+		}))
+	})
+	mux.HandleFunc("GET /api/node", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (NodeView, error) { return s.ops.Node(r.Context()) }))
+	})
+	mux.HandleFunc("PUT /api/node", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			On bool `json:"on"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (NodeView, error) { return s.ops.SetNode(r.Context(), in.On) }))
+	})
+	mux.HandleFunc("POST /api/leave", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Confirm string `json:"confirm"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (Overview, error) { return s.ops.Leave(r.Context(), in.Confirm) }))
+	})
 	return mux
 }
 
