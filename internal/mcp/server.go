@@ -960,33 +960,37 @@ func (s *server) run(ctx context.Context, conn *local.Connection, t *agentv2.Tas
 	}
 	s.cfg.Log.Warn("an MCP call failed", "task", t.GetTaskId(), "connection", conn.Name)
 	text := s.table.HideKnown(msg)
+	whole := false
 	if detail != "" {
-		text += "\n" + s.maskDetail(conn, detail)
+		shown, w := s.maskDetail(conn, detail)
+		text += "\n" + shown
+		whole = w
 	}
 	if out := f.GetOutputJson(); len(out) > 0 {
 		text += "\n" + s.mask(conn, out)
 	}
 	res := textResult(text, true)
-	if detail != "" {
+	if detail != "" && !whole {
 		res[detailKey] = detail
 	}
 	return res
 }
 
-// maskDetail is what the AI tool reads of the target's own text about a failure: the text as it is
-// when values go out in the clear, a JSON object or list masked like an output, and otherwise a
-// fixed sentence, since free text can hold any value the target holds.
-func (s *server) maskDetail(conn *local.Connection, detail string) string {
-	if s.cfg.Masking.Clear() {
-		return s.table.HideKnown(detail)
-	}
+// maskDetail is what the AI tool reads of the target's own text about a failure: a JSON object or
+// list masked like an output, the text as it is when values go out in the clear, and otherwise a
+// fixed sentence, since free text can hold any value the target holds. whole reports that the AI
+// tool read the text as it is.
+func (s *server) maskDetail(conn *local.Connection, detail string) (shown string, whole bool) {
 	if t := strings.TrimSpace(detail); strings.HasPrefix(t, "{") || strings.HasPrefix(t, "[") {
 		var v any
 		if json.Unmarshal([]byte(t), &v) == nil {
-			return "The system answered (masked): " + s.mask(conn, []byte(t))
+			return "The system answered (masked): " + s.mask(conn, []byte(t)), false
 		}
 	}
-	return heldBack
+	if s.cfg.Masking.Clear() {
+		return s.table.HideKnown(detail), true
+	}
+	return heldBack, false
 }
 
 // mask returns raw, a JSON output, masked and compact.

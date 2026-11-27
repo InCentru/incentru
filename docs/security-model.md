@@ -149,8 +149,8 @@ What the system itself wrote (an HTTP API's response body, an LDAP server's diag
 matched DN, a database's message, a manifest's `error:` text about an answer) is held back. A JSON
 body is sent masked, its keys kept and its values placeholders, as an answer is; other text is
 replaced by a sentence saying it was held back, and the full message is kept for the person to read
-in the Client, with a link in the answer. At level `real`, when no floor is stricter, the system's
-text is sent as it is. A value the model typed into the call itself, such as a DN in its input, can
+in the Client, with a link in the answer. At level `real`, when no floor is stricter and no exception
+hides a field, text that is not JSON is sent as it is. A value the model typed into the call itself, such as a DN in its input, can
 still come back in the part `incentru` writes.
 
 ## What incentru does not protect against

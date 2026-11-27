@@ -68,4 +68,20 @@ func TestErrorTextGoesOutAsItIsAtLevelReal(t *testing.T) {
 	if text, _ := resultText(t, got[2]); strings.Contains(text, "zoe.unknown") || !strings.Contains(text, heldBack) {
 		t.Fatalf("under a masked floor: %q", text)
 	}
+	cfg.Masking.Floor = ""
+	cfg.Masking.Exceptions = []masking.Exception{{Field: "uid", Rule: masking.Standin}}
+	got = session(t, cfg, initialize, removeCall)
+	if text, _ := resultText(t, got[2]); strings.Contains(text, "zoe.unknown") || !strings.Contains(text, heldBack) {
+		t.Fatalf("with an exception: %q", text)
+	}
+}
+
+func TestAJSONErrorBodyKeepsItsSecretFieldsHiddenAtLevelReal(t *testing.T) {
+	cfg := config(&people{}, locks.Locks{})
+	cfg.Masking = masking.Settings{Level: masking.Real}
+	failWith(&cfg, "POST https://api.example/users answered HTTP 409", `{"email":"zoe@example.org","password":"hunter2-example"}`)
+	got := session(t, cfg, initialize, removeCall)
+	if text, _ := resultText(t, got[2]); !strings.Contains(text, "zoe@example.org") || strings.Contains(text, "hunter2-example") {
+		t.Fatalf("text %q", text)
+	}
 }
