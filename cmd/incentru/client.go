@@ -170,11 +170,9 @@ func installClient(ctx context.Context, dir string, stderr io.Writer) (started b
 		f.Close()
 		os.Remove(f.Name())
 	}
-	exe, err := os.Executable()
+	// The path on PATH when it is this program, so a package manager's link survives an upgrade.
+	exe, err := binaryPath()
 	if err != nil {
-		return false, err
-	}
-	if exe, err = filepath.EvalSymlinks(exe); err != nil {
 		return false, err
 	}
 	if stopClient(ctx, dir) == nil {

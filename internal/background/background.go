@@ -64,6 +64,10 @@ func Unit(binary string) string {
 	return fmt.Sprintf(`[Unit]
 Description=InCentru Client
 Documentation=https://github.com/InCentru/incentru
+# A Client that keeps failing, such as when another program has its port, is not restarted
+# again after five tries in two minutes.
+StartLimitIntervalSec=120
+StartLimitBurst=5
 
 [Service]
 ExecStart=%s client --background
