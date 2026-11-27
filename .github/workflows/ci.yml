@@ -40,6 +40,27 @@ jobs:
         run: CGO_ENABLED=0 go test ./...
       - name: Test with the race detector
         run: go test -race ./...
+      - name: Test the update keys of a release build
+        run: go test -tags release ./internal/update/ ./tools/release/
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de  # v7.3.0
+        with:
+          version: "~> v2"
+          args: check
+      - name: install.sh installs a checked binary without root, and refuses a bad checksum
+        run: |
+          set -eu
+          dl="$RUNNER_TEMP/download"; bin="$RUNNER_TEMP/bin"
+          rm -rf "$dl" "$bin"; mkdir -p "$dl"
+          CGO_ENABLED=0 go build -o "$dl/incentru_linux_amd64" -ldflags "-X github.com/InCentru/incentru/internal/version.Version=0.0.0-ci" ./cmd/incentru
+          (cd "$dl" && sha256sum incentru_linux_amd64 > checksums.txt)
+          INCENTRU_DOWNLOAD_URL="file://$dl" INCENTRU_INSTALL_DIR="$bin" sh install.sh
+          "$bin/incentru" version | grep -q '0.0.0-ci'
+          rm -rf "$bin"
+          echo "0000000000000000000000000000000000000000000000000000000000000000  incentru_linux_amd64" > "$dl/checksums.txt"
+          if INCENTRU_DOWNLOAD_URL="file://$dl" INCENTRU_INSTALL_DIR="$bin" sh install.sh; then
+            echo "install.sh accepted a binary that does not match its checksum"; exit 1
+          fi
+          test ! -e "$bin/incentru"
 
   # The connectors against real targets. The credentials are throwaway values for these containers.
   connectors:
