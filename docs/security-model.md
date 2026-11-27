@@ -16,8 +16,8 @@ applied per field and per connection, not by looking for patterns in text.
 | The AI tool, its model and the model's provider | Tool and connection names, descriptions, field names, placeholders, plain fields, counts | Credentials, secret-shaped fields, masked values |
 | The machine `incentru` runs on | Everything: sealed secrets and the key that opens them, the values behind placeholders | — |
 | The person at the machine, in the Client | The real values behind what AI sessions received | Values the AI sessions never touched; secrets |
-| Your systems | The real values they already hold, and the values a flow lets in | Values from another system, unless a flow allows it |
-| The control plane, when the node is enrolled | Settings it sends, sealed blobs, run metadata | Secrets in clear, the org key, run data in clear |
+| Your systems | Their own data, what the model writes, placeholders filled in from that system | Another system's hidden values, unless a flow allows it |
+| The control plane, when `incentru` is enrolled | Settings it sends, sealed blobs, run metadata | Secrets, the org key or run data in clear |
 
 ### The AI tool and its model
 
@@ -29,8 +29,9 @@ They receive:
 - Field names. Object keys are never masked, so data used as a key is sent as it is.
 - What `discover` reports about a system's structure: its objects and fields.
 - Placeholders such as `[name 1]`, `[email 2]` and `[text 1]` in place of values.
-- Plain fields, sent as they are at the `masked` level (see [What the model can still learn](#what-the-model-can-still-learn)), and every
-  value at level `real` or under a `real` exception.
+- Plain fields, sent as they are at the `masked` level (see
+  [What the model can still learn](#what-the-model-can-still-learn)), and every value at level `real`
+  or under a `real` exception.
 - For free text at the `layout` and `masked` levels: a placeholder, the number of characters and the
   language, such as `{"text": "[text 1]", "characters": 57, "language": "en"}`.
 - Lists longer than `--rows` (default 20) in compact form: the count, the field names and the first
@@ -77,13 +78,15 @@ was kept.
 Each connection acts with the rights of the account its credentials belong to. When the model passes
 a placeholder back, `incentru` fills in the real value only on a call to the connection the value was
 read from, or to one a flow allows (`incentru connection set directory --allow-flow helpdesk:email`).
-A call that would carry a value anywhere else does not run. So a helpdesk receives the values it
-already holds, and the directory's phone numbers reach it only if you allowed that flow.
+A call that would carry a value anywhere else does not run. So the directory's phone numbers, which
+the model holds as placeholders, reach the helpdesk only if you allowed that flow. What the model
+received as it is (a plain field, a value at `real`) it can write to any connection.
 
 ### The control plane, when enrolled
 
-The node makes outbound connections only; the control plane cannot connect to it. An enrolled node takes its masking settings from the control plane, but never looser than the
-machine's `masking_floor` lock. Locks set on the machine can be tightened from the control plane and
+`incentru` makes outbound connections only; the control plane cannot connect to it. An enrolled
+`incentru` takes its masking settings from the control plane, but never looser than the machine's
+`masking_floor` lock. Locks set on the machine can be tightened from the control plane and
 never loosened. The control plane holds secrets only as sealed references and never holds the org key
 in clear. Run data comes back sealed under the org key; what stays clear is the branch label, the
 count, the error code and the durations, and in an error message sent in clear the run's values are
@@ -94,9 +97,9 @@ For sealed assistant chats, the control plane writes the system text, the tool l
 so it can steer the model, for example into copying the transcript into a tool call. The model's tool
 calls come back to it in clear, with every placeholder filled in, because it runs them. The check
 that a value fills in only on the connection it came from belongs to `incentru mcp`; a chat's tool
-calls go wherever the control plane runs them. It keeps the sealed blobs, so
-it can hand back an older state and roll a chat back. A node locked with `org_key: never`, or tagged
-`local`, takes no part in any of this.
+calls go wherever the control plane runs them. It keeps the sealed blobs, so it can hand back an
+older state and roll a chat back. An `incentru` locked with `org_key: never`, or tagged `local`, takes
+no part in any of this.
 
 ## What the model can still learn
 
@@ -115,9 +118,9 @@ record holds and which are empty, how long a list is, and how long a free text i
 `employeetype`, `enabled`, `kind`, `locked`, `o`, `ok`, `organization`, `ou`, `state`, `status`,
 `total`, `type`, `updated`, `updated_at` (the list is `PlainFields` in
 [`internal/masking/masking.go`](../internal/masking/masking.go)), and any field you add as plain.
-A department with one member
-identifies that member. An exception can hide any of them, and `layout` hides them all. A value sent
-as it is, plain or at `real`, is in the model's hands, and flows do not apply to it.
+A department with one member identifies that member. An exception can hide any of them, and `layout`
+hides them all. A value sent as it is, plain or at `real`, is in the model's hands, and flows do not
+apply to it.
 
 **People a free text names that its record does not hold.** Under the Names hidden rule (`record`), a
 ticket's description is sent with its requester's and assignee's values replaced. Somebody else it
@@ -139,8 +142,8 @@ duplicate key. A value the session never read can reach the model that way.
 
 ## What incentru does not protect against
 
-- **A compromised machine or account.** Whoever controls the account that runs `incentru`, root, or the
-  memory of the running process, has the keys and the values.
+- **A compromised machine or account.** Whoever controls the account that runs `incentru`, root, or
+  the memory of the running process, has the keys and the values.
 - **What you allowed.** Level `real`, a `real` exception, a plain field, a flow and a write you
   approved all do what they say.
 - **A connection with too many rights.** `incentru` cannot narrow what the system lets its account do.
@@ -149,8 +152,8 @@ duplicate key. A value the session never read can reach the model that way.
 - **Instructions inside the data.** A ticket can ask the model to do something. Flows stop values
   crossing systems, but a write on the same connection still runs once you approve it in your AI tool.
   Read what a write will do before approving it; a dry run shows it with the real values in the Client.
-- **Side channels.** Counts, the order of results, timing, whether a search finds anything, and the text
-  of errors can tell the model about data it never receives.
+- **Side channels.** Counts, the order of results, timing and whether a search finds anything can tell
+  the model about data it never receives.
 - **Error text from your systems.** See [Text in error messages](#what-the-model-can-still-learn):
   what a system writes into an error is not masked unless the session already holds the value.
 - **Copies elsewhere.** Your systems keep their own logs, and the AI provider keeps what it received
