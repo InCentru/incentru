@@ -95,6 +95,9 @@ func flagValue(args []string, name string) string {
 		if a == "--" {
 			break
 		}
+		if !strings.HasPrefix(a, "-") {
+			continue
+		}
 		a = strings.TrimPrefix(strings.TrimPrefix(a, "-"), "-")
 		if a == name && i+1 < len(args) {
 			return args[i+1]

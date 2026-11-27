@@ -215,7 +215,7 @@ func TestStandaloneConfirmsAndRecordsTheInstalledProgram(t *testing.T) {
 }
 
 func TestFlagValue(t *testing.T) {
-	args := []string{"connection", "list", "--state-dir=/a", "-locks-file", "/b"}
+	args := []string{"connection", "state-dir", "x", "--state-dir=/a", "-locks-file", "/b"}
 	if flagValue(args, "state-dir") != "/a" || flagValue(args, "locks-file") != "/b" || flagValue(args, "port") != "" {
 		t.Fatal(flagValue(args, "state-dir"), flagValue(args, "locks-file"))
 	}

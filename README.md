@@ -317,9 +317,9 @@ with, with the real values filled in. Run `incentru` on its own to open it. It h
   only to the person at this machine (see Reveals below).
 - **This machine**: the version, how incentru runs here, whether `incentru up` runs, a "Check for
   updates" button (it reads the latest release's signed manifest, only when clicked; on Linux an
-  Update button installs it, elsewhere it shows how to update), running the Client at sign-in, the system service (installing it needs an
-  administrator, so the Client shows the command), run history limits, and the locks: each one in
-  force, who set it, and your own locks.
+  Update button installs it, elsewhere it shows how to update), running the Client at sign-in, the
+  system service (installing it needs an administrator, so the Client shows the command), run
+  history limits, and the locks: each one in force, who set it, and your own locks.
 - **InCentru Cloud**: optional; check that this machine can reach the control plane, join an
   organisation with a setup key, choose which connections to bring, Stay connected (runs `incentru
   up` in the background for your user), pin the administrators' keys, recover the org key, and
