@@ -4,7 +4,7 @@ const KEY = "incentru-session";
 const GATE = "Open the link `incentru client` printed; each link works once.";
 const SECTIONS = [
   ["node", "Node"], ["connections", "Connections"], ["masking", "Masking"],
-  ["claude", "Claude"], ["organisation", "Organisation"],
+  ["ai-tools", "AI tools"], ["organisation", "Organisation"],
 ];
 const ENROLLED_NOTE = "The control plane's settings take the place of these while the node runs.";
 
@@ -127,7 +127,7 @@ async function show(id) {
     document.getElementById("nav-" + sid).setAttribute("aria-current", String(sid === id));
   }
   view.replaceChildren(el("p", {}, "Loading…"));
-  const render = { node: renderNode, connections: renderConnections, masking: renderMasking, claude: renderClaude, organisation: renderOrganisation }[id];
+  const render = { node: renderNode, connections: renderConnections, masking: renderMasking, "ai-tools": renderAITools, organisation: renderOrganisation }[id];
   try {
     const out = await render();
     if (current === id) view.replaceChildren(out);
@@ -430,7 +430,7 @@ async function renderMasking() {
   return root;
 }
 
-// ---- Claude ----
+// ---- AI tools ----
 
 function copyBlock(title, hint, text) {
   const pre = el("pre", { class: "mono" }, text);
@@ -451,11 +451,18 @@ function copyBlock(title, hint, text) {
   return el("div", { class: "panel" }, el("h3", {}, title), hint ? el("div", { class: "hint" }, hint) : null, pre, el("div", { class: "actions" }, btn));
 }
 
-async function renderClaude() {
+async function renderAITools() {
   const c = await api("GET", "/api/mcp");
-  return el("div", {}, el("h2", {}, "Claude"),
-    copyBlock("Claude Code", "Run this command in a terminal.", c.claude_code),
-    copyBlock("Claude Desktop", "Add this to claude_desktop_config.json", c.claude_desktop));
+  const blocks = [];
+  for (const t of c.tools || []) {
+    const hint = t.file ? t.how + " File: " + t.file : t.how;
+    blocks.push(copyBlock(t.name, hint, t.snippet));
+    if (t.command) blocks.push(copyBlock(t.name + ": command", "Or run this once in a terminal.", t.command));
+  }
+  blocks.push(copyBlock("Agent instructions", "Add this to AGENTS.md or your tool's rules file, or run incentru instructions --write.", c.instructions));
+  return el("div", {}, el("h2", {}, "AI tools"),
+    el("p", { class: "hint" }, "Any AI tool that speaks MCP can use this node. incentru setup <tool> --write adds it for you."),
+    ...blocks);
 }
 
 // ---- Organisation ----

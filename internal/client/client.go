@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package client is the InCentru Client: an optional local dashboard, served on 127.0.0.1 only,
-// to set up a node's connections and masking, the MCP configuration for Claude, and joining an
+// to set up a node's connections and masking, the MCP configuration for AI tools, and joining an
 // organisation. It is not a data viewer and not a control plane. Nothing starts it but
 // `incentru client`, so a server never runs it.
 package client
@@ -133,10 +133,22 @@ type MaskingEdit struct {
 	Exceptions []Exception `json:"exceptions"`
 }
 
-// MCPConfig is how to add this node to Claude.
+// MCPConfig is how to add this node to each AI tool, side by side, and the guide for a tool's
+// rules file.
 type MCPConfig struct {
-	ClaudeCode    string `json:"claude_code"`
-	ClaudeDesktop string `json:"claude_desktop"`
+	Tools        []AITool `json:"tools"`
+	Instructions string   `json:"instructions"`
+}
+
+// AITool is one AI tool: what to do, the file it reads, what to paste there, and the command
+// that adds it, when the tool has one.
+type AITool struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	How     string `json:"how"`
+	File    string `json:"file,omitempty"`
+	Snippet string `json:"snippet"`
+	Command string `json:"command,omitempty"`
 }
 
 // JoinResult is a node enrolled in an organisation.
