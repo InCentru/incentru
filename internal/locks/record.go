@@ -4,7 +4,9 @@
 package locks
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -145,6 +147,35 @@ func (r *Recorder) append(f Refusal, at time.Time) {
 	}
 	defer file.Close()
 	_, _ = file.Write(append(line, '\n'))
+}
+
+// RecordedRefusal is a refusal as the record keeps it, with its time.
+type RecordedRefusal struct {
+	At time.Time `json:"at"`
+	Refusal
+}
+
+// ReadRefusals returns the refusals recorded in stateDir from since on, oldest first, the moved
+// file's included. A line it cannot read is skipped; no record is no refusals.
+func ReadRefusals(stateDir string, since time.Time) ([]RecordedRefusal, error) {
+	var out []RecordedRefusal
+	for _, name := range []string{RefusalsFile + ".1", RefusalsFile} {
+		raw, err := os.ReadFile(filepath.Join(stateDir, name))
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		for _, line := range bytes.Split(raw, []byte("\n")) {
+			var r RecordedRefusal
+			if len(line) == 0 || json.Unmarshal(line, &r) != nil || r.At.Before(since) {
+				continue
+			}
+			out = append(out, r)
+		}
+	}
+	return out, nil
 }
 
 // clip shortens s to at most n bytes, on a character boundary, marking the cut with "…".

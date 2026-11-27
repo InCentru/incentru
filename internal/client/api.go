@@ -11,6 +11,7 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/InCentru/incentru/internal/reveal"
@@ -125,7 +126,16 @@ func (s *Server) routes() http.Handler {
 		answer(w, s, call(func() (Preview, error) { return s.ops.MaskingPreview(r.Context(), edit) }))
 	})
 	mux.HandleFunc("GET /api/activity", func(w http.ResponseWriter, r *http.Request) {
-		answer(w, s, call(func() (ActivityView, error) { return s.ops.Activity(r.Context()) }))
+		days := 1
+		if v := r.URL.Query().Get("days"); v != "" {
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 1 || n > 90 {
+				fail(w, http.StatusBadRequest, "days must be between 1 and 90")
+				return
+			}
+			days = n
+		}
+		answer(w, s, call(func() (ActivityView, error) { return s.ops.Activity(r.Context(), days) }))
 	})
 	mux.HandleFunc("GET /api/masking", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (MaskingView, error) { return s.ops.Masking(r.Context()) }))

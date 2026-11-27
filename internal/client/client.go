@@ -31,8 +31,9 @@ type Ops interface {
 	TestDraft(ctx context.Context, edit ConnectionEdit) (TestResult, error)
 	// MaskingPreview masks ExampleRecord with the edit's settings, and saves nothing.
 	MaskingPreview(ctx context.Context, edit MaskingEdit) (Preview, error)
-	// Activity is what AI tools asked of this machine today.
-	Activity(ctx context.Context) (ActivityView, error)
+	// Activity is what AI tools asked of this machine: today's counts, and each request of the
+	// last days (today only when days is 0 or 1), newest first.
+	Activity(ctx context.Context, days int) (ActivityView, error)
 	Masking(ctx context.Context) (MaskingView, error)
 	SetMasking(ctx context.Context, edit MaskingEdit) (MaskingView, error)
 	MCPConfig(ctx context.Context) (MCPConfig, error)
@@ -402,10 +403,26 @@ func ExampleRecord() map[string]any {
 	}
 }
 
-// ActivityView is today's activity and where the log is.
+// ActivityView is today's activity, the requests and refusals of the last days, newest first,
+// and where the log is. The log holds no values, so neither does this.
 type ActivityView struct {
 	Today   activity.Summary `json:"today"`
 	LogPath string           `json:"log_path"`
+	Days    int              `json:"days"`
+	Entries []activity.Entry `json:"entries"`
+	// More says there were more requests than Entries holds.
+	More     bool          `json:"more"`
+	Refusals []LockRefusal `json:"refusals"`
+}
+
+// MaxActivity is the most requests an ActivityView lists.
+const MaxActivity = 500
+
+// LockRefusal is an attempt a lock refused.
+type LockRefusal struct {
+	Time time.Time `json:"time"`
+	Lock string    `json:"lock"`
+	What string    `json:"what"`
 }
 
 // Exception is a masking rule for one field, on one connection or (Connection empty) on all.

@@ -31,6 +31,7 @@ import (
 	"github.com/InCentru/incentru/internal/control"
 	"github.com/InCentru/incentru/internal/identity"
 	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/roster"
@@ -613,14 +614,39 @@ func (o *nodeOps) Connection(ctx context.Context, name string) (client.Connectio
 	return d, nil
 }
 
-func (o *nodeOps) Activity(ctx context.Context) (client.ActivityView, error) {
+func (o *nodeOps) Activity(ctx context.Context, days int) (client.ActivityView, error) {
+	if days < 1 {
+		days = 1
+	}
 	now := time.Now()
 	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	entries, err := activity.Read(o.directory, midnight)
+	since := midnight.AddDate(0, 0, 1-days)
+	entries, err := activity.Read(o.directory, since)
 	if err != nil {
 		return client.ActivityView{}, err
 	}
-	return client.ActivityView{Today: activity.Summarise(entries), LogPath: filepath.Join(o.directory, activity.File)}, nil
+	today := slices.IndexFunc(entries, func(e activity.Entry) bool { return !e.Time.Before(midnight) })
+	if today < 0 {
+		today = len(entries)
+	}
+	v := client.ActivityView{Today: activity.Summarise(entries[today:]), LogPath: filepath.Join(o.directory, activity.File),
+		Days: days, Entries: []activity.Entry{}, Refusals: []client.LockRefusal{}}
+	for i := len(entries) - 1; i >= 0; i-- {
+		if len(v.Entries) == client.MaxActivity {
+			v.More = true
+			break
+		}
+		v.Entries = append(v.Entries, entries[i])
+	}
+	refusals, err := locks.ReadRefusals(o.directory, since)
+	if err != nil {
+		return client.ActivityView{}, err
+	}
+	for i := len(refusals) - 1; i >= 0 && len(v.Refusals) < client.MaxActivity; i-- {
+		r := refusals[i]
+		v.Refusals = append(v.Refusals, client.LockRefusal{Time: r.At, Lock: r.Lock, What: r.What})
+	}
+	return v, nil
 }
 
 // errRevealLocked is what the AI sessions screen answers on a machine whose owner switched
