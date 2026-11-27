@@ -254,6 +254,15 @@ func (s *Server) routes() http.Handler {
 		defer s.write.Unlock()
 		answer(w, s, call(func() (DemoView, error) { return s.ops.RemoveDemo(r.Context()) }))
 	})
+	mux.HandleFunc("POST /api/mcp/setup", func(w http.ResponseWriter, r *http.Request) {
+		var in ToolSetup
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (ToolSetupResult, error) { return s.ops.SetUpTool(r.Context(), in) }))
+	})
 	return mux
 }
 

@@ -123,20 +123,13 @@ func runSetup(args []string, stdout, stderr io.Writer, getenv func(string) strin
 		}
 		return complain(stderr, 1, "%s", msg)
 	}
-	existing, mode, err := readConfig(target)
+	changed, err := writeToolConfig(t, srv, target)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
-	}
-	out, changed, err := t.Merge(existing, srv)
-	if err != nil {
-		return complain(stderr, 1, "%s %v; add this by hand:\n\n%s", target, err, t.Snippet(srv))
 	}
 	if !changed {
 		fmt.Fprintf(stdout, "Already set up in %s\n", target)
 	} else {
-		if err := writeConfig(target, existing, out, mode); err != nil {
-			return complain(stderr, 1, "%v", err)
-		}
 		fmt.Fprintf(stdout, "Added incentru to %s\nRestart %s, or reload its MCP servers, to use it.\n", target, t.Name)
 	}
 	clientSetup(stateDir(*l.dir, getenv), *l.dir != "" || getenv("INCENTRU_STATE_DIR") != "", stdout, stderr)
@@ -159,22 +152,72 @@ func writeAllow(t aitools.Tool, project bool, env aitools.Env, stdout, stderr io
 		fmt.Fprintf(stdout, "\n%s\n", aitools.AllowAdvice)
 		return 0
 	}
-	existing, mode, err := readConfig(target)
+	changed, err := writeAllowFile(t, target)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
+	}
+	if changed {
+		fmt.Fprintf(stdout, "Let incentru's reads run without asking in %s\n", target)
+	}
+	return 0
+}
+
+// writeToolConfig adds incentru to the tool's configuration file target, and says whether the
+// file changed.
+func writeToolConfig(t aitools.Tool, srv aitools.Server, target string) (bool, error) {
+	existing, mode, err := readConfig(target)
+	if err != nil {
+		return false, err
+	}
+	out, changed, err := t.Merge(existing, srv)
+	if err != nil {
+		return false, fmt.Errorf("%s %v; add this by hand:\n\n%s", target, err, t.Snippet(srv))
+	}
+	if !changed {
+		return false, nil
+	}
+	return true, writeConfig(target, existing, out, mode)
+}
+
+// writeAllowFile adds the rules that let incentru's reads run without asking to the tool's
+// settings file target, and says whether the file changed.
+func writeAllowFile(t aitools.Tool, target string) (bool, error) {
+	existing, mode, err := readConfig(target)
+	if err != nil {
+		return false, err
 	}
 	out, changed, err := t.MergeAllow(existing)
 	if err != nil {
-		return complain(stderr, 1, "%s %v; %s", target, err, allowText(t, target))
+		return false, fmt.Errorf("%s %v; %s", target, err, allowText(t, target))
 	}
 	if !changed {
-		return 0
+		return false, nil
 	}
-	if err := writeConfig(target, existing, out, mode); err != nil {
-		return complain(stderr, 1, "%v", err)
+	return true, writeConfig(target, existing, out, mode)
+}
+
+// writeGuide adds the guide for AI tools to the rules file path, between markers so a later
+// call replaces it, and says whether the file changed.
+func writeGuide(path string) (bool, error) {
+	existing, mode, err := readConfig(path)
+	if err != nil {
+		return false, err
 	}
-	fmt.Fprintf(stdout, "Let incentru's reads run without asking in %s\n", target)
-	return 0
+	out, changed := aitools.MergeGuide(existing)
+	if !changed {
+		return false, nil
+	}
+	if mode == 0 {
+		mode = 0o644
+	}
+	dir, name := filepath.Split(path)
+	if dir == "" {
+		dir = "."
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return false, err
+	}
+	return true, fileutil.WriteAtomic(dir, name, out, mode)
 }
 
 // allowText says how to let reads run without asking: the rules and the file they go in.
@@ -281,27 +324,13 @@ func runInstructions(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprint(stdout, aitools.Guide)
 		return 0
 	}
-	existing, mode, err := readConfig(*file)
+	changed, err := writeGuide(*file)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
-	out, changed := aitools.MergeGuide(existing)
 	if !changed {
 		fmt.Fprintf(stdout, "Already in %s\n", *file)
 		return 0
-	}
-	if mode == 0 {
-		mode = 0o644
-	}
-	dir, name := filepath.Split(*file)
-	if dir == "" {
-		dir = "."
-	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return complain(stderr, 1, "%v", err)
-	}
-	if err := fileutil.WriteAtomic(dir, name, out, mode); err != nil {
-		return complain(stderr, 1, "%v", err)
 	}
 	fmt.Fprintf(stdout, "Added the incentru guide to %s\n", *file)
 	return 0

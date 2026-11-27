@@ -65,6 +65,28 @@ type Ops interface {
 	StopDemo(ctx context.Context) (DemoView, error)
 	// RemoveDemo stops the sample systems and removes the demo connections.
 	RemoveDemo(ctx context.Context) (DemoView, error)
+
+	// SetUpTool adds incentru to an AI tool, for every project or for one, and the guide to the
+	// tool's rules file when asked; or only the guide.
+	SetUpTool(ctx context.Context, setup ToolSetup) (ToolSetupResult, error)
+}
+
+// ToolSetup is what to set up for one AI tool. Project is an absolute path to a project's
+// directory, or "" for every project. Rules adds the guide to the tool's rules file too;
+// RulesOnly adds only the guide.
+type ToolSetup struct {
+	ID        string `json:"id"`
+	Project   string `json:"project,omitempty"`
+	Rules     bool   `json:"rules"`
+	RulesOnly bool   `json:"rules_only"`
+}
+
+// ToolSetupResult is what setting up an AI tool did: the files written, the command run, and
+// what to tell the user.
+type ToolSetupResult struct {
+	Files    []string `json:"files"`
+	Ran      string   `json:"ran,omitempty"`
+	Messages []string `json:"messages"`
 }
 
 // DemoView is the sample systems of the demo. Lines are the requests they received, oldest
@@ -342,6 +364,15 @@ type AITool struct {
 	File    string `json:"file,omitempty"`
 	Snippet string `json:"snippet"`
 	Command string `json:"command,omitempty"`
+	// CanWrite says the Client can add incentru for every project, by writing File or running
+	// Command.
+	CanWrite bool `json:"can_write"`
+	// ProjectFile is the file in a project's directory that gives that project incentru, or "".
+	ProjectFile string `json:"project_file,omitempty"`
+	// RulesFile is the rules file the tool reads in every project, or ""; ProjectRules is the
+	// one it reads in a project's directory.
+	RulesFile    string `json:"rules_file,omitempty"`
+	ProjectRules string `json:"project_rules"`
 }
 
 // JoinResult is a node enrolled in an organisation.

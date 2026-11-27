@@ -957,8 +957,13 @@ func (o *nodeOps) MCPConfig(ctx context.Context) (client.MCPConfig, error) {
 		if t.UserFile != nil {
 			file = t.UserFile(env)
 		}
-		cfg.Tools = append(cfg.Tools, client.AITool{ID: t.ID, Name: t.Name, How: t.How, File: file,
-			Snippet: t.Snippet(srv), Command: t.AddCommand(srv, runtime.GOOS)})
+		v := client.AITool{ID: t.ID, Name: t.Name, How: t.How, File: file,
+			Snippet: t.Snippet(srv), Command: t.AddCommand(srv, runtime.GOOS),
+			CanWrite: t.UserFile != nil || t.AddArgs(srv) != nil, ProjectFile: t.ProjectFile, ProjectRules: t.RulesFile()}
+		if t.RulesUserFile != nil {
+			v.RulesFile = t.RulesUserFile(env)
+		}
+		cfg.Tools = append(cfg.Tools, v)
 	}
 	return cfg, nil
 }
