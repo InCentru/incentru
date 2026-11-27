@@ -454,6 +454,19 @@ type ActivityView struct {
 	// More says there were more requests than Entries holds.
 	More     bool          `json:"more"`
 	Refusals []LockRefusal `json:"refusals"`
+	// Records says whether each linked record still holds together.
+	Records []RecordCheck `json:"records"`
+}
+
+// RecordCheck is the result of checking one linked record: the activity log or the lock
+// refusal record.
+type RecordCheck struct {
+	Name    string `json:"name"`
+	Intact  bool   `json:"intact"`
+	Entries int    `json:"entries"`
+	Last    uint64 `json:"last"`
+	// Problem says which entry does not fit, when one does not.
+	Problem string `json:"problem,omitempty"`
 }
 
 // MaxActivity is the most requests an ActivityView lists.

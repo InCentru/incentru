@@ -158,6 +158,9 @@ type Agent struct {
 	// imports throttles sending the owner's chosen imports; mu guards it.
 	imports importTracker
 
+	// heads tracks the reports of each record's head, by record name; mu guards it.
+	heads map[string]*headTracker
+
 	// conn is the current session's connection, for FetchRelease; nil between sessions.
 	conn *grpc.ClientConn
 }
@@ -271,6 +274,7 @@ var connectDesc = &grpc.StreamDesc{StreamName: "Connect", ServerStreams: true, C
 // and whether the node may hold the org key. A node that may no longer hold it drops the key.
 func (a *Agent) onWelcome(w *agentv2.Welcome) {
 	a.applyConfig(w.GetConfig())
+	a.takeRecordHeads(w.GetRecordHeads())
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.tags = w.GetTags()
@@ -403,6 +407,7 @@ func (a *Agent) session(parent context.Context) (bool, error) {
 	a.sendUpdateReport()
 	a.maybeRenew(false)
 	a.maybeSendImports(time.Now(), true)
+	a.maybeSendRecordHeads(time.Now(), true)
 
 	readErr := make(chan error, 1)
 	go func() {
@@ -446,6 +451,7 @@ func (a *Agent) session(parent context.Context) (bool, error) {
 			a.resendResults(false)
 			a.maybeRenew(false)
 			a.maybeSendImports(now, false)
+			a.maybeSendRecordHeads(now, false)
 		}
 	}
 }
@@ -461,7 +467,8 @@ func (a *Agent) hello() *agentv2.Hello {
 	// send tasks in the unresolved form.
 	// admin-keys: the node verifies the administrators' keys from its pin, so the
 	// control plane sends it AdminKeys.
-	capabilities := []string{"values", "admin-keys"}
+	// record-heads: the node reports the heads of its activity and lock refusal records.
+	capabilities := []string{"values", "admin-keys", "record-heads"}
 	if a.cfg.Locks.OrgKey != locks.OrgKeyNever && !local {
 		// sealed-run-data: the node seals run data under the org key. The control
 		// plane sets Task.seal_run_data only for nodes that declare it. org-key-recovery: the node
@@ -673,6 +680,7 @@ func (a *Agent) handle(m *agentv2.ControlMessage) error {
 	case *agentv2.ControlMessage_Welcome:
 		a.onWelcome(k.Welcome)
 		a.maybeSendImports(time.Now(), true)
+		a.maybeSendRecordHeads(time.Now(), true)
 	case *agentv2.ControlMessage_OrgKey:
 		a.onOrgKey(k.OrgKey)
 	case *agentv2.ControlMessage_CreateOrgKey:

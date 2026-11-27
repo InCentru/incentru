@@ -163,6 +163,9 @@ func TestRecorder(t *testing.T) {
 	lines := 0
 	for s := bufio.NewScanner(f); s.Scan(); {
 		lines++
+		if want := fmt.Sprintf(`{"seq":%d,`, lines); !strings.HasPrefix(s.Text(), want) {
+			t.Errorf("line %d = %s", lines, s.Text())
+		}
 	}
 	if lines != 4 {
 		t.Errorf("%d lines recorded", lines)

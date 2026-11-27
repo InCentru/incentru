@@ -44,6 +44,7 @@ Commands:
   recover     Restore the org key from the organisation's recovery kit, typed without echo
   trust       Pin this node to the administrators' keys, by the fingerprint the console shows
   admit       Admit this enrolled node to the org key, with a setup key an administrator made
+  activity    Check that this machine's activity record and lock refusal record were not changed
   health      Exit 0 if the running agent reached the control plane recently, or runs standalone
   status      Print this agent's identity and connection
   preflight   Check that this machine can reach the control plane
@@ -98,6 +99,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		return runTrust(args[1:], stdout, stderr, getenv)
 	case "admit":
 		return runAdmit(args[1:], stdout, stderr, getenv)
+	case "activity":
+		return runActivity(args[1:], stdout, stderr, getenv)
 	case "help", "-h", "--help":
 		fmt.Fprint(stdout, usage)
 		return 0

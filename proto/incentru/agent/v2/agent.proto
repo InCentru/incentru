@@ -139,6 +139,7 @@ message AgentMessage {
     ImportConnections import_connections = 9;
     UpdateReport update_report = 10;
     AdmitNode admit_node = 11;
+    RecordHead record_head = 12;
   }
 }
 
@@ -167,6 +168,8 @@ message Hello {
   //
   // Agents declaring the capability "self-update" accept UpdateOffer, call FetchRelease and send
   // UpdateReport.
+  //
+  // Agents declaring the capability "record-heads" send RecordHead and read Welcome.record_heads.
   AdminKeysStatus admin_keys = 10;
 }
 
@@ -216,6 +219,31 @@ message LockRefused {
   string task_id = 3;
   uint32 attempt = 4;
   uint64 at_unix_ms = 5;
+}
+
+// The head of one of the records the agent keeps on its machine: `activity` (the requests AI
+// tools made) and `lock-refusals` (what the locks refused). Each entry of a record is numbered
+// from the record's first entry and holds the SHA-256 of the line before it. The agent sends a
+// RecordHead for each record after Welcome, when the record grew (at most once a minute), and at
+// least once an hour. It carries positions and hashes only, never an entry.
+message RecordHead {
+  // "activity" or "lock-refusals".
+  string record = 1;
+  // The number of the record's last entry, and the SHA-256 of its line (32 bytes). Both are
+  // empty when the record holds no numbered entry.
+  uint64 seq = 2;
+  bytes hash = 3;
+  uint64 at_unix_ms = 4;
+  // The number of the first entry the record still holds: the entries before it rotated out.
+  uint64 first = 5;
+  // The number of the first entry that does not follow the one before it; 0 when every entry
+  // does.
+  uint64 broken_at = 6;
+  // The entry this stream's previous RecordHead for the record named, or, before that, the one
+  // Welcome named, with the SHA-256 the record holds for that entry now. `previous_hash` is empty
+  // when the record no longer holds the entry; `previous_seq` is 0 when there is none to name.
+  uint64 previous_seq = 7;
+  bytes previous_hash = 8;
 }
 
 message AgentInfo {
@@ -537,6 +565,10 @@ message Welcome {
   // granted to, is not tagged `local` and has no `no-keys` lock. Absent means false: the node may
   // not hold the key, so an older control plane that never sets it denies by default.
   bool may_hold_org_key = 4;
+  // The last head the control plane holds for each of the node's records, with only `record`,
+  // `seq` and `hash` set. The agent names each one as `previous_seq` in its first RecordHead for
+  // that record on this stream.
+  repeated RecordHead record_heads = 5;
 }
 
 // The agent applies a config when its `version` is higher than the last one it applied on this

@@ -58,6 +58,16 @@ func TestClientActivityListsRequestsAndRefusals(t *testing.T) {
 	if len(v.Refusals) != 2 || v.Refusals[0].What != "newer" || v.Refusals[1].What != "older" {
 		t.Fatalf("refusals: %+v", v.Refusals)
 	}
+	if len(v.Records) != 2 || !v.Records[0].Intact || v.Records[0].Entries != client.MaxActivity+7 {
+		t.Fatalf("records: %+v", v.Records)
+	}
+	// A numbered entry after the lines without a number carries on the record.
+	if err := (&activity.Recorder{Dir: ops.directory}).Record(activity.Entry{Tool: "search", OK: true}); err != nil {
+		t.Fatal(err)
+	}
+	if v, err = ops.Activity(ctx, 7); err != nil || !v.Records[0].Intact || v.Records[0].Last != 1 {
+		t.Fatalf("records after a numbered entry: %+v, %v", v.Records, err)
+	}
 	// Ten days back is outside a week.
 	for _, e := range v.Entries {
 		if e.Time.Before(now.AddDate(0, 0, -8)) {
