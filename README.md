@@ -332,10 +332,9 @@ local key only. Results are masked on the node (see Masking) before the client s
 longer than `--rows` (default 20) are sent compact. The client passes placeholders such as `[email 1]`
 back unchanged and the node fills in the real values, on the connection each value came from or
 on one a flow allows (see [Where a placeholder fills in](#where-a-placeholder-fills-in)); placeholders
-last for one session. A standalone
-node uses its own masking settings; an enrolled one uses what the control plane last sent, and the
-masking floor holds either way. Run it as the user who owns the state directory, or pass
-`--state-dir`.
+last for one session. A standalone node uses its own masking settings; an enrolled one uses what the
+control plane last sent, and the masking floor holds either way. Run it as the user who owns the
+state directory, or pass `--state-dir`.
 
 ## Masking
 
