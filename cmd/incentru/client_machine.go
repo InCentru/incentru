@@ -14,7 +14,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"time"
 
 	"github.com/InCentru/incentru/internal/agent"
@@ -127,22 +126,11 @@ func (o *nodeOps) backgroundProblem() string {
 }
 
 func (o *nodeOps) CheckUpdate(ctx context.Context) (client.UpdateCheck, error) {
-	base := strings.TrimRight(o.getenv("INCENTRU_DOWNLOAD_URL"), "/")
-	if base == "" {
-		base = releaseURL
-	}
-	manifest, err := fetchSmall(ctx, base+"/"+update.ManifestFile)
+	rel, err := latestRelease(ctx, o.getenv)
 	if err != nil {
-		return client.UpdateCheck{}, client.Problemf(http.StatusBadGateway, "the latest release cannot be read: %v", err)
+		return client.UpdateCheck{}, err
 	}
-	sig, err := fetchSmall(ctx, base+"/"+update.SignatureFile)
-	if err != nil {
-		return client.UpdateCheck{}, client.Problemf(http.StatusBadGateway, "the latest release cannot be read: %v", err)
-	}
-	m, err := update.Verify(manifest, sig, updateKeys())
-	if err != nil {
-		return client.UpdateCheck{}, client.Problemf(http.StatusBadGateway, "the latest release is not trusted: %v", err)
-	}
+	m := rel.m
 	c := client.UpdateCheck{Current: version.Version, Latest: m.Version, Newer: update.Newer(m.Version, version.Version)}
 	switch {
 	case !c.Newer:
@@ -152,10 +140,51 @@ func (o *nodeOps) CheckUpdate(ctx context.Context) (client.UpdateCheck, error) {
 	case runtime.GOOS == "windows":
 		c.How = "Download incentru_windows_" + runtime.GOARCH + ".exe from the releases page and put it in place of incentru.exe."
 	default:
+		why := applyRefusal(o.directory, o.locksFile, o.getenv, m.Version)
+		if _, ok := m.Entry(runtime.GOOS, runtime.GOARCH); why == "" && ok {
+			c.CanApply = true
+			c.How = "Update installs the signed release for your user, in the state directory, and restarts the Client. " +
+				"The installed program stays as it is; the install script, `brew upgrade incentru` or a new package still replace it."
+			break
+		}
 		c.How = "Install it again the way you installed it: with the install script, `brew upgrade incentru`, or the new package from the releases page."
+		if runtime.GOOS == "linux" && why != "" {
+			c.How = "This machine does not install it itself: " + why + "."
+		}
 		c.Command = installCommand
 	}
 	return c, nil
+}
+
+func (o *nodeOps) ApplyUpdate(context.Context) (client.UpdateResult, error) {
+	if !o.updating.TryLock() {
+		return client.UpdateResult{}, client.Problemf(http.StatusConflict, "an update is already being installed")
+	}
+	defer o.updating.Unlock()
+	// The download carries on when the page that asked for it closes.
+	parent := o.base
+	if parent == nil {
+		parent = context.Background()
+	}
+	ctx, cancel := context.WithTimeout(parent, stageTimeout)
+	defer cancel()
+	v, err := stageLatest(ctx, o.directory, o.locksFile, o.getenv, o.log)
+	if err != nil {
+		return client.UpdateResult{}, err
+	}
+	if v == "" {
+		return client.UpdateResult{Version: version.Version}, nil
+	}
+	r := client.UpdateResult{Version: v, Note: "AI tools use " + v + " from the next time they start incentru; " +
+		"restart an AI tool that is open to use it now."}
+	if o.restart != nil {
+		// Restart once this answer has reached the page.
+		time.AfterFunc(500*time.Millisecond, o.restart)
+		r.Restarting = true
+	} else {
+		r.Note = "The Client uses " + v + " from its next start. " + r.Note
+	}
+	return r, nil
 }
 
 // fetchSmall gets a file of at most 1 MiB.

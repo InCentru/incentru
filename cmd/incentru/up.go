@@ -584,11 +584,14 @@ func updateSummary(directory string, getenv func(string) string) string {
 		return err.Error()
 	}
 	line := "the installed build " + version.Version + " runs"
-	if update.Newer(st.Current, version.Version) {
+	switch base := getenv(update.BaseEnv); {
+	case base != "" && st.Current == version.Version:
+		line = fmt.Sprintf("release %s runs from the state directory (installed program %s)", st.Current, base)
+	case update.Newer(st.Current, version.Version):
 		line = fmt.Sprintf("release %s runs (installed build %s)", st.Current, version.Version)
-		if !st.Confirmed {
-			line += ", not confirmed yet"
-		}
+	}
+	if line != "the installed build "+version.Version+" runs" && !st.Confirmed {
+		line += ", not confirmed yet"
 	}
 	if r := st.Report; r != nil {
 		outcome := strings.ToLower(strings.TrimPrefix(r.Outcome.String(), "OUTCOME_"))

@@ -419,3 +419,13 @@ func TestFreeTextIsHeldBackAndCounted(t *testing.T) {
 		t.Fatalf("entries %+v", got)
 	}
 }
+
+func TestInitializedIsCalledOnce(t *testing.T) {
+	cfg := config(&people{}, locks.Locks{})
+	n := 0
+	cfg.Initialized = func() { n++ }
+	session(t, cfg, initialize, `{"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`)
+	if n != 1 {
+		t.Fatalf("Initialized called %d times", n)
+	}
+}

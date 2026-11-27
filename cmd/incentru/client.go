@@ -20,6 +20,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -37,6 +38,7 @@ import (
 	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/roster"
 	"github.com/InCentru/incentru/internal/secrets"
+	"github.com/InCentru/incentru/internal/update"
 	"github.com/InCentru/incentru/internal/version"
 )
 
@@ -92,44 +94,69 @@ func runClient(ctx context.Context, args []string, stdout, stderr io.Writer, get
 			return 0
 		}
 	}
-	log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
-	ops := &nodeOps{
-		directory: dir, locksFile: *l.locksFile, explicitDir: explicitDir, getenv: getenv, log: log, base: ctx,
-		inBackground: *bg,
-	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return complain(stderr, 1, "the state directory cannot be made: %v", err)
-	}
-	s, err := client.Start(client.Config{Ops: ops, Port: *port, Log: log, StateDir: dir})
-	if errors.Is(err, syscall.EADDRINUSE) {
-		return complain(stderr, 1, "port %d is in use: another Client may be running; use --port", *port)
-	}
-	if err != nil {
-		return complain(stderr, 1, "%v", err)
-	}
-	// AI sessions link to the Client on this port, and `incentru` asks it for links. A Client on a
-	// port of its own leaves the record of one already running alone.
-	if _, err := askLink(ctx, dir); err != nil {
-		if err := client.WriteClient(dir, s.Port(), s.Key()); err != nil {
-			log.Warn("links from AI sessions may not reach this Client", "error", err)
+	// The Client stops serving to restart into a release it staged; what it started stops first.
+	var restart atomic.Bool
+	ctx, stopServing := context.WithCancel(ctx)
+	defer stopServing()
+	code = func() int {
+		log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
+		ops := &nodeOps{
+			directory: dir, locksFile: *l.locksFile, explicitDir: explicitDir, getenv: getenv, log: log, base: ctx,
+			inBackground: *bg,
+			restart:      func() { restart.Store(true); stopServing() },
 		}
-		defer func() { _ = client.RemoveClient(dir, s.Key()) }()
-	}
-	go ops.resumeDemo(ctx)
-	defer ops.demo.stop()
-	if !*bg {
-		fmt.Fprintf(stdout, "InCentru Client: %s\n", s.URL())
-		fmt.Fprintln(stdout, "The link works once, within 10 minutes. Stop the Client with Ctrl-C.")
-		if !*noBrowser {
-			if err := client.OpenBrowser(s.URL(), getenv); err != nil {
-				fmt.Fprintf(stdout, "Open the link in a browser on this machine (%v).\n", err)
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return complain(stderr, 1, "the state directory cannot be made: %v", err)
+		}
+		s, err := client.Start(client.Config{Ops: ops, Port: *port, Log: log, StateDir: dir})
+		if errors.Is(err, syscall.EADDRINUSE) {
+			return complain(stderr, 1, "port %d is in use: another Client may be running; use --port", *port)
+		}
+		if err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		confirmStandalone(dir, log)
+		if !enrolled(dir) {
+			_ = update.Open(dir).Prune()
+		}
+		// AI sessions link to the Client on this port, and `incentru` asks it for links. A Client on a
+		// port of its own leaves the record of one already running alone.
+		if _, err := askLink(ctx, dir); err != nil {
+			if err := client.WriteClient(dir, s.Port(), s.Key()); err != nil {
+				log.Warn("links from AI sessions may not reach this Client", "error", err)
+			}
+			defer func() { _ = client.RemoveClient(dir, s.Key()) }()
+		}
+		go ops.resumeDemo(ctx)
+		defer ops.demo.stop()
+		if !*bg {
+			fmt.Fprintf(stdout, "InCentru Client: %s\n", s.URL())
+			fmt.Fprintln(stdout, "The link works once, within 10 minutes. Stop the Client with Ctrl-C.")
+			if !*noBrowser {
+				if err := client.OpenBrowser(s.URL(), getenv); err != nil {
+					fmt.Fprintf(stdout, "Open the link in a browser on this machine (%v).\n", err)
+				}
 			}
 		}
+		if err := s.Serve(ctx); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			return complain(stderr, 1, "%v", err)
+		}
+		return 0
+	}()
+	if restart.Load() {
+		return restartClient(stderr, getenv)
 	}
-	if err := s.Serve(ctx); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		return complain(stderr, 1, "%v", err)
+	return code
+}
+
+// restartClient runs the installed program again with the same arguments, in this process, so
+// that it starts the release staged for it.
+func restartClient(stderr io.Writer, getenv func(string) string) int {
+	base, err := update.Base(getenv)
+	if err == nil {
+		err = update.Exec(base, os.Args, os.Environ())
 	}
-	return 0
+	return complain(stderr, 1, "the Client cannot restart itself: %v; run incentru to start it again", err)
 }
 
 // installBackground sets the Client up to run in the background for this user, then opens it.
@@ -219,6 +246,10 @@ type nodeOps struct {
 	base         context.Context // the Client's own; what it starts runs until it is done
 	demo         clientDemo
 	demoAddrs    [2]string // where the sample systems listen, when not where `incentru demo` has them
+
+	// restart stops the Client so that it starts again into a staged release; nil cannot.
+	restart  func()
+	updating sync.Mutex // held while a release is downloaded and staged
 }
 
 func (o *nodeOps) open() (*local.Store, local.Data, error) {

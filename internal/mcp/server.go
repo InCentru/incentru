@@ -15,6 +15,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -51,6 +52,9 @@ type Config struct {
 	Reveal *reveal.Writer
 	// Link returns the Client's address for line n of the Reveal session.
 	Link func(n int) string
+	// Initialized, when set, is called once, on the first initialize request: the server has
+	// started properly.
+	Initialized func()
 }
 
 // DefaultRows is Config.Rows when it is not set.
@@ -132,7 +136,8 @@ type server struct {
 	table *masking.Table
 	tasks int
 	// client is the name the AI tool gave in initialize.
-	client string
+	client      string
+	initialized sync.Once
 }
 
 func (s *server) handle(ctx context.Context, method string, params json.RawMessage) (any, error) {
@@ -146,6 +151,9 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 		}
 		_ = json.Unmarshal(params, &p)
 		s.client = activity.ToolName(p.ClientInfo.Name)
+		if s.cfg.Initialized != nil {
+			s.initialized.Do(s.cfg.Initialized)
+		}
 		v := protocolVersions[0]
 		if slices.Contains(protocolVersions, p.ProtocolVersion) {
 			v = p.ProtocolVersion

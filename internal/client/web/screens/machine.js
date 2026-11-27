@@ -39,6 +39,7 @@
         result.replaceChildren(
           el("p", { class: "t13" }, u.newer ? "incentru " + u.latest + " is out (this is " + u.current + ")." : "incentru " + u.current + " is the latest release."),
           u.newer ? el("p", { class: "mute t13" }, u.how) : null,
+          u.can_apply ? applyButton(u.latest, result) : null,
           u.command ? codeRow(u.command) : null);
       } catch (e) {
         result.replaceChildren(errorBox(e.message));
@@ -50,6 +51,37 @@
       el("p", { class: "faint t125" }, "Updates: ", m.update),
       el("div", { class: "hrow" }, check, el("span", { class: "faint t125" }, "Only when you click: incentru reads the latest release’s signed list.")),
       result);
+  }
+
+  // applyButton installs the latest release in the state directory; the Client then restarts
+  // into it and the page reloads once it answers with the new version.
+  function applyButton(latest, result) {
+    const btn = el("button", { type: "button", class: "btn" }, "Update to " + latest);
+    btn.addEventListener("click", () => busy(btn, async () => {
+      result.replaceChildren(el("p", { class: "faint t13" }, "Installing " + latest + "…"));
+      let r;
+      try {
+        r = await api("POST", "/api/machine/update");
+      } catch (e) {
+        result.replaceChildren(errorBox(e.message));
+        return;
+      }
+      const note = r.note ? el("p", { class: "mute t13" }, r.note) : null;
+      if (!r.restarting) {
+        result.replaceChildren(el("p", { class: "t13" }, "incentru " + r.version + " is installed."), note);
+        return;
+      }
+      result.replaceChildren(el("p", { class: "t13" }, "Restarting the Client…"), note);
+      for (let i = 0; i < 60; i++) {
+        await new Promise((done) => setTimeout(done, 1000));
+        try {
+          const m = await api("GET", "/api/machine");
+          if (m.version === r.version) { location.reload(); return; }
+        } catch (e) { /* the Client is restarting */ }
+      }
+      result.replaceChildren(errorBox("The Client did not come back; run incentru to open it."));
+    }));
+    return el("div", { class: "hrow" }, btn);
   }
 
   function runningPanel(m) {

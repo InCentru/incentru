@@ -20,6 +20,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/background"
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/update"
 )
 
 // clientStartWait is how long `incentru` waits for a Client it started to answer.
@@ -156,7 +157,7 @@ func spawnBackgroundClient(dir string) error {
 
 // spawnIncentru starts this program with args, detached, writing to client.log in dir.
 func spawnIncentru(dir string, args ...string) error {
-	exe, err := os.Executable()
+	exe, err := update.Base(os.Getenv) // the installed program, also when a staged release runs
 	if err != nil {
 		return err
 	}
