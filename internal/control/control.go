@@ -4,8 +4,10 @@
 // Package control is the running node's local control socket: a Unix socket in the node's state
 // directory that `incentru recover` and `incentru trust` (and later the Client) use to
 // reach `incentru up`. Only the node's user reaches it (the state directory is 0700, the
-// socket 0600). It takes one request at a time, a few hundred bytes at most. Its operations are
-// recover (restore the org key from a recovery kit) and trust (pin the administrators' keys).
+// socket 0600). It takes one request at a time, a few kilobytes at most. Its operations are
+// recover (restore the org key from a recovery kit), trust (pin the administrators' keys) and
+// admit (admit the node to the org key with a setup key an administrator made for it). An admit
+// waits for the control plane's answer, so it can hold the socket for up to half a minute.
 package control
 
 import (
@@ -26,10 +28,13 @@ import (
 const SocketFile = "control.sock"
 
 const (
-	maxRequest = 512
+	maxRequest = 4608 // a setup key is up to 4096 characters
 	deadline   = 10 * time.Second
-	opRecover  = "recover"
-	opTrust    = "trust"
+	// admitDeadline covers the node's wait for the control plane's answer to an admission.
+	admitDeadline = 40 * time.Second
+	opRecover     = "recover"
+	opTrust       = "trust"
+	opAdmit       = "admit"
 )
 
 // Node is what the socket asks of the running node (agent.Agent).
@@ -38,6 +43,8 @@ type Node interface {
 	RestoreOrgKey(kit []byte) (keyID string, err error)
 	// Trust pins the node to an administrators' fingerprint and returns the head's code.
 	Trust(fingerprint string) (code string, err error)
+	// Admit admits the node to the org key with a setup key an administrator made for it.
+	Admit(setupKey []byte) error
 }
 
 // Serve listens on path until ctx is done. When it cannot (another node answers there, or the path
@@ -79,7 +86,7 @@ func Serve(ctx context.Context, path string, r Node, log *slog.Logger) {
 }
 
 // handle answers one request: "recover\n<kit>\n" → "ok <key id>\n", or
-// "trust\n<fingerprint>\n" → "ok <code>\n"; "error <message>\n" when it fails. It reads up to
+// "trust\n<fingerprint>\n" → "ok <code>\n", or "admit\n<setup key>\n" → "ok \n"; "error <message>\n" when it fails. It reads up to
 // the second newline rather than to EOF, so the client need not half-close.
 func handle(c net.Conn, r Node) {
 	defer c.Close()
@@ -112,6 +119,9 @@ func handle(c net.Conn, r Node) {
 	case opTrust:
 		code, err := r.Trust(string(arg))
 		answer(c, code, err)
+	case opAdmit:
+		_ = c.SetDeadline(time.Now().Add(admitDeadline))
+		answer(c, "", r.Admit(arg))
 	default:
 		answer(c, "", errors.New("unknown request"))
 	}
@@ -144,6 +154,28 @@ func Recover(path string, kit []byte) (string, error) {
 		return "", errors.New("that is too long for a recovery kit")
 	}
 	return exchange(c, req)
+}
+
+// Admit asks the node listening on path to admit itself to the org key with setupKey. The caller
+// wipes setupKey.
+func Admit(path string, setupKey []byte) error {
+	if bytes.ContainsAny(setupKey, "\r\n") {
+		return errors.New("a setup key is one line")
+	}
+	c, err := net.DialTimeout("unix", path, 2*time.Second)
+	if err != nil {
+		return errors.New("the node is not running here (start it with `incentru up`)")
+	}
+	defer c.Close()
+	_ = c.SetDeadline(time.Now().Add(admitDeadline + 5*time.Second))
+	req := make([]byte, 0, len(opAdmit)+len(setupKey)+2)
+	req = append(append(append(append(req, opAdmit...), '\n'), setupKey...), '\n')
+	defer secrets.Wipe(req)
+	if len(req) >= maxRequest {
+		return errors.New("that is too long for a setup key")
+	}
+	_, err = exchange(c, req)
+	return err
 }
 
 // Trust asks the node listening on path to pin the administrators' keys at fingerprint, and
