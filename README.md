@@ -90,6 +90,7 @@ incentru connection add http --name crm --set base_url=https://crm.example.test 
 incentru connection test crm
 incentru connection list
 incentru settings masking --level layout --exception email=standin@crm
+incentru settings masking --exception note=record   # a ticket's note with its own people hidden
 incentru up        # with no setup key and no enrolment: runs standalone
 ```
 
@@ -241,7 +242,8 @@ never data, and has these screens:
   connection tests it before anything is saved.
 - **What AI sees**: the masking level, plain fields and exceptions per field, with a live preview of
   an invented record next to what the AI would get. The preview runs on the node, with the same
-  masking rules as everything else; secrets are always left out.
+  masking rules as everything else; secrets are always left out. Under Free text, the record's note
+  is shown three ways (Placeholder, Names hidden, Real), and choosing one sets it for every system.
 - **AI tools**: the MCP configuration for each tool, side by side, the `incentru instructions` guide,
   and today's activity per tool.
 - **InCentru Cloud**: optional; join an organisation with a setup key, choose which connections to
@@ -364,6 +366,33 @@ Masking is on by default at level `masked`; the control plane can change the set
 `INCENTRU_MASKING_FLOOR` when it is set. Field names (object keys) are never masked, so data used as a
 key is sent as it is.
 
+### Free text
+
+A ticket's description, a note or a comment can name anybody, so free text is a class of its own.
+Each connector names the fields of its records that hold free text (Zendesk's `subject` and
+`description`, an LDAP entry's `description`, and for HTTP and SQL, whose records have no fixed
+shape, common names such as `note`, `comment` and `message`). A free-text field gets one of three
+rules:
+
+- **Placeholder** (`standin`, the default at `layout` and `masked`): the model gets the text's
+  placeholder and facts that name nobody, not the text:
+  `{"text": "[text 1]", "characters": 57, "language": "en"}`. An empty text is sent as it is. Passing
+  `[text 1]` in a call puts the text back, on the connection it came from.
+- **Names hidden** (`record`): the text is sent with the values its own record holds replaced by
+  their placeholders. In a ticket that holds its requester's and assignee's email addresses, "Mei
+  says it fails; Hana is looking at it" reaches the model as "[email 2] says it fails; [email 1] is
+  looking at it". A person's own name and the words of it count, as whole words, and so do the
+  record's phone numbers, ids and other hidden values; a password is replaced by
+  `[never sent to the model]`. Anybody the record does not hold is sent as written, and so is a
+  value written differently from how the record spells it. On a field that is not free text,
+  `record` is a placeholder.
+- **Real**: the text is sent as written, as at level `real`.
+
+Set a rule with `incentru settings masking --exception note=record` (or `note=real`), or under Free
+text in the Client's What AI sees screen. Names hidden is looser than a placeholder, so a masking
+floor of `masked` or `layout` turns it back into a placeholder. `activity.log` counts the texts held
+back.
+
 ### Where a placeholder fills in
 
 `incentru` remembers which connection each placeholder's value was read from. When the model passes
@@ -377,7 +406,7 @@ read from one system (a ticket asking to copy a phone number elsewhere, say) can
 another system without you knowing.
 
 To let values go from one connection to another, allow a flow, for some kinds of value or all of
-them (`email`, `phone`, `name`, `group`, `id`, `value`):
+them (`email`, `phone`, `name`, `group`, `id`, `value`, `text`):
 
 ```sh
 incentru connection set directory --allow-flow helpdesk:email   # emails from directory to helpdesk

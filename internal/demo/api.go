@@ -48,7 +48,8 @@ type API struct {
 func NewAPI(key string) *API {
 	day := func(n int) string { return time.Date(2026, 11, n, 9, 0, 0, 0, time.UTC).Format(time.RFC3339) }
 	return &API{Key: key, tickets: []Ticket{
-		{1, "Laptop will not start after the update", Email("mei.chen"), Email("hana.sato"), "open", "", day(18)},
+		{1, "Laptop will not start after the update", Email("mei.chen"), Email("hana.sato"), "open",
+			"Mei says it fails after the update; Hana is looking at it", day(18)},
 		{2, "Access to the sales dashboard", Email("felix.novak"), "", "open", "", day(19)},
 		{3, "New starter needs a laptop and accounts", Email("jonas.berg"), "", "open", "", day(23)},
 		{4, "VPN drops every hour", Email("amara.okafor"), Email("hana.sato"), "closed", "Router firmware updated", day(12)},

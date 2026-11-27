@@ -574,7 +574,8 @@ message MaskingException {
   string field = 1;
   // The connection the exception applies to; empty applies it on every connection.
   string connection_id = 2;
-  // `never`, `standin` or `real`. An exception with another rule is ignored.
+  // `never`, `standin`, `record` or `real`. An exception with another rule is ignored. `record`
+  // sends a free-text field with the values its own record holds replaced by their placeholders.
   string rule = 3;
 }
 

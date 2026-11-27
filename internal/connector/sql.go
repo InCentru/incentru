@@ -61,7 +61,7 @@ func (SQL) Manifest() Manifest {
 	return Manifest{Key: "sql", Version: "1.0.0", Actions: []Action{
 		{Key: "query", ReadOnly: true}, {Key: "execute"}, {Key: "insert_rows"}, {Key: "update_rows"},
 		{Key: "upsert_rows"}, {Key: "delete_rows"},
-	}, Fields: sqlFields, Required: sqlFields[:3]}
+	}, Fields: sqlFields, Required: sqlFields[:3], Text: GenericText}
 }
 
 const (

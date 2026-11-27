@@ -12,10 +12,11 @@
   const ORDER = ["layout", "masked", "real"]; // strictest to loosest
   const LEVELS = [
     ["layout", "Hide everything", "The AI sees field names and how many records there are. No values at all."],
-    ["masked", "Hide values, keep plain fields", "Names, emails and ids become placeholders. Plain fields such as status and counts are sent."],
+    ["masked", "Hide values, keep plain fields", "Names, emails and ids become placeholders and free text is held back. Plain fields such as status and counts are sent."],
     ["real", "Send real values", "The AI sees the data as it is. Passwords and keys are still never sent."],
   ];
-  const RULES = [["never", "Never"], ["standin", "Placeholder"], ["real", "Real"]];
+  const RULES = [["never", "Never"], ["standin", "Placeholder"], ["record", "Names hidden"], ["real", "Real"]];
+  const TEXT_RULES = RULES.filter(([rule]) => rule !== "never");
   const NOTES = {
     layout: "The AI gets the count and the field names. It can still count, compare and plan, then act through incentru.",
     masked: "Long lists are sent compact: the count, the field names and the first 20 rows.",
@@ -82,21 +83,51 @@
     const noteP = el("p", { class: "faint t125 mt4" });
     let previewTimer = null, previewSeq = 0;
     const text = (v) => (typeof v === "string" ? v : JSON.stringify(v));
+    // what the AI gets of one value: a placeholder, a held-back text, or the value
+    const cellFor = (out) => {
+      if (out === undefined || out === null) return el("span", { class: "faint t125 italic" }, "left out");
+      if (typeof out === "string" && /^\[[^\]]*\]$/.test(out)) return el("span", { class: "ph" }, out);
+      if (out && typeof out === "object" && typeof out.text === "string") {
+        const facts = [out.characters + " characters", out.language].filter(Boolean).join(", ");
+        return el("span", {}, el("span", { class: "ph" }, out.text), " ", el("span", { class: "faint t12" }, facts));
+      }
+      return el("span", { class: "mono" }, text(out));
+    };
+    // the rule a field gets from the level alone
+    const levelRule = (field) => (state.level === "real" || (state.level === "masked" && state.plain.includes(field)) ? "real" : "standin");
+    const textBox = el("div", { class: "stack s6 mt8" });
+    const drawTexts = (texts) => {
+      if (!texts.length) { textBox.replaceChildren(); return; }
+      textBox.replaceChildren(el("h3", { class: "h2" }, "Free text"), ...texts.map((t) => {
+        const seg = el("span", { class: "seg", role: "group", "aria-label": "What the AI gets of " + t.field },
+          TEXT_RULES.map(([rule, label]) => {
+            const b = el("button", { type: "button", "aria-pressed": String(t.in_force === rule), disabled: t.choices[rule] === null }, label);
+            b.addEventListener("click", () => {
+              state.exceptions = state.exceptions.filter((e) => e.field !== t.field || e.connection);
+              if (rule !== levelRule(t.field)) state.exceptions.push({ field: t.field, rule, connection: "" });
+              drawExc();
+              changed();
+            });
+            return b;
+          }));
+        const rows = TEXT_RULES.map(([rule, label]) => el("div", { class: "rl" },
+          el("span", { class: "who" }, el("span", {}, label), t.in_force === rule ? [" ", el("span", { class: "tag" }, "in force")] : null),
+          t.choices[rule] === null ? el("span", { class: "faint t125" }, "Turned off by this machine’s minimum") : el("span", { role: "note" }, cellFor(t.choices[rule]))));
+        return el("div", { class: "stack s6" }, el("div", { class: "hrow" }, el("span", { class: "mono flex1" }, t.field), seg), ...rows);
+      }), el("p", { class: "faint t125" }, "Names hidden replaces the people this record holds (requester, assignee, the person’s own name) with their placeholders; anyone else the text names is sent as written."));
+    };
     const drawPreview = (p) => {
       const parts = [
         el("span", { class: "hd", role: "columnheader" }, "Field"), el("span", { class: "hd", role: "columnheader" }, "On this machine"),
         el("span", { class: "hd", "aria-hidden": "true" }), el("span", { class: "hd", role: "columnheader" }, "The AI gets"),
       ];
       for (const [field, src] of Object.entries(p.example || {})) {
-        const out = (p.masked || {})[field];
-        let cell;
-        if (out === undefined || out === null) cell = el("span", { class: "faint t125 italic" }, "left out");
-        else if (typeof out === "string" && /^\[.*\]$/.test(out)) cell = el("span", { class: "ph" }, out);
-        else cell = el("span", { class: "mono" }, text(out));
+        const cell = cellFor((p.masked || {})[field]);
         parts.push(el("span", { class: "mono", role: "cell" }, field), el("span", { class: "mono mute", role: "cell" }, text(src)),
           el("span", { class: "faint", "aria-hidden": "true" }, "→"), el("span", { role: "cell" }, cell));
       }
       cmp.replaceChildren(...parts);
+      drawTexts(p.texts || []);
       noteP.textContent = NOTES[state.level] + (state.level === "masked" && state.plain.length ? " Plain fields: " + state.plain.join(", ") + "." : "");
     };
     const runPreview = async () => {
@@ -116,7 +147,7 @@
     const previewPanel = el("section", { class: "pnl pad-l w-main stack", "aria-labelledby": "pv" },
       el("div", { class: "hrow base" }, el("h2", { id: "pv", class: "h2" }, "How a person reaches the AI"),
         el("span", { class: "faint t12" }, "An invented example, not your data")),
-      cmp, noteP);
+      cmp, noteP, textBox);
 
     // plain fields and exceptions
     const plainInput = el("input", { class: "in", id: "plain", value: state.plain.join(", "), placeholder: "status, count", autocomplete: "off", spellcheck: false });

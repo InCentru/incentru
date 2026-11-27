@@ -172,16 +172,27 @@ func New(cfg Config) *Agent {
 	a := &Agent{
 		cfg: cfg, log: log, instanceID: hex.EncodeToString(id), state: cfg.State,
 		tasks: map[key]*task{}, interval: defaultStatusInterval, slots: max(cfg.Slots, 1),
-		statuses: map[uint64]sentStatus{}, masking: masking.Default(cfg.Locks.MaskingFloor),
-		admins: adminState{file: cfg.Admins},
+		statuses: map[uint64]sentStatus{},
+		admins:   adminState{file: cfg.Admins},
 	}
-	if cfg.Masking != nil {
-		a.masking = masking.From(cfg.Masking, cfg.Locks.MaskingFloor)
-	}
+	a.masking = a.maskingFrom(cfg.Masking)
 	cfg.Recorder.SetSend(func(m *agentv2.LockRefused) bool {
 		return a.send(&agentv2.AgentMessage{Kind: &agentv2.AgentMessage_LockRefused{LockRefused: m}})
 	})
 	return a
+}
+
+// maskingFrom returns the control plane's masking settings, or the default ones when m is
+// nil, with the free-text fields the connectors declare.
+func (a *Agent) maskingFrom(m *agentv2.Masking) masking.Settings {
+	s := masking.Default(a.cfg.Locks.MaskingFloor)
+	if m != nil {
+		s = masking.From(m, a.cfg.Locks.MaskingFloor)
+	}
+	if a.cfg.Registry != nil {
+		s.Text = a.cfg.Registry.TextFields()
+	}
+	return s
 }
 
 // closed is how a stream ended on purpose: the control plane's Close, or a new certificate.
@@ -540,7 +551,7 @@ func (a *Agent) applyConfig(c *agentv2.AgentConfig) {
 		}
 	}
 	if m := c.GetMasking(); m != nil {
-		a.masking = masking.From(m, a.cfg.Locks.MaskingFloor)
+		a.masking = a.maskingFrom(m)
 		over = a.masking.Loosened()
 		if a.cfg.StateDir != "" {
 			if err := saveMaskingInForce(a.cfg.StateDir, m); err != nil {

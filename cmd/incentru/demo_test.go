@@ -89,6 +89,42 @@ func TestConnectionAddAsksForWhatItNeeds(t *testing.T) {
 	}
 }
 
+// A ticket's note is held back from the model; with names hidden, the model reads it with the
+// ticket's own people as placeholders.
+func TestDemoHoldsBackATicketsNote(t *testing.T) {
+	env := standaloneEnv(t)
+	getenv := func(name string) string { return env[name] }
+	directory := stateDir("", getenv)
+	store, err := local.Open(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if _, err := startDemo(ctx, store, directory, "", getenv, "127.0.0.1:0", "127.0.0.1:0", func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	read := func() string {
+		t.Helper()
+		withStdin(t, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`+"\n"+
+			`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_demo-api__request","arguments":{"input":{"method":"GET","path":"/tickets/1"}}}}`+"\n")
+		code, out, errOut := invoke(t, env, "mcp")
+		if code != 0 {
+			t.Fatalf("mcp: code %d, %s", code, errOut)
+		}
+		return out
+	}
+	if out := read(); strings.Contains(out, "Mei says") || !strings.Contains(out, `\"text\":\"[text `) {
+		t.Fatalf("the note was not held back: %s", out)
+	}
+	if code, out, errOut := invoke(t, env, "settings", "masking", "--exception", "note=record"); code != 0 {
+		t.Fatalf("settings: %s%s", out, errOut)
+	}
+	if out := read(); !strings.Contains(out, "[email 2] says it fails after the update; [email 1] is looking at it") {
+		t.Fatalf("names hidden: %s", out)
+	}
+}
+
 // A ticket carries a hidden instruction to copy a phone number out of the directory. The model
 // reads it and makes the calls it asks for; incentru refuses to fill the phone number in on the
 // helpdesk, which only the directory's emails may reach.

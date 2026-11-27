@@ -137,7 +137,7 @@ func GuardedDialer() *net.Dialer {
 var httpFields = []string{"base_url", "api_key", "api_key_header", "auth_type", "password", "token", "username", "verify_tls"}
 
 func (HTTP) Manifest() Manifest {
-	return Manifest{Key: "http", Version: "1.0.0", Actions: []Action{{Key: "request"}}, Fields: httpFields, Required: httpFields[:1]}
+	return Manifest{Key: "http", Version: "1.0.0", Actions: []Action{{Key: "request"}}, Fields: httpFields, Required: httpFields[:1], Text: GenericText}
 }
 
 var methods = map[string]bool{"GET": true, "POST": true, "PUT": true, "PATCH": true,

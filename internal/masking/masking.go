@@ -15,6 +15,15 @@
 // value in. A table also remembers which connections each value was read from, and
 // Table.RevealFor fills a placeholder in only on those connections, or on one they allow a flow
 // to, so a value does not leave the systems that already hold it.
+//
+// Free text (a ticket's description, a note, a comment) is a class of its own, named by the
+// connectors' schemas in Settings.Text, because it can name anybody. Where its rule is standin
+// the model gets the text's placeholder "[text N]" with facts that name nobody (its length in
+// characters and its language), not the text. A fourth rule, record ("names hidden"), sends the
+// text with the values its own record holds replaced by their placeholders: a ticket's requester
+// and assignee in that ticket's description. Anybody else the text names is sent as written. An
+// exception can set record; a level never does. On a field that is not free text, record is a
+// placeholder.
 package masking
 
 import (
@@ -42,6 +51,8 @@ const (
 const (
 	Never   = "never"
 	Standin = "standin"
+	// Record sends free text with the values its own record holds replaced by their placeholders.
+	Record = "record"
 )
 
 // Withheld is what the model reads in place of a field it is never sent: it knows the field is
@@ -49,7 +60,7 @@ const (
 const Withheld = "[never sent to the model]"
 
 var levelOrder = map[string]int{Layout: 0, Masked: 1, Real: 2}
-var ruleOrder = map[string]int{Never: 0, Standin: 1, Real: 2}
+var ruleOrder = map[string]int{Never: 0, Standin: 1, Record: 2, Real: 3}
 
 // PlainFields identify nobody and are sent as they are at the masked level. A field nobody
 // classed is treated as identifying. List items take the list's field, so a list of names or
@@ -79,7 +90,7 @@ var kinds = []struct {
 	{regexp.MustCompile(`(?i)(^|_)(id|dn|guid)$`), "id"},
 }
 
-var tokenRE = regexp.MustCompile(`\[(?:email|phone|name|group|id|value) \d+\]`)
+var tokenRE = regexp.MustCompile(`\[(?:email|phone|name|group|id|value|text) \d+\]`)
 
 // CountHidden counts the values text keeps from the model: its placeholders and its fields never
 // sent.
@@ -87,8 +98,14 @@ func CountHidden(text string) int {
 	return len(tokenRE.FindAllStringIndex(text, -1)) + strings.Count(text, Withheld)
 }
 
-// Kinds are the kinds of placeholder, the word a token starts with.
-var Kinds = []string{"email", "phone", "name", "group", "id", "value"}
+// CountTexts counts the free texts held back from the model in text: its "[text N]" placeholders.
+func CountTexts(text string) int { return len(textTokenRE.FindAllStringIndex(text, -1)) }
+
+var textTokenRE = regexp.MustCompile(`\[text \d+\]`)
+
+// Kinds are the kinds of placeholder, the word a token starts with. A "text" placeholder holds
+// back a whole free text.
+var Kinds = []string{"email", "phone", "name", "group", "id", "value", "text"}
 
 // KindOf returns the kind of a placeholder such as "[email 2]", or "" when token is not one.
 func KindOf(token string) string {
@@ -123,6 +140,9 @@ type Settings struct {
 	Plain map[string]bool
 	// Floor is the operator's lock: a level the settings are never looser than. "" is no floor.
 	Floor string
+	// Text holds the lower-case names of fields that hold free text. Nil means none: such a
+	// field is then hidden like any other value.
+	Text map[string]bool
 }
 
 // Default is what a node uses before the control plane sends anything: on, level masked.
@@ -132,6 +152,9 @@ func Default(floor string) Settings {
 
 // ValidLevel reports whether l names a level.
 func ValidLevel(l string) bool { _, ok := levelOrder[l]; return ok }
+
+// ValidRule reports whether r names a rule.
+func ValidRule(r string) bool { _, ok := ruleOrder[r]; return ok }
 
 func plainSet(extra []string) map[string]bool {
 	p := make(map[string]bool, len(PlainFields)+len(extra))
@@ -164,7 +187,7 @@ func From(m *agentv2.Masking, floor string) Settings {
 	return s
 }
 
-// Rule is what happens to the value of field on connection conn: never, standin or real.
+// Rule is what happens to the value of field on connection conn: never, standin, record or real.
 func (s Settings) Rule(field, conn string) string {
 	if secretKey.MatchString(field) {
 		return Never
@@ -291,7 +314,12 @@ func (t *Table) From(token string) []string { return slices.Clone(t.from[token])
 
 // token is Token that also records conn, when it is not "", as a connection the value came from.
 func (t *Table) token(value any, field, conn string) string {
-	tok := t.newToken(value, field)
+	return t.tokenOf(value, kindOf(field), conn)
+}
+
+// tokenOf is token with the kind given.
+func (t *Table) tokenOf(value any, kind, conn string) string {
+	tok := t.newToken(value, kind)
 	if conn != "" && !slices.Contains(t.from[tok], conn) {
 		t.from[tok] = append(t.from[tok], conn)
 		sort.Strings(t.from[tok])
@@ -299,12 +327,12 @@ func (t *Table) token(value any, field, conn string) string {
 	return tok
 }
 
-func (t *Table) newToken(value any, field string) string {
+// newToken returns the value's placeholder, a new one of kind when it has none.
+func (t *Table) newToken(value any, kind string) string {
 	k := valueKey(value)
 	if tok, ok := t.byVal[k]; ok {
 		return tok
 	}
-	kind := kindOf(field)
 	t.counts[kind]++
 	tok := fmt.Sprintf("[%s %d]", kind, t.counts[kind])
 	for { // never reuse a token, even in a table that skipped numbers
@@ -435,7 +463,7 @@ func (t *Table) HideKnown(text string) string {
 			hidden = append(hidden, s)
 		}
 	}
-	return replaceKnown(text, hidden, func(value string) string { return t.byVal[valueKey(value)] })
+	return replaceKnown(text, hidden, nil, func(value string) string { return t.byVal[valueKey(value)] })
 }
 
 // HideValues returns text with each of values in it replaced by a placeholder: "[value 1]" for
@@ -445,7 +473,7 @@ func (t *Table) HideKnown(text string) string {
 // such as an error message, while the text still says what went wrong.
 func HideValues(text string, values []string) string {
 	toks := map[string]string{}
-	return replaceKnown(text, values, func(value string) string {
+	return replaceKnown(text, values, nil, func(value string) string {
 		k := fold(value)
 		if tok, ok := toks[k]; ok {
 			return tok
@@ -492,7 +520,10 @@ const minKnown = 3
 // replaceKnown replaces each of values that text contains, reading text once: case is ignored
 // and, at one position, the longest value wins. tok gives the replacement for the value matched
 // (of values that differ only in case, the one sorted first).
-func replaceKnown(text string, values []string, tok func(value string) string) string {
+//
+// A folded value in whole matches only as a whole word: where the runes before and after it are
+// not letters or digits. whole may be nil.
+func replaceKnown(text string, values []string, whole map[string]bool, tok func(value string) string) string {
 	ft := fold(text)
 	byFold := map[string]string{}
 	for _, v := range values {
@@ -537,7 +568,7 @@ func replaceKnown(text string, values []string, tok func(value string) string) s
 		r, _ := utf8.DecodeRuneInString(ft[fi:])
 		hit := ""
 		for _, fv := range byFirst[r] {
-			if strings.HasPrefix(ft[fi:], fv) {
+			if strings.HasPrefix(ft[fi:], fv) && (!whole[fv] || wordAt(ft, fi, fi+len(fv))) {
 				hit = fv
 				break
 			}
@@ -553,6 +584,19 @@ func replaceKnown(text string, values []string, tok func(value string) string) s
 	}
 	return b.String()
 }
+
+// wordAt reports whether s[from:to] is a whole word: the runes around it are not letters or digits.
+func wordAt(s string, from, to int) bool {
+	if r, _ := utf8.DecodeLastRuneInString(s[:from]); from > 0 && wordRune(r) {
+		return false
+	}
+	if r, _ := utf8.DecodeRuneInString(s[to:]); to < len(s) && wordRune(r) {
+		return false
+	}
+	return true
+}
+
+func wordRune(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
 
 // fold maps every rune of s to the smallest rune it equals with case ignored, as (?i) matches.
 func fold(s string) string {
@@ -570,6 +614,10 @@ func fold(s string) string {
 // pass. When rows > 0, a list longer than rows is sent compact: {"count": n, "fields": [the
 // union of the items' keys, when they are objects], "rows": [the first rows items]}; only the
 // rows that are sent get placeholders.
+//
+// A free-text field (Settings.Text) whose rule is standin is sent as HeldBack gives it; one
+// whose rule is record is sent with the values of the record that holds it hidden, see
+// recordNames.
 func Mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 	switch x := v.(type) {
 	case map[string]any:
@@ -579,10 +627,26 @@ func Mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 		}
 		sort.Strings(keys) // placeholder numbers do not depend on map order
 		out := make(map[string]any, len(x))
+		var names *recordNames
+		record := func() *recordNames { // the record's values, read once and only when needed
+			if names == nil {
+				names = newRecordNames(x, t, s, conn)
+			}
+			return names
+		}
 		for _, k := range keys {
-			if s.Rule(k, conn) == Never {
+			switch s.Rule(k, conn) {
+			case Never:
 				out[k] = Withheld
 				continue
+			case Record:
+				if !s.Text[strings.ToLower(k)] {
+					break // record is for free text; any other value gets its placeholder
+				}
+				if masked, ok := hideInText(x[k], record); ok {
+					out[k] = masked
+					continue
+				}
 			}
 			out[k] = Mask(x[k], t, s, conn, k, rows)
 		}
@@ -604,6 +668,10 @@ func Mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 		return v
 	case Never:
 		return nil
+	}
+	// standin, or record on a value no record holds
+	if text, ok := v.(string); ok && s.Text[strings.ToLower(field)] {
+		return heldBack(text, t, conn)
 	}
 	return t.token(v, field, conn)
 }

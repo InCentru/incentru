@@ -61,6 +61,9 @@ type Manifest struct {
 	Fields []string `json:"fields,omitempty"`
 	// Required are the fields a connection cannot work without, for forms and prompts.
 	Required []string `json:"required,omitempty"`
+	// Text are the lower-case names of output fields that hold free text a person wrote (a
+	// description, a note, a comment), which can name anybody.
+	Text []string `json:"text,omitempty"`
 }
 
 // Connector runs actions against one kind of target.
@@ -176,6 +179,21 @@ func (r *Registry) Only(keys []string) *Registry {
 	}
 	return out
 }
+
+// TextFields returns the names of the output fields any connector declares as free text.
+func (r *Registry) TextFields() map[string]bool {
+	out := map[string]bool{}
+	for _, c := range r.byKey {
+		for _, f := range c.Manifest().Text {
+			out[f] = true
+		}
+	}
+	return out
+}
+
+// GenericText are the free-text field names declared by the connectors whose output has no
+// fixed shape, such as HTTP and SQL.
+var GenericText = []string{"body", "comment", "comments", "description", "details", "message", "note", "notes", "subject", "summary", "text"}
 
 // ReadsOnlyCall is a connector whose action reads or writes depending on its input; the HTTP
 // connector's request reads with GET and HEAD.

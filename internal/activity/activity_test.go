@@ -17,7 +17,7 @@ func TestRecordReadSummarise(t *testing.T) {
 	now := time.Now()
 	for _, e := range []Entry{
 		{Time: now.Add(-48 * time.Hour), Tool: "old", OK: true},
-		{Time: now.Add(-2 * time.Minute), Tool: "tool-a", Connection: "hr", Action: "find", OK: true, Hidden: 3},
+		{Time: now.Add(-2 * time.Minute), Tool: "tool-a", Connection: "hr", Action: "find", OK: true, Hidden: 3, Texts: 1},
 		{Time: now.Add(-time.Minute), Tool: "tool-b", Connection: "hr", Action: "update", Change: true, OK: true, Hidden: 1},
 		{Time: now, Tool: "tool-a", Connection: "hr", Action: "update", Change: true, DryRun: true, OK: true},
 	} {
@@ -34,7 +34,7 @@ func TestRecordReadSummarise(t *testing.T) {
 		t.Fatalf("Read = %d entries, %v", len(got), err)
 	}
 	s := Summarise(got)
-	if s.Requests != 3 || s.Changes != 1 || s.Hidden != 4 || len(s.Tools) != 2 || s.Tools[0].Tool != "tool-a" || s.Tools[0].Requests != 2 {
+	if s.Requests != 3 || s.Changes != 1 || s.Hidden != 4 || s.Texts != 1 || len(s.Tools) != 2 || s.Tools[0].Tool != "tool-a" || s.Tools[0].Requests != 2 {
 		t.Fatalf("Summarise = %+v", s)
 	}
 	if st, _ := os.Stat(filepath.Join(dir, File)); st.Mode().Perm() != 0o600 {

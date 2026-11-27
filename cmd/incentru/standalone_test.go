@@ -15,6 +15,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/agent"
 	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/masking"
 )
 
 // standaloneEnv is a fresh state directory and an empty lock file, so nothing on the machine
@@ -80,8 +81,9 @@ func TestLocalConnectionsAreKeptTestedAndRemoved(t *testing.T) {
 func TestLocalMaskingSettingsKeepTheFloor(t *testing.T) {
 	env := standaloneEnv(t)
 	code, out, errOut := invoke(t, env, "settings", "masking", "--level", "layout", "--plain", "status",
-		"--exception", "email=standin")
-	if code != 0 || !strings.Contains(out, "masking:        layout") || !strings.Contains(out, "email=standin on every connection") {
+		"--exception", "email=standin", "--exception", "notes=record")
+	if code != 0 || !strings.Contains(out, "masking:        layout") || !strings.Contains(out, "email=standin on every connection") ||
+		!strings.Contains(out, "notes=record on every connection") {
 		t.Fatalf("masking: code %d, %q %q", code, out, errOut)
 	}
 	if _, out, _ := invoke(t, env, "settings"); !strings.Contains(out, "plain fields:   status") {
@@ -206,15 +208,15 @@ func TestConnectionFlowWithoutKindsCoversEveryKind(t *testing.T) {
 	if code, _, errOut := invoke(t, env, "connection", "set", "a", "--allow-flow", "b"); code != 0 {
 		t.Fatalf("allow: %q", errOut)
 	}
-	if a := showFlows(t, env, "a"); len(a.Sends) != 1 || len(a.Sends[0].Kinds) != 6 {
+	if a := showFlows(t, env, "a"); len(a.Sends) != 1 || len(a.Sends[0].Kinds) != len(masking.Kinds) {
 		t.Fatalf("every kind: %+v", a.Sends)
 	}
 	if code, _, errOut := invoke(t, env, "connection", "set", "a", "--remove-flow", "b:email"); code != 0 {
 		t.Fatalf("remove: %q", errOut)
 	}
 	a := showFlows(t, env, "a")
-	if len(a.Sends) != 1 || len(a.Sends[0].Kinds) != 5 || strings.Contains(strings.Join(a.Sends[0].Kinds, ","), "email") {
-		t.Fatalf("five kinds expected: %+v", a.Sends)
+	if len(a.Sends) != 1 || len(a.Sends[0].Kinds) != len(masking.Kinds)-1 || strings.Contains(strings.Join(a.Sends[0].Kinds, ","), "email") {
+		t.Fatalf("every kind but email expected: %+v", a.Sends)
 	}
 }
 
