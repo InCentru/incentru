@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"io/fs"
 	"math/big"
 	"net/http"
 	"os"
@@ -23,6 +24,7 @@ import (
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/demo"
 	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/reveal"
 )
 
 // The sample systems get records whose every value carries a random marker, and a model drives
@@ -91,6 +93,30 @@ func TestNothingMarkedReachesTheAI(t *testing.T) {
 			}
 			if what, value := findForbidden(string(raw), forbidden); what != "" {
 				t.Errorf("the activity log holds %s (%q):\n%s", what, value, raw)
+			}
+			// What the Client can reveal rests sealed: no file holds a value in the clear.
+			kept := 0
+			_ = filepath.WalkDir(filepath.Join(env["INCENTRU_STATE_DIR"], reveal.Dir), func(p string, d fs.DirEntry, err error) error {
+				if err != nil || d.IsDir() {
+					return err
+				}
+				kept++
+				raw, err := os.ReadFile(p)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for marker, what := range m.markers {
+					if strings.Contains(string(raw), marker) {
+						t.Errorf("%s holds %s in the clear", p, what)
+					}
+				}
+				if what, value := findForbidden(string(raw), forbidden); what != "" {
+					t.Errorf("%s holds %s (%q) in the clear", p, what, value)
+				}
+				return nil
+			})
+			if kept == 0 {
+				t.Error("nothing was kept for the Client")
 			}
 		})
 	}
@@ -524,7 +550,11 @@ func driveEveryTool(t *testing.T, ai *aiSide, m *markedData) {
 	ai.action(ldap("modify"), map[string]any{"dn": aDN, "changes": map[string]any{
 		"title": map[string]any{"op": "replace", "values": []string{"Gone"}}}})
 
+	// A plan written with the placeholders, for the user to read with the real values.
+	ai.tool("show_user", map[string]any{"title": "Plan", "text": "Check [email 1] and [name 1] before the change."})
+
 	// Calls the server turns down before they reach a system.
+	ai.tool("show_user", map[string]any{"text": " "})
 	ai.tool("no_such_tool", nil)
 	ai.tool(search, map[string]any{"input": "not an object"})
 	ai.request("tools/call", map[string]any{})
