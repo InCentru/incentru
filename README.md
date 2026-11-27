@@ -23,7 +23,7 @@ Example Org's sample systems on your machine (an LDAP directory and a helpdesk A
 people) and adds them as connections:
 
 ```sh
-curl -fsSL https://get.incentru.com | sh      # or a release binary
+curl -fsSL https://get.incentru.com | sh      # or another way under Install
 incentru demo                                 # leave it running: it prints what the systems receive
 ```
 

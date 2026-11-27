@@ -83,8 +83,15 @@ fetch "${base}/checksums.txt" "${tmp}/checksums.txt"
 (cd "$tmp" && grep " ${file}\$" checksums.txt | sha256check) ||
 	fail "the download does not match its checksum"
 
-chmod 0755 "${tmp}/${file}"
-mv -f "${tmp}/${file}" "${dir}/incentru" || fail "cannot write ${dir}/incentru; set INCENTRU_INSTALL_DIR or run with sudo"
+# Copied into the directory first, so the new file gets the directory's defaults (owner, SELinux
+# label) rather than the temporary directory's, then renamed over any older incentru.
+cp "${tmp}/${file}" "${dir}/.incentru.new" ||
+	fail "cannot write in ${dir}; set INCENTRU_INSTALL_DIR or run with sudo"
+chmod 0755 "${dir}/.incentru.new"
+mv -f "${dir}/.incentru.new" "${dir}/incentru" || {
+	rm -f "${dir}/.incentru.new"
+	fail "cannot replace ${dir}/incentru; set INCENTRU_INSTALL_DIR or run with sudo"
+}
 
 if [ -n "$service" ]; then
 	# The service (user, directories, unit, settings) is set up by incentru itself, the same way

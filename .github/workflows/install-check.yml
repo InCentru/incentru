@@ -79,7 +79,7 @@ jobs:
       - name: The image runs on amd64 and arm64
         run: |
           for p in linux/amd64 linux/arm64; do
-            docker run --rm --platform "$p" "ghcr.io/incentru/incentru:$V" version | grep -F "incentru $V ${p#linux/}" -
+            docker run --rm --platform "$p" "ghcr.io/incentru/incentru:$V" version | grep -F "incentru $V $p"
           done
       - name: The signatures name the release workflow
         run: |
