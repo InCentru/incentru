@@ -92,7 +92,7 @@ func runClient(ctx context.Context, args []string, stdout, stderr io.Writer, get
 	}
 	log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 	ops := &nodeOps{
-		directory: dir, locksFile: *l.locksFile, explicitDir: explicitDir, getenv: getenv, log: log,
+		directory: dir, locksFile: *l.locksFile, explicitDir: explicitDir, getenv: getenv, log: log, base: ctx,
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return complain(stderr, 1, "the state directory cannot be made: %v", err)
@@ -112,6 +112,8 @@ func runClient(ctx context.Context, args []string, stdout, stderr io.Writer, get
 		}
 		defer func() { _ = client.RemoveClient(dir, s.Key()) }()
 	}
+	go ops.resumeDemo(ctx)
+	defer ops.demo.stop()
 	if !*bg {
 		fmt.Fprintf(stdout, "InCentru Client: %s\n", s.URL())
 		fmt.Fprintln(stdout, "The link works once, within 10 minutes. Stop the Client with Ctrl-C.")
@@ -209,6 +211,10 @@ type nodeOps struct {
 
 	mu    sync.Mutex
 	tests map[string]client.TestResult // each connection's last test, while the Client runs
+
+	base      context.Context // the Client's own; what it starts runs until it is done
+	demo      clientDemo
+	demoAddrs [2]string // where the sample systems listen, when not where `incentru demo` has them
 }
 
 func (o *nodeOps) open() (*local.Store, local.Data, error) {

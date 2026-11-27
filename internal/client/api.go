@@ -236,6 +236,24 @@ func (s *Server) routes() http.Handler {
 		defer s.write.Unlock()
 		answer(w, s, call(func() (SessionsView, error) { return s.ops.SetReveal(r.Context(), *in.KeepHours) }))
 	})
+	mux.HandleFunc("GET /api/demo", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (DemoView, error) { return s.ops.Demo(r.Context()) }))
+	})
+	mux.HandleFunc("POST /api/demo/start", func(w http.ResponseWriter, r *http.Request) {
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (DemoView, error) { return s.ops.StartDemo(r.Context()) }))
+	})
+	mux.HandleFunc("POST /api/demo/stop", func(w http.ResponseWriter, r *http.Request) {
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (DemoView, error) { return s.ops.StopDemo(r.Context()) }))
+	})
+	mux.HandleFunc("DELETE /api/demo", func(w http.ResponseWriter, r *http.Request) {
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (DemoView, error) { return s.ops.RemoveDemo(r.Context()) }))
+	})
 	return mux
 }
 

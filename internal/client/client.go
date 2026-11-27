@@ -55,6 +55,35 @@ type Ops interface {
 	ClearSessions(ctx context.Context, id string) error
 	// SetReveal sets how many hours AI sessions are kept; 0 keeps none and deletes what is kept.
 	SetReveal(ctx context.Context, keepHours int) (SessionsView, error)
+
+	// Demo is the sample systems: whether they run, where, and the last requests they received.
+	Demo(ctx context.Context) (DemoView, error)
+	// StartDemo starts the sample systems and points the demo connections at them; they run
+	// while the Client runs, and again each time it starts, until StopDemo.
+	StartDemo(ctx context.Context) (DemoView, error)
+	// StopDemo stops the sample systems; the demo connections stay.
+	StopDemo(ctx context.Context) (DemoView, error)
+	// RemoveDemo stops the sample systems and removes the demo connections.
+	RemoveDemo(ctx context.Context) (DemoView, error)
+}
+
+// DemoView is the sample systems of the demo. Lines are the requests they received, oldest
+// first: what each system really receives, which the model never sees.
+type DemoView struct {
+	Running          bool       `json:"running"`
+	DirectoryAddress string     `json:"directory_address,omitempty"`
+	APIAddress       string     `json:"api_address,omitempty"`
+	DirectoryName    string     `json:"directory_name"`
+	APIName          string     `json:"api_name"`
+	Connections      bool       `json:"connections"`
+	Problem          string     `json:"problem,omitempty"`
+	Lines            []DemoLine `json:"lines"`
+}
+
+// DemoLine is one request a sample system received.
+type DemoLine struct {
+	Time time.Time `json:"time"`
+	Text string    `json:"text"`
 }
 
 // SessionsView is the AI sessions screen: what is kept and for how long. Locked is set when the

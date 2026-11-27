@@ -6,7 +6,80 @@
 // Start: the three setup steps and this machine's state.
 (function () {
   "use strict";
-  const { el, icon, api, codeRow } = window.App;
+  const { el, icon, api, codeRow, toast } = window.App;
+
+  // The questions to ask the AI tool about the demo's invented people.
+  const QUESTIONS = [
+    "Who in Example Org has no manager?",
+    "Set Jonas Berg's manager to Omar Haddad, and open a helpdesk ticket for Daniel Mensah's access review.",
+    "Find everyone with an open helpdesk ticket but no manager, suggest a manager from the same department and show me the plan; once I approve, set the managers and add a note to each ticket saying who now owns it.",
+  ];
+
+  function clockOf(ts) {
+    const d = new Date(ts);
+    return isNaN(d) ? "" : d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  }
+
+  // demoPanel is the sample systems: a button to start them, or, while they run, where they are,
+  // what to ask and what each system really receives. It polls every 2 seconds while shown.
+  function demoPanel(ctx) {
+    const box = el("section", { class: "pnl pad stack s10", "aria-labelledby": "try" });
+    let timer = null;
+    let last = "";
+    const act = (method, path, ok) => async (e) => {
+      const b = e.currentTarget;
+      b.disabled = true;
+      try {
+        draw(await api(method, path));
+        if (ok) toast(ok);
+      } catch (err) {
+        toast(err.message, true);
+      } finally {
+        b.disabled = false;
+      }
+    };
+    function draw(d) {
+      const key = JSON.stringify(d);
+      if (key === last) return;
+      last = key;
+      const head = el("h2", { id: "try", class: "h2" }, d.running ? "The demo is running" : "Just looking?");
+      if (!d.running) {
+        box.replaceChildren(head,
+          el("p", { class: "mute t13" }, "Try it with Example Org's sample directory and helpdesk, with invented people. They run on this machine while the Client runs; nothing touches your systems."),
+          d.problem ? window.App.errorBox(d.problem) : null,
+          el("div", { class: "hrow" },
+            el("button", { type: "button", class: "btn pri", on: { click: act("POST", "/api/demo/start", "The demo is running") } }, "Start the demo"),
+            d.connections ? el("button", { type: "button", class: "btn", on: { click: act("DELETE", "/api/demo", "The demo connections are removed") } }, "Remove the demo connections") : null));
+        return;
+      }
+      const lines = d.lines || [];
+      const log = el("div", { class: "term tall", "aria-live": "off" },
+        lines.length ? lines.map((l) => clockOf(l.time) + "  " + l.text).join("\n") : "No requests yet.");
+      box.replaceChildren(head,
+        el("div", {},
+          el("p", { class: "row" }, el("span", { class: "mono grow" }, d.directory_name), el("span", { class: "val mono" }, "ldap://" + d.directory_address)),
+          el("p", { class: "row" }, el("span", { class: "mono grow" }, d.api_name), el("span", { class: "val mono" }, "http://" + d.api_address))),
+        el("p", { class: "mute t13" }, "Connect your AI tool (", el("a", { href: "#ai-tools", class: "ul" }, "AI tools"), "), then ask it:"),
+        el("div", { class: "stack s6" }, QUESTIONS.map((q) => el("p", { class: "li" }, icon("chevron", 13), el("span", {}, q)))),
+        el("p", { class: "mute t13" }, "The AI sees placeholders such as [name 1], never the people. What each system really receives:"),
+        log,
+        el("div", { class: "hrow" },
+          el("button", { type: "button", class: "btn", on: { click: act("POST", "/api/demo/stop", "The demo is stopped") } }, "Stop"),
+          el("button", { type: "button", class: "btn", on: { click: act("DELETE", "/api/demo", "The demo is removed") } }, "Stop and remove")));
+      log.scrollTop = log.scrollHeight;
+    }
+    async function poll() {
+      if (!ctx.current() || !box.isConnected) { clearInterval(timer); return; }
+      try { draw(await api("GET", "/api/demo")); } catch (e) { /* the next poll tries again */ }
+    }
+    return {
+      box,
+      async load() {
+        draw(await api("GET", "/api/demo"));
+        timer = setInterval(poll, 2000);
+      },
+    };
+  }
 
   const listFmt = (names) => {
     if (names.length <= 1) return names.join("");
@@ -64,7 +137,7 @@
         codeRow("incentru mcp", "max560"), toolLink));
 
     const doneCount = done.filter(Boolean).length;
-    const setup = el("section", { class: "pnl w-wide", "aria-labelledby": "setup" },
+    const setup = el("section", { class: "pnl", "aria-labelledby": "setup" },
       el("div", { class: "intro" },
         el("h2", { id: "setup", class: "h2 xl" }, "Let any AI work with your systems without seeing their data"),
         el("p", { class: "mute max640" }, "Your AI asks, incentru does the work on this machine, and the AI gets the shape of the answer with names, emails and ids hidden behind placeholders. Your passwords and keys never leave this machine."),
@@ -82,15 +155,13 @@
       el("h2", { id: "mach", class: "h2" }, "This machine"),
       el("div", {}, rows.map(([k, v]) => el("p", { class: "row" }, el("span", { class: "mute grow" }, k), el("span", { class: "val" }, v)))));
 
-    const look = el("section", { class: "pnl pad stack s10", "aria-labelledby": "try" },
-      el("h2", { id: "try", class: "h2" }, "Just looking?"),
-      el("p", { class: "mute t13" }, "Try it with a sample directory of invented people. Nothing touches your systems."),
-      codeRow("incentru demo"));
+    const demo = demoPanel(ctx);
+    await demo.load();
 
     const closes = el("p", { class: "note" }, icon("lock", 13),
       el("span", {}, "Real values appear here only for you, from what AI tools received as placeholders (AI sessions), on this machine."));
 
-    return el("div", { class: "cols" }, setup, el("aside", { class: "w-side stack" }, machine, look, closes));
+    return el("div", { class: "cols" }, el("div", { class: "w-wide stack" }, setup, demo.box), el("aside", { class: "w-side stack" }, machine, closes));
   }
 
   window.Screens.start = { render };
