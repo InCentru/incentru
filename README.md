@@ -16,6 +16,9 @@ with any model. It is a single static binary, free and open source.
   can run them without asking; every action that changes something is marked destructive so your tool
   asks first, `dry_run` checks a change without sending it, and locks can switch writes off entirely.
 
+Who sees what, what the model can still learn, and what `incentru` cannot protect against:
+[Security model](docs/security-model.md).
+
 ![incentru demo: an AI tool asks Example Org's directory a question and receives placeholders](docs/demo/demo.gif)
 
 ## Quickstart: 60 seconds, no account
@@ -510,6 +513,9 @@ The Client's What AI sees screen shows the same flows under Between systems, and
 tool lists them for the model. `incentru demo` lets the sample directory send emails to the sample
 helpdesk, and nothing else. Flows apply to placeholders only: a value sent as it is (level `real`, a
 plain field or a `real` exception) is already in the model's hands.
+
+What masking leaves visible (counts, the shape of records, error text from your systems) is in the
+[security model](docs/security-model.md).
 
 ## Install
 
