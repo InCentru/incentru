@@ -17,7 +17,10 @@ import (
 	"github.com/InCentru/incentru/internal/identity"
 )
 
-type stubRestorer struct{ got string }
+type stubRestorer struct {
+	got      string
+	admitErr error
+}
 
 func (s *stubRestorer) RestoreOrgKey(kit []byte) (string, error) {
 	s.got = string(kit)
@@ -27,6 +30,11 @@ func (s *stubRestorer) RestoreOrgKey(kit []byte) (string, error) {
 func (s *stubRestorer) Trust(fp string) (string, error) {
 	s.got = fp
 	return "6e75-6362-9896-b556", nil
+}
+
+func (s *stubRestorer) Admit(key []byte) error {
+	s.got = string(key)
+	return s.admitErr
 }
 
 func TestRecoverHandsTheKitToTheRunningNode(t *testing.T) {

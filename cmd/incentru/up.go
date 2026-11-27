@@ -36,7 +36,7 @@ import (
 
 const defaultStateDir = "/var/lib/incentru"
 
-const stateDirHelp = "the agent's state directory (or set INCENTRU_STATE_DIR; default " + defaultStateDir +
+const stateDirHelp = "incentru's state directory (or set INCENTRU_STATE_DIR; default " + defaultStateDir +
 	" as root or where it exists, otherwise incentru in the user's config directory)"
 
 // healthWindow is how old the heartbeat may be for `health` to pass: three times the longest
@@ -75,7 +75,7 @@ func runUp(ctx context.Context, args []string, stderr io.Writer, getenv func(str
 	keyText := flags.String("setup-key", "", "the setup key, needed only to enrol (or set INCENTRU_SETUP_KEY)")
 	keyFile := flags.String("setup-key-file", "", "a file holding the setup key")
 	dir := flags.String("state-dir", "", stateDirHelp)
-	name := flags.String("name", "", "the agent's name when it enrols (or set INCENTRU_AGENT_NAME; default: the host name)")
+	name := flags.String("name", "", "the node's name when it enrols (or set INCENTRU_NAME; default: the host name)")
 	slots := flags.Int("slots", 0, "the most tasks to run at once (or set INCENTRU_SLOTS; default 8)")
 	endpoint := flags.String("stream-endpoint", "", "host:port of the control plane's agent stream, "+
 		"replacing the one given at enrolment (or set INCENTRU_STREAM_ENDPOINT)")
@@ -196,7 +196,7 @@ func runUp(ctx context.Context, args []string, stderr io.Writer, getenv func(str
 	if ic, err := loadImportContext(directory); err == nil {
 		if _, _, undecided := ic.counts(localData); undecided > 0 {
 			log.Info(fmt.Sprintf("%d local connections are not chosen yet: choose which to import "+
-				"with `incentru client` or `incentru connection import`", undecided))
+				"in the Client (run `incentru`) or with `incentru connection import`", undecided))
 		}
 	}
 
@@ -335,9 +335,10 @@ func ownerLocks(fromFlag, directory string, getenv func(string) string) (locks.L
 	return l, nil
 }
 
-// mergedLocks merges the lock file, the environment and the locks setup keys added.
-func mergedLocks(fromFlag, directory string, getenv func(string) string) (locks.Locks, error) {
-	path, required := fromFlag, fromFlag != ""
+// lockFile is the machine's lock file: the one named by flag or INCENTRU_LOCKS_FILE, which must
+// exist, or the default one.
+func lockFile(fromFlag string, getenv func(string) string) (path string, required bool) {
+	path, required = fromFlag, fromFlag != ""
 	if path == "" {
 		path = getenv("INCENTRU_LOCKS_FILE")
 		required = path != ""
@@ -345,6 +346,13 @@ func mergedLocks(fromFlag, directory string, getenv func(string) string) (locks.
 	if path == "" {
 		path = locks.DefaultFile
 	}
+	return path, required
+}
+
+// mergedLocks merges the lock file, the environment, the locks setup keys added and the user's
+// own locks.
+func mergedLocks(fromFlag, directory string, getenv func(string) string) (locks.Locks, error) {
+	path, required := lockFile(fromFlag, getenv)
 	fromFile, err := locks.Load(path, required)
 	if err != nil {
 		return locks.Locks{}, err
@@ -357,7 +365,11 @@ func mergedLocks(fromFlag, directory string, getenv func(string) string) (locks.
 	if err != nil {
 		return locks.Locks{}, err
 	}
-	return fromFile.Merge(fromEnv).Merge(added), nil
+	mine, err := locks.LoadUser(directory)
+	if err != nil {
+		return locks.Locks{}, err
+	}
+	return fromFile.Merge(fromEnv).Merge(added).Merge(mine), nil
 }
 
 func runHealth(args []string, stdout, stderr io.Writer, getenv func(string) string) int {

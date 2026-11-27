@@ -15,12 +15,17 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
+	"unicode/utf8"
 
+	"github.com/InCentru/incentru/internal/activity"
+	"github.com/InCentru/incentru/internal/aitools"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/version"
 )
 
@@ -38,6 +43,14 @@ type Config struct {
 	// Rows is how many items of a list a client sees; a longer list is sent compact.
 	Rows int
 	Log  *slog.Logger
+	// Activity, when set, is told of every tools/call: names and counts only.
+	Activity func(activity.Entry)
+	// Reveal, when set, keeps each call that holds a placeholder, with the values behind it, so
+	// the user can read it in the Client; the AI tool is offered a link and gets no value. Nil
+	// keeps nothing and offers no show_user tool.
+	Reveal *reveal.Writer
+	// Link returns the Client's address for line n of the Reveal session.
+	Link func(n int) string
 }
 
 // DefaultRows is Config.Rows when it is not set.
@@ -49,17 +62,57 @@ var protocolVersions = []string{"2025-06-18", "2025-03-26", "2024-11-05"}
 const instructions = "This server runs actions on the user's InCentru node, against the connections " +
 	"configured on it. Call `connections` first to see them. Values in results that look like " +
 	"[email 1] are tokens for data the node did not hand over: pass them back unchanged, in any " +
-	"input, and the node fills in the real values. Tools that write to a target are marked " +
-	"destructive; ask the user before calling one, and use dry_run to check first."
+	"input, and the node fills in the real values, on the connection the value came from or on " +
+	"one the user allowed a flow to (each connection lists its flows). When a call is refused " +
+	"because a value would go to another connection, tell the user which flow it names and do " +
+	"not look for a way around it. A free text the node holds back arrives as " +
+	"{\"text\": \"[text 1]\", \"characters\": ..., \"language\": ...}: pass [text 1] in an input to use " +
+	"the text there. Tools whose names start with read_ only read, as do " +
+	"connections, test_connection, discover and search; the AI tool may let them run without asking. " +
+	"The other tools change a target and are marked destructive: ask the user before calling one, " +
+	"and use dry_run to check first. A connection's `about` (in `connections`) says what its system " +
+	"offers: read it before guessing paths, objects or fields."
+
+// revealInstructions is added to instructions when the user can see results in the Client.
+const revealInstructions = " When a result ends with a link to the incentru Client, offer it to the " +
+	"user (for example: open the 3 people in the Client): there they see it with the real values, " +
+	"on their own machine. To show the user a plan, a table or an answer with the real values, " +
+	"write it with the placeholders, call show_user, and give them its link; show_user only " +
+	"reads, and the AI tool may let it run without asking."
+
+func instructionsFor(revealOn bool) string {
+	if revealOn {
+		return instructions + revealInstructions
+	}
+	return instructions
+}
 
 const (
 	toolConnections = "connections"
 	toolTest        = "test_connection"
 	toolDiscover    = "discover"
 	toolSearch      = "search"
+	toolShow        = aitools.ShowTool
+
+	// maxShown is the longest text show_user takes, and maxTitle its title.
+	maxShown = 32 << 10
+	maxTitle = 200
 
 	maxToolName = 64
 	maxLimit    = 100
+	// maxAbout is how much of a connection's description a tool's description carries.
+	maxAbout = 4000
+
+	// readPrefix starts the name of every per-connection tool that only reads, so one allow
+	// rule in an AI tool can cover them all.
+	readPrefix = aitools.ReadPrefix
+)
+
+// The halves of an action whose call may read or change (connector.ReadsOnlyCall): it is offered
+// as two tools, one taking only calls that read and one taking the calls that change.
+const (
+	halfRead   = "read"
+	halfChange = "change"
 )
 
 // Serve answers MCP requests from r on w until r ends or ctx is done.
@@ -78,6 +131,8 @@ type server struct {
 	cfg   Config
 	table *masking.Table
 	tasks int
+	// client is the name the AI tool gave in initialize.
+	client string
 }
 
 func (s *server) handle(ctx context.Context, method string, params json.RawMessage) (any, error) {
@@ -85,8 +140,12 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 	case "initialize":
 		var p struct {
 			ProtocolVersion string `json:"protocolVersion"`
+			ClientInfo      struct {
+				Name string `json:"name"`
+			} `json:"clientInfo"`
 		}
 		_ = json.Unmarshal(params, &p)
+		s.client = activity.ToolName(p.ClientInfo.Name)
 		v := protocolVersions[0]
 		if slices.Contains(protocolVersions, p.ProtocolVersion) {
 			v = p.ProtocolVersion
@@ -95,7 +154,7 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 			"protocolVersion": v,
 			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
 			"serverInfo":      map[string]any{"name": "incentru", "version": version.Version},
-			"instructions":    instructions,
+			"instructions":    instructionsFor(s.cfg.Reveal != nil),
 		}, nil
 	case "ping":
 		return struct{}{}, nil
@@ -129,6 +188,10 @@ type tool struct {
 	conn   *local.Connection
 	c      connector.Connector
 	action connector.Action
+	// half is halfRead or halfChange for one half of an action that may read or change, and
+	// peer the other half's tool name, empty when the owner's read_only lock leaves it out.
+	half string
+	peer string
 }
 
 func (t tool) describe() map[string]any {
@@ -164,16 +227,6 @@ func (s *server) usable() ([]local.Connection, error) {
 	return out, nil
 }
 
-// listed reports whether action of c is offered: with the owner's read_only lock on, write
-// actions are left out, except those of a connector whose call may only read.
-func (s *server) listed(c connector.Connector, a connector.Action) bool {
-	if a.ReadOnly || !s.cfg.Locks.ReadOnly {
-		return true
-	}
-	_, maybe := c.(connector.ReadsOnlyCall)
-	return maybe
-}
-
 func (s *server) tools() ([]tool, error) {
 	conns, err := s.usable()
 	if err != nil {
@@ -183,7 +236,8 @@ func (s *server) tools() ([]tool, error) {
 	tools := []tool{
 		{name: toolConnections, title: "List connections", readOnly: true,
 			description: "Lists the connections on this node, the tool for each of their actions, " +
-				"and whether each can be tested, discovered or searched. Never shows configuration.",
+				"whether each can be tested, discovered or searched, and what each connection's system " +
+				"offers when its owner described it (`about`). Never shows configuration.",
 			schema: map[string]any{"type": "object", "properties": map[string]any{}}},
 		{name: toolTest, title: "Test a connection", readOnly: true,
 			description: "Checks that a connection works.",
@@ -203,26 +257,54 @@ func (s *server) tools() ([]tool, error) {
 				"limit":      map[string]any{"type": "integer", "minimum": 1, "maximum": maxLimit, "description": "at most this many results (default 20)"},
 			}, "required": []string{"connection", "query"}}},
 	}
+	if s.cfg.Reveal != nil {
+		tools = append(tools, tool{name: toolShow, title: "Show the user", readOnly: true,
+			description: "Show the user a plan, a table or an answer you wrote with placeholders: " +
+				"incentru puts it in the user's Client with the real values filled in, on their " +
+				"machine. The values never come back to you. Returns a link to give the user.",
+			schema: map[string]any{"type": "object", "properties": map[string]any{
+				"text":  map[string]any{"type": "string", "maxLength": maxShown, "description": "what to show, with placeholders such as [name 1] as you got them"},
+				"title": map[string]any{"type": "string", "maxLength": maxTitle, "description": "a short title, such as \"Plan\""},
+			}, "required": []string{"text"}}})
+	}
 	taken := map[string]bool{}
 	for _, t := range tools {
 		taken[t.name] = true
 	}
+	name := func(conn, action string) string {
+		n := toolName(conn, action, taken)
+		taken[n] = true
+		return n
+	}
+	// With the owner's read_only lock on, actions that change a target are left out; an action
+	// that may read or change keeps its read half.
+	changes := !s.cfg.Locks.ReadOnly
 	for i := range conns {
 		conn := &conns[i]
 		c, _ := s.cfg.Registry.Get(conn.Connector)
+		_, split := c.(connector.ReadsOnlyCall)
 		for _, a := range c.Manifest().Actions {
-			if !s.listed(c, a) {
-				continue
+			switch {
+			case a.ReadOnly:
+				tools = append(tools, actionTool(name(readPrefix+conn.Name, a.Key), "", "", conn, c, a))
+			case split:
+				read, change := name(readPrefix+conn.Name, a.Key), ""
+				if changes {
+					change = name(conn.Name, a.Key)
+				}
+				tools = append(tools, actionTool(read, halfRead, change, conn, c, a))
+				if changes {
+					tools = append(tools, actionTool(change, halfChange, read, conn, c, a))
+				}
+			case changes:
+				tools = append(tools, actionTool(name(conn.Name, a.Key), "", "", conn, c, a))
 			}
-			name := toolName(conn.Name, a.Key, taken)
-			taken[name] = true
-			tools = append(tools, actionTool(name, conn, c, a))
 		}
 	}
 	return tools, nil
 }
 
-// toolName is `<connection>__<action>`, cut to what clients accept and made unique.
+// toolName is `<connection>__<action>` (conn carries readPrefix for a tool that only reads), cut to what clients accept and made unique.
 func toolName(conn, action string, taken map[string]bool) string {
 	full := conn + "__" + action
 	name := strings.Map(func(r rune) rune {
@@ -238,36 +320,76 @@ func toolName(conn, action string, taken map[string]bool) string {
 	return name[:min(len(name), maxToolName-9)] + "_" + hex.EncodeToString(sum[:4])
 }
 
-func actionTool(name string, conn *local.Connection, c connector.Connector, a connector.Action) tool {
-	input := map[string]any{"type": "object", "description": "the action's input"}
-	if req := connector.RequiredInput(c, a.Key); len(req) > 0 {
-		props := map[string]any{}
-		for _, r := range req {
-			props[r] = map[string]any{"type": "string"}
+// actionTool is the tool for action a of conn, or for one half of it (half, with peer the other
+// half's tool).
+func actionTool(name, half, peer string, conn *local.Connection, c connector.Connector, a connector.Action) tool {
+	readOnly := a.ReadOnly || half == halfRead
+	var input map[string]any
+	if is, ok := c.(connector.InputSchemer); ok {
+		input = is.InputSchema(a.Key, readOnly)
+	}
+	if input == nil {
+		input = map[string]any{"type": "object"}
+		if req := connector.RequiredInput(c, a.Key); len(req) > 0 {
+			props := map[string]any{}
+			for _, r := range req {
+				props[r] = map[string]any{"type": "string"}
+			}
+			input["properties"] = props
+			input["required"] = req
 		}
-		input["properties"] = props
-		input["required"] = req
 	}
-	desc := fmt.Sprintf("Runs %s on the connection %s (connector %s). ", a.Key, conn.Name, conn.Connector)
-	_, maybe := c.(connector.ReadsOnlyCall)
-	switch {
-	case a.ReadOnly:
-		desc += "It only reads."
-	case maybe:
-		desc += "It writes to the target unless the call only reads (for HTTP: GET and HEAD); " +
-			"ask the user first. dry_run true checks the call without sending a write."
-	default:
-		desc += "It writes to the target: ask the user first. dry_run true checks the call without writing."
+	input["description"] = "the action's input"
+	props := map[string]any{"input": input}
+	if !readOnly {
+		props["dry_run"] = map[string]any{"type": "boolean", "description": "check without changing anything"}
 	}
-	schema := map[string]any{"type": "object", "properties": map[string]any{
-		"input":   input,
-		"dry_run": map[string]any{"type": "boolean", "description": "check without writing"},
-	}}
+	schema := map[string]any{"type": "object", "properties": props}
 	if _, ok := input["required"]; ok {
 		schema["required"] = []string{"input"}
 	}
-	return tool{name: name, title: a.Key + " on " + conn.Name, description: desc, schema: schema,
-		readOnly: a.ReadOnly, conn: conn, c: c, action: a}
+
+	desc := fmt.Sprintf("Runs %s on the connection %s (connector %s). ", a.Key, conn.Name, conn.Connector)
+	switch half {
+	case halfRead:
+		desc += "It takes only calls that read (for HTTP: GET and HEAD) and changes nothing."
+		if peer != "" {
+			desc += fmt.Sprintf(" For a call that changes the target (POST, PUT, PATCH, DELETE), use %s.", peer)
+		} else {
+			desc += " The owner allows only reads on this machine."
+		}
+	case halfChange:
+		desc += "It takes only calls that change the target (for HTTP: POST, PUT, PATCH and DELETE): " +
+			"ask the user first. dry_run true checks the call without sending it. " +
+			fmt.Sprintf("For a call that reads (GET, HEAD), use %s.", peer)
+	default:
+		if readOnly {
+			desc += "It only reads."
+		} else {
+			desc += "It changes the target: ask the user first. dry_run true checks the call without changing anything."
+		}
+	}
+	if about := strings.TrimSpace(conn.Description); about != "" {
+		desc += "\n\nAbout " + conn.Name + ": " + cut(about, maxAbout, " ... (the rest is in `connections`)")
+	}
+	title := a.Key + " on " + conn.Name
+	if half != "" {
+		title = half + " " + title
+	}
+	return tool{name: name, title: title, description: desc, schema: schema,
+		readOnly: readOnly, conn: conn, c: c, action: a, half: half, peer: peer}
+}
+
+// cut returns s cut to at most n bytes on a character boundary, with more appended when it was cut.
+func cut(s string, n int, more string) string {
+	if len(s) <= n {
+		return s
+	}
+	i := n
+	for i > 0 && !utf8.RuneStart(s[i]) {
+		i--
+	}
+	return strings.TrimRight(s[:i], " \n") + more
 }
 
 func invalid(format string, a ...any) error {
@@ -299,13 +421,163 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 		return nil, invalid("unknown tool %s", p.Name)
 	}
 	t := tools[i]
+	var out any
+	e := activity.Entry{Tool: s.client, Change: !t.readOnly}
 	switch t.name {
 	case toolConnections:
-		return s.listConnections()
+		e.Action = t.name
+		out, err = s.listConnections()
 	case toolTest, toolDiscover, toolSearch:
-		return s.connectionOp(ctx, t.name, args)
+		e.Connection, _ = args["connection"].(string)
+		e.Action = t.name
+		out, err = s.connectionOp(ctx, t.name, args)
+	case toolShow:
+		e.Action = t.name
+		out, err = s.showUser(args)
+	default:
+		e.Connection, e.Action = t.conn.Name, t.action.Key
+		e.DryRun, _ = args["dry_run"].(bool)
+		out, err = s.invoke(ctx, t, args)
 	}
-	return s.invoke(ctx, t, args)
+	s.record(e, out, err)
+	if m, ok := out.(map[string]any); ok {
+		if err == nil && m[refusedKey] != true && t.name != toolShow {
+			s.keep(t, e, args, m)
+		}
+		delete(m, refusedKey)
+	}
+	return out, err
+}
+
+// keep adds a call whose input or answer holds a placeholder to the Reveal session, and when the
+// answer hid values, or the call changes a target with values it hid, adds a part to the result
+// with the link where the user sees it filled in. The part holds no value and no placeholder.
+func (s *server) keep(t tool, e activity.Entry, args map[string]any, m map[string]any) {
+	if s.cfg.Reveal == nil {
+		return
+	}
+	content, _ := m["content"].([]map[string]any)
+	if len(content) == 0 {
+		return
+	}
+	answer, _ := content[0]["text"].(string)
+	var in any = args
+	if t.conn != nil {
+		in = args["input"]
+	}
+	input := ""
+	if in != nil {
+		input = compactJSON(in)
+	}
+	inputTokens, answerTokens := masking.Tokens(input), masking.Tokens(answer)
+	if len(inputTokens)+len(answerTokens) == 0 {
+		return
+	}
+	n, err := s.cfg.Reveal.Add(reveal.Line{Kind: reveal.KindCall, AITool: aiTool(s.client),
+		Tool: t.name, Connection: e.Connection, Action: e.Action, Change: !t.readOnly,
+		DryRun: e.DryRun && !t.readOnly, OK: m["isError"] != true, Input: input, Output: answer,
+		Values: s.table.Subset(append(inputTokens, answerTokens...))})
+	if err != nil {
+		s.cfg.Log.Warn("a call could not be kept for the Client", "err", err)
+		return
+	}
+	if s.cfg.Link == nil {
+		return
+	}
+	shown := len(s.table.Subset(answerTokens))
+	changed := len(s.table.Subset(inputTokens))
+	var text string
+	switch {
+	case !t.readOnly && changed > 0 && e.DryRun:
+		text = fmt.Sprintf("The user can check this change with the real values (%s) before approving it, in the incentru Client on their machine: %s. Offer them the link.", values(changed), s.cfg.Link(n))
+	case !t.readOnly && changed > 0:
+		text = fmt.Sprintf("The user can see this change with the real values (%s), in the incentru Client on their machine: %s. Offer them the link.", values(changed), s.cfg.Link(n))
+	case shown > 0:
+		text = fmt.Sprintf("The user can see this with the %s filled in, in the incentru Client on their machine: %s. Offer them the link.", hiddenValues(shown), s.cfg.Link(n))
+	default:
+		return
+	}
+	m["content"] = append(content, map[string]any{"type": "text", "text": text})
+}
+
+func values(n int) string {
+	if n == 1 {
+		return "1 value"
+	}
+	return fmt.Sprintf("%d values", n)
+}
+
+func hiddenValues(n int) string {
+	if n == 1 {
+		return "1 hidden value"
+	}
+	return fmt.Sprintf("%d hidden values", n)
+}
+
+func aiTool(client string) string {
+	if client == "" {
+		return activity.ToolName("")
+	}
+	return client
+}
+
+// showUser keeps a text the AI tool wrote with placeholders for the user to read in the Client
+// with the real values, and answers with only the link and the placeholders it does not know.
+func (s *server) showUser(args map[string]any) (any, error) {
+	text, _ := args["text"].(string)
+	title, _ := args["title"].(string)
+	if strings.TrimSpace(text) == "" {
+		return nil, invalid("show_user needs a text")
+	}
+	if len(text) > maxShown {
+		return nil, invalid("the text is longer than %d bytes", maxShown)
+	}
+	title = cut(strings.TrimSpace(title), maxTitle, "…")
+	tokens := masking.Tokens(text)
+	known := s.table.Subset(tokens)
+	n, err := s.cfg.Reveal.Add(reveal.Line{Kind: reveal.KindShown, AITool: aiTool(s.client),
+		Tool: toolShow, OK: true, Title: title, Output: text, Values: known})
+	if err != nil {
+		return nil, err
+	}
+	where := "in the incentru Client (`incentru` opens it)"
+	if s.cfg.Link != nil {
+		where += ": " + s.cfg.Link(n)
+	}
+	msg := "The user can read this with the real values " + where + ". Give them the link."
+	var unknown []string
+	for _, tok := range tokens {
+		if _, ok := known[tok]; !ok {
+			unknown = append(unknown, tok)
+		}
+	}
+	if len(unknown) > 0 {
+		msg += " These placeholders are not from this session and stay as they are: " + strings.Join(unknown, ", ") + "."
+	}
+	return textResult(msg, false), nil
+}
+
+// record tells Config.Activity of a call: whether it worked and how many values its result hid.
+func (s *server) record(e activity.Entry, out any, err error) {
+	if s.cfg.Activity == nil {
+		return
+	}
+	if e.Tool == "" {
+		e.Tool = activity.ToolName("")
+	}
+	if m, ok := out.(map[string]any); ok && err == nil {
+		e.OK = m["isError"] != true
+		e.Refused = m[refusedKey] == true
+		if c, ok := m["content"].([]map[string]any); ok {
+			for _, part := range c {
+				text, _ := part["text"].(string)
+				e.Hidden += masking.CountHidden(text)
+				e.Texts += masking.CountTexts(text)
+			}
+		}
+	}
+	e.Time = time.Now()
+	s.cfg.Activity(e)
 }
 
 func (s *server) listConnections() (any, error) {
@@ -319,12 +591,16 @@ func (s *server) listConnections() (any, error) {
 		Tool     string `json:"tool"`
 	}
 	type entry struct {
-		Name      string   `json:"name"`
-		Connector string   `json:"connector"`
-		Actions   []action `json:"actions"`
-		Test      bool     `json:"test"`
-		Discover  bool     `json:"discover"`
-		Search    bool     `json:"search"`
+		Name      string `json:"name"`
+		Connector string `json:"connector"`
+		// About is what the connection's system offers, as its owner described it.
+		About    string   `json:"about,omitempty"`
+		Actions  []action `json:"actions"`
+		Test     bool     `json:"test"`
+		Discover bool     `json:"discover"`
+		Search   bool     `json:"search"`
+		// Flows are the connections values read from this one may also be filled in on.
+		Flows []flow `json:"flows,omitempty"`
 	}
 	out := []*entry{}
 	byName := map[string]*entry{}
@@ -334,12 +610,12 @@ func (s *server) listConnections() (any, error) {
 		}
 		e := byName[t.conn.Name]
 		if e == nil {
-			e = &entry{Name: t.conn.Name, Connector: t.conn.Connector, Actions: []action{},
+			e = &entry{Name: t.conn.Name, Connector: t.conn.Connector, About: t.conn.Description, Actions: []action{},
 				Test: supports(t.c, "test"), Discover: supports(t.c, "discover"), Search: supports(t.c, "search")}
 			byName[e.Name] = e
 			out = append(out, e)
 		}
-		e.Actions = append(e.Actions, action{Key: t.action.Key, ReadOnly: t.action.ReadOnly, Tool: t.name})
+		e.Actions = append(e.Actions, action{Key: t.action.Key, ReadOnly: t.readOnly, Tool: t.name})
 	}
 	conns, err := s.usable() // connections whose every action the locks leave out
 	if err != nil {
@@ -348,11 +624,35 @@ func (s *server) listConnections() (any, error) {
 	for _, c := range conns {
 		if byName[c.Name] == nil {
 			k, _ := s.cfg.Registry.Get(c.Connector)
-			out = append(out, &entry{Name: c.Name, Connector: c.Connector, Actions: []action{},
+			out = append(out, &entry{Name: c.Name, Connector: c.Connector, About: c.Description, Actions: []action{},
 				Test: supports(k, "test"), Discover: supports(k, "discover"), Search: supports(k, "search")})
 		}
 	}
+	data, err := s.cfg.Load()
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range out {
+		e.Flows = flows(data, e.Name)
+	}
 	return textResult(compactJSON(map[string]any{"connections": out}), false), nil
+}
+
+// flow is a connection values may go to, and their kinds.
+type flow struct {
+	To    string   `json:"to"`
+	Kinds []string `json:"kinds"`
+}
+
+// flows are the flows from the connection called name.
+func flows(data local.Data, name string) []flow {
+	var out []flow
+	for _, f := range data.NamedFlows() {
+		if f.From == name {
+			out = append(out, flow{To: f.To, Kinds: f.Kinds})
+		}
+	}
+	return out
 }
 
 func supports(c connector.Connector, op string) bool {
@@ -413,11 +713,88 @@ func (s *server) connectionOp(ctx context.Context, op string, args map[string]an
 				limit = int(min(v, maxLimit))
 			}
 		}
+		revealed, refusal, err := s.reveal(conn, query)
+		if err != nil {
+			return nil, err
+		}
+		if refusal != nil {
+			return refusal, nil
+		}
 		t.Kind = &agentv2.Task_Search{Search: &agentv2.Search{Connector: conn.Connector, Connection: pc,
-			Entity: entity, Query: fmt.Sprint(s.table.Reveal(query)), Limit: uint32(limit)}}
+			Entity: entity, Query: fmt.Sprint(revealed), Limit: uint32(limit)}}
 	}
 	return s.run(ctx, conn, t), nil
 }
+
+// reveal fills the placeholders in v in for a call to conn. When one would carry a value to a
+// connection it did not come from, and no flow allows that, it returns the refusal to answer
+// with instead, and the call must not run.
+func (s *server) reveal(conn *local.Connection, v any) (any, map[string]any, error) {
+	data, err := s.cfg.Load()
+	if err != nil {
+		return nil, nil, err
+	}
+	out, stopped := s.table.RevealFor(v, conn.ID, data.FlowAllowed)
+	if len(stopped) == 0 {
+		return out, nil, nil
+	}
+	return nil, refused(data, conn.Name, stopped), nil
+}
+
+// refused is the answer to a call that would carry values to a connection they did not come
+// from. It names the placeholders, the connections and the flow to allow, never a value.
+func refused(data local.Data, to string, stopped []masking.Stopped) map[string]any {
+	name := func(id string) string {
+		if i := data.FindID(id); i >= 0 {
+			return data.Connections[i].Name
+		}
+		return ""
+	}
+	type group struct {
+		from   []string
+		kind   string
+		tokens []string
+	}
+	var groups []*group
+	for _, st := range stopped {
+		var from []string
+		for _, id := range st.From {
+			if n := name(id); n != "" {
+				from = append(from, n)
+			}
+		}
+		sort.Strings(from)
+		i := slices.IndexFunc(groups, func(g *group) bool { return g.kind == st.Kind && slices.Equal(g.from, from) })
+		if i < 0 {
+			groups = append(groups, &group{from: from, kind: st.Kind})
+			i = len(groups) - 1
+		}
+		groups[i].tokens = append(groups[i].tokens, st.Token)
+	}
+	var b strings.Builder
+	b.WriteString("incentru did not run this call.")
+	var fixes []string
+	for _, g := range groups {
+		tokens := strings.Join(g.tokens, ", ")
+		if len(g.from) == 0 {
+			fmt.Fprintf(&b, " %s did not come from a connection on this machine, so incentru fills it in nowhere.", tokens)
+			continue
+		}
+		from := strings.Join(g.from, " and ")
+		fmt.Fprintf(&b, " %s came from %s, and incentru fills in values from %s only on %s.", tokens, from, from, from)
+		fixes = append(fixes, fmt.Sprintf("To let %s values go from %s to %s, allow that flow in the Client "+
+			"(What AI sees) or run: incentru connection set %s --allow-flow %s:%s", g.kind, g.from[0], to, g.from[0], to, g.kind))
+	}
+	for _, f := range fixes {
+		b.WriteString(" " + f)
+	}
+	r := textResult(b.String(), true)
+	r[refusedKey] = true
+	return r
+}
+
+// refusedKey marks a result as a refused call for record; it is removed before the result is sent.
+const refusedKey = "incentru/refused"
 
 func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, error) {
 	input := map[string]any{}
@@ -428,8 +805,28 @@ func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, 
 		}
 		input = m
 	}
+	if t.half != "" {
+		switch reads := connector.IsReadOnly(t.c, t.action, input); {
+		case t.half == halfRead && !reads && t.peer != "":
+			return nil, invalid("%s takes only calls that read; send this one with %s", t.name, t.peer)
+		case t.half == halfRead && !reads:
+			return nil, invalid("%s takes only calls that read, and the owner allows only reads on this machine", t.name)
+		case t.half == halfChange && reads:
+			return nil, invalid("%s takes only calls that change the target; send this one with %s", t.name, t.peer)
+		}
+	}
 	dryRun, _ := args["dry_run"].(bool)
-	raw, err := json.Marshal(s.table.Reveal(input))
+	if t.readOnly {
+		dryRun = false
+	}
+	revealed, refusal, err := s.reveal(t.conn, input)
+	if err != nil {
+		return nil, err
+	}
+	if refusal != nil {
+		return refusal, nil
+	}
+	raw, err := json.Marshal(revealed)
 	if err != nil {
 		return nil, err
 	}

@@ -5,21 +5,25 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
-	"strings"
+	"sync"
 
+	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/agent"
+	"github.com/InCentru/incentru/internal/aitools"
+	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/identity"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/mcp"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/secrets"
 )
 
@@ -68,14 +72,61 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 		Local:   env, Masking: settings,
 	})
 	connector.SetRefusalHook(a.RecordRefusal)
-	err = mcp.Serve(ctx, stdin, stdout, mcp.Config{
+	recorder := &activity.Recorder{Dir: directory}
+	keeper, err := revealWriter(directory, store, data.Settings, inForce)
+	if err != nil {
+		log.Warn("this session cannot be kept for the Client", "error", err)
+	}
+	cfg := mcp.Config{
 		Load: store.Load, Registry: registry, Locks: inForce, Run: a.RunLocal,
 		Masking: a.Masking(), Rows: *rows, Log: log,
-	})
+		Activity: func(e activity.Entry) {
+			if err := recorder.Record(e); err != nil {
+				log.Warn("the activity log cannot be written", "error", err)
+			}
+		},
+	}
+	if keeper != nil {
+		cfg.Reveal = keeper
+		explicitDir := *l.dir != "" || getenv("INCENTRU_STATE_DIR") != ""
+		var once sync.Once
+		cfg.Link = func(n int) string {
+			// The link should open: start the Client in the background if it is not running.
+			if !explicitDir {
+				once.Do(func() {
+					go func() {
+						if _, err := ensureClient(ctx, directory, false, io.Discard); err != nil {
+							log.Debug("the Client is not running", "error", err)
+						}
+					}()
+				})
+			}
+			return client.SessionLink(client.ReadPort(directory), keeper.ID(), n)
+		}
+	}
+	err = mcp.Serve(ctx, stdin, stdout, cfg)
 	if err != nil {
 		return complain(stderr, 1, "mcp: %v", err)
 	}
 	return 0
+}
+
+// revealWriter starts the session the Client shows with the real values, or returns nil when
+// reveals are off: by the owner's no_reveal lock, which also deletes what was kept, or by a keep
+// time of zero.
+func revealWriter(directory string, store *local.Store, settings local.Settings, inForce locks.Locks) (*reveal.Writer, error) {
+	keep := local.RevealKeep(settings)
+	if inForce.NoReveal || keep <= 0 {
+		return nil, reveal.Clear(directory, "")
+	}
+	env, err := store.Key()
+	if err != nil {
+		return nil, err
+	}
+	if err := reveal.Sweep(directory, keep, nil); err != nil {
+		return nil, err
+	}
+	return reveal.New(directory, env, keep, nil)
 }
 
 // mcpMasking is the masking an MCP client gets: on an enrolled node, what the control plane last
@@ -103,17 +154,16 @@ func enrolled(directory string) bool {
 	return err == nil && state.Enrolled()
 }
 
-// mcpSetup is how to add this node to Claude: a `claude mcp add` command for Claude Code, and the
-// JSON for Claude Desktop's configuration file. The binary is named by its absolute path, since
-// Claude Desktop has no PATH; --state-dir is given only when the state directory was chosen, and
-// --locks-file only when the lock file was.
-func mcpSetup(directory string, explicitDir bool, locksFile string) (claudeCode, desktopJSON string, err error) {
-	bin, err := os.Executable()
-	if err != nil {
-		return "", "", fmt.Errorf("this program's path cannot be found: %w", err)
-	}
-	if resolved, err := filepath.EvalSymlinks(bin); err == nil {
-		bin = resolved
+// mcpServer is the command an AI tool starts to reach this node: the binary by its absolute path,
+// since desktop apps have no PATH, then `mcp`, with --state-dir only when the state directory was
+// chosen and --locks-file only when the lock file was. command, when given, replaces the binary.
+func mcpServer(directory string, explicitDir bool, locksFile, command string) (aitools.Server, error) {
+	bin := command
+	if bin == "" {
+		var err error
+		if bin, err = binaryPath(); err != nil {
+			return aitools.Server{}, err
+		}
 	}
 	args := []string{"mcp"}
 	if explicitDir {
@@ -128,25 +178,28 @@ func mcpSetup(directory string, explicitDir bool, locksFile string) (claudeCode,
 		}
 		args = append(args, "--locks-file", locksFile)
 	}
-	line := "claude mcp add incentru -- " + shellQuote(bin)
-	for _, a := range args {
-		line += " " + shellQuote(a)
-	}
-	type server struct {
-		Command string   `json:"command"`
-		Args    []string `json:"args"`
-	}
-	raw, err := json.MarshalIndent(map[string]any{"mcpServers": map[string]server{"incentru": {bin, args}}}, "", "  ")
-	if err != nil {
-		return "", "", err
-	}
-	return line, string(raw), nil
+	return aitools.Server{Command: bin, Args: args}, nil
 }
 
-// shellQuote quotes s for a POSIX shell when it needs quoting.
-func shellQuote(s string) string {
-	if s != "" && strings.Trim(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_./=:@") == "" {
-		return s
+// binaryPath is this program's absolute path. When `incentru` on the PATH is this same file, that
+// path is used as it is, so a link a package manager keeps (Homebrew's, say) still works after an
+// upgrade; otherwise the program's own path, with links resolved.
+func binaryPath() (string, error) {
+	bin, err := os.Executable()
+	if err != nil {
+		return "", fmt.Errorf("this program's path cannot be found: %w", err)
 	}
-	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+	if onPath, err := exec.LookPath("incentru"); err == nil {
+		if abs, err := filepath.Abs(onPath); err == nil {
+			a, errA := os.Stat(abs)
+			b, errB := os.Stat(bin)
+			if errA == nil && errB == nil && os.SameFile(a, b) {
+				return abs, nil
+			}
+		}
+	}
+	if resolved, err := filepath.EvalSymlinks(bin); err == nil {
+		bin = resolved
+	}
+	return bin, nil
 }

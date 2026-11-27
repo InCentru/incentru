@@ -1,12 +1,25 @@
 # incentru
 
-The InCentru agent runs next to your systems (directories, databases, internal APIs) and carries out the
-tasks an InCentru control plane assigns to it. It is a single static binary that makes one outbound
-connection on port 443 and holds your credentials locally: secrets are resolved on the agent and are never
-sent to the control plane in clear text.
+Let any AI automate your directory, databases and internal APIs without ever seeing the data.
 
-> **Status: pre-release.** The agent is being built and nothing here is ready for production use. The
-> commands below describe the intended interface; so far only `preflight` and `version` exist.
+`incentru` runs on your machine between an AI tool and your systems. The tool talks to it over standard
+MCP, so it works with Cursor, Claude, VS Code, Codex, Gemini CLI, local models or any other MCP client,
+with any model. It is a single static binary, free and open source.
+
+- **No credentials to the model.** Passwords and API keys are sealed on your machine and opened only
+  there, when a request goes out. The model never holds them.
+- **Placeholders instead of values.** Answers are masked before the model sees them: it reads
+  `[name 1]` and `[email 2]`, passes them back, and `incentru` fills in the real values on the way
+  to the system, but only to the system the value came from unless you allow a flow, so a value
+  cannot be carried from one system into another behind your back.
+- **Reads run, writes ask.** Tools that only read are marked read-only and named `read_…`, so your tool
+  can run them without asking; every action that changes something is marked destructive so your tool
+  asks first, `dry_run` checks a change without sending it, and locks can switch writes off entirely.
+
+Who sees what, what the model can still learn, and what `incentru` cannot protect against:
+[Security model](docs/security-model.md).
+
+![incentru demo: an AI tool asks Example Org's directory a question and receives placeholders](docs/demo/demo.gif)
 
 ## Quickstart: 60 seconds, no account
 
@@ -15,15 +28,22 @@ Example Org's sample systems on your machine (an LDAP directory and a helpdesk A
 people) and adds them as connections:
 
 ```sh
-curl -fsSL https://get.incentru.com | sh      # or a release binary
+curl -fsSL https://get.incentru.com | sh      # or another way under Install
 incentru demo                                 # leave it running: it prints what the systems receive
+                                              # (or run incentru and click Start the demo)
 ```
 
-In another terminal, add an MCP server called `incentru` that runs `incentru mcp` to your AI tool
-(Cursor, VS Code, Claude, Codex, Gemini CLI or any MCP client, with any model), for example:
+In another terminal, connect your AI tool (any MCP client, with any model). `incentru setup` lists the
+tools; `--write` adds the `incentru` MCP server to the tool's configuration:
 
 ```sh
-claude mcp add incentru -- incentru mcp      # or: codex mcp add incentru -- incentru mcp
+incentru setup cursor --write          # Cursor
+incentru setup vscode                  # VS Code
+incentru setup codex --write           # Codex
+incentru setup gemini --write          # Gemini CLI
+incentru setup claude-code             # Claude Code
+incentru setup lm-studio --write       # LM Studio, for local models
+incentru setup generic                 # any other MCP client: prints the configuration to paste
 ```
 
 Then ask it: *Who in Example Org has no manager? Set Jonas Berg's manager to Omar Haddad.*
@@ -32,81 +52,13 @@ The model reads people as placeholders (`[name 1]`, `[email 2]`, `[id 3]`) and p
 its calls; `incentru` fills in the real values on the way to the system, so the demo terminal shows
 `directory: changed uid=jonas.berg,…: set manager to uid=omar.haddad,…` while the model never saw
 either entry in the directory's answers. The credentials are made for the run and sealed on your
-machine. Writes are marked destructive, so the tool asks first. Stop the demo with Ctrl-C and remove its connections
+machine. Writes are marked destructive, so the tool asks first; `incentru setup <tool>` says how to let reads
+run without asking. Each demo connection describes its system, so the model knows the
+helpdesk's endpoints and the directory's attributes without guessing. Stop the demo with Ctrl-C and remove its connections
 with `incentru demo --remove`.
 
 For your own systems, `incentru connection add` asks for what the connector needs and tests it; see
 [Standalone](#standalone-without-a-control-plane).
-
-## Install and connect
-
-Create a setup key in the InCentru console (**Agents → Add agent**). The key is used once to enrol;
-after that the agent identifies itself with its own certificate, kept in its state directory.
-
-**Linux, as a systemd service** (any of these leaves the same service behind):
-
-```sh
-# the deb or rpm package
-sudo apt install ./incentru_<version>_linux_amd64.deb     # or: sudo dnf install ./…rpm
-sudo sh -c 'echo INCENTRU_SETUP_KEY=inc_... >> /etc/incentru/incentru.env'
-sudo systemctl enable --now incentru
-
-# or the binary, which installs itself
-sudo ./incentru service install --setup-key inc_...
-
-# or the install script, which downloads and checks the binary first
-curl -fsSL <download base>/install.sh | sudo INCENTRU_SETUP_KEY='inc_...' sh
-```
-
-Settings live in `/etc/incentru/incentru.env` and the identity in `/var/lib/incentru`.
-`sudo incentru service uninstall` removes the service and keeps the identity; add `--purge` to
-delete it as well.
-
-**Container:**
-
-```sh
-docker run -d --restart unless-stopped -v incentru:/var/lib/incentru \
-  -e INCENTRU_SETUP_KEY='inc_...' ghcr.io/incentru/incentru up
-```
-
-**Kubernetes:** `helm install incentru ./deploy/helm/incentru --set setupKey='inc_...'`.
-Each replica is its own agent, enrolled under its pod name, with its identity on its own volume.
-
-**Anything else:** `incentru up --setup-key inc_...` enrols and stays connected. To keep the key
-out of the process list, use `--setup-key-file PATH` or the `INCENTRU_SETUP_KEY` environment variable.
-
-### Verifying a release
-
-`checksums.txt` lists every file's SHA-256 and is signed keyless with cosign by the release workflow:
-
-```sh
-cosign verify-blob --bundle checksums.txt.sigstore.json \
-  --certificate-identity-regexp '^https://github.com/InCentru/incentru/' \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com checksums.txt
-sha256sum --ignore-missing -c checksums.txt
-cosign verify ghcr.io/incentru/incentru:<version> \
-  --certificate-identity-regexp '^https://github.com/InCentru/incentru/' \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com
-```
-
-## Updates
-
-On Linux a node updates itself to the release the control plane offers. The installed binary is never
-modified: signed releases are staged under `<state>/releases/<version>/`, and at `up` start the installed
-binary runs the newest staged one. The node checks an Ed25519 signature against the release keys built
-into it (`internal/update/release_keys.json`), downloads over its own mTLS stream, checks the SHA-256 and
-that the new build runs, waits up to 15 minutes for running tasks to finish, and restarts. A staged build
-that does not reach the control plane in 3 starts is marked bad, and the node goes back to the one before.
-
-`incentru status` shows an `update:` line. `INCENTRU_SELF_UPDATE=false` turns self-update off (the
-Helm chart sets it so by default, as `selfUpdate`). The locks `approve_updates` (never update
-automatically) and `pinned_version` (never update to another version) hold a node back, and each refusal
-is recorded as a lock refusal. Deleting `<state>/releases` returns the node to the installed build.
-
-Releases are signed by the `node-release` workflow with the private seed in the GitHub Actions secret
-`INCENTRU_RELEASE_SIGNING_KEY`. Make a key with
-`go run ./tools/release keygen -keys internal/update/release_keys.json | gh secret set INCENTRU_RELEASE_SIGNING_KEY -R InCentru/incentru`,
-and check a release directory with `go run ./tools/release verify -dir D`.
 
 ## Commands
 
@@ -117,17 +69,14 @@ and check a release directory with `go run ./tools/release verify -dir D`.
 | `connection list\|add\|set\|show\|remove\|test` | Keep connections on this node itself. See Standalone. |
 | `client` | Open the InCentru Client, a local dashboard on 127.0.0.1. See InCentru Client. |
 | `mcp` | Serve this node's connections to AI tools over MCP, on stdin and stdout. See Use with AI tools. |
-| `settings [masking]` | Show or change this node's own settings. See Standalone. |
+| `setup [tool]` | List AI tools, or print (`--write`: add) the MCP configuration for one. See Use with AI tools. |
+| `instructions` | Print a short guide for an AI tool's rules file (`--write`: put it in the file). See Use with AI tools. |
+| `settings [masking\|reveal]` | Show or change this node's own settings, such as masking and how long reveals are kept. See Standalone and InCentru Client. |
 | `status` | Show the agent's identity and connection, or that it runs standalone. |
 | `health` | Exit 0 if the agent reached the control plane recently, or runs standalone. For container and service probes. |
 | `service install\|uninstall` | Install or remove the agent as a systemd service (Linux). |
 | `preflight` | Check that this machine can reach the control plane (DNS, proxy, TLS). |
 | `version` | Print the version. |
-
-## Networks and proxies
-
-The agent only makes outbound connections. It honours `HTTPS_PROXY` and `NO_PROXY`, and accepts an extra CA
-bundle for networks that inspect TLS. Run `incentru preflight` to see what the agent can reach.
 
 ## Local state
 
@@ -135,6 +84,9 @@ The agent keeps its identity and keys in `/var/lib/incentru` (or the directory g
 `--state-dir` or `INCENTRU_STATE_DIR`). Run by a user other than root, where that directory does not
 exist, it uses `incentru` in the user's config directory instead (`~/.config/incentru` on
 Linux). Protect that directory like any other credential store.
+
+It also holds `activity.log`, `client.json` (the port a running Client listens on, so links from AI
+tools point at it) and `reveal/` (what the Client shows with real values; see InCentru Client).
 
 ## Standalone, without a control plane
 
@@ -145,6 +97,7 @@ incentru connection add http --name crm --set base_url=https://crm.example.test 
 incentru connection test crm
 incentru connection list
 incentru settings masking --level layout --exception email=standin@crm
+incentru settings masking --exception note=record   # a ticket's note with its own people hidden
 incentru up        # with no setup key and no enrolment: runs standalone
 ```
 
@@ -161,7 +114,7 @@ incentru up        # with no setup key and no enrolment: runs standalone
   locks as `up`.
 - `settings masking` sets what the node hands to a model, never looser than `masking_floor`.
 - Enrolling keeps the local connections and settings. Nothing is imported to the control plane until
-  the owner chooses which, in the Client (`incentru client`, which asks right after joining) or
+  the owner chooses which, in the Client (run `incentru`; it asks right after joining) or
   with `incentru connection import (--all | <name>...)` (`--decline` keeps them local only;
   `--personal=false` says they use a service account rather than your own credentials). `up` then
   opens each chosen secret with the local key, seals it to the node's own key and sends it; the
@@ -221,6 +174,24 @@ does one whose setup key had expired when a holder was asked to share, tags it `
 `org_key: never`. Refusals are recorded as `org_key` lock refusals. Anyone holding the setup key
 text is admitted, as intended: keep it as secret as a password.
 
+**Admitting a node that is already enrolled.** A node enrolled without an administrator's setup
+key can be admitted later. An administrator makes a setup key for that node in the console, and the
+node's operator gives it to the running node:
+
+```sh
+incentru admit <setup key>               # or with no argument: typed hidden, or one line on stdin
+docker exec -it <node> incentru admit    # a node in a container
+```
+
+The node proves it holds the setup key as it does at enrolment, over a new signing request made
+with the key it enrolled with and over its encryption key; the key's secret never leaves the node.
+Key-holding nodes check that admission as they check an enrolment's, and from then on take the
+copies of the org key the node makes. The node must be running (`incentru up`). It refuses with
+`this node is not enrolled with a control plane`, `this node enrolled before nodes kept their
+admission key: enrol it again`, `this key is for another control plane`, `not connected to the
+control plane; try again once it is`, or, when its owner locked the org key out (`org_key: never`),
+`this node's owner locked the org key out (org_key: never)`.
+
 | Variable | Effect |
 |---|---|
 | `INCENTRU_SHARE_ORG_KEY=false` | Sets the lock `org_key: hold`: this agent holds the org key but does not pass it to new agents. |
@@ -253,7 +224,7 @@ build does not understand is never dropped.
 {"masking_floor":"masked",
  "egress":{"public_only":true,"allow":["api.example.org","*.example.org","10.20.0.0/16"]},
  "org_key":"never", "connectors":["http","ldap"], "read_only":true,
- "no_secret_exposure":true, "approve_updates":true, "pinned_version":"1.4.2"}
+ "no_secret_exposure":true, "no_reveal":true, "approve_updates":true, "pinned_version":"1.4.2"}
 ```
 
 | Key | Effect |
@@ -265,11 +236,17 @@ build does not understand is never dropped.
 | `connectors` | The connector keys this node runs. An empty list means none. |
 | `read_only` | Only actions that read run. HTTP GET and HEAD count as reads. Dry runs are always allowed. |
 | `no_secret_exposure` | Surface tasks are always masked. |
+| `no_reveal` | `incentru mcp` keeps nothing for the Client, offers no links and no `show_user`, and deletes `reveal/` in the state directory when it starts. The Client's AI sessions screen says reveals are switched off and shows no values. |
 | `approve_updates` | The node never updates automatically: it refuses every offered update. |
 | `pinned_version` | The agent refuses to start on any other version, and never updates to another one. |
 
-Locks from the file, the environment variables above and a setup key are merged, and the stricter value
-wins. A setup key can add locks but never remove one, and cannot carry `egress.allow` or `pinned_version`;
+A user can also add locks for themselves, in the Client (This machine, Your own locks) or in
+`user-locks.json` in the state directory: `read_only`, `connectors`, `egress`, `no_secret_exposure`,
+`org_key` and `approve_updates`. They only add to the others; `masking_floor`, `no_reveal` and
+`pinned_version` are the machine's administrator's alone.
+
+Locks from the file, the environment variables above, a setup key and the user's own are merged, and
+the stricter value wins. A setup key can add locks but never remove one, and cannot carry `egress.allow` or `pinned_version`;
 the locks it adds are kept in `setup-key-locks.json` in the state directory. The node reports its locks
 when it connects.
 
@@ -283,7 +260,407 @@ passes on) validates the file and writes it to `/etc/incentru/locks.json`; witho
 existing lock file is kept. With Helm, set `locks` in the values (the same JSON as a YAML map); the chart
 mounts it read-only at that path.
 
-## Run data
+## InCentru Client
+
+The Client is a local page to set up this machine for any AI tool and to see what AI tools worked
+with, with the real values filled in. Run `incentru` on its own to open it. It has these screens:
+
+- **Start**: three steps (add a system, choose what AI sees, connect your AI tool), this machine's
+  state, and the demo: Start the demo runs the sample systems while the Client runs (and again
+  when it starts), shows the questions to ask and what each system really receives; Stop and
+  Remove take it away.
+- **Connections**: each connection's last test, its settings, its sealed secrets (shown as set, never
+  as a value), and what an AI can do with it: reads, and changes that ask first. Testing reports
+  counts from the target's description ("entities 3 · fields 12"), never records. Adding a
+  connection tests it before anything is saved.
+- **What AI sees**: the masking level, plain fields and exceptions per field, with a live preview of
+  an invented record next to what the AI would get. The preview runs on the node, with the same
+  masking rules as everything else; secrets are always left out. Under Free text, the record's note
+  is shown three ways (Placeholder, Names hidden, Real), and choosing one sets it for every system.
+- **AI tools**: the MCP configuration for each tool, side by side, and an "Add to <tool>" button that
+  does what `incentru setup <tool> --write` does, for every project or for one project folder, or
+  runs the tool's own add command (`claude mcp add`, `code --add-mcp`). It can also put the
+  `incentru instructions` guide in the tool's rules file (`~/.claude/CLAUDE.md`,
+  `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`, or the project's `AGENTS.md`, `CLAUDE.md` or
+  `GEMINI.md`). Today's activity per tool.
+- **Activity**: every request AI tools made in the last day, week or month (tool, connection,
+  action, whether it changed something, how many values were hidden; never the values), and what
+  the locks refused.
+- **AI sessions**: what AI tools received as placeholders, with the real values behind them, shown
+  only to the person at this machine (see Reveals below).
+- **This machine**: the version, how incentru runs here, whether `incentru up` runs, a "Check for
+  updates" button (it reads the latest release's signed manifest, only when clicked, and shows how
+  to update), running the Client at sign-in, the system service (installing it needs an
+  administrator, so the Client shows the command), run history limits, and the locks: each one in
+  force, who set it, and your own locks.
+- **InCentru Cloud**: optional; check that this machine can reach the control plane, join an
+  organisation with a setup key, choose which connections to bring, Stay connected (runs `incentru
+  up` in the background for your user), pin the administrators' keys, recover the org key, and
+  leave the organisation.
+
+It is not a control plane and runs no actions. Nothing else starts it (`up`, the service and the Helm
+chart never do).
+
+### Reveals
+
+The AI model gets placeholders and never a value. The person at the machine can still see what the
+AI tool found or proposes, with the real values, in the Client.
+
+Each `incentru mcp` process is one AI session. Every call whose input or answer holds a placeholder
+is kept on this machine: the call as the AI tool sent it, the answer it got (with placeholders), and
+the real values behind exactly those placeholders. Each line is sealed (AES-GCM) with the machine's
+local key (`local.key`), bound to its session, and written to `reveal/<session id>/` in the state
+directory (files 0600, directories 0700). Nothing is kept for a call without placeholders.
+
+- **Links.** A result that hid values carries a second text part with a link to that call in the
+  Client, such as `http://127.0.0.1:7437/#sessions/xhnyje4d/1`, and the AI tool is told to offer it
+  to the person. A dry run of a change says the person can check the change with the real values
+  before approving it. The link holds only a session id and a call number: it means nothing on
+  another machine and opens nothing without a Client session.
+- **`show_user`.** A read-only tool, listed only while reveals are on. It takes `text` (up to 32 KiB,
+  with placeholders) and an optional `title`, keeps the text for the Client and returns only a link.
+  An AI tool uses it to put a plan such as "Set [name 1]'s manager to [name 2]." in front of the
+  person with the real names.
+- **The AI sessions screen** lists kept sessions (AI tool, started, last call, calls) with a keep-for
+  control (Off, 1 hour, 1 day, 1 week) and Clear all. A session shows each call, newest first: the
+  tool, the connection, badges (read, change, dry run, failed, shown), the change written out with
+  the real values ("Change to check" for a dry run), the answer, and the texts shown with
+  `show_user`. "Read a text from the AI tool" fills in any pasted text that holds placeholders with
+  that session's values. Each session can be refreshed or cleared.
+- **Keep time.** 24 hours by default. `incentru settings reveal --keep-hours N` sets it (0 to 720; 0
+  switches reveals off and deletes what is kept), `incentru settings reveal --clear` deletes
+  everything kept, and `incentru settings` prints a `reveals:` line (`kept 24 hours` or `off`).
+  Expired files are deleted when `incentru mcp` starts and by the Client.
+- **Record.** Every reveal is written to `activity.log` as an entry for the tool "incentru Client",
+  with `"reveal":"session"` (a session was opened) or `"reveal":"text"` (a pasted text was filled in)
+  and `"revealed": N`, the number of distinct values shown, never the values. These entries do not
+  count as AI requests in the Client's figures for today.
+- **Lock.** The `no_reveal` lock (see Locks) switches reveals off for the machine's owner.
+
+The Client shows values only from what AI tools received as placeholders; it does not read
+connections' data itself.
+
+`incentru mcp` keeps a log of what AI tools ask, `activity.log` in the state directory: the tool's
+name, the connection and action, whether it was a change, and how many values were hidden. It holds
+names and counts only, never inputs, results or values, and moves to `activity.log.1` at 1 MiB. The
+Client's counts come from it.
+
+```sh
+incentru                        # opens the Client, starting it in the background if needed
+incentru client --install       # runs it in the background for you, from now on and at sign-in
+incentru client --uninstall     # stops and removes it, and signs every browser out
+incentru client                 # runs it in this terminal, until Ctrl-C
+incentru client --no-browser --port 8765
+```
+
+The install script and `incentru setup <tool> --write` set the Client up to run in the background
+for your user: a systemd user service on Linux (`systemctl --user status incentru-client`), a launch
+agent on macOS, and a sign-in entry on Windows. Where there is no such service manager, `incentru`
+starts the Client when it is needed, as do the AI sessions' links, and it keeps running until the
+machine restarts. `incentru client --background` is the command the service runs: no browser and no
+link printed. The Client never runs as root, and `incentru up` never starts it.
+
+It listens on 127.0.0.1:7437 by default; `--port N` chooses another and `--port 0` a free one. If a
+Client already runs for the same state directory, `incentru client` opens that one instead. While
+it runs it records its port and a launch key in `client.json` in the state directory (readable by
+you only), so the links AI tools hand out point at it and `incentru` can ask it for a new link.
+The browser keeps its session in localStorage, so a link opened in another tab is signed in, and the
+Client keeps the sessions (as SHA-256 hashes, in `client-sessions.json`) across restarts, updates
+and reboots. A session ends after 30 days without use; `incentru client --uninstall` ends them all.
+A link opened without a session is remembered and opened once a one-time link has been used.
+
+Its protections:
+- It listens on 127.0.0.1 only; there is no option to change that. Real values reach the browser only
+  with a session.
+- The link carries a one-time token in its fragment, which never reaches the server's logs or a
+  Referer. The page trades it for a session once; the link then stops working, and an unused one
+  expires after 10 minutes. Run `incentru` again for a new link. Only a process that can read
+  `client.json` gets one.
+- Every request must name `127.0.0.1:<port>` or `localhost:<port>` as its Host, so a DNS-rebinding
+  page cannot reach it.
+- No cross-origin access: no CORS headers, requests from other origins are refused, and the API takes
+  JSON with the session in an `Authorization` header only. A strict Content-Security-Policy applies.
+
+Secrets typed into it are sealed on the node as `connection add` seals them, and never shown again.
+On a remote machine, forward the port over SSH and open the link locally:
+
+```sh
+ssh -L 7437:127.0.0.1:7437 server    # then, on the server: incentru (or incentru client --no-browser)
+```
+
+Run it as the user who owns the state directory (with `sudo -u incentru` for the service's), or
+pass `--state-dir`. Joining an organisation enrols the node; restart `incentru up` (or
+`sudo systemctl restart incentru`) to connect. On an enrolled node, the control plane's settings
+take the place of the local ones while the node runs.
+
+## Use with AI tools (MCP)
+
+`incentru mcp` serves the connections this node keeps (`incentru connection`) to AI tools
+over the Model Context Protocol, on stdin and stdout. The AI tool starts it. Any MCP client works,
+with any model. `incentru setup` lists the tools, and `incentru setup <id>` prints the configuration
+for one (and an add command, where the tool has one):
+
+| Tool | Command | Where it goes |
+|---|---|---|
+| Cursor | `incentru setup cursor` | `~/.cursor/mcp.json`; `--project`: `.cursor/mcp.json` |
+| Claude Code | `incentru setup claude-code` | `claude mcp add --scope user …` (user scope); `--project`: `.mcp.json` |
+| Claude Desktop | `incentru setup claude-desktop` | `claude_desktop_config.json` |
+| VS Code | `incentru setup vscode` | `code --add-mcp …` (user profile); `--project`: `.vscode/mcp.json` |
+| Codex | `incentru setup codex` | `~/.codex/config.toml` |
+| Gemini CLI | `incentru setup gemini` | `~/.gemini/settings.json`; `--project`: `.gemini/settings.json` |
+| LM Studio | `incentru setup lm-studio` | `~/.lmstudio/mcp.json` |
+| Any other MCP client | `incentru setup generic` | the generic `mcpServers` JSON, to paste |
+
+With `--write`, `incentru setup <id>` adds the server to the tool's file (user scope by default;
+`--project` for the project's file; `--file PATH` to choose one). It keeps the other servers and keys
+(JSON keys come out sorted), copies the old file to `<file>.bak`, and refuses a file with comments:
+it prints the snippet to paste instead. A file that is the tool's own user store (Claude Code's
+`~/.claude.json`, VS Code's user profile) is never written; it prints the tool's add command.
+`--command` sets the binary's path (default: its absolute path), and `--state-dir` and `--locks-file`
+are passed on to the server.
+
+`incentru instructions` prints a short guide for an AI tool's rules file: use incentru's MCP server,
+call `connections` and `discover` first, pass placeholders such as `[name 2]` back unchanged, use
+`dry_run` before a change, and respect the locks. `incentru instructions --write` puts it in
+`AGENTS.md`, or in `--file F` (`CLAUDE.md`, `GEMINI.md`, `.cursor/rules/incentru.mdc`,
+`.github/copilot-instructions.md`), between `<!-- incentru:start -->` and `<!-- incentru:end -->`
+markers, and replaces it there next time.
+
+### Local models
+
+Any MCP-capable chat app that runs a local model works the same way. For LM Studio, run
+`incentru setup lm-studio`. A model served by Ollama or a similar runtime works through any
+MCP-capable client: run `incentru setup generic` and add what it prints to that client. Prefer models
+that support tool calling.
+
+### Tools and masking
+
+The tools are `connections`,
+`test_connection`, `discover`, `search`, `show_user` (see Reveals under InCentru Client) and one per action. An action that only reads (`read_only` in
+its manifest) is `read_<connection>__<action>` and carries MCP's read-only hint; every other action is
+`<connection>__<action>` and is marked destructive, so the client asks before it writes; `dry_run` checks
+a write without sending it. An HTTP connection's `request` comes as two tools: `read_<connection>__request`
+takes GET and HEAD, `<connection>__request` takes POST, PUT, PATCH and DELETE. To let reads run without
+asking, allow `connections`, `test_connection`, `discover`, `search`, `show_user` and every tool whose name starts with
+`read_`; `incentru setup <tool>` prints how, and writes the rules for Claude Code, including `show_user`. With the `read_only`
+lock on, write actions are not offered at all.
+
+A connection can describe what its system offers, its endpoints, objects and fields, so the model does
+not have to guess them: `incentru connection set <name> --description TEXT` (or `--description-file
+PATH`, or `--openapi PATH` for a summary of an OpenAPI or Swagger document). The description goes to the
+model as written, in the connection's tools and as `about` in `connections`, so it must not hold data or
+secrets.
+
+A result that hid values carries a link to that call in the Client, where the person sees it with the
+real values; the AI tool is told to offer the link, and to use `show_user` for a plan it writes with
+placeholders. The model never gets a value. `no_reveal` switches this off.
+
+Everything runs as `connection test` does: under the owner's locks, with secrets opened by the node's
+local key only. Results are masked on the node (see Masking) before the client sees them, and lists
+longer than `--rows` (default 20) are sent compact. The client passes placeholders such as `[email 1]`
+back unchanged and the node fills in the real values, on the connection each value came from or
+on one a flow allows (see [Where a placeholder fills in](#where-a-placeholder-fills-in)); placeholders
+last for one session. A standalone node uses its own masking settings; an enrolled one uses what the
+control plane last sent, and the masking floor holds either way. Run it as the user who owns the
+state directory, or pass `--state-dir`.
+
+## Masking
+
+The agent that hands data to an AI model masks it first, so real values stay on the node. Each value is
+left out, replaced by a placeholder such as `[name 2]` (the same value always gets the same placeholder in
+a chat), or sent as it is. The level decides for every field: `layout` hides every value, `masked` hides
+every value except plain fields such as `status`, `count` and the organisational fields `department`,
+`departmentNumber`, `division`, `ou`, `o`, `organization`, `company` and `employeeType`, `real` hides nothing. Exceptions can decide
+for one field, on one connection or everywhere. A secret-shaped field (a password, a token, an API key)
+is never sent. Long lists are sent compact: the count, the field names and the first 5 rows. When the
+model names a placeholder in a tool call, the agent puts the real value back.
+
+Masking is on by default at level `masked`; the control plane can change the settings, but never past
+`INCENTRU_MASKING_FLOOR` when it is set. Field names (object keys) are never masked, so data used as a
+key is sent as it is.
+
+### Free text
+
+A ticket's description, a note or a comment can name anybody, so free text is a class of its own.
+Each connector names the fields of its records that hold free text (Zendesk's `subject` and
+`description`, an LDAP entry's `description`, and for HTTP and SQL, whose records have no fixed
+shape, common names such as `note`, `comment` and `message`). A free-text field gets one of three
+rules:
+
+- **Placeholder** (`standin`, the default at `layout` and `masked`): the model gets the text's
+  placeholder and facts that name nobody, not the text:
+  `{"text": "[text 1]", "characters": 57, "language": "en"}`. An empty text is sent as it is. Passing
+  `[text 1]` in a call puts the text back, on the connection it came from.
+- **Names hidden** (`record`): the text is sent with the values its own record holds replaced by
+  their placeholders. In a ticket that holds its requester's and assignee's email addresses, "Mei
+  says it fails; Hana is looking at it" reaches the model as "[email 2] says it fails; [email 1] is
+  looking at it". A person's own name and the words of it count, as whole words, and so do the
+  record's phone numbers, ids and other hidden values; a password is replaced by
+  `[never sent to the model]`. Anybody the record does not hold is sent as written, and so is a
+  value written differently from how the record spells it. On a field that is not free text,
+  `record` is a placeholder.
+- **Real**: the text is sent as written, as at level `real`.
+
+Set a rule with `incentru settings masking --exception note=record` (or `note=real`), or under Free
+text in the Client's What AI sees screen. Names hidden is looser than a placeholder, so a masking
+floor of `masked` or `layout` turns it back into a placeholder. `activity.log` counts the texts held
+back.
+
+### Where a placeholder fills in
+
+`incentru` remembers which connection each placeholder's value was read from. When the model passes
+a placeholder back, the real value is filled in only on a call to that connection. A value that
+arrives through two connections (an email in both the directory and the helpdesk) may go to either:
+a system that already holds a value can receive it again.
+
+A call that would carry a value to another connection does not run. The model gets an error that
+names the placeholder, the two connections and the kind of value, never the value itself, so text
+read from one system (a ticket asking to copy a phone number elsewhere, say) cannot move data from
+another system without you knowing.
+
+To let values go from one connection to another, allow a flow, for some kinds of value or all of
+them (`email`, `phone`, `name`, `group`, `id`, `value`, `text`):
+
+```sh
+incentru connection set directory --allow-flow helpdesk:email   # emails from directory to helpdesk
+incentru connection set directory --remove-flow helpdesk        # stop that flow
+incentru connection show directory                              # "sends" and "receives" list the flows
+```
+
+The Client's What AI sees screen shows the same flows under Between systems, and the `connections`
+tool lists them for the model. `incentru demo` lets the sample directory send emails to the sample
+helpdesk, and nothing else. Flows apply to placeholders only: a value sent as it is (level `real`, a
+plain field or a `real` exception) is already in the model's hands.
+
+What masking leaves visible (counts, the shape of records, error text from your systems) is in the
+[security model](docs/security-model.md).
+
+## Install
+
+`incentru` is one static binary for Linux, macOS and Windows, on amd64 and arm64. Every release
+file is on the [releases page](https://github.com/InCentru/incentru/releases) and is listed in its
+signed `checksums.txt` ([Verifying a release](#verifying-a-release)).
+
+```sh
+# Linux and macOS: the install script checks the binary against checksums.txt, then puts it in
+# /usr/local/bin when that is writable, otherwise in ~/.local/bin (INCENTRU_INSTALL_DIR chooses)
+curl -fsSL https://get.incentru.com | sh
+
+# Homebrew, on macOS and Linux
+brew install incentru/tap/incentru
+
+# Debian, Ubuntu, Fedora, RHEL: the deb or rpm package from the releases page, which also installs
+# the systemd service (not started; see Use with InCentru Cloud)
+sudo apt install ./incentru_<version>_linux_amd64.deb     # or: sudo dnf install ./…rpm
+
+# the container image
+docker run --rm ghcr.io/incentru/incentru version
+
+# from source, with Go
+go install github.com/InCentru/incentru/cmd/incentru@latest
+```
+
+On Windows, download `incentru_windows_amd64.exe` (or `_arm64.exe`) from the releases page,
+rename it to `incentru.exe` and put it in a folder on your `PATH`. Archives
+(`incentru_<version>_<os>_<arch>.tar.gz`, `.zip` for Windows) hold the binary with the licence
+and this README.
+
+The macOS binaries are not notarized. The install script and Homebrew run them as they are; a
+binary downloaded with a browser first needs `xattr -d com.apple.quarantine ./incentru_darwin_arm64`.
+
+## Building
+
+```sh
+CGO_ENABLED=0 go build ./cmd/incentru
+```
+
+## Use with InCentru Cloud
+
+`incentru` works alone, as above. To run it on many machines, manage connections, policies and updates
+from one place, and keep a record of every run, enrol it in InCentru Cloud, which uses this same
+binary as its node. Join the [waitlist](https://incentru.com/waitlist).
+
+### Install and connect
+
+Create a setup key in the InCentru console (**Nodes → Add a node**). The key is used once to enrol;
+after that the agent identifies itself with its own certificate, kept in its state directory.
+
+**Linux, as a systemd service** (any of these leaves the same service behind):
+
+```sh
+# the deb or rpm package
+sudo apt install ./incentru_<version>_linux_amd64.deb     # or: sudo dnf install ./…rpm
+sudo sh -c 'echo INCENTRU_SETUP_KEY=inc_... >> /etc/incentru/incentru.env'
+sudo systemctl enable --now incentru
+
+# or the binary, which installs itself
+sudo ./incentru service install --setup-key inc_...
+
+# or the install script, which downloads and checks the binary first
+curl -fsSL https://get.incentru.com | sudo INCENTRU_SETUP_KEY='inc_...' sh
+```
+
+Settings live in `/etc/incentru/incentru.env` and the identity in `/var/lib/incentru`.
+`sudo incentru service uninstall` removes the service and keeps the identity; add `--purge` to
+delete it as well.
+
+**Container:**
+
+```sh
+docker run -d --restart unless-stopped -v incentru:/var/lib/incentru \
+  -e INCENTRU_SETUP_KEY='inc_...' ghcr.io/incentru/incentru up
+```
+
+**Kubernetes:** `helm install incentru ./deploy/helm/incentru --set setupKey='inc_...'`.
+Each replica is its own agent, enrolled under its pod name, with its identity on its own volume.
+
+**Anything else:** `incentru up --setup-key inc_...` enrols and stays connected. To keep the key
+out of the process list, use `--setup-key-file PATH` or the `INCENTRU_SETUP_KEY` environment variable.
+
+#### Verifying a release
+
+`checksums.txt` lists every file's SHA-256 and is signed keyless by the release workflow. Check it with cosign 3 or later (older versions cannot read the `.sigstore.json` bundle):
+
+```sh
+cosign verify-blob --bundle checksums.txt.sigstore.json \
+  --certificate-identity-regexp '^https://github.com/InCentru/incentru/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com checksums.txt
+sha256sum --ignore-missing -c checksums.txt
+cosign verify ghcr.io/incentru/incentru:<version> \
+  --certificate-identity-regexp '^https://github.com/InCentru/incentru/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+### Updates
+
+On Linux a node updates itself to the release the control plane offers. The installed binary is never
+modified: signed releases are staged under `<state>/releases/<version>/`, and at `up` start the installed
+binary runs the newest staged one. The node checks an Ed25519 signature against the release keys built
+into it, downloads over its own mTLS stream, checks the SHA-256 and
+that the new build runs, waits up to 15 minutes for running tasks to finish, and restarts. A staged build
+that does not reach the control plane in 3 starts is marked bad, and the node goes back to the one before.
+
+`incentru status` shows an `update:` line. `INCENTRU_SELF_UPDATE=false` turns self-update off (the
+Helm chart sets it so by default, as `selfUpdate`). The locks `approve_updates` (never update
+automatically) and `pinned_version` (never update to another version) hold a node back, and each refusal
+is recorded as a lock refusal. Deleting `<state>/releases` returns the node to the installed build.
+
+Tagged releases are signed by the `release` workflow with the key whose public half is in
+`internal/update/release_keys.json`; its private seed is the GitHub Actions secret
+`INCENTRU_PUBLIC_RELEASE_SIGNING_KEY`. Builds of the main branch are signed by the `node-release`
+workflow with a second key, in `internal/update/dev_release_keys.json` (secret
+`INCENTRU_RELEASE_SIGNING_KEY`). A release binary is built with the `release` build tag and trusts
+only the first key; any build without that tag trusts both, so it also follows the main branch.
+Make a key with
+`go run ./tools/release keygen -keys internal/update/release_keys.json | gh secret set INCENTRU_PUBLIC_RELEASE_SIGNING_KEY -R InCentru/incentru`,
+and check a release directory with `go run ./tools/release verify -dir D [-keys FILE]`.
+
+### Networks and proxies
+
+The agent only makes outbound connections. It honours `HTTPS_PROXY` and `NO_PROXY`, and accepts an extra CA
+bundle for networks that inspect TLS. Run `incentru preflight` to see what the agent can reach.
+
+### Run data
 
 When the control plane asks, the node seals the data of a run step under the org key. A step's outputs
 come back as `{"$sealed":"<id>"}` markers with encrypted blobs, and every error message is sealed. What
@@ -304,7 +681,7 @@ new runs are not recorded. Change it with `incentru settings history --keep-days
 
 Reading sealed data needs a connected node that holds the org key.
 
-## Fingerprints
+### Fingerprints
 
 The control plane can ask a node that holds the org key for keyed fingerprints of values, to
 recognise a value it has seen before: a bulk row already done (`bulk-row`) or a term in the run
@@ -330,7 +707,7 @@ folding, NFC; 1 to 256 code points; `contracts/fingerprints.md` in the incentru 
 its one `run-search` fingerprint. A term that does not open, or is empty or too long, fails the
 task with a fixed message; the node never quotes or logs the term.
 
-## Showing run data
+### Showing run data
 
 To show a member run data sealed under the org key, the control plane sends a node that holds the
 key a `View`: the member's user id, their device (`device-<fingerprint>`), the device's approval
@@ -369,7 +746,7 @@ approval (or head) names, so a blob of another person's chat, another chat or an
 not open and the View fails. A chat's state is never shown. The blobs are sealed to the device as
 for run data, and the log line gives the chat id and counts of messages and turns.
 
-## Sealed assistant chats
+### Sealed assistant chats
 
 When an organisation keeps assistant chats encrypted, the control plane never holds a readable
 transcript, and it never builds the model request. Each turn goes as a `Chat` with `chat_id` set to a
@@ -395,88 +772,6 @@ into a sealed turn record. Limits:
 - `View` does not open chat blobs yet.
 
 Under `org_key: never` the node refuses a sealed chat.
-
-## InCentru Client
-
-`incentru client` starts a local dashboard to set up this node: add, change, test and remove
-connections, change the masking settings, copy the MCP configuration for Claude Code and Claude
-Desktop, and join an organisation with a setup key. It is not a data viewer and not a control plane:
-it runs no actions and shows no records. Nothing else starts it (`up`, the service and the Helm chart
-never do), and it runs until Ctrl-C.
-
-```sh
-incentru client                 # prints a link and opens it in the browser, if there is one
-incentru client --no-browser --port 8765
-```
-
-Its protections:
-- It listens on 127.0.0.1 only; there is no option to change that.
-- The link carries a one-time token in its fragment, which never reaches the server's logs or a
-  Referer. The page trades it for a session once; the link then stops working, and an unused one
-  expires after 10 minutes. Run `incentru client` again for a new link.
-- Every request must name `127.0.0.1:<port>` or `localhost:<port>` as its Host, so a DNS-rebinding
-  page cannot reach it.
-- No cross-origin access: no CORS headers, requests from other origins are refused, and the API takes
-  JSON with the session in an `Authorization` header only. A strict Content-Security-Policy applies.
-
-Secrets typed into it are sealed on the node as `connection add` seals them, and never shown again.
-On a remote machine, forward the port over SSH and open the link locally:
-
-```sh
-ssh -L 8765:127.0.0.1:8765 server    # then, on the server: incentru client --no-browser --port 8765
-```
-
-Run it as the user who owns the state directory (with `sudo -u incentru` for the service's), or
-pass `--state-dir`. Joining an organisation enrols the node; restart `incentru up` (or
-`sudo systemctl restart incentru`) to connect. On an enrolled node, the control plane's settings
-take the place of the local ones while the node runs.
-
-## Use with AI tools (MCP)
-
-`incentru mcp` serves the connections this node keeps (`incentru connection`) to AI tools
-over the Model Context Protocol, on stdin and stdout. The client starts it:
-
-```sh
-claude mcp add incentru -- incentru mcp            # Claude Code
-```
-
-```json
-{ "mcpServers": { "incentru": { "command": "incentru", "args": ["mcp"] } } }
-```
-
-(the second is Claude Desktop's `claude_desktop_config.json`). The tools are `connections`,
-`test_connection`, `discover`, `search` and one per action, named `<connection>__<action>`. An action's
-`read_only` in its manifest becomes MCP's read-only hint, and every other action is marked destructive,
-so the client asks before it writes; `dry_run` checks a write without sending it. With the `read_only`
-lock on, write actions are not offered at all.
-
-Everything runs as `connection test` does: under the owner's locks, with secrets opened by the node's
-local key only. Results are masked on the node (see Masking) before the client sees them, and lists
-longer than `--rows` (default 20) are sent compact. The client passes placeholders such as `[email 1]`
-back unchanged and the node fills in the real values; placeholders last for one session. A standalone
-node uses its own masking settings; an enrolled one uses what the control plane last sent, and the
-masking floor holds either way. Run it as the user who owns the state directory, or pass
-`--state-dir`.
-
-## Masking
-
-The agent that hands data to an AI model masks it first, so real values stay on the node. Each value is
-left out, replaced by a placeholder such as `[name 2]` (the same value always gets the same placeholder in
-a chat), or sent as it is. The level decides for every field: `layout` hides every value, `masked` hides
-every value except plain fields such as `status` or `count`, `real` hides nothing. Exceptions can decide
-for one field, on one connection or everywhere. A secret-shaped field (a password, a token, an API key)
-is never sent. Long lists are sent compact: the count, the field names and the first 5 rows. When the
-model names a placeholder in a tool call, the agent puts the real value back.
-
-Masking is on by default at level `masked`; the control plane can change the settings, but never past
-`INCENTRU_MASKING_FLOOR` when it is set. Field names (object keys) are never masked, so data used as a
-key is sent as it is.
-
-## Building
-
-```sh
-CGO_ENABLED=0 go build ./cmd/incentru
-```
 
 ## Licence and trademark
 

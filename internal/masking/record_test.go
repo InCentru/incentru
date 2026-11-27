@@ -1,0 +1,199 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package masking
+
+import (
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+)
+
+func textSettings(level string, ex ...Exception) Settings {
+	s := settings(level, ex...)
+	s.Text = map[string]bool{"notes": true, "description": true, "note": true}
+	return s
+}
+
+const englishNote = "The printer stops after the update and it is not working for the team."
+
+func TestFreeTextIsHeldBack(t *testing.T) {
+	tb := NewTable()
+	got := Mask(map[string]any{"note": englishNote, "again": map[string]any{"note": englishNote}, "empty": map[string]any{"note": "  "}, "subject": "Printer"},
+		tb, textSettings(Masked), "1", "", 0).(map[string]any)
+	want := map[string]any{"text": "[text 1]", "characters": 70, "language": "en"}
+	if !reflect.DeepEqual(got["note"], want) {
+		t.Fatalf("note = %#v, want %#v", got["note"], want)
+	}
+	if !reflect.DeepEqual(got["again"].(map[string]any)["note"], want) {
+		t.Errorf("the same text got another placeholder: %#v", got["again"])
+	}
+	if got["empty"].(map[string]any)["note"] != "  " {
+		t.Errorf("empty text = %#v, want it as it is", got["empty"])
+	}
+	if got["subject"] != "[value 1]" {
+		t.Errorf("a field that is not text = %#v, want [value 1]", got["subject"])
+	}
+	if tb.Reveal("[text 1]") != englishNote {
+		t.Errorf("[text 1] does not give the text back")
+	}
+	if out, stopped := tb.RevealFor("[text 1]", "2", nil); len(stopped) != 1 || out != "[text 1]" {
+		t.Errorf("the text was filled in on another connection")
+	}
+	if n := CountTexts(`{"text":"[text 1]","x":"[name 1]"}`); n != 1 {
+		t.Errorf("CountTexts = %d, want 1", n)
+	}
+}
+
+func TestFreeTextByRule(t *testing.T) {
+	rec := map[string]any{"note": englishNote}
+	floor := textSettings(Masked, Exception{"note", "", Real})
+	floor.Floor = Masked
+	cases := []struct {
+		name string
+		s    Settings
+		sent bool
+	}{
+		{"layout holds it back", textSettings(Layout), false},
+		{"real sends it", textSettings(Real), true},
+		{"a real exception sends it", textSettings(Masked, Exception{"note", "", Real}), true},
+		{"a plain field is sent", func() Settings { s := textSettings(Masked); s.Plain["note"] = true; return s }(), true},
+		{"the floor holds it back", floor, false},
+	}
+	for _, c := range cases {
+		got := Mask(rec, NewTable(), c.s, "", "", 0).(map[string]any)["note"]
+		if sent := got == englishNote; sent != c.sent {
+			t.Errorf("%s: got %#v", c.name, got)
+		}
+	}
+}
+
+func person() map[string]any {
+	return map[string]any{
+		"name": "Ada Example", "email": "ada@example.org", "phone": "+1 555 0100", "department": "Finance",
+		"password": "x-secret-1",
+		"notes": "Ada Example called from +1 555 0100. Ada says hi; mail ada@example.org. " +
+			"Canada office in Finance. x-secret-1",
+	}
+}
+
+func TestNamesHiddenReplacesTheRecordsOwnValues(t *testing.T) {
+	s := textSettings(Masked, Exception{"notes", "", Record})
+	got := Mask(person(), NewTable(), s, "1", "", 0).(map[string]any)
+	want := "[name 1] called from [phone 1]. [name 1] says hi; mail [email 1]. " +
+		"Canada office in Finance. " + Withheld
+	if got["notes"] != want {
+		t.Fatalf("notes =\n%q, want\n%q", got["notes"], want)
+	}
+	if got["name"] != "[name 1]" || got["email"] != "[email 1]" {
+		t.Errorf("the fields do not share the text's placeholders: %#v", got)
+	}
+}
+
+func TestNamesHiddenOnAFieldThatIsNotTextIsAPlaceholder(t *testing.T) {
+	s := textSettings(Masked, Exception{"name", "", Record}, Exception{"notes", "", Record})
+	got := Mask(person(), NewTable(), s, "1", "", 0).(map[string]any)
+	if got["name"] != "[name 1]" {
+		t.Errorf("name = %#v, want [name 1]", got["name"])
+	}
+	if n, _ := got["notes"].(string); !strings.HasPrefix(n, "[name 1] called from") {
+		t.Errorf("notes = %q, want the name hidden", n)
+	}
+}
+
+func TestNamesHiddenStaysInItsRecord(t *testing.T) {
+	s := textSettings(Masked, Exception{"notes", "", Record})
+	rows := []any{
+		map[string]any{"name": "Ada Example", "notes": "Ada and Sam met."},
+		map[string]any{"name": "Sam Doe", "notes": "Ada and Sam met."},
+	}
+	got := Mask(rows, NewTable(), s, "", "", 0).([]any)
+	if n := got[0].(map[string]any)["notes"]; n != "[name 1] and Sam met." {
+		t.Errorf("first record: %q", n)
+	}
+	if n := got[1].(map[string]any)["notes"]; n != "Ada and [name 2] met." {
+		t.Errorf("second record: %q", n)
+	}
+}
+
+// A person's value the chat already holds behind a placeholder keeps it in a text whose record
+// does not hold it, such as a ticket's note that names its previous assignee.
+func TestNamesHiddenKeepsTheChatsPlaceholders(t *testing.T) {
+	s := textSettings(Masked, Exception{"note", "", Record})
+	tb := NewTable()
+	Mask(map[string]any{"assignee_email": "sam.doe@example.com", "status": "Sam Doe"}, tb, s, "1", "", 0)
+	got := Mask(map[string]any{"assignee_email": "ada@example.com",
+		"note": "Passed on by sam.doe@example.com; Sam Doe agreed. Status ok."}, tb, s, "1", "", 0).(map[string]any)
+	if want := "Passed on by [email 1]; Sam Doe agreed. Status ok."; got["note"] != want {
+		t.Errorf("note = %q, want %q", got["note"], want)
+	}
+}
+
+func TestNamesHiddenInListValues(t *testing.T) {
+	s := textSettings(Masked, Exception{"description", "", Record})
+	entry := map[string]any{
+		"dn": "uid=ada,ou=people,dc=example,dc=org",
+		"attributes": map[string]any{
+			"cn":          []any{"Ada Example"},
+			"mail":        []any{"ada@example.org"},
+			"description": []any{"Account of Ada", "Mail ada@example.org for keys"},
+		},
+	}
+	got := Mask(entry, NewTable(), s, "", "", 0).(map[string]any)
+	desc := got["attributes"].(map[string]any)["description"]
+	want := []any{"Account of [name 1]", "Mail [email 1] for keys"}
+	if !reflect.DeepEqual(desc, want) {
+		t.Errorf("description = %#v, want %#v", desc, want)
+	}
+}
+
+func TestNamesHiddenUnderTheFloorIsHeldBack(t *testing.T) {
+	s := textSettings(Masked, Exception{"notes", "", Record})
+	s.Floor = Masked
+	got := Mask(person(), NewTable(), s, "", "", 0).(map[string]any)
+	if _, ok := got["notes"].(map[string]any); !ok {
+		t.Errorf("notes = %#v, want the text held back", got["notes"])
+	}
+	if l := s.Loosened(); !slices.Contains(l, "notes=record") {
+		t.Errorf("Loosened = %v, want notes=record", l)
+	}
+}
+
+func TestFromKeepsRecord(t *testing.T) {
+	s := From(&agentv2.Masking{Level: Masked, Exceptions: []*agentv2.MaskingException{
+		{Field: "notes", Rule: Record}, {Field: "x", Rule: "sometimes"},
+	}}, "")
+	if len(s.Exceptions) != 1 || s.Exceptions[0].Rule != Record {
+		t.Errorf("exceptions = %#v", s.Exceptions)
+	}
+}
+
+func TestWholeWordMatching(t *testing.T) {
+	got := replaceKnown("Ada, Canada and ADA.", []string{"Ada"}, map[string]bool{fold("Ada"): true},
+		func(string) string { return "[x]" })
+	if got != "[x], Canada and [x]." {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestLanguage(t *testing.T) {
+	cases := map[string]string{
+		englishNote: "en",
+		"Der Drucker funktioniert nach dem Update nicht und die Kollegen sind auch betroffen.": "de",
+		"Le client ne peut pas se connecter depuis la mise à jour et il attend une réponse.":   "fr",
+		"El cliente no puede entrar desde la actualización y espera una respuesta para hoy.":   "es",
+		"Принтер не работает после обновления, и пользователи уже ждут ответа.":                "ru",
+		"プリンターが更新後に動きません。":                                                                     "ja",
+		"업데이트 후 프린터가 작동하지 않습니다.":                                                               "ko",
+		"Printer broken":       "",
+		"Привет hello friends": "",
+	}
+	for text, want := range cases {
+		if got := Language(text); got != want {
+			t.Errorf("Language(%q) = %q, want %q", text, got, want)
+		}
+	}
+}

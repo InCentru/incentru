@@ -812,6 +812,9 @@ func TestZendeskManifestUsesTheTokenFormOfBasicAuth(t *testing.T) {
 			_, _ = w.Write([]byte(`{"user":{"id":42,"suspended":true}}`))
 		case "GET /api/v2/users/search":
 			_, _ = w.Write([]byte(`{"users":[{"id":42,"name":"Ada Example","email":"ada@example.org","role":"end-user","suspended":false}],"count":1}`))
+		case "GET /api/v2/tickets/7":
+			_, _ = w.Write([]byte(`{"ticket":{"id":7,"subject":"Printer","description":"Ada says it jams","requester_id":42,"assignee_id":43},` +
+				`"users":[{"id":43,"name":"Sam Doe","email":"sam@example.org"},{"id":42,"name":"Ada Example","email":"ada@example.org"}]}`))
 		case "PUT /api/v2/tickets/9":
 			w.WriteHeader(422)
 			_, _ = w.Write([]byte(`{"error":"RecordInvalid","description":"Record validation errors"}`))
@@ -834,8 +837,34 @@ func TestZendeskManifestUsesTheTokenFormOfBasicAuth(t *testing.T) {
 	if out["found"] != true || asJSON(out["users"]) != `[{"email":"ada@example.org","id":"42","name":"Ada Example","role":"end-user","suspended":false}]` {
 		t.Fatalf("find: %v", out)
 	}
+	out = f.must(t, "zendesk", "get_ticket", conn, map[string]any{"ticket_id": "7"})
+	f.last(t, `GET /api/v2/tickets/7?include=users | `+basic+` | `)
+	if out["requester_name"] != "Ada Example" || out["requester_email"] != "ada@example.org" ||
+		out["assignee_name"] != "Sam Doe" || out["assignee_email"] != "sam@example.org" {
+		t.Fatalf("ticket people: %v", out)
+	}
 	_, err := f.run(t, "zendesk", "update_ticket", conn, map[string]any{"ticket_id": "9", "status": "closed"})
 	if e, ok := err.(*Error); !ok || e.Code != agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT || !strings.Contains(e.Message, "RecordInvalid: Record validation errors") {
 		t.Fatalf("422: %v", err)
+	}
+}
+
+func TestManifestTextFieldsAreLowerCaseAndUnique(t *testing.T) {
+	r := Builtin()
+	for _, c := range r.byKey {
+		m := c.Manifest()
+		seen := map[string]bool{}
+		for _, f := range m.Text {
+			if f == "" || f != strings.ToLower(f) || seen[f] {
+				t.Errorf("%s: text field %q must be lower case, not empty and listed once", m.Key, f)
+			}
+			seen[f] = true
+		}
+	}
+	text := r.TextFields()
+	for _, f := range []string{"description", "info", "note", "short_description"} {
+		if !text[f] {
+			t.Errorf("TextFields has no %q", f)
+		}
 	}
 }

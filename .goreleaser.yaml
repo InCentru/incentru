@@ -1,5 +1,9 @@
-# Release builds: static binaries for every supported platform, their checksums, and a multi-arch
-# container image. `goreleaser release --snapshot --clean` builds everything locally into dist/.
+# Release builds: static binaries for every supported platform, archives, deb and rpm packages,
+# their checksums, a multi-arch container image and a Homebrew cask. A tag v* runs it in the
+# release workflow, which creates a draft GitHub release with every file.
+#
+# Build everything locally into dist/, without signing or pushing anything:
+#   INCENTRU_IMAGE=incentru goreleaser release --snapshot --clean --skip=sign,docker
 version: 2
 
 project_name: incentru
@@ -9,7 +13,9 @@ builds:
     main: ./cmd/incentru
     binary: incentru
     env: [CGO_ENABLED=0]
-    flags: [-trimpath]
+    # The release build tag leaves out the key that signs main-branch builds: a tagged release
+    # updates only to releases signed with the keys in internal/update/release_keys.json.
+    flags: [-trimpath, -tags=release]
     ldflags:
       - -s -w -X github.com/InCentru/incentru/internal/version.Version={{ .Version }}
     goos: [linux, darwin, windows]
@@ -20,6 +26,14 @@ archives:
   - id: binary
     formats: [binary]
     name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
+  # The binary with the licence and README, for package managers and manual installs.
+  - id: archive
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files: [LICENSE, NOTICE, README.md]
 
 checksum:
   name_template: checksums.txt
@@ -36,7 +50,7 @@ nfpms:
     vendor: InCentru
     homepage: https://github.com/InCentru/incentru
     maintainer: InCentru <noreply@incentru.invalid>
-    description: The InCentru agent runs workflow steps next to the systems they reach.
+    description: Lets AI tools work on your systems without the model seeing their data or credentials.
     license: Apache-2.0
     bindir: /usr/bin
     contents:
@@ -67,14 +81,58 @@ docker_signs:
     args: [sign, "${artifact}@${digest}", --yes]
 
 dockers_v2:
-  - images: ["{{ .Env.INCENTRU_AGENT_IMAGE }}"]
-    tags: ["{{ .Version }}", latest]
+  - images: ["{{ .Env.INCENTRU_IMAGE }}"]
+    # latest moves only with a final release, not with a release candidate.
+    tags: ["{{ .Version }}", "{{ if not .Prerelease }}latest{{ end }}"]
     dockerfile: Dockerfile
+    # The Dockerfile reads the module files before it looks for the supplied binary.
+    extra_files: [go.mod, go.sum]
     platforms: [linux/amd64, linux/arm64]
+    labels:
+      org.opencontainers.image.source: https://github.com/InCentru/incentru
+      org.opencontainers.image.title: incentru
+      org.opencontainers.image.description: Lets AI tools work on your systems without the model seeing their data or credentials.
+      org.opencontainers.image.version: "{{ .Version }}"
+      org.opencontainers.image.licenses: Apache-2.0
 
+# `brew install incentru/tap/incentru`, from the tap repository InCentru/homebrew-tap. The
+# release workflow pushes the cask there with a deploy key; a release candidate leaves it alone.
+homebrew_casks:
+  - name: incentru
+    ids: [archive]
+    binaries: [incentru]
+    homepage: https://github.com/InCentru/incentru
+    # Homebrew keeps descriptions under 80 characters.
+    description: Lets AI tools work on your systems without the model seeing their data
+    license: Apache-2.0
+    skip_upload: auto
+    repository:
+      owner: InCentru
+      name: homebrew-tap
+      branch: main
+      git:
+        url: git@github.com:InCentru/homebrew-tap.git
+        private_key: '{{ envOrDefault "HOMEBREW_TAP_DEPLOY_KEY" "" }}'
+    commit_author:
+      name: SorinCR
+      email: 48986428+SorinCR@users.noreply.github.com
+    commit_msg_template: "Update incentru to {{ .Tag }}"
+    # The binaries are not notarized, so macOS would refuse to run one carrying the quarantine
+    # attribute that a download sets.
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/incentru"]
+          end
+
+# A draft: publishing it on GitHub makes the release public. A version with a suffix (0.1.0-rc.1)
+# is marked as a pre-release.
 release:
-  # Published by hand while the project has no public download page.
-  disable: true
+  draft: true
+  replace_existing_draft: true
+  prerelease: auto
+  name_template: "v{{ .Version }}"
   # The install script is a release file, so releases/latest/download/install.sh resolves.
   extra_files:
     - glob: install.sh

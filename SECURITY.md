@@ -13,8 +13,8 @@ ask us not to.
 
 Until the first stable release, only the latest release receives security fixes.
 
-## What the agent protects
+## What incentru protects
 
-- The agent's private keys and the secrets it holds never leave the machine it runs on.
-- The agent makes outbound connections only.
-- The operator's local egress policy cannot be loosened remotely.
+Credentials are opened only on the machine `incentru` runs on, and the AI model gets placeholders
+in place of values. [The security model](docs/security-model.md) says who sees what, what the model
+can still learn, and what `incentru` does not protect against.

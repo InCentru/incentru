@@ -11,8 +11,10 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
+	"strconv"
 	"time"
 
+	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/secrets"
 )
 
@@ -21,6 +23,9 @@ var web embed.FS
 
 // maxKitBody is the largest body POST /api/recover reads: a kit is 69 characters, base64 in JSON.
 const maxKitBody = 1 << 10
+
+// maxOpenAPIBody is the largest body POST /api/openapi/summary reads.
+const maxOpenAPIBody = 1 << 20
 
 // joinTimeout bounds joining an organisation, retries included.
 const joinTimeout = 60 * time.Second
@@ -39,10 +44,32 @@ func (s *Server) routes() http.Handler {
 		}
 		session, ok := s.exchange(in.Token)
 		if !ok {
-			fail(w, http.StatusForbidden, "this link was used already or has expired: run `incentru client` again for a new one")
+			fail(w, http.StatusForbidden, "this link was used already or has expired: run `incentru` for a new one")
 			return
 		}
 		reply(w, map[string]string{"session": session})
+	})
+	// The launch key, from client.json, lets an incentru process on this machine get a new link
+	// for the browser, or stop this Client.
+	mux.HandleFunc("POST /api/link", func(w http.ResponseWriter, r *http.Request) {
+		if !s.launcher(r) {
+			fail(w, http.StatusUnauthorized, "this needs the Client's launch key")
+			return
+		}
+		t, err := s.newLink()
+		if err != nil {
+			fail(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		reply(w, map[string]string{"url": s.linkURL(t)})
+	})
+	mux.HandleFunc("POST /api/stop", func(w http.ResponseWriter, r *http.Request) {
+		if !s.launcher(r) {
+			fail(w, http.StatusUnauthorized, "this needs the Client's launch key")
+			return
+		}
+		reply(w, map[string]bool{"stopping": true})
+		s.stopOnce.Do(func() { close(s.stop) })
 	})
 	mux.HandleFunc("GET /api/overview", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (Overview, error) { return s.ops.Overview(r.Context()) }))
@@ -82,6 +109,36 @@ func (s *Server) routes() http.Handler {
 	})
 	mux.HandleFunc("POST /api/connections/{name}/test", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (TestResult, error) { return s.ops.TestConnection(r.Context(), r.PathValue("name")) }))
+	})
+	mux.HandleFunc("GET /api/connections/{name}", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (ConnectionDetail, error) { return s.ops.Connection(r.Context(), r.PathValue("name")) }))
+	})
+	mux.HandleFunc("POST /api/connections/test", func(w http.ResponseWriter, r *http.Request) {
+		var edit ConnectionEdit
+		if !decode(w, r, &edit) {
+			return
+		}
+		edit.New = true
+		answer(w, s, call(func() (TestResult, error) { return s.ops.TestDraft(r.Context(), edit) }))
+	})
+	mux.HandleFunc("POST /api/masking/preview", func(w http.ResponseWriter, r *http.Request) {
+		var edit MaskingEdit
+		if !decode(w, r, &edit) {
+			return
+		}
+		answer(w, s, call(func() (Preview, error) { return s.ops.MaskingPreview(r.Context(), edit) }))
+	})
+	mux.HandleFunc("GET /api/activity", func(w http.ResponseWriter, r *http.Request) {
+		days := 1
+		if v := r.URL.Query().Get("days"); v != "" {
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 1 || n > 90 {
+				fail(w, http.StatusBadRequest, "days must be between 1 and 90")
+				return
+			}
+			days = n
+		}
+		answer(w, s, call(func() (ActivityView, error) { return s.ops.Activity(r.Context(), days) }))
 	})
 	mux.HandleFunc("GET /api/masking", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (MaskingView, error) { return s.ops.Masking(r.Context()) }))
@@ -136,7 +193,204 @@ func (s *Server) routes() http.Handler {
 		defer s.write.Unlock()
 		answer(w, s, call(func() ([]ConnectionView, error) { return s.ops.ChooseImports(r.Context(), in.Choices) }))
 	})
+	mux.HandleFunc("GET /api/sessions", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (SessionsView, error) { return s.ops.Sessions(r.Context()) }))
+	})
+	mux.HandleFunc("DELETE /api/sessions", func(w http.ResponseWriter, r *http.Request) {
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (map[string]bool, error) {
+			return map[string]bool{"cleared": true}, s.ops.ClearSessions(r.Context(), "")
+		}))
+	})
+	mux.HandleFunc("GET /api/sessions/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id, ok := sessionID(w, r)
+		if !ok {
+			return
+		}
+		answer(w, s, call(func() (SessionDetail, error) { return s.ops.Session(r.Context(), id) }))
+	})
+	mux.HandleFunc("POST /api/sessions/{id}/text", func(w http.ResponseWriter, r *http.Request) {
+		id, ok := sessionID(w, r)
+		if !ok {
+			return
+		}
+		var in struct {
+			Text string `json:"text"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		answer(w, s, call(func() (RevealedText, error) { return s.ops.RevealText(r.Context(), id, in.Text) }))
+	})
+	mux.HandleFunc("DELETE /api/sessions/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id, ok := sessionID(w, r)
+		if !ok {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (map[string]bool, error) {
+			return map[string]bool{"cleared": true}, s.ops.ClearSessions(r.Context(), id)
+		}))
+	})
+	mux.HandleFunc("PUT /api/reveal", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			KeepHours *int `json:"keep_hours"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		if in.KeepHours == nil {
+			fail(w, http.StatusBadRequest, "say how many hours to keep AI sessions (keep_hours)")
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (SessionsView, error) { return s.ops.SetReveal(r.Context(), *in.KeepHours) }))
+	})
+	mux.HandleFunc("GET /api/demo", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (DemoView, error) { return s.ops.Demo(r.Context()) }))
+	})
+	mux.HandleFunc("POST /api/demo/start", func(w http.ResponseWriter, r *http.Request) {
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (DemoView, error) { return s.ops.StartDemo(r.Context()) }))
+	})
+	mux.HandleFunc("POST /api/demo/stop", func(w http.ResponseWriter, r *http.Request) {
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (DemoView, error) { return s.ops.StopDemo(r.Context()) }))
+	})
+	mux.HandleFunc("DELETE /api/demo", func(w http.ResponseWriter, r *http.Request) {
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (DemoView, error) { return s.ops.RemoveDemo(r.Context()) }))
+	})
+	mux.HandleFunc("POST /api/mcp/setup", func(w http.ResponseWriter, r *http.Request) {
+		var in ToolSetup
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (ToolSetupResult, error) { return s.ops.SetUpTool(r.Context(), in) }))
+	})
+	mux.HandleFunc("GET /api/machine", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (MachineView, error) { return s.ops.Machine(r.Context()) }))
+	})
+	mux.HandleFunc("POST /api/machine/check-update", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (UpdateCheck, error) { return s.ops.CheckUpdate(r.Context()) }))
+	})
+	mux.HandleFunc("PUT /api/settings/history", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			KeepDays *int   `json:"keep_days"`
+			MaxMB    *int64 `json:"max_mb"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (MachineView, error) { return s.ops.SetHistory(r.Context(), in.KeepDays, in.MaxMB) }))
+	})
+	mux.HandleFunc("PUT /api/machine/background", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			On bool `json:"on"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (BackgroundResult, error) { return s.ops.SetBackground(r.Context(), in.On) }))
+	})
+	mux.HandleFunc("GET /api/locks", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (LocksView, error) { return s.ops.Locks(r.Context()) }))
+	})
+	mux.HandleFunc("PUT /api/locks", func(w http.ResponseWriter, r *http.Request) {
+		var in UserLocks
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (LocksView, error) { return s.ops.SetLocks(r.Context(), in) }))
+	})
+	mux.HandleFunc("POST /api/openapi/summary", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Document string `json:"document"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		answer(w, s, call(func() (map[string]string, error) {
+			text, err := s.ops.OpenAPISummary(r.Context(), []byte(in.Document))
+			return map[string]string{"description": text}, err
+		}))
+	})
+	mux.HandleFunc("POST /api/preflight", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			SetupKey      string `json:"setup_key"`
+			ManagementURL string `json:"management_url"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), joinTimeout)
+		defer cancel()
+		answer(w, s, call(func() (PreflightReport, error) { return s.ops.Preflight(ctx, in.SetupKey, in.ManagementURL) }))
+	})
+	mux.HandleFunc("POST /api/trust", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Fingerprint string `json:"fingerprint"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (map[string]string, error) {
+			code, err := s.ops.Trust(r.Context(), in.Fingerprint)
+			return map[string]string{"code": code}, err
+		}))
+	})
+	mux.HandleFunc("GET /api/node", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (NodeView, error) { return s.ops.Node(r.Context()) }))
+	})
+	mux.HandleFunc("PUT /api/node", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			On bool `json:"on"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (NodeView, error) { return s.ops.SetNode(r.Context(), in.On) }))
+	})
+	mux.HandleFunc("POST /api/leave", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Confirm string `json:"confirm"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (Overview, error) { return s.ops.Leave(r.Context(), in.Confirm) }))
+	})
 	return mux
+}
+
+// sessionID is the route's AI session id, checked before it reaches a path.
+func sessionID(w http.ResponseWriter, r *http.Request) (string, bool) {
+	id := r.PathValue("id")
+	if !reveal.ValidID(id) {
+		fail(w, http.StatusNotFound, "there is no such AI session")
+		return "", false
+	}
+	return id, true
 }
 
 type result struct {

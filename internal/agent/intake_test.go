@@ -222,7 +222,7 @@ func TestIntakeOpensOnlyAChatCallBlob(t *testing.T) {
 func TestHelloDeclaresIntake(t *testing.T) {
 	a, _ := intakeNode(t)
 	caps := a.hello().GetCapabilities()
-	if !slices.Contains(caps, "intake") || !slices.Contains(caps, "intake-edit") || !slices.Contains(caps, "sealed-message") {
+	if !slices.Contains(caps, "intake") || !slices.Contains(caps, "intake-cohort") || !slices.Contains(caps, "intake-edit") || !slices.Contains(caps, "sealed-message") {
 		t.Fatalf("capabilities %v", caps)
 	}
 }

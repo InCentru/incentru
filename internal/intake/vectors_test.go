@@ -42,6 +42,8 @@ type caseVector struct {
 	Fixed           json.RawMessage `json:"fixed"`
 	Scope           string          `json:"scope"`
 	Rows            json.RawMessage `json:"rows"`
+	Outputs         json.RawMessage `json:"outputs"`
+	ColumnMap       json.RawMessage `json:"column_map"`
 	Edit            json.RawMessage `json:"edit"`
 	Expect          json.RawMessage `json:"expect"`
 	ExpectError     *string         `json:"expect_error"`
@@ -54,6 +56,7 @@ type rowVector struct {
 	Ledger      string          `json:"ledger"`
 	DuplicateOf *int            `json:"duplicate_of"`
 	Search      []searchVector  `json:"search"`
+	Error       *string         `json:"error"`
 }
 
 type vectorFile struct {
@@ -65,6 +68,7 @@ type vectorFile struct {
 	Form    []caseVector `json:"form"`
 	Payload []caseVector `json:"payload"`
 	Rows    []caseVector `json:"rows"`
+	Cohort  []caseVector `json:"cohort"`
 	Edit    []caseVector `json:"edit"`
 	Sealed  []struct {
 		Name, Info, Plaintext, Sealed string
@@ -153,7 +157,7 @@ func runWith(t *testing.T, f vectorFile, spec Spec, c caseVector, plaintext []by
 	if err != nil {
 		t.Fatalf("error %q", Message(err))
 	}
-	if spec.Mode != ModeRows {
+	if spec.Mode != ModeRows && spec.Mode != ModeCohort {
 		if len(got) != 1 {
 			t.Fatalf("%d results", len(got))
 		}
@@ -171,6 +175,15 @@ func runWith(t *testing.T, f vectorFile, spec Spec, c caseVector, plaintext []by
 		t.Fatalf("%d rows, want %d", len(got), len(rows))
 	}
 	for i, want := range rows {
+		if want.Error != nil {
+			if got[i].Err != *want.Error || got[i].Inputs != nil || got[i].DuplicateOf != -1 {
+				t.Fatalf("row %d = %+v, want error %q", i, got[i], *want.Error)
+			}
+			continue
+		}
+		if got[i].Err != "" {
+			t.Fatalf("row %d error %q", i, got[i].Err)
+		}
 		if w := rawValue(t, want.Inputs); !reflect.DeepEqual(got[i].Inputs, w) {
 			t.Fatalf("row %d inputs = %#v, want %#v", i, got[i].Inputs, w)
 		}
@@ -243,6 +256,21 @@ func TestRunInputsVectors(t *testing.T) {
 				t.Fatal(err)
 			}
 			runVector(t, f, Spec{Mode: ModeEdit, Scopes: e.Scopes, Attributes: e.Attributes}, c, c.Inputs)
+		})
+	}
+	if len(f.Cohort) == 0 {
+		t.Fatal("no cohort vectors")
+	}
+	for _, c := range f.Cohort {
+		t.Run("cohort/"+c.Name, func(t *testing.T) {
+			var columnMap map[string]string
+			if len(c.ColumnMap) > 0 {
+				if err := json.Unmarshal(c.ColumnMap, &columnMap); err != nil {
+					t.Fatal(err)
+				}
+			}
+			spec := Spec{Mode: ModeCohort, Presets: rawObject(t, c.Fixed), ColumnMap: columnMap}
+			runVector(t, f, spec, c, c.Outputs)
 		})
 	}
 }

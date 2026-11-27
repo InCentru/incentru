@@ -52,7 +52,7 @@ func (LDAP) Manifest() Manifest {
 		{Key: "move"}, {Key: "set_password"}, {Key: "unlock"}, {Key: "enable"}, {Key: "disable"},
 		{Key: "group_add_member"}, {Key: "group_remove_member"},
 		{Key: "find_available", ReadOnly: true}, {Key: "clone"},
-	}, Fields: ldapFields, Required: ldapFields[:3]}
+	}, Fields: ldapFields, Required: ldapFields[:3], Text: []string{"comment", "description", "info"}}
 }
 
 const (

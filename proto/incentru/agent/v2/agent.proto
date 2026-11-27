@@ -138,6 +138,7 @@ message AgentMessage {
     AdminKeysStatus admin_keys_status = 8;
     ImportConnections import_connections = 9;
     UpdateReport update_report = 10;
+    AdmitNode admit_node = 11;
   }
 }
 
@@ -197,6 +198,9 @@ message NodeLocks {
   // The only version the owner allows to run. The agent refuses an UpdateOffer for any other
   // version with LockRefused.
   string pinned_version = 9;
+  // The node keeps no copy of the values behind an AI session's placeholders, and its Client shows
+  // none.
+  bool no_reveal = 10;
 }
 
 message ConnectorLock {
@@ -515,6 +519,7 @@ message ControlMessage {
     AdminKeys admin_keys = 15;
     ImportResult import_result = 16;
     UpdateOffer update_offer = 17;
+    AdmitResult admit_result = 18;
   }
 }
 
@@ -574,7 +579,8 @@ message MaskingException {
   string field = 1;
   // The connection the exception applies to; empty applies it on every connection.
   string connection_id = 2;
-  // `never`, `standin` or `real`. An exception with another rule is ignored.
+  // `never`, `standin`, `record` or `real`. An exception with another rule is ignored. `record`
+  // sends a free-text field with the values its own record holds replaced by their placeholders.
   string rule = 3;
 }
 
@@ -926,8 +932,10 @@ message Fingerprint {
 // The source is either a blob sealed to this node's encryption key (incentru-seal:v1, with the
 // HKDF info and AEAD associated data in `info`), or run data sealed under the org key for an
 // assistant chat's tool call (`sealed`, opened with `context`; the agent refuses any context but
-// a chat call's). The agent releases a task whose org-key source names another key with
-// RELEASE_REASON_ORG_KEY_UNAVAILABLE.
+// a chat call's), or a finished cohort query's exposed outputs (`run_outputs`, mode "cohort"
+// only, each blob opened as run data under the org key with no context). The agent fails a task
+// whose mode and source do not go together with "inputs did not open", and releases a task
+// whose org-key source names another key with RELEASE_REASON_ORG_KEY_UNAVAILABLE.
 // Modes:
 //   - "values": a JSON object of input values (info "incentru-seal:v1:run-inputs").
 //   - "payload": `{"content_type", "body_b64"}` of a webhook body (info
@@ -935,6 +943,11 @@ message Fingerprint {
 //   - "rows": a JSON array of at most 5000 row objects (info "incentru-seal:v1:bulk-rows"),
 //     shaped with `presets_json` as the fixed values, deduplicated, and fingerprinted for the
 //     bulk ledger under `fingerprint_scope`.
+//   - "cohort": the outputs of a cohort query (`run_outputs`). The rows are the list under the
+//     output `rows`, or else the one output that is a list; each must be an object. They are
+//     renamed by `column_map_json`, at most 5000, shaped with `presets_json` as the fixed
+//     values, and each prepared on its own; deduplicated and fingerprinted as in "rows". Sent
+//     only to agents that declare the capability "intake-cohort".
 //   - "edit": a JSON object of one directory edit's inputs (info
 //     "incentru-seal:v1:directory-edit"), prepared as "values" and then checked against
 //     `edit_json`: `dn`, and `new_parent_dn` when present, must be DNs within one and the same
@@ -943,9 +956,11 @@ message Fingerprint {
 // Output, with each blob in Succeeded.sealed under the id its marker names:
 //   - "values"/"payload"/"edit": `{"key_id", "inputs": {"$sealed": id}, "search": [{"field",
 //     "hash"}]}`; "edit" has an empty `search`;
-//   - "rows": `{"key_id", "rows": [{"inputs": {"$sealed": id} | null, "ledger": hash,
-//     "search": [...], "duplicate_of": index | null, "error": null}]}`; a duplicate row has no
-//     blob and names the index of its first occurrence.
+//   - "rows"/"cohort": `{"key_id", "rows": [{"inputs": {"$sealed": id}, "ledger": hash,
+//     "search": [...], "duplicate_of": index | null}]}`; every row has its own blob, and a
+//     repeated row names the index of its first occurrence. In "cohort", `rows` may be empty,
+//     and a row that does not prepare is `{"inputs": null, "ledger": null, "search": [],
+//     "duplicate_of": null, "error": "<message>"}`; it is never a repeat.
 // Failures are fixed messages that name only declared fields, types and row numbers, never a
 // value.
 message Intake {
@@ -954,26 +969,37 @@ message Intake {
     bytes sealed_for_node = 1;
     // Run data under the org key, sealed for an assistant chat call.
     SealedData sealed = 2;
+    // Mode "cohort": a finished cohort query's exposed outputs.
+    RunOutputs run_outputs = 14;
   }
   // The HKDF info of `sealed_for_node`; it must match the mode.
   string info = 3;
-  // "values", "form", "payload", "rows" or "edit".
+  // "values", "form", "payload", "rows", "cohort" or "edit".
   string mode = 4;
   // The definition's `inputs` array, as JSON.
   bytes declared_json = 5;
-  // Mode "form": the presets (JSON object); mode "rows": the values fixed for every row.
+  // Mode "form": the presets (JSON object); modes "rows" and "cohort": the values fixed for
+  // every row.
   bytes presets_json = 6;
   // Mode "form": the inputs whose preset a submitted value never replaces.
   repeated string locked = 7;
   // The webhook trigger's input_map (JSON object of input name → dotted path).
   bytes input_map_json = 8;
   reserved 9;
-  // Mode "rows": the bulk ledger scope, `workflow:{id}`.
+  // Modes "rows" and "cohort": the bulk ledger scope, `workflow:{id}`.
   string fingerprint_scope = 10;
   // The associated-data context of `sealed`: "incentru-chat:v1:call:<key_id>:<org>:<chat>:<user>".
   string context = 11;
   // Mode "edit": what the edit may reach, as JSON: {"scopes": [base DN, ...], "attributes": [name, ...]}.
   bytes edit_json = 12;
+  // Mode "cohort": {input name: source column} as a JSON object of strings, or empty.
+  bytes column_map_json = 13;
+}
+
+// A run's exposed outputs, each its own run-data blob under the org key (incentru-run-data:v1,
+// no context), as a sealed Compute task returns them in run_outputs_json.
+message RunOutputs {
+  map<string, SealedData> outputs = 1;
 }
 
 // Open run data sealed under the org key and seal it again for one member's device, so that a
@@ -1225,17 +1251,45 @@ message ShareOrgKey {
   NodeAdmission admission = 3;
 }
 
+// An administrator admits this already enrolled node to the org key: the administrator's browser
+// made and signed a setup key that admits only this node, and the node's operator gave its text to
+// the node. The node signs as it signs an EnrollRequest, over a new signing request made with its
+// admission key and over its enrolment encryption key. Sent only when the node's operator asks,
+// one at a time.
+message AdmitNode {
+  // The setup key's id.
+  string key_id = 1;
+  // A PKCS #10 request (DER) made with the key of the request the node enrolled with.
+  bytes csr = 2;
+  // The node's name, as the proof covers it.
+  string name = 3;
+  // Ed25519 by the setup key's secret over `incentru-agent-enroll-v2` followed by key_id, csr,
+  // the node's encryption public key (SPKI DER) and name, each preceded by its length as a
+  // 4-byte big-endian integer: the EnrollRequest proof.
+  bytes key_proof = 4;
+}
+
+// The control plane's answer to AdmitNode. An empty error: the node is admitted, and nodes
+// pinned to the administrators' keys take the copies of the org key it signs.
+message AdmitResult {
+  string error = 1;
+  // The key_id of the AdmitNode this answers. The node ignores an answer for another key.
+  string key_id = 2;
+}
+
 // An administrator's consent that an agent holds the org key (contracts/member-trust.md, "Setup
 // keys"). The administrator's browser made the setup key: it kept the secret, gave the control
 // plane only the Ed25519 public key, and signed a statement naming that key. The agent that
-// enrolled with the key signed its encryption key with the secret (EnrollRequest.key_proof). A
+// enrolled with the key, or that an administrator admitted after it enrolled (AdmitNode), signed
+// its encryption key with the secret (EnrollRequest.key_proof or AdmitNode.key_proof). A
 // key-holding agent checks the statement's signature against its verified administrators' keys
 // and the proof against the statement's public key, so the control plane can vouch for neither.
 message NodeAdmission {
   // The setup key's statement, signed under the context `incentru-setup-key:v1` by exactly one
   // administrator's device of the org.
   SignedStatement setup_key = 1;
-  // The other agent's EnrollRequest csr, name and key_proof, byte for byte as it sent them.
+  // The other agent's EnrollRequest or AdmitNode csr, name and key_proof, byte for byte as it
+  // sent them.
   bytes csr = 2;
   string name = 3;
   bytes key_proof = 4;

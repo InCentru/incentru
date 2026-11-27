@@ -1,6 +1,7 @@
 {
   "key": "redmine",
   "version": "1.0.0",
+  "text": ["description", "subject"],
   "name": "Redmine",
   "connection_defaults": {
     "base_url": null, "api_key": null, "timeout_s": null, "verify_tls": null, "ca_cert": null

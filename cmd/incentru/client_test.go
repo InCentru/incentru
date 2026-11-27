@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"os"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/identity"
+	"github.com/InCentru/incentru/internal/masking"
 )
 
 func testOps(t *testing.T, extra map[string]string) *nodeOps {
@@ -83,9 +85,13 @@ func TestClientMCPConfig(t *testing.T) {
 	}
 	bin, _ := os.Executable()
 	bin, _ = filepath.EvalSymlinks(bin)
-	if !strings.Contains(c.ClaudeCode, bin) || !strings.Contains(c.ClaudeCode, " mcp --state-dir ") ||
-		!strings.Contains(c.ClaudeDesktop, `"mcp"`) || !filepath.IsAbs(bin) {
+	if len(c.Tools) < 7 || c.Instructions == "" || !filepath.IsAbs(bin) {
 		t.Fatalf("config: %+v", c)
+	}
+	for _, x := range c.Tools {
+		if !strings.Contains(x.Snippet, bin) || !strings.Contains(x.Snippet, "--state-dir") {
+			t.Errorf("%s snippet: %s", x.ID, x.Snippet)
+		}
 	}
 }
 
@@ -108,4 +114,179 @@ func TestClientJoinRefusesAnEnrolledNode(t *testing.T) {
 	if v, err := ops.Overview(context.Background()); err != nil || !v.Enrolled {
 		t.Fatalf("overview: %+v %v", v, err)
 	}
+}
+
+func TestClientConnectionDetailTestCountsAndDraft(t *testing.T) {
+	ops, ctx := testOps(t, nil), context.Background()
+	if _, err := ops.SaveConnection(ctx, client.ConnectionEdit{New: true, Name: "demo", Connector: "echo",
+		Secrets: map[string]string{"prefix": "s3cret-value:"}}); err != nil {
+		t.Fatal(err)
+	}
+	d, err := ops.Connection(ctx, "demo")
+	if err != nil || len(d.Actions) != 1 || d.Actions[0] != (client.ActionView{Key: "echo", Kind: "read"}) || d.LastTest != nil {
+		t.Fatalf("detail: %+v %v", d, err)
+	}
+	if len(d.Fields) != 1 || !d.Fields[0].Set || !d.Fields[0].Secret {
+		t.Fatalf("fields: %+v", d.Fields)
+	}
+	r, err := ops.TestConnection(ctx, "demo")
+	if err != nil || !r.Works || len(r.Counts) != 2 || r.Counts[0] != (client.Count{Label: "entities", N: 1}) ||
+		r.Counts[1] != (client.Count{Label: "fields", N: 1}) {
+		t.Fatalf("test: %+v %v", r, err)
+	}
+	if d, _ := ops.Connection(ctx, "demo"); d.LastTest == nil || !d.LastTest.Works {
+		t.Fatalf("last test: %+v", d.LastTest)
+	}
+
+	path := filepath.Join(ops.directory, "local.json")
+	before, _ := os.ReadFile(path)
+	r, err = ops.TestDraft(ctx, client.ConnectionEdit{Name: "draft", Connector: "echo", Secrets: map[string]string{"prefix": "other:"}})
+	if err != nil || !r.Works {
+		t.Fatalf("draft: %+v %v", r, err)
+	}
+	if after, _ := os.ReadFile(path); string(after) != string(before) {
+		t.Fatal("testing a draft changed local.json")
+	}
+}
+
+func TestClientMaskingPreview(t *testing.T) {
+	ops, ctx := testOps(t, nil), context.Background()
+	for _, level := range []string{"layout", "masked", "real"} {
+		p, err := ops.MaskingPreview(ctx, client.MaskingEdit{Level: level, Plain: []string{"department"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := json.Marshal(p.Masked)
+		if strings.Contains(string(raw), "example-password") {
+			t.Fatalf("%s: the password reached the preview: %s", level, raw)
+		}
+		if level == "masked" && (strings.Contains(string(raw), "Ada Example") || strings.Contains(string(raw), "ada@example.org") ||
+			p.Masked["department"] != "Finance") {
+			t.Fatalf("masked: %s", raw)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(ops.directory, "local.json")); err == nil {
+		raw, _ := os.ReadFile(filepath.Join(ops.directory, "local.json"))
+		if strings.Contains(string(raw), "masking") {
+			t.Fatal("the preview saved masking settings")
+		}
+	}
+}
+
+func TestClientMaskingPreviewShowsTheTextChoices(t *testing.T) {
+	ops, ctx := testOps(t, nil), context.Background()
+	p, err := ops.MaskingPreview(ctx, client.MaskingEdit{Level: "masked"})
+	if err != nil || len(p.Texts) != 1 || p.Texts[0].Field != "notes" || p.Texts[0].InForce != "standin" {
+		t.Fatalf("texts: %+v %v", p.Texts, err)
+	}
+	c := p.Texts[0].Choices
+	held, _ := c["standin"].(map[string]any)
+	if held["text"] != "[text 1]" || p.Masked["notes"] == p.Example["notes"] {
+		t.Fatalf("standin: %#v", c["standin"])
+	}
+	if c["record"] != "[name 1] asked for access to the Finance reports. Call [name 1] on [phone 1]. Sam Doe approved it." {
+		t.Fatalf("record: %#v", c["record"])
+	}
+	if c["real"] != p.Example["notes"] {
+		t.Fatalf("real: %#v", c["real"])
+	}
+
+	floored := testOps(t, map[string]string{"INCENTRU_MASKING_FLOOR": "masked"})
+	p, err = floored.MaskingPreview(ctx, client.MaskingEdit{Level: "masked",
+		Exceptions: []client.Exception{{Field: "notes", Rule: masking.Record}}})
+	if err != nil || p.Texts[0].Choices["record"] != nil || p.Texts[0].Choices["real"] != nil || p.Texts[0].InForce != "standin" {
+		t.Fatalf("under the floor: %+v %v", p.Texts, err)
+	}
+	if _, err := ops.SetMasking(ctx, client.MaskingEdit{Level: "masked",
+		Exceptions: []client.Exception{{Field: "notes", Rule: masking.Record}}}); err != nil {
+		t.Fatalf("record is refused: %v", err)
+	}
+}
+
+func TestClientMaskingFlowsRoundTripAndAreKept(t *testing.T) {
+	ops, ctx := testOps(t, nil), context.Background()
+	for _, name := range []string{"a", "b"} {
+		if _, err := ops.SaveConnection(ctx, client.ConnectionEdit{New: true, Name: name, Connector: "echo"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	flows := []client.Flow{{From: "a", To: "b", Kinds: []string{"email", "phone"}}}
+	v, err := ops.SetMasking(ctx, client.MaskingEdit{Level: "masked", Flows: &flows})
+	if err != nil || len(v.Flows) != 1 || v.Flows[0].From != "a" || v.Flows[0].To != "b" ||
+		strings.Join(v.Flows[0].Kinds, ",") != "email,phone" || len(v.Kinds) != len(masking.Kinds) {
+		t.Fatalf("set flows: %+v %v", v, err)
+	}
+	got, err := ops.Masking(ctx)
+	if err != nil || len(got.Flows) != 1 || got.Flows[0].To != "b" || strings.Join(got.Flows[0].Kinds, ",") != "email,phone" {
+		t.Fatalf("read flows: %+v %v", got, err)
+	}
+	if v, err = ops.SetMasking(ctx, client.MaskingEdit{Level: "masked"}); err != nil || len(v.Flows) != 1 {
+		t.Fatalf("an edit without flows dropped them: %+v %v", v, err)
+	}
+	none := []client.Flow{}
+	if v, err = ops.SetMasking(ctx, client.MaskingEdit{Level: "masked", Flows: &none}); err != nil || len(v.Flows) != 0 {
+		t.Fatalf("empty flows keep some: %+v %v", v, err)
+	}
+}
+
+func TestClientMaskingFlowsRejectBadInput(t *testing.T) {
+	ops, ctx := testOps(t, nil), context.Background()
+	for _, name := range []string{"a", "b"} {
+		if _, err := ops.SaveConnection(ctx, client.ConnectionEdit{New: true, Name: name, Connector: "echo"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, f := range map[string]client.Flow{
+		"bad kind":  {From: "a", To: "b", Kinds: []string{"shoe-size"}},
+		"unknown":   {From: "a", To: "nope"},
+		"same ends": {From: "a", To: "a"},
+	} {
+		flows := []client.Flow{f}
+		_, err := ops.SetMasking(ctx, client.MaskingEdit{Level: "masked", Flows: &flows})
+		if err == nil {
+			t.Fatalf("%s: accepted", name)
+		}
+		wantProblem(t, err, http.StatusBadRequest)
+	}
+	if v, err := ops.Masking(ctx); err != nil || len(v.Flows) != 0 {
+		t.Fatalf("a rejected edit saved flows: %+v %v", v, err)
+	}
+}
+
+func TestClientShowsHTTPReadsAndChangesApart(t *testing.T) {
+	ops, ctx := testOps(t, nil), context.Background()
+	if _, err := ops.SaveConnection(ctx, client.ConnectionEdit{New: true, Name: "api", Connector: "http",
+		Set: map[string]any{"base_url": "https://api.example.com"}}); err != nil {
+		t.Fatal(err)
+	}
+	d, err := ops.Connection(ctx, "api")
+	if err != nil || len(d.Actions) != 2 || d.Actions[0].Kind != "read" || d.Actions[1].Kind != "change" {
+		t.Fatalf("detail: %+v %v", d.Actions, err)
+	}
+}
+
+func TestClientConnectionDescription(t *testing.T) {
+	ops, ctx := testOps(t, nil), context.Background()
+	about := "  GET /tickets: List tickets  "
+	if _, err := ops.SaveConnection(ctx, client.ConnectionEdit{New: true, Name: "api", Connector: "http",
+		Set: map[string]any{"base_url": "https://api.example.com"}, Description: &about}); err != nil {
+		t.Fatal(err)
+	}
+	if d, err := ops.Connection(ctx, "api"); err != nil || d.Description != "GET /tickets: List tickets" {
+		t.Fatalf("description %q %v", d.Description, err)
+	}
+	none := ""
+	if _, err := ops.SaveConnection(ctx, client.ConnectionEdit{Name: "api", Description: &none}); err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := ops.Connection(ctx, "api"); d.Description != "" {
+		t.Fatalf("not removed: %q", d.Description)
+	}
+	text, err := ops.OpenAPISummary(ctx, []byte(`{"openapi":"3.0.0","info":{"title":"Helpdesk"},
+		"paths":{"/tickets":{"get":{"summary":"List tickets"}}}}`))
+	if err != nil || !strings.Contains(text, "GET /tickets") {
+		t.Fatalf("summary %q %v", text, err)
+	}
+	_, err = ops.OpenAPISummary(ctx, []byte("{"))
+	wantProblem(t, err, http.StatusBadRequest)
 }

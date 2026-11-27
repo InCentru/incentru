@@ -60,20 +60,27 @@ func signAs(t *testing.T, name, context string, statement []byte) *agentv2.State
 	return nil
 }
 
-// consoleSetupKey makes a setup key as the console does: its secret, and its text.
+// consoleSetupKey makes a setup key for https://cp.example as the console does: its secret, and
+// its text.
 func consoleSetupKey(t *testing.T, id string) setupkey.Key {
 	t.Helper()
-	seed := make([]byte, ed25519.SeedSize)
-	rand.Read(seed)
-	body, _ := json.Marshal(map[string]any{
-		"v": 1, "url": "https://cp.example", "id": id, "secret": base64.RawURLEncoding.EncodeToString(seed),
-	})
-	sum := sha256.Sum256(body)
-	key, err := setupkey.Parse("inc_" + base64.RawURLEncoding.EncodeToString(append(body, sum[:4]...)))
+	key, err := setupkey.Parse(consoleSetupKeyText(t, id, "https://cp.example"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return key
+}
+
+// consoleSetupKeyText is the text of a new setup key for the control plane at url.
+func consoleSetupKeyText(t *testing.T, id, url string) string {
+	t.Helper()
+	seed := make([]byte, ed25519.SeedSize)
+	rand.Read(seed)
+	body, _ := json.Marshal(map[string]any{
+		"v": 1, "url": url, "id": id, "secret": base64.RawURLEncoding.EncodeToString(seed),
+	})
+	sum := sha256.Sum256(body)
+	return "inc_" + base64.RawURLEncoding.EncodeToString(append(body, sum[:4]...))
 }
 
 // admission is what the control plane forwards for a node that enrolled with key, whose
@@ -228,5 +235,55 @@ func TestSetupKeyAdmissionVectors(t *testing.T) {
 				t.Logf("%s: %v", c.Reason, err)
 			}
 		})
+	}
+}
+
+// A node admitted after it enrolled proves the setup key over a new signing request made with its
+// admission key. Key holders accept that admission as they accept an enrolment's, and take the
+// copies of the org key it signs.
+func TestAKeyHolderAcceptsANodeAdmittedAfterItEnrolled(t *testing.T) {
+	maker, makerOut := keyHolder(t, "agt_1", Config{})
+	maker.state.OrgID = "7"
+	text := consoleSetupKeyText(t, "sk_1", "https://cp.example")
+	key, err := setupkey.Parse(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, answer := admitNode(t, maker, makerOut, text)
+	if err := answer(&agentv2.AdmitResult{}); err != nil {
+		t.Fatal(err)
+	}
+
+	enc, _ := maker.state.EncryptionPublicKey()
+	adm := admission(t, "A", key, enc, nil)
+	adm.Csr, adm.Name, adm.KeyProof = m.GetCsr(), m.GetName(), m.GetKeyProof()
+
+	chainMsg, _ := trustChain(t, 2)
+	chain := make([]roster.Signed, 0, len(chainMsg.Versions))
+	for _, v := range chainMsg.Versions {
+		s := roster.Signed{Statement: v.Statement}
+		for _, sig := range v.Signatures {
+			s.Signatures = append(s.Signatures, roster.Signature{Signer: sig.Signer, Signature: sig.Signature})
+		}
+		chain = append(chain, s)
+	}
+	got, err := roster.Walk(chain, fp(chainMsg.Versions[0].Statement), nil, "7")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := verifyAdmission(got[len(got)-1], adm, enc); err != nil {
+		t.Fatalf("a key holder refused the admission: %v", err)
+	}
+
+	maker.onCreateOrgKey()
+	wrapped(t, makerOut)
+	node, out := pinnedNode(t, "agt_2")
+	spki, _ := node.state.EncryptionPublicKey()
+	maker.onShareOrgKey(&agentv2.ShareOrgKey{AgentId: "agt_2", EncryptionPublicKey: spki})
+	w := wrapped(t, makerOut)
+	node.onOrgKey(&agentv2.OrgKey{AgentId: w.GetAgentId(), KeyId: w.GetKeyId(), Wrapped: w.GetWrapped(),
+		Signer: &agentv2.OrgKeySigner{AgentId: "agt_1", EncryptionPublicKey: enc, Admission: adm, Signature: w.GetSignature()}})
+	if node.orgKey() == nil {
+		t.Fatalf("a pinned node refused a copy the admitted node signed: %q", refusal(out))
 	}
 }

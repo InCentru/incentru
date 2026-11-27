@@ -7,10 +7,16 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/InCentru/incentru/internal/activity"
+	"github.com/InCentru/incentru/internal/aitools"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
@@ -32,7 +38,7 @@ func (p *people) Invoke(_ context.Context, call connector.Call) (map[string]any,
 	for i := range items {
 		items[i] = map[string]any{"name": "person", "id": i}
 	}
-	return map[string]any{"email": "ann@example.com", "items": items}, nil
+	return map[string]any{"email": "ann@example.com", "items": items, "note": "Ann asked for a new laptop."}, nil
 }
 
 func fakeRun(p *people) func(context.Context, *agentv2.Task) *agentv2.Result {
@@ -96,7 +102,7 @@ func TestToolsCarryReadOnlyAndDestructiveHints(t *testing.T) {
 		t.Fatalf("protocol %v", v)
 	}
 	h := hints(t, got[2])
-	if a := h["crm__find"]; a["readOnlyHint"] != true || a["destructiveHint"] != false {
+	if a := h["read_crm__find"]; a["readOnlyHint"] != true || a["destructiveHint"] != false {
 		t.Fatalf("find %v", a)
 	}
 	if a := h["crm__remove"]; a["readOnlyHint"] != false || a["destructiveHint"] != true {
@@ -110,8 +116,8 @@ func TestToolsCarryReadOnlyAndDestructiveHints(t *testing.T) {
 func TestResultsAreMaskedAndTokensComeBack(t *testing.T) {
 	p := &people{}
 	got := session(t, config(p, locks.Locks{}), initialize,
-		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"crm__find","arguments":{"input":{}}}}`,
-		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"crm__find","arguments":{"input":{"email":"[email 1]"}}}}`)
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_crm__find","arguments":{"input":{}}}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"read_crm__find","arguments":{"input":{"email":"[email 1]"}}}}`)
 	res := got[2]["result"].(map[string]any)
 	text := res["content"].([]any)[0].(map[string]any)["text"].(string)
 	if res["isError"] != false || strings.Contains(text, "ann@example.com") || strings.Contains(text, "\n") {
@@ -139,7 +145,7 @@ func TestResultsAreMaskedAndTokensComeBack(t *testing.T) {
 func TestReadOnlyLockLeavesWritesOut(t *testing.T) {
 	got := session(t, config(&people{}, locks.Locks{ReadOnly: true}), initialize, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`)
 	h := hints(t, got[2])
-	if h["crm__find"] == nil || h["crm__remove"] != nil {
+	if h["read_crm__find"] == nil || h["crm__remove"] != nil {
 		t.Fatalf("tools %v", h)
 	}
 }
@@ -152,5 +158,254 @@ func TestToolNamesFitClients(t *testing.T) {
 	}
 	if toolName("crm", "do.it", map[string]bool{}) != "crm__do_it" {
 		t.Fatal("sanitised")
+	}
+}
+
+func TestCallsAreRecordedAsActivity(t *testing.T) {
+	var got []activity.Entry
+	cfg := config(&people{}, locks.Locks{})
+	cfg.Activity = func(e activity.Entry) { got = append(got, e) }
+	session(t, cfg, initialize,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_crm__find","arguments":{"input":{}}}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"crm__remove","arguments":{"input":{},"dry_run":true}}}`)
+	if len(got) != 2 {
+		t.Fatalf("entries %+v", got)
+	}
+	if e := got[0]; e.Tool != "t" || e.Connection != "crm" || e.Action != "find" || e.Change || !e.OK || e.Hidden < 1 {
+		t.Fatalf("find %+v", e)
+	}
+	if e := got[1]; e.Action != "remove" || !e.Change || !e.DryRun {
+		t.Fatalf("remove %+v", e)
+	}
+}
+
+// twoSystems is config with two connections of the same connector, crm (c1) and hr (c2), and the
+// flows given; it counts the tasks that run and keeps the last search.
+func twoSystems(p *people, flows []local.Flow, ran *[]*agentv2.Task) Config {
+	cfg := config(p, locks.Locks{})
+	cfg.Load = func() (local.Data, error) {
+		return local.Data{Connections: []local.Connection{
+			{ID: "c1", Name: "crm", Connector: "people", Flows: flows},
+			{ID: "c2", Name: "hr", Connector: "people"}}}, nil
+	}
+	run := cfg.Run
+	cfg.Run = func(ctx context.Context, t *agentv2.Task) *agentv2.Result {
+		*ran = append(*ran, t)
+		if t.GetSearch() != nil {
+			return &agentv2.Result{Outcome: &agentv2.Result_Succeeded{Succeeded: &agentv2.Succeeded{OutputJson: []byte(`{}`)}}}
+		}
+		return run(ctx, t)
+	}
+	return cfg
+}
+
+func resultText(t *testing.T, r map[string]any) (string, bool) {
+	t.Helper()
+	res, ok := r["result"].(map[string]any)
+	if !ok {
+		t.Fatalf("no result: %v", r)
+	}
+	if _, leaked := res[refusedKey]; leaked {
+		t.Fatalf("the refusal mark reached the client: %v", res)
+	}
+	return res["content"].([]any)[0].(map[string]any)["text"].(string), res["isError"] == true
+}
+
+func TestPlaceholdersFillInOnlyWhereTheyCameFrom(t *testing.T) {
+	p := &people{}
+	var ran []*agentv2.Task
+	var entries []activity.Entry
+	cfg := twoSystems(p, nil, &ran)
+	cfg.Activity = func(e activity.Entry) { entries = append(entries, e) }
+	got := session(t, cfg, initialize,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_crm__find","arguments":{"input":{}}}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"hr__remove","arguments":{"input":{"to":"Hello [email 1]"},"dry_run":true}}}`,
+		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"search","arguments":{"connection":"hr","query":"(mail=[email 1])"}}}`,
+		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"crm__remove","arguments":{"input":{"to":"[email 1]"}}}}`)
+	if len(ran) != 2 {
+		t.Fatalf("%d tasks ran, want the first read and the call to crm", len(ran))
+	}
+	for _, id := range []float64{3, 4} {
+		text, isErr := resultText(t, got[id])
+		if !isErr || strings.Contains(text, "ann@example.com") ||
+			!strings.Contains(text, "[email 1] came from crm") || !strings.Contains(text, "--allow-flow hr:email") {
+			t.Fatalf("call %v: %s", id, text)
+		}
+	}
+	if _, isErr := resultText(t, got[5]); isErr || p.last["to"] != "ann@example.com" {
+		t.Fatalf("own connection: %v", p.last)
+	}
+	if e := entries[1]; e.OK || !e.Refused || e.Connection != "hr" {
+		t.Fatalf("activity %+v", e)
+	}
+	if e := entries[3]; !e.OK || e.Refused {
+		t.Fatalf("activity %+v", e)
+	}
+}
+
+func TestAFlowLetsItsKindsThrough(t *testing.T) {
+	p := &people{}
+	var ran []*agentv2.Task
+	cfg := twoSystems(p, []local.Flow{{To: "c2", Kinds: []string{"email"}}}, &ran)
+	got := session(t, cfg, initialize,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_crm__find","arguments":{"input":{}}}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"hr__remove","arguments":{"input":{"who":"[name 1]"}}}}`,
+		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"hr__remove","arguments":{"input":{"to":"[email 1]"}}}}`,
+		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"search","arguments":{"connection":"hr","query":"(mail=[email 1])"}}}`,
+		`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"connections","arguments":{}}}`)
+	if text, isErr := resultText(t, got[3]); !isErr || !strings.Contains(text, "--allow-flow hr:name") {
+		t.Fatalf("another kind: %s", text)
+	}
+	if _, isErr := resultText(t, got[4]); isErr || p.last["to"] != "ann@example.com" {
+		t.Fatalf("allowed kind: %v", p.last)
+	}
+	if q := ran[2].GetSearch().GetQuery(); q != "(mail=ann@example.com)" {
+		t.Fatalf("search query %q", q)
+	}
+	if text, _ := resultText(t, got[6]); !strings.Contains(text, `"flows":[{"to":"hr","kinds":["email"]}]`) {
+		t.Fatalf("connections %s", text)
+	}
+}
+
+// httpConfig serves one HTTP connection, api, against srv; hits counts the requests that reach it.
+func httpConfig(srv *httptest.Server, l locks.Locks, about string) Config {
+	h := connector.NewHTTP()
+	return Config{
+		Load: func() (local.Data, error) {
+			return local.Data{Connections: []local.Connection{{ID: "c1", Name: "api", Connector: "http",
+				Config: map[string]any{"base_url": srv.URL}, Description: about}}}, nil
+		},
+		Registry: connector.NewRegistry(h), Locks: l, Masking: masking.Default(""),
+		Run: func(ctx context.Context, t *agentv2.Task) *agentv2.Result {
+			inv := t.GetInvoke()
+			var input map[string]any
+			_ = json.Unmarshal(inv.GetInputJson(), &input)
+			out, err := h.Invoke(ctx, connector.Call{Action: inv.GetAction(), Input: input,
+				Connection: map[string]any{"base_url": srv.URL}})
+			if err != nil {
+				return &agentv2.Result{Outcome: &agentv2.Result_Failed{Failed: &agentv2.Failed{
+					Error: &agentv2.TaskError{Message: err.Error()}}}}
+			}
+			raw, _ := json.Marshal(out)
+			return &agentv2.Result{Outcome: &agentv2.Result_Succeeded{Succeeded: &agentv2.Succeeded{OutputJson: raw}}}
+		},
+	}
+}
+
+func TestHTTPReadsAndChangesAreSeparateTools(t *testing.T) {
+	var hits []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits = append(hits, r.Method+" "+r.URL.Path)
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer srv.Close()
+	got := session(t, httpConfig(srv, locks.Locks{}, "GET /tickets lists the tickets."), initialize,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"read_api__request","arguments":{"input":{"path":"/tickets"}}}}`,
+		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"read_api__request","arguments":{"input":{"method":"POST","path":"/tickets"}}}}`,
+		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"api__request","arguments":{"input":{"method":"GET","path":"/tickets"}}}}`,
+		`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"api__request","arguments":{"input":{"method":"PATCH","path":"/tickets/1","json":{"note":"x"}}}}}`,
+		`{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"connections","arguments":{}}}`)
+	h := hints(t, got[2])
+	if a := h["read_api__request"]; a["readOnlyHint"] != true || a["destructiveHint"] != false {
+		t.Fatalf("read half %v", a)
+	}
+	if a := h["api__request"]; a["readOnlyHint"] != false || a["destructiveHint"] != true {
+		t.Fatalf("change half %v", a)
+	}
+	for _, raw := range got[2]["result"].(map[string]any)["tools"].([]any) {
+		tl := raw.(map[string]any)
+		props := tl["inputSchema"].(map[string]any)["properties"].(map[string]any)
+		desc := tl["description"].(string)
+		switch tl["name"] {
+		case "read_api__request":
+			enum := props["input"].(map[string]any)["properties"].(map[string]any)["method"].(map[string]any)["enum"]
+			if _, dry := props["dry_run"]; dry || fmt.Sprint(enum) != "[GET HEAD]" {
+				t.Fatalf("read schema %v", props)
+			}
+			if !strings.Contains(desc, "api__request") || !strings.Contains(desc, "About api: GET /tickets") {
+				t.Fatalf("read description %q", desc)
+			}
+		case "api__request":
+			if _, dry := props["dry_run"]; !dry || !strings.Contains(desc, "read_api__request") || !strings.Contains(desc, "About api:") {
+				t.Fatalf("change tool %v %q", props, desc)
+			}
+		}
+	}
+	if _, isErr := resultText(t, got[3]); isErr {
+		t.Fatal("GET through the read tool failed")
+	}
+	for _, id := range []float64{4, 5} {
+		if e, _ := got[id]["error"].(map[string]any); e == nil {
+			t.Fatalf("call %v was not refused: %v", id, got[id])
+		}
+	}
+	if _, isErr := resultText(t, got[6]); isErr {
+		t.Fatal("PATCH through the change tool failed")
+	}
+	if fmt.Sprint(hits) != "[GET /tickets PATCH /tickets/1]" {
+		t.Fatalf("requests %v", hits)
+	}
+	text, _ := resultText(t, got[7])
+	if !strings.Contains(text, `"about":"GET /tickets lists the tickets."`) ||
+		!strings.Contains(text, `{"key":"request","read_only":true,"tool":"read_api__request"}`) ||
+		!strings.Contains(text, `{"key":"request","read_only":false,"tool":"api__request"}`) {
+		t.Fatalf("connections %s", text)
+	}
+}
+
+func TestReadOnlyLockKeepsTheHTTPReadHalf(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	defer srv.Close()
+	got := session(t, httpConfig(srv, locks.Locks{ReadOnly: true}, ""), initialize, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"read_api__request","arguments":{"input":{"method":"DELETE","path":"/x"}}}}`)
+	h := hints(t, got[2])
+	if h["read_api__request"] == nil || h["api__request"] != nil {
+		t.Fatalf("tools %v", h)
+	}
+	if e, _ := got[3]["error"].(map[string]any); e == nil || !strings.Contains(fmt.Sprint(e["message"]), "only reads") {
+		t.Fatalf("DELETE under the lock: %v", got[3])
+	}
+}
+
+func TestLongDescriptionsAreCut(t *testing.T) {
+	s := strings.Repeat("é", 10)
+	if got := cut(s, 5, "…"); got != "éé…" {
+		t.Fatalf("cut %q", got)
+	}
+	if cut("short", 10, "…") != "short" {
+		t.Fatal("cut a short text")
+	}
+}
+
+func TestReadToolsAreTheOnesSetupAllows(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	defer srv.Close()
+	for _, cfg := range []Config{config(&people{}, locks.Locks{}), httpConfig(srv, locks.Locks{}, "")} {
+		for name, a := range hints(t, session(t, cfg, initialize, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`)[2]) {
+			allowed := slices.Contains(aitools.ReadTools, name) || strings.HasPrefix(name, aitools.ReadPrefix)
+			if (a["readOnlyHint"] == true) != allowed {
+				t.Errorf("%s: read only %v, allowed by setup %v", name, a["readOnlyHint"], allowed)
+			}
+		}
+	}
+}
+
+func TestFreeTextIsHeldBackAndCounted(t *testing.T) {
+	var got []activity.Entry
+	cfg := config(&people{}, locks.Locks{})
+	cfg.Masking.Text = map[string]bool{"note": true}
+	cfg.Activity = func(e activity.Entry) { got = append(got, e) }
+	res := session(t, cfg, initialize,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_crm__find","arguments":{"input":{}}}}`)
+	text := res[2]["result"].(map[string]any)["content"].([]any)[0].(map[string]any)["text"].(string)
+	var v struct {
+		Note map[string]any `json:"note"`
+	}
+	if err := json.Unmarshal([]byte(text), &v); err != nil || v.Note["text"] != "[text 1]" || v.Note["characters"] != float64(27) {
+		t.Fatalf("note in %s", text)
+	}
+	if len(got) != 1 || got[0].Texts != 1 {
+		t.Fatalf("entries %+v", got)
 	}
 }

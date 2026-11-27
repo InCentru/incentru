@@ -82,6 +82,8 @@ type DeclManifest struct {
 	Test         *DeclOp            `json:"test"`
 	Discover     *DeclOp            `json:"discover"`
 	Search       *DeclOp            `json:"search"`
+	// Text are the lower-case names of output fields that hold free text.
+	Text []string `json:"text"`
 }
 
 // DeclCheck refuses the operation when If holds: before anything is sent, or, as a request's
@@ -271,6 +273,7 @@ func (d *Declarative) Manifest() Manifest {
 	}
 	m.Fields = d.m.connectionFields()
 	m.Required = d.m.requiredFields()
+	m.Text = d.m.Text
 	return m
 }
 

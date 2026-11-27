@@ -256,3 +256,41 @@ func TestRecoverHandsTheKitToTheNodeAndWipesIt(t *testing.T) {
 		t.Fatalf("long kit: %d %s", w.Code, w.Body)
 	}
 }
+
+func TestNewRoutesNeedTheSessionAndJSON(t *testing.T) {
+	h := newHarness(t)
+	for _, r := range [][2]string{{"GET", "/api/connections/x"}, {"GET", "/api/activity"},
+		{"POST", "/api/connections/test"}, {"POST", "/api/masking/preview"},
+		{"GET", "/api/sessions"}, {"DELETE", "/api/sessions"}, {"GET", "/api/sessions/abcdefgh"},
+		{"POST", "/api/sessions/abcdefgh/text"}, {"DELETE", "/api/sessions/abcdefgh"}, {"PUT", "/api/reveal"}} {
+		if w := h.do(r[0], r[1], "{}", nil); w.Code != http.StatusUnauthorized {
+			t.Fatalf("%s %s without a session: %d", r[0], r[1], w.Code)
+		}
+	}
+	bearer := "Bearer " + h.session()
+	for _, p := range []string{"/api/connections/test", "/api/masking/preview", "/api/sessions/abcdefgh/text"} {
+		if w := h.do("POST", p, "{}", map[string]string{"Authorization": bearer, "Content-Type": "text/plain"}); w.Code != http.StatusUnsupportedMediaType {
+			t.Fatalf("%s as text/plain: %d", p, w.Code)
+		}
+	}
+	// A session id that is not one never reaches the node.
+	for _, p := range []string{"/api/sessions/ABCDEFGH", "/api/sessions/..%2f..%2fx", "/api/sessions/abc"} {
+		if w := h.do("GET", p, "", map[string]string{"Authorization": bearer}); w.Code != http.StatusNotFound {
+			t.Fatalf("GET %s: %d", p, w.Code)
+		}
+	}
+}
+
+func TestPageFilesGetTheHeadersAndTheHostCheck(t *testing.T) {
+	h := newHarness(t)
+	port := fmt.Sprint(h.s.port)
+	for _, p := range []string{"/screens/start.js", "/fonts/ibm-plex-sans-latin-400-normal.woff2", "/style.css"} {
+		w := h.do("GET", p, "", nil)
+		if w.Code != 200 || !strings.Contains(w.Header().Get("Content-Security-Policy"), "script-src 'self'") {
+			t.Fatalf("%s: %d %q", p, w.Code, w.Header().Get("Content-Security-Policy"))
+		}
+		if w := h.do("GET", p, "", map[string]string{"Host": "evil.example:" + port}); w.Code != http.StatusMisdirectedRequest {
+			t.Fatalf("%s with a foreign host: %d", p, w.Code)
+		}
+	}
+}

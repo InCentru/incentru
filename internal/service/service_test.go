@@ -45,7 +45,7 @@ func TestInstallWritesTheServiceAndStartsItWithASetupKey(t *testing.T) {
 		t.Fatalf("env file mode = %v, want 0600", info.Mode().Perm())
 	}
 	env, _ := readEnv(filepath.Join(root, EnvPath))
-	if env["INCENTRU_SETUP_KEY"] != "inc_example" || env["INCENTRU_AGENT_NAME"] != "edge-1" ||
+	if env["INCENTRU_SETUP_KEY"] != "inc_example" || env["INCENTRU_NAME"] != "edge-1" ||
 		env["INCENTRU_STATE_DIR"] != StateDir {
 		t.Fatalf("env = %v", env)
 	}
@@ -75,5 +75,22 @@ func TestInstallWithoutAKeyOrIdentityDoesNotStart(t *testing.T) {
 func TestTheUnitShippedByPackagesRunsThePackagedBinary(t *testing.T) {
 	if !strings.Contains(Unit(""), "ExecStart=/usr/bin/incentru up") {
 		t.Fatal("the packaged unit must run /usr/bin/incentru")
+	}
+}
+
+func TestInstallAsksWhetherTheUserExistsThroughCheck(t *testing.T) {
+	r := &recorder{}
+	var checked []string
+	check := func(name string, args ...string) error {
+		checked = append(checked, strings.Join(append([]string{name}, args...), " "))
+		return errors.New("no such user")
+	}
+	if _, err := Install(System{Root: t.TempDir(), Run: r.run, Check: check}, Options{Binary: "/usr/bin/incentru"}); err != nil {
+		t.Fatal(err)
+	}
+	joined := strings.Join(r.calls, "\n")
+	if len(checked) != 1 || checked[0] != "id -u incentru" || strings.Contains(joined, "id -u") ||
+		!strings.Contains(joined, "useradd --system") {
+		t.Fatalf("checked %v, ran %v", checked, r.calls)
 	}
 }

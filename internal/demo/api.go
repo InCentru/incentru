@@ -48,10 +48,12 @@ type API struct {
 func NewAPI(key string) *API {
 	day := func(n int) string { return time.Date(2026, 11, n, 9, 0, 0, 0, time.UTC).Format(time.RFC3339) }
 	return &API{Key: key, tickets: []Ticket{
-		{1, "Laptop will not start after the update", Email("mei.chen"), Email("hana.sato"), "open", "", day(18)},
+		{1, "Laptop will not start after the update", Email("mei.chen"), Email("hana.sato"), "open",
+			"Mei says it fails after the update; Hana is looking at it", day(18)},
 		{2, "Access to the sales dashboard", Email("felix.novak"), "", "open", "", day(19)},
 		{3, "New starter needs a laptop and accounts", Email("jonas.berg"), "", "open", "", day(23)},
 		{4, "VPN drops every hour", Email("amara.okafor"), Email("hana.sato"), "closed", "Router firmware updated", day(12)},
+		{5, "Card reader at the office door does not work", Email("daniel.mensah"), "", "open", "", day(24)},
 	}}
 }
 
@@ -60,6 +62,19 @@ func (a *API) log(format string, v ...any) {
 		a.Log(format, v...)
 	}
 }
+
+// APIDescription says what the helpdesk API offers, for the demo connection's description.
+const APIDescription = `Example Org's helpdesk. Tickets are raised by people in the company directory.
+A ticket has: id, subject, requester_email (the person who raised it), assignee_email (who works
+on it, may be empty), status (open or closed), note (free text) and created.
+GET /tickets lists tickets; filter with the query parameters status=open|closed and
+requester_email=<email>.
+GET /tickets/<id> reads one ticket.
+POST /tickets opens a ticket: JSON {subject, requester_email, assignee_email, note}; subject and
+requester_email are required.
+PATCH /tickets/<id> changes a ticket: JSON with any of {status, assignee_email, note}; a note
+replaces the previous one.
+GET / lists the endpoints.`
 
 const apiIndex = `{"name":"Example Org helpdesk","endpoints":[
 "GET /tickets?status=open|closed&requester_email=<email>",

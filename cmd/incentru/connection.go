@@ -55,6 +55,19 @@ Fields, for add and set:
   --secret-file field=path   a secret read from a file
   --unset field              (set only) remove a field
 
+What the connection's system offers, for add and set. AI tools get it as written, with the
+connection's tools, so put no data or secrets in it (at most one of these):
+  --description TEXT         the endpoints, objects and fields, in your words; "" removes it
+  --description-file PATH    the same, read from a file ("-" for standard input)
+  --openapi PATH             a summary of an OpenAPI or Swagger document (JSON or YAML)
+
+Flows, for set. A placeholder the model passes back is filled in only on the connection its value
+was read from, unless that connection allows a flow to the one the call goes to:
+  --allow-flow target[:kind,...]   let values read from this connection be filled in on target;
+                                   kinds are email, phone, name, group, id and value, and none
+                                   means every kind
+  --remove-flow target[:kind,...]  stop the flow to target, or only those kinds
+
 Every command takes --state-dir. Run "incentru connection <command> -h" for its options.
 `
 
@@ -445,10 +458,21 @@ func connectionEdit(args []string, add bool, stdout, stderr io.Writer, getenv fu
 	l := newLocalFlags(command, stderr)
 	var fields fieldFlags
 	fields.register(l.flags, !add)
+	var allowFlows, removeFlows multi
+	if !add {
+		l.flags.Var(&allowFlows, "allow-flow", "target[:kind,...]: let values read from this connection be filled in on target (repeatable)")
+		l.flags.Var(&removeFlows, "remove-flow", "target[:kind,...]: stop that flow, or only those kinds (repeatable)")
+	}
+	var about aboutFlags
+	about.register(l.flags)
 	name := l.flags.String("name", "", "the connection's name: lower-case letters, digits, '-' and '_'")
 	positional, code, ok := l.parse(args)
 	if !ok {
 		return code
+	}
+	description, described, err := about.value(l.flags)
+	if err != nil {
+		return complain(stderr, 2, "%v", err)
 	}
 	store, data, directory, err := l.open(getenv)
 	if err != nil {
@@ -464,20 +488,29 @@ func connectionEdit(args []string, add bool, stdout, stderr io.Writer, getenv fu
 		if i < 0 {
 			return complain(stderr, 1, "there is no local connection called %q", positional[0])
 		}
-		if fields.empty() {
-			return complain(stderr, 2, "give the fields to change (--set, --json, --secret, --secret-file, --unset)")
+		if fields.empty() && len(allowFlows)+len(removeFlows) == 0 && !described {
+			return complain(stderr, 2, "give the fields to change (--set, --json, --secret, --secret-file, --unset), "+
+				"the flows (--allow-flow, --remove-flow) or the description (--description, --description-file, --openapi)")
+		}
+		if err := changeFlows(&data, data.Connections[i].ID, allowFlows, removeFlows); err != nil {
+			return complain(stderr, 1, "%v", err)
 		}
 		c := data.Connections[i]
-		ic, err := loadImportContext(directory)
-		if err != nil {
-			return complain(stderr, 1, "%v", err)
+		if !fields.empty() {
+			ic, err := loadImportContext(directory)
+			if err != nil {
+				return complain(stderr, 1, "%v", err)
+			}
+			if err := ic.refuseImported(c); err != nil {
+				return complain(stderr, 1, "%v", err)
+			}
+			c.Config = cloneConfig(c.Config)
+			if err := fields.apply(store, &c, stderr); err != nil {
+				return complain(stderr, 1, "%v", err)
+			}
 		}
-		if err := ic.refuseImported(c); err != nil {
-			return complain(stderr, 1, "%v", err)
-		}
-		c.Config = cloneConfig(c.Config)
-		if err := fields.apply(store, &c, stderr); err != nil {
-			return complain(stderr, 1, "%v", err)
+		if described {
+			c.Description = description
 		}
 		c.Updated = now
 		data.Connections[i] = c
@@ -526,6 +559,7 @@ func connectionEdit(args []string, add bool, stdout, stderr io.Writer, getenv fu
 	if err := applyChanges(store, &c, ch); err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
+	c.Description = description
 	data.Connections = append(data.Connections, c)
 	if err := store.Save(data); err != nil {
 		return complain(stderr, 1, "%v", err)
@@ -540,6 +574,97 @@ func connectionEdit(args []string, add bool, stdout, stderr io.Writer, getenv fu
 		}
 	}
 	return 0
+}
+
+// aboutFlags are --description, --description-file and --openapi.
+type aboutFlags struct {
+	text, file, openapi *string
+}
+
+func (a *aboutFlags) register(flags *flag.FlagSet) {
+	a.text = flags.String("description", "", "what the connection's system offers, sent to AI tools as written; \"\" removes it")
+	a.file = flags.String("description-file", "", "path: the description, read from a file (\"-\" for standard input)")
+	a.openapi = flags.String("openapi", "", "path: describe the connection with a summary of this OpenAPI or Swagger document")
+}
+
+// value returns the description the flags give, and whether one was given at all (an empty
+// --description removes it).
+func (a *aboutFlags) value(flags *flag.FlagSet) (string, bool, error) {
+	given := map[string]bool{}
+	flags.Visit(func(f *flag.Flag) { given[f.Name] = true })
+	n := 0
+	for _, k := range []string{"description", "description-file", "openapi"} {
+		if given[k] {
+			n++
+		}
+	}
+	switch {
+	case n == 0:
+		return "", false, nil
+	case n > 1:
+		return "", false, errors.New("give at most one of --description, --description-file and --openapi")
+	case given["description"]:
+		return strings.TrimSpace(*a.text), true, nil
+	}
+	path := *a.file + *a.openapi
+	var raw []byte
+	var err error
+	if path == "-" {
+		raw, err = io.ReadAll(stdinReader())
+	} else {
+		raw, err = os.ReadFile(path)
+	}
+	if err != nil {
+		return "", false, err
+	}
+	if given["description-file"] {
+		return strings.TrimSpace(string(raw)), true, nil
+	}
+	text, err := describeOpenAPI(raw)
+	if err != nil {
+		return "", false, fmt.Errorf("%s: %w", path, err)
+	}
+	return text, true, nil
+}
+
+// changeFlows applies --allow-flow and --remove-flow, each "target[:kind,...]", to the flows
+// from the connection with id from.
+func changeFlows(data *local.Data, from string, allow, remove []string) error {
+	parse := func(flag, v string) (string, []string, error) {
+		target, list, _ := strings.Cut(v, ":")
+		j := data.Find(strings.TrimSpace(target))
+		if j < 0 {
+			return "", nil, fmt.Errorf("--%s: there is no local connection called %q", flag, target)
+		}
+		var kinds []string
+		for k := range strings.SplitSeq(list, ",") {
+			if k = strings.TrimSpace(k); k != "" {
+				kinds = append(kinds, k)
+			}
+		}
+		to := data.Connections[j].ID
+		if err := data.CheckFlow(from, to, kinds); err != nil {
+			return "", nil, fmt.Errorf("--%s %s: %w", flag, v, err)
+		}
+		return to, kinds, nil
+	}
+	for _, v := range allow {
+		to, kinds, err := parse("allow-flow", v)
+		if err != nil {
+			return err
+		}
+		if err := data.AllowFlow(from, to, kinds); err != nil {
+			return err
+		}
+	}
+	for _, v := range remove {
+		to, kinds, err := parse("remove-flow", v)
+		if err != nil {
+			return err
+		}
+		data.RemoveFlow(from, to, kinds)
+	}
+	return nil
 }
 
 // ask prints a question on stderr and reads the answer from stdin; an empty answer is def.
@@ -695,6 +820,7 @@ func removeConnection(data *local.Data, i int) local.Connection {
 	if m := data.Settings.Masking; m != nil { // its masking exceptions go with it
 		m.Exceptions = slices.DeleteFunc(m.Exceptions, func(e local.Exception) bool { return e.ConnectionID == c.ID })
 	}
+	data.DropFlowsTo(c.ID) // and so do the flows that let values go to it
 	return c
 }
 
@@ -743,6 +869,23 @@ func connectionShow(args []string, stdout, stderr io.Writer, getenv func(string)
 		}
 		config[k] = v
 	}
+	type sends struct {
+		To    string   `json:"to"`
+		Kinds []string `json:"kinds"`
+	}
+	type receives struct {
+		From  string   `json:"from"`
+		Kinds []string `json:"kinds"`
+	}
+	out, in := []sends{}, []receives{}
+	for _, f := range data.NamedFlows() {
+		if f.From == c.Name {
+			out = append(out, sends{f.To, f.Kinds})
+		}
+		if f.To == c.Name {
+			in = append(in, receives{f.From, f.Kinds})
+		}
+	}
 	raw, err := json.MarshalIndent(struct {
 		Name      string         `json:"name"`
 		Connector string         `json:"connector"`
@@ -750,7 +893,13 @@ func connectionShow(args []string, stdout, stderr io.Writer, getenv func(string)
 		Config    map[string]any `json:"config"`
 		Created   time.Time      `json:"created"`
 		Updated   time.Time      `json:"updated"`
-	}{c.Name, c.Connector, c.ID, config, c.Created, c.Updated}, "", "  ")
+		// Description is what the connection's system offers, as AI tools get it.
+		Description string `json:"description,omitempty"`
+		// Sends and Receives are the flows: where values read from this connection may also be
+		// filled in, and the connections whose values may be filled in here.
+		Sends    []sends    `json:"sends"`
+		Receives []receives `json:"receives"`
+	}{c.Name, c.Connector, c.ID, config, c.Created, c.Updated, c.Description, out, in}, "", "  ")
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
@@ -864,6 +1013,43 @@ func (t testConnectionFailed) Error() string { return "does not work: " + t.mess
 // returns the test's output, or a testConnectionFailed when the connection does not work.
 func testConnection(ctx context.Context, directory, locksFile string, getenv func(string) string,
 	store *local.Store, data local.Data, c local.Connection, log *slog.Logger) ([]byte, error) {
+	r, err := runOnConnection(ctx, directory, locksFile, getenv, store, data, c, log, "local-test-",
+		func(conn *agentv2.Connection) *agentv2.Task {
+			return &agentv2.Task{Kind: &agentv2.Task_TestConnection{
+				TestConnection: &agentv2.TestConnection{Connector: c.Connector, Connection: conn}}}
+		})
+	if err != nil {
+		return nil, err
+	}
+	if s := r.GetSucceeded(); s != nil {
+		return s.GetOutputJson(), nil
+	}
+	msg := r.GetFailed().GetError().GetMessage()
+	if msg == "" {
+		msg = "the test gave no result"
+	}
+	return nil, testConnectionFailed{msg}
+}
+
+// discoverConnection asks the target to describe itself, and returns the description, or nil
+// when the connector cannot or the target does not answer.
+func discoverConnection(ctx context.Context, directory, locksFile string, getenv func(string) string,
+	store *local.Store, data local.Data, c local.Connection, log *slog.Logger) []byte {
+	r, err := runOnConnection(ctx, directory, locksFile, getenv, store, data, c, log, "local-discover-",
+		func(conn *agentv2.Connection) *agentv2.Task {
+			return &agentv2.Task{Kind: &agentv2.Task_Discover{
+				Discover: &agentv2.Discover{Connector: c.Connector, Connection: conn}}}
+		})
+	if err != nil {
+		return nil
+	}
+	return r.GetSucceeded().GetOutputJson()
+}
+
+// runOnConnection runs the task task makes on c, on a local agent with the owner's locks.
+func runOnConnection(ctx context.Context, directory, locksFile string, getenv func(string) string,
+	store *local.Store, data local.Data, c local.Connection, log *slog.Logger, idPrefix string,
+	task func(*agentv2.Connection) *agentv2.Task) (*agentv2.Result, error) {
 	inForce, registry, err := nodeLocks(directory, locksFile, getenv)
 	if err != nil {
 		return nil, err
@@ -884,14 +1070,7 @@ func testConnection(ctx context.Context, directory, locksFile string, getenv fun
 		Local:   env, Masking: data.Settings.Masking.Proto(),
 	})
 	connector.SetRefusalHook(a.RecordRefusal)
-	r := a.RunLocal(ctx, &agentv2.Task{TaskId: "local-test-" + c.Name, Kind: &agentv2.Task_TestConnection{
-		TestConnection: &agentv2.TestConnection{Connector: c.Connector, Connection: conn}}})
-	if s := r.GetSucceeded(); s != nil {
-		return s.GetOutputJson(), nil
-	}
-	msg := r.GetFailed().GetError().GetMessage()
-	if msg == "" {
-		msg = "the test gave no result"
-	}
-	return nil, testConnectionFailed{msg}
+	t := task(conn)
+	t.TaskId = idPrefix + c.Name
+	return a.RunLocal(ctx, t), nil
 }

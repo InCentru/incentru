@@ -121,16 +121,20 @@ type Agent struct {
 	log        *slog.Logger
 	instanceID string
 
-	mu         sync.Mutex
-	state      identity.State
-	tasks      map[key]*task
-	draining   bool
-	stopping   bool
-	interval   time.Duration
-	slots      int
-	seq        uint64
-	statuses   map[uint64]sentStatus
-	out        chan *agentv2.AgentMessage // the current stream's writer; nil between streams
+	mu       sync.Mutex
+	state    identity.State
+	tasks    map[key]*task
+	draining bool
+	stopping bool
+	interval time.Duration
+	slots    int
+	seq      uint64
+	statuses map[uint64]sentStatus
+	out      chan *agentv2.AgentMessage // the current stream's writer; nil between streams
+	// admitWait receives the control plane's AdmitResult for the setup key admitKeyID while Admit
+	// waits for it; nil otherwise.
+	admitWait  chan *agentv2.AdmitResult
+	admitKeyID string
 	reconnects uint64
 	renewSent  time.Time
 	wg         sync.WaitGroup
@@ -172,16 +176,27 @@ func New(cfg Config) *Agent {
 	a := &Agent{
 		cfg: cfg, log: log, instanceID: hex.EncodeToString(id), state: cfg.State,
 		tasks: map[key]*task{}, interval: defaultStatusInterval, slots: max(cfg.Slots, 1),
-		statuses: map[uint64]sentStatus{}, masking: masking.Default(cfg.Locks.MaskingFloor),
-		admins: adminState{file: cfg.Admins},
+		statuses: map[uint64]sentStatus{},
+		admins:   adminState{file: cfg.Admins},
 	}
-	if cfg.Masking != nil {
-		a.masking = masking.From(cfg.Masking, cfg.Locks.MaskingFloor)
-	}
+	a.masking = a.maskingFrom(cfg.Masking)
 	cfg.Recorder.SetSend(func(m *agentv2.LockRefused) bool {
 		return a.send(&agentv2.AgentMessage{Kind: &agentv2.AgentMessage_LockRefused{LockRefused: m}})
 	})
 	return a
+}
+
+// maskingFrom returns the control plane's masking settings, or the default ones when m is
+// nil, with the free-text fields the connectors declare.
+func (a *Agent) maskingFrom(m *agentv2.Masking) masking.Settings {
+	s := masking.Default(a.cfg.Locks.MaskingFloor)
+	if m != nil {
+		s = masking.From(m, a.cfg.Locks.MaskingFloor)
+	}
+	if a.cfg.Registry != nil {
+		s.Text = a.cfg.Registry.TextFields()
+	}
+	return s
 }
 
 // closed is how a stream ended on purpose: the control plane's Close, or a new certificate.
@@ -461,11 +476,14 @@ func (a *Agent) hello() *agentv2.Hello {
 		// view-chat: the node opens a sealed chat's message and turn blobs for the chat's owner
 		// and seals them for the owner's device. intake: the node opens run inputs
 		// sealed to it, applies the input contract and seals them again under the org key.
+		// intake-cohort: intake mode cohort, a sealed cohort query's outputs as bulk rows.
 		// sealed-message: a sealed chat's typed message arrives sealed to the node, and the tool
 		// arguments named in parts.seal_args leave sealed under the org key.
 		// intake-edit: the node takes intake mode edit, a directory edit checked against the
 		// scopes and attributes the task allows.
-		capabilities = append(capabilities, "org-key", "sealed-run-data", "org-key-recovery", "fingerprint", "fingerprint-sealed-term", "view", "view-query", "view-chat", "sealed-chat", "intake", "intake-edit", "sealed-message")
+		// admit: the node's operator can send AdmitNode (`incentru admit`), so the console may
+		// offer admitting it.
+		capabilities = append(capabilities, "org-key", "sealed-run-data", "org-key-recovery", "fingerprint", "fingerprint-sealed-term", "view", "view-query", "view-chat", "sealed-chat", "intake", "intake-cohort", "intake-edit", "sealed-message", "admit")
 	}
 	if a.cfg.Updater != nil {
 		// self-update: the node takes UpdateOffer, downloads with FetchRelease and sends
@@ -541,7 +559,7 @@ func (a *Agent) applyConfig(c *agentv2.AgentConfig) {
 		}
 	}
 	if m := c.GetMasking(); m != nil {
-		a.masking = masking.From(m, a.cfg.Locks.MaskingFloor)
+		a.masking = a.maskingFrom(m)
 		over = a.masking.Loosened()
 		if a.cfg.StateDir != "" {
 			if err := saveMaskingInForce(a.cfg.StateDir, m); err != nil {
@@ -669,6 +687,8 @@ func (a *Agent) handle(m *agentv2.ControlMessage) error {
 		if a.cfg.Updater != nil {
 			go a.onUpdateOffer(k.UpdateOffer)
 		}
+	case *agentv2.ControlMessage_AdmitResult:
+		a.onAdmitResult(k.AdmitResult)
 	}
 	return nil
 }

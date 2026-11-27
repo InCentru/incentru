@@ -68,7 +68,7 @@ func TestTokens(t *testing.T) {
 	if a != "[email 1]" || tb.Token("ada@example.org", "otherMail") != a {
 		t.Fatalf("not stable: %s", a)
 	}
-	for field, want := range map[string]string{"cn": "[name 1]", "object_id": "[id 1]", "department": "[group 1]", "office": "[value 1]", "mobile": "[phone 1]"} {
+	for field, want := range map[string]string{"cn": "[name 1]", "object_id": "[id 1]", "team": "[group 1]", "office": "[value 1]", "mobile": "[phone 1]"} {
 		if got := tb.Token(field+"-value", field); got != want {
 			t.Errorf("%s: got %s, want %s", field, got, want)
 		}
@@ -122,6 +122,15 @@ func TestMask(t *testing.T) {
 	}
 }
 
+func TestOrganisationalUnitsAreSent(t *testing.T) {
+	tb := NewTable()
+	got := Mask(map[string]any{"departmentNumber": "Engineering", "cn": "Some Person"}, tb, settings(Masked), "", "", 0)
+	want := map[string]any{"departmentNumber": "Engineering", "cn": "[name 1]"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v", got)
+	}
+}
+
 func TestMembersAreMasked(t *testing.T) {
 	tb := NewTable()
 	got := Mask(map[string]any{"members": []any{"cn=a,ou=x", "cn=b,ou=x"}, "count": 2}, tb, settings(Masked), "", "", 5).(map[string]any)
@@ -170,5 +179,67 @@ func TestTrimPartialCutsTheStartOfAValue(t *testing.T) {
 	}
 	if got := TrimPartial("entry already exists", values); got != "entry already exists" {
 		t.Fatalf("a text that ends in no value is kept, got %q", got)
+	}
+}
+
+func TestMaskRecordsWhereValuesCameFrom(t *testing.T) {
+	tab := NewTable()
+	s := Default("")
+	Mask(map[string]any{"mail": "ann@example.com", "phone": "555-0100"}, tab, s, "dir", "", 0)
+	Mask(map[string]any{"requester": "ann@example.com"}, tab, s, "desk", "", 0)
+	if got := tab.From("[email 1]"); !reflect.DeepEqual(got, []string{"desk", "dir"}) {
+		t.Fatalf("email from %v", got)
+	}
+	if got := tab.From("[phone 1]"); !reflect.DeepEqual(got, []string{"dir"}) {
+		t.Fatalf("phone from %v", got)
+	}
+	if KindOf("[phone 1]") != "phone" || KindOf("x [phone 1]") != "" || KindOf("[nope 1]") != "" {
+		t.Fatal("KindOf")
+	}
+}
+
+func TestRevealForFillsInOnlyWhereAllowed(t *testing.T) {
+	tab := NewTable()
+	s := Default("")
+	Mask(map[string]any{"mail": "ann@example.com", "phone": "555-0100"}, tab, s, "dir", "", 0)
+	orphan := tab.Token("Bo Example", "name") // a value with no recorded origin
+	emailsToDesk := func(from, to, kind string) bool { return from == "dir" && to == "desk" && kind == "email" }
+	in := map[string]any{"note": "call [phone 1] or mail [email 1]", "list": []any{"[email 1]", map[string]any{"p": "[phone 1]"}},
+		"other": "[value 9]"}
+
+	out, stopped := tab.RevealFor(in, "dir", nil)
+	if len(stopped) != 0 || out.(map[string]any)["note"] != "call 555-0100 or mail ann@example.com" {
+		t.Fatalf("own connection: %v %v", out, stopped)
+	}
+	out, stopped = tab.RevealFor(in, "desk", emailsToDesk)
+	want := []Stopped{{Token: "[phone 1]", Kind: "phone", From: []string{"dir"}}}
+	if !reflect.DeepEqual(stopped, want) {
+		t.Fatalf("stopped %+v", stopped)
+	}
+	raw, _ := json.Marshal(out)
+	if strings.Contains(string(raw), "555-0100") || !strings.Contains(string(raw), "ann@example.com") ||
+		!strings.Contains(string(raw), "[value 9]") {
+		t.Fatalf("revealed %s", raw)
+	}
+	if _, stopped = tab.RevealFor(map[string]any{"x": "[email 1]"}, "desk", emailsToDesk); len(stopped) != 0 {
+		t.Fatalf("allowed kind stopped: %+v", stopped)
+	}
+	if _, stopped = tab.RevealFor(orphan, "dir", emailsToDesk); len(stopped) != 1 || stopped[0].From != nil {
+		t.Fatalf("a value of unknown origin: %+v", stopped)
+	}
+}
+
+func TestTokensAndSubset(t *testing.T) {
+	tab := NewTable()
+	a := tab.Token("Ada Example", "name")
+	b := tab.Token("ada@example.org", "email")
+	text := "Write to " + a + " at " + b + ", then " + a + " again; [name 99] is unknown."
+	got := Tokens(text)
+	if len(got) != 3 || got[0] != a || got[1] != b || got[2] != "[name 99]" {
+		t.Fatalf("Tokens = %v", got)
+	}
+	sub := tab.Subset(got)
+	if len(sub) != 2 || sub[a] != "Ada Example" || sub[b] != "ada@example.org" {
+		t.Fatalf("Subset = %v", sub)
 	}
 }

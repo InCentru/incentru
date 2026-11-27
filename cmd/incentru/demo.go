@@ -23,9 +23,10 @@ const demoUsage = `Usage: incentru demo [options]
 Start Example Org's sample systems on this machine: an LDAP directory and a helpdesk API, with
 invented people. They are added as the local connections demo-directory and demo-api, with fresh
 credentials sealed on this machine, and run until you stop this command (Ctrl-C). No account is
-needed and nothing leaves the machine.
+needed and nothing leaves the machine. The InCentru Client (run "incentru") starts and stops
+the same demo with a button.
 
-Then add an MCP server to your AI tool that runs "incentru mcp", and ask it: who in Example Org
+Then connect your AI tool with "incentru setup <tool>", and ask it: who in Example Org
 has no manager?
 
 Options:
@@ -40,6 +41,8 @@ const (
 // demoSystems are the running sample systems and the connections that reach them.
 type demoSystems struct {
 	directoryAddress, apiAddress string
+	directory                    *demo.Directory
+	api                          *demo.API
 	errs                         chan error
 }
 
@@ -59,13 +62,13 @@ func startDemo(ctx context.Context, store *local.Store, directory, locksFile str
 	api := demo.NewAPI(key)
 	api.Log = logf
 
-	s := &demoSystems{errs: make(chan error, 2)}
+	s := &demoSystems{directory: dir, api: api, errs: make(chan error, 2)}
 	var err error
 	if s.directoryAddress, err = dir.ListenAndServe(ctx, directoryAddress, s.errs); err != nil {
-		return nil, fmt.Errorf("%v (choose another with --directory-address)", err)
+		return nil, fmt.Errorf("%w (choose another with --directory-address)", err)
 	}
 	if s.apiAddress, err = api.ListenAndServe(ctx, apiAddress, s.errs); err != nil {
-		return nil, fmt.Errorf("%v (choose another with --api-address)", err)
+		return nil, fmt.Errorf("%w (choose another with --api-address)", err)
 	}
 
 	data, err := store.Load()
@@ -73,14 +76,14 @@ func startDemo(ctx context.Context, store *local.Store, directory, locksFile str
 		return nil, err
 	}
 	conns := []struct {
-		name, connector string
-		ch              fieldChanges
+		name, connector, about string
+		ch                     fieldChanges
 	}{
-		{demoDirectoryName, "ldap", fieldChanges{
+		{demoDirectoryName, "ldap", demo.DirectoryDescription, fieldChanges{
 			plain: map[string]any{"uri": "ldap://" + s.directoryAddress, "bind_dn": demo.AdminDN,
 				"base_dn": demo.BaseDN, "directory_type": "openldap"},
 			secrets: []secretValue{{"bind_password", password}}}},
-		{demoAPIName, "http", fieldChanges{
+		{demoAPIName, "http", demo.APIDescription, fieldChanges{
 			plain:   map[string]any{"base_url": "http://" + s.apiAddress, "auth_type": "api_key"},
 			secrets: []secretValue{{"api_key", key}}}},
 	}
@@ -109,16 +112,48 @@ func startDemo(ctx context.Context, store *local.Store, directory, locksFile str
 		if err := applyChanges(store, &c, want.ch); err != nil {
 			return nil, err
 		}
+		c.Description = want.about
 		if i >= 0 {
 			data.Connections[i] = c
 		} else {
 			data.Connections = append(data.Connections, c)
 		}
 	}
+	// The directory may send emails and names to the helpdesk, so a ticket can be opened for a
+	// person found there and a note can name them; every other value stays in the system it
+	// came from.
+	from, to := data.Connections[data.Find(demoDirectoryName)].ID, data.Connections[data.Find(demoAPIName)].ID
+	for _, kind := range []string{"email", "name"} {
+		if !data.FlowAllowed(from, to, kind) {
+			if err := data.AllowFlow(from, to, []string{kind}); err != nil {
+				return nil, err
+			}
+		}
+	}
 	if err := store.Save(data); err != nil {
 		return nil, err
 	}
 	return s, nil
+}
+
+// removeDemoConnections removes the demo connections and saves the store, and says how many
+// there were. A demo connection brought into an organisation stays.
+func removeDemoConnections(store *local.Store, data local.Data, directory string) (int, error) {
+	ic, err := loadImportContext(directory)
+	if err != nil {
+		return 0, err
+	}
+	removed := 0
+	for _, name := range []string{demoDirectoryName, demoAPIName} {
+		if i := data.Find(name); i >= 0 {
+			if err := ic.refuseImported(data.Connections[i]); err != nil {
+				return 0, err
+			}
+			removeConnection(&data, i)
+			removed++
+		}
+	}
+	return removed, store.Save(data)
 }
 
 func randomSecret() string {
@@ -149,21 +184,8 @@ func runDemo(ctx context.Context, args []string, stdout, stderr io.Writer, geten
 	}
 
 	if *remove {
-		ic, err := loadImportContext(directory)
+		removed, err := removeDemoConnections(store, data, directory)
 		if err != nil {
-			return complain(stderr, 1, "%v", err)
-		}
-		removed := 0
-		for _, name := range []string{demoDirectoryName, demoAPIName} {
-			if i := data.Find(name); i >= 0 {
-				if err := ic.refuseImported(data.Connections[i]); err != nil {
-					return complain(stderr, 1, "%v", err)
-				}
-				removeConnection(&data, i)
-				removed++
-			}
-		}
-		if err := store.Save(data); err != nil {
 			return complain(stderr, 1, "%v", err)
 		}
 		fmt.Fprintf(stdout, "removed %d demo connections\n", removed)
@@ -200,20 +222,25 @@ func runDemo(ctx context.Context, args []string, stdout, stderr io.Writer, geten
   %-15s a helpdesk API at http://%s
 Their credentials are sealed in %s; the model never sees them.
 
-Connect your AI tool once, in another terminal: add an MCP server called incentru that runs
-"incentru mcp" (standard input and output). With a command-line tool, for example:
-  claude mcp add incentru -- incentru mcp
-  codex mcp add incentru -- incentru mcp
-  gemini mcp add incentru incentru mcp
+Connect your AI tool once, in another terminal:
+  incentru setup <tool> --write
+with cursor, claude-code, claude-desktop, vscode, codex, gemini or lm-studio ("incentru setup"
+lists them). For any other MCP client, add a server called incentru that runs "incentru mcp".
 
 Then ask it:
   Who in Example Org has no manager?
   Set Jonas Berg's manager to Omar Haddad, and open a helpdesk ticket for Daniel Mensah's access review.
+  Find everyone with an open helpdesk ticket but no manager, suggest a manager from the same
+  department and show me the plan; once I approve, set the managers and add a note to each
+  ticket saying who now owns it.
 
-The model sees placeholders such as [name 1] and [email 2], never the people. What each system
-really receives is printed below. Stop with Ctrl-C; "incentru demo --remove" removes the demo connections.
+The model sees placeholders such as [name 1] and [email 2], never the people, and incentru fills
+them in only on the system they came from: %s may send emails and names to %s ("incentru
+connection show %s"), and every other value stays where it is. What each system really
+receives is printed below. Stop with Ctrl-C; "incentru demo --remove" removes the demo connections.
 
-`, demoDirectoryName, s.directoryAddress, demoAPIName, s.apiAddress, directory)
+`, demoDirectoryName, s.directoryAddress, demoAPIName, s.apiAddress, directory,
+		demoDirectoryName, demoAPIName, demoDirectoryName)
 
 	select {
 	case <-ctx.Done():

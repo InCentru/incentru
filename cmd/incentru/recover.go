@@ -72,32 +72,38 @@ func runRecover(args []string, stdout, stderr io.Writer, getenv func(string) str
 // readKit reads the kit without echo from a terminal, otherwise one line of standard input, as
 // bytes the caller wipes.
 func readKit(stderr io.Writer) ([]byte, error) {
+	return readSecretLine(stderr, "Recovery kit (input is hidden): ", "recovery kit", maxKitLine)
+}
+
+// readSecretLine reads a secret (what, such as "recovery kit") without echo from a terminal after
+// prompt, otherwise one line of standard input of at most limit bytes, as bytes the caller wipes.
+func readSecretLine(stderr io.Writer, prompt, what string, limit int) ([]byte, error) {
 	if f, ok := stdin.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
-		fmt.Fprint(stderr, "Recovery kit (input is hidden): ")
-		kit, err := term.ReadPassword(int(f.Fd()))
+		fmt.Fprint(stderr, prompt)
+		line, err := term.ReadPassword(int(f.Fd()))
 		fmt.Fprintln(stderr)
 		if err != nil {
-			return kit, fmt.Errorf("the kit cannot be read: %w", err)
+			return line, fmt.Errorf("the %s cannot be read: %w", what, err)
 		}
-		return kit, nil
+		return line, nil
 	}
-	kit := make([]byte, 0, maxKitLine)
+	line := make([]byte, 0, limit)
 	one := make([]byte, 1)
-	for len(kit) < maxKitLine {
+	for len(line) < limit {
 		n, err := stdin.Read(one)
 		if n == 1 {
 			if one[0] == '\n' {
 				break
 			}
-			kit = append(kit, one[0])
+			line = append(line, one[0])
 		}
 		if err != nil {
 			break
 		}
 	}
 	one[0] = 0
-	if len(kit) == 0 {
-		return kit, errors.New("no recovery kit on standard input")
+	if len(line) == 0 {
+		return line, fmt.Errorf("no %s on standard input", what)
 	}
-	return kit, nil
+	return line, nil
 }

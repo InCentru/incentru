@@ -16,6 +16,7 @@ const (
 	ModeForm    = "form"
 	ModePayload = "payload"
 	ModeRows    = "rows"
+	ModeCohort  = "cohort"
 	ModeEdit    = "edit"
 )
 
@@ -27,12 +28,14 @@ type Spec struct {
 	Mode string
 	// The definition's `inputs` array.
 	Inputs []any
-	// Mode form: the presets; mode rows: the values fixed for every row.
+	// Mode form: the presets; modes rows and cohort: the values fixed for every row.
 	Presets map[string]any
 	// Mode form: the inputs whose preset a submitted value never replaces.
 	Locked map[string]bool
 	// Mode payload: the trigger's input map.
 	InputMap any
+	// Mode cohort: {input name: source column}; empty keeps the columns as they are.
+	ColumnMap map[string]string
 	// Mode edit: the base DNs an edit may reach, and the attributes it may change.
 	Scopes     []string
 	Attributes []string
@@ -45,8 +48,10 @@ type Prepared struct {
 	Search [][2]string
 	// Inputs as values.Canonical: the bytes a bulk row's ledger entry hashes.
 	Canonical []byte
-	// Mode rows: the index of the first row with the same inputs, or -1.
+	// Modes rows and cohort: the index of the first row with the same inputs, or -1.
 	DuplicateOf int
+	// Mode cohort: why this row did not prepare, or "". Such a row has no Inputs.
+	Err string
 }
 
 // NotOpened is the message for a blob that does not open, whose info does not fit the mode, or
@@ -57,6 +62,7 @@ const notRows = "rows are not a JSON array of objects"
 
 // Run opens nothing: it takes the plaintext of the sealed inputs and applies the contract for the
 // mode. Mode values, form, payload and edit give one Prepared; mode rows one per row, in order.
+// Mode cohort takes the cohort query's outputs as a JSON object and runs Cohort on them.
 func Run(spec Spec, plaintext []byte) ([]Prepared, error) {
 	switch spec.Mode {
 	case ModeValues, ModeForm, ModeEdit:
@@ -85,6 +91,12 @@ func Run(spec Spec, plaintext []byte) ([]Prepared, error) {
 		return one(spec, MapPayload(spec.InputMap, body), PayloadInput)
 	case ModeRows:
 		return rows(spec, plaintext)
+	case ModeCohort:
+		outputs, ok := decodeObject(plaintext)
+		if !ok {
+			return nil, fail(NotOpened)
+		}
+		return Cohort(spec, outputs)
 	}
 	return nil, fail("unknown intake mode")
 }

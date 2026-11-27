@@ -21,21 +21,29 @@ import (
 	"github.com/InCentru/incentru/internal/version"
 )
 
-const usage = `Usage: incentru <command> [options]
+const usage = `Usage: incentru [<command> [options]]
+
+Run on its own, incentru opens the InCentru Client in the browser, starting it in the background
+when it is not running.
 
 Commands:
   demo        Start Example Org's sample directory and helpdesk API on this machine and add them as
               connections: a first run with no account and no real systems
   up          Enrol with a setup key if needed, then run; with no key and no enrolment, run
               standalone, without a control plane
-  client      Open the InCentru Client, a local dashboard to set up connections, masking, Claude
-              and joining an organisation (127.0.0.1 only)
+  client      Run the InCentru Client, a local dashboard for everything here (127.0.0.1 only):
+              the demo, connections, masking, AI tools, AI sessions, activity, locks, updates
+              and InCentru Cloud; --install runs it in the background for this user
   connection  Add, change, test and remove the connections this node keeps itself
-  mcp         Serve this node's connections to AI tools (Claude Code, Claude Desktop) over MCP,
-              on stdin and stdout
+  mcp         Serve this node's connections to any MCP-capable AI tool on stdin and stdout
+  setup       Print or write the MCP configuration for an AI tool (cursor, claude-code,
+              claude-desktop, vscode, codex, gemini, lm-studio, generic)
+  instructions
+              Print a short guide for an AI tool's rules file, such as AGENTS.md
   settings    Show or change this node's own settings (masking)
   recover     Restore the org key from the organisation's recovery kit, typed without echo
   trust       Pin this node to the administrators' keys, by the fingerprint the console shows
+  admit       Admit this enrolled node to the org key, with a setup key an administrator made
   health      Exit 0 if the running agent reached the control plane recently, or runs standalone
   status      Print this agent's identity and connection
   preflight   Check that this machine can reach the control plane
@@ -54,8 +62,7 @@ func main() {
 // run is main without the process: it returns the exit code.
 func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv func(string) string) int {
 	if len(args) == 0 {
-		fmt.Fprint(stderr, usage)
-		return 2
+		return openClient(ctx, stdout, stderr, getenv)
 	}
 	switch args[0] {
 	case "version", "--version":
@@ -79,12 +86,18 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		return runConnection(ctx, args[1:], stdout, stderr, getenv)
 	case "mcp":
 		return runMCP(ctx, args[1:], stdin, stdout, stderr, getenv)
+	case "setup":
+		return runSetup(args[1:], stdout, stderr, getenv)
+	case "instructions":
+		return runInstructions(args[1:], stdout, stderr)
 	case "settings":
 		return runSettings(args[1:], stdout, stderr, getenv)
 	case "recover":
 		return runRecover(args[1:], stdout, stderr, getenv)
 	case "trust":
 		return runTrust(args[1:], stdout, stderr, getenv)
+	case "admit":
+		return runAdmit(args[1:], stdout, stderr, getenv)
 	case "help", "-h", "--help":
 		fmt.Fprint(stdout, usage)
 		return 0
