@@ -400,11 +400,30 @@ Under `org_key: never` the node refuses a sealed chat.
 
 ## InCentru Client
 
-`incentru client` starts a local dashboard to set up this node: add, change, test and remove
-connections, change the masking settings, copy the MCP configuration for your AI tool (the AI tools
-page has one block per tool, and the agent instructions), and join an organisation with a setup key. It is not a data viewer and not a control plane:
-it runs no actions and shows no records. Nothing else starts it (`up`, the service and the Helm chart
-never do), and it runs until Ctrl-C.
+`incentru client` starts a local page to set up this machine for any AI tool. It shows settings,
+never data, and has these screens:
+
+- **Start**: three steps (add a system, choose what AI sees, connect your AI tool), this machine's
+  state, and `incentru demo` for a quick look.
+- **Connections**: each connection's last test, its settings, its sealed secrets (shown as set, never
+  as a value), and what an AI can do with it: reads, and changes that ask first. Testing reports
+  counts from the target's description ("entities 3 · fields 12"), never records. Adding a
+  connection tests it before anything is saved.
+- **What AI sees**: the masking level, plain fields and exceptions per field, with a live preview of
+  an invented record next to what the AI would get. The preview runs on the node, with the same
+  masking rules as everything else; secrets are always left out.
+- **AI tools**: the MCP configuration for each tool, side by side, the `incentru instructions` guide,
+  and today's activity per tool.
+- **InCentru Cloud**: optional; join an organisation with a setup key, choose which connections to
+  bring, and recover the org key.
+
+It is not a data viewer and not a control plane: it runs no actions and shows no records. Nothing
+else starts it (`up`, the service and the Helm chart never do), and it runs until Ctrl-C.
+
+`incentru mcp` keeps a log of what AI tools ask, `activity.log` in the state directory: the tool's
+name, the connection and action, whether it was a change, and how many values were hidden. It holds
+names and counts only, never inputs, results or values, and moves to `activity.log.1` at 1 MiB. The
+Client's counts come from it.
 
 ```sh
 incentru client                 # prints a link and opens it in the browser, if there is one
