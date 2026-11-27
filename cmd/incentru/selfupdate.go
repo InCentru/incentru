@@ -69,9 +69,9 @@ func applyRefusal(directory, locksFile string, getenv func(string) string, v str
 	case enrolled(directory):
 		return "this node installs updates from its organisation, as the organisation's update settings say"
 	case runtime.GOOS != "linux":
-		return "incentru installs updates itself on Linux only; install " + v + " the way you installed incentru"
+		return "incentru installs updates itself on Linux only"
 	case !update.Enabled(getenv):
-		return "self-update is off on this machine (INCENTRU_SELF_UPDATE); install " + v + " with: " + installCommand
+		return "self-update is off on this machine (INCENTRU_SELF_UPDATE is false)"
 	}
 	l, err := mergedLocks(locksFile, directory, getenv)
 	if err != nil {
@@ -83,7 +83,7 @@ func applyRefusal(directory, locksFile string, getenv func(string) string, v str
 	if st, err := update.Open(directory).Load(); err != nil {
 		return err.Error()
 	} else if slices.Contains(st.Bad, v) {
-		return fmt.Sprintf("version %s failed on this machine and was rolled back; install it with: %s", v, installCommand)
+		return fmt.Sprintf("version %s failed on this machine and was rolled back", v)
 	}
 	return ""
 }
@@ -197,6 +197,10 @@ func runUpdate(args []string, stdout, stderr io.Writer, getenv func(string) stri
 	v, err := stageLatest(ctx, directory, *locksFile, getenv, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		fmt.Fprintln(stderr, "incentru update:", problemMessage(err))
+		var p *client.Problem
+		if errors.As(err, &p) && p.Status == http.StatusConflict && !enrolled(directory) {
+			fmt.Fprintln(stderr, "Install it the way you installed incentru, such as with:", installCommand)
+		}
 		return 1
 	}
 	if v == "" {
