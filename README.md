@@ -12,8 +12,9 @@ with any model. It is a single static binary, free and open source.
   `[name 1]` and `[email 2]`, passes them back, and `incentru` fills in the real values on the way
   to the system, but only to the system the value came from unless you allow a flow, so a value
   cannot be carried from one system into another behind your back.
-- **Gated writes.** Every action that changes something is marked destructive so your tool asks first,
-  `dry_run` checks a change without sending it, and locks can switch writes off entirely.
+- **Reads run, writes ask.** Tools that only read are marked read-only and named `read_…`, so your tool
+  can run them without asking; every action that changes something is marked destructive so your tool
+  asks first, `dry_run` checks a change without sending it, and locks can switch writes off entirely.
 
 ![incentru demo: an AI tool asks Example Org's directory a question and receives placeholders](docs/demo/demo.gif)
 
@@ -47,7 +48,9 @@ The model reads people as placeholders (`[name 1]`, `[email 2]`, `[id 3]`) and p
 its calls; `incentru` fills in the real values on the way to the system, so the demo terminal shows
 `directory: changed uid=jonas.berg,…: set manager to uid=omar.haddad,…` while the model never saw
 either entry in the directory's answers. The credentials are made for the run and sealed on your
-machine. Writes are marked destructive, so the tool asks first. Stop the demo with Ctrl-C and remove its connections
+machine. Writes are marked destructive, so the tool asks first; `incentru setup claude-code --write --project`
+also lets reads run without asking. Each demo connection describes its system, so the model knows the
+helpdesk's endpoints and the directory's attributes without guessing. Stop the demo with Ctrl-C and remove its connections
 with `incentru demo --remove`.
 
 For your own systems, `incentru connection add` asks for what the connector needs and tests it; see
@@ -322,10 +325,20 @@ that support tool calling.
 ### Tools and masking
 
 The tools are `connections`,
-`test_connection`, `discover`, `search` and one per action, named `<connection>__<action>`. An action's
-`read_only` in its manifest becomes MCP's read-only hint, and every other action is marked destructive,
-so the client asks before it writes; `dry_run` checks a write without sending it. With the `read_only`
+`test_connection`, `discover`, `search` and one per action. An action that only reads (`read_only` in
+its manifest) is `read_<connection>__<action>` and carries MCP's read-only hint; every other action is
+`<connection>__<action>` and is marked destructive, so the client asks before it writes; `dry_run` checks
+a write without sending it. An HTTP connection's `request` comes as two tools: `read_<connection>__request`
+takes GET and HEAD, `<connection>__request` takes POST, PUT, PATCH and DELETE. To let reads run without
+asking, allow `connections`, `test_connection`, `discover`, `search` and every tool whose name starts with
+`read_`; `incentru setup <tool>` prints how, and writes the rules for Claude Code. With the `read_only`
 lock on, write actions are not offered at all.
+
+A connection can describe what its system offers, its endpoints, objects and fields, so the model does
+not have to guess them: `incentru connection set <name> --description TEXT` (or `--description-file
+PATH`, or `--openapi PATH` for a summary of an OpenAPI or Swagger document). The description goes to the
+model as written, in the connection's tools and as `about` in `connections`, so it must not hold data or
+secrets.
 
 Everything runs as `connection test` does: under the owner's locks, with secrets opened by the node's
 local key only. Results are masked on the node (see Masking) before the client sees them, and lists
@@ -341,7 +354,8 @@ state directory, or pass `--state-dir`.
 The agent that hands data to an AI model masks it first, so real values stay on the node. Each value is
 left out, replaced by a placeholder such as `[name 2]` (the same value always gets the same placeholder in
 a chat), or sent as it is. The level decides for every field: `layout` hides every value, `masked` hides
-every value except plain fields such as `status` or `count`, `real` hides nothing. Exceptions can decide
+every value except plain fields such as `status`, `count` and the organisational fields `department`,
+`departmentNumber`, `division`, `ou`, `o`, `organization`, `company` and `employeeType`, `real` hides nothing. Exceptions can decide
 for one field, on one connection or everywhere. A secret-shaped field (a password, a token, an API key)
 is never sent. Long lists are sent compact: the count, the field names and the first 5 rows. When the
 model names a placeholder in a tool call, the agent puts the real value back.

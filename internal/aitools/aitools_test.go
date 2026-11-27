@@ -4,6 +4,7 @@
 package aitools
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -145,5 +146,22 @@ func TestMergeGuide(t *testing.T) {
 	again, changed := MergeGuide(append(out, []byte("\nmore\n")...))
 	if changed || strings.Count(string(again), GuideStart) != 1 || !strings.HasSuffix(string(again), "more\n") {
 		t.Errorf("replace = %q, changed %v", again, changed)
+	}
+}
+
+func TestMergeAllow(t *testing.T) {
+	cc, _ := Find("claude-code")
+	out, changed, err := cc.MergeAllow(nil)
+	if err != nil || !changed || !strings.Contains(string(out), `"mcp__incentru__read_*"`) {
+		t.Fatalf("empty: %v %s", err, out)
+	}
+	if again, changed, _ := cc.MergeAllow(out); changed || !bytes.Equal(again, out) {
+		t.Fatalf("second merge changed: %s", again)
+	}
+	if _, _, err := cc.MergeAllow([]byte(`{"permissions": {"allow": "all"}}`)); err == nil {
+		t.Fatal("a broken allow list was rewritten")
+	}
+	if cursor, _ := Find("cursor"); cursor.AllowRules() != nil {
+		t.Fatal("rules for a tool whose format incentru doesn't know")
 	}
 }

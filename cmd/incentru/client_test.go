@@ -221,3 +221,15 @@ func TestClientMaskingFlowsRejectBadInput(t *testing.T) {
 		t.Fatalf("a rejected edit saved flows: %+v %v", v, err)
 	}
 }
+
+func TestClientShowsHTTPReadsAndChangesApart(t *testing.T) {
+	ops, ctx := testOps(t, nil), context.Background()
+	if _, err := ops.SaveConnection(ctx, client.ConnectionEdit{New: true, Name: "api", Connector: "http",
+		Set: map[string]any{"base_url": "https://api.example.com"}}); err != nil {
+		t.Fatal(err)
+	}
+	d, err := ops.Connection(ctx, "api")
+	if err != nil || len(d.Actions) != 2 || d.Actions[0].Kind != "read" || d.Actions[1].Kind != "change" {
+		t.Fatalf("detail: %+v %v", d.Actions, err)
+	}
+}

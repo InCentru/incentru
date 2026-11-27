@@ -4,6 +4,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -24,7 +25,8 @@ const setupUsage = `Usage: incentru setup [<tool>] [options]
 Prints how to add incentru to an AI tool as an MCP server, or with --write adds it to the tool's
 configuration file. With no tool, lists the tools. A file that is changed is first copied to
 <file>.bak; other servers and settings in it are kept, though JSON keys come out sorted, and a
-file with comments is left alone.
+file with comments is left alone. For a tool whose permission rules incentru knows, --write also
+lets incentru's reads run without asking; changes still ask.
 
 Options:
 `
@@ -114,6 +116,9 @@ func runSetup(args []string, stdout, stderr io.Writer, getenv func(string) strin
 		} else {
 			msg += ":\n\n" + t.Snippet(srv)
 		}
+		if t.AllowUserFile != nil {
+			msg += "\n\n" + allowText(t, t.AllowUserFile(env))
+		}
 		return complain(stderr, 1, "%s", msg)
 	}
 	existing, mode, err := readConfig(target)
@@ -126,13 +131,54 @@ func runSetup(args []string, stdout, stderr io.Writer, getenv func(string) strin
 	}
 	if !changed {
 		fmt.Fprintf(stdout, "Already set up in %s\n", target)
+	} else {
+		if err := writeConfig(target, existing, out, mode); err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		fmt.Fprintf(stdout, "Added incentru to %s\nRestart %s, or reload its MCP servers, to use it.\n", target, t.Name)
+	}
+	if *file != "" {
+		return 0
+	}
+	return writeAllow(t, *project, env, stdout, stderr)
+}
+
+// writeAllow adds the rules that let incentru's reads run without asking to the tool's settings
+// file for the project or for every project, when incentru knows where they go.
+func writeAllow(t aitools.Tool, project bool, env aitools.Env, stdout, stderr io.Writer) int {
+	target := ""
+	switch {
+	case project && t.AllowProjectFile != "":
+		target = filepath.FromSlash(t.AllowProjectFile)
+	case !project && t.AllowUserFile != nil:
+		target = t.AllowUserFile(env)
+	default:
+		fmt.Fprintf(stdout, "\n%s\n", aitools.AllowAdvice)
+		return 0
+	}
+	existing, mode, err := readConfig(target)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	out, changed, err := t.MergeAllow(existing)
+	if err != nil {
+		return complain(stderr, 1, "%s %v; %s", target, err, allowText(t, target))
+	}
+	if !changed {
 		return 0
 	}
 	if err := writeConfig(target, existing, out, mode); err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
-	fmt.Fprintf(stdout, "Added incentru to %s\nRestart %s, or reload its MCP servers, to use it.\n", target, t.Name)
+	fmt.Fprintf(stdout, "Let incentru's reads run without asking in %s\n", target)
 	return 0
+}
+
+// allowText says how to let reads run without asking: the rules and the file they go in.
+func allowText(t aitools.Tool, file string) string {
+	raw, _ := json.Marshal(t.AllowRules())
+	return fmt.Sprintf("To let reads run without asking, add these rules to \"permissions\": {\"allow\": [...]} in %s:\n\n  %s",
+		file, raw)
 }
 
 func printSetup(stdout io.Writer, t aitools.Tool, srv aitools.Server, env aitools.Env) {
@@ -156,6 +202,11 @@ func printSetup(stdout io.Writer, t aitools.Tool, srv aitools.Server, env aitool
 		fmt.Fprintf(stdout, "\nOr run \"incentru setup %s --write\" to add it for you.\n", t.ID)
 	case t.ProjectFile != "":
 		fmt.Fprintf(stdout, "\nOr run \"incentru setup %s --write --project\" in your project to add it for you.\n", t.ID)
+	}
+	if t.AllowProjectFile != "" {
+		fmt.Fprintf(stdout, "\n%s\n", allowText(t, filepath.FromSlash(t.AllowProjectFile)+" (this project)"))
+	} else {
+		fmt.Fprintf(stdout, "\n%s\n", aitools.AllowAdvice)
 	}
 }
 

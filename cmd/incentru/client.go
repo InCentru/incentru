@@ -23,6 +23,7 @@ import (
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/aitools"
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/control"
 	"github.com/InCentru/incentru/internal/identity"
 	"github.com/InCentru/incentru/internal/local"
@@ -448,12 +449,18 @@ func (o *nodeOps) Connection(ctx context.Context, name string) (client.Connectio
 		for _, f := range m.Fields {
 			field(f)
 		}
+		_, split := conn.(connector.ReadsOnlyCall)
 		for _, a := range m.Actions {
-			v := client.ActionView{Key: a.Key, Kind: "read"}
-			if !a.ReadOnly {
-				v.Kind, v.Locked = "change", inForce.ReadOnly
+			switch {
+			case a.ReadOnly:
+				d.Actions = append(d.Actions, client.ActionView{Key: a.Key, Kind: "read"})
+			case split && c.Connector == "http":
+				// AI tools get this action as two tools: one for the reads, one for the changes.
+				d.Actions = append(d.Actions, client.ActionView{Key: a.Key + " (GET, HEAD)", Kind: "read"},
+					client.ActionView{Key: a.Key + " (POST, PUT, PATCH, DELETE)", Kind: "change", Locked: inForce.ReadOnly})
+			default:
+				d.Actions = append(d.Actions, client.ActionView{Key: a.Key, Kind: "change", Locked: inForce.ReadOnly})
 			}
-			d.Actions = append(d.Actions, v)
 		}
 	}
 	for _, f := range slices.Sorted(maps.Keys(c.Config)) {

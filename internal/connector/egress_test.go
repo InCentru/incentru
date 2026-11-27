@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -90,5 +91,26 @@ func TestHTTPReadsOnlyWithGetAndHead(t *testing.T) {
 	}
 	if !IsReadOnly(Echo{}, Action{Key: "echo", ReadOnly: true}, nil) || IsReadOnly(NewLDAP(), Action{Key: "add"}, nil) {
 		t.Error("the manifest's read_only is not followed")
+	}
+}
+
+func TestHTTPInputSchemaSplitsReadsFromChanges(t *testing.T) {
+	h := NewHTTP()
+	for _, reads := range []bool{true, false} {
+		s := h.InputSchema("request", reads)
+		if !slices.Contains(s["required"].([]string), "path") {
+			t.Errorf("reads=%v: path is not required", reads)
+		}
+		props := s["properties"].(map[string]any)
+		enum := props["method"].(map[string]any)["enum"].([]string)
+		if reads && !slices.Equal(enum, []string{"GET", "HEAD"}) || !reads && !slices.Equal(enum, []string{"POST", "PUT", "PATCH", "DELETE"}) {
+			t.Errorf("reads=%v: methods %v", reads, enum)
+		}
+		if _, body := props["json"]; body == reads {
+			t.Errorf("reads=%v: json body offered %v", reads, body)
+		}
+	}
+	if h.InputSchema("other", true) != nil {
+		t.Error("a schema for an unknown action")
 	}
 }

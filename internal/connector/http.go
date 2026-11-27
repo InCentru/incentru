@@ -51,6 +51,36 @@ func (HTTP) ReadsOnly(action string, input map[string]any) bool {
 	return m == "" || m == "GET" || m == "HEAD"
 }
 
+// InputSchema describes the input of request. The reads half takes GET and HEAD, the other half
+// the methods that change the target.
+func (HTTP) InputSchema(action string, reads bool) map[string]any {
+	if action != "request" {
+		return nil
+	}
+	text := func(desc string) map[string]any { return map[string]any{"type": "string", "description": desc} }
+	props := map[string]any{
+		"path": text("the path, relative to the connection's base URL, such as /tickets"),
+		"query": map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "string"},
+			"description": "query parameters, by name"},
+		"headers": map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "string"},
+			"description": "extra request headers, by name"},
+		"fail_on_error": map[string]any{"type": "boolean",
+			"description": "fail the call when the target answers 4xx or 5xx (default: return the answer)"},
+	}
+	required := []string{"path"}
+	if reads {
+		props["method"] = map[string]any{"type": "string", "enum": []string{"GET", "HEAD"}, "default": "GET",
+			"description": "the request method"}
+	} else {
+		props["method"] = map[string]any{"type": "string", "enum": []string{"POST", "PUT", "PATCH", "DELETE"},
+			"description": "the request method"}
+		props["json"] = map[string]any{"type": []string{"object", "array"}, "description": "the request body, sent as JSON"}
+		props["body"] = text("a raw request body, sent when json is not given")
+		required = []string{"method", "path"}
+	}
+	return map[string]any{"type": "object", "properties": props, "required": required}
+}
+
 // publicOnly is set once at start-up, before any action runs (SetPublicEgressOnly).
 var publicOnly atomic.Bool
 

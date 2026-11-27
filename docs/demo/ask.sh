@@ -6,5 +6,5 @@
 {
   printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"example-client","version":"1"}}}'
   printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
-  printf '%s\n' '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"demo-directory__search","arguments":{"input":{"filter":"(&(objectClass=inetOrgPerson)(!(manager=*)))"}}}}'
+  printf '%s\n' '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_demo-directory__search","arguments":{"input":{"filter":"(&(objectClass=inetOrgPerson)(!(manager=*)))"}}}}'
 } | incentru mcp | jq -c 'select(.id==2) | .result.content[0].text | fromjson | .entries[] | {dn, name: .attributes.cn, mail: .attributes.mail}'

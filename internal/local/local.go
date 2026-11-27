@@ -53,6 +53,9 @@ type Connection struct {
 	Config    map[string]any `json:"config"`
 	Created   time.Time      `json:"created"`
 	Updated   time.Time      `json:"updated"`
+	// Description says what the connection's system offers (its endpoints, objects and fields),
+	// in the owner's words. AI tools get it as written, so it holds no data and no secrets.
+	Description string `json:"description,omitempty"`
 	// Import is the owner's choice about bringing the connection into an organisation, or nil
 	// when they have not chosen.
 	Import *ImportChoice `json:"import,omitempty"`

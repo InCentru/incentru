@@ -68,7 +68,7 @@ func TestTokens(t *testing.T) {
 	if a != "[email 1]" || tb.Token("ada@example.org", "otherMail") != a {
 		t.Fatalf("not stable: %s", a)
 	}
-	for field, want := range map[string]string{"cn": "[name 1]", "object_id": "[id 1]", "department": "[group 1]", "office": "[value 1]", "mobile": "[phone 1]"} {
+	for field, want := range map[string]string{"cn": "[name 1]", "object_id": "[id 1]", "team": "[group 1]", "office": "[value 1]", "mobile": "[phone 1]"} {
 		if got := tb.Token(field+"-value", field); got != want {
 			t.Errorf("%s: got %s, want %s", field, got, want)
 		}
@@ -117,6 +117,15 @@ func TestMask(t *testing.T) {
 	in := map[string]any{"mail": "ada@example.org", "password": "x", "enabled": true, "manager": nil, "status": "on"}
 	got := Mask(in, tb, settings(Masked), "", "", 0)
 	want := map[string]any{"mail": "[email 1]", "password": Withheld, "enabled": true, "manager": nil, "status": "on"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v", got)
+	}
+}
+
+func TestOrganisationalUnitsAreSent(t *testing.T) {
+	tb := NewTable()
+	got := Mask(map[string]any{"departmentNumber": "Engineering", "cn": "Some Person"}, tb, settings(Masked), "", "", 0)
+	want := map[string]any{"departmentNumber": "Engineering", "cn": "[name 1]"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v", got)
 	}

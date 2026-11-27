@@ -53,10 +53,12 @@ var ruleOrder = map[string]int{Never: 0, Standin: 1, Real: 2}
 
 // PlainFields identify nobody and are sent as they are at the masked level. A field nobody
 // classed is treated as identifying. List items take the list's field, so a list of names or
-// DNs (such as members) must never be here.
+// DNs (such as members) must never be here. Organisational unit names (department, division,
+// organisation) are included because they name groups, not people.
 var PlainFields = []string{
-	"active", "count", "created", "created_at", "disabled", "enabled", "kind", "locked",
-	"ok", "state", "status", "total", "type", "updated", "updated_at",
+	"active", "company", "count", "created", "created_at", "department", "departmentnumber",
+	"disabled", "division", "employeetype", "enabled", "kind", "locked", "o", "ok", "organization",
+	"ou", "state", "status", "total", "type", "updated", "updated_at",
 }
 
 // secretKey matches field names that hold secret material; such a field is never sent.

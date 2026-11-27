@@ -183,6 +183,13 @@ type ReadsOnlyCall interface {
 	ReadsOnly(action string, input map[string]any) bool
 }
 
+// InputSchemer is a connector that describes the input of its actions as JSON Schema, so an AI
+// tool knows what to send. For a ReadsOnlyCall connector, reads picks the schema of the calls
+// that only read; otherwise it picks the calls that change the target.
+type InputSchemer interface {
+	InputSchema(action string, reads bool) map[string]any
+}
+
 // Prechecker is a connector that can find, without contacting the target, input the target will
 // refuse because of its own system limits. Each problem is a plain sentence. A dry run reports
 // them; a run is refused with them before anything is sent.

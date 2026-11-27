@@ -73,14 +73,14 @@ func startDemo(ctx context.Context, store *local.Store, directory, locksFile str
 		return nil, err
 	}
 	conns := []struct {
-		name, connector string
-		ch              fieldChanges
+		name, connector, about string
+		ch                     fieldChanges
 	}{
-		{demoDirectoryName, "ldap", fieldChanges{
+		{demoDirectoryName, "ldap", demo.DirectoryDescription, fieldChanges{
 			plain: map[string]any{"uri": "ldap://" + s.directoryAddress, "bind_dn": demo.AdminDN,
 				"base_dn": demo.BaseDN, "directory_type": "openldap"},
 			secrets: []secretValue{{"bind_password", password}}}},
-		{demoAPIName, "http", fieldChanges{
+		{demoAPIName, "http", demo.APIDescription, fieldChanges{
 			plain:   map[string]any{"base_url": "http://" + s.apiAddress, "auth_type": "api_key"},
 			secrets: []secretValue{{"api_key", key}}}},
 	}
@@ -109,18 +109,22 @@ func startDemo(ctx context.Context, store *local.Store, directory, locksFile str
 		if err := applyChanges(store, &c, want.ch); err != nil {
 			return nil, err
 		}
+		c.Description = want.about
 		if i >= 0 {
 			data.Connections[i] = c
 		} else {
 			data.Connections = append(data.Connections, c)
 		}
 	}
-	// The directory may send emails to the helpdesk, so a ticket can be opened for a person
-	// found there; every other value stays in the system it came from.
+	// The directory may send emails and names to the helpdesk, so a ticket can be opened for a
+	// person found there and a note can name them; every other value stays in the system it
+	// came from.
 	from, to := data.Connections[data.Find(demoDirectoryName)].ID, data.Connections[data.Find(demoAPIName)].ID
-	if !data.FlowAllowed(from, to, "email") {
-		if err := data.AllowFlow(from, to, []string{"email"}); err != nil {
-			return nil, err
+	for _, kind := range []string{"email", "name"} {
+		if !data.FlowAllowed(from, to, kind) {
+			if err := data.AllowFlow(from, to, []string{kind}); err != nil {
+				return nil, err
+			}
 		}
 	}
 	if err := store.Save(data); err != nil {
@@ -216,9 +220,12 @@ lists them). For any other MCP client, add a server called incentru that runs "i
 Then ask it:
   Who in Example Org has no manager?
   Set Jonas Berg's manager to Omar Haddad, and open a helpdesk ticket for Daniel Mensah's access review.
+  Find everyone with an open helpdesk ticket but no manager, suggest a manager from the same
+  department and show me the plan; once I approve, set the managers and add a note to each
+  ticket saying who now owns it.
 
 The model sees placeholders such as [name 1] and [email 2], never the people, and incentru fills
-them in only on the system they came from: %s may send emails to %s ("incentru
+them in only on the system they came from: %s may send emails and names to %s ("incentru
 connection show %s"), and every other value stays where it is. What each system really
 receives is printed below. Stop with Ctrl-C; "incentru demo --remove" removes the demo connections.
 
