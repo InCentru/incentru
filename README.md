@@ -432,7 +432,7 @@ out of the process list, use `--setup-key-file PATH` or the `INCENTRU_SETUP_KEY`
 
 #### Verifying a release
 
-`checksums.txt` lists every file's SHA-256 and is signed keyless with cosign by the release workflow:
+`checksums.txt` lists every file's SHA-256 and is signed keyless by the release workflow. Check it with cosign 3 or later (older versions cannot read the `.sigstore.json` bundle):
 
 ```sh
 cosign verify-blob --bundle checksums.txt.sigstore.json \
