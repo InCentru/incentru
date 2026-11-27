@@ -1411,8 +1411,8 @@ type RecordHead struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// "activity" or "lock-refusals".
 	Record string `protobuf:"bytes,1,opt,name=record,proto3" json:"record,omitempty"`
-	// The number of the record's last entry, and the SHA-256 of its line (32 bytes). Both are
-	// empty when the record holds no numbered entry.
+	// The number of the record's last entry, and the SHA-256 of its line (32 bytes). `seq` is 0
+	// and `hash` empty when the record holds no numbered entry.
 	Seq      uint64 `protobuf:"varint,2,opt,name=seq,proto3" json:"seq,omitempty"`
 	Hash     []byte `protobuf:"bytes,3,opt,name=hash,proto3" json:"hash,omitempty"`
 	AtUnixMs uint64 `protobuf:"varint,4,opt,name=at_unix_ms,json=atUnixMs,proto3" json:"at_unix_ms,omitempty"`

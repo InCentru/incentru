@@ -229,8 +229,8 @@ message LockRefused {
 message RecordHead {
   // "activity" or "lock-refusals".
   string record = 1;
-  // The number of the record's last entry, and the SHA-256 of its line (32 bytes). Both are
-  // empty when the record holds no numbered entry.
+  // The number of the record's last entry, and the SHA-256 of its line (32 bytes). `seq` is 0
+  // and `hash` empty when the record holds no numbered entry.
   uint64 seq = 2;
   bytes hash = 3;
   uint64 at_unix_ms = 4;

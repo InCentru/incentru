@@ -254,8 +254,12 @@ func HashAt(path string, seq uint64) (hash string, ok bool, err error) {
 }
 
 // eachLine calls fn with each line of path+".1" then path, without its newline. Empty lines are
-// skipped.
+// skipped. It holds the record's lock while it reads, when it can take it, so a move to ".1"
+// cannot happen between the two files.
 func eachLine(path string, fn func(file string, n int, line []byte)) error {
+	if unlock, err := lock(path + ".lock"); err == nil {
+		defer unlock()
+	}
 	for _, name := range []string{path + ".1", path} {
 		f, err := os.Open(name)
 		if errors.Is(err, fs.ErrNotExist) {

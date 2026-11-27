@@ -83,7 +83,6 @@ func (a *Agent) maybeSendRecordHeads(now time.Time, force bool) {
 			a.mu.Unlock()
 			continue
 		}
-		t.seen, t.sentAt = seen, now
 		prev := t.prev
 		a.mu.Unlock()
 
@@ -91,12 +90,19 @@ func (a *Agent) maybeSendRecordHeads(now time.Time, force bool) {
 		if !ok {
 			continue
 		}
-		a.send(&agentv2.AgentMessage{Kind: &agentv2.AgentMessage_RecordHead{RecordHead: m}})
-		if head.Seq > 0 {
+		if !a.send(&agentv2.AgentMessage{Kind: &agentv2.AgentMessage_RecordHead{RecordHead: m}}) {
+			// Not sent: the organisation still holds prev. Try again once headSoonest has passed.
 			a.mu.Lock()
-			t.prev = head
+			t.seen, t.sentAt = [2]fileStamp{}, now
 			a.mu.Unlock()
+			continue
 		}
+		a.mu.Lock()
+		t.seen, t.sentAt = seen, now
+		if head.Seq > 0 {
+			t.prev = head
+		}
+		a.mu.Unlock()
 	}
 }
 
