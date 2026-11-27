@@ -1,0 +1,164 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+// Package activity keeps a local log of what AI tools asked this machine to do: which tool, which
+// connection and action, whether it was a change, and how many values were hidden. It holds names
+// and counts only, never inputs, outputs or values. `incentru mcp` writes it and the Client reads it.
+package activity
+
+import (
+	"bufio"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+// File is the log's name in the state directory.
+const File = "activity.log"
+
+// MaxSize is the size at which the log moves to File+".1" and starts afresh.
+const MaxSize = 1 << 20
+
+// Entry is one call an AI tool made.
+type Entry struct {
+	Time       time.Time `json:"time"`
+	Tool       string    `json:"tool"`
+	Connection string    `json:"connection,omitempty"`
+	Action     string    `json:"action,omitempty"`
+	Change     bool      `json:"change,omitempty"`
+	DryRun     bool      `json:"dry_run,omitempty"`
+	OK         bool      `json:"ok"`
+	Hidden     int       `json:"hidden,omitempty"`
+}
+
+// Recorder appends entries to the log in Dir.
+type Recorder struct {
+	Dir string
+	mu  sync.Mutex
+}
+
+// Record appends e as one JSON line.
+func (r *Recorder) Record(e Entry) error {
+	if e.Time.IsZero() {
+		e.Time = time.Now()
+	}
+	e.Tool = ToolName(e.Tool)
+	e.Connection, e.Action = clip(e.Connection), clip(e.Action)
+	line, err := json.Marshal(e)
+	if err != nil {
+		return err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	path := filepath.Join(r.Dir, File)
+	if st, err := os.Stat(path); err == nil && st.Size()+int64(len(line)) > MaxSize {
+		if err := os.Rename(path, path+".1"); err != nil {
+			return err
+		}
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(append(line, '\n'))
+	return errors.Join(err, f.Close())
+}
+
+// ToolName is an AI tool's self-reported name as the log keeps it: printable ASCII, at most 64
+// characters, or "unknown".
+func ToolName(name string) string {
+	if s := clip(name); s != "" {
+		return s
+	}
+	return "unknown"
+}
+
+// clip keeps a name the log records short and on one line: printable ASCII, at most 64
+// characters. Connection names come from the AI tool's arguments, so they are clipped too.
+func clip(name string) string {
+	var b strings.Builder
+	for _, c := range name {
+		if c >= 0x20 && c < 0x7f {
+			b.WriteRune(c)
+		}
+		if b.Len() == 64 {
+			break
+		}
+	}
+	return strings.TrimSpace(b.String())
+}
+
+// Read returns the entries in dir's log from since on, oldest first. A line it cannot read is
+// skipped; a missing log is no entries.
+func Read(dir string, since time.Time) ([]Entry, error) {
+	var out []Entry
+	for _, name := range []string{File + ".1", File} {
+		f, err := os.Open(filepath.Join(dir, name))
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		sc := bufio.NewScanner(f)
+		sc.Buffer(make([]byte, 0, 4096), 64<<10)
+		for sc.Scan() {
+			var e Entry
+			if json.Unmarshal(sc.Bytes(), &e) != nil || e.Time.Before(since) {
+				continue
+			}
+			out = append(out, e)
+		}
+		f.Close()
+	}
+	return out, nil
+}
+
+// Summary is a count of entries.
+type Summary struct {
+	Requests int           `json:"requests"`
+	Changes  int           `json:"changes"`
+	Hidden   int           `json:"hidden"`
+	Tools    []ToolSummary `json:"tools"`
+}
+
+// ToolSummary is one AI tool's share of a Summary.
+type ToolSummary struct {
+	Tool     string    `json:"tool"`
+	Requests int       `json:"requests"`
+	Changes  int       `json:"changes"`
+	Last     time.Time `json:"last"`
+}
+
+// Summarise counts entries, per tool too; tools come most recent first.
+func Summarise(entries []Entry) Summary {
+	s := Summary{Tools: []ToolSummary{}}
+	idx := map[string]int{}
+	for _, e := range entries {
+		s.Requests++
+		s.Hidden += e.Hidden
+		i, ok := idx[e.Tool]
+		if !ok {
+			i = len(s.Tools)
+			idx[e.Tool] = i
+			s.Tools = append(s.Tools, ToolSummary{Tool: e.Tool})
+		}
+		t := &s.Tools[i]
+		t.Requests++
+		if e.Change && !e.DryRun {
+			s.Changes++
+			t.Changes++
+		}
+		if e.Time.After(t.Last) {
+			t.Last = e.Time
+		}
+	}
+	sort.SliceStable(s.Tools, func(a, b int) bool { return s.Tools[a].Last.After(s.Tools[b].Last) })
+	return s
+}

@@ -15,7 +15,9 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
+	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
@@ -38,6 +40,8 @@ type Config struct {
 	// Rows is how many items of a list a client sees; a longer list is sent compact.
 	Rows int
 	Log  *slog.Logger
+	// Activity, when set, is told of every tools/call: names and counts only.
+	Activity func(activity.Entry)
 }
 
 // DefaultRows is Config.Rows when it is not set.
@@ -78,6 +82,8 @@ type server struct {
 	cfg   Config
 	table *masking.Table
 	tasks int
+	// client is the name the AI tool gave in initialize.
+	client string
 }
 
 func (s *server) handle(ctx context.Context, method string, params json.RawMessage) (any, error) {
@@ -85,8 +91,12 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 	case "initialize":
 		var p struct {
 			ProtocolVersion string `json:"protocolVersion"`
+			ClientInfo      struct {
+				Name string `json:"name"`
+			} `json:"clientInfo"`
 		}
 		_ = json.Unmarshal(params, &p)
+		s.client = activity.ToolName(p.ClientInfo.Name)
 		v := protocolVersions[0]
 		if slices.Contains(protocolVersions, p.ProtocolVersion) {
 			v = p.ProtocolVersion
@@ -299,13 +309,44 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 		return nil, invalid("unknown tool %s", p.Name)
 	}
 	t := tools[i]
+	var out any
+	e := activity.Entry{Tool: s.client, Change: !t.readOnly}
 	switch t.name {
 	case toolConnections:
-		return s.listConnections()
+		e.Action = t.name
+		out, err = s.listConnections()
 	case toolTest, toolDiscover, toolSearch:
-		return s.connectionOp(ctx, t.name, args)
+		e.Connection, _ = args["connection"].(string)
+		e.Action = t.name
+		out, err = s.connectionOp(ctx, t.name, args)
+	default:
+		e.Connection, e.Action = t.conn.Name, t.action.Key
+		e.DryRun, _ = args["dry_run"].(bool)
+		out, err = s.invoke(ctx, t, args)
 	}
-	return s.invoke(ctx, t, args)
+	s.record(e, out, err)
+	return out, err
+}
+
+// record tells Config.Activity of a call: whether it worked and how many values its result hid.
+func (s *server) record(e activity.Entry, out any, err error) {
+	if s.cfg.Activity == nil {
+		return
+	}
+	if e.Tool == "" {
+		e.Tool = activity.ToolName("")
+	}
+	if m, ok := out.(map[string]any); ok && err == nil {
+		e.OK = m["isError"] != true
+		if c, ok := m["content"].([]map[string]any); ok {
+			for _, part := range c {
+				text, _ := part["text"].(string)
+				e.Hidden += masking.CountHidden(text)
+			}
+		}
+	}
+	e.Time = time.Now()
+	s.cfg.Activity(e)
 }
 
 func (s *server) listConnections() (any, error) {

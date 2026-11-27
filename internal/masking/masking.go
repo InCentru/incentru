@@ -76,6 +76,12 @@ var kinds = []struct {
 
 var tokenRE = regexp.MustCompile(`\[(?:email|phone|name|group|id|value) \d+\]`)
 
+// CountHidden counts the values text keeps from the model: its placeholders and its fields never
+// sent.
+func CountHidden(text string) int {
+	return len(tokenRE.FindAllStringIndex(text, -1)) + strings.Count(text, Withheld)
+}
+
 func kindOf(field string) string {
 	for _, k := range kinds {
 		if k.re.MatchString(field) {
