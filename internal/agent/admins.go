@@ -50,7 +50,7 @@ func (a *Agent) onAdminKeys(m *agentv2.AdminKeys) {
 		if !a.admins.logged {
 			a.admins.logged = true
 			a.log.Info("this node is not pinned to the administrators' keys, so it trusts no member device; " +
-				"its owner can pin it with `incentru trust <fingerprint>`, the fingerprint is in the console under Settings → Administrators")
+				"its owner can pin it with `incentru trust <fingerprint>`, the fingerprint is in the console under Organisation → Security → Member approvals")
 		}
 		a.adminsMu.Unlock()
 		a.sendAdminKeysStatus()

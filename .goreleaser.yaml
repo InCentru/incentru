@@ -75,6 +75,9 @@ dockers_v2:
 release:
   # Published by hand while the project has no public download page.
   disable: true
+  # The install script is a release file, so releases/latest/download/install.sh resolves.
+  extra_files:
+    - glob: install.sh
 
 changelog:
   disable: true

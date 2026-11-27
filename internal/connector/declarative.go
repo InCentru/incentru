@@ -332,7 +332,7 @@ func (d *Declarative) Invoke(ctx context.Context, call Call) (map[string]any, er
 }
 
 func (d *Declarative) Test(ctx context.Context, conn map[string]any) (map[string]any, error) {
-	return d.run(ctx, d.m.Test, conn, map[string]any{}, "")
+	return d.runTest(ctx, conn)
 }
 
 func (d *Declarative) Discover(ctx context.Context, conn map[string]any) (map[string]any, error) {
@@ -356,10 +356,19 @@ type declRun struct {
 	client *http.Client
 	base   *url.URL
 	auth   func(*http.Request) error
+	// claims are the access token's claims, read for a connection test only: the test reports what
+	// the token's roles allow. Never verified and never used to decide what the connector does.
+	claims map[string]any
+	// test says the run is a connection test.
+	test bool
 }
 
 func (r *declRun) activation(extra map[string]any) map[string]any {
-	act := map[string]any{"conn": r.conn, "input": r.input, "v": r.vars, "r": r.resps, "call": r.call}
+	token := r.claims
+	if token == nil {
+		token = map[string]any{}
+	}
+	act := map[string]any{"conn": r.conn, "input": r.input, "v": r.vars, "r": r.resps, "call": r.call, "token": token}
 	for k, v := range extra {
 		act[k] = v
 	}
@@ -404,6 +413,16 @@ func (d *Declarative) manifestError(err error) *Error {
 }
 
 func (d *Declarative) run(ctx context.Context, op *DeclOp, conn, input map[string]any, key string) (map[string]any, error) {
+	return d.runOp(ctx, op, conn, input, key, false)
+}
+
+// runTest runs the test operation, whose expressions may also read the access token's claims as
+// token.
+func (d *Declarative) runTest(ctx context.Context, conn map[string]any) (map[string]any, error) {
+	return d.runOp(ctx, d.m.Test, conn, map[string]any{}, "", true)
+}
+
+func (d *Declarative) runOp(ctx context.Context, op *DeclOp, conn, input map[string]any, key string, test bool) (map[string]any, error) {
 	if op == nil {
 		return nil, &Error{Code: agentv2.ErrorCode_ERROR_CODE_PERMANENT, NoSideEffects: true,
 			Message: "the " + d.m.Key + " connector does not support this"}
@@ -414,7 +433,7 @@ func (d *Declarative) run(ctx context.Context, op *DeclOp, conn, input map[strin
 		key = fmt.Sprintf("%x", b)
 	}
 	r := &declRun{d: d, conn: withDefaults(d.m.ConnectionDefaults, conn), vars: map[string]any{},
-		resps: map[string]any{}, call: map[string]any{"idempotency_key": key}}
+		resps: map[string]any{}, call: map[string]any{"idempotency_key": key}, test: test}
 	r.input = withDefaults(op.Defaults, input)
 	for _, name := range op.Require {
 		s, ok := r.input[name].(string)
@@ -723,7 +742,8 @@ func readResponse(resp *http.Response) (map[string]any, error) {
 		headers[strings.ToLower(k)] = strings.Join(v, ", ")
 	}
 	var body any
-	if trimmed := bytes.TrimSpace(raw); len(trimmed) > 0 {
+	// Some APIs (Microsoft Graph's $count) start a plain-text body with a UTF-8 byte order mark.
+	if trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf"))); len(trimmed) > 0 {
 		if err := json.Unmarshal(trimmed, &body); err != nil {
 			body = string(raw)
 		}
@@ -812,6 +832,9 @@ func (r *declRun) authenticate(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
+			if r.test {
+				r.claims = tokenClaims(token)
+			}
 			r.auth = func(h *http.Request) error { h.Header.Set("Authorization", "Bearer "+token); return nil }
 		default:
 			return r.d.manifestError(fmt.Errorf("unknown auth type %q", a.Type))
@@ -819,6 +842,24 @@ func (r *declRun) authenticate(ctx context.Context) error {
 		return nil
 	}
 	return nil
+}
+
+// tokenClaims reads a JWT's payload without checking its signature; nil when the token is not a
+// JWT.
+func tokenClaims(token string) map[string]any {
+	parts := strings.Split(token, ".")
+	if len(parts) != 3 {
+		return nil
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(parts[1], "="))
+	if err != nil {
+		return nil
+	}
+	var claims map[string]any
+	if json.Unmarshal(raw, &claims) != nil {
+		return nil
+	}
+	return claims
 }
 
 func (r *declRun) token(ctx context.Context, a DeclAuth) (string, error) {
@@ -1022,6 +1063,7 @@ func env() (*cel.Env, error) {
 			cel.Variable("body", dyn),
 			cel.Variable("resp", dyn),
 			cel.Variable("call", cel.MapType(cel.StringType, dyn)),
+			cel.Variable("token", cel.MapType(cel.StringType, dyn)),
 			cel.OptionalTypes(),
 			ext.Strings(), ext.Lists(), ext.Bindings(), ext.Encoders(), ext.Math(),
 			cel.Function("seg", cel.Overload("seg_dyn", []*cel.Type{dyn}, cel.StringType,
@@ -1233,6 +1275,18 @@ func env() (*cel.Env, error) {
 						return v
 					}
 					return types.String(u.Host)
+				}))),
+			// probe(key, ok, yes, no, fix, actions) is a connection-test permission check: the
+			// title is yes or no by ok, fix is kept only when ok is false.
+			cel.Function("probe", cel.Overload("probe_check",
+				[]*cel.Type{cel.StringType, cel.BoolType, cel.StringType, cel.StringType, cel.StringType, cel.ListType(cel.StringType)}, dyn,
+				cel.FunctionBinding(func(args ...ref.Val) ref.Val {
+					var actions []string
+					for _, a := range native(args[5]).([]any) {
+						actions = append(actions, a.(string))
+					}
+					return types.DefaultTypeAdapter.NativeToValue(probe(textOf(args[0]), boolp(bool(args[1].(types.Bool))),
+						textOf(args[2]), textOf(args[3]), "", textOf(args[4]), actions...))
 				}))),
 		)
 	})

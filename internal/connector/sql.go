@@ -1159,7 +1159,17 @@ func (s SQL) Test(ctx context.Context, conn map[string]any) (map[string]any, err
 	if err := c.QueryRowContext(ctx, version).Scan(&v); err != nil {
 		return nil, sqlFailure("the connection test", err)
 	}
-	return map[string]any{"ok": true, "dialect": t.d.name, "server_version": v}, nil
+	out := map[string]any{"ok": true, "dialect": t.d.name, "server_version": v}
+	return withChecks(out, sqlChecks(conn, t.d.name, v), nil), nil
+}
+
+// sqlChecks reports the database reached and the account signed in as.
+func sqlChecks(conn map[string]any, dialect, version string) []any {
+	checks := []any{check("reach", "Reached the database", strings.TrimSpace(dialect+" "+version))}
+	if user := str(conn["user"]); user != "" {
+		checks = append(checks, check("sign_in", "Signed in as "+user, str(conn["database"])))
+	}
+	return checks
 }
 
 // Discover lists the schemas, tables and views with their columns. Never rows.

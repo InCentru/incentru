@@ -4,8 +4,10 @@
 package connector
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
+	"net"
 	"net/http"
 	"os"
 	"strconv"
@@ -82,5 +84,52 @@ func TestSecretGeneratesASealedPasswordOnly(t *testing.T) {
 	raw, _ := json.Marshal(out)
 	if strings.Contains(string(raw), sealed) {
 		t.Fatal("the password is in the output")
+	}
+}
+
+func TestSMTPTestReportsTheRelayAndTheLogin(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() {
+		c, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		_, _ = c.Write([]byte("220 relay.example.org ready\r\n"))
+		r := bufio.NewReader(c)
+		for {
+			line, err := r.ReadString('\n')
+			if err != nil {
+				return
+			}
+			if strings.HasPrefix(strings.ToUpper(line), "QUIT") {
+				_, _ = c.Write([]byte("221 bye\r\n"))
+				return
+			}
+			_, _ = c.Write([]byte("250 ok\r\n"))
+		}
+	}()
+	_, portText, _ := net.SplitHostPort(ln.Addr().String())
+	port, _ := strconv.Atoi(portText)
+	conn := map[string]any{"host": "127.0.0.1", "port": float64(port), "security": "none"}
+	out, err := NewSMTP().Test(context.Background(), conn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checks := out["checks"].([]any)
+	reach := checks[0].(map[string]any)
+	if len(checks) != 1 || reach["title"] != "Reached the mail server" ||
+		reach["detail"] != "127.0.0.1:"+portText+", without encryption" {
+		t.Fatalf("checks: %v", checks)
+	}
+	conn["security"], conn["username"] = "tls", "mailer"
+	checks = smtpChecks(conn)
+	if len(checks) != 2 || checks[0].(map[string]any)["detail"] != "127.0.0.1:"+portText+", over an encrypted connection" ||
+		checks[1].(map[string]any)["title"] != "Signed in as mailer" {
+		t.Fatalf("checks: %v", checks)
 	}
 }

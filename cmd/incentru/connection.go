@@ -784,6 +784,10 @@ func connectionTest(ctx context.Context, args []string, stdout, stderr io.Writer
 		return complain(stderr, 1, "%v", err)
 	}
 	fmt.Fprintln(stdout, "works")
+	var shown map[string]any
+	if json.Unmarshal(out, &shown) == nil && formatChecks(stdout, shown) {
+		return 0
+	}
 	if len(out) > 0 && string(out) != "{}" && string(out) != `{"ok":true}` {
 		var v any
 		if json.Unmarshal(out, &v) == nil {
@@ -794,6 +798,61 @@ func connectionTest(ctx context.Context, args []string, stdout, stderr io.Writer
 		fmt.Fprintln(stdout, string(out))
 	}
 	return 0
+}
+
+// formatChecks prints the checks and counts of a test output, and reports whether it had checks.
+func formatChecks(w io.Writer, out map[string]any) bool {
+	checks, _ := out["checks"].([]any)
+	if len(checks) == 0 {
+		return false
+	}
+	for _, c := range checks {
+		m, _ := c.(map[string]any)
+		mark := "?   "
+		switch m["ok"] {
+		case true:
+			mark = "ok  "
+		case false:
+			mark = "no  "
+		}
+		title, _ := m["title"].(string)
+		fmt.Fprintf(w, "  %s %s\n", mark, title)
+		if detail, _ := m["detail"].(string); detail != "" {
+			fmt.Fprintf(w, "       %s\n", detail)
+		}
+		if fix, _ := m["fix"].(string); fix != "" {
+			fmt.Fprintf(w, "       fix: %s\n", fix)
+		}
+	}
+	counts, _ := out["counts"].(map[string]any)
+	capped := map[string]bool{}
+	list, _ := out["counts_capped"].([]any)
+	for _, k := range list {
+		if s, ok := k.(string); ok {
+			capped[s] = true
+		}
+	}
+	var found []string
+	for _, kind := range []string{"people", "groups", "folders"} {
+		var n int
+		switch v := counts[kind].(type) {
+		case int:
+			n = v
+		case float64:
+			n = int(v)
+		default:
+			continue
+		}
+		plus := ""
+		if capped[kind] {
+			plus = "+"
+		}
+		found = append(found, fmt.Sprintf("%d%s %s", n, plus, kind))
+	}
+	if len(found) > 0 {
+		fmt.Fprintf(w, "found: %s\n", strings.Join(found, ", "))
+	}
+	return true
 }
 
 // testConnectionFailed is a test that ran and reported that the connection does not work.

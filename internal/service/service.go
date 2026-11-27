@@ -104,7 +104,7 @@ func Install(s System, o Options) (bool, error) {
 		env["INCENTRU_SETUP_KEY"] = o.SetupKey
 	}
 	if o.Name != "" {
-		env["INCENTRU_AGENT_NAME"] = o.Name
+		env["INCENTRU_NAME"] = o.Name
 	}
 	for k, v := range o.Env {
 		env[k] = v

@@ -40,7 +40,7 @@ For your own systems, `incentru connection add` asks for what the connector need
 
 ## Install and connect
 
-Create a setup key in the InCentru console (**Agents → Add agent**). The key is used once to enrol;
+Create a setup key in the InCentru console (**Nodes → Add a node**). The key is used once to enrol;
 after that the agent identifies itself with its own certificate, kept in its state directory.
 
 **Linux, as a systemd service** (any of these leaves the same service behind):
@@ -106,9 +106,7 @@ is recorded as a lock refusal. Deleting `<state>/releases` returns the node to t
 Releases are signed by the `node-release` workflow with the private seed in the GitHub Actions secret
 `INCENTRU_RELEASE_SIGNING_KEY`. Make a key with
 `go run ./tools/release keygen -keys internal/update/release_keys.json | gh secret set INCENTRU_RELEASE_SIGNING_KEY -R InCentru/incentru`,
-and check a release directory with `go run ./tools/release verify -dir D`. On the dev setup the signing job
-runs on the self-hosted runner of the VM that also hosts the dev control plane; public releases
-will sign with a fresh key in a GitHub-hosted job.
+and check a release directory with `go run ./tools/release verify -dir D`.
 
 ## Commands
 
@@ -208,7 +206,7 @@ control plane names: from that version it verifies each later version the contro
 keeps the newest in `<state-dir>/admins.json`, never going back to an older one. A node enrolled
 with a key that pins nothing logs so and trusts no member device until its owner pins it: run
 `incentru trust <fingerprint>` on the running node, with the 32-character fingerprint an
-administrator sees in the console under Settings → Administrators. A pin only moves forward.
+administrator sees in the console under Organisation → Security → Member approvals. A pin only moves forward.
 `incentru status` prints the `administrators:` code (16 characters in groups of 4): compare
 it with the code an administrator sees. A pinned node also wraps the org key to a recovery kit only
 when its verified administrators' keys list that kit.

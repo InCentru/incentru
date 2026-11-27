@@ -162,8 +162,12 @@
     }
   },
   "test": {
-    "requests": [{"name": "realm", "method": "GET", "path": "''"}],
-    "output": "{'ok': true, 'realm': 'realm' in obj(r.realm.body) ? r.realm.body.realm : conn.realm}"
+    "requests": [
+      {"name": "realm", "method": "GET", "path": "''"},
+      {"name": "users_count", "method": "GET", "path": "'/users/count'", "optional": true},
+      {"name": "groups_count", "method": "GET", "path": "'/groups/count'", "optional": true}
+    ],
+    "output": "cel.bind(who, text(first([conn.username, conn.client_id, 'admin-cli'])), cel.bind(ra, 'resource_access' in token ? token.resource_access : {}, cel.bind(roles, (text(conn.realm) + '-realm') in ra && 'roles' in ra[text(conn.realm) + '-realm'] ? ra[text(conn.realm) + '-realm'].roles : ('realm-management' in ra && 'roles' in ra['realm-management'] ? ra['realm-management'].roles : null), cel.bind(admin, text(first([conn.auth_realm, conn.realm])) == 'master' && 'realm_access' in token && 'roles' in token.realm_access && 'admin' in token.realm_access.roles, cel.bind(can, admin || (roles != null && ('manage-users' in roles || 'realm-admin' in roles)), {'ok': true, 'realm': 'realm' in obj(r.realm.body) ? r.realm.body.realm : conn.realm, 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached the ' + text(conn.realm) + ' realm', 'detail': host(text(conn.server_url))}, {'key': 'sign_in', 'ok': true, 'title': 'Signed in as ' + who}] + (admin || roles != null ? [probe('allow.accounts', can, 'Can create, change and disable accounts', \"Can't create, change or disable accounts\", 'Give ' + who + ' the \"manage-users\" role of realm-management in ' + text(conn.realm) + '.', ['create_user', 'update_user', 'enable_user', 'disable_user', 'delete_user']), probe('allow.password', can, 'Can reset passwords', \"Can't reset passwords\", 'Give ' + who + ' the \"manage-users\" role of realm-management in ' + text(conn.realm) + '.', ['set_password']), probe('allow.groups', can, 'Can change group members', \"Can't change group members\", 'Give ' + who + ' the \"manage-users\" role of realm-management in ' + text(conn.realm) + '.', ['group_add_member', 'group_remove_member'])] : []), 'counts': {?'people': has(r.users_count) && r.users_count.status == 200.0 ? optional.of(r.users_count.body) : optional.none(), ?'groups': has(r.groups_count) && r.groups_count.status == 200.0 ? optional.of(r.groups_count.body.count) : optional.none()}})))))"
   },
   "discover": {
     "requests": [{"name": "groups", "method": "GET", "path": "'/groups'", "query": {"max": "500"}, "optional": true}],
