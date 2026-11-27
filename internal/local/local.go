@@ -216,6 +216,34 @@ func (d *Data) DropFlowsTo(id string) {
 type Settings struct {
 	Masking *Masking `json:"masking,omitempty"`
 	History *History `json:"history,omitempty"`
+	Reveal  *Reveal  `json:"reveal,omitempty"`
+}
+
+// Reveal sets how long the Client can show what AI sessions worked on, with the real values filled
+// in. A nil KeepHours means DefaultRevealKeepHours, 0 keeps nothing and the most is
+// MaxRevealKeepHours.
+type Reveal struct {
+	KeepHours *int `json:"keep_hours,omitempty"`
+}
+
+// DefaultRevealKeepHours is how long values are kept when the setting is absent.
+const DefaultRevealKeepHours = 24
+
+// MaxRevealKeepHours is the longest the setting allows.
+const MaxRevealKeepHours = 720
+
+// RevealKeepHours is how many hours the settings keep reveals for: the default when unset, never
+// below 0 or above MaxRevealKeepHours.
+func RevealKeepHours(s Settings) int {
+	if s.Reveal == nil || s.Reveal.KeepHours == nil {
+		return DefaultRevealKeepHours
+	}
+	return min(max(*s.Reveal.KeepHours, 0), MaxRevealKeepHours)
+}
+
+// RevealKeep is RevealKeepHours as a duration.
+func RevealKeep(s Settings) time.Duration {
+	return time.Duration(RevealKeepHours(s)) * time.Hour
 }
 
 // History sets how long and how much run history the node keeps. A nil field means the default;

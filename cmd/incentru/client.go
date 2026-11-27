@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/InCentru/incentru/internal/activity"
@@ -28,14 +29,16 @@ import (
 	"github.com/InCentru/incentru/internal/identity"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/roster"
+	"github.com/InCentru/incentru/internal/secrets"
 	"github.com/InCentru/incentru/internal/version"
 )
 
 // runClient serves the InCentru Client, a local dashboard, on 127.0.0.1 until ctx is done.
 func runClient(ctx context.Context, args []string, stdout, stderr io.Writer, getenv func(string) string) int {
 	l := newLocalFlags("client", stderr)
-	port := l.flags.Int("port", 0, "the port on 127.0.0.1 to listen on (default: a free one)")
+	port := l.flags.Int("port", client.DefaultPort, "the port on 127.0.0.1 to listen on; 0 picks a free one")
 	noBrowser := l.flags.Bool("no-browser", false, "print the link without opening a browser")
 	positional, code, ok := l.parse(args)
 	if !ok {
@@ -53,9 +56,17 @@ func runClient(ctx context.Context, args []string, stdout, stderr io.Writer, get
 		explicitDir: *l.dir != "" || getenv("INCENTRU_STATE_DIR") != "", getenv: getenv, log: log,
 	}
 	s, err := client.Start(client.Config{Ops: ops, Port: *port, Log: log})
+	if errors.Is(err, syscall.EADDRINUSE) {
+		return complain(stderr, 1, "port %d is in use: another Client may be running; use --port", *port)
+	}
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
+	// AI sessions link to the Client on this port.
+	if err := client.WritePort(ops.directory, s.Port()); err != nil {
+		log.Warn("links from AI sessions may not reach this Client", "error", err)
+	}
+	defer func() { _ = client.RemovePort(ops.directory) }()
 	fmt.Fprintf(stdout, "InCentru Client: %s\n", s.URL())
 	fmt.Fprintln(stdout, "The link works once, within 10 minutes. Stop the Client with Ctrl-C.")
 	if !*noBrowser {
@@ -482,6 +493,155 @@ func (o *nodeOps) Activity(ctx context.Context) (client.ActivityView, error) {
 		return client.ActivityView{}, err
 	}
 	return client.ActivityView{Today: activity.Summarise(entries), LogPath: filepath.Join(o.directory, activity.File)}, nil
+}
+
+// errRevealLocked is what the AI sessions screen answers on a machine whose owner switched
+// reveals off.
+var errRevealLocked = client.Problemf(http.StatusForbidden, "the owner of this machine switched reveals off")
+
+// revealState is what the AI sessions screen works from: the keep time, and the local key when
+// there is one. No key means no session was ever kept.
+func (o *nodeOps) revealState() (keep time.Duration, data local.Data, env *secrets.Envelope, err error) {
+	inForce, _, err := nodeLocks(o.directory, o.locksFile, o.getenv)
+	if err != nil {
+		return 0, data, nil, err
+	}
+	if inForce.NoReveal {
+		return 0, data, nil, errRevealLocked
+	}
+	store, data, err := o.open()
+	if err != nil {
+		return 0, data, nil, err
+	}
+	if store.HasKey() {
+		if env, err = store.Key(); err != nil {
+			return 0, data, nil, err
+		}
+	}
+	return local.RevealKeep(data.Settings), data, env, nil
+}
+
+func (o *nodeOps) Sessions(ctx context.Context) (client.SessionsView, error) {
+	keep, data, env, err := o.revealState()
+	if errors.Is(err, errRevealLocked) {
+		return client.SessionsView{Locked: true, Sessions: []client.SessionSummary{}}, nil
+	}
+	if err != nil {
+		return client.SessionsView{}, err
+	}
+	v := client.SessionsView{KeepHours: local.RevealKeepHours(data.Settings), Sessions: []client.SessionSummary{}}
+	if env == nil || keep <= 0 {
+		return v, nil
+	}
+	list, err := reveal.List(o.directory, env, keep, nil)
+	if err != nil {
+		return client.SessionsView{}, err
+	}
+	for _, s := range list {
+		v.Sessions = append(v.Sessions, sessionSummary(s))
+	}
+	return v, nil
+}
+
+func sessionSummary(s reveal.Session) client.SessionSummary {
+	return client.SessionSummary{ID: s.ID, AITool: s.AITool, Started: s.Started, Last: s.Last, Calls: s.Calls}
+}
+
+// openSession opens a kept session, or answers 404.
+func (o *nodeOps) openSession(id string) (reveal.Session, error) {
+	keep, _, env, err := o.revealState()
+	if err != nil {
+		return reveal.Session{}, err
+	}
+	if env == nil || keep <= 0 {
+		return reveal.Session{}, client.Problemf(http.StatusNotFound, "there is no such AI session")
+	}
+	s, err := reveal.Open(o.directory, id, env, keep, nil)
+	if errors.Is(err, reveal.ErrNoSession) {
+		return reveal.Session{}, client.Problemf(http.StatusNotFound, "there is no such AI session: it may have expired or been cleared")
+	}
+	return s, err
+}
+
+// recordReveal notes in the activity log that the person was shown n values; never which.
+func (o *nodeOps) recordReveal(kind, connection string, n int) {
+	e := activity.Entry{Time: time.Now(), Tool: "incentru Client", Action: "reveal", Connection: connection,
+		OK: true, Reveal: kind, Revealed: n}
+	if err := (&activity.Recorder{Dir: o.directory}).Record(e); err != nil {
+		o.log.Warn("the activity log cannot be written", "error", err)
+	}
+}
+
+func (o *nodeOps) Session(ctx context.Context, id string) (client.SessionDetail, error) {
+	s, err := o.openSession(id)
+	if err != nil {
+		return client.SessionDetail{}, err
+	}
+	d := client.SessionDetail{SessionSummary: sessionSummary(s), Lines: []client.RevealedCall{}}
+	shown := map[string]bool{}
+	for _, l := range s.Lines {
+		c := client.RevealedCall{N: l.N, Time: l.Time, Kind: l.Kind, Tool: l.Tool, Connection: l.Connection,
+			Action: l.Action, Change: l.Change, DryRun: l.DryRun, OK: l.OK, Title: l.Title}
+		c.Input, _, _ = reveal.Fill(l.Input, l.Values)
+		c.Output, _, _ = reveal.Fill(l.Output, l.Values)
+		for tok := range l.Values {
+			shown[tok] = true
+		}
+		d.Lines = append(d.Lines, c)
+	}
+	d.Values = len(shown)
+	o.recordReveal("session", "", d.Values)
+	return d, nil
+}
+
+func (o *nodeOps) RevealText(ctx context.Context, id, text string) (client.RevealedText, error) {
+	if strings.TrimSpace(text) == "" {
+		return client.RevealedText{}, client.Problemf(http.StatusBadRequest, "paste a text from the AI tool")
+	}
+	s, err := o.openSession(id)
+	if err != nil {
+		return client.RevealedText{}, err
+	}
+	values := map[string]any{}
+	for _, l := range s.Lines {
+		for tok, v := range l.Values {
+			values[tok] = v
+		}
+	}
+	out, filled, unknown := reveal.Fill(text, values)
+	if unknown == nil {
+		unknown = []string{}
+	}
+	o.recordReveal("text", "", filled)
+	return client.RevealedText{Text: out, Filled: filled, Unknown: unknown}, nil
+}
+
+func (o *nodeOps) ClearSessions(ctx context.Context, id string) error {
+	if id != "" && !reveal.ValidID(id) {
+		return client.Problemf(http.StatusNotFound, "there is no such AI session")
+	}
+	return reveal.Clear(o.directory, id)
+}
+
+func (o *nodeOps) SetReveal(ctx context.Context, keepHours int) (client.SessionsView, error) {
+	if keepHours < 0 || keepHours > local.MaxRevealKeepHours {
+		return client.SessionsView{}, client.Problemf(http.StatusBadRequest, "keep AI sessions between 0 and %d hours", local.MaxRevealKeepHours)
+	}
+	if _, _, _, err := o.revealState(); err != nil {
+		return client.SessionsView{}, err
+	}
+	store, data, err := o.open()
+	if err != nil {
+		return client.SessionsView{}, err
+	}
+	data.Settings.Reveal = &local.Reveal{KeepHours: &keepHours}
+	if err := store.Save(data); err != nil {
+		return client.SessionsView{}, err
+	}
+	if err := reveal.Sweep(o.directory, local.RevealKeep(data.Settings), nil); err != nil {
+		return client.SessionsView{}, err
+	}
+	return o.Sessions(ctx)
 }
 
 func (o *nodeOps) MaskingPreview(ctx context.Context, edit client.MaskingEdit) (client.Preview, error) {

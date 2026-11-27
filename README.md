@@ -67,7 +67,7 @@ For your own systems, `incentru connection add` asks for what the connector need
 | `mcp` | Serve this node's connections to AI tools over MCP, on stdin and stdout. See Use with AI tools. |
 | `setup [tool]` | List AI tools, or print (`--write`: add) the MCP configuration for one. See Use with AI tools. |
 | `instructions` | Print a short guide for an AI tool's rules file (`--write`: put it in the file). See Use with AI tools. |
-| `settings [masking]` | Show or change this node's own settings. See Standalone. |
+| `settings [masking\|reveal]` | Show or change this node's own settings, such as masking and how long reveals are kept. See Standalone and InCentru Client. |
 | `status` | Show the agent's identity and connection, or that it runs standalone. |
 | `health` | Exit 0 if the agent reached the control plane recently, or runs standalone. For container and service probes. |
 | `service install\|uninstall` | Install or remove the agent as a systemd service (Linux). |
@@ -80,6 +80,9 @@ The agent keeps its identity and keys in `/var/lib/incentru` (or the directory g
 `--state-dir` or `INCENTRU_STATE_DIR`). Run by a user other than root, where that directory does not
 exist, it uses `incentru` in the user's config directory instead (`~/.config/incentru` on
 Linux). Protect that directory like any other credential store.
+
+It also holds `activity.log`, `client.json` (the port a running Client listens on, so links from AI
+tools point at it) and `reveal/` (what the Client shows with real values; see InCentru Client).
 
 ## Standalone, without a control plane
 
@@ -199,7 +202,7 @@ build does not understand is never dropped.
 {"masking_floor":"masked",
  "egress":{"public_only":true,"allow":["api.example.org","*.example.org","10.20.0.0/16"]},
  "org_key":"never", "connectors":["http","ldap"], "read_only":true,
- "no_secret_exposure":true, "approve_updates":true, "pinned_version":"1.4.2"}
+ "no_secret_exposure":true, "no_reveal":true, "approve_updates":true, "pinned_version":"1.4.2"}
 ```
 
 | Key | Effect |
@@ -211,6 +214,7 @@ build does not understand is never dropped.
 | `connectors` | The connector keys this node runs. An empty list means none. |
 | `read_only` | Only actions that read run. HTTP GET and HEAD count as reads. Dry runs are always allowed. |
 | `no_secret_exposure` | Surface tasks are always masked. |
+| `no_reveal` | `incentru mcp` keeps nothing for the Client, offers no links and no `show_user`, and deletes `reveal/` in the state directory when it starts. The Client's AI sessions screen says reveals are switched off and shows no values. |
 | `approve_updates` | The node never updates automatically: it refuses every offered update. |
 | `pinned_version` | The agent refuses to start on any other version, and never updates to another one. |
 
@@ -231,8 +235,8 @@ mounts it read-only at that path.
 
 ## InCentru Client
 
-`incentru client` starts a local page to set up this machine for any AI tool. It shows settings,
-never data, and has these screens:
+`incentru client` starts a local page to set up this machine for any AI tool and to see what AI tools
+worked with, with the real values filled in. It has these screens:
 
 - **Start**: three steps (add a system, choose what AI sees, connect your AI tool), this machine's
   state, and `incentru demo` for a quick look.
@@ -246,11 +250,52 @@ never data, and has these screens:
   is shown three ways (Placeholder, Names hidden, Real), and choosing one sets it for every system.
 - **AI tools**: the MCP configuration for each tool, side by side, the `incentru instructions` guide,
   and today's activity per tool.
+- **AI sessions**: what AI tools received as placeholders, with the real values behind them, shown
+  only to the person at this machine (see Reveals below).
 - **InCentru Cloud**: optional; join an organisation with a setup key, choose which connections to
   bring, and recover the org key.
 
-It is not a data viewer and not a control plane: it runs no actions and shows no records. Nothing
-else starts it (`up`, the service and the Helm chart never do), and it runs until Ctrl-C.
+It is not a control plane and runs no actions. Nothing else starts it (`up`, the service and the Helm
+chart never do), and it runs until Ctrl-C.
+
+### Reveals
+
+The AI model gets placeholders and never a value. The person at the machine can still see what the
+AI tool found or proposes, with the real values, in the Client.
+
+Each `incentru mcp` process is one AI session. Every call whose input or answer holds a placeholder
+is kept on this machine: the call as the AI tool sent it, the answer it got (with placeholders), and
+the real values behind exactly those placeholders. Each line is sealed (AES-GCM) with the machine's
+local key (`local.key`), bound to its session, and written to `reveal/<session id>/` in the state
+directory (files 0600, directories 0700). Nothing is kept for a call without placeholders.
+
+- **Links.** A result that hid values carries a second text part with a link to that call in the
+  Client, such as `http://127.0.0.1:7437/#sessions/xhnyje4d/1`, and the AI tool is told to offer it
+  to the person. A dry run of a change says the person can check the change with the real values
+  before approving it. The link holds only a session id and a call number: it means nothing on
+  another machine and opens nothing without a Client session.
+- **`show_user`.** A read-only tool, listed only while reveals are on. It takes `text` (up to 32 KiB,
+  with placeholders) and an optional `title`, keeps the text for the Client and returns only a link.
+  An AI tool uses it to put a plan such as "Set [name 1]'s manager to [name 2]." in front of the
+  person with the real names.
+- **The AI sessions screen** lists kept sessions (AI tool, started, last call, calls) with a keep-for
+  control (Off, 1 hour, 1 day, 1 week) and Clear all. A session shows each call, newest first: the
+  tool, the connection, badges (read, change, dry run, failed, shown), the change written out with
+  the real values ("Change to check" for a dry run), the answer, and the texts shown with
+  `show_user`. "Read a text from the AI tool" fills in any pasted text that holds placeholders with
+  that session's values. Each session can be refreshed or cleared.
+- **Keep time.** 24 hours by default. `incentru settings reveal --keep-hours N` sets it (0 to 720; 0
+  switches reveals off and deletes what is kept), `incentru settings reveal --clear` deletes
+  everything kept, and `incentru settings` prints a `reveals:` line (`kept 24 hours` or `off`).
+  Expired files are deleted when `incentru mcp` starts and by the Client.
+- **Record.** Every reveal is written to `activity.log` as an entry for the tool "incentru Client",
+  with `"reveal":"session"` (a session was opened) or `"reveal":"text"` (a pasted text was filled in)
+  and `"revealed": N`, the number of distinct values shown, never the values. These entries do not
+  count as AI requests in the Client's figures for today.
+- **Lock.** The `no_reveal` lock (see Locks) switches reveals off for the machine's owner.
+
+The Client shows values only from what AI tools received as placeholders; it does not read
+connections' data itself.
 
 `incentru mcp` keeps a log of what AI tools ask, `activity.log` in the state directory: the tool's
 name, the connection and action, whether it was a change, and how many values were hidden. It holds
@@ -262,8 +307,16 @@ incentru client                 # prints a link and opens it in the browser, if 
 incentru client --no-browser --port 8765
 ```
 
+It listens on 127.0.0.1:7437 by default; `--port N` chooses another and `--port 0` a free one. If the
+port is taken it says so, since another Client may be running. While it runs it records its port in
+`client.json` in the state directory, so the links AI tools hand out point at it. The browser keeps
+its session in localStorage, so a link opened in another tab is signed in while the Client runs. Each
+start issues a new one-time link and a new session. A link opened without a session is remembered
+and opened once the one-time link has been used.
+
 Its protections:
-- It listens on 127.0.0.1 only; there is no option to change that.
+- It listens on 127.0.0.1 only; there is no option to change that. Real values reach the browser only
+  with a session.
 - The link carries a one-time token in its fragment, which never reaches the server's logs or a
   Referer. The page trades it for a session once; the link then stops working, and an unused one
   expires after 10 minutes. Run `incentru client` again for a new link.
@@ -327,13 +380,13 @@ that support tool calling.
 ### Tools and masking
 
 The tools are `connections`,
-`test_connection`, `discover`, `search` and one per action. An action that only reads (`read_only` in
+`test_connection`, `discover`, `search`, `show_user` (see Reveals under InCentru Client) and one per action. An action that only reads (`read_only` in
 its manifest) is `read_<connection>__<action>` and carries MCP's read-only hint; every other action is
 `<connection>__<action>` and is marked destructive, so the client asks before it writes; `dry_run` checks
 a write without sending it. An HTTP connection's `request` comes as two tools: `read_<connection>__request`
 takes GET and HEAD, `<connection>__request` takes POST, PUT, PATCH and DELETE. To let reads run without
-asking, allow `connections`, `test_connection`, `discover`, `search` and every tool whose name starts with
-`read_`; `incentru setup <tool>` prints how, and writes the rules for Claude Code. With the `read_only`
+asking, allow `connections`, `test_connection`, `discover`, `search`, `show_user` and every tool whose name starts with
+`read_`; `incentru setup <tool>` prints how, and writes the rules for Claude Code, including `show_user`. With the `read_only`
 lock on, write actions are not offered at all.
 
 A connection can describe what its system offers, its endpoints, objects and fields, so the model does
@@ -341,6 +394,10 @@ not have to guess them: `incentru connection set <name> --description TEXT` (or 
 PATH`, or `--openapi PATH` for a summary of an OpenAPI or Swagger document). The description goes to the
 model as written, in the connection's tools and as `about` in `connections`, so it must not hold data or
 secrets.
+
+A result that hid values carries a link to that call in the Client, where the person sees it with the
+real values; the AI tool is told to offer the link, and to use `show_user` for a plan it writes with
+placeholders. The model never gets a value. `no_reveal` switches this off.
 
 Everything runs as `connection test` does: under the owner's locks, with secrets opened by the node's
 local key only. Results are masked on the node (see Masking) before the client sees them, and lists

@@ -25,6 +25,7 @@ import (
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/version"
 )
 
@@ -44,6 +45,12 @@ type Config struct {
 	Log  *slog.Logger
 	// Activity, when set, is told of every tools/call: names and counts only.
 	Activity func(activity.Entry)
+	// Reveal, when set, keeps each call that holds a placeholder, with the values behind it, so
+	// the user can read it in the Client; the AI tool is offered a link and gets no value. Nil
+	// keeps nothing and offers no show_user tool.
+	Reveal *reveal.Writer
+	// Link returns the Client's address for line n of the Reveal session.
+	Link func(n int) string
 }
 
 // DefaultRows is Config.Rows when it is not set.
@@ -66,11 +73,30 @@ const instructions = "This server runs actions on the user's InCentru node, agai
 	"and use dry_run to check first. A connection's `about` (in `connections`) says what its system " +
 	"offers: read it before guessing paths, objects or fields."
 
+// revealInstructions is added to instructions when the user can see results in the Client.
+const revealInstructions = " When a result ends with a link to the incentru Client, offer it to the " +
+	"user (for example: open the 3 people in the Client): there they see it with the real values, " +
+	"on their own machine. To show the user a plan, a table or an answer with the real values, " +
+	"write it with the placeholders, call show_user, and give them its link; show_user only " +
+	"reads, and the AI tool may let it run without asking."
+
+func instructionsFor(revealOn bool) string {
+	if revealOn {
+		return instructions + revealInstructions
+	}
+	return instructions
+}
+
 const (
 	toolConnections = "connections"
 	toolTest        = "test_connection"
 	toolDiscover    = "discover"
 	toolSearch      = "search"
+	toolShow        = aitools.ShowTool
+
+	// maxShown is the longest text show_user takes, and maxTitle its title.
+	maxShown = 32 << 10
+	maxTitle = 200
 
 	maxToolName = 64
 	maxLimit    = 100
@@ -128,7 +154,7 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 			"protocolVersion": v,
 			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
 			"serverInfo":      map[string]any{"name": "incentru", "version": version.Version},
-			"instructions":    instructions,
+			"instructions":    instructionsFor(s.cfg.Reveal != nil),
 		}, nil
 	case "ping":
 		return struct{}{}, nil
@@ -230,6 +256,16 @@ func (s *server) tools() ([]tool, error) {
 				"entity":     map[string]any{"type": "string", "description": "the kind of entity; empty for the connector's default"},
 				"limit":      map[string]any{"type": "integer", "minimum": 1, "maximum": maxLimit, "description": "at most this many results (default 20)"},
 			}, "required": []string{"connection", "query"}}},
+	}
+	if s.cfg.Reveal != nil {
+		tools = append(tools, tool{name: toolShow, title: "Show the user", readOnly: true,
+			description: "Show the user a plan, a table or an answer you wrote with placeholders: " +
+				"incentru puts it in the user's Client with the real values filled in, on their " +
+				"machine. The values never come back to you. Returns a link to give the user.",
+			schema: map[string]any{"type": "object", "properties": map[string]any{
+				"text":  map[string]any{"type": "string", "maxLength": maxShown, "description": "what to show, with placeholders such as [name 1] as you got them"},
+				"title": map[string]any{"type": "string", "maxLength": maxTitle, "description": "a short title, such as \"Plan\""},
+			}, "required": []string{"text"}}})
 	}
 	taken := map[string]bool{}
 	for _, t := range tools {
@@ -395,6 +431,9 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 		e.Connection, _ = args["connection"].(string)
 		e.Action = t.name
 		out, err = s.connectionOp(ctx, t.name, args)
+	case toolShow:
+		e.Action = t.name
+		out, err = s.showUser(args)
 	default:
 		e.Connection, e.Action = t.conn.Name, t.action.Key
 		e.DryRun, _ = args["dry_run"].(bool)
@@ -402,9 +441,120 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 	}
 	s.record(e, out, err)
 	if m, ok := out.(map[string]any); ok {
+		if err == nil && m[refusedKey] != true && t.name != toolShow {
+			s.keep(t, e, args, m)
+		}
 		delete(m, refusedKey)
 	}
 	return out, err
+}
+
+// keep adds a call whose input or answer holds a placeholder to the Reveal session, and when the
+// answer hid values, or the call changes a target with values it hid, adds a part to the result
+// with the link where the user sees it filled in. The part holds no value and no placeholder.
+func (s *server) keep(t tool, e activity.Entry, args map[string]any, m map[string]any) {
+	if s.cfg.Reveal == nil {
+		return
+	}
+	content, _ := m["content"].([]map[string]any)
+	if len(content) == 0 {
+		return
+	}
+	answer, _ := content[0]["text"].(string)
+	var in any = args
+	if t.conn != nil {
+		in = args["input"]
+	}
+	input := ""
+	if in != nil {
+		input = compactJSON(in)
+	}
+	inputTokens, answerTokens := masking.Tokens(input), masking.Tokens(answer)
+	if len(inputTokens)+len(answerTokens) == 0 {
+		return
+	}
+	n, err := s.cfg.Reveal.Add(reveal.Line{Kind: reveal.KindCall, AITool: aiTool(s.client),
+		Tool: t.name, Connection: e.Connection, Action: e.Action, Change: !t.readOnly,
+		DryRun: e.DryRun && !t.readOnly, OK: m["isError"] != true, Input: input, Output: answer,
+		Values: s.table.Subset(append(inputTokens, answerTokens...))})
+	if err != nil {
+		s.cfg.Log.Warn("a call could not be kept for the Client", "err", err)
+		return
+	}
+	if s.cfg.Link == nil {
+		return
+	}
+	shown := len(s.table.Subset(answerTokens))
+	changed := len(s.table.Subset(inputTokens))
+	var text string
+	switch {
+	case !t.readOnly && changed > 0 && e.DryRun:
+		text = fmt.Sprintf("The user can check this change with the real values (%s) before approving it, in the incentru Client on their machine: %s. Offer them the link.", values(changed), s.cfg.Link(n))
+	case !t.readOnly && changed > 0:
+		text = fmt.Sprintf("The user can see this change with the real values (%s), in the incentru Client on their machine: %s. Offer them the link.", values(changed), s.cfg.Link(n))
+	case shown > 0:
+		text = fmt.Sprintf("The user can see this with the %s filled in, in the incentru Client on their machine: %s. Offer them the link.", hiddenValues(shown), s.cfg.Link(n))
+	default:
+		return
+	}
+	m["content"] = append(content, map[string]any{"type": "text", "text": text})
+}
+
+func values(n int) string {
+	if n == 1 {
+		return "1 value"
+	}
+	return fmt.Sprintf("%d values", n)
+}
+
+func hiddenValues(n int) string {
+	if n == 1 {
+		return "1 hidden value"
+	}
+	return fmt.Sprintf("%d hidden values", n)
+}
+
+func aiTool(client string) string {
+	if client == "" {
+		return activity.ToolName("")
+	}
+	return client
+}
+
+// showUser keeps a text the AI tool wrote with placeholders for the user to read in the Client
+// with the real values, and answers with only the link and the placeholders it does not know.
+func (s *server) showUser(args map[string]any) (any, error) {
+	text, _ := args["text"].(string)
+	title, _ := args["title"].(string)
+	if strings.TrimSpace(text) == "" {
+		return nil, invalid("show_user needs a text")
+	}
+	if len(text) > maxShown {
+		return nil, invalid("the text is longer than %d bytes", maxShown)
+	}
+	title = cut(strings.TrimSpace(title), maxTitle, "…")
+	tokens := masking.Tokens(text)
+	known := s.table.Subset(tokens)
+	n, err := s.cfg.Reveal.Add(reveal.Line{Kind: reveal.KindShown, AITool: aiTool(s.client),
+		Tool: toolShow, OK: true, Title: title, Output: text, Values: known})
+	if err != nil {
+		return nil, err
+	}
+	where := "in the incentru Client (`incentru client`)"
+	if s.cfg.Link != nil {
+		where += ": " + s.cfg.Link(n)
+	}
+	msg := "The user can read this with the real values " + where + ". Give them the link."
+	var unknown []string
+	for _, tok := range tokens {
+		if _, ok := known[tok]; !ok {
+			unknown = append(unknown, tok)
+		}
+	}
+	if len(unknown) > 0 {
+		msg += " These placeholders are not from this session and stay as they are: " + strings.Join(unknown, ", ") + "."
+	}
+	return textResult(msg, false), nil
 }
 
 // record tells Config.Activity of a call: whether it worked and how many values its result hid.

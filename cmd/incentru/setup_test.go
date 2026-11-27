@@ -70,7 +70,8 @@ func TestInstructionsWrite(t *testing.T) {
 	if strings.Count(string(got), "incentru:start") != 1 || !strings.Contains(string(got), "dry_run") {
 		t.Errorf("file = %s", got)
 	}
-	if code, out, _ := runText(t, "instructions"); code != 0 || !strings.Contains(out, "placeholders") {
+	if code, out, _ := runText(t, "instructions"); code != 0 || !strings.Contains(out, "placeholders") ||
+		!strings.Contains(out, "incentru client") || !strings.Contains(out, "show_user") {
 		t.Errorf("print: %s", out)
 	}
 }

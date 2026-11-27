@@ -88,7 +88,7 @@
       codeRow("incentru demo"));
 
     const closes = el("p", { class: "note" }, icon("lock", 13),
-      el("span", {}, "This page shows settings, never your data. It closes when you stop ", el("span", { class: "mono t12" }, "incentru client"), "."));
+      el("span", {}, "Real values appear here only for you, from what AI tools received as placeholders (AI sessions). It closes when you stop ", el("span", { class: "mono t12" }, "incentru client"), "."));
 
     return el("div", { class: "cols" }, setup, el("aside", { class: "w-side stack" }, machine, look, closes));
   }

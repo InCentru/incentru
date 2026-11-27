@@ -104,6 +104,9 @@ func (s *Server) Addr() net.Addr { return s.ln.Addr() }
 
 // URL is the one-time link to open. The token is in the fragment, so the browser never sends it
 // in a request line, a log or a Referer.
+// Port is the port the Client listens on.
+func (s *Server) Port() int { return s.port }
+
 func (s *Server) URL() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()

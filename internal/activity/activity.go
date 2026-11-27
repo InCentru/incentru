@@ -40,6 +40,11 @@ type Entry struct {
 	Hidden  int  `json:"hidden,omitempty"`
 	// Texts is how many of the hidden values are free texts held back whole.
 	Texts int `json:"texts,omitempty"`
+	// Reveal is set when the person was shown values for real: "session" for an AI session's
+	// calls, "text" for a pasted text filled in.
+	Reveal string `json:"reveal,omitempty"`
+	// Revealed is how many distinct values were shown, never the values.
+	Revealed int `json:"revealed,omitempty"`
 }
 
 // Recorder appends entries to the log in Dir.
@@ -127,10 +132,14 @@ func Read(dir string, since time.Time) ([]Entry, error) {
 
 // Summary is a count of entries.
 type Summary struct {
-	Requests int           `json:"requests"`
-	Changes  int           `json:"changes"`
-	Hidden   int           `json:"hidden"`
-	Texts    int           `json:"texts"`
+	Requests int `json:"requests"`
+	Changes  int `json:"changes"`
+	Hidden   int `json:"hidden"`
+	Texts    int `json:"texts"`
+	// Reveals counts the entries where values were shown for real, and Revealed the values in them.
+	// Those entries are not counted as requests or changes.
+	Reveals  int           `json:"reveals"`
+	Revealed int           `json:"revealed"`
 	Tools    []ToolSummary `json:"tools"`
 }
 
@@ -147,6 +156,11 @@ func Summarise(entries []Entry) Summary {
 	s := Summary{Tools: []ToolSummary{}}
 	idx := map[string]int{}
 	for _, e := range entries {
+		if e.Reveal != "" {
+			s.Reveals++
+			s.Revealed += e.Revealed
+			continue
+		}
 		s.Requests++
 		s.Hidden += e.Hidden
 		s.Texts += e.Texts

@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/secrets"
 )
 
@@ -157,7 +158,73 @@ func (s *Server) routes() http.Handler {
 		defer s.write.Unlock()
 		answer(w, s, call(func() ([]ConnectionView, error) { return s.ops.ChooseImports(r.Context(), in.Choices) }))
 	})
+	mux.HandleFunc("GET /api/sessions", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (SessionsView, error) { return s.ops.Sessions(r.Context()) }))
+	})
+	mux.HandleFunc("DELETE /api/sessions", func(w http.ResponseWriter, r *http.Request) {
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (map[string]bool, error) {
+			return map[string]bool{"cleared": true}, s.ops.ClearSessions(r.Context(), "")
+		}))
+	})
+	mux.HandleFunc("GET /api/sessions/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id, ok := sessionID(w, r)
+		if !ok {
+			return
+		}
+		answer(w, s, call(func() (SessionDetail, error) { return s.ops.Session(r.Context(), id) }))
+	})
+	mux.HandleFunc("POST /api/sessions/{id}/text", func(w http.ResponseWriter, r *http.Request) {
+		id, ok := sessionID(w, r)
+		if !ok {
+			return
+		}
+		var in struct {
+			Text string `json:"text"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		answer(w, s, call(func() (RevealedText, error) { return s.ops.RevealText(r.Context(), id, in.Text) }))
+	})
+	mux.HandleFunc("DELETE /api/sessions/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id, ok := sessionID(w, r)
+		if !ok {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (map[string]bool, error) {
+			return map[string]bool{"cleared": true}, s.ops.ClearSessions(r.Context(), id)
+		}))
+	})
+	mux.HandleFunc("PUT /api/reveal", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			KeepHours *int `json:"keep_hours"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		if in.KeepHours == nil {
+			fail(w, http.StatusBadRequest, "say how many hours to keep AI sessions (keep_hours)")
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (SessionsView, error) { return s.ops.SetReveal(r.Context(), *in.KeepHours) }))
+	})
 	return mux
+}
+
+// sessionID is the route's AI session id, checked before it reaches a path.
+func sessionID(w http.ResponseWriter, r *http.Request) (string, bool) {
+	id := r.PathValue("id")
+	if !reveal.ValidID(id) {
+		fail(w, http.StatusNotFound, "there is no such AI session")
+		return "", false
+	}
+	return id, true
 }
 
 type result struct {

@@ -15,12 +15,14 @@ import (
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/agent"
 	"github.com/InCentru/incentru/internal/aitools"
+	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/identity"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/mcp"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/secrets"
 )
 
@@ -70,7 +72,11 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 	})
 	connector.SetRefusalHook(a.RecordRefusal)
 	recorder := &activity.Recorder{Dir: directory}
-	err = mcp.Serve(ctx, stdin, stdout, mcp.Config{
+	keeper, err := revealWriter(directory, store, data.Settings, inForce)
+	if err != nil {
+		log.Warn("this session cannot be kept for the Client", "error", err)
+	}
+	cfg := mcp.Config{
 		Load: store.Load, Registry: registry, Locks: inForce, Run: a.RunLocal,
 		Masking: a.Masking(), Rows: *rows, Log: log,
 		Activity: func(e activity.Entry) {
@@ -78,11 +84,36 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 				log.Warn("the activity log cannot be written", "error", err)
 			}
 		},
-	})
+	}
+	if keeper != nil {
+		cfg.Reveal = keeper
+		cfg.Link = func(n int) string {
+			return client.SessionLink(client.ReadPort(directory), keeper.ID(), n)
+		}
+	}
+	err = mcp.Serve(ctx, stdin, stdout, cfg)
 	if err != nil {
 		return complain(stderr, 1, "mcp: %v", err)
 	}
 	return 0
+}
+
+// revealWriter starts the session the Client shows with the real values, or returns nil when
+// reveals are off: by the owner's no_reveal lock, which also deletes what was kept, or by a keep
+// time of zero.
+func revealWriter(directory string, store *local.Store, settings local.Settings, inForce locks.Locks) (*reveal.Writer, error) {
+	keep := local.RevealKeep(settings)
+	if inForce.NoReveal || keep <= 0 {
+		return nil, reveal.Clear(directory, "")
+	}
+	env, err := store.Key()
+	if err != nil {
+		return nil, err
+	}
+	if err := reveal.Sweep(directory, keep, nil); err != nil {
+		return nil, err
+	}
+	return reveal.New(directory, env, keep, nil)
 }
 
 // mcpMasking is the masking an MCP client gets: on an enrolled node, what the control plane last

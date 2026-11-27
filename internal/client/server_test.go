@@ -260,15 +260,23 @@ func TestRecoverHandsTheKitToTheNodeAndWipesIt(t *testing.T) {
 func TestNewRoutesNeedTheSessionAndJSON(t *testing.T) {
 	h := newHarness(t)
 	for _, r := range [][2]string{{"GET", "/api/connections/x"}, {"GET", "/api/activity"},
-		{"POST", "/api/connections/test"}, {"POST", "/api/masking/preview"}} {
+		{"POST", "/api/connections/test"}, {"POST", "/api/masking/preview"},
+		{"GET", "/api/sessions"}, {"DELETE", "/api/sessions"}, {"GET", "/api/sessions/abcdefgh"},
+		{"POST", "/api/sessions/abcdefgh/text"}, {"DELETE", "/api/sessions/abcdefgh"}, {"PUT", "/api/reveal"}} {
 		if w := h.do(r[0], r[1], "{}", nil); w.Code != http.StatusUnauthorized {
 			t.Fatalf("%s %s without a session: %d", r[0], r[1], w.Code)
 		}
 	}
 	bearer := "Bearer " + h.session()
-	for _, p := range []string{"/api/connections/test", "/api/masking/preview"} {
+	for _, p := range []string{"/api/connections/test", "/api/masking/preview", "/api/sessions/abcdefgh/text"} {
 		if w := h.do("POST", p, "{}", map[string]string{"Authorization": bearer, "Content-Type": "text/plain"}); w.Code != http.StatusUnsupportedMediaType {
 			t.Fatalf("%s as text/plain: %d", p, w.Code)
+		}
+	}
+	// A session id that is not one never reaches the node.
+	for _, p := range []string{"/api/sessions/ABCDEFGH", "/api/sessions/..%2f..%2fx", "/api/sessions/abc"} {
+		if w := h.do("GET", p, "", map[string]string{"Authorization": bearer}); w.Code != http.StatusNotFound {
+			t.Fatalf("GET %s: %d", p, w.Code)
 		}
 	}
 }

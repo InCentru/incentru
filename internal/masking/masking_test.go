@@ -228,3 +228,18 @@ func TestRevealForFillsInOnlyWhereAllowed(t *testing.T) {
 		t.Fatalf("a value of unknown origin: %+v", stopped)
 	}
 }
+
+func TestTokensAndSubset(t *testing.T) {
+	tab := NewTable()
+	a := tab.Token("Ada Example", "name")
+	b := tab.Token("ada@example.org", "email")
+	text := "Write to " + a + " at " + b + ", then " + a + " again; [name 99] is unknown."
+	got := Tokens(text)
+	if len(got) != 3 || got[0] != a || got[1] != b || got[2] != "[name 99]" {
+		t.Fatalf("Tokens = %v", got)
+	}
+	sub := tab.Subset(got)
+	if len(sub) != 2 || sub[a] != "Ada Example" || sub[b] != "ada@example.org" {
+		t.Fatalf("Subset = %v", sub)
+	}
+}

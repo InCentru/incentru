@@ -9,9 +9,12 @@
   "use strict";
 
   const KEY = "incentru-session";
+  // AFTER keeps a link into an AI session that was opened without a session, to go to once the
+  // one-time link is used.
+  const AFTER = "incentru.after";
   const SVGNS = "http://www.w3.org/2000/svg";
   const TITLES = {
-    start: "Start", connections: "Connections", "what-ai-sees": "What AI sees",
+    start: "Start", connections: "Connections", "what-ai-sees": "What AI sees", sessions: "AI sessions",
     "ai-tools": "AI tools", cloud: "InCentru Cloud",
   };
 
@@ -153,16 +156,31 @@
 
   // ---- session and API ----
 
+  // The session is kept in localStorage, so a link to the Client opened in another tab is signed
+  // in while this Client runs; each start of the Client issues a new one.
   function getSession() {
-    try { return sessionStorage.getItem(KEY); } catch (e) { return null; }
+    try { return localStorage.getItem(KEY); } catch (e) { return null; }
   }
   function setSession(v) {
     try {
-      if (v) sessionStorage.setItem(KEY, v); else sessionStorage.removeItem(KEY);
+      if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY);
     } catch (e) { /* storage unavailable */ }
   }
 
+  function keepAfter() {
+    if (!/^#sessions\//.test(location.hash)) return;
+    try { localStorage.setItem(AFTER, location.hash); } catch (e) { /* storage unavailable */ }
+  }
+  function takeAfter() {
+    try {
+      const h = localStorage.getItem(AFTER);
+      localStorage.removeItem(AFTER);
+      return h && /^#sessions\/[a-z2-7]{8}(\/\d+)?$/.test(h) ? h : null;
+    } catch (e) { return null; }
+  }
+
   function showGate(extra) {
+    keepAfter();
     document.getElementById("app").hidden = true;
     const gate = document.getElementById("gate");
     gate.hidden = false;
@@ -212,6 +230,8 @@
         return false;
       }
       setSession(data.session);
+      const after = takeAfter();
+      if (after) history.replaceState(null, "", location.pathname + after);
     } catch (e) {
       showGate("could not reach the client: " + e.message);
       return false;

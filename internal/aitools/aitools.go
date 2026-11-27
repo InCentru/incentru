@@ -71,14 +71,17 @@ type Tool struct {
 
 // ReadTools are the incentru tools that only read, besides every tool whose name starts with
 // ReadPrefix (one per action of a connection that only reads).
-var ReadTools = []string{"connections", "test_connection", "discover", "search"}
+var ReadTools = []string{"connections", "test_connection", "discover", "search", ShowTool}
+
+// ShowTool is the incentru tool that shows the user a text with the real values in the Client.
+const ShowTool = "show_user"
 
 // ReadPrefix starts the name of every per-connection incentru tool that only reads.
 const ReadPrefix = "read_"
 
 // AllowAdvice says, for any AI tool, how to let reads run without asking.
 const AllowAdvice = "To let reads run without asking, allow the incentru tools connections, test_connection, " +
-	"discover and search, and every tool whose name starts with read_. The other tools change a system: " +
+	"discover, search and show_user, and every tool whose name starts with read_. The other tools change a system: " +
 	"keep asking for those."
 
 // AllowRules are the permission rules that let incentru's reads run without asking, or nil when
@@ -455,6 +458,11 @@ const Guide = `## Systems reached through incentru
 - ` + "`connections`, `test_connection`, `discover`, `search`" + ` and every tool whose name starts with
   ` + "`read_`" + ` only read. The other tools change a system: run them with ` + "`dry_run`" + ` first, show
   the user what would change, and make the change only after they agree.
+- When a result ends with a link to the incentru Client, offer it to the user (for example: open
+  the 3 people in the Client). There they see the result with the real values, on their machine;
+  it needs the Client running (` + "`incentru client`" + `). To show the user a plan, a table or an
+  answer with the real values, write it with the placeholders, call ` + "`show_user`" + ` and give them its
+  link. ` + "`show_user`" + ` only reads.
 - If a lock or read-only mode refuses an action, say so. Don't look for a way around it.
 - A placeholder is filled in only on the system its value came from, or on one the user allowed a
   flow to. If a call is refused because a value would go to another system, tell the user which

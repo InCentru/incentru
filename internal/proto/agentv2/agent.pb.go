@@ -1138,6 +1138,9 @@ type NodeLocks struct {
 	// The only version the owner allows to run. The agent refuses an UpdateOffer for any other
 	// version with LockRefused.
 	PinnedVersion string `protobuf:"bytes,9,opt,name=pinned_version,json=pinnedVersion,proto3" json:"pinned_version,omitempty"`
+	// The node keeps no copy of the values behind an AI session's placeholders, and its Client shows
+	// none.
+	NoReveal      bool `protobuf:"varint,10,opt,name=no_reveal,json=noReveal,proto3" json:"no_reveal,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1233,6 +1236,13 @@ func (x *NodeLocks) GetPinnedVersion() string {
 		return x.PinnedVersion
 	}
 	return ""
+}
+
+func (x *NodeLocks) GetNoReveal() bool {
+	if x != nil {
+		return x.NoReveal
+	}
+	return false
 }
 
 type ConnectorLock struct {
@@ -7327,7 +7337,7 @@ const file_incentru_agent_v2_agent_proto_rawDesc = "" +
 	"\x05locks\x18\t \x01(\v2\x1c.incentru.agent.v2.NodeLocksR\x05locks\x12A\n" +
 	"\n" +
 	"admin_keys\x18\n" +
-	" \x01(\v2\".incentru.agent.v2.AdminKeysStatusR\tadminKeys\"\xf7\x02\n" +
+	" \x01(\v2\".incentru.agent.v2.AdminKeysStatusR\tadminKeys\"\x94\x03\n" +
 	"\tNodeLocks\x12#\n" +
 	"\rmasking_floor\x18\x01 \x01(\tR\fmaskingFloor\x12,\n" +
 	"\x12public_egress_only\x18\x02 \x01(\bR\x10publicEgressOnly\x12!\n" +
@@ -7339,7 +7349,9 @@ const file_incentru_agent_v2_agent_proto_rawDesc = "" +
 	"\tread_only\x18\x06 \x01(\bR\breadOnly\x12,\n" +
 	"\x12no_secret_exposure\x18\a \x01(\bR\x10noSecretExposure\x12'\n" +
 	"\x0fapprove_updates\x18\b \x01(\bR\x0eapproveUpdates\x12%\n" +
-	"\x0epinned_version\x18\t \x01(\tR\rpinnedVersion\"#\n" +
+	"\x0epinned_version\x18\t \x01(\tR\rpinnedVersion\x12\x1b\n" +
+	"\tno_reveal\x18\n" +
+	" \x01(\bR\bnoReveal\"#\n" +
 	"\rConnectorLock\x12\x12\n" +
 	"\x04keys\x18\x01 \x03(\tR\x04keys\"\x86\x01\n" +
 	"\vLockRefused\x12\x12\n" +
