@@ -45,12 +45,12 @@ func (a *Agent) Admit(text []byte) error {
 		return errors.New("another admission is in progress")
 	}
 	state, connected := a.state, a.out != nil
-	a.admitWait = result
+	a.admitWait, a.admitKeyID = result, key.ID
 	a.mu.Unlock()
 	defer func() {
 		a.mu.Lock()
 		if a.admitWait == result {
-			a.admitWait = nil
+			a.admitWait, a.admitKeyID = nil, ""
 		}
 		a.mu.Unlock()
 	}()
@@ -104,11 +104,12 @@ func (a *Agent) Admit(text []byte) error {
 	}
 }
 
-// onAdmitResult hands the control plane's answer to the Admit waiting for it, if any.
+// onAdmitResult hands the control plane's answer to the Admit waiting for it, if any. An answer
+// for another setup key (a late answer to an admission that timed out) is dropped.
 func (a *Agent) onAdmitResult(r *agentv2.AdmitResult) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.admitWait == nil {
+	if a.admitWait == nil || r.GetKeyId() != a.admitKeyID {
 		return
 	}
 	select {

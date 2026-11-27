@@ -85,9 +85,9 @@ func Serve(ctx context.Context, path string, r Node, log *slog.Logger) {
 	}
 }
 
-// handle answers one request: "recover\n<kit>\n" → "ok <key id>\n", or
-// "trust\n<fingerprint>\n" → "ok <code>\n", or "admit\n<setup key>\n" → "ok \n"; "error <message>\n" when it fails. It reads up to
-// the second newline rather than to EOF, so the client need not half-close.
+// handle answers one request: "recover\n<kit>\n" → "ok <key id>\n", "trust\n<fingerprint>\n" →
+// "ok <code>\n", or "admit\n<setup key>\n" → "ok \n"; "error <message>\n" when it fails. It
+// reads up to the second newline rather than to EOF, so the client need not half-close.
 func handle(c net.Conn, r Node) {
 	defer c.Close()
 	_ = c.SetDeadline(time.Now().Add(deadline))

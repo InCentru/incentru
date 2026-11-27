@@ -6504,8 +6504,10 @@ func (x *AdmitNode) GetKeyProof() []byte {
 // The control plane's answer to AdmitNode. An empty error: the node is admitted, and nodes
 // pinned to the administrators' keys take the copies of the org key it signs.
 type AdmitResult struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Error         string                 `protobuf:"bytes,1,opt,name=error,proto3" json:"error,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Error string                 `protobuf:"bytes,1,opt,name=error,proto3" json:"error,omitempty"`
+	// The key_id of the AdmitNode this answers. The node ignores an answer for another key.
+	KeyId         string `protobuf:"bytes,2,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6543,6 +6545,13 @@ func (*AdmitResult) Descriptor() ([]byte, []int) {
 func (x *AdmitResult) GetError() string {
 	if x != nil {
 		return x.Error
+	}
+	return ""
+}
+
+func (x *AdmitResult) GetKeyId() string {
+	if x != nil {
+		return x.KeyId
 	}
 	return ""
 }
@@ -7923,9 +7932,10 @@ const file_incentru_agent_v2_agent_proto_rawDesc = "" +
 	"\x06key_id\x18\x01 \x01(\tR\x05keyId\x12\x10\n" +
 	"\x03csr\x18\x02 \x01(\fR\x03csr\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x1b\n" +
-	"\tkey_proof\x18\x04 \x01(\fR\bkeyProof\"#\n" +
+	"\tkey_proof\x18\x04 \x01(\fR\bkeyProof\":\n" +
 	"\vAdmitResult\x12\x14\n" +
-	"\x05error\x18\x01 \x01(\tR\x05error\"\x93\x01\n" +
+	"\x05error\x18\x01 \x01(\tR\x05error\x12\x15\n" +
+	"\x06key_id\x18\x02 \x01(\tR\x05keyId\"\x93\x01\n" +
 	"\rNodeAdmission\x12?\n" +
 	"\tsetup_key\x18\x01 \x01(\v2\".incentru.agent.v2.SignedStatementR\bsetupKey\x12\x10\n" +
 	"\x03csr\x18\x02 \x01(\fR\x03csr\x12\x12\n" +

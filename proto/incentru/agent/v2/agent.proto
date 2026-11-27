@@ -1265,6 +1265,8 @@ message AdmitNode {
 // pinned to the administrators' keys take the copies of the org key it signs.
 message AdmitResult {
   string error = 1;
+  // The key_id of the AdmitNode this answers. The node ignores an answer for another key.
+  string key_id = 2;
 }
 
 // An administrator's consent that an agent holds the org key (contracts/member-trust.md, "Setup

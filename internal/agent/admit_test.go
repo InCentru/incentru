@@ -50,6 +50,9 @@ func admitNode(t *testing.T, a *Agent, out chan *agentv2.AgentMessage, text stri
 		case m := <-out:
 			if n := m.GetAdmitNode(); n != nil {
 				return n, func(r *agentv2.AdmitResult) error {
+					if r.KeyId == "" {
+						r.KeyId = n.KeyId
+					}
 					if err := a.handle(&agentv2.ControlMessage{Kind: &agentv2.ControlMessage_AdmitResult{AdmitResult: r}}); err != nil {
 						t.Fatal(err)
 					}
@@ -140,6 +143,14 @@ func TestAdmitRefuses(t *testing.T) {
 		}
 		if err := answer(&agentv2.AdmitResult{}); err != nil {
 			t.Fatal(err)
+		}
+	})
+	t.Run("an answer for another setup key", func(t *testing.T) {
+		a, out := keyHolder(t, "agt_1", Config{})
+		_, answer := admitNode(t, a, out, text)
+		a.onAdmitResult(&agentv2.AdmitResult{KeyId: "sk_other", Error: "a late answer"})
+		if err := answer(&agentv2.AdmitResult{}); err != nil {
+			t.Fatalf("Admit took the answer for another key: %v", err)
 		}
 	})
 	t.Run("no answer", func(t *testing.T) {

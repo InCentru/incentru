@@ -175,8 +175,8 @@ does one whose setup key had expired when a holder was asked to share, tags it `
 text is admitted, as intended: keep it as secret as a password.
 
 **Admitting a node that is already enrolled.** A node enrolled without an administrator's setup
-key, or before your administrators' keys were pinned, can be admitted later. An administrator makes
-a setup key for that node in the console, and the node's operator gives it to the running node:
+key can be admitted later. An administrator makes a setup key for that node in the console, and the
+node's operator gives it to the running node:
 
 ```sh
 incentru admit <setup key>               # or with no argument: typed hidden, or one line on stdin
@@ -188,8 +188,9 @@ with the key it enrolled with and over its encryption key; the key's secret neve
 Key-holding nodes check that admission as they check an enrolment's, and from then on take the
 copies of the org key the node makes. The node must be running (`incentru up`). It refuses with
 `this node is not enrolled with a control plane`, `this node enrolled before nodes kept their
-admission key: enrol it again`, `this key is for another control plane`, or `not connected to the
-control plane; try again once it is`.
+admission key: enrol it again`, `this key is for another control plane`, `not connected to the
+control plane; try again once it is`, or, when its owner locked the org key out (`org_key: never`),
+`this node's owner locked the org key out (org_key: never)`.
 
 | Variable | Effect |
 |---|---|

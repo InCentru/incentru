@@ -131,8 +131,10 @@ type Agent struct {
 	seq      uint64
 	statuses map[uint64]sentStatus
 	out      chan *agentv2.AgentMessage // the current stream's writer; nil between streams
-	// admitWait receives the control plane's AdmitResult while Admit waits for it; nil otherwise.
+	// admitWait receives the control plane's AdmitResult for the setup key admitKeyID while Admit
+	// waits for it; nil otherwise.
 	admitWait  chan *agentv2.AdmitResult
+	admitKeyID string
 	reconnects uint64
 	renewSent  time.Time
 	wg         sync.WaitGroup
