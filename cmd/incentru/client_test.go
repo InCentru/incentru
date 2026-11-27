@@ -171,3 +171,53 @@ func TestClientMaskingPreview(t *testing.T) {
 		}
 	}
 }
+
+func TestClientMaskingFlowsRoundTripAndAreKept(t *testing.T) {
+	ops, ctx := testOps(t, nil), context.Background()
+	for _, name := range []string{"a", "b"} {
+		if _, err := ops.SaveConnection(ctx, client.ConnectionEdit{New: true, Name: name, Connector: "echo"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	flows := []client.Flow{{From: "a", To: "b", Kinds: []string{"email", "phone"}}}
+	v, err := ops.SetMasking(ctx, client.MaskingEdit{Level: "masked", Flows: &flows})
+	if err != nil || len(v.Flows) != 1 || v.Flows[0].From != "a" || v.Flows[0].To != "b" ||
+		strings.Join(v.Flows[0].Kinds, ",") != "email,phone" || len(v.Kinds) != 6 {
+		t.Fatalf("set flows: %+v %v", v, err)
+	}
+	got, err := ops.Masking(ctx)
+	if err != nil || len(got.Flows) != 1 || got.Flows[0].To != "b" || strings.Join(got.Flows[0].Kinds, ",") != "email,phone" {
+		t.Fatalf("read flows: %+v %v", got, err)
+	}
+	if v, err = ops.SetMasking(ctx, client.MaskingEdit{Level: "masked"}); err != nil || len(v.Flows) != 1 {
+		t.Fatalf("an edit without flows dropped them: %+v %v", v, err)
+	}
+	none := []client.Flow{}
+	if v, err = ops.SetMasking(ctx, client.MaskingEdit{Level: "masked", Flows: &none}); err != nil || len(v.Flows) != 0 {
+		t.Fatalf("empty flows keep some: %+v %v", v, err)
+	}
+}
+
+func TestClientMaskingFlowsRejectBadInput(t *testing.T) {
+	ops, ctx := testOps(t, nil), context.Background()
+	for _, name := range []string{"a", "b"} {
+		if _, err := ops.SaveConnection(ctx, client.ConnectionEdit{New: true, Name: name, Connector: "echo"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, f := range map[string]client.Flow{
+		"bad kind":  {From: "a", To: "b", Kinds: []string{"shoe-size"}},
+		"unknown":   {From: "a", To: "nope"},
+		"same ends": {From: "a", To: "a"},
+	} {
+		flows := []client.Flow{f}
+		_, err := ops.SetMasking(ctx, client.MaskingEdit{Level: "masked", Flows: &flows})
+		if err == nil {
+			t.Fatalf("%s: accepted", name)
+		}
+		wantProblem(t, err, http.StatusBadRequest)
+	}
+	if v, err := ops.Masking(ctx); err != nil || len(v.Flows) != 0 {
+		t.Fatalf("a rejected edit saved flows: %+v %v", v, err)
+	}
+}

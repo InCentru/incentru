@@ -55,6 +55,13 @@ Fields, for add and set:
   --secret-file field=path   a secret read from a file
   --unset field              (set only) remove a field
 
+Flows, for set. A placeholder the model passes back is filled in only on the connection its value
+was read from, unless that connection allows a flow to the one the call goes to:
+  --allow-flow target[:kind,...]   let values read from this connection be filled in on target;
+                                   kinds are email, phone, name, group, id and value, and none
+                                   means every kind
+  --remove-flow target[:kind,...]  stop the flow to target, or only those kinds
+
 Every command takes --state-dir. Run "incentru connection <command> -h" for its options.
 `
 
@@ -445,6 +452,11 @@ func connectionEdit(args []string, add bool, stdout, stderr io.Writer, getenv fu
 	l := newLocalFlags(command, stderr)
 	var fields fieldFlags
 	fields.register(l.flags, !add)
+	var allowFlows, removeFlows multi
+	if !add {
+		l.flags.Var(&allowFlows, "allow-flow", "target[:kind,...]: let values read from this connection be filled in on target (repeatable)")
+		l.flags.Var(&removeFlows, "remove-flow", "target[:kind,...]: stop that flow, or only those kinds (repeatable)")
+	}
 	name := l.flags.String("name", "", "the connection's name: lower-case letters, digits, '-' and '_'")
 	positional, code, ok := l.parse(args)
 	if !ok {
@@ -464,20 +476,25 @@ func connectionEdit(args []string, add bool, stdout, stderr io.Writer, getenv fu
 		if i < 0 {
 			return complain(stderr, 1, "there is no local connection called %q", positional[0])
 		}
-		if fields.empty() {
-			return complain(stderr, 2, "give the fields to change (--set, --json, --secret, --secret-file, --unset)")
+		if fields.empty() && len(allowFlows)+len(removeFlows) == 0 {
+			return complain(stderr, 2, "give the fields to change (--set, --json, --secret, --secret-file, --unset) or the flows (--allow-flow, --remove-flow)")
+		}
+		if err := changeFlows(&data, data.Connections[i].ID, allowFlows, removeFlows); err != nil {
+			return complain(stderr, 1, "%v", err)
 		}
 		c := data.Connections[i]
-		ic, err := loadImportContext(directory)
-		if err != nil {
-			return complain(stderr, 1, "%v", err)
-		}
-		if err := ic.refuseImported(c); err != nil {
-			return complain(stderr, 1, "%v", err)
-		}
-		c.Config = cloneConfig(c.Config)
-		if err := fields.apply(store, &c, stderr); err != nil {
-			return complain(stderr, 1, "%v", err)
+		if !fields.empty() {
+			ic, err := loadImportContext(directory)
+			if err != nil {
+				return complain(stderr, 1, "%v", err)
+			}
+			if err := ic.refuseImported(c); err != nil {
+				return complain(stderr, 1, "%v", err)
+			}
+			c.Config = cloneConfig(c.Config)
+			if err := fields.apply(store, &c, stderr); err != nil {
+				return complain(stderr, 1, "%v", err)
+			}
 		}
 		c.Updated = now
 		data.Connections[i] = c
@@ -540,6 +557,46 @@ func connectionEdit(args []string, add bool, stdout, stderr io.Writer, getenv fu
 		}
 	}
 	return 0
+}
+
+// changeFlows applies --allow-flow and --remove-flow, each "target[:kind,...]", to the flows
+// from the connection with id from.
+func changeFlows(data *local.Data, from string, allow, remove []string) error {
+	parse := func(flag, v string) (string, []string, error) {
+		target, list, _ := strings.Cut(v, ":")
+		j := data.Find(strings.TrimSpace(target))
+		if j < 0 {
+			return "", nil, fmt.Errorf("--%s: there is no local connection called %q", flag, target)
+		}
+		var kinds []string
+		for k := range strings.SplitSeq(list, ",") {
+			if k = strings.TrimSpace(k); k != "" {
+				kinds = append(kinds, k)
+			}
+		}
+		to := data.Connections[j].ID
+		if err := data.CheckFlow(from, to, kinds); err != nil {
+			return "", nil, fmt.Errorf("--%s %s: %w", flag, v, err)
+		}
+		return to, kinds, nil
+	}
+	for _, v := range allow {
+		to, kinds, err := parse("allow-flow", v)
+		if err != nil {
+			return err
+		}
+		if err := data.AllowFlow(from, to, kinds); err != nil {
+			return err
+		}
+	}
+	for _, v := range remove {
+		to, kinds, err := parse("remove-flow", v)
+		if err != nil {
+			return err
+		}
+		data.RemoveFlow(from, to, kinds)
+	}
+	return nil
 }
 
 // ask prints a question on stderr and reads the answer from stdin; an empty answer is def.
@@ -695,6 +752,7 @@ func removeConnection(data *local.Data, i int) local.Connection {
 	if m := data.Settings.Masking; m != nil { // its masking exceptions go with it
 		m.Exceptions = slices.DeleteFunc(m.Exceptions, func(e local.Exception) bool { return e.ConnectionID == c.ID })
 	}
+	data.DropFlowsTo(c.ID) // and so do the flows that let values go to it
 	return c
 }
 
@@ -743,6 +801,23 @@ func connectionShow(args []string, stdout, stderr io.Writer, getenv func(string)
 		}
 		config[k] = v
 	}
+	type sends struct {
+		To    string   `json:"to"`
+		Kinds []string `json:"kinds"`
+	}
+	type receives struct {
+		From  string   `json:"from"`
+		Kinds []string `json:"kinds"`
+	}
+	out, in := []sends{}, []receives{}
+	for _, f := range data.NamedFlows() {
+		if f.From == c.Name {
+			out = append(out, sends{f.To, f.Kinds})
+		}
+		if f.To == c.Name {
+			in = append(in, receives{f.From, f.Kinds})
+		}
+	}
 	raw, err := json.MarshalIndent(struct {
 		Name      string         `json:"name"`
 		Connector string         `json:"connector"`
@@ -750,7 +825,11 @@ func connectionShow(args []string, stdout, stderr io.Writer, getenv func(string)
 		Config    map[string]any `json:"config"`
 		Created   time.Time      `json:"created"`
 		Updated   time.Time      `json:"updated"`
-	}{c.Name, c.Connector, c.ID, config, c.Created, c.Updated}, "", "  ")
+		// Sends and Receives are the flows: where values read from this connection may also be
+		// filled in, and the connections whose values may be filled in here.
+		Sends    []sends    `json:"sends"`
+		Receives []receives `json:"receives"`
+	}{c.Name, c.Connector, c.ID, config, c.Created, c.Updated, out, in}, "", "  ")
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}

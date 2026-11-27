@@ -53,8 +53,11 @@ var protocolVersions = []string{"2025-06-18", "2025-03-26", "2024-11-05"}
 const instructions = "This server runs actions on the user's InCentru node, against the connections " +
 	"configured on it. Call `connections` first to see them. Values in results that look like " +
 	"[email 1] are tokens for data the node did not hand over: pass them back unchanged, in any " +
-	"input, and the node fills in the real values. Tools that write to a target are marked " +
-	"destructive; ask the user before calling one, and use dry_run to check first."
+	"input, and the node fills in the real values, on the connection the value came from or on " +
+	"one the user allowed a flow to (each connection lists its flows). When a call is refused " +
+	"because a value would go to another connection, tell the user which flow it names and do " +
+	"not look for a way around it. Tools that write to a target are marked destructive; ask the " +
+	"user before calling one, and use dry_run to check first."
 
 const (
 	toolConnections = "connections"
@@ -325,6 +328,9 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 		out, err = s.invoke(ctx, t, args)
 	}
 	s.record(e, out, err)
+	if m, ok := out.(map[string]any); ok {
+		delete(m, refusedKey)
+	}
 	return out, err
 }
 
@@ -338,6 +344,7 @@ func (s *server) record(e activity.Entry, out any, err error) {
 	}
 	if m, ok := out.(map[string]any); ok && err == nil {
 		e.OK = m["isError"] != true
+		e.Refused = m[refusedKey] == true
 		if c, ok := m["content"].([]map[string]any); ok {
 			for _, part := range c {
 				text, _ := part["text"].(string)
@@ -366,6 +373,8 @@ func (s *server) listConnections() (any, error) {
 		Test      bool     `json:"test"`
 		Discover  bool     `json:"discover"`
 		Search    bool     `json:"search"`
+		// Flows are the connections values read from this one may also be filled in on.
+		Flows []flow `json:"flows,omitempty"`
 	}
 	out := []*entry{}
 	byName := map[string]*entry{}
@@ -393,7 +402,31 @@ func (s *server) listConnections() (any, error) {
 				Test: supports(k, "test"), Discover: supports(k, "discover"), Search: supports(k, "search")})
 		}
 	}
+	data, err := s.cfg.Load()
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range out {
+		e.Flows = flows(data, e.Name)
+	}
 	return textResult(compactJSON(map[string]any{"connections": out}), false), nil
+}
+
+// flow is a connection values may go to, and their kinds.
+type flow struct {
+	To    string   `json:"to"`
+	Kinds []string `json:"kinds"`
+}
+
+// flows are the flows from the connection called name.
+func flows(data local.Data, name string) []flow {
+	var out []flow
+	for _, f := range data.NamedFlows() {
+		if f.From == name {
+			out = append(out, flow{To: f.To, Kinds: f.Kinds})
+		}
+	}
+	return out
 }
 
 func supports(c connector.Connector, op string) bool {
@@ -454,11 +487,88 @@ func (s *server) connectionOp(ctx context.Context, op string, args map[string]an
 				limit = int(min(v, maxLimit))
 			}
 		}
+		revealed, refusal, err := s.reveal(conn, query)
+		if err != nil {
+			return nil, err
+		}
+		if refusal != nil {
+			return refusal, nil
+		}
 		t.Kind = &agentv2.Task_Search{Search: &agentv2.Search{Connector: conn.Connector, Connection: pc,
-			Entity: entity, Query: fmt.Sprint(s.table.Reveal(query)), Limit: uint32(limit)}}
+			Entity: entity, Query: fmt.Sprint(revealed), Limit: uint32(limit)}}
 	}
 	return s.run(ctx, conn, t), nil
 }
+
+// reveal fills the placeholders in v in for a call to conn. When one would carry a value to a
+// connection it did not come from, and no flow allows that, it returns the refusal to answer
+// with instead, and the call must not run.
+func (s *server) reveal(conn *local.Connection, v any) (any, map[string]any, error) {
+	data, err := s.cfg.Load()
+	if err != nil {
+		return nil, nil, err
+	}
+	out, stopped := s.table.RevealFor(v, conn.ID, data.FlowAllowed)
+	if len(stopped) == 0 {
+		return out, nil, nil
+	}
+	return nil, refused(data, conn.Name, stopped), nil
+}
+
+// refused is the answer to a call that would carry values to a connection they did not come
+// from. It names the placeholders, the connections and the flow to allow, never a value.
+func refused(data local.Data, to string, stopped []masking.Stopped) map[string]any {
+	name := func(id string) string {
+		if i := data.FindID(id); i >= 0 {
+			return data.Connections[i].Name
+		}
+		return ""
+	}
+	type group struct {
+		from   []string
+		kind   string
+		tokens []string
+	}
+	var groups []*group
+	for _, st := range stopped {
+		var from []string
+		for _, id := range st.From {
+			if n := name(id); n != "" {
+				from = append(from, n)
+			}
+		}
+		sort.Strings(from)
+		i := slices.IndexFunc(groups, func(g *group) bool { return g.kind == st.Kind && slices.Equal(g.from, from) })
+		if i < 0 {
+			groups = append(groups, &group{from: from, kind: st.Kind})
+			i = len(groups) - 1
+		}
+		groups[i].tokens = append(groups[i].tokens, st.Token)
+	}
+	var b strings.Builder
+	b.WriteString("incentru did not run this call.")
+	var fixes []string
+	for _, g := range groups {
+		tokens := strings.Join(g.tokens, ", ")
+		if len(g.from) == 0 {
+			fmt.Fprintf(&b, " %s did not come from a connection on this machine, so incentru fills it in nowhere.", tokens)
+			continue
+		}
+		from := strings.Join(g.from, " and ")
+		fmt.Fprintf(&b, " %s came from %s, and incentru fills in values from %s only on %s.", tokens, from, from, from)
+		fixes = append(fixes, fmt.Sprintf("To let %s values go from %s to %s, allow that flow in the Client "+
+			"(What AI sees) or run: incentru connection set %s --allow-flow %s:%s", g.kind, g.from[0], to, g.from[0], to, g.kind))
+	}
+	for _, f := range fixes {
+		b.WriteString(" " + f)
+	}
+	r := textResult(b.String(), true)
+	r[refusedKey] = true
+	return r
+}
+
+// refusedKey marks a result as a refused call for record; it is removed before the result is sent.
+const refusedKey = "incentru/refused"
 
 func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, error) {
 	input := map[string]any{}
@@ -470,7 +580,14 @@ func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, 
 		input = m
 	}
 	dryRun, _ := args["dry_run"].(bool)
-	raw, err := json.Marshal(s.table.Reveal(input))
+	revealed, refusal, err := s.reveal(t.conn, input)
+	if err != nil {
+		return nil, err
+	}
+	if refusal != nil {
+		return refusal, nil
+	}
+	raw, err := json.Marshal(revealed)
 	if err != nil {
 		return nil, err
 	}

@@ -173,3 +173,91 @@ func TestCallsAreRecordedAsActivity(t *testing.T) {
 		t.Fatalf("remove %+v", e)
 	}
 }
+
+// twoSystems is config with two connections of the same connector, crm (c1) and hr (c2), and the
+// flows given; it counts the tasks that run and keeps the last search.
+func twoSystems(p *people, flows []local.Flow, ran *[]*agentv2.Task) Config {
+	cfg := config(p, locks.Locks{})
+	cfg.Load = func() (local.Data, error) {
+		return local.Data{Connections: []local.Connection{
+			{ID: "c1", Name: "crm", Connector: "people", Flows: flows},
+			{ID: "c2", Name: "hr", Connector: "people"}}}, nil
+	}
+	run := cfg.Run
+	cfg.Run = func(ctx context.Context, t *agentv2.Task) *agentv2.Result {
+		*ran = append(*ran, t)
+		if t.GetSearch() != nil {
+			return &agentv2.Result{Outcome: &agentv2.Result_Succeeded{Succeeded: &agentv2.Succeeded{OutputJson: []byte(`{}`)}}}
+		}
+		return run(ctx, t)
+	}
+	return cfg
+}
+
+func resultText(t *testing.T, r map[string]any) (string, bool) {
+	t.Helper()
+	res, ok := r["result"].(map[string]any)
+	if !ok {
+		t.Fatalf("no result: %v", r)
+	}
+	if _, leaked := res[refusedKey]; leaked {
+		t.Fatalf("the refusal mark reached the client: %v", res)
+	}
+	return res["content"].([]any)[0].(map[string]any)["text"].(string), res["isError"] == true
+}
+
+func TestPlaceholdersFillInOnlyWhereTheyCameFrom(t *testing.T) {
+	p := &people{}
+	var ran []*agentv2.Task
+	var entries []activity.Entry
+	cfg := twoSystems(p, nil, &ran)
+	cfg.Activity = func(e activity.Entry) { entries = append(entries, e) }
+	got := session(t, cfg, initialize,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"crm__find","arguments":{"input":{}}}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"hr__remove","arguments":{"input":{"to":"Hello [email 1]"},"dry_run":true}}}`,
+		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"search","arguments":{"connection":"hr","query":"(mail=[email 1])"}}}`,
+		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"crm__remove","arguments":{"input":{"to":"[email 1]"}}}}`)
+	if len(ran) != 2 {
+		t.Fatalf("%d tasks ran, want the first read and the call to crm", len(ran))
+	}
+	for _, id := range []float64{3, 4} {
+		text, isErr := resultText(t, got[id])
+		if !isErr || strings.Contains(text, "ann@example.com") ||
+			!strings.Contains(text, "[email 1] came from crm") || !strings.Contains(text, "--allow-flow hr:email") {
+			t.Fatalf("call %v: %s", id, text)
+		}
+	}
+	if _, isErr := resultText(t, got[5]); isErr || p.last["to"] != "ann@example.com" {
+		t.Fatalf("own connection: %v", p.last)
+	}
+	if e := entries[1]; e.OK || !e.Refused || e.Connection != "hr" {
+		t.Fatalf("activity %+v", e)
+	}
+	if e := entries[3]; !e.OK || e.Refused {
+		t.Fatalf("activity %+v", e)
+	}
+}
+
+func TestAFlowLetsItsKindsThrough(t *testing.T) {
+	p := &people{}
+	var ran []*agentv2.Task
+	cfg := twoSystems(p, []local.Flow{{To: "c2", Kinds: []string{"email"}}}, &ran)
+	got := session(t, cfg, initialize,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"crm__find","arguments":{"input":{}}}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"hr__remove","arguments":{"input":{"who":"[name 1]"}}}}`,
+		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"hr__remove","arguments":{"input":{"to":"[email 1]"}}}}`,
+		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"search","arguments":{"connection":"hr","query":"(mail=[email 1])"}}}`,
+		`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"connections","arguments":{}}}`)
+	if text, isErr := resultText(t, got[3]); !isErr || !strings.Contains(text, "--allow-flow hr:name") {
+		t.Fatalf("another kind: %s", text)
+	}
+	if _, isErr := resultText(t, got[4]); isErr || p.last["to"] != "ann@example.com" {
+		t.Fatalf("allowed kind: %v", p.last)
+	}
+	if q := ran[2].GetSearch().GetQuery(); q != "(mail=ann@example.com)" {
+		t.Fatalf("search query %q", q)
+	}
+	if text, _ := resultText(t, got[6]); !strings.Contains(text, `"flows":[{"to":"hr","kinds":["email"]}]`) {
+		t.Fatalf("connections %s", text)
+	}
+}

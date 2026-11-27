@@ -6,6 +6,7 @@
 package local
 
 import (
+	"cmp"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -16,10 +17,12 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/InCentru/incentru/internal/fileutil"
+	"github.com/InCentru/incentru/internal/masking"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/secrets"
 )
@@ -53,6 +56,156 @@ type Connection struct {
 	// Import is the owner's choice about bringing the connection into an organisation, or nil
 	// when they have not chosen.
 	Import *ImportChoice `json:"import,omitempty"`
+	// Flows are the other connections a placeholder for a value read from this one may be
+	// filled in on. Without one, a value read here is filled in only here.
+	Flows []Flow `json:"flows,omitempty"`
+}
+
+// Flow lets values read from one connection be filled in on another: To is that connection's
+// id, Kinds the kinds of placeholder it covers (email, phone, ...), none meaning every kind.
+type Flow struct {
+	To    string   `json:"to"`
+	Kinds []string `json:"kinds,omitempty"`
+}
+
+// Covers reports whether f lets a value of kind through.
+func (f Flow) Covers(kind string) bool { return len(f.Kinds) == 0 || slices.Contains(f.Kinds, kind) }
+
+// FlowAllowed reports whether a value of kind read from the connection with id from may be filled
+// in on the connection with id to.
+func (d Data) FlowAllowed(from, to, kind string) bool {
+	i := d.FindID(from)
+	if i < 0 {
+		return false
+	}
+	for _, f := range d.Connections[i].Flows {
+		if f.To == to && f.Covers(kind) {
+			return true
+		}
+	}
+	return false
+}
+
+// CheckFlow returns an error when a flow from the connection with id from to the one with id to,
+// for kinds, cannot be stored: a connection that does not exist, the same connection on both
+// ends, or a kind that is not one.
+func (d Data) CheckFlow(from, to string, kinds []string) error {
+	if d.FindID(from) < 0 || d.FindID(to) < 0 {
+		return errors.New("a flow must name two existing connections")
+	}
+	if from == to {
+		return errors.New("a value is always filled in on the connection it came from; a flow names another one")
+	}
+	for _, k := range kinds {
+		if !slices.Contains(masking.Kinds, k) {
+			return fmt.Errorf("%q is not a kind of value; the kinds are %s", k, strings.Join(masking.Kinds, ", "))
+		}
+	}
+	return nil
+}
+
+// normalKinds returns kinds sorted and once each, and nil when they are every kind.
+func normalKinds(kinds []string) []string {
+	out := slices.Clone(kinds)
+	slices.Sort(out)
+	out = slices.Compact(out)
+	if len(out) == len(masking.Kinds) {
+		return nil
+	}
+	return out
+}
+
+// AllowFlow lets values of kinds (none meaning every kind) read from the connection with id from
+// be filled in on the one with id to, adding to what an existing flow between them allows.
+func (d *Data) AllowFlow(from, to string, kinds []string) error {
+	if err := d.CheckFlow(from, to, kinds); err != nil {
+		return err
+	}
+	c := &d.Connections[d.FindID(from)]
+	for i := range c.Flows {
+		if c.Flows[i].To != to {
+			continue
+		}
+		if len(kinds) == 0 || len(c.Flows[i].Kinds) == 0 {
+			c.Flows[i].Kinds = nil
+		} else {
+			c.Flows[i].Kinds = normalKinds(append(c.Flows[i].Kinds, kinds...))
+		}
+		return nil
+	}
+	c.Flows = append(c.Flows, Flow{To: to, Kinds: normalKinds(kinds)})
+	return nil
+}
+
+// RemoveFlow stops values of kinds read from the connection with id from being filled in on the
+// one with id to; no kinds stops the whole flow. It reports whether anything changed.
+func (d *Data) RemoveFlow(from, to string, kinds []string) bool {
+	i := d.FindID(from)
+	if i < 0 {
+		return false
+	}
+	c := &d.Connections[i]
+	j := slices.IndexFunc(c.Flows, func(f Flow) bool { return f.To == to })
+	if j < 0 {
+		return false
+	}
+	have := c.Flows[j].Kinds
+	if len(have) == 0 {
+		have = masking.Kinds
+	}
+	left := slices.DeleteFunc(slices.Clone(have), func(k string) bool { return slices.Contains(kinds, k) })
+	switch {
+	case len(kinds) == 0 || len(left) == 0:
+		c.Flows = slices.Delete(c.Flows, j, j+1)
+	case len(left) == len(have):
+		return false
+	default:
+		c.Flows[j].Kinds = left
+	}
+	if len(c.Flows) == 0 {
+		c.Flows = nil
+	}
+	return true
+}
+
+// NamedFlow is a flow by the names of the connections at its ends, with every kind it covers.
+type NamedFlow struct {
+	From  string   `json:"from"`
+	To    string   `json:"to"`
+	Kinds []string `json:"kinds"`
+}
+
+// NamedFlows returns every flow between existing connections by name, sorted by From then To.
+func (d Data) NamedFlows() []NamedFlow {
+	out := []NamedFlow{}
+	for _, c := range d.Connections {
+		for _, f := range c.Flows {
+			j := d.FindID(f.To)
+			if j < 0 {
+				continue
+			}
+			kinds := f.Kinds
+			if len(kinds) == 0 {
+				kinds = masking.Kinds
+			}
+			out = append(out, NamedFlow{From: c.Name, To: d.Connections[j].Name, Kinds: slices.Clone(kinds)})
+		}
+	}
+	slices.SortFunc(out, func(a, b NamedFlow) int {
+		return cmp.Or(strings.Compare(a.From, b.From), strings.Compare(a.To, b.To))
+	})
+	return out
+}
+
+// DropFlowsTo removes every flow to the connection with id: what is left when it is removed.
+func (d *Data) DropFlowsTo(id string) {
+	for i := range d.Connections {
+		c := &d.Connections[i]
+		c.Flows = slices.DeleteFunc(c.Flows, func(f Flow) bool { return f.To == id })
+		if len(c.Flows) == 0 {
+			c.Flows = nil
+		}
+	}
 }
 
 // Settings are the node's own settings. The control plane's, once enrolled, take their place in

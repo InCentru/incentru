@@ -6,6 +6,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -137,5 +138,107 @@ func TestUpWithoutAKeyRunsStandalone(t *testing.T) {
 	cancel()
 	if code := <-done; code != 0 || !strings.Contains(errOut.String(), "running standalone") {
 		t.Fatalf("up: code %d, %s", code, errOut.String())
+	}
+}
+
+type flowShow struct {
+	Sends []struct {
+		To    string   `json:"to"`
+		Kinds []string `json:"kinds"`
+	} `json:"sends"`
+	Receives []struct {
+		From  string   `json:"from"`
+		Kinds []string `json:"kinds"`
+	} `json:"receives"`
+}
+
+func showFlows(t *testing.T, env map[string]string, name string) flowShow {
+	t.Helper()
+	code, out, errOut := invoke(t, env, "connection", "show", name)
+	var s flowShow
+	if code != 0 || json.Unmarshal([]byte(out), &s) != nil {
+		t.Fatalf("show %s: code %d, %q %q", name, code, out, errOut)
+	}
+	return s
+}
+
+func twoConnections(t *testing.T) map[string]string {
+	t.Helper()
+	env := standaloneEnv(t)
+	for _, name := range []string{"a", "b"} {
+		if code, _, errOut := invoke(t, env, "connection", "add", "echo", "--name", name); code != 0 {
+			t.Fatalf("add %s: %q", name, errOut)
+		}
+	}
+	return env
+}
+
+func TestConnectionFlowsAreAllowedAndRemoved(t *testing.T) {
+	env := twoConnections(t)
+	for _, kind := range []string{"email", "phone"} {
+		if code, _, errOut := invoke(t, env, "connection", "set", "a", "--allow-flow", "b:"+kind); code != 0 {
+			t.Fatalf("allow %s: %q", kind, errOut)
+		}
+	}
+	a, b := showFlows(t, env, "a"), showFlows(t, env, "b")
+	if len(a.Sends) != 1 || a.Sends[0].To != "b" || strings.Join(a.Sends[0].Kinds, ",") != "email,phone" {
+		t.Fatalf("a sends: %+v", a.Sends)
+	}
+	if len(b.Receives) != 1 || b.Receives[0].From != "a" || strings.Join(b.Receives[0].Kinds, ",") != "email,phone" {
+		t.Fatalf("b receives: %+v", b.Receives)
+	}
+	if code, _, errOut := invoke(t, env, "connection", "set", "a", "--remove-flow", "b:email"); code != 0 {
+		t.Fatalf("remove kind: %q", errOut)
+	}
+	if a = showFlows(t, env, "a"); len(a.Sends) != 1 || strings.Join(a.Sends[0].Kinds, ",") != "phone" {
+		t.Fatalf("after removing email: %+v", a.Sends)
+	}
+	if code, _, errOut := invoke(t, env, "connection", "set", "a", "--remove-flow", "b"); code != 0 {
+		t.Fatalf("remove flow: %q", errOut)
+	}
+	if a, b = showFlows(t, env, "a"), showFlows(t, env, "b"); len(a.Sends) != 0 || len(b.Receives) != 0 {
+		t.Fatalf("flow still there: %+v %+v", a.Sends, b.Receives)
+	}
+}
+
+func TestConnectionFlowWithoutKindsCoversEveryKind(t *testing.T) {
+	env := twoConnections(t)
+	if code, _, errOut := invoke(t, env, "connection", "set", "a", "--allow-flow", "b"); code != 0 {
+		t.Fatalf("allow: %q", errOut)
+	}
+	if a := showFlows(t, env, "a"); len(a.Sends) != 1 || len(a.Sends[0].Kinds) != 6 {
+		t.Fatalf("every kind: %+v", a.Sends)
+	}
+	if code, _, errOut := invoke(t, env, "connection", "set", "a", "--remove-flow", "b:email"); code != 0 {
+		t.Fatalf("remove: %q", errOut)
+	}
+	a := showFlows(t, env, "a")
+	if len(a.Sends) != 1 || len(a.Sends[0].Kinds) != 5 || strings.Contains(strings.Join(a.Sends[0].Kinds, ","), "email") {
+		t.Fatalf("five kinds expected: %+v", a.Sends)
+	}
+}
+
+func TestConnectionFlowErrorsSaveNothing(t *testing.T) {
+	env := twoConnections(t)
+	for name, flag := range map[string]string{"unknown target": "nope", "itself": "a", "bad kind": "b:shoe-size"} {
+		if code, _, errOut := invoke(t, env, "connection", "set", "a", "--allow-flow", flag); code != 1 || errOut == "" {
+			t.Fatalf("%s: code %d, %q", name, code, errOut)
+		}
+		if a := showFlows(t, env, "a"); len(a.Sends) != 0 {
+			t.Fatalf("%s saved a flow: %+v", name, a.Sends)
+		}
+	}
+}
+
+func TestRemovingAConnectionDropsFlowsToIt(t *testing.T) {
+	env := twoConnections(t)
+	if code, _, errOut := invoke(t, env, "connection", "set", "a", "--allow-flow", "b"); code != 0 {
+		t.Fatalf("allow: %q", errOut)
+	}
+	if code, _, errOut := invoke(t, env, "connection", "remove", "b"); code != 0 {
+		t.Fatalf("remove: %q", errOut)
+	}
+	if a := showFlows(t, env, "a"); len(a.Sends) != 0 {
+		t.Fatalf("a still sends: %+v", a.Sends)
 	}
 }

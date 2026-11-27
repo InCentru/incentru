@@ -196,6 +196,10 @@ type MaskingView struct {
 	Floor      string      `json:"floor,omitempty"`
 	// Enrolled says the control plane's masking takes the place of these while the node runs.
 	Enrolled bool `json:"enrolled"`
+	// Flows are the flows between connections, every kind listed; Kinds are the kinds a flow may
+	// name.
+	Flows []Flow   `json:"flows"`
+	Kinds []string `json:"kinds"`
 }
 
 // MaskingEdit replaces the node's masking settings.
@@ -203,6 +207,16 @@ type MaskingEdit struct {
 	Level      string      `json:"level"`
 	Plain      []string    `json:"plain"`
 	Exceptions []Exception `json:"exceptions"`
+	// Flows, when given, replace every flow between connections.
+	Flows *[]Flow `json:"flows,omitempty"`
+}
+
+// Flow lets values of Kinds read from the connection called From be filled in on the one called
+// To. No kinds means every kind.
+type Flow struct {
+	From  string   `json:"from"`
+	To    string   `json:"to"`
+	Kinds []string `json:"kinds"`
 }
 
 // MCPConfig is how to add this node to each AI tool, side by side, and the guide for a tool's
