@@ -24,6 +24,9 @@ var web embed.FS
 // maxKitBody is the largest body POST /api/recover reads: a kit is 69 characters, base64 in JSON.
 const maxKitBody = 1 << 10
 
+// maxOpenAPIBody is the largest body POST /api/openapi/summary reads.
+const maxOpenAPIBody = 1 << 20
+
 // joinTimeout bounds joining an organisation, retries included.
 const joinTimeout = 60 * time.Second
 
@@ -313,6 +316,18 @@ func (s *Server) routes() http.Handler {
 		s.write.Lock()
 		defer s.write.Unlock()
 		answer(w, s, call(func() (LocksView, error) { return s.ops.SetLocks(r.Context(), in) }))
+	})
+	mux.HandleFunc("POST /api/openapi/summary", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Document string `json:"document"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		answer(w, s, call(func() (map[string]string, error) {
+			text, err := s.ops.OpenAPISummary(r.Context(), []byte(in.Document))
+			return map[string]string{"description": text}, err
+		}))
 	})
 	return mux
 }

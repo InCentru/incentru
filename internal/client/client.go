@@ -71,6 +71,10 @@ type Ops interface {
 	// tool's rules file when asked; or only the guide.
 	SetUpTool(ctx context.Context, setup ToolSetup) (ToolSetupResult, error)
 
+	// OpenAPISummary summarises an OpenAPI or Swagger document (JSON or YAML) as a connection's
+	// description, and saves nothing.
+	OpenAPISummary(ctx context.Context, document []byte) (string, error)
+
 	// Machine is this machine's incentru: its version, how it runs, its updates and settings.
 	Machine(ctx context.Context) (MachineView, error)
 	// CheckUpdate fetches the latest release's signed manifest and compares it with this build.
@@ -325,6 +329,9 @@ type ConnectionEdit struct {
 	Set       map[string]any    `json:"set,omitempty"`
 	Secrets   map[string]string `json:"secrets,omitempty"`
 	Unset     []string          `json:"unset,omitempty"`
+	// Description, when given, replaces what the connection's system offers, as AI tools get
+	// it; "" removes it.
+	Description *string `json:"description,omitempty"`
 }
 
 // TestResult is the outcome of a connection's test. It carries counts from the target's
@@ -364,6 +371,8 @@ type ConnectionDetail struct {
 	Fields   []FieldState `json:"fields"`
 	Actions  []ActionView `json:"actions"`
 	LastTest *TestResult  `json:"last_test,omitempty"`
+	// Description is what the connection's system offers, sent to AI tools as written.
+	Description string `json:"description"`
 }
 
 // Preview is ExampleRecord and what the model would see of it.

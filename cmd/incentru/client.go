@@ -399,6 +399,9 @@ func (o *nodeOps) buildConnection(store *local.Store, data local.Data, ic import
 	if err := applyChanges(store, &c, ch); err != nil {
 		return local.Connection{}, -1, client.Problemf(http.StatusBadRequest, "%v", err)
 	}
+	if edit.Description != nil {
+		c.Description = strings.TrimSpace(*edit.Description)
+	}
 	return c, i, nil
 }
 
@@ -570,7 +573,8 @@ func (o *nodeOps) Connection(ctx context.Context, name string) (client.Connectio
 		return client.ConnectionDetail{}, err
 	}
 	c := data.Connections[i]
-	d := client.ConnectionDetail{ConnectionView: view(c, ic), Fields: []client.FieldState{}, Actions: []client.ActionView{}}
+	d := client.ConnectionDetail{ConnectionView: view(c, ic), Fields: []client.FieldState{}, Actions: []client.ActionView{},
+		Description: c.Description}
 	inForce, registry, err := nodeLocks(o.directory, o.locksFile, o.getenv)
 	if err != nil {
 		return client.ConnectionDetail{}, err
@@ -994,6 +998,14 @@ func (o *nodeOps) MCPConfig(ctx context.Context) (client.MCPConfig, error) {
 		cfg.Tools = append(cfg.Tools, v)
 	}
 	return cfg, nil
+}
+
+func (o *nodeOps) OpenAPISummary(ctx context.Context, document []byte) (string, error) {
+	text, err := describeOpenAPI(document)
+	if err != nil {
+		return "", client.Problemf(http.StatusBadRequest, "the document %v", err)
+	}
+	return text, nil
 }
 
 // Recover hands the kit to the running node through its control socket, as `incentru

@@ -201,7 +201,11 @@ func (s *Server) guard(next http.Handler) http.Handler {
 					fail(w, http.StatusUnsupportedMediaType, "send JSON")
 					return
 				}
-				r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+				limit := int64(maxBody)
+				if r.URL.Path == "/api/openapi/summary" {
+					limit = maxOpenAPIBody // an API's whole description
+				}
+				r.Body = http.MaxBytesReader(w, r.Body, limit)
 			}
 		}
 		next.ServeHTTP(w, r)

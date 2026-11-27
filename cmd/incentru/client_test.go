@@ -264,3 +264,29 @@ func TestClientShowsHTTPReadsAndChangesApart(t *testing.T) {
 		t.Fatalf("detail: %+v %v", d.Actions, err)
 	}
 }
+
+func TestClientConnectionDescription(t *testing.T) {
+	ops, ctx := testOps(t, nil), context.Background()
+	about := "  GET /tickets: List tickets  "
+	if _, err := ops.SaveConnection(ctx, client.ConnectionEdit{New: true, Name: "api", Connector: "http",
+		Set: map[string]any{"base_url": "https://api.example.com"}, Description: &about}); err != nil {
+		t.Fatal(err)
+	}
+	if d, err := ops.Connection(ctx, "api"); err != nil || d.Description != "GET /tickets: List tickets" {
+		t.Fatalf("description %q %v", d.Description, err)
+	}
+	none := ""
+	if _, err := ops.SaveConnection(ctx, client.ConnectionEdit{Name: "api", Description: &none}); err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := ops.Connection(ctx, "api"); d.Description != "" {
+		t.Fatalf("not removed: %q", d.Description)
+	}
+	text, err := ops.OpenAPISummary(ctx, []byte(`{"openapi":"3.0.0","info":{"title":"Helpdesk"},
+		"paths":{"/tickets":{"get":{"summary":"List tickets"}}}}`))
+	if err != nil || !strings.Contains(text, "GET /tickets") {
+		t.Fatalf("summary %q %v", text, err)
+	}
+	_, err = ops.OpenAPISummary(ctx, []byte("{"))
+	wantProblem(t, err, http.StatusBadRequest)
+}
