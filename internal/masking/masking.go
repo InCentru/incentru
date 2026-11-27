@@ -34,6 +34,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -407,12 +408,19 @@ func (t *Table) Reveal(v any) any {
 // connection to.
 type Flows func(from, to, kind string) bool
 
-// Stopped is a placeholder RevealFor did not fill in: where its value came from and its kind.
+// Stopped is a placeholder that was not filled in: where its value came from, its kind, and the
+// connections it may not go to (nil when where the call goes is not known).
 type Stopped struct {
 	Token string
 	Kind  string
 	From  []string
+	To    []string
 }
+
+// Reach gives the connections a value at a place in a call can get to. The place is an RFC 6901
+// JSON pointer into the call ("" is all of it). known is false when where the place goes is not
+// known; an empty to with known true means the place reaches no connection.
+type Reach func(pointer string) (to []string, known bool)
 
 // RevealFor is Reveal for a call to connection to: a placeholder is filled in only when to is
 // one of the connections its value was read from, or one of those allows a flow of its kind to
@@ -420,44 +428,86 @@ type Stopped struct {
 // not filled in is listed once, sorted; when any is, the caller must not send the result, which
 // is v with only the allowed placeholders filled in.
 func (t *Table) RevealFor(v any, to string, allowed Flows) (any, []Stopped) {
-	stopped := map[string]Stopped{}
-	ok := func(tok string) bool {
+	return t.RevealWhere(v, func(string) ([]string, bool) { return []string{to}, true }, allowed)
+}
+
+// RevealWhere is Reveal for a call whose places reach the connections reach gives. A
+// placeholder at a place is filled in only when the place's reach is known and every connection
+// in it is one the value was read from, or one an origin allows a flow of its kind to. A place
+// that reaches no connection fills in every placeholder the table holds; a place whose reach is
+// not known fills in none. Every placeholder that is not filled in is listed once, sorted, with
+// the connections it may not go to gathered over every place it was stopped at; when any is,
+// the caller must not send the result.
+func (t *Table) RevealWhere(v any, reach Reach, allowed Flows) (any, []Stopped) {
+	stopped := map[string]*Stopped{}
+	unknown := map[string]bool{}
+	ok := func(tok, ptr string) bool {
+		to, known := reach(ptr)
 		from := t.from[tok]
-		if slices.Contains(from, to) {
-			return true
-		}
 		kind := KindOf(tok)
-		for _, f := range from {
-			if allowed != nil && allowed(f, to, kind) {
+		var denied []string
+		if known {
+			for _, c := range to {
+				if slices.Contains(from, c) {
+					continue
+				}
+				if allowed != nil && slices.ContainsFunc(from, func(f string) bool { return allowed(f, c, kind) }) {
+					continue
+				}
+				denied = append(denied, c)
+			}
+			if len(denied) == 0 {
 				return true
 			}
 		}
-		stopped[tok] = Stopped{Token: tok, Kind: kind, From: slices.Clone(from)}
+		st := stopped[tok]
+		if st == nil {
+			st = &Stopped{Token: tok, Kind: kind, From: slices.Clone(from)}
+			stopped[tok] = st
+		}
+		if !known {
+			unknown[tok] = true
+		}
+		for _, c := range denied {
+			if !slices.Contains(st.To, c) {
+				st.To = append(st.To, c)
+			}
+		}
 		return false
 	}
-	out := t.revealIf(v, ok)
+	out := t.revealIf(v, "", ok)
 	if len(stopped) == 0 {
 		return out, nil
 	}
 	list := make([]Stopped, 0, len(stopped))
-	for _, st := range stopped {
-		list = append(list, st)
+	for tok, st := range stopped {
+		if unknown[tok] {
+			st.To = nil
+		} else {
+			sort.Strings(st.To)
+		}
+		list = append(list, *st)
 	}
 	sort.Slice(list, func(i, j int) bool { return list[i].Token < list[j].Token })
 	return out, list
 }
 
-func (t *Table) revealIf(v any, ok func(token string) bool) any {
+// pointerToken escapes a key for an RFC 6901 JSON pointer.
+func pointerToken(k string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(k, "~", "~0"), "/", "~1")
+}
+
+func (t *Table) revealIf(v any, ptr string, ok func(token, ptr string) bool) any {
 	switch x := v.(type) {
 	case string:
 		if real, known := t.m[x]; known {
-			if ok(x) {
+			if ok(x, ptr) {
 				return real
 			}
 			return x
 		}
 		return tokenRE.ReplaceAllStringFunc(x, func(tok string) string {
-			if real, known := t.m[tok]; known && ok(tok) {
+			if real, known := t.m[tok]; known && ok(tok, ptr) {
 				return fmt.Sprint(real)
 			}
 			return tok
@@ -465,17 +515,109 @@ func (t *Table) revealIf(v any, ok func(token string) bool) any {
 	case []any:
 		out := make([]any, len(x))
 		for i, item := range x {
-			out[i] = t.revealIf(item, ok)
+			out[i] = t.revealIf(item, ptr+"/"+strconv.Itoa(i), ok)
 		}
 		return out
 	case map[string]any:
 		out := make(map[string]any, len(x))
 		for k, item := range x {
-			out[k] = t.revealIf(item, ok)
+			out[k] = t.revealIf(item, ptr+"/"+pointerToken(k), ok)
 		}
 		return out
 	}
 	return v
+}
+
+// Origins returns the connections each placeholder's value was read from, for the placeholders
+// that have any.
+func (t *Table) Origins() map[string][]string {
+	out := make(map[string][]string, len(t.from))
+	for tok, from := range t.from {
+		if len(from) > 0 {
+			out[tok] = slices.Clone(from)
+		}
+	}
+	return out
+}
+
+// AddOrigins records conns as connections the value behind token was read from. A token the
+// table does not hold and empty ids are ignored.
+func (t *Table) AddOrigins(token string, conns []string) {
+	if _, ok := t.m[token]; !ok {
+		return
+	}
+	for _, c := range conns {
+		if c != "" && !slices.Contains(t.from[token], c) {
+			t.from[token] = append(t.from[token], c)
+		}
+	}
+	sort.Strings(t.from[token])
+}
+
+// Attribute records where the values in v came from: every string or number in v that the
+// table hides, and every value it hides that appears as whole words inside text in v (case
+// ignored), gets the connections of the longest pointer in from that covers its place. A pointer
+// covers a place when it is "", equals the place, or is a prefix of it up to a "/".
+func (t *Table) Attribute(v any, from map[string][]string) {
+	if len(from) == 0 {
+		return
+	}
+	var hidden []string
+	whole := map[string]bool{}
+	for _, v := range t.m {
+		if s, ok := v.(string); ok {
+			hidden = append(hidden, s)
+			whole[fold(s)] = true
+		}
+	}
+	t.attribute(v, "", from, hidden, whole)
+}
+
+// attribute is Attribute at place ptr; hidden is the text values the table holds, and whole
+// marks each of them, folded, as matched only as whole words.
+func (t *Table) attribute(v any, ptr string, from map[string][]string, hidden []string, whole map[string]bool) {
+	switch x := v.(type) {
+	case []any:
+		for i, item := range x {
+			t.attribute(item, ptr+"/"+strconv.Itoa(i), from, hidden, whole)
+		}
+		return
+	case map[string]any:
+		for k, item := range x {
+			t.attribute(item, ptr+"/"+pointerToken(k), from, hidden, whole)
+		}
+		return
+	case string, json.Number, float64, int, int64:
+	default:
+		return
+	}
+	best, found := "", false
+	for key := range from {
+		if Covers(key, ptr) && (!found || len(key) > len(best)) {
+			best, found = key, true
+		}
+	}
+	if !found {
+		return
+	}
+	if tok, ok := t.byVal[valueKey(v)]; ok {
+		t.AddOrigins(tok, from[best])
+		return
+	}
+	if s, ok := v.(string); ok {
+		// Values the table hides that appear inside text as whole words.
+		replaceKnown(s, hidden, whole, func(value string) string {
+			tok := t.byVal[valueKey(value)]
+			t.AddOrigins(tok, from[best])
+			return tok
+		})
+	}
+}
+
+// Covers reports whether JSON pointer key covers the place ptr: key is "", equals ptr, or is a
+// prefix of it up to a "/".
+func Covers(key, ptr string) bool {
+	return key == "" || key == ptr || strings.HasPrefix(ptr, key+"/")
 }
 
 // HideKnown returns text with every value the table already hides replaced by its placeholder:

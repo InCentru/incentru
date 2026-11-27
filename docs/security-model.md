@@ -100,9 +100,12 @@ against the administrators' keys the machine's owner pinned with `incentru trust
 
 For sealed assistant chats, the control plane writes the system text, the tool list and the prompt,
 so it can steer the model, for example into copying the transcript into a tool call. The model's tool
-calls come back to it in clear, with every placeholder filled in, because it runs them. The check
-that a value fills in only on the connection it came from belongs to `incentru mcp`; a chat's tool
-calls go wherever the control plane runs them. It keeps the sealed blobs, so it can hand back an
+calls come back to it in clear, because it runs them. In a chat, `incentru` fills a call's
+placeholders in only where every connection the control plane says the call reaches is one the
+value came from, or one a flow allows; any other call comes back refused, with its placeholders
+left in. The control plane states the reach, the flows and where results came from, so this stops a
+hidden instruction from steering the model into carrying a value elsewhere, not the control plane
+itself. The control plane keeps the sealed blobs, so it can hand back an
 older state and roll a chat back. An `incentru` locked with `org_key: never`, or tagged `local`, takes
 no part in any of this.
 

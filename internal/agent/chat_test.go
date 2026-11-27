@@ -41,7 +41,8 @@ func TestChatMasksBeforeTheModelAndRevealsAfter(t *testing.T) {
 	raw, _ := json.Marshal(input)
 	conn, _ := json.Marshal(map[string]any{"base_url": srv.URL})
 	task := &agentv2.Task{TaskId: "c", Kind: &agentv2.Task_Chat{Chat: &agentv2.Chat{
-		Model: &agentv2.Invoke{Connector: "llm", Action: "chat", InputJson: raw, Connection: &agentv2.Connection{Id: "1", ConfigJson: conn}},
+		Model:     &agentv2.Invoke{Connector: "llm", Action: "chat", InputJson: raw, Connection: &agentv2.Connection{Id: "1", ConfigJson: conn}},
+		ReachJson: []byte(`{"tools":{"disable":{"connections":{"":["7"]}}}}`),
 	}}}
 	if r := a.check(task); r != agentv2.ReleaseReason_RELEASE_REASON_UNSPECIFIED {
 		t.Fatalf("released: %v", r)

@@ -275,13 +275,16 @@ func TestASealedChatKeepsStandInsInDefinitionsAndSealsRunInputs(t *testing.T) {
 		{"id":"c3","type":"function","function":{"name":"try_workflow","arguments":"{\"workflow_id\":\"10\",\"inputs\":{\"to\":\"[name 1]\"}}"}},
 		{"id":"c4","type":"function","function":{"name":"read_run","arguments":"{\"run_id\":\"[id 1]\"}"}}]}}]}`)
 	raw, _ := json.Marshal(map[string]any{"transcript": []any{},
-		"placeholders": map[string]any{"[name 1]": "Ada Example", "[id 1]": "run_42"}})
+		"placeholders": map[string]any{"[name 1]": "Ada Example", "[id 1]": "run_42"},
+		"origins":      map[string]any{"[name 1]": []string{"3"}}})
 	state, err := rundata.SealAs(k, chatContext(chatState, k.ID(), chatOrg, "c1", "u1"), raw)
 	if err != nil {
 		t.Fatal(err)
 	}
+	reach := `{"tools":{"run_workflow_10":{"connections":{"":["3"]}},"try_workflow":{"by":"/workflow_id","of":{"10":{"":["3"]}}},
+		"read_run":{"connections":{"":[]}}}}`
 	a.onAssign(chatTask("t1", srv.URL, &agentv2.Chat{ChatId: "c1", UserId: "u1", PartsJson: smallParts(t), State: state,
-		AppendJson: []byte(`[{"role":"user","content":"send it to Ada Example"}]`)}))
+		AppendJson: []byte(`[{"role":"user","content":"send it to Ada Example"}]`), ReachJson: []byte(reach)}))
 	out := outputOf(t, result(t, a, "t1"))
 	calls := out["calls"].([]any)
 	if len(calls) != 4 {
