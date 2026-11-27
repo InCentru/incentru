@@ -3,8 +3,9 @@
 
 // Package client is the InCentru Client: an optional local dashboard, served on 127.0.0.1 only,
 // to set up a node's connections and masking, the MCP configuration for AI tools, and joining an
-// organisation. It is not a data viewer and not a control plane. Nothing starts it but
-// `incentru client`, so a server never runs it.
+// organisation. It is not a control plane. It shows real data only to the person at this machine,
+// and only what AI tools worked on as placeholders: their sessions, with the values filled in.
+// Nothing starts it but `incentru client`, so a server never runs it.
 package client
 
 import (
@@ -41,6 +42,66 @@ type Ops interface {
 	// ChooseImports records the owner's choice, per connection, to bring it into the node's
 	// organisation; `up` sends the chosen ones.
 	ChooseImports(ctx context.Context, choices []ImportChoice) ([]ConnectionView, error)
+	// Sessions lists the AI sessions kept for reading with the real values, and the keep time.
+	Sessions(ctx context.Context) (SessionsView, error)
+	// Session is one AI session's calls with the real values filled in. Each call is recorded
+	// in the activity log as a reveal, with the number of values shown.
+	Session(ctx context.Context, id string) (SessionDetail, error)
+	// RevealText fills a text from the AI tool in with a session's values, and records that in
+	// the activity log.
+	RevealText(ctx context.Context, id, text string) (RevealedText, error)
+	// ClearSessions deletes one kept session, or all of them when id is "".
+	ClearSessions(ctx context.Context, id string) error
+	// SetReveal sets how many hours AI sessions are kept; 0 keeps none and deletes what is kept.
+	SetReveal(ctx context.Context, keepHours int) (SessionsView, error)
+}
+
+// SessionsView is the AI sessions screen: what is kept and for how long. Locked is set when the
+// owner of the machine switched reveals off, and then nothing else is.
+type SessionsView struct {
+	Locked    bool             `json:"locked"`
+	KeepHours int              `json:"keep_hours"`
+	Sessions  []SessionSummary `json:"sessions"`
+}
+
+// SessionSummary is one kept AI session.
+type SessionSummary struct {
+	ID      string    `json:"id"`
+	AITool  string    `json:"ai_tool"`
+	Started time.Time `json:"started"`
+	Last    time.Time `json:"last"`
+	Calls   int       `json:"calls"`
+}
+
+// SessionDetail is one AI session with the real values filled in.
+type SessionDetail struct {
+	SessionSummary
+	// Values is how many distinct values the calls show.
+	Values int            `json:"values"`
+	Lines  []RevealedCall `json:"lines"`
+}
+
+// RevealedCall is a call, or a text the AI tool asked to show, with the real values filled in.
+type RevealedCall struct {
+	N          int       `json:"n"`
+	Time       time.Time `json:"time"`
+	Kind       string    `json:"kind"`
+	Tool       string    `json:"tool"`
+	Connection string    `json:"connection,omitempty"`
+	Action     string    `json:"action,omitempty"`
+	Change     bool      `json:"change"`
+	DryRun     bool      `json:"dry_run"`
+	OK         bool      `json:"ok"`
+	Title      string    `json:"title,omitempty"`
+	Input      string    `json:"input,omitempty"`
+	Output     string    `json:"output,omitempty"`
+}
+
+// RevealedText is a text from the AI tool with a session's values filled in.
+type RevealedText struct {
+	Text    string   `json:"text"`
+	Filled  int      `json:"filled"`
+	Unknown []string `json:"unknown"`
 }
 
 // Overview is the node at a glance.
