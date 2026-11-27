@@ -57,8 +57,8 @@
         lines.length ? lines.map((l) => clockOf(l.time) + "  " + l.text).join("\n") : "No requests yet.");
       box.replaceChildren(head,
         el("div", {},
-          el("p", { class: "row" }, el("span", { class: "mono grow" }, d.directory_name), el("span", { class: "val mono" }, "ldap://" + d.directory_address)),
-          el("p", { class: "row" }, el("span", { class: "mono grow" }, d.api_name), el("span", { class: "val mono" }, "http://" + d.api_address))),
+          el("p", { class: "row" }, el("span", { class: "mono grow" }, d.directory_name), el("span", { class: "val" }, "LDAP directory on ", el("span", { class: "mono" }, d.directory_address))),
+          el("p", { class: "row" }, el("span", { class: "mono grow" }, d.api_name), el("span", { class: "val" }, "helpdesk API on ", el("span", { class: "mono" }, d.api_address)))),
         el("p", { class: "mute t13" }, "Connect your AI tool (", el("a", { href: "#ai-tools", class: "ul" }, "AI tools"), "), then ask it:"),
         el("div", { class: "stack s6" }, QUESTIONS.map((q) => el("p", { class: "li" }, icon("chevron", 13), el("span", {}, q)))),
         el("p", { class: "mute t13" }, "The AI sees placeholders such as [name 1], never the people. What each system really receives:"),
