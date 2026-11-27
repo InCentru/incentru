@@ -22,7 +22,8 @@
 // characters and its language), not the text. A fourth rule, record ("names hidden"), sends the
 // text with the values its own record holds replaced by their placeholders: a ticket's requester
 // and assignee in that ticket's description. Anybody else the text names is sent as written. An
-// exception can set record; a level never does.
+// exception can set record; a level never does. On a field that is not free text, record is a
+// placeholder.
 package masking
 
 import (
@@ -639,6 +640,9 @@ func Mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 				out[k] = Withheld
 				continue
 			case Record:
+				if !s.Text[strings.ToLower(k)] {
+					break // record is for free text; any other value gets its placeholder
+				}
 				if masked, ok := hideInText(x[k], record); ok {
 					out[k] = masked
 					continue

@@ -6,6 +6,7 @@ package masking
 import (
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
@@ -89,6 +90,17 @@ func TestNamesHiddenReplacesTheRecordsOwnValues(t *testing.T) {
 	}
 	if got["name"] != "[name 1]" || got["email"] != "[email 1]" {
 		t.Errorf("the fields do not share the text's placeholders: %#v", got)
+	}
+}
+
+func TestNamesHiddenOnAFieldThatIsNotTextIsAPlaceholder(t *testing.T) {
+	s := textSettings(Masked, Exception{"name", "", Record}, Exception{"notes", "", Record})
+	got := Mask(person(), NewTable(), s, "1", "", 0).(map[string]any)
+	if got["name"] != "[name 1]" {
+		t.Errorf("name = %#v, want [name 1]", got["name"])
+	}
+	if n, _ := got["notes"].(string); !strings.HasPrefix(n, "[name 1] called from") {
+		t.Errorf("notes = %q, want the name hidden", n)
 	}
 }
 

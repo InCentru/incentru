@@ -85,11 +85,10 @@ func (n *recordNames) walk(v any, field string, never bool, s Settings) {
 		}
 		sort.Strings(keys) // of two fields with the same part, the first in this order wins
 		for _, k := range keys {
-			rule := s.Rule(k, n.conn)
-			if !never && (s.Text[strings.ToLower(k)] || rule == Record) {
+			if !never && s.Text[strings.ToLower(k)] {
 				continue // other texts name nobody by themselves
 			}
-			n.walk(x[k], k, never || rule == Never, s)
+			n.walk(x[k], k, never || s.Rule(k, n.conn) == Never, s)
 		}
 		return
 	case []any:
@@ -101,10 +100,11 @@ func (n *recordNames) walk(v any, field string, never bool, s Settings) {
 		return
 	}
 	text, number := scalarText(v)
+	rule := s.Rule(field, n.conn)
 	switch {
-	case never || s.Rule(field, n.conn) == Never:
+	case never || rule == Never:
 		n.add(text, candidate{withheld: true, rank: 0})
-	case s.Rule(field, n.conn) == Standin:
+	case rule == Standin || rule == Record: // record on a value that is not free text is a placeholder
 		n.add(text, candidate{value: v, field: field, number: number, rank: 1})
 		switch kindOf(field) {
 		case "name":

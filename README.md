@@ -379,12 +379,13 @@ rules:
   `{"text": "[text 1]", "characters": 57, "language": "en"}`. An empty text is sent as it is. Passing
   `[text 1]` in a call puts the text back, on the connection it came from.
 - **Names hidden** (`record`): the text is sent with the values its own record holds replaced by
-  their placeholders. In a ticket that holds its requester and assignee, "Mei says it fails; Hana is
-  looking at it" reaches the model as "[email 2] says it fails; [email 1] is looking at it". A
-  person's own name and the words of it count, as whole words, and so do the record's phone numbers,
-  ids and other hidden values; a password is replaced by `[never sent to the model]`. Anybody the
-  record does not hold is sent as written, and so is a value written differently from how the record
-  spells it.
+  their placeholders. In a ticket that holds its requester's and assignee's email addresses, "Mei
+  says it fails; Hana is looking at it" reaches the model as "[email 2] says it fails; [email 1] is
+  looking at it". A person's own name and the words of it count, as whole words, and so do the
+  record's phone numbers, ids and other hidden values; a password is replaced by
+  `[never sent to the model]`. Anybody the record does not hold is sent as written, and so is a
+  value written differently from how the record spells it. On a field that is not free text,
+  `record` is a placeholder.
 - **Real**: the text is sent as written, as at level `real`.
 
 Set a rule with `incentru settings masking --exception note=record` (or `note=real`), or under Free
