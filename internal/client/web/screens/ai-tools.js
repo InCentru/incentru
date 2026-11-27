@@ -15,7 +15,7 @@
       api("GET", "/api/connections").catch(() => []),
     ]);
     const tools = mcp.tools || [];
-    const today = (act && act.today) || { requests: 0, changes: 0, hidden: 0, tools: [] };
+    const today = (act && act.today) || { requests: 0, changes: 0, hidden: 0, texts: 0, tools: [] };
     const used = (today.tools || []).length;
 
     // Reads and changes offered across the connections, for "What every tool gets".
@@ -76,7 +76,7 @@
     const activity = el("section", { class: "pnl pad stack", "aria-labelledby": "today" },
       el("h2", { id: "today", class: "h2" }, "Today, through incentru"),
       el("div", { class: "hrow" }, fig(today.requests, "requests"), fig(today.changes, today.changes === 1 ? "change" : "changes"),
-        fig(today.hidden, "values hidden")),
+        fig(today.hidden, "values hidden"), fig(today.texts || 0, today.texts === 1 ? "text held back" : "texts held back")),
       toolRows.length ? el("div", {}, toolRows) : el("p", { class: "faint t13" }, "No AI tool has used incentru yet today."),
       el("p", { class: "faint t125" }, "Counts only. The full log stays in ", el("span", { class: "mono t12" }, (act && act.log_path) || "activity.log"), "."));
 
