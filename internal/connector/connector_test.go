@@ -136,8 +136,8 @@ func TestHTTPRequestFailsOnAnErrorAnswerOnlyWhenAsked(t *testing.T) {
 		}
 		if tc.status != http.StatusTooManyRequests {
 			want := fmt.Sprintf("POST %s/users answered HTTP %d: {\"error\": \"the user exists\"}", srv.URL, tc.status)
-			if e.Message != want {
-				t.Fatalf("HTTP %d: message %q, want %q", tc.status, e.Message, want)
+			if e.Text() != want || strings.Contains(e.Message, "the user exists") {
+				t.Fatalf("HTTP %d: message %q, detail %q, want %q", tc.status, e.Message, e.Detail, want)
 			}
 		}
 	}
@@ -151,8 +151,8 @@ func TestHTTPRequestFailsOnAnErrorAnswerOnlyWhenAsked(t *testing.T) {
 func TestAnErrorAnswerIsQuotedShort(t *testing.T) {
 	target, _ := url.Parse("https://api.example/v1/x")
 	e := statusError("GET", target, 500, []byte(strings.Repeat("é", 1000)))
-	if !strings.HasSuffix(e.Message, "…") || len([]rune(e.Message)) > 400 {
-		t.Fatalf("message %q", e.Message)
+	if !strings.HasSuffix(e.Text(), "…") || len([]rune(e.Text())) > 400 || len(e.Detail) < 1000 {
+		t.Fatalf("text %q", e.Text())
 	}
 	if e := statusError("GET", target, 404, nil); e.Message != "GET https://api.example/v1/x answered HTTP 404" {
 		t.Fatalf("message %q", e.Message)

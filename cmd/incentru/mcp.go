@@ -79,7 +79,7 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 		log.Warn("this session cannot be kept for the Client", "error", err)
 	}
 	cfg := mcp.Config{
-		Load: store.Load, Registry: registry, Locks: inForce, Run: a.RunLocal,
+		Load: store.Load, Registry: registry, Locks: inForce, Run: a.RunLocalDetail,
 		Masking: a.Masking(), Rows: *rows, Log: log,
 		Initialized: func() { confirmStandalone(directory, log) },
 		Activity: func(e activity.Entry) {

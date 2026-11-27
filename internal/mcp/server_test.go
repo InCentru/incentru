@@ -42,14 +42,14 @@ func (p *people) Invoke(_ context.Context, call connector.Call) (map[string]any,
 	return map[string]any{"email": "ann@example.com", "items": items, "note": "Ann asked for a new laptop."}, nil
 }
 
-func fakeRun(p *people) func(context.Context, *agentv2.Task) *agentv2.Result {
-	return func(ctx context.Context, t *agentv2.Task) *agentv2.Result {
+func fakeRun(p *people) func(context.Context, *agentv2.Task) (*agentv2.Result, string) {
+	return func(ctx context.Context, t *agentv2.Task) (*agentv2.Result, string) {
 		inv := t.GetInvoke()
 		var input map[string]any
 		_ = json.Unmarshal(inv.GetInputJson(), &input)
 		out, _ := p.Invoke(ctx, connector.Call{Action: inv.GetAction(), Input: input})
 		raw, _ := json.Marshal(out)
-		return &agentv2.Result{Outcome: &agentv2.Result_Succeeded{Succeeded: &agentv2.Succeeded{OutputJson: raw}}}
+		return &agentv2.Result{Outcome: &agentv2.Result_Succeeded{Succeeded: &agentv2.Succeeded{OutputJson: raw}}}, ""
 	}
 }
 
@@ -190,10 +190,10 @@ func twoSystems(p *people, flows []local.Flow, ran *[]*agentv2.Task) Config {
 			{ID: "c2", Name: "hr", Connector: "people"}}}, nil
 	}
 	run := cfg.Run
-	cfg.Run = func(ctx context.Context, t *agentv2.Task) *agentv2.Result {
+	cfg.Run = func(ctx context.Context, t *agentv2.Task) (*agentv2.Result, string) {
 		*ran = append(*ran, t)
 		if t.GetSearch() != nil {
-			return &agentv2.Result{Outcome: &agentv2.Result_Succeeded{Succeeded: &agentv2.Succeeded{OutputJson: []byte(`{}`)}}}
+			return &agentv2.Result{Outcome: &agentv2.Result_Succeeded{Succeeded: &agentv2.Succeeded{OutputJson: []byte(`{}`)}}}, ""
 		}
 		return run(ctx, t)
 	}
@@ -211,6 +211,9 @@ func resultText(t *testing.T, r map[string]any) (string, bool) {
 	}
 	if _, leaked := res[carriedKey]; leaked {
 		t.Fatalf("the carried values reached the client: %v", res)
+	}
+	if _, leaked := res[detailKey]; leaked {
+		t.Fatalf("the held-back detail reached the client: %v", res)
 	}
 	return res["content"].([]any)[0].(map[string]any)["text"].(string), res["isError"] == true
 }
@@ -286,7 +289,7 @@ func httpConfig(srv *httptest.Server, l locks.Locks, about string) Config {
 				Config: map[string]any{"base_url": srv.URL}, Description: about}}}, nil
 		},
 		Registry: connector.NewRegistry(h), Locks: l, Masking: masking.Default(""),
-		Run: func(ctx context.Context, t *agentv2.Task) *agentv2.Result {
+		Run: func(ctx context.Context, t *agentv2.Task) (*agentv2.Result, string) {
 			inv := t.GetInvoke()
 			var input map[string]any
 			_ = json.Unmarshal(inv.GetInputJson(), &input)
@@ -294,10 +297,10 @@ func httpConfig(srv *httptest.Server, l locks.Locks, about string) Config {
 				Connection: map[string]any{"base_url": srv.URL}})
 			if err != nil {
 				return &agentv2.Result{Outcome: &agentv2.Result_Failed{Failed: &agentv2.Failed{
-					Error: &agentv2.TaskError{Message: err.Error()}}}}
+					Error: &agentv2.TaskError{Message: err.Error()}}}}, ""
 			}
 			raw, _ := json.Marshal(out)
-			return &agentv2.Result{Outcome: &agentv2.Result_Succeeded{Succeeded: &agentv2.Succeeded{OutputJson: raw}}}
+			return &agentv2.Result{Outcome: &agentv2.Result_Succeeded{Succeeded: &agentv2.Succeeded{OutputJson: raw}}}, ""
 		},
 	}
 }

@@ -255,6 +255,18 @@ func ldapError(what string, err error) *Error {
 			code = agentv2.ErrorCode_ERROR_CODE_TIMEOUT
 		}
 	}
+	if le != nil {
+		// The result code is the protocol's; the diagnostic and matched DN are the server's text.
+		e := &Error{Code: code, Message: fmt.Sprintf("LDAP %s failed: LDAP Result Code %d %q", what,
+			le.ResultCode, ldap.LDAPResultCodeMap[le.ResultCode])}
+		if le.Err != nil {
+			e.Detail = KeepDetail(le.Err.Error())
+		}
+		if le.MatchedDN != "" {
+			e.Detail = KeepDetail(strings.TrimSpace(e.Detail + "\nmatched DN: " + le.MatchedDN))
+		}
+		return e
+	}
 	return &Error{Code: code, Message: fmt.Sprintf("LDAP %s failed: %v", what, err)}
 }
 

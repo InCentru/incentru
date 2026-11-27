@@ -38,8 +38,9 @@ type Config struct {
 	// Registry holds the connectors the owner's locks leave.
 	Registry *connector.Registry
 	Locks    locks.Locks
-	// Run runs a task on this node: agent.(*Agent).RunLocal.
-	Run     func(context.Context, *agentv2.Task) *agentv2.Result
+	// Run runs a task on this node: agent.(*Agent).RunLocalDetail. It returns, apart, the
+	// target's own text about a failure.
+	Run     func(context.Context, *agentv2.Task) (*agentv2.Result, string)
 	Masking masking.Settings
 	// Rows is how many items of a list a client sees; a longer list is sent compact.
 	Rows int
@@ -459,6 +460,7 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 		}
 		delete(m, refusedKey)
 		delete(m, carriedKey)
+		delete(m, detailKey)
 	}
 	return out, err
 }
@@ -475,9 +477,10 @@ func (s *server) reach(e *activity.Entry, conn *local.Connection, c connector.Co
 	e.HostsUnknown = e.Hosts == nil
 }
 
-// keep adds a call whose input or answer holds a placeholder to the Reveal session, and when the
-// answer hid values, or the call changes a target with values it hid, adds a part to the result
-// with the link where the user sees it filled in. The part holds no value and no placeholder.
+// keep adds a call whose input or answer holds a placeholder, or whose failure held back the
+// target's text, to the Reveal session, and when the answer hid values or text, or the call
+// changes a target with values it hid, adds a part to the result with the link where the user
+// sees it filled in. The part holds no value and no placeholder.
 func (s *server) keep(t tool, e activity.Entry, args map[string]any, m map[string]any) {
 	if s.cfg.Reveal == nil {
 		return
@@ -487,6 +490,7 @@ func (s *server) keep(t tool, e activity.Entry, args map[string]any, m map[strin
 		return
 	}
 	answer, _ := content[0]["text"].(string)
+	detail, _ := m[detailKey].(string)
 	var in any = args
 	if t.conn != nil {
 		in = args["input"]
@@ -496,13 +500,17 @@ func (s *server) keep(t tool, e activity.Entry, args map[string]any, m map[strin
 		input = compactJSON(in)
 	}
 	inputTokens, answerTokens := masking.Tokens(input), masking.Tokens(answer)
-	if len(inputTokens)+len(answerTokens) == 0 {
+	if len(inputTokens)+len(answerTokens) == 0 && detail == "" {
 		return
+	}
+	output := answer
+	if detail != "" {
+		output += "\n" + detail
 	}
 	n, err := s.cfg.Reveal.Add(reveal.Line{Kind: reveal.KindCall, AITool: aiTool(s.client),
 		Tool: t.name, Connection: e.Connection, Action: e.Action, Change: !t.readOnly,
-		DryRun: e.DryRun && !t.readOnly, OK: m["isError"] != true, Input: input, Output: answer,
-		Values: s.table.Subset(append(inputTokens, answerTokens...))})
+		DryRun: e.DryRun && !t.readOnly, OK: m["isError"] != true, Input: input, Output: output,
+		Values: s.table.Subset(append(inputTokens, append(answerTokens, masking.Tokens(detail)...)...))})
 	if err != nil {
 		s.cfg.Log.Warn("a call could not be kept for the Client", "err", err)
 		return
@@ -520,6 +528,8 @@ func (s *server) keep(t tool, e activity.Entry, args map[string]any, m map[strin
 		text = fmt.Sprintf("The user can see this change with the real values (%s), in the incentru Client on their machine: %s. Offer them the link.", values(changed), s.cfg.Link(n))
 	case shown > 0:
 		text = fmt.Sprintf("The user can see this with the %s filled in, in the incentru Client on their machine: %s. Offer them the link.", hiddenValues(shown), s.cfg.Link(n))
+	case detail != "":
+		text = fmt.Sprintf("The user can read the system's full message in the incentru Client on their machine: %s. Offer them the link.", s.cfg.Link(n))
 	default:
 		return
 	}
@@ -875,6 +885,13 @@ const refusedKey = "incentru/refused"
 // sent.
 const carriedKey = "incentru/carried"
 
+// detailKey holds, in the clear, the target's own text about a failed call, for keep; it is
+// removed before the result is sent.
+const detailKey = "incentru/detail"
+
+// heldBack is what the AI tool reads in place of the target's own text about a failure.
+const heldBack = "The system's own message is held back from the AI tool."
+
 func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, error) {
 	input := map[string]any{}
 	if v, ok := args["input"]; ok && v != nil {
@@ -929,7 +946,7 @@ func withCarried(r map[string]any, carried []activity.Carry) map[string]any {
 func (s *server) run(ctx context.Context, conn *local.Connection, t *agentv2.Task) map[string]any {
 	s.tasks++
 	t.TaskId = fmt.Sprintf("mcp-%d", s.tasks)
-	r := s.cfg.Run(ctx, t)
+	r, detail := s.cfg.Run(ctx, t)
 	if ok := r.GetSucceeded(); ok != nil {
 		return textResult(s.mask(conn, ok.GetOutputJson()), false)
 	}
@@ -943,10 +960,37 @@ func (s *server) run(ctx context.Context, conn *local.Connection, t *agentv2.Tas
 	}
 	s.cfg.Log.Warn("an MCP call failed", "task", t.GetTaskId(), "connection", conn.Name)
 	text := s.table.HideKnown(msg)
+	whole := false
+	if detail != "" {
+		shown, w := s.maskDetail(conn, detail)
+		text += "\n" + shown
+		whole = w
+	}
 	if out := f.GetOutputJson(); len(out) > 0 {
 		text += "\n" + s.mask(conn, out)
 	}
-	return textResult(text, true)
+	res := textResult(text, true)
+	if detail != "" && !whole {
+		res[detailKey] = detail
+	}
+	return res
+}
+
+// maskDetail is what the AI tool reads of the target's own text about a failure: a JSON object or
+// list masked like an output, the text as it is when values go out in the clear, and otherwise a
+// fixed sentence, since free text can hold any value the target holds. whole reports that the AI
+// tool read the text as it is.
+func (s *server) maskDetail(conn *local.Connection, detail string) (shown string, whole bool) {
+	if t := strings.TrimSpace(detail); strings.HasPrefix(t, "{") || strings.HasPrefix(t, "[") {
+		var v any
+		if json.Unmarshal([]byte(t), &v) == nil {
+			return "The system answered (masked): " + s.mask(conn, []byte(t)), false
+		}
+	}
+	if s.cfg.Masking.Clear() {
+		return s.table.HideKnown(detail), true
+	}
+	return heldBack, false
 }
 
 // mask returns raw, a JSON output, masked and compact.

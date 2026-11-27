@@ -107,7 +107,10 @@ type task struct {
 	sentAt     time.Time
 	started    time.Time
 	stop       string // why it was stopped, if it was
-	done       chan struct{}
+	// detail is the target's own text about a local task's failure, kept out of the failure
+	// message so that RunLocalDetail can return it apart.
+	detail string
+	done   chan struct{}
 }
 
 type sentStatus struct {

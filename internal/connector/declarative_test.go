@@ -149,7 +149,7 @@ func TestOktaManifestMatchesTheConnectorsOutputs(t *testing.T) {
 	_, err := okta.Invoke(ctx, Call{Action: "create_user", Connection: conn,
 		Input: map[string]any{"first_name": "A", "last_name": "B", "email": "x@example.org", "login": "taken@example.org"}})
 	if e, ok := err.(*Error); !ok || e.Code != agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT ||
-		e.Message != "Okta POST /users failed: Api validation failed: login: login: An object with this field already exists" {
+		e.Text() != "Okta POST /users failed: Api validation failed: login: login: An object with this field already exists" {
 		t.Fatalf("a refused create: %v", err)
 	}
 
@@ -637,7 +637,7 @@ func TestMattermostManifestPostsFindsAndDeactivates(t *testing.T) {
 	f.must(t, "mattermost", "deactivate_user", conn, map[string]any{"user_id": "u1"})
 	f.last(t, "DELETE /api/v4/users/u1 | Bearer pat-1 | ")
 	_, err := f.run(t, "mattermost", "add_to_channel", conn, map[string]any{"channel_id": "c1", "user_id": "u1"})
-	if e, ok := err.(*Error); !ok || e.Code != agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED || !strings.Contains(e.Message, "appropriate permissions") {
+	if e, ok := err.(*Error); !ok || e.Code != agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED || !strings.Contains(e.Text(), "appropriate permissions") {
 		t.Fatalf("403: %v", err)
 	}
 }
@@ -746,7 +746,7 @@ func TestGitLabManifestUsesAPrivateTokenAndEncodedGroupPaths(t *testing.T) {
 		t.Fatalf("block: %v", out)
 	}
 	_, err := f.run(t, "gitlab", "block_user", conn, map[string]any{"user_id": "6"})
-	if e, ok := err.(*Error); !ok || e.Code != agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED || !strings.Contains(e.Message, "LDAP") {
+	if e, ok := err.(*Error); !ok || e.Code != agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED || !strings.Contains(e.Text(), "LDAP") {
 		t.Fatalf("403: %v", err)
 	}
 }
@@ -844,7 +844,7 @@ func TestZendeskManifestUsesTheTokenFormOfBasicAuth(t *testing.T) {
 		t.Fatalf("ticket people: %v", out)
 	}
 	_, err := f.run(t, "zendesk", "update_ticket", conn, map[string]any{"ticket_id": "9", "status": "closed"})
-	if e, ok := err.(*Error); !ok || e.Code != agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT || !strings.Contains(e.Message, "RecordInvalid: Record validation errors") {
+	if e, ok := err.(*Error); !ok || e.Code != agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT || !strings.Contains(e.Text(), "RecordInvalid: Record validation errors") {
 		t.Fatalf("422: %v", err)
 	}
 }

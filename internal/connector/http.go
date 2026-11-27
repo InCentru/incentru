@@ -268,13 +268,10 @@ func failOnError(input map[string]any) bool {
 	return v
 }
 
-// statusErrorBody is how much of an error answer's body the failure quotes.
-const statusErrorBody = 300
-
-// statusError is the failure for an error answer: the status and the start of the body, which is
-// where an API says why. A 5xx is the server's trouble and may pass, so it is transient; another
-// 4xx (429 is handled before) will answer the same next time, so it is permanent, with refused
-// credentials as a permission error. A 3xx is not followed, so it is permanent too.
+// statusError is the failure for an error answer: the status, with the body, which is where an
+// API says why, as the detail. A 5xx is the server's trouble and may pass, so it is transient;
+// another 4xx (429 is handled before) will answer the same next time, so it is permanent, with
+// refused credentials as a permission error. A 3xx is not followed, so it is permanent too.
 func statusError(method string, target *url.URL, status int, raw []byte) *Error {
 	code := agentv2.ErrorCode_ERROR_CODE_PERMANENT
 	switch {
@@ -284,14 +281,9 @@ func statusError(method string, target *url.URL, status int, raw []byte) *Error 
 		status == http.StatusProxyAuthRequired:
 		code = agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED
 	}
-	msg := fmt.Sprintf("%s %s answered HTTP %d", method, target.Redacted(), status)
-	if text := strings.Join(strings.Fields(string(raw)), " "); text != "" {
-		if r := []rune(text); len(r) > statusErrorBody {
-			text = string(r[:statusErrorBody]) + "…"
-		}
-		msg += ": " + text
-	}
-	return Errorf(code, "%s", msg)
+	e := Errorf(code, "%s %s answered HTTP %d", method, target.Redacted(), status)
+	e.Detail = KeepDetail(string(raw))
+	return e
 }
 
 // Test sends a GET to the connection's base_url, signed as every request is. Any answer shows the

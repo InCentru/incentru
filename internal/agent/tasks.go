@@ -347,13 +347,23 @@ func (a *Agent) run(ctx context.Context, t *task) *agentv2.Result {
 		}
 		var res *agentv2.Result
 		var ce *connector.Error
-		if errors.As(err, &ce) {
+		var egress *connector.EgressRefused
+		refused := ran.wasRefused() || errors.As(err, &egress) // a lock stopped it, before any connection
+		switch {
+		case errors.As(err, &ce) && t.local:
+			// A local run keeps the target's text apart, for the caller to show or hold back.
 			res = failed(ce.Code, say(ce.Message), ce.RetryAfter, ce.NoSideEffects)
-		} else {
+			t.detail = f.scrub(ce.Detail)
+		case errors.As(err, &ce):
+			res = failed(ce.Code, say(ce.Text()), ce.RetryAfter, ce.NoSideEffects)
+		case t.local && !refused:
+			// An error the connector did not type can carry anything the target said.
+			res = failed(agentv2.ErrorCode_ERROR_CODE_PERMANENT, "the connector failed", 0, false)
+			t.detail = f.scrub(err.Error())
+		default:
 			res = failed(agentv2.ErrorCode_ERROR_CODE_PERMANENT, say(err.Error()), 0, false)
 		}
-		var egress *connector.EgressRefused
-		if ran.wasRefused() || errors.As(err, &egress) { // a lock stopped it, before any connection
+		if refused {
 			res.GetFailed().Error.Code = agentv2.ErrorCode_ERROR_CODE_LOCAL_POLICY
 			res.GetFailed().NoSideEffects = true
 		}
