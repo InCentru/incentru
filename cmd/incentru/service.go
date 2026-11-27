@@ -20,7 +20,9 @@ import (
 
 // notStarted is what "service install" prints when there is nothing to enrol with: incentru
 // works on its own first, and joining InCentru Cloud is the second option.
-var notStarted = `incentru is installed. It works on its own, with no account; as your own user:
+var notStarted = `incentru is installed. It works on its own, with no account. As your own user, run
+'incentru' to open the InCentru Client, where you try the demo, add your systems and connect your
+AI tool. Or in a terminal:
   incentru demo                  try it with Example Org's sample systems
   incentru connection add        add one of your own systems
   incentru setup <tool> --write  connect your AI tool ("incentru setup" lists them;

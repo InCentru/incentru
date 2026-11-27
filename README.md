@@ -27,6 +27,7 @@ people) and adds them as connections:
 ```sh
 curl -fsSL https://get.incentru.com | sh      # or another way under Install
 incentru demo                                 # leave it running: it prints what the systems receive
+                                              # (or run incentru and click Start the demo)
 ```
 
 In another terminal, connect your AI tool (any MCP client, with any model). `incentru setup` lists the
@@ -218,8 +219,13 @@ build does not understand is never dropped.
 | `approve_updates` | The node never updates automatically: it refuses every offered update. |
 | `pinned_version` | The agent refuses to start on any other version, and never updates to another one. |
 
-Locks from the file, the environment variables above and a setup key are merged, and the stricter value
-wins. A setup key can add locks but never remove one, and cannot carry `egress.allow` or `pinned_version`;
+A user can also add locks for themselves, in the Client (This machine, Your own locks) or in
+`user-locks.json` in the state directory: `read_only`, `connectors`, `egress`, `no_secret_exposure`,
+`org_key` and `approve_updates`. They only add to the others; `masking_floor`, `no_reveal` and
+`pinned_version` are the machine's administrator's alone.
+
+Locks from the file, the environment variables above, a setup key and the user's own are merged, and
+the stricter value wins. A setup key can add locks but never remove one, and cannot carry `egress.allow` or `pinned_version`;
 the locks it adds are kept in `setup-key-locks.json` in the state directory. The node reports its locks
 when it connects.
 
@@ -239,7 +245,9 @@ The Client is a local page to set up this machine for any AI tool and to see wha
 with, with the real values filled in. Run `incentru` on its own to open it. It has these screens:
 
 - **Start**: three steps (add a system, choose what AI sees, connect your AI tool), this machine's
-  state, and `incentru demo` for a quick look.
+  state, and the demo: Start the demo runs the sample systems while the Client runs (and again
+  when it starts), shows the questions to ask and what each system really receives; Stop and
+  Remove take it away.
 - **Connections**: each connection's last test, its settings, its sealed secrets (shown as set, never
   as a value), and what an AI can do with it: reads, and changes that ask first. Testing reports
   counts from the target's description ("entities 3 · fields 12"), never records. Adding a
@@ -248,15 +256,29 @@ with, with the real values filled in. Run `incentru` on its own to open it. It h
   an invented record next to what the AI would get. The preview runs on the node, with the same
   masking rules as everything else; secrets are always left out. Under Free text, the record's note
   is shown three ways (Placeholder, Names hidden, Real), and choosing one sets it for every system.
-- **AI tools**: the MCP configuration for each tool, side by side, the `incentru instructions` guide,
-  and today's activity per tool.
+- **AI tools**: the MCP configuration for each tool, side by side, and an "Add to <tool>" button that
+  does what `incentru setup <tool> --write` does, for every project or for one project folder, or
+  runs the tool's own add command (`claude mcp add`, `code --add-mcp`). It can also put the
+  `incentru instructions` guide in the tool's rules file (`~/.claude/CLAUDE.md`,
+  `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`, or the project's `AGENTS.md`, `CLAUDE.md` or
+  `GEMINI.md`). Today's activity per tool.
+- **Activity**: every request AI tools made in the last day, week or month (tool, connection,
+  action, whether it changed something, how many values were hidden; never the values), and what
+  the locks refused.
 - **AI sessions**: what AI tools received as placeholders, with the real values behind them, shown
   only to the person at this machine (see Reveals below).
-- **InCentru Cloud**: optional; join an organisation with a setup key, choose which connections to
-  bring, and recover the org key.
+- **This machine**: the version, how incentru runs here, whether `incentru up` runs, a "Check for
+  updates" button (it reads the latest release's signed manifest, only when clicked, and shows how
+  to update), running the Client at sign-in, the system service (installing it needs an
+  administrator, so the Client shows the command), run history limits, and the locks: each one in
+  force, who set it, and your own locks.
+- **InCentru Cloud**: optional; check that this machine can reach the control plane, join an
+  organisation with a setup key, choose which connections to bring, Stay connected (runs `incentru
+  up` in the background for your user), pin the administrators' keys, recover the org key, and
+  leave the organisation.
 
 It is not a control plane and runs no actions. Nothing else starts it (`up`, the service and the Helm
-chart never do), and it runs until Ctrl-C.
+chart never do).
 
 ### Reveals
 
