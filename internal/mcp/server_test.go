@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
@@ -152,5 +153,23 @@ func TestToolNamesFitClients(t *testing.T) {
 	}
 	if toolName("crm", "do.it", map[string]bool{}) != "crm__do_it" {
 		t.Fatal("sanitised")
+	}
+}
+
+func TestCallsAreRecordedAsActivity(t *testing.T) {
+	var got []activity.Entry
+	cfg := config(&people{}, locks.Locks{})
+	cfg.Activity = func(e activity.Entry) { got = append(got, e) }
+	session(t, cfg, initialize,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"crm__find","arguments":{"input":{}}}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"crm__remove","arguments":{"input":{},"dry_run":true}}}`)
+	if len(got) != 2 {
+		t.Fatalf("entries %+v", got)
+	}
+	if e := got[0]; e.Tool != "t" || e.Connection != "crm" || e.Action != "find" || e.Change || !e.OK || e.Hidden < 1 {
+		t.Fatalf("find %+v", e)
+	}
+	if e := got[1]; e.Action != "remove" || !e.Change || !e.DryRun {
+		t.Fatalf("remove %+v", e)
 	}
 }

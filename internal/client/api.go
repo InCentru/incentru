@@ -83,6 +83,27 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/connections/{name}/test", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (TestResult, error) { return s.ops.TestConnection(r.Context(), r.PathValue("name")) }))
 	})
+	mux.HandleFunc("GET /api/connections/{name}", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (ConnectionDetail, error) { return s.ops.Connection(r.Context(), r.PathValue("name")) }))
+	})
+	mux.HandleFunc("POST /api/connections/test", func(w http.ResponseWriter, r *http.Request) {
+		var edit ConnectionEdit
+		if !decode(w, r, &edit) {
+			return
+		}
+		edit.New = true
+		answer(w, s, call(func() (TestResult, error) { return s.ops.TestDraft(r.Context(), edit) }))
+	})
+	mux.HandleFunc("POST /api/masking/preview", func(w http.ResponseWriter, r *http.Request) {
+		var edit MaskingEdit
+		if !decode(w, r, &edit) {
+			return
+		}
+		answer(w, s, call(func() (Preview, error) { return s.ops.MaskingPreview(r.Context(), edit) }))
+	})
+	mux.HandleFunc("GET /api/activity", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (ActivityView, error) { return s.ops.Activity(r.Context()) }))
+	})
 	mux.HandleFunc("GET /api/masking", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (MaskingView, error) { return s.ops.Masking(r.Context()) }))
 	})

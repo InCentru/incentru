@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"github.com/InCentru/incentru/internal/activity"
 	"io"
 	"log/slog"
 	"os"
@@ -68,9 +69,15 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 		Local:   env, Masking: settings,
 	})
 	connector.SetRefusalHook(a.RecordRefusal)
+	recorder := &activity.Recorder{Dir: directory}
 	err = mcp.Serve(ctx, stdin, stdout, mcp.Config{
 		Load: store.Load, Registry: registry, Locks: inForce, Run: a.RunLocal,
 		Masking: a.Masking(), Rows: *rows, Log: log,
+		Activity: func(e activity.Entry) {
+			if err := recorder.Record(e); err != nil {
+				log.Warn("the activity log cannot be written", "error", err)
+			}
+		},
 	})
 	if err != nil {
 		return complain(stderr, 1, "mcp: %v", err)

@@ -9,9 +9,10 @@ package client
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"time"
+
+	"github.com/InCentru/incentru/internal/activity"
 )
 
 // Ops are what the Client can do on the node. Every call reads the node's state afresh.
@@ -22,6 +23,14 @@ type Ops interface {
 	SaveConnection(ctx context.Context, edit ConnectionEdit) (ConnectionView, error)
 	RemoveConnection(ctx context.Context, name string) error
 	TestConnection(ctx context.Context, name string) (TestResult, error)
+	// Connection is one connection in full: its fields, its actions and its last test.
+	Connection(ctx context.Context, name string) (ConnectionDetail, error)
+	// TestDraft tests a connection that is not saved, and saves nothing.
+	TestDraft(ctx context.Context, edit ConnectionEdit) (TestResult, error)
+	// MaskingPreview masks ExampleRecord with the edit's settings, and saves nothing.
+	MaskingPreview(ctx context.Context, edit MaskingEdit) (Preview, error)
+	// Activity is what AI tools asked of this machine today.
+	Activity(ctx context.Context) (ActivityView, error)
 	Masking(ctx context.Context) (MaskingView, error)
 	SetMasking(ctx context.Context, edit MaskingEdit) (MaskingView, error)
 	MCPConfig(ctx context.Context) (MCPConfig, error)
@@ -53,6 +62,10 @@ type Overview struct {
 	ImportsUndecided int `json:"imports_undecided"`
 	// ImportBlocked says why this node cannot import, or is "".
 	ImportBlocked string `json:"import_blocked,omitempty"`
+	// MaskingChosen says the masking was saved here, rather than left at its default.
+	MaskingChosen bool `json:"masking_chosen"`
+	// Chip says in a few words how this machine runs: on its own, or as a node of a control plane.
+	Chip string `json:"chip"`
 }
 
 // Field is a connection field a connector reads.
@@ -102,11 +115,70 @@ type ConnectionEdit struct {
 	Unset     []string          `json:"unset,omitempty"`
 }
 
-// TestResult is the outcome of a connection's test.
+// TestResult is the outcome of a connection's test. It carries counts from the target's
+// description, never records or values.
 type TestResult struct {
-	Works   bool            `json:"works"`
-	Message string          `json:"message,omitempty"`
-	Output  json.RawMessage `json:"output,omitempty"`
+	Works   bool      `json:"works"`
+	Message string    `json:"message,omitempty"`
+	Counts  []Count   `json:"counts"`
+	Tested  time.Time `json:"tested"`
+}
+
+// Count is a number of things a test found, such as "entities 3".
+type Count struct {
+	Label string `json:"label"`
+	N     int    `json:"n"`
+}
+
+// FieldState is a connection field and whether it holds a value. A secret's value never leaves
+// the node.
+type FieldState struct {
+	Name   string `json:"name"`
+	Secret bool   `json:"secret"`
+	Set    bool   `json:"set"`
+}
+
+// ActionView is an action a connection offers: a read, or a change that asks first. Locked says
+// the owner's read-only lock keeps a change out.
+type ActionView struct {
+	Key    string `json:"key"`
+	Kind   string `json:"kind"`
+	Locked bool   `json:"locked,omitempty"`
+}
+
+// ConnectionDetail is one connection in full.
+type ConnectionDetail struct {
+	ConnectionView
+	Fields   []FieldState `json:"fields"`
+	Actions  []ActionView `json:"actions"`
+	LastTest *TestResult  `json:"last_test,omitempty"`
+}
+
+// Preview is ExampleRecord and what the model would see of it.
+type Preview struct {
+	Example map[string]any `json:"example"`
+	Masked  map[string]any `json:"masked"`
+}
+
+// ExampleRecord is an invented record the masking preview runs on, so that no real value is
+// ever shown.
+func ExampleRecord() map[string]any {
+	return map[string]any{
+		"name":        "Ada Example",
+		"email":       "ada@example.org",
+		"phone":       "+1 555 0100",
+		"department":  "Finance",
+		"title":       "Analyst",
+		"employee_id": "E-1042",
+		"company":     "Example Org",
+		"password":    "example-password",
+	}
+}
+
+// ActivityView is today's activity and where the log is.
+type ActivityView struct {
+	Today   activity.Summary `json:"today"`
+	LogPath string           `json:"log_path"`
 }
 
 // Exception is a masking rule for one field, on one connection or (Connection empty) on all.
