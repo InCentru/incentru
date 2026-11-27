@@ -36,6 +36,12 @@ type Ops interface {
 	Activity(ctx context.Context, days int) (ActivityView, error)
 	Masking(ctx context.Context) (MaskingView, error)
 	SetMasking(ctx context.Context, edit MaskingEdit) (MaskingView, error)
+	// Workflows is how `incentru mcp` reaches the organisation's workflows; never the token.
+	Workflows(ctx context.Context) (WorkflowsView, error)
+	// SetWorkflows checks the token with the control plane and stores it sealed. The caller
+	// wipes nothing: the token arrives as a string.
+	SetWorkflows(ctx context.Context, edit WorkflowsEdit) (WorkflowsView, error)
+	RemoveWorkflows(ctx context.Context) error
 	MCPConfig(ctx context.Context) (MCPConfig, error)
 	Join(ctx context.Context, setupKey, name string) (JoinResult, error)
 	// Recover hands the recovery kit to the running node, which restores the org key from it,
@@ -552,4 +558,20 @@ func (p *Problem) Error() string { return p.Message }
 // Problemf makes a Problem.
 func Problemf(status int, format string, a ...any) *Problem {
 	return &Problem{Status: status, Message: fmt.Sprintf(format, a...)}
+}
+
+// WorkflowsView is the control plane and person the MCP workflow tools act as.
+type WorkflowsView struct {
+	Set        bool   `json:"set"`
+	URL        string `json:"url,omitempty"`
+	DefaultURL string `json:"default_url,omitempty"`
+	Username   string `json:"username,omitempty"`
+	// Problem says why runs cannot start with the stored token, or is "".
+	Problem string `json:"problem,omitempty"`
+}
+
+// WorkflowsEdit sets the control plane and token; an empty Token keeps the stored one.
+type WorkflowsEdit struct {
+	URL   string `json:"url"`
+	Token string `json:"token"`
 }

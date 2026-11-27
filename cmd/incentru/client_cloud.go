@@ -184,5 +184,13 @@ func (o *nodeOps) Leave(ctx context.Context, confirm string) (client.Overview, e
 			return client.Overview{}, err
 		}
 	}
+	// A person's API token for the organisation does not outlast the membership.
+	data, err := local.Open(o.directory)
+	if err != nil {
+		return client.Overview{}, err
+	}
+	if err := removeWorkflows(data); err != nil {
+		return client.Overview{}, err
+	}
 	return o.Overview(ctx)
 }

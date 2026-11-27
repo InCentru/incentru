@@ -12,6 +12,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/identity"
+	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/roster"
 )
@@ -27,7 +28,14 @@ func TestClientLeavesTheOrganisation(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	_, err := ops.Leave(ctx, "someone-else")
+	lstore, err := local.Open(ops.directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := saveWorkflows(ops.directory, lstore, "https://cp.example.org/api", "inc_pat_left"); err != nil {
+		t.Fatal(err)
+	}
+	_, err = ops.Leave(ctx, "someone-else")
 	wantProblem(t, err, http.StatusBadRequest)
 
 	v, err := ops.Leave(ctx, "node")
@@ -38,6 +46,9 @@ func TestClientLeavesTheOrganisation(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(ops.directory, f)); !os.IsNotExist(err) {
 			t.Errorf("%s is still there", f)
 		}
+	}
+	if data, err := lstore.Load(); err != nil || data.Settings.Workflows != nil {
+		t.Fatalf("the workflows token outlived the membership: %+v %v", data.Settings.Workflows, err)
 	}
 	list, err := ops.Connections(ctx)
 	if err != nil || len(list) != 1 || list[0].Import != "" {

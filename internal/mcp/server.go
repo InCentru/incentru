@@ -24,6 +24,7 @@ import (
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/orgapi"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/version"
@@ -51,6 +52,13 @@ type Config struct {
 	Reveal *reveal.Writer
 	// Link returns the Client's address for line n of the Reveal session.
 	Link func(n int) string
+	// Org returns the client for the organisation's control plane, acting as the person whose
+	// API token is set up, or nil when none is; it is called on every tools/list and tools/call.
+	// Nil leaves the workflow tools out.
+	Org func() (*orgapi.Client, error)
+	// Open has the running node open run data sealed under the org key (control.Open); nil, or
+	// an error, leaves a run's values sealed.
+	Open func(map[string]*agentv2.SealedData) (map[string][]byte, error)
 }
 
 // DefaultRows is Config.Rows when it is not set.
@@ -68,10 +76,15 @@ const instructions = "This server runs actions on the user's InCentru node, agai
 	"not look for a way around it. A free text the node holds back arrives as " +
 	"{\"text\": \"[text 1]\", \"characters\": ..., \"language\": ...}: pass [text 1] in an input to use " +
 	"the text there. Tools whose names start with read_ only read, as do " +
-	"connections, test_connection, discover and search; the AI tool may let them run without asking. " +
+	"connections, test_connection, discover, search, workflows and run_result; the AI tool may let them " +
+	"run without asking. " +
 	"The other tools change a target and are marked destructive: ask the user before calling one, " +
 	"and use dry_run to check first. A connection's `about` (in `connections`) says what its system " +
-	"offers: read it before guessing paths, objects or fields."
+	"offers: read it before guessing paths, objects or fields. With an organisation set up, " +
+	"`workflows` lists the organisation's workflows the user may run and their inputs, and " +
+	"`run_workflow` starts one (ask the user first): its inputs are sealed to the organisation's " +
+	"node, so they never reach the control plane in clear. A workflow input takes only values the " +
+	"user gives, never a placeholder. `run_result` reads a run again."
 
 // revealInstructions is added to instructions when the user can see results in the Client.
 const revealInstructions = " When a result ends with a link to the incentru Client, offer it to the " +
@@ -267,6 +280,7 @@ func (s *server) tools() ([]tool, error) {
 				"title": map[string]any{"type": "string", "maxLength": maxTitle, "description": "a short title, such as \"Plan\""},
 			}, "required": []string{"text"}}})
 	}
+	tools = append(tools, s.workflowTools()...)
 	taken := map[string]bool{}
 	for _, t := range tools {
 		taken[t.name] = true
@@ -434,6 +448,10 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 	case toolShow:
 		e.Action = t.name
 		out, err = s.showUser(args)
+	case toolWorkflows, toolRunWorkflow, toolRunResult:
+		e.Action = t.name
+		e.DryRun, _ = args["dry_run"].(bool)
+		out, err = s.callWorkflow(ctx, t.name, args)
 	default:
 		e.Connection, e.Action = t.conn.Name, t.action.Key
 		e.DryRun, _ = args["dry_run"].(bool)

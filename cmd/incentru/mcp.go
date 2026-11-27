@@ -18,6 +18,7 @@ import (
 	"github.com/InCentru/incentru/internal/aitools"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/control"
 	"github.com/InCentru/incentru/internal/identity"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
@@ -80,6 +81,10 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 	cfg := mcp.Config{
 		Load: store.Load, Registry: registry, Locks: inForce, Run: a.RunLocal,
 		Masking: a.Masking(), Rows: *rows, Log: log,
+		Org: workflowsClient(directory, store),
+		Open: func(blobs map[string]*agentv2.SealedData) (map[string][]byte, error) {
+			return control.Open(filepath.Join(directory, control.SocketFile), blobs)
+		},
 		Activity: func(e activity.Entry) {
 			if err := recorder.Record(e); err != nil {
 				log.Warn("the activity log cannot be written", "error", err)

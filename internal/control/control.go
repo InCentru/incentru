@@ -4,16 +4,23 @@
 // Package control is the running node's local control socket: a Unix socket in the node's state
 // directory that `incentru recover` and `incentru trust` (and later the Client) use to
 // reach `incentru up`. Only the node's user reaches it (the state directory is 0700, the
-// socket 0600). It takes one request at a time, a few kilobytes at most. Its operations are
-// recover (restore the org key from a recovery kit), trust (pin the administrators' keys) and
-// admit (admit the node to the org key with a setup key an administrator made for it). An admit
+// socket 0600). It takes one request at a time. Its operations are recover (restore the org key
+// from a recovery kit), trust (pin the administrators' keys) and admit (admit the node to the org
+// key with a setup key an administrator made for it), a few kilobytes at most, and open (decrypt
+// run data sealed under the org key, for `incentru mcp`), at most 8 MiB and 512 values. An admit
 // waits for the control plane's answer, so it can hold the socket for up to half a minute.
+//
+// Open makes the node a decryption service for run data to any process of the node's user; that
+// user can already act as the node, so no new party gains anything. Open takes run data only:
+// chat and view data, sealed under other contexts, stay closed. Values are never logged.
 package control
 
 import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net"
@@ -21,6 +28,7 @@ import (
 	"strings"
 	"time"
 
+	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/secrets"
 )
 
@@ -35,7 +43,15 @@ const (
 	opRecover     = "recover"
 	opTrust       = "trust"
 	opAdmit       = "admit"
+	opOpen        = "open"
+
+	maxOpen      = 8 << 20
+	maxOpenBlobs = 512
+	openDeadline = 30 * time.Second
 )
+
+// ErrNotRunning is returned when no node answers on the socket.
+var ErrNotRunning = errors.New("the node is not running here (start it with `incentru up`)")
 
 // Node is what the socket asks of the running node (agent.Agent).
 type Node interface {
@@ -45,6 +61,9 @@ type Node interface {
 	Trust(fingerprint string) (code string, err error)
 	// Admit admits the node to the org key with a setup key an administrator made for it.
 	Admit(setupKey []byte) error
+	// OpenRunData opens run data sealed under the org key, by marker id. A value that does not
+	// open is left out.
+	OpenRunData(blobs map[string]*agentv2.SealedData) (map[string][]byte, error)
 }
 
 // Serve listens on path until ctx is done. When it cannot (another node answers there, or the path
@@ -86,8 +105,9 @@ func Serve(ctx context.Context, path string, r Node, log *slog.Logger) {
 }
 
 // handle answers one request: "recover\n<kit>\n" → "ok <key id>\n", "trust\n<fingerprint>\n" →
-// "ok <code>\n", or "admit\n<setup key>\n" → "ok \n"; "error <message>\n" when it fails. It
-// reads up to the second newline rather than to EOF, so the client need not half-close.
+// "ok <code>\n", "admit\n<setup key>\n" → "ok \n", or "open\n<base64 JSON>\n" → "ok <base64 JSON>\n";
+// "error <message>\n" when it fails. It reads up to the second newline rather than to EOF, so the
+// client need not half-close. Only open reads past maxRequest.
 func handle(c net.Conn, r Node) {
 	defer c.Close()
 	_ = c.SetDeadline(time.Now().Add(deadline))
@@ -95,6 +115,9 @@ func handle(c net.Conn, r Node) {
 	defer secrets.Wipe(buf)
 	n := 0
 	for bytes.Count(buf[:n], []byte("\n")) < 2 {
+		if op, _, ok := bytes.Cut(buf[:n], []byte("\n")); ok && string(op) == opOpen {
+			break
+		}
 		if n == maxRequest {
 			answer(c, "", errors.New("the request is too long"))
 			return
@@ -106,6 +129,11 @@ func handle(c net.Conn, r Node) {
 		}
 	}
 	op, rest, _ := bytes.Cut(buf[:n], []byte("\n"))
+	if string(op) == opOpen {
+		_ = c.SetDeadline(time.Now().Add(openDeadline))
+		handleOpen(c, r, rest)
+		return
+	}
 	arg, _, complete := bytes.Cut(rest, []byte("\n"))
 	if !complete {
 		answer(c, "", errors.New("unknown request"))
@@ -127,6 +155,74 @@ func handle(c net.Conn, r Node) {
 	}
 }
 
+// wireBlob is a sealed value on the socket.
+type wireBlob struct {
+	KeyID      string `json:"key_id"`
+	Salt       []byte `json:"salt_b64"`
+	Ciphertext []byte `json:"ciphertext_b64"`
+}
+
+// handleOpen reads the rest of an open request (head is what came with the op line), opens the
+// values and answers with them.
+func handleOpen(c net.Conn, r Node, head []byte) {
+	line := make([]byte, 0, max(len(head), 4096))
+	line = append(line, head...)
+	chunk := make([]byte, 64<<10)
+	for !bytes.Contains(line, []byte("\n")) {
+		if len(line) > maxOpen {
+			answer(c, "", errors.New("the request is too long"))
+			return
+		}
+		m, err := c.Read(chunk)
+		line = append(line, chunk[:m]...)
+		if err != nil {
+			break
+		}
+	}
+	defer secrets.Wipe(line)
+	arg, _, complete := bytes.Cut(line, []byte("\n"))
+	if !complete || len(arg) > maxOpen {
+		answer(c, "", errors.New("unknown request"))
+		return
+	}
+	raw, err := base64.StdEncoding.DecodeString(string(bytes.TrimRight(arg, "\r")))
+	if err != nil {
+		answer(c, "", errors.New("unknown request"))
+		return
+	}
+	var req struct {
+		Blobs map[string]wireBlob `json:"blobs"`
+	}
+	if json.Unmarshal(raw, &req) != nil {
+		answer(c, "", errors.New("unknown request"))
+		return
+	}
+	if len(req.Blobs) > maxOpenBlobs {
+		answer(c, "", errors.New("too many values"))
+		return
+	}
+	blobs := make(map[string]*agentv2.SealedData, len(req.Blobs))
+	for id, b := range req.Blobs {
+		blobs[id] = &agentv2.SealedData{KeyId: b.KeyID, Salt: b.Salt, Ciphertext: b.Ciphertext}
+	}
+	values, err := r.OpenRunData(blobs)
+	if err != nil {
+		answer(c, "", err)
+		return
+	}
+	out, err := json.Marshal(map[string]any{"values": values})
+	for _, v := range values {
+		secrets.Wipe(v)
+	}
+	if err != nil {
+		answer(c, "", errors.New("the values could not be sent"))
+		return
+	}
+	enc := base64.StdEncoding.EncodeToString(out)
+	secrets.Wipe(out)
+	answer(c, enc, nil)
+}
+
 func answer(c net.Conn, result string, err error) {
 	line := "ok " + result
 	if err != nil {
@@ -140,7 +236,7 @@ func answer(c net.Conn, result string, err error) {
 func Recover(path string, kit []byte) (string, error) {
 	c, err := net.DialTimeout("unix", path, 2*time.Second)
 	if err != nil {
-		return "", errors.New("the node is not running here (start it with `incentru up`)")
+		return "", ErrNotRunning
 	}
 	defer c.Close()
 	_ = c.SetDeadline(time.Now().Add(deadline + 5*time.Second))
@@ -164,7 +260,7 @@ func Admit(path string, setupKey []byte) error {
 	}
 	c, err := net.DialTimeout("unix", path, 2*time.Second)
 	if err != nil {
-		return errors.New("the node is not running here (start it with `incentru up`)")
+		return ErrNotRunning
 	}
 	defer c.Close()
 	_ = c.SetDeadline(time.Now().Add(admitDeadline + 5*time.Second))
@@ -186,11 +282,53 @@ func Trust(path, fingerprint string) (string, error) {
 	}
 	c, err := net.DialTimeout("unix", path, 2*time.Second)
 	if err != nil {
-		return "", errors.New("the node is not running here (start it with `incentru up`)")
+		return "", ErrNotRunning
 	}
 	defer c.Close()
 	_ = c.SetDeadline(time.Now().Add(deadline + 5*time.Second))
 	return exchange(c, []byte(opTrust+"\n"+fingerprint+"\n"))
+}
+
+// Open asks the node listening on path to open run data sealed under the org key, and returns
+// the values that opened, by marker id. The caller wipes them.
+func Open(path string, blobs map[string]*agentv2.SealedData) (map[string][]byte, error) {
+	if len(blobs) > maxOpenBlobs {
+		return nil, errors.New("too many values")
+	}
+	wire := make(map[string]wireBlob, len(blobs))
+	for id, d := range blobs {
+		wire[id] = wireBlob{KeyID: d.GetKeyId(), Salt: d.GetSalt(), Ciphertext: d.GetCiphertext()}
+	}
+	raw, err := json.Marshal(map[string]any{"blobs": wire})
+	if err != nil {
+		return nil, err
+	}
+	arg := base64.StdEncoding.EncodeToString(raw)
+	if len(arg) > maxOpen {
+		return nil, errors.New("the values are too large to open")
+	}
+	c, err := net.DialTimeout("unix", path, 2*time.Second)
+	if err != nil {
+		return nil, ErrNotRunning
+	}
+	defer c.Close()
+	_ = c.SetDeadline(time.Now().Add(openDeadline + 5*time.Second))
+	answer, err := exchange(c, []byte(opOpen+"\n"+arg+"\n"))
+	if err != nil {
+		return nil, err
+	}
+	out, err := base64.StdEncoding.DecodeString(answer)
+	if err != nil {
+		return nil, errors.New("the node gave an answer this version does not understand")
+	}
+	defer secrets.Wipe(out)
+	var resp struct {
+		Values map[string][]byte `json:"values"`
+	}
+	if err := json.Unmarshal(out, &resp); err != nil {
+		return nil, errors.New("the node gave an answer this version does not understand")
+	}
+	return resp.Values, nil
 }
 
 // exchange sends one request and reads the node's answer.

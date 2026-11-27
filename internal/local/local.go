@@ -217,6 +217,39 @@ type Settings struct {
 	Masking *Masking `json:"masking,omitempty"`
 	History *History `json:"history,omitempty"`
 	Reveal  *Reveal  `json:"reveal,omitempty"`
+	// Workflows is how the MCP server reaches the organisation's workflows; nil when not set.
+	Workflows *Workflows `json:"workflows,omitempty"`
+}
+
+// Workflows is the control plane and the person's API token the MCP server runs workflows with.
+// The token is a reference sealed under the local key and bound to
+// secrets.WorkflowsTokenName.
+type Workflows struct {
+	// URL is the control plane's API; "" means the node's enrolment URL.
+	URL      string `json:"url,omitempty"`
+	TokenRef string `json:"token_ref"`
+}
+
+// SetWorkflowsToken seals token under env and stores the reference in w.
+func SetWorkflowsToken(env *secrets.Envelope, w *Workflows, token string) error {
+	ref, err := env.Put(secrets.WorkflowsTokenName, token)
+	if err != nil {
+		return err
+	}
+	w.TokenRef = ref
+	return nil
+}
+
+// Token opens the stored API token.
+func (w Workflows) Token(env *secrets.Envelope) (string, error) {
+	name, value, err := env.Get(w.TokenRef)
+	if err != nil {
+		return "", err
+	}
+	if name != secrets.WorkflowsTokenName {
+		return "", errors.New("the stored API token is bound to something else")
+	}
+	return value, nil
 }
 
 // Reveal sets how long the Client can show what AI sessions worked on, with the real values filled

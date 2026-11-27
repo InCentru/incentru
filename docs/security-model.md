@@ -101,6 +101,13 @@ calls go wherever the control plane runs them. It keeps the sealed blobs, so it 
 older state and roll a chat back. An `incentru` locked with `org_key: never`, or tagged `local`, takes
 no part in any of this.
 
+When the AI tool runs the organisation's workflows through `incentru mcp`, the workflow's inputs are
+sealed on the machine to the organisation's intake node before they are sent, so the control plane
+gets them only sealed. Those inputs are only what the user gives in clear: `incentru mcp` fills no
+placeholder into a workflow, because the workflow runs elsewhere. The run's results come back sealed
+under the org key and are opened only by the running `incentru up`, through its control socket, which
+any process of the machine's user can reach; they are masked before the AI tool sees them.
+
 ## What the model can still learn
 
 Masking hides values, not the existence or the shape of the data. With Example Org's directory and
