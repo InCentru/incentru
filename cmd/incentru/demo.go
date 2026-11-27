@@ -40,6 +40,8 @@ const (
 // demoSystems are the running sample systems and the connections that reach them.
 type demoSystems struct {
 	directoryAddress, apiAddress string
+	directory                    *demo.Directory
+	api                          *demo.API
 	errs                         chan error
 }
 
@@ -59,7 +61,7 @@ func startDemo(ctx context.Context, store *local.Store, directory, locksFile str
 	api := demo.NewAPI(key)
 	api.Log = logf
 
-	s := &demoSystems{errs: make(chan error, 2)}
+	s := &demoSystems{directory: dir, api: api, errs: make(chan error, 2)}
 	var err error
 	if s.directoryAddress, err = dir.ListenAndServe(ctx, directoryAddress, s.errs); err != nil {
 		return nil, fmt.Errorf("%v (choose another with --directory-address)", err)

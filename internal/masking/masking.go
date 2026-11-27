@@ -21,7 +21,8 @@
 // the model gets the text's placeholder "[text N]" with facts that name nobody (its length in
 // characters and its language), not the text. A fourth rule, record ("names hidden"), sends the
 // text with the values its own record holds replaced by their placeholders: a ticket's requester
-// and assignee in that ticket's description. Anybody else the text names is sent as written. An
+// and assignee in that ticket's description. A value the chat already holds behind a placeholder
+// keeps that placeholder there too. Anybody else the text names is sent as written. An
 // exception can set record; a level never does. On a field that is not free text, record is a
 // placeholder.
 package masking

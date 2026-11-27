@@ -119,6 +119,19 @@ func TestNamesHiddenStaysInItsRecord(t *testing.T) {
 	}
 }
 
+// A person's value the chat already holds behind a placeholder keeps it in a text whose record
+// does not hold it, such as a ticket's note that names its previous assignee.
+func TestNamesHiddenKeepsTheChatsPlaceholders(t *testing.T) {
+	s := textSettings(Masked, Exception{"note", "", Record})
+	tb := NewTable()
+	Mask(map[string]any{"assignee_email": "sam.doe@example.com", "status": "Sam Doe"}, tb, s, "1", "", 0)
+	got := Mask(map[string]any{"assignee_email": "ada@example.com",
+		"note": "Passed on by sam.doe@example.com; Sam Doe agreed. Status ok."}, tb, s, "1", "", 0).(map[string]any)
+	if want := "Passed on by [email 1]; Sam Doe agreed. Status ok."; got["note"] != want {
+		t.Errorf("note = %q, want %q", got["note"], want)
+	}
+}
+
 func TestNamesHiddenInListValues(t *testing.T) {
 	s := textSettings(Masked, Exception{"description", "", Record})
 	entry := map[string]any{

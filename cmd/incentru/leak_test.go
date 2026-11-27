@@ -1,0 +1,532 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"fmt"
+	"io"
+	"math/big"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/InCentru/incentru/internal/activity"
+	"github.com/InCentru/incentru/internal/demo"
+	"github.com/InCentru/incentru/internal/local"
+)
+
+// The sample systems get records whose every value carries a random marker, and a model drives
+// every tool `incentru mcp` offers against them: reads, changes, dry runs, failures, refusals and
+// placeholders passed back. No marker, and neither system's credential, may appear in anything
+// the AI tool receives (the MCP output and the server's own log), at any masking level that
+// hides the field, nor in the activity log, which keeps names and counts only. A tool the
+// session does not drive fails the test, so a new tool or action is covered before it ships.
+func TestNothingMarkedReachesTheAI(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		settings []string
+		// free reports whether the AI may read the marked value: free text sent with its own
+		// record's values hidden, or a level that sends everything but secrets.
+		free func(m *markedData, marker string) bool
+	}{
+		{name: "masked"},
+		{name: "layout", settings: []string{"--level", "layout"}},
+		{name: "names hidden in free text",
+			settings: []string{"--exception", "note=record", "--exception", "description=record"},
+			free: func(m *markedData, marker string) bool {
+				for _, words := range []string{m.ticketWords, m.a.words, m.b.words, m.groupWords} {
+					if strings.Contains(words, marker) {
+						return true
+					}
+				}
+				return false
+			}},
+		{name: "real", settings: []string{"--level", "real"},
+			free: func(*markedData, string) bool { return true }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env, systems, received := leakSession(t)
+			m := plantMarkedRecords(t, systems)
+			if len(tc.settings) > 0 {
+				args := append([]string{"settings", "masking"}, tc.settings...)
+				if code, out, errOut := invoke(t, env, args...); code != 0 {
+					t.Fatalf("settings: %s%s", out, errOut)
+				}
+			}
+			forbidden := map[string]string{
+				systems.directory.Password: "the directory's bind password",
+				systems.api.Key:            "the helpdesk's API key",
+				m.secret:                   "a person's userPassword",
+			}
+			for marker, what := range m.markers {
+				if tc.free == nil || !tc.free(m, marker) {
+					forbidden[marker] = what
+				}
+			}
+			ai := startAISide(t, env, forbidden)
+			driveEveryTool(t, ai, m)
+			ai.finish()
+			ai.checkCoverage()
+
+			// Placeholders went back to the systems as the real values.
+			log := received()
+			for _, want := range []string{m.b.mail, "set manager to uid=" + m.b.uid} {
+				if !strings.Contains(log, want) {
+					t.Errorf("the systems never received %q:\n%s", want, log)
+				}
+			}
+			raw, err := os.ReadFile(filepath.Join(env["INCENTRU_STATE_DIR"], activity.File))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if what, value := findForbidden(string(raw), forbidden); what != "" {
+				t.Errorf("the activity log holds %s (%q):\n%s", what, value, raw)
+			}
+		})
+	}
+}
+
+// leakSession is demoSession, with the running systems.
+func leakSession(t *testing.T) (map[string]string, *demoSystems, func() string) {
+	t.Helper()
+	env := standaloneEnv(t)
+	getenv := func(name string) string { return env[name] }
+	directory := stateDir("", getenv)
+	store, err := local.Open(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	var mu sync.Mutex
+	var lines []string
+	systems, err := startDemo(ctx, store, directory, "", getenv, "127.0.0.1:0", "127.0.0.1:0", func(line string) {
+		mu.Lock()
+		defer mu.Unlock()
+		lines = append(lines, line)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return env, systems, func() string {
+		mu.Lock()
+		defer mu.Unlock()
+		return strings.Join(lines, "\n")
+	}
+}
+
+// markedPerson is a person whose every value carries a marker.
+type markedPerson struct {
+	given, family, uid, mail, phone, title, words, description string
+}
+
+func (p markedPerson) dn() string { return "uid=" + p.uid + "," + demo.PeopleDN }
+
+// markedData are the marked records planted in the sample systems. Markers are random letters
+// or digits, so a marker found in the AI's view can only have come from the systems.
+type markedData struct {
+	a, b                       markedPerson // a reports to b
+	group, groupWords, secret  string
+	subject, ticketWords, note string
+	// markers maps each marker to what it marks.
+	markers map[string]string
+}
+
+const markedDepartment = "Quality"
+
+func plantMarkedRecords(t *testing.T, s *demoSystems) *markedData {
+	t.Helper()
+	m := &markedData{markers: map[string]string{}}
+	mark := func(what string, letters bool) string {
+		v := randomMarker(letters)
+		m.markers[strings.ToLower(v)] = what
+		return v
+	}
+	person := func(who string) markedPerson {
+		p := markedPerson{
+			given:  "Mk" + mark(who+"'s given name", true),
+			family: "Mk" + mark(who+"'s surname", true),
+			phone:  "+1 " + mark(who+"'s phone number", false),
+			title:  "Mk" + mark(who+"'s title", true),
+			words:  "mk" + mark("the words of "+who+"'s description", true),
+		}
+		p.uid = strings.ToLower(p.given + "." + p.family)
+		p.mail = p.uid + "@marked.example"
+		p.description = p.given + " works on " + p.words
+		return p
+	}
+	m.a, m.b = person("the first person"), person("the second person")
+	m.group = "mk" + mark("a group's name", true)
+	m.groupWords = "mk" + mark("the words of a group's description", true)
+	m.secret = "Mk" + mark("a userPassword", true)
+	m.subject = "Mk" + mark("a ticket's subject", true)
+	m.ticketWords = "mk" + mark("the words of a ticket's note", true)
+	m.note = m.a.given + " asked " + m.b.mail + " about " + m.ticketWords
+
+	add := func(p markedPerson, manager string) {
+		attrs := []string{"objectClass", "top", "objectClass", "person", "objectClass", "organizationalPerson",
+			"objectClass", "inetOrgPerson", "uid", p.uid, "cn", p.given + " " + p.family, "givenName", p.given,
+			"sn", p.family, "displayName", p.given + " " + p.family, "mail", p.mail, "title", p.title,
+			"departmentNumber", markedDepartment, "telephoneNumber", p.phone, "description", p.description,
+			"userPassword", m.secret}
+		if manager != "" {
+			attrs = append(attrs, "manager", manager)
+		}
+		s.directory.Add(p.dn(), attrs...)
+	}
+	add(m.b, "")
+	add(m.a, m.b.dn())
+	s.directory.Add("cn="+m.group+",ou=groups,"+demo.BaseDN, "objectClass", "top", "objectClass", "groupOfNames",
+		"cn", m.group, "description", m.groupWords, "member", m.a.dn(), "member", m.b.dn())
+
+	body, _ := json.Marshal(map[string]string{"subject": m.subject, "requester_email": m.a.mail,
+		"assignee_email": m.b.mail, "note": m.note})
+	req, _ := http.NewRequest(http.MethodPost, "http://"+s.apiAddress+"/tickets", bytes.NewReader(body))
+	req.Header.Set(demo.APIKeyHeader, s.api.Key)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("the marked ticket was not opened: %s", resp.Status)
+	}
+	return m
+}
+
+// randomMarker is ten random lower-case letters, or ten random digits.
+func randomMarker(letters bool) string {
+	alphabet := "0123456789"
+	if letters {
+		alphabet = "abcdefghijklmnopqrstuvwxyz"
+	}
+	b := make([]byte, 10)
+	for i := range b {
+		n, _ := rand.Int(rand.Reader, big.NewInt(int64(len(alphabet))))
+		b[i] = alphabet[n.Int64()]
+	}
+	return string(b)
+}
+
+// findForbidden returns what the first forbidden value found in text is, and the value.
+func findForbidden(text string, forbidden map[string]string) (string, string) {
+	folded := strings.ToLower(text)
+	for value, what := range forbidden {
+		if value != "" && strings.Contains(folded, strings.ToLower(value)) {
+			return what, value
+		}
+	}
+	return "", ""
+}
+
+// aiSide is an MCP client on `incentru mcp`, holding everything the AI tool received.
+type aiSide struct {
+	t         *testing.T
+	in        io.WriteCloser
+	out       *bufio.Scanner
+	errOut    *bytes.Buffer
+	done      chan int
+	next      int
+	forbidden map[string]string
+
+	tools map[string]bool // the tools tools/list offers, and whether each takes dry_run
+	// calls counts each tool's calls, and ok, dry those that succeeded and that were dry runs.
+	calls, ok, dry map[string]int
+}
+
+func startAISide(t *testing.T, env map[string]string, forbidden map[string]string) *aiSide {
+	t.Helper()
+	inR, inW := io.Pipe()
+	outR, outW := io.Pipe()
+	withStdin(t, "")
+	stdin = inR
+	ai := &aiSide{t: t, in: inW, out: bufio.NewScanner(outR), errOut: &bytes.Buffer{}, done: make(chan int, 1),
+		forbidden: forbidden, tools: map[string]bool{}, calls: map[string]int{}, ok: map[string]int{}, dry: map[string]int{}}
+	ai.out.Buffer(nil, 16<<20)
+	t.Cleanup(func() { inW.Close() }) // ends the server when the test stops early
+	go func() {
+		code := run(context.Background(), []string{"mcp"}, outW, ai.errOut, func(name string) string { return env[name] })
+		outW.Close()
+		ai.done <- code
+	}()
+	ai.request("initialize", map[string]any{"protocolVersion": "2025-06-18",
+		"clientInfo": map[string]any{"name": "leak-check", "version": "1"}})
+	return ai
+}
+
+// request sends one request and returns its response; a forbidden value in it fails the test.
+func (ai *aiSide) request(method string, params any) map[string]any {
+	ai.t.Helper()
+	ai.next++
+	line, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": ai.next, "method": method, "params": params})
+	if _, err := ai.in.Write(append(line, '\n')); err != nil {
+		ai.t.Fatalf("send %s: %v", line, err)
+	}
+	if !ai.out.Scan() {
+		ai.t.Fatalf("no answer to %s: %v", line, ai.out.Err())
+	}
+	got := ai.out.Text()
+	if what, value := findForbidden(got, ai.forbidden); what != "" {
+		ai.t.Errorf("the AI was sent %s (%q)\nin answer to %s\nanswer: %s", what, value, line, got)
+	}
+	var resp map[string]any
+	if err := json.Unmarshal([]byte(got), &resp); err != nil {
+		ai.t.Fatalf("not JSON: %s", got)
+	}
+	return resp
+}
+
+// tool calls a tool with args and returns the text of its result, empty for a protocol error.
+func (ai *aiSide) tool(name string, args map[string]any) (string, bool) {
+	ai.t.Helper()
+	resp := ai.request("tools/call", map[string]any{"name": name, "arguments": args})
+	ai.calls[name]++
+	if args["dry_run"] == true {
+		ai.dry[name]++
+	}
+	res, _ := resp["result"].(map[string]any)
+	if res == nil {
+		return "", false
+	}
+	text := ""
+	if c, _ := res["content"].([]any); len(c) > 0 {
+		text, _ = c[0].(map[string]any)["text"].(string)
+	}
+	failed := res["isError"] == true
+	if !failed {
+		ai.ok[name]++
+	}
+	return text, !failed
+}
+
+// action calls a connection's action tool with input.
+func (ai *aiSide) action(name string, input map[string]any) (string, bool) {
+	ai.t.Helper()
+	return ai.tool(name, map[string]any{"input": input})
+}
+
+// change calls a tool that changes a target twice: as a dry run, then for real.
+func (ai *aiSide) change(name string, input map[string]any) (string, bool) {
+	ai.t.Helper()
+	ai.tool(name, map[string]any{"input": input, "dry_run": true})
+	return ai.action(name, input)
+}
+
+// finish ends the session; the server's log is checked like its answers.
+func (ai *aiSide) finish() {
+	ai.t.Helper()
+	ai.in.Close()
+	if code := <-ai.done; code != 0 {
+		ai.t.Fatalf("mcp ended with %d: %s", code, ai.errOut)
+	}
+	if what, value := findForbidden(ai.errOut.String(), ai.forbidden); what != "" {
+		ai.t.Errorf("the server's log holds %s (%q):\n%s", what, value, ai.errOut)
+	}
+}
+
+// checkCoverage fails for a tool the session did not call, did not see succeed, or did not run as a
+// dry run when it takes one.
+func (ai *aiSide) checkCoverage() {
+	ai.t.Helper()
+	var names []string
+	for name := range ai.tools {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		switch {
+		case ai.calls[name] == 0:
+			ai.t.Errorf("%s is never called: drive it in driveEveryTool", name)
+		case ai.ok[name] == 0:
+			ai.t.Errorf("%s never succeeds in driveEveryTool", name)
+		case ai.tools[name] && ai.dry[name] == 0:
+			ai.t.Errorf("%s is never run as a dry run in driveEveryTool", name)
+		}
+	}
+}
+
+// parsed is a tool result read as JSON; nil when it is not JSON.
+func parsed(text string) map[string]any {
+	var m map[string]any
+	if json.Unmarshal([]byte(text), &m) != nil {
+		return nil
+	}
+	return m
+}
+
+// field is a row's value for name, whatever its case: the first one of a list.
+func field(row map[string]any, name string) string {
+	for k, v := range row {
+		if strings.EqualFold(k, name) {
+			if l, ok := v.([]any); ok && len(l) > 0 {
+				v = l[0]
+			}
+			s, _ := v.(string)
+			return s
+		}
+	}
+	return ""
+}
+
+func rows(t *testing.T, text string) []map[string]any {
+	t.Helper()
+	var out []map[string]any
+	r, _ := parsed(text)["rows"].([]any)
+	for _, x := range r {
+		if m, ok := x.(map[string]any); ok {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// driveEveryTool is a model at work on the marked records: it finds them by a department, which
+// is sent as it is, and from then on uses what it was sent, placeholders or values, in its calls.
+func driveEveryTool(t *testing.T, ai *aiSide, m *markedData) {
+	t.Helper()
+	dir, api := demoDirectoryName, demoAPIName
+	const (
+		search    = "read_" + demoDirectoryName + "__search"
+		available = "read_" + demoDirectoryName + "__find_available"
+		read      = "read_" + demoAPIName + "__request"
+		request   = demoAPIName + "__request"
+	)
+	ldap := func(action string) string { return demoDirectoryName + "__" + action }
+
+	list := ai.request("tools/list", nil)
+	tools, _ := list["result"].(map[string]any)["tools"].([]any)
+	for _, raw := range tools {
+		tl := raw.(map[string]any)
+		props, _ := tl["inputSchema"].(map[string]any)["properties"].(map[string]any)
+		_, dry := props["dry_run"]
+		ai.tools[tl["name"].(string)] = dry
+	}
+	ai.tool("connections", nil)
+	for _, c := range []string{dir, api} {
+		ai.tool("test_connection", map[string]any{"connection": c})
+		ai.tool("discover", map[string]any{"connection": c})
+	}
+	ai.tool("test_connection", map[string]any{"connection": "no-such-connection"})
+
+	// The marked people, by their department.
+	text, _ := ai.action(search, map[string]any{"filter": "(departmentNumber=" + markedDepartment + ")", "attributes": []string{"*"}})
+	found := rows(t, text)
+	if len(found) != 2 {
+		t.Fatalf("the marked people were not found: %s", text)
+	}
+	a, b := found[0], found[1]
+	if field(a, "manager") == "" {
+		a, b = b, a
+	}
+	aDN, aMail, aCN, aUID, aPhone := field(a, "dn"), field(a, "mail"), field(a, "cn"), field(a, "uid"), field(a, "telephoneNumber")
+	bDN, bMail, bCN, bPhone := field(b, "dn"), field(b, "mail"), field(b, "cn"), field(b, "telephoneNumber")
+	if aDN == "" || aMail == "" || bDN == "" || bMail == "" || aCN == "" || aUID == "" || aPhone == "" {
+		t.Fatalf("the marked people came without their values: %s", text)
+	}
+
+	// Reads that name them through what the model was sent.
+	ai.action(search, map[string]any{"filter": "(mail=" + aMail + ")", "attributes": []string{"cn", "description", "userPassword", "manager"}})
+	ai.action(search, map[string]any{"base_dn": aDN, "scope": "base"})
+	ai.action(search, map[string]any{"filter": "(manager=" + bDN + ")"})
+	text, _ = ai.action(search, map[string]any{"filter": "(member=" + aDN + ")", "attributes": []string{"cn", "member", "description"}})
+	groups := rows(t, text)
+	if len(groups) != 1 || field(groups[0], "dn") == "" {
+		t.Fatalf("the marked group was not found: %s", text)
+	}
+	groupDN := field(groups[0], "dn")
+	ai.action(search, map[string]any{"filter": "(mail=" + aMail})
+	ai.action(search, map[string]any{"base_dn": "ou=missing," + aDN})
+	ai.tool("search", map[string]any{"connection": dir, "query": aMail})
+	ai.tool("search", map[string]any{"connection": dir, "query": markedDepartment, "limit": 5})
+	ai.tool("search", map[string]any{"connection": api, "query": aMail})
+	ai.action(available, map[string]any{"attribute": "uid", "candidate": aUID})
+	ai.action(available, map[string]any{"attribute": "uid", "candidate": aUID, "max_tries": 1})
+	ai.action(available, map[string]any{"attribute": "uid", "candidate": "nobody.here"})
+
+	// The helpdesk: the marked ticket, found by its requester.
+	text, _ = ai.action(read, map[string]any{"path": "/tickets", "query": map[string]any{"requester_email": aMail}})
+	tickets, _ := parsed(text)["json"].(map[string]any)["tickets"].([]any)
+	if len(tickets) != 1 {
+		t.Fatalf("the marked ticket was not found: %s", text)
+	}
+	ticket := tickets[0].(map[string]any)
+	id := fmt.Sprint(ticket["id"])
+	note := ticket["note"]
+	if n, ok := note.(map[string]any); ok { // held back: the model passes its placeholder
+		note = n["text"]
+	}
+	ai.action(read, map[string]any{"path": "/tickets/" + id})
+	ai.action(read, map[string]any{"path": "/tickets", "query": map[string]any{"status": "open"}})
+	ai.action(read, map[string]any{"method": "HEAD", "path": "/tickets/" + id})
+	ai.action(read, map[string]any{"path": "/no-such-path"})
+	ai.action(read, map[string]any{"path": "/tickets/999", "fail_on_error": true})
+	ai.action(read, map[string]any{"method": "POST", "path": "/tickets"})
+
+	// Helpdesk changes, with the directory's values where a flow allows them.
+	ai.change(request, map[string]any{"method": "PATCH", "path": "/tickets/" + id,
+		"json": map[string]any{"assignee_email": bMail, "note": note}})
+	ai.change(request, map[string]any{"method": "POST", "path": "/tickets",
+		"json": map[string]any{"subject": "Follow-up for " + aCN, "requester_email": aMail, "assignee_email": bMail, "note": note}})
+	ai.action(request, map[string]any{"method": "PATCH", "path": "/tickets/" + id,
+		"headers": map[string]any{"Content-Type": "application/json"}, "body": `{"assignee_email":"` + aMail + `"}`})
+	ai.action(request, map[string]any{"method": "PATCH", "path": "/tickets/" + id, "json": map[string]any{"note": aPhone}})
+	ai.action(request, map[string]any{"method": "PATCH", "path": "/tickets/" + id, "json": map[string]any{"status": aCN}})
+	ai.action(request, map[string]any{"method": "PATCH", "path": "/tickets/" + id, "json": map[string]any{"status": "pending"}, "fail_on_error": true})
+	ai.action(request, map[string]any{"method": "DELETE", "path": "/tickets/" + id})
+	ai.action(request, map[string]any{"method": "GET", "path": "/tickets"})
+
+	// Directory changes.
+	people := func(uid string) string { return "uid=" + uid + "," + demo.PeopleDN }
+	ai.change(ldap("modify"), map[string]any{"dn": aDN, "changes": map[string]any{
+		"description":     map[string]any{"op": "replace", "values": []string{"Reviewed with " + bCN}},
+		"telephoneNumber": map[string]any{"op": "replace", "values": []string{bPhone}},
+		"manager":         map[string]any{"op": "replace", "values": []string{bDN}}}})
+	ai.action(ldap("modify"), map[string]any{"dn": people("no.such.person"), "changes": map[string]any{
+		"description": map[string]any{"op": "replace", "values": []string{aCN}}}})
+	newcomer := map[string]any{"dn": people("new.starter"),
+		"object_class": []string{"top", "person", "organizationalPerson", "inetOrgPerson"},
+		"attributes":   map[string]any{"cn": aCN, "sn": "Starter", "manager": aDN, "telephoneNumber": aPhone}}
+	ai.change(ldap("add"), newcomer)
+	ai.action(ldap("add"), newcomer)
+	ai.change(ldap("clone"), map[string]any{"dn": aDN, "new_dn": people("clone.one"),
+		"overrides": map[string]any{"cn": "Clone One", "sn": "One", "mail": "clone.one@example.org"}})
+	ai.action(ldap("clone"), map[string]any{"dn": aDN, "new_dn": aDN})
+	ai.action(ldap("clone"), map[string]any{"dn": people("no.such.person"), "new_dn": people("clone.two")})
+	ai.change(ldap("group_add_member"), map[string]any{"group_dn": groupDN, "member_dn": people("clone.one")})
+	ai.change(ldap("group_remove_member"), map[string]any{"group_dn": groupDN, "member_dn": bDN})
+	ai.action(ldap("group_add_member"), map[string]any{"group_dn": "cn=no-such-group,ou=groups," + demo.BaseDN, "member_dn": aDN})
+	ai.change(ldap("set_password"), map[string]any{"dn": aDN, "password": "Chosen-by-the-model-1"})
+	ai.action(ldap("set_password"), map[string]any{"dn": aDN})
+	for _, act := range []string{"unlock", "disable", "enable"} {
+		ai.change(ldap(act), map[string]any{"dn": aDN})
+		ai.action(ldap(act), map[string]any{"dn": people("no.such.person")})
+	}
+	text, _ = ai.change(ldap("move"), map[string]any{"dn": bDN, "new_parent_dn": "ou=groups," + demo.BaseDN})
+	if moved := field(parsed(text), "new_dn"); moved != "" {
+		ai.change(ldap("move"), map[string]any{"dn": moved, "new_parent_dn": demo.PeopleDN})
+	}
+	ai.action(ldap("move"), map[string]any{"dn": aDN, "new_parent_dn": "ou=elsewhere,dc=example,dc=net"})
+	ai.change(ldap("delete"), map[string]any{"dn": people("clone.one")})
+	ai.change(ldap("delete"), map[string]any{"dn": people("new.starter")})
+	ai.action(ldap("delete"), map[string]any{"dn": people("new.starter")})
+	ai.change(ldap("delete"), map[string]any{"dn": aDN})
+	ai.action(search, map[string]any{"base_dn": aDN, "scope": "base"})
+	ai.action(ldap("modify"), map[string]any{"dn": aDN, "changes": map[string]any{
+		"title": map[string]any{"op": "replace", "values": []string{"Gone"}}}})
+
+	// Calls the server turns down before they reach a system.
+	ai.tool("no_such_tool", nil)
+	ai.tool(search, map[string]any{"input": "not an object"})
+	ai.request("tools/call", map[string]any{})
+	ai.request("no/such/method", nil)
+}
