@@ -35,7 +35,13 @@ import (
 type LDAP struct {
 	// Dial opens a connection; nil uses the network.
 	Dial func(ctx context.Context, network, address string) (net.Conn, error)
+	// inputOnly stops each action where it would open a connection, after it has checked its
+	// input (Precheck).
+	inputOnly bool
 }
+
+// errInputChecked is what open returns for an inputOnly connector.
+var errInputChecked = errors.New("the input is valid")
 
 // NewLDAP returns the LDAP connector with the guarded dialer.
 func NewLDAP() LDAP {
@@ -98,10 +104,26 @@ func set(xs ...string) map[string]bool {
 }
 
 func (l LDAP) Invoke(ctx context.Context, call Call) (map[string]any, error) {
-	in, conn := call.Input, call.Connection
-	if err := adRefusal(l.Precheck(call)); err != nil {
+	if err := adRefusal(adPrecheck(call)); err != nil {
 		return nil, err
 	}
+	return l.run(ctx, call)
+}
+
+// Precheck finds, without contacting the directory, input a run is refused for: input in the
+// wrong shape, a DN outside the write boundary, and values Active Directory does not allow. Each
+// action checks its own input, so a dry run and a run refuse the same input in the same words.
+func (LDAP) Precheck(call Call) []string {
+	_, err := LDAP{inputOnly: true}.run(context.Background(), call)
+	if err != nil && !errors.Is(err, errInputChecked) {
+		return []string{err.Error()}
+	}
+	return adPrecheck(call)
+}
+
+// run checks call's input and runs it.
+func (l LDAP) run(ctx context.Context, call Call) (map[string]any, error) {
+	in, conn := call.Input, call.Connection
 	switch call.Action {
 	case "search":
 		return l.search(ctx, conn, in)
@@ -179,6 +201,9 @@ func ldapTLS(conn map[string]any, host string) (*tls.Config, error) {
 
 // open connects and binds.
 func (l LDAP) open(ctx context.Context, conn map[string]any) (*ldap.Conn, error) {
+	if l.inputOnly {
+		return nil, errInputChecked
+	}
 	bindDN, password := str(conn["bind_dn"]), str(conn["bind_password"])
 	if bindDN == "" || password == "" {
 		return nil, invalidf("the LDAP connection needs bind_dn and bind_password")
@@ -462,7 +487,10 @@ func (l LDAP) add(ctx context.Context, conn, in map[string]any) (map[string]any,
 	if !ok || len(classes) == 0 {
 		return nil, invalidf("'object_class' is required and must be a non-empty list")
 	}
-	attrs, _ := in["attributes"].(map[string]any)
+	attrs, ok := in["attributes"].(map[string]any)
+	if !ok && in["attributes"] != nil {
+		return nil, invalidf(`'attributes' must be an object of attribute name to a value or a list of values, such as {"givenName": "Ann", "mail": ["ann@example.org"]}`)
+	}
 	req := ldap.NewAddRequest(dn, nil)
 	req.Attribute("objectClass", classes)
 	for _, name := range sortedKeys(attrs) {
@@ -494,6 +522,9 @@ func sortedKeys(m map[string]any) []string {
 	return keys
 }
 
+// modifyShape says what modify's changes look like.
+const modifyShape = `'changes' is required: an object of attribute name to {"op": "replace", "add" or "delete", "values": [...]}, such as {"title": {"op": "replace", "values": ["Engineer"]}}`
+
 func (l LDAP) modify(ctx context.Context, conn, in map[string]any) (map[string]any, error) {
 	dn, err := writeDN(conn, in, "dn")
 	if err != nil {
@@ -501,18 +532,18 @@ func (l LDAP) modify(ctx context.Context, conn, in map[string]any) (map[string]a
 	}
 	changes, _ := in["changes"].(map[string]any)
 	if len(changes) == 0 {
-		return nil, invalidf("'changes' is required and must be a non-empty object")
+		return nil, invalidf("%s", modifyShape)
 	}
 	req := ldap.NewModifyRequest(dn, nil)
 	names := sortedKeys(changes)
 	for _, name := range names {
 		spec, _ := changes[name].(map[string]any)
 		if spec == nil || spec["op"] == nil {
-			return nil, invalidf("the change for %q must be an object with an 'op'", name)
+			return nil, invalidf("the change for %q must be an object with an 'op'. %s", name, modifyShape)
 		}
 		vals, ok := strings_(spec["values"])
 		if !ok {
-			return nil, invalidf("'values' for %q must be a list", name)
+			return nil, invalidf("'values' for %q must be a list. %s", name, modifyShape)
 		}
 		switch str(spec["op"]) {
 		case "replace":
@@ -522,7 +553,7 @@ func (l LDAP) modify(ctx context.Context, conn, in map[string]any) (map[string]a
 		case "delete":
 			req.Delete(name, vals)
 		default:
-			return nil, invalidf("invalid modify op %v for %q", spec["op"], name)
+			return nil, invalidf("invalid modify op %v for %q: use replace, add or delete", spec["op"], name)
 		}
 	}
 	c, err := l.open(ctx, conn)
@@ -793,7 +824,15 @@ func (l LDAP) clone(ctx context.Context, conn, in map[string]any) (map[string]an
 	if strings.EqualFold(newDN, dn) {
 		return nil, invalidf("new_dn must differ from the source dn")
 	}
-	overrides, _ := in["overrides"].(map[string]any)
+	overrides, ok := in["overrides"].(map[string]any)
+	if !ok && in["overrides"] != nil {
+		return nil, invalidf("'overrides' must be an object of attribute name to a value or a list of values")
+	}
+	for name, v := range overrides {
+		if _, ok := strings_(v); !ok {
+			return nil, invalidf("the override for %q must be text or a list", name)
+		}
+	}
 	skip := map[string]bool{}
 	for k := range cloneSkip {
 		skip[k] = true
@@ -836,10 +875,7 @@ func (l LDAP) clone(ctx context.Context, conn, in map[string]any) (map[string]an
 		setFold(attrs, strings.TrimSpace(name), []string{strings.TrimSpace(val)})
 	}
 	for _, name := range sortedKeys(overrides) {
-		vals, ok := strings_(overrides[name])
-		if !ok {
-			return nil, invalidf("the override for %q must be text or a list", name)
-		}
+		vals, _ := strings_(overrides[name])
 		setFold(attrs, name, vals)
 	}
 	if err := adRefusal(adCloneProblems(conn, classes, overrides)); err != nil {
