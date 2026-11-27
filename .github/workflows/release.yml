@@ -1,8 +1,11 @@
 # Every `uses:` is pinned to a full commit SHA; the trailing comment records the version.
 #
-# A tag v* builds the release: binaries, deb and rpm packages, checksums, and the multi-arch image
-# (pushed to ghcr.io). The checksums file and the image are signed keyless with cosign: the
-# signature names this workflow, and Sigstore's public transparency log records it.
+# A tag v* builds the release: binaries, archives, deb and rpm packages, checksums, the multi-arch
+# image (pushed to ghcr.io) and the Homebrew cask, and creates a draft GitHub release with the
+# files; publishing the draft makes it public. The checksums file and the image are signed keyless
+# with cosign: the signature names this workflow, and Sigstore's public transparency log records
+# it. The self-update manifest is signed with the release key, whose public half is in
+# internal/update/release_keys.json.
 name: Release
 
 on:
@@ -16,11 +19,11 @@ jobs:
   release:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write   # create the draft release
       packages: write   # push the image
       id-token: write   # keyless signing
     env:
-      INCENTRU_AGENT_IMAGE: ghcr.io/${{ github.repository_owner }}/incentru
+      INCENTRU_IMAGE: ghcr.io/${{ github.repository_owner }}/incentru
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -37,18 +40,30 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Image name in lower case, as registries require
-        run: echo "INCENTRU_AGENT_IMAGE=${INCENTRU_AGENT_IMAGE,,}" >> "$GITHUB_ENV"
+        run: echo "INCENTRU_IMAGE=${INCENTRU_IMAGE,,}" >> "$GITHUB_ENV"
+      - name: Release notes from this version's section of CHANGELOG.md
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          awk -v v="$v" '/^## / { if (found) exit; found = (index($0, "## " v " ") == 1 || $0 == "## " v) ; next } found' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if [ ! -s "$RUNNER_TEMP/notes.md" ]; then echo "Release ${GITHUB_REF_NAME}." > "$RUNNER_TEMP/notes.md"; fi
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de  # v7.3.0
         with:
           version: "~> v2"
-          args: release --clean
-      # Releases are published by hand (.goreleaser.yaml), so the files are kept here.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
-        with:
-          name: release-${{ github.ref_name }}
-          path: |
-            dist/*.deb
-            dist/*.rpm
-            dist/incentru_*
-            dist/checksums.txt*
-            install.sh
+          args: release --clean --release-notes=${{ runner.temp }}/notes.md
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+      # The manifest nodes check before they update themselves: every incentru_<os>_<arch> file,
+      # signed with the release key and checked against release_keys.json before it is uploaded.
+      - name: Sign the self-update manifest
+        env:
+          INCENTRU_RELEASE_SIGNING_KEY: ${{ secrets.INCENTRU_PUBLIC_RELEASE_SIGNING_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # goreleaser keeps each build in its own folder; copy them under their release names.
+          stage="$RUNNER_TEMP/builds"; mkdir -p "$stage"
+          jq -r '.[] | select(.type == "Binary" and (.name | startswith("incentru_"))) | "\(.path) \(.name)"' dist/artifacts.json |
+            while read -r path name; do cp "$path" "$stage/$name"; done
+          go run ./tools/release sign -dir "$stage" -version "${GITHUB_REF_NAME#v}" -commit "$GITHUB_SHA"
+          go run ./tools/release verify -dir "$stage" -keys internal/update/release_keys.json
+          gh release upload "$GITHUB_REF_NAME" "$stage/manifest.json" "$stage/manifest.sig" --clobber

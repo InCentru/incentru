@@ -41,7 +41,7 @@ func main() {
 
 func run(args []string, stdout io.Writer, getenv func(string) string) error {
 	if len(args) == 0 {
-		return errors.New("usage: release keygen | sign -dir D -version V [-commit C] | verify -dir D")
+		return errors.New("usage: release keygen | sign -dir D -version V [-commit C] | verify -dir D [-keys F]")
 	}
 	switch args[0] {
 	case "keygen":
@@ -67,10 +67,21 @@ func run(args []string, stdout io.Writer, getenv func(string) string) error {
 	case "verify":
 		f := flag.NewFlagSet("verify", flag.ContinueOnError)
 		dir := f.String("dir", "", "the release directory")
+		keysFile := f.String("keys", "", "a release_keys.json to check against (default: the keys this build trusts)")
 		if err := f.Parse(args[1:]); err != nil {
 			return err
 		}
-		m, err := verify(*dir, update.TrustedKeys)
+		keys := update.TrustedKeys
+		if *keysFile != "" {
+			b, err := os.ReadFile(*keysFile)
+			if err != nil {
+				return err
+			}
+			if keys, err = update.ParseKeys(b); err != nil {
+				return fmt.Errorf("%s: %w", *keysFile, err)
+			}
+		}
+		m, err := verify(*dir, keys)
 		if err != nil {
 			return err
 		}

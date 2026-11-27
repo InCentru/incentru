@@ -11,14 +11,17 @@ import (
 	"fmt"
 )
 
-// TrustedKeys are the release keys this build accepts, by key id, from release_keys.json. With
-// none, the node refuses every release. To rotate, a release carries the old key and the new
-// one, and the release after it is signed by the new key: a node checks a release with the keys
-// of the build it runs.
+// TrustedKeys are the release keys this build accepts, by key id. Every build trusts the keys in
+// release_keys.json, which sign tagged releases; a build without the "release" build tag also
+// trusts dev_release_keys.json, which signs builds of the main branch (keys_dev.go). With none,
+// the node refuses every release. To rotate, a release carries the old key and the new one, and
+// the release after it is signed by the new key: a node checks a release with the keys of the
+// build it runs.
 //
-// The private half is the GitHub Actions secret INCENTRU_RELEASE_SIGNING_KEY of the agent's
-// repository, used by the node-release workflow; `go run ./tools/release keygen` makes both.
-var TrustedKeys = mustKeys(releaseKeys)
+// The private halves are GitHub Actions secrets of this repository:
+// INCENTRU_PUBLIC_RELEASE_SIGNING_KEY for the release workflow and INCENTRU_RELEASE_SIGNING_KEY
+// for the node-release workflow. `go run ./tools/release keygen` makes a key pair.
+var TrustedKeys = mustKeys("release_keys.json", releaseKeys)
 
 //go:embed release_keys.json
 var releaseKeys []byte
@@ -49,10 +52,10 @@ func ParseKeys(b []byte) (map[string]ed25519.PublicKey, error) {
 	return keys, nil
 }
 
-func mustKeys(b []byte) map[string]ed25519.PublicKey {
+func mustKeys(name string, b []byte) map[string]ed25519.PublicKey {
 	keys, err := ParseKeys(b)
 	if err != nil {
-		panic("update: release_keys.json: " + err.Error())
+		panic("update: " + name + ": " + err.Error())
 	}
 	return keys
 }
