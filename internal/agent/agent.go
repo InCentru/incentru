@@ -121,16 +121,20 @@ type Agent struct {
 	log        *slog.Logger
 	instanceID string
 
-	mu         sync.Mutex
-	state      identity.State
-	tasks      map[key]*task
-	draining   bool
-	stopping   bool
-	interval   time.Duration
-	slots      int
-	seq        uint64
-	statuses   map[uint64]sentStatus
-	out        chan *agentv2.AgentMessage // the current stream's writer; nil between streams
+	mu       sync.Mutex
+	state    identity.State
+	tasks    map[key]*task
+	draining bool
+	stopping bool
+	interval time.Duration
+	slots    int
+	seq      uint64
+	statuses map[uint64]sentStatus
+	out      chan *agentv2.AgentMessage // the current stream's writer; nil between streams
+	// admitWait receives the control plane's AdmitResult for the setup key admitKeyID while Admit
+	// waits for it; nil otherwise.
+	admitWait  chan *agentv2.AdmitResult
+	admitKeyID string
 	reconnects uint64
 	renewSent  time.Time
 	wg         sync.WaitGroup
@@ -475,7 +479,9 @@ func (a *Agent) hello() *agentv2.Hello {
 		// intake-cohort: intake mode cohort, a sealed cohort query's outputs as bulk rows.
 		// sealed-message: a sealed chat's typed message arrives sealed to the node, and the tool
 		// arguments named in parts.seal_args leave sealed under the org key.
-		capabilities = append(capabilities, "org-key", "sealed-run-data", "org-key-recovery", "fingerprint", "fingerprint-sealed-term", "view", "view-query", "view-chat", "sealed-chat", "intake", "intake-cohort", "sealed-message")
+		// admit: the node's operator can send AdmitNode (`incentru admit`), so the console may
+		// offer admitting it.
+		capabilities = append(capabilities, "org-key", "sealed-run-data", "org-key-recovery", "fingerprint", "fingerprint-sealed-term", "view", "view-query", "view-chat", "sealed-chat", "intake", "intake-cohort", "sealed-message", "admit")
 	}
 	if a.cfg.Updater != nil {
 		// self-update: the node takes UpdateOffer, downloads with FetchRelease and sends
@@ -679,6 +685,8 @@ func (a *Agent) handle(m *agentv2.ControlMessage) error {
 		if a.cfg.Updater != nil {
 			go a.onUpdateOffer(k.UpdateOffer)
 		}
+	case *agentv2.ControlMessage_AdmitResult:
+		a.onAdmitResult(k.AdmitResult)
 	}
 	return nil
 }

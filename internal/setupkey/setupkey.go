@@ -88,6 +88,7 @@ func Parse(text string) (Key, error) {
 	if err != nil || len(raw) <= checksumLen {
 		return Key{}, ErrDamaged
 	}
+	defer clear(raw)
 	body, sum := raw[:len(raw)-checksumLen], raw[len(raw)-checksumLen:]
 	want := sha256.Sum256(body)
 	if subtle.ConstantTimeCompare(sum, want[:checksumLen]) != 1 {
@@ -119,6 +120,7 @@ func Parse(text string) (Key, error) {
 		return Key{}, errors.New("the setup key carries no usable secret")
 	}
 	copy(key.secret[:], secret)
+	clear(secret)
 	if p.CAPin != "" {
 		pin, err := base64.RawURLEncoding.DecodeString(p.CAPin)
 		if err != nil || len(pin) != sha256.Size {
@@ -287,6 +289,9 @@ func proofMessage(keyID string, csr, encryptionPublicKey []byte, name string) []
 	}
 	return msg.Bytes()
 }
+
+// Wipe zeroes the key's secret. Proof and PublicKey are meaningless after it.
+func (k *Key) Wipe() { clear(k.secret[:]) }
 
 // String never reveals the secret.
 func (k Key) String() string {

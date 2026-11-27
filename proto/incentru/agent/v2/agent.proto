@@ -138,6 +138,7 @@ message AgentMessage {
     AdminKeysStatus admin_keys_status = 8;
     ImportConnections import_connections = 9;
     UpdateReport update_report = 10;
+    AdmitNode admit_node = 11;
   }
 }
 
@@ -518,6 +519,7 @@ message ControlMessage {
     AdminKeys admin_keys = 15;
     ImportResult import_result = 16;
     UpdateOffer update_offer = 17;
+    AdmitResult admit_result = 18;
   }
 }
 
@@ -1241,17 +1243,45 @@ message ShareOrgKey {
   NodeAdmission admission = 3;
 }
 
+// An administrator admits this already enrolled node to the org key: the administrator's browser
+// made and signed a setup key that admits only this node, and the node's operator gave its text to
+// the node. The node signs as it signs an EnrollRequest, over a new signing request made with its
+// admission key and over its enrolment encryption key. Sent only when the node's operator asks,
+// one at a time.
+message AdmitNode {
+  // The setup key's id.
+  string key_id = 1;
+  // A PKCS #10 request (DER) made with the key of the request the node enrolled with.
+  bytes csr = 2;
+  // The node's name, as the proof covers it.
+  string name = 3;
+  // Ed25519 by the setup key's secret over `incentru-agent-enroll-v2` followed by key_id, csr,
+  // the node's encryption public key (SPKI DER) and name, each preceded by its length as a
+  // 4-byte big-endian integer: the EnrollRequest proof.
+  bytes key_proof = 4;
+}
+
+// The control plane's answer to AdmitNode. An empty error: the node is admitted, and nodes
+// pinned to the administrators' keys take the copies of the org key it signs.
+message AdmitResult {
+  string error = 1;
+  // The key_id of the AdmitNode this answers. The node ignores an answer for another key.
+  string key_id = 2;
+}
+
 // An administrator's consent that an agent holds the org key (contracts/member-trust.md, "Setup
 // keys"). The administrator's browser made the setup key: it kept the secret, gave the control
 // plane only the Ed25519 public key, and signed a statement naming that key. The agent that
-// enrolled with the key signed its encryption key with the secret (EnrollRequest.key_proof). A
+// enrolled with the key, or that an administrator admitted after it enrolled (AdmitNode), signed
+// its encryption key with the secret (EnrollRequest.key_proof or AdmitNode.key_proof). A
 // key-holding agent checks the statement's signature against its verified administrators' keys
 // and the proof against the statement's public key, so the control plane can vouch for neither.
 message NodeAdmission {
   // The setup key's statement, signed under the context `incentru-setup-key:v1` by exactly one
   // administrator's device of the org.
   SignedStatement setup_key = 1;
-  // The other agent's EnrollRequest csr, name and key_proof, byte for byte as it sent them.
+  // The other agent's EnrollRequest or AdmitNode csr, name and key_proof, byte for byte as it
+  // sent them.
   bytes csr = 2;
   string name = 3;
   bytes key_proof = 4;

@@ -335,3 +335,22 @@ func TestParseRefusesAKeyThatReadsTwoWays(t *testing.T) {
 		t.Fatalf("unknown field: %q %v", key.Admins, err)
 	}
 }
+
+func TestWipeZeroesTheSecret(t *testing.T) {
+	key, err := Parse(plainKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	public := key.PublicKey()
+	csr, enc := []byte("csr"), []byte("encryption key")
+	if !VerifyProof(public, key.ID, csr, enc, "node", key.Proof(csr, enc, "node")) {
+		t.Fatal("the proof does not verify before Wipe")
+	}
+	key.Wipe()
+	if key.secret != [ed25519.SeedSize]byte{} {
+		t.Fatal("Wipe left the secret in place")
+	}
+	if VerifyProof(public, key.ID, csr, enc, "node", key.Proof(csr, enc, "node")) {
+		t.Fatal("a proof made after Wipe still verifies")
+	}
+}

@@ -174,6 +174,24 @@ does one whose setup key had expired when a holder was asked to share, tags it `
 `org_key: never`. Refusals are recorded as `org_key` lock refusals. Anyone holding the setup key
 text is admitted, as intended: keep it as secret as a password.
 
+**Admitting a node that is already enrolled.** A node enrolled without an administrator's setup
+key can be admitted later. An administrator makes a setup key for that node in the console, and the
+node's operator gives it to the running node:
+
+```sh
+incentru admit <setup key>               # or with no argument: typed hidden, or one line on stdin
+docker exec -it <node> incentru admit    # a node in a container
+```
+
+The node proves it holds the setup key as it does at enrolment, over a new signing request made
+with the key it enrolled with and over its encryption key; the key's secret never leaves the node.
+Key-holding nodes check that admission as they check an enrolment's, and from then on take the
+copies of the org key the node makes. The node must be running (`incentru up`). It refuses with
+`this node is not enrolled with a control plane`, `this node enrolled before nodes kept their
+admission key: enrol it again`, `this key is for another control plane`, `not connected to the
+control plane; try again once it is`, or, when its owner locked the org key out (`org_key: never`),
+`this node's owner locked the org key out (org_key: never)`.
+
 | Variable | Effect |
 |---|---|
 | `INCENTRU_SHARE_ORG_KEY=false` | Sets the lock `org_key: hold`: this agent holds the org key but does not pass it to new agents. |
