@@ -115,6 +115,14 @@ func startDemo(ctx context.Context, store *local.Store, directory, locksFile str
 			data.Connections = append(data.Connections, c)
 		}
 	}
+	// The directory may send emails to the helpdesk, so a ticket can be opened for a person
+	// found there; every other value stays in the system it came from.
+	from, to := data.Connections[data.Find(demoDirectoryName)].ID, data.Connections[data.Find(demoAPIName)].ID
+	if !data.FlowAllowed(from, to, "email") {
+		if err := data.AllowFlow(from, to, []string{"email"}); err != nil {
+			return nil, err
+		}
+	}
 	if err := store.Save(data); err != nil {
 		return nil, err
 	}
@@ -209,10 +217,13 @@ Then ask it:
   Who in Example Org has no manager?
   Set Jonas Berg's manager to Omar Haddad, and open a helpdesk ticket for Daniel Mensah's access review.
 
-The model sees placeholders such as [name 1] and [email 2], never the people. What each system
-really receives is printed below. Stop with Ctrl-C; "incentru demo --remove" removes the demo connections.
+The model sees placeholders such as [name 1] and [email 2], never the people, and incentru fills
+them in only on the system they came from: %s may send emails to %s ("incentru
+connection show %s"), and every other value stays where it is. What each system really
+receives is printed below. Stop with Ctrl-C; "incentru demo --remove" removes the demo connections.
 
-`, demoDirectoryName, s.directoryAddress, demoAPIName, s.apiAddress, directory)
+`, demoDirectoryName, s.directoryAddress, demoAPIName, s.apiAddress, directory,
+		demoDirectoryName, demoAPIName, demoDirectoryName)
 
 	select {
 	case <-ctx.Done():

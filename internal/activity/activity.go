@@ -34,7 +34,10 @@ type Entry struct {
 	Change     bool      `json:"change,omitempty"`
 	DryRun     bool      `json:"dry_run,omitempty"`
 	OK         bool      `json:"ok"`
-	Hidden     int       `json:"hidden,omitempty"`
+	// Refused is set when incentru did not run the call because it would have carried values to
+	// a connection they did not come from.
+	Refused bool `json:"refused,omitempty"`
+	Hidden  int  `json:"hidden,omitempty"`
 }
 
 // Recorder appends entries to the log in Dir.

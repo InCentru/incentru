@@ -172,3 +172,50 @@ func TestTrimPartialCutsTheStartOfAValue(t *testing.T) {
 		t.Fatalf("a text that ends in no value is kept, got %q", got)
 	}
 }
+
+func TestMaskRecordsWhereValuesCameFrom(t *testing.T) {
+	tab := NewTable()
+	s := Default("")
+	Mask(map[string]any{"mail": "ann@example.com", "phone": "555-0100"}, tab, s, "dir", "", 0)
+	Mask(map[string]any{"requester": "ann@example.com"}, tab, s, "desk", "", 0)
+	if got := tab.From("[email 1]"); !reflect.DeepEqual(got, []string{"desk", "dir"}) {
+		t.Fatalf("email from %v", got)
+	}
+	if got := tab.From("[phone 1]"); !reflect.DeepEqual(got, []string{"dir"}) {
+		t.Fatalf("phone from %v", got)
+	}
+	if KindOf("[phone 1]") != "phone" || KindOf("x [phone 1]") != "" || KindOf("[nope 1]") != "" {
+		t.Fatal("KindOf")
+	}
+}
+
+func TestRevealForFillsInOnlyWhereAllowed(t *testing.T) {
+	tab := NewTable()
+	s := Default("")
+	Mask(map[string]any{"mail": "ann@example.com", "phone": "555-0100"}, tab, s, "dir", "", 0)
+	orphan := tab.Token("Bo Example", "name") // a value with no recorded origin
+	emailsToDesk := func(from, to, kind string) bool { return from == "dir" && to == "desk" && kind == "email" }
+	in := map[string]any{"note": "call [phone 1] or mail [email 1]", "list": []any{"[email 1]", map[string]any{"p": "[phone 1]"}},
+		"other": "[value 9]"}
+
+	out, stopped := tab.RevealFor(in, "dir", nil)
+	if len(stopped) != 0 || out.(map[string]any)["note"] != "call 555-0100 or mail ann@example.com" {
+		t.Fatalf("own connection: %v %v", out, stopped)
+	}
+	out, stopped = tab.RevealFor(in, "desk", emailsToDesk)
+	want := []Stopped{{Token: "[phone 1]", Kind: "phone", From: []string{"dir"}}}
+	if !reflect.DeepEqual(stopped, want) {
+		t.Fatalf("stopped %+v", stopped)
+	}
+	raw, _ := json.Marshal(out)
+	if strings.Contains(string(raw), "555-0100") || !strings.Contains(string(raw), "ann@example.com") ||
+		!strings.Contains(string(raw), "[value 9]") {
+		t.Fatalf("revealed %s", raw)
+	}
+	if _, stopped = tab.RevealFor(map[string]any{"x": "[email 1]"}, "desk", emailsToDesk); len(stopped) != 0 {
+		t.Fatalf("allowed kind stopped: %+v", stopped)
+	}
+	if _, stopped = tab.RevealFor(orphan, "dir", emailsToDesk); len(stopped) != 1 || stopped[0].From != nil {
+		t.Fatalf("a value of unknown origin: %+v", stopped)
+	}
+}

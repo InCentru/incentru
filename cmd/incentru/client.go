@@ -498,7 +498,10 @@ func (o *nodeOps) MaskingPreview(ctx context.Context, edit client.MaskingEdit) (
 
 func (o *nodeOps) maskingView(data local.Data, floor string) client.MaskingView {
 	v := client.MaskingView{Level: masking.Masked, Plain: []string{}, Exceptions: []client.Exception{},
-		Floor: floor, Enrolled: enrolled(o.directory)}
+		Floor: floor, Enrolled: enrolled(o.directory), Flows: []client.Flow{}, Kinds: masking.Kinds}
+	for _, f := range data.NamedFlows() {
+		v.Flows = append(v.Flows, client.Flow{From: f.From, To: f.To, Kinds: f.Kinds})
+	}
 	if m := data.Settings.Masking; m != nil {
 		v.Level = m.Level
 		v.Plain = append(v.Plain, m.PlainFields...)
@@ -541,6 +544,11 @@ func (o *nodeOps) SetMasking(ctx context.Context, edit client.MaskingEdit) (clie
 	if err != nil {
 		return client.MaskingView{}, problem(err)
 	}
+	if edit.Flows != nil {
+		if data, err = flowsFromEdit(data, *edit.Flows); err != nil {
+			return client.MaskingView{}, err
+		}
+	}
 	data.Settings.Masking = m
 	if err := store.Save(data); err != nil {
 		return client.MaskingView{}, err
@@ -580,6 +588,29 @@ func maskingFromEdit(data local.Data, edit client.MaskingEdit) (*local.Masking, 
 		m.Exceptions = append(m.Exceptions, x)
 	}
 	return m, nil
+}
+
+// flowsFromEdit returns data with every connection's flows replaced by those of the Client's
+// edit, after checking them.
+func flowsFromEdit(data local.Data, flows []client.Flow) (local.Data, error) {
+	data.Connections = slices.Clone(data.Connections)
+	for i := range data.Connections {
+		data.Connections[i].Flows = nil
+	}
+	for _, f := range flows {
+		from, to := data.Find(f.From), data.Find(f.To)
+		if from < 0 || to < 0 {
+			name := f.From
+			if from >= 0 {
+				name = f.To
+			}
+			return data, client.Problemf(http.StatusBadRequest, "there is no local connection called %q", name)
+		}
+		if err := data.AllowFlow(data.Connections[from].ID, data.Connections[to].ID, f.Kinds); err != nil {
+			return data, client.Problemf(http.StatusBadRequest, "%v", err)
+		}
+	}
+	return data, nil
 }
 
 // hostOf is a control plane URL's host, or the URL as it is.

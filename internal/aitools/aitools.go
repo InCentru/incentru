@@ -375,6 +375,9 @@ const Guide = `## Systems reached through incentru
 - Changes are marked destructive. Run the action with ` + "`dry_run`" + ` first, show the user what would
   change, and make the change only after they agree.
 - If a lock or read-only mode refuses an action, say so. Don't look for a way around it.
+- A placeholder is filled in only on the system its value came from, or on one the user allowed a
+  flow to. If a call is refused because a value would go to another system, tell the user which
+  flow the message names. Don't look for a way around it.
 `
 
 // Markers bound the guide when it is written into a file, so it can be replaced later.

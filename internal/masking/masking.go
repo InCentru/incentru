@@ -12,7 +12,9 @@
 //
 // Placeholders are stable inside a chat: the same value always gets the same token, so the model
 // can refer to "[name 2]" and pass it back as a tool argument, where Table.Reveal puts the real
-// value in.
+// value in. A table also remembers which connections each value was read from, and
+// Table.RevealFor fills a placeholder in only on those connections, or on one they allow a flow
+// to, so a value does not leave the systems that already hold it.
 package masking
 
 import (
@@ -20,6 +22,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -80,6 +83,18 @@ var tokenRE = regexp.MustCompile(`\[(?:email|phone|name|group|id|value) \d+\]`)
 // sent.
 func CountHidden(text string) int {
 	return len(tokenRE.FindAllStringIndex(text, -1)) + strings.Count(text, Withheld)
+}
+
+// Kinds are the kinds of placeholder, the word a token starts with.
+var Kinds = []string{"email", "phone", "name", "group", "id", "value"}
+
+// KindOf returns the kind of a placeholder such as "[email 2]", or "" when token is not one.
+func KindOf(token string) string {
+	if !tokenRE.MatchString(token) || tokenRE.FindString(token) != token {
+		return ""
+	}
+	kind, _, _ := strings.Cut(strings.TrimPrefix(token, "["), " ")
+	return kind
 }
 
 func kindOf(field string) string {
@@ -210,16 +225,20 @@ func (s Settings) Loosened() []string {
 	return out
 }
 
-// Table is a chat's placeholders: {"[name 1]": "Ada Example", ...}.
+// Table is a chat's placeholders: {"[name 1]": "Ada Example", ...}, and the connections each
+// value was read from. Only the placeholders are kept as JSON; where they came from is known to
+// the table that masked them.
 type Table struct {
 	m      map[string]any
 	byVal  map[string]string
 	counts map[string]int
+	from   map[string][]string
 }
 
 // NewTable returns an empty table.
 func NewTable() *Table {
-	return &Table{m: map[string]any{}, byVal: map[string]string{}, counts: map[string]int{}}
+	return &Table{m: map[string]any{}, byVal: map[string]string{}, counts: map[string]int{},
+		from: map[string][]string{}}
 }
 
 // ParseTable reads a table as JSON; empty input gives an empty table. Numbers stay json.Number.
@@ -263,7 +282,22 @@ func valueKey(v any) string {
 }
 
 // Token is the placeholder for value, made on first sight.
-func (t *Table) Token(value any, field string) string {
+func (t *Table) Token(value any, field string) string { return t.token(value, field, "") }
+
+// From returns the connections the value behind token was read from, sorted.
+func (t *Table) From(token string) []string { return slices.Clone(t.from[token]) }
+
+// token is Token that also records conn, when it is not "", as a connection the value came from.
+func (t *Table) token(value any, field, conn string) string {
+	tok := t.newToken(value, field)
+	if conn != "" && !slices.Contains(t.from[tok], conn) {
+		t.from[tok] = append(t.from[tok], conn)
+		sort.Strings(t.from[tok])
+	}
+	return tok
+}
+
+func (t *Table) newToken(value any, field string) string {
 	k := valueKey(value)
 	if tok, ok := t.byVal[k]; ok {
 		return tok
@@ -307,6 +341,81 @@ func (t *Table) Reveal(v any) any {
 		out := make(map[string]any, len(x))
 		for k, item := range x {
 			out[k] = t.Reveal(item)
+		}
+		return out
+	}
+	return v
+}
+
+// Flows reports whether a value of kind read from connection from may be filled in on
+// connection to.
+type Flows func(from, to, kind string) bool
+
+// Stopped is a placeholder RevealFor did not fill in: where its value came from and its kind.
+type Stopped struct {
+	Token string
+	Kind  string
+	From  []string
+}
+
+// RevealFor is Reveal for a call to connection to: a placeholder is filled in only when to is
+// one of the connections its value was read from, or one of those allows a flow of its kind to
+// to. A placeholder whose origin is not known is filled in nowhere. Every placeholder that is
+// not filled in is listed once, sorted; when any is, the caller must not send the result, which
+// is v with only the allowed placeholders filled in.
+func (t *Table) RevealFor(v any, to string, allowed Flows) (any, []Stopped) {
+	stopped := map[string]Stopped{}
+	ok := func(tok string) bool {
+		from := t.from[tok]
+		if slices.Contains(from, to) {
+			return true
+		}
+		kind := KindOf(tok)
+		for _, f := range from {
+			if allowed != nil && allowed(f, to, kind) {
+				return true
+			}
+		}
+		stopped[tok] = Stopped{Token: tok, Kind: kind, From: slices.Clone(from)}
+		return false
+	}
+	out := t.revealIf(v, ok)
+	if len(stopped) == 0 {
+		return out, nil
+	}
+	list := make([]Stopped, 0, len(stopped))
+	for _, st := range stopped {
+		list = append(list, st)
+	}
+	sort.Slice(list, func(i, j int) bool { return list[i].Token < list[j].Token })
+	return out, list
+}
+
+func (t *Table) revealIf(v any, ok func(token string) bool) any {
+	switch x := v.(type) {
+	case string:
+		if real, known := t.m[x]; known {
+			if ok(x) {
+				return real
+			}
+			return x
+		}
+		return tokenRE.ReplaceAllStringFunc(x, func(tok string) string {
+			if real, known := t.m[tok]; known && ok(tok) {
+				return fmt.Sprint(real)
+			}
+			return tok
+		})
+	case []any:
+		out := make([]any, len(x))
+		for i, item := range x {
+			out[i] = t.revealIf(item, ok)
+		}
+		return out
+	case map[string]any:
+		out := make(map[string]any, len(x))
+		for k, item := range x {
+			out[k] = t.revealIf(item, ok)
 		}
 		return out
 	}
@@ -494,7 +603,7 @@ func Mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 	case Never:
 		return nil
 	}
-	return t.Token(v, field)
+	return t.token(v, field, conn)
 }
 
 func compact(items []any, t *Table, s Settings, conn, field string, rows int) map[string]any {

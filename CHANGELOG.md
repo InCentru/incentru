@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+### Changed
+- **A placeholder is filled in only on the connection its value came from.** A call that would carry a value from one connection to another no longer runs: the model gets an error that names the placeholder, both connections and the kind of value, never the value, and the command that allows it. Allow a flow with `incentru connection set <from> --allow-flow <to>:email` (or other kinds), or under Between systems in the Client's What AI sees screen; `incentru connection show` lists each connection's flows. `incentru demo` lets the sample directory send emails to the sample helpdesk.
+
 ## 0.1.0 — 2026-11-27
 
 The first public release. See the [README](README.md) for what `incentru` does and how to start.

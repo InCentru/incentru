@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// What AI sees: the masking level, plain fields, exceptions and a live preview on an invented record.
+// What AI sees: the masking level, plain fields, exceptions, the flows between systems and a live
+// preview on an invented record.
 (function () {
   "use strict";
   const { el, icon, api, toast, errorBox } = window.App;
@@ -30,9 +31,11 @@
       level: m.level,
       plain: (m.plain || []).slice(),
       exceptions: (m.exceptions || []).map((e) => ({ field: e.field, rule: e.rule, connection: e.connection || "" })),
+      flows: (m.flows || []).map((f) => ({ from: f.from, to: f.to, kinds: (f.kinds || []).slice() })),
     };
+    const kinds = m.kinds || [];
     const floorIdx = m.floor ? ORDER.indexOf(m.floor) : -1;
-    const body = () => ({ level: state.level, plain: state.plain, exceptions: state.exceptions });
+    const body = () => ({ level: state.level, plain: state.plain, exceptions: state.exceptions, flows: state.flows });
 
     // header: Save and its state
     const saved = el("span", { class: "check" }, icon("check", 13, 2), "Saved");
@@ -164,10 +167,73 @@
       addBox, excBox,
       el("div", { class: "fl mt8" }, el("label", { for: "plain" }, "Plain fields, sent as they are"), plainInput,
         el("span", { class: "faint t12" }, "Comma-separated field names, such as status or count.")),
-      el("p", { class: "faint t125 mt8" }, "Placeholders stay the same for a whole chat, so the AI can say “disable [name 1]” and incentru puts the real person back before it acts."));
+      el("p", { class: "faint t125 mt8" }, "Placeholders stay the same for a whole chat, so the AI can say “disable [name 1]” and incentru puts the real person back before it acts, on the system the person came from."));
+
+    // flows between systems
+    const kindSeg = (label, chosen, onToggle) => el("span", { class: "seg", role: "group", "aria-label": label },
+      kinds.map((k) => {
+        const b = el("button", { type: "button", "aria-pressed": String(chosen.includes(k)) }, k);
+        b.addEventListener("click", () => onToggle(k, b));
+        return b;
+      }));
+    const flowBox = el("div");
+    const drawFlows = () => {
+      if (!state.flows.length) {
+        flowBox.replaceChildren(el("p", { class: "faint t125" }, "No flows: every value stays in the system it came from."));
+        return;
+      }
+      flowBox.replaceChildren(...state.flows.map((f, i) => {
+        const what = f.from + " to " + f.to;
+        const seg = kindSeg("Kinds of value from " + what, f.kinds, (k) => {
+          const has = f.kinds.includes(k);
+          if (has && f.kinds.length === 1) { toast("A flow needs at least one kind of value. Remove it to stop it."); return; }
+          f.kinds = has ? f.kinds.filter((x) => x !== k) : kinds.filter((x) => x === k || f.kinds.includes(x));
+          drawFlows();
+          dirty(true);
+        });
+        const rm = el("button", { type: "button", class: "btn sm quiet", "aria-label": "Remove the flow from " + what }, "Remove");
+        rm.addEventListener("click", () => { state.flows.splice(i, 1); drawFlows(); dirty(true); });
+        return el("div", { class: "rl" },
+          el("span", { class: "who" }, el("span", { class: "mono" }, f.from + " → " + f.to), el("span", { class: "faint t12" }, "values filled in on " + f.to)), seg, rm);
+      }));
+    };
+    drawFlows();
+
+    const flowAddBox = el("div");
+    const flowAddBtn = el("button", { type: "button", class: "btn sm", disabled: names.length < 2 }, "Allow a flow");
+    flowAddBtn.addEventListener("click", () => {
+      const pick = (label) => el("select", { class: "in", "aria-label": label }, names.map((n) => el("option", { value: n }, n)));
+      const from = pick("From system"), to = pick("To system");
+      if (names.length > 1) to.value = names[1];
+      const chosen = [];
+      const seg = kindSeg("Kinds of value", chosen, (k, b) => {
+        const i = chosen.indexOf(k);
+        if (i >= 0) chosen.splice(i, 1); else chosen.push(k);
+        b.setAttribute("aria-pressed", String(i < 0));
+      });
+      const ok = el("button", { type: "button", class: "btn sm" }, "Allow");
+      ok.addEventListener("click", () => {
+        if (from.value === to.value) { toast("Pick two different systems.", true); return; }
+        if (!chosen.length) { toast("Pick the kinds of value that may go.", true); return; }
+        const have = state.flows.find((f) => f.from === from.value && f.to === to.value);
+        if (have) have.kinds = kinds.filter((k) => have.kinds.includes(k) || chosen.includes(k));
+        else state.flows.push({ from: from.value, to: to.value, kinds: kinds.filter((k) => chosen.includes(k)) });
+        flowAddBox.replaceChildren();
+        drawFlows();
+        dirty(true);
+      });
+      flowAddBox.replaceChildren(el("div", { class: "addrow" }, from, el("span", { class: "faint", "aria-hidden": "true" }, "→"), to, seg, ok));
+      from.focus();
+    });
+
+    const flowNotes = [el("p", { class: "faint t125" }, "A placeholder is filled in only on the system its value came from. Allow a flow to let one kind of value go from one system to another.")];
+    if (m.enrolled) flowNotes.push(el("p", { class: "faint t125" }, "Flows still apply to AI tools connected to this machine."));
+    const flowPanel = el("section", { class: "pnl pad-l stack s6", "aria-labelledby": "fl" },
+      el("div", { class: "hrow" }, el("h2", { id: "fl", class: "h2 flex1" }, "Between systems"), flowAddBtn),
+      ...flowNotes, flowAddBox, flowBox);
 
     runPreview();
-    return el("div", { class: "view" }, levelPanel, el("div", { class: "cols stretch" }, previewPanel, exPanel));
+    return el("div", { class: "view" }, levelPanel, el("div", { class: "cols stretch" }, previewPanel, exPanel), flowPanel);
   }
 
   window.Screens["what-ai-sees"] = { render };

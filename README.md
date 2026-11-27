@@ -10,7 +10,8 @@ with any model. It is a single static binary, free and open source.
   there, when a request goes out. The model never holds them.
 - **Placeholders instead of values.** Answers are masked before the model sees them: it reads
   `[name 1]` and `[email 2]`, passes them back, and `incentru` fills in the real values on the way
-  to the system.
+  to the system, but only to the system the value came from unless you allow a flow, so a value
+  cannot be carried from one system into another behind your back.
 - **Gated writes.** Every action that changes something is marked destructive so your tool asks first,
   `dry_run` checks a change without sending it, and locks can switch writes off entirely.
 
@@ -329,7 +330,9 @@ lock on, write actions are not offered at all.
 Everything runs as `connection test` does: under the owner's locks, with secrets opened by the node's
 local key only. Results are masked on the node (see Masking) before the client sees them, and lists
 longer than `--rows` (default 20) are sent compact. The client passes placeholders such as `[email 1]`
-back unchanged and the node fills in the real values; placeholders last for one session. A standalone
+back unchanged and the node fills in the real values, on the connection each value came from or
+on one a flow allows (see [Where a placeholder fills in](#where-a-placeholder-fills-in)); placeholders
+last for one session. A standalone
 node uses its own masking settings; an enrolled one uses what the control plane last sent, and the
 masking floor holds either way. Run it as the user who owns the state directory, or pass
 `--state-dir`.
@@ -347,6 +350,32 @@ model names a placeholder in a tool call, the agent puts the real value back.
 Masking is on by default at level `masked`; the control plane can change the settings, but never past
 `INCENTRU_MASKING_FLOOR` when it is set. Field names (object keys) are never masked, so data used as a
 key is sent as it is.
+
+### Where a placeholder fills in
+
+`incentru` remembers which connection each placeholder's value was read from. When the model passes
+a placeholder back, the real value is filled in only on a call to that connection. A value that
+arrives through two connections (an email in both the directory and the helpdesk) may go to either:
+a system that already holds a value can receive it again.
+
+A call that would carry a value to another connection does not run. The model gets an error that
+names the placeholder, the two connections and the kind of value, never the value itself, so text
+read from one system (a ticket asking to copy a phone number elsewhere, say) cannot move data from
+another system without you knowing.
+
+To let values go from one connection to another, allow a flow, for some kinds of value or all of
+them (`email`, `phone`, `name`, `group`, `id`, `value`):
+
+```sh
+incentru connection set directory --allow-flow helpdesk:email   # emails from directory to helpdesk
+incentru connection set directory --remove-flow helpdesk        # stop that flow
+incentru connection show directory                              # "sends" and "receives" list the flows
+```
+
+The Client's What AI sees screen shows the same flows under Between systems, and the `connections`
+tool lists them for the model. `incentru demo` lets the sample directory send emails to the sample
+helpdesk, and nothing else. Flows apply to placeholders only: a value sent as it is (level `real`, a
+plain field or a `real` exception) is already in the model's hands.
 
 ## Install
 
