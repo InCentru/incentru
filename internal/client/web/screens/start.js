@@ -30,8 +30,9 @@
       const b = e.currentTarget;
       b.disabled = true;
       try {
-        draw(await api(method, path));
+        await api(method, path);
         if (ok) toast(ok);
+        window.App.route(); // the steps and the connection count change with the demo
       } catch (err) {
         toast(err.message, true);
       } finally {

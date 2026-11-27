@@ -21,7 +21,7 @@
     const rows = [
       row("Version", m.version + " · " + m.platform),
       row("How it runs", m.chip),
-      row("incentru up", m.node),
+      row("Node", m.node),
       row("Kept in", el("span", { class: "mono" }, m.state_dir)),
     ];
     if (m.enrolled) {
