@@ -72,6 +72,7 @@ For your own systems, `incentru connection add` asks for what the connector need
 | `setup [tool]` | List AI tools, or print (`--write`: add) the MCP configuration for one. See Use with AI tools. |
 | `instructions` | Print a short guide for an AI tool's rules file (`--write`: put it in the file). See Use with AI tools. |
 | `settings [masking\|reveal]` | Show or change this node's own settings, such as masking and how long reveals are kept. See Standalone and InCentru Client. |
+| `activity check` | Check that the activity log and the lock refusal record were not changed, and print their heads. See Checking the records. |
 | `status` | Show the agent's identity and connection, or that it runs standalone. |
 | `health` | Exit 0 if the agent reached the control plane recently, or runs standalone. For container and service probes. |
 | `service install\|uninstall` | Install or remove the agent as a systemd service (Linux). |
@@ -87,6 +88,8 @@ Linux). Protect that directory like any other credential store.
 
 It also holds `activity.log`, `client.json` (the port a running Client listens on, so links from AI
 tools point at it) and `reveal/` (what the Client shows with real values; see InCentru Client).
+`activity.log.lock` and `lock-refusals.jsonl.lock` are empty files that let one process at a time
+add to those records.
 
 ## Standalone, without a control plane
 
@@ -252,7 +255,8 @@ when it connects.
 
 An attempt a lock forbids fails the task with `ERROR_CODE_LOCAL_POLICY` and no side effects. It is
 recorded three ways: a warning in the log, a line in `lock-refusals.jsonl` in the state directory (which
-moves to `lock-refusals.jsonl.1` at 1 MiB), and a `LockRefused` message to the control plane.
+moves to `lock-refusals.jsonl.1` at 1 MiB), and a `LockRefused` message to the control plane. Its
+lines are numbered and linked like the activity log's; see Checking the records.
 `incentru status` prints a `locks:` line with what is in force.
 
 `incentru service install --locks-file PATH` (or `INCENTRU_LOCKS` holding the JSON, which `install.sh`
@@ -343,7 +347,8 @@ connections' data itself.
 `incentru mcp` keeps a log of what AI tools ask, `activity.log` in the state directory: the tool's
 name, the connection and action, whether it was a change, and how many values were hidden. It holds
 names and counts only, never inputs, results or values, and moves to `activity.log.1` at 1 MiB. The
-Client's counts come from it.
+Client's counts come from it. Each line is numbered and holds the SHA-256 of the line before it; see
+Checking the records.
 
 ```sh
 incentru                        # opens the Client, starting it in the background if needed
@@ -392,6 +397,42 @@ Run it as the user who owns the state directory (with `sudo -u incentru` for the
 pass `--state-dir`. Joining an organisation enrols the node; restart `incentru up` (or
 `sudo systemctl restart incentru`) to connect. On an enrolled node, the control plane's settings
 take the place of the local ones while the node runs.
+
+### Checking the records
+
+Each line of `activity.log` and `lock-refusals.jsonl` carries `seq`, its entry number counted from
+the record's first entry (it carries on in the new file when the record moves to `.1`), and `prev`,
+the SHA-256 of the previous line's exact bytes. A line that is changed, removed or put in no longer
+fits the line after it.
+
+```sh
+incentru activity check
+```
+
+```
+activity       intact: entries 313–5234 (1–312 rotated out)
+               last entry: 2026-11-27 10:02 UTC, tool-a, hr find_person
+               head activity:5234:9f2c…
+lock-refusals  no entries
+```
+
+When an entry does not fit, the command names it and the entry before it, by time, tool and
+connection, and exits 1. `--json` prints the same as JSON. The Client's Activity screen says whether
+the log is intact.
+
+On its own, the check cannot see a change to the last entry, the newest entries removed, the older
+file removed (it looks like entries that rotated out), or the whole record written again with new
+links. A head kept somewhere else covers those: keep the `head` line the command prints (in a ticket,
+an email, another machine), and later run
+
+```sh
+incentru activity check --head activity:5234:9f2c…
+```
+
+It says whether the record still holds that entry unchanged, and exits 1 when it does not. A node
+enrolled with a control plane reports each record's head when it connects, when the record grows (at
+most once a minute) and at least once an hour, so the organisation holds heads the node alone cannot
+take back. Only entry numbers and hashes are sent, never an entry.
 
 ## Use with AI tools (MCP)
 

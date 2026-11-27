@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/InCentru/incentru/internal/chain"
 )
 
 // File is the log's name in the state directory.
@@ -25,8 +27,10 @@ const File = "activity.log"
 // MaxSize is the size at which the log moves to File+".1" and starts afresh.
 const MaxSize = 1 << 20
 
-// Entry is one call an AI tool made.
+// Entry is one call an AI tool made. Its link ties it to the entry before, so a changed entry
+// shows (see package chain).
 type Entry struct {
+	chain.Link
 	Time       time.Time `json:"time"`
 	Tool       string    `json:"tool"`
 	Connection string    `json:"connection,omitempty"`
@@ -53,31 +57,16 @@ type Recorder struct {
 	mu  sync.Mutex
 }
 
-// Record appends e as one JSON line.
+// Record appends e as one JSON line, linked to the line before it.
 func (r *Recorder) Record(e Entry) error {
 	if e.Time.IsZero() {
 		e.Time = time.Now()
 	}
 	e.Tool = ToolName(e.Tool)
 	e.Connection, e.Action = clip(e.Connection), clip(e.Action)
-	line, err := json.Marshal(e)
-	if err != nil {
-		return err
-	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	path := filepath.Join(r.Dir, File)
-	if st, err := os.Stat(path); err == nil && st.Size()+int64(len(line)) > MaxSize {
-		if err := os.Rename(path, path+".1"); err != nil {
-			return err
-		}
-	}
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
-	if err != nil {
-		return err
-	}
-	_, err = f.Write(append(line, '\n'))
-	return errors.Join(err, f.Close())
+	return chain.Append(filepath.Join(r.Dir, File), MaxSize, &e)
 }
 
 // ToolName is an AI tool's self-reported name as the log keeps it: printable ASCII, at most 64
@@ -182,4 +171,23 @@ func Summarise(entries []Entry) Summary {
 	}
 	sort.SliceStable(s.Tools, func(a, b int) bool { return s.Tools[a].Last.After(s.Tools[b].Last) })
 	return s
+}
+
+// Describe says what one line of the log records, for a person checking it: its time, tool,
+// connection and action. Names and counts only.
+func Describe(line []byte) string {
+	var e Entry
+	if json.Unmarshal(line, &e) != nil {
+		return "a line that cannot be read"
+	}
+	parts := []string{e.Time.UTC().Format("2006-01-02 15:04 UTC"), e.Tool}
+	switch {
+	case e.Reveal != "":
+		parts = append(parts, "reveal")
+	default:
+		if what := strings.TrimSpace(e.Connection + " " + e.Action); what != "" {
+			parts = append(parts, what)
+		}
+	}
+	return strings.Join(parts, ", ")
 }

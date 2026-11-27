@@ -33,6 +33,7 @@ import (
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/records"
 	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/roster"
 	"github.com/InCentru/incentru/internal/secrets"
@@ -649,6 +650,17 @@ func (o *nodeOps) Activity(ctx context.Context, days int) (client.ActivityView, 
 	for i := len(refusals) - 1; i >= 0 && len(v.Refusals) < client.MaxActivity; i-- {
 		r := refusals[i]
 		v.Refusals = append(v.Refusals, client.LockRefusal{Time: r.At, Lock: r.Lock, What: r.What})
+	}
+	for _, rec := range records.All {
+		rep, err := records.Check(o.directory, rec)
+		if err != nil {
+			return client.ActivityView{}, err
+		}
+		c := client.RecordCheck{Name: rec.Name, Intact: rep.Intact(), Entries: rep.Entries + rep.Unchained, Last: rep.Last}
+		if rep.Break != nil {
+			c.Problem = rep.Break.String()
+		}
+		v.Records = append(v.Records, c)
 	}
 	return v, nil
 }

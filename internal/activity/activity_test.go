@@ -37,6 +37,12 @@ func TestRecordReadSummarise(t *testing.T) {
 	if s.Requests != 3 || s.Changes != 1 || s.Hidden != 4 || s.Texts != 1 || len(s.Tools) != 2 || s.Tools[0].Tool != "tool-a" || s.Tools[0].Requests != 2 {
 		t.Fatalf("Summarise = %+v", s)
 	}
+	if got[0].Seq != 2 || got[2].Seq != 4 || got[2].Prev == "" {
+		t.Fatalf("entries are not numbered: %+v", got)
+	}
+	if got, want := Describe([]byte(`{"seq":1,"time":"2026-11-26T14:03:00Z","tool":"tool-a","connection":"hr","action":"find","ok":true}`)), "2026-11-26 14:03 UTC, tool-a, hr find"; got != want {
+		t.Fatalf("Describe = %q, want %q", got, want)
+	}
 	if st, _ := os.Stat(filepath.Join(dir, File)); st.Mode().Perm() != 0o600 {
 		t.Fatalf("mode %v", st.Mode())
 	}
