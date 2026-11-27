@@ -326,6 +326,22 @@ func TestAttributeTakesTheLongestPointer(t *testing.T) {
 	}
 }
 
+func TestAttributeFindsValuesInsideText(t *testing.T) {
+	tab := NewTable()
+	mail := tab.token("ada@example.org", "mail", "")
+	name := tab.token("Ann Example", "name", "")
+	tab.Attribute(map[string]any{"data": map[string]any{
+		"note": "Write to ADA@example.org about the annual report",
+		"who":  "Ann Examples",
+	}}, map[string][]string{"/data/note": {"3"}, "/data/who": {"7"}})
+	if got := tab.From(mail); !reflect.DeepEqual(got, []string{"3"}) {
+		t.Fatalf("value inside text %v", got)
+	}
+	if got := tab.From(name); len(got) != 0 {
+		t.Fatalf("a value that is only part of a word got origins %v", got)
+	}
+}
+
 func TestOriginsRoundTrip(t *testing.T) {
 	tab := NewTable()
 	tab.token("ada@example.org", "mail", "7")

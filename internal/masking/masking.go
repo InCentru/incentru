@@ -555,33 +555,40 @@ func (t *Table) AddOrigins(token string, conns []string) {
 }
 
 // Attribute records where the values in v came from: every string or number in v that the
-// table hides gets the connections of the longest pointer in from that covers its place. A
-// pointer covers a place when it is "", equals the place, or is a prefix of it up to a "/".
+// table hides, and every value it hides that appears as whole words inside text in v (case
+// ignored), gets the connections of the longest pointer in from that covers its place. A pointer
+// covers a place when it is "", equals the place, or is a prefix of it up to a "/".
 func (t *Table) Attribute(v any, from map[string][]string) {
 	if len(from) == 0 {
 		return
 	}
-	t.attribute(v, "", from)
+	var hidden []string
+	whole := map[string]bool{}
+	for _, v := range t.m {
+		if s, ok := v.(string); ok {
+			hidden = append(hidden, s)
+			whole[fold(s)] = true
+		}
+	}
+	t.attribute(v, "", from, hidden, whole)
 }
 
-func (t *Table) attribute(v any, ptr string, from map[string][]string) {
+// attribute is Attribute at place ptr; hidden is the text values the table holds, and whole
+// marks each of them, folded, as matched only as whole words.
+func (t *Table) attribute(v any, ptr string, from map[string][]string, hidden []string, whole map[string]bool) {
 	switch x := v.(type) {
 	case []any:
 		for i, item := range x {
-			t.attribute(item, ptr+"/"+strconv.Itoa(i), from)
+			t.attribute(item, ptr+"/"+strconv.Itoa(i), from, hidden, whole)
 		}
 		return
 	case map[string]any:
 		for k, item := range x {
-			t.attribute(item, ptr+"/"+pointerToken(k), from)
+			t.attribute(item, ptr+"/"+pointerToken(k), from, hidden, whole)
 		}
 		return
 	case string, json.Number, float64, int, int64:
 	default:
-		return
-	}
-	tok, ok := t.byVal[valueKey(v)]
-	if !ok {
 		return
 	}
 	best, found := "", false
@@ -590,8 +597,20 @@ func (t *Table) attribute(v any, ptr string, from map[string][]string) {
 			best, found = key, true
 		}
 	}
-	if found {
+	if !found {
+		return
+	}
+	if tok, ok := t.byVal[valueKey(v)]; ok {
 		t.AddOrigins(tok, from[best])
+		return
+	}
+	if s, ok := v.(string); ok {
+		// Values the table hides that appear inside text as whole words.
+		replaceKnown(s, hidden, whole, func(value string) string {
+			tok := t.byVal[valueKey(value)]
+			t.AddOrigins(tok, from[best])
+			return tok
+		})
 	}
 }
 

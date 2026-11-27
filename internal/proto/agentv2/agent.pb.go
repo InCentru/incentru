@@ -6062,8 +6062,8 @@ func (x *Poll) GetMaxEvents() uint32 {
 // empty `reach_json`. When any placeholder in a call is not filled in, the agent leaves the call's
 // arguments exactly as the model wrote them and adds `"refused": {"message": ..., "stopped":
 // [{"tokens": [...], "kind": ..., "from": [...], "to": [...] | null}]}` to the call, `to` being
-// null when the reach is unknown; the refusal holds no value. The control plane must not run a
-// refused call. Calls to the tools that keep stand-ins (sealed chats, below) are never refused.
+// null when the reach is unknown; the refusal holds no value. Calls to the tools that keep
+// stand-ins (sealed chats, below) are never refused.
 //
 // A sealed chat (`chat_id` set) keeps its transcript and table under the org key, so the control
 // plane never holds them readable (contracts/assistant-chat.md in the control plane's repository
