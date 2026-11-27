@@ -32,9 +32,9 @@ var adMaxLen = map[string]int{
 // adSAMForbidden are the characters sAMAccountName may not contain.
 const adSAMForbidden = `"/\[]:;|=,+*?<>`
 
-// Precheck finds values Active Directory will refuse, without contacting it. It returns one plain
-// sentence per problem; nothing for other directories.
-func (LDAP) Precheck(call Call) []string {
+// adPrecheck finds values Active Directory will refuse, without contacting it. It returns one
+// plain sentence per problem; nothing for other directories.
+func adPrecheck(call Call) []string {
 	if !isAD(call.Connection) {
 		return nil
 	}
@@ -146,7 +146,7 @@ func adRefusal(problems []string) error {
 	return invalidf("%s", strings.Join(problems, " "))
 }
 
-// adCloneProblems checks a clone's overrides once the source's classes are known; Precheck
+// adCloneProblems checks a clone's overrides once the source's classes are known; adPrecheck
 // covered the rest.
 func adCloneProblems(conn map[string]any, classes []string, overrides map[string]any) []string {
 	if !isAD(conn) || len(classes) == 0 {
