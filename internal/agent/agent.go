@@ -479,9 +479,11 @@ func (a *Agent) hello() *agentv2.Hello {
 		// intake-cohort: intake mode cohort, a sealed cohort query's outputs as bulk rows.
 		// sealed-message: a sealed chat's typed message arrives sealed to the node, and the tool
 		// arguments named in parts.seal_args leave sealed under the org key.
+		// intake-edit: the node takes intake mode edit, a directory edit checked against the
+		// scopes and attributes the task allows.
 		// admit: the node's operator can send AdmitNode (`incentru admit`), so the console may
 		// offer admitting it.
-		capabilities = append(capabilities, "org-key", "sealed-run-data", "org-key-recovery", "fingerprint", "fingerprint-sealed-term", "view", "view-query", "view-chat", "sealed-chat", "intake", "intake-cohort", "sealed-message", "admit")
+		capabilities = append(capabilities, "org-key", "sealed-run-data", "org-key-recovery", "fingerprint", "fingerprint-sealed-term", "view", "view-query", "view-chat", "sealed-chat", "intake", "intake-cohort", "intake-edit", "sealed-message", "admit")
 	}
 	if a.cfg.Updater != nil {
 		// self-update: the node takes UpdateOffer, downloads with FetchRelease and sends

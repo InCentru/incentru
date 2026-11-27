@@ -44,6 +44,7 @@ type caseVector struct {
 	Rows            json.RawMessage `json:"rows"`
 	Outputs         json.RawMessage `json:"outputs"`
 	ColumnMap       json.RawMessage `json:"column_map"`
+	Edit            json.RawMessage `json:"edit"`
 	Expect          json.RawMessage `json:"expect"`
 	ExpectError     *string         `json:"expect_error"`
 	Search          []searchVector  `json:"search"`
@@ -68,6 +69,7 @@ type vectorFile struct {
 	Payload []caseVector `json:"payload"`
 	Rows    []caseVector `json:"rows"`
 	Cohort  []caseVector `json:"cohort"`
+	Edit    []caseVector `json:"edit"`
 	Sealed  []struct {
 		Name, Info, Plaintext, Sealed string
 	} `json:"sealed"`
@@ -244,6 +246,18 @@ func TestRunInputsVectors(t *testing.T) {
 			runVector(t, f, Spec{Mode: ModeRows, Presets: rawObject(t, c.Fixed)}, c, c.Rows)
 		})
 	}
+	if len(f.Edit) == 0 {
+		t.Fatal("no edit vectors")
+	}
+	for _, c := range f.Edit {
+		t.Run("edit/"+c.Name, func(t *testing.T) {
+			var e struct{ Scopes, Attributes []string }
+			if err := json.Unmarshal(c.Edit, &e); err != nil {
+				t.Fatal(err)
+			}
+			runVector(t, f, Spec{Mode: ModeEdit, Scopes: e.Scopes, Attributes: e.Attributes}, c, c.Inputs)
+		})
+	}
 	if len(f.Cohort) == 0 {
 		t.Fatal("no cohort vectors")
 	}
@@ -284,6 +298,13 @@ func TestRunInputsSealedVectors(t *testing.T) {
 		if got != s.Plaintext {
 			t.Fatalf("%s: plaintext %q, want %q", s.Name, got, s.Plaintext)
 		}
+	}
+	edit := false
+	for _, s := range f.Sealed {
+		edit = edit || s.Info == secrets.DirectoryEditSealInfo
+	}
+	if !edit {
+		t.Fatal("no sealed directory edit")
 	}
 	for _, s := range f.SealedInvalid {
 		if _, err := secrets.Unseal(key, s.Sealed, s.Info); err == nil {

@@ -948,8 +948,14 @@ message Fingerprint {
 //     renamed by `column_map_json`, at most 5000, shaped with `presets_json` as the fixed
 //     values, and each prepared on its own; deduplicated and fingerprinted as in "rows". Sent
 //     only to agents that declare the capability "intake-cohort".
+//   - "edit": a JSON object of one directory edit's inputs (info
+//     "incentru-seal:v1:directory-edit"), prepared as "values" and then checked against
+//     `edit_json`: `dn`, and `new_parent_dn` when present, must be DNs within one and the same
+//     scope, and every key of `changes` one of the attributes. Sent only to agents that also
+//     declare "intake-edit".
 // Output, with each blob in Succeeded.sealed under the id its marker names:
-//   - "values"/"payload": `{"key_id", "inputs": {"$sealed": id}, "search": [{"field", "hash"}]}`;
+//   - "values"/"payload"/"edit": `{"key_id", "inputs": {"$sealed": id}, "search": [{"field",
+//     "hash"}]}`; "edit" has an empty `search`;
 //   - "rows"/"cohort": `{"key_id", "rows": [{"inputs": {"$sealed": id}, "ledger": hash,
 //     "search": [...], "duplicate_of": index | null}]}`; every row has its own blob, and a
 //     repeated row names the index of its first occurrence. In "cohort", `rows` may be empty,
@@ -968,7 +974,7 @@ message Intake {
   }
   // The HKDF info of `sealed_for_node`; it must match the mode.
   string info = 3;
-  // "values", "form", "payload", "rows" or "cohort".
+  // "values", "form", "payload", "rows", "cohort" or "edit".
   string mode = 4;
   // The definition's `inputs` array, as JSON.
   bytes declared_json = 5;
@@ -984,6 +990,8 @@ message Intake {
   string fingerprint_scope = 10;
   // The associated-data context of `sealed`: "incentru-chat:v1:call:<key_id>:<org>:<chat>:<user>".
   string context = 11;
+  // Mode "edit": what the edit may reach, as JSON: {"scopes": [base DN, ...], "attributes": [name, ...]}.
+  bytes edit_json = 12;
   // Mode "cohort": {input name: source column} as a JSON object of strings, or empty.
   bytes column_map_json = 13;
 }

@@ -17,6 +17,7 @@ const (
 	ModePayload = "payload"
 	ModeRows    = "rows"
 	ModeCohort  = "cohort"
+	ModeEdit    = "edit"
 )
 
 // MaxRows is bulk_runs.MAX_ROWS: the rows one bulk run takes at most.
@@ -35,6 +36,9 @@ type Spec struct {
 	InputMap any
 	// Mode cohort: {input name: source column}; empty keeps the columns as they are.
 	ColumnMap map[string]string
+	// Mode edit: the base DNs an edit may reach, and the attributes it may change.
+	Scopes     []string
+	Attributes []string
 }
 
 // Prepared is one run's inputs after the contract.
@@ -57,11 +61,11 @@ const NotOpened = "inputs did not open"
 const notRows = "rows are not a JSON array of objects"
 
 // Run opens nothing: it takes the plaintext of the sealed inputs and applies the contract for the
-// mode. Mode values and payload give one Prepared; mode rows one per row, in order. Mode cohort
-// takes the cohort query's outputs as a JSON object and runs Cohort on them.
+// mode. Mode values, form, payload and edit give one Prepared; mode rows one per row, in order.
+// Mode cohort takes the cohort query's outputs as a JSON object and runs Cohort on them.
 func Run(spec Spec, plaintext []byte) ([]Prepared, error) {
 	switch spec.Mode {
-	case ModeValues, ModeForm:
+	case ModeValues, ModeForm, ModeEdit:
 		v, err := values.Decode(plaintext)
 		if err != nil {
 			return nil, fail(NotOpened)
@@ -74,6 +78,9 @@ func Run(spec Spec, plaintext []byte) ([]Prepared, error) {
 			if given, err = Resolve(spec.Inputs, spec.Presets, given, spec.Locked); err != nil {
 				return nil, err
 			}
+		}
+		if spec.Mode == ModeEdit {
+			return edit(spec, given)
 		}
 		return one(spec, given)
 	case ModePayload:
