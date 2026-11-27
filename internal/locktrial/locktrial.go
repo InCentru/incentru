@@ -104,6 +104,13 @@ type resolved struct {
 func Try(ctx context.Context, entries []activity.Entry, now, proposed Rules, lookup Lookup) Result {
 	t := &trial{ctx: ctx, lookup: lookup, resolve: map[string]resolved{}}
 	flowsDiffer := !reflect.DeepEqual(flowsOf(now.Data), flowsOf(proposed.Data))
+	// Only the locks that change are noted as not judged: the others refuse the same calls now.
+	changes := map[string]bool{
+		Connectors:       !reflect.DeepEqual(now.Locks.Connectors, proposed.Locks.Connectors),
+		EgressAllow:      !reflect.DeepEqual(now.Locks.Egress.Allow, proposed.Locks.Egress.Allow),
+		PublicEgressOnly: now.Locks.Egress.PublicOnly != proposed.Locks.Egress.PublicOnly,
+		Flow:             flowsDiffer,
+	}
 	res := Result{Refused: []Call{}, LetThrough: []Call{}, ByLock: map[string]int{}, NotJudged: []Gap{}}
 	gaps := map[[2]string]int{}
 	for i := len(entries) - 1; i >= 0; i-- {
@@ -127,7 +134,9 @@ func Try(ctx context.Context, entries []activity.Entry, now, proposed Rules, loo
 		p := t.judge(e, proposed, flowsDiffer)
 		if p.lock == "" {
 			for _, g := range p.gaps {
-				gaps[[2]string{g.Lock, g.Reason}]++
+				if changes[g.Lock] {
+					gaps[[2]string{g.Lock, g.Reason}]++
+				}
 			}
 			continue
 		}
@@ -177,20 +186,24 @@ func (t *trial) judge(e activity.Entry, r Rules, judgeFlows bool) verdict {
 	}
 	egress := r.Locks.Egress
 	if egress.PublicOnly || egress.Allow != nil {
-		lock := EgressAllow
-		if egress.Allow == nil {
-			lock = PublicEgressOnly
+		egressGap := func(reason string) {
+			if egress.Allow != nil {
+				gap(EgressAllow, reason)
+			}
+			if egress.PublicOnly {
+				gap(PublicEgressOnly, reason)
+			}
 		}
 		switch {
 		case !e.Reach:
-			gap(lock, early)
+			egressGap(early)
 		case e.HostsUnknown:
-			gap(lock, unknown)
+			egressGap(unknown)
 		default:
 			if refuser, why, reason := t.egress(egress, e.Hosts); refuser != "" {
 				return verdict{lock: refuser, why: why}
 			} else if reason != "" {
-				gap(lock, reason)
+				egressGap(reason)
 			}
 		}
 	}

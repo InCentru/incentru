@@ -106,3 +106,14 @@ func TestAHostThatDoesNotResolveIsNotJudged(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 }
+
+func TestALockAlreadyOnIsNotNotedAsNotJudged(t *testing.T) {
+	old := entry("crm", func(e *activity.Entry) { e.Reach, e.Hosts = false, nil })
+	on := locks.Locks{Egress: locks.Egress{Allow: []string{"api.example.com"}}}
+	tried := on
+	tried.ReadOnly = true
+	r := Try(context.Background(), []activity.Entry{old}, Rules{on, data}, Rules{tried, data}, lookup)
+	if r.Calls != 1 || r.RefusedN != 0 || len(r.NotJudged) != 0 {
+		t.Fatalf("%+v", r)
+	}
+}

@@ -100,9 +100,10 @@
   }
 
   // trialBlock is the running trial: what it tries, since when, and what it would have refused.
-  function trialBlock(t, drawRows, redraw) {
+  function trialBlock(t, mine, drawRows, redraw) {
     if (!t.running) return null;
-    const titles = Object.entries(t.trying || {}).filter(([, val]) => val !== false && val !== null && val !== "")
+    const same = (k, val) => JSON.stringify(val) === JSON.stringify((mine || {})[k]);
+    const titles = Object.entries(t.trying || {}).filter(([k, val]) => val !== false && val !== null && val !== "" && !same(k, val))
       .map(([k]) => (t.titles && t.titles[k]) || k);
     const detail = el("div", {});
     const show = el("button", { type: "button", class: "btn sm" }, "Show");
@@ -120,7 +121,7 @@
       redraw();
     }));
     return el("div", { class: "stack s6" },
-      el("p", { class: "t13" }, "Trying since " + shortDate(t.since) + ": " + titles.join(", ") + ". ",
+      el("p", { class: "t13" }, "Trying since " + shortDate(t.since) + (titles.length ? ": " + titles.join(", ") : "") + ". ",
         t.refused_n === 0 ? "No calls since then would have been refused." : plural(t.refused_n, "call") + " since then would have been refused."),
       el("div", { class: "hrow" }, show, turnOn, stop),
       detail);
@@ -165,9 +166,9 @@
     const trialBox = el("div", {});
     const drawTrial = async () => {
       const t = await api("GET", "/api/locks/trial");
-      trialBox.replaceChildren(trialBlock(t, drawRows, drawTrial) || "");
+      trialBox.replaceChildren(trialBlock(t, mine, drawRows, drawTrial) || "");
     };
-    trialBox.replaceChildren(trialBlock(trial, drawRows, drawTrial) || "");
+    trialBox.replaceChildren(trialBlock(trial, mine, drawRows, drawTrial) || "");
     tryBtn.addEventListener("click", () => busy(tryBtn, async () => {
       const body = formBody();
       try {
