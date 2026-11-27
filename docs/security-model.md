@@ -142,11 +142,16 @@ value, never the value.
 address into a search, the system receives it as typed, and the count that comes back says whether
 such an entry exists. Masking hides what comes back, not what the model asks.
 
-**Text in error messages.** When a system refuses a call, its error message reaches the model with
-the values this session already holds as placeholders replaced (values of 3 characters or more).
-Other text in the error is sent as the system wrote it: the first 300 characters of an HTTP API's
-response body, an LDAP server's diagnostic message or an entry's DN, a database's message about a
-duplicate key. A value the session never read can reach the model that way.
+**Text in error messages.** When a system refuses a call, the model reads the part of the error
+`incentru` writes: the step, the status or result code, and names and values from the call's own
+input, with the values this session already holds as placeholders (values of 3 characters or more).
+What the system itself wrote (an HTTP API's response body, an LDAP server's diagnostic message and
+matched DN, a database's message, a manifest's `error:` text about an answer) is held back. A JSON
+body is sent masked, its keys kept and its values placeholders, as an answer is; other text is
+replaced by a sentence saying it was held back, and the full message is kept for the person to read
+in the Client, with a link in the answer. At level `real`, when no floor is stricter, the system's
+text is sent as it is. A value the model typed into the call itself, such as a DN in its input, can
+still come back in the part `incentru` writes.
 
 ## What incentru does not protect against
 
@@ -168,8 +173,9 @@ duplicate key. A value the session never read can reach the model that way.
   Read what a write will do before approving it; a dry run shows it with the real values in the Client.
 - **Side channels.** Counts, the order of results, timing and whether a search finds anything can tell
   the model about data it never receives.
-- **Error text from your systems.** See [Text in error messages](#what-the-model-can-still-learn):
-  what a system writes into an error is not masked unless the session already holds the value.
+- **Network errors and your own input.** A failure to connect is sent with the network's own text,
+  which names the host and address, and an error can repeat a value the model typed into the call.
+  See [Text in error messages](#what-the-model-can-still-learn).
 - **Copies elsewhere.** Your systems keep their own logs, and the AI provider keeps what it received
   under its own terms: placeholders, plain fields, descriptions and whatever you set to `real`.
 

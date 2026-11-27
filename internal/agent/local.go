@@ -7,6 +7,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/locks"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
@@ -22,18 +23,31 @@ const StandalonePrefix = "standalone "
 // as they do to a stream task, and nothing is sent anywhere. It runs Invoke, TestConnection,
 // Discover and Search; any other kind fails.
 func (a *Agent) RunLocal(ctx context.Context, t *agentv2.Task) *agentv2.Result {
+	r, detail := a.RunLocalDetail(ctx, t)
+	if f := r.GetFailed(); f != nil && f.GetError() != nil {
+		if d := connector.ShortDetail(detail); d != "" {
+			f.Error.Message += ": " + d
+		}
+	}
+	return r
+}
+
+// RunLocalDetail is RunLocal with the target's own text about a failure, such as an error body or
+// a server's diagnostic, returned apart from the failure message rather than in it. It is empty
+// when the run did not fail or the target said nothing.
+func (a *Agent) RunLocalDetail(ctx context.Context, t *agentv2.Task) (*agentv2.Result, string) {
 	switch t.GetKind().(type) {
 	case *agentv2.Task_Invoke, *agentv2.Task_TestConnection, *agentv2.Task_Discover, *agentv2.Task_Search:
 	default:
-		return failed(agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT, "this kind of task is not supported on a local run", 0, true)
+		return failed(agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT, "this kind of task is not supported on a local run", 0, true), ""
 	}
 	if lock, what := a.lockRefusal(t); lock != "" {
 		a.cfg.Recorder.Record(locks.Refusal{Lock: lock, What: what, TaskID: t.GetTaskId()})
-		return refusedResult(lock, what)
+		return refusedResult(lock, what), ""
 	}
 	if a.check(t) != agentv2.ReleaseReason_RELEASE_REASON_UNSPECIFIED {
 		return failed(agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT, "this node cannot run the task: its connector "+
-			"or action is unknown, or the owner's locks leave it out", 0, true)
+			"or action is unknown, or the owner's locks leave it out", 0, true), ""
 	}
 	timeout := DefaultTimeout
 	if ms := t.GetTimeoutMs(); ms > 0 {
@@ -41,15 +55,16 @@ func (a *Agent) RunLocal(ctx context.Context, t *agentv2.Task) *agentv2.Result {
 	}
 	ctx, cancel := context.WithTimeoutCause(ctx, timeout, errTimeout)
 	defer cancel()
-	r := a.run(ctx, &task{assign: &agentv2.Assign{Task: t, Attempt: 1}, local: true})
+	lt := &task{assign: &agentv2.Assign{Task: t, Attempt: 1}, local: true}
+	r := a.run(ctx, lt)
 	if r.GetReleased().GetReason() == agentv2.ReleaseReason_RELEASE_REASON_SECRET_UNAVAILABLE {
 		return failed(agentv2.ErrorCode_ERROR_CODE_PERMANENT, "a secret the task needs cannot be opened "+
-			"with this node's local key", 0, true)
+			"with this node's local key", 0, true), ""
 	}
 	if r.GetCancelled() != nil || r.GetReleased() != nil {
-		return failed(agentv2.ErrorCode_ERROR_CODE_TRANSIENT, "the task was stopped", 0, false)
+		return failed(agentv2.ErrorCode_ERROR_CODE_TRANSIENT, "the task was stopped", 0, false), ""
 	}
-	return r
+	return r, lt.detail
 }
 
 // RunStandalone keeps a node that has no control plane alive until ctx ends: it writes the

@@ -446,7 +446,7 @@ func (d *Declarative) runOp(ctx context.Context, op *DeclOp, conn, input map[str
 		r.input[name] = strings.TrimSpace(s)
 	}
 	for _, checks := range [][]DeclCheck{d.m.Checks, op.Checks} {
-		if err := r.check(checks); err != nil {
+		if err := r.check(checks, false); err != nil {
 			return nil, err
 		}
 	}
@@ -478,7 +478,7 @@ func (d *Declarative) runOp(ctx context.Context, op *DeclOp, conn, input map[str
 	return obj, nil
 }
 
-func (r *declRun) check(checks []DeclCheck) error {
+func (r *declRun) check(checks []DeclCheck, after bool) error {
 	for _, c := range checks {
 		hit, err := r.eval(c.If, nil)
 		if err != nil {
@@ -491,10 +491,15 @@ func (r *declRun) check(checks []DeclCheck) error {
 		if err != nil {
 			return r.d.manifestError(err)
 		}
+		e := invalidf("%s", msg)
 		if c.Code == "not_found" {
-			return &Error{Code: agentv2.ErrorCode_ERROR_CODE_NOT_FOUND, Message: msg}
+			e.Code = agentv2.ErrorCode_ERROR_CODE_NOT_FOUND
 		}
-		return invalidf("%s", msg)
+		if after {
+			// A check after the request can quote the answer, so its text is the target's.
+			e.Message, e.Detail = r.d.m.Name+" answered with an error", KeepDetail(msg)
+		}
+		return e
 	}
 	return nil
 }
@@ -690,11 +695,11 @@ func (r *declRun) send(ctx context.Context, req DeclReq, i int) error {
 	r.resps[name] = parsed
 	status := resp.StatusCode
 	if status < 300 || slices.Contains(req.OK, status) || req.Optional {
-		return r.check(req.After)
+		return r.check(req.After, true)
 	}
 	if req.OKIf != "" {
 		if ok, err := r.eval(req.OKIf, map[string]any{"resp": parsed}); err == nil && ok == true {
-			return r.check(req.After)
+			return r.check(req.After, true)
 		}
 	}
 	detail := ""
@@ -705,10 +710,13 @@ func (r *declRun) send(ctx context.Context, req DeclReq, i int) error {
 			}
 		}
 	}
+	msg := fmt.Sprintf("%s %s %s failed", r.d.m.Name, method, path)
 	if detail == "" {
-		detail = "HTTP " + strconv.Itoa(status)
+		return httpError(status, resp.Header, msg+": HTTP "+strconv.Itoa(status))
 	}
-	return httpError(status, resp.Header, fmt.Sprintf("%s %s %s failed: %s", r.d.m.Name, method, path, detail))
+	e := httpError(status, resp.Header, msg)
+	e.Detail = KeepDetail(detail)
+	return e
 }
 
 // encodeQuery is url.Values.Encode, but keeps the `$` of OData's parameter names ($top, $filter).
@@ -970,10 +978,10 @@ func (r *declRun) token(ctx context.Context, a DeclAuth) (string, error) {
 				}
 			}
 		}
-		if detail == "" {
-			detail = "HTTP " + strconv.Itoa(resp.StatusCode)
+		e := httpError(resp.StatusCode, resp.Header, r.d.m.Name+" auth failed: HTTP "+strconv.Itoa(resp.StatusCode))
+		if detail != "" {
+			e.Message, e.Detail = r.d.m.Name+" auth failed", KeepDetail(detail)
 		}
-		e := httpError(resp.StatusCode, resp.Header, r.d.m.Name+" auth failed: "+detail)
 		if resp.StatusCode == 400 {
 			e.Code = agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED // a refused grant
 		}

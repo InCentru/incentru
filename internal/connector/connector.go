@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
@@ -29,16 +30,53 @@ type Call struct {
 	Seal func(name, value string) (string, error)
 }
 
-// Error is a failure with a typed code. Message is safe to show to an operator.
+// Error is a failure with a typed code. Message is the text incentru writes (the step, the status,
+// field names, values from the call's own input) and is safe to show to an operator; it never holds
+// text the target wrote. That goes in Detail.
 type Error struct {
-	Code       agentv2.ErrorCode
-	Message    string
+	Code    agentv2.ErrorCode
+	Message string
+	// Detail is text the target wrote, such as an error body or a server's diagnostic. It may hold
+	// any value the target holds, so it is kept apart from Message.
+	Detail     string
 	RetryAfter time.Duration
 	// NoSideEffects says nothing reached the target, so the control plane may retry freely.
 	NoSideEffects bool
 }
 
-func (e *Error) Error() string { return e.Message }
+func (e *Error) Error() string { return e.Text() }
+
+// maxDetail is how much of a target's text an Error keeps in Detail.
+const maxDetail = 4 << 10
+
+// textDetail is how much of Detail the combined text quotes.
+const textDetail = 300
+
+// Text is Message followed by the start of Detail, with its whitespace collapsed.
+func (e *Error) Text() string {
+	if d := ShortDetail(e.Detail); d != "" {
+		return e.Message + ": " + d
+	}
+	return e.Message
+}
+
+// ShortDetail is detail with its whitespace collapsed, cut to the length an error quotes.
+func ShortDetail(detail string) string {
+	text := strings.Join(strings.Fields(detail), " ")
+	if r := []rune(text); len(r) > textDetail {
+		text = string(r[:textDetail]) + "…"
+	}
+	return text
+}
+
+// KeepDetail trims text to what an Error keeps as its Detail.
+func KeepDetail(text string) string {
+	text = strings.TrimSpace(text)
+	if len(text) > maxDetail {
+		text = strings.ToValidUTF8(text[:maxDetail], "")
+	}
+	return text
+}
 
 // Errorf returns an *Error with code.
 func Errorf(code agentv2.ErrorCode, format string, args ...any) *Error {

@@ -248,6 +248,11 @@ func stricter(a, b string) string {
 	return a
 }
 
+// Clear reports whether values go out as they are: the level is real and the floor allows it.
+func (s Settings) Clear() bool {
+	return s.Level == Real && (s.Floor == "" || s.Floor == Real)
+}
+
 // Loosened lists what the floor overrides in these settings, for a log line.
 func (s Settings) Loosened() []string {
 	if s.Floor == "" {
