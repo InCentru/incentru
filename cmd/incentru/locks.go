@@ -232,7 +232,7 @@ func printTrial(w io.Writer, v client.TrialView, cmd string, fromNow, flows bool
 	if v.Calls == 0 {
 		fmt.Fprintln(w, "No AI calls are recorded in that time, so there is nothing to try against.")
 	} else {
-		fmt.Fprintf(w, "Checked %d calls from %s on. ", v.Calls, v.Oldest.UTC().Format("2 Jan 2006"))
+		fmt.Fprintf(w, "Checked %s from %s on. ", count(v.Calls, "call"), v.Oldest.UTC().Format("2 Jan 2006"))
 		switch v.RefusedN {
 		case 0:
 			fmt.Fprintln(w, "None would have been refused.")
@@ -252,13 +252,13 @@ func printTrial(w io.Writer, v client.TrialView, cmd string, fromNow, flows bool
 		fmt.Fprintf(w, "  and %d more\n", v.RefusedN-len(v.Refused))
 	}
 	if v.LetThroughN > 0 {
-		fmt.Fprintf(w, "%d refused calls would have run:\n", v.LetThroughN)
+		fmt.Fprintf(w, "%s would have run:\n", count(v.LetThroughN, "refused call"))
 		for _, c := range v.LetThrough {
 			row(c)
 		}
 	}
 	for _, g := range v.NotJudged {
-		fmt.Fprintf(w, "%s was not judged on %d calls: %s.\n", v.Titles[g.Lock], g.N, g.Reason)
+		fmt.Fprintf(w, "%s was not judged on %s: %s.\n", v.Titles[g.Lock], count(g.N, "call"), g.Reason)
 	}
 	switch {
 	case v.Running:
@@ -268,4 +268,12 @@ func printTrial(w io.Writer, v client.TrialView, cmd string, fromNow, flows bool
 	default:
 		fmt.Fprintln(w, "To keep trying them from now on: incentru locks try --from-now with the same locks. To turn them on: the Client, This machine, Locks.")
 	}
+}
+
+// count is n with the noun, plural when n is not 1.
+func count(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
 }

@@ -187,8 +187,8 @@ func (t *trial) judge(e activity.Entry, r Rules, judgeFlows bool) verdict {
 		case e.HostsUnknown:
 			gap(lock, unknown)
 		default:
-			if lock, why, reason := t.egress(egress, e.Hosts); lock != "" {
-				return verdict{lock: lock, why: why}
+			if refuser, why, reason := t.egress(egress, e.Hosts); refuser != "" {
+				return verdict{lock: refuser, why: why}
 			} else if reason != "" {
 				gap(lock, reason)
 			}
@@ -239,9 +239,9 @@ func (t *trial) egress(egress locks.Egress, hosts []string) (lock, why, reason s
 			}
 			for _, ip := range ips {
 				if !connector.PublicAddr(ip) {
-					what := h
-					if what != ip.String() {
-						what += " is " + ip.String() + ","
+					what := h + " is"
+					if h != ip.String() {
+						what += " " + ip.String() + ","
 					}
 					return PublicEgressOnly, what + " not a public address", ""
 				}

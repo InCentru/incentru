@@ -7,7 +7,7 @@
 // preview on an invented record.
 (function () {
   "use strict";
-  const { el, icon, api, toast, errorBox } = window.App;
+  const { el, icon, api, toast, errorBox, trialPanel } = window.App;
 
   const ORDER = ["layout", "masked", "real"]; // strictest to loosest
   const LEVELS = [
@@ -259,9 +259,23 @@
 
     const flowNotes = [el("p", { class: "faint t125" }, "A placeholder is filled in only on the system its value came from. Allow a flow to let one kind of value go from one system to another.")];
     if (m.enrolled) flowNotes.push(el("p", { class: "faint t125" }, "Flows still apply to AI tools connected to this machine."));
+    const flowTry = el("button", { type: "button", class: "btn sm" }, "Try these flows");
+    const flowTrial = el("div");
+    flowTry.addEventListener("click", async () => {
+      flowTry.disabled = true;
+      try {
+        flowTrial.replaceChildren(trialPanel(await api("POST", "/api/locks/try", { flows: state.flows })));
+      } catch (e) {
+        flowTrial.replaceChildren(errorBox(e.message));
+      } finally {
+        flowTry.disabled = false;
+      }
+    });
     const flowPanel = el("section", { class: "pnl pad-l stack s6", "aria-labelledby": "fl" },
-      el("div", { class: "hrow" }, el("h2", { id: "fl", class: "h2 flex1" }, "Between systems"), flowAddBtn),
-      ...flowNotes, flowAddBox, flowBox);
+      el("div", { class: "hrow" }, el("h2", { id: "fl", class: "h2 flex1" }, "Between systems"), flowTry, flowAddBtn),
+      ...flowNotes, flowAddBox, flowBox,
+      el("p", { class: "faint t125" }, "Try these flows shows which recorded AI calls they would have stopped or let through, before you save them."),
+      flowTrial);
 
     runPreview();
     return el("div", { class: "view" }, levelPanel, el("div", { class: "cols stretch" }, previewPanel, exPanel), flowPanel);

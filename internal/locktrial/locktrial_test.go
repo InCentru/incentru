@@ -97,3 +97,12 @@ func TestAddingAFlowShowsTheCallsItLetsThrough(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 }
+
+func TestAHostThatDoesNotResolveIsNotJudged(t *testing.T) {
+	e := entry("crm", func(e *activity.Entry) { e.Hosts = []string{"gone.example.net"} })
+	r := Try(context.Background(), []activity.Entry{e}, Rules{Data: data},
+		Rules{locks.Locks{Egress: locks.Egress{PublicOnly: true}}, data}, lookup)
+	if r.RefusedN != 0 || len(r.NotJudged) != 1 || r.NotJudged[0].Lock != PublicEgressOnly {
+		t.Fatalf("%+v", r)
+	}
+}
