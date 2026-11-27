@@ -40,7 +40,7 @@ For your own systems, `incentru connection add` asks for what the connector need
 
 ## Install and connect
 
-Create a setup key in the InCentru console (**Agents → Add agent**). The key is used once to enrol;
+Create a setup key in the InCentru console (**Nodes → Add a node**). The key is used once to enrol;
 after that the agent identifies itself with its own certificate, kept in its state directory.
 
 **Linux, as a systemd service** (any of these leaves the same service behind):

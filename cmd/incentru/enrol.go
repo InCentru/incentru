@@ -21,7 +21,7 @@ import (
 type enrolInput struct {
 	directory string
 	keyText   string // the setup key
-	name      string // the node's name; INCENTRU_AGENT_NAME or the hostname when empty
+	name      string // the node's name; INCENTRU_NAME or the hostname when empty
 	getenv    func(string) string
 	store     *identity.Store
 	state     identity.State // the identity kept so far, if any
@@ -68,14 +68,14 @@ func enrolNode(ctx context.Context, in enrolInput) (identity.State, locks.Locks,
 		log.Info("the setup key adds locks", "locks", key.Locks.Summary())
 	}
 	if state.URL != key.URL { // nothing saved yet, or saved for another control plane
-		agentName := in.name
-		if agentName == "" {
-			agentName = in.getenv("INCENTRU_AGENT_NAME")
+		nodeName := in.name
+		if nodeName == "" {
+			nodeName = in.getenv("INCENTRU_NAME")
 		}
-		if agentName == "" {
-			agentName = info.GetHostname()
+		if nodeName == "" {
+			nodeName = info.GetHostname()
 		}
-		if state, err = identity.New(key.URL, agentName); err != nil {
+		if state, err = identity.New(key.URL, nodeName); err != nil {
 			return state, inForce, err
 		}
 		if err := store.Save(state); err != nil {

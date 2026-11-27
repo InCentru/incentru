@@ -36,7 +36,7 @@ import (
 
 const defaultStateDir = "/var/lib/incentru"
 
-const stateDirHelp = "the agent's state directory (or set INCENTRU_STATE_DIR; default " + defaultStateDir +
+const stateDirHelp = "incentru's state directory (or set INCENTRU_STATE_DIR; default " + defaultStateDir +
 	" as root or where it exists, otherwise incentru in the user's config directory)"
 
 // healthWindow is how old the heartbeat may be for `health` to pass: three times the longest
@@ -75,7 +75,7 @@ func runUp(ctx context.Context, args []string, stderr io.Writer, getenv func(str
 	keyText := flags.String("setup-key", "", "the setup key, needed only to enrol (or set INCENTRU_SETUP_KEY)")
 	keyFile := flags.String("setup-key-file", "", "a file holding the setup key")
 	dir := flags.String("state-dir", "", stateDirHelp)
-	name := flags.String("name", "", "the agent's name when it enrols (or set INCENTRU_AGENT_NAME; default: the host name)")
+	name := flags.String("name", "", "the node's name when it enrols (or set INCENTRU_NAME; default: the host name)")
 	slots := flags.Int("slots", 0, "the most tasks to run at once (or set INCENTRU_SLOTS; default 8)")
 	endpoint := flags.String("stream-endpoint", "", "host:port of the control plane's agent stream, "+
 		"replacing the one given at enrolment (or set INCENTRU_STREAM_ENDPOINT)")
