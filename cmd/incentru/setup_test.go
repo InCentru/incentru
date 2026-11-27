@@ -74,3 +74,33 @@ func TestInstructionsWrite(t *testing.T) {
 		t.Errorf("print: %s", out)
 	}
 }
+
+func TestSetupLetsReadsRunWithoutAsking(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.MkdirAll(".claude", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	settings := filepath.Join(".claude", "settings.json")
+	if err := os.WriteFile(settings, []byte(`{"model":"x","permissions":{"allow":["Bash(ls)"]}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errs := runText(t, "setup", "claude-code", "--write", "--project", "--command", "/opt/incentru")
+	if code != 0 || !strings.Contains(out, "Let incentru's reads run without asking in "+settings) {
+		t.Fatalf("%d %s %s", code, out, errs)
+	}
+	got, _ := os.ReadFile(settings)
+	for _, want := range []string{`"model": "x"`, `"Bash(ls)"`, `"mcp__incentru__search"`, `"mcp__incentru__read_*"`} {
+		if !strings.Contains(string(got), want) {
+			t.Fatalf("settings lack %s: %s", want, got)
+		}
+	}
+	if _, out, _ := runText(t, "setup", "claude-code", "--write", "--project", "--command", "/opt/incentru"); strings.Contains(out, "reads run") {
+		t.Errorf("second run: %s", out)
+	}
+	if again, _ := os.ReadFile(settings); !bytes.Equal(again, got) {
+		t.Errorf("second run changed the settings: %s", again)
+	}
+	if _, out, _ := runText(t, "setup", "cursor"); !strings.Contains(out, "every tool whose name starts with read_") {
+		t.Errorf("cursor print: %s", out)
+	}
+}

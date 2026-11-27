@@ -16,8 +16,10 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/InCentru/incentru/internal/activity"
+	"github.com/InCentru/incentru/internal/aitools"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
@@ -56,8 +58,11 @@ const instructions = "This server runs actions on the user's InCentru node, agai
 	"input, and the node fills in the real values, on the connection the value came from or on " +
 	"one the user allowed a flow to (each connection lists its flows). When a call is refused " +
 	"because a value would go to another connection, tell the user which flow it names and do " +
-	"not look for a way around it. Tools that write to a target are marked destructive; ask the " +
-	"user before calling one, and use dry_run to check first."
+	"not look for a way around it. Tools whose names start with read_ only read, as do " +
+	"connections, test_connection, discover and search; the AI tool may let them run without asking. " +
+	"The other tools change a target and are marked destructive: ask the user before calling one, " +
+	"and use dry_run to check first. A connection's `about` (in `connections`) says what its system " +
+	"offers: read it before guessing paths, objects or fields."
 
 const (
 	toolConnections = "connections"
@@ -67,6 +72,19 @@ const (
 
 	maxToolName = 64
 	maxLimit    = 100
+	// maxAbout is how much of a connection's description a tool's description carries.
+	maxAbout = 4000
+
+	// readPrefix starts the name of every per-connection tool that only reads, so one allow
+	// rule in an AI tool can cover them all.
+	readPrefix = aitools.ReadPrefix
+)
+
+// The halves of an action whose call may read or change (connector.ReadsOnlyCall): it is offered
+// as two tools, one taking only calls that read and one taking the calls that change.
+const (
+	halfRead   = "read"
+	halfChange = "change"
 )
 
 // Serve answers MCP requests from r on w until r ends or ctx is done.
@@ -142,6 +160,10 @@ type tool struct {
 	conn   *local.Connection
 	c      connector.Connector
 	action connector.Action
+	// half is halfRead or halfChange for one half of an action that may read or change, and
+	// peer the other half's tool name, empty when the owner's read_only lock leaves it out.
+	half string
+	peer string
 }
 
 func (t tool) describe() map[string]any {
@@ -177,16 +199,6 @@ func (s *server) usable() ([]local.Connection, error) {
 	return out, nil
 }
 
-// listed reports whether action of c is offered: with the owner's read_only lock on, write
-// actions are left out, except those of a connector whose call may only read.
-func (s *server) listed(c connector.Connector, a connector.Action) bool {
-	if a.ReadOnly || !s.cfg.Locks.ReadOnly {
-		return true
-	}
-	_, maybe := c.(connector.ReadsOnlyCall)
-	return maybe
-}
-
 func (s *server) tools() ([]tool, error) {
 	conns, err := s.usable()
 	if err != nil {
@@ -196,7 +208,8 @@ func (s *server) tools() ([]tool, error) {
 	tools := []tool{
 		{name: toolConnections, title: "List connections", readOnly: true,
 			description: "Lists the connections on this node, the tool for each of their actions, " +
-				"and whether each can be tested, discovered or searched. Never shows configuration.",
+				"whether each can be tested, discovered or searched, and what each connection's system " +
+				"offers when its owner described it (`about`). Never shows configuration.",
 			schema: map[string]any{"type": "object", "properties": map[string]any{}}},
 		{name: toolTest, title: "Test a connection", readOnly: true,
 			description: "Checks that a connection works.",
@@ -220,22 +233,40 @@ func (s *server) tools() ([]tool, error) {
 	for _, t := range tools {
 		taken[t.name] = true
 	}
+	name := func(conn, action string) string {
+		n := toolName(conn, action, taken)
+		taken[n] = true
+		return n
+	}
+	// With the owner's read_only lock on, actions that change a target are left out; an action
+	// that may read or change keeps its read half.
+	changes := !s.cfg.Locks.ReadOnly
 	for i := range conns {
 		conn := &conns[i]
 		c, _ := s.cfg.Registry.Get(conn.Connector)
+		_, split := c.(connector.ReadsOnlyCall)
 		for _, a := range c.Manifest().Actions {
-			if !s.listed(c, a) {
-				continue
+			switch {
+			case a.ReadOnly:
+				tools = append(tools, actionTool(name(readPrefix+conn.Name, a.Key), "", "", conn, c, a))
+			case split:
+				read, change := name(readPrefix+conn.Name, a.Key), ""
+				if changes {
+					change = name(conn.Name, a.Key)
+				}
+				tools = append(tools, actionTool(read, halfRead, change, conn, c, a))
+				if changes {
+					tools = append(tools, actionTool(change, halfChange, read, conn, c, a))
+				}
+			case changes:
+				tools = append(tools, actionTool(name(conn.Name, a.Key), "", "", conn, c, a))
 			}
-			name := toolName(conn.Name, a.Key, taken)
-			taken[name] = true
-			tools = append(tools, actionTool(name, conn, c, a))
 		}
 	}
 	return tools, nil
 }
 
-// toolName is `<connection>__<action>`, cut to what clients accept and made unique.
+// toolName is `<connection>__<action>` (conn carries readPrefix for a tool that only reads), cut to what clients accept and made unique.
 func toolName(conn, action string, taken map[string]bool) string {
 	full := conn + "__" + action
 	name := strings.Map(func(r rune) rune {
@@ -251,36 +282,76 @@ func toolName(conn, action string, taken map[string]bool) string {
 	return name[:min(len(name), maxToolName-9)] + "_" + hex.EncodeToString(sum[:4])
 }
 
-func actionTool(name string, conn *local.Connection, c connector.Connector, a connector.Action) tool {
-	input := map[string]any{"type": "object", "description": "the action's input"}
-	if req := connector.RequiredInput(c, a.Key); len(req) > 0 {
-		props := map[string]any{}
-		for _, r := range req {
-			props[r] = map[string]any{"type": "string"}
+// actionTool is the tool for action a of conn, or for one half of it (half, with peer the other
+// half's tool).
+func actionTool(name, half, peer string, conn *local.Connection, c connector.Connector, a connector.Action) tool {
+	readOnly := a.ReadOnly || half == halfRead
+	var input map[string]any
+	if is, ok := c.(connector.InputSchemer); ok {
+		input = is.InputSchema(a.Key, readOnly)
+	}
+	if input == nil {
+		input = map[string]any{"type": "object"}
+		if req := connector.RequiredInput(c, a.Key); len(req) > 0 {
+			props := map[string]any{}
+			for _, r := range req {
+				props[r] = map[string]any{"type": "string"}
+			}
+			input["properties"] = props
+			input["required"] = req
 		}
-		input["properties"] = props
-		input["required"] = req
 	}
-	desc := fmt.Sprintf("Runs %s on the connection %s (connector %s). ", a.Key, conn.Name, conn.Connector)
-	_, maybe := c.(connector.ReadsOnlyCall)
-	switch {
-	case a.ReadOnly:
-		desc += "It only reads."
-	case maybe:
-		desc += "It writes to the target unless the call only reads (for HTTP: GET and HEAD); " +
-			"ask the user first. dry_run true checks the call without sending a write."
-	default:
-		desc += "It writes to the target: ask the user first. dry_run true checks the call without writing."
+	input["description"] = "the action's input"
+	props := map[string]any{"input": input}
+	if !readOnly {
+		props["dry_run"] = map[string]any{"type": "boolean", "description": "check without changing anything"}
 	}
-	schema := map[string]any{"type": "object", "properties": map[string]any{
-		"input":   input,
-		"dry_run": map[string]any{"type": "boolean", "description": "check without writing"},
-	}}
+	schema := map[string]any{"type": "object", "properties": props}
 	if _, ok := input["required"]; ok {
 		schema["required"] = []string{"input"}
 	}
-	return tool{name: name, title: a.Key + " on " + conn.Name, description: desc, schema: schema,
-		readOnly: a.ReadOnly, conn: conn, c: c, action: a}
+
+	desc := fmt.Sprintf("Runs %s on the connection %s (connector %s). ", a.Key, conn.Name, conn.Connector)
+	switch half {
+	case halfRead:
+		desc += "It takes only calls that read (for HTTP: GET and HEAD) and changes nothing."
+		if peer != "" {
+			desc += fmt.Sprintf(" For a call that changes the target (POST, PUT, PATCH, DELETE), use %s.", peer)
+		} else {
+			desc += " The owner allows only reads on this machine."
+		}
+	case halfChange:
+		desc += "It takes only calls that change the target (for HTTP: POST, PUT, PATCH and DELETE): " +
+			"ask the user first. dry_run true checks the call without sending it. " +
+			fmt.Sprintf("For a call that reads (GET, HEAD), use %s.", peer)
+	default:
+		if readOnly {
+			desc += "It only reads."
+		} else {
+			desc += "It changes the target: ask the user first. dry_run true checks the call without changing anything."
+		}
+	}
+	if about := strings.TrimSpace(conn.Description); about != "" {
+		desc += "\n\nAbout " + conn.Name + ": " + cut(about, maxAbout, " ... (the rest is in `connections`)")
+	}
+	title := a.Key + " on " + conn.Name
+	if half != "" {
+		title = half + " " + title
+	}
+	return tool{name: name, title: title, description: desc, schema: schema,
+		readOnly: readOnly, conn: conn, c: c, action: a, half: half, peer: peer}
+}
+
+// cut returns s cut to at most n bytes on a character boundary, with more appended when it was cut.
+func cut(s string, n int, more string) string {
+	if len(s) <= n {
+		return s
+	}
+	i := n
+	for i > 0 && !utf8.RuneStart(s[i]) {
+		i--
+	}
+	return strings.TrimRight(s[:i], " \n") + more
 }
 
 func invalid(format string, a ...any) error {
@@ -367,12 +438,14 @@ func (s *server) listConnections() (any, error) {
 		Tool     string `json:"tool"`
 	}
 	type entry struct {
-		Name      string   `json:"name"`
-		Connector string   `json:"connector"`
-		Actions   []action `json:"actions"`
-		Test      bool     `json:"test"`
-		Discover  bool     `json:"discover"`
-		Search    bool     `json:"search"`
+		Name      string `json:"name"`
+		Connector string `json:"connector"`
+		// About is what the connection's system offers, as its owner described it.
+		About    string   `json:"about,omitempty"`
+		Actions  []action `json:"actions"`
+		Test     bool     `json:"test"`
+		Discover bool     `json:"discover"`
+		Search   bool     `json:"search"`
 		// Flows are the connections values read from this one may also be filled in on.
 		Flows []flow `json:"flows,omitempty"`
 	}
@@ -384,12 +457,12 @@ func (s *server) listConnections() (any, error) {
 		}
 		e := byName[t.conn.Name]
 		if e == nil {
-			e = &entry{Name: t.conn.Name, Connector: t.conn.Connector, Actions: []action{},
+			e = &entry{Name: t.conn.Name, Connector: t.conn.Connector, About: t.conn.Description, Actions: []action{},
 				Test: supports(t.c, "test"), Discover: supports(t.c, "discover"), Search: supports(t.c, "search")}
 			byName[e.Name] = e
 			out = append(out, e)
 		}
-		e.Actions = append(e.Actions, action{Key: t.action.Key, ReadOnly: t.action.ReadOnly, Tool: t.name})
+		e.Actions = append(e.Actions, action{Key: t.action.Key, ReadOnly: t.readOnly, Tool: t.name})
 	}
 	conns, err := s.usable() // connections whose every action the locks leave out
 	if err != nil {
@@ -398,7 +471,7 @@ func (s *server) listConnections() (any, error) {
 	for _, c := range conns {
 		if byName[c.Name] == nil {
 			k, _ := s.cfg.Registry.Get(c.Connector)
-			out = append(out, &entry{Name: c.Name, Connector: c.Connector, Actions: []action{},
+			out = append(out, &entry{Name: c.Name, Connector: c.Connector, About: c.Description, Actions: []action{},
 				Test: supports(k, "test"), Discover: supports(k, "discover"), Search: supports(k, "search")})
 		}
 	}
@@ -579,7 +652,20 @@ func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, 
 		}
 		input = m
 	}
+	if t.half != "" {
+		switch reads := connector.IsReadOnly(t.c, t.action, input); {
+		case t.half == halfRead && !reads && t.peer != "":
+			return nil, invalid("%s takes only calls that read; send this one with %s", t.name, t.peer)
+		case t.half == halfRead && !reads:
+			return nil, invalid("%s takes only calls that read, and the owner allows only reads on this machine", t.name)
+		case t.half == halfChange && reads:
+			return nil, invalid("%s takes only calls that change the target; send this one with %s", t.name, t.peer)
+		}
+	}
 	dryRun, _ := args["dry_run"].(bool)
+	if t.readOnly {
+		dryRun = false
+	}
 	revealed, refusal, err := s.reveal(t.conn, input)
 	if err != nil {
 		return nil, err

@@ -37,6 +37,15 @@ var people = []person{
 	{"ines.duarte", "Ines", "Duarte", "Recruiter", "People", "sofia.lindqvist", "+1 555 0130", ""},
 }
 
+// DirectoryDescription says what the directory offers, for the demo connection's description.
+const DirectoryDescription = `Example Org's staff directory (LDAP), base ` + BaseDN + `.
+People are inetOrgPerson entries under ` + PeopleDN + ` with the attributes uid, cn,
+givenName, sn, displayName, mail, title, departmentNumber (the department's name, such as
+Engineering), manager (the DN of the person's manager; absent when they have none),
+telephoneNumber and description. Departments are also groups under ou=groups,` + BaseDN + `.
+People without a manager: (&(objectClass=inetOrgPerson)(!(manager=*))).
+People in a department: (&(objectClass=inetOrgPerson)(departmentNumber=Engineering)).`
+
 // Email is the address of the person with uid.
 func Email(uid string) string { return uid + "@example.org" }
 

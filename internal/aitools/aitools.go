@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -54,11 +55,83 @@ type Tool struct {
 	ProjectFile string
 	// Unwritable says why incentru doesn't write a file at user scope, when UserFile is nil.
 	Unwritable string
+	// AllowUserFile and AllowProjectFile are the settings files whose allow rules let tools run
+	// without asking, for every project or for one; empty when incentru doesn't write them.
+	AllowUserFile    func(Env) string
+	AllowProjectFile string
 
 	format format
 	key    string // the JSON object that holds the servers, or the TOML table prefix
 	stdio  bool   // the entry carries "type": "stdio"
 	add    func(Server, string) string
+	// allowRule is the tool's permission rule for an incentru tool name, or a name prefix
+	// ending in "*".
+	allowRule func(string) string
+}
+
+// ReadTools are the incentru tools that only read, besides every tool whose name starts with
+// ReadPrefix (one per action of a connection that only reads).
+var ReadTools = []string{"connections", "test_connection", "discover", "search"}
+
+// ReadPrefix starts the name of every per-connection incentru tool that only reads.
+const ReadPrefix = "read_"
+
+// AllowAdvice says, for any AI tool, how to let reads run without asking.
+const AllowAdvice = "To let reads run without asking, allow the incentru tools connections, test_connection, " +
+	"discover and search, and every tool whose name starts with read_. The other tools change a system: " +
+	"keep asking for those."
+
+// AllowRules are the permission rules that let incentru's reads run without asking, or nil when
+// incentru doesn't know the tool's rule format.
+func (t Tool) AllowRules() []string {
+	if t.allowRule == nil {
+		return nil
+	}
+	var out []string
+	for _, r := range ReadTools {
+		out = append(out, t.allowRule(r))
+	}
+	return append(out, t.allowRule(ReadPrefix+"*"))
+}
+
+// MergeAllow adds the allow rules to a settings file's permissions.allow and returns the new
+// file. Everything else in the file is kept, though JSON keys come out sorted. changed is false
+// when every rule is there already. A file that can't be parsed is never rewritten.
+func (t Tool) MergeAllow(existing []byte) (out []byte, changed bool, err error) {
+	top := map[string]json.RawMessage{}
+	if len(bytes.TrimSpace(existing)) > 0 {
+		if err := json.Unmarshal(existing, &top); err != nil || top == nil {
+			return nil, false, ErrNotJSON
+		}
+	}
+	perms := map[string]json.RawMessage{}
+	if raw, ok := top["permissions"]; ok && string(bytes.TrimSpace(raw)) != "null" {
+		if err := json.Unmarshal(raw, &perms); err != nil || perms == nil {
+			return nil, false, errors.New(`its "permissions" is not an object`)
+		}
+	}
+	var allow []string
+	if raw, ok := perms["allow"]; ok && string(bytes.TrimSpace(raw)) != "null" {
+		if err := json.Unmarshal(raw, &allow); err != nil {
+			return nil, false, errors.New(`its "permissions.allow" is not a list of rules`)
+		}
+	}
+	for _, r := range t.AllowRules() {
+		if !slices.Contains(allow, r) {
+			allow, changed = append(allow, r), true
+		}
+	}
+	if !changed {
+		return existing, false, nil
+	}
+	if perms["allow"], err = marshal(allow, false); err != nil {
+		return nil, false, err
+	}
+	if top["permissions"], err = marshal(perms, false); err != nil {
+		return nil, false, err
+	}
+	out, err = marshal(top, true)
+	return out, err == nil, err
 }
 
 // Tools returns the tools incentru can set up, in the order they are shown. Locations come from
@@ -80,7 +153,11 @@ func Tools() []Tool {
 			How:         "Run this once in a terminal, or add the JSON to .mcp.json in your project.",
 			ProjectFile: ".mcp.json",
 			Unwritable:  "Claude Code keeps servers for every project in ~/.claude.json, which incentru doesn't edit",
-			format:      formatJSON, key: "mcpServers",
+			// https://code.claude.com/docs/en/permissions
+			AllowUserFile:    home(".claude", "settings.json"),
+			AllowProjectFile: ".claude/settings.json",
+			allowRule:        func(tool string) string { return "mcp__" + Name + "__" + tool },
+			format:           formatJSON, key: "mcpServers",
 			add: func(s Server, goos string) string {
 				return "claude mcp add --scope user " + Name + " -- " + commandLine(s, goos)
 			},
@@ -372,8 +449,10 @@ const Guide = `## Systems reached through incentru
 - Call ` + "`connections`" + ` first to see what is available, and ` + "`discover`" + ` before guessing fields.
 - Values like ` + "`[name 2]` or `[email 1]`" + ` are placeholders for data incentru keeps on this machine.
   Pass them back exactly as they are, in any input. Don't guess, expand or reformat them.
-- Changes are marked destructive. Run the action with ` + "`dry_run`" + ` first, show the user what would
-  change, and make the change only after they agree.
+- Read a connection's ` + "`about`" + ` (in ` + "`connections`" + `) before guessing an API's paths or fields.
+- ` + "`connections`, `test_connection`, `discover`, `search`" + ` and every tool whose name starts with
+  ` + "`read_`" + ` only read. The other tools change a system: run them with ` + "`dry_run`" + ` first, show
+  the user what would change, and make the change only after they agree.
 - If a lock or read-only mode refuses an action, say so. Don't look for a way around it.
 - A placeholder is filled in only on the system its value came from, or on one the user allowed a
   flow to. If a call is refused because a value would go to another system, tell the user which
