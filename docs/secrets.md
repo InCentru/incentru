@@ -1,0 +1,59 @@
+# Secrets and org keys
+
+How incentru stores secrets and org keys on the machine and where they are opened.
+
+Connection secrets typed in the console are sealed in the browser to an agent's key and stored by the
+control plane only as references the org's agents can open. The key that opens them, the org key, is
+created on the first agent and passed to each new agent of the organisation, wrapped to that agent's own
+key, so the control plane never holds it in clear.
+
+Only nodes the organisation trusts with it hold the org key. The control plane grants it to nodes
+with a tag the org gives keys to (every org starts with `key-holder`, which the bundled node carries)
+and says so when the node connects. A node takes the key only while that grant stands, and drops it
+once the grant is withdrawn. A node tagged `local` (a laptop, say) or locked with `org_key: never`
+never asks for it.
+
+**Restoring the org key from a recovery kit.** If every node that held the org key is gone, the
+organisation's recovery kit brings it back. When a node that may hold the key connects with no copy
+and no holder is online, the control plane sends it the kit's copy of the org key, and the node logs
+"received the recovery copy of the org key". Then, on that node, run `incentru recover` (in a
+container, `docker exec -it <node> incentru recover`) and type the kit when asked; the input
+is hidden. The node opens the copy, holds the key and sends the control plane its own copy. It says
+"this is not your organisation's current kit" when the kit is not the one the organisation has now,
+and "no recovery copy received (a node that holds the key may be online)" when nothing was sent. A
+node locked `org_key: never` refuses. The kit never goes to disk, the logs or the control plane: the
+command passes it to the running node over a socket in the state directory (`control.sock`,
+readable by the node's user only).
+
+**Pinning the administrators' keys.** A node encrypts for a member's device only when an
+administrator approved it, and it checks that approval against the administrators' keys it trusts.
+It trusts the version of those keys its setup key pins (the key's `admins` field), never one the
+control plane names: from that version it verifies each later version the control plane sends and
+keeps the newest in `<state-dir>/admins.json`, never going back to an older one. A node enrolled
+with a key that pins nothing logs so and trusts no member device until its owner pins it: run
+`incentru trust <fingerprint>` on the running node, with the 32-character fingerprint an
+administrator sees in the console under Organisation → Security → Member approvals. A pin only moves forward.
+`incentru status` prints the `administrators:` code (16 characters in groups of 4): compare
+it with the code an administrator sees. A pinned node also wraps the org key to a recovery kit only
+when its verified administrators' keys list that kit.
+
+**Admitting a node to the org key.** A pinned node wraps the org key to another node only when an
+administrator admitted that node. An administrator does that by making the setup key in the
+console: the browser keeps the key's secret, gives the control plane only its public key, and signs
+a statement (`incentru-setup-key:v1`) naming the key, its public key, tags, locks and expiry. The
+node that enrols with the key signs its encryption key with the secret. Before it shares, a
+key-holding node checks the statement's signature against its verified administrators' keys and
+the enrolling node's proof against the statement's key. So a node enrolled with a setup key minted
+through the API, by a script, or by a since-removed administrator runs without the org key, and so
+does one whose setup key had expired when a holder was asked to share, tags it `local` or locks it
+`org_key: never`. Refusals are recorded as `org_key` lock refusals. Anyone holding the setup key
+text is admitted, as intended: keep it as secret as a password.
+
+| Variable | Effect |
+|---|---|
+| `INCENTRU_SHARE_ORG_KEY=false` | Sets the lock `org_key: hold`: this agent holds the org key but does not pass it to new agents. |
+| `INCENTRU_SECRET_<NAME>` | A secret workflows can use by name: `smtp.password` is `INCENTRU_SECRET_SMTP_PASSWORD`. |
+| `INCENTRU_MASKING_FLOOR` | Sets the lock `masking_floor` (`layout`, `masked` or `real`): the control plane's masking settings are never applied looser than this level. An invalid value stops the agent before it enrols. |
+| `INCENTRU_LOCKS_FILE` | The node locks file (or `--locks-file`); default `/etc/incentru/locks.json`. See Locks. |
+| `INCENTRU_SECRETS_DIR` | A directory of named secrets, one file per name. |
+| `INCENTRU_STREAM_ENDPOINT` | `host:port` (or a host, meaning port 443) of the control plane's agent stream (or `--stream-endpoint`), when it has moved since the agent enrolled and the old address no longer answers. The agent keeps the new one. While the old address still answers, the control plane tells the agent the new one itself. |

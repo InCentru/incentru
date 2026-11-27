@@ -1,0 +1,62 @@
+# Locks and local policy
+
+How the owner of a machine fixes policy settings that the model and the control plane cannot loosen.
+
+## Local policy
+
+Some limits are set on the agent and cannot be changed remotely: which hosts the agent may connect to, and
+whether values may be returned to the control plane in clear text (`INCENTRU_ALLOW_SURFACE=false`, the lock
+`no_secret_exposure`, masks them all). See `incentru up --help`.
+
+Actions never reach link-local addresses, which hold cloud metadata services. With
+`INCENTRU_PUBLIC_EGRESS_ONLY=true` (the lock `egress.public_only`) they reach public addresses only: private, loopback and shared
+(100.64.0.0/10) addresses are refused. Use it for an agent that runs beside a control plane serving
+several organisations, never for one that works inside a private network.
+
+## Locks
+
+Locks are settings the node's owner fixes on the machine. The control plane can tighten them but never
+loosen them. They are read from a JSON file, `/etc/incentru/locks.json` by default (root-owned), or
+the path in `--locks-file` / `INCENTRU_LOCKS_FILE`. A missing default file means no locks. A missing file
+that was named explicitly, an unknown key or a bad value stops the agent before it enrols: a lock this
+build does not understand is never dropped.
+
+```json
+{"masking_floor":"masked",
+ "egress":{"public_only":true,"allow":["api.example.org","*.example.org","10.20.0.0/16"]},
+ "org_key":"never", "connectors":["http","ldap"], "read_only":true,
+ "no_secret_exposure":true, "no_reveal":true, "approve_updates":true, "pinned_version":"1.4.2"}
+```
+
+| Key | Effect |
+|---|---|
+| `masking_floor` | `layout`, `masked` or `real`: masking is never applied looser than this. |
+| `egress.public_only` | Actions reach public addresses only. |
+| `egress.allow` | The only places actions may reach: exact host names, `*.suffix`, IPs and CIDRs. Host entries match the name dialled, IP and CIDR entries the resolved address. |
+| `org_key` | `share` (or left out): the default. `hold`: the node holds the org key but never wraps it for others. `never`: it never holds it. |
+| `connectors` | The connector keys this node runs. An empty list means none. |
+| `read_only` | Only actions that read run. HTTP GET and HEAD count as reads. Dry runs are always allowed. |
+| `no_secret_exposure` | Surface tasks are always masked. |
+| `no_reveal` | `incentru mcp` keeps nothing for the Client, offers no links and no `show_user`, and deletes `reveal/` in the state directory when it starts. The Client's AI sessions screen says reveals are switched off and shows no values. |
+| `approve_updates` | The node never updates automatically: it refuses every offered update. |
+| `pinned_version` | The agent refuses to start on any other version, and never updates to another one. |
+
+A user can also add locks for themselves, in the Client (This machine, Your own locks) or in
+`user-locks.json` in the state directory: `read_only`, `connectors`, `egress`, `no_secret_exposure`,
+`org_key` and `approve_updates`. They only add to the others; `masking_floor`, `no_reveal` and
+`pinned_version` are the machine's administrator's alone.
+
+Locks from the file, the environment variables above, a setup key and the user's own are merged, and
+the stricter value wins. A setup key can add locks but never remove one, and cannot carry `egress.allow` or `pinned_version`;
+the locks it adds are kept in `setup-key-locks.json` in the state directory. The node reports its locks
+when it connects.
+
+An attempt a lock forbids fails the task with `ERROR_CODE_LOCAL_POLICY` and no side effects. It is
+recorded three ways: a warning in the log, a line in `lock-refusals.jsonl` in the state directory (which
+moves to `lock-refusals.jsonl.1` at 1 MiB), and a `LockRefused` message to the control plane.
+`incentru status` prints a `locks:` line with what is in force.
+
+`incentru service install --locks-file PATH` (or `INCENTRU_LOCKS` holding the JSON, which `install.sh`
+passes on) validates the file and writes it to `/etc/incentru/locks.json`; without either, an
+existing lock file is kept. With Helm, set `locks` in the values (the same JSON as a YAML map); the chart
+mounts it read-only at that path.
