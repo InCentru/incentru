@@ -48,8 +48,8 @@ The model reads people as placeholders (`[name 1]`, `[email 2]`, `[id 3]`) and p
 its calls; `incentru` fills in the real values on the way to the system, so the demo terminal shows
 `directory: changed uid=jonas.berg,…: set manager to uid=omar.haddad,…` while the model never saw
 either entry in the directory's answers. The credentials are made for the run and sealed on your
-machine. Writes are marked destructive, so the tool asks first; `incentru setup claude-code --write --project`
-also lets reads run without asking. Each demo connection describes its system, so the model knows the
+machine. Writes are marked destructive, so the tool asks first; `incentru setup <tool>` says how to let reads
+run without asking. Each demo connection describes its system, so the model knows the
 helpdesk's endpoints and the directory's attributes without guessing. Stop the demo with Ctrl-C and remove its connections
 with `incentru demo --remove`.
 

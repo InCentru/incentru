@@ -42,13 +42,26 @@ func NewHTTP() HTTP {
 	return HTTP{Dial: GuardedDial}
 }
 
-// ReadsOnly says a request with GET or HEAD (or no method, which means GET) only reads.
+// ReadsOnly says a request with GET or HEAD (or no method, which means GET) only reads, unless
+// it carries a header that asks the server to treat it as another method.
 func (HTTP) ReadsOnly(action string, input map[string]any) bool {
 	if action != "request" {
 		return false
 	}
+	if hs, ok := input["headers"].(map[string]any); ok {
+		for k := range hs {
+			if methodOverride[strings.ToLower(strings.TrimSpace(k))] {
+				return false
+			}
+		}
+	}
 	m := strings.ToUpper(strings.TrimSpace(str(input["method"])))
 	return m == "" || m == "GET" || m == "HEAD"
+}
+
+// methodOverride are the headers some servers read as the request's real method.
+var methodOverride = map[string]bool{
+	"x-http-method-override": true, "x-http-method": true, "x-method-override": true,
 }
 
 // InputSchema describes the input of request. The reads half takes GET and HEAD, the other half

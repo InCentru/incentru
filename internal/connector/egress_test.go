@@ -89,6 +89,10 @@ func TestHTTPReadsOnlyWithGetAndHead(t *testing.T) {
 			t.Errorf("%q: %v", method, got)
 		}
 	}
+	override := map[string]any{"method": "GET", "headers": map[string]any{"X-HTTP-Method-Override": "DELETE"}}
+	if IsReadOnly(h, action, override) {
+		t.Error("a GET that overrides its method counts as a read")
+	}
 	if !IsReadOnly(Echo{}, Action{Key: "echo", ReadOnly: true}, nil) || IsReadOnly(NewLDAP(), Action{Key: "add"}, nil) {
 		t.Error("the manifest's read_only is not followed")
 	}
