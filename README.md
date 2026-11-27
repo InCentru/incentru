@@ -348,6 +348,39 @@ Masking is on by default at level `masked`; the control plane can change the set
 `INCENTRU_MASKING_FLOOR` when it is set. Field names (object keys) are never masked, so data used as a
 key is sent as it is.
 
+## Install
+
+`incentru` is one static binary for Linux, macOS and Windows, on amd64 and arm64. Every release
+file is on the [releases page](https://github.com/InCentru/incentru/releases) and is listed in its
+signed `checksums.txt` ([Verifying a release](#verifying-a-release)).
+
+```sh
+# Linux and macOS: the install script checks the binary against checksums.txt, then puts it in
+# /usr/local/bin when that is writable, otherwise in ~/.local/bin (INCENTRU_INSTALL_DIR chooses)
+curl -fsSL https://get.incentru.com | sh
+
+# Homebrew, on macOS and Linux
+brew install incentru/tap/incentru
+
+# Debian, Ubuntu, Fedora, RHEL: the deb or rpm package from the releases page, which also installs
+# the systemd service (not started; see Use with InCentru Cloud)
+sudo apt install ./incentru_<version>_linux_amd64.deb     # or: sudo dnf install ./…rpm
+
+# the container image
+docker run --rm ghcr.io/incentru/incentru version
+
+# from source, with Go
+go install github.com/InCentru/incentru/cmd/incentru@latest
+```
+
+On Windows, download `incentru_windows_amd64.exe` (or `_arm64.exe`) from the releases page,
+rename it to `incentru.exe` and put it in a folder on your `PATH`. Archives
+(`incentru_<version>_<os>_<arch>.tar.gz`, `.zip` for Windows) hold the binary with the licence
+and this README.
+
+The macOS binaries are not notarized. The install script and Homebrew run them as they are; a
+binary downloaded with a browser first needs `xattr -d com.apple.quarantine ./incentru_darwin_arm64`.
+
 ## Building
 
 ```sh
@@ -377,7 +410,7 @@ sudo systemctl enable --now incentru
 sudo ./incentru service install --setup-key inc_...
 
 # or the install script, which downloads and checks the binary first
-curl -fsSL <download base>/install.sh | sudo INCENTRU_SETUP_KEY='inc_...' sh
+curl -fsSL https://get.incentru.com | sudo INCENTRU_SETUP_KEY='inc_...' sh
 ```
 
 Settings live in `/etc/incentru/incentru.env` and the identity in `/var/lib/incentru`.
@@ -416,7 +449,7 @@ cosign verify ghcr.io/incentru/incentru:<version> \
 On Linux a node updates itself to the release the control plane offers. The installed binary is never
 modified: signed releases are staged under `<state>/releases/<version>/`, and at `up` start the installed
 binary runs the newest staged one. The node checks an Ed25519 signature against the release keys built
-into it (`internal/update/release_keys.json`), downloads over its own mTLS stream, checks the SHA-256 and
+into it, downloads over its own mTLS stream, checks the SHA-256 and
 that the new build runs, waits up to 15 minutes for running tasks to finish, and restarts. A staged build
 that does not reach the control plane in 3 starts is marked bad, and the node goes back to the one before.
 
@@ -425,10 +458,15 @@ Helm chart sets it so by default, as `selfUpdate`). The locks `approve_updates` 
 automatically) and `pinned_version` (never update to another version) hold a node back, and each refusal
 is recorded as a lock refusal. Deleting `<state>/releases` returns the node to the installed build.
 
-Releases are signed by the `node-release` workflow with the private seed in the GitHub Actions secret
-`INCENTRU_RELEASE_SIGNING_KEY`. Make a key with
-`go run ./tools/release keygen -keys internal/update/release_keys.json | gh secret set INCENTRU_RELEASE_SIGNING_KEY -R InCentru/incentru`,
-and check a release directory with `go run ./tools/release verify -dir D`.
+Tagged releases are signed by the `release` workflow with the key whose public half is in
+`internal/update/release_keys.json`; its private seed is the GitHub Actions secret
+`INCENTRU_PUBLIC_RELEASE_SIGNING_KEY`. Builds of the main branch are signed by the `node-release`
+workflow with a second key, in `internal/update/dev_release_keys.json` (secret
+`INCENTRU_RELEASE_SIGNING_KEY`). A release binary is built with the `release` build tag and trusts
+only the first key; any build without that tag trusts both, so it also follows the main branch.
+Make a key with
+`go run ./tools/release keygen -keys internal/update/release_keys.json | gh secret set INCENTRU_PUBLIC_RELEASE_SIGNING_KEY -R InCentru/incentru`,
+and check a release directory with `go run ./tools/release verify -dir D [-keys FILE]`.
 
 ### Networks and proxies
 
