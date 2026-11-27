@@ -73,6 +73,8 @@ For your own systems, `incentru connection add` asks for what the connector need
 | `instructions` | Print a short guide for an AI tool's rules file (`--write`: put it in the file). See Use with AI tools. |
 | `settings [masking\|reveal]` | Show or change this node's own settings, such as masking and how long reveals are kept. See Standalone and InCentru Client. |
 | `activity check` | Check that the activity log and the lock refusal record were not changed, and print their heads. See Checking the records. |
+| `locks try` | Show which recorded AI calls a lock or a flow would have refused, or keep trying locks from now on (`--from-now`). See Trying a lock first. |
+| `locks trial` | Show what the locks being tried would have refused so far; `--turn-on` or `--stop` ends the trial. |
 | `status` | Show the agent's identity and connection, or that it runs standalone. |
 | `health` | Exit 0 if the agent reached the control plane recently, or runs standalone. For container and service probes. |
 | `service install\|uninstall` | Install or remove the agent as a systemd service (Linux). |
@@ -247,6 +249,27 @@ A user can also add locks for themselves, in the Client (This machine, Your own 
 `user-locks.json` in the state directory: `read_only`, `connectors`, `egress`, `no_secret_exposure`,
 `org_key` and `approve_updates`. They only add to the others; `masking_floor`, `no_reveal` and
 `pinned_version` are the machine's administrator's alone.
+
+### Trying a lock first
+
+incentru records, for each AI call, the hosts the call's connection reaches and the connections the
+values it filled in came from (names and counts, never values). A lock can therefore be tried against
+the calls already made before it is turned on: `read_only`, `connectors`, `egress.public_only`,
+`egress.allow`, and the flows between connections. In the Client, This machine, Your own locks has
+Try first, and What AI sees has Try these flows; on the command line:
+
+```
+incentru locks try --read-only --egress-allow 'api.example.com,*.example.org'
+incentru locks try --remove-flow crm:mail:email
+```
+
+It lists each call the locks would have refused, with the lock and why, and for flows also the
+refused calls a new flow would have let run. Calls recorded before incentru noted hosts and filled-in
+values, or on connections that no longer exist, are counted as not judged. Addresses are judged as
+host names resolve now. `incentru locks try --from-now` (Keep trying from now on, in the Client)
+keeps trying the locks on new calls without refusing anything; `incentru locks trial` shows what
+they would have refused so far, and `--turn-on` adds them to your own locks. The locks being tried
+are kept in `lock-trial.json` in the state directory.
 
 Locks from the file, the environment variables above, a setup key and the user's own are merged, and
 the stricter value wins. A setup key can add locks but never remove one, and cannot carry `egress.allow` or `pinned_version`;

@@ -52,10 +52,13 @@ The state directory (`/var/lib/incentru`, or `~/.config/incentru` for a user) ho
   under that key.
 - `reveal/<session>/`: each AI call that held a placeholder, with the real values behind it, sealed
   with `local.key` (files 0600, directories 0700).
-- `activity.log`: each request an AI tool made, with tool, connection, action and counts, never a
-  value. Its lines, and those of `lock-refusals.jsonl`, are numbered and each holds the SHA-256 of
+- `activity.log`: each request an AI tool made, with tool, connection, action and counts, the hosts
+  its connection reaches and the connections the values it filled in came from, never a value. Its
+  lines, and those of `lock-refusals.jsonl`, are numbered and each holds the SHA-256 of
   the line before it, so `incentru activity check` shows an entry that was changed, removed or put
   in. An enrolled node reports each record's head (an entry number and a hash) to the control plane.
+- `lock-trial.json`: locks being tried. A trial is only replayed from `activity.log`; nothing that
+  runs AI calls reads it, so it never changes what is enforced.
 - `history/`, when enrolled: run data sealed under the org key, which is held in memory only.
 - `client.json`: the Client's port and its launch key (0600).
 

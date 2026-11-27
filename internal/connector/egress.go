@@ -14,15 +14,15 @@ import (
 	"sync/atomic"
 )
 
-// allowlist is the owner's egress lock: the only hosts actions reach.
-type allowlist struct {
+// EgressAllowlist is the owner's egress lock: the only hosts actions reach.
+type EgressAllowlist struct {
 	names    []string // exact host names
 	suffixes []string // from *.suffix entries, kept with the leading dot
 	prefixes []netip.Prefix
 }
 
 // egressAllow is set once at start-up, before any action runs (SetEgressAllow).
-var egressAllow atomic.Pointer[allowlist]
+var egressAllow atomic.Pointer[EgressAllowlist]
 
 // refusalHook is told when the allowlist refuses a connection (SetRefusalHook).
 var refusalHook atomic.Pointer[func(ctx context.Context, lock, what string)]
@@ -36,7 +36,18 @@ func SetEgressAllow(entries []string) error {
 		egressAllow.Store(nil)
 		return nil
 	}
-	var l allowlist
+	l, err := ParseEgressAllow(entries)
+	if err != nil {
+		return err
+	}
+	egressAllow.Store(l)
+	return nil
+}
+
+// ParseEgressAllow reads egress allowlist entries: exact host names, *.suffix names, IPs or
+// CIDRs.
+func ParseEgressAllow(entries []string) (*EgressAllowlist, error) {
+	var l EgressAllowlist
 	for _, e := range entries {
 		e = strings.ToLower(strings.TrimSpace(e))
 		if p, err := netip.ParsePrefix(e); err == nil {
@@ -49,11 +60,50 @@ func SetEgressAllow(entries []string) error {
 		} else if e != "" && !strings.ContainsAny(e, "*/: ") {
 			l.names = append(l.names, strings.TrimSuffix(e, "."))
 		} else {
-			return fmt.Errorf("the egress allowlist entry %q is not a host name, *.suffix, IP or CIDR", e)
+			return nil, fmt.Errorf("the egress allowlist entry %q is not a host name, *.suffix, IP or CIDR", e)
 		}
 	}
-	egressAllow.Store(&l)
-	return nil
+	return &l, nil
+}
+
+// Allows tells whether the allowlist lets an action reach host. A literal IP is checked against
+// the IP and CIDR entries; a name is checked against the name entries, and then, when there are
+// IP or CIDR entries, resolved with lookup: it is allowed when one of its addresses is listed.
+func (l *EgressAllowlist) Allows(ctx context.Context, host string, lookup func(ctx context.Context, host string) ([]netip.Addr, error)) (bool, error) {
+	ips, err := l.allowed(ctx, host, lookup)
+	return len(ips) > 0, err
+}
+
+// allowed returns what host may be dialled as: the host itself (as an invalid address) when it
+// is allowed by name or is a listed IP, else its resolved addresses that are listed.
+func (l *EgressAllowlist) allowed(ctx context.Context, host string, lookup func(ctx context.Context, host string) ([]netip.Addr, error)) ([]netip.Addr, error) {
+	if ip, err := netip.ParseAddr(host); err == nil {
+		if l.addr(ip) {
+			return []netip.Addr{{}}, nil
+		}
+		return nil, nil
+	}
+	if l.name(host) {
+		return []netip.Addr{{}}, nil
+	}
+	if len(l.prefixes) == 0 {
+		return nil, nil
+	}
+	ips, err := lookup(ctx, host)
+	if err != nil {
+		return nil, err
+	}
+	var listed []netip.Addr
+	for _, ip := range ips {
+		if l.addr(ip) {
+			listed = append(listed, ip.Unmap())
+		}
+	}
+	return listed, nil
+}
+
+func lookupIP(ctx context.Context, host string) ([]netip.Addr, error) {
+	return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
 }
 
 // SetRefusalHook tells f each time the egress allowlist refuses a connection; ctx is the
@@ -73,7 +123,7 @@ func (e *EgressRefused) Error() string {
 	return fmt.Sprintf("this node's owner allows actions to reach listed hosts only, and %s is not one", e.Host)
 }
 
-func (l *allowlist) name(host string) bool {
+func (l *EgressAllowlist) name(host string) bool {
 	host = strings.TrimSuffix(strings.ToLower(host), ".")
 	if slices.Contains(l.names, host) {
 		return true
@@ -86,7 +136,7 @@ func (l *allowlist) name(host string) bool {
 	return false
 }
 
-func (l *allowlist) addr(ip netip.Addr) bool {
+func (l *EgressAllowlist) addr(ip netip.Addr) bool {
 	ip = ip.Unmap()
 	for _, p := range l.prefixes {
 		if p.Contains(ip) {
@@ -114,35 +164,23 @@ func GuardedDial(ctx context.Context, network, address string) (net.Conn, error)
 		}
 		return nil, &EgressRefused{Host: host}
 	}
-	if ip, err := netip.ParseAddr(host); err == nil {
-		if !l.addr(ip) {
-			return refuse()
-		}
-		return d.DialContext(ctx, network, address)
-	}
-	if l.name(host) {
-		return d.DialContext(ctx, network, address)
-	}
-	if len(l.prefixes) == 0 {
-		return refuse()
-	}
-	ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+	ips, err := l.allowed(ctx, host, lookupIP)
 	if err != nil {
 		return nil, err
 	}
+	if len(ips) == 0 {
+		return refuse()
+	}
+	if !ips[0].IsValid() {
+		return d.DialContext(ctx, network, address)
+	}
 	var errs []error
 	for _, ip := range ips {
-		if !l.addr(ip) {
-			continue
-		}
-		conn, err := d.DialContext(ctx, network, net.JoinHostPort(ip.Unmap().String(), port))
+		conn, err := d.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
 		if err == nil {
 			return conn, nil
 		}
 		errs = append(errs, err)
-	}
-	if len(errs) == 0 {
-		return refuse()
 	}
 	return nil, errors.Join(errs...)
 }

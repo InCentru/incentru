@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package activity keeps a local log of what AI tools asked this machine to do: which tool, which
-// connection and action, whether it was a change, and how many values were hidden. It holds names
-// and counts only, never inputs, outputs or values. `incentru mcp` writes it and the Client reads it.
+// connection and action, whether it was a change, how many values were hidden, the hosts the
+// call's connection reaches and the connections hidden values filled in on the call came from. It
+// holds names and counts only, never inputs, outputs or values. `incentru mcp` writes it and the
+// Client reads it.
 package activity
 
 import (
@@ -49,7 +51,36 @@ type Entry struct {
 	Reveal string `json:"reveal,omitempty"`
 	// Revealed is how many distinct values were shown, never the values.
 	Revealed int `json:"revealed,omitempty"`
+	// Reach is set on a connection call by a build that records Hosts and Carried, so an entry
+	// with both empty is told apart from one written before they were recorded.
+	Reach bool `json:"reach,omitempty"`
+	// Hosts are the hosts the call's connection reaches; empty with Reach set when it reaches
+	// none.
+	Hosts []string `json:"hosts,omitempty"`
+	// HostsUnknown is set when the connection's connector cannot tell which hosts it reaches.
+	HostsUnknown bool `json:"hosts_unknown,omitempty"`
+	// Carried are the placeholders filled in (or stopped) on the call whose values came from
+	// another connection. Values filled in on the connection they came from are not listed.
+	Carried []Carry `json:"carried,omitempty"`
 }
+
+// Carry is a group of placeholders filled in on a call with values from other connections.
+type Carry struct {
+	// From names the connections the values came from.
+	From []string `json:"from"`
+	// Kind is the values' kind, such as email.
+	Kind string `json:"kind"`
+	// N is how many placeholders.
+	N int `json:"n"`
+	// Stopped is set when incentru refused to fill them in.
+	Stopped bool `json:"stopped,omitempty"`
+}
+
+// Most hosts and carried groups an entry keeps.
+const (
+	maxHosts   = 8
+	maxCarried = 16
+)
 
 // Recorder appends entries to the log in Dir.
 type Recorder struct {
@@ -64,6 +95,25 @@ func (r *Recorder) Record(e Entry) error {
 	}
 	e.Tool = ToolName(e.Tool)
 	e.Connection, e.Action = clip(e.Connection), clip(e.Action)
+	if len(e.Hosts) > maxHosts {
+		e.Hosts = e.Hosts[:maxHosts]
+	}
+	for i := range e.Hosts {
+		e.Hosts[i] = clip(e.Hosts[i])
+	}
+	if len(e.Carried) > maxCarried {
+		e.Carried = e.Carried[:maxCarried]
+	}
+	for i := range e.Carried {
+		c := &e.Carried[i]
+		c.Kind = clip(c.Kind)
+		if len(c.From) > maxHosts {
+			c.From = c.From[:maxHosts]
+		}
+		for j := range c.From {
+			c.From[j] = clip(c.From[j])
+		}
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return chain.Append(filepath.Join(r.Dir, File), MaxSize, &e)
