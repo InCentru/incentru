@@ -46,6 +46,9 @@ func hideInText(v any, record func() *recordNames) (any, bool) {
 	return nil, false
 }
 
+// personKinds are the kinds of placeholder that stand for a person's value.
+var personKinds = map[string]bool{"email": true, "phone": true, "name": true, "id": true}
+
 // recordNames are the values one record holds, for hiding them in that record's free text: the
 // record is the object that holds the text field, with the objects and lists under it, never the
 // objects around it. A value whose rule is standin is replaced by the placeholder it gets as a
@@ -60,19 +63,35 @@ type recordNames struct {
 }
 
 // candidate is what replaces a value found in the text. A lower rank wins when two values fold
-// the same: a value never sent, then a whole value, then a part of a name, then of an email.
+// the same: a value never sent, then a whole value, then a part of a name, then of an email, then
+// a value of the chat's table.
 type candidate struct {
 	value    any
 	field    string
 	withheld bool
 	part     bool
 	number   bool
-	rank     int
+	// known is a value the chat's table holds already, outside this record.
+	known bool
+	rank  int
 }
 
 func newRecordNames(record map[string]any, t *Table, s Settings, conn string) *recordNames {
 	n := &recordNames{t: t, conn: conn, by: map[string]candidate{}}
 	n.walk(record, "", false, s)
+	// A person's value the chat already holds behind a placeholder (an email, a phone number, a
+	// name or an id) keeps it in the text, though this record does not hold it: the model never
+	// gets both a placeholder and its value. It is matched as a whole word.
+	var known []string
+	for tok, v := range t.m {
+		if text, ok := v.(string); ok && personKinds[KindOf(tok)] {
+			known = append(known, text)
+		}
+	}
+	sort.Strings(known)
+	for _, text := range known {
+		n.add(text, candidate{value: text, known: true, rank: 4})
+	}
 	return n
 }
 
@@ -143,12 +162,15 @@ func (n *recordNames) hide(text string) string {
 	whole := map[string]bool{}
 	for k, c := range n.by {
 		// A part is a word of a value, and a number inside a longer number is another number.
-		whole[k] = c.part || c.number
+		whole[k] = c.part || c.number || c.known
 	}
 	return replaceKnown(text, n.values, whole, func(value string) string {
 		c := n.by[fold(value)]
 		if c.withheld {
 			return Withheld
+		}
+		if c.known {
+			return n.t.byVal[valueKey(c.value)]
 		}
 		return n.t.token(c.value, c.field, n.conn)
 	})
