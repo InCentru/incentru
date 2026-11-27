@@ -263,6 +263,47 @@ func (s *Server) routes() http.Handler {
 		defer s.write.Unlock()
 		answer(w, s, call(func() (ToolSetupResult, error) { return s.ops.SetUpTool(r.Context(), in) }))
 	})
+	mux.HandleFunc("GET /api/machine", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (MachineView, error) { return s.ops.Machine(r.Context()) }))
+	})
+	mux.HandleFunc("POST /api/machine/check-update", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (UpdateCheck, error) { return s.ops.CheckUpdate(r.Context()) }))
+	})
+	mux.HandleFunc("PUT /api/settings/history", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			KeepDays *int   `json:"keep_days"`
+			MaxMB    *int64 `json:"max_mb"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (MachineView, error) { return s.ops.SetHistory(r.Context(), in.KeepDays, in.MaxMB) }))
+	})
+	mux.HandleFunc("PUT /api/machine/background", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			On bool `json:"on"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (BackgroundResult, error) { return s.ops.SetBackground(r.Context(), in.On) }))
+	})
+	mux.HandleFunc("GET /api/locks", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (LocksView, error) { return s.ops.Locks(r.Context()) }))
+	})
+	mux.HandleFunc("PUT /api/locks", func(w http.ResponseWriter, r *http.Request) {
+		var in UserLocks
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (LocksView, error) { return s.ops.SetLocks(r.Context(), in) }))
+	})
 	return mux
 }
 

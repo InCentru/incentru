@@ -218,26 +218,22 @@ func settingsHistory(args []string, stdout, stderr io.Writer, getenv func(string
 	if !given["keep-days"] && !given["max-mb"] {
 		return complain(stderr, 2, "give --keep-days or --max-mb")
 	}
-	if given["keep-days"] && *keepDays < 0 {
-		return complain(stderr, 2, "--keep-days must be 0 or more")
+	var kd *int
+	var mb *int64
+	if given["keep-days"] {
+		kd = keepDays
 	}
-	if given["max-mb"] && *maxMB < 1 {
-		return complain(stderr, 2, "--max-mb must be 1 or more")
+	if given["max-mb"] {
+		mb = maxMB
+	}
+	if _, err := changeHistory(nil, kd, mb); err != nil {
+		return complain(stderr, 2, "%v", err)
 	}
 	store, data, directory, err := l.open(getenv)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
-	h := local.History{}
-	if data.Settings.History != nil {
-		h = *data.Settings.History
-	}
-	if given["keep-days"] {
-		h.KeepDays = keepDays
-	}
-	if given["max-mb"] {
-		h.MaxMB = maxMB
-	}
+	h, _ := changeHistory(data.Settings.History, kd, mb)
 	inForce, err := ownerLocks(*l.locksFile, directory, getenv)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)

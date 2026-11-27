@@ -93,6 +93,7 @@ func runClient(ctx context.Context, args []string, stdout, stderr io.Writer, get
 	log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 	ops := &nodeOps{
 		directory: dir, locksFile: *l.locksFile, explicitDir: explicitDir, getenv: getenv, log: log, base: ctx,
+		inBackground: *bg,
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return complain(stderr, 1, "the state directory cannot be made: %v", err)
@@ -212,9 +213,10 @@ type nodeOps struct {
 	mu    sync.Mutex
 	tests map[string]client.TestResult // each connection's last test, while the Client runs
 
-	base      context.Context // the Client's own; what it starts runs until it is done
-	demo      clientDemo
-	demoAddrs [2]string // where the sample systems listen, when not where `incentru demo` has them
+	inBackground bool            // this Client runs for the service manager
+	base         context.Context // the Client's own; what it starts runs until it is done
+	demo         clientDemo
+	demoAddrs    [2]string // where the sample systems listen, when not where `incentru demo` has them
 }
 
 func (o *nodeOps) open() (*local.Store, local.Data, error) {

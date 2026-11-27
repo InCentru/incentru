@@ -22,6 +22,8 @@ var clientSetups int
 func init() {
 	clientSetup = func(string, bool, io.Writer, io.Writer) { clientSetups++ }
 	spawnClient = func(string) error { return errors.New("tests start no Client") }
+	spawnHelper = func(string, ...string) error { return errors.New("tests start no process") }
+	systemService = func() (bool, bool) { return false, false }
 	userService = func(io.Writer) background.System {
 		return background.System{GOOS: "none", Run: func(string, ...string) error { return errors.New("no service manager in tests") }}
 	}

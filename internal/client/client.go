@@ -69,6 +69,104 @@ type Ops interface {
 	// SetUpTool adds incentru to an AI tool, for every project or for one, and the guide to the
 	// tool's rules file when asked; or only the guide.
 	SetUpTool(ctx context.Context, setup ToolSetup) (ToolSetupResult, error)
+
+	// Machine is this machine's incentru: its version, how it runs, its updates and settings.
+	Machine(ctx context.Context) (MachineView, error)
+	// CheckUpdate fetches the latest release's signed manifest and compares it with this build.
+	// It runs only when asked.
+	CheckUpdate(ctx context.Context) (UpdateCheck, error)
+	// SetHistory sets how much run history is kept; a nil field stays as it is.
+	SetHistory(ctx context.Context, keepDays *int, maxMB *int64) (MachineView, error)
+	// SetBackground runs the Client in the background for this user, at every sign-in, or stops
+	// doing so. Closing says this Client stops once it has answered.
+	SetBackground(ctx context.Context, on bool) (BackgroundResult, error)
+
+	// Locks are the locks in force and where each comes from.
+	Locks(ctx context.Context) (LocksView, error)
+	// SetLocks replaces the locks the user added for themselves. They only add to the others.
+	SetLocks(ctx context.Context, mine UserLocks) (LocksView, error)
+}
+
+// LocksView is every lock: what is in force and who set it. Mine are the user's own locks.
+type LocksView struct {
+	Locks       []LockView `json:"locks"`
+	Mine        UserLocks  `json:"mine"`
+	MachineFile string     `json:"machine_file"`
+	UserFile    string     `json:"user_file"`
+	// Connectors are the connector keys this build has, for the connectors lock.
+	Connectors []string `json:"connectors"`
+}
+
+// LockView is one lock. Value is what is in force, or "" when it is off. Sources say who set
+// it; Fixed explains a source the user cannot change. Editable says the user may add it.
+type LockView struct {
+	Name     string   `json:"name"`
+	Title    string   `json:"title"`
+	Effect   string   `json:"effect"`
+	Value    string   `json:"value"`
+	Sources  []string `json:"sources"`
+	Fixed    string   `json:"fixed,omitempty"`
+	Editable bool     `json:"editable"`
+}
+
+// UserLocks are the locks a user may add for themselves. A nil list is no lock; an empty
+// connectors list runs no connector.
+type UserLocks struct {
+	ReadOnly         bool      `json:"read_only"`
+	NoSecretExposure bool      `json:"no_secret_exposure"`
+	ApproveUpdates   bool      `json:"approve_updates"`
+	PublicEgressOnly bool      `json:"public_egress_only"`
+	OrgKey           string    `json:"org_key"`
+	Connectors       *[]string `json:"connectors"`
+	EgressAllow      *[]string `json:"egress_allow"`
+}
+
+// MachineView is this machine's incentru at a glance.
+type MachineView struct {
+	Version   string `json:"version"`
+	Platform  string `json:"platform"`
+	StateDir  string `json:"state_dir"`
+	Chip      string `json:"chip"`
+	Enrolled  bool   `json:"enrolled"`
+	AgentName string `json:"agent_name,omitempty"`
+	AgentID   string `json:"agent_id,omitempty"`
+	OrgID     string `json:"org_id,omitempty"`
+	// ControlPlane, CertificateUntil and Admins are set when the node is enrolled.
+	ControlPlane     string     `json:"control_plane,omitempty"`
+	CertificateUntil *time.Time `json:"certificate_until,omitempty"`
+	Admins           string     `json:"admins,omitempty"`
+	// Node says in plain words whether `incentru up` runs here and when it was last heard from.
+	Node        string `json:"node"`
+	NodeRunning bool   `json:"node_running"`
+	Update      string `json:"update"`
+	// Background says the Client runs in the background at sign-in; BackgroundProblem says why
+	// that cannot be switched here, or is "".
+	Background        bool   `json:"background"`
+	BackgroundProblem string `json:"background_problem,omitempty"`
+	// SystemService says the system service for `incentru up` is installed; it needs an
+	// administrator to change, with ServiceCommand.
+	SystemService       bool   `json:"system_service"`
+	SystemServiceActive bool   `json:"system_service_active"`
+	ServiceCommand      string `json:"service_command"`
+	HistoryKeepDays     int    `json:"history_keep_days"`
+	HistoryMaxMB        int64  `json:"history_max_mb"`
+	RevealKeepHours     int    `json:"reveal_keep_hours"`
+}
+
+// UpdateCheck is the latest release, and how to install it here.
+type UpdateCheck struct {
+	Current string `json:"current"`
+	Latest  string `json:"latest"`
+	Newer   bool   `json:"newer"`
+	How     string `json:"how"`
+	Command string `json:"command,omitempty"`
+}
+
+// BackgroundResult is the background Client switched on or off.
+type BackgroundResult struct {
+	Background bool   `json:"background"`
+	Closing    bool   `json:"closing"`
+	Message    string `json:"message"`
 }
 
 // ToolSetup is what to set up for one AI tool. Project is an absolute path to a project's
