@@ -9,7 +9,31 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/InCentru/incentru/internal/chain"
 )
+
+// Hosts and carried values sit next to entries without them in one intact chain.
+func TestHostsAndCarriedKeepTheChain(t *testing.T) {
+	dir := t.TempDir()
+	r := &Recorder{Dir: dir}
+	for _, e := range []Entry{
+		{Tool: "tool-a", Connection: "crm", Action: "find", OK: true},
+		{Tool: "tool-a", Connection: "crm", Action: "send", OK: true, Reach: true, Hosts: []string{"api.example.com"},
+			Carried: []Carry{{From: []string{"hr"}, Kind: "email", N: 2}}},
+	} {
+		if err := r.Record(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if rep, err := chain.Check(filepath.Join(dir, File)); err != nil || !rep.Intact() {
+		t.Fatalf("Check = %+v, %v", rep, err)
+	}
+	got, _ := Read(dir, time.Time{})
+	if len(got) != 2 || got[0].Reach || !got[1].Reach || got[1].Hosts[0] != "api.example.com" || got[1].Carried[0].From[0] != "hr" {
+		t.Fatalf("Read = %+v", got)
+	}
+}
 
 func TestRecordReadSummarise(t *testing.T) {
 	dir := t.TempDir()

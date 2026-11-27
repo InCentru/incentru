@@ -430,6 +430,10 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 	case toolTest, toolDiscover, toolSearch:
 		e.Connection, _ = args["connection"].(string)
 		e.Action = t.name
+		if conn, err := s.find(args); err == nil {
+			c, _ := s.cfg.Registry.Get(conn.Connector)
+			s.reach(&e, conn, c)
+		}
 		out, err = s.connectionOp(ctx, t.name, args)
 	case toolShow:
 		e.Action = t.name
@@ -437,6 +441,7 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 	default:
 		e.Connection, e.Action = t.conn.Name, t.action.Key
 		e.DryRun, _ = args["dry_run"].(bool)
+		s.reach(&e, t.conn, t.c)
 		out, err = s.invoke(ctx, t, args)
 	}
 	s.record(e, out, err)
@@ -445,8 +450,21 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 			s.keep(t, e, args, m)
 		}
 		delete(m, refusedKey)
+		delete(m, carriedKey)
 	}
 	return out, err
+}
+
+// reach notes on e the hosts a call on conn connects to. The connection's fields hold secrets;
+// only the hosts are taken from them.
+func (s *server) reach(e *activity.Entry, conn *local.Connection, c connector.Connector) {
+	e.Reach = true
+	if c == nil {
+		e.HostsUnknown = true
+		return
+	}
+	e.Hosts = connector.Reaches(c, conn.Config)
+	e.HostsUnknown = e.Hosts == nil
 }
 
 // keep adds a call whose input or answer holds a placeholder to the Reveal session, and when the
@@ -568,6 +586,7 @@ func (s *server) record(e activity.Entry, out any, err error) {
 	if m, ok := out.(map[string]any); ok && err == nil {
 		e.OK = m["isError"] != true
 		e.Refused = m[refusedKey] == true
+		e.Carried, _ = m[carriedKey].([]activity.Carry)
 		if c, ok := m["content"].([]map[string]any); ok {
 			for _, part := range c {
 				text, _ := part["text"].(string)
@@ -699,6 +718,7 @@ func (s *server) connectionOp(ctx context.Context, op string, args map[string]an
 		return nil, err
 	}
 	t := &agentv2.Task{}
+	var carried []activity.Carry
 	switch op {
 	case toolTest:
 		t.Kind = &agentv2.Task_TestConnection{TestConnection: &agentv2.TestConnection{Connector: conn.Connector, Connection: pc}}
@@ -713,32 +733,79 @@ func (s *server) connectionOp(ctx context.Context, op string, args map[string]an
 				limit = int(min(v, maxLimit))
 			}
 		}
-		revealed, refusal, err := s.reveal(conn, query)
+		revealed, refusal, c, err := s.reveal(conn, query)
 		if err != nil {
 			return nil, err
 		}
 		if refusal != nil {
 			return refusal, nil
 		}
+		carried = c
 		t.Kind = &agentv2.Task_Search{Search: &agentv2.Search{Connector: conn.Connector, Connection: pc,
 			Entity: entity, Query: fmt.Sprint(revealed), Limit: uint32(limit)}}
 	}
-	return s.run(ctx, conn, t), nil
+	return withCarried(s.run(ctx, conn, t), carried), nil
 }
 
 // reveal fills the placeholders in v in for a call to conn. When one would carry a value to a
 // connection it did not come from, and no flow allows that, it returns the refusal to answer
-// with instead, and the call must not run.
-func (s *server) reveal(conn *local.Connection, v any) (any, map[string]any, error) {
+// with instead, and the call must not run. carried says, for the activity log, which
+// placeholders were filled in (or stopped) with values from other connections.
+func (s *server) reveal(conn *local.Connection, v any) (out any, refusal map[string]any, carried []activity.Carry, err error) {
 	data, err := s.cfg.Load()
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	out, stopped := s.table.RevealFor(v, conn.ID, data.FlowAllowed)
+	carried = s.carried(data, conn.ID, v, stopped)
 	if len(stopped) == 0 {
-		return out, nil, nil
+		return out, nil, carried, nil
 	}
-	return nil, refused(data, conn.Name, stopped), nil
+	r := refused(data, conn.Name, stopped)
+	if len(carried) > 0 {
+		r[carriedKey] = carried
+	}
+	return nil, r, carried, nil
+}
+
+// carried groups the placeholders in v whose values came from connections other than to, by the
+// connections they came from, their kind and whether they were stopped. It holds names and
+// counts, never a placeholder or a value.
+func (s *server) carried(data local.Data, to string, v any, stopped []masking.Stopped) []activity.Carry {
+	names := func(ids []string) []string {
+		out := []string{}
+		for _, id := range ids {
+			if i := data.FindID(id); i >= 0 {
+				out = append(out, data.Connections[i].Name)
+			}
+		}
+		sort.Strings(out)
+		return out
+	}
+	var groups []activity.Carry
+	add := func(from []string, kind string, stop bool) {
+		i := slices.IndexFunc(groups, func(g activity.Carry) bool {
+			return g.Kind == kind && g.Stopped == stop && slices.Equal(g.From, from)
+		})
+		if i < 0 {
+			groups = append(groups, activity.Carry{From: from, Kind: kind, Stopped: stop})
+			i = len(groups) - 1
+		}
+		groups[i].N++
+	}
+	stop := map[string]bool{}
+	for _, st := range stopped {
+		stop[st.Token] = true
+		add(names(st.From), st.Kind, true)
+	}
+	for _, tok := range masking.Tokens(compactJSON(v)) {
+		from := s.table.From(tok)
+		if stop[tok] || len(from) == 0 || slices.Contains(from, to) {
+			continue
+		}
+		add(names(from), masking.KindOf(tok), false)
+	}
+	return groups
 }
 
 // refused is the answer to a call that would carry values to a connection they did not come
@@ -796,6 +863,10 @@ func refused(data local.Data, to string, stopped []masking.Stopped) map[string]a
 // refusedKey marks a result as a refused call for record; it is removed before the result is sent.
 const refusedKey = "incentru/refused"
 
+// carriedKey holds a call's activity.Carry groups for record; it is removed before the result is
+// sent.
+const carriedKey = "incentru/carried"
+
 func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, error) {
 	input := map[string]any{}
 	if v, ok := args["input"]; ok && v != nil {
@@ -819,7 +890,7 @@ func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, 
 	if t.readOnly {
 		dryRun = false
 	}
-	revealed, refusal, err := s.reveal(t.conn, input)
+	revealed, refusal, carried, err := s.reveal(t.conn, input)
 	if err != nil {
 		return nil, err
 	}
@@ -834,8 +905,16 @@ func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, 
 	if err != nil {
 		return nil, err
 	}
-	return s.run(ctx, t.conn, &agentv2.Task{DryRun: dryRun, Kind: &agentv2.Task_Invoke{Invoke: &agentv2.Invoke{
-		Connector: t.conn.Connector, Action: t.action.Key, InputJson: raw, Connection: pc}}}), nil
+	return withCarried(s.run(ctx, t.conn, &agentv2.Task{DryRun: dryRun, Kind: &agentv2.Task_Invoke{Invoke: &agentv2.Invoke{
+		Connector: t.conn.Connector, Action: t.action.Key, InputJson: raw, Connection: pc}}}), carried), nil
+}
+
+// withCarried keeps carried on r for record.
+func withCarried(r map[string]any, carried []activity.Carry) map[string]any {
+	if len(carried) > 0 {
+		r[carriedKey] = carried
+	}
+	return r
 }
 
 // run runs t and returns its result as the client may see it.

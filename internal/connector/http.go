@@ -104,6 +104,13 @@ func SetPublicEgressOnly(on bool) { publicOnly.Store(on) }
 
 var sharedRange = netip.MustParsePrefix("100.64.0.0/10")
 
+// PublicAddr tells whether ip is an address the public-egress-only lock lets an action reach:
+// not private, loopback or shared (carrier-grade NAT).
+func PublicAddr(ip netip.Addr) bool {
+	ip = ip.Unmap()
+	return !ip.IsPrivate() && !ip.IsLoopback() && !sharedRange.Contains(ip)
+}
+
 // GuardedDialer returns a dialer that refuses addresses an action must never reach: link-local
 // ranges, which hold cloud metadata services, and unspecified addresses. With
 // SetPublicEgressOnly it refuses private, loopback and shared addresses as well. It vets the
@@ -125,7 +132,7 @@ func GuardedDialer() *net.Dialer {
 				ip == netip.MustParseAddr("fd00:ec2::254") {
 				return fmt.Errorf("the address %s is not one an action may reach", ip)
 			}
-			if publicOnly.Load() && (ip.IsPrivate() || ip.IsLoopback() || sharedRange.Contains(ip)) {
+			if publicOnly.Load() && !PublicAddr(ip) {
 				return fmt.Errorf("the address %s is private, and this agent reaches public addresses only", ip)
 			}
 			return nil

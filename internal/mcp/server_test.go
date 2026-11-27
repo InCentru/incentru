@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -208,6 +209,9 @@ func resultText(t *testing.T, r map[string]any) (string, bool) {
 	if _, leaked := res[refusedKey]; leaked {
 		t.Fatalf("the refusal mark reached the client: %v", res)
 	}
+	if _, leaked := res[carriedKey]; leaked {
+		t.Fatalf("the carried values reached the client: %v", res)
+	}
 	return res["content"].([]any)[0].(map[string]any)["text"].(string), res["isError"] == true
 }
 
@@ -235,10 +239,11 @@ func TestPlaceholdersFillInOnlyWhereTheyCameFrom(t *testing.T) {
 	if _, isErr := resultText(t, got[5]); isErr || p.last["to"] != "ann@example.com" {
 		t.Fatalf("own connection: %v", p.last)
 	}
-	if e := entries[1]; e.OK || !e.Refused || e.Connection != "hr" {
+	stopped := []activity.Carry{{From: []string{"crm"}, Kind: "email", N: 1, Stopped: true}}
+	if e := entries[1]; e.OK || !e.Refused || e.Connection != "hr" || !e.Reach || !reflect.DeepEqual(e.Carried, stopped) {
 		t.Fatalf("activity %+v", e)
 	}
-	if e := entries[3]; !e.OK || e.Refused {
+	if e := entries[3]; !e.OK || e.Refused || !e.Reach || !e.HostsUnknown || e.Carried != nil {
 		t.Fatalf("activity %+v", e)
 	}
 }
@@ -246,7 +251,9 @@ func TestPlaceholdersFillInOnlyWhereTheyCameFrom(t *testing.T) {
 func TestAFlowLetsItsKindsThrough(t *testing.T) {
 	p := &people{}
 	var ran []*agentv2.Task
+	var entries []activity.Entry
 	cfg := twoSystems(p, []local.Flow{{To: "c2", Kinds: []string{"email"}}}, &ran)
+	cfg.Activity = func(e activity.Entry) { entries = append(entries, e) }
 	got := session(t, cfg, initialize,
 		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_crm__find","arguments":{"input":{}}}}`,
 		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"hr__remove","arguments":{"input":{"who":"[name 1]"}}}}`,
@@ -258,6 +265,9 @@ func TestAFlowLetsItsKindsThrough(t *testing.T) {
 	}
 	if _, isErr := resultText(t, got[4]); isErr || p.last["to"] != "ann@example.com" {
 		t.Fatalf("allowed kind: %v", p.last)
+	}
+	if c := entries[2].Carried; !reflect.DeepEqual(c, []activity.Carry{{From: []string{"crm"}, Kind: "email", N: 1}}) {
+		t.Fatalf("carried %+v", c)
 	}
 	if q := ran[2].GetSearch().GetQuery(); q != "(mail=ann@example.com)" {
 		t.Fatalf("search query %q", q)
