@@ -197,6 +197,9 @@ message NodeLocks {
   // The only version the owner allows to run. The agent refuses an UpdateOffer for any other
   // version with LockRefused.
   string pinned_version = 9;
+  // The node keeps no copy of the values behind an AI session's placeholders, and its Client shows
+  // none.
+  bool no_reveal = 10;
 }
 
 message ConnectorLock {

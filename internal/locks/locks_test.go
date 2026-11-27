@@ -196,3 +196,19 @@ func TestRecorderStaysBounded(t *testing.T) {
 		}
 	}
 }
+
+func TestNoReveal(t *testing.T) {
+	l, err := Parse([]byte(`{"no_reveal":true}`))
+	if err != nil || !l.NoReveal {
+		t.Fatalf("%+v %v", l, err)
+	}
+	if !l.Merge(Locks{}).NoReveal || !(Locks{}).Merge(l).NoReveal {
+		t.Error("merge dropped no_reveal")
+	}
+	if !strings.Contains(l.Summary(), "no_reveal") {
+		t.Errorf("summary %q", l.Summary())
+	}
+	if p := l.Proto(); p == nil || !p.NoReveal {
+		t.Errorf("proto %+v", p)
+	}
+}

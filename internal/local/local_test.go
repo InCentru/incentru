@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+	"time"
 
 	"github.com/InCentru/incentru/internal/secrets"
 )
@@ -72,5 +73,19 @@ func TestKeyCreatedOnceAndSealsBound(t *testing.T) {
 	name, value, err := again.Get(c.Config["api_key"].(map[string]any)["secret_ref"].(string))
 	if err != nil || value != "s3cret-value" || name != secrets.ConnectionSecretName(c.ID, "api_key") {
 		t.Fatalf("opened %q %q %v", name, value, err)
+	}
+}
+
+func TestRevealKeep(t *testing.T) {
+	n := func(v int) Settings { return Settings{Reveal: &Reveal{KeepHours: &v}} }
+	for _, c := range []struct {
+		s     Settings
+		hours int
+	}{
+		{Settings{}, 24}, {Settings{Reveal: &Reveal{}}, 24}, {n(0), 0}, {n(-3), 0}, {n(48), 48}, {n(5000), 720},
+	} {
+		if got := RevealKeepHours(c.s); got != c.hours || RevealKeep(c.s) != time.Duration(c.hours)*time.Hour {
+			t.Errorf("%+v: %d hours", c.s, got)
+		}
 	}
 }

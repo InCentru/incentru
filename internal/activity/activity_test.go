@@ -75,3 +75,14 @@ func TestRecordClipsNames(t *testing.T) {
 		t.Fatalf("%+v %v", got, err)
 	}
 }
+
+func TestSummariseSetsRevealsApart(t *testing.T) {
+	s := Summarise([]Entry{
+		{Tool: "a", OK: true},
+		{Tool: "a", Reveal: "session", Revealed: 3, OK: true},
+		{Tool: "b", Reveal: "text", Revealed: 2, OK: true},
+	})
+	if s.Requests != 1 || s.Reveals != 2 || s.Revealed != 5 || len(s.Tools) != 1 {
+		t.Fatalf("%+v", s)
+	}
+}

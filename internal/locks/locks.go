@@ -43,6 +43,7 @@ const (
 	Connectors       = "connectors"
 	ReadOnly         = "read_only"
 	NoSecretExposure = "no_secret_exposure"
+	NoReveal         = "no_reveal"
 	ApproveUpdates   = "approve_updates"
 	PinnedVersion    = "pinned_version"
 )
@@ -56,8 +57,11 @@ type Locks struct {
 	Connectors       *[]string `json:"connectors,omitempty"`
 	ReadOnly         bool      `json:"read_only,omitempty"`
 	NoSecretExposure bool      `json:"no_secret_exposure,omitempty"`
-	ApproveUpdates   bool      `json:"approve_updates,omitempty"`
-	PinnedVersion    string    `json:"pinned_version,omitempty"`
+	// NoReveal: the node keeps no copy of the values behind an AI session's placeholders, and its
+	// Client shows none.
+	NoReveal       bool   `json:"no_reveal,omitempty"`
+	ApproveUpdates bool   `json:"approve_updates,omitempty"`
+	PinnedVersion  string `json:"pinned_version,omitempty"`
 }
 
 // Egress locks where actions may connect.
@@ -238,6 +242,7 @@ func (l Locks) Merge(o Locks) Locks {
 	}
 	out.ReadOnly = l.ReadOnly || o.ReadOnly
 	out.NoSecretExposure = l.NoSecretExposure || o.NoSecretExposure
+	out.NoReveal = l.NoReveal || o.NoReveal
 	out.ApproveUpdates = l.ApproveUpdates || o.ApproveUpdates
 	if out.PinnedVersion == "" {
 		out.PinnedVersion = o.PinnedVersion
@@ -265,7 +270,7 @@ func intersect(a, b []string) []string {
 // Empty reports whether l locks nothing.
 func (l Locks) Empty() bool {
 	return l.MaskingFloor == "" && !l.Egress.PublicOnly && l.Egress.Allow == nil && l.OrgKey == "" &&
-		l.Connectors == nil && !l.ReadOnly && !l.NoSecretExposure && !l.ApproveUpdates && l.PinnedVersion == ""
+		l.Connectors == nil && !l.ReadOnly && !l.NoSecretExposure && !l.NoReveal && !l.ApproveUpdates && l.PinnedVersion == ""
 }
 
 // OrgKeyAtLeast reports whether the org_key lock is level or stricter.
@@ -284,6 +289,7 @@ func (l Locks) Proto() *agentv2.NodeLocks {
 	p := &agentv2.NodeLocks{
 		MaskingFloor: l.MaskingFloor, PublicEgressOnly: l.Egress.PublicOnly, EgressAllow: l.Egress.Allow,
 		OrgKey: l.OrgKey, ReadOnly: l.ReadOnly, NoSecretExposure: l.NoSecretExposure,
+		NoReveal:       l.NoReveal,
 		ApproveUpdates: l.ApproveUpdates, PinnedVersion: l.PinnedVersion,
 	}
 	if l.Connectors != nil {
@@ -319,6 +325,9 @@ func (l Locks) Summary() string {
 	}
 	if l.NoSecretExposure {
 		add("no_secret_exposure")
+	}
+	if l.NoReveal {
+		add("no_reveal")
 	}
 	if l.ApproveUpdates {
 		add("approve_updates")

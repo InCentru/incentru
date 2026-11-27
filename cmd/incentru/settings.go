@@ -13,9 +13,10 @@ import (
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/reveal"
 )
 
-const settingsUsage = `Usage: incentru settings [masking|history [options]]
+const settingsUsage = `Usage: incentru settings [masking|history|reveal [options]]
 
 With no command, prints this node's own settings. Once the node is enrolled, the control plane's
 settings take their place while it runs; these stay as they are.
@@ -28,6 +29,11 @@ settings take their place while it runs; these stay as they are.
   settings history [--keep-days N] [--max-mb M]
       How long (default 30 days, 0 turns it off) and how much (default 1024 MB) of sealed run data
       the node keeps in its state directory. Takes effect at the next start.
+
+  settings reveal [--keep-hours N] [--clear]
+      How long (default 24 hours, 0 keeps nothing, at most 720) the Client can show what AI sessions
+      worked on with the real values filled in. --keep-hours 0 and --clear delete what is kept.
+      With no option, prints the current setting.
 `
 
 func runSettings(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
@@ -37,6 +43,8 @@ func runSettings(args []string, stdout, stderr io.Writer, getenv func(string) st
 			return settingsMasking(args[1:], stdout, stderr, getenv)
 		case "history":
 			return settingsHistory(args[1:], stdout, stderr, getenv)
+		case "reveal":
+			return settingsReveal(args[1:], stdout, stderr, getenv)
 		case "help", "-h", "--help":
 			fmt.Fprint(stdout, settingsUsage)
 			return 0
@@ -66,6 +74,7 @@ func printSettings(w io.Writer, data local.Data, floor string) {
 	m := data.Settings.Masking
 	fmt.Fprintf(w, "masking:        %s\n", maskingSummary(m))
 	fmt.Fprintf(w, "run history:    %s\n", historyLine(data.Settings.History))
+	fmt.Fprintf(w, "reveals:        %s\n", revealLine(data.Settings))
 	if m != nil && len(m.PlainFields) > 0 {
 		fmt.Fprintf(w, "plain fields:   %s\n", strings.Join(m.PlainFields, ", "))
 	}
@@ -238,5 +247,48 @@ func settingsHistory(args []string, stdout, stderr io.Writer, getenv func(string
 		return complain(stderr, 1, "%v", err)
 	}
 	printSettings(stdout, data, inForce.MaskingFloor)
+	return 0
+}
+
+// revealLine is the settings line for reveals.
+func revealLine(s local.Settings) string {
+	if h := local.RevealKeepHours(s); h > 0 {
+		return fmt.Sprintf("kept %d hours", h)
+	}
+	return "off"
+}
+
+func settingsReveal(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
+	l := newLocalFlags("settings reveal", stderr)
+	keepHours := l.flags.Int("keep-hours", 0, "hours the Client can show real values; 0 switches reveals off")
+	clear := l.flags.Bool("clear", false, "delete what is kept")
+	positional, code, ok := l.parse(args)
+	if !ok {
+		return code
+	}
+	if len(positional) > 0 {
+		return complain(stderr, 2, "settings reveal takes options only, not %q", positional[0])
+	}
+	given := map[string]bool{}
+	l.flags.Visit(func(f *flag.Flag) { given[f.Name] = true })
+	if given["keep-hours"] && (*keepHours < 0 || *keepHours > local.MaxRevealKeepHours) {
+		return complain(stderr, 2, "--keep-hours must be between 0 and %d", local.MaxRevealKeepHours)
+	}
+	store, data, directory, err := l.open(getenv)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	if given["keep-hours"] {
+		data.Settings.Reveal = &local.Reveal{KeepHours: keepHours}
+		if err := store.Save(data); err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+	}
+	if *clear || (given["keep-hours"] && *keepHours == 0) {
+		if err := reveal.Clear(directory, ""); err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+	}
+	fmt.Fprintf(stdout, "reveals:        %s\n", revealLine(data.Settings))
 	return 0
 }

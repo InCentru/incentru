@@ -99,6 +99,19 @@ func CountHidden(text string) int {
 	return len(tokenRE.FindAllStringIndex(text, -1)) + strings.Count(text, Withheld)
 }
 
+// Tokens returns the distinct placeholders in text, in the order they first appear.
+func Tokens(text string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, tok := range tokenRE.FindAllString(text, -1) {
+		if !seen[tok] {
+			seen[tok] = true
+			out = append(out, tok)
+		}
+	}
+	return out
+}
+
 // CountTexts counts the free texts held back from the model in text: its "[text N]" placeholders.
 func CountTexts(text string) int { return len(textTokenRE.FindAllStringIndex(text, -1)) }
 
@@ -291,6 +304,18 @@ func ParseTable(raw []byte) (*Table, error) {
 
 // Map returns the table's entries.
 func (t *Table) Map() map[string]any { return t.m }
+
+// Subset returns the values behind the given placeholders, leaving out the ones the table does
+// not know.
+func (t *Table) Subset(tokens []string) map[string]any {
+	out := map[string]any{}
+	for _, tok := range tokens {
+		if v, ok := t.m[tok]; ok {
+			out[tok] = v
+		}
+	}
+	return out
+}
 
 // Len is the number of placeholders.
 func (t *Table) Len() int { return len(t.m) }
