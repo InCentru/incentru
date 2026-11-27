@@ -1,12 +1,12 @@
 #!/bin/sh
-# Installs the InCentru agent on Linux as a systemd service, and starts it with a setup key.
+# Installs incentru on Linux as a systemd service, and starts it with a setup key.
 #
 #   curl -fsSL <download base>/install.sh | sudo INCENTRU_SETUP_KEY='<setup key>' sh
 #
 # INCENTRU_DOWNLOAD_URL  where the binaries and checksums.txt are (default: the latest release)
 # INCENTRU_VERSION       a version to install instead of the latest
-# INCENTRU_SETUP_KEY     the setup key; without one the agent is installed but not started
-# INCENTRU_AGENT_NAME    the name the agent enrols under (default: the host name)
+# INCENTRU_SETUP_KEY     the setup key; without one incentru is installed but not started
+# INCENTRU_NAME          the name the node enrols under (default: the host name)
 # INCENTRU_LOCKS         the node locks file's JSON; `service install` validates it and writes
 #                        /etc/incentru/locks.json (an existing lock file is kept without it)
 #
@@ -51,6 +51,6 @@ fetch "${base}/checksums.txt" "${tmp}/checksums.txt"
 
 install -m 0755 "${tmp}/${file}" /usr/local/bin/incentru
 
-# The service (user, directories, unit, settings) is set up by the agent itself, the same way the
-# deb and rpm packages set it up. It reads INCENTRU_SETUP_KEY and INCENTRU_AGENT_NAME from here.
+# The service (user, directories, unit, settings) is set up by incentru itself, the same way the
+# deb and rpm packages set it up. It reads INCENTRU_SETUP_KEY and INCENTRU_NAME from here.
 exec /usr/local/bin/incentru service install
