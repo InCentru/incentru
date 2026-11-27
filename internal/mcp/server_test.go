@@ -38,7 +38,7 @@ func (p *people) Invoke(_ context.Context, call connector.Call) (map[string]any,
 	for i := range items {
 		items[i] = map[string]any{"name": "person", "id": i}
 	}
-	return map[string]any{"email": "ann@example.com", "items": items}, nil
+	return map[string]any{"email": "ann@example.com", "items": items, "note": "Ann asked for a new laptop."}, nil
 }
 
 func fakeRun(p *people) func(context.Context, *agentv2.Task) *agentv2.Result {
@@ -388,5 +388,24 @@ func TestReadToolsAreTheOnesSetupAllows(t *testing.T) {
 				t.Errorf("%s: read only %v, allowed by setup %v", name, a["readOnlyHint"], allowed)
 			}
 		}
+	}
+}
+
+func TestFreeTextIsHeldBackAndCounted(t *testing.T) {
+	var got []activity.Entry
+	cfg := config(&people{}, locks.Locks{})
+	cfg.Masking.Text = map[string]bool{"note": true}
+	cfg.Activity = func(e activity.Entry) { got = append(got, e) }
+	res := session(t, cfg, initialize,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_crm__find","arguments":{"input":{}}}}`)
+	text := res[2]["result"].(map[string]any)["content"].([]any)[0].(map[string]any)["text"].(string)
+	var v struct {
+		Note map[string]any `json:"note"`
+	}
+	if err := json.Unmarshal([]byte(text), &v); err != nil || v.Note["text"] != "[text 1]" || v.Note["characters"] != float64(27) {
+		t.Fatalf("note in %s", text)
+	}
+	if len(got) != 1 || got[0].Texts != 1 {
+		t.Fatalf("entries %+v", got)
 	}
 }

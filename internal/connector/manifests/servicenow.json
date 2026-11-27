@@ -1,6 +1,7 @@
 {
   "key": "servicenow",
   "version": "1.0.0",
+  "text": ["close_notes", "comments", "description", "short_description", "work_notes"],
   "name": "ServiceNow",
   "connection_defaults": {
     "base_url": null, "username": null, "password": null, "client_id": null, "client_secret": null, "timeout_s": null

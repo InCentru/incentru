@@ -493,14 +493,45 @@ func (o *nodeOps) MaskingPreview(ctx context.Context, edit client.MaskingEdit) (
 	if err != nil {
 		return client.Preview{}, err
 	}
-	inForce, err := ownerLocks(o.locksFile, o.directory, o.getenv)
+	inForce, registry, err := nodeLocks(o.directory, o.locksFile, o.getenv)
 	if err != nil {
 		return client.Preview{}, err
 	}
 	settings := masking.From(m.Proto(), inForce.MaskingFloor)
+	settings.Text = registry.TextFields()
+	settings.Text[client.ExampleText] = true // the example's own text, whichever connectors there are
 	example := client.ExampleRecord()
 	masked, _ := masking.Mask(example, masking.NewTable(), settings, "", "", 1).(map[string]any)
-	return client.Preview{Example: example, Masked: masked}, nil
+	return client.Preview{Example: example, Masked: masked, Texts: textChoices(example, settings)}, nil
+}
+
+// textChoices shows each free-text field of example under every rule a free text can have: the
+// settings with an every-connection exception for the field set to that rule.
+func textChoices(example map[string]any, s masking.Settings) []client.TextChoice {
+	var out []client.TextChoice
+	for _, field := range slices.Sorted(maps.Keys(example)) {
+		if !s.Text[field] {
+			continue
+		}
+		c := client.TextChoice{Field: field, InForce: s.Rule(field, ""), Choices: map[string]any{}}
+		for _, rule := range []string{masking.Standin, masking.Record, masking.Real} {
+			with := s
+			with.Exceptions = []masking.Exception{{Field: field, Rule: rule}}
+			for _, e := range s.Exceptions {
+				if e.Field != field || e.Conn != "" {
+					with.Exceptions = append(with.Exceptions, e)
+				}
+			}
+			if with.Rule(field, "") != rule {
+				c.Choices[rule] = nil // the floor forbids it
+				continue
+			}
+			masked, _ := masking.Mask(example, masking.NewTable(), with, "", "", 1).(map[string]any)
+			c.Choices[rule] = masked[field]
+		}
+		out = append(out, c)
+	}
+	return out
 }
 
 func (o *nodeOps) maskingView(data local.Data, floor string) client.MaskingView {
@@ -580,9 +611,9 @@ func maskingFromEdit(data local.Data, edit client.MaskingEdit) (*local.Masking, 
 		if field == "" {
 			return nil, client.Problemf(http.StatusBadRequest, "an exception needs a field")
 		}
-		if e.Rule != masking.Never && e.Rule != masking.Standin && e.Rule != masking.Real {
-			return nil, client.Problemf(http.StatusBadRequest, "the rule for %s must be %s, %s or %s",
-				field, masking.Never, masking.Standin, masking.Real)
+		if !masking.ValidRule(e.Rule) {
+			return nil, client.Problemf(http.StatusBadRequest, "the rule for %s must be %s, %s, %s or %s",
+				field, masking.Never, masking.Standin, masking.Record, masking.Real)
 		}
 		x := local.Exception{Field: field, Rule: e.Rule}
 		if e.Connection != "" {

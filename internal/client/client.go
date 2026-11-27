@@ -158,7 +158,21 @@ type ConnectionDetail struct {
 type Preview struct {
 	Example map[string]any `json:"example"`
 	Masked  map[string]any `json:"masked"`
+	// Texts are the example's free-text fields, each with what the model would see under each
+	// rule a free text can have.
+	Texts []TextChoice `json:"texts"`
 }
+
+// TextChoice is one free-text field of the preview: the rule in force on it and what the model
+// would see under standin, record and real. A choice the floor forbids is nil.
+type TextChoice struct {
+	Field   string         `json:"field"`
+	InForce string         `json:"in_force"`
+	Choices map[string]any `json:"choices"`
+}
+
+// ExampleText is the free-text field of ExampleRecord.
+const ExampleText = "notes"
 
 // ExampleRecord is an invented record the masking preview runs on, so that no real value is
 // ever shown.
@@ -172,6 +186,8 @@ func ExampleRecord() map[string]any {
 		"employee_id": "E-1042",
 		"company":     "Example Org",
 		"password":    "example-password",
+		ExampleText: "Ada Example asked for access to the Finance reports. Call Ada on +1 555 0100. " +
+			"Sam Doe approved it.",
 	}
 }
 

@@ -15,6 +15,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/identity"
+	"github.com/InCentru/incentru/internal/masking"
 )
 
 func testOps(t *testing.T, extra map[string]string) *nodeOps {
@@ -172,6 +173,36 @@ func TestClientMaskingPreview(t *testing.T) {
 	}
 }
 
+func TestClientMaskingPreviewShowsTheTextChoices(t *testing.T) {
+	ops, ctx := testOps(t, nil), context.Background()
+	p, err := ops.MaskingPreview(ctx, client.MaskingEdit{Level: "masked"})
+	if err != nil || len(p.Texts) != 1 || p.Texts[0].Field != "notes" || p.Texts[0].InForce != "standin" {
+		t.Fatalf("texts: %+v %v", p.Texts, err)
+	}
+	c := p.Texts[0].Choices
+	held, _ := c["standin"].(map[string]any)
+	if held["text"] != "[text 1]" || p.Masked["notes"] == p.Example["notes"] {
+		t.Fatalf("standin: %#v", c["standin"])
+	}
+	if c["record"] != "[name 1] asked for access to the Finance reports. Call [name 1] on [phone 1]. Sam Doe approved it." {
+		t.Fatalf("record: %#v", c["record"])
+	}
+	if c["real"] != p.Example["notes"] {
+		t.Fatalf("real: %#v", c["real"])
+	}
+
+	floored := testOps(t, map[string]string{"INCENTRU_MASKING_FLOOR": "masked"})
+	p, err = floored.MaskingPreview(ctx, client.MaskingEdit{Level: "masked",
+		Exceptions: []client.Exception{{Field: "notes", Rule: masking.Record}}})
+	if err != nil || p.Texts[0].Choices["record"] != nil || p.Texts[0].Choices["real"] != nil || p.Texts[0].InForce != "standin" {
+		t.Fatalf("under the floor: %+v %v", p.Texts, err)
+	}
+	if _, err := ops.SetMasking(ctx, client.MaskingEdit{Level: "masked",
+		Exceptions: []client.Exception{{Field: "notes", Rule: masking.Record}}}); err != nil {
+		t.Fatalf("record is refused: %v", err)
+	}
+}
+
 func TestClientMaskingFlowsRoundTripAndAreKept(t *testing.T) {
 	ops, ctx := testOps(t, nil), context.Background()
 	for _, name := range []string{"a", "b"} {
@@ -182,7 +213,7 @@ func TestClientMaskingFlowsRoundTripAndAreKept(t *testing.T) {
 	flows := []client.Flow{{From: "a", To: "b", Kinds: []string{"email", "phone"}}}
 	v, err := ops.SetMasking(ctx, client.MaskingEdit{Level: "masked", Flows: &flows})
 	if err != nil || len(v.Flows) != 1 || v.Flows[0].From != "a" || v.Flows[0].To != "b" ||
-		strings.Join(v.Flows[0].Kinds, ",") != "email,phone" || len(v.Kinds) != 6 {
+		strings.Join(v.Flows[0].Kinds, ",") != "email,phone" || len(v.Kinds) != len(masking.Kinds) {
 		t.Fatalf("set flows: %+v %v", v, err)
 	}
 	got, err := ops.Masking(ctx)

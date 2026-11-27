@@ -1,6 +1,7 @@
 {
   "key": "jira",
   "version": "1.0.0",
+  "text": ["summary"],
   "name": "Jira",
   "connection_defaults": {
     "base_url": null, "email": null, "api_token": null, "timeout_s": null

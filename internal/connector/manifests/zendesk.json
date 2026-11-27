@@ -1,6 +1,7 @@
 {
   "key": "zendesk",
   "version": "1.0.0",
+  "text": ["description", "subject"],
   "name": "Zendesk",
   "connection_defaults": {
     "base_url": null, "email": null, "api_token": null, "timeout_s": null
@@ -29,9 +30,9 @@
       "read_only": true,
       "require": ["ticket_id"],
       "requests": [
-        {"name": "get", "method": "GET", "path": "'/tickets/' + seg(input.ticket_id)"}
+        {"name": "get", "method": "GET", "path": "'/tickets/' + seg(input.ticket_id)", "query": {"include": "'users'"}}
       ],
-      "output": "cel.bind(t, obj(get(r.get.body, 'ticket')), {'ticket_id': text(get(t, 'id', '')), 'subject': get(t, 'subject'), 'description': get(t, 'description'), 'status': get(t, 'status'), 'priority': get(t, 'priority'), 'requester_id': get(t, 'requester_id'), 'assignee_id': get(t, 'assignee_id'), 'tags': get(t, 'tags', [])})"
+      "output": "cel.bind(t, obj(get(r.get.body, 'ticket')), cel.bind(us, objects(get(r.get.body, 'users', [])), cel.bind(rq, us.filter(u, get(u, 'id') == get(t, 'requester_id')), cel.bind(an, us.filter(u, get(u, 'id') == get(t, 'assignee_id')), {'ticket_id': text(get(t, 'id', '')), 'subject': get(t, 'subject'), 'description': get(t, 'description'), 'status': get(t, 'status'), 'priority': get(t, 'priority'), 'requester_id': get(t, 'requester_id'), 'requester_name': size(rq) > 0 ? get(rq[0], 'name') : null, 'requester_email': size(rq) > 0 ? get(rq[0], 'email') : null, 'assignee_id': get(t, 'assignee_id'), 'assignee_name': size(an) > 0 ? get(an[0], 'name') : null, 'assignee_email': size(an) > 0 ? get(an[0], 'email') : null, 'tags': get(t, 'tags', [])}))))"
     },
     "update_ticket": {
       "defaults": {"comment": null, "public": true, "status": null, "priority": null},

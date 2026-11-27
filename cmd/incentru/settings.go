@@ -22,7 +22,8 @@ settings take their place while it runs; these stay as they are.
 
   settings masking [--level L] [--plain a,b] [--exception field=rule[@connection]]... [--clear-exceptions]
       What the node may hand to a model. The level is layout, masked or real; a rule is never,
-      standin or real. Neither may be looser than the masking floor the owner locked.
+      standin, record or real. record sends a free text with the names its own record holds
+      replaced by their placeholders. Neither may be looser than the masking floor the owner locked.
 
   settings history [--keep-days N] [--max-mb M]
       How long (default 30 days, 0 turns it off) and how much (default 1024 MB) of sealed run data
@@ -92,7 +93,7 @@ func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string
 	level := l.flags.String("level", "", "layout, masked or real")
 	plain := l.flags.String("plain", "", "field names that identify nobody, comma-separated; replaces the list (\"\" clears it)")
 	var exceptions multi
-	l.flags.Var(&exceptions, "exception", "field=rule[@connection]: a rule (never, standin, real) for one field, "+
+	l.flags.Var(&exceptions, "exception", "field=rule[@connection]: a rule (never, standin, record, real) for one field, "+
 		"on one connection or every one (repeatable)")
 	clearExceptions := l.flags.Bool("clear-exceptions", false, "remove the exceptions kept so far")
 	positional, code, ok := l.parse(args)
@@ -141,8 +142,9 @@ func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string
 		if !ok || field == "" {
 			return complain(stderr, 2, "--exception takes field=rule[@connection], not %q", e)
 		}
-		if rule != masking.Never && rule != masking.Standin && rule != masking.Real {
-			return complain(stderr, 2, "the rule in %q must be %s, %s or %s", e, masking.Never, masking.Standin, masking.Real)
+		if !masking.ValidRule(rule) {
+			return complain(stderr, 2, "the rule in %q must be %s, %s, %s or %s", e, masking.Never, masking.Standin,
+				masking.Record, masking.Real)
 		}
 		x := local.Exception{Field: field, Rule: rule}
 		if conn != "" {

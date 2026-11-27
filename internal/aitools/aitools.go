@@ -449,6 +449,8 @@ const Guide = `## Systems reached through incentru
 - Call ` + "`connections`" + ` first to see what is available, and ` + "`discover`" + ` before guessing fields.
 - Values like ` + "`[name 2]` or `[email 1]`" + ` are placeholders for data incentru keeps on this machine.
   Pass them back exactly as they are, in any input. Don't guess, expand or reformat them.
+- A free text incentru holds back arrives as ` + "`{\"text\": \"[text 1]\", \"characters\": 120, \"language\": \"en\"}`" + `.
+  Pass ` + "`[text 1]`" + ` in an input to use the text there.
 - Read a connection's ` + "`about`" + ` (in ` + "`connections`" + `) before guessing an API's paths or fields.
 - ` + "`connections`, `test_connection`, `discover`, `search`" + ` and every tool whose name starts with
   ` + "`read_`" + ` only read. The other tools change a system: run them with ` + "`dry_run`" + ` first, show

@@ -58,7 +58,9 @@ const instructions = "This server runs actions on the user's InCentru node, agai
 	"input, and the node fills in the real values, on the connection the value came from or on " +
 	"one the user allowed a flow to (each connection lists its flows). When a call is refused " +
 	"because a value would go to another connection, tell the user which flow it names and do " +
-	"not look for a way around it. Tools whose names start with read_ only read, as do " +
+	"not look for a way around it. A free text the node holds back arrives as " +
+	"{\"text\": \"[text 1]\", \"characters\": ..., \"language\": ...}: pass [text 1] in an input to use " +
+	"the text there. Tools whose names start with read_ only read, as do " +
 	"connections, test_connection, discover and search; the AI tool may let them run without asking. " +
 	"The other tools change a target and are marked destructive: ask the user before calling one, " +
 	"and use dry_run to check first. A connection's `about` (in `connections`) says what its system " +
@@ -420,6 +422,7 @@ func (s *server) record(e activity.Entry, out any, err error) {
 			for _, part := range c {
 				text, _ := part["text"].(string)
 				e.Hidden += masking.CountHidden(text)
+				e.Texts += masking.CountTexts(text)
 			}
 		}
 	}

@@ -38,6 +38,8 @@ type Entry struct {
 	// a connection they did not come from.
 	Refused bool `json:"refused,omitempty"`
 	Hidden  int  `json:"hidden,omitempty"`
+	// Texts is how many of the hidden values are free texts held back whole.
+	Texts int `json:"texts,omitempty"`
 }
 
 // Recorder appends entries to the log in Dir.
@@ -128,6 +130,7 @@ type Summary struct {
 	Requests int           `json:"requests"`
 	Changes  int           `json:"changes"`
 	Hidden   int           `json:"hidden"`
+	Texts    int           `json:"texts"`
 	Tools    []ToolSummary `json:"tools"`
 }
 
@@ -146,6 +149,7 @@ func Summarise(entries []Entry) Summary {
 	for _, e := range entries {
 		s.Requests++
 		s.Hidden += e.Hidden
+		s.Texts += e.Texts
 		i, ok := idx[e.Tool]
 		if !ok {
 			i = len(s.Tools)
