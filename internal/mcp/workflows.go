@@ -1,0 +1,427 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package mcp
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/InCentru/incentru/internal/aitools"
+	"github.com/InCentru/incentru/internal/intake"
+	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/orgapi"
+	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/rundata"
+	"github.com/InCentru/incentru/internal/secrets"
+	valuespkg "github.com/InCentru/incentru/internal/values"
+)
+
+const (
+	toolWorkflows   = aitools.WorkflowsTool
+	toolRunWorkflow = "run_workflow"
+	toolRunResult   = aitools.RunResultTool
+
+	defaultWait = 30
+	maxWait     = 120
+
+	stillSealed = "[sealed]"
+	sealedNote  = "This node could not open the run's results (is `incentru up` running and " +
+		"holding the organisation's key?); the status is all there is. Open the run in the console."
+	clearNote = "This organisation does not seal run inputs: they went to the control plane in " +
+		"clear, as when the run is started from the console."
+)
+
+// org returns the control plane client, or nil when none is set up.
+func (s *server) org() (*orgapi.Client, error) {
+	if s.cfg.Org == nil {
+		return nil, nil
+	}
+	return s.cfg.Org()
+}
+
+func (s *server) workflowTools() []tool {
+	c, err := s.org()
+	if err != nil {
+		// A broken setup must not take the connection tools down with it.
+		s.cfg.Log.Warn("the organisation's workflow tools are off", "error", err)
+		return nil
+	}
+	if c == nil {
+		return nil
+	}
+	tools := []tool{
+		{name: toolWorkflows, title: "List the organisation's workflows", readOnly: true,
+			description: "Lists the organisation's workflows the user may run, with their inputs.",
+			schema:      map[string]any{"type": "object", "properties": map[string]any{}}},
+	}
+	if !s.cfg.Locks.ReadOnly {
+		tools = append(tools, tool{name: toolRunWorkflow, title: "Run an organisation workflow",
+			description: "Starts one of the organisation's workflows as the user and waits for it. " +
+				"When the organisation seals run inputs, they are sealed to its intake node, so the " +
+				"control plane never sees them in clear; the answer says when they were not. It can write to the organisation's systems: ask the user first. " +
+				"dry_run true runs it without writing.",
+			schema: map[string]any{"type": "object", "properties": map[string]any{
+				"workflow_id":  map[string]any{"type": "integer", "description": "the workflow's id, from `workflows`"},
+				"inputs":       map[string]any{"type": "object", "description": "the workflow's inputs, by name"},
+				"dry_run":      map[string]any{"type": "boolean", "description": "run without writing"},
+				"wait_seconds": map[string]any{"type": "integer", "minimum": 0, "maximum": maxWait, "description": "how long to wait for the result (default 30); read it later with `run_result`"},
+			}, "required": []string{"workflow_id"}}})
+	}
+	tools = append(tools, tool{name: toolRunResult, title: "Read a workflow run", readOnly: true,
+		description: "Shows a run of an organisation workflow: its status, output and errors.",
+		schema: map[string]any{"type": "object", "properties": map[string]any{
+			"run_id": map[string]any{"type": "string", "description": "the run's id, from `run_workflow`"},
+		}, "required": []string{"run_id"}}})
+	return tools
+}
+
+func (s *server) callWorkflow(ctx context.Context, name string, args map[string]any) (any, error) {
+	c, err := s.org()
+	if err != nil {
+		return nil, err
+	}
+	if c == nil {
+		return nil, invalid("no organisation is set up on this node")
+	}
+	switch name {
+	case toolWorkflows:
+		return s.listWorkflows(ctx, c)
+	case toolRunWorkflow:
+		return s.runWorkflow(ctx, c, args)
+	}
+	id, _ := args["run_id"].(string)
+	if n, ok := args["run_id"].(json.Number); ok {
+		id = n.String()
+	}
+	if id == "" {
+		return nil, invalid("give the run's id")
+	}
+	run, err := c.Run(ctx, id)
+	if err != nil {
+		return s.apiFailure(err), nil
+	}
+	return s.runView(ctx, c, run, false), nil
+}
+
+// apiFailure is a control plane error as the client sees it: its message only.
+func (s *server) apiFailure(err error) map[string]any {
+	return textResult(s.table.HideKnown(err.Error()), true)
+}
+
+func (s *server) listWorkflows(ctx context.Context, c *orgapi.Client) (any, error) {
+	ws, err := c.Workflows(ctx)
+	if err != nil {
+		return s.apiFailure(err), nil
+	}
+	out := make([]map[string]any, 0, len(ws))
+	for _, w := range ws {
+		inputs := []map[string]any{}
+		for _, in := range w.Inputs {
+			spec, ok := in.(map[string]any)
+			if !ok {
+				continue
+			}
+			e := map[string]any{"name": spec["name"], "type": spec["type"], "required": spec["required"] == true}
+			if e["type"] == nil {
+				e["type"] = "string"
+			}
+			for _, k := range []string{"label", "description"} {
+				if v, ok := spec[k]; ok && v != nil {
+					e[k] = v
+				}
+			}
+			// A default or an option may be a value (an address, say): they are masked like run data.
+			for _, k := range []string{"default", "options"} {
+				if v, ok := spec[k]; ok && v != nil {
+					e[k] = s.maskData(v)
+				}
+			}
+			inputs = append(inputs, e)
+		}
+		out = append(out, map[string]any{"id": w.ID, "name": w.Name, "description": w.Description, "inputs": inputs})
+	}
+	// The definitions are the organisation's own text, which the user sees in the console.
+	return textResult(compactJSON(map[string]any{"workflows": out}), false), nil
+}
+
+func (s *server) runWorkflow(ctx context.Context, c *orgapi.Client, args map[string]any) (any, error) {
+	var id int64
+	if n, ok := args["workflow_id"].(json.Number); ok {
+		id, _ = n.Int64()
+	}
+	if id <= 0 {
+		return nil, invalid("give the workflow's id, from `workflows`")
+	}
+	given := map[string]any{}
+	if v, ok := args["inputs"]; ok && v != nil {
+		m, ok := v.(map[string]any)
+		if !ok {
+			return nil, invalid("inputs must be an object")
+		}
+		given = m
+	}
+	dryRun, _ := args["dry_run"].(bool)
+	wait := defaultWait
+	if n, ok := args["wait_seconds"].(json.Number); ok {
+		if v, err := n.Int64(); err == nil {
+			wait = int(max(0, min(v, maxWait)))
+		}
+	}
+	// A workflow runs elsewhere in the organisation, not on a connection a value came from, so no
+	// placeholder is filled in: the inputs carry only what the user gave in clear.
+	if _, stopped := s.table.RevealFor(given, "", nil); len(stopped) > 0 {
+		return s.refusedWorkflow(stopped), nil
+	}
+	revealed := given
+	raw, err := json.Marshal(revealed)
+	if err != nil {
+		return nil, err
+	}
+	defer secrets.Wipe(raw)
+
+	w, err := c.Workflow(ctx, id)
+	if err != nil {
+		return s.apiFailure(err), nil
+	}
+	if msg, ok := precheck(w.Inputs, raw); !ok {
+		return textResult(msg, true), nil
+	}
+
+	start := orgapi.StartRun{WorkflowID: id, Inputs: map[string]any{}, DryRun: dryRun}
+	var run orgapi.Run
+	inClear := false
+	for attempt := 0; ; attempt++ {
+		if len(revealed) > 0 {
+			key, err := c.InputKey(ctx)
+			if err != nil {
+				return s.apiFailure(err), nil
+			}
+			if key.Sealed {
+				blob, err := secrets.Seal(key.SPKI, string(raw), secrets.RunInputsSealInfo)
+				if err != nil {
+					return textResult("the inputs could not be sealed to the organisation's node", true), nil
+				}
+				start.SealedInputs, start.AgentID, start.Inputs = blob, key.AgentID, nil
+			} else {
+				start.Inputs, start.SealedInputs, start.AgentID = revealed, "", ""
+				inClear = true
+			}
+		}
+		run, err = c.StartRun(ctx, start)
+		if err == nil {
+			break
+		}
+		if attempt == 0 && orgapi.Code(err) == "node_gone" && start.SealedInputs != "" {
+			continue
+		}
+		s.cfg.Log.Warn("an MCP workflow call failed", "workflow", id)
+		return s.apiFailure(err), nil
+	}
+
+	deadline := time.Now().Add(time.Duration(wait) * time.Second)
+	pause := 500 * time.Millisecond
+	for !run.Done() && time.Now().Before(deadline) {
+		t := time.NewTimer(min(pause, time.Until(deadline)))
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			return s.runView(ctx, c, run, inClear), nil
+		case <-t.C:
+		}
+		pause = min(pause*2, 2*time.Second)
+		next, err := c.Run(ctx, run.ID)
+		if err != nil {
+			break
+		}
+		run = next
+	}
+	return s.runView(ctx, c, run, inClear), nil
+}
+
+// refusedWorkflow is the answer to a run_workflow call whose inputs hold placeholders. It names
+// the placeholders and where they came from, never a value.
+func (s *server) refusedWorkflow(stopped []masking.Stopped) map[string]any {
+	data, _ := s.cfg.Load()
+	var tokens, from []string
+	for _, st := range stopped {
+		tokens = append(tokens, st.Token)
+		for _, id := range st.From {
+			if i := data.FindID(id); i >= 0 && !slices.Contains(from, data.Connections[i].Name) {
+				from = append(from, data.Connections[i].Name)
+			}
+		}
+	}
+	sort.Strings(from)
+	var b strings.Builder
+	fmt.Fprintf(&b, "incentru did not start this workflow. Its inputs hold %s", strings.Join(tokens, ", "))
+	if len(from) > 0 {
+		fmt.Fprintf(&b, ", from %s", strings.Join(from, " and "))
+	}
+	b.WriteString(". incentru fills in values from a connection only on that connection, never in the " +
+		"organisation's workflows: a workflow input must be a value the user gives. Ask the user for " +
+		"it, or leave the input out.")
+	r := textResult(b.String(), true)
+	r[refusedKey] = true
+	return r
+}
+
+// precheck applies the workflow's input contract to the inputs, so a run that cannot start is
+// not created. Its messages carry no values.
+func precheck(specs []any, raw []byte) (string, bool) {
+	given, err := valuespkg.Decode(raw)
+	if err != nil {
+		return "the inputs cannot be encoded", false
+	}
+	specRaw, err := json.Marshal(specs)
+	if err != nil {
+		return "the workflow's inputs cannot be read", false
+	}
+	decoded, err := valuespkg.Decode(specRaw)
+	if err != nil {
+		return "the workflow's inputs cannot be read", false
+	}
+	list, _ := decoded.([]any)
+	m, _ := given.(map[string]any)
+	if m == nil {
+		m = map[string]any{}
+	}
+	if _, err := intake.Prepare(list, m); err != nil {
+		return intake.Message(err), false
+	}
+	return "", true
+}
+
+// runView is a run as the client sees it: the values in its output and errors opened by the
+// running node when it can, the rest left as "[sealed]", and those values masked.
+// inClear adds a note that the run's inputs went to the control plane in clear.
+func (s *server) runView(ctx context.Context, c *orgapi.Client, run orgapi.Run, inClear bool) map[string]any {
+	want := map[string]bool{}
+	collectMarkers(run.Output, want)
+	collectMarkers(run.Error, want)
+	for _, st := range run.Steps {
+		if st.Status == "failed" && st.ErrorSealedID != "" {
+			want[st.ErrorSealedID] = true
+		}
+	}
+	opened := map[string]any{}
+	if len(want) > 0 && s.cfg.Open != nil {
+		opened = s.openValues(ctx, c, run.ID, want)
+	}
+	view := map[string]any{"run_id": run.ID, "workflow_id": run.WorkflowID, "status": run.Status, "dry_run": run.DryRun}
+	if run.Output != nil {
+		view["output"] = s.maskData(rundata.Expand(run.Output, opened))
+	}
+	if run.Error != nil {
+		view["error"] = s.maskData(rundata.Expand(run.Error, opened))
+	}
+	var failed []map[string]any
+	for _, st := range run.Steps {
+		if st.Status != "failed" {
+			continue
+		}
+		e := st.Error
+		if st.ErrorSealedID != "" {
+			if v, ok := opened[st.ErrorSealedID]; ok {
+				e = v
+			} else {
+				e = rundata.MarkerOf(st.ErrorSealedID)
+			}
+		}
+		failed = append(failed, map[string]any{"node_id": st.NodeID, "error": s.maskData(e)})
+	}
+	if failed != nil {
+		view["failed_steps"] = failed
+	}
+	if len(opened) < len(want) {
+		view["note"] = sealedNote
+	}
+	if inClear {
+		view["inputs_note"] = clearNote
+	}
+	return textResult(compactJSON(view), run.Status == "failed" || run.Status == "cancelled")
+}
+
+// maskData masks a run's value as a model may see it; markers left in it become "[sealed]".
+func (s *server) maskData(v any) any {
+	return sealRest(masking.Mask(v, s.table, s.cfg.Masking, "", "", s.cfg.Rows))
+}
+
+// openValues fetches the run's sealed values the view shows and has the running node open them.
+func (s *server) openValues(ctx context.Context, c *orgapi.Client, runID string, want map[string]bool) map[string]any {
+	out := map[string]any{}
+	blobs, err := c.Sealed(ctx, runID)
+	if err != nil {
+		return out
+	}
+	asked := map[string]*agentv2.SealedData{}
+	for id := range want {
+		if b, ok := blobs[id]; ok {
+			asked[id] = b
+		}
+	}
+	if len(asked) == 0 {
+		return out
+	}
+	plain, err := s.cfg.Open(asked)
+	if err != nil {
+		return out
+	}
+	for id, p := range plain {
+		if v, err := valuespkg.Decode(p); err == nil {
+			out[id] = v
+		} else {
+			out[id] = string(p)
+		}
+		secrets.Wipe(p)
+	}
+	return out
+}
+
+func collectMarkers(v any, into map[string]bool) {
+	if m, ok := v.(map[string]any); ok && len(m) == 1 {
+		if id, ok := m[rundata.Marker].(string); ok {
+			into[id] = true
+			return
+		}
+	}
+	switch t := v.(type) {
+	case map[string]any:
+		for _, e := range t {
+			collectMarkers(e, into)
+		}
+	case []any:
+		for _, e := range t {
+			collectMarkers(e, into)
+		}
+	}
+}
+
+// sealRest replaces each marker left in v with "[sealed]".
+func sealRest(v any) any {
+	if m, ok := v.(map[string]any); ok && len(m) == 1 {
+		if _, ok := m[rundata.Marker].(string); ok {
+			return stillSealed
+		}
+	}
+	switch t := v.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(t))
+		for k, e := range t {
+			out[k] = sealRest(e)
+		}
+		return out
+	case []any:
+		out := make([]any, len(t))
+		for i, e := range t {
+			out[i] = sealRest(e)
+		}
+		return out
+	}
+	return v
+}

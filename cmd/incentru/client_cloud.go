@@ -172,6 +172,15 @@ func (o *nodeOps) Leave(ctx context.Context, confirm string) (client.Overview, e
 		return client.Overview{}, client.Problemf(http.StatusConflict,
 			"incentru up is running for this machine: stop it first, then leave")
 	}
+	// A person's API token for the organisation does not outlast the membership: it goes first,
+	// so a leave that fails later can be tried again with the token already gone.
+	data, err := local.Open(o.directory)
+	if err != nil {
+		return client.Overview{}, err
+	}
+	if err := removeWorkflows(data); err != nil {
+		return client.Overview{}, err
+	}
 	store, err := identity.Open(o.directory)
 	if err != nil {
 		return client.Overview{}, err

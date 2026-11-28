@@ -15,6 +15,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/control"
 	"github.com/InCentru/incentru/internal/identity"
+	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
 
 type stubRestorer struct {
@@ -30,6 +31,10 @@ func (s *stubRestorer) RestoreOrgKey(kit []byte) (string, error) {
 func (s *stubRestorer) Trust(fp string) (string, error) {
 	s.got = fp
 	return "6e75-6362-9896-b556", nil
+}
+
+func (s *stubRestorer) OpenRunData(map[string]*agentv2.SealedData) (map[string][]byte, error) {
+	return nil, nil
 }
 
 func (s *stubRestorer) Admit(key []byte) error {

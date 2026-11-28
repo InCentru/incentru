@@ -43,12 +43,13 @@ that support tool calling.
 ## Tools and masking
 
 The tools are `connections`,
-`test_connection`, `discover`, `search`, `show_user` (see [Reveals](client.md#reveals) in the Client page) and one per action. An action that only reads (`read_only` in
+`test_connection`, `discover`, `search`, `show_user` (see [Reveals](client.md#reveals) in the Client page), one per action
+and, once set up, the organisation's workflow tools (see [The organisation's workflows](#the-organisations-workflows)). An action that only reads (`read_only` in
 its manifest) is `read_<connection>__<action>` and carries MCP's read-only hint; every other action is
 `<connection>__<action>` and is marked destructive, so the client asks before it writes; `dry_run` checks
 a write without sending it. An HTTP connection's `request` comes as two tools: `read_<connection>__request`
 takes GET and HEAD, `<connection>__request` takes POST, PUT, PATCH and DELETE. To let reads run without
-asking, allow `connections`, `test_connection`, `discover`, `search`, `show_user` and every tool whose name starts with
+asking, allow `connections`, `test_connection`, `discover`, `search`, `show_user`, `workflows`, `run_result` and every tool whose name starts with
 `read_`; `incentru setup <tool>` prints how, and writes the rules for Claude Code, including `show_user`. With the `read_only`
 lock on, write actions are not offered at all.
 
@@ -70,3 +71,32 @@ on one a flow allows (see [Where a placeholder fills in](masking.md#where-a-plac
 last for one session. A standalone node uses its own masking settings; an enrolled one uses what the
 control plane last sent, and the masking floor holds either way. Run it as the user who owns the
 state directory, or pass `--state-dir`.
+
+## The organisation's workflows
+
+With a control plane and a person's API token set up, the server also offers `workflows` (the
+organisation's workflows that person may run, with their inputs), `run_workflow` and `run_result`. Set
+them in the Client's InCentru Cloud screen (Workflows from your AI tool), or on a server:
+
+```sh
+incentru settings workflows --token-stdin < token.txt          # enrolled: its control plane
+incentru settings workflows --url https://cp.example.com/api --token-stdin
+incentru settings workflows --off
+```
+
+Create the token on the console's Tokens page; it is sealed under the node's local key, never shown
+again, and runs start as its person; it goes only to the address it was set for, so a new address
+needs the token again. Leaving the organisation forgets it. An address other than the control plane
+this node enrolled with is kept to the [egress locks](locks.md), as an action is. `run_workflow`
+checks the inputs against the workflow's and, when the organisation seals run inputs, seals them to
+its intake node (`incentru-seal:v1:run-inputs`), so the control plane never sees them in clear; the
+control plane names that node and its key. When the organisation does not seal run inputs, they go
+in clear, as from the console, and the answer says so. A workflow without inputs needs no intake
+node. A workflow input takes only values the user gives: a workflow runs
+elsewhere in the organisation, not on the connection a value came from, so a call whose inputs hold a
+placeholder such as `[email 1]` is turned down and the node fills nothing in. It waits up to
+`wait_seconds` (default 30, at most 120); `run_result` reads a run later. The run's output and errors
+are sealed under the org key: the running node (`incentru up`, through its control socket) opens only
+the values the answer shows, and they are masked before the client sees them. Without a running node
+that holds the org key, the answer is the status only. `run_workflow` is marked destructive, and the
+`read_only` lock leaves it out.

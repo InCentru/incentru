@@ -155,6 +155,25 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/mcp", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (MCPConfig, error) { return s.ops.MCPConfig(r.Context()) }))
 	})
+	mux.HandleFunc("GET /api/workflows", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (WorkflowsView, error) { return s.ops.Workflows(r.Context()) }))
+	})
+	mux.HandleFunc("PUT /api/workflows", func(w http.ResponseWriter, r *http.Request) {
+		var edit WorkflowsEdit
+		if !decode(w, r, &edit) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (WorkflowsView, error) { return s.ops.SetWorkflows(r.Context(), edit) }))
+	})
+	mux.HandleFunc("DELETE /api/workflows", func(w http.ResponseWriter, r *http.Request) {
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (map[string]bool, error) {
+			return map[string]bool{"removed": true}, s.ops.RemoveWorkflows(r.Context())
+		}))
+	})
 	mux.HandleFunc("POST /api/join", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			SetupKey string `json:"setup_key"`

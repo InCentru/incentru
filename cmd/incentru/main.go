@@ -41,7 +41,7 @@ Commands:
               claude-desktop, vscode, codex, gemini, lm-studio, generic)
   instructions
               Print a short guide for an AI tool's rules file, such as AGENTS.md
-  settings    Show or change this node's own settings (masking)
+  settings    Show or change this node's own settings (masking, history, reveal, workflows)
   recover     Restore the org key from the organisation's recovery kit, typed without echo
   trust       Pin this node to the administrators' keys, by the fingerprint the console shows
   admit       Admit this enrolled node to the org key, with a setup key an administrator made
@@ -141,7 +141,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 	case "instructions":
 		return runInstructions(args[1:], stdout, stderr)
 	case "settings":
-		return runSettings(args[1:], stdout, stderr, getenv)
+		return runSettings(args[1:], stdin, stdout, stderr, getenv)
 	case "recover":
 		return runRecover(args[1:], stdout, stderr, getenv)
 	case "trust":

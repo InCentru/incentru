@@ -394,7 +394,9 @@ func TestLongDescriptionsAreCut(t *testing.T) {
 func TestReadToolsAreTheOnesSetupAllows(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 	defer srv.Close()
-	for _, cfg := range []Config{config(&people{}, locks.Locks{}), httpConfig(srv, locks.Locks{}, "")} {
+	f, cp := newFakeCP(t)
+	for _, cfg := range []Config{config(&people{}, locks.Locks{}), httpConfig(srv, locks.Locks{}, ""),
+		orgConfig(t, &people{}, locks.Locks{}, f, cp)} {
 		for name, a := range hints(t, session(t, cfg, initialize, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`)[2]) {
 			allowed := slices.Contains(aitools.ReadTools, name) || strings.HasPrefix(name, aitools.ReadPrefix)
 			if (a["readOnlyHint"] == true) != allowed {

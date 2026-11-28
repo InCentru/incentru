@@ -4,15 +4,20 @@
 package control
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
 
 type fakeRestorer struct{ got string }
@@ -93,5 +98,79 @@ func TestRecoverReachesTheNode(t *testing.T) {
 	<-done
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatal("left the socket behind")
+	}
+}
+func (f *fakeRestorer) OpenRunData(blobs map[string]*agentv2.SealedData) (map[string][]byte, error) {
+	out := map[string][]byte{}
+	for id, d := range blobs {
+		if d.GetKeyId() == "k1" {
+			out[id] = append([]byte("open:"), d.GetCiphertext()...)
+		}
+	}
+	return out, nil
+}
+
+func TestOpenReachesTheNode(t *testing.T) {
+	path := socketPath(t)
+	if _, err := Open(path, nil); !errors.Is(err, ErrNotRunning) {
+		t.Fatalf("opened with no node: %v", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go Serve(ctx, path, &fakeRestorer{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	for range 100 {
+		if _, err := os.Stat(path); err == nil {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	big := bytes.Repeat([]byte("x"), 100<<10)
+	got, err := Open(path, map[string]*agentv2.SealedData{
+		"a": {KeyId: "k1", Salt: []byte("s"), Ciphertext: big},
+		"b": {KeyId: "other", Ciphertext: []byte("y")},
+	})
+	if err != nil || len(got) != 1 || !bytes.Equal(got["a"], append([]byte("open:"), big...)) {
+		t.Fatalf("open: %d values, %v", len(got), err)
+	}
+	if keyID, err := Recover(path, []byte("kit")); err != nil || keyID != "k1" {
+		t.Fatalf("recover after open: %q %v", keyID, err)
+	}
+
+	// More values than one request carries, and more bytes, all open over several requests.
+	many := map[string]*agentv2.SealedData{}
+	for i := range maxOpenBlobs + 40 {
+		many[fmt.Sprintf("m%04d", i)] = &agentv2.SealedData{KeyId: "k1", Ciphertext: []byte{byte(i)}}
+	}
+	for i := range 3 {
+		many[fmt.Sprintf("big%d", i)] = &agentv2.SealedData{KeyId: "k1", Ciphertext: bytes.Repeat([]byte("z"), 3<<20)}
+	}
+	got, err = Open(path, many)
+	if err != nil || len(got) != len(many) {
+		t.Fatalf("open in batches: %d of %d values, %v", len(got), len(many), err)
+	}
+}
+
+func TestOnlyOpenReadsPastTheCap(t *testing.T) {
+	path := socketPath(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go Serve(ctx, path, &fakeRestorer{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	for range 100 {
+		if _, err := os.Stat(path); err == nil {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	for _, op := range []string{opRecover, opTrust, opAdmit} {
+		c, err := net.Dial("unix", path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = c.SetDeadline(time.Now().Add(5 * time.Second))
+		got, err := exchange(c, []byte(op+"\n"+strings.Repeat("x", maxRequest+10)+"\n"))
+		c.Close()
+		if err == nil || err.Error() != "the request is too long" {
+			t.Fatalf("%s took an oversized request: %q %v", op, got, err)
+		}
 	}
 }

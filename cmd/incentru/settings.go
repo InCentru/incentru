@@ -14,9 +14,13 @@ import (
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/reveal"
+	"github.com/InCentru/incentru/internal/secrets"
 )
 
-const settingsUsage = `Usage: incentru settings [masking|history|reveal [options]]
+// maxTokenLine bounds the API token read from standard input.
+const maxTokenLine = 4096
+
+const settingsUsage = `Usage: incentru settings [masking|history|reveal|workflows [options]]
 
 With no command, prints this node's own settings. Once the node is enrolled, the control plane's
 settings take their place while it runs; these stay as they are.
@@ -34,9 +38,15 @@ settings take their place while it runs; these stay as they are.
       How long (default 24 hours, 0 keeps nothing, at most 720) the Client can show what AI sessions
       worked on with the real values filled in. --keep-hours 0 and --clear delete what is kept.
       With no option, prints the current setting.
+
+  settings workflows [--url URL] [--token-stdin] [--off]
+      The control plane and the API token (from the console's Tokens page) that ` + "`incentru mcp`" + `
+      runs the organisation's workflows with. The token is read from standard input, one line,
+      and sealed under the local key; the URL defaults to the one the node enrolled with.
+      With no options, prints whether it is set.
 `
 
-func runSettings(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
+func runSettings(args []string, stdin io.Reader, stdout, stderr io.Writer, getenv func(string) string) int {
 	if len(args) > 0 {
 		switch args[0] {
 		case "masking":
@@ -45,6 +55,8 @@ func runSettings(args []string, stdout, stderr io.Writer, getenv func(string) st
 			return settingsHistory(args[1:], stdout, stderr, getenv)
 		case "reveal":
 			return settingsReveal(args[1:], stdout, stderr, getenv)
+		case "workflows":
+			return settingsWorkflows(args[1:], stdin, stdout, stderr, getenv)
 		case "help", "-h", "--help":
 			fmt.Fprint(stdout, settingsUsage)
 			return 0
@@ -286,5 +298,64 @@ func settingsReveal(args []string, stdout, stderr io.Writer, getenv func(string)
 		}
 	}
 	fmt.Fprintf(stdout, "reveals:        %s\n", revealLine(data.Settings))
+	return 0
+}
+
+func settingsWorkflows(args []string, stdin io.Reader, stdout, stderr io.Writer, getenv func(string) string) int {
+	l := newLocalFlags("settings workflows", stderr)
+	url := l.flags.String("url", "", "the control plane's API address (default: the one the node enrolled with)")
+	fromStdin := l.flags.Bool("token-stdin", false, "read the API token from standard input")
+	off := l.flags.Bool("off", false, "forget the control plane and the token")
+	positional, code, ok := l.parse(args)
+	if !ok {
+		return code
+	}
+	if len(positional) > 0 {
+		return complain(stderr, 2, "settings workflows takes options only, not %q", positional[0])
+	}
+	store, data, directory, err := l.open(getenv)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	given := map[string]bool{}
+	l.flags.Visit(func(f *flag.Flag) { given[f.Name] = true })
+	switch {
+	case *off:
+		if given["url"] || *fromStdin {
+			return complain(stderr, 2, "--off takes no other option")
+		}
+		if err := removeWorkflows(store); err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		fmt.Fprintln(stdout, "workflows:      off")
+		return 0
+	case given["url"] || *fromStdin:
+		token := ""
+		if *fromStdin {
+			line, err := readSecretLine(stderr, "API token (input is hidden): ", "API token", maxTokenLine)
+			if err != nil {
+				secrets.Wipe(line)
+				return complain(stderr, 1, "%v", err)
+			}
+			if len(line) >= maxTokenLine {
+				secrets.Wipe(line)
+				return complain(stderr, 1, "that is not an API token: it is too long")
+			}
+			token = strings.TrimSpace(string(line))
+			secrets.Wipe(line)
+		}
+		if err := saveWorkflows(directory, store, *url, token); err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		if data, err = store.Load(); err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+	}
+	w := data.Settings.Workflows
+	if w == nil {
+		fmt.Fprintln(stdout, "workflows:      off")
+		return 0
+	}
+	fmt.Fprintf(stdout, "workflows:      %s (API token set)\n", workflowsURL(directory, w))
 	return 0
 }

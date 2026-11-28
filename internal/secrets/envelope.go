@@ -184,6 +184,9 @@ func b64(s string) ([]byte, error) {
 	return base64.RawURLEncoding.DecodeString(strings.TrimRight(s, "="))
 }
 
+// WorkflowsTokenName is the name the MCP server's API token (local.Workflows) is bound to.
+const WorkflowsTokenName = "settings/workflows/token"
+
 // ConnectionSecretName is the name a connection secret is bound to: a reference to it
 // opens only into that connection's field.
 func ConnectionSecretName(connectionID, field string) string {

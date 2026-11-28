@@ -59,6 +59,9 @@ func TestNothingMarkedReachesTheAI(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			env, systems, received := leakSession(t)
 			m := plantMarkedRecords(t, systems)
+			orgMarker := randomMarker(true)
+			m.markers[orgMarker] = "a workflow run's output"
+			org := startLeakOrg(t, env, orgMarker)
 			if len(tc.settings) > 0 {
 				args := append([]string{"settings", "masking"}, tc.settings...)
 				if code, out, errOut := invoke(t, env, args...); code != 0 {
@@ -69,6 +72,7 @@ func TestNothingMarkedReachesTheAI(t *testing.T) {
 				systems.directory.Password: "the directory's bind password",
 				systems.api.Key:            "the helpdesk's API key",
 				m.secret:                   "a person's userPassword",
+				org.token:                  "the organisation's API token",
 			}
 			for marker, what := range m.markers {
 				if tc.free == nil || !tc.free(m, marker) {
@@ -79,6 +83,7 @@ func TestNothingMarkedReachesTheAI(t *testing.T) {
 			driveEveryTool(t, ai, m)
 			ai.finish()
 			ai.checkCoverage()
+			org.check()
 
 			// Placeholders went back to the systems as the real values.
 			log := received()
@@ -549,6 +554,20 @@ func driveEveryTool(t *testing.T, ai *aiSide, m *markedData) {
 	ai.action(search, map[string]any{"base_dn": aDN, "scope": "base"})
 	ai.action(ldap("modify"), map[string]any{"dn": aDN, "changes": map[string]any{
 		"title": map[string]any{"op": "replace", "values": []string{"Gone"}}}})
+
+	// The organisation's workflows: a value the user gives goes sealed, a placeholder is turned
+	// down, and the run's output comes back opened by the node and masked.
+	ai.tool("workflows", nil)
+	in := map[string]any{"email": leakWorkflowInput}
+	ai.tool("run_workflow", map[string]any{"workflow_id": 1, "inputs": in, "dry_run": true, "wait_seconds": 1})
+	text, _ = ai.tool("run_workflow", map[string]any{"workflow_id": 1, "inputs": in, "wait_seconds": 1})
+	runID := field(parsed(text), "run_id")
+	if runID == "" || strings.Contains(text, "[sealed]") {
+		t.Errorf("the run's output was not opened: %s", text)
+	}
+	ai.tool("run_workflow", map[string]any{"workflow_id": 1, "inputs": map[string]any{"email": aMail}, "wait_seconds": 1})
+	ai.tool("run_result", map[string]any{"run_id": runID})
+	ai.tool("run_result", map[string]any{"run_id": "r404"})
 
 	// A plan written with the placeholders, for the user to read with the real values.
 	ai.tool("show_user", map[string]any{"title": "Plan", "text": "Check [email 1] and [name 1] before the change."})

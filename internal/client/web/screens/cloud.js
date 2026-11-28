@@ -4,7 +4,8 @@
  */
 
 // InCentru Cloud: check the way there, join an organisation, choose which connections to bring,
-// keep the node connected, pin the administrators' keys, restore the key and leave.
+// keep the node connected, let the AI tool run the organisation's workflows, pin the
+// administrators' keys, restore the key and leave.
 (function () {
   "use strict";
   const { el, icon, api, toast, errorBox, initials, codeRow } = window.App;
@@ -262,6 +263,61 @@
         el("div", {}, restore), out));
   }
 
+  // workflows sets the control plane and API token the AI tool runs the organisation's workflows
+  // with, through incentru. The token is never shown again: the field is cleared after each try.
+  // The panel shows at once and fills in when the control plane has answered.
+  function workflows() {
+    const box = el("div", { class: "stack s10 mt8" });
+    const draw = (w, problem) => {
+      const url = el("input", { class: "in mono", id: "wfu", autocomplete: "off", spellcheck: false,
+        value: w.url || w.default_url || "", placeholder: "The control plane’s API address" });
+      const token = el("input", { type: "password", class: "in mono", id: "wft", autocomplete: "off", spellcheck: false,
+        "data-lpignore": "true", "data-1p-ignore": "true",
+        placeholder: w.set ? "Leave empty to keep the stored token" : "inc_pat_…" });
+      const out = el("div", { class: "stack" });
+      const save = el("button", { type: "button", class: "btn" }, "Save");
+      const remove = w.set ? el("button", { type: "button", class: "btn quiet" }, "Remove") : null;
+      save.addEventListener("click", async () => {
+        const t = token.value.trim();
+        token.value = "";
+        save.disabled = true;
+        out.replaceChildren();
+        try {
+          draw(await api("PUT", "/api/workflows", { url: url.value.trim(), token: t }));
+          toast("The AI tool can run the organisation’s workflows");
+        } catch (e) {
+          save.disabled = false;
+          out.replaceChildren(errorBox(e.message));
+        }
+      });
+      if (remove) remove.addEventListener("click", async () => {
+        remove.disabled = true;
+        try {
+          await api("DELETE", "/api/workflows");
+          draw({ set: false, default_url: w.default_url });
+        } catch (e) {
+          remove.disabled = false;
+          out.replaceChildren(errorBox(e.message));
+        }
+      });
+      const state = w.set
+        ? (w.username ? el("p", { class: "t13" }, "Runs start as " + w.username + ".") : null)
+        : el("p", { class: "mute t13" }, "Not set: the AI tool sees this machine’s connections only.");
+      box.replaceChildren(
+        el("p", { class: "mute t13" }, "Lets the AI tool list and run the organisation’s workflows as you. Where the organisation seals run inputs, they are sealed to its intake node before they leave this machine, and results are opened here, by the running node, and masked like any other answer."),
+        state,
+        w.problem || problem ? el("p", { class: "bad-text t12" }, w.problem || problem) : null,
+        el("div", { class: "fl" }, el("label", { for: "wfu" }, "Control plane"), url),
+        el("div", { class: "fl" }, el("label", { for: "wft" }, "API token"), token,
+          el("span", { class: "faint t12" }, "Create one on the console’s Tokens page.")),
+        el("div", { class: "hrow" }, save, remove), out);
+    };
+    box.replaceChildren(el("p", { class: "faint t12" }, "Checking with the control plane…"));
+    api("GET", "/api/workflows").then((w) => draw(w), (e) => draw({ set: false }, e.message));
+    return el("details", { class: "pnl pad" },
+      el("summary", {}, icon("chevron", 13, 2), "Workflows from your AI tool"), box);
+  }
+
   async function render(arg, ctx) {
     const o = await window.App.refreshOverview();
     ctx.header({ title: "InCentru Cloud", sub: "Optional. incentru keeps working on its own." });
@@ -273,7 +329,8 @@
       el("p", { class: "li" }, icon("stack", 15, 1.7), el("span", {}, "Many machines, one team, one audit log")),
       el("p", { class: "faint t125" }, "Your data and passwords stay on your machines, as they do now."),
       el("p", { class: "t13" }, "No organisation yet? Join the waitlist at ", el("span", { class: "mono ul" }, "incentru.com"), "."));
-    const side = o.enrolled ? [why, trust(), recover(), leave(o)] : [why, recover()];
+    const wf = workflows();
+    const side = o.enrolled ? [why, wf, trust(), recover(), leave(o)] : [why, wf, recover()];
     return el("div", { class: "cols" }, main, el("aside", { class: "w-side stack" }, side));
   }
 
