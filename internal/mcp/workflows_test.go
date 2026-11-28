@@ -17,9 +17,11 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/InCentru/incentru/internal/admission/admissiontest"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/orgapi"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/roster"
 	"github.com/InCentru/incentru/internal/rundata"
 	"github.com/InCentru/incentru/internal/secrets"
 )
@@ -35,6 +37,14 @@ type fakeCP struct {
 	reads    int
 	created  bool
 	requests int // every request, answered or not
+	// admissions are the admission JSON of each input key served in turn, the last one
+	// repeated; none sends no admission.
+	admissions []string
+	// spki, when set, is the intake node's key instead of priv's; inputs are then not unsealed.
+	spki     []byte
+	keyReads int
+	posts    int
+	goneOnce bool // the first POST /runs answers node_gone
 }
 
 func newFakeCP(t *testing.T) (*fakeCP, *httptest.Server) {
@@ -65,19 +75,38 @@ func (f *fakeCP) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		io.WriteString(w, wf)
 	case "GET /runs/inputs/key":
 		spki, _ := x509.MarshalPKIXPublicKey(f.priv.PublicKey())
-		io.WriteString(w, `{"sealed":true,"agent_id":"agt_1","public_key_spki_b64":"`+base64.StdEncoding.EncodeToString(spki)+`"}`)
+		if f.spki != nil {
+			spki = f.spki
+		}
+		adm := ""
+		if n := len(f.admissions); n > 0 {
+			adm = `,"admission":` + f.admissions[min(f.keyReads, n-1)]
+		}
+		f.keyReads++
+		io.WriteString(w, `{"sealed":true,"agent_id":"agt_1","public_key_spki_b64":"`+base64.StdEncoding.EncodeToString(spki)+`"`+adm+`}`)
 	case "POST /runs":
 		raw, _ := io.ReadAll(r.Body)
 		f.body = string(raw)
+		f.posts++
+		if f.goneOnce && f.posts == 1 {
+			w.WriteHeader(409)
+			io.WriteString(w, `{"detail":{"code":"node_gone","message":"the node went away"}}`)
+			return
+		}
 		var b struct {
 			SealedInputs string `json:"sealed_inputs"`
 		}
 		_ = json.Unmarshal(raw, &b)
-		in, err := secrets.Unseal(f.priv, b.SealedInputs, secrets.RunInputsSealInfo)
-		if err != nil {
-			f.t.Errorf("unseal: %v", err)
+		if f.spki == nil {
+			in, err := secrets.Unseal(f.priv, b.SealedInputs, secrets.RunInputsSealInfo)
+			if err != nil {
+				f.t.Errorf("unseal: %v", err)
+			}
+			f.inputs = in
+		} else if b.SealedInputs == "" {
+			f.t.Errorf("POST /runs carries no sealed inputs: %s", raw)
 		}
-		f.inputs, f.created = in, true
+		f.created = true
 		w.WriteHeader(201)
 		io.WriteString(w, `{"id":"r1","workflow_id":1,"status":"pending"}`)
 	case "GET /runs/r1":
@@ -190,5 +219,120 @@ func TestWorkflowToolsNeedAnOrganisation(t *testing.T) {
 	}
 	if f.created {
 		t.Fatal("a run was started")
+	}
+}
+
+// runWith calls run_workflow once against f with trust as the node's trust state.
+func runWith(t *testing.T, f *fakeCP, srv *httptest.Server, trust func() (roster.File, error)) (string, bool) {
+	t.Helper()
+	cfg := orgConfig(t, &people{}, locks.Locks{}, f, srv)
+	cfg.Trust = trust
+	got := session(t, cfg, initialize,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"run_workflow","arguments":{"workflow_id":1,"inputs":{"email":"bob@example.com"},"wait_seconds":5}}}`)
+	return resultText(t, got[2])
+}
+
+func pinned(v admissiontest.Vector) func() (roster.File, error) {
+	return func() (roster.File, error) { return roster.File{Pin: v.Pin, Head: v.Head}, nil }
+}
+
+func TestPinnedNodeSealsToAnAdmittedIntakeNode(t *testing.T) {
+	valid, invalid := admissiontest.Load(t)
+	cases := valid
+	for _, v := range invalid {
+		// The intake node was admitted when it enrolled; its setup key may expire later.
+		if v.Name == "expired" {
+			cases = append(cases, v)
+		}
+	}
+	for _, v := range cases {
+		t.Run(v.Name, func(t *testing.T) {
+			f, srv := newFakeCP(t)
+			f.spki, f.admissions = v.EncryptionKey, []string{string(v.AdmissionJSON)}
+			text, isErr := runWith(t, f, srv, pinned(v))
+			if isErr || !f.created {
+				t.Fatalf("refused: %s", text)
+			}
+			if strings.Contains(f.body, "bob@example.com") || strings.Contains(text, "inputs_note") {
+				t.Fatalf("POST %s, result %s", f.body, text)
+			}
+		})
+	}
+}
+
+func TestPinnedNodeRefusesAnIntakeNodeNotAdmitted(t *testing.T) {
+	valid, invalid := admissiontest.Load(t)
+	good := valid[0]
+	other, _ := ecdh.P256().GenerateKey(rand.Reader)
+	otherSPKI, _ := x509.MarshalPKIXPublicKey(other.PublicKey())
+	type c struct {
+		spki      []byte
+		admission string
+		trust     func() (roster.File, error)
+		want      string
+	}
+	cases := map[string]c{
+		"no admission":       {good.EncryptionKey, "null", pinned(good), "no administrator admitted the organisation's intake node"},
+		"admission left out": {good.EncryptionKey, "", pinned(good), "no administrator admitted the organisation's intake node"},
+		"another node's key": {otherSPKI, string(good.AdmissionJSON), pinned(good), "enrolment proof"},
+		"no verified head":   {good.EncryptionKey, string(good.AdmissionJSON), func() (roster.File, error) { return roster.File{Pin: good.Pin}, nil }, "not verified the administrators' keys yet"},
+		"unreadable trust":   {good.EncryptionKey, string(good.AdmissionJSON), func() (roster.File, error) { return roster.File{}, errors.New("damaged") }, "cannot be read"},
+	}
+	for _, v := range invalid {
+		if v.Name == "wrong signer" || v.Name == "removed administrator" || v.Name == "local tag" {
+			cases[v.Name] = c{v.EncryptionKey, string(v.AdmissionJSON), pinned(v), "not admitted by an administrator this node trusts"}
+		}
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			f, srv := newFakeCP(t)
+			f.spki = tc.spki
+			if tc.admission != "" {
+				f.admissions = []string{tc.admission}
+			}
+			text, isErr := runWith(t, f, srv, tc.trust)
+			if !isErr || !strings.Contains(text, "did not start this workflow") || !strings.Contains(text, tc.want) {
+				t.Fatalf("result %s", text)
+			}
+			if f.posts != 0 || strings.Contains(text, "bob@example.com") {
+				t.Fatalf("%d POST /runs, result %s", f.posts, text)
+			}
+		})
+	}
+}
+
+func TestNodeGoneRetryChecksTheNewIntakeNode(t *testing.T) {
+	valid, _ := admissiontest.Load(t)
+	v := valid[0]
+	f, srv := newFakeCP(t)
+	f.spki, f.goneOnce = v.EncryptionKey, true
+	f.admissions = []string{string(v.AdmissionJSON), "null"}
+	text, isErr := runWith(t, f, srv, pinned(v))
+	if !isErr || !strings.Contains(text, "no administrator admitted the organisation's intake node") {
+		t.Fatalf("result %s", text)
+	}
+	if f.keyReads != 2 || f.posts != 1 {
+		t.Fatalf("%d key reads, %d POST /runs", f.keyReads, f.posts)
+	}
+}
+
+func TestUnpinnedNodeSealsOnTheControlPlanesWord(t *testing.T) {
+	for name, trust := range map[string]func() (roster.File, error){
+		"no trust state": nil,
+		"not pinned":     func() (roster.File, error) { return roster.File{}, nil },
+	} {
+		t.Run(name, func(t *testing.T) {
+			f, srv := newFakeCP(t)
+			text, isErr := runWith(t, f, srv, trust)
+			if isErr || f.inputs != `{"email":"bob@example.com"}` {
+				t.Fatalf("result %s, inputs %q", text, f.inputs)
+			}
+			var v struct {
+				InputsNote string `json:"inputs_note"`
+			}
+			if err := json.Unmarshal([]byte(text), &v); err != nil || v.InputsNote != trustNote {
+				t.Fatalf("result %s", text)
+			}
+		})
 	}
 }

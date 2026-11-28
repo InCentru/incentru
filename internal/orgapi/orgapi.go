@@ -263,25 +263,63 @@ type InputKey struct {
 	Sealed  bool
 	AgentID string
 	SPKI    []byte
+	// Admission is an administrator's admission of that node, as the control plane forwards it:
+	// the setup key it enrolled with and its enrolment proof over SPKI. Nil when the control
+	// plane has none.
+	Admission *agentv2.NodeAdmission
+}
+
+// nodeAdmission is a NodeAdmission as JSON; byte fields are standard base64.
+type nodeAdmission struct {
+	SetupKey *struct {
+		Statement  []byte `json:"statement"`
+		Signatures []struct {
+			Signer    string `json:"signer"`
+			Signature []byte `json:"signature"`
+		} `json:"signatures"`
+	} `json:"setup_key"`
+	Csr      []byte `json:"csr"`
+	Name     string `json:"name"`
+	KeyProof []byte `json:"key_proof"`
+}
+
+func (a nodeAdmission) proto() *agentv2.NodeAdmission {
+	m := &agentv2.NodeAdmission{Csr: a.Csr, Name: a.Name, KeyProof: a.KeyProof}
+	if a.SetupKey != nil {
+		m.SetupKey = &agentv2.SignedStatement{Statement: a.SetupKey.Statement}
+		for _, s := range a.SetupKey.Signatures {
+			m.SetupKey.Signatures = append(m.SetupKey.Signatures, &agentv2.StatementSignature{Signer: s.Signer, Signature: s.Signature})
+		}
+	}
+	return m
 }
 
 // InputKey returns the key the next run's inputs are sealed to.
 func (c *Client) InputKey(ctx context.Context) (InputKey, error) {
 	var r struct {
-		Sealed  bool   `json:"sealed"`
-		AgentID string `json:"agent_id"`
-		SPKI    string `json:"public_key_spki_b64"`
+		Sealed    bool            `json:"sealed"`
+		AgentID   string          `json:"agent_id"`
+		SPKI      string          `json:"public_key_spki_b64"`
+		Admission json.RawMessage `json:"admission"`
 	}
 	if err := c.do(ctx, http.MethodGet, "/runs/inputs/key", nil, &r); err != nil {
 		return InputKey{}, err
 	}
 	k := InputKey{Sealed: r.Sealed, AgentID: r.AgentID}
 	if r.Sealed {
+		unusable := errors.New("the control plane gave an input key this node cannot use")
 		spki, err := base64.StdEncoding.DecodeString(r.SPKI)
 		if err != nil || len(spki) == 0 || r.AgentID == "" {
-			return InputKey{}, errors.New("the control plane gave an input key this node cannot use")
+			return InputKey{}, unusable
 		}
 		k.SPKI = spki
+		if len(r.Admission) > 0 && string(r.Admission) != "null" {
+			var a nodeAdmission
+			if err := json.Unmarshal(r.Admission, &a); err != nil {
+				return InputKey{}, unusable
+			}
+			k.Admission = a.proto()
+		}
 	}
 	return k, nil
 }

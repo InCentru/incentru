@@ -13,6 +13,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"github.com/InCentru/incentru/internal/admission"
 	"math/big"
 
 	"github.com/InCentru/incentru/internal/identity"
@@ -90,7 +91,7 @@ func verifyCopySignature(csr, msg, signature []byte) error {
 // encryption key is encryptionKey, which opened to material. An unpinned node takes any copy:
 // trusted then reports that only the control plane vouches for it, and why says so. A pinned
 // node takes a copy of the key it created, restored or took before (State.OrgKeyID), and any
-// other copy only when its signer verifies against the current head (verifyAdmission) and signed
+// other copy only when its signer verifies against the current head (admission.Verify) and signed
 // this copy, for this org, recipient, encryption key and key id.
 func (a *Agent) genuineCopy(m *agentv2.OrgKey, recipient string, encryptionKey []byte, material string) (ok bool, why string, trusted bool) {
 	a.mu.Lock()
@@ -116,7 +117,7 @@ func (a *Agent) genuineCopy(m *agentv2.OrgKey, recipient string, encryptionKey [
 	if signer.GetAgentId() != "" {
 		name = "the agent that made it (" + signer.GetAgentId() + ")"
 	}
-	if _, err := verifyAdmission(head, signer.GetAdmission(), signer.GetEncryptionPublicKey()); err != nil {
+	if _, err := admission.Verify(head, signer.GetAdmission(), signer.GetEncryptionPublicKey()); err != nil {
 		return false, name + ": " + err.Error(), false
 	}
 	msg := copyMessage(org, recipient, encryptionKey, m.GetKeyId(), m.GetWrapped())

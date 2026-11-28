@@ -25,6 +25,7 @@ import (
 	"github.com/InCentru/incentru/internal/mcp"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/reveal"
+	"github.com/InCentru/incentru/internal/roster"
 	"github.com/InCentru/incentru/internal/secrets"
 	"github.com/InCentru/incentru/internal/update"
 )
@@ -86,6 +87,7 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 		Open: func(blobs map[string]*agentv2.SealedData) (map[string][]byte, error) {
 			return control.Open(filepath.Join(directory, control.SocketFile), blobs)
 		},
+		Trust:       func() (roster.File, error) { return roster.Load(directory) },
 		Initialized: func() { confirmStandalone(directory, log) },
 		Activity: func(e activity.Entry) {
 			if err := recorder.Record(e); err != nil {

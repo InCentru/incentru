@@ -7,15 +7,14 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"github.com/InCentru/incentru/internal/admission"
 	"slices"
 	"strings"
 	"time"
 
-	"github.com/InCentru/incentru/internal/locks"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/roster"
 	"github.com/InCentru/incentru/internal/secrets"
-	"github.com/InCentru/incentru/internal/setupkey"
 )
 
 // The administrators' keys (contracts/member-trust.md). The node trusts the version its owner
@@ -186,10 +185,10 @@ func (a *Agent) sendAdminKeysStatus() {
 
 // mayShareWith reports whether this node may wrap the org key to id with encryptionKey. A
 // pinned node wraps to a recovery kit only when its verified head lists that kit, with that
-// kit's encryption key, and to another node only when admission shows an administrator of that
-// head admitted it (admitted). trusted reports that the answer rests on the control plane's word
+// kit's encryption key, and to another node only when m shows an administrator of that head
+// admitted it (admission.Admitted). trusted reports that the answer rests on the control plane's word
 // alone (the node is unpinned), and why then says so.
-func (a *Agent) mayShareWith(id string, encryptionKey []byte, admission *agentv2.NodeAdmission) (ok bool, why string, trusted bool) {
+func (a *Agent) mayShareWith(id string, encryptionKey []byte, m *agentv2.NodeAdmission) (ok bool, why string, trusted bool) {
 	a.adminsMu.Lock()
 	defer a.adminsMu.Unlock()
 	if a.admins.file.Pin == "" {
@@ -200,7 +199,7 @@ func (a *Agent) mayShareWith(id string, encryptionKey []byte, admission *agentv2
 		return false, "this node has not verified the administrators' keys yet", false
 	}
 	if !strings.HasPrefix(id, secrets.RecoveryIDPrefix) {
-		if err := admitted(head, admission, encryptionKey, time.Now()); err != nil {
+		if err := admission.Admitted(head, m, encryptionKey, time.Now()); err != nil {
 			return false, err.Error(), false
 		}
 		return true, "", false
@@ -213,54 +212,6 @@ func (a *Agent) mayShareWith(id string, encryptionKey []byte, admission *agentv2
 		return false, "the encryption key is not the one the administrators' keys list for this kit", false
 	}
 	return true, "", false
-}
-
-// admitted checks that an administrator of head admitted the node whose encryption key is
-// encryptionKey, and that its setup key has not expired at now (see
-// verifyAdmission). Callers pass the current head each time, so a removed administrator's setup
-// keys stop admitting nodes at once.
-func admitted(head *roster.Version, m *agentv2.NodeAdmission, encryptionKey []byte, now time.Time) error {
-	k, err := verifyAdmission(head, m, encryptionKey)
-	if err != nil {
-		return err
-	}
-	if !k.Expires.IsZero() && !now.Before(k.Expires) {
-		return errors.New("its setup key has expired: an administrator can make a new one")
-	}
-	return nil
-}
-
-// verifyAdmission checks m whatever the time: its setup key statement is signed by an
-// administrator device of head, for head's org, tags no node local and locks none from the org
-// key, and the node's enrolment proof verifies with the statement's public key over
-// encryptionKey. The signer of a copy of the org key is checked this way (genuineCopy): it was
-// admitted when it enrolled, before its setup key expired.
-func verifyAdmission(head *roster.Version, m *agentv2.NodeAdmission, encryptionKey []byte) (roster.SetupKey, error) {
-	if m.GetSetupKey() == nil {
-		return roster.SetupKey{}, errors.New("no administrator admitted it: its setup key was not made and signed in the console")
-	}
-	sigs := m.GetSetupKey().GetSignatures()
-	if len(sigs) != 1 {
-		return roster.SetupKey{}, fmt.Errorf("its setup key must carry exactly one signature, not %d", len(sigs))
-	}
-	k, err := head.VerifySetupKey(m.GetSetupKey().GetStatement(), sigs[0].GetSigner(), sigs[0].GetSignature())
-	if err != nil {
-		return roster.SetupKey{}, fmt.Errorf("its setup key does not verify: %w", err)
-	}
-	if slices.Contains(k.Tags, localTag) {
-		return roster.SetupKey{}, errors.New("its setup key tags it local, and a local node never holds the org key")
-	}
-	l, err := locks.Parse(k.Locks)
-	if err != nil {
-		return roster.SetupKey{}, fmt.Errorf("its setup key's locks: %w", err)
-	}
-	if l.OrgKeyAtLeast(locks.OrgKeyNever) {
-		return roster.SetupKey{}, errors.New("its setup key locks it from the org key")
-	}
-	if !setupkey.VerifyProof(k.PublicKey, k.ID, m.GetCsr(), encryptionKey, m.GetName(), m.GetKeyProof()) {
-		return roster.SetupKey{}, errors.New("its enrolment proof doesn't verify with its setup key for this encryption key")
-	}
-	return k, nil
 }
 
 // viewDevice resolves the device a View seals for: the device an administrator's
