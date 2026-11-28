@@ -11,6 +11,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"github.com/InCentru/incentru/internal/admission"
 	"math/big"
 	"os"
 	"strings"
@@ -83,9 +84,9 @@ func consoleSetupKeyText(t *testing.T, id, url string) string {
 	return "inc_" + base64.RawURLEncoding.EncodeToString(append(body, sum[:4]...))
 }
 
-// admission is what the control plane forwards for a node that enrolled with key, whose
+// admissionFor is what the control plane forwards for a node that enrolled with key, whose
 // statement admin signed with the given extra fields.
-func admission(t *testing.T, admin string, key setupkey.Key, encryptionKey []byte, extra map[string]any) *agentv2.NodeAdmission {
+func admissionFor(t *testing.T, admin string, key setupkey.Key, encryptionKey []byte, extra map[string]any) *agentv2.NodeAdmission {
 	t.Helper()
 	fields := map[string]any{
 		"v": 1, "org": "7", "key_id": key.ID,
@@ -126,115 +127,34 @@ func TestAKeyHolderChecksAnAdministratorAdmittedTheNode(t *testing.T) {
 	key := consoleSetupKey(t, "sk_1")
 	now := time.Date(2026, 11, 23, 12, 0, 0, 0, time.UTC)
 
-	if err := admitted(head, admission(t, "A", key, enc, nil), enc, now); err != nil {
+	if err := admission.Admitted(head, admissionFor(t, "A", key, enc, nil), enc, now); err != nil {
 		t.Fatalf("an admitted node was refused: %v", err)
 	}
-	if err := admitted(head, admission(t, "A", key, enc, map[string]any{"expires_at": "2026-11-24T00:00:00.000Z"}), enc, now); err != nil {
+	if err := admission.Admitted(head, admissionFor(t, "A", key, enc, map[string]any{"expires_at": "2026-11-24T00:00:00.000Z"}), enc, now); err != nil {
 		t.Fatalf("a node admitted by a key that has not expired was refused: %v", err)
 	}
 
-	forged := admission(t, "A", key, enc, nil)
+	forged := admissionFor(t, "A", key, enc, nil)
 	forged.KeyProof = consoleSetupKey(t, "sk_1").Proof(forged.Csr, enc, forged.Name)
 	refusals := map[string]struct {
 		adm *agentv2.NodeAdmission
 		enc []byte
 	}{
 		"not made and signed in the console": {nil, enc},
-		"isn't an administrator any more":    {admission(t, "B", key, enc, nil), enc},
-		"another organisation":               {admission(t, "A", key, enc, map[string]any{"org": "8"}), enc},
-		"has expired":                        {admission(t, "A", key, enc, map[string]any{"expires_at": "2026-11-23T11:00:00Z"}), enc},
-		"tags it local":                      {admission(t, "A", key, enc, map[string]any{"tags": []string{"local"}}), enc},
-		"locks it from the org key":          {admission(t, "A", key, enc, map[string]any{"locks": map[string]any{"org_key": "never"}}), enc},
-		"for this encryption key":            {admission(t, "A", key, enc, nil), other},
+		"isn't an administrator any more":    {admissionFor(t, "B", key, enc, nil), enc},
+		"another organisation":               {admissionFor(t, "A", key, enc, map[string]any{"org": "8"}), enc},
+		"has expired":                        {admissionFor(t, "A", key, enc, map[string]any{"expires_at": "2026-11-23T11:00:00Z"}), enc},
+		"tags it local":                      {admissionFor(t, "A", key, enc, map[string]any{"tags": []string{"local"}}), enc},
+		"locks it from the org key":          {admissionFor(t, "A", key, enc, map[string]any{"locks": map[string]any{"org_key": "never"}}), enc},
+		"for this encryption key":            {admissionFor(t, "A", key, enc, nil), other},
 		"enrolment proof":                    {forged, enc},
-		"unknown field":                      {admission(t, "A", key, enc, map[string]any{"admins": "x"}), enc},
+		"unknown field":                      {admissionFor(t, "A", key, enc, map[string]any{"admins": "x"}), enc},
 	}
 	for want, c := range refusals {
-		err := admitted(head, c.adm, c.enc, now)
+		err := admission.Admitted(head, c.adm, c.enc, now)
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("want a refusal saying %q, got %v", want, err)
 		}
-	}
-}
-
-// TestSetupKeyAdmissionVectors runs the console's setup key vectors through the
-// holder's check: every valid admission is admitted, every refusal refused.
-func TestSetupKeyAdmissionVectors(t *testing.T) {
-	raw, err := os.ReadFile("../roster/testdata/member-trust.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	type signed struct {
-		Statement  string
-		Signatures []struct{ Signer, Signature string }
-	}
-	type vector struct {
-		Name, Reason        string
-		Chain               []signed
-		At                  time.Time
-		EncryptionPublicKey string `json:"encryption_public_key"`
-		Admission           struct {
-			SetupKey  signed `json:"setup_key"`
-			Csr, Name string
-			KeyProof  string `json:"key_proof"`
-		}
-	}
-	var v struct {
-		Org     string
-		Valid   []vector `json:"valid_admissions"`
-		Invalid []vector `json:"invalid_admissions"`
-	}
-	if err := json.Unmarshal(raw, &v); err != nil {
-		t.Fatal(err)
-	}
-	b64 := func(s string) []byte {
-		b, err := base64.StdEncoding.DecodeString(s)
-		if err != nil {
-			t.Fatalf("%q: %v", s, err)
-		}
-		return b
-	}
-	toProto := func(s signed) *agentv2.SignedStatement {
-		m := &agentv2.SignedStatement{Statement: b64(s.Statement)}
-		for _, sig := range s.Signatures {
-			m.Signatures = append(m.Signatures, &agentv2.StatementSignature{Signer: sig.Signer, Signature: b64(sig.Signature)})
-		}
-		return m
-	}
-	run := func(t *testing.T, c vector) error {
-		chain := make([]roster.Signed, len(c.Chain))
-		for i, s := range c.Chain {
-			chain[i].Statement = b64(s.Statement)
-			for _, sig := range s.Signatures {
-				chain[i].Signatures = append(chain[i].Signatures, roster.Signature{Signer: sig.Signer, Signature: b64(sig.Signature)})
-			}
-		}
-		got, err := roster.Walk(chain, fp(chain[0].Statement), nil, v.Org)
-		if err != nil {
-			t.Fatal(err)
-		}
-		a := c.Admission
-		m := &agentv2.NodeAdmission{SetupKey: toProto(a.SetupKey), Csr: b64(a.Csr), Name: a.Name, KeyProof: b64(a.KeyProof)}
-		return admitted(got[len(got)-1], m, b64(c.EncryptionPublicKey), c.At)
-	}
-	if len(v.Valid) == 0 || len(v.Invalid) == 0 {
-		t.Fatal("no admission vectors")
-	}
-	for _, c := range v.Valid {
-		t.Run(c.Name, func(t *testing.T) {
-			if err := run(t, c); err != nil {
-				t.Errorf("refused: %v", err)
-			}
-		})
-	}
-	for _, c := range v.Invalid {
-		t.Run(c.Name, func(t *testing.T) {
-			if err := run(t, c); err == nil {
-				t.Errorf("admitted, but %s", c.Reason)
-			} else {
-				t.Logf("%s: %v", c.Reason, err)
-			}
-		})
 	}
 }
 
@@ -255,7 +175,7 @@ func TestAKeyHolderAcceptsANodeAdmittedAfterItEnrolled(t *testing.T) {
 	}
 
 	enc, _ := maker.state.EncryptionPublicKey()
-	adm := admission(t, "A", key, enc, nil)
+	adm := admissionFor(t, "A", key, enc, nil)
 	adm.Csr, adm.Name, adm.KeyProof = m.GetCsr(), m.GetName(), m.GetKeyProof()
 
 	chainMsg, _ := trustChain(t, 2)
@@ -271,7 +191,7 @@ func TestAKeyHolderAcceptsANodeAdmittedAfterItEnrolled(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := verifyAdmission(got[len(got)-1], adm, enc); err != nil {
+	if _, err := admission.Verify(got[len(got)-1], adm, enc); err != nil {
 		t.Fatalf("a key holder refused the admission: %v", err)
 	}
 

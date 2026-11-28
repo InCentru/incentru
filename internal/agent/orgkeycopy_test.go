@@ -22,7 +22,7 @@ func signerOf(t *testing.T, maker *Agent, admin string, w *agentv2.OrgKeyWrapped
 		t.Fatal(err)
 	}
 	key := consoleSetupKey(t, "sk_1")
-	adm := admission(t, admin, key, enc, extra)
+	adm := admissionFor(t, admin, key, enc, extra)
 	adm.Csr, adm.Name = maker.state.Current.CSR, maker.state.Name
 	adm.KeyProof = key.Proof(adm.Csr, enc, adm.Name)
 	return &agentv2.OrgKeySigner{AgentId: maker.state.AgentID, EncryptionPublicKey: enc, Admission: adm, Signature: w.GetSignature()}

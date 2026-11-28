@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/InCentru/incentru/internal/admission"
 	"slices"
 	"sort"
 	"strings"
@@ -35,6 +36,8 @@ const (
 		"holding the organisation's key?); the status is all there is. Open the run in the console."
 	clearNote = "This organisation does not seal run inputs: they went to the control plane in " +
 		"clear, as when the run is started from the console."
+	trustNote = "This node has no administrators' keys pinned, so the inputs were sealed to the node " +
+		"the control plane named, on the control plane's word alone."
 )
 
 // org returns the control plane client, or nil when none is set up.
@@ -106,7 +109,7 @@ func (s *server) callWorkflow(ctx context.Context, name string, args map[string]
 	if err != nil {
 		return s.apiFailure(err), nil
 	}
-	return s.runView(ctx, c, run, false), nil
+	return s.runView(ctx, c, run, ""), nil
 }
 
 // apiFailure is a control plane error as the client sees it: its message only.
@@ -195,7 +198,7 @@ func (s *server) runWorkflow(ctx context.Context, c *orgapi.Client, args map[str
 
 	start := orgapi.StartRun{WorkflowID: id, Inputs: map[string]any{}, DryRun: dryRun}
 	var run orgapi.Run
-	inClear := false
+	inputsNote := ""
 	for attempt := 0; ; attempt++ {
 		if len(revealed) > 0 {
 			key, err := c.InputKey(ctx)
@@ -203,6 +206,13 @@ func (s *server) runWorkflow(ctx context.Context, c *orgapi.Client, args map[str
 				return s.apiFailure(err), nil
 			}
 			if key.Sealed {
+				note, refusal := s.intakeTrust(key)
+				if refusal != "" {
+					r := textResult(refusal, true)
+					r[refusedKey] = true
+					return r, nil
+				}
+				inputsNote = note
 				blob, err := secrets.Seal(key.SPKI, string(raw), secrets.RunInputsSealInfo)
 				if err != nil {
 					return textResult("the inputs could not be sealed to the organisation's node", true), nil
@@ -210,7 +220,7 @@ func (s *server) runWorkflow(ctx context.Context, c *orgapi.Client, args map[str
 				start.SealedInputs, start.AgentID, start.Inputs = blob, key.AgentID, nil
 			} else {
 				start.Inputs, start.SealedInputs, start.AgentID = revealed, "", ""
-				inClear = true
+				inputsNote = clearNote
 			}
 		}
 		run, err = c.StartRun(ctx, start)
@@ -231,7 +241,7 @@ func (s *server) runWorkflow(ctx context.Context, c *orgapi.Client, args map[str
 		select {
 		case <-ctx.Done():
 			t.Stop()
-			return s.runView(ctx, c, run, inClear), nil
+			return s.runView(ctx, c, run, inputsNote), nil
 		case <-t.C:
 		}
 		pause = min(pause*2, 2*time.Second)
@@ -241,7 +251,40 @@ func (s *server) runWorkflow(ctx context.Context, c *orgapi.Client, args map[str
 		}
 		run = next
 	}
-	return s.runView(ctx, c, run, inClear), nil
+	return s.runView(ctx, c, run, inputsNote), nil
+}
+
+// intakeTrust decides whether the inputs may be sealed to key, the organisation's intake node as
+// the control plane names it. A node pinned to the administrators' keys seals only to a node an
+// administrator of its verified head admitted; refusal then says why not. An unpinned node seals
+// on the control plane's word, and note says so. The trust state is read on every call, so a
+// change the running node made shows at once.
+func (s *server) intakeTrust(key orgapi.InputKey) (note, refusal string) {
+	if s.cfg.Trust == nil {
+		return trustNote, ""
+	}
+	f, err := s.cfg.Trust()
+	if err != nil {
+		return "", "incentru did not start this workflow: this node's administrators' keys cannot be read (" +
+			err.Error() + "), so it cannot check the organisation's intake node."
+	}
+	if f.Pin == "" {
+		return trustNote, ""
+	}
+	if f.Head == nil {
+		return "", "incentru did not start this workflow: this node has not verified the administrators' " +
+			"keys yet, so it cannot check the organisation's intake node. Start the node " +
+			"(`incentru up`) so it fetches them."
+	}
+	// No expiry check: the intake node was admitted when it enrolled, and its setup key may
+	// have expired since.
+	if _, err := admission.Verify(f.Head, key.Admission, key.SPKI); err != nil {
+		return "", "incentru did not start this workflow: the organisation's intake node was not " +
+			"admitted by an administrator this node trusts: " + err.Error() + ". An administrator " +
+			"can make a setup key for that node in the console, and its owner admits it with " +
+			"`incentru admit`."
+	}
+	return "", ""
 }
 
 // refusedWorkflow is the answer to a run_workflow call whose inputs hold placeholders. It names
@@ -299,8 +342,8 @@ func precheck(specs []any, raw []byte) (string, bool) {
 
 // runView is a run as the client sees it: the values in its output and errors opened by the
 // running node when it can, the rest left as "[sealed]", and those values masked.
-// inClear adds a note that the run's inputs went to the control plane in clear.
-func (s *server) runView(ctx context.Context, c *orgapi.Client, run orgapi.Run, inClear bool) map[string]any {
+// inputsNote, when set, says how the run's inputs reached the control plane.
+func (s *server) runView(ctx context.Context, c *orgapi.Client, run orgapi.Run, inputsNote string) map[string]any {
 	want := map[string]bool{}
 	collectMarkers(run.Output, want)
 	collectMarkers(run.Error, want)
@@ -341,8 +384,8 @@ func (s *server) runView(ctx context.Context, c *orgapi.Client, run orgapi.Run, 
 	if len(opened) < len(want) {
 		view["note"] = sealedNote
 	}
-	if inClear {
-		view["inputs_note"] = clearNote
+	if inputsNote != "" {
+		view["inputs_note"] = inputsNote
 	}
 	return textResult(compactJSON(view), run.Status == "failed" || run.Status == "cancelled")
 }

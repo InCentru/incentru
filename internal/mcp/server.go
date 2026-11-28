@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/InCentru/incentru/internal/roster"
 	"io"
 	"log/slog"
 	"slices"
@@ -61,6 +62,10 @@ type Config struct {
 	// Open has the running node open run data sealed under the org key (control.Open); nil, or
 	// an error, leaves a run's values sealed.
 	Open func(map[string]*agentv2.SealedData) (map[string][]byte, error)
+	// Trust reads the node's trust state (roster.Load of its state directory), on every
+	// run_workflow that seals inputs. A pinned node seals only to an intake node an
+	// administrator admitted. Nil is an unpinned node.
+	Trust func() (roster.File, error)
 	// Initialized, when set, is called once, on the first initialize request: the server has
 	// started properly.
 	Initialized func()

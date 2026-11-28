@@ -105,3 +105,38 @@ func TestCheckURL(t *testing.T) {
 		}
 	}
 }
+
+func TestInputKeyAdmission(t *testing.T) {
+	b := func(s string) string { return base64.StdEncoding.EncodeToString([]byte(s)) }
+	key := `"sealed":true,"agent_id":"a1","public_key_spki_b64":"` + b("spki") + `"`
+	var body string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, body)
+	}))
+	defer srv.Close()
+	c, err := New(srv.URL+"/api/", "inc_pat_x", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body = `{` + key + `,"admission":{"setup_key":{"statement":"` + b("st") + `","signatures":[{"signer":"device-A","signature":"` + b("sig") + `"}]},"csr":"` + b("csr") + `","name":"intake","key_proof":"` + b("proof") + `"}}`
+	k, err := c.InputKey(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := k.Admission
+	if m == nil || string(m.GetSetupKey().GetStatement()) != "st" || len(m.GetSetupKey().GetSignatures()) != 1 ||
+		m.GetSetupKey().GetSignatures()[0].GetSigner() != "device-A" || string(m.GetSetupKey().GetSignatures()[0].GetSignature()) != "sig" ||
+		string(m.GetCsr()) != "csr" || m.GetName() != "intake" || string(m.GetKeyProof()) != "proof" {
+		t.Fatalf("admission %v", m)
+	}
+	for _, none := range []string{`{` + key + `,"admission":null}`, `{` + key + `}`} {
+		body = none
+		if k, err := c.InputKey(context.Background()); err != nil || k.Admission != nil {
+			t.Fatalf("%s: %+v %v", none, k, err)
+		}
+	}
+	body = `{` + key + `,"admission":{"csr":"not base64!"}}`
+	if _, err := c.InputKey(context.Background()); err == nil {
+		t.Fatal("took an admission that is not base64")
+	}
+}

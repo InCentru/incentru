@@ -89,8 +89,11 @@ again, and runs start as its person; it goes only to the address it was set for,
 needs the token again. Leaving the organisation forgets it. An address other than the control plane
 this node enrolled with is kept to the [egress locks](locks.md), as an action is. `run_workflow`
 checks the inputs against the workflow's and, when the organisation seals run inputs, seals them to
-its intake node (`incentru-seal:v1:run-inputs`), so the control plane never sees them in clear; the
-control plane names that node and its key. When the organisation does not seal run inputs, they go
+its intake node (`incentru-seal:v1:run-inputs`), so the control plane never sees them in clear. A
+node pinned to the administrators' keys seals only to an intake node an administrator admitted, and
+otherwise turns the call down and sends nothing (see the
+[security model](security-model.md#the-control-plane-when-enrolled)); on an unpinned node the control plane names that node and its
+key, and the answer says so. When the organisation does not seal run inputs, they go
 in clear, as from the console, and the answer says so. A workflow without inputs needs no intake
 node. A workflow input takes only values the user gives: a workflow runs
 elsewhere in the organisation, not on the connection a value came from, so a call whose inputs hold a

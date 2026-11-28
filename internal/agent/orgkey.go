@@ -4,6 +4,7 @@
 package agent
 
 import (
+	"github.com/InCentru/incentru/internal/admission"
 	"slices"
 	"strings"
 
@@ -14,7 +15,7 @@ import (
 )
 
 // localTag marks a node on someone's own machine, such as a laptop. It never holds the org key.
-const localTag = "local"
+const localTag = admission.LocalTag
 
 // mayHoldKeyLocked reports whether this node may hold the org key now: the control plane's latest
 // Welcome said so (deny by default: false before any Welcome) and the node is not tagged local.

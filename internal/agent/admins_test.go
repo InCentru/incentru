@@ -186,7 +186,7 @@ func TestAPinnedNodeSharesOnlyWithTheKitItsHeadLists(t *testing.T) {
 	if sent(out) || !refused {
 		t.Fatal("a node no administrator admitted got a copy, or the refusal was not recorded")
 	}
-	node.Admission = admission(t, "A", consoleSetupKey(t, "sk_1"), node.EncryptionPublicKey, nil)
+	node.Admission = admissionFor(t, "A", consoleSetupKey(t, "sk_1"), node.EncryptionPublicKey, nil)
 	pinned.onShareOrgKey(node)
 	if !sent(out) {
 		t.Fatal("a node an administrator admitted got no copy")
