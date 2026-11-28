@@ -31,8 +31,9 @@ const steps = session.steps.map((step) => {
   if (!a) throw new Error("no answer for call " + n);
   const texts = a.content.filter((c) => c.type === "text").map((c) => relink(c.text));
   if (a.isError) throw new Error("call " + n + " failed: " + texts.join(" "));
-  if (!step.call.arguments.dry_run && !/^read_/.test(step.call.name)) changeCall = n;
-  return { call: step.call, answer: texts };
+  const isChange = !step.call.arguments.dry_run && !/^read_/.test(step.call.name);
+  if (isChange) changeCall = n;
+  return { call: step.call, answer: texts, change: isChange };
 });
 if (!changeCall) throw new Error("the session makes no change");
 
@@ -40,7 +41,7 @@ if (!changeCall) throw new Error("the session makes no change");
   const browser = await chromium.launch();
   try {
     // The Client, scrolled to the change, in the light theme.
-    const client = await browser.newPage({ viewport: { width: 720, height: 1000 }, deviceScaleFactor: 2, colorScheme: "light" });
+    const client = await browser.newPage({ viewport: { width: 900, height: 1000 }, deviceScaleFactor: 2, colorScheme: "light" });
     await client.goto(link);
     await client.waitForSelector(".rail");
     await client.goto(origin + "/#sessions/" + sessionId + "/" + changeCall);
@@ -48,11 +49,10 @@ if (!changeCall) throw new Error("the session makes no change");
     await call.waitFor();
     await client.waitForTimeout(300); // the Client scrolls to the call on the next frame
     await client.evaluate(() => window.scrollTo(0, 0));
-    const head = await client.locator(".top").first().boundingBox();
     const box = await call.boundingBox();
     const shot = await client.screenshot({
       fullPage: true,
-      clip: { x: 0, y: 0, width: 720, height: Math.max(box.y + box.height + 16, head.y + 900) },
+      clip: { x: 0, y: 0, width: 900, height: box.y + box.height + 16 },
     });
 
     // The picture.

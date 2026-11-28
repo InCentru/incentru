@@ -17,12 +17,13 @@ body{margin:0;background:var(--back);color:var(--fg);font:16px/1.5 "IBM Plex San
 .pane{background:var(--bg);border:1px solid var(--line2);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
 .cap{padding:12px 18px;border-bottom:1px solid var(--line);font-weight:600;font-size:15px}
 .cap span{display:block;font-weight:400;color:var(--mute);font-size:14px}
-#chat{padding:18px;display:flex;flex-direction:column;gap:12px}
+#chat{padding:18px;display:flex;flex-direction:column;gap:10px}
 .you{align-self:flex-end;max-width:85%;background:var(--fg);color:#fff;border-radius:14px 14px 4px 14px;padding:10px 14px}
 .say{white-space:pre-wrap}
+.say.long{max-height:21em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 70%,transparent)}
 .call{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14px}
 .call b{font-weight:500}
-.call .args,.call .ans{font:13px/1.45 "IBM Plex Mono",monospace;color:var(--mute);word-break:break-all;margin-top:4px}
+.call .args,.call .ans{font:13px/1.45 "IBM Plex Mono",monospace;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
 .call .ans{color:var(--fg);background:var(--inset);border-radius:6px;padding:6px 8px}
 .call .note{font-size:13px;color:var(--mute);margin-top:6px}
 #client img{display:block;width:100%}
@@ -38,11 +39,10 @@ body{margin:0;background:var(--back);color:var(--fg);font:16px/1.5 "IBM Plex San
   <section id="change"><div>Example Org's directory received</div><code></code></section>
 </div>
 <script>
-// Long answers are cut, keeping the start, which is where the placeholders show.
-function cut(s, n) { return s.length > n ? s.slice(0, n) + " …" : s; }
-// The model's words, with its **bold** shown as bold, as AI tools render it.
+// The model's words, with its **bold** shown as bold, as AI tools render it. A long answer fades
+// out after its first lines, as a chat does before you scroll.
 function say(text) {
-  const e = node("div", "say");
+  const e = node("div", text.length > 400 ? "say long" : "say");
   text.split(/\*\*(.+?)\*\*/).forEach((part, i) => e.append(i % 2 ? node("b", null, part) : part));
   return e;
 }
@@ -55,10 +55,13 @@ window.draw = function (d) {
     const c = node("div", "call");
     const head = node("div");
     head.append(node("b", null, s.call.name), s.call.arguments.dry_run ? " (dry run)" : "");
-    c.append(head, node("div", "args", cut(JSON.stringify(s.call.arguments.input || {}), 130)));
+    // Each call on one line for what was asked and one for the answer, cut where they run out of
+    // room; the start is where the placeholders show. incentru's note to the model, with the link
+    // to the Client, is shown for the change.
+    c.append(head, node("div", "args", JSON.stringify(s.call.arguments.input || {})));
     const [answer, ...notes] = s.answer;
-    c.append(node("div", "ans", cut(answer, 180)));
-    for (const n of notes) c.append(node("div", "note", n));
+    c.append(node("div", "ans", answer));
+    if (s.change) for (const n of notes) c.append(node("div", "note", n));
     chat.append(c);
   }
   const img = new Image();
