@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/internal/activity"
+	"github.com/InCentru/incentru/internal/locktrial"
 )
 
 // Ops are what the Client can do on the node. Every call reads the node's state afresh.
@@ -86,6 +87,9 @@ type Ops interface {
 	// CheckUpdate fetches the latest release's signed manifest and compares it with this build.
 	// It runs only when asked.
 	CheckUpdate(ctx context.Context) (UpdateCheck, error)
+	// ApplyUpdate installs the latest release in the state directory, where the Client and AI
+	// tools run it from their next start, and restarts the Client into it.
+	ApplyUpdate(ctx context.Context) (UpdateResult, error)
 	// SetHistory sets how much run history is kept; a nil field stays as it is.
 	SetHistory(ctx context.Context, keepDays *int, maxMB *int64) (MachineView, error)
 	// SetBackground runs the Client in the background for this user, at every sign-in, or stops
@@ -111,6 +115,17 @@ type Ops interface {
 	Locks(ctx context.Context) (LocksView, error)
 	// SetLocks replaces the locks the user added for themselves. They only add to the others.
 	SetLocks(ctx context.Context, mine UserLocks) (LocksView, error)
+	// TryLocks replays past AI calls against the user's locks or the flows given, and says which
+	// calls they would have refused or let through. It changes nothing.
+	TryLocks(ctx context.Context, try TryRequest) (TrialView, error)
+	// LockTrial is the running trial: what the locks being tried would have refused since it
+	// started. Running is false when there is none.
+	LockTrial(ctx context.Context) (TrialView, error)
+	// StartLockTrial keeps trying mine from now on, in place of any trial before. Nothing is
+	// refused because of it.
+	StartLockTrial(ctx context.Context, mine UserLocks) (TrialView, error)
+	// EndLockTrial stops the running trial; with turnOn, its locks are added to the user's own.
+	EndLockTrial(ctx context.Context, turnOn bool) (LocksView, error)
 }
 
 // PreflightReport is whether this machine can reach a control plane, line by line.
@@ -164,6 +179,25 @@ type UserLocks struct {
 	EgressAllow      *[]string `json:"egress_allow"`
 }
 
+// TryRequest is what to try against past AI calls: the user's locks as they would save them, or
+// every flow between connections as What AI sees would save them. Days is how far back to look.
+type TryRequest struct {
+	Locks *UserLocks `json:"locks,omitempty"`
+	Flows *[]Flow    `json:"flows,omitempty"`
+	Days  int        `json:"days,omitempty"`
+}
+
+// TrialView is what a trial found among past AI calls.
+type TrialView struct {
+	// Running is set for the trial that keeps going from Since on, trying Trying.
+	Running bool       `json:"running"`
+	Since   time.Time  `json:"since,omitzero"`
+	Trying  *UserLocks `json:"trying,omitempty"`
+	// Titles names each lock a result refers to.
+	Titles map[string]string `json:"titles"`
+	locktrial.Result
+}
+
 // MachineView is this machine's incentru at a glance.
 type MachineView struct {
 	Version   string `json:"version"`
@@ -203,6 +237,17 @@ type UpdateCheck struct {
 	Newer   bool   `json:"newer"`
 	How     string `json:"how"`
 	Command string `json:"command,omitempty"`
+	// CanApply is set when the Client can install the release itself (ApplyUpdate).
+	CanApply bool `json:"can_apply"`
+}
+
+// UpdateResult is a release installed for the Client and AI tools.
+type UpdateResult struct {
+	// Version is the release that runs from the next start; the running one when none was newer.
+	Version string `json:"version"`
+	// Restarting is set when the Client restarts into the release.
+	Restarting bool   `json:"restarting"`
+	Note       string `json:"note,omitempty"`
 }
 
 // BackgroundResult is the background Client switched on or off.
@@ -460,6 +505,19 @@ type ActivityView struct {
 	// More says there were more requests than Entries holds.
 	More     bool          `json:"more"`
 	Refusals []LockRefusal `json:"refusals"`
+	// Records says whether each linked record still holds together.
+	Records []RecordCheck `json:"records"`
+}
+
+// RecordCheck is the result of checking one linked record: the activity log or the lock
+// refusal record.
+type RecordCheck struct {
+	Name    string `json:"name"`
+	Intact  bool   `json:"intact"`
+	Entries int    `json:"entries"`
+	Last    uint64 `json:"last"`
+	// Problem says which entry does not fit, when one does not.
+	Problem string `json:"problem,omitempty"`
 }
 
 // MaxActivity is the most requests an ActivityView lists.

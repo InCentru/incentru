@@ -26,6 +26,13 @@ func (a *Agent) runChat(ctx context.Context, task *agentv2.Task, c *agentv2.Chat
 	if err != nil {
 		return nil, invalid("the placeholder table is not a JSON object: %v", err)
 	}
+	if err := loadOrigins(table, c.GetOriginsJson()); err != nil {
+		return nil, invalid("the origins are not an object of lists of connection ids: %v", err)
+	}
+	reach, err := parseReach(c.GetReachJson())
+	if err != nil {
+		return nil, invalid("the reach is not valid: %v", err)
+	}
 	var input map[string]any
 	if raw := c.GetModel().GetInputJson(); len(raw) > 0 {
 		d := json.NewDecoder(bytes.NewReader(raw))
@@ -38,28 +45,35 @@ func (a *Agent) runChat(ctx context.Context, task *agentv2.Task, c *agentv2.Chat
 		input = map[string]any{}
 	}
 	s := a.maskingSettings()
-	maskInput(input, table, s)
+	if err := maskInput(input, table, s); err != nil {
+		return nil, err
+	}
 	answer, err := a.ask(ctx, task, c.GetModel(), input, f)
 	if err != nil {
 		return nil, err
 	}
 	return map[string]any{
 		"answer":       answer,
-		"shown":        reveal(answer, table, nil),
+		"shown":        reveal(answer, table, nil, reach),
 		"sent":         input,
 		"placeholders": table.Map(),
+		"origins":      table.Origins(),
 	}, nil
 }
 
 // maskInput masks input's messages in place, as the model may see them.
-func maskInput(input map[string]any, table *masking.Table, s masking.Settings) {
+func maskInput(input map[string]any, table *masking.Table, s masking.Settings) error {
 	if msgs, ok := input["messages"].([]any); ok {
 		out := make([]any, len(msgs))
 		for i, m := range msgs {
-			out[i] = maskMessage(m, table, s)
+			var err error
+			if out[i], err = maskMessage(m, table, s); err != nil {
+				return invalid("message %d: %v", i, err)
+			}
 		}
 		input["messages"] = out
 	}
+	return nil
 }
 
 // ask runs the model action with input, already masked, as its input.
@@ -79,24 +93,29 @@ func (a *Agent) maskingSettings() masking.Settings {
 	return a.masking
 }
 
-// maskMessage is one chat message as the model may see it.
-func maskMessage(m any, t *masking.Table, s masking.Settings) any {
+// maskMessage is one chat message as the model may see it. A tool message's from records where
+// the values at each place in it came from.
+func maskMessage(m any, t *masking.Table, s masking.Settings) (any, error) {
 	msg, ok := m.(map[string]any)
 	if !ok {
-		return m
+		return m, nil
 	}
 	switch msg["role"] {
 	case "user":
 		if text, ok := msg["content"].(string); ok {
 			out := copyMap(msg)
 			out["content"] = t.HideKnown(text)
-			return out
+			return out, nil
 		}
 	case "tool":
 		data, hasData := msg["data"]
 		words, hasWords := msg["words"]
 		if !hasData && !hasWords {
-			return msg // already has its content, as the control plane sent it before
+			return msg, nil // already has its content, as the control plane sent it before
+		}
+		from, err := parseOrigins(msg["from"])
+		if err != nil {
+			return nil, fmt.Errorf("from: %v", err)
 		}
 		conn := ""
 		switch id := msg["connection_id"].(type) {
@@ -115,15 +134,24 @@ func maskMessage(m any, t *masking.Table, s masking.Settings) any {
 			ws := masking.Settings{Level: masking.Real, Plain: s.Plain, Floor: s.Floor}
 			merge(content, "words", masking.Mask(words, t, ws, conn, "", 0))
 		}
+		present := map[string]any{}
+		if hasData {
+			present["data"] = data
+		}
+		if hasWords {
+			present["words"] = words
+		}
+		t.Attribute(present, from)
 		body, _ := json.Marshal(content)
 		out := copyMap(msg)
 		delete(out, "data")
 		delete(out, "words")
 		delete(out, "connection_id")
+		delete(out, "from")
 		out["content"] = string(body)
-		return out
+		return out, nil
 	}
-	return msg
+	return msg, nil
 }
 
 // merge puts v's keys into dst, or v itself under name when it is not an object.
@@ -147,11 +175,13 @@ func copyMap(m map[string]any) map[string]any {
 	return out
 }
 
-// reveal is the answer with placeholders taken back, including inside each tool call's
-// arguments, which the model writes as a JSON string. A call to a tool named in keep stays as the
-// model wrote it, stand-ins and all: such a tool saves a definition, which must hold no value from
-// the chat.
-func reveal(answer map[string]any, t *masking.Table, keep map[string]bool) map[string]any {
+// reveal is the answer with placeholders taken back. The text is shown in full; in each tool
+// call's arguments, which the model writes as a JSON string, a placeholder is filled in only where
+// reach says its value may go. A call that would need a placeholder it may not have keeps its
+// arguments as the model wrote them and carries refused, which says why; it must not run. A call
+// to a tool named in keep stays as the model wrote it, stand-ins and all: such a tool saves a
+// definition, which must hold no value from the chat.
+func reveal(answer map[string]any, t *masking.Table, keep map[string]bool, reach *chatReach) map[string]any {
 	shown, _ := t.Reveal(answer).(map[string]any)
 	calls, _ := answer["tool_calls"].([]any)
 	if len(calls) == 0 {
@@ -160,29 +190,45 @@ func reveal(answer map[string]any, t *masking.Table, keep map[string]bool) map[s
 	out := make([]any, len(calls))
 	for i, c := range calls {
 		call, ok := c.(map[string]any)
-		fn, _ := call["function"].(map[string]any)
-		if name, _ := fn["name"].(string); ok && keep[name] {
+		if !ok {
 			out[i] = c
 			continue
 		}
-		args, isText := fn["arguments"].(string)
-		if !ok || !isText {
-			out[i] = t.Reveal(c)
+		fn, _ := call["function"].(map[string]any)
+		name, _ := fn["name"].(string)
+		if keep[name] {
+			out[i] = c
 			continue
 		}
-		var parsed any
-		d := json.NewDecoder(bytes.NewReader([]byte(args)))
-		d.UseNumber()
-		if err := d.Decode(&parsed); err == nil {
-			if b, err := json.Marshal(t.Reveal(parsed)); err == nil {
-				args = string(b)
+		raw, isText := fn["arguments"]
+		args, _ := raw.(string)
+		parsed, isJSON := raw, !isText
+		if isText {
+			d := json.NewDecoder(bytes.NewReader([]byte(args)))
+			d.UseNumber()
+			isJSON = d.Decode(&parsed) == nil
+			if !isJSON {
+				parsed = args // text that is not JSON is one place: all of the arguments
 			}
-		} else {
-			args = fmt.Sprint(t.Reveal(args))
+		}
+		filled, stopped := t.RevealWhere(parsed, reach.reachFor(name, parsed), reach.allowed)
+		call2 := copyMap(call)
+		if len(stopped) > 0 {
+			call2["refused"] = reach.refusal(name, stopped)
+			out[i] = call2
+			continue
 		}
 		fn2 := copyMap(fn)
-		fn2["arguments"] = args
-		call2 := t.Reveal(call).(map[string]any)
+		switch {
+		case !isText:
+			fn2["arguments"] = filled
+		case isJSON:
+			if b, err := json.Marshal(filled); err == nil {
+				fn2["arguments"] = string(b)
+			}
+		default:
+			fn2["arguments"] = fmt.Sprint(filled)
+		}
 		call2["function"] = fn2
 		out[i] = call2
 	}

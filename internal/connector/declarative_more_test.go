@@ -64,7 +64,7 @@ func TestNextcloudManifestSendsTheOCSHeaderAndReadsItsMessages(t *testing.T) {
 	})
 	conn := map[string]any{"base_url": f.srv.URL, "username": "svc", "password": "pw"}
 	_, err := f.run(t, "nextcloud", "create_user", conn, map[string]any{"user_id": "ada", "password": "x"})
-	if e, ok := err.(*Error); !ok || e.Code != agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT || !strings.Contains(e.Message, "User already exists") {
+	if e, ok := err.(*Error); !ok || e.Code != agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT || !strings.Contains(e.Text(), "User already exists") {
 		t.Fatalf("exists: %v", err)
 	}
 	f.must(t, "nextcloud", "remove_from_group", conn, map[string]any{"user_id": "ada", "group_id": "staff"})

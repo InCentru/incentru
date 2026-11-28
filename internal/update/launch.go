@@ -74,7 +74,7 @@ func Decide(l Launch) (string, error) {
 			}
 			if !st.Confirmed && st.Attempts >= MaxAttempts {
 				st.fallBack(l.Version, agentv2.UpdateReport_OUTCOME_ROLLED_BACK,
-					fmt.Sprintf("version %s did not reach the control plane in %d starts", st.Current, MaxAttempts), l.Now())
+					fmt.Sprintf("version %s did not start properly in %d starts", st.Current, MaxAttempts), l.Now())
 				changed = true
 				continue
 			}

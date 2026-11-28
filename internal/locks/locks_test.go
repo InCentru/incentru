@@ -163,6 +163,9 @@ func TestRecorder(t *testing.T) {
 	lines := 0
 	for s := bufio.NewScanner(f); s.Scan(); {
 		lines++
+		if want := fmt.Sprintf(`{"seq":%d,`, lines); !strings.HasPrefix(s.Text(), want) {
+			t.Errorf("line %d = %s", lines, s.Text())
+		}
 	}
 	if lines != 4 {
 		t.Errorf("%d lines recorded", lines)
@@ -210,5 +213,29 @@ func TestNoReveal(t *testing.T) {
 	}
 	if p := l.Proto(); p == nil || !p.NoReveal {
 		t.Errorf("proto %+v", p)
+	}
+}
+
+func TestTrialFile(t *testing.T) {
+	dir := t.TempDir()
+	if tr, err := LoadTrial(dir); tr != nil || err != nil {
+		t.Fatalf("no trial: %v, %v", tr, err)
+	}
+	since := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
+	if err := SaveTrial(dir, Trial{Locks: Locks{ReadOnly: true}, Since: since}); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveTrial(dir, Trial{Locks: Locks{NoReveal: true}}); err == nil {
+		t.Fatal("an administrator's lock was tried")
+	}
+	tr, err := LoadTrial(dir)
+	if err != nil || !tr.Locks.ReadOnly || !tr.Since.Equal(since) {
+		t.Fatalf("LoadTrial = %+v, %v", tr, err)
+	}
+	if err := DropTrial(dir); err != nil {
+		t.Fatal(err)
+	}
+	if tr, _ := LoadTrial(dir); tr != nil {
+		t.Fatal("the trial is still there")
 	}
 }

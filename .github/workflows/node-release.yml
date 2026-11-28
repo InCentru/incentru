@@ -15,11 +15,10 @@ permissions:
 
 jobs:
   build:
-    # Self-hosted, because GitHub-hosted minutes cost money. This VM also hosts the dev control plane,
-    # so public releases must sign in a GitHub-hosted job, with a fresh key.
-    runs-on: [self-hosted, vm]
+    # Builds and signs a release of main for nodes that follow main.
+    runs-on: ubuntu-latest
     env:
-      # Until the signing key exists, the workflow builds but does not sign, so main stays green.
+      # Without the signing key, the workflow builds but does not sign, so main stays green.
       HAS_KEY: ${{ secrets.INCENTRU_RELEASE_SIGNING_KEY != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1

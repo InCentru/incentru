@@ -52,8 +52,13 @@ The state directory (`/var/lib/incentru`, or `~/.config/incentru` for a user) ho
   under that key.
 - `reveal/<session>/`: each AI call that held a placeholder, with the real values behind it, sealed
   with `local.key` (files 0600, directories 0700).
-- `activity.log`: each request an AI tool made, with tool, connection, action and counts, never a
-  value.
+- `activity.log`: each request an AI tool made, with tool, connection, action and counts, the hosts
+  its connection reaches and the connections the values it filled in came from, never a value. Its
+  lines, and those of `lock-refusals.jsonl`, are numbered and each holds the SHA-256 of
+  the line before it, so `incentru activity check` shows an entry that was changed, removed or put
+  in. An enrolled node reports each record's head (an entry number and a hash) to the control plane.
+- `lock-trial.json`: locks being tried. A trial is only replayed from `activity.log`; nothing that
+  runs AI calls reads it, so it never changes what is enforced.
 - `history/`, when enrolled: run data sealed under the org key, which is held in memory only.
 - `client.json`: the Client's port and its launch key (0600).
 
@@ -95,9 +100,12 @@ against the administrators' keys the machine's owner pinned with `incentru trust
 
 For sealed assistant chats, the control plane writes the system text, the tool list and the prompt,
 so it can steer the model, for example into copying the transcript into a tool call. The model's tool
-calls come back to it in clear, with every placeholder filled in, because it runs them. The check
-that a value fills in only on the connection it came from belongs to `incentru mcp`; a chat's tool
-calls go wherever the control plane runs them. It keeps the sealed blobs, so it can hand back an
+calls come back to it in clear, because it runs them. In a chat, `incentru` fills a call's
+placeholders in only where every connection the control plane says the call reaches is one the
+value came from, or one a flow allows; any other call comes back refused, with its placeholders
+left in. The control plane states the reach, the flows and where results came from, so this stops a
+hidden instruction from steering the model into carrying a value elsewhere, not the control plane
+itself. The control plane keeps the sealed blobs, so it can hand back an
 older state and roll a chat back. An `incentru` locked with `org_key: never`, or tagged `local`, takes
 no part in any of this.
 
@@ -141,16 +149,27 @@ value, never the value.
 address into a search, the system receives it as typed, and the count that comes back says whether
 such an entry exists. Masking hides what comes back, not what the model asks.
 
-**Text in error messages.** When a system refuses a call, its error message reaches the model with
-the values this session already holds as placeholders replaced (values of 3 characters or more).
-Other text in the error is sent as the system wrote it: the first 300 characters of an HTTP API's
-response body, an LDAP server's diagnostic message or an entry's DN, a database's message about a
-duplicate key. A value the session never read can reach the model that way.
+**Text in error messages.** When a system refuses a call, the model reads the part of the error
+`incentru` writes: the step, the status or result code, and names and values from the call's own
+input, with the values this session already holds as placeholders (values of 3 characters or more).
+What the system itself wrote (an HTTP API's response body, an LDAP server's diagnostic message and
+matched DN, a database's message, a manifest's `error:` text about an answer) is held back. A JSON
+body is sent masked, its keys kept and its values placeholders, as an answer is; other text is
+replaced by a sentence saying it was held back, and the full message is kept for the person to read
+in the Client, with a link in the answer. At level `real`, when no floor is stricter and no exception
+hides a field, text that is not JSON is sent as it is. A value the model typed into the call itself, such as a DN in its input, can
+still come back in the part `incentru` writes.
 
 ## What incentru does not protect against
 
 - **A compromised machine or account.** Whoever controls the account that runs `incentru`, root, or
   the memory of the running process, has the keys and the values.
+- **A rewritten record, alone.** The activity log and the lock refusal record show a changed entry
+  only up to their last entry. Someone in control of the machine can change the last entry, remove the
+  newest ones or the older file, or write the whole record again with new links, and the local check
+  alone will not see it. A head kept elsewhere sees it: one printed by `incentru activity check`, or
+  the heads an enrolled node reported. Such a person can also stop the reports, and rewrite what came
+  after the last head that left the machine.
 - **What you allowed.** Level `real`, a `real` exception, a plain field, a flow and a write you
   approved all do what they say.
 - **A connection with too many rights.** `incentru` cannot narrow what the system lets its account do.
@@ -161,8 +180,9 @@ duplicate key. A value the session never read can reach the model that way.
   Read what a write will do before approving it; a dry run shows it with the real values in the Client.
 - **Side channels.** Counts, the order of results, timing and whether a search finds anything can tell
   the model about data it never receives.
-- **Error text from your systems.** See [Text in error messages](#what-the-model-can-still-learn):
-  what a system writes into an error is not masked unless the session already holds the value.
+- **Network errors and your own input.** A failure to connect is sent with the network's own text,
+  which names the host and address, and an error can repeat a value the model typed into the call.
+  See [Text in error messages](#what-the-model-can-still-learn).
 - **Copies elsewhere.** Your systems keep their own logs, and the AI provider keeps what it received
   under its own terms: placeholders, plain fields, descriptions and whatever you set to `real`.
 

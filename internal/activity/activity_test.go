@@ -9,7 +9,31 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/InCentru/incentru/internal/chain"
 )
+
+// Hosts and carried values sit next to entries without them in one intact chain.
+func TestHostsAndCarriedKeepTheChain(t *testing.T) {
+	dir := t.TempDir()
+	r := &Recorder{Dir: dir}
+	for _, e := range []Entry{
+		{Tool: "tool-a", Connection: "crm", Action: "find", OK: true},
+		{Tool: "tool-a", Connection: "crm", Action: "send", OK: true, Reach: true, Hosts: []string{"api.example.com"},
+			Carried: []Carry{{From: []string{"hr"}, Kind: "email", N: 2}}},
+	} {
+		if err := r.Record(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if rep, err := chain.Check(filepath.Join(dir, File)); err != nil || !rep.Intact() {
+		t.Fatalf("Check = %+v, %v", rep, err)
+	}
+	got, _ := Read(dir, time.Time{})
+	if len(got) != 2 || got[0].Reach || !got[1].Reach || got[1].Hosts[0] != "api.example.com" || got[1].Carried[0].From[0] != "hr" {
+		t.Fatalf("Read = %+v", got)
+	}
+}
 
 func TestRecordReadSummarise(t *testing.T) {
 	dir := t.TempDir()
@@ -36,6 +60,12 @@ func TestRecordReadSummarise(t *testing.T) {
 	s := Summarise(got)
 	if s.Requests != 3 || s.Changes != 1 || s.Hidden != 4 || s.Texts != 1 || len(s.Tools) != 2 || s.Tools[0].Tool != "tool-a" || s.Tools[0].Requests != 2 {
 		t.Fatalf("Summarise = %+v", s)
+	}
+	if got[0].Seq != 2 || got[2].Seq != 4 || got[2].Prev == "" {
+		t.Fatalf("entries are not numbered: %+v", got)
+	}
+	if got, want := Describe([]byte(`{"seq":1,"time":"2026-11-26T14:03:00Z","tool":"tool-a","connection":"hr","action":"find","ok":true}`)), "2026-11-26 14:03 UTC, tool-a, hr find"; got != want {
+		t.Fatalf("Describe = %q, want %q", got, want)
 	}
 	if st, _ := os.Stat(filepath.Join(dir, File)); st.Mode().Perm() != 0o600 {
 		t.Fatalf("mode %v", st.Mode())

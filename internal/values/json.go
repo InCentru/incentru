@@ -234,6 +234,9 @@ func Repr(s string) string { return strRepr(s) }
 // Strip is Python's str.strip() with no arguments.
 func Strip(s string) string { return pyStrip(s) }
 
+// Lower is Python's str.lower().
+func Lower(s string) string { return pyLower(s) }
+
 func jsonString(s string) string {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)

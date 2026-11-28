@@ -107,7 +107,10 @@ type task struct {
 	sentAt     time.Time
 	started    time.Time
 	stop       string // why it was stopped, if it was
-	done       chan struct{}
+	// detail is the target's own text about a local task's failure, kept out of the failure
+	// message so that RunLocalDetail can return it apart.
+	detail string
+	done   chan struct{}
 }
 
 type sentStatus struct {
@@ -157,6 +160,9 @@ type Agent struct {
 
 	// imports throttles sending the owner's chosen imports; mu guards it.
 	imports importTracker
+
+	// heads tracks the reports of each record's head, by record name; mu guards it.
+	heads map[string]*headTracker
 
 	// conn is the current session's connection, for FetchRelease; nil between sessions.
 	conn *grpc.ClientConn
@@ -271,6 +277,7 @@ var connectDesc = &grpc.StreamDesc{StreamName: "Connect", ServerStreams: true, C
 // and whether the node may hold the org key. A node that may no longer hold it drops the key.
 func (a *Agent) onWelcome(w *agentv2.Welcome) {
 	a.applyConfig(w.GetConfig())
+	a.takeRecordHeads(w.GetRecordHeads())
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.tags = w.GetTags()
@@ -403,6 +410,7 @@ func (a *Agent) session(parent context.Context) (bool, error) {
 	a.sendUpdateReport()
 	a.maybeRenew(false)
 	a.maybeSendImports(time.Now(), true)
+	a.maybeSendRecordHeads(time.Now(), true)
 
 	readErr := make(chan error, 1)
 	go func() {
@@ -446,6 +454,7 @@ func (a *Agent) session(parent context.Context) (bool, error) {
 			a.resendResults(false)
 			a.maybeRenew(false)
 			a.maybeSendImports(now, false)
+			a.maybeSendRecordHeads(now, false)
 		}
 	}
 }
@@ -461,7 +470,10 @@ func (a *Agent) hello() *agentv2.Hello {
 	// send tasks in the unresolved form.
 	// admin-keys: the node verifies the administrators' keys from its pin, so the
 	// control plane sends it AdminKeys.
-	capabilities := []string{"values", "admin-keys"}
+	// record-heads: the node reports the heads of its activity and lock refusal records.
+	// chat-reach: in a chat's tool calls the node fills placeholders in only where Chat.reach_json
+	// says their values may go, and marks the other calls refused.
+	capabilities := []string{"values", "admin-keys", "record-heads", "chat-reach"}
 	if a.cfg.Locks.OrgKey != locks.OrgKeyNever && !local {
 		// sealed-run-data: the node seals run data under the org key. The control
 		// plane sets Task.seal_run_data only for nodes that declare it. org-key-recovery: the node
@@ -479,9 +491,11 @@ func (a *Agent) hello() *agentv2.Hello {
 		// intake-cohort: intake mode cohort, a sealed cohort query's outputs as bulk rows.
 		// sealed-message: a sealed chat's typed message arrives sealed to the node, and the tool
 		// arguments named in parts.seal_args leave sealed under the org key.
+		// intake-edit: the node takes intake mode edit, a directory edit checked against the
+		// scopes and attributes the task allows.
 		// admit: the node's operator can send AdmitNode (`incentru admit`), so the console may
 		// offer admitting it.
-		capabilities = append(capabilities, "org-key", "sealed-run-data", "org-key-recovery", "fingerprint", "fingerprint-sealed-term", "view", "view-query", "view-chat", "sealed-chat", "intake", "intake-cohort", "sealed-message", "admit")
+		capabilities = append(capabilities, "org-key", "sealed-run-data", "org-key-recovery", "fingerprint", "fingerprint-sealed-term", "view", "view-query", "view-chat", "sealed-chat", "intake", "intake-cohort", "intake-edit", "sealed-message", "admit")
 	}
 	if a.cfg.Updater != nil {
 		// self-update: the node takes UpdateOffer, downloads with FetchRelease and sends
@@ -671,6 +685,7 @@ func (a *Agent) handle(m *agentv2.ControlMessage) error {
 	case *agentv2.ControlMessage_Welcome:
 		a.onWelcome(k.Welcome)
 		a.maybeSendImports(time.Now(), true)
+		a.maybeSendRecordHeads(time.Now(), true)
 	case *agentv2.ControlMessage_OrgKey:
 		a.onOrgKey(k.OrgKey)
 	case *agentv2.ControlMessage_CreateOrgKey:

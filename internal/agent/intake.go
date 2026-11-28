@@ -26,6 +26,7 @@ var intakeInfo = map[string]string{
 	intake.ModeForm:    secrets.RunInputsSealInfo,
 	intake.ModePayload: secrets.WebhookSealInfo,
 	intake.ModeRows:    secrets.BulkRowsSealInfo,
+	intake.ModeEdit:    secrets.DirectoryEditSealInfo,
 }
 
 // intakeHeadroom is kept free under MaxOutputBytes for the rest of the result message.
@@ -317,5 +318,50 @@ func intakeSpec(in *agentv2.Intake) (intake.Spec, error) {
 			spec.ColumnMap[input] = col
 		}
 	}
+	if spec.Mode == intake.ModeEdit {
+		if spec.Scopes, spec.Attributes, err = editScope(in.GetEditJson()); err != nil {
+			return spec, err
+		}
+	}
 	return spec, nil
+}
+
+// editScope decodes edit_json: a JSON object whose "scopes" and "attributes", each when present,
+// are arrays of strings. An empty field allows no edit.
+func editScope(raw []byte) (scopes, attributes []string, err error) {
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return nil, nil, nil
+	}
+	bad := invalid("edit_json is not a JSON object of scopes and attributes")
+	v, derr := values.Decode(raw)
+	m, ok := v.(map[string]any)
+	if derr != nil || !ok {
+		return nil, nil, bad
+	}
+	strs := func(key string) ([]string, bool) {
+		raw, present := m[key]
+		if !present {
+			return nil, true
+		}
+		list, ok := raw.([]any)
+		if !ok {
+			return nil, false
+		}
+		out := make([]string, 0, len(list))
+		for _, item := range list {
+			s, ok := item.(string)
+			if !ok {
+				return nil, false
+			}
+			out = append(out, s)
+		}
+		return out, true
+	}
+	if scopes, ok = strs("scopes"); !ok {
+		return nil, nil, bad
+	}
+	if attributes, ok = strs("attributes"); !ok {
+		return nil, nil, bad
+	}
+	return scopes, attributes, nil
 }

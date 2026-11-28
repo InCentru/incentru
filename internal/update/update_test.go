@@ -264,3 +264,22 @@ func TestPrune(t *testing.T) {
 		t.Errorf("left %v", names)
 	}
 }
+
+func TestConfirmRunning(t *testing.T) {
+	dir := t.TempDir()
+	s := Open(dir)
+	stage(t, s, newRelease(t, "0.0.0-main.7"), "0.0.0-main.7", false)
+	if err := s.ConfirmRunning("0.0.0-main.6", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := s.Load(); st.Confirmed || st.Report.Outcome != agentv2.UpdateReport_OUTCOME_DOWNLOADED {
+		t.Fatalf("another version changed the state: %+v", st)
+	}
+	if err := s.ConfirmRunning("0.0.0-main.7", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	st, _ := s.Load()
+	if !st.Confirmed || st.Attempts != 0 || st.Report.Outcome != agentv2.UpdateReport_OUTCOME_APPLIED || st.Report.Sent {
+		t.Fatalf("state = %+v, report %+v", st, st.Report)
+	}
+}

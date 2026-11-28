@@ -28,8 +28,8 @@ const (
 	stateFile  = "state.json"
 	binaryName = "incentru"
 	tmpPrefix  = ".tmp-"
-	// MaxAttempts is how many times a staged build may start without reaching the control plane
-	// before the node goes back to the build before it.
+	// MaxAttempts is how many times a staged build may start without being confirmed
+	// before the machine goes back to the build before it.
 	MaxAttempts = 3
 )
 
@@ -223,4 +223,23 @@ func (s *Store) Prune() error {
 		}
 	}
 	return nil
+}
+
+// ConfirmRunning marks version v good when it is the unconfirmed Current, so it is no longer
+// rolled back, and records a downloaded update to v as applied. Machines without a control plane
+// call it once v has started properly.
+func (s *Store) ConfirmRunning(v string, now time.Time) error {
+	_, err := s.Update(func(st *State) bool {
+		changed := false
+		if st.Current == v && !st.Confirmed {
+			st.Confirmed, st.Attempts = true, 0
+			changed = true
+		}
+		if r := st.Report; r != nil && r.To == v && r.Outcome == agentv2.UpdateReport_OUTCOME_DOWNLOADED {
+			r.Outcome, r.Message, r.AtUnixMs = agentv2.UpdateReport_OUTCOME_APPLIED, "", uint64(now.UnixMilli())
+			changed = true
+		}
+		return changed
+	})
+	return err
 }

@@ -296,7 +296,7 @@ func (t *sqlTarget) session(ctx context.Context) (*sql.Conn, error) {
 	return c, nil
 }
 
-// sqlFailure is a statement's error: the database's message, which by then is about the SQL.
+// sqlFailure is a statement's error, with the database's message as the detail.
 func sqlFailure(what string, err error) *Error {
 	code := agentv2.ErrorCode_ERROR_CODE_PERMANENT
 	msg := err.Error()
@@ -341,7 +341,11 @@ func sqlFailure(what string, err error) *Error {
 			code = agentv2.ErrorCode_ERROR_CODE_TRANSIENT
 		}
 	}
-	return &Error{Code: code, Message: what + " failed: " + msg}
+	if code == agentv2.ErrorCode_ERROR_CODE_TIMEOUT && errors.Is(err, context.DeadlineExceeded) {
+		return &Error{Code: code, Message: what + " failed: " + msg}
+	}
+	// The database's message can quote any value it holds, such as a duplicate key.
+	return &Error{Code: code, Message: what + " failed", Detail: KeepDetail(msg)}
 }
 
 // --- the statement lexer ------------------------------------------------------------------------
