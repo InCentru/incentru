@@ -40,7 +40,7 @@ The first public release. See the [README](README.md) for what `incentru` does a
 - `incentru service install` without a setup key says first how to use incentru on its own (`incentru demo`, `incentru connection add`, `incentru setup <tool>`), and then how to join InCentru Cloud with a setup key.
 - The enrolment name is read from `INCENTRU_NAME` in `install.sh`, `incentru up`, `incentru service install`, the service's settings file and the Helm chart.
 - The trust messages and the README point to Organisation → Security → Member approvals in the console, where the administrators' fingerprint is shown.
-- **Releases come as a draft GitHub release with every file:** binaries for Linux, macOS and Windows (amd64 and arm64), `.tar.gz` archives (`.zip` for Windows) with the licence and README, deb and rpm packages, the signed `checksums.txt`, the signed self-update manifest, `install.sh` and the container image `ghcr.io/incentru/incentru`. A release candidate (such as `v0.1.0-rc.1`) is marked as a pre-release and does not move the image's `latest` tag.
+- **Each release is a GitHub release with every file:** binaries for Linux, macOS and Windows (amd64 and arm64), `.tar.gz` archives (`.zip` for Windows) with the licence and README, deb and rpm packages, the signed `checksums.txt`, the signed self-update manifest, `install.sh` and the container image `ghcr.io/incentru/incentru`. A release candidate (such as `v0.1.0-rc.1`) is marked as a pre-release and does not move the image's `latest` tag.
 - **Homebrew:** `brew install incentru/tap/incentru` on macOS and Linux.
 - Contributors sign the Contributor License Agreement in [CLA.md](CLA.md) with a comment on their pull request; a `cla` check records the signature.
 
