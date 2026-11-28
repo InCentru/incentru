@@ -40,8 +40,9 @@ if (!changeCall) throw new Error("the session makes no change");
 (async () => {
   const browser = await chromium.launch();
   try {
-    // The Client, scrolled to the change, in the light theme.
-    const client = await browser.newPage({ viewport: { width: 900, height: 1000 }, deviceScaleFactor: 2, colorScheme: "light" });
+    // The Client, in the light theme, at about the size it takes in the picture: the change and the
+    // call after it (the newest call comes first), which shows the changed entry with real values.
+    const client = await browser.newPage({ viewport: { width: 640, height: 2400 }, deviceScaleFactor: 2, colorScheme: "light" });
     await client.goto(link);
     await client.waitForSelector(".rail");
     await client.goto(origin + "/#sessions/" + sessionId + "/" + changeCall);
@@ -49,10 +50,12 @@ if (!changeCall) throw new Error("the session makes no change");
     await call.waitFor();
     await client.waitForTimeout(300); // the Client scrolls to the call on the next frame
     await client.evaluate(() => window.scrollTo(0, 0));
+    const after = client.locator("#call-" + (changeCall + 1));
+    const top = (await after.count()) ? await after.boundingBox() : await call.boundingBox();
     const box = await call.boundingBox();
     const shot = await client.screenshot({
       fullPage: true,
-      clip: { x: 0, y: 0, width: 900, height: box.y + box.height + 16 },
+      clip: { x: 0, y: top.y - 12, width: 640, height: box.y + box.height + 16 - (top.y - 12) },
     });
 
     // The picture.
