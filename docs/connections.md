@@ -11,6 +11,8 @@ Linux). Protect that directory like any other credential store.
 
 It also holds `activity.log`, `client.json` (the port a running Client listens on, so links from AI
 tools point at it) and `reveal/` (what the Client shows with real values; see [Reveals](client.md#reveals)).
+`activity.log.lock` and `lock-refusals.jsonl.lock` are empty files that let one process at a time
+add to those records.
 
 ## Standalone, without a control plane
 

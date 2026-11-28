@@ -282,6 +282,11 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/machine/check-update", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (UpdateCheck, error) { return s.ops.CheckUpdate(r.Context()) }))
 	})
+	// The download can take minutes, so it does not hold the write lock; ApplyUpdate runs one at
+	// a time by itself.
+	mux.HandleFunc("POST /api/machine/update", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (UpdateResult, error) { return s.ops.ApplyUpdate(r.Context()) }))
+	})
 	mux.HandleFunc("PUT /api/settings/history", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			KeepDays *int   `json:"keep_days"`
@@ -316,6 +321,35 @@ func (s *Server) routes() http.Handler {
 		s.write.Lock()
 		defer s.write.Unlock()
 		answer(w, s, call(func() (LocksView, error) { return s.ops.SetLocks(r.Context(), in) }))
+	})
+	mux.HandleFunc("POST /api/locks/try", func(w http.ResponseWriter, r *http.Request) {
+		var in TryRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		answer(w, s, call(func() (TrialView, error) { return s.ops.TryLocks(r.Context(), in) }))
+	})
+	mux.HandleFunc("GET /api/locks/trial", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (TrialView, error) { return s.ops.LockTrial(r.Context()) }))
+	})
+	mux.HandleFunc("PUT /api/locks/trial", func(w http.ResponseWriter, r *http.Request) {
+		var in UserLocks
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (TrialView, error) { return s.ops.StartLockTrial(r.Context(), in) }))
+	})
+	mux.HandleFunc("DELETE /api/locks/trial", func(w http.ResponseWriter, r *http.Request) {
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (LocksView, error) { return s.ops.EndLockTrial(r.Context(), false) }))
+	})
+	mux.HandleFunc("POST /api/locks/trial/turn-on", func(w http.ResponseWriter, r *http.Request) {
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (LocksView, error) { return s.ops.EndLockTrial(r.Context(), true) }))
 	})
 	mux.HandleFunc("POST /api/openapi/summary", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {

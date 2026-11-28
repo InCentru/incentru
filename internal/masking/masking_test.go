@@ -212,7 +212,7 @@ func TestRevealForFillsInOnlyWhereAllowed(t *testing.T) {
 		t.Fatalf("own connection: %v %v", out, stopped)
 	}
 	out, stopped = tab.RevealFor(in, "desk", emailsToDesk)
-	want := []Stopped{{Token: "[phone 1]", Kind: "phone", From: []string{"dir"}}}
+	want := []Stopped{{Token: "[phone 1]", Kind: "phone", From: []string{"dir"}, To: []string{"desk"}}}
 	if !reflect.DeepEqual(stopped, want) {
 		t.Fatalf("stopped %+v", stopped)
 	}
@@ -241,5 +241,121 @@ func TestTokensAndSubset(t *testing.T) {
 	sub := tab.Subset(got)
 	if len(sub) != 2 || sub[a] != "Ada Example" || sub[b] != "ada@example.org" {
 		t.Fatalf("Subset = %v", sub)
+	}
+}
+
+func TestRevealWhereNeedsEveryReachedConnection(t *testing.T) {
+	tab := NewTable()
+	mail := tab.token("ada@example.org", "mail", "A")
+	tab.AddOrigins(mail, []string{"B"})
+	phone := tab.token("+1 555 0100", "phone", "A")
+	reach := func(ptr string) ([]string, bool) {
+		if Covers("/x", ptr) {
+			return []string{"A", "B"}, true
+		}
+		return []string{"A"}, true
+	}
+	emailsAB := func(from, to, kind string) bool { return from == "A" && to == "B" && kind == "email" }
+	out, stopped := tab.RevealWhere(map[string]any{"x": []any{mail, phone}, "y": phone}, reach, emailsAB)
+	want := []Stopped{{Token: phone, Kind: "phone", From: []string{"A"}, To: []string{"B"}}}
+	if !reflect.DeepEqual(stopped, want) {
+		t.Fatalf("stopped %+v", stopped)
+	}
+	got := out.(map[string]any)
+	if x := got["x"].([]any); x[0] != "ada@example.org" || x[1] != phone || got["y"] != "+1 555 0100" {
+		t.Fatalf("out %v", out)
+	}
+}
+
+func TestRevealWhereFillsInNothingWhereTheReachIsUnknown(t *testing.T) {
+	tab := NewTable()
+	mail := tab.token("ada@example.org", "mail", "A")
+	reach := func(ptr string) ([]string, bool) {
+		if ptr == "/known" {
+			return []string{"A"}, true
+		}
+		return nil, false
+	}
+	out, stopped := tab.RevealWhere(map[string]any{"known": mail, "other": "to " + mail}, reach, nil)
+	if len(stopped) != 1 || stopped[0].Token != mail || stopped[0].To != nil {
+		t.Fatalf("stopped %+v", stopped)
+	}
+	if got := out.(map[string]any); got["other"] != "to "+mail {
+		t.Fatalf("out %v", out)
+	}
+}
+
+func TestRevealWhereFillsInWhereNoConnectionIsReached(t *testing.T) {
+	tab := NewTable()
+	mail := tab.token("ada@example.org", "mail", "A")
+	orphan := tab.Token("run_42", "id")
+	none := func(string) ([]string, bool) { return []string{}, true }
+	out, stopped := tab.RevealWhere([]any{mail, orphan}, none, nil)
+	if len(stopped) != 0 || !reflect.DeepEqual(out, []any{"ada@example.org", "run_42"}) {
+		t.Fatalf("out %v, stopped %+v", out, stopped)
+	}
+	somewhere := func(string) ([]string, bool) { return []string{"A"}, true }
+	if _, stopped = tab.RevealWhere(orphan, somewhere, nil); len(stopped) != 1 || stopped[0].From != nil {
+		t.Fatalf("a value with no origin went to a connection: %+v", stopped)
+	}
+}
+
+func TestAttributeTakesTheLongestPointer(t *testing.T) {
+	tab := NewTable()
+	s := Settings{Level: Masked}
+	data := map[string]any{"output": map[string]any{"a/b": "ada@example.org", "who": "Ada Example"},
+		"list": []any{map[string]any{"mail": "x1@example.org"}, map[string]any{"mail": "x2@example.org"}}}
+	Mask(data, tab, s, "", "", 1)
+	tab.Attribute(map[string]any{"data": data}, map[string][]string{
+		"":                  {"9"},
+		"/data/output":      {"7"},
+		"/data/output/a~1b": {"3"},
+	})
+	mail, name := tab.byVal[valueKey("ada@example.org")], tab.byVal[valueKey("Ada Example")]
+	if got := tab.From(mail); !reflect.DeepEqual(got, []string{"3"}) {
+		t.Fatalf("a~1b %v", got)
+	}
+	if got := tab.From(name); !reflect.DeepEqual(got, []string{"7"}) {
+		t.Fatalf("who %v", got)
+	}
+	if got := tab.From(tab.byVal[valueKey("x1@example.org")]); !reflect.DeepEqual(got, []string{"9"}) {
+		t.Fatalf("list row %v", got)
+	}
+	if _, sent := tab.byVal[valueKey("x2@example.org")]; sent {
+		t.Fatal("a row the model was not sent got a placeholder")
+	}
+}
+
+func TestAttributeFindsValuesInsideText(t *testing.T) {
+	tab := NewTable()
+	mail := tab.token("ada@example.org", "mail", "")
+	name := tab.token("Ann Example", "name", "")
+	tab.Attribute(map[string]any{"data": map[string]any{
+		"note": "Write to ADA@example.org about the annual report",
+		"who":  "Ann Examples",
+	}}, map[string][]string{"/data/note": {"3"}, "/data/who": {"7"}})
+	if got := tab.From(mail); !reflect.DeepEqual(got, []string{"3"}) {
+		t.Fatalf("value inside text %v", got)
+	}
+	if got := tab.From(name); len(got) != 0 {
+		t.Fatalf("a value that is only part of a word got origins %v", got)
+	}
+}
+
+func TestOriginsRoundTrip(t *testing.T) {
+	tab := NewTable()
+	tab.token("ada@example.org", "mail", "7")
+	tab.token("run_42", "id", "")
+	raw, _ := json.Marshal(tab.Map())
+	back, err := ParseTable(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for tok, from := range tab.Origins() {
+		back.AddOrigins(tok, from)
+	}
+	back.AddOrigins("[email 9]", []string{"1"})
+	if !reflect.DeepEqual(back.Origins(), map[string][]string{"[email 1]": {"7"}}) {
+		t.Fatalf("origins %v", back.Origins())
 	}
 }

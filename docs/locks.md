@@ -46,6 +46,27 @@ A user can also add locks for themselves, in the Client (This machine, Your own 
 `org_key` and `approve_updates`. They only add to the others; `masking_floor`, `no_reveal` and
 `pinned_version` are the machine's administrator's alone.
 
+### Trying a lock first
+
+incentru records, for each AI call, the hosts the call's connection reaches and the connections the
+values it filled in came from (names and counts, never values). A lock can therefore be tried against
+the calls already made before it is turned on: `read_only`, `connectors`, `egress.public_only`,
+`egress.allow`, and the flows between connections. In the Client, This machine, Your own locks has
+Try first, and What AI sees has Try these flows; on the command line:
+
+```
+incentru locks try --read-only --egress-allow 'api.example.com,*.example.org'
+incentru locks try --remove-flow crm:mail:email
+```
+
+It lists each call the locks would have refused, with the lock and why, and for flows also the
+refused calls a new flow would have let run. Calls recorded before incentru noted hosts and filled-in
+values, or on connections that no longer exist, are counted as not judged. Addresses are judged as
+host names resolve now. `incentru locks try --from-now` (Keep trying from now on, in the Client)
+keeps trying the locks on new calls without refusing anything; `incentru locks trial` shows what
+they would have refused so far, and `--turn-on` adds them to your own locks. The locks being tried
+are kept in `lock-trial.json` in the state directory.
+
 Locks from the file, the environment variables above, a setup key and the user's own are merged, and
 the stricter value wins. A setup key can add locks but never remove one, and cannot carry `egress.allow` or `pinned_version`;
 the locks it adds are kept in `setup-key-locks.json` in the state directory. The node reports its locks
@@ -53,7 +74,8 @@ when it connects.
 
 An attempt a lock forbids fails the task with `ERROR_CODE_LOCAL_POLICY` and no side effects. It is
 recorded three ways: a warning in the log, a line in `lock-refusals.jsonl` in the state directory (which
-moves to `lock-refusals.jsonl.1` at 1 MiB), and a `LockRefused` message to the control plane.
+moves to `lock-refusals.jsonl.1` at 1 MiB), and a `LockRefused` message to the control plane. Its
+lines are numbered and linked like the activity log's; see [Checking the records](client.md#checking-the-records).
 `incentru status` prints a `locks:` line with what is in force.
 
 `incentru service install --locks-file PATH` (or `INCENTRU_LOCKS` holding the JSON, which `install.sh`

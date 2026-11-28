@@ -58,8 +58,9 @@ func (e *chatFailed) Unwrap() error { return e.err }
 
 // sealedState is what a chat's state blob opens to.
 type sealedState struct {
-	Transcript   []any           `json:"transcript"`
-	Placeholders json.RawMessage `json:"placeholders"`
+	Transcript   []any               `json:"transcript"`
+	Placeholders json.RawMessage     `json:"placeholders"`
+	Origins      map[string][]string `json:"origins"`
 }
 
 // runSealedChat takes one turn of a sealed chat: it opens the state, appends what the control
@@ -70,8 +71,8 @@ func (a *Agent) runSealedChat(ctx context.Context, task *agentv2.Task, c *agentv
 	if !viewBlobID.MatchString(chatID) || !viewBlobID.MatchString(userID) {
 		return nil, invalid("a sealed chat's chat_id and user_id must be 1 to 64 characters of [A-Za-z0-9_-]")
 	}
-	if len(c.GetModel().GetInputJson()) > 0 || len(c.GetPlaceholdersJson()) > 0 {
-		return nil, invalid("a sealed chat sends no model input and no placeholder table")
+	if len(c.GetModel().GetInputJson()) > 0 || len(c.GetPlaceholdersJson()) > 0 || len(c.GetOriginsJson()) > 0 {
+		return nil, invalid("a sealed chat sends no model input, no placeholder table and no origins")
 	}
 	ids := make([]string, 0, len(c.GetBlobs()))
 	for id := range c.GetBlobs() {
@@ -114,6 +115,13 @@ func (a *Agent) runSealedChat(ctx context.Context, task *agentv2.Task, c *agentv
 	if err != nil {
 		return nil, permanent("the chat's state is not in the sealed chat format")
 	}
+	for tok, conns := range state.Origins {
+		table.AddOrigins(tok, conns)
+	}
+	reach, err := parseReach(c.GetReachJson())
+	if err != nil {
+		return nil, invalid("the reach is not valid: %v", err)
+	}
 
 	blobs := make(map[string]any, len(ids))
 	for _, id := range ids {
@@ -155,7 +163,9 @@ func (a *Agent) runSealedChat(ctx context.Context, task *agentv2.Task, c *agentv
 	transcript := append(slices.Clip(state.Transcript), appended...)
 
 	input := assistant.Assemble(parts, transcript)
-	maskInput(input, table, a.maskingSettings())
+	if err := maskInput(input, table, a.maskingSettings()); err != nil {
+		return nil, err
+	}
 	answer, err := a.ask(ctx, task, c.GetModel(), input, f)
 	if err != nil {
 		return nil, a.chatFailure(ctx, err, f, k, ctxOf(chatTurn), input)
@@ -170,7 +180,7 @@ func (a *Agent) runSealedChat(ctx context.Context, task *agentv2.Task, c *agentv
 		said["tool_calls"] = calls
 	}
 	transcript = append(transcript, said)
-	shown := reveal(answer, table, parts.KeepStandIns())
+	shown := reveal(answer, table, parts.KeepStandIns(), reach)
 
 	seal := func(kind string, v any) (map[string]any, error) {
 		raw, err := json.Marshal(f.scrubValue(v))
@@ -193,7 +203,7 @@ func (a *Agent) runSealedChat(ctx context.Context, task *agentv2.Task, c *agentv
 		}
 	}
 	out := map[string]any{"shown": nil, "said": []any{}, "calls": calls, "blobs": callBlobs}
-	if out["state"], err = seal(chatState, map[string]any{"transcript": transcript, "placeholders": table.Map()}); err != nil {
+	if out["state"], err = seal(chatState, map[string]any{"transcript": transcript, "placeholders": table.Map(), "origins": table.Origins()}); err != nil {
 		return nil, err
 	}
 	if out["turn"], err = seal(chatTurn, map[string]any{"sent": input, "answer": answer}); err != nil {

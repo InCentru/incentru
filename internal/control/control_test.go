@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -27,6 +28,14 @@ func (f *fakeRestorer) RestoreOrgKey(kit []byte) (string, error) {
 func (f *fakeRestorer) Trust(fp string) (string, error) {
 	f.got = fp
 	return "6e75-6362-9896-b556", nil
+}
+
+func (f *fakeRestorer) Admit(key []byte) error {
+	f.got = string(key)
+	if f.got == "inc_refused" {
+		return errors.New("this setup key admits another node")
+	}
+	return nil
 }
 
 // socketPath is short: t.TempDir paths can exceed the Unix socket path limit.
@@ -69,6 +78,16 @@ func TestRecoverReachesTheNode(t *testing.T) {
 	code, err := Trust(path, "6e7563629896b556c92cbe98f692d648")
 	if err != nil || code != "6e75-6362-9896-b556" || f.got != "6e7563629896b556c92cbe98f692d648" {
 		t.Fatalf("trust: %q %v, node saw %q", code, err, f.got)
+	}
+	long := "inc_" + strings.Repeat("A", 4092) // as long as a setup key may be
+	if err := Admit(path, []byte(long)); err != nil || f.got != long {
+		t.Fatalf("admit: %v, node saw %d bytes", err, len(f.got))
+	}
+	if err := Admit(path, []byte("inc_refused")); err == nil || err.Error() != "this setup key admits another node" {
+		t.Fatalf("admit error %v", err)
+	}
+	if err := Admit(path, []byte("inc_a\nb")); err == nil || err.Error() != "a setup key is one line" {
+		t.Fatalf("admit of two lines: %v", err)
 	}
 	cancel()
 	<-done

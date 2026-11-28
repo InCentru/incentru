@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -41,14 +42,14 @@ func (p *people) Invoke(_ context.Context, call connector.Call) (map[string]any,
 	return map[string]any{"email": "ann@example.com", "items": items, "note": "Ann asked for a new laptop."}, nil
 }
 
-func fakeRun(p *people) func(context.Context, *agentv2.Task) *agentv2.Result {
-	return func(ctx context.Context, t *agentv2.Task) *agentv2.Result {
+func fakeRun(p *people) func(context.Context, *agentv2.Task) (*agentv2.Result, string) {
+	return func(ctx context.Context, t *agentv2.Task) (*agentv2.Result, string) {
 		inv := t.GetInvoke()
 		var input map[string]any
 		_ = json.Unmarshal(inv.GetInputJson(), &input)
 		out, _ := p.Invoke(ctx, connector.Call{Action: inv.GetAction(), Input: input})
 		raw, _ := json.Marshal(out)
-		return &agentv2.Result{Outcome: &agentv2.Result_Succeeded{Succeeded: &agentv2.Succeeded{OutputJson: raw}}}
+		return &agentv2.Result{Outcome: &agentv2.Result_Succeeded{Succeeded: &agentv2.Succeeded{OutputJson: raw}}}, ""
 	}
 }
 
@@ -189,10 +190,10 @@ func twoSystems(p *people, flows []local.Flow, ran *[]*agentv2.Task) Config {
 			{ID: "c2", Name: "hr", Connector: "people"}}}, nil
 	}
 	run := cfg.Run
-	cfg.Run = func(ctx context.Context, t *agentv2.Task) *agentv2.Result {
+	cfg.Run = func(ctx context.Context, t *agentv2.Task) (*agentv2.Result, string) {
 		*ran = append(*ran, t)
 		if t.GetSearch() != nil {
-			return &agentv2.Result{Outcome: &agentv2.Result_Succeeded{Succeeded: &agentv2.Succeeded{OutputJson: []byte(`{}`)}}}
+			return &agentv2.Result{Outcome: &agentv2.Result_Succeeded{Succeeded: &agentv2.Succeeded{OutputJson: []byte(`{}`)}}}, ""
 		}
 		return run(ctx, t)
 	}
@@ -207,6 +208,12 @@ func resultText(t *testing.T, r map[string]any) (string, bool) {
 	}
 	if _, leaked := res[refusedKey]; leaked {
 		t.Fatalf("the refusal mark reached the client: %v", res)
+	}
+	if _, leaked := res[carriedKey]; leaked {
+		t.Fatalf("the carried values reached the client: %v", res)
+	}
+	if _, leaked := res[detailKey]; leaked {
+		t.Fatalf("the held-back detail reached the client: %v", res)
 	}
 	return res["content"].([]any)[0].(map[string]any)["text"].(string), res["isError"] == true
 }
@@ -235,10 +242,11 @@ func TestPlaceholdersFillInOnlyWhereTheyCameFrom(t *testing.T) {
 	if _, isErr := resultText(t, got[5]); isErr || p.last["to"] != "ann@example.com" {
 		t.Fatalf("own connection: %v", p.last)
 	}
-	if e := entries[1]; e.OK || !e.Refused || e.Connection != "hr" {
+	stopped := []activity.Carry{{From: []string{"crm"}, Kind: "email", N: 1, Stopped: true}}
+	if e := entries[1]; e.OK || !e.Refused || e.Connection != "hr" || !e.Reach || !reflect.DeepEqual(e.Carried, stopped) {
 		t.Fatalf("activity %+v", e)
 	}
-	if e := entries[3]; !e.OK || e.Refused {
+	if e := entries[3]; !e.OK || e.Refused || !e.Reach || !e.HostsUnknown || e.Carried != nil {
 		t.Fatalf("activity %+v", e)
 	}
 }
@@ -246,7 +254,9 @@ func TestPlaceholdersFillInOnlyWhereTheyCameFrom(t *testing.T) {
 func TestAFlowLetsItsKindsThrough(t *testing.T) {
 	p := &people{}
 	var ran []*agentv2.Task
+	var entries []activity.Entry
 	cfg := twoSystems(p, []local.Flow{{To: "c2", Kinds: []string{"email"}}}, &ran)
+	cfg.Activity = func(e activity.Entry) { entries = append(entries, e) }
 	got := session(t, cfg, initialize,
 		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_crm__find","arguments":{"input":{}}}}`,
 		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"hr__remove","arguments":{"input":{"who":"[name 1]"}}}}`,
@@ -258,6 +268,9 @@ func TestAFlowLetsItsKindsThrough(t *testing.T) {
 	}
 	if _, isErr := resultText(t, got[4]); isErr || p.last["to"] != "ann@example.com" {
 		t.Fatalf("allowed kind: %v", p.last)
+	}
+	if c := entries[2].Carried; !reflect.DeepEqual(c, []activity.Carry{{From: []string{"crm"}, Kind: "email", N: 1}}) {
+		t.Fatalf("carried %+v", c)
 	}
 	if q := ran[2].GetSearch().GetQuery(); q != "(mail=ann@example.com)" {
 		t.Fatalf("search query %q", q)
@@ -276,7 +289,7 @@ func httpConfig(srv *httptest.Server, l locks.Locks, about string) Config {
 				Config: map[string]any{"base_url": srv.URL}, Description: about}}}, nil
 		},
 		Registry: connector.NewRegistry(h), Locks: l, Masking: masking.Default(""),
-		Run: func(ctx context.Context, t *agentv2.Task) *agentv2.Result {
+		Run: func(ctx context.Context, t *agentv2.Task) (*agentv2.Result, string) {
 			inv := t.GetInvoke()
 			var input map[string]any
 			_ = json.Unmarshal(inv.GetInputJson(), &input)
@@ -284,10 +297,10 @@ func httpConfig(srv *httptest.Server, l locks.Locks, about string) Config {
 				Connection: map[string]any{"base_url": srv.URL}})
 			if err != nil {
 				return &agentv2.Result{Outcome: &agentv2.Result_Failed{Failed: &agentv2.Failed{
-					Error: &agentv2.TaskError{Message: err.Error()}}}}
+					Error: &agentv2.TaskError{Message: err.Error()}}}}, ""
 			}
 			raw, _ := json.Marshal(out)
-			return &agentv2.Result{Outcome: &agentv2.Result_Succeeded{Succeeded: &agentv2.Succeeded{OutputJson: raw}}}
+			return &agentv2.Result{Outcome: &agentv2.Result_Succeeded{Succeeded: &agentv2.Succeeded{OutputJson: raw}}}, ""
 		},
 	}
 }
@@ -407,5 +420,15 @@ func TestFreeTextIsHeldBackAndCounted(t *testing.T) {
 	}
 	if len(got) != 1 || got[0].Texts != 1 {
 		t.Fatalf("entries %+v", got)
+	}
+}
+
+func TestInitializedIsCalledOnce(t *testing.T) {
+	cfg := config(&people{}, locks.Locks{})
+	n := 0
+	cfg.Initialized = func() { n++ }
+	session(t, cfg, initialize, `{"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`)
+	if n != 1 {
+		t.Fatalf("Initialized called %d times", n)
 	}
 }

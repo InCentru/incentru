@@ -29,10 +29,10 @@ with, with the real values filled in. Run `incentru` on its own to open it. It h
 - **AI sessions**: what AI tools received as placeholders, with the real values behind them, shown
   only to the person at this machine (see Reveals below).
 - **This machine**: the version, how incentru runs here, whether `incentru up` runs, a "Check for
-  updates" button (it reads the latest release's signed manifest, only when clicked, and shows how
-  to update), running the Client at sign-in, the system service (installing it needs an
-  administrator, so the Client shows the command), run history limits, and the locks: each one in
-  force, who set it, and your own locks.
+  updates" button (it reads the latest release's signed manifest, only when clicked; on Linux an
+  Update button installs it, elsewhere it shows how to update), running the Client at sign-in, the
+  system service (installing it needs an administrator, so the Client shows the command), run
+  history limits, and the locks: each one in force, who set it, and your own locks.
 - **InCentru Cloud**: optional; check that this machine can reach the control plane, join an
   organisation with a setup key, choose which connections to bring, Stay connected (runs `incentru
   up` in the background for your user), pin the administrators' keys, recover the org key, and
@@ -83,7 +83,8 @@ connections' data itself.
 `incentru mcp` keeps a log of what AI tools ask, `activity.log` in the state directory: the tool's
 name, the connection and action, whether it was a change, and how many values were hidden. It holds
 names and counts only, never inputs, results or values, and moves to `activity.log.1` at 1 MiB. The
-Client's counts come from it.
+Client's counts come from it. Each line is numbered and holds the SHA-256 of the line before it; see
+[Checking the records](#checking-the-records).
 
 ```sh
 incentru                        # opens the Client, starting it in the background if needed
@@ -132,3 +133,39 @@ Run it as the user who owns the state directory (with `sudo -u incentru` for the
 pass `--state-dir`. Joining an organisation enrols the node; restart `incentru up` (or
 `sudo systemctl restart incentru`) to connect. On an enrolled node, the control plane's settings
 take the place of the local ones while the node runs.
+
+### Checking the records
+
+Each line of `activity.log` and `lock-refusals.jsonl` carries `seq`, its entry number counted from
+the record's first entry (it carries on in the new file when the record moves to `.1`), and `prev`,
+the SHA-256 of the previous line's exact bytes. A line that is changed, removed or put in no longer
+fits the line after it.
+
+```sh
+incentru activity check
+```
+
+```
+activity       intact: entries 313–5234 (1–312 rotated out)
+               last entry: 2026-11-27 10:02 UTC, tool-a, hr find_person
+               head activity:5234:9f2c…
+lock-refusals  no entries
+```
+
+When an entry does not fit, the command names it and the entry before it, by time, tool and
+connection, and exits 1. `--json` prints the same as JSON. The Client's Activity screen says whether
+the log is intact.
+
+On its own, the check cannot see a change to the last entry, the newest entries removed, the older
+file removed (it looks like entries that rotated out), or the whole record written again with new
+links. A head kept somewhere else covers those: keep the `head` line the command prints (in a ticket,
+an email, another machine), and later run
+
+```sh
+incentru activity check --head activity:5234:9f2c…
+```
+
+It says whether the record still holds that entry unchanged, and exits 1 when it does not. A node
+enrolled with a control plane reports each record's head when it connects, when the record grows (at
+most once a minute) and at least once an hour, so the organisation holds heads the node alone cannot
+take back. Only entry numbers and hashes are sent, never an entry.

@@ -5,6 +5,8 @@ package agent
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -82,5 +84,28 @@ func TestStandaloneWritesItsHeartbeat(t *testing.T) {
 	cancel()
 	if err := <-done; err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestALocalRunReturnsTheTargetsTextApart(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusConflict)
+		_, _ = w.Write([]byte(`{"error":"uid=zoe.unknown exists"}`))
+	}))
+	defer srv.Close()
+	a := New(Config{Registry: connector.Builtin()})
+	task := func() *agentv2.Task {
+		return &agentv2.Task{TaskId: "d", Kind: &agentv2.Task_Invoke{Invoke: &agentv2.Invoke{
+			Connector: "http", Action: "request", InputJson: []byte(`{"method":"POST","fail_on_error":true}`),
+			Connection: &agentv2.Connection{Id: "h", ConfigJson: []byte(`{"base_url":"` + srv.URL + `"}`)}}}}
+	}
+	r, detail := a.RunLocalDetail(context.Background(), task())
+	msg := r.GetFailed().GetError().GetMessage()
+	if strings.Contains(msg, "zoe.unknown") || !strings.HasSuffix(msg, "answered HTTP 409") ||
+		detail != `{"error":"uid=zoe.unknown exists"}` {
+		t.Fatalf("message %q, detail %q", msg, detail)
+	}
+	if got := a.RunLocal(context.Background(), task()).GetFailed().GetError().GetMessage(); got != msg+": "+detail {
+		t.Fatalf("combined message %q", got)
 	}
 }

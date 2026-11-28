@@ -7,7 +7,7 @@
 // history, and the locks with who set each one.
 (function () {
   "use strict";
-  const { el, api, toast, codeRow, errorBox, plural } = window.App;
+  const { el, api, toast, codeRow, errorBox, plural, shortDate, trialPanel } = window.App;
 
   const row = (k, v) => el("p", { class: "row" }, el("span", { class: "mute grow" }, k), el("span", { class: "val" }, v));
 
@@ -39,6 +39,7 @@
         result.replaceChildren(
           el("p", { class: "t13" }, u.newer ? "incentru " + u.latest + " is out (this is " + u.current + ")." : "incentru " + u.current + " is the latest release."),
           u.newer ? el("p", { class: "mute t13" }, u.how) : null,
+          u.can_apply ? applyButton(u.latest, result) : null,
           u.command ? codeRow(u.command) : null);
       } catch (e) {
         result.replaceChildren(errorBox(e.message));
@@ -50,6 +51,37 @@
       el("p", { class: "faint t125" }, "Updates: ", m.update),
       el("div", { class: "hrow" }, check, el("span", { class: "faint t125" }, "Only when you click: incentru reads the latest release’s signed list.")),
       result);
+  }
+
+  // applyButton installs the latest release in the state directory; the Client then restarts
+  // into it and the page reloads once it answers with the new version.
+  function applyButton(latest, result) {
+    const btn = el("button", { type: "button", class: "btn" }, "Update to " + latest);
+    btn.addEventListener("click", () => busy(btn, async () => {
+      result.replaceChildren(el("p", { class: "faint t13" }, "Installing " + latest + "…"));
+      let r;
+      try {
+        r = await api("POST", "/api/machine/update");
+      } catch (e) {
+        result.replaceChildren(errorBox(e.message));
+        return;
+      }
+      const note = r.note ? el("p", { class: "mute t13" }, r.note) : null;
+      if (!r.restarting) {
+        result.replaceChildren(el("p", { class: "t13" }, "incentru " + r.version + " is installed."), note);
+        return;
+      }
+      result.replaceChildren(el("p", { class: "t13" }, "Restarting the Client…"), note);
+      for (let i = 0; i < 60; i++) {
+        await new Promise((done) => setTimeout(done, 1000));
+        try {
+          const m = await api("GET", "/api/machine");
+          if (m.version === r.version) { location.reload(); return; }
+        } catch (e) { /* the Client is restarting */ }
+      }
+      result.replaceChildren(errorBox("The Client did not come back; run incentru to open it."));
+    }));
+    return el("div", { class: "hrow" }, btn);
   }
 
   function runningPanel(m) {
@@ -99,7 +131,35 @@
         el("a", { href: "#sessions", class: "ul t13" }, m.reveal_keep_hours > 0 ? "kept " + plural(m.reveal_keep_hours, "hour") : "not kept")));
   }
 
-  function locksPanel(v) {
+  // trialBlock is the running trial: what it tries, since when, and what it would have refused.
+  function trialBlock(t, mine, drawRows, redraw) {
+    if (!t.running) return null;
+    const same = (k, val) => JSON.stringify(val) === JSON.stringify((mine || {})[k]);
+    const titles = Object.entries(t.trying || {}).filter(([k, val]) => val !== false && val !== null && val !== "" && !same(k, val))
+      .map(([k]) => (t.titles && t.titles[k]) || k);
+    const detail = el("div", {});
+    const show = el("button", { type: "button", class: "btn sm" }, "Show");
+    show.addEventListener("click", () => detail.replaceChildren(detail.childElementCount ? "" : trialPanel(t)));
+    const turnOn = el("button", { type: "button", class: "btn sm pri" }, "Turn on");
+    turnOn.addEventListener("click", () => busy(turnOn, async () => {
+      drawRows(await api("POST", "/api/locks/trial/turn-on"));
+      toast("The locks you tried are on");
+      redraw();
+    }));
+    const stop = el("button", { type: "button", class: "btn sm quiet" }, "Stop trying");
+    stop.addEventListener("click", () => busy(stop, async () => {
+      await api("DELETE", "/api/locks/trial");
+      toast("Stopped trying the locks");
+      redraw();
+    }));
+    return el("div", { class: "stack s6" },
+      el("p", { class: "t13" }, "Trying since " + shortDate(t.since) + (titles.length ? ": " + titles.join(", ") : "") + ". ",
+        t.refused_n === 0 ? "No calls since then would have been refused." : plural(t.refused_n, "call") + " since then would have been refused."),
+      el("div", { class: "hrow" }, show, turnOn, stop),
+      detail);
+  }
+
+  function locksPanel(v, trial) {
     const rows = el("div", {});
     const drawRows = (v) => rows.replaceChildren(...v.locks.map((l) => el("div", { class: "rl" },
       el("span", { class: "who stack s6" },
@@ -126,12 +186,43 @@
     const limitHosts = el("input", { type: "checkbox", checked: !!mine.egress_allow });
     const hosts = el("input", { class: "in", type: "text", value: (mine.egress_allow || []).join(", "), placeholder: "api.example.org, *.example.org, 10.20.0.0/16", "aria-label": "Places actions may reach", spellcheck: false });
     const save = el("button", { type: "button", class: "btn pri" }, "Save my locks");
+    const tryBtn = el("button", { type: "button", class: "btn" }, "Try first");
     const out = el("div", {});
-    save.addEventListener("click", () => busy(save, async () => {
+    const formBody = () => {
       const body = { org_key: orgKey.value, connectors: null, egress_allow: null };
       for (const f of flags) body[f.key] = f.c.checked;
       if (limitConn.checked) body.connectors = conns.filter((x) => x.c.checked).map((x) => x.k);
       if (limitHosts.checked) body.egress_allow = hosts.value.split(",").map((s) => s.trim()).filter(Boolean);
+      return body;
+    };
+    const trialBox = el("div", {});
+    const drawTrial = async () => {
+      const t = await api("GET", "/api/locks/trial");
+      trialBox.replaceChildren(trialBlock(t, mine, drawRows, drawTrial) || "");
+    };
+    trialBox.replaceChildren(trialBlock(trial, mine, drawRows, drawTrial) || "");
+    tryBtn.addEventListener("click", () => busy(tryBtn, async () => {
+      const body = formBody();
+      try {
+        const r = await api("POST", "/api/locks/try", { locks: body });
+        const keep = el("button", { type: "button", class: "btn sm" }, "Keep trying from now on");
+        keep.addEventListener("click", () => busy(keep, async () => {
+          try {
+            await api("PUT", "/api/locks/trial", body);
+            out.replaceChildren();
+            toast("Trying these locks from now on; nothing is refused because of them");
+            await drawTrial();
+          } catch (e) {
+            out.replaceChildren(errorBox(e.message));
+          }
+        }));
+        out.replaceChildren(el("div", { class: "stack s10" }, trialPanel(r), el("div", { class: "hrow" }, keep)));
+      } catch (e) {
+        out.replaceChildren(errorBox(e.message));
+      }
+    }));
+    save.addEventListener("click", () => busy(save, async () => {
+      const body = formBody();
       try {
         const nv = await api("PUT", "/api/locks", body);
         drawRows(nv);
@@ -150,21 +241,23 @@
         el("h3", {}, "Your own locks"),
         el("p", { class: "mute t13" }, "These only add to the locks above: a lock set on this machine or by the setup key stays whatever you choose here. They are kept in ",
           el("span", { class: "mono t12" }, v.user_file), "."),
+        trialBox,
         el("div", {}, flags.map((f) => f.node)),
         el("label", { class: "stack s6" }, el("span", { class: "faint t125" }, "Organisation key"), orgKey),
         el("label", { class: "chk" }, limitConn, el("span", {}, "Run only these connectors")),
         el("div", { class: "hrow" }, conns.map((x) => el("label", { class: "check" }, x.c, el("span", { class: "mono" }, x.k)))),
         el("label", { class: "chk" }, limitHosts, el("span", {}, "Let actions reach only these places")),
         hosts,
-        el("div", { class: "hrow" }, save),
+        el("div", { class: "hrow" }, save, tryBtn),
+        el("p", { class: "faint t125" }, "Try first shows which recorded AI calls these locks would have refused, without saving them."),
         out));
   }
 
   async function render(arg, ctx) {
-    const [m, locks] = await Promise.all([api("GET", "/api/machine"), api("GET", "/api/locks")]);
+    const [m, locks, trial] = await Promise.all([api("GET", "/api/machine"), api("GET", "/api/locks"), api("GET", "/api/locks/trial")]);
     ctx.header({ title: "This machine", sub: "incentru " + m.version });
     return el("div", { class: "cols" },
-      el("div", { class: "w-wide stack" }, statusPanel(m), locksPanel(locks)),
+      el("div", { class: "w-wide stack" }, statusPanel(m), locksPanel(locks, trial)),
       el("aside", { class: "w-side stack" }, runningPanel(m), historyPanel(m)));
   }
 

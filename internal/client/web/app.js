@@ -294,8 +294,38 @@
     route();
   }
 
+  // trialPanel shows what a set of locks or flows would have done to past AI calls.
+  function trialPanel(v) {
+    const title = (lock) => (v.titles && v.titles[lock]) || lock;
+    const callRow = (c) => el("div", { class: "rl" },
+      el("span", { class: "faint t125 mono" }, shortDate(c.time) + " " + clock(new Date(c.time))),
+      el("span", { class: "who" }, el("span", { class: "mono t13" }, c.tool), el("span", { class: "mute t125" }, "  " + c.connection + (c.action ? " " + c.action : ""))),
+      el("span", { class: "tag" }, title(c.lock)),
+      el("span", { class: "faint t125" }, c.why));
+    const out = [];
+    if (!v.calls) {
+      out.push(el("p", { class: "mute t13" }, "No AI calls are recorded in this time, so there is nothing to try against."));
+    } else {
+      const refused = v.refused_n === 0 ? "none would have been refused." : v.refused_n + " would have been refused:";
+      out.push(el("p", { class: "t13" }, "Checked " + plural(v.calls, "call") + " from " + shortDate(v.oldest) + " on; " + refused));
+    }
+    const by = Object.entries(v.by_lock || {});
+    if (by.length > 1) out.push(el("div", { class: "hrow" }, by.map(([k, n]) => el("span", { class: "tag" }, title(k) + ": " + n))));
+    out.push(...(v.refused || []).map(callRow));
+    if (v.refused_n > (v.refused || []).length) out.push(el("p", { class: "faint t125" }, "and " + (v.refused_n - v.refused.length) + " more"));
+    if (v.let_through_n) {
+      out.push(el("p", { class: "t13" }, plural(v.let_through_n, "refused call") + " would have run:"));
+      out.push(...v.let_through.map(callRow));
+    }
+    for (const g of v.not_judged || []) {
+      out.push(el("p", { class: "faint t125" }, title(g.lock) + " was not judged on " + plural(g.n, "call") + ": " + g.reason + "."));
+    }
+    return el("div", { class: "stack s6" }, ...out);
+  }
+
   window.Screens = Screens;
   window.App = {
+    trialPanel,
     el, icon, api, toast, copy, copyButton, codeRow, errorBox, plural, humanize, initials,
     shortDate, ago, parsePlain, showPlain, route, setHeader,
     refreshOverview, overview: () => overview,

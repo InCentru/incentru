@@ -134,21 +134,9 @@ func userLocksView(l locks.Locks) client.UserLocks {
 }
 
 func (o *nodeOps) SetLocks(ctx context.Context, mine client.UserLocks) (client.LocksView, error) {
-	l := locks.Locks{ReadOnly: mine.ReadOnly, NoSecretExposure: mine.NoSecretExposure, ApproveUpdates: mine.ApproveUpdates,
-		OrgKey: mine.OrgKey, Connectors: mine.Connectors}
-	l.Egress.PublicOnly = mine.PublicEgressOnly
-	if mine.EgressAllow != nil {
-		l.Egress.Allow = *mine.EgressAllow
-	}
-	// The file the user's locks go in is read like any lock file: through Parse, which checks
-	// every value.
-	raw, err := json.Marshal(l)
+	parsed, err := parseUserLocks(mine)
 	if err != nil {
 		return client.LocksView{}, err
-	}
-	parsed, err := locks.Parse(raw)
-	if err != nil {
-		return client.LocksView{}, client.Problemf(http.StatusBadRequest, "%v", err)
 	}
 	if err := os.MkdirAll(o.directory, 0o700); err != nil {
 		return client.LocksView{}, err
@@ -157,4 +145,27 @@ func (o *nodeOps) SetLocks(ctx context.Context, mine client.UserLocks) (client.L
 		return client.LocksView{}, client.Problemf(http.StatusBadRequest, "%v", err)
 	}
 	return o.Locks(ctx)
+}
+
+// parseUserLocks makes the locks the Client's form asks for. They are read like any lock file:
+// through Parse, which checks every value.
+func parseUserLocks(mine client.UserLocks) (locks.Locks, error) {
+	l := locks.Locks{ReadOnly: mine.ReadOnly, NoSecretExposure: mine.NoSecretExposure, ApproveUpdates: mine.ApproveUpdates,
+		OrgKey: mine.OrgKey, Connectors: mine.Connectors}
+	l.Egress.PublicOnly = mine.PublicEgressOnly
+	if mine.EgressAllow != nil {
+		l.Egress.Allow = *mine.EgressAllow
+	}
+	raw, err := json.Marshal(l)
+	if err != nil {
+		return locks.Locks{}, err
+	}
+	parsed, err := locks.Parse(raw)
+	if err == nil {
+		err = parsed.ForUser()
+	}
+	if err != nil {
+		return locks.Locks{}, client.Problemf(http.StatusBadRequest, "%v", err)
+	}
+	return parsed, nil
 }

@@ -16,6 +16,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/service"
+	"github.com/InCentru/incentru/internal/update"
 )
 
 // notStarted is what "service install" prints when there is nothing to enrol with: incentru
@@ -92,7 +93,7 @@ func runService(args []string, stdout, stderr io.Writer, getenv func(string) str
 			fmt.Fprintf(stderr, "incentru: %v\n", err)
 			return 2
 		}
-		binary, err := os.Executable()
+		binary, err := update.Base(getenv) // the installed program, also when a staged release runs
 		if err == nil {
 			binary, err = filepath.EvalSymlinks(binary)
 		}

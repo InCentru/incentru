@@ -10,6 +10,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"os/signal"
 	"runtime"
@@ -43,6 +44,11 @@ Commands:
   settings    Show or change this node's own settings (masking)
   recover     Restore the org key from the organisation's recovery kit, typed without echo
   trust       Pin this node to the administrators' keys, by the fingerprint the console shows
+  admit       Admit this enrolled node to the org key, with a setup key an administrator made
+  activity    Check that this machine's activity record and lock refusal record were not changed
+  locks       Try locks against past AI calls before turning them on
+  update      Install the latest signed release for your user, in the state directory; --check
+              only says whether one is out
   health      Exit 0 if the running agent reached the control plane recently, or runs standalone
   status      Print this agent's identity and connection
   preflight   Check that this machine can reach the control plane
@@ -54,8 +60,53 @@ Run "incentru <command> -h" for a command's options.
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	os.Exit(run(ctx, os.Args[1:], os.Stdout, os.Stderr, os.Getenv))
+	args := os.Args[1:]
+	command := ""
+	if len(args) > 0 {
+		command = args[0]
+	}
+	var directory string
+	staged := runsStaged[command]
+	if staged {
+		// On a machine that is not enrolled, a release staged by the Client or `incentru update`
+		// runs in place of the installed build. It returns here when there is none.
+		directory = stateDir(flagValue(args, "state-dir"), os.Getenv)
+		log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
+		standaloneStaged(flagValue(args, "locks-file"), directory, os.Getenv, log)
+	}
+	code := run(ctx, args, os.Stdout, os.Stderr, os.Getenv)
+	if staged {
+		// The command ran to its end, whatever it answered: the build starts properly.
+		confirmStandalone(directory, nil)
+	}
+	stop()
+	os.Exit(code)
+}
+
+// runsStaged holds the commands that run a staged release on a machine that is not enrolled.
+// The others run the installed build: `version` names the build that answers it, and the
+// commands for nodes and services follow `incentru up`.
+var runsStaged = map[string]bool{"": true, "demo": true, "status": true, "client": true, "connection": true,
+	"mcp": true, "setup": true, "instructions": true, "settings": true, "activity": true, "locks": true, "update": true}
+
+// flagValue is the value given to the flag name in args (as -name v, --name v or --name=v), or "".
+func flagValue(args []string, name string) string {
+	for i, a := range args {
+		if a == "--" {
+			break
+		}
+		if !strings.HasPrefix(a, "-") {
+			continue
+		}
+		a = strings.TrimPrefix(strings.TrimPrefix(a, "-"), "-")
+		if a == name && i+1 < len(args) {
+			return args[i+1]
+		}
+		if v, ok := strings.CutPrefix(a, name+"="); ok {
+			return v
+		}
+	}
+	return ""
 }
 
 // run is main without the process: it returns the exit code.
@@ -95,6 +146,14 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		return runRecover(args[1:], stdout, stderr, getenv)
 	case "trust":
 		return runTrust(args[1:], stdout, stderr, getenv)
+	case "admit":
+		return runAdmit(args[1:], stdout, stderr, getenv)
+	case "activity":
+		return runActivity(args[1:], stdout, stderr, getenv)
+	case "locks":
+		return runLocks(args[1:], stdout, stderr, getenv)
+	case "update":
+		return runUpdate(args[1:], stdout, stderr, getenv)
 	case "help", "-h", "--help":
 		fmt.Fprint(stdout, usage)
 		return 0

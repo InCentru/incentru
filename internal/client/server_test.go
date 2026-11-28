@@ -18,6 +18,9 @@ import (
 type fakeOps struct{ Ops }
 
 func (fakeOps) Overview(context.Context) (Overview, error) { return Overview{Version: "test"}, nil }
+func (fakeOps) ApplyUpdate(context.Context) (UpdateResult, error) {
+	return UpdateResult{Version: "9.9.9", Restarting: true}, nil
+}
 func (fakeOps) RemoveConnection(context.Context, string) error {
 	return Problemf(http.StatusNotFound, "there is no local connection called \"x\"")
 }
@@ -206,6 +209,17 @@ func TestProblemKeepsItsStatus(t *testing.T) {
 	w := h.do("DELETE", "/api/connections/x", "{}", map[string]string{"Authorization": "Bearer " + h.session()})
 	if w.Code != 404 || !strings.Contains(w.Body.String(), "no local connection") {
 		t.Fatalf("problem: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestApplyUpdateNeedsASession(t *testing.T) {
+	h := newHarness(t)
+	if w := h.do("POST", "/api/machine/update", "", nil); w.Code != 401 {
+		t.Fatalf("without a session: %d %s", w.Code, w.Body)
+	}
+	w := h.do("POST", "/api/machine/update", "{}", map[string]string{"Authorization": "Bearer " + h.session()})
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"restarting":true`) {
+		t.Fatalf("update: %d %s", w.Code, w.Body)
 	}
 }
 

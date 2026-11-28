@@ -13,6 +13,22 @@
   let tool = "";
   let conn = "";
 
+  // recordLine says whether the log and the lock refusal record still hold together: each entry
+  // is linked to the one before, so a changed entry shows.
+  function recordLine(records) {
+    const label = { activity: "The log", "lock-refusals": "The lock refusal record" };
+    const broken = records.filter((r) => !r.intact);
+    if (broken.length) {
+      return el("p", { class: "faint t125" }, broken.map((r) =>
+        (label[r.name] || r.name) + " was changed: " + r.problem + ". ").join(""),
+        "Run ", el("span", { class: "mono t12" }, "incentru activity check"), " for the entries around it.");
+    }
+    const log = records.find((r) => r.name === "activity");
+    if (!log || !log.entries) return null;
+    return el("p", { class: "faint t125" },
+      "Each entry is linked to the one before; the log is intact (" + plural(log.entries, "entry", "entries") + ").");
+  }
+
   function entryRow(e) {
     const what = [e.connection, e.action].filter(Boolean).join(" · ");
     const tags = [];
@@ -66,7 +82,8 @@
       el("div", { class: "hrow" }, el("h2", { id: "acts", class: "h2 grow" }, "Requests"), seg),
       el("div", { class: "fgrid" }, pick("Tool", tools, tool, (x) => { tool = x; }), pick("Connection", conns, conn, (x) => { conn = x; })),
       count, list,
-      el("p", { class: "faint t125" }, "The log is ", el("span", { class: "mono t12" }, v.log_path), "."));
+      el("p", { class: "faint t125" }, "The log is ", el("span", { class: "mono t12" }, v.log_path), "."),
+      recordLine(v.records || []));
 
     const refusals = v.refusals || [];
     const side = el("aside", { class: "w-side stack" },

@@ -12,6 +12,9 @@ Every incentru command, with what it does and where to read more.
 | `setup [tool]` | List AI tools, or print (`--write`: add) the MCP configuration for one. See [AI tools](ai-tools.md). |
 | `instructions` | Print a short guide for an AI tool's rules file (`--write`: put it in the file). See [AI tools](ai-tools.md). |
 | `settings [masking\|reveal]` | Show or change this node's own settings, such as masking and how long reveals are kept. See [Connections](connections.md#standalone-without-a-control-plane) and [The InCentru Client](client.md). |
+| `activity check` | Check that the activity log and the lock refusal record were not changed, and print their heads. See [Checking the records](client.md#checking-the-records). |
+| `locks try` | Show which recorded AI calls a lock or a flow would have refused, or keep trying locks from now on (`--from-now`). See [Trying a lock first](locks.md#trying-a-lock-first). |
+| `locks trial` | Show what the locks being tried would have refused so far; `--turn-on` or `--stop` ends the trial. |
 | `status` | Show the agent's identity and connection, or that it runs standalone. |
 | `health` | Exit 0 if the agent reached the control plane recently, or runs standalone. For container and service probes. |
 | `service install\|uninstall` | Install or remove the agent as a systemd service (Linux). |

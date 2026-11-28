@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/InCentru/incentru/internal/fingerprint"
+	"github.com/InCentru/incentru/internal/intake"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/rundata"
 	"github.com/InCentru/incentru/internal/secrets"
@@ -97,6 +98,31 @@ func TestIntakeOpensPreparesAndSealsValues(t *testing.T) {
 	}
 }
 
+const (
+	editDeclared = `[{"name":"dn","type":"string","required":true},{"name":"changes","type":"object","required":true}]`
+	editAllows   = `{"scopes":["ou=people,dc=example,dc=org"],"attributes":["mail"]}`
+	editInputs   = `{"dn":"uid=ana,ou=people,dc=example,dc=org","changes":{"mail":{"op":"replace","values":["ana@example.com"]}}}`
+)
+
+func TestIntakeChecksADirectoryEdit(t *testing.T) {
+	a, k := intakeNode(t)
+	a.onAssign(intakeTask("t1", &agentv2.Intake{Mode: "edit", Info: secrets.DirectoryEditSealInfo,
+		Source:       &agentv2.Intake_SealedForNode{SealedForNode: sealToNode(t, a, editInputs, secrets.DirectoryEditSealInfo)},
+		DeclaredJson: []byte(editDeclared), EditJson: []byte(editAllows)}))
+	r := result(t, a, "t1")
+	out := outputOf(t, r)
+	got := openMarker(t, k, r, out["inputs"])
+	if got["dn"] != "uid=ana,ou=people,dc=example,dc=org" || got["changes"].(map[string]any)["mail"] == nil {
+		t.Fatalf("inputs %v", got)
+	}
+	if search, ok := out["search"].([]any); !ok || len(search) != 0 {
+		t.Fatalf("search %v", out["search"])
+	}
+	if o := string(r.GetSucceeded().GetOutputJson()); strings.Contains(o, "ana") || strings.Contains(o, "people") {
+		t.Fatalf("the output carries a value: %s", o)
+	}
+}
+
 func TestIntakeMapsAWebhookPayload(t *testing.T) {
 	a, k := intakeNode(t)
 	// body_b64 of {"user":{"email":"a@example.test"}}
@@ -144,6 +170,17 @@ func TestIntakeRefusalsQuoteNoValue(t *testing.T) {
 			Source: &agentv2.Intake_SealedForNode{SealedForNode: sealToNode(t, a, `{"email":"secret"}`, secrets.BulkRowsSealInfo)}}},
 		{"input 'count' must be an integer", &agentv2.Intake{Mode: "values", Info: secrets.RunInputsSealInfo, DeclaredJson: []byte(intakeDeclared),
 			Source: &agentv2.Intake_SealedForNode{SealedForNode: sealToNode(t, a, `{"email":"a","count":"secret"}`, secrets.RunInputsSealInfo)}}},
+		{intake.EditScopeMessage, &agentv2.Intake{Mode: "edit", Info: secrets.DirectoryEditSealInfo, DeclaredJson: []byte(editDeclared), EditJson: []byte(editAllows),
+			Source: &agentv2.Intake_SealedForNode{SealedForNode: sealToNode(t, a, `{"dn":"uid=ana,ou=admins,dc=example,dc=org","changes":{"mail":{}}}`, secrets.DirectoryEditSealInfo)}}},
+		// a directory edit and run inputs never open as each other
+		{"inputs did not open", &agentv2.Intake{Mode: "edit", Info: secrets.RunInputsSealInfo, DeclaredJson: []byte(editDeclared), EditJson: []byte(editAllows),
+			Source: &agentv2.Intake_SealedForNode{SealedForNode: sealToNode(t, a, editInputs, secrets.RunInputsSealInfo)}}},
+		{"inputs did not open", &agentv2.Intake{Mode: "values", Info: secrets.DirectoryEditSealInfo, DeclaredJson: []byte(editDeclared),
+			Source: &agentv2.Intake_SealedForNode{SealedForNode: sealToNode(t, a, editInputs, secrets.DirectoryEditSealInfo)}}},
+		{"inputs did not open", &agentv2.Intake{Mode: "edit", Info: secrets.DirectoryEditSealInfo, DeclaredJson: []byte(editDeclared), EditJson: []byte(editAllows),
+			Source: &agentv2.Intake_SealedForNode{SealedForNode: sealToNode(t, a, editInputs, secrets.RunInputsSealInfo)}}},
+		{"edit_json is not a JSON object of scopes and attributes", &agentv2.Intake{Mode: "edit", Info: secrets.DirectoryEditSealInfo, DeclaredJson: []byte(editDeclared), EditJson: []byte(`[1]`),
+			Source: &agentv2.Intake_SealedForNode{SealedForNode: sealToNode(t, a, editInputs, secrets.DirectoryEditSealInfo)}}},
 	}
 	for i, c := range cases {
 		want, in := c.want, c.in
@@ -185,7 +222,7 @@ func TestIntakeOpensOnlyAChatCallBlob(t *testing.T) {
 func TestHelloDeclaresIntake(t *testing.T) {
 	a, _ := intakeNode(t)
 	caps := a.hello().GetCapabilities()
-	if !slices.Contains(caps, "intake") || !slices.Contains(caps, "intake-cohort") || !slices.Contains(caps, "sealed-message") {
+	if !slices.Contains(caps, "intake") || !slices.Contains(caps, "intake-cohort") || !slices.Contains(caps, "intake-edit") || !slices.Contains(caps, "sealed-message") {
 		t.Fatalf("capabilities %v", caps)
 	}
 }
