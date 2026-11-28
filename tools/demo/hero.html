@@ -1,0 +1,75 @@
+<!doctype html>
+<!-- Copyright 2026 The InCentru owners. SPDX-License-Identifier: Apache-2.0 -->
+<!-- The layout of docs/images/two-sides.png. shoot.cjs opens it and calls draw() with the session. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Two sides</title>
+<style>
+@font-face{font-family:"IBM Plex Sans";font-weight:400;src:url(../../internal/client/web/fonts/ibm-plex-sans-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Sans";font-weight:500;src:url(../../internal/client/web/fonts/ibm-plex-sans-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Sans";font-weight:600;src:url(../../internal/client/web/fonts/ibm-plex-sans-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:400;src:url(../../internal/client/web/fonts/ibm-plex-mono-latin-400-normal.woff2) format("woff2")}
+:root{--back:#e9eaed;--bg:#f7f7f8;--card:#fff;--inset:#f3f4f6;--line:rgba(24,24,27,.10);--line2:rgba(24,24,27,.18);--fg:#18181b;--mute:#52525b;--faint:#6b6c75}
+*{box-sizing:border-box}
+body{margin:0;background:var(--back);color:var(--fg);font:16px/1.5 "IBM Plex Sans",sans-serif}
+#hero{width:1280px;padding:28px;display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.pane{background:var(--bg);border:1px solid var(--line2);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.cap{padding:12px 18px;border-bottom:1px solid var(--line);font-weight:600;font-size:15px}
+.cap span{display:block;font-weight:400;color:var(--mute);font-size:14px}
+#chat{padding:18px;display:flex;flex-direction:column;gap:10px}
+.you{align-self:flex-end;max-width:85%;background:var(--fg);color:#fff;border-radius:14px 14px 4px 14px;padding:10px 14px}
+.say{white-space:pre-wrap}
+.say.long{max-height:21em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 70%,transparent)}
+.call{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14px}
+.call b{font-weight:500}
+.call .args,.call .ans{font:13px/1.45 "IBM Plex Mono",monospace;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
+.call .ans{color:var(--fg);background:var(--inset);border-radius:6px;padding:6px 8px}
+.call .note{font-size:13px;color:var(--mute);margin-top:6px}
+#client img{display:block;width:100%}
+#change{grid-column:1/-1;background:var(--card);border:1px solid var(--line2);border-radius:14px;padding:14px 18px}
+#change div{font-weight:600;font-size:15px}
+#change code{font:14.5px/1.5 "IBM Plex Mono",monospace}
+</style>
+</head>
+<body>
+<div id="hero">
+  <section class="pane"><div class="cap">In your AI tool<span>What the model works with: placeholders, never the people</span></div><div id="chat"></div></section>
+  <section class="pane" id="client"><div class="cap">In the InCentru Client, on your machine<span>What you see: the same session with the real values</span></div></section>
+  <section id="change"><div>Example Org's directory received</div><code></code></section>
+</div>
+<script>
+// The model's words, with its **bold** shown as bold, as AI tools render it. A long answer fades
+// out after its first lines, as a chat does before you scroll.
+function say(text) {
+  const e = node("div", text.length > 400 ? "say long" : "say");
+  text.split(/\*\*(.+?)\*\*/).forEach((part, i) => e.append(i % 2 ? node("b", null, part) : part));
+  return e;
+}
+function node(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+window.draw = function (d) {
+  const chat = document.getElementById("chat");
+  chat.append(node("div", "you", d.prompt));
+  for (const s of d.steps) {
+    if (s.say) { chat.append(say(s.say)); continue; }
+    const c = node("div", "call");
+    const head = node("div");
+    head.append(node("b", null, s.call.name), s.call.arguments.dry_run ? " (dry run)" : "");
+    // Each call on one line for what was asked and one for the answer, cut where they run out of
+    // room; the start is where the placeholders show. incentru's note to the model, with the link
+    // to the Client, is shown for the change.
+    c.append(head, node("div", "args", JSON.stringify(s.call.arguments.input || {})));
+    const [answer, ...notes] = s.answer;
+    c.append(node("div", "ans", answer));
+    if (s.change) for (const n of notes) c.append(node("div", "note", n));
+    chat.append(c);
+  }
+  const img = new Image();
+  img.src = d.client;
+  img.alt = "";
+  document.getElementById("client").append(img);
+  document.querySelector("#change code").textContent = d.change;
+};
+</script>
+</body>
+</html>

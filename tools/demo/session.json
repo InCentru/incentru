@@ -1,0 +1,95 @@
+{
+  "prompt": "Who in Example Org has no manager? Make the Head of Engineering the manager of the engineer among them.",
+  "steps": [
+    {
+      "call": {
+        "name": "read_demo-directory__search",
+        "arguments": {
+          "input": {
+            "filter": "(&(objectClass=inetOrgPerson)(!(manager=*)))",
+            "attributes": [
+              "uid",
+              "cn",
+              "displayName",
+              "title",
+              "departmentNumber"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "name": "read_demo-directory__search",
+        "arguments": {
+          "input": {
+            "filter": "(&(objectClass=inetOrgPerson)(title=Head of Engineering))",
+            "attributes": [
+              "uid",
+              "cn",
+              "title",
+              "departmentNumber",
+              "manager"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "name": "demo-directory__modify",
+        "arguments": {
+          "input": {
+            "dn": "[id 2]",
+            "changes": {
+              "manager": {
+                "op": "replace",
+                "values": [
+                  "[id 4]"
+                ]
+              }
+            }
+          },
+          "dry_run": true
+        }
+      }
+    },
+    {
+      "call": {
+        "name": "demo-directory__modify",
+        "arguments": {
+          "input": {
+            "dn": "[id 2]",
+            "changes": {
+              "manager": {
+                "op": "replace",
+                "values": [
+                  "[id 4]"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "name": "read_demo-directory__search",
+        "arguments": {
+          "input": {
+            "filter": "(objectClass=inetOrgPerson)",
+            "base_dn": "[id 2]",
+            "scope": "base",
+            "attributes": [
+              "cn",
+              "manager"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "say": "The engineer who had no manager now reports to the Head of Engineering. I read the entry back afterwards and the new manager is set.\n\nThe directory keeps names and titles hidden from me, so I can only describe these people by department. You can see the real names at the links below.\n\n**Three people in Example Org have no manager:**\n- One person in Management. This is probably the top of the organisation, since the Head of Engineering reports to them.\n- One person in Engineering.\n- One person in Sales.\n\n**What I changed:** I set the Engineering person's manager to the Head of Engineering, who is in Engineering and is a different person. I treated \"the engineer\" as the one person in the Engineering department, because their job title is hidden from me.\n\nThe Management and Sales people still have no manager.\n\nSee them with real names in the incentru Client:\n- People without a manager: http://127.0.0.1:7437/#sessions/7ffxsif6/1\n- Head of Engineering: http://127.0.0.1:7437/#sessions/7ffxsif6/2\n- The change: http://127.0.0.1:7437/#sessions/7ffxsif6/4\n- The updated entry: http://127.0.0.1:7437/#sessions/7ffxsif6/5"
+    }
+  ]
+}
