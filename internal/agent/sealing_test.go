@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"google.golang.org/protobuf/proto"
 
@@ -53,6 +54,26 @@ func opened(t *testing.T, k *rundata.Key, blobs map[string]*agentv2.SealedData) 
 	return out
 }
 
+// recorded waits for a task's first attempt to reach the run history. The agent writes the record
+// after it holds the Result, so a test that has the Result may still be ahead of the record.
+func recorded(t *testing.T, a *Agent, taskID string) history.Record {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		rec, ok, err := a.cfg.History.Get(taskID, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ok {
+			return rec
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("no history record for %s", taskID)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
 func markerIn(t *testing.T, v any) string {
 	t.Helper()
 	m, ok := v.(map[string]any)
@@ -85,6 +106,7 @@ func TestASealedTaskOpensItsScopeAndSealsItsOutput(t *testing.T) {
 	}
 
 	// The run history keeps the same ciphertext, with the run and step.
+	recorded(t, a, "inv")
 	recs, err := a.cfg.History.Find("run_1")
 	if err != nil || len(recs) != 1 || recs[0].StepID != "send" || recs[0].Kind != "invoke" || recs[0].Outcome != "succeeded" {
 		t.Fatalf("history %+v, %v", recs, err)
@@ -137,8 +159,8 @@ func TestASealedFailureSealsItsMessage(t *testing.T) {
 	if err != nil || len(plain) == 0 {
 		t.Fatalf("message %q, %v", plain, err)
 	}
-	rec, ok, err := a.cfg.History.Get("bad", 1)
-	if err != nil || !ok || rec.Outcome != "failed" || rec.ErrorCode == "" || len(rec.MessageSealed) == 0 {
+	rec := recorded(t, a, "bad")
+	if rec.Outcome != "failed" || rec.ErrorCode == "" || len(rec.MessageSealed) == 0 {
 		t.Fatalf("history %+v", rec)
 	}
 }
