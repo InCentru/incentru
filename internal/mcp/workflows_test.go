@@ -272,8 +272,8 @@ func TestPinnedNodeRefusesAnIntakeNodeNotAdmitted(t *testing.T) {
 		want      string
 	}
 	cases := map[string]c{
-		"no admission":       {good.EncryptionKey, "null", pinned(good), "no administrator admitted it"},
-		"admission left out": {good.EncryptionKey, "", pinned(good), "no administrator admitted it"},
+		"no admission":       {good.EncryptionKey, "null", pinned(good), "no administrator admitted the organisation's intake node"},
+		"admission left out": {good.EncryptionKey, "", pinned(good), "no administrator admitted the organisation's intake node"},
 		"another node's key": {otherSPKI, string(good.AdmissionJSON), pinned(good), "enrolment proof"},
 		"no verified head":   {good.EncryptionKey, string(good.AdmissionJSON), func() (roster.File, error) { return roster.File{Pin: good.Pin}, nil }, "not verified the administrators' keys yet"},
 		"unreadable trust":   {good.EncryptionKey, string(good.AdmissionJSON), func() (roster.File, error) { return roster.File{}, errors.New("damaged") }, "cannot be read"},
@@ -308,7 +308,7 @@ func TestNodeGoneRetryChecksTheNewIntakeNode(t *testing.T) {
 	f.spki, f.goneOnce = v.EncryptionKey, true
 	f.admissions = []string{string(v.AdmissionJSON), "null"}
 	text, isErr := runWith(t, f, srv, pinned(v))
-	if !isErr || !strings.Contains(text, "no administrator admitted it") {
+	if !isErr || !strings.Contains(text, "no administrator admitted the organisation's intake node") {
 		t.Fatalf("result %s", text)
 	}
 	if f.keyReads != 2 || f.posts != 1 {

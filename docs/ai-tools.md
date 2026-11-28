@@ -92,9 +92,9 @@ checks the inputs against the workflow's and, when the organisation seals run in
 its intake node (`incentru-seal:v1:run-inputs`), so the control plane never sees them in clear. A
 node pinned to the administrators' keys seals only to an intake node an administrator admitted, and
 otherwise turns the call down and sends nothing (see the
-[security model](security-model.md#the-control-plane-when-enrolled)); on an unpinned node the control plane names that node and its
-key, and the answer says so. When the organisation does not seal run inputs, they go
-in clear, as from the console, and the answer says so. A workflow without inputs needs no intake
+[security model](security-model.md#the-control-plane-when-enrolled)); on an unpinned node the
+control plane names that node and its key, and the answer says so. When the organisation does not
+seal run inputs, they go in clear, as from the console, and the answer says so. A workflow without inputs needs no intake
 node. A workflow input takes only values the user gives: a workflow runs
 elsewhere in the organisation, not on the connection a value came from, so a call whose inputs hold a
 placeholder such as `[email 1]` is turned down and the node fills nothing in. It waits up to

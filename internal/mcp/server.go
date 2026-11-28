@@ -10,7 +10,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"github.com/InCentru/incentru/internal/roster"
 	"io"
 	"log/slog"
 	"slices"
@@ -29,6 +28,7 @@ import (
 	"github.com/InCentru/incentru/internal/orgapi"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/reveal"
+	"github.com/InCentru/incentru/internal/roster"
 	"github.com/InCentru/incentru/internal/version"
 )
 

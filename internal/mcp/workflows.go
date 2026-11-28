@@ -7,12 +7,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/InCentru/incentru/internal/admission"
 	"slices"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/InCentru/incentru/internal/admission"
 	"github.com/InCentru/incentru/internal/aitools"
 	"github.com/InCentru/incentru/internal/intake"
 	"github.com/InCentru/incentru/internal/masking"
@@ -276,13 +276,18 @@ func (s *server) intakeTrust(key orgapi.InputKey) (note, refusal string) {
 			"keys yet, so it cannot check the organisation's intake node. Start the node " +
 			"(`incentru up`) so it fetches them."
 	}
+	const admit = " An administrator can make a setup key for that node in the console, and its " +
+		"owner admits it with `incentru admit`."
+	if key.Admission.GetSetupKey() == nil {
+		return "", "incentru did not start this workflow: no administrator admitted the " +
+			"organisation's intake node (it enrolled without a setup key signed in the console), " +
+			"so this node cannot check its key." + admit
+	}
 	// No expiry check: the intake node was admitted when it enrolled, and its setup key may
 	// have expired since.
 	if _, err := admission.Verify(f.Head, key.Admission, key.SPKI); err != nil {
 		return "", "incentru did not start this workflow: the organisation's intake node was not " +
-			"admitted by an administrator this node trusts: " + err.Error() + ". An administrator " +
-			"can make a setup key for that node in the console, and its owner admits it with " +
-			"`incentru admit`."
+			"admitted by an administrator this node trusts: " + err.Error() + "." + admit
 	}
 	return "", ""
 }

@@ -123,8 +123,8 @@ the organisation seals run inputs is the control plane's word too, so a hostile 
 say it does not; the answer then says the inputs went in clear. An intake node that enrolled with a
 key the control plane made, rather than a setup key an administrator signed, carries no admission,
 so a pinned node refuses until that node is admitted with `incentru admit`. When the administrator
-who signed a setup key leaves the administrators' keys, the nodes it admitted are refused until they
-are admitted again. Those inputs are only what the user gives in clear: `incentru mcp` fills no
+who signed a setup key leaves the administrators' keys, a pinned node refuses to seal to the nodes
+that key admitted until they are admitted again. Those inputs are only what the user gives in clear: `incentru mcp` fills no
 placeholder into a workflow, because the workflow runs elsewhere. The run's results come back sealed
 under the org key and are opened only by the running `incentru up`, through its control socket, which
 any process of the machine's user can reach; they are masked before the AI tool sees them.
