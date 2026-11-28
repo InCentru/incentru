@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -133,6 +134,19 @@ func TestOpenReachesTheNode(t *testing.T) {
 	}
 	if keyID, err := Recover(path, []byte("kit")); err != nil || keyID != "k1" {
 		t.Fatalf("recover after open: %q %v", keyID, err)
+	}
+
+	// More values than one request carries, and more bytes, all open over several requests.
+	many := map[string]*agentv2.SealedData{}
+	for i := range maxOpenBlobs + 40 {
+		many[fmt.Sprintf("m%04d", i)] = &agentv2.SealedData{KeyId: "k1", Ciphertext: []byte{byte(i)}}
+	}
+	for i := range 3 {
+		many[fmt.Sprintf("big%d", i)] = &agentv2.SealedData{KeyId: "k1", Ciphertext: bytes.Repeat([]byte("z"), 3<<20)}
+	}
+	got, err = Open(path, many)
+	if err != nil || len(got) != len(many) {
+		t.Fatalf("open in batches: %d of %d values, %v", len(got), len(many), err)
 	}
 }
 

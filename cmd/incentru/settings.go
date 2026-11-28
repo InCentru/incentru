@@ -4,7 +4,6 @@
 package main
 
 import (
-	"bufio"
 	"flag"
 	"fmt"
 	"io"
@@ -15,7 +14,11 @@ import (
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/reveal"
+	"github.com/InCentru/incentru/internal/secrets"
 )
+
+// maxTokenLine bounds the API token read from standard input.
+const maxTokenLine = 4096
 
 const settingsUsage = `Usage: incentru settings [masking|history|reveal|workflows [options]]
 
@@ -329,11 +332,17 @@ func settingsWorkflows(args []string, stdin io.Reader, stdout, stderr io.Writer,
 	case given["url"] || *fromStdin:
 		token := ""
 		if *fromStdin {
-			line, err := bufio.NewReader(io.LimitReader(stdin, 4096)).ReadString('\n')
-			if err != nil && line == "" {
-				return complain(stderr, 1, "no API token on standard input")
+			line, err := readSecretLine(stderr, "API token (input is hidden): ", "API token", maxTokenLine)
+			if err != nil {
+				secrets.Wipe(line)
+				return complain(stderr, 1, "%v", err)
 			}
-			token = strings.TrimSpace(line)
+			if len(line) >= maxTokenLine {
+				secrets.Wipe(line)
+				return complain(stderr, 1, "that is not an API token: it is too long")
+			}
+			token = strings.TrimSpace(string(line))
+			secrets.Wipe(line)
 		}
 		if err := saveWorkflows(directory, store, *url, token); err != nil {
 			return complain(stderr, 1, "%v", err)

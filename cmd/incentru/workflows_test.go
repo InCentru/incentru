@@ -33,6 +33,13 @@ func TestWorkflowsTokenIsSealedAtRest(t *testing.T) {
 	if err != nil || c == nil {
 		t.Fatalf("client %v %v", c, err)
 	}
+	// The stored token goes only to the address it was set for: a new address needs it again.
+	if code, _, errOut := invoke(t, env, "settings", "workflows", "--url", "https://other.example.net/api"); code != 1 || !strings.Contains(errOut, "needs its token again") {
+		t.Fatalf("new address, old token: code %d, %q", code, errOut)
+	}
+	if code, _, errOut := invoke(t, env, "settings", "workflows", "--url", "https://cp.example.com/api"); code != 0 {
+		t.Fatalf("same address, old token: code %d, %q", code, errOut)
+	}
 	if code, out, _ := invoke(t, env, "settings", "workflows", "--off"); code != 0 || !strings.Contains(out, "off") {
 		t.Fatalf("off: %d %q", code, out)
 	}

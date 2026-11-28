@@ -7,11 +7,13 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/identity"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/orgapi"
@@ -38,8 +40,40 @@ func workflowsURL(directory string, w *local.Workflows) string {
 	return enrolledURL(directory)
 }
 
+// orgHTTP is the HTTP client for the control plane at base. The control plane this node enrolled
+// with is reached as `incentru up` reaches it; any other address is kept to the egress locks, as
+// an action is, because the API token and the run's inputs go there.
+func orgHTTP(directory, base string) *http.Client {
+	if sameHost(base, enrolledURL(directory)) {
+		return nil
+	}
+	return &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{
+		Proxy: http.ProxyFromEnvironment, DialContext: connector.GuardedDial,
+		TLSHandshakeTimeout: 15 * time.Second,
+	}}
+}
+
+// sameHost reports whether a and b name the same scheme, host and port.
+func sameHost(a, b string) bool {
+	ua, err := url.Parse(a)
+	if err != nil || a == "" {
+		return false
+	}
+	ub, err := url.Parse(b)
+	if err != nil || b == "" {
+		return false
+	}
+	return strings.EqualFold(ua.Scheme, ub.Scheme) && strings.EqualFold(ua.Host, ub.Host)
+}
+
+// keptToken reports whether the token stored for old may go to the control plane at base: only
+// when it is the one the token was set for.
+func keptToken(directory string, old *local.Workflows, base string) bool {
+	return old != nil && old.TokenRef != "" && workflowsURL(directory, old) == base
+}
+
 // saveWorkflows checks url, seals token under the local key and stores both. url "" means the
-// enrolment's; token "" keeps the stored one.
+// enrolment's; token "" keeps the stored one, when the address is the one it was set for.
 func saveWorkflows(directory string, store *local.Store, url, token string) error {
 	url = strings.TrimSpace(url)
 	token = strings.TrimSpace(token)
@@ -48,10 +82,10 @@ func saveWorkflows(directory string, store *local.Store, url, token string) erro
 		return err
 	}
 	w := &local.Workflows{URL: url}
-	if old := data.Settings.Workflows; old != nil && token == "" {
+	base := workflowsURL(directory, w)
+	if old := data.Settings.Workflows; token == "" && keptToken(directory, old, base) {
 		w.TokenRef = old.TokenRef
 	}
-	base := workflowsURL(directory, w)
 	if base == "" {
 		return errors.New("give the control plane's address: this node is not enrolled")
 	}
@@ -71,7 +105,7 @@ func saveWorkflows(directory string, store *local.Store, url, token string) erro
 		}
 	}
 	if w.TokenRef == "" {
-		return errors.New("give an API token (create one on the console's Tokens page)")
+		return errors.New("give an API token (create one on the console's Tokens page); a new address needs its token again")
 	}
 	data.Settings.Workflows = w
 	return store.Save(data)
@@ -121,7 +155,8 @@ func openWorkflows(directory string, store *local.Store, w *local.Workflows) (*o
 	if err != nil {
 		return nil, err
 	}
-	return orgapi.New(workflowsURL(directory, w), token, nil)
+	base := workflowsURL(directory, w)
+	return orgapi.New(base, token, orgHTTP(directory, base))
 }
 
 // Workflows shows what the MCP workflow tools act as, checking the stored token with the
@@ -137,6 +172,10 @@ func (o *nodeOps) Workflows(ctx context.Context) (client.WorkflowsView, error) {
 		return view, nil
 	}
 	view.Set, view.URL = true, w.URL
+	if _, _, err := nodeLocks(o.directory, o.locksFile, o.getenv); err != nil {
+		view.Problem = err.Error()
+		return view, nil
+	}
 	c, err := openWorkflows(o.directory, store, w)
 	if err != nil {
 		view.Problem = err.Error()
@@ -180,17 +219,20 @@ func (o *nodeOps) SetWorkflows(ctx context.Context, edit client.WorkflowsEdit) (
 	if base == "" {
 		return client.WorkflowsView{}, client.Problemf(http.StatusBadRequest, "give the control plane's address: this node is not enrolled")
 	}
+	if _, _, err := nodeLocks(o.directory, o.locksFile, o.getenv); err != nil {
+		return client.WorkflowsView{}, err
+	}
 	token := strings.TrimSpace(edit.Token)
 	if token == "" {
 		old := data.Settings.Workflows
-		if old == nil || old.TokenRef == "" {
-			return client.WorkflowsView{}, client.Problemf(http.StatusBadRequest, "give an API token (create one on the console's Tokens page)")
+		if !keptToken(o.directory, old, base) {
+			return client.WorkflowsView{}, client.Problemf(http.StatusBadRequest, "give an API token (create one on the console's Tokens page); a new address needs its token again")
 		}
 		if token, err = openToken(store, old); err != nil {
 			return client.WorkflowsView{}, client.Problemf(http.StatusBadRequest, "%v", err)
 		}
 	}
-	c, err := orgapi.New(base, token, nil)
+	c, err := orgapi.New(base, token, orgHTTP(o.directory, base))
 	if err != nil {
 		return client.WorkflowsView{}, client.Problemf(http.StatusBadRequest, "%v", err)
 	}

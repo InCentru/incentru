@@ -25,6 +25,7 @@ import (
 	"log/slog"
 	"net"
 	"os"
+	"sort"
 	"strings"
 	"time"
 
@@ -289,11 +290,65 @@ func Trust(path, fingerprint string) (string, error) {
 	return exchange(c, []byte(opTrust+"\n"+fingerprint+"\n"))
 }
 
+// errTooLarge is a request to open more than one exchange may carry.
+var errTooLarge = errors.New("the values are too large to open")
+
 // Open asks the node listening on path to open run data sealed under the org key, and returns
-// the values that opened, by marker id. The caller wipes them.
+// the values that opened, by marker id. The caller wipes them. Many or large values are sent in
+// several requests, each within what the node takes; a value too large on its own stays sealed.
 func Open(path string, blobs map[string]*agentv2.SealedData) (map[string][]byte, error) {
+	ids := make([]string, 0, len(blobs))
+	for id := range blobs {
+		ids = append(ids, id)
+	}
+	if len(ids) == 0 {
+		return openOnce(path, blobs)
+	}
+	sort.Strings(ids)
+	out := map[string][]byte{}
+	for len(ids) > 0 {
+		n := min(len(ids), maxOpenBlobs)
+		if err := openBatch(path, blobs, ids[:n], out); err != nil {
+			for _, v := range out {
+				secrets.Wipe(v)
+			}
+			return nil, err
+		}
+		ids = ids[n:]
+	}
+	return out, nil
+}
+
+// openBatch opens the blobs named by ids into out, halving the batch while it is too large.
+func openBatch(path string, blobs map[string]*agentv2.SealedData, ids []string, out map[string][]byte) error {
+	batch := make(map[string]*agentv2.SealedData, len(ids))
+	for _, id := range ids {
+		batch[id] = blobs[id]
+	}
+	values, err := openOnce(path, batch)
+	if errors.Is(err, errTooLarge) {
+		if len(ids) == 1 {
+			return nil
+		}
+		half := len(ids) / 2
+		if err := openBatch(path, blobs, ids[:half], out); err != nil {
+			return err
+		}
+		return openBatch(path, blobs, ids[half:], out)
+	}
+	if err != nil {
+		return err
+	}
+	for id, v := range values {
+		out[id] = v
+	}
+	return nil
+}
+
+// openOnce sends one open request.
+func openOnce(path string, blobs map[string]*agentv2.SealedData) (map[string][]byte, error) {
 	if len(blobs) > maxOpenBlobs {
-		return nil, errors.New("too many values")
+		return nil, errTooLarge
 	}
 	wire := make(map[string]wireBlob, len(blobs))
 	for id, d := range blobs {
@@ -305,7 +360,7 @@ func Open(path string, blobs map[string]*agentv2.SealedData) (map[string][]byte,
 	}
 	arg := base64.StdEncoding.EncodeToString(raw)
 	if len(arg) > maxOpen {
-		return nil, errors.New("the values are too large to open")
+		return nil, errTooLarge
 	}
 	c, err := net.DialTimeout("unix", path, 2*time.Second)
 	if err != nil {

@@ -265,7 +265,8 @@
 
   // workflows sets the control plane and API token the AI tool runs the organisation's workflows
   // with, through incentru. The token is never shown again: the field is cleared after each try.
-  async function workflows() {
+  // The panel shows at once and fills in when the control plane has answered.
+  function workflows() {
     const box = el("div", { class: "stack s10 mt8" });
     const draw = (w, problem) => {
       const url = el("input", { class: "in mono", id: "wfu", autocomplete: "off", spellcheck: false,
@@ -303,7 +304,7 @@
         ? (w.username ? el("p", { class: "t13" }, "Runs start as " + w.username + ".") : null)
         : el("p", { class: "mute t13" }, "Not set: the AI tool sees this machine’s connections only.");
       box.replaceChildren(
-        el("p", { class: "mute t13" }, "Lets the AI tool list and run the organisation’s workflows as you. Their inputs are sealed to the organisation’s node before they leave this machine, and results are opened here, by the running node, and masked like any other answer."),
+        el("p", { class: "mute t13" }, "Lets the AI tool list and run the organisation’s workflows as you. Where the organisation seals run inputs, they are sealed to its intake node before they leave this machine, and results are opened here, by the running node, and masked like any other answer."),
         state,
         w.problem || problem ? el("p", { class: "bad-text t12" }, w.problem || problem) : null,
         el("div", { class: "fl" }, el("label", { for: "wfu" }, "Control plane"), url),
@@ -311,7 +312,8 @@
           el("span", { class: "faint t12" }, "Create one on the console’s Tokens page.")),
         el("div", { class: "hrow" }, save, remove), out);
     };
-    try { draw(await api("GET", "/api/workflows")); } catch (e) { draw({ set: false }, e.message); }
+    box.replaceChildren(el("p", { class: "faint t12" }, "Checking with the control plane…"));
+    api("GET", "/api/workflows").then((w) => draw(w), (e) => draw({ set: false }, e.message));
     return el("details", { class: "pnl pad" },
       el("summary", {}, icon("chevron", 13, 2), "Workflows from your AI tool"), box);
   }
@@ -327,7 +329,7 @@
       el("p", { class: "li" }, icon("stack", 15, 1.7), el("span", {}, "Many machines, one team, one audit log")),
       el("p", { class: "faint t125" }, "Your data and passwords stay on your machines, as they do now."),
       el("p", { class: "t13" }, "No organisation yet? Join the waitlist at ", el("span", { class: "mono ul" }, "incentru.com"), "."));
-    const wf = await workflows();
+    const wf = workflows();
     const side = o.enrolled ? [why, wf, trust(), recover(), leave(o)] : [why, wf, recover()];
     return el("div", { class: "cols" }, main, el("aside", { class: "w-side stack" }, side));
   }

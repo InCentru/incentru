@@ -33,6 +33,8 @@ const (
 	stillSealed = "[sealed]"
 	sealedNote  = "This node could not open the run's results (is `incentru up` running and " +
 		"holding the organisation's key?); the status is all there is. Open the run in the console."
+	clearNote = "This organisation does not seal run inputs: they went to the control plane in " +
+		"clear, as when the run is started from the console."
 )
 
 // org returns the control plane client, or nil when none is set up.
@@ -61,8 +63,8 @@ func (s *server) workflowTools() []tool {
 	if !s.cfg.Locks.ReadOnly {
 		tools = append(tools, tool{name: toolRunWorkflow, title: "Run an organisation workflow",
 			description: "Starts one of the organisation's workflows as the user and waits for it. " +
-				"Its inputs are sealed to the organisation's node, so the control plane never sees " +
-				"them in clear. It can write to the organisation's systems: ask the user first. " +
+				"When the organisation seals run inputs, they are sealed to its intake node, so the " +
+				"control plane never sees them in clear; the answer says when they were not. It can write to the organisation's systems: ask the user first. " +
 				"dry_run true runs it without writing.",
 			schema: map[string]any{"type": "object", "properties": map[string]any{
 				"workflow_id":  map[string]any{"type": "integer", "description": "the workflow's id, from `workflows`"},
@@ -104,7 +106,7 @@ func (s *server) callWorkflow(ctx context.Context, name string, args map[string]
 	if err != nil {
 		return s.apiFailure(err), nil
 	}
-	return s.runView(ctx, c, run), nil
+	return s.runView(ctx, c, run, false), nil
 }
 
 // apiFailure is a control plane error as the client sees it: its message only.
@@ -129,14 +131,16 @@ func (s *server) listWorkflows(ctx context.Context, c *orgapi.Client) (any, erro
 			if e["type"] == nil {
 				e["type"] = "string"
 			}
-			for _, k := range []string{"label", "description", "options"} {
+			for _, k := range []string{"label", "description"} {
 				if v, ok := spec[k]; ok && v != nil {
 					e[k] = v
 				}
 			}
-			// A default may be a value (an address, say): it is masked like run data.
-			if v, ok := spec["default"]; ok && v != nil {
-				e["default"] = s.maskData(v)
+			// A default or an option may be a value (an address, say): they are masked like run data.
+			for _, k := range []string{"default", "options"} {
+				if v, ok := spec[k]; ok && v != nil {
+					e[k] = s.maskData(v)
+				}
 			}
 			inputs = append(inputs, e)
 		}
@@ -191,6 +195,7 @@ func (s *server) runWorkflow(ctx context.Context, c *orgapi.Client, args map[str
 
 	start := orgapi.StartRun{WorkflowID: id, Inputs: map[string]any{}, DryRun: dryRun}
 	var run orgapi.Run
+	inClear := false
 	for attempt := 0; ; attempt++ {
 		if len(revealed) > 0 {
 			key, err := c.InputKey(ctx)
@@ -205,6 +210,7 @@ func (s *server) runWorkflow(ctx context.Context, c *orgapi.Client, args map[str
 				start.SealedInputs, start.AgentID, start.Inputs = blob, key.AgentID, nil
 			} else {
 				start.Inputs, start.SealedInputs, start.AgentID = revealed, "", ""
+				inClear = true
 			}
 		}
 		run, err = c.StartRun(ctx, start)
@@ -225,7 +231,7 @@ func (s *server) runWorkflow(ctx context.Context, c *orgapi.Client, args map[str
 		select {
 		case <-ctx.Done():
 			t.Stop()
-			return s.runView(ctx, c, run), nil
+			return s.runView(ctx, c, run, inClear), nil
 		case <-t.C:
 		}
 		pause = min(pause*2, 2*time.Second)
@@ -235,7 +241,7 @@ func (s *server) runWorkflow(ctx context.Context, c *orgapi.Client, args map[str
 		}
 		run = next
 	}
-	return s.runView(ctx, c, run), nil
+	return s.runView(ctx, c, run, inClear), nil
 }
 
 // refusedWorkflow is the answer to a run_workflow call whose inputs hold placeholders. It names
@@ -293,7 +299,8 @@ func precheck(specs []any, raw []byte) (string, bool) {
 
 // runView is a run as the client sees it: the values in its output and errors opened by the
 // running node when it can, the rest left as "[sealed]", and those values masked.
-func (s *server) runView(ctx context.Context, c *orgapi.Client, run orgapi.Run) map[string]any {
+// inClear adds a note that the run's inputs went to the control plane in clear.
+func (s *server) runView(ctx context.Context, c *orgapi.Client, run orgapi.Run, inClear bool) map[string]any {
 	want := map[string]bool{}
 	collectMarkers(run.Output, want)
 	collectMarkers(run.Error, want)
@@ -333,6 +340,9 @@ func (s *server) runView(ctx context.Context, c *orgapi.Client, run orgapi.Run) 
 	}
 	if len(opened) < len(want) {
 		view["note"] = sealedNote
+	}
+	if inClear {
+		view["inputs_note"] = clearNote
 	}
 	return textResult(compactJSON(view), run.Status == "failed" || run.Status == "cancelled")
 }

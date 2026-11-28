@@ -85,10 +85,14 @@ incentru settings workflows --off
 ```
 
 Create the token on the console's Tokens page; it is sealed under the node's local key, never shown
-again, and runs start as its person. Leaving the organisation forgets it. `run_workflow` checks the
-inputs against the workflow's and seals them to the organisation's intake node
-(`incentru-seal:v1:run-inputs`), so the control plane never sees them in clear; a workflow without
-inputs needs no intake node. A workflow input takes only values the user gives: a workflow runs
+again, and runs start as its person; it goes only to the address it was set for, so a new address
+needs the token again. Leaving the organisation forgets it. An address other than the control plane
+this node enrolled with is kept to the [egress locks](locks.md), as an action is. `run_workflow`
+checks the inputs against the workflow's and, when the organisation seals run inputs, seals them to
+its intake node (`incentru-seal:v1:run-inputs`), so the control plane never sees them in clear; the
+control plane names that node and its key. When the organisation does not seal run inputs, they go
+in clear, as from the console, and the answer says so. A workflow without inputs needs no intake
+node. A workflow input takes only values the user gives: a workflow runs
 elsewhere in the organisation, not on the connection a value came from, so a call whose inputs hold a
 placeholder such as `[email 1]` is turned down and the node fills nothing in. It waits up to
 `wait_seconds` (default 30, at most 120); `run_result` reads a run later. The run's output and errors

@@ -109,9 +109,12 @@ itself. The control plane keeps the sealed blobs, so it can hand back an
 older state and roll a chat back. An `incentru` locked with `org_key: never`, or tagged `local`, takes
 no part in any of this.
 
-When the AI tool runs the organisation's workflows through `incentru mcp`, the workflow's inputs are
-sealed on the machine to the organisation's intake node before they are sent, so the control plane
-gets them only sealed. Those inputs are only what the user gives in clear: `incentru mcp` fills no
+When the AI tool runs the organisation's workflows through `incentru mcp` and the organisation seals
+run inputs, the workflow's inputs are sealed on the machine to the organisation's intake node before
+they are sent, so the control plane gets them only sealed. The control plane names the intake node
+and hands out its key, and `incentru` takes that key as given: a control plane that hands out a key
+of its own can read the inputs. An organisation that does not seal run inputs gets them in clear, as
+it does from the console. Those inputs are only what the user gives in clear: `incentru mcp` fills no
 placeholder into a workflow, because the workflow runs elsewhere. The run's results come back sealed
 under the org key and are opened only by the running `incentru up`, through its control socket, which
 any process of the machine's user can reach; they are masked before the AI tool sees them.
