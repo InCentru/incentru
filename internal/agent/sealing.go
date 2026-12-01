@@ -71,8 +71,9 @@ func sealOutcome(t *agentv2.Task, k *rundata.Key, r *agentv2.Result) (*agentv2.R
 	return r, nil // Released and Cancelled carry no run data
 }
 
-// sealOutput seals a Succeeded output by the task's kind: Compute keeps its `value` or `outputs`
-// shape with markers inside, any other kind becomes one marker.
+// sealOutput seals a Succeeded output by the task's kind: Poll seals each event on its own
+// (sealPoll), Compute keeps its `value` or `outputs` shape with markers inside, any other kind
+// becomes one marker.
 func sealOutput(t *agentv2.Task, k *rundata.Key, raw []byte) ([]byte, map[string]*agentv2.SealedData, error) {
 	if t.GetPoll() != nil {
 		return sealPoll(k, raw)

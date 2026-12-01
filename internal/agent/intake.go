@@ -34,10 +34,9 @@ const intakeHeadroom = 64 << 10
 
 // runIntake opens run inputs sealed to this node, a chat call's arguments sealed under the org
 // key, (mode event) a Poll event sealed under the org key, or (mode cohort) a finished cohort
-// query's outputs under the org key, applies the
-// workflow's input contract to them, and seals each run's prepared inputs again as plain run data
-// (contracts/run-inputs.md). The output holds only markers,
-// fingerprints and the key id; the blobs go back in Succeeded.sealed. No message and no log line
+// query's outputs under the org key, applies the workflow's input contract to them, and seals
+// each run's prepared inputs again as plain run data (contracts/run-inputs.md). The output holds
+// only markers, fingerprints and the key id; the blobs go back in Succeeded.sealed. No message and no log line
 // carries a value.
 func (a *Agent) runIntake(taskID string, in *agentv2.Intake) (map[string]any, map[string]*agentv2.SealedData, error) {
 	k := a.runDataKey()
@@ -251,9 +250,8 @@ func ledgerHashes(material, scope string, prepared []intake.Prepared) ([]string,
 // "incentru-chat:v1:call:<key id>:<org>:<chat>:<user>". Besides these, the `sealed` source opens
 // only a Poll event's blob, and only in mode event (pollEventContext). It opens no other kind of
 // org-key blob, so a control plane cannot have it re-seal a chat's state or a run's data as new
-// inputs. A
-// run's outputs open as inputs only through `run_outputs` in mode cohort, whose result again
-// holds only markers, fingerprints and fixed messages.
+// inputs. A run's outputs open as inputs only through `run_outputs` in mode cohort, whose result
+// again holds only markers, fingerprints and fixed messages.
 func chatCallContext(context, keyID, orgID string) bool {
 	if orgID == "" {
 		return false

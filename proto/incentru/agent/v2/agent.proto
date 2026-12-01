@@ -963,12 +963,13 @@ message Fingerprint {
 // the capability "intake", which they do only while they hold the org key; never with
 // seal_run_data or a Scope (the agent releases such a task with RELEASE_REASON_UNSUPPORTED).
 // The source is either a blob sealed to this node's encryption key (incentru-seal:v1, with the
-// HKDF info and AEAD associated data in `info`), or run data sealed under the org key for an
-// assistant chat's tool call (`sealed`, opened with `context`; the agent refuses any context but
-// a chat call's, and in mode "event" any but a Poll event's), or a finished cohort query's exposed outputs (`run_outputs`, mode "cohort"
-// only, each blob opened as run data under the org key with no context). The agent fails a task
-// whose mode and source do not go together with "inputs did not open", and releases a task
-// whose org-key source names another key with RELEASE_REASON_ORG_KEY_UNAVAILABLE.
+// HKDF info and AEAD associated data in `info`), or data sealed under the org key for an
+// assistant chat's tool call or as a Poll event (`sealed`, opened with `context`; the agent
+// refuses any context but a chat call's, and in mode "event" any but a Poll event's), or a
+// finished cohort query's exposed outputs (`run_outputs`, mode "cohort" only, each blob opened as
+// run data under the org key with no context). The agent fails a task whose mode and source do
+// not go together with "inputs did not open", and releases a task whose org-key source names
+// another key with RELEASE_REASON_ORG_KEY_UNAVAILABLE.
 // Modes:
 //   - "values": a JSON object of input values (info "incentru-seal:v1:run-inputs").
 //   - "payload": `{"content_type", "body_b64"}` of a webhook body (info
