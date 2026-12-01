@@ -124,3 +124,41 @@ func TestALooserMaskingConfigIsRecordedOnce(t *testing.T) {
 		t.Fatalf("refusals %v", got)
 	}
 }
+
+func TestSealedOnlyRefusesClearRunData(t *testing.T) {
+	a, out := keyHolder(t, "agt_1", Config{Locks: locks.Locks{RunData: locks.RunDataSealedOnly}})
+	if err := a.setOrgKey("test-org-key-material"); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.hello().GetLocks().GetRunData(); got != locks.RunDataSealedOnly {
+		t.Fatalf("hello reports run_data %q", got)
+	}
+	echo := func() *agentv2.Invoke {
+		return &agentv2.Invoke{Connector: "echo", Action: "echo", InputJson: []byte(`{"message":"hi"}`)}
+	}
+
+	a.onAssign(assign("clear", echo()))
+	refusedWith(t, result(t, a, "clear"))
+	poll := &agentv2.Assign{Attempt: 1, LeaseTtlMs: 30_000, Task: &agentv2.Task{TaskId: "poll", SlotClass: "default",
+		Kind: &agentv2.Task_Poll{Poll: &agentv2.Poll{Connector: "echo", Trigger: "poll"}}}}
+	a.onAssign(poll)
+	refusedWith(t, result(t, a, "poll"))
+	got := refusals(out)
+	if len(got) != 2 || got[0].GetLock() != locks.RunData || got[0].GetTaskId() != "clear" || got[1].GetTaskId() != "poll" {
+		t.Fatalf("refusals %v", got)
+	}
+
+	sealedRun := assign("sealed", echo())
+	sealedRun.Task.SealRunData = true
+	a.onAssign(sealedRun)
+	if r := result(t, a, "sealed"); r.GetSucceeded() == nil || len(r.GetSucceeded().GetSealed()) != 1 {
+		t.Fatalf("sealed run step %v", r)
+	}
+	// A local run's result stays on the machine.
+	if r := a.RunLocal(t.Context(), &agentv2.Task{TaskId: "local", Kind: &agentv2.Task_Invoke{Invoke: echo()}}); r.GetSucceeded() == nil {
+		t.Fatalf("local run %v", r)
+	}
+	if got := refusals(out); len(got) != 0 {
+		t.Fatalf("refused a sealed or local run: %v", got)
+	}
+}

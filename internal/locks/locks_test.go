@@ -23,12 +23,12 @@ func list(keys ...string) *[]string { return &keys }
 func TestParseIsStrict(t *testing.T) {
 	l, err := Parse([]byte(`{"masking_floor":"Masked","egress":{"public_only":true,"allow":["API.example.org","*.example.org","10.20.0.0/16","192.0.2.1"]},
 		"org_key":"never","connectors":["ldap","http","http"],"read_only":true,"no_secret_exposure":true,
-		"approve_updates":true,"pinned_version":"v1.4.2"}`))
+		"approve_updates":true,"pinned_version":"v1.4.2","run_data":"Sealed_Only"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if l.MaskingFloor != "masked" || l.OrgKey != OrgKeyNever || !slices.Equal(*l.Connectors, []string{"http", "ldap"}) ||
-		l.Egress.Allow[0] != "api.example.org" || l.PinnedVersion != "1.4.2" {
+		l.Egress.Allow[0] != "api.example.org" || l.PinnedVersion != "1.4.2" || !l.SealedOnly() {
 		t.Errorf("parsed %+v", l)
 	}
 	for name, bad := range map[string]string{
@@ -36,6 +36,7 @@ func TestParseIsStrict(t *testing.T) {
 		"nested unknown": `{"egress":{"everywhere":true}}`,
 		"bad level":      `{"masking_floor":"loose"}`,
 		"bad org key":    `{"org_key":"sometimes"}`,
+		"bad run data":   `{"run_data":"encrypted"}`,
 		"empty allow":    `{"egress":{"allow":[]}}`,
 		"bad entry":      `{"egress":{"allow":["10.0.0.0/99"]}}`,
 		"wildcard":       `{"egress":{"allow":["*"]}}`,
@@ -59,6 +60,7 @@ func TestMergeKeepsTheStricter(t *testing.T) {
 		{"floor added", Locks{}, Locks{MaskingFloor: "real"}, Locks{MaskingFloor: "real"}},
 		{"org key", Locks{OrgKey: OrgKeyHold}, Locks{OrgKey: OrgKeyNever}, Locks{OrgKey: OrgKeyNever}},
 		{"org key kept", Locks{OrgKey: OrgKeyHold}, Locks{}, Locks{OrgKey: OrgKeyHold}},
+		{"run data", Locks{}, Locks{RunData: RunDataSealedOnly}, Locks{RunData: RunDataSealedOnly}},
 		{"connectors", Locks{Connectors: list("http", "ldap")}, Locks{Connectors: list("ldap", "sql")}, Locks{Connectors: list("ldap")}},
 		{"connectors nil", Locks{Connectors: list("http")}, Locks{}, Locks{Connectors: list("http")}},
 		{"connectors empty", Locks{}, Locks{Connectors: list()}, Locks{Connectors: list()}},
@@ -173,8 +175,8 @@ func TestRecorder(t *testing.T) {
 }
 
 func TestFromNames(t *testing.T) {
-	l, unknown := FromNames([]string{NameNoKeys, NameReadOnly, NameNoSecretExposure, NameApprovedUpdates, "bogus"})
-	if !l.OrgKeyAtLeast(OrgKeyNever) || !l.ReadOnly || !l.NoSecretExposure || !l.ApproveUpdates {
+	l, unknown := FromNames([]string{NameNoKeys, NameReadOnly, NameNoSecretExposure, NameApprovedUpdates, NameSealedOnly, "bogus"})
+	if !l.OrgKeyAtLeast(OrgKeyNever) || !l.ReadOnly || !l.NoSecretExposure || !l.ApproveUpdates || !l.SealedOnly() {
 		t.Fatalf("locks = %+v", l)
 	}
 	if len(unknown) != 1 || unknown[0] != "bogus" {

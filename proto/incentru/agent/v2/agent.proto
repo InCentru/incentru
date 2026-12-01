@@ -204,6 +204,11 @@ message NodeLocks {
   // The node keeps no copy of the values behind an AI session's placeholders, and its Client shows
   // none.
   bool no_reveal = 10;
+  // "" (the node may report run data in clear) or "sealed_only": the agent refuses, with
+  // LockRefused and ERROR_CODE_LOCAL_POLICY, every Invoke, ForEach, Surface, Branch, Compute
+  // and Poll that does not seal its run data (Task.seal_run_data false and Scope.sealed empty).
+  // Other kinds of task are not affected.
+  string run_data = 11;
 }
 
 message ConnectorLock {

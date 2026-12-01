@@ -1174,7 +1174,12 @@ type NodeLocks struct {
 	PinnedVersion string `protobuf:"bytes,9,opt,name=pinned_version,json=pinnedVersion,proto3" json:"pinned_version,omitempty"`
 	// The node keeps no copy of the values behind an AI session's placeholders, and its Client shows
 	// none.
-	NoReveal      bool `protobuf:"varint,10,opt,name=no_reveal,json=noReveal,proto3" json:"no_reveal,omitempty"`
+	NoReveal bool `protobuf:"varint,10,opt,name=no_reveal,json=noReveal,proto3" json:"no_reveal,omitempty"`
+	// "" (the node may report run data in clear) or "sealed_only": the agent refuses, with
+	// LockRefused and ERROR_CODE_LOCAL_POLICY, every Invoke, ForEach, Surface, Branch, Compute
+	// and Poll that does not seal its run data (Task.seal_run_data false and Scope.sealed empty).
+	// Other kinds of task are not affected.
+	RunData       string `protobuf:"bytes,11,opt,name=run_data,json=runData,proto3" json:"run_data,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1277,6 +1282,13 @@ func (x *NodeLocks) GetNoReveal() bool {
 		return x.NoReveal
 	}
 	return false
+}
+
+func (x *NodeLocks) GetRunData() string {
+	if x != nil {
+		return x.RunData
+	}
+	return ""
 }
 
 type ConnectorLock struct {
@@ -7732,7 +7744,7 @@ const file_incentru_agent_v2_agent_proto_rawDesc = "" +
 	"\x05locks\x18\t \x01(\v2\x1c.incentru.agent.v2.NodeLocksR\x05locks\x12A\n" +
 	"\n" +
 	"admin_keys\x18\n" +
-	" \x01(\v2\".incentru.agent.v2.AdminKeysStatusR\tadminKeys\"\x94\x03\n" +
+	" \x01(\v2\".incentru.agent.v2.AdminKeysStatusR\tadminKeys\"\xaf\x03\n" +
 	"\tNodeLocks\x12#\n" +
 	"\rmasking_floor\x18\x01 \x01(\tR\fmaskingFloor\x12,\n" +
 	"\x12public_egress_only\x18\x02 \x01(\bR\x10publicEgressOnly\x12!\n" +
@@ -7746,7 +7758,8 @@ const file_incentru_agent_v2_agent_proto_rawDesc = "" +
 	"\x0fapprove_updates\x18\b \x01(\bR\x0eapproveUpdates\x12%\n" +
 	"\x0epinned_version\x18\t \x01(\tR\rpinnedVersion\x12\x1b\n" +
 	"\tno_reveal\x18\n" +
-	" \x01(\bR\bnoReveal\"#\n" +
+	" \x01(\bR\bnoReveal\x12\x19\n" +
+	"\brun_data\x18\v \x01(\tR\arunData\"#\n" +
 	"\rConnectorLock\x12\x12\n" +
 	"\x04keys\x18\x01 \x03(\tR\x04keys\"\x86\x01\n" +
 	"\vLockRefused\x12\x12\n" +

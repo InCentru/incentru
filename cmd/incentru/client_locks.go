@@ -60,6 +60,8 @@ var lockInfos = []lockInfo{
 		func(l locks.Locks) string { return on(l.NoSecretExposure) }, true},
 	{locks.OrgKey, "Organisation key", "hold: this machine keeps the organisation's key but never passes it to another; never: it never holds it.",
 		func(l locks.Locks) string { return l.OrgKey }, true},
+	{locks.RunData, "Run data sealed only", "sealed_only: workflow steps run here only when their data goes to the organisation sealed, never in clear.",
+		func(l locks.Locks) string { return l.RunData }, true},
 	{locks.ApproveUpdates, "No automatic updates", "This machine refuses every update its organisation offers.",
 		func(l locks.Locks) string { return on(l.ApproveUpdates) }, true},
 	{locks.MaskingFloor, "Least that is hidden", "Masking is never looser than this, whatever What AI sees says.",
@@ -125,7 +127,7 @@ func (o *nodeOps) Locks(ctx context.Context) (client.LocksView, error) {
 
 func userLocksView(l locks.Locks) client.UserLocks {
 	u := client.UserLocks{ReadOnly: l.ReadOnly, NoSecretExposure: l.NoSecretExposure, ApproveUpdates: l.ApproveUpdates,
-		PublicEgressOnly: l.Egress.PublicOnly, OrgKey: l.OrgKey, Connectors: l.Connectors}
+		PublicEgressOnly: l.Egress.PublicOnly, OrgKey: l.OrgKey, Connectors: l.Connectors, RunData: l.RunData}
 	if l.Egress.Allow != nil {
 		allow := slices.Clone(l.Egress.Allow)
 		u.EgressAllow = &allow
@@ -151,7 +153,7 @@ func (o *nodeOps) SetLocks(ctx context.Context, mine client.UserLocks) (client.L
 // through Parse, which checks every value.
 func parseUserLocks(mine client.UserLocks) (locks.Locks, error) {
 	l := locks.Locks{ReadOnly: mine.ReadOnly, NoSecretExposure: mine.NoSecretExposure, ApproveUpdates: mine.ApproveUpdates,
-		OrgKey: mine.OrgKey, Connectors: mine.Connectors}
+		OrgKey: mine.OrgKey, Connectors: mine.Connectors, RunData: mine.RunData}
 	l.Egress.PublicOnly = mine.PublicEgressOnly
 	if mine.EgressAllow != nil {
 		l.Egress.Allow = *mine.EgressAllow

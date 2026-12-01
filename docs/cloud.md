@@ -89,7 +89,8 @@ When the control plane asks, the node seals the data of a run step under the org
 come back as `{"$sealed":"<id>"}` markers with encrypted blobs, and every error message is sealed. What
 stays clear is metadata: the branch label, the count, the error code and the durations. Only nodes that
 declare the `sealed-run-data` capability are asked. A node without the org key releases such a task
-rather than run it.
+rather than run it. A node whose owner set the lock `run_data` to `sealed_only` refuses every step and
+trigger poll it is not asked to seal (see [locks](locks.md)).
 
 In an error message the node sends in clear, the run's values that the task holds (the run's inputs,
 variables and step outputs in its scope, and the input it was given) are replaced by placeholders, so
