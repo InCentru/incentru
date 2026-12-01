@@ -11,6 +11,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **A pinned node seals workflow inputs only to an admitted intake node.** Before `run_workflow` seals inputs, a node pinned to the administrators' keys checks that an administrator admitted the organisation's intake node: its setup key signed by an administrator device, and its enrolment proof over the key the control plane hands out. Otherwise the call is turned down, saying why, and nothing is sent; an intake node enrolled without a signed setup key needs `incentru admit` first. An unpinned node seals to the key the control plane names, and the answer says it rests on the control plane's word. See the [security model](docs/security-model.md#the-control-plane-when-enrolled).
 - **The control socket opens run data for local processes.** Its new `open` operation has `incentru up` open run data sealed under the org key and hand back the values, for `incentru mcp`. Any process of the node's OS user can use it (the socket is 0600 in the 0700 state directory), and that user can already act as the node. It opens run data only, never chats or views, at most 512 values and 8 MiB per request, and never logs a value.
 
+### Fixed
+- **Names hidden writes a text back as it was written.** A word of a person's name or email in free text, such as "Ada" for `ada.example@example.org`, now gets its own placeholder, `[email 2 part 1]`, instead of the whole value's. Passing the text back fills in the word as the text wrote it ("Ada"), not the whole name or email, so a note the model passes back unchanged is stored unchanged. See [masking](docs/masking.md).
+
 ## 0.1.0 — 2026-11-28
 
 The first public release. See the [README](README.md) for what `incentru` does and how to start.

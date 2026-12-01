@@ -184,7 +184,7 @@ func TestClientMaskingPreviewShowsTheTextChoices(t *testing.T) {
 	if held["text"] != "[text 1]" || p.Masked["notes"] == p.Example["notes"] {
 		t.Fatalf("standin: %#v", c["standin"])
 	}
-	if c["record"] != "[name 1] asked for access to the Finance reports. Call [name 1] on [phone 1]. Sam Doe approved it." {
+	if c["record"] != "[name 1] asked for access to the Finance reports. Call [name 1 part 1] on [phone 1]. Sam Doe approved it." {
 		t.Fatalf("record: %#v", c["record"])
 	}
 	if c["real"] != p.Example["notes"] {

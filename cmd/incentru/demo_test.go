@@ -127,7 +127,7 @@ func TestDemoHoldsBackATicketsNote(t *testing.T) {
 	if code, out, errOut := invoke(t, env, "settings", "masking", "--exception", "note=record"); code != 0 {
 		t.Fatalf("settings: %s%s", out, errOut)
 	}
-	if out := read(); !strings.Contains(out, "[email 2] says it fails after the update; [email 1] is looking at it") {
+	if out := read(); !strings.Contains(out, "[email 2 part 1] says it fails after the update; [email 1 part 1] is looking at it") {
 		t.Fatalf("names hidden: %s", out)
 	}
 }

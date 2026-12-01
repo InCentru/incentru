@@ -92,7 +92,26 @@ var kinds = []struct {
 	{regexp.MustCompile(`(?i)(^|_)(id|dn|guid)$`), "id"},
 }
 
-var tokenRE = regexp.MustCompile(`\[(?:email|phone|name|group|id|value|text) \d+\]`)
+// tokenRE matches a placeholder: "[email 2]", or "[email 2 part 1]" for a word of that value.
+var tokenRE = regexp.MustCompile(`\[(?:email|phone|name|group|id|value|text) \d+(?: part \d+)?\]`)
+
+// partRE matches a part placeholder, capturing its whole value's placeholder without brackets and
+// the part's number.
+var partRE = regexp.MustCompile(`^\[(\w+ \d+) part (\d+)\]$`)
+
+// partOf returns, for a part placeholder such as "[email 2 part 1]", the placeholder of the whole
+// value ("[email 2]") and the part's number. ok is false for any other text.
+func partOf(tok string) (whole string, n int, ok bool) {
+	m := partRE.FindStringSubmatch(tok)
+	if m == nil {
+		return "", 0, false
+	}
+	n, err := strconv.Atoi(m[2])
+	if err != nil {
+		return "", 0, false
+	}
+	return "[" + m[1] + "]", n, true
+}
 
 // CountHidden counts the values text keeps from the model: its placeholders and its fields never
 // sent.
@@ -282,17 +301,26 @@ func (s Settings) Loosened() []string {
 // Table is a chat's placeholders: {"[name 1]": "Ada Example", ...}, and the connections each
 // value was read from. Only the placeholders are kept as JSON; where they came from is known to
 // the table that masked them.
+//
+// A word of a person's value found in a record's free text gets a part placeholder, such as
+// "[name 1 part 1]", that stands for the word as the text spells it ("Ada"), so passing the text
+// back writes what was written. A part belongs to that record's text only: it is never a value
+// the table looks for elsewhere.
 type Table struct {
 	m      map[string]any
 	byVal  map[string]string
 	counts map[string]int
 	from   map[string][]string
+	// parts maps a whole value's placeholder and a spelling, joined by "\x00", to that part's
+	// placeholder; partCount is the highest part number each whole placeholder has.
+	parts     map[string]string
+	partCount map[string]int
 }
 
 // NewTable returns an empty table.
 func NewTable() *Table {
 	return &Table{m: map[string]any{}, byVal: map[string]string{}, counts: map[string]int{},
-		from: map[string][]string{}}
+		from: map[string][]string{}, parts: map[string]string{}, partCount: map[string]int{}}
 }
 
 // ParseTable reads a table as JSON; empty input gives an empty table. Numbers stay json.Number.
@@ -309,6 +337,13 @@ func ParseTable(raw []byte) (*Table, error) {
 	}
 	for tok, v := range m {
 		t.m[tok] = v
+		if whole, n, ok := partOf(tok); ok {
+			if s, isText := v.(string); isText {
+				t.parts[whole+"\x00"+s] = tok
+			}
+			t.partCount[whole] = max(t.partCount[whole], n)
+			continue
+		}
 		t.byVal[valueKey(v)] = tok
 		if kind, _, ok := strings.Cut(strings.TrimPrefix(tok, "["), " "); ok {
 			t.counts[kind]++
@@ -385,6 +420,31 @@ func (t *Table) newToken(value any, kind string) string {
 	}
 	t.m[tok] = value
 	t.byVal[k] = tok
+	return tok
+}
+
+// partToken returns the placeholder for spelling, a word of the value behind whole as the text
+// writes it, made on first sight. It is never looked up by value, so the same word elsewhere is
+// not hidden for being a part.
+func (t *Table) partToken(whole, spelling, conn string) string {
+	k := whole + "\x00" + spelling
+	tok, ok := t.parts[k]
+	if !ok {
+		base := strings.TrimSuffix(whole, "]")
+		for { // never reuse a token, even in a table that skipped numbers
+			t.partCount[whole]++
+			tok = fmt.Sprintf("%s part %d]", base, t.partCount[whole])
+			if _, taken := t.m[tok]; !taken {
+				break
+			}
+		}
+		t.m[tok] = spelling
+		t.parts[k] = tok
+	}
+	if conn != "" && !slices.Contains(t.from[tok], conn) {
+		t.from[tok] = append(t.from[tok], conn)
+		sort.Strings(t.from[tok])
+	}
 	return tok
 }
 
@@ -578,7 +638,10 @@ func (t *Table) Attribute(v any, from map[string][]string) {
 	}
 	var hidden []string
 	whole := map[string]bool{}
-	for _, v := range t.m {
+	for tok, v := range t.m {
+		if _, _, part := partOf(tok); part {
+			continue
+		}
 		if s, ok := v.(string); ok {
 			hidden = append(hidden, s)
 			whole[fold(s)] = true
@@ -620,7 +683,7 @@ func (t *Table) attribute(v any, ptr string, from map[string][]string, hidden []
 	}
 	if s, ok := v.(string); ok {
 		// Values the table hides that appear inside text as whole words.
-		replaceKnown(s, hidden, whole, func(value string) string {
+		replaceKnown(s, hidden, whole, func(value, _ string) string {
 			tok := t.byVal[valueKey(value)]
 			t.AddOrigins(tok, from[best])
 			return tok
@@ -640,12 +703,15 @@ func Covers(key, ptr string) bool {
 // and the text is read once, so a placeholder already put in is never rewritten.
 func (t *Table) HideKnown(text string) string {
 	var hidden []string
-	for _, v := range t.m {
+	for tok, v := range t.m {
+		if _, _, part := partOf(tok); part {
+			continue
+		}
 		if s, ok := v.(string); ok {
 			hidden = append(hidden, s)
 		}
 	}
-	return replaceKnown(text, hidden, nil, func(value string) string { return t.byVal[valueKey(value)] })
+	return replaceKnown(text, hidden, nil, func(value, _ string) string { return t.byVal[valueKey(value)] })
 }
 
 // HideValues returns text with each of values in it replaced by a placeholder: "[value 1]" for
@@ -655,7 +721,7 @@ func (t *Table) HideKnown(text string) string {
 // such as an error message, while the text still says what went wrong.
 func HideValues(text string, values []string) string {
 	toks := map[string]string{}
-	return replaceKnown(text, values, nil, func(value string) string {
+	return replaceKnown(text, values, nil, func(value, _ string) string {
 		k := fold(value)
 		if tok, ok := toks[k]; ok {
 			return tok
@@ -701,11 +767,11 @@ const minKnown = 3
 
 // replaceKnown replaces each of values that text contains, reading text once: case is ignored
 // and, at one position, the longest value wins. tok gives the replacement for the value matched
-// (of values that differ only in case, the one sorted first).
+// (of values that differ only in case, the one sorted first) and the text it matched, as written.
 //
 // A folded value in whole matches only as a whole word: where the runes before and after it are
 // not letters or digits. whole may be nil.
-func replaceKnown(text string, values []string, whole map[string]bool, tok func(value string) string) string {
+func replaceKnown(text string, values []string, whole map[string]bool, tok func(value, matched string) string) string {
 	ft := fold(text)
 	byFold := map[string]string{}
 	for _, v := range values {
@@ -761,8 +827,9 @@ func replaceKnown(text string, values []string, whole map[string]bool, tok func(
 			b.WriteString(text[from:i])
 			continue
 		}
-		b.WriteString(tok(byFold[hit]))
+		from := i
 		step(utf8.RuneCountInString(hit))
+		b.WriteString(tok(byFold[hit], text[from:i]))
 	}
 	return b.String()
 }

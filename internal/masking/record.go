@@ -54,7 +54,9 @@ var personKinds = map[string]bool{"email": true, "phone": true, "name": true, "i
 // objects around it. A value whose rule is standin is replaced by the placeholder it gets as a
 // field; one whose rule is never by Withheld; one sent as it is stays. For a name or an email the
 // parts of the value count too (the words of "Ada Example", the words before the @ of an email),
-// as whole words, so "Ada" in the text is the person, not the start of "Adam" or "Canada".
+// as whole words, so "Ada" in the text is the person, not the start of "Adam" or "Canada". A part
+// gets its own placeholder, tied to its value's ("[name 1 part 1]"), that fills in to the word as
+// the text writes it.
 type recordNames struct {
 	t      *Table
 	conn   string
@@ -84,6 +86,9 @@ func newRecordNames(record map[string]any, t *Table, s Settings, conn string) *r
 	// gets both a placeholder and its value. It is matched as a whole word.
 	var known []string
 	for tok, v := range t.m {
+		if _, _, part := partOf(tok); part {
+			continue // a part stands for a word of one record's text, not for a person
+		}
 		if text, ok := v.(string); ok && personKinds[KindOf(tok)] {
 			known = append(known, text)
 		}
@@ -164,7 +169,7 @@ func (n *recordNames) hide(text string) string {
 		// A part is a word of a value, and a number inside a longer number is another number.
 		whole[k] = c.part || c.number || c.known
 	}
-	return replaceKnown(text, n.values, whole, func(value string) string {
+	return replaceKnown(text, n.values, whole, func(value, matched string) string {
 		c := n.by[fold(value)]
 		if c.withheld {
 			return Withheld
@@ -172,7 +177,11 @@ func (n *recordNames) hide(text string) string {
 		if c.known {
 			return n.t.byVal[valueKey(c.value)]
 		}
-		return n.t.token(c.value, c.field, n.conn)
+		tok := n.t.token(c.value, c.field, n.conn)
+		if c.part {
+			return n.t.partToken(tok, matched, n.conn)
+		}
+		return tok
 	})
 }
 

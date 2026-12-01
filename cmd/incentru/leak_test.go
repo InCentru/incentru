@@ -92,6 +92,10 @@ func TestNothingMarkedReachesTheAI(t *testing.T) {
 					t.Errorf("the systems never received %q:\n%s", want, log)
 				}
 			}
+			// A note the model read with names hidden is written back as it was written.
+			if want := fmt.Sprintf("note %q", m.note); tc.name == "names hidden in free text" && !strings.Contains(log, want) {
+				t.Errorf("the helpdesk never received the note as written, %s:\n%s", want, log)
+			}
 			raw, err := os.ReadFile(filepath.Join(env["INCENTRU_STATE_DIR"], activity.File))
 			if err != nil {
 				t.Fatal(err)
