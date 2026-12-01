@@ -139,6 +139,13 @@ folding, NFC; 1 to 256 code points; `contracts/fingerprints.md` in the incentru 
 its one `run-search` fingerprint. A term that does not open, or is empty or too long, fails the
 task with a fixed message; the node never quotes or logs the term.
 
+In an organisation that seals run data, the control plane cannot index what only a node sees: a
+sub-workflow's inputs and a run's outputs. When it names the searchable fields, the node that
+works these out fingerprints their values for `run-search` (normalised the same way; each list
+item once; booleans, objects and nulls give nothing; at most 1000 pairs) and returns only the org
+key's id, the field names and the fingerprints next to the sealed result. A node that cannot use
+the org key for fingerprints fails the task with a fixed message.
+
 ## Showing run data
 
 To show a member run data sealed under the org key, the control plane sends a node that holds the

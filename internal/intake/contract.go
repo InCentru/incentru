@@ -411,14 +411,23 @@ const MaxSearchPairs = 1000
 // SearchPairs is Python's index_values: a run's (field, normalised value) pairs to index, from
 // its inputs marked `"searchable": true`, each pair once, at most MaxSearchPairs.
 func SearchPairs(inputs []any, prepared map[string]any) [][2]string {
+	var names []string
+	for _, spec := range declared(inputs) {
+		if spec["searchable"] == true {
+			names = append(names, spec["name"].(string))
+		}
+	}
+	return SearchFieldPairs(names, prepared)
+}
+
+// SearchFieldPairs is the run-search pairs of the named values: for each name in order, the
+// normalised texts of vals[name] (see searchValue), each (name, text) pair once, at most
+// MaxSearchPairs. A missing name gives nothing.
+func SearchFieldPairs(names []string, vals map[string]any) [][2]string {
 	var pairs [][2]string
 	seen := map[[2]string]bool{}
-	for _, spec := range declared(inputs) {
-		if spec["searchable"] != true {
-			continue
-		}
-		name := spec["name"].(string)
-		for _, v := range searchValue(prepared[name]) {
+	for _, name := range names {
+		for _, v := range searchValue(vals[name]) {
 			p := [2]string{name, v}
 			if !seen[p] {
 				seen[p] = true

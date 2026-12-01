@@ -3737,6 +3737,8 @@ type Task struct {
 	//   - Poll: one blob per event, see Poll.
 	//   - Compute data_op, any other kind, and Failed.output_json: `M`, one blob for the whole
 	//     output.
+	// With Compute.search_fields, value_json and run_outputs_json also carry `"key_id"` and
+	// `"search"` (see Compute).
 	// An empty output stays empty. Succeeded.branch and Succeeded.count, the error code,
 	// retry_after_ms, no_side_effects and duration_ms stay clear: they are metadata. Every error
 	// message is sealed into TaskError.message_sealed.
@@ -4763,7 +4765,19 @@ type Compute struct {
 	//	*Compute_OutputRefJson
 	//	*Compute_RunOutputsJson
 	//	*Compute_DataOp
-	Kind          isCompute_Kind `protobuf_oneof:"kind"`
+	Kind isCompute_Kind `protobuf_oneof:"kind"`
+	// The names whose values the agent fingerprints for run search (purpose "run-search", scope
+	// "runs") when the task seals run data (Task.seal_run_data): for `value_json` the keys of the
+	// resolved object, for `run_outputs_json` the output names. Each name's value gives its
+	// normalised search texts as an Intake's searchable inputs do: a string; an integer or number
+	// as its decimal text; each list item once; booleans, objects, nulls, markers, and texts empty
+	// or over 256 code points give nothing. Each (name, text) pair counts once, at most 1000 in all.
+	// The sealed output then also has `"key_id"` (the id of the org key that sealed it and made
+	// the fingerprints) and `"search": [{"field": name, "hash": hex}, ...]`, an empty list when
+	// nothing is searchable. Ignored for `output_ref_json`, `data_op`, and when seal_run_data is
+	// false. An agent that cannot use the org key for fingerprints fails the task with
+	// ERROR_CODE_AGENT.
+	SearchFields  []string `protobuf:"bytes,5,rep,name=search_fields,json=searchFields,proto3" json:"search_fields,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4837,6 +4851,13 @@ func (x *Compute) GetDataOp() *DataOp {
 		if x, ok := x.Kind.(*Compute_DataOp); ok {
 			return x.DataOp
 		}
+	}
+	return nil
+}
+
+func (x *Compute) GetSearchFields() []string {
+	if x != nil {
+		return x.SearchFields
 	}
 	return nil
 }
@@ -8141,13 +8162,14 @@ const file_incentru_agent_v2_agent_proto_rawDesc = "" +
 	"\x06switch\x18\x01 \x01(\bR\x06switch\x12\x1d\n" +
 	"\n" +
 	"value_json\x18\x02 \x01(\fR\tvalueJson\x12\x14\n" +
-	"\x05cases\x18\x03 \x03(\tR\x05cases\"\xbe\x01\n" +
+	"\x05cases\x18\x03 \x03(\tR\x05cases\"\xe3\x01\n" +
 	"\aCompute\x12\x1f\n" +
 	"\n" +
 	"value_json\x18\x01 \x01(\fH\x00R\tvalueJson\x12(\n" +
 	"\x0foutput_ref_json\x18\x02 \x01(\fH\x00R\routputRefJson\x12*\n" +
 	"\x10run_outputs_json\x18\x03 \x01(\fH\x00R\x0erunOutputsJson\x124\n" +
-	"\adata_op\x18\x04 \x01(\v2\x19.incentru.agent.v2.DataOpH\x00R\x06dataOpB\x06\n" +
+	"\adata_op\x18\x04 \x01(\v2\x19.incentru.agent.v2.DataOpH\x00R\x06dataOp\x12#\n" +
+	"\rsearch_fields\x18\x05 \x03(\tR\fsearchFieldsB\x06\n" +
 	"\x04kind\"9\n" +
 	"\x06DataOp\x12\x0e\n" +
 	"\x02op\x18\x01 \x01(\tR\x02op\x12\x1f\n" +

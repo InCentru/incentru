@@ -4,13 +4,16 @@
 package agent
 
 import (
+	"errors"
 	"time"
 
 	"google.golang.org/protobuf/proto"
 
 	"github.com/InCentru/incentru/internal/history"
+	"github.com/InCentru/incentru/internal/intake"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/rundata"
+	"github.com/InCentru/incentru/internal/secrets"
 	"github.com/InCentru/incentru/internal/values"
 )
 
@@ -20,16 +23,24 @@ const maxSealedResult = 4<<20 - 64<<10
 
 const errSealedTooLarge = "the sealed output is larger than the control plane accepts"
 
-// sealResult returns r with its run data sealed under k (see Task.seal_run_data): the output as
-// markers plus blobs, the error message in message_sealed. A result that cannot be sealed becomes a
-// failure with no data; it never falls back to clear.
-func sealResult(t *agentv2.Task, k *rundata.Key, r *agentv2.Result) *agentv2.Result {
+// sealResult returns r with its run data sealed under k's run key (see Task.seal_run_data): the
+// output as markers plus blobs, the error message in message_sealed. A result that cannot be
+// sealed becomes a failure with no data; it never falls back to clear. A task whose search fields
+// the org key cannot fingerprint fails with the fixed errSearchKey message.
+func sealResult(t *agentv2.Task, k *orgKey, r *agentv2.Result) *agentv2.Result {
 	out, err := sealOutcome(t, k, r)
-	if err != nil || proto.Size(out) > maxSealedResult {
-		f := failed(agentv2.ErrorCode_ERROR_CODE_PERMANENT, errSealedTooLarge, 0, false)
+	var f *agentv2.Result
+	switch {
+	case errors.Is(err, errSearchKey):
+		// Compute changes nothing outside the node.
+		f = failed(agentv2.ErrorCode_ERROR_CODE_AGENT, errSearchKey.Error(), 0, true)
+	case err != nil || proto.Size(out) > maxSealedResult:
+		f = failed(agentv2.ErrorCode_ERROR_CODE_PERMANENT, errSealedTooLarge, 0, false)
 		if fr := r.GetFailed(); fr != nil {
 			f.GetFailed().NoSideEffects = fr.GetNoSideEffects()
 		}
+	}
+	if f != nil {
 		if out, err = sealOutcome(t, k, f); err != nil {
 			// Not even the fixed message seals: report it in clear, it carries no run data.
 			return f
@@ -38,7 +49,7 @@ func sealResult(t *agentv2.Task, k *rundata.Key, r *agentv2.Result) *agentv2.Res
 	return out
 }
 
-func sealOutcome(t *agentv2.Task, k *rundata.Key, r *agentv2.Result) (*agentv2.Result, error) {
+func sealOutcome(t *agentv2.Task, k *orgKey, r *agentv2.Result) (*agentv2.Result, error) {
 	switch o := r.GetOutcome().(type) {
 	case *agentv2.Result_Succeeded:
 		s := proto.CloneOf(o.Succeeded)
@@ -53,14 +64,14 @@ func sealOutcome(t *agentv2.Task, k *rundata.Key, r *agentv2.Result) (*agentv2.R
 	case *agentv2.Result_Failed:
 		f := proto.CloneOf(o.Failed)
 		if len(f.GetOutputJson()) > 0 {
-			skeleton, blobs, err := sealWhole(k, f.GetOutputJson())
+			skeleton, blobs, err := sealWhole(k.run, f.GetOutputJson())
 			if err != nil {
 				return nil, err
 			}
 			f.OutputJson, f.Sealed = skeleton, blobs
 		}
 		if e := f.GetError(); e != nil && e.GetMessage() != "" {
-			d, err := rundata.Seal(k, []byte(e.GetMessage()))
+			d, err := rundata.Seal(k.run, []byte(e.GetMessage()))
 			if err != nil {
 				return nil, err
 			}
@@ -73,27 +84,47 @@ func sealOutcome(t *agentv2.Task, k *rundata.Key, r *agentv2.Result) (*agentv2.R
 
 // sealOutput seals a Succeeded output by the task's kind: Poll seals each event on its own
 // (sealPoll), Compute keeps its `value` or `outputs` shape with markers inside, any other kind
-// becomes one marker.
-func sealOutput(t *agentv2.Task, k *rundata.Key, raw []byte) ([]byte, map[string]*agentv2.SealedData, error) {
+// becomes one marker. For a Compute value_json or run_outputs_json with search fields, the
+// skeleton also carries the org key's id and the run-search fingerprints of those fields'
+// values (see Compute.search_fields); only the hashes leave, never a value or a search text.
+func sealOutput(t *agentv2.Task, k *orgKey, raw []byte) ([]byte, map[string]*agentv2.SealedData, error) {
 	if t.GetPoll() != nil {
-		return sealPoll(k, raw)
+		return sealPoll(k.run, raw)
 	}
 	c := t.GetCompute()
 	if c == nil || c.GetDataOp() != nil {
-		return sealWhole(k, raw)
+		return sealWhole(k.run, raw)
 	}
 	v, err := values.Decode(raw)
 	if err != nil {
 		return nil, nil, err
 	}
 	obj, _ := v.(map[string]any)
+	var search []any
+	if t.GetSealRunData() && len(c.GetSearchFields()) > 0 {
+		var vals map[string]any
+		searchable := true
+		switch c.GetKind().(type) {
+		case *agentv2.Compute_RunOutputsJson:
+			vals, _ = obj["outputs"].(map[string]any)
+		case *agentv2.Compute_ValueJson:
+			vals, _ = obj["value"].(map[string]any)
+		default:
+			searchable = false
+		}
+		if searchable {
+			if search, err = searchHashes(k.material, intake.SearchFieldPairs(c.GetSearchFields(), vals)); err != nil {
+				return nil, nil, errSearchKey
+			}
+		}
+	}
 	blobs := map[string]*agentv2.SealedData{}
 	sealOne := func(v any) (any, error) {
 		plain, err := values.Encode(v)
 		if err != nil {
 			return nil, err
 		}
-		d, err := rundata.Seal(k, plain)
+		d, err := rundata.Seal(k.run, plain)
 		if err != nil {
 			return nil, err
 		}
@@ -117,6 +148,10 @@ func sealOutput(t *agentv2.Task, k *rundata.Key, raw []byte) ([]byte, map[string
 			return nil, nil, err
 		}
 		skeleton = map[string]any{"value": m}
+	}
+	if search != nil {
+		skeleton["key_id"] = secrets.KeyID(k.material)
+		skeleton["search"] = search
 	}
 	out, err := values.Encode(skeleton)
 	return out, blobs, err

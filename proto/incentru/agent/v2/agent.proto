@@ -708,6 +708,8 @@ message Task {
   //   - Poll: one blob per event, see Poll.
   //   - Compute data_op, any other kind, and Failed.output_json: `M`, one blob for the whole
   //     output.
+  // With Compute.search_fields, value_json and run_outputs_json also carry `"key_id"` and
+  // `"search"` (see Compute).
   // An empty output stays empty. Succeeded.branch and Succeeded.count, the error code,
   // retry_after_ms, no_side_effects and duration_ms stay clear: they are metadata. Every error
   // message is sealed into TaskError.message_sealed.
@@ -872,6 +874,18 @@ message Compute {
     bytes run_outputs_json = 3;
     DataOp data_op = 4;
   }
+  // The names whose values the agent fingerprints for run search (purpose "run-search", scope
+  // "runs") when the task seals run data (Task.seal_run_data): for `value_json` the keys of the
+  // resolved object, for `run_outputs_json` the output names. Each name's value gives its
+  // normalised search texts as an Intake's searchable inputs do: a string; an integer or number
+  // as its decimal text; each list item once; booleans, objects, nulls, markers, and texts empty
+  // or over 256 code points give nothing. Each (name, text) pair counts once, at most 1000 in all.
+  // The sealed output then also has `"key_id"` (the id of the org key that sealed it and made
+  // the fingerprints) and `"search": [{"field": name, "hash": hex}, ...]`, an empty list when
+  // nothing is searchable. Ignored for `output_ref_json`, `data_op`, and when seal_run_data is
+  // false. An agent that cannot use the org key for fingerprints fails the task with
+  // ERROR_CODE_AGENT.
+  repeated string search_fields = 5;
 }
 
 // A data operation (filter, sort, aggregate, ...). Each top-level value of `config_json` resolves
