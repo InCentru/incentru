@@ -88,6 +88,23 @@ func TestEnvelopeRoundTripAndBinding(t *testing.T) {
 	}
 }
 
+func TestRefKeyID(t *testing.T) {
+	m := NewOrgKey()
+	env, _ := NewEnvelope(m)
+	ref, err := env.Put("db.password", "s3cret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id, err := RefKeyID(ref); err != nil || id != KeyID(m) {
+		t.Fatalf("RefKeyID = %q, %v; want %q", id, err, KeyID(m))
+	}
+	for _, bad := range []string{"", "incentru-env:v1:!!", "incentru-env:v9:e30", "other:v1:e30"} {
+		if _, err := RefKeyID(bad); !errors.Is(err, ErrSecret) {
+			t.Errorf("RefKeyID(%q) = %v, want ErrSecret", bad, err)
+		}
+	}
+}
+
 func TestOrgKeyCopyOpensOnlyForItsAgent(t *testing.T) {
 	private, _ := ecdh.P256().GenerateKey(rand.Reader)
 	spki, _ := x509.MarshalPKIXPublicKey(private.PublicKey())

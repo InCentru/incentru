@@ -134,22 +134,41 @@ func (e *Envelope) Put(name, value string) (string, error) {
 	return envPrefix + ":" + envVersion + ":" + base64.URLEncoding.EncodeToString(raw), nil
 }
 
-// Get decrypts a reference and returns the name it is bound to and its value.
-func (e *Envelope) Get(ref string) (name, value string, err error) {
+// parseRef reads the body of an incentru-env:v1 reference without decrypting it.
+func parseRef(ref string) (envBody, error) {
+	var body envBody
 	parts := strings.SplitN(ref, ":", 3)
 	if len(parts) != 3 || parts[0] != envPrefix {
-		return "", "", fmt.Errorf("%w: not an %s reference", ErrSecret, envPrefix)
+		return body, fmt.Errorf("%w: not an %s reference", ErrSecret, envPrefix)
 	}
 	if parts[1] != envVersion {
-		return "", "", fmt.Errorf("%w: unsupported version %q", ErrSecret, parts[1])
+		return body, fmt.Errorf("%w: unsupported version %q", ErrSecret, parts[1])
 	}
 	raw, err := b64(parts[2])
 	if err != nil {
-		return "", "", fmt.Errorf("%w: undecodable reference", ErrSecret)
+		return body, fmt.Errorf("%w: undecodable reference", ErrSecret)
 	}
-	var body envBody
 	if err := json.Unmarshal(raw, &body); err != nil || body.K == "" || body.KID == "" {
-		return "", "", fmt.Errorf("%w: malformed reference", ErrSecret)
+		return body, fmt.Errorf("%w: malformed reference", ErrSecret)
+	}
+	return body, nil
+}
+
+// RefKeyID returns the id of the key an incentru-env:v1 reference is encrypted under, without
+// decrypting it.
+func RefKeyID(ref string) (string, error) {
+	body, err := parseRef(ref)
+	if err != nil {
+		return "", err
+	}
+	return body.KID, nil
+}
+
+// Get decrypts a reference and returns the name it is bound to and its value.
+func (e *Envelope) Get(ref string) (name, value string, err error) {
+	body, err := parseRef(ref)
+	if err != nil {
+		return "", "", err
 	}
 	if body.KID != e.keyID {
 		return "", "", fmt.Errorf("%w: encrypted under key %s, not the org key", ErrSecret, body.KID)

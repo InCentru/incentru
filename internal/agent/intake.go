@@ -39,15 +39,16 @@ const intakeHeadroom = 64 << 10
 // only markers, fingerprints and the key id; the blobs go back in Succeeded.sealed. No message and no log line
 // carries a value.
 func (a *Agent) runIntake(taskID string, in *agentv2.Intake) (map[string]any, map[string]*agentv2.SealedData, error) {
-	k := a.runDataKey()
 	a.mu.Lock()
-	material := a.orgKeyMaterial
+	keys := a.keys
 	state := a.state
 	orgID := state.OrgID
 	a.mu.Unlock()
-	if k == nil || material == "" {
+	cur := keys.cur()
+	if cur == nil {
 		return nil, nil, permanent("this node no longer holds the org key")
 	}
+	material := cur.material
 	mode := in.GetMode()
 	info, ok := intakeInfo[mode]
 	if !ok && mode != intake.ModeCohort && mode != intake.ModeEvent {
@@ -79,14 +80,15 @@ func (a *Agent) runIntake(taskID string, in *agentv2.Intake) (map[string]any, ma
 		}
 		plain = []byte(text)
 	case *agentv2.Intake_Sealed:
-		fits := chatCallContext(in.GetContext(), k.ID(), orgID)
+		// The context names the key the source is sealed under, current or earlier.
+		fits := chatCallContext(in.GetContext(), src.Sealed.GetKeyId(), orgID)
 		if mode == intake.ModeEvent {
-			fits = in.GetContext() == pollEventContext(k.ID())
+			fits = in.GetContext() == pollEventContext(src.Sealed.GetKeyId())
 		}
 		if !fits {
 			return nil, nil, invalid(intake.NotOpened)
 		}
-		opened, err := rundata.OpenAs(k, in.GetContext(), src.Sealed)
+		opened, err := keys.openAs(func(string) string { return in.GetContext() }, src.Sealed)
 		if err != nil {
 			return nil, nil, invalid(intake.NotOpened)
 		}
@@ -94,7 +96,7 @@ func (a *Agent) runIntake(taskID string, in *agentv2.Intake) (map[string]any, ma
 	case *agentv2.Intake_RunOutputs:
 		outputs = map[string]any{}
 		for name, blob := range src.RunOutputs.GetOutputs() {
-			opened, err := rundata.Open(k, blob)
+			opened, err := keys.open(blob)
 			if err != nil {
 				return nil, nil, invalid(intake.NotOpened)
 			}
@@ -129,7 +131,7 @@ func (a *Agent) runIntake(taskID string, in *agentv2.Intake) (map[string]any, ma
 		if err != nil {
 			return nil, invalid("the prepared inputs cannot be encoded")
 		}
-		d, err := rundata.Seal(k, raw)
+		d, err := rundata.Seal(cur.run, raw)
 		if err != nil {
 			return nil, connector.Errorf(agentv2.ErrorCode_ERROR_CODE_AGENT, "the prepared inputs cannot be sealed")
 		}

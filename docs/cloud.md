@@ -89,7 +89,9 @@ When the control plane asks, the node seals the data of a run step under the org
 come back as `{"$sealed":"<id>"}` markers with encrypted blobs, and every error message is sealed. What
 stays clear is metadata: the branch label, the count, the error code and the durations. Only nodes that
 declare the `sealed-run-data` capability are asked. A node without the org key releases such a task
-rather than run it. A node whose owner set the lock `run_data` to `sealed_only` refuses every step and
+rather than run it. After the org key is rotated, run data sealed under an earlier key still opens on
+nodes that hold that key (see [rotating the org key](secrets.md)), and new run data is sealed under
+the current key. A node whose owner set the lock `run_data` to `sealed_only` refuses every step and
 trigger poll it is not asked to seal (see [locks](locks.md)).
 
 In an error message the node sends in clear, the run's values that the task holds (the run's inputs,

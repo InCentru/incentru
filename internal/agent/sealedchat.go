@@ -88,11 +88,15 @@ func (a *Agent) runSealedChat(ctx context.Context, task *agentv2.Task, c *agentv
 	if orgID == "" {
 		return nil, permanent("this node is not enrolled in an organisation")
 	}
-	k := a.runDataKey()
+	keys := a.orgKeys()
+	k := keys.cur()
 	if k == nil {
 		return nil, permanent("this node no longer holds the org key")
 	}
-	ctxOf := func(kind string) string { return chatContext(kind, k.ID(), orgID, chatID, userID) }
+	// The context names a key: a blob opens under the key it names, and the new state and turns
+	// are sealed under the current key.
+	ctxFor := func(kind, keyID string) string { return chatContext(kind, keyID, orgID, chatID, userID) }
+	ctxOf := func(kind string) string { return ctxFor(kind, k.id()) }
 
 	parts, err := assistant.ParseParts(c.GetPartsJson())
 	if err != nil {
@@ -101,7 +105,7 @@ func (a *Agent) runSealedChat(ctx context.Context, task *agentv2.Task, c *agentv
 
 	var state sealedState
 	if d := c.GetState(); d != nil {
-		plain, err := rundata.OpenAs(k, ctxOf(chatState), d)
+		plain, err := keys.openAs(func(keyID string) string { return ctxFor(chatState, keyID) }, d)
 		if err != nil {
 			return nil, permanent("the chat's state does not open under the org key")
 		}
@@ -125,7 +129,7 @@ func (a *Agent) runSealedChat(ctx context.Context, task *agentv2.Task, c *agentv
 
 	blobs := make(map[string]any, len(ids))
 	for _, id := range ids {
-		plain, err := rundata.Open(k, c.GetBlobs()[id])
+		plain, err := keys.open(c.GetBlobs()[id])
 		if err != nil {
 			return nil, permanent("the blob %s does not open under the org key", id)
 		}
@@ -168,7 +172,7 @@ func (a *Agent) runSealedChat(ctx context.Context, task *agentv2.Task, c *agentv
 	}
 	answer, err := a.ask(ctx, task, c.GetModel(), input, f)
 	if err != nil {
-		return nil, a.chatFailure(ctx, err, f, k, ctxOf(chatTurn), input)
+		return nil, a.chatFailure(ctx, err, f, k.run, ctxOf(chatTurn), input)
 	}
 
 	// The model's message, as it wrote it (with stand-ins), for the next turn.
@@ -187,7 +191,7 @@ func (a *Agent) runSealedChat(ctx context.Context, task *agentv2.Task, c *agentv
 		if err != nil {
 			return nil, connector.Errorf(agentv2.ErrorCode_ERROR_CODE_AGENT, "the chat cannot be encoded")
 		}
-		d, err := rundata.SealAs(k, ctxOf(kind), raw)
+		d, err := rundata.SealAs(k.run, ctxOf(kind), raw)
 		if err != nil {
 			return nil, connector.Errorf(agentv2.ErrorCode_ERROR_CODE_AGENT, "the chat cannot be sealed")
 		}

@@ -11,7 +11,6 @@ import (
 	"github.com/InCentru/incentru/internal/connector"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/roster"
-	"github.com/InCentru/incentru/internal/rundata"
 	"github.com/InCentru/incentru/internal/secrets"
 )
 
@@ -94,8 +93,8 @@ func (a *Agent) runView(taskID string, v *agentv2.View) (map[string]any, error) 
 			return nil, permanent("this node is not enrolled in an organisation")
 		}
 	}
-	k := a.runDataKey()
-	if k == nil {
+	keys := a.orgKeys()
+	if keys.empty() {
 		return nil, permanent("this node no longer holds the org key")
 	}
 	ids := make([]string, 0, len(sealed))
@@ -110,11 +109,14 @@ func (a *Agent) runView(taskID string, v *agentv2.View) (map[string]any, error) 
 			// device.User is the person the verified approval (or head) names; viewDevice
 			// checked it equals View.user. A blob of another person, chat or kind does not open.
 			kind := c.GetKinds()[id]
-			plain, err = rundata.OpenAs(k, chatContext(kind, k.ID(), orgID, c.GetChatId(), device.User), sealed[id])
+			// The context names the key the blob is sealed under, current or earlier.
+			plain, err = keys.openAs(func(keyID string) string {
+				return chatContext(kind, keyID, orgID, c.GetChatId(), device.User)
+			}, sealed[id])
 			if err != nil {
 				return nil, permanent("the blob %s does not open as that chat's %s", id, kind)
 			}
-		} else if plain, err = rundata.Open(k, sealed[id]); err != nil {
+		} else if plain, err = keys.open(sealed[id]); err != nil {
 			return nil, permanent("the blob %s does not open under the org key", id)
 		}
 		s, err := secrets.Seal(device.EncryptionKey, string(plain), secrets.ViewInfo(device.ID, id))

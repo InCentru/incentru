@@ -89,12 +89,12 @@ func (a *Agent) checkValues(t *agentv2.Task) bool {
 }
 
 // scopeOf decodes the task's scope. Each step's output becomes `{"output": <value>}`. The
-// sealed blobs open under key and replace their markers first (rundata.Expand); one that does not
-// open fails with rundata.ErrOpen.
-func scopeOf(t *agentv2.Task, key *rundata.Key) (*values.Scope, error) {
+// sealed blobs open under the key each names and replace their markers first (rundata.Expand);
+// one that does not open fails with rundata.ErrOpen.
+func scopeOf(t *agentv2.Task, keys *keyring) (*values.Scope, error) {
 	sc := t.GetScope()
 	s := &values.Scope{Inputs: map[string]any{}, Vars: map[string]any{}, Steps: map[string]any{}}
-	blobs, err := openSealed(sc.GetSealed(), key)
+	blobs, err := openSealed(sc.GetSealed(), keys)
 	if err != nil {
 		return nil, err
 	}
@@ -125,13 +125,13 @@ func scopeOf(t *agentv2.Task, key *rundata.Key) (*values.Scope, error) {
 }
 
 // openSealed opens each blob of a scope: marker id → its value.
-func openSealed(sealed map[string]*agentv2.SealedData, key *rundata.Key) (map[string]any, error) {
+func openSealed(sealed map[string]*agentv2.SealedData, keys *keyring) (map[string]any, error) {
 	if len(sealed) == 0 {
 		return nil, nil
 	}
 	blobs := make(map[string]any, len(sealed))
 	for id, d := range sealed {
-		plain, err := rundata.Open(key, d)
+		plain, err := keys.open(d)
 		if err != nil {
 			return nil, rundata.ErrOpen
 		}
@@ -155,11 +155,11 @@ func decodeJSON(raw []byte, what string) (any, error) {
 // prepare returns the task in the resolved form: a copy whose Invoke, Surface or ForEach values
 // are resolved against its scope, secrets left as slots. A task already resolved is returned as
 // it is.
-func prepare(t *agentv2.Task, key *rundata.Key) (*agentv2.Task, error) {
+func prepare(t *agentv2.Task, keys *keyring) (*agentv2.Task, error) {
 	if !unresolvedForm(t) {
 		return t, nil
 	}
-	s, err := scopeOf(t, key)
+	s, err := scopeOf(t, keys)
 	if err != nil {
 		return nil, err
 	}
@@ -237,8 +237,8 @@ func slotsOf(slots []values.SecretSlot) []*agentv2.SecretSlot {
 }
 
 // runBranch evaluates an if or switch condition and returns the label it took.
-func runBranch(t *agentv2.Task, b *agentv2.Branch, key *rundata.Key) (string, error) {
-	s, err := scopeOf(t, key)
+func runBranch(t *agentv2.Task, b *agentv2.Branch, keys *keyring) (string, error) {
+	s, err := scopeOf(t, keys)
 	if err != nil {
 		return "", err
 	}
@@ -257,8 +257,8 @@ func runBranch(t *agentv2.Task, b *agentv2.Branch, key *rundata.Key) (string, er
 }
 
 // runCompute computes a value, a run's outputs or a data operation from the scope.
-func runCompute(t *agentv2.Task, c *agentv2.Compute, key *rundata.Key) (map[string]any, error) {
-	s, err := scopeOf(t, key)
+func runCompute(t *agentv2.Task, c *agentv2.Compute, keys *keyring) (map[string]any, error) {
+	s, err := scopeOf(t, keys)
 	if err != nil {
 		return nil, err
 	}

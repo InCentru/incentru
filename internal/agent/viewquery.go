@@ -17,7 +17,6 @@ import (
 
 	"github.com/InCentru/incentru/internal/connector"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
-	"github.com/InCentru/incentru/internal/rundata"
 	"github.com/InCentru/incentru/internal/secrets"
 )
 
@@ -105,8 +104,8 @@ func (a *Agent) runViewQuery(taskID string, v *agentv2.View) (map[string]any, er
 	if err != nil {
 		return nil, permanent("%s", err)
 	}
-	k := a.runDataKey()
-	if k == nil {
+	keys := a.orgKeys()
+	if keys.empty() {
 		return nil, permanent("this node no longer holds the org key")
 	}
 	if f := q.GetSealedFilter(); len(f) > 0 {
@@ -126,7 +125,7 @@ func (a *Agent) runViewQuery(taskID string, v *agentv2.View) (map[string]any, er
 		}
 		query.Filter = &text
 	}
-	plain, err := rundata.Open(k, blob)
+	plain, err := keys.open(blob)
 	if err != nil {
 		return nil, permanent("the blob %s does not open under the org key", blobID)
 	}
