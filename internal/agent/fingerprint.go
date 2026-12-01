@@ -72,3 +72,28 @@ func (a *Agent) openSearchTerm(fp *agentv2.Fingerprint) ([]byte, error) {
 	}
 	return []byte(normalised), nil
 }
+
+// errSearchKey is the fixed failure when the org key cannot make run-search fingerprints.
+var errSearchKey = errors.New("the org key cannot be used for fingerprints")
+
+// searchHashes is the run-search fingerprint of each (field, text) pair under the org key given
+// as material: `[{"field", "hash"}, ...]`, an empty list for no pairs. Its only error is
+// errSearchKey, which never quotes a text.
+func searchHashes(material string, pairs [][2]string) ([]any, error) {
+	out := []any{}
+	if len(pairs) == 0 {
+		return out, nil
+	}
+	texts := make([][]byte, len(pairs))
+	for i, pair := range pairs {
+		texts[i] = []byte(pair[1])
+	}
+	hashes, err := fingerprint.Hashes(material, "run-search", "runs", texts)
+	if err != nil {
+		return nil, errSearchKey
+	}
+	for i, pair := range pairs {
+		out = append(out, map[string]any{"field": pair[0], "hash": hashes[i]})
+	}
+	return out, nil
+}

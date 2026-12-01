@@ -141,22 +141,11 @@ func (a *Agent) runIntake(taskID string, in *agentv2.Intake) (map[string]any, ma
 		return rundata.MarkerOf(id), nil
 	}
 	search := func(p intake.Prepared) ([]any, error) {
-		out := []any{}
-		if len(p.Search) == 0 {
-			return out, nil
-		}
-		texts := make([][]byte, len(p.Search))
-		for i, pair := range p.Search {
-			texts[i] = []byte(pair[1])
-		}
-		hashes, err := fingerprint.Hashes(material, "run-search", "runs", texts)
+		s, err := searchHashes(material, p.Search)
 		if err != nil {
-			return nil, connector.Errorf(agentv2.ErrorCode_ERROR_CODE_AGENT, "the org key cannot be used for fingerprints")
+			return nil, connector.Errorf(agentv2.ErrorCode_ERROR_CODE_AGENT, "%s", errSearchKey.Error())
 		}
-		for i, pair := range p.Search {
-			out = append(out, map[string]any{"field": pair[0], "hash": hashes[i]})
-		}
-		return out, nil
+		return s, nil
 	}
 
 	output := map[string]any{"key_id": secrets.KeyID(material)}

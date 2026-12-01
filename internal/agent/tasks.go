@@ -124,7 +124,7 @@ func (a *Agent) onAssign(as *agentv2.Assign) {
 		}
 		r := a.run(ctx, held)
 		if held.seal {
-			r = sealResult(held.assign.GetTask(), held.keys.cur().run, r)
+			r = sealResult(held.assign.GetTask(), held.keys.cur(), r)
 		}
 		a.finish(k, r)
 	}()

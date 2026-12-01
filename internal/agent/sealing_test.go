@@ -20,12 +20,18 @@ import (
 // sealer is an agent holding the org key, with a run history.
 func sealer(t *testing.T) (*Agent, *rundata.Key) {
 	t.Helper()
+	return sealerWith(t, "test-org-key-material")
+}
+
+// sealerWith is sealer holding the given org key material.
+func sealerWith(t *testing.T, material string) (*Agent, *rundata.Key) {
+	t.Helper()
 	h, err := history.Open(filepath.Join(t.TempDir(), "history"), history.DefaultKeepDays, 0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	a, _ := keyHolder(t, "agt_1", Config{History: h})
-	if err := a.setOrgKey("test-org-key-material"); err != nil {
+	if err := a.setOrgKey(material); err != nil {
 		t.Fatal(err)
 	}
 	return a, a.runDataKey()
