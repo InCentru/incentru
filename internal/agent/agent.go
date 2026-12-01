@@ -495,7 +495,9 @@ func (a *Agent) hello() *agentv2.Hello {
 		// scopes and attributes the task allows.
 		// admit: the node's operator can send AdmitNode (`incentru admit`), so the console may
 		// offer admitting it.
-		capabilities = append(capabilities, "org-key", "sealed-run-data", "org-key-recovery", "fingerprint", "fingerprint-sealed-term", "view", "view-query", "view-chat", "sealed-chat", "intake", "intake-cohort", "intake-edit", "sealed-message", "admit")
+		// sealed-poll-events: the node seals each Poll event under the org key when the control
+		// plane asks, and opens such an event only through intake mode event.
+		capabilities = append(capabilities, "org-key", "sealed-run-data", "org-key-recovery", "fingerprint", "fingerprint-sealed-term", "view", "view-query", "view-chat", "sealed-chat", "intake", "intake-cohort", "intake-edit", "sealed-message", "admit", "sealed-poll-events")
 	}
 	if a.cfg.Updater != nil {
 		// self-update: the node takes UpdateOffer, downloads with FetchRelease and sends

@@ -3696,13 +3696,14 @@ type Task struct {
 	// It releases the task with RELEASE_REASON_ORG_KEY_UNAVAILABLE when it holds no org key, or
 	// another one than a blob in Scope.sealed names. The control plane sets it only for agents
 	// that declare the capability "sealed-run-data", and only on run steps (Invoke, ForEach,
-	// Surface, Branch, Compute), never on Poll, Seal, Discover, TestConnection, Search, Chat,
-	// Preview, Fingerprint or View.
+	// Surface, Branch, Compute) and, for agents that also declare "sealed-poll-events", on Poll;
+	// never on Seal, Discover, TestConnection, Search, Chat, Preview, Fingerprint or View.
 	//
 	// A sealed result carries markers (see Scope) in `output_json` and the blobs in `sealed`:
 	//   - Compute value_json and output_ref_json: `{"value": M}`.
 	//   - Compute run_outputs_json: `{"outputs": {name: M, ...}}`, one blob per output; the names
 	//     are the definition's and stay clear.
+	//   - Poll: one blob per event, see Poll.
 	//   - Compute data_op, any other kind, and Failed.output_json: `M`, one blob for the whole
 	//     output.
 	// An empty output stays empty. Succeeded.branch and Succeeded.count, the error code,
@@ -5360,16 +5361,20 @@ func (x *Fingerprint) GetSealedTerm() []byte {
 // the capability "intake", which they do only while they hold the org key; never with
 // seal_run_data or a Scope (the agent releases such a task with RELEASE_REASON_UNSUPPORTED).
 // The source is either a blob sealed to this node's encryption key (incentru-seal:v1, with the
-// HKDF info and AEAD associated data in `info`), or run data sealed under the org key for an
-// assistant chat's tool call (`sealed`, opened with `context`; the agent refuses any context but
-// a chat call's), or a finished cohort query's exposed outputs (`run_outputs`, mode "cohort"
-// only, each blob opened as run data under the org key with no context). The agent fails a task
-// whose mode and source do not go together with "inputs did not open", and releases a task
-// whose org-key source names another key with RELEASE_REASON_ORG_KEY_UNAVAILABLE.
+// HKDF info and AEAD associated data in `info`), or data sealed under the org key for an
+// assistant chat's tool call or as a Poll event (`sealed`, opened with `context`; the agent
+// refuses any context but a chat call's, and in mode "event" any but a Poll event's), or a
+// finished cohort query's exposed outputs (`run_outputs`, mode "cohort" only, each blob opened as
+// run data under the org key with no context). The agent fails a task whose mode and source do
+// not go together with "inputs did not open", and releases a task whose org-key source names
+// another key with RELEASE_REASON_ORG_KEY_UNAVAILABLE.
 // Modes:
 //   - "values": a JSON object of input values (info "incentru-seal:v1:run-inputs").
 //   - "payload": `{"content_type", "body_b64"}` of a webhook body (info
 //     "incentru-seal:v1:webhook"), mapped with `input_map_json`.
+//   - "event": one Poll event (the `sealed` source, `context`
+//     "incentru-poll-event:v1:<key_id>"), mapped with `input_map_json` as "payload" maps a
+//     body. Sent only to agents that declare "sealed-poll-events".
 //   - "rows": a JSON array of at most 5000 row objects (info "incentru-seal:v1:bulk-rows"),
 //     shaped with `presets_json` as the fixed values, deduplicated, and fingerprinted for the
 //     bulk ledger under `fingerprint_scope`.
@@ -5385,7 +5390,7 @@ func (x *Fingerprint) GetSealedTerm() []byte {
 //     declare "intake-edit".
 //
 // Output, with each blob in Succeeded.sealed under the id its marker names:
-//   - "values"/"payload"/"edit": `{"key_id", "inputs": {"$sealed": id}, "search": [{"field",
+//   - "values"/"payload"/"event"/"edit": `{"key_id", "inputs": {"$sealed": id}, "search": [{"field",
 //     "hash"}]}`; "edit" has an empty `search`;
 //   - "rows"/"cohort": `{"key_id", "rows": [{"inputs": {"$sealed": id}, "ledger": hash,
 //     "search": [...], "duplicate_of": index | null}]}`; every row has its own blob, and a
@@ -5405,7 +5410,7 @@ type Intake struct {
 	Source isIntake_Source `protobuf_oneof:"source"`
 	// The HKDF info of `sealed_for_node`; it must match the mode.
 	Info string `protobuf:"bytes,3,opt,name=info,proto3" json:"info,omitempty"`
-	// "values", "form", "payload", "rows", "cohort" or "edit".
+	// "values", "form", "payload", "event", "rows", "cohort" or "edit".
 	Mode string `protobuf:"bytes,4,opt,name=mode,proto3" json:"mode,omitempty"`
 	// The definition's `inputs` array, as JSON.
 	DeclaredJson []byte `protobuf:"bytes,5,opt,name=declared_json,json=declaredJson,proto3" json:"declared_json,omitempty"`
@@ -5414,11 +5419,12 @@ type Intake struct {
 	PresetsJson []byte `protobuf:"bytes,6,opt,name=presets_json,json=presetsJson,proto3" json:"presets_json,omitempty"`
 	// Mode "form": the inputs whose preset a submitted value never replaces.
 	Locked []string `protobuf:"bytes,7,rep,name=locked,proto3" json:"locked,omitempty"`
-	// The webhook trigger's input_map (JSON object of input name → dotted path).
+	// The webhook or poll trigger's input_map (JSON object of input name → dotted path).
 	InputMapJson []byte `protobuf:"bytes,8,opt,name=input_map_json,json=inputMapJson,proto3" json:"input_map_json,omitempty"`
 	// Modes "rows" and "cohort": the bulk ledger scope, `workflow:{id}`.
 	FingerprintScope string `protobuf:"bytes,10,opt,name=fingerprint_scope,json=fingerprintScope,proto3" json:"fingerprint_scope,omitempty"`
-	// The associated-data context of `sealed`: "incentru-chat:v1:call:<key_id>:<org>:<chat>:<user>".
+	// The associated-data context of `sealed`: "incentru-chat:v1:call:<key_id>:<org>:<chat>:<user>",
+	// or "incentru-poll-event:v1:<key_id>" (mode "event").
 	Context string `protobuf:"bytes,11,opt,name=context,proto3" json:"context,omitempty"`
 	// Mode "edit": what the edit may reach, as JSON: {"scopes": [base DN, ...], "attributes": [name, ...]}.
 	EditJson []byte `protobuf:"bytes,12,opt,name=edit_json,json=editJson,proto3" json:"edit_json,omitempty"`
@@ -5572,7 +5578,7 @@ type Intake_SealedForNode struct {
 }
 
 type Intake_Sealed struct {
-	// Run data under the org key, sealed for an assistant chat call.
+	// Data under the org key: an assistant chat call's, or (mode "event") a Poll event's.
 	Sealed *SealedData `protobuf:"bytes,2,opt,name=sealed,proto3,oneof"`
 }
 
@@ -5931,6 +5937,15 @@ func (x *ViewQuery) GetSealedFilter() []byte {
 // Ask the connector for changes since `cursor`. Output:
 // `{"events": [...], "cursor": string, "has_more": bool}`. Each event is an object with a
 // string `id` that is the same every time the connector reports that change.
+//
+// With seal_run_data the output becomes `{"events": [{"id", "event": {"$sealed": id}}, ...],
+// "cursor", "has_more"}`, one blob per event holding the whole event, `id` included; an event
+// with no string or number `id` has no `id` member. `cursor`, `has_more` and a first poll's
+// `list_found`, `found`, `matched` and `fields` stay clear as the connector reported them; any
+// other member is dropped. An event's blob is SealedData whose context
+// `incentru-poll-event:v1:<key_id>` is both the HKDF info and the AES-GCM additional data, so it
+// never opens as run data: it becomes a run's inputs only through Intake mode "event". A Poll is
+// not recorded in the agent's run history.
 type Poll struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	Connector  string                 `protobuf:"bytes,1,opt,name=connector,proto3" json:"connector,omitempty"`
