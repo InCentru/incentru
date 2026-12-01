@@ -47,6 +47,7 @@ func (a *Agent) deniedOrgKey(what string) bool {
 // must be held.
 func (a *Agent) dropOrgKeyLocked() {
 	a.pendingRecovery = nil
+	a.rotation = nil
 	if a.keys == nil {
 		return
 	}
@@ -93,6 +94,9 @@ func (a *Agent) setOrgKey(material string) error {
 	}
 	a.mu.Lock()
 	a.keys = a.keys.withCurrent(k)
+	if a.rotation != nil && a.rotation.material == material {
+		a.rotation = nil
+	}
 	a.mu.Unlock()
 	return nil
 }
@@ -253,30 +257,40 @@ func (a *Agent) onShareOrgKey(m *agentv2.ShareOrgKey) {
 // current only when the control plane sends it back as OrgKey, so this node never seals under a
 // key the control plane holds no copy of. If that copy never comes, the new key is simply unused.
 // A request naming another key than the current one, as a resent one does after the rotation,
-// changes nothing.
+// changes nothing. A request repeated before the new key comes back sends the same new key again.
 func (a *Agent) onRotateOrgKey(m *agentv2.RotateOrgKey) {
 	if a.refuseOrgKey(locks.OrgKeyNever, "rotating the org key") || a.deniedOrgKey("rotating the org key") {
 		return
 	}
 	a.mu.Lock()
 	cur, state := a.keys.cur(), a.state
-	a.mu.Unlock()
 	if cur == nil || cur.id() != m.GetKeyId() {
+		a.mu.Unlock()
 		a.log.Debug("not rotating the org key: it is not this node's current key", "key_id", m.GetKeyId())
 		return
 	}
+	if a.rotation == nil || a.rotation.from != cur.id() {
+		a.rotation = &pendingRotation{from: cur.id(), material: secrets.NewOrgKey()}
+	}
+	material := a.rotation.material
+	a.mu.Unlock()
 	spki, err := state.EncryptionPublicKey()
 	if err != nil {
 		a.log.Error("cannot wrap the org key", "error", err)
 		return
 	}
-	material := secrets.NewOrgKey()
 	keyID := secrets.KeyID(material)
 	a.rememberOrgKey(keyID)
 	if a.sendWrapped(state.AgentID, spki, material) {
 		a.log.Info("made a new org key; it becomes current once the control plane sends it back",
 			"key_id", keyID, "replaces", cur.id())
 	}
+}
+
+// pendingRotation is a key RotateOrgKey made to replace the current key from.
+type pendingRotation struct {
+	from     string
+	material string
 }
 
 // sendWrapped wraps the org key to agentID, signs the copy (signCopy) and sends it. It reports

@@ -6711,7 +6711,8 @@ func (x *ShareOrgKey) GetKeyId() string {
 // current key and that key is `key_id`, and otherwise sends nothing, so a resent request never
 // rotates twice.
 //
-// It generates a new key and answers OrgKeyWrapped for itself with that key. It keeps sealing
+// It generates a new key and answers OrgKeyWrapped for itself with that key. A request repeated
+// before the new key comes back answers with the same new key while the agent process runs. It keeps sealing
 // under `key_id` until the control plane sends the new key back as OrgKey (not earlier). The new
 // key then becomes current and `key_id` an earlier key, on that agent as on every other. The
 // control plane then has the other holders and the recovery kit get the new key through

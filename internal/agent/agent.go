@@ -147,6 +147,9 @@ type Agent struct {
 	// plane sent while this node holds none of them; RestoreOrgKey opens them with the kit the
 	// owner types.
 	pendingRecovery map[string]*agentv2.OrgKey
+	// rotation is the key RotateOrgKey made to replace the current key, kept until the control
+	// plane sends it back, so a repeated request sends the same key.
+	rotation *pendingRotation
 	// What the agent may hand to a model; on (level masked) until the control plane says more.
 	masking masking.Settings
 	// The node's tags and whether it may hold the org key, from the latest Welcome.

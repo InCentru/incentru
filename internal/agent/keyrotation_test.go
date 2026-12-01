@@ -82,6 +82,11 @@ func TestTheOrgKeyRotates(t *testing.T) {
 	if made.GetAgentId() != "agt_1" || made.GetKeyId() == k1.ID() || made.GetKeyId() == "" {
 		t.Fatalf("rotation sent %s for %s", made.GetKeyId(), made.GetAgentId())
 	}
+	// A request repeated before the new key comes back sends the same key, not another one.
+	a.onRotateOrgKey(&agentv2.RotateOrgKey{KeyId: k1.ID()})
+	if again := wrapped(t, out); again.GetKeyId() != made.GetKeyId() {
+		t.Fatalf("a repeated request made another key: %s, then %s", made.GetKeyId(), again.GetKeyId())
+	}
 	if a.state.OrgKeyID != made.GetKeyId() {
 		t.Fatalf("remembered %q", a.state.OrgKeyID)
 	}
