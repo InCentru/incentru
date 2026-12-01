@@ -34,9 +34,9 @@ rules:
   and so do the record's phone numbers, ids and other hidden values; a password is replaced by
   `[never sent to the model]`. A word of a name or an email gets its own placeholder, tied to the
   whole value's (`[email 2 part 1]` is a word of `[email 2]`), and passing it back fills in the word
-  as the text wrote it, so a text the model passes back unchanged is written unchanged. Anybody the record does not hold is sent as written, and so is a
-  value written differently from how the record spells it. On a field that is not free text,
-  `record` is a placeholder.
+  as the text wrote it, so a text the model passes back unchanged is written unchanged. Anybody the
+  record does not hold is sent as written, and so is a value written differently from how the record
+  spells it. On a field that is not free text, `record` is a placeholder.
 - **Real**: the text is sent as written, as at level `real`.
 
 Set a rule with `incentru settings masking --exception note=record` (or `note=real`), or under Free
