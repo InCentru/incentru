@@ -25,7 +25,7 @@ build does not understand is never dropped.
 {"masking_floor":"masked",
  "egress":{"public_only":true,"allow":["api.example.org","*.example.org","10.20.0.0/16"]},
  "org_key":"never", "connectors":["http","ldap"], "read_only":true,
- "no_secret_exposure":true, "no_reveal":true, "approve_updates":true, "pinned_version":"1.4.2"}
+ "no_secret_exposure":true, "no_reveal":true, "approve_updates":true, "pinned_version":"1.4.2", "run_data":"sealed_only"}
 ```
 
 | Key | Effect |
@@ -40,10 +40,11 @@ build does not understand is never dropped.
 | `no_reveal` | `incentru mcp` keeps nothing for the Client, offers no links and no `show_user`, and deletes `reveal/` in the state directory when it starts. The Client's AI sessions screen says reveals are switched off and shows no values. |
 | `approve_updates` | The node never updates automatically: it refuses every offered update. |
 | `pinned_version` | The agent refuses to start on any other version, and never updates to another one. |
+| `run_data` | `clear` (or left out): the default. `sealed_only`: a workflow step (an action, a loop over items, a value to show, a branch or a computed value) or a poll for a trigger runs only when the control plane asks for its data sealed under the org key, so its data never reaches the control plane in clear. Anything else is refused. It does not touch local runs, such as AI tools' calls, whose results stay on the machine. A node that never holds the org key (`org_key` `never`) runs no workflow step under it. See [InCentru Cloud](cloud.md#run-data). |
 
 A user can also add locks for themselves, in the Client (This machine, Your own locks) or in
 `user-locks.json` in the state directory: `read_only`, `connectors`, `egress`, `no_secret_exposure`,
-`org_key` and `approve_updates`. They only add to the others; `masking_floor`, `no_reveal` and
+`org_key`, `approve_updates` and `run_data`. They only add to the others; `masking_floor`, `no_reveal` and
 `pinned_version` are the machine's administrator's alone.
 
 ### Trying a lock first

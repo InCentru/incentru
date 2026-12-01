@@ -178,6 +178,7 @@
     };
     const flags = [box("Reads only", "read_only"), box("Secrets never shown", "no_secret_exposure"),
       box("No automatic updates", "approve_updates"), box("Public addresses only", "public_egress_only")];
+    const sealedOnly = el("input", { type: "checkbox", checked: mine.run_data === "sealed_only" });
     const orgKey = el("select", { class: "in", "aria-label": "Organisation key" },
       [["", "May pass it to other machines"], ["hold", "hold: keep it, never pass it on"], ["never", "never: never hold it"]]
         .map(([val, label]) => el("option", { value: val, selected: (mine.org_key || "") === val }, label)));
@@ -191,6 +192,7 @@
     const formBody = () => {
       const body = { org_key: orgKey.value, connectors: null, egress_allow: null };
       for (const f of flags) body[f.key] = f.c.checked;
+      body.run_data = sealedOnly.checked ? "sealed_only" : "";
       if (limitConn.checked) body.connectors = conns.filter((x) => x.c.checked).map((x) => x.k);
       if (limitHosts.checked) body.egress_allow = hosts.value.split(",").map((s) => s.trim()).filter(Boolean);
       return body;
@@ -244,6 +246,7 @@
         trialBox,
         el("div", {}, flags.map((f) => f.node)),
         el("label", { class: "stack s6" }, el("span", { class: "faint t125" }, "Organisation key"), orgKey),
+        el("label", { class: "chk" }, sealedOnly, el("span", {}, "Run workflow steps only with their data sealed")),
         el("label", { class: "chk" }, limitConn, el("span", {}, "Run only these connectors")),
         el("div", { class: "hrow" }, conns.map((x) => el("label", { class: "check" }, x.c, el("span", { class: "mono" }, x.k)))),
         el("label", { class: "chk" }, limitHosts, el("span", {}, "Let actions reach only these places")),

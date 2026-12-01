@@ -34,6 +34,12 @@ const (
 	OrgKeyNever = "never" // it never holds the key
 )
 
+// The run_data lock's values, from loosest to strictest.
+const (
+	RunDataClear      = ""            // run steps may report their data in clear
+	RunDataSealedOnly = "sealed_only" // run steps report their data only sealed under the org key
+)
+
 // The names of the locks, as NodeLocks names its fields; LockRefused.lock carries one.
 const (
 	MaskingFloor     = "masking_floor"
@@ -46,6 +52,7 @@ const (
 	NoReveal         = "no_reveal"
 	ApproveUpdates   = "approve_updates"
 	PinnedVersion    = "pinned_version"
+	RunData          = "run_data"
 )
 
 // Locks is a set of locks. The zero value locks nothing.
@@ -62,6 +69,10 @@ type Locks struct {
 	NoReveal       bool   `json:"no_reveal,omitempty"`
 	ApproveUpdates bool   `json:"approve_updates,omitempty"`
 	PinnedVersion  string `json:"pinned_version,omitempty"`
+	// RunData: with sealed_only, the node runs a workflow step or a trigger poll only when the
+	// control plane asks for its data sealed under the org key, so that data never reaches the
+	// control plane in clear.
+	RunData string `json:"run_data,omitempty"`
 }
 
 // Egress locks where actions may connect.
@@ -73,6 +84,8 @@ type Egress struct {
 }
 
 var orgKeyOrder = map[string]int{OrgKeyShare: 0, OrgKeyHold: 1, OrgKeyNever: 2}
+
+var runDataOrder = map[string]int{RunDataClear: 0, RunDataSealedOnly: 1}
 
 // Masking levels, strictest first.
 var levelOrder = map[string]int{masking.Layout: 0, masking.Masked: 1, masking.Real: 2}
@@ -106,6 +119,13 @@ func (l *Locks) normalise() error {
 	}
 	if _, ok := orgKeyOrder[l.OrgKey]; !ok {
 		return fmt.Errorf("org_key must be share, hold or never, not %q", l.OrgKey)
+	}
+	l.RunData = strings.ToLower(strings.TrimSpace(l.RunData))
+	if l.RunData == "clear" {
+		l.RunData = RunDataClear
+	}
+	if _, ok := runDataOrder[l.RunData]; !ok {
+		return fmt.Errorf("run_data must be clear or sealed_only, not %q", l.RunData)
 	}
 	if l.Egress.Allow != nil {
 		if len(l.Egress.Allow) == 0 {
@@ -223,6 +243,9 @@ func (l Locks) Merge(o Locks) Locks {
 	if orgKeyOrder[o.OrgKey] > orgKeyOrder[out.OrgKey] {
 		out.OrgKey = o.OrgKey
 	}
+	if runDataOrder[o.RunData] > runDataOrder[out.RunData] {
+		out.RunData = o.RunData
+	}
 	if l.Connectors != nil || o.Connectors != nil {
 		var keys []string
 		switch {
@@ -270,11 +293,15 @@ func intersect(a, b []string) []string {
 // Empty reports whether l locks nothing.
 func (l Locks) Empty() bool {
 	return l.MaskingFloor == "" && !l.Egress.PublicOnly && l.Egress.Allow == nil && l.OrgKey == "" &&
-		l.Connectors == nil && !l.ReadOnly && !l.NoSecretExposure && !l.NoReveal && !l.ApproveUpdates && l.PinnedVersion == ""
+		l.Connectors == nil && !l.ReadOnly && !l.NoSecretExposure && !l.NoReveal && !l.ApproveUpdates && l.PinnedVersion == "" &&
+		l.RunData == ""
 }
 
 // OrgKeyAtLeast reports whether the org_key lock is level or stricter.
 func (l Locks) OrgKeyAtLeast(level string) bool { return orgKeyOrder[l.OrgKey] >= orgKeyOrder[level] }
+
+// SealedOnly reports whether run steps must seal their data.
+func (l Locks) SealedOnly() bool { return l.RunData == RunDataSealedOnly }
 
 // AllowsConnector reports whether the connectors lock lets the node run key.
 func (l Locks) AllowsConnector(key string) bool {
@@ -290,7 +317,7 @@ func (l Locks) Proto() *agentv2.NodeLocks {
 		MaskingFloor: l.MaskingFloor, PublicEgressOnly: l.Egress.PublicOnly, EgressAllow: l.Egress.Allow,
 		OrgKey: l.OrgKey, ReadOnly: l.ReadOnly, NoSecretExposure: l.NoSecretExposure,
 		NoReveal:       l.NoReveal,
-		ApproveUpdates: l.ApproveUpdates, PinnedVersion: l.PinnedVersion,
+		ApproveUpdates: l.ApproveUpdates, PinnedVersion: l.PinnedVersion, RunData: l.RunData,
 	}
 	if l.Connectors != nil {
 		p.Connectors = &agentv2.ConnectorLock{Keys: *l.Connectors}
@@ -335,6 +362,9 @@ func (l Locks) Summary() string {
 	if l.PinnedVersion != "" {
 		add("pinned_version=" + l.PinnedVersion)
 	}
+	if l.RunData != "" {
+		add("run_data=" + l.RunData)
+	}
 	return strings.Join(parts, " ")
 }
 
@@ -344,6 +374,7 @@ const (
 	NameReadOnly         = "read-only"
 	NameNoSecretExposure = "no-secret-exposure"
 	NameApprovedUpdates  = "approved-updates"
+	NameSealedOnly       = "sealed-only"
 )
 
 // FromNames turns the control plane's lock names into locks. Names it does not know come back in
@@ -359,6 +390,8 @@ func FromNames(names []string) (l Locks, unknown []string) {
 			l.NoSecretExposure = true
 		case NameApprovedUpdates:
 			l.ApproveUpdates = true
+		case NameSealedOnly:
+			l.RunData = RunDataSealedOnly
 		default:
 			unknown = append(unknown, n)
 		}

@@ -177,6 +177,7 @@ type UserLocks struct {
 	OrgKey           string    `json:"org_key"`
 	Connectors       *[]string `json:"connectors"`
 	EgressAllow      *[]string `json:"egress_allow"`
+	RunData          string    `json:"run_data"`
 }
 
 // TryRequest is what to try against past AI calls: the user's locks as they would save them, or

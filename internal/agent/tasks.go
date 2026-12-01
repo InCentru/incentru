@@ -68,7 +68,11 @@ func (a *Agent) onAssign(as *agentv2.Assign) {
 		}
 	}
 
-	if lock, what := a.lockRefusal(t); lock != "" {
+	lock, what := a.lockRefusal(t)
+	if lock == "" {
+		lock, what = a.clearRefusal(t)
+	}
+	if lock != "" {
 		a.refuse(k, lock, what)
 		return
 	}

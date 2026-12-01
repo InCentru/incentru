@@ -33,7 +33,7 @@ selfUpdate: false
 # Node locks: settings fixed on the node that the control plane can tighten but never loosen. The
 # lock file's JSON written as a YAML map; when set, it is mounted at /etc/incentru/locks.json.
 # Keys: masking_floor, egress.public_only, egress.allow, org_key, connectors, read_only,
-# no_secret_exposure, approve_updates, pinned_version. Example:
+# no_secret_exposure, approve_updates, pinned_version, run_data. Example:
 #   locks:
 #     masking_floor: masked
 #     egress: { public_only: true, allow: [api.example.org, "*.example.org"] }

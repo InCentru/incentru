@@ -93,6 +93,22 @@ func (a *Agent) lockRefusal(t *agentv2.Task) (lock, what string) {
 	return "", ""
 }
 
+// clearRefusal returns the run_data lock and what it would do when the lock is sealed_only and t
+// would report its run data in clear. It applies to stream tasks only: a local run's result never
+// leaves the machine. It does not rely on Task.run_id, which the control plane sets.
+func (a *Agent) clearRefusal(t *agentv2.Task) (lock, what string) {
+	if !a.cfg.Locks.SealedOnly() || t.GetSealRunData() || len(t.GetScope().GetSealed()) > 0 {
+		return "", ""
+	}
+	switch t.GetKind().(type) {
+	case *agentv2.Task_Poll:
+		return locks.RunData, "reporting polled events in clear"
+	case *agentv2.Task_Invoke, *agentv2.Task_ForEach, *agentv2.Task_Surface, *agentv2.Task_Branch, *agentv2.Task_Compute:
+		return locks.RunData, "reporting a run step's data in clear"
+	}
+	return "", ""
+}
+
 // refuse records a refused assignment and fails it. It holds it until the Result is acked.
 func (a *Agent) refuse(k key, lock, what string) {
 	a.cfg.Recorder.Record(locks.Refusal{Lock: lock, What: what, TaskID: k.id, Attempt: k.attempt})
