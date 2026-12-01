@@ -33,7 +33,8 @@ var intakeInfo = map[string]string{
 const intakeHeadroom = 64 << 10
 
 // runIntake opens run inputs sealed to this node, a chat call's arguments sealed under the org
-// key, or (mode cohort) a finished cohort query's outputs under the org key, applies the
+// key, (mode event) a Poll event sealed under the org key, or (mode cohort) a finished cohort
+// query's outputs under the org key, applies the
 // workflow's input contract to them, and seals each run's prepared inputs again as plain run data
 // (contracts/run-inputs.md). The output holds only markers,
 // fingerprints and the key id; the blobs go back in Succeeded.sealed. No message and no log line
@@ -50,11 +51,15 @@ func (a *Agent) runIntake(taskID string, in *agentv2.Intake) (map[string]any, ma
 	}
 	mode := in.GetMode()
 	info, ok := intakeInfo[mode]
-	if !ok && mode != intake.ModeCohort {
+	if !ok && mode != intake.ModeCohort && mode != intake.ModeEvent {
 		return nil, nil, invalid("unknown intake mode")
 	}
 	// A run's outputs open as inputs only in mode cohort, and mode cohort takes nothing else.
 	if _, fromRun := in.GetSource().(*agentv2.Intake_RunOutputs); fromRun != (mode == intake.ModeCohort) {
+		return nil, nil, invalid(intake.NotOpened)
+	}
+	// Mode event takes only a Poll event's blob, from the `sealed` source.
+	if _, sealed := in.GetSource().(*agentv2.Intake_Sealed); mode == intake.ModeEvent && !sealed {
 		return nil, nil, invalid(intake.NotOpened)
 	}
 
@@ -75,7 +80,11 @@ func (a *Agent) runIntake(taskID string, in *agentv2.Intake) (map[string]any, ma
 		}
 		plain = []byte(text)
 	case *agentv2.Intake_Sealed:
-		if !chatCallContext(in.GetContext(), k.ID(), orgID) {
+		fits := chatCallContext(in.GetContext(), k.ID(), orgID)
+		if mode == intake.ModeEvent {
+			fits = in.GetContext() == pollEventContext(k.ID())
+		}
+		if !fits {
 			return nil, nil, invalid(intake.NotOpened)
 		}
 		opened, err := rundata.OpenAs(k, in.GetContext(), src.Sealed)
@@ -239,8 +248,10 @@ func ledgerHashes(material, scope string, prepared []intake.Prepared) ([]string,
 }
 
 // chatCallContext reports whether context is a chat call blob's for this key and organisation:
-// "incentru-chat:v1:call:<key id>:<org>:<chat>:<user>". The `sealed` source opens no other kind
-// of org-key blob, so a control plane cannot have it re-seal a chat's state as new inputs. A
+// "incentru-chat:v1:call:<key id>:<org>:<chat>:<user>". Besides these, the `sealed` source opens
+// only a Poll event's blob, and only in mode event (pollEventContext). It opens no other kind of
+// org-key blob, so a control plane cannot have it re-seal a chat's state or a run's data as new
+// inputs. A
 // run's outputs open as inputs only through `run_outputs` in mode cohort, whose result again
 // holds only markers, fingerprints and fixed messages.
 func chatCallContext(context, keyID, orgID string) bool {

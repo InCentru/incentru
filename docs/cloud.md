@@ -96,6 +96,12 @@ variables and step outputs in its scope, and the input it was given) are replace
 the control plane keeps "entry already exists: uid=[value 1]", which still says what went wrong.
 Values shorter than 3 characters are left as they are. A sealed message is sealed as it is.
 
+A poll trigger's events can be sealed too, on nodes that declare the `sealed-poll-events` capability:
+each event becomes its own blob, and only the event's `id`, the cursor and whether more events remain
+stay clear (on a first poll, also the counts and field names it reports). Choose a cursor field whose
+values may be seen, such as an id or a time. A sealed event opens only as the inputs of the run it
+starts, through intake on a node that holds the org key, and polls are not kept in the run history.
+
 The node also keeps a local copy, the run history, in `<state-dir>/history/`: one file per UTC day,
 readable by the node's user only. It holds ciphertext, and the org key is only ever in memory, so a
 copied disk reveals nothing. By default it keeps 30 days and at most 1 GiB; while it is over the cap,

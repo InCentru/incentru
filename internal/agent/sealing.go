@@ -74,6 +74,9 @@ func sealOutcome(t *agentv2.Task, k *rundata.Key, r *agentv2.Result) (*agentv2.R
 // sealOutput seals a Succeeded output by the task's kind: Compute keeps its `value` or `outputs`
 // shape with markers inside, any other kind becomes one marker.
 func sealOutput(t *agentv2.Task, k *rundata.Key, raw []byte) ([]byte, map[string]*agentv2.SealedData, error) {
+	if t.GetPoll() != nil {
+		return sealPoll(k, raw)
+	}
 	c := t.GetCompute()
 	if c == nil || c.GetDataOp() != nil {
 		return sealWhole(k, raw)
@@ -135,6 +138,9 @@ func (a *Agent) record(as *agentv2.Assign, r *agentv2.Result) {
 		return
 	}
 	t := as.GetTask()
+	if t.GetPoll() != nil {
+		return // a Poll's events are no run's data yet; each run they start records its own steps
+	}
 	rec := history.Record{
 		At: time.Now(), TaskID: r.GetTaskId(), Attempt: r.GetAttempt(), RunID: t.GetRunId(),
 		StepID: t.GetStepId(), Kind: kindName(t), DurationMs: r.GetDurationMs(),
