@@ -82,7 +82,7 @@ func runValues(orig, prepared *agentv2.Task, t *task) []string {
 		}
 	}
 	// A scope that does not decode or open names nothing more than the error already says.
-	if s, err := scopeOf(orig, t.runKey); err == nil {
+	if s, err := scopeOf(orig, t.keys); err == nil {
 		add(s.Inputs)
 		add(s.Vars)
 		add(s.Steps)

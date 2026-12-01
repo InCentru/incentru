@@ -25,6 +25,15 @@ node locked `org_key: never` refuses. The kit never goes to disk, the logs or th
 command passes it to the running node over a socket in the state directory (`control.sock`,
 readable by the node's user only).
 
+**Rotating the org key.** An administrator rotates the org key from the console. One node that
+holds the key makes the new one and sends the control plane its copy; once the control plane sends
+that copy back, the new key is current on that node and then on every other. Nodes keep the earlier
+keys in memory, as they keep the current one, and open what was sealed under them: secret
+references, run data and its history, chats and poll events. Everything new is sealed and written
+under the current key only. A node that joins after a rotation gets the earlier keys too, and the
+recovery kit restores the current key and every earlier one. Nodes that do this declare the
+`org-key-rotation` capability.
+
 **Pinning the administrators' keys.** A node encrypts for a member's device only when an
 administrator approved it, and it checks that approval against the administrators' keys it trusts.
 It trusts the version of those keys its setup key pins (the key's `admins` field), never one the

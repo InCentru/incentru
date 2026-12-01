@@ -100,11 +100,11 @@ func TestAPinnedNodeTakesOnlyACopyAnAdmittedNodeSigned(t *testing.T) {
 	}
 
 	// After a restart, the node takes its own copy of the same key unsigned, and no other key.
-	node.envelope, node.orgKeyMaterial, node.runKey = nil, "", nil
+	node.keys = nil
 	node.state = saved
 	fakeID, fake, _ := secrets.WrapOrgKey(spki, "agt_2", secrets.NewOrgKey())
 	node.onOrgKey(&agentv2.OrgKey{AgentId: "agt_2", KeyId: fakeID, Wrapped: fake})
-	if got := refusal(out); node.orgKey() != nil || !strings.Contains(got, "not the key this node had") {
+	if got := refusal(out); node.orgKey() != nil || !strings.Contains(got, "not a key this node had") {
 		t.Fatal("took another key unsigned after a restart, or did not record the refusal")
 	}
 	node.onOrgKey(copyFor(nil))

@@ -77,13 +77,13 @@ func (a *Agent) onAssign(as *agentv2.Assign) {
 		return
 	}
 	reason := a.check(t)
-	// Sealed run data: the result is sealed under the org key held now, so a key withdrawn while
-	// the task runs cannot leave it unsealable.
+	// Sealed run data: the result is sealed under the current org key held now, so a key
+	// withdrawn while the task runs cannot leave it unsealable. Blobs open under the key each names.
 	seal := t.GetSealRunData() || len(t.GetScope().GetSealed()) > 0
-	var runKey *rundata.Key
+	var keys *keyring
 	if seal && reason == agentv2.ReleaseReason_RELEASE_REASON_UNSPECIFIED {
-		runKey = a.runDataKey()
-		if !keyOpens(runKey, t.GetScope().GetSealed()) {
+		keys = a.orgKeys()
+		if keys.cur() == nil || !keys.holds(t.GetScope().GetSealed()) {
 			reason = agentv2.ReleaseReason_RELEASE_REASON_ORG_KEY_UNAVAILABLE
 		}
 	}
@@ -107,7 +107,7 @@ func (a *Agent) onAssign(as *agentv2.Assign) {
 	}
 	ctx, cancel := context.WithTimeoutCause(context.Background(), timeout, errTimeout)
 	held := &task{assign: as, cancel: cancel, leaseUntil: time.Now().Add(ttl), ttl: ttl, done: make(chan struct{}),
-		seal: seal, runKey: runKey}
+		seal: seal, keys: keys}
 	a.tasks[k] = held
 	a.wg.Add(1)
 	a.mu.Unlock()
@@ -124,23 +124,10 @@ func (a *Agent) onAssign(as *agentv2.Assign) {
 		}
 		r := a.run(ctx, held)
 		if held.seal {
-			r = sealResult(held.assign.GetTask(), held.runKey, r)
+			r = sealResult(held.assign.GetTask(), held.keys.cur().run, r)
 		}
 		a.finish(k, r)
 	}()
-}
-
-// keyOpens reports whether k is held and is the key every blob names.
-func keyOpens(k *rundata.Key, sealed map[string]*agentv2.SealedData) bool {
-	if k == nil {
-		return false
-	}
-	for _, d := range sealed {
-		if d.GetKeyId() != k.ID() {
-			return false
-		}
-	}
-	return true
 }
 
 var errTimeout = errors.New("the task's timeout elapsed")
@@ -166,7 +153,7 @@ func (a *Agent) check(t *agentv2.Task) agentv2.ReleaseReason {
 				return agentv2.ReleaseReason_RELEASE_REASON_UNSUPPORTED
 			}
 			// Released, so the control plane can try another node that holds the chat's key.
-			if !keyOpens(a.runDataKey(), sealedChatBlobs(k.Chat)) {
+			if keys := a.orgKeys(); keys.cur() == nil || !keys.holds(sealedChatBlobs(k.Chat)) {
 				return agentv2.ReleaseReason_RELEASE_REASON_ORG_KEY_UNAVAILABLE
 			}
 		}
@@ -178,8 +165,9 @@ func (a *Agent) check(t *agentv2.Task) agentv2.ReleaseReason {
 		if t.GetSealRunData() || t.GetScope() != nil {
 			return agentv2.ReleaseReason_RELEASE_REASON_UNSUPPORTED
 		}
-		// Released, so the control plane can try another node that holds the blobs' key.
-		if !keyOpens(a.runDataKey(), k.View.GetSealed()) {
+		// Released, so the control plane can try another node that holds the blobs' keys. A View
+		// seals to a device, so it needs no current key.
+		if !a.orgKeys().holds(k.View.GetSealed()) {
 			return agentv2.ReleaseReason_RELEASE_REASON_ORG_KEY_UNAVAILABLE
 		}
 	case *agentv2.Task_Intake:
@@ -187,11 +175,16 @@ func (a *Agent) check(t *agentv2.Task) agentv2.ReleaseReason {
 		if t.GetSealRunData() || t.GetScope() != nil {
 			return agentv2.ReleaseReason_RELEASE_REASON_UNSUPPORTED
 		}
-		// An org-key source under another key: the control plane can try a node that holds it.
-		if src := k.Intake.GetSealed(); src != nil && !keyOpens(a.runDataKey(), map[string]*agentv2.SealedData{"source": src}) {
+		// No current key to seal the result under, or an org-key source under a key this node
+		// does not hold: the control plane can try a node that holds it.
+		keys := a.orgKeys()
+		if keys.cur() == nil {
 			return agentv2.ReleaseReason_RELEASE_REASON_ORG_KEY_UNAVAILABLE
 		}
-		if ro := k.Intake.GetRunOutputs(); ro != nil && !keyOpens(a.runDataKey(), ro.GetOutputs()) {
+		if src := k.Intake.GetSealed(); src != nil && !keys.holds(map[string]*agentv2.SealedData{"source": src}) {
+			return agentv2.ReleaseReason_RELEASE_REASON_ORG_KEY_UNAVAILABLE
+		}
+		if ro := k.Intake.GetRunOutputs(); ro != nil && !keys.holds(ro.GetOutputs()) {
 			return agentv2.ReleaseReason_RELEASE_REASON_ORG_KEY_UNAVAILABLE
 		}
 	case *agentv2.Task_ForEach:
@@ -201,7 +194,7 @@ func (a *Agent) check(t *agentv2.Task) agentv2.ReleaseReason {
 			}
 		}
 	case *agentv2.Task_Seal:
-		if a.orgKey() == nil {
+		if a.orgKeys().cur() == nil {
 			return agentv2.ReleaseReason_RELEASE_REASON_SECRET_UNAVAILABLE
 		}
 	case *agentv2.Task_Surface:
@@ -255,7 +248,7 @@ func (a *Agent) run(ctx context.Context, t *task) *agentv2.Result {
 	a.mu.Unlock()
 
 	f := &filled{local: t.local}
-	task, err := prepare(t.assign.GetTask(), t.runKey)
+	task, err := prepare(t.assign.GetTask(), t.keys)
 	// say is what an error message may tell: no secret, and in clear none of the run's values.
 	say := func(msg string) string { return errorText(t, task, f.scrub(msg)) }
 	if errors.Is(err, rundata.ErrOpen) {
@@ -270,9 +263,9 @@ func (a *Agent) run(ctx context.Context, t *task) *agentv2.Result {
 	var sealedOut map[string]*agentv2.SealedData
 	switch k := task.GetKind().(type) {
 	case *agentv2.Task_Branch:
-		branch, err = runBranch(task, k.Branch, t.runKey)
+		branch, err = runBranch(task, k.Branch, t.keys)
 	case *agentv2.Task_Compute:
-		output, err = runCompute(task, k.Compute, t.runKey)
+		output, err = runCompute(task, k.Compute, t.keys)
 	case *agentv2.Task_Preview:
 		output, err = runPreview(k.Preview)
 	case *agentv2.Task_Fingerprint:
@@ -567,10 +560,10 @@ func (a *Agent) runConnectionOp(c *agentv2.Connection, f *filled, op func(map[st
 	return op(config)
 }
 
-// runSeal re-encrypts values sealed to this agent's encryption key under the org key, bound to
-// the connection and field they belong to.
+// runSeal re-encrypts values sealed to this agent's encryption key under the current org key,
+// bound to the connection and field they belong to.
 func (a *Agent) runSeal(s *agentv2.Seal) (map[string]any, error) {
-	env := a.orgKey()
+	env := a.keyFor(false)
 	if env == nil {
 		return nil, errSecretUnavailable
 	}

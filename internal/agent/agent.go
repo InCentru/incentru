@@ -33,7 +33,6 @@ import (
 	"github.com/InCentru/incentru/internal/masking"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/roster"
-	"github.com/InCentru/incentru/internal/rundata"
 	"github.com/InCentru/incentru/internal/secrets"
 	"github.com/InCentru/incentru/internal/update"
 	"github.com/InCentru/incentru/internal/values"
@@ -101,9 +100,9 @@ type task struct {
 	leaseUntil time.Time
 	ttl        time.Duration
 	result     *agentv2.Result
-	local      bool         // run by RunLocal: secrets open with the local key, never the org key
-	seal       bool         // report run data sealed under runKey (Task.seal_run_data or Scope.sealed)
-	runKey     *rundata.Key // the org key snapshot taken at assign, so a key withdrawn mid-task cannot leave the result unsealable
+	local      bool     // run by RunLocal: secrets open with the local key, never the org key
+	seal       bool     // report run data sealed under the current org key (Task.seal_run_data or Scope.sealed)
+	keys       *keyring // the org keys taken at assign, so a key withdrawn mid-task cannot leave the result unsealable
 	sentAt     time.Time
 	started    time.Time
 	stop       string // why it was stopped, if it was
@@ -141,13 +140,16 @@ type Agent struct {
 	reconnects uint64
 	renewSent  time.Time
 	wg         sync.WaitGroup
-	// The org key, once the control plane delivered this agent's copy.
-	envelope       *secrets.Envelope
-	runKey         *rundata.Key // the org key for run data; set and cleared with envelope
-	orgKeyMaterial string
-	// pendingRecovery is the recovery kit's copy of the org key the control plane sent while this
-	// node holds none; RestoreOrgKey opens it with the kit the owner types.
-	pendingRecovery *agentv2.OrgKey
+	// The org keys this node holds, once the control plane delivered its copies; nil while it
+	// holds none.
+	keys *keyring
+	// pendingRecovery holds the recovery kit's copies of org keys, by key id, that the control
+	// plane sent while this node holds none of them; RestoreOrgKey opens them with the kit the
+	// owner types.
+	pendingRecovery map[string]*agentv2.OrgKey
+	// rotation is the key RotateOrgKey made to replace the current key, kept until the control
+	// plane sends it back, so a repeated request sends the same key.
+	rotation *pendingRotation
 	// What the agent may hand to a model; on (level masked) until the control plane says more.
 	masking masking.Settings
 	// The node's tags and whether it may hold the org key, from the latest Welcome.
@@ -497,7 +499,9 @@ func (a *Agent) hello() *agentv2.Hello {
 		// offer admitting it.
 		// sealed-poll-events: the node seals each Poll event under the org key when the control
 		// plane asks, and opens such an event only through intake mode event.
-		capabilities = append(capabilities, "org-key", "sealed-run-data", "org-key-recovery", "fingerprint", "fingerprint-sealed-term", "view", "view-query", "view-chat", "sealed-chat", "intake", "intake-cohort", "intake-edit", "sealed-message", "admit", "sealed-poll-events")
+		// org-key-rotation: the node keeps earlier org keys to open what names them, takes
+		// RotateOrgKey and ShareOrgKey.key_id, and restores earlier keys from the recovery kit.
+		capabilities = append(capabilities, "org-key", "sealed-run-data", "org-key-recovery", "fingerprint", "fingerprint-sealed-term", "view", "view-query", "view-chat", "sealed-chat", "intake", "intake-cohort", "intake-edit", "sealed-message", "admit", "sealed-poll-events", "org-key-rotation")
 	}
 	if a.cfg.Updater != nil {
 		// self-update: the node takes UpdateOffer, downloads with FetchRelease and sends
@@ -694,6 +698,8 @@ func (a *Agent) handle(m *agentv2.ControlMessage) error {
 		a.onCreateOrgKey()
 	case *agentv2.ControlMessage_ShareOrgKey:
 		a.onShareOrgKey(k.ShareOrgKey)
+	case *agentv2.ControlMessage_RotateOrgKey:
+		a.onRotateOrgKey(k.RotateOrgKey)
 	case *agentv2.ControlMessage_AdminKeys:
 		a.onAdminKeys(k.AdminKeys)
 	case *agentv2.ControlMessage_ImportResult:

@@ -85,12 +85,12 @@ func TestIntakeOpensPreparesAndSealsValues(t *testing.T) {
 	if got := openMarker(t, k, r, out["inputs"]); got["email"] != " Ada@Example.test " || got["count"] != int64(3) {
 		t.Fatalf("inputs %v", got)
 	}
-	want, _ := fingerprint.Hashes(a.orgKeyMaterial, "run-search", "runs", [][]byte{[]byte("ada@example.test")})
+	want, _ := fingerprint.Hashes(a.orgKeys().cur().material, "run-search", "runs", [][]byte{[]byte("ada@example.test")})
 	search := out["search"].([]any)
 	if len(search) != 1 || search[0].(map[string]any)["field"] != "email" || search[0].(map[string]any)["hash"] != want[0] {
 		t.Fatalf("search %v, want %v", search, want)
 	}
-	if out["key_id"] != secrets.KeyID(a.orgKeyMaterial) || len(r.GetSucceeded().GetSealed()) != 1 {
+	if out["key_id"] != secrets.KeyID(a.orgKeys().cur().material) || len(r.GetSucceeded().GetSealed()) != 1 {
 		t.Fatalf("output %v", out)
 	}
 	if strings.Contains(string(r.GetSucceeded().GetOutputJson()), "Ada") {
@@ -151,7 +151,7 @@ func TestIntakeRowsDedupAndLedger(t *testing.T) {
 	if len(r.GetSucceeded().GetSealed()) != 3 || openMarker(t, k, r, row(1)["inputs"])["count"] != int64(2) {
 		t.Fatalf("blobs %v", r.GetSucceeded().GetSealed())
 	}
-	want, _ := fingerprint.Hashes(a.orgKeyMaterial, "bulk-row", "workflow:9", [][]byte{[]byte(`{"email":"a@example.test"}`)})
+	want, _ := fingerprint.Hashes(a.orgKeys().cur().material, "bulk-row", "workflow:9", [][]byte{[]byte(`{"email":"a@example.test"}`)})
 	if row(0)["ledger"] != want[0] || row(2)["ledger"] != want[0] {
 		t.Fatalf("ledger %v, want %s", got, want[0])
 	}

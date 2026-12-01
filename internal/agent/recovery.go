@@ -5,6 +5,8 @@ package agent
 
 import (
 	"errors"
+	"slices"
+	"strings"
 
 	"google.golang.org/protobuf/proto"
 
@@ -25,7 +27,7 @@ import (
 // keys therefore restores only a copy an admitted node signed (genuineCopy); an unpinned node
 // cannot tell, which is the limit for any copy of the org key the control plane hands it.
 
-// onRecoveryCopy keeps the kit's copy of the org key for RestoreOrgKey. The policy checks already
+// onRecoveryCopy keeps a kit's copy of an org key for RestoreOrgKey. The policy checks already
 // passed (onOrgKey).
 func (a *Agent) onRecoveryCopy(m *agentv2.OrgKey) {
 	if !secrets.IsRecoveryID(m.GetAgentId()) {
@@ -33,9 +35,9 @@ func (a *Agent) onRecoveryCopy(m *agentv2.OrgKey) {
 		return
 	}
 	a.mu.Lock()
-	material, state := a.orgKeyMaterial, a.state
+	held, state := a.keys.find(m.GetKeyId()), a.state
 	a.mu.Unlock()
-	if material != "" {
+	if held != nil {
 		// The control plane sends the kit's copy only to a node it thinks has none: this node's
 		// own copy was lost (say, the stream dropped after a restore), so send it again.
 		spki, err := state.EncryptionPublicKey()
@@ -43,19 +45,39 @@ func (a *Agent) onRecoveryCopy(m *agentv2.OrgKey) {
 			a.log.Error("cannot wrap the org key", "error", err)
 			return
 		}
-		a.sendWrapped(state.AgentID, spki, material)
-		a.log.Info("sent this node's copy of the org key again: the control plane had none")
+		a.sendWrapped(state.AgentID, spki, held.material)
+		a.log.Info("sent this node's copy of the org key again: the control plane had none", "key_id", held.id())
 		return
 	}
 	a.mu.Lock()
-	a.pendingRecovery = proto.Clone(m).(*agentv2.OrgKey)
+	if a.pendingRecovery == nil {
+		a.pendingRecovery = map[string]*agentv2.OrgKey{}
+	}
+	if !m.GetEarlier() {
+		// Only the latest copy of the current key stays pending as current.
+		for id, p := range a.pendingRecovery {
+			if !p.GetEarlier() {
+				delete(a.pendingRecovery, id)
+			}
+		}
+	}
+	a.pendingRecovery[m.GetKeyId()] = proto.Clone(m).(*agentv2.OrgKey)
 	a.mu.Unlock()
 	a.log.Info("received the recovery copy of the org key; restore it with `incentru recover`",
-		"recovery_id", m.GetAgentId(), "key_id", m.GetKeyId())
+		"recovery_id", m.GetAgentId(), "key_id", m.GetKeyId(), "earlier", m.GetEarlier())
 }
 
-// RestoreOrgKey opens the pending recovery copy with kit (as the owner typed it), holds the org key
-// and sends the control plane this node's own copy. It returns the key id. The caller wipes kit.
+// restoredKey is one key RestoreOrgKey opened from the kit.
+type restoredKey struct {
+	copy    *agentv2.OrgKey
+	key     *orgKey
+	trusted bool // only the control plane vouches for it
+}
+
+// RestoreOrgKey opens the pending recovery copies with kit (as the owner typed it), holds their
+// keys (the current one and any earlier ones) and sends the control plane this node's own copy of
+// each. It returns the current key's id, or the first earlier key's when the kit restored only
+// earlier keys. The caller wipes kit.
 func (a *Agent) RestoreOrgKey(kit []byte) (string, error) {
 	if a.refuseOrgKey(locks.OrgKeyNever, "restoring the org key from a recovery kit") {
 		return "", errors.New("this node's owner locked the org key out (org_key: never)")
@@ -64,16 +86,30 @@ func (a *Agent) RestoreOrgKey(kit []byte) (string, error) {
 		return "", errors.New("this node may not hold the org key (the organisation does not grant it, or the node is tagged local)")
 	}
 	a.mu.Lock()
-	held, connected, pending, state := a.orgKeyMaterial != "", a.out != nil, a.pendingRecovery, a.state
+	held, connected, state := a.keys.cur() != nil, a.out != nil, a.state
+	pending := make([]*agentv2.OrgKey, 0, len(a.pendingRecovery))
+	for _, p := range a.pendingRecovery {
+		pending = append(pending, p)
+	}
 	a.mu.Unlock()
 	switch {
-	case held:
+	case held && len(pending) == 0:
 		return "", errors.New("this node already holds the org key")
 	case !connected:
 		return "", errors.New("not connected to the control plane; try again once it is")
-	case pending == nil:
+	case len(pending) == 0:
 		return "", errors.New("no recovery copy received (a node that holds the key may be online)")
 	}
+	// The current key first, then earlier keys in a fixed order.
+	slices.SortFunc(pending, func(x, y *agentv2.OrgKey) int {
+		if x.GetEarlier() != y.GetEarlier() {
+			if !x.GetEarlier() {
+				return -1
+			}
+			return 1
+		}
+		return strings.Compare(x.GetKeyId(), y.GetKeyId())
+	})
 
 	seed, err := secrets.DecodeRecoveryKit(kit)
 	if err != nil {
@@ -84,40 +120,96 @@ func (a *Agent) RestoreOrgKey(kit []byte) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if rk.ID() != pending.GetAgentId() {
-		return "", errors.New("this is not your organisation's current kit")
+	for _, p := range pending {
+		if rk.ID() != p.GetAgentId() {
+			return "", errors.New("this is not your organisation's current kit")
+		}
 	}
-	material, err := rk.OpenOrgKey(pending.GetKeyId(), pending.GetWrapped())
-	if err != nil {
-		return "", errors.New("the recovery copy does not open with this kit")
+	var restored []restoredKey
+	var skipped string
+	for _, p := range pending {
+		k, trusted, err := a.openRecoveryCopy(rk, p)
+		if err != nil {
+			if !p.GetEarlier() {
+				return "", err
+			}
+			// An earlier key that does not restore leaves what names it unopened, nothing more.
+			a.log.Warn("did not restore an earlier org key from the recovery kit", "key_id", p.GetKeyId(), "error", err)
+			if skipped == "" {
+				skipped = err.Error()
+			}
+			continue
+		}
+		restored = append(restored, restoredKey{copy: p, key: k, trusted: trusted})
 	}
-	genuine, why, trusted := a.genuineCopy(pending, rk.ID(), rk.EncryptionSPKI, material)
-	if !genuine {
-		a.cfg.Recorder.Record(locks.Refusal{Lock: locks.OrgKey, What: "restoring the org key (" + pending.GetKeyId() + ") from a recovery kit: " + why})
-		return "", errors.New("the recovery copy is not your organisation's key as far as this node can tell: " + why)
+	if len(restored) == 0 {
+		return "", errors.New(skipped)
 	}
 	spki, err := state.EncryptionPublicKey()
 	if err != nil {
 		return "", err
 	}
-	if err := a.setOrgKey(material); err != nil {
-		return "", err
+
+	a.mu.Lock()
+	prev := a.keys
+	next := prev
+	for _, r := range restored {
+		if r.copy.GetEarlier() {
+			next = next.withEarlier(r.key)
+		} else {
+			next = next.withCurrent(r.key)
+		}
 	}
-	if !a.sendWrapped(state.AgentID, spki, material) {
-		a.mu.Lock()
-		a.envelope, a.orgKeyMaterial, a.runKey = nil, "", nil
-		a.mu.Unlock()
-		return "", errors.New("the control plane did not take this node's copy; try again")
+	a.keys = next
+	a.mu.Unlock()
+	for i, r := range restored {
+		if a.sendWrapped(state.AgentID, spki, r.key.material) {
+			continue
+		}
+		if i == 0 {
+			a.mu.Lock()
+			if a.keys == next {
+				a.keys = prev
+			}
+			a.mu.Unlock()
+			return "", errors.New("the control plane did not take this node's copy; try again")
+		}
+		a.log.Warn("the control plane did not take this node's copy of an earlier org key", "key_id", r.key.id())
 	}
 	a.mu.Lock()
-	if a.pendingRecovery == pending {
-		a.pendingRecovery = nil
+	for _, r := range restored {
+		if a.pendingRecovery[r.copy.GetKeyId()] == r.copy {
+			delete(a.pendingRecovery, r.copy.GetKeyId())
+		}
 	}
 	a.mu.Unlock()
-	keyID := secrets.KeyID(material)
-	if !trusted {
-		a.rememberOrgKey(keyID)
+	// Remember earlier keys first, so the current one is the most recent.
+	for i := len(restored) - 1; i >= 0; i-- {
+		if !restored[i].trusted {
+			a.rememberOrgKey(restored[i].key.id())
+		}
 	}
-	a.log.Info("restored the org key from the recovery kit", "key_id", keyID, "recovery_id", rk.ID())
-	return keyID, nil
+	for _, r := range restored {
+		a.log.Info("restored an org key from the recovery kit", "key_id", r.key.id(), "earlier", r.copy.GetEarlier(), "recovery_id", rk.ID())
+	}
+	return restored[0].key.id(), nil
+}
+
+// openRecoveryCopy opens one of the kit's copies and checks that it is genuine (genuineCopy). A
+// copy that is not is recorded as a refusal.
+func (a *Agent) openRecoveryCopy(rk *secrets.RecoveryKit, p *agentv2.OrgKey) (*orgKey, bool, error) {
+	material, err := rk.OpenOrgKey(p.GetKeyId(), p.GetWrapped())
+	if err != nil {
+		return nil, false, errors.New("the recovery copy does not open with this kit")
+	}
+	genuine, why, trusted := a.genuineCopy(p, rk.ID(), rk.EncryptionSPKI, material)
+	if !genuine {
+		a.cfg.Recorder.Record(locks.Refusal{Lock: locks.OrgKey, What: "restoring the org key (" + p.GetKeyId() + ") from a recovery kit: " + why})
+		return nil, false, errors.New("the recovery copy is not your organisation's key as far as this node can tell: " + why)
+	}
+	k, err := newOrgKey(material)
+	if err != nil {
+		return nil, false, err
+	}
+	return k, trusted, nil
 }

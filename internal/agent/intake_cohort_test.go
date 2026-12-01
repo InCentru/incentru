@@ -53,7 +53,7 @@ func TestIntakeCohortPreparesRows(t *testing.T) {
 	if row(2)["duplicate_of"] != float64(0) || openMarker(t, k, r, row(2)["inputs"])["email"] != "a@example.test" {
 		t.Fatalf("row 2 %v", row(2))
 	}
-	want, _ := fingerprint.Hashes(a.orgKeyMaterial, "bulk-row", "workflow:9", [][]byte{[]byte(`{"email":"a@example.test"}`)})
+	want, _ := fingerprint.Hashes(a.orgKeys().cur().material, "bulk-row", "workflow:9", [][]byte{[]byte(`{"email":"a@example.test"}`)})
 	if row(0)["ledger"] != want[0] || row(2)["ledger"] != want[0] {
 		t.Fatalf("ledger %v, want %s", got, want[0])
 	}

@@ -170,6 +170,9 @@ message Hello {
   // UpdateReport.
   //
   // Agents declaring the capability "record-heads" send RecordHead and read Welcome.record_heads.
+  //
+  // Agents declaring the capability "org-key-rotation" keep earlier org keys (OrgKey.earlier),
+  // take RotateOrgKey and ShareOrgKey.key_id, and restore earlier keys from the recovery kit.
   AdminKeysStatus admin_keys = 10;
 }
 
@@ -393,10 +396,9 @@ enum ReleaseReason {
   RELEASE_REASON_NOT_STARTED = 4;
   // A secret the task refers to cannot be resolved on this agent.
   RELEASE_REASON_SECRET_UNAVAILABLE = 5;
-  // The task's run data is sealed (Task.seal_run_data, or a non-empty Scope.sealed) and the
-  // agent holds no org key, or holds another one than a blob's key_id names; or a View's blobs
-  // need a key the agent doesn't hold; or a sealed Chat's state or blobs need a key it doesn't
-  // hold.
+  // A blob names a key the agent holds neither as its current org key nor as an earlier one,
+  // or the task seals (Task.seal_run_data, a non-empty Scope.sealed, Intake, a sealed Chat) and
+  // the agent holds no current org key. A View needs no current key, since it seals to a device.
   RELEASE_REASON_ORG_KEY_UNAVAILABLE = 6;
 }
 
@@ -553,6 +555,7 @@ message ControlMessage {
     ImportResult import_result = 16;
     UpdateOffer update_offer = 17;
     AdmitResult admit_result = 18;
+    RotateOrgKey rotate_org_key = 19;
   }
 }
 
@@ -691,9 +694,10 @@ message Task {
   Scope scope = 9;
   // Report the task's run data sealed under the org key (see SealedData). The agent seals when
   // this is true or Scope.sealed is not empty, so ciphertext that came in never leaves in clear.
-  // It releases the task with RELEASE_REASON_ORG_KEY_UNAVAILABLE when it holds no org key, or
-  // another one than a blob in Scope.sealed names. The control plane sets it only for agents
-  // that declare the capability "sealed-run-data", and only on run steps (Invoke, ForEach,
+  // It seals under its current org key, and releases the task with
+  // RELEASE_REASON_ORG_KEY_UNAVAILABLE when it holds no current key, or a blob in Scope.sealed
+  // names a key it holds neither as current nor as earlier. The control plane sets it only for
+  // agents that declare the capability "sealed-run-data", and only on run steps (Invoke, ForEach,
   // Surface, Branch, Compute) and, for agents that also declare "sealed-poll-events", on Poll;
   // never on Seal, Discover, TestConnection, Search, Chat, Preview, Fingerprint or View.
   //
@@ -973,8 +977,9 @@ message Fingerprint {
 // refuses any context but a chat call's, and in mode "event" any but a Poll event's), or a
 // finished cohort query's exposed outputs (`run_outputs`, mode "cohort" only, each blob opened as
 // run data under the org key with no context). The agent fails a task whose mode and source do
-// not go together with "inputs did not open", and releases a task whose org-key source names
-// another key with RELEASE_REASON_ORG_KEY_UNAVAILABLE.
+// not go together with "inputs did not open". It releases the task with
+// RELEASE_REASON_ORG_KEY_UNAVAILABLE when it holds no current org key, or an org-key source names
+// a key it holds neither as current nor as earlier. It seals the result under the current key.
 // Modes:
 //   - "values": a JSON object of input values (info "incentru-seal:v1:run-inputs").
 //   - "payload": `{"content_type", "body_b64"}` of a webhook body (info
@@ -1059,8 +1064,8 @@ message RunOutputs {
 // Sent only to agents that declare the capability "view" and whose AdminKeysStatus has a head,
 // never with seal_run_data or a Scope (the agent releases such a task with
 // RELEASE_REASON_UNSUPPORTED). The agent releases the task with
-// RELEASE_REASON_ORG_KEY_UNAVAILABLE when it holds no org key, or another one than a blob
-// names, and fails it under the owner lock org_key: never.
+// RELEASE_REASON_ORG_KEY_UNAVAILABLE when a blob names a key it holds neither as current nor as
+// earlier (a View needs no current key), and fails it under the owner lock org_key: never.
 // Output: `{"device": "device-…", "sealed": {"<id>": "incentru-seal:v1:…", ...}}`. Each value
 // is the blob's plaintext sealed as by the contract's incentru-seal:v1 to the device's
 // encryption key, with info (HKDF info and AEAD additional data)
@@ -1222,8 +1227,9 @@ message Poll {
 // On a failed model call the task fails with the call's code and the agent's own short words;
 // whatever the provider said goes only into `Failed.output_json` as `{"turn": B}`, a turn blob
 // of `{"sent", "error"}`. The agent releases the task with RELEASE_REASON_ORG_KEY_UNAVAILABLE
-// when it holds no org key, or another one than `state` or a blob names, and fails it under the
-// owner lock org_key: never.
+// when it holds no current org key, or `state` or a blob names a key it holds neither as current
+// nor as earlier, and fails it under the owner lock org_key: never. It opens `state` and the blobs
+// under the key each names and seals the new state and turns under the current key.
 message Chat {
   Invoke model = 1;
   // The chat's placeholder table, `{"[name 1]": "Ada Example", ...}`; empty for a new chat.
@@ -1270,18 +1276,23 @@ message Resume {}
 
 // ─── The org key ────────────────────────────────────────────────────────────────────────────
 //
-// Each org has one key that encrypts the secrets its agents resolve: 32 random bytes, used in
-// base64url (unpadded) as `incentru-env:v1` key material, and named by that format's key id.
-// It exists in clear only on agents. The control plane stores and relays copies wrapped to each
-// agent's encryption key.
+// Each org has one current key that encrypts the secrets its agents resolve and seals its run
+// data: 32 random bytes, used in base64url (unpadded) as `incentru-env:v1` key material, and
+// named by that format's key id. After a rotation (RotateOrgKey) the org also has earlier keys,
+// which agents keep to open what was sealed under them; nothing new is sealed under an earlier
+// key. Keys exist in clear only on agents. The control plane stores and relays copies wrapped to
+// each agent's encryption key, one per agent per key.
 //
 // A wrapped copy is `incentru-seal:v1` with the agent's encryption key as recipient, except that
 // the HKDF info and the AES-GCM associated data are both the ASCII string
 // `incentru-orgkey:v1:<agent id>:<key id>`. Its plaintext is the key material string.
 
-// This agent's copy of the org key. The control plane sends it after Welcome when it has one.
+// This agent's copy of an org key. The control plane sends it after Welcome when it has one:
+// the current key, and to agents that declare the capability "org-key-rotation" each earlier key.
 // The agent unwraps it and keeps it while the process runs; it ignores a copy whose agent id is
-// not its own or whose key id does not match the key it unwraps.
+// not its own or whose key id does not match the key it unwraps. A copy for a `recovery-` id is
+// the recovery kit's copy, which the agent keeps until its owner restores it; a restoring agent
+// restores every kit copy it received, the earlier ones included.
 //
 // The control plane knows every agent's and the kit's encryption key, so it could wrap a key of
 // its own choosing to any of them. A node pinned to the administrators' keys (see AdminKeys)
@@ -1294,6 +1305,14 @@ message OrgKey {
   bytes wrapped = 3;
   // The agent that made this copy. Absent for a copy made before agents signed them.
   OrgKeySigner signer = 4;
+  // An earlier key the organisation rotated away from. The agent keeps it to open data that
+  // names it (secret references, run data, chats, Poll events, Views) and never seals, writes or
+  // creates anything under it. When false, the copy is the org's current key: the agent seals
+  // under it from then on and keeps its previous current key as an earlier one. An earlier copy
+  // of the key the agent holds as current is ignored, so that key stays current until a new
+  // current copy arrives. Sent only to agents that declare "org-key-rotation": an agent without
+  // it would take an earlier copy as current.
+  bool earlier = 5;
 }
 
 // The agent that made a copy of the org key, and its signature over it.
@@ -1322,8 +1341,8 @@ message OrgKeySigner {
 // OrgKeyWrapped for itself; if it holds one, it answers with a copy of that one.
 message CreateOrgKey {}
 
-// Wrap the org key to another agent of the org. The agent answers OrgKeyWrapped, or sends
-// nothing when it holds no key or its operator turned sharing off.
+// Wrap an org key to another agent of the org. The agent answers OrgKeyWrapped, or sends
+// nothing when it holds no such key or its operator turned sharing off.
 // A node pinned to the administrators' keys (see AdminKeys) wraps to a `recovery-` id only when
 // that id and encryption key are the recovery kit its verified head lists, and to another agent
 // only when `admission` shows an administrator admitted it (see NodeAdmission).
@@ -1335,6 +1354,27 @@ message ShareOrgKey {
   // not made and signed in the console (one minted through the API, say): a pinned node then
   // shares nothing with it.
   NodeAdmission admission = 3;
+  // The key to wrap: empty for the current key, or an earlier key's id. This is how a node that
+  // joins after a rotation, and the recovery kit, get earlier keys. Set only for agents that
+  // declare "org-key-rotation".
+  string key_id = 4;
+}
+
+// Make a new org key to replace the current one, `key_id`. The agent acts only when it holds a
+// current key and that key is `key_id`, and otherwise sends nothing, so a resent request never
+// rotates twice.
+//
+// It generates a new key and answers OrgKeyWrapped for itself with that key. A request repeated
+// before the new key comes back answers with the same new key while the agent process runs. It keeps sealing
+// under `key_id` until the control plane sends the new key back as OrgKey (not earlier). The new
+// key then becomes current and `key_id` an earlier key, on that agent as on every other. The
+// control plane then has the other holders and the recovery kit get the new key through
+// ShareOrgKey with the new key id, sent to this agent once it holds the key.
+//
+// Refused (and recorded) under the owner lock org_key: never, and when the policy keeps the node
+// from the key, as for CreateOrgKey. Sent only to agents that declare "org-key-rotation".
+message RotateOrgKey {
+  string key_id = 1;
 }
 
 // An administrator admits this already enrolled node to the org key: the administrator's browser

@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"github.com/InCentru/incentru/internal/admission"
 	"math/big"
+	"slices"
 
 	"github.com/InCentru/incentru/internal/identity"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
@@ -90,12 +91,12 @@ func verifyCopySignature(csr, msg, signature []byte) error {
 // genuineCopy reports whether this node may take m, a copy of the org key for recipient whose
 // encryption key is encryptionKey, which opened to material. An unpinned node takes any copy:
 // trusted then reports that only the control plane vouches for it, and why says so. A pinned
-// node takes a copy of the key it created, restored or took before (State.OrgKeyID), and any
+// node takes a copy of a key it created, restored or took before (State.KnowsOrgKey), and any
 // other copy only when its signer verifies against the current head (admission.Verify) and signed
 // this copy, for this org, recipient, encryption key and key id.
 func (a *Agent) genuineCopy(m *agentv2.OrgKey, recipient string, encryptionKey []byte, material string) (ok bool, why string, trusted bool) {
 	a.mu.Lock()
-	org, held := a.state.OrgID, a.state.OrgKeyID
+	org, state := a.state.OrgID, a.state
 	a.mu.Unlock()
 	a.adminsMu.Lock()
 	pin, head := a.admins.file.Pin, a.admins.file.Head
@@ -106,12 +107,12 @@ func (a *Agent) genuineCopy(m *agentv2.OrgKey, recipient string, encryptionKey [
 	if head == nil {
 		return false, "this node has not verified the administrators' keys yet", false
 	}
-	if held != "" && held == secrets.KeyID(material) {
+	if state.KnowsOrgKey(secrets.KeyID(material)) {
 		return true, "", false
 	}
 	signer := m.GetSigner()
 	if signer == nil {
-		return false, "the copy is unsigned, and it is not the key this node had", false
+		return false, "the copy is unsigned, and it is not a key this node had", false
 	}
 	name := "the agent that made it"
 	if signer.GetAgentId() != "" {
@@ -127,14 +128,18 @@ func (a *Agent) genuineCopy(m *agentv2.OrgKey, recipient string, encryptionKey [
 	return true, "", false
 }
 
-// rememberOrgKey saves keyID as the org key this node created, restored or verified.
+// rememberOrgKey saves keyID among the org keys this node created, restored or verified, as the
+// most recent one.
 func (a *Agent) rememberOrgKey(keyID string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.state.OrgKeyID == keyID {
+	if keyID == "" || a.state.KnowsOrgKey(keyID) {
 		return
 	}
 	next := a.state
+	if next.OrgKeyID != "" {
+		next.OrgKeyIDs = append(slices.Clone(next.OrgKeyIDs), next.OrgKeyID)
+	}
 	next.OrgKeyID = keyID
 	if err := a.cfg.Store.Save(next); err != nil {
 		a.log.Warn("saving the org key's id", "error", err)

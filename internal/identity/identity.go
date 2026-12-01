@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"slices"
 	"time"
 )
 
@@ -58,9 +59,11 @@ type State struct {
 	// covers that request, so other nodes can check what the node signs with it: the copies of
 	// the org key it makes. Empty for an agent that enrolled before agents kept it.
 	AdmissionKey []byte `json:"admission_key,omitempty"`
-	// OrgKeyID is the id of the org key this node created, restored or took as genuine. A
-	// node pinned to the administrators' keys takes a later copy of that same key unsigned.
-	OrgKeyID string `json:"org_key_id,omitempty"`
+	// OrgKeyID is the id of the most recent org key this node created, restored or took as
+	// genuine, and OrgKeyIDs the ids of the others. A node pinned to the administrators' keys
+	// takes a later copy of any of these keys unsigned.
+	OrgKeyID  string   `json:"org_key_id,omitempty"`
+	OrgKeyIDs []string `json:"org_key_ids,omitempty"`
 
 	// Current is the credential in use. Before enrolment completes it has no chain.
 	Current Credential `json:"current"`
@@ -117,6 +120,15 @@ func newCredential() (Credential, error) {
 		return Credential{}, err
 	}
 	return Credential{Key: encoded, CSR: csr}, nil
+}
+
+// KnowsOrgKey reports whether id names an org key this node created, restored or took as
+// genuine.
+func (s State) KnowsOrgKey(id string) bool {
+	if id == "" {
+		return false
+	}
+	return id == s.OrgKeyID || slices.Contains(s.OrgKeyIDs, id)
 }
 
 // Enrolled reports whether the agent has a certificate.
