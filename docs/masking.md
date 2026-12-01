@@ -29,10 +29,12 @@ rules:
   `[text 1]` in a call puts the text back, on the connection it came from.
 - **Names hidden** (`record`): the text is sent with the values its own record holds replaced by
   their placeholders. In a ticket that holds its requester's and assignee's email addresses, "Mei
-  says it fails; Hana is looking at it" reaches the model as "[email 2] says it fails; [email 1] is
-  looking at it". A person's own name and the words of it count, as whole words, and so do the
-  record's phone numbers, ids and other hidden values; a password is replaced by
-  `[never sent to the model]`. Anybody the record does not hold is sent as written, and so is a
+  says it fails; Hana is looking at it" reaches the model as "[email 2 part 1] says it fails;
+  [email 1 part 1] is looking at it". A person's own name and the words of it count, as whole words,
+  and so do the record's phone numbers, ids and other hidden values; a password is replaced by
+  `[never sent to the model]`. A word of a name or an email gets its own placeholder, tied to the
+  whole value's (`[email 2 part 1]` is a word of `[email 2]`), and passing it back fills in the word
+  as the text wrote it, so a text the model passes back unchanged is written unchanged. Anybody the record does not hold is sent as written, and so is a
   value written differently from how the record spells it. On a field that is not free text,
   `record` is a placeholder.
 - **Real**: the text is sent as written, as at level `real`.

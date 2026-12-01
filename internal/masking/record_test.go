@@ -4,6 +4,7 @@
 package masking
 
 import (
+	"encoding/json"
 	"reflect"
 	"slices"
 	"strings"
@@ -83,7 +84,7 @@ func person() map[string]any {
 func TestNamesHiddenReplacesTheRecordsOwnValues(t *testing.T) {
 	s := textSettings(Masked, Exception{"notes", "", Record})
 	got := Mask(person(), NewTable(), s, "1", "", 0).(map[string]any)
-	want := "[name 1] called from [phone 1]. [name 1] says hi; mail [email 1]. " +
+	want := "[name 1] called from [phone 1]. [name 1 part 1] says hi; mail [email 1]. " +
 		"Canada office in Finance. " + Withheld
 	if got["notes"] != want {
 		t.Fatalf("notes =\n%q, want\n%q", got["notes"], want)
@@ -111,10 +112,10 @@ func TestNamesHiddenStaysInItsRecord(t *testing.T) {
 		map[string]any{"name": "Sam Doe", "notes": "Ada and Sam met."},
 	}
 	got := Mask(rows, NewTable(), s, "", "", 0).([]any)
-	if n := got[0].(map[string]any)["notes"]; n != "[name 1] and Sam met." {
+	if n := got[0].(map[string]any)["notes"]; n != "[name 1 part 1] and Sam met." {
 		t.Errorf("first record: %q", n)
 	}
-	if n := got[1].(map[string]any)["notes"]; n != "Ada and [name 2] met." {
+	if n := got[1].(map[string]any)["notes"]; n != "Ada and [name 2 part 1] met." {
 		t.Errorf("second record: %q", n)
 	}
 }
@@ -144,7 +145,7 @@ func TestNamesHiddenInListValues(t *testing.T) {
 	}
 	got := Mask(entry, NewTable(), s, "", "", 0).(map[string]any)
 	desc := got["attributes"].(map[string]any)["description"]
-	want := []any{"Account of [name 1]", "Mail [email 1] for keys"}
+	want := []any{"Account of [name 1 part 1]", "Mail [email 1] for keys"}
 	if !reflect.DeepEqual(desc, want) {
 		t.Errorf("description = %#v, want %#v", desc, want)
 	}
@@ -173,7 +174,7 @@ func TestFromKeepsRecord(t *testing.T) {
 
 func TestWholeWordMatching(t *testing.T) {
 	got := replaceKnown("Ada, Canada and ADA.", []string{"Ada"}, map[string]bool{fold("Ada"): true},
-		func(string) string { return "[x]" })
+		func(_, _ string) string { return "[x]" })
 	if got != "[x], Canada and [x]." {
 		t.Errorf("got %q", got)
 	}
@@ -195,5 +196,100 @@ func TestLanguage(t *testing.T) {
 		if got := Language(text); got != want {
 			t.Errorf("Language(%q) = %q, want %q", text, got, want)
 		}
+	}
+}
+
+// Passing back a text with part placeholders writes the text as it was: each part fills in to
+// the word as written, case included.
+func TestNamesHiddenPartsFillInAsWritten(t *testing.T) {
+	s := textSettings(Masked, Exception{"note", "", Record})
+	note := "Ada asked sam@test.org; Ada Example agreed; ADA and ada again"
+	tb := NewTable()
+	got := Mask(map[string]any{"name": "Ada Example", "email": "ada.example@example.org", "note": note},
+		tb, s, "1", "", 0).(map[string]any)
+	masked := got["note"].(string)
+	if strings.Contains(strings.ToLower(masked), "ada") {
+		t.Fatalf("note = %q, still names the person", masked)
+	}
+	if back := tb.Reveal(masked); back != note {
+		t.Errorf("revealed = %q, want %q", back, note)
+	}
+	parts := map[string]bool{}
+	for _, tok := range Tokens(masked) {
+		if whole, _, ok := partOf(tok); ok {
+			if whole != "[name 1]" {
+				t.Errorf("part %s is not under [name 1]", tok)
+			}
+			parts[tok] = true
+		}
+	}
+	if len(parts) != 3 {
+		t.Errorf("note = %q, want three part placeholders (Ada, ADA, ada)", masked)
+	}
+}
+
+// A word of an email stands for that word, not for the whole email.
+func TestNamesHiddenEmailPartIsTheWord(t *testing.T) {
+	s := textSettings(Masked, Exception{"note", "", Record})
+	tb := NewTable()
+	note := "Ada asked about the invoice"
+	got := Mask(map[string]any{"requester_email": "ada.example@example.org", "note": note}, tb, s, "1", "", 0).(map[string]any)
+	if got["note"] != "[email 1 part 1] asked about the invoice" {
+		t.Fatalf("note = %q", got["note"])
+	}
+	if back := tb.Reveal(got["note"]); back != note {
+		t.Errorf("revealed = %q, want %q", back, note)
+	}
+}
+
+// A table read back keeps its parts: the same word gets the same part, a new value the next
+// number, and a field whose whole value equals a part gets a placeholder of its own.
+func TestPartsSurviveParseTable(t *testing.T) {
+	s := textSettings(Masked, Exception{"note", "", Record})
+	tb := NewTable()
+	Mask(map[string]any{"email": "ada.example@example.org", "note": "Ada asked"}, tb, s, "1", "", 0)
+	raw, err := json.Marshal(tb.Map())
+	if err != nil {
+		t.Fatal(err)
+	}
+	tb, err = ParseTable(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := Mask(map[string]any{"email": "ada.example@example.org", "note": "Ada again"}, tb, s, "1", "", 0).(map[string]any)
+	if got["note"] != "[email 1 part 1] again" {
+		t.Errorf("note = %q, want the part reused", got["note"])
+	}
+	if tok := tb.Token("sam@example.org", "email"); tok != "[email 2]" {
+		t.Errorf("new email = %s, want [email 2]", tok)
+	}
+	if tok := tb.Token("Ada", "name"); tok != "[name 1]" {
+		t.Errorf("a field holding Ada = %s, want [name 1]", tok)
+	}
+}
+
+// A part is never looked for outside its record's text.
+func TestHideKnownSkipsParts(t *testing.T) {
+	s := textSettings(Masked, Exception{"note", "", Record})
+	tb := NewTable()
+	Mask(map[string]any{"name": "Sam Doe", "note": "Sam wrote"}, tb, s, "1", "", 0)
+	if got := tb.HideKnown("the same Sam"); got != "the same Sam" {
+		t.Errorf("HideKnown = %q", got)
+	}
+}
+
+func TestPartPlaceholders(t *testing.T) {
+	if k := KindOf("[email 2 part 1]"); k != "email" {
+		t.Errorf("KindOf = %q", k)
+	}
+	if got := Tokens("x [email 2 part 1] y"); !reflect.DeepEqual(got, []string{"[email 2 part 1]"}) {
+		t.Errorf("Tokens = %v", got)
+	}
+	s := textSettings(Masked, Exception{"note", "", Record})
+	tb := NewTable()
+	Mask(map[string]any{"email": "ada.example@example.org", "note": "Ada asked"}, tb, s, "1", "", 0)
+	_, stopped := tb.RevealFor("[email 1 part 1]", "2", nil)
+	if len(stopped) != 1 || stopped[0].Kind != "email" {
+		t.Errorf("stopped = %#v", stopped)
 	}
 }
