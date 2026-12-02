@@ -86,7 +86,10 @@ const instructions = "This server runs actions on the user's InCentru node, agai
 	"because a value would go to another connection, tell the user which flow it names and do " +
 	"not look for a way around it. A free text the node holds back arrives as " +
 	"{\"text\": \"[text 1]\", \"characters\": ..., \"language\": ...}: pass [text 1] in an input to use " +
-	"the text there. Tools whose names start with read_ only read, as do " +
+	"the text there. It may also come with \"summary\": what a model on the user's machine read in " +
+	"it (intent, facts, concerns), with values as placeholders. A summary can be wrong or leave " +
+	"things out: before acting on a detail only the summary gives, check it (read the record or ask " +
+	"the user). Tools whose names start with read_ only read, as do " +
 	"connections, test_connection, discover, search, workflows and run_result; the AI tool may let them " +
 	"run without asking. " +
 	"The other tools change a target and are marked destructive: ask the user before calling one, " +
