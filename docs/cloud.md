@@ -97,7 +97,7 @@ trigger poll it is not asked to encrypt (see [locks](locks.md)).
 In an error message the node sends in clear, the run's values that the task holds (the run's inputs,
 variables and step outputs in its scope, and the input it was given) are replaced by placeholders, so
 InCentru Cloud keeps "entry already exists: uid=[value 1]", which still says what went wrong.
-Values shorter than 3 characters are left as they are. An encrypted message is encrypted as it is.
+Values shorter than 3 characters are left as they are. An error message that goes encrypted is encrypted as it is.
 
 A poll trigger's events can be encrypted too, on nodes that declare the `sealed-poll-events` capability:
 each event becomes its own blob, and only the event's `id`, the cursor and whether more events remain

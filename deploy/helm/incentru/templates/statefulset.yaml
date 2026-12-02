@@ -40,7 +40,7 @@ spec:
         fsGroup: 65532
         seccompProfile: { type: RuntimeDefault }
       containers:
-        - name: agent
+        - name: incentru
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args: [up]
@@ -51,7 +51,7 @@ spec:
             - name: INCENTRU_STATE_DIR
               value: /var/lib/incentru/state
             {{- if .Values.ca.configMap }}
-            # A CA to trust on top of the system's, for an InCentru Cloud with a private CA.
+            # A CA to trust on top of the system's, when a private CA signs InCentru Cloud's certificate.
             - name: SSL_CERT_FILE
               value: /etc/incentru/ca/{{ .Values.ca.key }}
             {{- end }}

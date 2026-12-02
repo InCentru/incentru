@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// AI tools: how to add incentru to each tool, the AI tool instructions, and today's activity.
+// AI tools: how to add incentru to each tool, the instructions for AI tools, and today's activity.
 (function () {
   "use strict";
   const { el, api, copyButton, codeRow, plural, ago, toast } = window.App;

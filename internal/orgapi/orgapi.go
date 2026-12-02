@@ -37,7 +37,7 @@ type Client struct {
 func CheckURL(base string) error {
 	u, err := url.Parse(base)
 	if err != nil || u.Host == "" {
-		return errors.New("the InCentru Cloud address must be a URL like https://example.com/api")
+		return errors.New("InCentru Cloud's address must be a URL like https://example.com/api")
 	}
 	switch u.Scheme {
 	case "https":
@@ -51,7 +51,7 @@ func CheckURL(base string) error {
 			return nil
 		}
 	}
-	return errors.New("the InCentru Cloud address must use https (http only to this machine)")
+	return errors.New("InCentru Cloud's address must use https (http only to this machine)")
 }
 
 // New returns a client for the API at base. hc nil is a client with a 30-second timeout.

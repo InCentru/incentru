@@ -66,7 +66,7 @@ func (s *server) workflowTools() []tool {
 	if !s.cfg.Locks.ReadOnly {
 		tools = append(tools, tool{name: toolRunWorkflow, title: "Run an organisation workflow",
 			description: "Starts one of the organisation's workflows as the user and waits for it. " +
-				"When the organisation encrypts run inputs, they are encrypted to its intake node, so the " +
+				"When the organisation encrypts run inputs, they are encrypted to its intake node, so " +
 				"InCentru Cloud never sees them in clear; the answer says when they were not. It can write to the organisation's systems: ask the user first. " +
 				"dry_run true runs it without writing.",
 			schema: map[string]any{"type": "object", "properties": map[string]any{

@@ -84,7 +84,7 @@ with the key it enrolled with and over its encryption key; the key's secret neve
 Key-holding nodes check that admission as they check an enrolment's, and from then on take the
 copies of the org key the node makes. The node must be running (`incentru up`). It refuses with
 `this node is not enrolled with InCentru Cloud`, `this node enrolled before nodes kept their
-admission key: enrol it again`, `this key is for another InCentru Cloud`, `not connected to the
+admission key: enrol it again`, `this key is for another InCentru Cloud installation`, `not connected to
 InCentru Cloud; try again once it is`, or, when its owner locked the org key out (`org_key: never`),
 `this node's owner locked the org key out (org_key: never)`.
 

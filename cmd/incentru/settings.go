@@ -31,8 +31,8 @@ settings take their place while it runs; these stay as they are.
       replaced by their placeholders. Neither may be looser than the least masking the owner allows.
 
   settings history [--keep-days N] [--max-mb M]
-      How long (default 30 days, 0 turns it off) and how much (default 1024 MB) of the encrypted data of past runs
-      the node keeps in its state directory. Takes effect at the next start.
+      How long (default 30 days, 0 turns it off) and how much (default 1024 MB) of the encrypted
+      data of past runs the node keeps in its state directory. Takes effect at the next start.
 
   settings reveal [--keep-hours N] [--clear]
       How long (default 24 hours, 0 keeps nothing, at most 720) the Client can show what AI sessions

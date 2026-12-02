@@ -10,7 +10,7 @@ whether values may be returned to InCentru Cloud in clear text (`INCENTRU_ALLOW_
 
 Actions never reach link-local addresses, which hold cloud metadata services. With
 `INCENTRU_PUBLIC_EGRESS_ONLY=true` (the lock `egress.public_only`) they reach public addresses only: private, loopback and shared
-(100.64.0.0/10) addresses are refused. Use it for a node that runs beside an InCentru Cloud serving
+(100.64.0.0/10) addresses are refused. Use it for a node that runs in the same network as InCentru Cloud, which serves
 several organisations, never for one that works inside a private network.
 
 ## Locks

@@ -117,9 +117,9 @@ administrator admitted: the setup key it enrolled with is signed by an administr
 verified administrators' keys, and its enrolment proof binds that setup key to the key InCentru
 Cloud hands out. Otherwise `incentru` refuses the call and sends nothing; it does the same before the
 administrators' keys are verified. An unpinned node takes the key on InCentru Cloud's word, and
-the answer says so: an InCentru Cloud that hands out a key of its own can read the inputs. An
+the answer says so: if InCentru Cloud hands out a key of its own, it can read the inputs. An
 organisation that does not encrypt run inputs gets them in clear, as it does from the console. Whether
-the organisation encrypts run inputs is InCentru Cloud's word too, so a hostile InCentru Cloud can
+the organisation encrypts run inputs is InCentru Cloud's word too, so InCentru Cloud, if hostile, can
 say it does not; the answer then says the inputs went in clear. An intake node that enrolled with a
 key InCentru Cloud made, rather than a setup key an administrator signed, carries no admission,
 so a pinned node refuses until that node is admitted with `incentru admit`. When the administrator

@@ -67,7 +67,7 @@ func enrolNode(ctx context.Context, in enrolInput) (identity.State, locks.Locks,
 		inForce = inForce.Merge(key.Locks)
 		log.Info("the setup key adds locks", "locks", key.Locks.Summary())
 	}
-	if state.URL != key.URL { // nothing saved yet, or saved for another InCentru Cloud
+	if state.URL != key.URL { // nothing saved yet, or saved for another InCentru Cloud installation
 		nodeName := in.name
 		if nodeName == "" {
 			nodeName = in.getenv("INCENTRU_NAME")
