@@ -137,5 +137,5 @@ release:
   extra_files:
     - glob: install.sh
 
-changelog:
-  disable: true
+# The release workflow passes this version's section of CHANGELOG.md with --release-notes, which
+# takes the place of goreleaser's own changelog. `changelog.disable` would drop those notes too.
