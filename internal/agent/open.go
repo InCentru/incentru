@@ -26,6 +26,6 @@ func (a *Agent) OpenRunData(blobs map[string]*agentv2.SealedData) (map[string][]
 			out[id] = v
 		}
 	}
-	a.log.Debug("opened run data for a local client", "asked", len(blobs), "opened", len(out))
+	a.log.Debug("opened the run's data for a local client", "asked", len(blobs), "opened", len(out))
 	return out, nil
 }

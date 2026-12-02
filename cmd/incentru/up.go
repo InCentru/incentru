@@ -77,7 +77,7 @@ func runUp(ctx context.Context, args []string, stderr io.Writer, getenv func(str
 	dir := flags.String("state-dir", "", stateDirHelp)
 	name := flags.String("name", "", "the node's name when it enrols (or set INCENTRU_NAME; default: the host name)")
 	slots := flags.Int("slots", 0, "the most tasks to run at once (or set INCENTRU_SLOTS; default 8)")
-	endpoint := flags.String("stream-endpoint", "", "host:port of the control plane's agent stream, "+
+	endpoint := flags.String("stream-endpoint", "", "host:port of InCentru Cloud's node stream, "+
 		"replacing the one given at enrolment (or set INCENTRU_STREAM_ENDPOINT)")
 	locksFile := flags.String("locks-file", "", "the owner's lock file (or set INCENTRU_LOCKS_FILE; default "+
 		locks.DefaultFile+", where a missing file means no locks)")
@@ -166,7 +166,7 @@ func runUp(ctx context.Context, args []string, stderr io.Writer, getenv func(str
 			return fail("%v", err)
 		}
 		if text == "" {
-			log.Warn("not enrolled and no setup key: running standalone, without a control plane")
+			log.Warn("not enrolled and no setup key: running on its own, without InCentru Cloud")
 			registry, err := nodeRegistry(directory, inForce, log)
 			if err != nil {
 				return fail("%v", err)
@@ -174,7 +174,7 @@ func runUp(ctx context.Context, args []string, stderr io.Writer, getenv func(str
 			log.Info("local connections", "count", len(localData.Connections))
 			a := agent.New(agentConfig(registry, inForce))
 			connector.SetRefusalHook(a.RecordRefusal)
-			log.Info("starting standalone", "version", version.Version)
+			log.Info("starting on its own", "version", version.Version)
 			if err := a.RunStandalone(ctx); err != nil {
 				return fail("%v", err)
 			}
@@ -245,7 +245,7 @@ func runUp(ctx context.Context, args []string, stderr io.Writer, getenv func(str
 			err = update.Exec(base, os.Args, os.Environ())
 		}
 		// The service manager starts the agent again, and the staged release runs then.
-		return fail("the agent cannot restart itself: %v", err)
+		return fail("the node cannot restart itself: %v", err)
 	}
 	log.Info("stopped")
 	return 0
@@ -385,20 +385,20 @@ func runHealth(args []string, stdout, stderr io.Writer, getenv func(string) stri
 	path := filepath.Join(stateDir(*dir, getenv), agent.HealthFile)
 	info, err := os.Stat(path)
 	if err != nil {
-		fmt.Fprintln(stdout, "unhealthy: the agent has not reached the control plane")
+		fmt.Fprintln(stdout, "unhealthy: the node has not reached InCentru Cloud")
 		return 1
 	}
 	standalone := isStandaloneBeat(path)
 	if age := time.Since(info.ModTime()); age > healthWindow {
 		if standalone {
-			fmt.Fprintf(stdout, "unhealthy: the standalone agent last wrote its heartbeat %s ago\n", age.Round(time.Second))
+			fmt.Fprintf(stdout, "unhealthy: the node, running on its own, last wrote its heartbeat %s ago\n", age.Round(time.Second))
 		} else {
-			fmt.Fprintf(stdout, "unhealthy: last heard from the control plane %s ago\n", age.Round(time.Second))
+			fmt.Fprintf(stdout, "unhealthy: last heard from InCentru Cloud %s ago\n", age.Round(time.Second))
 		}
 		return 1
 	}
 	if standalone {
-		fmt.Fprintln(stdout, "healthy (standalone)")
+		fmt.Fprintln(stdout, "healthy (on its own)")
 		return 0
 	}
 	fmt.Fprintln(stdout, "healthy")
@@ -434,7 +434,7 @@ func runStatus(args []string, stdout, stderr io.Writer, getenv func(string) stri
 			fmt.Fprintln(stdout, "not enrolled")
 			return 1
 		}
-		fmt.Fprintf(stdout, "standalone (not enrolled)\nlocal:          %s\nmasking:        %s\n",
+		fmt.Fprintf(stdout, "on its own (not enrolled)\nlocal:          %s\nmasking:        %s\n",
 			connections(len(localData.Connections)), maskingSummary(localData.Settings.Masking))
 		if l, err := locks.Load(filepath.Join(directory, locks.InForceFile), false); err == nil {
 			fmt.Fprintf(stdout, "locks:          %s\n", l.Summary())
@@ -451,7 +451,7 @@ func runStatus(args []string, stdout, stderr io.Writer, getenv func(string) stri
 		return 1
 	}
 	_, notAfter, _ := state.Validity()
-	fmt.Fprintf(stdout, "agent:          %s (%s)\norg:            %s\ncontrol plane:  %s\nstream:         %s\ncertificate:    valid until %s\n",
+	fmt.Fprintf(stdout, "node:           %s (%s)\norg:            %s\nInCentru Cloud: %s\nstream:         %s\ncertificate:    valid until %s\n",
 		state.Name, state.AgentID, state.OrgID, state.URL, state.StreamEndpoint, notAfter.UTC().Format(time.RFC3339))
 	if len(state.Tags) > 0 {
 		fmt.Fprintf(stdout, "tags:           %s\n", strings.Join(state.Tags, ", "))

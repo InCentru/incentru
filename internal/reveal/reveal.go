@@ -121,7 +121,7 @@ type Writer struct {
 // New starts a session under stateDir. Lines are sealed with env and kept for keep.
 func New(stateDir string, env *secrets.Envelope, keep time.Duration, now func() time.Time) (*Writer, error) {
 	if env == nil {
-		return nil, errors.New("reveal: no key to seal with")
+		return nil, errors.New("reveal: no key to encrypt with")
 	}
 	if keep <= 0 {
 		return nil, errors.New("reveal: nothing is kept")

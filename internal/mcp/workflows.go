@@ -34,10 +34,10 @@ const (
 	stillSealed = "[sealed]"
 	sealedNote  = "This node could not open the run's results (is `incentru up` running and " +
 		"holding the organisation's key?); the status is all there is. Open the run in the console."
-	clearNote = "This organisation does not seal run inputs: they went to the control plane in " +
+	clearNote = "This organisation does not encrypt run inputs: they went to InCentru Cloud in " +
 		"clear, as when the run is started from the console."
-	trustNote = "This node has no administrators' keys pinned, so the inputs were sealed to the node " +
-		"the control plane named, on the control plane's word alone."
+	trustNote = "This node has no administrators' keys pinned, so the inputs were encrypted to the node " +
+		"InCentru Cloud named, on its word alone."
 )
 
 // org returns the control plane client, or nil when none is set up.
@@ -66,8 +66,8 @@ func (s *server) workflowTools() []tool {
 	if !s.cfg.Locks.ReadOnly {
 		tools = append(tools, tool{name: toolRunWorkflow, title: "Run an organisation workflow",
 			description: "Starts one of the organisation's workflows as the user and waits for it. " +
-				"When the organisation seals run inputs, they are sealed to its intake node, so the " +
-				"control plane never sees them in clear; the answer says when they were not. It can write to the organisation's systems: ask the user first. " +
+				"When the organisation encrypts run inputs, they are encrypted to its intake node, so the " +
+				"InCentru Cloud never sees them in clear; the answer says when they were not. It can write to the organisation's systems: ask the user first. " +
 				"dry_run true runs it without writing.",
 			schema: map[string]any{"type": "object", "properties": map[string]any{
 				"workflow_id":  map[string]any{"type": "integer", "description": "the workflow's id, from `workflows`"},
@@ -215,7 +215,7 @@ func (s *server) runWorkflow(ctx context.Context, c *orgapi.Client, args map[str
 				inputsNote = note
 				blob, err := secrets.Seal(key.SPKI, string(raw), secrets.RunInputsSealInfo)
 				if err != nil {
-					return textResult("the inputs could not be sealed to the organisation's node", true), nil
+					return textResult("the inputs could not be encrypted to the organisation's node", true), nil
 				}
 				start.SealedInputs, start.AgentID, start.Inputs = blob, key.AgentID, nil
 			} else {

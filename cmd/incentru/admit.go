@@ -54,7 +54,7 @@ func runAdmit(args []string, stdout, stderr io.Writer, getenv func(string) strin
 		return fail(err)
 	}
 	if state, err := store.Load(); err != nil || !state.Enrolled() {
-		return fail(errors.New("this node is not enrolled with a control plane"))
+		return fail(errors.New("this node is not enrolled with InCentru Cloud"))
 	}
 	var key []byte
 	if flags.NArg() == 1 {

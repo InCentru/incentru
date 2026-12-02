@@ -164,7 +164,7 @@ func (a *Agent) moveHistory(old, cur *orgKey) error {
 		a.log.Info("moved the run history to the current org key", "key_id", cur.id(), "blobs", moved)
 	}
 	if left > 0 {
-		a.log.Warn("run history sealed under a retired org key can no longer be opened; it ages out as usual",
+		a.log.Warn("run history encrypted under a retired org key can no longer be opened; it ages out as usual",
 			"key_id", old.id(), "blobs", left)
 	}
 	return nil

@@ -26,7 +26,7 @@
     ];
     if (m.enrolled) {
       rows.push(row("Name", m.agent_name || m.agent_id));
-      rows.push(row("Control plane", el("span", { class: "mono" }, m.control_plane)));
+      rows.push(row("InCentru Cloud", el("span", { class: "mono" }, m.control_plane)));
       if (m.certificate_until) rows.push(row("Certificate", "valid until " + new Date(m.certificate_until).toLocaleDateString()));
       rows.push(row("Administrators", m.admins));
     }
@@ -122,7 +122,7 @@
     }));
     return el("section", { class: "pnl pad stack s10", "aria-labelledby": "mhist" },
       el("h2", { id: "mhist", class: "h2" }, "Kept on this machine"),
-      el("p", { class: "mute t13" }, "Run history: what each task did, sealed in the state directory. 0 days keeps none."),
+      el("p", { class: "mute t13" }, "Run history: what each task did, encrypted in the state directory. 0 days keeps none."),
       el("div", { class: "fgrid" },
         el("label", { class: "stack s6" }, el("span", { class: "faint t125" }, "Days"), days),
         el("label", { class: "stack s6" }, el("span", { class: "faint t125" }, "At most, in MB"), mb)),
@@ -246,7 +246,7 @@
         trialBox,
         el("div", {}, flags.map((f) => f.node)),
         el("label", { class: "stack s6" }, el("span", { class: "faint t125" }, "Organisation key"), orgKey),
-        el("label", { class: "chk" }, sealedOnly, el("span", {}, "Run workflow steps only with their data sealed")),
+        el("label", { class: "chk" }, sealedOnly, el("span", {}, "Run workflow steps only with their data encrypted")),
         el("label", { class: "chk" }, limitConn, el("span", {}, "Run only these connectors")),
         el("div", { class: "hrow" }, conns.map((x) => el("label", { class: "check" }, x.c, el("span", { class: "mono" }, x.k)))),
         el("label", { class: "chk" }, limitHosts, el("span", {}, "Let actions reach only these places")),

@@ -60,7 +60,7 @@ var lockInfos = []lockInfo{
 		func(l locks.Locks) string { return on(l.NoSecretExposure) }, true},
 	{locks.OrgKey, "Organisation key", "hold: this machine keeps the organisation's key but never passes it to another; never: it never holds it.",
 		func(l locks.Locks) string { return l.OrgKey }, true},
-	{locks.RunData, "Run data sealed only", "sealed_only: workflow steps run here only when their data goes to the organisation sealed, never in clear.",
+	{locks.RunData, "Encrypted runs only", "sealed_only: workflow steps run here only when their data goes to the organisation encrypted, never in clear.",
 		func(l locks.Locks) string { return l.RunData }, true},
 	{locks.ApproveUpdates, "No automatic updates", "This machine refuses every update its organisation offers.",
 		func(l locks.Locks) string { return on(l.ApproveUpdates) }, true},

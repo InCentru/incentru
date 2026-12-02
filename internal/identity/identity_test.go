@@ -199,8 +199,8 @@ func TestAcceptEnrolment(t *testing.T) {
 		says string
 	}{
 		{"no certificate", Enrolment{AgentID: "agt_1", OrgID: "7"}, "no certificate"},
-		{"no agent id", Enrolment{OrgID: "7", Chain: [][]byte{good}}, "names no agent"},
-		{"no organisation", Enrolment{AgentID: "agt_1", Chain: [][]byte{good}}, "names no agent"},
+		{"no agent id", Enrolment{OrgID: "7", Chain: [][]byte{good}}, "names no node"},
+		{"no organisation", Enrolment{AgentID: "agt_1", Chain: [][]byte{good}}, "names no node"},
 		{"no stream endpoint", Enrolment{AgentID: "agt_1", OrgID: "7", Chain: [][]byte{good}},
 			"stream endpoint"},
 		{

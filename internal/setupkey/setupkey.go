@@ -105,7 +105,7 @@ func Parse(text string) (Key, error) {
 	}
 	if p.Version != version {
 		return Key{}, fmt.Errorf(
-			"this agent does not understand setup keys of version %d: update the agent", p.Version)
+			"this version of incentru does not understand setup keys of version %d: update incentru", p.Version)
 	}
 	if p.ID == "" || len(p.ID) > maxIDLen {
 		return Key{}, errors.New("the setup key carries no usable key id")
@@ -247,7 +247,7 @@ func baseURL(text string) (string, error) {
 	u, err := url.Parse(text)
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil ||
 		u.RawQuery != "" || u.Fragment != "" || u.Opaque != "" {
-		return "", errors.New("the setup key carries no usable control plane address")
+		return "", errors.New("the setup key carries no usable InCentru Cloud address")
 	}
 	u.Path = strings.TrimRight(u.Path, "/")
 	u.RawPath = ""

@@ -61,7 +61,7 @@
       });
       if (hasSecret) {
         fieldsBox.append(el("p", { class: "note full" }, icon("lock", 13),
-          "Secrets are sealed on this machine as soon as you save. Nobody can read them back: not this page, not any AI."));
+          "Secrets are encrypted on this machine as soon as you save. Nobody can read them back: not this page, not any AI."));
       }
       cli.textContent = "incentru connection add " + chosen.key;
     }

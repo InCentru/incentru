@@ -61,21 +61,21 @@ func (a *Agent) runFingerprint(fp *agentv2.Fingerprint) (map[string]any, error) 
 // message: none quotes the term, and the term is never logged.
 func (a *Agent) openSearchTerm(fp *agentv2.Fingerprint) ([]byte, error) {
 	if fp.GetPurpose() != "run-search" || len(fp.GetValues()) > 0 {
-		return nil, invalid("a sealed search term needs the run-search purpose and no other values")
+		return nil, invalid("an encrypted search term needs the run-search purpose and no other values")
 	}
 	if len(fp.GetSealedTerm()) > fingerprint.MaxValueBytes {
-		return nil, invalid("the sealed search term is larger than 64 KiB")
+		return nil, invalid("the encrypted search term is larger than 64 KiB")
 	}
 	a.mu.Lock()
 	state := a.state
 	a.mu.Unlock()
 	private, err := state.EncryptionPrivateKey()
 	if err != nil {
-		return nil, connector.Errorf(agentv2.ErrorCode_ERROR_CODE_AGENT, "the agent's encryption key is unusable")
+		return nil, connector.Errorf(agentv2.ErrorCode_ERROR_CODE_AGENT, "this node's encryption key is unusable")
 	}
 	text, err := secrets.Unseal(private, string(fp.GetSealedTerm()), secrets.RunSearchSealInfo)
 	if err != nil {
-		return nil, invalid("the search term was not sealed to this node's key")
+		return nil, invalid("the search term was not encrypted to this node's key")
 	}
 	normalised, ok := fingerprint.NormaliseSearch(text)
 	if !ok {

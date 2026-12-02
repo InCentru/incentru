@@ -68,38 +68,38 @@ local key only. Results are masked on the node (see [Masking](masking.md)) befor
 longer than `--rows` (default 20) are sent compact. The client passes placeholders such as `[email 1]`
 back unchanged and the node fills in the real values, on the connection each value came from or
 on one a flow allows (see [Where a placeholder fills in](masking.md#where-a-placeholder-fills-in)); placeholders
-last for one session. A standalone node uses its own masking settings; an enrolled one uses what the
-control plane last sent, and the masking floor holds either way. Run it as the user who owns the
+last for one session. A node on its own uses its own masking settings; an enrolled one uses what the
+InCentru Cloud last sent, and the least masking allowed holds either way. Run it as the user who owns the
 state directory, or pass `--state-dir`.
 
 ## The organisation's workflows
 
-With a control plane and a person's API token set up, the server also offers `workflows` (the
+With InCentru Cloud and a person's API token set up, the server also offers `workflows` (the
 organisation's workflows that person may run, with their inputs), `run_workflow` and `run_result`. Set
 them in the Client's InCentru Cloud screen (Workflows from your AI tool), or on a server:
 
 ```sh
-incentru settings workflows --token-stdin < token.txt          # enrolled: its control plane
+incentru settings workflows --token-stdin < token.txt          # enrolled: its InCentru Cloud
 incentru settings workflows --url https://cp.example.com/api --token-stdin
 incentru settings workflows --off
 ```
 
-Create the token on the console's Tokens page; it is sealed under the node's local key, never shown
+Create the token on the console's Tokens page; it is encrypted under the node's local key, never shown
 again, and runs start as its person; it goes only to the address it was set for, so a new address
-needs the token again. Leaving the organisation forgets it. An address other than the control plane
+needs the token again. Leaving the organisation forgets it. An address other than InCentru Cloud
 this node enrolled with is kept to the [egress locks](locks.md), as an action is. `run_workflow`
-checks the inputs against the workflow's and, when the organisation seals run inputs, seals them to
-its intake node (`incentru-seal:v1:run-inputs`), so the control plane never sees them in clear. A
-node pinned to the administrators' keys seals only to an intake node an administrator admitted, and
+checks the inputs against the workflow's and, when the organisation encrypts run inputs, encrypts them to
+its intake node (`incentru-seal:v1:run-inputs`), so InCentru Cloud never sees them in clear. A
+node pinned to the administrators' keys encrypts only to an intake node an administrator admitted, and
 otherwise turns the call down and sends nothing (see the
-[security model](security-model.md#the-control-plane-when-enrolled)); on an unpinned node the
-control plane names that node and its key, and the answer says so. When the organisation does not
-seal run inputs, they go in clear, as from the console, and the answer says so. A workflow without inputs needs no intake
+[security model](security-model.md#incentru-cloud-when-enrolled)); on an unpinned node the
+InCentru Cloud names that node and its key, and the answer says so. When the organisation does not
+encrypt run inputs, they go in clear, as from the console, and the answer says so. A workflow without inputs needs no intake
 node. A workflow input takes only values the user gives: a workflow runs
 elsewhere in the organisation, not on the connection a value came from, so a call whose inputs hold a
 placeholder such as `[email 1]` is turned down and the node fills nothing in. It waits up to
 `wait_seconds` (default 30, at most 120); `run_result` reads a run later. The run's output and errors
-are sealed under the org key: the running node (`incentru up`, through its control socket) opens only
+are encrypted under the org key: the running node (`incentru up`, through its control socket) opens only
 the values the answer shows, and they are masked before the client sees them. Without a running node
 that holds the org key, the answer is the status only. `run_workflow` is marked destructive, and the
 `read_only` lock leaves it out.

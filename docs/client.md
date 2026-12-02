@@ -9,7 +9,7 @@ with, with the real values filled in. Run `incentru` on its own to open it. It h
   state, and the demo: Start the demo runs the sample systems while the Client runs (and again
   when it starts), shows the questions to ask and what each system really receives; Stop and
   Remove take it away.
-- **Connections**: each connection's last test, its settings, its sealed secrets (shown as set, never
+- **Connections**: each connection's last test, its settings, its encrypted secrets (shown as set, never
   as a value), and what an AI can do with it: reads, and changes that ask first. Testing reports
   counts from the target's description ("entities 3 · fields 12"), never records. Adding a
   connection tests it before anything is saved.
@@ -33,12 +33,12 @@ with, with the real values filled in. Run `incentru` on its own to open it. It h
   Update button installs it, elsewhere it shows how to update), running the Client at sign-in, the
   system service (installing it needs an administrator, so the Client shows the command), run
   history limits, and the locks: each one in force, who set it, and your own locks.
-- **InCentru Cloud**: optional; check that this machine can reach the control plane, join an
+- **InCentru Cloud**: optional; check that this machine can reach InCentru Cloud, join an
   organisation with a setup key, choose which connections to bring, Stay connected (runs `incentru
   up` in the background for your user), pin the administrators' keys, recover the org key, and
   leave the organisation.
 
-It is not a control plane and runs no actions. Nothing else starts it (`up`, the service and the Helm
+It is not InCentru Cloud and runs no actions. Nothing else starts it (`up`, the service and the Helm
 chart never do).
 
 ## Reveals
@@ -48,7 +48,7 @@ AI tool found or proposes, with the real values, in the Client.
 
 Each `incentru mcp` process is one AI session. Every call whose input or answer holds a placeholder
 is kept on this machine: the call as the AI tool sent it, the answer it got (with placeholders), and
-the real values behind exactly those placeholders. Each line is sealed (AES-GCM) with the machine's
+the real values behind exactly those placeholders. Each line is encrypted (AES-GCM) with the machine's
 local key (`local.key`), bound to its session, and written to `reveal/<session id>/` in the state
 directory (files 0600, directories 0700). Nothing is kept for a call without placeholders.
 
@@ -96,7 +96,7 @@ incentru client --no-browser --port 8765
 
 The install script and `incentru setup <tool> --write` set the Client up to run in the background
 for your user: a systemd user service on Linux (`systemctl --user status incentru-client`), a launch
-agent on macOS, and a sign-in entry on Windows. Where there is no such service manager, `incentru`
+node on macOS, and a sign-in entry on Windows. Where there is no such service manager, `incentru`
 starts the Client when it is needed, as do the AI sessions' links, and it keeps running until the
 machine restarts. `incentru client --background` is the command the service runs: no browser and no
 link printed. The Client never runs as root, and `incentru up` never starts it.
@@ -122,7 +122,7 @@ Its protections:
 - No cross-origin access: no CORS headers, requests from other origins are refused, and the API takes
   JSON with the session in an `Authorization` header only. A strict Content-Security-Policy applies.
 
-Secrets typed into it are sealed on the node as `connection add` seals them, and never shown again.
+Secrets typed into it are encrypted on the node as `connection add` encrypts them, and never shown again.
 On a remote machine, forward the port over SSH and open the link locally:
 
 ```sh
@@ -131,7 +131,7 @@ ssh -L 7437:127.0.0.1:7437 server    # then, on the server: incentru (or incentr
 
 Run it as the user who owns the state directory (with `sudo -u incentru` for the service's), or
 pass `--state-dir`. Joining an organisation enrols the node; restart `incentru up` (or
-`sudo systemctl restart incentru`) to connect. On an enrolled node, the control plane's settings
+`sudo systemctl restart incentru`) to connect. On an enrolled node, InCentru Cloud's settings
 take the place of the local ones while the node runs.
 
 ### Checking the records
@@ -166,6 +166,6 @@ incentru activity check --head activity:5234:9f2c…
 ```
 
 It says whether the record still holds that entry unchanged, and exits 1 when it does not. A node
-enrolled with a control plane reports each record's head when it connects, when the record grows (at
+enrolled with InCentru Cloud reports each record's head when it connects, when the record grows (at
 most once a minute) and at least once an hour, so the organisation holds heads the node alone cannot
 take back. Only entry numbers and hashes are sent, never an entry.

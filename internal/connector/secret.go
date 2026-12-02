@@ -43,7 +43,7 @@ func (Secret) Invoke(_ context.Context, call Call) (map[string]any, error) {
 	}
 	if call.Seal == nil {
 		return nil, &Error{Code: agentv2.ErrorCode_ERROR_CODE_AGENT, NoSideEffects: true,
-			Message: "this agent holds no org key, so it cannot seal a password"}
+			Message: "this node holds no org key, so it cannot encrypt a password"}
 	}
 	in := call.Input
 	length := num(in["length"], 20)
@@ -89,7 +89,7 @@ func (Secret) Invoke(_ context.Context, call Call) (map[string]any, error) {
 	}
 	ref, err := call.Seal(GeneratedSecretName, string(password))
 	if err != nil {
-		return nil, Errorf(agentv2.ErrorCode_ERROR_CODE_AGENT, "cannot seal the password")
+		return nil, Errorf(agentv2.ErrorCode_ERROR_CODE_AGENT, "cannot encrypt the password")
 	}
 	return map[string]any{"secret_ref": ref, "length": length}, nil
 }

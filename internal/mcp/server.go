@@ -92,8 +92,8 @@ const instructions = "This server runs actions on the user's InCentru node, agai
 	"and use dry_run to check first. A connection's `about` (in `connections`) says what its system " +
 	"offers: read it before guessing paths, objects or fields. With an organisation set up, " +
 	"`workflows` lists the organisation's workflows the user may run and their inputs, and " +
-	"`run_workflow` starts one (ask the user first): where the organisation seals run inputs, they " +
-	"are sealed to its intake node and never reach the control plane in clear. A workflow input takes only values the " +
+	"`run_workflow` starts one (ask the user first): where the organisation encrypts run inputs, they " +
+	"are encrypted to its intake node and never reach InCentru Cloud in clear. A workflow input takes only values the " +
 	"user gives, never a placeholder. `run_result` reads a run again."
 
 // revealInstructions is added to instructions when the user can see results in the Client.

@@ -131,14 +131,14 @@ func TestUpWithoutAKeyRunsStandalone(t *testing.T) {
 			t.Fatal("no heartbeat from a standalone node")
 		}
 	}
-	if code, out, _ := invoke(t, env, "health"); code != 0 || out != "healthy (standalone)\n" {
+	if code, out, _ := invoke(t, env, "health"); code != 0 || out != "healthy (on its own)\n" {
 		t.Errorf("health: code %d, %q", code, out)
 	}
-	if code, out, _ := invoke(t, env, "status"); code != 0 || !strings.HasPrefix(out, "standalone (not enrolled)\n") {
+	if code, out, _ := invoke(t, env, "status"); code != 0 || !strings.HasPrefix(out, "on its own (not enrolled)\n") {
 		t.Errorf("status: code %d, %q", code, out)
 	}
 	cancel()
-	if code := <-done; code != 0 || !strings.Contains(errOut.String(), "running standalone") {
+	if code := <-done; code != 0 || !strings.Contains(errOut.String(), "running on its own") {
 		t.Fatalf("up: code %d, %s", code, errOut.String())
 	}
 }

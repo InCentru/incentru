@@ -133,7 +133,7 @@ func GuardedDialer() *net.Dialer {
 				return fmt.Errorf("the address %s is not one an action may reach", ip)
 			}
 			if publicOnly.Load() && !PublicAddr(ip) {
-				return fmt.Errorf("the address %s is private, and this agent reaches public addresses only", ip)
+				return fmt.Errorf("the address %s is private, and this node reaches public addresses only", ip)
 			}
 			return nil
 		},

@@ -47,7 +47,7 @@ func Open(dir string) (*Store, error) {
 		}
 		if info.Mode().Perm()&0o077 != 0 {
 			return nil, fmt.Errorf("%s is accessible to other users (mode %04o): it holds the "+
-				"agent's private keys and must be owner-only (chmod 700)", dir, info.Mode().Perm())
+				"node's private keys and must be owner-only (chmod 700)", dir, info.Mode().Perm())
 		}
 	}
 	return &Store{dir: dir}, nil
@@ -70,8 +70,8 @@ func (s *Store) Load() (State, error) {
 		return State{}, fmt.Errorf("%s cannot be read: %w", s.Path(), err)
 	}
 	if f.Version != fileVersion {
-		return State{}, fmt.Errorf("%s was written by another agent version (format %d, this "+
-			"agent reads format %d)", s.Path(), f.Version, fileVersion)
+		return State{}, fmt.Errorf("%s was written by another incentru version (format %d, this "+
+			"version reads format %d)", s.Path(), f.Version, fileVersion)
 	}
 	return f.State, nil
 }

@@ -69,8 +69,8 @@ func LoadImports(dir string) (Imports, error) {
 		return Imports{}, fmt.Errorf("%s cannot be read: %w", path, err)
 	}
 	if im.Version != fileVersion {
-		return Imports{}, fmt.Errorf("%s was written by another agent version (format %d, this "+
-			"agent reads format %d)", path, im.Version, fileVersion)
+		return Imports{}, fmt.Errorf("%s was written by another incentru version (format %d, this "+
+			"version reads format %d)", path, im.Version, fileVersion)
 	}
 	return im, nil
 }

@@ -58,7 +58,7 @@ func TestAReachableTrustedHTTP2ServerPasses(t *testing.T) {
 	if r.Issuer == "" || r.Target != strings.TrimPrefix(s.URL, "https://") {
 		t.Errorf("issuer %q, target %q", r.Issuer, r.Target)
 	}
-	if text := r.String(); !strings.Contains(text, "The agent can connect from here.") ||
+	if text := r.String(); !strings.Contains(text, "The node can connect from here.") ||
 		!strings.Contains(text, "none (direct connection)") {
 		t.Errorf("rendered as:\n%s", text)
 	}
@@ -74,7 +74,7 @@ func TestAnHTTP1OnlyPathIsNamed(t *testing.T) {
 	if len(r.Problems) != 1 {
 		t.Errorf("the certificate is trusted here; only the protocol is wrong: %v", r.Problems)
 	}
-	if !strings.Contains(r.String(), "The agent cannot connect from here:") {
+	if !strings.Contains(r.String(), "The node cannot connect from here:") {
 		t.Errorf("rendered as:\n%s", r.String())
 	}
 }

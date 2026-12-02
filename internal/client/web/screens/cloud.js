@@ -66,7 +66,7 @@
 
   function choiceStep(num, o, body) {
     return step(num, el("p", { class: "w500" }, "Choose which connections to bring"),
-      el("p", { class: "mute t13" }, "Brought connections can be used by your organisation’s workflows. Their passwords travel sealed and InCentru never sees them. The rest stay on this machine only."),
+      el("p", { class: "mute t13" }, "Brought connections can be used by your organisation’s workflows. Their passwords travel encrypted and InCentru never sees them. The rest stay on this machine only."),
       body);
   }
 
@@ -132,7 +132,7 @@
     const j = lastJoin;
     lastJoin = null;
     const info = [step(doneMark(), facts([
-      ["Organisation id", o.org_id], ["Node id", o.agent_id], ["Name", o.agent_name], ["Control plane", o.control_plane],
+      ["Organisation id", o.org_id], ["Node id", o.agent_id], ["Name", o.agent_name], ["InCentru Cloud", o.control_plane],
     ]))];
     if (j && j.admins_code) {
       info[0].lastChild.append(el("p", { class: "faint t125" }, "Administrators’ code " + j.admins_code + ": check it matches the one your administrator gave you."));
@@ -218,7 +218,7 @@
     return el("details", { class: "pnl pad" },
       el("summary", {}, icon("chevron", 13, 2), "Leave the organisation"),
       el("div", { class: "stack s10 mt8" },
-        el("p", { class: "mute t13" }, "Stops the node and deletes what joining wrote on this machine: its identity, the administrators’ keys, the organisation’s locks and masking, and the sealed run history. Your connections and settings stay, on this machine only."),
+        el("p", { class: "mute t13" }, "Stops the node and deletes what joining wrote on this machine: its identity, the administrators’ keys, the organisation’s locks and masking, and the encrypted run history. Your connections and settings stay, on this machine only."),
         el("p", { class: "mute t13" }, "The organisation still lists this machine until an administrator removes it. If no other machine holds the organisation’s key, keep its recovery kit: without it the key is lost."),
         el("div", { class: "fl" }, el("label", { for: "lv" }, "Type " + name + " to confirm"), typed),
         el("div", {}, go), out));
@@ -247,7 +247,7 @@
       restore.textContent = "Restoring…";
       try {
         const r = await api("POST", "/api/recover", { kit: btoa(text) });
-        out.replaceChildren(el("p", { class: "t13" }, "Restored the org key: this node holds it and the control plane has its copy. Key id " + r.key_id + "."));
+        out.replaceChildren(el("p", { class: "t13" }, "Restored the org key: this node holds it and InCentru Cloud has its copy. Key id " + r.key_id + "."));
       } catch (e) {
         out.replaceChildren(errorBox(e.message));
       }
@@ -263,14 +263,14 @@
         el("div", {}, restore), out));
   }
 
-  // workflows sets the control plane and API token the AI tool runs the organisation's workflows
+  // workflows sets InCentru Cloud's address and API token the AI tool runs the organisation's workflows
   // with, through incentru. The token is never shown again: the field is cleared after each try.
-  // The panel shows at once and fills in when the control plane has answered.
+  // The panel shows at once and fills in when InCentru Cloud has answered.
   function workflows() {
     const box = el("div", { class: "stack s10 mt8" });
     const draw = (w, problem) => {
       const url = el("input", { class: "in mono", id: "wfu", autocomplete: "off", spellcheck: false,
-        value: w.url || w.default_url || "", placeholder: "The control plane’s API address" });
+        value: w.url || w.default_url || "", placeholder: "InCentru Cloud’s API address" });
       const token = el("input", { type: "password", class: "in mono", id: "wft", autocomplete: "off", spellcheck: false,
         "data-lpignore": "true", "data-1p-ignore": "true",
         placeholder: w.set ? "Leave empty to keep the stored token" : "inc_pat_…" });
@@ -304,15 +304,15 @@
         ? (w.username ? el("p", { class: "t13" }, "Runs start as " + w.username + ".") : null)
         : el("p", { class: "mute t13" }, "Not set: the AI tool sees this machine’s connections only.");
       box.replaceChildren(
-        el("p", { class: "mute t13" }, "Lets the AI tool list and run the organisation’s workflows as you. Where the organisation seals run inputs, they are sealed to its intake node before they leave this machine, and results are opened here, by the running node, and masked like any other answer."),
+        el("p", { class: "mute t13" }, "Lets the AI tool list and run the organisation’s workflows as you. Where the organisation encrypts run inputs, they are encrypted to its intake node before they leave this machine, and results are opened here, by the running node, and masked like any other answer."),
         state,
         w.problem || problem ? el("p", { class: "bad-text t12" }, w.problem || problem) : null,
-        el("div", { class: "fl" }, el("label", { for: "wfu" }, "Control plane"), url),
+        el("div", { class: "fl" }, el("label", { for: "wfu" }, "InCentru Cloud"), url),
         el("div", { class: "fl" }, el("label", { for: "wft" }, "API token"), token,
           el("span", { class: "faint t12" }, "Create one on the console’s Tokens page.")),
         el("div", { class: "hrow" }, save, remove), out);
     };
-    box.replaceChildren(el("p", { class: "faint t12" }, "Checking with the control plane…"));
+    box.replaceChildren(el("p", { class: "faint t12" }, "Checking with InCentru Cloud…"));
     api("GET", "/api/workflows").then((w) => draw(w), (e) => draw({ set: false }, e.message));
     return el("details", { class: "pnl pad" },
       el("summary", {}, icon("chevron", 13, 2), "Workflows from your AI tool"), box);

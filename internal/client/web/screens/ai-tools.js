@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// AI tools: how to add incentru to each tool, the agent instructions, and today's activity.
+// AI tools: how to add incentru to each tool, the AI tool instructions, and today's activity.
 (function () {
   "use strict";
   const { el, api, copyButton, codeRow, plural, ago, toast } = window.App;
@@ -120,8 +120,8 @@
         " and talks to it over standard input and output. Pick yours for the exact setup."),
       picker, detail,
       el("div", { class: "inbox mt6" },
-        el("p", { class: "w500" }, "Instructions for your agent"),
-        el("p", { class: "mute t13" }, "A short guide any agent can follow: reach these systems through incentru, pass placeholders back unchanged, check a change before making it. Add it to the rules file of the tool chosen above: in the project folder typed there, or the one it reads in every project."),
+        el("p", { class: "w500" }, "Instructions for your AI tool"),
+        el("p", { class: "mute t13" }, "A short guide any AI tool can follow: reach these systems through incentru, pass placeholders back unchanged, check a change before making it. Add it to the rules file of the tool chosen above: in the project folder typed there, or the one it reads in every project."),
         instr,
         el("div", { class: "hrow" }, copyButton(mcp.instructions || "", { node: instr }), rulesBtn),
         rulesOut));

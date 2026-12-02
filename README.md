@@ -29,7 +29,7 @@ curl -fsSL https://get.incentru.com | sh
 Run `incentru` and choose **Start the demo** in the Client it opens, or run `incentru demo` in a
 terminal and leave it running: it prints what each system receives. Both start an LDAP directory and a
 helpdesk API with invented people and add them as connections. Their credentials are made for the run
-and sealed on your machine; the model never holds them. Each demo connection describes its system, so
+and encrypted on your machine; the model never holds them. Each demo connection describes its system, so
 the model knows the directory's attributes and the helpdesk's endpoints without guessing.
 
 Then connect your AI tool once. `incentru setup` lists the tools it knows, and `--write` adds the
@@ -57,7 +57,7 @@ connections with `incentru demo --remove`.
 
 ## What stays on the machine
 
-**Credentials.** Passwords and API keys are sealed on your machine and opened only there, when a
+**Credentials.** Passwords and API keys are encrypted on your machine and opened only there, when a
 request goes out. The model never sees them, not even as placeholders.
 
 **Values.** Answers are masked before the model sees them. When the model passes a placeholder back,
@@ -75,7 +75,7 @@ Who sees what, what the model can still learn, and what `incentru` cannot protec
 
 ## Your own systems
 
-`incentru connection add` asks for what a connector needs, seals the secrets and tests the
+`incentru connection add` asks for what a connector needs, encrypts the secrets and tests the
 connection. The connectors are:
 
 - **Directories:** LDAP, and Active Directory with its account and group operations.

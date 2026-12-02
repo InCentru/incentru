@@ -47,7 +47,7 @@
     if (list.length === 0) {
       return el("section", { class: "pnl empty stack s10" },
         el("h2", { class: "h2" }, "No connections yet"),
-        el("p", { class: "mute t13" }, "Add the first system your AI tools can reach. Its password is sealed on this machine."));
+        el("p", { class: "mute t13" }, "Add the first system your AI tools can reach. Its password is encrypted on this machine."));
     }
 
     const selected = list.find((c) => c.name === arg) || list[0];
@@ -149,7 +149,7 @@
         const replace = el("button", { type: "button", class: "btn sm", disabled: managed }, "Replace");
         replace.addEventListener("click", () => { entry(); r.input.focus(); });
         holder.replaceChildren(label,
-          el("span", { class: "sealed" }, icon("lock", 14), el("span", {}, "Set · sealed on this machine"), replace),
+          el("span", { class: "sealed" }, icon("lock", 14), el("span", {}, "Set · encrypted on this machine"), replace),
           el("span", { class: "faint t12" }, "It can’t be shown again, here or to any AI."));
       };
       if (f.set) sealed(); else entry();
@@ -247,7 +247,7 @@
       note ? el("p", { class: "faint t125" }, note) : null,
       el("div", { class: "cols tight" }, el("div", { class: "w-a stack" }, form), el("div", { class: "w-b stack" }, doBox)),
       el("div", { class: "hrow btm foot" },
-        el("span", { class: "faint t125 flex1" }, "Removing it deletes its settings and its sealed secrets from this machine."), remove),
+        el("span", { class: "faint t125 flex1" }, "Removing it deletes its settings and its encrypted secrets from this machine."), remove),
       el("p", { class: "faint t125" }, "Same as ", el("span", { class: "mono t12" }, "incentru connection test " + c.name))].filter(Boolean));
   }
 

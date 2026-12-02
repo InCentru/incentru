@@ -39,7 +39,7 @@ func (a *Agent) deniedOrgKey(what string) bool {
 	a.mu.Unlock()
 	if !ok {
 		a.log.Warn("refused "+what+": this node may not hold the org key",
-			"reason", "the control plane did not grant it, or the node is tagged local")
+			"reason", "InCentru Cloud did not grant it, or the node is tagged local")
 	}
 	return !ok
 }
@@ -154,7 +154,7 @@ func (a *Agent) onOrgKey(m *agentv2.OrgKey) {
 		return
 	}
 	if m.GetAgentId() != state.AgentID {
-		a.log.Warn("ignored an org key copy made for another agent")
+		a.log.Warn("ignored an org key copy made for another node")
 		return
 	}
 	private, err := state.EncryptionPrivateKey()
@@ -196,7 +196,7 @@ func (a *Agent) onOrgKey(m *agentv2.OrgKey) {
 	}
 	a.mu.Unlock()
 	if trusted {
-		a.log.Warn("holding a copy of "+what+" only the control plane vouches for", "key_id", m.GetKeyId(), "reason", why)
+		a.log.Warn("holding a copy of "+what+" only InCentru Cloud vouches for", "key_id", m.GetKeyId(), "reason", why)
 		return
 	}
 	a.rememberOrgKey(secrets.KeyID(material))
@@ -237,11 +237,11 @@ func (a *Agent) onCreateOrgKey() {
 // no such key. A node the policy keeps from the key holds none, so it shares nothing. A node
 // pinned to the administrators' keys wraps to a recovery kit only when its head lists that kit,
 // and to another node only when an administrator of its head admitted that node, and records
-// any other recipient as a refusal. An unpinned node, where only the control plane vouches for
+// any other recipient as a refusal. An unpinned node, where only InCentru Cloud vouches for
 // the recipient, shares and warns.
 func (a *Agent) onShareOrgKey(m *agentv2.ShareOrgKey) {
 	id := m.GetAgentId()
-	if a.refuseOrgKey(locks.OrgKeyHold, "sharing the org key with agent "+id) {
+	if a.refuseOrgKey(locks.OrgKeyHold, "sharing the org key with node "+id) {
 		return
 	}
 	ring := a.orgKeys()
@@ -266,7 +266,7 @@ func (a *Agent) onShareOrgKey(m *agentv2.ShareOrgKey) {
 		a.log.Info("shared the org key", "agent_id", id, "key_id", k.id())
 		return
 	}
-	a.log.Warn("shared the org key with a recipient only the control plane vouches for", "agent_id", id, "key_id", k.id(), "reason", why)
+	a.log.Warn("shared the org key with a recipient only InCentru Cloud vouches for", "agent_id", id, "key_id", k.id(), "reason", why)
 }
 
 // onRotateOrgKey makes a new org key to replace the current one, m.key_id, and sends the control
@@ -299,7 +299,7 @@ func (a *Agent) onRotateOrgKey(m *agentv2.RotateOrgKey) {
 	keyID := secrets.KeyID(material)
 	a.rememberOrgKey(keyID)
 	if a.sendWrapped(state.AgentID, spki, material) {
-		a.log.Info("made a new org key; it becomes current once the control plane sends it back",
+		a.log.Info("made a new org key; it becomes current once InCentru Cloud sends it back",
 			"key_id", keyID, "replaces", cur.id())
 	}
 }

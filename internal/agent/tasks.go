@@ -465,7 +465,7 @@ func (a *Agent) runForEach(ctx context.Context, task *agentv2.Task, fe *agentv2.
 					return nil, err // nothing ran: the task is released
 				}
 				// Earlier items ran, so the task cannot be handed to another agent to start over.
-				err = connector.Errorf(agentv2.ErrorCode_ERROR_CODE_PERMANENT, "a secret this item needs is not available on this agent")
+				err = connector.Errorf(agentv2.ErrorCode_ERROR_CODE_PERMANENT, "a secret this item needs is not available on this node")
 			}
 			var ce *connector.Error
 			if errors.As(err, &ce) {
@@ -587,16 +587,16 @@ func (a *Agent) runSeal(s *agentv2.Seal) (map[string]any, error) {
 	a.mu.Unlock()
 	private, err := state.EncryptionPrivateKey()
 	if err != nil {
-		return nil, connector.Errorf(agentv2.ErrorCode_ERROR_CODE_AGENT, "the agent's encryption key is unusable")
+		return nil, connector.Errorf(agentv2.ErrorCode_ERROR_CODE_AGENT, "this node's encryption key is unusable")
 	}
 	if s.GetConnectionId() == "" {
-		return nil, invalid("a seal needs a connection id")
+		return nil, invalid("encrypting a value needs a connection id")
 	}
 	refs := map[string]any{}
 	for _, field := range s.GetFields() {
 		value, err := secrets.Unseal(private, string(field.GetSealed()), secrets.SealInfo)
 		if err != nil {
-			return nil, invalid("the value for %q was not sealed to this agent's key", field.GetField())
+			return nil, invalid("the value for %q was not encrypted to this node's key", field.GetField())
 		}
 		ref, err := env.Put(ConnectionSecretName(s.GetConnectionId(), field.GetField()), value)
 		if err != nil {

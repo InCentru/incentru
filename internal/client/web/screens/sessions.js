@@ -77,7 +77,7 @@
           : el("p", { class: "faint t13" }, "No AI session is kept yet. When an AI tool gets placeholders through incentru, its calls show up here with the real values.");
       wrap.replaceChildren(el("section", { class: "pnl pad-l w-wide stack s14" },
         keepControl(v, setKeep), body,
-        el("p", { class: "faint t125" }, "Kept sealed under this machine's local key, and deleted when the time runs out. ",
+        el("p", { class: "faint t125" }, "Kept encrypted under this machine's local key, and deleted when the time runs out. ",
           "Opening a session records in the activity log that you saw its values (how many, never which).")));
     };
     draw();

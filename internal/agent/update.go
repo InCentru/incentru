@@ -75,7 +75,7 @@ func (a *Agent) fetchRelease(ctx context.Context, req *agentv2.FetchReleaseReque
 	conn := a.conn
 	a.mu.Unlock()
 	if conn == nil {
-		return nil, errors.New("the agent is not connected")
+		return nil, errors.New("the node is not connected")
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	s, err := conn.NewStream(ctx, fetchReleaseDesc, "/incentru.agent.v2.AgentService/FetchRelease")

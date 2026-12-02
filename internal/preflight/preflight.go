@@ -137,7 +137,7 @@ func Check(ctx context.Context, baseURL string, opts Options) Report {
 			offered = "no protocol"
 		}
 		report.Problems = append(report.Problems, fmt.Sprintf(
-			"%s offers %s, not HTTP/2, which the agent's connection needs. A proxy or load "+
+			"%s offers %s, not HTTP/2, which the node's connection needs. A proxy or load "+
 				"balancer that ends TLS and speaks only HTTP/1.1 is in the way.", report.Target, offered))
 	}
 	return report
@@ -255,7 +255,7 @@ func (r Report) String() string {
 			fmt.Fprintf(&b, "  %-22s %s\n", label, value)
 		}
 	}
-	line("control plane", r.Target)
+	line("InCentru Cloud", r.Target)
 	if r.Proxy != "" {
 		line("through proxy", r.Proxy)
 	} else if r.Target != "" {
@@ -272,7 +272,7 @@ func (r Report) String() string {
 		line("issued by", r.Issuer)
 		trusted := r.TrustedBy
 		if trusted == "" {
-			trusted = "nothing this agent trusts"
+			trusted = "nothing this node trusts"
 		}
 		line("trusted by", trusted)
 		asked := "no"
@@ -282,10 +282,10 @@ func (r Report) String() string {
 		line("asks for a certificate", asked)
 	}
 	if r.OK() {
-		b.WriteString("\nThe agent can connect from here.\n")
+		b.WriteString("\nThe node can connect from here.\n")
 		return b.String()
 	}
-	b.WriteString("\nThe agent cannot connect from here:\n")
+	b.WriteString("\nThe node cannot connect from here:\n")
 	for _, problem := range r.Problems {
 		fmt.Fprintf(&b, "  - %s\n", problem)
 	}

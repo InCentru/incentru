@@ -73,7 +73,7 @@
 
     const notes = [];
     if (m.floor) notes.push(el("p", { class: "faint t125" }, "This machine’s minimum is “" + m.floor + "”: looser levels are turned off."));
-    if (m.enrolled) notes.push(el("p", { class: "faint t125" }, "The control plane's settings take the place of these while the node runs."));
+    if (m.enrolled) notes.push(el("p", { class: "faint t125" }, "InCentru Cloud's settings take the place of these while the node runs."));
 
     const levelPanel = el("section", { class: "pnl pad-l stack s14", "aria-labelledby": "lvl" },
       el("h2", { id: "lvl", class: "h2" }, "For every system"), levelBox, ...notes);

@@ -138,7 +138,7 @@ func (a *Agent) runView(taskID string, v *agentv2.View) (map[string]any, error) 
 			"approved_by", approvedBy, "chat_id", c.GetChatId(), "messages", len(ids)-turns, "turns", turns)
 		return map[string]any{"device": device.ID, "sealed": out}, nil
 	}
-	a.log.Info("showed run data to a device", "task_id", taskID, "user", device.User, "device", device.ID,
+	a.log.Info("showed the run's data to a device", "task_id", taskID, "user", device.User, "device", device.ID,
 		"approved_by", approvedBy, "blobs", len(ids))
 	return map[string]any{"device": device.ID, "sealed": out}, nil
 }

@@ -78,7 +78,7 @@ func (a *Agent) pendingImports() ([]*agentv2.ImportedConnection, error) {
 					return nil, fmt.Errorf("the local key cannot be read: %w", err)
 				}
 				if spki, err = state.EncryptionPublicKey(); err != nil {
-					return nil, errors.New("the agent's encryption key is unusable")
+					return nil, errors.New("this node's encryption key is unusable")
 				}
 			}
 			ref, _ := v.(map[string]any)["secret_ref"].(string)
@@ -91,7 +91,7 @@ func (a *Agent) pendingImports() ([]*agentv2.ImportedConnection, error) {
 			}
 			blob, err := secrets.Seal(spki, value, secrets.SealInfo)
 			if err != nil {
-				return nil, fmt.Errorf("sealing %s of %s: %w", field, c.Name, err)
+				return nil, fmt.Errorf("encrypting %s of %s: %w", field, c.Name, err)
 			}
 			config[field] = map[string]any{"sealed": blob}
 		}

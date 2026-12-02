@@ -53,3 +53,31 @@ func TestPageFilesFitTheContentSecurityPolicy(t *testing.T) {
 		t.Fatalf("walked %d files: %v", files, err)
 	}
 }
+
+// The page speaks in the product's words: no internal vocabulary reaches the person using it.
+func TestPageTextAvoidsInternalWords(t *testing.T) {
+	internal := regexp.MustCompile(`(?i)control plane|standalone|\bsealed\b|\bunseal|\bagents?\b|masking floor|root-owned|orchestrat`)
+	// Code that has to name a stored value or a style class, not text a person reads.
+	code := regexp.MustCompile(`sealed_only|sealed\(\)|class: "sealed"|const sealed\b|sealedOnly|agent_id|agent_name`)
+	err := fs.WalkDir(web, "web", func(name string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !(strings.HasSuffix(name, ".js") || strings.HasSuffix(name, ".html")) {
+			return err
+		}
+		raw, err := fs.ReadFile(web, name)
+		if err != nil {
+			return err
+		}
+		for i, line := range strings.Split(string(raw), "\n") {
+			if strings.HasPrefix(strings.TrimSpace(line), "//") {
+				continue
+			}
+			if m := internal.FindString(code.ReplaceAllString(line, "")); m != "" {
+				t.Errorf("%s:%d shows %q", name, i+1, m)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+### Changed
+- **The CLI, the Client and the docs use plainer words.** They say InCentru Cloud, node and encrypted instead of control plane, agent and sealed. `incentru status` shows `node:` and `InCentru Cloud:`, and `incentru settings` shows `least masking allowed:`.
+
 ### Added
 - **An earlier org key can be retired.** After a rotation, the control plane can have nodes move what was sealed under an earlier key (run data, poll events, chats and secret references) to the current key, and rebuild run-search fingerprints under it, without any value leaving a node in clear. It then tells every node to forget the earlier key: a node moves its local run history to the current key, deletes the key, saves its id and refuses every later copy of it. A node never retires its current key. Nodes that do this declare the `org-key-retire` capability. Bulk-row ledger entries made under a retired key cannot be rebuilt, so such a row may run once more. See [secrets and org keys](docs/secrets.md).
 - **Fingerprints still match after the org key is rotated.** The control plane can name an earlier org key in a fingerprint request; a node that still holds it fingerprints under it, so bulk-row ledgers and run search keep recognising values fingerprinted before the rotation. A node that does not hold the key hands the request back. Nodes that do this declare the `fingerprint-key-id` capability. See [fingerprints](docs/cloud.md#fingerprints).
