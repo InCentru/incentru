@@ -64,6 +64,9 @@ type State struct {
 	// takes a later copy of any of these keys unsigned.
 	OrgKeyID  string   `json:"org_key_id,omitempty"`
 	OrgKeyIDs []string `json:"org_key_ids,omitempty"`
+	// RetiredOrgKeyIDs are the org keys the organisation retired (RetireOrgKey). The node has
+	// forgotten them and refuses every later copy of them.
+	RetiredOrgKeyIDs []string `json:"retired_org_key_ids,omitempty"`
 
 	// Current is the credential in use. Before enrolment completes it has no chain.
 	Current Credential `json:"current"`
@@ -129,6 +132,11 @@ func (s State) KnowsOrgKey(id string) bool {
 		return false
 	}
 	return id == s.OrgKeyID || slices.Contains(s.OrgKeyIDs, id)
+}
+
+// RetiredOrgKey reports whether id names an org key the organisation retired.
+func (s State) RetiredOrgKey(id string) bool {
+	return id != "" && slices.Contains(s.RetiredOrgKeyIDs, id)
 }
 
 // Enrolled reports whether the agent has a certificate.

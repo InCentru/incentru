@@ -133,7 +133,7 @@ func (a *Agent) genuineCopy(m *agentv2.OrgKey, recipient string, encryptionKey [
 func (a *Agent) rememberOrgKey(keyID string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if keyID == "" || a.state.KnowsOrgKey(keyID) {
+	if keyID == "" || a.state.KnowsOrgKey(keyID) || a.state.RetiredOrgKey(keyID) {
 		return
 	}
 	next := a.state

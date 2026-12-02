@@ -18,6 +18,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/InCentru/incentru/internal/fileutil"
 )
 
 const (
@@ -254,6 +256,52 @@ func (s *Store) read(name string) ([]Record, error) {
 		return nil, fmt.Errorf("read %s: %w", name, err)
 	}
 	return out, nil
+}
+
+// Rewrite calls fn for every record, oldest first, and writes back each day file in which fn
+// changed a record (it reports true), keeping the records' order. Each file is replaced at once,
+// so a crash leaves it as it was or as rewritten. A line that does not parse, such as one torn by
+// a crash, is not kept. fn's error stops the rewrite; the files already written stay rewritten.
+func (s *Store) Rewrite(fn func(*Record) (bool, error)) error {
+	if !s.Enabled() {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	files, err := s.files()
+	if err != nil {
+		return err
+	}
+	for _, f := range files {
+		recs, err := s.read(f.name)
+		if err != nil {
+			return err
+		}
+		changed := false
+		for i := range recs {
+			c, err := fn(&recs[i])
+			if err != nil {
+				return err
+			}
+			changed = changed || c
+		}
+		if !changed {
+			continue
+		}
+		var data []byte
+		for _, r := range recs {
+			line, err := json.Marshal(r)
+			if err != nil {
+				return err
+			}
+			data = append(append(data, line...), '\n')
+		}
+		if err := fileutil.WriteAtomic(s.dir, f.name, data, 0o600); err != nil {
+			return err
+		}
+		s.total += int64(len(data)) - f.size
+	}
+	return nil
 }
 
 // Find returns the records of a run, newest first.

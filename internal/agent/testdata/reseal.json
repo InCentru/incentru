@@ -1,0 +1,226 @@
+{
+  "cases": [
+    {
+      "context": "",
+      "item": {
+        "id": "r1",
+        "runData": {
+          "keyId": "5a113f73c022ac060db22f983c6b9948",
+          "salt": "CqQOtml8F4uGpTbQBQE7roaq+pa9W3SRiUCZZ6rleOA=",
+          "ciphertext": "wJPF9FmqmXYPa0bT/vAqgrShlwA+8ZCJ5a6qrVU39jA8lshuMvgdMZPoJ7gQpOxL8kOe1OfUvDKMVBShkW5o7huOBSILk8a14XeLP0jgGJaJUwuqbKFECTI="
+        },
+        "searchFields": [
+          "name",
+          "age",
+          "tags",
+          "missing"
+        ]
+      },
+      "name": "run data with search fields",
+      "plaintext": "{\"name\":\"Ada Example\",\"dept\":\"Research\",\"age\":36,\"tags\":[\"alpha\",\"beta\"]}",
+      "search": [
+        {
+          "field": "name",
+          "hash": "358f9ccb8af13d1da6e342eb227d7fb8dab38dfc87e35d40adb265e475981a1a"
+        },
+        {
+          "field": "age",
+          "hash": "3c53c3caaf2c7e2a5e69ac4afaa0f719a829f8d416bf64ddbf7b8c6c54d76cea"
+        },
+        {
+          "field": "tags",
+          "hash": "c6b649e25b91ce6cdc23431dc6da488f698a9bd1b326c1d3c6fea542c2607f27"
+        },
+        {
+          "field": "tags",
+          "hash": "be22dfd04b4f57530be342a3eeb8b19f3cf74f89f2d3954399f975c69a0182c3"
+        }
+      ]
+    },
+    {
+      "context": "",
+      "item": {
+        "id": "r2",
+        "runData": {
+          "keyId": "5a113f73c022ac060db22f983c6b9948",
+          "salt": "RS5MjRDq/cUHLS6/TsAc+w89zukbKFcBDtGBbunjXjs=",
+          "ciphertext": "nNEOYT9MGxywYrZtQ1bVo6FPaeXeBiQZXzJ8ex9X5S1z"
+        },
+        "searchAs": "email"
+      },
+      "name": "run data as one run output",
+      "plaintext": "\"ada@example.org\"",
+      "search": [
+        {
+          "field": "email",
+          "hash": "2ead10065e52b816dee0ca30a70f7409d95b60675929d50b17aaa8f8ae14eadc"
+        }
+      ]
+    },
+    {
+      "context": "",
+      "item": {
+        "id": "r3",
+        "runData": {
+          "keyId": "5a113f73c022ac060db22f983c6b9948",
+          "salt": "txun35cdAsF9xKws2GjETwvI6tqhV8447Bt5V1oZQu4=",
+          "ciphertext": "ZkqRxLTUwr76M1RMmkoXvd5Vupgc5Zg="
+        }
+      },
+      "name": "run data without search",
+      "plaintext": "[1,2,3]"
+    },
+    {
+      "context": "",
+      "item": {
+        "id": "r4",
+        "runData": {
+          "keyId": "7e26e83e44784a3114901a8b70d00808",
+          "salt": "mYWMG6e4/RiTzkp0Pr1VlJY5XE93HKaJJacLYH7dBsg=",
+          "ciphertext": "Ms/Qq9pJ0h3zhBPXLjr0Wy7W+cr/KGNox2AM+w6BpOo/Hsz8Nuyu7kUXh0nYszyMYjva2Q=="
+        }
+      },
+      "name": "run data already under the current key",
+      "plaintext": "{\"note\":\"sealed again all the same\"}"
+    },
+    {
+      "context": "",
+      "item": {
+        "id": "r5",
+        "runData": {
+          "keyId": "5a113f73c022ac060db22f983c6b9948",
+          "salt": "5XeWsEPnTI645o+2bsIHpTuo4MZuZ0yA1AshOXUIAnw=",
+          "ciphertext": "wr1PXfRoIpXA2hOyfCkeekaqtGCaEYILnWSmxQ=="
+        },
+        "searchFields": [
+          "name"
+        ]
+      },
+      "name": "run data that is not an object, with search fields",
+      "plaintext": "\"plain text\"",
+      "search": []
+    },
+    {
+      "context": "incentru-poll-event:v1:7e26e83e44784a3114901a8b70d00808",
+      "item": {
+        "id": "p1",
+        "pollEvent": {
+          "keyId": "5a113f73c022ac060db22f983c6b9948",
+          "salt": "F+l51JqHlkfGSJ2LnFmWn+xj/khnOmBqqV6em655AWo=",
+          "ciphertext": "ZQp+UyaYo/TUKWR/CUtBTDnwwyMFt7M0avYNVrmuOJi2jeTT6UYGZrMxo1iKy45Tyn6OusrWhgSd"
+        }
+      },
+      "name": "poll event",
+      "plaintext": "{\"id\":\"evt-1\",\"subject\":\"Example ticket\"}"
+    },
+    {
+      "context": "incentru-chat:v1:state:7e26e83e44784a3114901a8b70d00808:org-example:chat-1:user-1",
+      "item": {
+        "id": "c1",
+        "chat": {
+          "kind": "state",
+          "chatId": "chat-1",
+          "userId": "user-1",
+          "blob": {
+            "keyId": "5a113f73c022ac060db22f983c6b9948",
+            "salt": "pHxcJQyby9qaUH2jzXYrd2I8CjMjB9xjMZoEP0O3wk0=",
+            "ciphertext": "NIKD+hyV/MMnGF02sVTrweGbzkLdqfGyDJ+LLEed1Ow9RogNeIt0foWZJs+XrkduKT3erwgA9QU/HXZojSMVoA=="
+          }
+        }
+      },
+      "name": "chat state",
+      "plaintext": "{\"transcript\":[],\"placeholders\":{},\"origins\":{}}"
+    },
+    {
+      "context": "incentru-chat:v1:message:7e26e83e44784a3114901a8b70d00808:org-example:chat-1:user-1",
+      "item": {
+        "id": "c2",
+        "chat": {
+          "kind": "message",
+          "chatId": "chat-1",
+          "userId": "user-1",
+          "blob": {
+            "keyId": "5a113f73c022ac060db22f983c6b9948",
+            "salt": "4ykx4/RKi0ejzP7hZ4NsPDHeEgZtCFB0CuJCS/H4LdQ=",
+            "ciphertext": "cblL/SN85vUGHmcEl3pJLwFQNjPOKbQokA3IB3atWfBRQVHawWANKg=="
+          }
+        }
+      },
+      "name": "chat message",
+      "plaintext": "\"Hello from Example Org\""
+    },
+    {
+      "context": "incentru-chat:v1:turn:7e26e83e44784a3114901a8b70d00808:org-example:chat-1:user-1",
+      "item": {
+        "id": "c3",
+        "chat": {
+          "kind": "turn",
+          "chatId": "chat-1",
+          "userId": "user-1",
+          "blob": {
+            "keyId": "5a113f73c022ac060db22f983c6b9948",
+            "salt": "4LsNA7o0/WzOeIfLUhLRqiOaU08yldXShTNK8YpNuY8=",
+            "ciphertext": "hz0BmVb7qdio8GGZcO+NCo2fCPLbCXGIDLUABV9fYTSMeRisjTTKm1jJoX/udloxTGbG7YQjGERGCjubsMQX"
+          }
+        }
+      },
+      "name": "chat turn",
+      "plaintext": "{\"sent\":{\"messages\":[]},\"answer\":{\"text\":\"Hi\"}}"
+    },
+    {
+      "context": "incentru-chat:v1:call:7e26e83e44784a3114901a8b70d00808:org-example:chat-1:user-1",
+      "item": {
+        "id": "c4",
+        "chat": {
+          "kind": "call",
+          "chatId": "chat-1",
+          "userId": "user-1",
+          "blob": {
+            "keyId": "5a113f73c022ac060db22f983c6b9948",
+            "salt": "5snDfQPIDna2OImZxJnDJVLSCzzRT2VSYidYgE8Am2Y=",
+            "ciphertext": "xLRew9HkbySacSyBXVBVhclNFK9HOuZIMr+Cos2DKPKYMD+TO6U="
+          }
+        }
+      },
+      "name": "chat call",
+      "plaintext": "{\"user\":\"ana.example\"}"
+    },
+    {
+      "item": {
+        "id": "s1",
+        "secretRef": "incentru-env:v1:eyJjdCI6InFtOGcxRThiMDFkZi1ZbDVmNVZhSVdNbS04NTk0d0ZUdFY2aDNFUT0iLCJrIjoiY29ubmVjdGlvbi83L3Rva2VuIiwia2lkIjoiNWExMTNmNzNjMDIyYWMwNjBkYjIyZjk4M2M2Yjk5NDgiLCJ2biI6Im9CVW55RlZsazdxUldWM08iLCJ3ZGVrIjoiNm9DaU1MRjBURUlkWjRTU3FqVndFeGRCZmxZLVJpRC1TLUNJeklGaWEwak91UWw1Xzh6YzBYczNESTE5bjhmayIsInduIjoiMVBMUVZ2YjJMTUtIV2VBbyJ9"
+      },
+      "name": "secret reference",
+      "secret_name": "connection/7/token",
+      "secret_value": "example-token"
+    },
+    {
+      "error": "does not open",
+      "item": {
+        "id": "x1",
+        "runData": {
+          "keyId": "5a113f73c022ac060db22f983c6b9948",
+          "salt": "vq3l/5qZpQVyBjq5HtglA9N4lQG00+OXYtk95JaoKXo=",
+          "ciphertext": "pApN2KiEgPiHFPl1L0rfepE9dufoRg=="
+        }
+      },
+      "name": "run data that does not open"
+    },
+    {
+      "error": "does not open",
+      "item": {
+        "id": "x2",
+        "runData": {
+          "keyId": "5a113f73c022ac060db22f983c6b9948",
+          "salt": "F+l51JqHlkfGSJ2LnFmWn+xj/khnOmBqqV6em655AWo=",
+          "ciphertext": "ZQp+UyaYo/TUKWR/CUtBTDnwwyMFt7M0avYNVrmuOJi2jeTT6UYGZrMxo1iKy45Tyn6OusrWhgSd"
+        }
+      },
+      "name": "a poll event offered as run data"
+    }
+  ],
+  "current_key": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+  "description": "Moving sealed data to the current org key (Reseal in agent.proto). A node holding `earlier_key` (as an earlier key) and `current_key` (as its current key), both hex of the 32 key bytes, enrolled in `org_id`, runs one Reseal with every case's `item` (protojson of ResealItem) in order. Its output has `key_id` the current key's id and one entry per item. For a case with `error` the entry is {\"id\", \"error\"}. For `secret_name` the entry's `ref` opens under the current key to that name and `secret_value`. Otherwise the entry's `sealed` blob names the current key and opens to `plaintext`: as run data when `context` is empty, else with `context` as HKDF info and additional data; and `search`, when given, is exactly the entry's search list. No entry contains a plaintext.",
+  "earlier_key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "org_id": "org-example"
+}

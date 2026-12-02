@@ -118,3 +118,21 @@ func TestKeyringSecretReferences(t *testing.T) {
 		t.Fatalf("Put with no current key = %v", err)
 	}
 }
+
+func TestKeyringWithoutRemovesOnlyAnEarlierKey(t *testing.T) {
+	k1, k2 := mustOrgKey(t), mustOrgKey(t)
+	r := (*keyring)(nil).withCurrent(k1).withCurrent(k2)
+	got := r.without(k1.id())
+	if got.find(k1.id()) != nil || got.cur() != k2 {
+		t.Fatal("without did not remove the earlier key alone")
+	}
+	if r.find(k1.id()) != k1 {
+		t.Fatal("without changed the ring it was called on")
+	}
+	if r.without(k2.id()) != r || r.without("unknown") != r {
+		t.Fatal("without removed the current key, or copied a ring it did not change")
+	}
+	if (*keyring)(nil).without(k1.id()) != nil {
+		t.Fatal("without on no ring")
+	}
+}

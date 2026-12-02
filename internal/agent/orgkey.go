@@ -4,6 +4,7 @@
 package agent
 
 import (
+	"errors"
 	"github.com/InCentru/incentru/internal/admission"
 	"slices"
 	"strings"
@@ -93,6 +94,10 @@ func (a *Agent) setOrgKey(material string) error {
 		return err
 	}
 	a.mu.Lock()
+	if a.state.RetiredOrgKey(k.id()) {
+		a.mu.Unlock()
+		return errRetiredOrgKey
+	}
 	a.keys = a.keys.withCurrent(k)
 	if a.rotation != nil && a.rotation.material == material {
 		a.rotation = nil
@@ -108,10 +113,17 @@ func (a *Agent) addEarlierOrgKey(material string) error {
 		return err
 	}
 	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.state.RetiredOrgKey(k.id()) {
+		return errRetiredOrgKey
+	}
 	a.keys = a.keys.withEarlier(k)
-	a.mu.Unlock()
 	return nil
 }
+
+// errRetiredOrgKey refuses a key the organisation retired, when its copy was checked before a
+// concurrent RetireOrgKey saved the id.
+var errRetiredOrgKey = errors.New("the org key was retired")
 
 // refuseOrgKey records and reports true when the owner's org_key lock forbids what (an
 // operation the control plane asked for) at strictness at or above level.
@@ -132,6 +144,11 @@ func (a *Agent) onOrgKey(m *agentv2.OrgKey) {
 	a.mu.Lock()
 	state := a.state
 	a.mu.Unlock()
+	// A copy opens only to the key its id names (UnwrapOrgKey checks), so the id is enough.
+	if state.RetiredOrgKey(m.GetKeyId()) {
+		a.cfg.Recorder.Record(locks.Refusal{Lock: locks.OrgKey, What: "a copy of a retired org key (" + m.GetKeyId() + ")"})
+		return
+	}
 	if strings.HasPrefix(m.GetAgentId(), secrets.RecoveryIDPrefix) {
 		a.onRecoveryCopy(m)
 		return

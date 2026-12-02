@@ -150,6 +150,8 @@ type Agent struct {
 	// rotation is the key RotateOrgKey made to replace the current key, kept until the control
 	// plane sends it back, so a repeated request sends the same key.
 	rotation *pendingRotation
+	// retireMu runs one RetireOrgKey at a time. It is taken before mu, never after it.
+	retireMu sync.Mutex
 	// What the agent may hand to a model; on (level masked) until the control plane says more.
 	masking masking.Settings
 	// The node's tags and whether it may hold the org key, from the latest Welcome.
@@ -503,7 +505,9 @@ func (a *Agent) hello() *agentv2.Hello {
 		// RotateOrgKey and ShareOrgKey.key_id, and restores earlier keys from the recovery kit.
 		// fingerprint-key-id: the node fingerprints under the org key a Fingerprint task names,
 		// current or earlier.
-		capabilities = append(capabilities, "org-key", "sealed-run-data", "org-key-recovery", "fingerprint", "fingerprint-sealed-term", "fingerprint-key-id", "view", "view-query", "view-chat", "sealed-chat", "intake", "intake-cohort", "intake-edit", "sealed-message", "admit", "sealed-poll-events", "org-key-rotation")
+		// org-key-retire: the node takes Reseal, which moves sealed data to the current org key,
+		// and RetireOrgKey, which makes it forget an earlier key.
+		capabilities = append(capabilities, "org-key", "sealed-run-data", "org-key-recovery", "fingerprint", "fingerprint-sealed-term", "fingerprint-key-id", "view", "view-query", "view-chat", "sealed-chat", "intake", "intake-cohort", "intake-edit", "sealed-message", "admit", "sealed-poll-events", "org-key-rotation", "org-key-retire")
 	}
 	if a.cfg.Updater != nil {
 		// self-update: the node takes UpdateOffer, downloads with FetchRelease and sends
@@ -702,6 +706,9 @@ func (a *Agent) handle(m *agentv2.ControlMessage) error {
 		a.onShareOrgKey(k.ShareOrgKey)
 	case *agentv2.ControlMessage_RotateOrgKey:
 		a.onRotateOrgKey(k.RotateOrgKey)
+	case *agentv2.ControlMessage_RetireOrgKey:
+		// Moving the run history can take a while; retirements run one at a time.
+		go a.onRetireOrgKey(k.RetireOrgKey)
 	case *agentv2.ControlMessage_AdminKeys:
 		a.onAdminKeys(k.AdminKeys)
 	case *agentv2.ControlMessage_ImportResult:

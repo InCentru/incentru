@@ -68,6 +68,9 @@ func (a *Agent) lockRefusal(t *agentv2.Task) (lock, what string) {
 	if _, ok := t.GetKind().(*agentv2.Task_View); ok && l.OrgKeyAtLeast(locks.OrgKeyNever) {
 		return locks.OrgKey, "opening run data to show it on a device"
 	}
+	if _, ok := t.GetKind().(*agentv2.Task_Reseal); ok && l.OrgKeyAtLeast(locks.OrgKeyNever) {
+		return locks.OrgKey, "moving sealed data to the current org key"
+	}
 	if t.GetChat().GetChatId() != "" && l.OrgKeyAtLeast(locks.OrgKeyNever) {
 		return locks.OrgKey, "opening a sealed chat under the org key"
 	}

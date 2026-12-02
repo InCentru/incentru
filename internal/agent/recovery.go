@@ -89,7 +89,9 @@ func (a *Agent) RestoreOrgKey(kit []byte) (string, error) {
 	held, connected, state := a.keys.cur() != nil, a.out != nil, a.state
 	pending := make([]*agentv2.OrgKey, 0, len(a.pendingRecovery))
 	for _, p := range a.pendingRecovery {
-		pending = append(pending, p)
+		if !state.RetiredOrgKey(p.GetKeyId()) {
+			pending = append(pending, p)
+		}
 	}
 	a.mu.Unlock()
 	switch {
@@ -154,6 +156,9 @@ func (a *Agent) RestoreOrgKey(kit []byte) (string, error) {
 	prev := a.keys
 	next := prev
 	for _, r := range restored {
+		if a.state.RetiredOrgKey(r.key.id()) {
+			continue // retired while the kit was being opened
+		}
 		if r.copy.GetEarlier() {
 			next = next.withEarlier(r.key)
 		} else {

@@ -192,6 +192,11 @@ func (a *Agent) check(t *agentv2.Task) agentv2.ReleaseReason {
 		if ro := k.Intake.GetRunOutputs(); ro != nil && !keys.holds(ro.GetOutputs()) {
 			return agentv2.ReleaseReason_RELEASE_REASON_ORG_KEY_UNAVAILABLE
 		}
+	case *agentv2.Task_Reseal:
+		// Released, so the control plane can try another node that holds the keys.
+		if r := checkReseal(t, k.Reseal, a.orgKeys()); r != agentv2.ReleaseReason_RELEASE_REASON_UNSPECIFIED {
+			return r
+		}
 	case *agentv2.Task_ForEach:
 		for _, inv := range k.ForEach.GetItems() {
 			if _, _, ok := a.cfg.Registry.Action(inv.GetConnector(), inv.GetAction()); !ok {
@@ -279,6 +284,8 @@ func (a *Agent) run(ctx context.Context, t *task) *agentv2.Result {
 		output, err = a.runView(task.GetTaskId(), k.View)
 	case *agentv2.Task_Intake:
 		output, sealedOut, err = a.runIntake(task.GetTaskId(), k.Intake)
+	case *agentv2.Task_Reseal:
+		output, err = a.runReseal(task, k.Reseal, a.orgKeys())
 	case *agentv2.Task_Invoke:
 		output, err = a.runInvoke(ctx, task.GetIdempotencyKey(), task.GetDryRun(), k.Invoke, f)
 	case *agentv2.Task_Chat:
@@ -329,6 +336,9 @@ func (a *Agent) run(ctx context.Context, t *task) *agentv2.Result {
 	}
 	if errors.Is(err, errSecretUnavailable) {
 		return released(agentv2.ReleaseReason_RELEASE_REASON_SECRET_UNAVAILABLE)
+	}
+	if errors.Is(err, errOrgKeyUnavailable) {
+		return released(agentv2.ReleaseReason_RELEASE_REASON_ORG_KEY_UNAVAILABLE)
 	}
 	if errors.Is(err, rundata.ErrOpen) {
 		return failed(agentv2.ErrorCode_ERROR_CODE_PERMANENT, rundata.ErrOpen.Error(), 0, true)
