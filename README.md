@@ -83,7 +83,7 @@ connection. The connectors are:
 - **HTTP APIs:** any REST API, described so the model knows its endpoints.
 - **Email:** sending through SMTP.
 - **Services with a ready description:** among them Okta, Entra ID, Google Workspace, Keycloak, SCIM,
-  Jira, ServiceNow, Zendesk, GitHub, GitLab, Slack and Microsoft Teams.
+  Jira, ServiceNow, Zendesk, Freshdesk, GitHub, GitLab, Slack and Microsoft Teams.
 
 See [Connections](docs/connections.md) for the details and the files `incentru` keeps.
 
