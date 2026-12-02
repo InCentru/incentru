@@ -100,6 +100,16 @@
     return out.map((b) => el("span", { class: "tag" + (b === "failed" ? " bad-text" : "") }, b));
   }
 
+  // a free text next to the summary of it the AI got, with its placeholders
+  function summaryPair(s) {
+    const sum = s.summary || {};
+    return el("div", { class: "cols" },
+      el("div", { class: "stack s4 flex1" }, el("span", { class: "gl" }, "Original text"), el("pre", { class: "term" }, s.original)),
+      el("div", { class: "stack s4 flex1" }, el("span", { class: "gl" }, "Summary the AI got"),
+        el("pre", { class: "term" }, [sum.intent, ...(sum.facts || []).map((f) => "- " + f),
+          (sum.concerns || []).length ? "About: " + sum.concerns.join(", ") : ""].filter(Boolean).join("\n"))));
+  }
+
   function callPanel(l, marked) {
     const where = [l.connection, l.action && l.action !== l.tool ? l.action : ""].filter(Boolean).join(" · ");
     const head = el("div", { class: "hrow" },
@@ -113,6 +123,7 @@
     } else {
       if (l.input) parts.push(part(l.change ? (l.dry_run ? "Change to check" : "Change") : "Asked", l.input));
       if (l.output) parts.push(part("Answer", l.output));
+      for (const s of l.summaries || []) parts.push(summaryPair(s));
     }
     return el("section", { class: "pnl pad stack s14 call" + (marked ? " marked" : ""), id: "call-" + l.n }, parts);
   }

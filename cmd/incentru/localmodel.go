@@ -4,15 +4,18 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/localmodel"
 	"github.com/InCentru/incentru/internal/masking"
@@ -156,6 +159,51 @@ func saveLocalModel(store *local.Store, url, model, key string, timeoutS int, ke
 	}
 	data.Settings.LocalModel = m
 	return out, took, store.Save(data)
+}
+
+func localModelView(m *local.LocalModel) client.LocalModelView {
+	if m == nil {
+		return client.LocalModelView{}
+	}
+	return client.LocalModelView{Set: true, URL: m.URL, Model: m.Model, HasKey: m.KeyRef != "", TimeoutS: m.TimeoutS}
+}
+
+// LocalModel is the local model setting, for the Client.
+func (o *nodeOps) LocalModel(ctx context.Context) (client.LocalModelView, error) {
+	_, data, err := o.open()
+	if err != nil {
+		return client.LocalModelView{}, err
+	}
+	return localModelView(data.Settings.LocalModel), nil
+}
+
+// SetLocalModel tries and saves the local model, or forgets it, for the Client. A model that
+// cannot be used is a problem the person can fix, with its reason.
+func (o *nodeOps) SetLocalModel(ctx context.Context, edit client.LocalModelEdit) (client.LocalModelView, error) {
+	store, data, err := o.open()
+	if err != nil {
+		return client.LocalModelView{}, err
+	}
+	if edit.Off {
+		data.Settings.LocalModel = nil
+		return client.LocalModelView{}, store.Save(data)
+	}
+	if strings.TrimSpace(edit.URL) == "" || strings.TrimSpace(edit.Model) == "" {
+		return client.LocalModelView{}, client.Problemf(http.StatusBadRequest, "give the server's URL and the model's name")
+	}
+	out, took, err := saveLocalModel(store, edit.URL, edit.Model, edit.Key, edit.TimeoutS, true)
+	if err != nil {
+		return client.LocalModelView{}, client.Problemf(http.StatusBadRequest, "%v", err)
+	}
+	if data, err = store.Load(); err != nil {
+		return client.LocalModelView{}, err
+	}
+	v := localModelView(data.Settings.LocalModel)
+	v.Sample, v.TookMS = sampleText, took.Milliseconds()
+	if m, ok := out.(map[string]any); ok {
+		v.Tried = m["note"]
+	}
+	return v, nil
 }
 
 // localModelLine describes the local model setting.

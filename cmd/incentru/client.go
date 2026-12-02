@@ -32,8 +32,8 @@ import (
 	"github.com/InCentru/incentru/internal/control"
 	"github.com/InCentru/incentru/internal/identity"
 	"github.com/InCentru/incentru/internal/local"
-	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/localmodel"
+	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/records"
 	"github.com/InCentru/incentru/internal/reveal"
@@ -786,6 +786,11 @@ func (o *nodeOps) Session(ctx context.Context, id string) (client.SessionDetail,
 			Action: l.Action, Change: l.Change, DryRun: l.DryRun, OK: l.OK, Title: l.Title}
 		c.Input, _, _ = reveal.Fill(l.Input, l.Values)
 		c.Output, _, _ = reveal.Fill(l.Output, l.Values)
+		for _, sum := range masking.FindSummaries(l.Output) {
+			if text, ok := l.Values[sum.Text].(string); ok {
+				c.Summaries = append(c.Summaries, client.SummaryPair{Original: text, Summary: sum.Summary})
+			}
+		}
 		for tok := range l.Values {
 			shown[tok] = true
 		}

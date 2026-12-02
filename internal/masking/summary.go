@@ -4,6 +4,7 @@
 package masking
 
 import (
+	"encoding/json"
 	"regexp"
 	"strings"
 	"unicode"
@@ -385,3 +386,32 @@ var summaryRE = regexp.MustCompile(`"summary":\{"(?:concerns|facts|intent)":`)
 
 // CountSummaries counts the summaries of free text in text, a compact JSON answer.
 func CountSummaries(text string) int { return len(summaryRE.FindAllStringIndex(text, -1)) }
+
+// Summarised is one summary found in an answer: the placeholder of the text it summarises and
+// the summary as the model got it.
+type Summarised struct {
+	Text    string
+	Summary map[string]any
+}
+
+// textAfterRE matches what follows a summary in a held-back text: its placeholder.
+var textAfterRE = regexp.MustCompile(`^,"text":"(\[text \d+\])"`)
+
+// FindSummaries returns the summaries in text, a compact JSON answer, in order.
+func FindSummaries(text string) []Summarised {
+	var out []Summarised
+	for _, loc := range summaryRE.FindAllStringIndex(text, -1) {
+		start := loc[0] + len(`"summary":`)
+		d := json.NewDecoder(strings.NewReader(text[start:]))
+		var sum map[string]any
+		if d.Decode(&sum) != nil {
+			continue
+		}
+		m := textAfterRE.FindStringSubmatch(text[start+int(d.InputOffset()):])
+		if m == nil {
+			continue
+		}
+		out = append(out, Summarised{Text: m[1], Summary: sum})
+	}
+	return out
+}

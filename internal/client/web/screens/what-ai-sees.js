@@ -15,7 +15,7 @@
     ["masked", "Hide values, keep plain fields", "Names, emails and ids become placeholders and free text is held back. Plain fields such as status and counts are sent."],
     ["real", "Send real values", "The AI sees the data as it is. Passwords and keys are still never sent."],
   ];
-  const RULES = [["never", "Never"], ["standin", "Placeholder"], ["record", "Names hidden"], ["real", "Real"]];
+  const RULES = [["never", "Never"], ["standin", "Placeholder"], ["summary", "Summary"], ["record", "Names hidden"], ["real", "Real"]];
   const TEXT_RULES = RULES.filter(([rule]) => rule !== "never");
   const NOTES = {
     layout: "The AI gets the count and the field names. It can still count, compare and plan, then act through incentru.",
@@ -26,7 +26,8 @@
   const splitList = (s) => s.split(",").map((x) => x.trim()).filter(Boolean);
 
   async function render(arg, ctx) {
-    const [m, conns] = await Promise.all([api("GET", "/api/masking"), api("GET", "/api/connections")]);
+    const [m, conns, lm0] = await Promise.all([api("GET", "/api/masking"), api("GET", "/api/connections"), api("GET", "/api/local-model")]);
+    let lm = lm0 || { set: false };
     const names = (conns || []).map((c) => c.name);
     const state = {
       level: m.level,
@@ -89,10 +90,16 @@
       if (typeof out === "string" && /^\[[^\]]*\]$/.test(out)) return el("span", { class: "ph" }, out);
       if (out && typeof out === "object" && typeof out.text === "string") {
         const facts = [out.characters + " characters", out.language].filter(Boolean).join(", ");
-        return el("span", {}, el("span", { class: "ph" }, out.text), " ", el("span", { class: "faint t12" }, facts));
+        const held = el("span", {}, el("span", { class: "ph" }, out.text), " ", el("span", { class: "faint t12" }, facts));
+        return out.summary ? el("span", { class: "stack s4" }, held, summaryFor(out.summary)) : held;
       }
       return el("span", { class: "mono" }, text(out));
     };
+    // a local model's summary of a free text, as the AI gets it
+    const summaryFor = (sum) => el("span", { class: "stack s4" },
+      sum.intent ? el("span", {}, sum.intent) : null,
+      (sum.facts || []).length ? el("ul", { class: "t125 mt4" }, sum.facts.map((f) => el("li", {}, f))) : null,
+      (sum.concerns || []).length ? el("span", { class: "faint t12" }, "About: " + sum.concerns.join(", ")) : null);
     // the rule a field gets from the level alone
     const levelRule = (field) => (state.level === "real" || (state.level === "masked" && state.plain.includes(field)) ? "real" : "standin");
     const textBox = el("div", { class: "stack s6 mt8" });
@@ -110,12 +117,54 @@
             });
             return b;
           }));
+        const choice = (rule) => {
+          if (t.choices[rule] === null) return el("span", { class: "faint t125" }, "Turned off by this machine’s minimum");
+          if (rule === "summary" && !lm.set) return el("span", { role: "note" }, cellFor(t.choices[rule]), el("span", { class: "faint t12" }, " No local model on this machine: Summary sends the placeholder."));
+          return el("span", { role: "note" }, cellFor(t.choices[rule]));
+        };
         const rows = TEXT_RULES.map(([rule, label]) => el("div", { class: "rl" },
           el("span", { class: "who" }, el("span", {}, label), t.in_force === rule ? [" ", el("span", { class: "tag" }, "in force")] : null),
-          t.choices[rule] === null ? el("span", { class: "faint t125" }, "Turned off by this machine’s minimum") : el("span", { role: "note" }, cellFor(t.choices[rule]))));
+          choice(rule)));
         return el("div", { class: "stack s6" }, el("div", { class: "hrow" }, el("span", { class: "mono flex1" }, t.field), seg), ...rows);
-      }), el("p", { class: "faint t125" }, "Names hidden replaces the people this record holds (requester, assignee, the person’s own name) with their placeholders; anyone else the text names is sent as written."));
+      }), el("p", { class: "faint t125" }, "Names hidden replaces the people this record holds (requester, assignee, the person’s own name) with their placeholders; anyone else the text names is sent as written. " +
+        "Summary: a model on this machine reads the text and the AI gets its short summary with values as placeholders; a summary can be wrong or leave things out."), modelBox);
     };
+
+    // the local model that writes summaries
+    const modelBox = el("div", { class: "pnl pad-l stack s6 mt8" });
+    const drawModel = (tried) => {
+      const url = el("input", { class: "in", id: "lm-url", value: lm.url || "", placeholder: "the server’s base URL, often ending in /v1", autocomplete: "off", spellcheck: false });
+      const model = el("input", { class: "in", id: "lm-model", value: lm.model || "", placeholder: "the model’s name", autocomplete: "off", spellcheck: false });
+      const key = el("input", { class: "in", id: "lm-key", type: "password", autocomplete: "new-password", placeholder: lm.has_key ? "Kept" : "None" });
+      const save = el("button", { type: "button", class: "btn" }, "Try and save");
+      const off = el("button", { type: "button", class: "btn", hidden: !lm.set }, "Turn off");
+      const put = async (edit, btn) => {
+        btn.disabled = true;
+        try {
+          lm = await api("PUT", "/api/local-model", edit);
+          drawModel(lm.tried ? lm : null);
+          schedulePreview();
+        } catch (e) {
+          toast(e.message, true);
+          btn.disabled = false;
+        }
+      };
+      save.addEventListener("click", () => put({ url: url.value, model: model.value, key: key.value }, save));
+      off.addEventListener("click", () => put({ off: true }, off));
+      modelBox.replaceChildren(
+        el("h3", { class: "h2" }, "Local model"),
+        el("p", { class: "faint t125" }, lm.set ? "Summaries are written by " + lm.model + " at " + lm.url + ". incentru up and incentru mcp use it from their next start."
+          : "Any OpenAI-compatible server on this machine or the local network, such as a small model on Ollama or the llama.cpp server. Saving tries it on an invented text first."),
+        el("div", { class: "fl" }, el("label", { for: "lm-url" }, "Server URL"), url),
+        el("div", { class: "fl" }, el("label", { for: "lm-model" }, "Model"), model),
+        el("div", { class: "fl" }, el("label", { for: "lm-key" }, "API key (optional)"), key),
+        el("div", { class: "hrow" }, save, off),
+        tried ? el("div", { class: "cols" },
+          el("div", { class: "stack s4" }, el("span", { class: "faint t12" }, "Original text"), el("span", { class: "mute t125" }, tried.sample)),
+          el("div", { class: "stack s4" }, el("span", { class: "faint t12" }, "Summary the AI gets"), cellFor(tried.tried))) : null,
+        tried ? el("p", { class: "faint t12" }, "Took " + (tried.took_ms / 1000).toFixed(1) + " s.") : null);
+    };
+    drawModel(null);
     const drawPreview = (p) => {
       const parts = [
         el("span", { class: "hd", role: "columnheader" }, "Field"), el("span", { class: "hd", role: "columnheader" }, "On this machine"),

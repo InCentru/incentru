@@ -76,6 +76,9 @@ func TestSummaryOfFreeText(t *testing.T) {
 	if n := CountSummaries(string(compact)); n != 1 {
 		t.Errorf("CountSummaries = %d in %s, want 1", n, compact)
 	}
+	if found := FindSummaries(string(compact)); len(found) != 1 || found[0].Text != "[text 1]" || found[0].Summary["intent"] != sum["intent"] {
+		t.Errorf("FindSummaries = %#v", found)
+	}
 }
 
 func TestSummaryCleansWhatTheModelGetsWrong(t *testing.T) {
