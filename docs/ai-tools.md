@@ -74,7 +74,7 @@ state directory, or pass `--state-dir`.
 
 ## The organisation's workflows
 
-With InCentru Cloud and a person's API token set up, the server also offers `workflows` (the
+With the node enrolled in InCentru Cloud and a person's API token set up, the server also offers `workflows` (the
 organisation's workflows that person may run, with their inputs), `run_workflow` and `run_result`. Set
 them in the Client's InCentru Cloud screen (Workflows from your AI tool), or on a server:
 

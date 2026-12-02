@@ -27,24 +27,27 @@ readable by the node's user only).
 
 **Rotating the org key.** An administrator rotates the org key from the console. One node that
 holds the key makes the new one and sends InCentru Cloud its copy; once InCentru Cloud sends
-that copy back, the new key is current on that node and then on every other. Nodes keep the earlier
-keys in memory, as they keep the current one, and open what was encrypted under them: secret
-references, the run's data and its history, chats and poll events. They also make
-[fingerprints](cloud.md#fingerprints) under an earlier key when a task names it. Everything new is
-encrypted and written under the current key only. A node that joins after a rotation gets the earlier
-keys too, and the recovery kit restores the current key and every earlier one. Nodes that do this
-declare the `org-key-rotation` capability.
+that copy back, the new key is current on that node and then on every other. While older data
+moves, nodes keep the earlier key in memory, as they keep the current one, and open what was
+encrypted under it: secret references, the run's data and its history, chats and poll events. They
+also make [fingerprints](cloud.md#fingerprints) under an earlier key when a task names it.
+Everything new is encrypted and written under the current key only. A node that joins during a
+rotation gets the earlier key too. Nodes that do this declare the `org-key-rotation` capability.
 
-**Retiring an earlier org key.** InCentru Cloud can then retire an earlier key, so that no copy
-of it is left. First it has nodes move what was encrypted under that key to the current key: a node
-opens each blob or secret reference under the key it names and encrypts it again under the current
-key, as the same kind of data, and returns only ciphertext, references and
-[fingerprints](cloud.md#fingerprints), never a value in clear. Then it tells every node to forget
-the key. A node moves its own run history to the current key, forgets the earlier key, saves its id
-on disk and from then on refuses every copy of it, an OrgKey or a recovery kit's copy. A node never
-retires its current key, and one that holds no current key forgets the earlier key all the same;
-history it could not move ages out as usual. Nodes under the owner lock `org_key: never` move
-nothing. Nodes that do this declare the `org-key-retire` capability.
+**Retiring an earlier org key.** Then the earlier key is retired, so that no copy of it is left. A
+connected node that holds both keys and declares the `org-key-retire` capability takes `Reseal`
+tasks, which move the older data to the current key in batches: the node opens each blob or secret
+reference under the key the task names, encrypts it again under the current key as the same kind of
+data, and returns only ciphertext, references and [fingerprints](cloud.md#fingerprints), never a
+value in clear. Each item is written back only if it did not change in the meantime. When all of it
+has moved, InCentru Cloud sends each node `RetireOrgKey`: the node moves its own run history to the
+current key, deletes its copy of the earlier key, keeps the key's id on disk and answers
+`OrgKeyRetired`. A node that is offline does this when it reconnects. A node refuses to delete its
+current key or the key it is rotating to, and is asked again; one that holds no current key deletes
+the earlier key all the same, and history it could not move ages out as usual. From then on a node
+refuses every copy of a retired key, a recovery kit's included. Nodes under the owner lock
+`org_key: never` move nothing. A copy of older data taken before the rotation can still be opened by
+someone who also has the old key.
 
 **Pinning the administrators' keys.** A node encrypts for a member's device only when an
 administrator approved it, and it checks that approval against the administrators' keys it trusts.

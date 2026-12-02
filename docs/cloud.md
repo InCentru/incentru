@@ -1,6 +1,6 @@
 # InCentru Cloud
 
-How to enrol incentru in InCentru Cloud, keep it updated and use the run's data and encrypted chats.
+How to enrol incentru in InCentru Cloud, keep it updated and use what a run handled and encrypted chats.
 
 `incentru` works alone, as above. To run it on many machines, manage connections, policies and updates
 from one place, and keep a record of every run, enrol it in InCentru Cloud, which uses this same
@@ -83,14 +83,15 @@ and check a release directory with `go run ./tools/release verify -dir D [-keys 
 The node only makes outbound connections. It honours `HTTPS_PROXY` and `NO_PROXY`, and accepts an extra CA
 bundle for networks that inspect TLS. Run `incentru preflight` to see what the node can reach.
 
-## The run's data
+## What a run handled
 
 When InCentru Cloud asks, the node encrypts the data of a run step under the org key. A step's outputs
 come back as `{"$sealed":"<id>"}` markers with encrypted blobs, and every error message is encrypted. What
 stays clear is metadata: the branch label, the count, the error code and the durations. Only nodes that
 declare the `sealed-run-data` capability are asked. A node without the org key releases such a task
-rather than run it. After the org key is rotated, the run's data encrypted under an earlier key still opens on
-nodes that hold that key (see [rotating the org key](secrets.md)), and the new data of a run is encrypted under
+rather than run it. After the org key is rotated, data encrypted under an earlier key
+still opens on nodes that hold that key until it is retired, and after that it has been encrypted
+again under the current key (see [rotating the org key](secrets.md)). New data is encrypted under
 the current key. A node whose owner set the lock `run_data` to `sealed_only` refuses every step and
 trigger poll it is not asked to encrypt (see [locks](locks.md)).
 
@@ -131,7 +132,8 @@ value over 64 KiB; its error messages give an index or a size, never a value.
 
 Fingerprints are made under the current org key unless the task names an earlier one by its id. A
 node that declares `fingerprint-key-id` and still holds that key fingerprints under it, so values
-fingerprinted before the org key was rotated still match; a node that does not hold it hands the task
+fingerprinted before the org key was rotated still match until that key is retired, after which they
+have been fingerprinted again under the current key; a node that does not hold it hands the task
 back. The output names the key used.
 
 Before an earlier org key is retired (see [retiring an earlier org key](secrets.md)), InCentru
@@ -157,7 +159,7 @@ item once; booleans, objects and nulls give nothing; at most 1000 pairs) and ret
 key's id, the field names and the fingerprints next to the encrypted result. A node that cannot use
 the org key for fingerprints fails the task with a fixed message.
 
-## Showing the run's data
+## Showing what a run handled
 
 To show a member the run's data encrypted under the org key, InCentru Cloud sends a node that holds the
 key a `View`: the member's user id, their device (`device-<fingerprint>`), the device's approval
