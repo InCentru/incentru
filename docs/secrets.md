@@ -31,9 +31,9 @@ that copy back, the new key is current on that node and then on every other. Nod
 keys in memory, as they keep the current one, and open what was sealed under them: secret
 references, run data and its history, chats and poll events. They also make
 [fingerprints](cloud.md#fingerprints) under an earlier key when a task names it. Everything new is
-sealed and written under the current key only. A node that joins after a rotation gets the earlier keys too, and the
-recovery kit restores the current key and every earlier one. Nodes that do this declare the
-`org-key-rotation` capability.
+sealed and written under the current key only. A node that joins after a rotation gets the earlier
+keys too, and the recovery kit restores the current key and every earlier one. Nodes that do this
+declare the `org-key-rotation` capability.
 
 **Pinning the administrators' keys.** A node encrypts for a member's device only when an
 administrator approved it, and it checks that approval against the administrators' keys it trusts.
