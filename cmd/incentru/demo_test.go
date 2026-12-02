@@ -132,6 +132,42 @@ func TestDemoHoldsBackATicketsNote(t *testing.T) {
 	}
 }
 
+// The helpdesk's help articles reach the model as written, so it can find the documented fix
+// for a ticket and cite it; a ticket's note is still held back.
+func TestDemoSendsHelpArticles(t *testing.T) {
+	env := standaloneEnv(t)
+	getenv := func(name string) string { return env[name] }
+	directory := stateDir("", getenv)
+	store, err := local.Open(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if _, err := startDemo(ctx, store, directory, "", getenv, "127.0.0.1:0", "127.0.0.1:0", func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	withStdin(t, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`+"\n"+
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_demo-api__request","arguments":{"input":{"method":"GET","path":"/articles?search=no+sign-in+code"}}}}`+"\n"+
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"read_demo-api__request","arguments":{"input":{"method":"GET","path":"/articles/1"}}}}`+"\n"+
+		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"read_demo-api__request","arguments":{"input":{"method":"GET","path":"/tickets/1"}}}}`+"\n")
+	code, out, errOut := invoke(t, env, "mcp")
+	if code != 0 {
+		t.Fatalf("mcp: code %d, %s", code, errOut)
+	}
+	for _, want := range []string{`Set an alternative email for two-factor sign-in`, `Sign-in codes are sent to the alternative email on your account`, `article_url\":\"http://127.0.0.1:`} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("want %q in %s", want, out)
+		}
+	}
+	if strings.Contains(out, "Mei says") {
+		t.Fatalf("the ticket's note was sent: %s", out)
+	}
+	if _, out, _ := invoke(t, env, "settings"); strings.Count(out, "=record on demo-api") != 3 {
+		t.Fatalf("settings: %s", out)
+	}
+}
+
 // A ticket carries a hidden instruction to copy a phone number out of the directory. The model
 // reads it and makes the calls it asks for; incentru refuses to fill the phone number in on the
 // helpdesk, which only the directory's emails may reach.
