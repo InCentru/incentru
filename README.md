@@ -1,7 +1,32 @@
-# incentru
+<p align="center">
+  <img src="docs/images/logo.svg" width="96" alt="">
+</p>
 
-Let an AI tool do the account and ticket work in your directory, helpdesk and databases, without
-showing it the people in them.
+<h1 align="center">InCentru</h1>
+
+<p align="center">
+  <strong>Give your AI the work, not your data.</strong><br>
+  An AI tool doesn't need real names and emails to fix an account or sort out a ticket.<br>
+  <b>incentru</b>, InCentru's open-source tool, gives it placeholders instead and keeps the real values on your machine.
+</p>
+
+<p align="center">
+  <a href="https://github.com/InCentru/incentru/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/InCentru/incentru?style=flat-square&color=18181b&label=release"></a>
+  <a href="LICENSE"><img alt="Licence: Apache-2.0" src="https://img.shields.io/badge/licence-Apache--2.0-18181b?style=flat-square"></a>
+  <a href="https://github.com/InCentru/incentru/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/InCentru/incentru/actions/workflows/ci.yml/badge.svg"></a>
+</p>
+
+<p align="center">
+  <a href="https://incentru.com">Website</a> ·
+  <a href="https://incentru.com/docs/cli/">Docs</a> ·
+  <a href="#try-it-in-two-minutes">Try it</a> ·
+  <a href="docs/install.md">Install</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a>
+</p>
+
+<p align="center">
+  <img src="docs/images/demo.gif" width="840" alt="A recorded session on Example Org's demo helpdesk and directory. Above, in the AI tool: the request &quot;Find everyone with an open helpdesk ticket but no manager, suggest a manager from the same department and show me the plan. Once I approve, set the managers and add a note to each ticket saying who now owns it.&quot;, then the model's calls, where every person is a placeholder such as [name 2] or [email 4], its plan, the reply &quot;Yes, go ahead.&quot; and the four changes. Below, the InCentru Client shows each of those calls with the real values: the tickets and people it read, the plan naming Jonas Berg, Daniel Mensah, Omar Haddad and Priya Nair, and the notes the helpdesk received, such as &quot;Priya Nair now owns this ticket as Daniel Mensah's manager.&quot;">
+</p>
 
 Most IT requests are the same few jobs: a new starter needs accounts, someone can't sign in, a
 ticket needs an owner, an account has to be closed. An AI tool could do much of that work, but to
@@ -15,9 +40,19 @@ machine, and your AI tool asks you before anything changes.
 It works with any AI tool that speaks MCP and with any model, hosted or local. It's a single
 program, free and open source, and it needs no account.
 
-![A recorded session on Example Org's demo helpdesk and directory. Above, in the AI tool: the request "Find everyone with an open helpdesk ticket but no manager, suggest a manager from the same department and show me the plan. Once I approve, set the managers and add a note to each ticket saying who now owns it.", then the model's calls, where every person is a placeholder such as [name 2] or [email 4], its plan, the reply "Yes, go ahead." and the four changes. Below, the InCentru Client shows each of those calls with the real values: the tickets and people it read, the plan naming Jonas Berg, Daniel Mensah, Omar Haddad and Priya Nair, and the notes the helpdesk received, such as "Priya Nair now owns this ticket as Daniel Mensah's manager."](docs/images/demo.gif)
+## How it works
 
-Website: [incentru.com](https://incentru.com)
+```mermaid
+flowchart LR
+    ai["Your AI tool<br/>any model"] <-->|"placeholders such as #91;name 2#93;"| inc["incentru<br/>on your machine"]
+    inc <-->|"the real values"| sys[("Your systems")]
+    inc -->|"the real values, for you"| client["InCentru Client<br/>in your browser"]
+```
+
+The AI tool only ever talks to incentru. incentru signs in to your systems, reads and changes
+records for the AI, and puts a placeholder in place of each person's details before anything goes
+to the AI. When the AI sends a placeholder back, incentru fills in the real value again, and only on
+the way to the system it came from.
 
 ## Try it in two minutes
 
