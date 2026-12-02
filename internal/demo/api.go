@@ -74,13 +74,18 @@ POST /tickets opens a ticket: JSON {subject, requester_email, assignee_email, no
 requester_email are required.
 PATCH /tickets/<id> changes a ticket: JSON with any of {status, assignee_email, note}; a note
 replaces the previous one.
+GET /articles?search=<words> finds help articles: article_id, article_title and article_url.
+GET /articles/<id> reads one help article, with its article_text: the documented fix for a
+common problem, to cite in a reply.
 GET / lists the endpoints.`
 
 const apiIndex = `{"name":"Example Org helpdesk","endpoints":[
 "GET /tickets?status=open|closed&requester_email=<email>",
 "GET /tickets/<id>",
 "POST /tickets {\"subject\",\"requester_email\",\"assignee_email\",\"note\"}",
-"PATCH /tickets/<id> {\"status\",\"assignee_email\",\"note\"}"]}`
+"PATCH /tickets/<id> {\"status\",\"assignee_email\",\"note\"}",
+"GET /articles?search=<words>",
+"GET /articles/<id>"]}`
 
 func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
@@ -96,6 +101,10 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		a.list(w, r)
 	case path == "tickets" && r.Method == http.MethodPost:
 		a.create(w, r)
+	case path == "articles" && r.Method == http.MethodGet:
+		a.searchArticles(w, r)
+	case strings.HasPrefix(path, "articles/") && r.Method == http.MethodGet:
+		a.getArticle(w, r, strings.TrimPrefix(path, "articles/"))
 	case strings.HasPrefix(path, "tickets/"):
 		id, err := strconv.Atoi(strings.TrimPrefix(path, "tickets/"))
 		if err != nil {

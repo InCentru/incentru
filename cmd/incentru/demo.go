@@ -11,11 +11,13 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
 	"github.com/InCentru/incentru/internal/demo"
 	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/masking"
 )
 
 const demoUsage = `Usage: incentru demo [options]
@@ -130,6 +132,16 @@ func startDemo(ctx context.Context, store *local.Store, directory, locksFile str
 			}
 		}
 	}
+	// The helpdesk's help articles are sample text written for readers, so they go to the model
+	// with names hidden, as "incentru settings masking --articles demo-api" sets.
+	if data.Settings.Masking == nil {
+		data.Settings.Masking = &local.Masking{Level: masking.Masked}
+	}
+	for _, f := range articleFields {
+		if !slices.ContainsFunc(data.Settings.Masking.Exceptions, func(e local.Exception) bool { return e.ConnectionID == to && e.Field == f }) {
+			data.Settings.Masking.Exceptions = append(data.Settings.Masking.Exceptions, local.Exception{Field: f, Rule: masking.Record, ConnectionID: to})
+		}
+	}
 	if err := store.Save(data); err != nil {
 		return nil, err
 	}
@@ -236,8 +248,9 @@ Then ask it:
 
 The model sees placeholders such as [name 1] and [email 2], never the people, and incentru fills
 them in only on the system they came from: %s may send emails and names to %s ("incentru
-connection show %s"), and every other value stays where it is. What each system really
-receives is printed below. Stop with Ctrl-C; "incentru demo --remove" removes the demo connections.
+connection show %s"), and every other value stays where it is. The helpdesk's help articles
+are sample text, so they go to the model as written, names hidden ("incentru settings"). What
+each system really receives is printed below. Stop with Ctrl-C; "incentru demo --remove" removes the demo connections.
 
 `, demoDirectoryName, s.directoryAddress, demoAPIName, s.apiAddress, directory,
 		demoDirectoryName, demoAPIName, demoDirectoryName)

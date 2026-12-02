@@ -1252,6 +1252,21 @@ func env() (*cel.Env, error) {
 					}
 					return types.String(re.ReplaceAllLiteralString(string(args[0].(types.String)), string(args[2].(types.String))))
 				}))),
+			cel.Function("htmlText", cel.Overload("htmltext_string", []*cel.Type{cel.StringType}, cel.StringType,
+				cel.UnaryBinding(func(v ref.Val) ref.Val {
+					return types.String(htmlText(string(v.(types.String))))
+				}))),
+			// textPart(text, part, size) is {'text', 'part', 'more'}: part number part of text
+			// cut into parts of at most size characters.
+			cel.Function("textPart", cel.Overload("textpart_string_int_int", []*cel.Type{cel.StringType, cel.IntType, cel.IntType}, dyn,
+				cel.FunctionBinding(func(args ...ref.Val) ref.Val {
+					part := int(args[1].(types.Int))
+					text, more, err := textPart(string(args[0].(types.String)), part, int(args[2].(types.Int)))
+					if err != nil {
+						return types.NewErr("%v", err)
+					}
+					return types.DefaultTypeAdapter.NativeToValue(map[string]any{"text": text, "part": int64(part), "more": more})
+				}))),
 			cel.Function("truthy", cel.Overload("truthy_dyn", []*cel.Type{dyn}, cel.BoolType,
 				cel.UnaryBinding(func(v ref.Val) ref.Val {
 					// Python's bool(): null, false, zero and empty values are false.
