@@ -24,6 +24,7 @@ import (
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
+	"github.com/InCentru/incentru/internal/localmodel"
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/orgapi"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
@@ -633,6 +634,7 @@ func (s *server) record(e activity.Entry, out any, err error) {
 				text, _ := part["text"].(string)
 				e.Hidden += masking.CountHidden(text)
 				e.Texts += masking.CountTexts(text)
+				e.Summaries += masking.CountSummaries(text)
 			}
 		}
 	}
@@ -1027,7 +1029,9 @@ func (s *server) mask(conn *local.Connection, raw []byte) string {
 	if err := dec.Decode(&v); err != nil {
 		return "the result could not be read"
 	}
-	return compactJSON(masking.Mask(v, s.table, s.cfg.Masking, conn.ID, "", s.cfg.Rows))
+	ms := s.cfg.Masking
+	ms.Summarizer = localmodel.ForAnswer(ms.Summarizer)
+	return compactJSON(masking.Mask(v, s.table, ms, conn.ID, "", s.cfg.Rows))
 }
 
 func compactJSON(v any) string {

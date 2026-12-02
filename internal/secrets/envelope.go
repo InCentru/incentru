@@ -206,6 +206,9 @@ func b64(s string) ([]byte, error) {
 // WorkflowsTokenName is the name the MCP server's API token (local.Workflows) is bound to.
 const WorkflowsTokenName = "settings/workflows/token"
 
+// LocalModelKeyName is the name the local model's API key (local.LocalModel) is bound to.
+const LocalModelKeyName = "settings/local-model/key"
+
 // ConnectionSecretName is the name a connection secret is bound to: a reference to it
 // opens only into that connection's field.
 func ConnectionSecretName(connectionID, field string) string {

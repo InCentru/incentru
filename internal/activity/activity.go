@@ -46,6 +46,8 @@ type Entry struct {
 	Hidden  int  `json:"hidden,omitempty"`
 	// Texts is how many of the hidden values are free texts held back whole.
 	Texts int `json:"texts,omitempty"`
+	// Summaries is how many of those free texts went with a summary a local model wrote.
+	Summaries int `json:"summaries,omitempty"`
 	// Reveal is set when the person was shown values for real: "session" for an AI session's
 	// calls, "text" for a pasted text filled in.
 	Reveal string `json:"reveal,omitempty"`
@@ -175,6 +177,8 @@ type Summary struct {
 	Changes  int `json:"changes"`
 	Hidden   int `json:"hidden"`
 	Texts    int `json:"texts"`
+	// Summaries counts the free texts that went with a local model's summary.
+	Summaries int `json:"summaries"`
 	// Reveals counts the entries where values were shown for real, and Revealed the values in them.
 	// Those entries are not counted as requests or changes.
 	Reveals  int           `json:"reveals"`
@@ -203,6 +207,7 @@ func Summarise(entries []Entry) Summary {
 		s.Requests++
 		s.Hidden += e.Hidden
 		s.Texts += e.Texts
+		s.Summaries += e.Summaries
 		i, ok := idx[e.Tool]
 		if !ok {
 			i = len(s.Tools)

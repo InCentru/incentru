@@ -15,6 +15,7 @@ import (
 	"github.com/InCentru/incentru/internal/admission"
 	"github.com/InCentru/incentru/internal/aitools"
 	"github.com/InCentru/incentru/internal/intake"
+	"github.com/InCentru/incentru/internal/localmodel"
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/orgapi"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
@@ -397,7 +398,9 @@ func (s *server) runView(ctx context.Context, c *orgapi.Client, run orgapi.Run, 
 
 // maskData masks a run's value as a model may see it; markers left in it become "[sealed]".
 func (s *server) maskData(v any) any {
-	return sealRest(masking.Mask(v, s.table, s.cfg.Masking, "", "", s.cfg.Rows))
+	ms := s.cfg.Masking
+	ms.Summarizer = localmodel.ForAnswer(ms.Summarizer)
+	return sealRest(masking.Mask(v, s.table, ms, "", "", s.cfg.Rows))
 }
 
 // openValues fetches the run's sealed values the view shows and has the running node open them.

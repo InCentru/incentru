@@ -11,6 +11,7 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
+	"github.com/InCentru/incentru/internal/localmodel"
 	"github.com/InCentru/incentru/internal/masking"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
@@ -45,6 +46,7 @@ func (a *Agent) runChat(ctx context.Context, task *agentv2.Task, c *agentv2.Chat
 		input = map[string]any{}
 	}
 	s := a.maskingSettings()
+	s.Summarizer = localmodel.ForAnswer(s.Summarizer) // one turn is one answer
 	if err := maskInput(input, table, s); err != nil {
 		return nil, err
 	}

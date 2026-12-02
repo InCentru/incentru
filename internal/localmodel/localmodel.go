@@ -302,6 +302,16 @@ func strs(v any) []string {
 	return nil
 }
 
+// Per answer: the most new summaries one answer to the AI waits for, and the most time they may
+// take in all. Past either, the rest of the answer's free text goes out as placeholders.
+const (
+	PerAnswer  = 5
+	AnswerTime = 90 * time.Second
+)
+
+// ForAnswer is Limit with the bounds for one answer to the AI.
+func ForAnswer(s masking.Summarizer) masking.Summarizer { return Limit(s, PerAnswer, AnswerTime) }
+
 // Limit bounds the summaries written for one answer: at most n that are not kept already, and
 // total time in all. Past either, Summarize fails, and the text goes out as its placeholder.
 func Limit(s masking.Summarizer, n int, total time.Duration) masking.Summarizer {

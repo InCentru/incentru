@@ -219,6 +219,50 @@ type Settings struct {
 	Reveal  *Reveal  `json:"reveal,omitempty"`
 	// Workflows is how the MCP server reaches the organisation's workflows; nil when not set.
 	Workflows *Workflows `json:"workflows,omitempty"`
+	// LocalModel is the model on this machine or the local network that summarises free text;
+	// nil when none is set. Only this machine sets it: InCentru Cloud's settings never do.
+	LocalModel *LocalModel `json:"local_model,omitempty"`
+}
+
+// LocalModel is an OpenAI-compatible server and the model on it that writes the summaries of
+// free text. The optional API key is a reference sealed under the local key and bound to
+// secrets.LocalModelKeyName.
+type LocalModel struct {
+	// URL is the API's base URL, such as http://127.0.0.1:11434/v1.
+	URL   string `json:"url"`
+	Model string `json:"model"`
+	// KeyRef is the sealed API key; "" when the server takes none.
+	KeyRef string `json:"key_ref,omitempty"`
+	// TimeoutS bounds one summary, in seconds; 0 is the default.
+	TimeoutS int `json:"timeout_s,omitempty"`
+}
+
+// SetLocalModelKey seals key under env and stores the reference in m.
+func SetLocalModelKey(env *secrets.Envelope, m *LocalModel, key string) error {
+	ref, err := env.Put(secrets.LocalModelKeyName, key)
+	if err != nil {
+		return err
+	}
+	m.KeyRef = ref
+	return nil
+}
+
+// Key opens the stored API key; "" when none is set.
+func (m LocalModel) Key(env *secrets.Envelope) (string, error) {
+	if m.KeyRef == "" {
+		return "", nil
+	}
+	if env == nil {
+		return "", errors.New("the local model's API key cannot be opened: there is no local key")
+	}
+	name, value, err := env.Get(m.KeyRef)
+	if err != nil {
+		return "", err
+	}
+	if name != secrets.LocalModelKeyName {
+		return "", errors.New("the stored API key is bound to something else")
+	}
+	return value, nil
 }
 
 // Workflows is the control plane and the person's API token the MCP server runs workflows with.
