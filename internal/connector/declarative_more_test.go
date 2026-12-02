@@ -459,3 +459,128 @@ func TestFreshdeskManifestNamesCodesAndSendsNotesAsHTML(t *testing.T) {
 		t.Fatalf("test: %v %v", out, err)
 	}
 }
+
+func TestFreshdeskManifestSearchesAndReadsArticles(t *testing.T) {
+	long := strings.Repeat("<p>"+strings.Repeat("Step text. ", 300)+"</p>", 3)
+	f := newFakeService(t, func(w http.ResponseWriter, r *http.Request, body string) {
+		switch r.URL.Path {
+		case "/api/v2/search/solutions":
+			_, _ = w.Write([]byte(`[{"id":11,"title":"Set an alternative email for two-factor sign-in","status":2,"folder_id":4,"category_id":3,"updated_at":"2026-11-01T10:00:00Z","description":"<p>x</p>"},` +
+				`{"id":12,"title":"Draft: new sign-in page","status":1,"folder_id":4,"category_id":3},` +
+				`{"id":13,"title":"Reset your password","status":2,"folder_id":5,"category_id":3}]`))
+		case "/api/v2/solutions/articles/11":
+			_, _ = w.Write([]byte(`{"id":11,"title":"Set an alternative email for two-factor sign-in","status":2,"tags":["2fa"],"updated_at":"2026-11-01T10:00:00Z",` +
+				`"description":"<p>Open <b>Security</b>.</p><ul><li>Add an alternative email</li><li>Confirm it</li></ul>","description_text":"Open Security. Add an alternative email Confirm it"}`))
+		case "/api/v2/solutions/articles/12":
+			_, _ = w.Write([]byte(`{"id":12,"title":"Plain","status":1,"description_text":"Only text"}`))
+		case "/api/v2/solutions/articles/13":
+			_, _ = w.Write([]byte(`{"id":13,"title":"Long","status":2,"description":` + asJSON(long) + `}`))
+		default:
+			w.WriteHeader(404)
+		}
+	})
+	conn := map[string]any{"base_url": f.srv.URL + "/", "api_key": "key1"}
+	basic := "Basic " + base64.StdEncoding.EncodeToString([]byte("key1:X"))
+
+	out := f.must(t, "freshdesk", "search_articles", conn, map[string]any{"query": "alternative email 2FA", "limit": 1})
+	f.last(t, `GET /api/v2/search/solutions?term=alternative+email+2FA | `+basic+` | `)
+	if asJSON(out) != `{"articles":[{"article_id":"11","article_title":"Set an alternative email for two-factor sign-in","article_url":"`+f.srv.URL+
+		`/support/solutions/articles/11","category_id":"3","folder_id":"4","status":"published","updated_at":"2026-11-01T10:00:00Z"}],"count":1}` {
+		t.Fatalf("search: %s", asJSON(out))
+	}
+	out = f.must(t, "freshdesk", "search_articles", conn, map[string]any{"query": "sign-in"})
+	if asJSON(out["count"]) != "2" {
+		t.Fatalf("drafts are left out: %s", asJSON(out))
+	}
+	out = f.must(t, "freshdesk", "search_articles", conn, map[string]any{"query": "sign-in", "include_drafts": true})
+	if asJSON(out["count"]) != "3" || asJSON(out["articles"].([]any)[1].(map[string]any)["status"]) != `"draft"` {
+		t.Fatalf("drafts on request: %s", asJSON(out))
+	}
+	if _, err := f.run(t, "freshdesk", "search_articles", conn, map[string]any{"query": "x", "limit": 31}); err == nil {
+		t.Fatal("limit over 30 is refused")
+	}
+
+	out = f.must(t, "freshdesk", "get_article", conn, map[string]any{"article_id": "11"})
+	f.last(t, `GET /api/v2/solutions/articles/11 | `+basic+` | `)
+	if out["article_text"] != "Open Security.\n\n- Add an alternative email\n- Confirm it" || out["more_parts"] != false ||
+		asJSON(out["part"]) != "1" || out["article_url"] != f.srv.URL+"/support/solutions/articles/11" || asJSON(out["tags"]) != `["2fa"]` {
+		t.Fatalf("article: %s", asJSON(out))
+	}
+	out = f.must(t, "freshdesk", "get_article", conn, map[string]any{"article_id": "12"})
+	if out["article_text"] != "Only text" || out["status"] != "draft" {
+		t.Fatalf("text only: %s", asJSON(out))
+	}
+	one := f.must(t, "freshdesk", "get_article", conn, map[string]any{"article_id": "13"})
+	two := f.must(t, "freshdesk", "get_article", conn, map[string]any{"article_id": "13", "part": 2})
+	if one["more_parts"] != true || len(one["article_text"].(string)) > 6000 || asJSON(two["part"]) != "2" ||
+		!strings.HasPrefix(two["article_text"].(string), "Step text.") {
+		t.Fatalf("long article: %d %v / %v %v", len(one["article_text"].(string)), one["more_parts"], two["part"], two["more_parts"])
+	}
+	for _, in := range []map[string]any{{"article_id": "1/2"}, {"article_id": "11", "part": 0}} {
+		if _, err := f.run(t, "freshdesk", "get_article", conn, in); err == nil {
+			t.Fatalf("%v is refused", in)
+		}
+	}
+}
+
+func TestConfluenceManifestCloudAndDataCenter(t *testing.T) {
+	f := newFakeService(t, func(w http.ResponseWriter, r *http.Request, body string) {
+		switch r.URL.Path {
+		case "/wiki/rest/api/search", "/rest/api/search":
+			_, _ = w.Write([]byte(`{"results":[{"content":{"id":"65601","type":"page","title":"Two-factor sign-in","space":{"key":"HELP"},"_links":{"webui":"/spaces/HELP/pages/65601/Two-factor+sign-in"}},` +
+				`"title":"@@@hl@@@Two-factor@@@endhl@@@ sign-in","url":"/spaces/HELP/pages/65601","lastModified":"2026-11-02T09:00:00.000Z"}],"size":1}`))
+		case "/wiki/api/v2/pages/65601":
+			_, _ = w.Write([]byte(`{"id":"65601","title":"Two-factor sign-in","status":"current","version":{"createdAt":"2026-11-02T09:00:00.000Z"},` +
+				`"body":{"view":{"value":"<h2>If no code arrives</h2><p>Set an alternative email.</p>"}},"_links":{"webui":"/spaces/HELP/pages/65601/Two-factor+sign-in"}}`))
+		case "/rest/api/content/65601":
+			_, _ = w.Write([]byte(`{"id":"65601","title":"Two-factor sign-in","status":"current","version":{"when":"2026-11-03T09:00:00.000Z"},` +
+				`"body":{"view":{"value":"<p>Data Center text</p>"}},"_links":{"webui":"/display/HELP/Two-factor+sign-in"}}`))
+		case "/wiki/api/v2/pages/404":
+			w.WriteHeader(404)
+			_, _ = w.Write([]byte(`{"errors":[{"status":404,"code":"NOT_FOUND","title":"Not Found","detail":"Page 404 was not found"}]}`))
+		case "/wiki/rest/api/user/current", "/rest/api/user/current":
+			_, _ = w.Write([]byte(`{"type":"known","displayName":"Help Desk Bot"}`))
+		default:
+			w.WriteHeader(404)
+		}
+	})
+	cloud := map[string]any{"base_url": f.srv.URL + "/wiki/", "email": "bot@example.org", "api_token": "tok1"}
+	dc := map[string]any{"base_url": f.srv.URL, "token": "pat1"}
+	basic := "Basic " + base64.StdEncoding.EncodeToString([]byte("bot@example.org:tok1"))
+
+	out := f.must(t, "confluence", "search_articles", cloud, map[string]any{"query": `no "code" \ 2FA`, "space": "HELP"})
+	f.last(t, `GET /wiki/rest/api/search?cql=type+%3D+page+AND+text+~+%22no+%5C%22code%5C%22+%5C%5C+2FA%22+AND+space+%3D+%22HELP%22&expand=content.space&limit=10 | `+basic+` | `)
+	if asJSON(out) != `{"articles":[{"article_id":"65601","article_title":"Two-factor sign-in","article_url":"`+f.srv.URL+
+		`/wiki/spaces/HELP/pages/65601/Two-factor+sign-in","space":"HELP","updated_at":"2026-11-02T09:00:00.000Z"}],"count":1}` {
+		t.Fatalf("search: %s", asJSON(out))
+	}
+	out = f.must(t, "confluence", "get_article", cloud, map[string]any{"article_id": "65601"})
+	f.last(t, `GET /wiki/api/v2/pages/65601?body-format=view | `+basic+` | `)
+	if out["article_text"] != "If no code arrives\n\nSet an alternative email." || out["more_parts"] != false ||
+		out["article_url"] != f.srv.URL+"/wiki/spaces/HELP/pages/65601/Two-factor+sign-in" || out["updated_at"] != "2026-11-02T09:00:00.000Z" {
+		t.Fatalf("cloud article: %s", asJSON(out))
+	}
+	if _, err := f.run(t, "confluence", "get_article", cloud, map[string]any{"article_id": "404"}); err == nil || !strings.Contains(err.Error(), "Page 404 was not found") {
+		t.Fatalf("error message: %v", err)
+	}
+
+	f.must(t, "confluence", "search_articles", dc, map[string]any{"query": "2FA", "limit": 5})
+	f.last(t, `GET /rest/api/search?cql=type+%3D+page+AND+text+~+%222FA%22&expand=content.space&limit=5 | Bearer pat1 | `)
+	out = f.must(t, "confluence", "get_article", dc, map[string]any{"article_id": "65601"})
+	f.last(t, `GET /rest/api/content/65601?expand=body.view%2Cversion%2Cspace | Bearer pat1 | `)
+	if out["article_text"] != "Data Center text" || out["article_url"] != f.srv.URL+"/display/HELP/Two-factor+sign-in" || out["updated_at"] != "2026-11-03T09:00:00.000Z" {
+		t.Fatalf("data center article: %s", asJSON(out))
+	}
+
+	d := declarative(t, "confluence")
+	d.client = func(bool, string, time.Duration) (*http.Client, error) { return f.srv.Client(), nil }
+	out, err := d.Test(context.Background(), dc)
+	if err != nil || out["ok"] != true || out["name"] != "Help Desk Bot" {
+		t.Fatalf("test: %v", out)
+	}
+	for _, conn := range []map[string]any{{"base_url": f.srv.URL}, {"base_url": f.srv.URL, "email": "bot@example.org"}, {"token": "pat1"}} {
+		if _, err := f.run(t, "confluence", "search_articles", conn, map[string]any{"query": "x"}); err == nil {
+			t.Fatalf("%v is refused", conn)
+		}
+	}
+}
