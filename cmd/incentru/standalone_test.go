@@ -96,6 +96,39 @@ func TestLocalMaskingSettingsKeepTheFloor(t *testing.T) {
 	}
 }
 
+func TestArticlesSettingSendsOneConnectionsHelpArticles(t *testing.T) {
+	env := standaloneEnv(t)
+	for _, name := range []string{"kb", "other"} {
+		if code, _, errOut := invoke(t, env, "connection", "add", "echo", "--name", name); code != 0 {
+			t.Fatalf("add %s: %s", name, errOut)
+		}
+	}
+	code, out, errOut := invoke(t, env, "settings", "masking", "--exception", "article_text=real@other", "--articles", "kb")
+	for _, want := range []string{"article_title=record on kb", "article_text=record on kb", "article_url=record on kb", "article_text=real on other"} {
+		if code != 0 || !strings.Contains(out, want) {
+			t.Fatalf("articles: code %d, want %q in %q %q", code, want, out, errOut)
+		}
+	}
+	if !strings.Contains(errOut, "help articles read through kb now go to the AI model as written") ||
+		!strings.Contains(errOut, "help articles read through other now go to the AI model as written, exactly as written") {
+		t.Fatalf("warning: %q", errOut)
+	}
+	if code, out, _ = invoke(t, env, "settings", "masking", "--articles", "kb=real"); code != 0 ||
+		strings.Count(out, "on kb") != 3 || !strings.Contains(out, "article_url=real on kb") {
+		t.Fatalf("replaced: code %d, %q", code, out)
+	}
+	if code, out, errOut = invoke(t, env, "settings", "masking", "--articles", "kb=standin"); code != 0 ||
+		strings.Contains(out, "on kb") || !strings.Contains(out, "article_text=real on other") || errOut != "" {
+		t.Fatalf("held back again: code %d, %q %q", code, out, errOut)
+	}
+	if code, _, errOut = invoke(t, env, "settings", "masking", "--articles", "nope"); code != 1 || !strings.Contains(errOut, `no local connection called "nope"`) {
+		t.Fatalf("unknown connection: code %d, %q", code, errOut)
+	}
+	if code, _, errOut = invoke(t, env, "settings", "masking", "--articles", "kb=never"); code != 2 || !strings.Contains(errOut, "must be record, real or standin") {
+		t.Fatalf("bad rule: code %d, %q", code, errOut)
+	}
+}
+
 func TestLocalHistorySettings(t *testing.T) {
 	env := standaloneEnv(t)
 	if _, out, _ := invoke(t, env, "settings"); !strings.Contains(out, "run history:    kept 30 days, at most 1024 MB") {

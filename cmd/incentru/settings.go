@@ -25,12 +25,16 @@ const settingsUsage = `Usage: incentru settings [masking|history|reveal|workflow
 With no command, prints this node's own settings. Once the node is enrolled, InCentru Cloud's
 settings take their place while it runs; these stay as they are.
 
-  settings masking [--level L] [--plain a,b] [--exception field=rule[@connection]]... [--clear-exceptions]
+  settings masking [--level L] [--plain a,b] [--exception field=rule[@connection]]...
+                   [--articles connection[=rule]]... [--clear-exceptions]
       What the node may hand to a model. The level is layout, masked or real; a rule is never,
       standin, summary, record or real. summary sends a free text as its placeholder with a short
       summary the local model wrote, every personal value in it a placeholder (see local-model).
       record sends a free text with the names its own record holds replaced by their
       placeholders. Neither may be looser than the least masking the owner allows.
+      --articles sends the help articles read through one connection (their title, text and
+      link) with rule record (the default) or real; --articles connection=standin holds them
+      back again.
 
   settings history [--keep-days N] [--max-mb M]
       How long (default 30 days, 0 turns it off) and how much (default 1024 MB) of the encrypted
@@ -129,6 +133,9 @@ func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string
 	var exceptions multi
 	l.flags.Var(&exceptions, "exception", "field=rule[@connection]: a rule (never, standin, summary, record, real) for one field, "+
 		"on one connection or every one (repeatable)")
+	var articles multi
+	l.flags.Var(&articles, "articles", "connection[=rule]: send the help articles read through a connection with rule record "+
+		"(the default) or real; standin holds them back again (repeatable)")
 	clearExceptions := l.flags.Bool("clear-exceptions", false, "remove the exceptions kept so far")
 	positional, code, ok := l.parse(args)
 	if !ok {
@@ -139,8 +146,8 @@ func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string
 	}
 	given := map[string]bool{}
 	l.flags.Visit(func(f *flag.Flag) { given[f.Name] = true })
-	if !given["level"] && !given["plain"] && !given["exception"] && !given["clear-exceptions"] {
-		return complain(stderr, 2, "give --level, --plain, --exception or --clear-exceptions")
+	if !given["level"] && !given["plain"] && !given["exception"] && !given["articles"] && !given["clear-exceptions"] {
+		return complain(stderr, 2, "give --level, --plain, --exception, --articles or --clear-exceptions")
 	}
 	store, data, directory, err := l.open(getenv)
 	if err != nil {
@@ -189,6 +196,40 @@ func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string
 			x.ConnectionID = data.Connections[i].ID
 		}
 		m.Exceptions = append(m.Exceptions, x)
+		if slices.Contains(articleFields, field) && (rule == masking.Record || rule == masking.Real) {
+			if conn == "" {
+				conn = "any connection"
+			}
+			warnArticles(stderr, conn, rule)
+		}
+	}
+	for _, a := range articles {
+		conn, rule, _ := strings.Cut(a, "=")
+		conn = strings.TrimSpace(conn)
+		if rule = strings.TrimSpace(rule); rule == "" {
+			rule = masking.Record
+		}
+		if conn == "" {
+			return complain(stderr, 2, "--articles takes connection[=rule], not %q", a)
+		}
+		if rule != masking.Record && rule != masking.Real && rule != masking.Standin {
+			return complain(stderr, 2, "the rule in --articles %q must be %s, %s or %s", a, masking.Record, masking.Real, masking.Standin)
+		}
+		i := data.Find(conn)
+		if i < 0 {
+			return complain(stderr, 1, "there is no local connection called %q", conn)
+		}
+		id := data.Connections[i].ID
+		m.Exceptions = slices.DeleteFunc(m.Exceptions, func(x local.Exception) bool {
+			return x.ConnectionID == id && slices.Contains(articleFields, x.Field)
+		})
+		if rule == masking.Standin {
+			continue
+		}
+		for _, f := range articleFields {
+			m.Exceptions = append(m.Exceptions, local.Exception{Field: f, Rule: rule, ConnectionID: id})
+		}
+		warnArticles(stderr, conn, rule)
 	}
 
 	floor, err := checkMaskingFloor(m, directory, *l.locksFile, getenv)
@@ -201,6 +242,19 @@ func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string
 	}
 	printSettings(stdout, data, floor)
 	return 0
+}
+
+// articleFields are the free-text fields of the help articles that connectors read.
+var articleFields = []string{"article_title", "article_text", "article_url"}
+
+// warnArticles says what sending help articles to the model means.
+func warnArticles(w io.Writer, conn, rule string) {
+	how := "with the people and values the chat already holds replaced by placeholders"
+	if rule == masking.Real {
+		how = "exactly as written, names and all"
+	}
+	fmt.Fprintf(w, "incentru: help articles read through %s now go to the AI model as written, %s. "+
+		"Do this only for articles written for readers, never for pages that hold people's details.\n", conn, how)
 }
 
 // checkMaskingFloor refuses masking settings looser than the owner's masking floor, recording the
