@@ -197,8 +197,8 @@ func formatEnv(env map[string]string) string {
 	}
 	sort.Strings(keys)
 	var b strings.Builder
-	b.WriteString("# Settings for the InCentru agent service. INCENTRU_SETUP_KEY is needed only until\n")
-	b.WriteString("# the agent has enrolled. Restart the service after a change.\n")
+	b.WriteString("# Settings for the incentru service. INCENTRU_SETUP_KEY is needed only until\n")
+	b.WriteString("# the node has enrolled. Restart the service after a change.\n")
 	for _, k := range keys {
 		fmt.Fprintf(&b, "%s=%s\n", k, env[k])
 	}

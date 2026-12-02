@@ -46,7 +46,7 @@ func (a *Agent) onRecoveryCopy(m *agentv2.OrgKey) {
 			return
 		}
 		a.sendWrapped(state.AgentID, spki, held.material)
-		a.log.Info("sent this node's copy of the org key again: the control plane had none", "key_id", held.id())
+		a.log.Info("sent this node's copy of the org key again: InCentru Cloud had none", "key_id", held.id())
 		return
 	}
 	a.mu.Lock()
@@ -98,7 +98,7 @@ func (a *Agent) RestoreOrgKey(kit []byte) (string, error) {
 	case held && len(pending) == 0:
 		return "", errors.New("this node already holds the org key")
 	case !connected:
-		return "", errors.New("not connected to the control plane; try again once it is")
+		return "", errors.New("not connected to InCentru Cloud; try again once it is")
 	case len(pending) == 0:
 		return "", errors.New("no recovery copy received (a node that holds the key may be online)")
 	}
@@ -177,9 +177,9 @@ func (a *Agent) RestoreOrgKey(kit []byte) (string, error) {
 				a.keys = prev
 			}
 			a.mu.Unlock()
-			return "", errors.New("the control plane did not take this node's copy; try again")
+			return "", errors.New("InCentru Cloud did not take this node's copy; try again")
 		}
-		a.log.Warn("the control plane did not take this node's copy of an earlier org key", "key_id", r.key.id())
+		a.log.Warn("InCentru Cloud did not take this node's copy of an earlier org key", "key_id", r.key.id())
 	}
 	a.mu.Lock()
 	for _, r := range restored {

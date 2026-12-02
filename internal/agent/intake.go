@@ -72,7 +72,7 @@ func (a *Agent) runIntake(taskID string, in *agentv2.Intake) (map[string]any, ma
 		}
 		private, err := state.EncryptionPrivateKey()
 		if err != nil {
-			return nil, nil, connector.Errorf(agentv2.ErrorCode_ERROR_CODE_AGENT, "the agent's encryption key is unusable")
+			return nil, nil, connector.Errorf(agentv2.ErrorCode_ERROR_CODE_AGENT, "this node's encryption key is unusable")
 		}
 		text, err := secrets.Unseal(private, string(src.SealedForNode), info)
 		if err != nil {
@@ -107,7 +107,7 @@ func (a *Agent) runIntake(taskID string, in *agentv2.Intake) (map[string]any, ma
 			outputs[name] = v
 		}
 	default:
-		return nil, nil, invalid("the intake has no sealed inputs")
+		return nil, nil, invalid("the intake has no encrypted inputs")
 	}
 
 	spec, err := intakeSpec(in)
@@ -133,7 +133,7 @@ func (a *Agent) runIntake(taskID string, in *agentv2.Intake) (map[string]any, ma
 		}
 		d, err := rundata.Seal(cur.run, raw)
 		if err != nil {
-			return nil, connector.Errorf(agentv2.ErrorCode_ERROR_CODE_AGENT, "the prepared inputs cannot be sealed")
+			return nil, connector.Errorf(agentv2.ErrorCode_ERROR_CODE_AGENT, "the prepared inputs cannot be encrypted")
 		}
 		id := rundata.NewID()
 		sealed[id] = d
@@ -203,7 +203,7 @@ func (a *Agent) runIntake(taskID string, in *agentv2.Intake) (map[string]any, ma
 		case intake.ModeRows:
 			return nil, nil, invalid("too many rows for one bulk: split the file")
 		}
-		return nil, nil, invalid("the prepared inputs are larger than the control plane accepts")
+		return nil, nil, invalid("the prepared inputs are larger than InCentru Cloud accepts")
 	}
 	a.log.Info("took an intake", "task_id", taskID, "mode", mode, "runs", len(sealed))
 	return output, sealed, nil

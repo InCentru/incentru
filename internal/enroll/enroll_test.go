@@ -294,7 +294,7 @@ func TestARefusalEndsEnrolmentAtOnce(t *testing.T) {
 	}{
 		{http.StatusForbidden, "the setup key"},
 		{http.StatusBadRequest, "the request"},
-		{http.StatusUpgradeRequired, "this agent's version"},
+		{http.StatusUpgradeRequired, "this node's version"},
 	} {
 		cp := newControlPlane(t)
 		cp.script(cp.refuse(c.status, "no, because of X"), cp.enrol("agt_1"))

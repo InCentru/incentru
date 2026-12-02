@@ -22,17 +22,17 @@ const maxTokenLine = 4096
 
 const settingsUsage = `Usage: incentru settings [masking|history|reveal|workflows [options]]
 
-With no command, prints this node's own settings. Once the node is enrolled, the control plane's
+With no command, prints this node's own settings. Once the node is enrolled, InCentru Cloud's
 settings take their place while it runs; these stay as they are.
 
   settings masking [--level L] [--plain a,b] [--exception field=rule[@connection]]... [--clear-exceptions]
       What the node may hand to a model. The level is layout, masked or real; a rule is never,
       standin, record or real. record sends a free text with the names its own record holds
-      replaced by their placeholders. Neither may be looser than the masking floor the owner locked.
+      replaced by their placeholders. Neither may be looser than the least masking the owner allows.
 
   settings history [--keep-days N] [--max-mb M]
-      How long (default 30 days, 0 turns it off) and how much (default 1024 MB) of sealed run data
-      the node keeps in its state directory. Takes effect at the next start.
+      How long (default 30 days, 0 turns it off) and how much (default 1024 MB) of the encrypted
+      data of past runs the node keeps in its state directory. Takes effect at the next start.
 
   settings reveal [--keep-hours N] [--clear]
       How long (default 24 hours, 0 keeps nothing, at most 720) the Client can show what AI sessions
@@ -40,9 +40,9 @@ settings take their place while it runs; these stay as they are.
       With no option, prints the current setting.
 
   settings workflows [--url URL] [--token-stdin] [--off]
-      The control plane and the API token (from the console's Tokens page) that ` + "`incentru mcp`" + `
+      InCentru Cloud's address and the API token (from the console's Tokens page) that ` + "`incentru mcp`" + `
       runs the organisation's workflows with. The token is read from standard input, one line,
-      and sealed under the local key; the URL defaults to the one the node enrolled with.
+      and encrypted under the local key; the URL defaults to the one the node enrolled with.
       With no options, prints whether it is set.
 `
 
@@ -103,10 +103,10 @@ func printSettings(w io.Writer, data local.Data, floor string) {
 		}
 	}
 	if floor == "" {
-		fmt.Fprintln(w, "masking floor:  none")
+		fmt.Fprintln(w, "least masking allowed:  none")
 		return
 	}
-	fmt.Fprintf(w, "masking floor:  %s (locked by the owner)\n", floor)
+	fmt.Fprintf(w, "least masking allowed:  %s (locked by the owner)\n", floor)
 }
 
 func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
@@ -303,9 +303,9 @@ func settingsReveal(args []string, stdout, stderr io.Writer, getenv func(string)
 
 func settingsWorkflows(args []string, stdin io.Reader, stdout, stderr io.Writer, getenv func(string) string) int {
 	l := newLocalFlags("settings workflows", stderr)
-	url := l.flags.String("url", "", "the control plane's API address (default: the one the node enrolled with)")
+	url := l.flags.String("url", "", "InCentru Cloud's API address (default: the one the node enrolled with)")
 	fromStdin := l.flags.Bool("token-stdin", false, "read the API token from standard input")
-	off := l.flags.Bool("off", false, "forget the control plane and the token")
+	off := l.flags.Bool("off", false, "forget InCentru Cloud's address and the token")
 	positional, code, ok := l.parse(args)
 	if !ok {
 		return code

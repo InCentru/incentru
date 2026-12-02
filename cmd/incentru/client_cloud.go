@@ -44,7 +44,7 @@ func (o *nodeOps) Preflight(ctx context.Context, setupKey, address string) (clie
 		options.Pin = key.CAPin
 	}
 	if target == "" {
-		return client.PreflightReport{}, client.Problemf(http.StatusBadRequest, "give the setup key, or the control plane's address")
+		return client.PreflightReport{}, client.Problemf(http.StatusBadRequest, "give the setup key, or InCentru Cloud's address")
 	}
 	r := preflight.Check(ctx, target, options)
 	return client.PreflightReport{OK: r.OK(), Target: r.Target, Text: r.String()}, nil
@@ -56,7 +56,7 @@ func (o *nodeOps) Trust(ctx context.Context, fingerprint string) (string, error)
 		return "", client.Problemf(http.StatusBadRequest, "%v", err)
 	}
 	if !enrolled(o.directory) {
-		return "", client.Problemf(http.StatusConflict, "this node is not enrolled with a control plane")
+		return "", client.Problemf(http.StatusConflict, "this node is not enrolled with InCentru Cloud")
 	}
 	code, err := control.Trust(filepath.Join(o.directory, control.SocketFile), fp)
 	if err != nil {

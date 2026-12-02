@@ -69,10 +69,10 @@ type sealedState struct {
 func (a *Agent) runSealedChat(ctx context.Context, task *agentv2.Task, c *agentv2.Chat, f *filled) (map[string]any, error) {
 	chatID, userID := c.GetChatId(), c.GetUserId()
 	if !viewBlobID.MatchString(chatID) || !viewBlobID.MatchString(userID) {
-		return nil, invalid("a sealed chat's chat_id and user_id must be 1 to 64 characters of [A-Za-z0-9_-]")
+		return nil, invalid("an encrypted chat's chat_id and user_id must be 1 to 64 characters of [A-Za-z0-9_-]")
 	}
 	if len(c.GetModel().GetInputJson()) > 0 || len(c.GetPlaceholdersJson()) > 0 || len(c.GetOriginsJson()) > 0 {
-		return nil, invalid("a sealed chat sends no model input, no placeholder table and no origins")
+		return nil, invalid("an encrypted chat sends no model input, no placeholder table and no origins")
 	}
 	ids := make([]string, 0, len(c.GetBlobs()))
 	for id := range c.GetBlobs() {
@@ -112,12 +112,12 @@ func (a *Agent) runSealedChat(ctx context.Context, task *agentv2.Task, c *agentv
 		dec := json.NewDecoder(bytes.NewReader(plain))
 		dec.UseNumber()
 		if err := dec.Decode(&state); err != nil {
-			return nil, permanent("the chat's state is not in the sealed chat format")
+			return nil, permanent("the chat's state is not in the encrypted chat format")
 		}
 	}
 	table, err := masking.ParseTable(state.Placeholders)
 	if err != nil {
-		return nil, permanent("the chat's state is not in the sealed chat format")
+		return nil, permanent("the chat's state is not in the encrypted chat format")
 	}
 	for tok, conns := range state.Origins {
 		table.AddOrigins(tok, conns)
@@ -193,7 +193,7 @@ func (a *Agent) runSealedChat(ctx context.Context, task *agentv2.Task, c *agentv
 		}
 		d, err := rundata.SealAs(k.run, ctxOf(kind), raw)
 		if err != nil {
-			return nil, connector.Errorf(agentv2.ErrorCode_ERROR_CODE_AGENT, "the chat cannot be sealed")
+			return nil, connector.Errorf(agentv2.ErrorCode_ERROR_CODE_AGENT, "the chat cannot be encrypted")
 		}
 		return blobJSON(d), nil
 	}
@@ -229,7 +229,7 @@ func (a *Agent) runSealedChat(ctx context.Context, task *agentv2.Task, c *agentv
 			return nil, err
 		}
 	}
-	a.log.Info("took a sealed chat turn", "task_id", task.GetTaskId(), "chat_id", chatID,
+	a.log.Info("took an encrypted chat turn", "task_id", task.GetTaskId(), "chat_id", chatID,
 		"appended", len(appended), "blobs", len(ids), "calls", len(out["calls"].([]any)))
 	return out, nil
 }
@@ -315,21 +315,21 @@ func decodeNumbers(raw []byte) (any, error) {
 func (a *Agent) openChatMessage(m map[string]any) (map[string]any, error) {
 	blob, ok := m["sealed"].(string)
 	if !ok || m["role"] != "user" {
-		return nil, invalid("a sealed entry of append_json must be a user message with a sealed string")
+		return nil, invalid("an encrypted entry of append_json must be a user message with an encrypted string")
 	}
 	if _, both := m["content"]; both {
-		return nil, invalid("a sealed entry of append_json has content too")
+		return nil, invalid("an encrypted entry of append_json has content too")
 	}
 	a.mu.Lock()
 	state := a.state
 	a.mu.Unlock()
 	private, err := state.EncryptionPrivateKey()
 	if err != nil {
-		return nil, connector.Errorf(agentv2.ErrorCode_ERROR_CODE_AGENT, "the agent's encryption key is unusable")
+		return nil, connector.Errorf(agentv2.ErrorCode_ERROR_CODE_AGENT, "this node's encryption key is unusable")
 	}
 	text, err := secrets.Unseal(private, blob, secrets.ChatMessageSealInfo)
 	if err != nil {
-		return nil, invalid("the message was not sealed to this node's key")
+		return nil, invalid("the message was not encrypted to this node's key")
 	}
 	return map[string]any{"role": "user", "content": text}, nil
 }

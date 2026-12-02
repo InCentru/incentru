@@ -60,7 +60,7 @@ func nodeContact(dir string, enrolled bool) (string, bool) {
 	info, err := os.Stat(path)
 	if err != nil {
 		if enrolled {
-			return "Not running: the node has not reached the control plane yet", false
+			return "Not running: the node has not reached InCentru Cloud yet", false
 		}
 		return "Not running (AI tools start incentru when they need it)", false
 	}
@@ -70,9 +70,9 @@ func nodeContact(dir string, enrolled bool) (string, bool) {
 	case fresh && isStandaloneBeat(path):
 		return "Running on its own", true
 	case fresh:
-		return "Connected to the control plane", true
+		return "Connected to InCentru Cloud", true
 	case enrolled:
-		return fmt.Sprintf("Not connected: last heard from the control plane %s ago", age.Round(time.Second)), false
+		return fmt.Sprintf("Not connected: last heard from InCentru Cloud %s ago", age.Round(time.Second)), false
 	}
 	return fmt.Sprintf("Not running: last ran %s ago", age.Round(time.Second)), false
 }

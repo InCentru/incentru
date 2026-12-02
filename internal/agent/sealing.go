@@ -21,7 +21,7 @@ import (
 // for the whole stream message, and the envelope around the Result needs some room.
 const maxSealedResult = 4<<20 - 64<<10
 
-const errSealedTooLarge = "the sealed output is larger than the control plane accepts"
+const errSealedTooLarge = "the encrypted output is larger than InCentru Cloud accepts"
 
 // sealResult returns r with its run data sealed under k's run key (see Task.seal_run_data): the
 // output as markers plus blobs, the error message in message_sealed. A result that cannot be

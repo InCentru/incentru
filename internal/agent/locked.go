@@ -66,13 +66,13 @@ func (a *Agent) lockRefusal(t *agentv2.Task) (lock, what string) {
 		return locks.OrgKey, "computing fingerprints under the org key"
 	}
 	if _, ok := t.GetKind().(*agentv2.Task_View); ok && l.OrgKeyAtLeast(locks.OrgKeyNever) {
-		return locks.OrgKey, "opening run data to show it on a device"
+		return locks.OrgKey, "opening the run's data to show it on a device"
 	}
 	if _, ok := t.GetKind().(*agentv2.Task_Reseal); ok && l.OrgKeyAtLeast(locks.OrgKeyNever) {
-		return locks.OrgKey, "moving sealed data to the current org key"
+		return locks.OrgKey, "moving encrypted data to the current org key"
 	}
 	if t.GetChat().GetChatId() != "" && l.OrgKeyAtLeast(locks.OrgKeyNever) {
-		return locks.OrgKey, "opening a sealed chat under the org key"
+		return locks.OrgKey, "opening an encrypted chat under the org key"
 	}
 	if !l.ReadOnly || t.GetDryRun() { // a dry run skips every write already
 		return "", ""

@@ -48,9 +48,9 @@ func (r *Refused) Error() string {
 	case http.StatusForbidden:
 		what = "the setup key"
 	case http.StatusUpgradeRequired:
-		what = "this agent's version"
+		what = "this node's version"
 	}
-	return fmt.Sprintf("the control plane did not accept %s: %s", what, r.Message)
+	return fmt.Sprintf("InCentru Cloud did not accept %s: %s", what, r.Message)
 }
 
 // Options adjusts how Do runs. The zero value is what the agent uses.

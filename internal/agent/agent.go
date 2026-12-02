@@ -235,7 +235,7 @@ func (a *Agent) Run(ctx context.Context) error {
 	a.mu.Unlock()
 	a.sendStatus()
 	a.waitTasks(stopGrace)
-	a.stopAll("the agent is stopping")
+	a.stopAll("the node is stopping")
 	a.waitTasks(5 * time.Second)
 	a.waitAcks(5 * time.Second)
 	stopStreams()
@@ -256,7 +256,7 @@ func (a *Agent) loop(ctx context.Context) {
 		wait := jitter(backoff)
 		var c *closed
 		if errors.As(err, &c) {
-			a.log.Warn("the control plane closed the stream", "reason", c.reason.String(), "message", c.msg)
+			a.log.Warn("InCentru Cloud closed the stream", "reason", c.reason.String(), "message", c.msg)
 			if c.wait > 0 {
 				wait = c.wait
 			}
@@ -316,7 +316,7 @@ func (a *Agent) session(parent context.Context) (bool, error) {
 	a.mu.Unlock()
 	if state.Expired(time.Now()) {
 		return false, &closed{reason: agentv2.CloseReason_CLOSE_REASON_IDENTITY_REJECTED,
-			msg: "the certificate has expired: enrol this agent again", wait: 5 * time.Minute}
+			msg: "the certificate has expired: enrol this node again", wait: 5 * time.Minute}
 	}
 	host, _, err := net.SplitHostPort(state.StreamEndpoint)
 	if err != nil {
@@ -542,7 +542,7 @@ func (a *Agent) adoptEndpoint(ctx context.Context, from, to string) {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	if err := identity.Reaches(ctx, to, cfg); err != nil {
-		a.log.Warn("keeping the stream address: the one the control plane gives cannot be reached",
+		a.log.Warn("keeping the stream address: the one InCentru Cloud gives cannot be reached",
 			"address", to, "error", err)
 		return
 	}
@@ -666,7 +666,7 @@ func (a *Agent) handle(m *agentv2.ControlMessage) error {
 	case *agentv2.ControlMessage_Assign:
 		a.onAssign(k.Assign)
 	case *agentv2.ControlMessage_Cancel:
-		a.stop(key{k.Cancel.GetTaskId(), k.Cancel.GetAttempt()}, "cancelled by the control plane")
+		a.stop(key{k.Cancel.GetTaskId(), k.Cancel.GetAttempt()}, "cancelled by InCentru Cloud")
 	case *agentv2.ControlMessage_StatusAck:
 		a.onStatusAck(k.StatusAck)
 	case *agentv2.ControlMessage_ResultAck:
@@ -748,7 +748,7 @@ func (a *Agent) onStatusAck(ack *agentv2.StatusAck) {
 	}
 	a.mu.Unlock()
 	for k := range dropped {
-		a.stop(k, "the control plane no longer holds it for this agent")
+		a.stop(k, "InCentru Cloud no longer holds it for this node")
 	}
 	a.heartbeat()
 }
@@ -782,7 +782,7 @@ func (a *Agent) onClose(c *agentv2.Close) error {
 		}
 		a.mu.Unlock()
 		if !trying {
-			a.stopAll("the control plane does not accept this agent's identity")
+			a.stopAll("InCentru Cloud does not accept this node's identity")
 			wait = max(wait, 5*time.Minute)
 		}
 	case agentv2.CloseReason_CLOSE_REASON_UNSUPPORTED_VERSION:

@@ -72,7 +72,7 @@ func TestPreflightReportsAndFailsWhenTheControlPlaneIsOutOfReach(t *testing.T) {
 		if code != 1 {
 			t.Errorf("%s: code %d, stderr %q", name, code, errOut)
 		}
-		for _, want := range []string{"cp.example.test:443", "The agent cannot connect from here:", "proxy"} {
+		for _, want := range []string{"cp.example.test:443", "The node cannot connect from here:", "proxy"} {
 			if !strings.Contains(out, want) {
 				t.Errorf("%s: output does not mention %q:\n%s", name, want, out)
 			}

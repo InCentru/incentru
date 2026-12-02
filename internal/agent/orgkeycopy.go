@@ -114,9 +114,9 @@ func (a *Agent) genuineCopy(m *agentv2.OrgKey, recipient string, encryptionKey [
 	if signer == nil {
 		return false, "the copy is unsigned, and it is not a key this node had", false
 	}
-	name := "the agent that made it"
+	name := "the node that made it"
 	if signer.GetAgentId() != "" {
-		name = "the agent that made it (" + signer.GetAgentId() + ")"
+		name = "the node that made it (" + signer.GetAgentId() + ")"
 	}
 	if _, err := admission.Verify(head, signer.GetAdmission(), signer.GetEncryptionPublicKey()); err != nil {
 		return false, name + ": " + err.Error(), false

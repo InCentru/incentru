@@ -165,7 +165,7 @@ func secretParts(r *Ref, s *Scope) ([]SecretPart, error) {
 		}
 		str, ok := opaque.(string)
 		if !ok || str == "" {
-			return nil, errorf("a secret_ref source must be the sealed value a step produced")
+			return nil, errorf("a secret_ref source must be the encrypted value a step produced")
 		}
 		return []SecretPart{{Kind: "sealed", Value: str}}, nil
 	case "concat":

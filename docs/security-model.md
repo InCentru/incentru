@@ -14,10 +14,10 @@ applied per field and per connection, not by looking for patterns in text.
 | Party | Holds or sees | Never gets |
 |---|---|---|
 | The AI tool, its model and the model's provider | Tool and connection names, descriptions, field names, placeholders, plain fields, counts | Credentials, secret-shaped fields, masked values |
-| The machine `incentru` runs on | Everything: sealed secrets and the key that opens them, the values behind placeholders | — |
+| The machine `incentru` runs on | Everything: encrypted secrets and the key that opens them, the values behind placeholders | — |
 | The person at the machine, in the Client | The real values behind what AI sessions received | Values the AI sessions never touched; secrets |
 | Your systems | Their own data, what the model writes, placeholders filled in from that system | Another system's hidden values, unless a flow allows it |
-| The control plane, when `incentru` is enrolled | Settings it sends, sealed blobs, run metadata | Secrets, the org key or run data in clear |
+| InCentru Cloud, when `incentru` is enrolled | Settings it sends, encrypted blobs, run metadata | Secrets, the org key or the run's data in clear |
 
 ### The AI tool and its model
 
@@ -48,22 +48,22 @@ Names hidden unless its own record holds it.
 
 The state directory (`/var/lib/incentru`, or `~/.config/incentru` for a user) holds:
 
-- `local.key`, the machine's local key, and `local.json`, the connections with their secrets sealed
+- `local.key`, the machine's local key, and `local.json`, the connections with their secrets encrypted
   under that key.
-- `reveal/<session>/`: each AI call that held a placeholder, with the real values behind it, sealed
+- `reveal/<session>/`: each AI call that held a placeholder, with the real values behind it, encrypted
   with `local.key` (files 0600, directories 0700).
 - `activity.log`: each request an AI tool made, with tool, connection, action and counts, the hosts
   its connection reaches and the connections the values it filled in came from, never a value. Its
   lines, and those of `lock-refusals.jsonl`, are numbered and each holds the SHA-256 of
   the line before it, so `incentru activity check` shows an entry that was changed, removed or put
-  in. An enrolled node reports each record's head (an entry number and a hash) to the control plane.
+  in. An enrolled node reports each record's head (an entry number and a hash) to InCentru Cloud.
 - `lock-trial.json`: locks being tried. A trial is only replayed from `activity.log`; nothing that
   runs AI calls reads it, so it never changes what is enforced.
-- `history/`, when enrolled: run data sealed under the org key, which is held in memory only.
+- `history/`, when enrolled: the run's data encrypted under the org key, which is held in memory only.
 - `client.json`: the Client's port and its launch key (0600).
 
-The sealing protects copies of single files. Whoever controls the account that runs `incentru`, or
-root, holds `local.key` beside what it seals, and so holds every secret and every revealed value. A
+The encryption protects copies of single files. Whoever controls the account that runs `incentru`, or
+root, holds `local.key` beside what it encrypts, and so holds every secret and every revealed value. A
 copied `history/` without the org key reveals nothing.
 
 ### The person at the machine
@@ -87,45 +87,45 @@ A call that would carry a value anywhere else does not run. So the directory's p
 the model holds as placeholders, reach the helpdesk only if you allowed that flow. What the model
 received as it is (a plain field, a value at `real`) it can write to any connection.
 
-### The control plane, when enrolled
+### InCentru Cloud, when enrolled
 
-`incentru` makes outbound connections only; the control plane cannot connect to it. An enrolled
-`incentru` takes its masking settings from the control plane, but never looser than the machine's
-`masking_floor` lock. Locks set on the machine can be tightened from the control plane and
-never loosened. The control plane holds secrets only as sealed references and never holds the org key
-in clear. Run data comes back sealed under the org key; what stays clear is the branch label, the
+`incentru` makes outbound connections only; InCentru Cloud cannot connect to it. An enrolled
+`incentru` takes its masking settings from InCentru Cloud, but never looser than the machine's
+`masking_floor` lock. Locks set on the machine can be tightened from InCentru Cloud and
+never loosened. InCentru Cloud holds secrets only as encrypted references and never holds the org key
+in clear. The run's data comes back encrypted under the org key; what stays clear is the branch label, the
 count, the error code and the durations, and in an error message sent in clear the run's values are
-replaced by placeholders. Showing sealed data to a member needs a device approval that verifies
+replaced by placeholders. Showing encrypted data to a member needs a device approval that verifies
 against the administrators' keys the machine's owner pinned with `incentru trust`.
 
-For sealed assistant chats, the control plane writes the system text, the tool list and the prompt,
+For encrypted assistant chats, InCentru Cloud writes the system text, the tool list and the prompt,
 so it can steer the model, for example into copying the transcript into a tool call. The model's tool
 calls come back to it in clear, because it runs them. In a chat, `incentru` fills a call's
-placeholders in only where every connection the control plane says the call reaches is one the
+placeholders in only where every connection InCentru Cloud says the call reaches is one the
 value came from, or one a flow allows; any other call comes back refused, with its placeholders
-left in. The control plane states the reach, the flows and where results came from, so this stops a
-hidden instruction from steering the model into carrying a value elsewhere, not the control plane
-itself. The control plane keeps the sealed blobs, so it can hand back an
+left in. InCentru Cloud states the reach, the flows and where results came from, so this stops a
+hidden instruction from steering the model into carrying a value elsewhere, not InCentru Cloud
+itself. InCentru Cloud keeps the encrypted blobs, so it can hand back an
 older state and roll a chat back. An `incentru` locked with `org_key: never`, or tagged `local`, takes
 no part in any of this.
 
-When the AI tool runs the organisation's workflows through `incentru mcp` and the organisation seals
-run inputs, the workflow's inputs are sealed on the machine to the organisation's intake node before
-they are sent, so the control plane gets them only sealed. The control plane names the intake node
-and hands out its key. A node pinned to the administrators' keys seals only to an intake node an
+When the AI tool runs the organisation's workflows through `incentru mcp` and the organisation encrypts
+run inputs, the workflow's inputs are encrypted on the machine to the organisation's intake node before
+they are sent, so InCentru Cloud gets them only encrypted. InCentru Cloud names the intake node
+and hands out its key. A node pinned to the administrators' keys encrypts only to an intake node an
 administrator admitted: the setup key it enrolled with is signed by an administrator device of the
-verified administrators' keys, and its enrolment proof binds that setup key to the key the control
-plane hands out. Otherwise `incentru` refuses the call and sends nothing; it does the same before the
-administrators' keys are verified. An unpinned node takes the key on the control plane's word, and
-the answer says so: a control plane that hands out a key of its own can read the inputs. An
-organisation that does not seal run inputs gets them in clear, as it does from the console. Whether
-the organisation seals run inputs is the control plane's word too, so a hostile control plane can
+verified administrators' keys, and its enrolment proof binds that setup key to the key InCentru
+Cloud hands out. Otherwise `incentru` refuses the call and sends nothing; it does the same before the
+administrators' keys are verified. An unpinned node takes the key on InCentru Cloud's word, and
+the answer says so: if InCentru Cloud hands out a key of its own, it can read the inputs. An
+organisation that does not encrypt run inputs gets them in clear, as it does from the console. Whether
+the organisation encrypts run inputs is InCentru Cloud's word too, so InCentru Cloud, if hostile, can
 say it does not; the answer then says the inputs went in clear. An intake node that enrolled with a
-key the control plane made, rather than a setup key an administrator signed, carries no admission,
+key InCentru Cloud made, rather than a setup key an administrator signed, carries no admission,
 so a pinned node refuses until that node is admitted with `incentru admit`. When the administrator
-who signed a setup key leaves the administrators' keys, a pinned node refuses to seal to the nodes
+who signed a setup key leaves the administrators' keys, a pinned node refuses to encrypt to the nodes
 that key admitted until they are admitted again. Those inputs are only what the user gives in clear: `incentru mcp` fills no
-placeholder into a workflow, because the workflow runs elsewhere. The run's results come back sealed
+placeholder into a workflow, because the workflow runs elsewhere. The run's results come back encrypted
 under the org key and are opened only by the running `incentru up`, through its control socket, which
 any process of the machine's user can reach; they are masked before the AI tool sees them.
 

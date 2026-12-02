@@ -87,7 +87,7 @@ func saveWorkflows(directory string, store *local.Store, url, token string) erro
 		w.TokenRef = old.TokenRef
 	}
 	if base == "" {
-		return errors.New("give the control plane's address: this node is not enrolled")
+		return errors.New("give InCentru Cloud's address: this node is not enrolled")
 	}
 	if err := orgapi.CheckURL(base); err != nil {
 		return err
@@ -192,7 +192,7 @@ func describe(ctx context.Context, c *orgapi.Client, view *client.WorkflowsView)
 	me, err := c.Me(ctx)
 	if err != nil {
 		if orgapi.Status(err) == http.StatusUnauthorized {
-			view.Problem = "the control plane did not accept this token"
+			view.Problem = "InCentru Cloud did not accept this token"
 		} else {
 			view.Problem = err.Error()
 		}
@@ -217,7 +217,7 @@ func (o *nodeOps) SetWorkflows(ctx context.Context, edit client.WorkflowsEdit) (
 	}
 	base := workflowsURL(o.directory, w)
 	if base == "" {
-		return client.WorkflowsView{}, client.Problemf(http.StatusBadRequest, "give the control plane's address: this node is not enrolled")
+		return client.WorkflowsView{}, client.Problemf(http.StatusBadRequest, "give InCentru Cloud's address: this node is not enrolled")
 	}
 	if _, _, err := nodeLocks(o.directory, o.locksFile, o.getenv); err != nil {
 		return client.WorkflowsView{}, err

@@ -54,7 +54,7 @@ func runRecover(args []string, stdout, stderr io.Writer, getenv func(string) str
 		return fail(err)
 	}
 	if state, err := store.Load(); err != nil || !state.Enrolled() {
-		return fail(errors.New("this node is not enrolled with a control plane, so it holds no org key"))
+		return fail(errors.New("this node is not enrolled with InCentru Cloud, so it holds no org key"))
 	}
 	kit, err := readKit(stderr)
 	defer secrets.Wipe(kit)
@@ -65,7 +65,7 @@ func runRecover(args []string, stdout, stderr io.Writer, getenv func(string) str
 	if err != nil {
 		return fail(err)
 	}
-	fmt.Fprintf(stdout, "Restored the org key (key id %s): this node holds it and the control plane has its copy.\n", keyID)
+	fmt.Fprintf(stdout, "Restored the org key (key id %s): this node holds it and InCentru Cloud has its copy.\n", keyID)
 	return 0
 }
 

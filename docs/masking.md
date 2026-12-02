@@ -2,16 +2,16 @@
 
 How incentru replaces real values with placeholders before an AI model sees them, and how placeholders fill in again on the machine.
 
-The agent that hands data to an AI model masks it first, so real values stay on the node. Each value is
+The node that hands data to an AI model masks it first, so real values stay on the node. Each value is
 left out, replaced by a placeholder such as `[name 2]` (the same value always gets the same placeholder in
 a chat), or sent as it is. The level decides for every field: `layout` hides every value, `masked` hides
 every value except plain fields such as `status`, `count` and the organisational fields `department`,
 `departmentNumber`, `division`, `ou`, `o`, `organization`, `company` and `employeeType`, `real` hides nothing. Exceptions can decide
 for one field, on one connection or everywhere. A secret-shaped field (a password, a token, an API key)
 is never sent. Long lists are sent compact: the count, the field names and the first 5 rows. When the
-model names a placeholder in a tool call, the agent puts the real value back.
+model names a placeholder in a tool call, the node puts the real value back.
 
-Masking is on by default at level `masked`; the control plane can change the settings, but never past
+Masking is on by default at level `masked`; InCentru Cloud can change the settings, but never past
 `INCENTRU_MASKING_FLOOR` when it is set. Field names (object keys) are never masked, so data used as a
 key is sent as it is.
 

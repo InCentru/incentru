@@ -37,7 +37,7 @@ INCENTRU_SETUP_KEY=<key> in ` + service.EnvPath + ` and run 'systemctl enable --
 const serviceUsage = `Usage: incentru service <install|uninstall> [options]
 
   install     Run this binary as the incentru systemd service, enrolled with a setup key
-  uninstall   Stop and remove the service (keeps the agent's identity unless --purge)
+  uninstall   Stop and remove the service (keeps the node's identity unless --purge)
 `
 
 // runService installs or removes the systemd service. It needs root and systemd.

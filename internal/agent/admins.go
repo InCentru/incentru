@@ -115,7 +115,7 @@ func (a *Agent) Trust(fp string) (string, error) {
 		a.sendAdminKeysStatus()
 	}()
 	if a.admins.last == nil {
-		return "", errors.New("the control plane hasn't sent the administrators' keys yet: try again once the node is connected")
+		return "", errors.New("InCentru Cloud hasn't sent the administrators' keys yet: try again once the node is connected")
 	}
 	if pin := a.admins.file.Pin; pin != "" && pin != fp {
 		a.mu.Lock()
@@ -221,7 +221,7 @@ func (a *Agent) mayShareWith(id string, encryptionKey []byte, m *agentv2.NodeAdm
 func (a *Agent) viewDevice(user, device string, approval *agentv2.SignedStatement) (roster.Device, string, error) {
 	notPinned := func(err error) error {
 		if errors.Is(err, ErrNotPinned) {
-			return errors.New("this node has no administrators' keys pinned, so it shows run data to no device")
+			return errors.New("this node has no administrators' keys pinned, so it shows the run's data to no device")
 		}
 		return err
 	}

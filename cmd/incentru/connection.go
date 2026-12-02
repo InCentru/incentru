@@ -32,7 +32,7 @@ import (
 
 const connectionUsage = `Usage: incentru connection <command> [options]
 
-The connections this node keeps itself, without a control plane. Their secrets are sealed under
+The connections this node keeps itself, without InCentru Cloud. Their secrets are encrypted under
 a key only this node holds.
 
 Commands:
@@ -400,7 +400,7 @@ func applyChanges(store *local.Store, c *local.Connection, ch fieldChanges) erro
 
 func secretByFlag(field string) error {
 	return fmt.Errorf("give %s with --secret or --secret-file, so that it stays out of shell history "+
-		"and is kept sealed", field)
+		"and is kept encrypted", field)
 }
 
 // plainJSON refuses a --json value that holds a secret: a secret-shaped key at any depth, or
@@ -409,7 +409,7 @@ func plainJSON(field string, v any) error {
 	switch v := v.(type) {
 	case map[string]any:
 		if local.IsSecret(v) {
-			return fmt.Errorf("the value for %s looks like a sealed reference: give the secret with "+
+			return fmt.Errorf("the value for %s looks like an encrypted reference: give the secret with "+
 				"--secret or --secret-file", field)
 		}
 		for k, inner := range v {

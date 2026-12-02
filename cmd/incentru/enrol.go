@@ -67,7 +67,7 @@ func enrolNode(ctx context.Context, in enrolInput) (identity.State, locks.Locks,
 		inForce = inForce.Merge(key.Locks)
 		log.Info("the setup key adds locks", "locks", key.Locks.Summary())
 	}
-	if state.URL != key.URL { // nothing saved yet, or saved for another control plane
+	if state.URL != key.URL { // nothing saved yet, or saved for another InCentru Cloud installation
 		nodeName := in.name
 		if nodeName == "" {
 			nodeName = in.getenv("INCENTRU_NAME")
@@ -92,14 +92,14 @@ func enrolNode(ctx context.Context, in enrolInput) (identity.State, locks.Locks,
 	// again with the same request, so these locks are never lost.
 	added, unknown := locks.FromNames(lockNames)
 	for _, n := range unknown {
-		log.Warn("the control plane names a lock this agent does not know; it is ignored", "lock", n)
+		log.Warn("InCentru Cloud names a lock this node does not know; it is ignored", "lock", n)
 	}
 	if !added.Empty() {
 		if err := locks.SaveAdded(directory, added); err != nil {
-			return state, inForce, fmt.Errorf("the control plane's locks cannot be kept: %v", err)
+			return state, inForce, fmt.Errorf("InCentru Cloud's locks cannot be kept: %v", err)
 		}
 		inForce = inForce.Merge(added)
-		log.Info("the control plane adds locks", "locks", added.Summary())
+		log.Info("InCentru Cloud adds locks", "locks", added.Summary())
 	}
 	if err := store.Save(state); err != nil {
 		return state, inForce, err

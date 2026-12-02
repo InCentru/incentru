@@ -118,7 +118,7 @@ func (a *Agent) runViewQuery(taskID string, v *agentv2.View) (map[string]any, er
 		}
 		text, err := secrets.Unseal(private, string(f), secrets.ViewFilterSealInfo)
 		if err != nil {
-			return nil, permanent("the filter was not sealed to this node's key")
+			return nil, permanent("the filter was not encrypted to this node's key")
 		}
 		if n := utf8.RuneCountInString(text); !utf8.ValidString(text) || n < 1 || n > maxViewFilterChars {
 			return nil, invalid("a query's filter is 1 to %d characters of UTF-8", maxViewFilterChars)
@@ -161,7 +161,7 @@ func (a *Agent) runViewQuery(taskID string, v *agentv2.View) (map[string]any, er
 		e.NoSideEffects = true
 		return nil, e
 	}
-	a.log.Info("queried run data for a device", "task_id", taskID, "user", device.User, "device", device.ID,
+	a.log.Info("queried the run's data for a device", "task_id", taskID, "user", device.User, "device", device.ID,
 		"approved_by", approvedBy, "total", page.Total, "matched", page.Matched, "rows", len(page.Rows),
 		"truncated", page.Truncated, "filtered", query.Filter != nil)
 	return map[string]any{"device": device.ID, "query": q.GetNonce(), "sealed": s}, nil

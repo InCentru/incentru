@@ -98,7 +98,7 @@ func (a *Agent) runReseal(t *agentv2.Task, r *agentv2.Reseal, keys *keyring) (ma
 		}
 		out = append(out, entry)
 	}
-	a.log.Info("moved sealed data to the current org key", "key_id", cur.id(), "items", len(items))
+	a.log.Info("moved encrypted data to the current org key", "key_id", cur.id(), "items", len(items))
 	return map[string]any{"key_id": cur.id(), "items": out}, nil
 }
 
@@ -204,7 +204,7 @@ func resealItem(it *agentv2.ResealItem, keys *keyring, cur *orgKey, orgID string
 	return entry, nil
 }
 
-var errResealSeal = connector.Errorf(agentv2.ErrorCode_ERROR_CODE_AGENT, "data cannot be sealed under the current org key")
+var errResealSeal = connector.Errorf(agentv2.ErrorCode_ERROR_CODE_AGENT, "data cannot be encrypted under the current org key")
 
 // searchNames is the fields a run_data item's fingerprints cover, or nil when it asks for none.
 func searchNames(it *agentv2.ResealItem) []string {

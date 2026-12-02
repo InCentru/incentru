@@ -9,7 +9,7 @@ metadata:
 spec:
   serviceName: {{ include "incentru.fullname" . }}
   replicas: {{ .Values.replicas }}
-  # Replicas are independent agents: start them together.
+  # Replicas are independent nodes: start them together.
   podManagementPolicy: Parallel
   selector:
     matchLabels: {{- include "incentru.selector" . | nindent 6 }}
@@ -40,18 +40,18 @@ spec:
         fsGroup: 65532
         seccompProfile: { type: RuntimeDefault }
       containers:
-        - name: agent
+        - name: incentru
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args: [up]
           env:
-            # A directory of its own inside the volume. The agent creates it owner-only and
+            # A directory of its own inside the volume. The node creates it owner-only and
             # refuses one that is not, which the root of a volume rarely is (fsGroup opens it to
             # the group).
             - name: INCENTRU_STATE_DIR
               value: /var/lib/incentru/state
             {{- if .Values.ca.configMap }}
-            # A CA to trust on top of the system's, for a control plane with a private one.
+            # A CA to trust on top of the system's, when a private CA signs InCentru Cloud's certificate.
             - name: SSL_CERT_FILE
               value: /etc/incentru/ca/{{ .Values.ca.key }}
             {{- end }}

@@ -21,7 +21,7 @@ import (
 // admitTimeout is how long Admit waits for the control plane's AdmitResult.
 var admitTimeout = 30 * time.Second
 
-var errAdmitNotConnected = errors.New("not connected to the control plane; try again once it is")
+var errAdmitNotConnected = errors.New("not connected to InCentru Cloud; try again once it is")
 
 // Admit admits this enrolled node to the org key with a setup key an administrator made for it in
 // the console (text, as the node's operator gave it). The node signs the enrolment proof over a
@@ -57,11 +57,11 @@ func (a *Agent) Admit(text []byte) error {
 
 	switch {
 	case !state.Enrolled():
-		return errors.New("this node is not enrolled with a control plane")
+		return errors.New("this node is not enrolled with InCentru Cloud")
 	case len(state.AdmissionKey) == 0:
 		return errors.New("this node enrolled before nodes kept their admission key: enrol it again")
 	case !sameHost(key.URL, state.URL):
-		return errors.New("this key is for another control plane")
+		return errors.New("this key is for another InCentru Cloud installation")
 	case !connected:
 		return errAdmitNotConnected
 	}
@@ -94,13 +94,13 @@ func (a *Agent) Admit(text []byte) error {
 	select {
 	case r := <-result:
 		if r.GetError() != "" {
-			a.log.Warn("the control plane refused the admission", "key_id", key.ID, "error", r.GetError())
+			a.log.Warn("InCentru Cloud refused the admission", "key_id", key.ID, "error", r.GetError())
 			return errors.New(r.GetError())
 		}
 		a.log.Info("an administrator admitted this node to the org key", "key_id", key.ID)
 		return nil
 	case <-timer.C:
-		return errors.New("the control plane did not answer: it may run a version that does not admit enrolled nodes")
+		return errors.New("InCentru Cloud did not answer: it may run a version that does not admit enrolled nodes")
 	}
 }
 

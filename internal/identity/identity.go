@@ -95,7 +95,7 @@ func New(url, name string) (State, error) {
 // AdmissionSigner is the key of the signing request the agent enrolled with (AdmissionKey).
 func (s State) AdmissionSigner() (*ecdsa.PrivateKey, error) {
 	if len(s.AdmissionKey) == 0 {
-		return nil, errors.New("this agent enrolled before agents kept their admission key")
+		return nil, errors.New("this node enrolled before nodes kept their admission key")
 	}
 	key, err := x509.ParsePKCS8PrivateKey(s.AdmissionKey)
 	if err != nil {
@@ -196,7 +196,7 @@ func (s State) AcceptEnrolment(e Enrolment, now time.Time) (State, error) {
 		return s, errors.New("already enrolled")
 	}
 	if e.AgentID == "" || e.OrgID == "" {
-		return s, errors.New("the answer names no agent or organisation")
+		return s, errors.New("the answer names no node or organisation")
 	}
 	if err := checkLeaf(e.Chain, s.Current.Key, e.AgentID, now); err != nil {
 		return s, err
@@ -371,7 +371,7 @@ func checkLeaf(chain [][]byte, privateKey []byte, agentID string, now time.Time)
 		return ErrOtherKey
 	}
 	if leaf.Subject.CommonName != agentID {
-		return fmt.Errorf("the certificate names %q, not this agent (%q)",
+		return fmt.Errorf("the certificate names %q, not this node (%q)",
 			leaf.Subject.CommonName, agentID)
 	}
 	if now.Before(leaf.NotBefore) || now.After(leaf.NotAfter) {

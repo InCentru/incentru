@@ -54,7 +54,7 @@ func runTrust(args []string, stdout, stderr io.Writer, getenv func(string) strin
 		return fail(err)
 	}
 	if state, err := store.Load(); err != nil || !state.Enrolled() {
-		return fail(errors.New("this node is not enrolled with a control plane"))
+		return fail(errors.New("this node is not enrolled with InCentru Cloud"))
 	}
 	code, err := control.Trust(filepath.Join(directory, control.SocketFile), fp)
 	if err != nil {

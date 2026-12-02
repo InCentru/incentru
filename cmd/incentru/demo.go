@@ -22,7 +22,7 @@ const demoUsage = `Usage: incentru demo [options]
 
 Start Example Org's sample systems on this machine: an LDAP directory and a helpdesk API, with
 invented people. They are added as the local connections demo-directory and demo-api, with fresh
-credentials sealed on this machine, and run until you stop this command (Ctrl-C). No account is
+credentials encrypted on this machine, and run until you stop this command (Ctrl-C). No account is
 needed and nothing leaves the machine. The InCentru Client (run "incentru") starts and stops
 the same demo with a button.
 
@@ -220,7 +220,7 @@ func runDemo(ctx context.Context, args []string, stdout, stderr io.Writer, geten
 	fmt.Fprintf(stdout, `Example Org's sample systems are running on this machine, with invented people:
   %-15s an LDAP directory at ldap://%s
   %-15s a helpdesk API at http://%s
-Their credentials are sealed in %s; the model never sees them.
+Their credentials are encrypted in %s; the model never sees them.
 
 Connect your AI tool once, in another terminal:
   incentru setup <tool> --write

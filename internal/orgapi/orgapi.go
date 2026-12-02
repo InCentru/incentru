@@ -37,7 +37,7 @@ type Client struct {
 func CheckURL(base string) error {
 	u, err := url.Parse(base)
 	if err != nil || u.Host == "" {
-		return errors.New("the control plane address must be a URL like https://example.com/api")
+		return errors.New("InCentru Cloud's address must be a URL like https://example.com/api")
 	}
 	switch u.Scheme {
 	case "https":
@@ -51,7 +51,7 @@ func CheckURL(base string) error {
 			return nil
 		}
 	}
-	return errors.New("the control plane address must use https (http only to this machine)")
+	return errors.New("InCentru Cloud's address must use https (http only to this machine)")
 }
 
 // New returns a client for the API at base. hc nil is a client with a 30-second timeout.
@@ -117,12 +117,12 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 	resp, err := c.hc.Do(req)
 	clear(raw)
 	if err != nil {
-		return errors.New("the control plane could not be reached")
+		return errors.New("InCentru Cloud could not be reached")
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
 	if err != nil {
-		return errors.New("the control plane's answer could not be read")
+		return errors.New("InCentru Cloud's answer could not be read")
 	}
 	if resp.StatusCode >= 300 {
 		return apiError(resp.StatusCode, data)
@@ -133,7 +133,7 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
 	if err := dec.Decode(out); err != nil {
-		return errors.New("the control plane's answer could not be read")
+		return errors.New("InCentru Cloud's answer could not be read")
 	}
 	return nil
 }
@@ -158,11 +158,11 @@ func apiError(status int, data []byte) error {
 	if e.Message == "" {
 		switch status {
 		case http.StatusUnauthorized:
-			e.Message = "the control plane did not accept the API token"
+			e.Message = "InCentru Cloud did not accept the API token"
 		case http.StatusForbidden:
 			e.Message = "the API token's user may not do this"
 		default:
-			e.Message = fmt.Sprintf("the control plane answered %d", status)
+			e.Message = fmt.Sprintf("InCentru Cloud answered %d", status)
 		}
 	}
 	return e
@@ -252,7 +252,7 @@ func (c *Client) Workflow(ctx context.Context, id int64) (Workflow, error) {
 	}
 	w, ok := r.workflow()
 	if !ok {
-		return Workflow{}, errors.New("the control plane's answer could not be read")
+		return Workflow{}, errors.New("InCentru Cloud's answer could not be read")
 	}
 	return w, nil
 }
@@ -307,7 +307,7 @@ func (c *Client) InputKey(ctx context.Context) (InputKey, error) {
 	}
 	k := InputKey{Sealed: r.Sealed, AgentID: r.AgentID}
 	if r.Sealed {
-		unusable := errors.New("the control plane gave an input key this node cannot use")
+		unusable := errors.New("InCentru Cloud gave an input key this node cannot use")
 		spki, err := base64.StdEncoding.DecodeString(r.SPKI)
 		if err != nil || len(spki) == 0 || r.AgentID == "" {
 			return InputKey{}, unusable
@@ -375,7 +375,7 @@ func (c *Client) run(ctx context.Context, method, path string, body any) (Run, e
 	run.ID = fmt.Sprint(r.ID)
 	run.WorkflowID, _ = r.WorkflowID.Int64()
 	if r.ID == nil || run.ID == "" {
-		return Run{}, errors.New("the control plane's answer could not be read")
+		return Run{}, errors.New("InCentru Cloud's answer could not be read")
 	}
 	return run, nil
 }

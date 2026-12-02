@@ -28,7 +28,7 @@ const (
 
 // ErrOpen is returned for a blob that is malformed, made under another key, or fails to decrypt.
 // Its message never contains run data.
-var ErrOpen = errors.New("run data could not be decrypted")
+var ErrOpen = errors.New("the run's data could not be decrypted")
 
 // Key is the org key as run data uses it.
 type Key struct {

@@ -1,4 +1,4 @@
-{{ .Values.replicas }} InCentru agent(s) are starting. Each enrols with the setup key on its first start
+{{ .Values.replicas }} InCentru node(s) are starting. Each enrols with the setup key on its first start
 and then appears on the console's Nodes page under its pod name ({{ include "incentru.fullname" . }}-0, …).
 
   kubectl logs statefulset/{{ include "incentru.fullname" . }}

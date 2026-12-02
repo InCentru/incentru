@@ -31,7 +31,7 @@ Commands:
   demo        Start Example Org's sample directory and helpdesk API on this machine and add them as
               connections: a first run with no account and no real systems
   up          Enrol with a setup key if needed, then run; with no key and no enrolment, run
-              standalone, without a control plane
+              on its own, without InCentru Cloud
   client      Run the InCentru Client, a local dashboard for everything here (127.0.0.1 only):
               the demo, connections, masking, AI tools, AI sessions, activity, locks, updates
               and InCentru Cloud; --install runs it in the background for this user
@@ -49,10 +49,10 @@ Commands:
   locks       Try locks against past AI calls before turning them on
   update      Install the latest signed release for your user, in the state directory; --check
               only says whether one is out
-  health      Exit 0 if the running agent reached the control plane recently, or runs standalone
-  status      Print this agent's identity and connection
-  preflight   Check that this machine can reach the control plane
-  service     Install or remove the agent as a systemd service (Linux)
+  health      Exit 0 if the running node reached InCentru Cloud recently, or runs on its own
+  status      Print this node's identity and connection
+  preflight   Check that this machine can reach InCentru Cloud
+  service     Install or remove the node as a systemd service (Linux)
   version     Print the version
 
 Run "incentru <command> -h" for a command's options.
@@ -169,7 +169,7 @@ func runPreflight(ctx context.Context, args []string, stdout, stderr io.Writer,
 	flags.SetOutput(stderr)
 	keyText := flags.String("setup-key", "", "the setup key (or set INCENTRU_SETUP_KEY)")
 	keyFile := flags.String("setup-key-file", "", "a file holding the setup key")
-	address := flags.String("management-url", "", "the control plane's https address, when no setup key is at hand")
+	address := flags.String("management-url", "", "InCentru Cloud's https address, when no setup key is at hand")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -197,7 +197,7 @@ func runPreflight(ctx context.Context, args []string, stdout, stderr io.Writer,
 	}
 	if target == "" {
 		fmt.Fprintln(stderr, "incentru: give a setup key (--setup-key, --setup-key-file or "+
-			"INCENTRU_SETUP_KEY) or the control plane's address (--management-url)")
+			"INCENTRU_SETUP_KEY) or InCentru Cloud's address (--management-url)")
 		return 2
 	}
 

@@ -160,7 +160,7 @@ func TestAdmitRefuses(t *testing.T) {
 		a, out := keyHolder(t, "agt_1", Config{})
 		enrolledAt(t, a, "https://cp.example")
 		err := a.Admit([]byte(text))
-		if err == nil || !strings.HasPrefix(err.Error(), "the control plane did not answer") {
+		if err == nil || !strings.HasPrefix(err.Error(), "InCentru Cloud did not answer") {
 			t.Fatalf("got %v", err)
 		}
 		if sentAdmitNode(out) == nil || a.admitWait != nil {
@@ -177,7 +177,7 @@ func TestAdmitRefuses(t *testing.T) {
 	}{
 		"not enrolled": {
 			prepare: func(a *Agent) { a.state.Current.Chain = nil },
-			want:    "this node is not enrolled with a control plane",
+			want:    "this node is not enrolled with InCentru Cloud",
 		},
 		"no admission key": {
 			prepare: func(a *Agent) { a.state.AdmissionKey = nil },
@@ -185,11 +185,11 @@ func TestAdmitRefuses(t *testing.T) {
 		},
 		"another control plane": {
 			key:  consoleSetupKeyText(t, "sk_1", "https://cp.example:8443"),
-			want: "this key is for another control plane",
+			want: "this key is for another InCentru Cloud installation",
 		},
 		"not connected": {
 			prepare: func(a *Agent) { a.out = nil },
-			want:    "not connected to the control plane; try again once it is",
+			want:    "not connected to InCentru Cloud; try again once it is",
 		},
 		"the org key is locked out": {
 			cfg:  Config{Locks: locks.Locks{OrgKey: locks.OrgKeyNever}},

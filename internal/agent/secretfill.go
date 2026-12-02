@@ -17,7 +17,7 @@ import (
 
 // errSecretUnavailable is a secret this agent cannot resolve; the task is released with
 // RELEASE_REASON_SECRET_UNAVAILABLE so that another agent may take it.
-var errSecretUnavailable = errors.New("a secret the task needs is not available on this agent")
+var errSecretUnavailable = errors.New("a secret the task needs is not available on this node")
 
 // filled tracks the secret values a task resolved, so that they never leave the agent.
 type filled struct {

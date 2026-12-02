@@ -292,7 +292,7 @@ func (o *nodeOps) Overview(ctx context.Context) (client.Overview, error) {
 		MaskingFloor: inForce.MaskingFloor, Locks: inForce.Summary(), AgentName: state.Name,
 	}
 	v.MaskingChosen = data.Settings.Masking != nil
-	v.Chip = "Standalone · only you, on 127.0.0.1"
+	v.Chip = "On its own · only you, on 127.0.0.1"
 	if v.Enrolled {
 		v.Chip = "Node of " + hostOf(state.URL)
 		v.OrgID, v.AgentID, v.ControlPlane = state.OrgID, state.AgentID, state.URL
@@ -1055,7 +1055,7 @@ func (o *nodeOps) OpenAPISummary(ctx context.Context, document []byte) (string, 
 // recover` does, and shows the node's answer as it is. The caller wipes kit.
 func (o *nodeOps) Recover(ctx context.Context, kit []byte) (string, error) {
 	if !enrolled(o.directory) {
-		return "", client.Problemf(http.StatusConflict, "this node is not enrolled with a control plane, so it holds no org key")
+		return "", client.Problemf(http.StatusConflict, "this node is not enrolled with InCentru Cloud, so it holds no org key")
 	}
 	keyID, err := control.Recover(filepath.Join(o.directory, control.SocketFile), kit)
 	if err != nil {

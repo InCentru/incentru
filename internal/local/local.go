@@ -341,8 +341,8 @@ func (s *Store) Load() (Data, error) {
 		return Data{}, fmt.Errorf("%s cannot be read: %w", s.Path(), err)
 	}
 	if d.Version != fileVersion {
-		return Data{}, fmt.Errorf("%s was written by another agent version (format %d, this "+
-			"agent reads format %d)", s.Path(), d.Version, fileVersion)
+		return Data{}, fmt.Errorf("%s was written by another incentru version (format %d, this "+
+			"version reads format %d)", s.Path(), d.Version, fileVersion)
 	}
 	return d, nil
 }
