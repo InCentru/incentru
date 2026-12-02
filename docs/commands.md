@@ -1,10 +1,12 @@
 # Commands
 
-Every incentru command, with what it does and where to read more.
+Every incentru command, with what it does and where to read more. Run on its own, `incentru` opens
+the InCentru Client in the browser, and starts it in the background when it is not running.
+`incentru <command> -h` lists a command's options.
 
 | Command | What it does |
 |---|---|
-| `demo` | Start Example Org's sample directory and helpdesk API on this machine and add them as connections. See Quickstart. |
+| `demo` | Start Example Org's sample directory and helpdesk API on this machine and add them as connections. See [Try it in two minutes](../README.md#try-it-in-two-minutes). |
 | `up` | Enrol if needed, then run. Not enrolled and with no setup key, it runs on its own, without InCentru Cloud. |
 | `connection list\|add\|set\|show\|remove\|test` | Keep connections on this node itself. See [Connections](connections.md#on-its-own-without-incentru-cloud). |
 | `client` | Open the InCentru Client, a local dashboard on 127.0.0.1. See [The InCentru Client](client.md). |
@@ -15,6 +17,10 @@ Every incentru command, with what it does and where to read more.
 | `activity check` | Check that the activity log and the lock refusal record were not changed, and print their heads. See [Checking the records](client.md#checking-the-records). |
 | `locks try` | Show which recorded AI calls a lock or a flow would have refused, or keep trying locks from now on (`--from-now`). See [Trying a lock first](locks.md#trying-a-lock-first). |
 | `locks trial` | Show what the locks being tried would have refused so far; `--turn-on` or `--stop` ends the trial. |
+| `update [--check]` | Install the latest signed release for your user, in the state directory; `--check` only says whether one is out. See [Updates](cloud.md#updates). |
+| `trust` | Pin this node to the administrators' keys, by the fingerprint the console shows. See [Secrets and org keys](secrets.md). |
+| `admit` | Admit an enrolled node to the org key, with a setup key an administrator made. See [Secrets and org keys](secrets.md). |
+| `recover` | Restore the org key from the organisation's recovery kit, typed without echo. See [Secrets and org keys](secrets.md). |
 | `status` | Show the node's identity and connection, or that it runs on its own. |
 | `health` | Exit 0 if the node reached InCentru Cloud recently, or runs on its own. For container and service probes. |
 | `service install\|uninstall` | Install or remove the node as a systemd service (Linux). |

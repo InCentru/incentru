@@ -2,7 +2,7 @@
 
 How incentru stores secrets and org keys on the machine and where they are opened.
 
-Connection secrets typed in the console are encrypted in the browser to a node's key and stored by the
+Connection secrets typed in the console are encrypted in the browser to a node's key and stored by
 InCentru Cloud only as references the org's nodes can open. The key that opens them, the org key, is
 created on the first node and passed to each new node of the organisation, wrapped to that node's own
 key, so InCentru Cloud never holds it in clear.
@@ -48,7 +48,7 @@ nothing. Nodes that do this declare the `org-key-retire` capability.
 
 **Pinning the administrators' keys.** A node encrypts for a member's device only when an
 administrator approved it, and it checks that approval against the administrators' keys it trusts.
-It trusts the version of those keys its setup key pins (the key's `admins` field), never one the
+It trusts the version of those keys its setup key pins (the key's `admins` field), never one
 InCentru Cloud names: from that version it verifies each later version InCentru Cloud sends and
 keeps the newest in `<state-dir>/admins.json`, never going back to an older one. A node enrolled
 with a key that pins nothing logs so and trusts no member device until its owner pins it: run

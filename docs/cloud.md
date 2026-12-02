@@ -146,7 +146,7 @@ it to one node's encryption key (HKDF info and associated data `incentru-seal:v1
 term never opens as a connection secret), and only a node that declares
 `fingerprint-sealed-term` is sent it. The node opens it, normalises it as InCentru Cloud
 normalises indexed values (NFC, strip the whitespace Python's `str.strip` removes, full case
-folding, NFC; 1 to 256 code points; `contracts/fingerprints.md` in the incentru repo) and returns
+folding, NFC; 1 to 256 code points) and returns
 its one `run-search` fingerprint. A term that does not open, or is empty or too long, fails the
 task with a fixed message; the node never quotes or logs the term.
 
@@ -184,9 +184,8 @@ depth (`🔒 •••`), takes the rows at `path`, projects them to the columns
 filter (the text the person typed, encrypted in their browser to this node with info
 `incentru-seal:v1:view-filter`), sorts them on `sort_key` and returns one page of at most `limit`
 rows and 1 MiB, encrypted to the device with info `"incentru-view-query:v1:" + device + ":" + nonce`.
-It refuses a sort key or path segment that is secret-named. The rules are InCentru Cloud's
-`contracts/member-trust.md` "Querying one blob for a device"; `internal/agent/testdata/view-query.json`
-holds its cases. The log line gives counts and whether there was a filter, never the filter or a
+It refuses a sort key or path segment that is secret-named. `internal/agent/testdata/view-query.json`
+holds the cases these rules are tested against. The log line gives counts and whether there was a filter, never the filter or a
 cell.
 
 A node that declares `view-chat` also shows an encrypted assistant chat to the person whose chat it is:
@@ -203,8 +202,8 @@ transcript, and it never builds the model request. Each turn goes as a `Chat` wi
 node that holds the org key and declares `sealed-chat` (never one tagged `local`). The node opens
 the chat's state (the transcript and the stand-in table), adds what InCentru Cloud sends (the
 person's new message, tool results, with the run's data opened from its blobs), builds the request from the
-parts InCentru Cloud sends as incentru's `contracts/assistant-chat.md` says (the relevance
-ranking is ported in `internal/assistant` and tested against the contract's vectors), masks it, asks
+parts InCentru Cloud sends, in the same way InCentru Cloud does (the relevance ranking is in
+`internal/assistant`, tested against the vectors in its `testdata`), masks it, asks
 the model and encrypts what it gets back. Each blob is encrypted under a key derived from the org key with
 `incentru-chat:v1:<kind>:<key_id>:<org_id>:<chat_id>:<user_id>`, where `org_id` is the node's own,
 so a blob opens only as the kind (`state`, `message`, `turn`), chat and person it was made for.

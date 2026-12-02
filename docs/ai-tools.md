@@ -68,7 +68,7 @@ local key only. Results are masked on the node (see [Masking](masking.md)) befor
 longer than `--rows` (default 20) are sent compact. The client passes placeholders such as `[email 1]`
 back unchanged and the node fills in the real values, on the connection each value came from or
 on one a flow allows (see [Where a placeholder fills in](masking.md#where-a-placeholder-fills-in)); placeholders
-last for one session. A node on its own uses its own masking settings; an enrolled one uses what the
+last for one session. A node on its own uses its own masking settings; an enrolled one uses what
 InCentru Cloud last sent, and the least masking allowed holds either way. Run it as the user who owns the
 state directory, or pass `--state-dir`.
 
@@ -92,7 +92,7 @@ checks the inputs against the workflow's and, when the organisation encrypts run
 its intake node (`incentru-seal:v1:run-inputs`), so InCentru Cloud never sees them in clear. A
 node pinned to the administrators' keys encrypts only to an intake node an administrator admitted, and
 otherwise turns the call down and sends nothing (see the
-[security model](security-model.md#incentru-cloud-when-enrolled)); on an unpinned node the
+[security model](security-model.md#incentru-cloud-when-enrolled)); on an unpinned node
 InCentru Cloud names that node and its key, and the answer says so. When the organisation does not
 encrypt run inputs, they go in clear, as from the console, and the answer says so. A workflow without inputs needs no intake
 node. A workflow input takes only values the user gives: a workflow runs
