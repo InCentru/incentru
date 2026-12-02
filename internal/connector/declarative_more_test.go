@@ -5,6 +5,7 @@ package connector
 
 import (
 	"context"
+	"encoding/base64"
 	"net/http"
 	"strings"
 	"testing"
@@ -348,5 +349,113 @@ func TestSCIMManifestQuotesFiltersAndPatchesActive(t *testing.T) {
 	}
 	if _, err := f.run(t, "scim", "add_to_group", conn, map[string]any{"group_id": "g9", "user_id": "u1"}); err == nil || !strings.Contains(err.Error(), "Resource not found") {
 		t.Fatalf("missing group: %v", err)
+	}
+}
+
+func TestFreshdeskManifestNamesCodesAndSendsNotesAsHTML(t *testing.T) {
+	f := newFakeService(t, func(w http.ResponseWriter, r *http.Request, body string) {
+		switch r.Method + " " + r.URL.Path {
+		case "GET /api/v2/tickets/7":
+			_, _ = w.Write([]byte(`{"id":7,"subject":"Cannot get my sign-in code","description":"<div>No code</div>","description_text":"No code arrives",` +
+				`"status":2,"priority":3,"source":2,"type":"Question","tags":["2fa"],"requester_id":42,"responder_id":null,"group_id":5,` +
+				`"requester":{"id":42,"name":"Ada Example","email":"ada@example.org","phone":null,"mobile":"+1 555 0100"}}`))
+		case "GET /api/v2/tickets/7/conversations":
+			w.Header().Set("Link", `<`+"http://"+r.Host+`/api/v2/tickets/7/conversations?page=2>;rel="next"`)
+			_, _ = w.Write([]byte(`[{"id":90,"body":"<p>Tried twice</p>","body_text":"Tried twice","incoming":true,"private":false,"source":0,"user_id":42,"from_email":"ada@example.org","to_emails":["help@example.org"]},` +
+				`{"id":91,"body_text":"Checking the directory","incoming":false,"private":true,"source":2,"user_id":3}]`))
+		case "GET /api/v2/search/tickets":
+			_, _ = w.Write([]byte(`{"total":31,"results":[{"id":7,"subject":"Cannot get my sign-in code","status":6,"priority":1,"requester_id":42}]}`))
+		case "GET /api/v2/contacts":
+			_, _ = w.Write([]byte(`[{"id":42,"name":"Ada Example","email":"ada@example.org","active":true}]`))
+		case "GET /api/v2/contacts/autocomplete":
+			_, _ = w.Write([]byte(`[{"id":42,"name":"Ada Example"}]`))
+		case "GET /api/v2/contacts/42":
+			_, _ = w.Write([]byte(`{"id":42,"name":"Ada Example","email":"ada@example.org","other_emails":[],"active":true,"custom_fields":{"student_number":"S-1001"}}`))
+		case "POST /api/v2/tickets/7/notes":
+			w.WriteHeader(201)
+			_, _ = w.Write([]byte(`{"id":92,"private":true}`))
+		case "POST /api/v2/tickets/7/reply":
+			w.WriteHeader(201)
+			_, _ = w.Write([]byte(`{"id":93}`))
+		case "PUT /api/v2/tickets/7":
+			_, _ = w.Write([]byte(`{"id":7,"status":3,"priority":4,"responder_id":3}`))
+		case "PUT /api/v2/tickets/8":
+			w.WriteHeader(400)
+			_, _ = w.Write([]byte(`{"description":"Validation failed","errors":[{"field":"status","message":"It should be one of these values: '2,3,4,5'","code":"invalid_value"}]}`))
+		case "GET /api/v2/agents/me":
+			_, _ = w.Write([]byte(`{"id":3,"type":"support_agent","contact":{"name":"Sam Doe","email":"sam@example.org"}}`))
+		case "GET /api/v2/account":
+			w.WriteHeader(403)
+			_, _ = w.Write([]byte(`{"code":"access_denied","message":"You are not authorized to perform this action."}`))
+		default:
+			w.WriteHeader(404)
+		}
+	})
+	conn := map[string]any{"base_url": f.srv.URL + "/", "api_key": "key1"}
+	basic := "Basic " + base64.StdEncoding.EncodeToString([]byte("key1:X"))
+
+	out := f.must(t, "freshdesk", "get_ticket", conn, map[string]any{"ticket_id": "7"})
+	if f.seen[0] != `GET /api/v2/tickets/7?include=requester | `+basic+` | ` {
+		t.Fatalf("ticket request: %v", f.seen)
+	}
+	f.last(t, `GET /api/v2/tickets/7/conversations?page=1&per_page=100 | `+basic+` | `)
+	convs := `[{"author_id":"42","body":"Tried twice","conversation_id":"90","created_at":null,"from_email":"ada@example.org","incoming":true,"kind":"reply","private":false,"to_emails":["help@example.org"]},` +
+		`{"author_id":"3","body":"Checking the directory","conversation_id":"91","created_at":null,"from_email":null,"incoming":false,"kind":"note","private":true,"to_emails":[]}]`
+	if out["description"] != "No code arrives" || out["status"] != "open" || out["priority"] != "high" || out["source"] != "portal" ||
+		out["requester_email"] != "ada@example.org" || out["requester_mobile"] != "+1 555 0100" || out["responder_id"] != nil ||
+		out["group_id"] != "5" || asJSON(out["conversations"]) != convs || out["more_conversations"] != true {
+		t.Fatalf("ticket: %v", out)
+	}
+
+	out = f.must(t, "freshdesk", "search_tickets", conn, map[string]any{"query": `"tag:'2fa' AND status:2"`})
+	f.last(t, `GET /api/v2/search/tickets?page=1&query=%22tag%3A%272fa%27+AND+status%3A2%22 | `+basic+` | `)
+	if asJSON(out["total"]) != "31" || asJSON(out["next_page"]) != "2" || asJSON(out["tickets"]) !=
+		`[{"created_at":null,"due_by":null,"group_id":null,"priority":"low","requester_id":"42","responder_id":null,"status":"6","subject":"Cannot get my sign-in code","tags":[],"ticket_id":"7","type":null,"updated_at":null}]` {
+		t.Fatalf("search: %v", out)
+	}
+
+	out = f.must(t, "freshdesk", "find_contacts", conn, map[string]any{"email": "ada@example.org"})
+	f.last(t, `GET /api/v2/contacts?email=ada%40example.org&per_page=30 | `+basic+` | `)
+	if asJSON(out["count"]) != "1" || asJSON(out["contacts"]) != `[{"active":true,"contact_id":"42","email":"ada@example.org","mobile":null,"name":"Ada Example","phone":null}]` {
+		t.Fatalf("find: %v", out)
+	}
+	f.must(t, "freshdesk", "find_contacts", conn, map[string]any{"name": "Ada"})
+	f.last(t, `GET /api/v2/contacts/autocomplete?term=Ada | `+basic+` | `)
+	out = f.must(t, "freshdesk", "get_contact", conn, map[string]any{"contact_id": "42"})
+	if asJSON(out["other_emails"]) != `[]` || asJSON(out["custom_fields"]) != `{"student_number":"S-1001"}` {
+		t.Fatalf("contact: %v", out)
+	}
+
+	// A note is private unless asked; the plain text is escaped and its lines kept.
+	out = f.must(t, "freshdesk", "add_note", conn, map[string]any{"ticket_id": "7", "body": "No alternative email <set>.\nAdd one & resend.",
+		"notify_emails": "sam@example.org, "})
+	f.last(t, `POST /api/v2/tickets/7/notes | `+basic+` | {"body":"No alternative email \u0026lt;set\u0026gt;.\u003cbr\u003eAdd one \u0026amp; resend.","notify_emails":["sam@example.org"],"private":true}`)
+	if out["note_id"] != "92" || out["private"] != true {
+		t.Fatalf("note: %v", out)
+	}
+	f.must(t, "freshdesk", "reply_to_ticket", conn, map[string]any{"ticket_id": "7", "body": "Hello"})
+	f.last(t, `POST /api/v2/tickets/7/reply | `+basic+` | {"body":"Hello"}`)
+
+	out = f.must(t, "freshdesk", "update_ticket", conn, map[string]any{"ticket_id": "7", "status": "Pending", "priority": "urgent", "responder_id": "3"})
+	f.last(t, `PUT /api/v2/tickets/7 | `+basic+` | {"priority":4,"responder_id":3,"status":3}`)
+	if out["status"] != "pending" || out["priority"] != "urgent" || out["responder_id"] != "3" {
+		t.Fatalf("update: %v", out)
+	}
+	if _, err := f.run(t, "freshdesk", "update_ticket", conn, map[string]any{"ticket_id": "7", "status": "snoozed"}); err == nil ||
+		!strings.Contains(err.Error(), "status is open, pending") {
+		t.Fatalf("bad status: %v", err)
+	}
+	_, err := f.run(t, "freshdesk", "update_ticket", conn, map[string]any{"ticket_id": "8", "status": "6"})
+	if e, ok := err.(*Error); !ok || e.Code != agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT ||
+		!strings.Contains(e.Text(), "Validation failed: status It should be one of these values") {
+		t.Fatalf("400: %v", err)
+	}
+
+	// The test signs in as the agent; the account's name needs an administrator, so it is optional.
+	d := declarative(t, "freshdesk")
+	d.client = func(bool, string, time.Duration) (*http.Client, error) { return f.srv.Client(), nil }
+	out, err = d.Test(context.Background(), conn)
+	if err != nil || out["ok"] != true || out["name"] != "Sam Doe" || out["account"] != nil {
+		t.Fatalf("test: %v %v", out, err)
 	}
 }
