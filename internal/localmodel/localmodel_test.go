@@ -116,6 +116,26 @@ func TestLimit(t *testing.T) {
 	}
 }
 
+type stuck struct{ release chan struct{} }
+
+func (s stuck) Summarize(string) (masking.Draft, error) {
+	<-s.release
+	return masking.Draft{Intent: "late"}, nil
+}
+
+func TestLimitBoundsTheTimeOfOneSummary(t *testing.T) {
+	inner := stuck{release: make(chan struct{})}
+	defer close(inner.release)
+	l := Limit(inner, 5, 50*time.Millisecond)
+	started := time.Now()
+	if _, err := l.Summarize("a"); !errors.Is(err, ErrLimit) {
+		t.Fatalf("a summary past the time: %v, want ErrLimit", err)
+	}
+	if took := time.Since(started); took > 2*time.Second {
+		t.Errorf("the answer waited %s", took)
+	}
+}
+
 func TestParse(t *testing.T) {
 	if _, err := Parse("no JSON here"); err == nil {
 		t.Error("an answer with no JSON was read")

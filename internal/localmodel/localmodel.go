@@ -338,14 +338,33 @@ func (l *limited) Summarize(text string) (masking.Draft, error) {
 	if c, ok := l.s.(interface{ Cached(string) bool }); ok {
 		cached = c.Cached(text)
 	}
-	if !cached && (l.left <= 0 || time.Now().After(l.until)) {
+	if cached {
+		return l.s.Summarize(text)
+	}
+	remaining := time.Until(l.until)
+	if l.left <= 0 || remaining <= 0 {
 		return masking.Draft{}, ErrLimit
 	}
-	d, err := l.s.Summarize(text)
-	if !cached {
-		l.left--
+	l.left--
+	// The answer waits no longer than its time left; a summary that comes later is still kept
+	// by a caching summarizer, for the next answer that holds the text.
+	type result struct {
+		d   masking.Draft
+		err error
 	}
-	return d, err
+	done := make(chan result, 1)
+	go func() {
+		d, err := l.s.Summarize(text)
+		done <- result{d, err}
+	}()
+	timer := time.NewTimer(remaining)
+	defer timer.Stop()
+	select {
+	case r := <-done:
+		return r.d, r.err
+	case <-timer.C:
+		return masking.Draft{}, ErrLimit
+	}
 }
 
 // lru keeps the most recently used drafts.

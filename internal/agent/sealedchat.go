@@ -15,6 +15,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/assistant"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/localmodel"
 	"github.com/InCentru/incentru/internal/masking"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/rundata"
@@ -167,7 +168,9 @@ func (a *Agent) runSealedChat(ctx context.Context, task *agentv2.Task, c *agentv
 	transcript := append(slices.Clip(state.Transcript), appended...)
 
 	input := assistant.Assemble(parts, transcript)
-	if err := maskInput(input, table, a.maskingSettings()); err != nil {
+	s := a.maskingSettings()
+	s.Summarizer = localmodel.ForAnswer(s.Summarizer) // one turn is one answer
+	if err := maskInput(input, table, s); err != nil {
 		return nil, err
 	}
 	answer, err := a.ask(ctx, task, c.GetModel(), input, f)
