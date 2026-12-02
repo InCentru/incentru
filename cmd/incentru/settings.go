@@ -176,6 +176,7 @@ func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string
 	if *clearExceptions {
 		m.Exceptions = nil
 	}
+	var warnings [][2]string // the connections and rules that now send help articles
 	for _, e := range exceptions {
 		field, rest, ok := strings.Cut(e, "=")
 		field = strings.ToLower(strings.TrimSpace(field))
@@ -200,7 +201,7 @@ func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string
 			if conn == "" {
 				conn = "any connection"
 			}
-			warnArticles(stderr, conn, rule)
+			warnings = append(warnings, [2]string{conn, rule})
 		}
 	}
 	for _, a := range articles {
@@ -229,7 +230,7 @@ func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string
 		for _, f := range articleFields {
 			m.Exceptions = append(m.Exceptions, local.Exception{Field: f, Rule: rule, ConnectionID: id})
 		}
-		warnArticles(stderr, conn, rule)
+		warnings = append(warnings, [2]string{conn, rule})
 	}
 
 	floor, err := checkMaskingFloor(m, directory, *l.locksFile, getenv)
@@ -239,6 +240,9 @@ func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string
 	data.Settings.Masking = &m
 	if err := store.Save(data); err != nil {
 		return complain(stderr, 1, "%v", err)
+	}
+	for _, w := range warnings {
+		warnArticles(stderr, w[0], w[1])
 	}
 	printSettings(stdout, data, floor)
 	return 0
