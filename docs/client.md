@@ -16,7 +16,9 @@ with, with the real values filled in. Run `incentru` on its own to open it. It h
 - **What AI sees**: the masking level, plain fields and exceptions per field, with a live preview of
   an invented record next to what the AI would get. The preview runs on the node, with the same
   masking rules as everything else; secrets are always left out. Under Free text, the record's note
-  is shown three ways (Placeholder, Names hidden, Real), and choosing one sets it for every system.
+  is shown four ways (Placeholder, Summary, Names hidden, Real), and choosing one sets it for every
+  system. Below it, Local model sets the model on this machine that writes summaries: saving tries
+  it on an invented text and shows that text next to the summary the AI would get.
 - **AI tools**: the MCP configuration for each tool, side by side, and an "Add to <tool>" button that
   does what `incentru setup <tool> --write` does, for every project or for one project folder, or
   runs the tool's own add command (`claude mcp add`, `code --add-mcp`). It can also put the
@@ -27,7 +29,8 @@ with, with the real values filled in. Run `incentru` on its own to open it. It h
   action, whether it changed something, how many values were hidden; never the values), and what
   the locks refused.
 - **AI sessions**: what AI tools received as placeholders, with the real values behind them, shown
-  only to the person at this machine (see Reveals below).
+  only to the person at this machine (see Reveals below). A free text that went with a summary is
+  shown as the original text next to the summary the AI got, with its placeholders.
 - **This machine**: the version, how incentru runs here, whether `incentru up` runs, a "Check for
   updates" button (it reads the latest release's signed manifest, only when clicked; on Linux an
   Update button installs it, elsewhere it shows how to update), running the Client at sign-in, the

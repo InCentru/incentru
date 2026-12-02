@@ -155,6 +155,13 @@ ticket's description is sent with its requester's and assignee's values replaced
 names, or a name spelled differently from the record ("Hanna" for "Hana"), is sent as written. The
 default rule, a placeholder, sends none of the text.
 
+**What a summary lets through.** Under the Summary rule (`summary`), a model on the machine or the
+local network reads the text, and the AI gets its summary after the checks in
+[masking](masking.md#a-local-model-for-summaries). A name written in lower case, or a value of an
+unusual shape, that the model copies without listing it as personal can reach the AI. A summary can
+also be wrong, and text written to steer the model can steer what it says. With no local model, the
+placeholder goes alone.
+
 **Where a value came from.** A refused flow names the placeholder, both connections and the kind of
 value, never the value.
 
