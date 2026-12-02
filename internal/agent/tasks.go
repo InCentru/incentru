@@ -159,7 +159,12 @@ func (a *Agent) check(t *agentv2.Task) agentv2.ReleaseReason {
 		}
 	case *agentv2.Task_Branch, *agentv2.Task_Compute, *agentv2.Task_Preview:
 	case *agentv2.Task_Fingerprint:
-		// Accepted even without the org key: runFingerprint fails it with a clear message.
+		// Released when it names a key this node does not hold, so the control plane can try a
+		// node that holds it. Without a named key it is accepted even without the org key:
+		// runFingerprint fails it with a clear message.
+		if id := k.Fingerprint.GetKeyId(); id != "" && a.orgKeys().find(id) == nil {
+			return agentv2.ReleaseReason_RELEASE_REASON_ORG_KEY_UNAVAILABLE
+		}
 	case *agentv2.Task_View:
 		// Never with sealed run data, which would seal the device's ciphertext into the result.
 		if t.GetSealRunData() || t.GetScope() != nil {

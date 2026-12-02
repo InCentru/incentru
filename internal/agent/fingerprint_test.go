@@ -98,14 +98,78 @@ func TestFingerprintTask(t *testing.T) {
 	}
 }
 
+// fingerprintOutput is the key id and hashes of a succeeded Fingerprint task.
+func fingerprintOutput(t *testing.T, a *Agent, id string) (string, []string) {
+	t.Helper()
+	var got struct {
+		KeyID  string   `json:"key_id"`
+		Hashes []string `json:"hashes"`
+	}
+	ok := result(t, a, id).GetSucceeded()
+	if err := json.Unmarshal(ok.GetOutputJson(), &got); err != nil {
+		t.Fatalf("output %s: %v", ok.GetOutputJson(), err)
+	}
+	return got.KeyID, got.Hashes
+}
+
+// TestFingerprintUnderAnEarlierKey fingerprints under the key a task names, current or earlier,
+// and hands back a task that names a key the node does not hold.
+func TestFingerprintUnderAnEarlierKey(t *testing.T) {
+	m1, scope, values, hashes := fingerprintVectors(t)
+	m2 := secrets.NewOrgKey()
+
+	a, _ := keyHolder(t, "agt_1", Config{})
+	if err := a.setOrgKey(m1); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.setOrgKey(m2); err != nil {
+		t.Fatal(err)
+	}
+	named := func(id, keyID string) *agentv2.Assign {
+		as := fingerprintTask(id, "bulk-row", scope, values)
+		as.Task.GetFingerprint().KeyId = keyID
+		return as
+	}
+
+	a.onAssign(named("t_earlier", secrets.KeyID(m1)))
+	if key, got := fingerprintOutput(t, a, "t_earlier"); key != secrets.KeyID(m1) || !slices.Equal(got, hashes) {
+		t.Fatalf("earlier key: %s %v, want %s %v", key, got, secrets.KeyID(m1), hashes)
+	}
+	a.onAssign(named("t_current", secrets.KeyID(m2)))
+	current, _ := fingerprintOutput(t, a, "t_current")
+	a.onAssign(named("t_default", ""))
+	if def, got := fingerprintOutput(t, a, "t_default"); current != secrets.KeyID(m2) || def != current || slices.Equal(got, hashes) {
+		t.Fatalf("current key %s, no key named %s", current, def)
+	}
+
+	a.onAssign(named("t_unknown", secrets.KeyID(secrets.NewOrgKey())))
+	if r := result(t, a, "t_unknown"); r.GetReleased().GetReason() != agentv2.ReleaseReason_RELEASE_REASON_ORG_KEY_UNAVAILABLE {
+		t.Fatalf("unknown key: %v", r)
+	}
+
+	only, _ := keyHolder(t, "agt_2", Config{})
+	only.mu.Lock()
+	only.keys = nil
+	only.mu.Unlock()
+	only.onOrgKey(copyFor(t, only, m1, true))
+	only.onAssign(named("t_only_earlier", secrets.KeyID(m1)))
+	if key, got := fingerprintOutput(t, only, "t_only_earlier"); key != secrets.KeyID(m1) || !slices.Equal(got, hashes) {
+		t.Fatalf("only an earlier key: %s %v", key, got)
+	}
+	only.onAssign(named("t_only_default", ""))
+	if f := result(t, only, "t_only_default").GetFailed(); !strings.Contains(f.GetError().GetMessage(), "does not hold the org key") {
+		t.Fatalf("only an earlier key, none named: %v", f)
+	}
+}
+
 func TestHelloDeclaresFingerprint(t *testing.T) {
 	a, _ := keyHolder(t, "agt_1", Config{})
-	if !slices.Contains(a.hello().GetCapabilities(), "fingerprint") {
-		t.Fatalf("capabilities %v", a.hello().GetCapabilities())
+	if c := a.hello().GetCapabilities(); !slices.Contains(c, "fingerprint") || !slices.Contains(c, "fingerprint-key-id") {
+		t.Fatalf("capabilities %v", c)
 	}
 	n, _ := newAgent(t, "agt_2", Config{Locks: locks.Locks{OrgKey: locks.OrgKeyNever}})
-	if slices.Contains(n.hello().GetCapabilities(), "fingerprint") {
-		t.Fatalf("org_key never declares fingerprint: %v", n.hello().GetCapabilities())
+	if c := n.hello().GetCapabilities(); slices.Contains(c, "fingerprint") || slices.Contains(c, "fingerprint-key-id") {
+		t.Fatalf("org_key never declares fingerprint: %v", c)
 	}
 }
 
@@ -162,6 +226,16 @@ func TestSealedSearchTerm(t *testing.T) {
 	}
 	if got.KeyID != secrets.KeyID(material) || !slices.Equal(got.Hashes, []string{v.SealedTerms[0].Hash}) {
 		t.Fatalf("output %s, want hash %s", ok.GetOutputJson(), v.SealedTerms[0].Hash)
+	}
+
+	if err := a.setOrgKey(secrets.NewOrgKey()); err != nil {
+		t.Fatal(err)
+	}
+	early := task("t_earlier", seal(v.SealedTerms[0].Plaintext, secrets.RunSearchSealInfo))
+	early.Task.GetFingerprint().KeyId = secrets.KeyID(material)
+	a.onAssign(early)
+	if key, hashes := fingerprintOutput(t, a, "t_earlier"); key != secrets.KeyID(material) || !slices.Equal(hashes, []string{v.SealedTerms[0].Hash}) {
+		t.Fatalf("under the earlier key: %s %v", key, hashes)
 	}
 
 	for id, sealed := range map[string][]byte{

@@ -12,11 +12,22 @@ import (
 	"github.com/InCentru/incentru/internal/secrets"
 )
 
-// runFingerprint computes keyed fingerprints of the task's values under the current org key.
-// Only the key id and the fingerprints go back; no error message quotes a value.
+// runFingerprint computes keyed fingerprints of the task's values under the org key the task
+// names, current or earlier, or under the current org key when it names none. Only the key id and
+// the fingerprints go back; no error message quotes a value.
 func (a *Agent) runFingerprint(fp *agentv2.Fingerprint) (map[string]any, error) {
+	keys := a.orgKeys()
+	k := keys.cur()
+	if id := fp.GetKeyId(); id != "" {
+		k = keys.find(id)
+		if k == nil {
+			e := connector.Errorf(agentv2.ErrorCode_ERROR_CODE_PERMANENT, "this node does not hold the org key the task names")
+			e.NoSideEffects = true
+			return nil, e
+		}
+	}
 	var material string
-	if k := a.orgKeys().cur(); k != nil {
+	if k != nil {
 		material = k.material
 	}
 	if material == "" {

@@ -962,6 +962,8 @@ message SealedField {
 // when it does not hold the org key, when its owner locked org_key: never, for an unknown
 // purpose, for more than 1000 values, or for a value over 64 KiB. Output:
 // `{"key_id": "<id of the org key used>", "hashes": ["<hex>", ...]}`, one per value, in order.
+// An agent that does not declare "fingerprint-key-id" ignores `key_id` and uses the current key;
+// the output `key_id` names the key it used.
 message Fingerprint {
   // Selects the derived key.
   string purpose = 1;
@@ -978,6 +980,10 @@ message Fingerprint {
   // returns one hash. It fails the task with a fixed message, never quoting the term, when the
   // blob does not open or the text is empty or too long.
   bytes sealed_term = 4;
+  // The id of the org key to fingerprint under, current or earlier; empty means the current key.
+  // Sent only to agents that declare "fingerprint-key-id". The agent releases the task with
+  // RELEASE_REASON_ORG_KEY_UNAVAILABLE when it holds no org key with this id.
+  string key_id = 5;
 }
 
 // Open run inputs that reach the control plane sealed, apply the input contract to them, and
