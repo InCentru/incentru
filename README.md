@@ -1,110 +1,157 @@
 # incentru
 
-An AI tool can fix your directory, your databases and your internal APIs. It should not have to read
-the people in them to do it.
+Let an AI tool do the account and ticket work in your directory, helpdesk and databases, without
+showing it the people in them.
 
-`incentru` runs on your machine, between the AI tool and your systems. It owns the connectors, so it
-knows the structure of every record it hands over: which attribute is a name, which is a manager's
-entry, which field is free text someone typed. The model gets the structure with placeholders where
-the values were, `[name 3]` and `[id 2]`, and works on those. When it sends a change, `incentru` fills
-the real values back in on the way to the system the values came from. You, at your machine, see the
-whole session with the real values in the InCentru Client.
+Most IT requests are the same few jobs: a new starter needs accounts, someone can't sign in, a
+ticket needs an owner, an account has to be closed. An AI tool could do much of that work, but to
+do it, it reads every name, email and note it touches and sends them to whoever runs the model.
 
-It speaks standard MCP, so it works with any AI tool and any model, hosted or local. It is a single
-binary, free and open source, and needs no account.
+incentru sits between your AI tool and your systems, on your own machine. It does the lookups and
+the changes itself and gives the AI placeholders such as `[name 2]` instead of people's details.
+The AI can still find, compare and plan. You see the real values in the InCentru Client on your
+machine, and your AI tool asks you before anything changes.
+
+It works with any AI tool that speaks MCP and with any model, hosted or local. It's a single
+program, free and open source, and it needs no account.
+
+![A recorded session on Example Org's demo helpdesk and directory. Above, in the AI tool: the request "Find everyone with an open helpdesk ticket but no manager, suggest a manager from the same department and show me the plan. Once I approve, set the managers and add a note to each ticket saying who now owns it.", then the model's calls, where every person is a placeholder such as [name 2] or [email 4], its plan, the reply "Yes, go ahead." and the four changes. Below, the InCentru Client shows each of those calls with the real values: the tickets and people it read, the plan naming Jonas Berg, Daniel Mensah, Omar Haddad and Priya Nair, and the notes the helpdesk received, such as "Priya Nair now owns this ticket as Daniel Mensah's manager."](docs/images/demo.gif)
 
 Website: [incentru.com](https://incentru.com)
 
-![On the left, a chat in an AI tool: the request "Who in Example Org has no manager? Make the Head of Engineering the manager of the engineer among them.", then the model's directory searches, a dry run, the change and a read-back, where every person appears as a placeholder such as [name 3] or [id 2], and the model's answer, which describes the people by department because their names are hidden from it. On the right, the InCentru Client on the same session, showing the read-back and the change with the real entries: uid=jonas.berg, Jonas Berg, gets the manager uid=omar.haddad. Underneath, the line the directory logged: changed uid=jonas.berg, set manager to uid=omar.haddad.](docs/images/two-sides.png)
+## Try it in two minutes
 
-## Try it on Example Org
+Example Org is a made-up company with a directory and a helpdesk that incentru runs on your
+machine, so you can try everything without touching your own systems.
 
-Example Org is a made-up company with a directory and a helpdesk that `incentru` runs on your machine.
-Install `incentru` (other ways, and how to verify a release, are in [Install](docs/install.md)):
+1. Install incentru. Other ways to install, and how to verify a release, are in
+   [Install](docs/install.md).
 
-```sh
-curl -fsSL https://get.incentru.com | sh
-```
+   ```sh
+   curl -fsSL https://get.incentru.com | sh
+   ```
 
-Run `incentru` and choose **Start the demo** in the Client it opens, or run `incentru demo` in a
-terminal and leave it running: it prints what each system receives. Both start an LDAP directory and a
-helpdesk API with invented people and add them as connections. Their credentials are made for the run
-and encrypted on your machine; the model never holds them. Each demo connection describes its system, so
-the model knows the directory's attributes and the helpdesk's endpoints without guessing.
+2. Start the demo and leave it running. It prints what each system receives.
 
-Then connect your AI tool once. `incentru setup` lists the tools it knows, and `--write` adds the
-`incentru` MCP server to the tool's configuration:
+   ```sh
+   incentru demo
+   ```
 
-```sh
-incentru setup cursor --write
-```
+   You can also run `incentru` and choose **Start the demo** in the Client it opens.
 
-The same works with `vscode`, `codex`, `gemini`, `claude-code` and `lm-studio` (for local models);
-`incentru setup generic` prints the configuration for any other MCP client. Writes are marked
-destructive, so your tool asks before it makes one; `incentru setup <tool>` says how to let reads run
-without asking.
+3. In another terminal, connect your AI tool once:
 
-Ask it what the picture shows:
+   ```sh
+   incentru setup cursor --write
+   ```
 
-> Who in Example Org has no manager? Make the Head of Engineering the manager of the engineer among
-> them.
+   The same works with `vscode`, `codex`, `gemini`, `claude-code`, `claude-desktop` and
+   `lm-studio` (for local models). `incentru setup` lists them, and `incentru setup generic` prints
+   the settings for any other MCP client.
 
-The model finds three people with no manager and picks the engineer, all as placeholders. It does
-not know their names, and does not need to. Its answers link to the Client, where you see who they
-are, and the demo shows the directory receiving
-`set manager to uid=omar.haddad,…` for `uid=jonas.berg,…`. Stop the demo with Ctrl-C, and remove its
+4. Ask your AI tool what the recording shows:
+
+   > Find everyone with an open helpdesk ticket but no manager, suggest a manager from the same
+   > department and show me the plan. Once I approve, set the managers and add a note to each
+   > ticket saying who now owns it.
+
+The model finds the two people, plans their managers and waits for your yes, all without knowing
+who they are. Its answers link to the Client, where you see the real names, and the demo shows
+what the directory and the helpdesk received. Stop the demo with Ctrl-C, and remove its
 connections with `incentru demo --remove`.
 
-## What stays on the machine
+## Why incentru
 
-**Credentials.** Passwords and API keys are encrypted on your machine and opened only there, when a
-request goes out. The model never sees them, not even as placeholders.
+Many tools try to catch personal details on their way to an AI. incentru fetches the data itself,
+so it knows what every value is before anything leaves your machine.
 
-**Values.** Answers are masked before the model sees them. When the model passes a placeholder back,
-`incentru` fills in the real value only towards the system the value came from, unless you allow a
-flow between two systems. A name read from the directory cannot be carried into a chat message or a
-ticket behind your back.
+- **It knows what every value is.** incentru runs the search or the request itself, so it knows
+  which field holds a name, an email, a note or a password. It never has to guess from the words.
+- **The AI only gets placeholders.** Names, emails and ids become placeholders like `[name 1]`.
+  The same person keeps the same placeholder in every system, so the AI can still count, compare
+  and match records across them.
+- **Changes reach the right place.** When the AI passes a placeholder back, incentru fills in the
+  real value, and only for the system it came from, unless you allow a flow between two systems.
+  A name read from the directory can't end up in a chat message behind your back.
+- **You decide what changes.** Tools that only read are marked as reads. Every action that changes
+  something is marked as a change, so your AI tool asks you first. `dry_run` checks a change
+  without sending it, and [locks](docs/locks.md) switch changes off for one connection or all of
+  them.
+- **Passwords stay with incentru.** Sign-ins are encrypted on your machine and opened only when a
+  request goes out. The AI never gets them, not even as a placeholder.
+- **You can check what it did.** Every request, change and refusal goes into a record on your
+  machine that shows if anyone edits it (`incentru activity check`).
 
-**Changes.** Tools that only read are marked read-only and named `read_…`, so your tool can run them
-without asking. Every action that changes something is marked destructive, so your tool asks first.
-`dry_run` checks a change without sending it, and [locks](docs/locks.md) switch writes off for a
-connection, or for all of them.
+### What the AI still sees
 
-Who sees what, what the model can still learn, and what `incentru` cannot protect against is in the
-[security model](docs/security-model.md).
+Placeholders hide values, not everything. By default the AI gets field names, counts and plain
+fields such as `status` and `department`, because it needs them to do the work. Free text, such as
+a ticket's description, is held back as `[text 1]`. You can choose to send a short summary written
+by a model on your own machine instead, or to send help articles with only the names hidden, so
+the AI can match a ticket to the documented fix. Anything you paste into the chat yourself goes to
+the AI as you typed it.
 
-## Your own systems
+[Masking](docs/masking.md) explains each setting, and the [security model](docs/security-model.md)
+lists what the model can still learn and what incentru doesn't protect against.
+
+### Other tools cover part of it
+
+- **Text detectors** read what goes to the AI and hide whatever looks like a name or an email.
+  They work from the words alone, so they can miss a name that doesn't look like one, or hide
+  something the AI needed.
+- **Secret managers for MCP** keep the passwords your MCP servers use out of config files. The
+  records themselves still reach the AI as they are.
+- **Gateways in front of MCP servers** add allow lists, rules and logs. They see what the servers
+  send back, not what each value means, so hiding people's details is up to the rules you write.
+
+incentru looks after what goes through its connections. A text detector is still useful for what
+you type into the chat yourself, and the two work well together.
+
+## Connect your own systems
 
 `incentru connection add` asks for what a connector needs, encrypts the secrets and tests the
-connection. The connectors are:
+connection. See [Connections](docs/connections.md) for the details and the files incentru keeps.
 
 - **Directories:** LDAP, and Active Directory with its account and group operations.
 - **Databases:** PostgreSQL, MySQL and SQL Server.
 - **HTTP APIs:** any REST API, described so the model knows its endpoints.
 - **Email:** sending through SMTP.
-- **Services with a ready description:** among them Okta, Entra ID, Google Workspace, Keycloak, SCIM,
-  Jira, ServiceNow, Zendesk, Freshdesk, Confluence, GitHub, GitLab, Slack and Microsoft Teams.
+- **Services with a ready description:** BambooHR, Confluence, Discord, Entra ID, Freshdesk, Gitea,
+  GitHub, GitLab, Google Workspace, Grafana, Jira, Keycloak, Matrix, Mattermost, Microsoft Teams,
+  Nextcloud, ntfy, Okta, PagerDuty, Redmine, SCIM, ServiceNow, Slack, Snipe-IT and Zendesk.
 
-See [Connections](docs/connections.md) for the details and the files `incentru` keeps.
+## Works with any AI tool
+
+incentru is a standard MCP server, so it works with Cursor, VS Code, Codex, Gemini CLI, Claude
+Code, Claude Desktop, LM Studio and any other MCP client, with a hosted model or one you run
+yourself. `incentru instructions` prints a short guide to put in your tool's rules file, such as
+`AGENTS.md`. See [AI tools](docs/ai-tools.md).
 
 ## Documentation
 
-Setting up: [Install](docs/install.md), [Connections](docs/connections.md),
-[AI tools](docs/ai-tools.md) and the [command reference](docs/commands.md).
+- **Setting up:** [Install](docs/install.md), [Connections](docs/connections.md),
+  [AI tools](docs/ai-tools.md) and the [command reference](docs/commands.md).
+- **What the AI gets:** [Masking](docs/masking.md), including free text and where a placeholder
+  may be filled in; [the InCentru Client](docs/client.md) and the sessions it shows; the
+  [security model](docs/security-model.md).
+- **Keeping control:** [Locks and local policy](docs/locks.md), and
+  [Secrets and org keys](docs/secrets.md) with recovery kits.
 
-What the AI gets: [Masking](docs/masking.md), including free text and where a placeholder may be
-filled in; [the InCentru Client](docs/client.md) and the sessions it shows; the
-[security model](docs/security-model.md).
+## InCentru Cloud
 
-Keeping control: [Locks and local policy](docs/locks.md), and [Secrets and org keys](docs/secrets.md)
-with recovery kits.
+InCentru Cloud is coming for teams: one place to run many machines with incentru, with workflows,
+approvals and a shared record. incentru works fully on its own and never needs it. Read
+[InCentru Cloud](docs/cloud.md), or join the waitlist at
+[incentru.com/waitlist](https://incentru.com/waitlist).
 
-With InCentru Cloud, which manages many machines running `incentru`: [InCentru Cloud](docs/cloud.md).
+## Contributing
+
+Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) says what we accept and how to send
+it. Before we can merge your first pull request, you sign the
+[Contributor License Agreement](CLA.md) by adding a comment to it. Please report security problems
+privately, as described in [SECURITY.md](SECURITY.md).
 
 ## Licence and trademark
 
-The code is licensed under [Apache-2.0](LICENSE). "InCentru" and the InCentru logo are trademarks and are
-not covered by that licence; see [TRADEMARK.md](TRADEMARK.md).
-
-Contributions are welcome under the terms in [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems
-as described in [SECURITY.md](SECURITY.md).
+The code is licensed under [Apache-2.0](LICENSE). "InCentru" and the InCentru logo are trademarks
+and are not covered by that licence; see [TRADEMARK.md](TRADEMARK.md).

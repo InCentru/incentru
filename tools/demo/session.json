@@ -1,6 +1,19 @@
 {
-  "prompt": "Who in Example Org has no manager? Make the Head of Engineering the manager of the engineer among them.",
+  "prompt": "Find everyone with an open helpdesk ticket but no manager, suggest a manager from the same department and show me the plan. Once I approve, set the managers and add a note to each ticket saying who now owns it.",
   "steps": [
+    {
+      "call": {
+        "name": "read_demo-api__request",
+        "arguments": {
+          "input": {
+            "path": "/tickets",
+            "query": {
+              "status": "open"
+            }
+          }
+        }
+      }
+    },
     {
       "call": {
         "name": "read_demo-directory__search",
@@ -8,9 +21,8 @@
           "input": {
             "filter": "(&(objectClass=inetOrgPerson)(!(manager=*)))",
             "attributes": [
-              "uid",
               "cn",
-              "displayName",
+              "mail",
               "title",
               "departmentNumber"
             ]
@@ -23,13 +35,10 @@
         "name": "read_demo-directory__search",
         "arguments": {
           "input": {
-            "filter": "(&(objectClass=inetOrgPerson)(title=Head of Engineering))",
+            "filter": "(&(objectClass=inetOrgPerson)(title=Head of*)(|(departmentNumber=Engineering)(departmentNumber=Sales)))",
             "attributes": [
-              "uid",
               "cn",
-              "title",
-              "departmentNumber",
-              "manager"
+              "departmentNumber"
             ]
           }
         }
@@ -37,34 +46,30 @@
     },
     {
       "call": {
-        "name": "demo-directory__modify",
+        "name": "show_user",
         "arguments": {
-          "input": {
-            "dn": "[id 2]",
-            "changes": {
-              "manager": {
-                "op": "replace",
-                "values": [
-                  "[id 4]"
-                ]
-              }
-            }
-          },
-          "dry_run": true
+          "title": "Plan",
+          "text": "1. [name 2] (Engineering, ticket [id 3]): make [name 4] their manager, and note on the ticket: \"[name 4] now owns this ticket as [name 2]'s manager.\"\n2. [name 3] (Sales, ticket [id 4]): make [name 5] their manager, and note on the ticket: \"[name 5] now owns this ticket as [name 3]'s manager.\"\n[name 1] (Management) has no manager either, but no open ticket, so the plan leaves them out."
         }
       }
+    },
+    {
+      "say": "Two people have an open ticket and no manager: [name 2] in Engineering (ticket [id 3]) and [name 3] in Sales (ticket [id 4]). I'd make their department heads, [name 4] and [name 5], their managers, and note on each ticket who now owns it. The plan with the real names is in the Client: http://127.0.0.1:7437/#sessions/zw7szec3/4\n\nShall I go ahead?"
+    },
+    {
+      "you": "Yes, go ahead."
     },
     {
       "call": {
         "name": "demo-directory__modify",
         "arguments": {
           "input": {
-            "dn": "[id 2]",
+            "dn": "[id 6]",
             "changes": {
               "manager": {
                 "op": "replace",
                 "values": [
-                  "[id 4]"
+                  "[id 8]"
                 ]
               }
             }
@@ -74,22 +79,52 @@
     },
     {
       "call": {
-        "name": "read_demo-directory__search",
+        "name": "demo-directory__modify",
         "arguments": {
           "input": {
-            "filter": "(objectClass=inetOrgPerson)",
-            "base_dn": "[id 2]",
-            "scope": "base",
-            "attributes": [
-              "cn",
-              "manager"
-            ]
+            "dn": "[id 7]",
+            "changes": {
+              "manager": {
+                "op": "replace",
+                "values": [
+                  "[id 9]"
+                ]
+              }
+            }
           }
         }
       }
     },
     {
-      "say": "The engineer who had no manager now reports to the Head of Engineering. I read the entry back afterwards and the new manager is set.\n\nThe directory keeps names and titles hidden from me, so I can only describe these people by department. You can see the real names at the links below.\n\n**Three people in Example Org have no manager:**\n- One person in Management. This is probably the top of the organisation, since the Head of Engineering reports to them.\n- One person in Engineering.\n- One person in Sales.\n\n**What I changed:** I set the Engineering person's manager to the Head of Engineering, who is in Engineering and is a different person. I treated \"the engineer\" as the one person in the Engineering department, because their job title is hidden from me.\n\nThe Management and Sales people still have no manager.\n\nSee them with real names in the incentru Client:\n- People without a manager: http://127.0.0.1:7437/#sessions/7ffxsif6/1\n- Head of Engineering: http://127.0.0.1:7437/#sessions/7ffxsif6/2\n- The change: http://127.0.0.1:7437/#sessions/7ffxsif6/4\n- The updated entry: http://127.0.0.1:7437/#sessions/7ffxsif6/5"
+      "call": {
+        "name": "demo-api__request",
+        "arguments": {
+          "input": {
+            "method": "PATCH",
+            "path": "/tickets/[id 3]",
+            "json": {
+              "note": "[name 4] now owns this ticket as [name 2]'s manager."
+            }
+          }
+        }
+      }
+    },
+    {
+      "call": {
+        "name": "demo-api__request",
+        "arguments": {
+          "input": {
+            "method": "PATCH",
+            "path": "/tickets/[id 4]",
+            "json": {
+              "note": "[name 5] now owns this ticket as [name 3]'s manager."
+            }
+          }
+        }
+      }
+    },
+    {
+      "say": "Done. [name 2] now reports to [name 4] and [name 3] to [name 5], and tickets [id 3] and [id 4] each have a note saying who owns them. The Client shows every change with the real names."
     }
   ]
 }

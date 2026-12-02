@@ -5,11 +5,11 @@ from you.
 
 ## What we accept
 
-- **Bug fixes** in the agent, with a test that fails before the fix.
+- **Bug fixes**, with a test that fails before the fix.
 - **Connectors and connector improvements**: new actions, better error handling, support for more versions
   of a target system. See [Connectors](#connectors).
 - **Platform support**: packaging, service integration and fixes for a specific operating system.
-- **Documentation** for installing, configuring and operating the agent.
+- **Documentation** for installing, configuring and operating incentru.
 
 Open an issue before you start on anything large, so that we can agree on the approach first.
 
@@ -40,23 +40,23 @@ lists.
 
 ## Code rules
 
-- The agent builds with `CGO_ENABLED=0`. Do not add a dependency that needs cgo.
+- incentru builds with `CGO_ENABLED=0`. Do not add a dependency that needs cgo.
 - Dependencies must be under a permissive licence (Apache-2.0, MIT, BSD, ISC) or MPL-2.0. GPL, LGPL and
-  AGPL dependencies are not accepted, because the agent ships as one statically linked binary.
-- All packages live under `internal/`. The agent does not offer a Go API.
+  AGPL dependencies are not accepted, because incentru ships as one statically linked binary.
+- All packages live under `internal/`. incentru does not offer a Go API.
 - Never log a secret. Values that come from a secret reference must stay masked in logs, errors and
   results.
-- Every network connection goes through the agent's guarded dialer, so that the operator's local egress
+- Every network connection goes through incentru's guarded dialer, so that the operator's local egress
   policy applies to it.
 
 ## Connectors
 
-A connector lets the agent talk to one kind of system. Each connector has:
+A connector lets incentru talk to one kind of system. Each connector has:
 
 - a **manifest**: its configuration schema (which fields are secret), its capabilities and its actions,
   each with an input and output schema and flags that say whether the action only reads, and whether it
   is destructive;
-- an **implementation**: either compiled into the agent, or declared in the manifest alone for HTTP APIs.
+- an **implementation**: either compiled into incentru, or declared in the manifest alone for HTTP APIs.
 
 When you add or change a connector:
 
@@ -64,7 +64,7 @@ When you add or change a connector:
   (`invalid_input`, `not_found`, `conflict`, `permission_denied`, `rate_limited`, `transient`,
   `permanent`, `unreachable`, `timeout`).
 - Set deadlines on every network operation and honour cancellation.
-- Make create actions safe to repeat where the target allows it, using the idempotency key the agent
+- Make create actions safe to repeat where the target allows it, using the idempotency key incentru
   passes in.
 - Add tests that run against the real target in a container where one exists.
 
