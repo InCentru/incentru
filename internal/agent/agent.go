@@ -501,7 +501,9 @@ func (a *Agent) hello() *agentv2.Hello {
 		// plane asks, and opens such an event only through intake mode event.
 		// org-key-rotation: the node keeps earlier org keys to open what names them, takes
 		// RotateOrgKey and ShareOrgKey.key_id, and restores earlier keys from the recovery kit.
-		capabilities = append(capabilities, "org-key", "sealed-run-data", "org-key-recovery", "fingerprint", "fingerprint-sealed-term", "view", "view-query", "view-chat", "sealed-chat", "intake", "intake-cohort", "intake-edit", "sealed-message", "admit", "sealed-poll-events", "org-key-rotation")
+		// fingerprint-key-id: the node fingerprints under the org key a Fingerprint task names,
+		// current or earlier.
+		capabilities = append(capabilities, "org-key", "sealed-run-data", "org-key-recovery", "fingerprint", "fingerprint-sealed-term", "fingerprint-key-id", "view", "view-query", "view-chat", "sealed-chat", "intake", "intake-cohort", "intake-edit", "sealed-message", "admit", "sealed-poll-events", "org-key-rotation")
 	}
 	if a.cfg.Updater != nil {
 		// self-update: the node takes UpdateOffer, downloads with FetchRelease and sends

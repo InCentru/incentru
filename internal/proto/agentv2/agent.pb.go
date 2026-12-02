@@ -5328,6 +5328,8 @@ func (x *SealedField) GetSealed() []byte {
 // when it does not hold the org key, when its owner locked org_key: never, for an unknown
 // purpose, for more than 1000 values, or for a value over 64 KiB. Output:
 // `{"key_id": "<id of the org key used>", "hashes": ["<hex>", ...]}`, one per value, in order.
+// An agent that does not declare "fingerprint-key-id" ignores `key_id` and uses the current key;
+// the output `key_id` names the key it used.
 type Fingerprint struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Selects the derived key.
@@ -5344,7 +5346,11 @@ type Fingerprint struct {
 	// the text (NFC, strip, case fold, NFC; 1 to 256 code points; contracts/fingerprints.md) and
 	// returns one hash. It fails the task with a fixed message, never quoting the term, when the
 	// blob does not open or the text is empty or too long.
-	SealedTerm    []byte `protobuf:"bytes,4,opt,name=sealed_term,json=sealedTerm,proto3" json:"sealed_term,omitempty"`
+	SealedTerm []byte `protobuf:"bytes,4,opt,name=sealed_term,json=sealedTerm,proto3" json:"sealed_term,omitempty"`
+	// The id of the org key to fingerprint under, current or earlier; empty means the current key.
+	// Sent only to agents that declare "fingerprint-key-id". The agent releases the task with
+	// RELEASE_REASON_ORG_KEY_UNAVAILABLE when it holds no org key with this id.
+	KeyId         string `protobuf:"bytes,5,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5405,6 +5411,13 @@ func (x *Fingerprint) GetSealedTerm() []byte {
 		return x.SealedTerm
 	}
 	return nil
+}
+
+func (x *Fingerprint) GetKeyId() string {
+	if x != nil {
+		return x.KeyId
+	}
+	return ""
 }
 
 // Open run inputs that reach the control plane sealed, apply the input contract to them, and
@@ -8204,13 +8217,14 @@ const file_incentru_agent_v2_agent_proto_rawDesc = "" +
 	"\x06fields\x18\x03 \x03(\v2\x1e.incentru.agent.v2.SealedFieldR\x06fields\";\n" +
 	"\vSealedField\x12\x14\n" +
 	"\x05field\x18\x01 \x01(\tR\x05field\x12\x16\n" +
-	"\x06sealed\x18\x02 \x01(\fR\x06sealed\"v\n" +
+	"\x06sealed\x18\x02 \x01(\fR\x06sealed\"\x8d\x01\n" +
 	"\vFingerprint\x12\x18\n" +
 	"\apurpose\x18\x01 \x01(\tR\apurpose\x12\x14\n" +
 	"\x05scope\x18\x02 \x01(\tR\x05scope\x12\x16\n" +
 	"\x06values\x18\x03 \x03(\fR\x06values\x12\x1f\n" +
 	"\vsealed_term\x18\x04 \x01(\fR\n" +
-	"sealedTerm\"\xf7\x03\n" +
+	"sealedTerm\x12\x15\n" +
+	"\x06key_id\x18\x05 \x01(\tR\x05keyId\"\xf7\x03\n" +
 	"\x06Intake\x12(\n" +
 	"\x0fsealed_for_node\x18\x01 \x01(\fH\x00R\rsealedForNode\x127\n" +
 	"\x06sealed\x18\x02 \x01(\v2\x1d.incentru.agent.v2.SealedDataH\x00R\x06sealed\x12@\n" +

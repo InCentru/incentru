@@ -34,7 +34,7 @@ func (k *orgKey) id() string { return k.env.KeyID() }
 
 // keyring is the org keys this node holds: the current one, which seals, writes secret references
 // and is wrapped for other nodes, and earlier ones the organisation rotated away from, which only
-// open what names them. The current key may be nil while only earlier keys are held. A keyring
+// open what names them and make fingerprints when a task names them. The current key may be nil while only earlier keys are held. A keyring
 // never changes once made: the agent swaps the whole value, so a task that took one keeps a
 // consistent view of the keys.
 type keyring struct {

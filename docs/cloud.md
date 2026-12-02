@@ -127,8 +127,12 @@ fingerprints go back. The control plane never holds the org key, so it cannot te
 fingerprint it keeps. A node declares the `fingerprint` capability only where it can hold the key
 (not under `org_key: never`, not when tagged local). It fails the task when it does not hold the key
 or its owner locked `org_key: never`, for an unknown purpose, for more than 1000 values, or for a
-value over 64 KiB; its error messages give an index or a size, never a value. After the org key is
-rotated, old fingerprints no longer match.
+value over 64 KiB; its error messages give an index or a size, never a value.
+
+Fingerprints are made under the current org key unless the task names an earlier one by its id. A
+node that declares `fingerprint-key-id` and still holds that key fingerprints under it, so values
+fingerprinted before the org key was rotated still match; a node that does not hold it hands the task
+back. The output names the key used.
 
 A run-search term typed in the console never reaches the control plane in clear: the browser seals
 it to one node's encryption key (HKDF info and associated data `incentru-seal:v1:run-search`, so a
