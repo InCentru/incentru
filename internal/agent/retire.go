@@ -121,7 +121,7 @@ func (a *Agent) moveHistory(old, cur *orgKey) error {
 	var moved, left int
 	err := a.cfg.History.Rewrite(func(r *history.Record) (bool, error) {
 		changed := false
-		move := func(raw []byte, poll bool) []byte {
+		move := func(raw []byte) []byte {
 			var d agentv2.SealedData
 			if proto.Unmarshal(raw, &d) != nil || d.GetKeyId() != old.id() {
 				return raw
@@ -130,14 +130,9 @@ func (a *Agent) moveHistory(old, cur *orgKey) error {
 				left++
 				return raw
 			}
-			var plain []byte
-			var err error
+			plain, err := rundata.Open(old.run, &d)
 			var next *agentv2.SealedData
-			if poll {
-				if plain, err = rundata.OpenAs(old.run, pollEventContext(old.id()), &d); err == nil {
-					next, err = rundata.SealAs(cur.run, pollEventContext(cur.id()), plain)
-				}
-			} else if plain, err = rundata.Open(old.run, &d); err == nil {
+			if err == nil {
 				next, err = rundata.Seal(cur.run, plain)
 			}
 			if err != nil {
@@ -153,13 +148,12 @@ func (a *Agent) moveHistory(old, cur *orgKey) error {
 			changed = true
 			return b
 		}
-		// A Poll's events are sealed one by one as Poll events; anything else is run data.
-		poll := r.Kind == "poll" && r.Outcome == "succeeded"
+		// The history holds run data only: a Poll's events are never recorded.
 		for id, raw := range r.Sealed {
-			r.Sealed[id] = move(raw, poll)
+			r.Sealed[id] = move(raw)
 		}
 		if len(r.MessageSealed) > 0 {
-			r.MessageSealed = move(r.MessageSealed, false)
+			r.MessageSealed = move(r.MessageSealed)
 		}
 		return changed, nil
 	})

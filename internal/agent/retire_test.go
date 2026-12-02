@@ -4,6 +4,7 @@
 package agent
 
 import (
+	"errors"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -103,6 +104,18 @@ func TestAnEarlierKeyIsRetired(t *testing.T) {
 	a.onShareOrgKey(&agentv2.ShareOrgKey{AgentId: "agt_2", EncryptionPublicKey: spki, KeyId: id1})
 	if len(out) != 0 {
 		t.Fatal("shared the retired key")
+	}
+
+	// A copy checked just before the retirement was saved is not installed after it.
+	if err := a.addEarlierOrgKey(m1); !errors.Is(err, errRetiredOrgKey) {
+		t.Fatalf("installed the retired key as earlier: %v", err)
+	}
+	if err := a.setOrgKey(m1); !errors.Is(err, errRetiredOrgKey) {
+		t.Fatalf("installed the retired key as current: %v", err)
+	}
+	a.rememberOrgKey(id1)
+	if a.orgKeys().find(id1) != nil || a.state.KnowsOrgKey(id1) {
+		t.Fatal("holds or remembers the retired key")
 	}
 }
 

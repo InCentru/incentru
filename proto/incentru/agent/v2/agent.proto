@@ -1369,8 +1369,9 @@ message Resume {}
 // data: 32 random bytes, used in base64url (unpadded) as `incentru-env:v1` key material, and
 // named by that format's key id. After a rotation (RotateOrgKey) the org also has earlier keys,
 // which agents keep to open what was sealed under them until the organisation retires them
-// (RetireOrgKey); nothing new is sealed under an earlier key. Keys exist in clear only on agents. The control plane stores and relays copies wrapped to
-// each agent's encryption key, one per agent per key.
+// (RetireOrgKey); nothing new is sealed under an earlier key. Keys exist in clear only on
+// agents. The control plane stores and relays copies wrapped to each agent's encryption key, one
+// per agent per key.
 //
 // A wrapped copy is `incentru-seal:v1` with the agent's encryption key as recipient, except that
 // the HKDF info and the AES-GCM associated data are both the ASCII string

@@ -156,6 +156,9 @@ func (a *Agent) RestoreOrgKey(kit []byte) (string, error) {
 	prev := a.keys
 	next := prev
 	for _, r := range restored {
+		if a.state.RetiredOrgKey(r.key.id()) {
+			continue // retired while the kit was being opened
+		}
 		if r.copy.GetEarlier() {
 			next = next.withEarlier(r.key)
 		} else {
