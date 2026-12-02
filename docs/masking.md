@@ -145,8 +145,8 @@ incentru connection show directory                              # "sends" and "r
 ```
 
 The Client's What AI sees screen shows the same flows under Between systems, and the `connections`
-tool lists them for the model. `incentru demo` lets the sample directory send emails to the sample
-helpdesk, and nothing else. Flows apply to placeholders only: a value sent as it is (level `real`, a
+tool lists them for the model. `incentru demo` lets the sample directory send emails and names to the
+sample helpdesk, and nothing else. Flows apply to placeholders only: a value sent as it is (level `real`, a
 plain field or a `real` exception) is already in the model's hands.
 
 What masking leaves visible (counts, the shape of records, error text from your systems) is in the

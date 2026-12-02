@@ -10,7 +10,7 @@ whether values may be returned to InCentru Cloud in clear text (`INCENTRU_ALLOW_
 
 Actions never reach link-local addresses, which hold cloud metadata services. With
 `INCENTRU_PUBLIC_EGRESS_ONLY=true` (the lock `egress.public_only`) they reach public addresses only: private, loopback and shared
-(100.64.0.0/10) addresses are refused. Use it for a node that runs in the same network as InCentru Cloud, which serves
+(100.64.0.0/10) addresses are refused. Use it for a node that runs beside an InCentru Cloud installation shared by
 several organisations, never for one that works inside a private network.
 
 ## Locks
@@ -40,7 +40,7 @@ build does not understand is never dropped.
 | `no_reveal` | `incentru mcp` keeps nothing for the Client, offers no links and no `show_user`, and deletes `reveal/` in the state directory when it starts. The Client's AI sessions screen says reveals are switched off and shows no values. |
 | `approve_updates` | The node never updates automatically: it refuses every offered update. |
 | `pinned_version` | The node refuses to start on any other version, and never updates to another one. |
-| `run_data` | `clear` (or left out): the default. `sealed_only`: a workflow step (an action, a loop over items, a value to show, a branch or a computed value) or a poll for a trigger runs only when InCentru Cloud asks for its data encrypted under the org key, so its data never reaches InCentru Cloud in clear. Anything else is refused. It does not touch local runs, such as AI tools' calls, whose results stay on the machine. A node that never holds the org key (`org_key` `never`) runs no workflow step under it. See [InCentru Cloud](cloud.md#the-runs-data). |
+| `run_data` | `clear` (or left out): the default. `sealed_only`: a workflow step (an action, a loop over items, a value to show, a branch or a computed value) or a poll for a trigger runs only when InCentru Cloud asks for its data encrypted under the org key, so its data never reaches InCentru Cloud in clear. Anything else is refused. It does not touch local runs, such as AI tools' calls, whose results stay on the machine. A node that never holds the org key (`org_key` `never`) runs no workflow step under it. See [InCentru Cloud](cloud.md#what-a-run-handled). |
 
 A user can also add locks for themselves, in the Client (This machine, Your own locks) or in
 `user-locks.json` in the state directory: `read_only`, `connectors`, `egress`, `no_secret_exposure`,

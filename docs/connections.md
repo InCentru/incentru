@@ -43,7 +43,7 @@ incentru up        # with no setup key and no enrolment: runs on its own
   the owner chooses which, in the Client (run `incentru`; it asks right after joining) or
   with `incentru connection import (--all | <name>...)` (`--decline` keeps them local only;
   `--personal=false` says they use a service account rather than your own credentials). `up` then
-  opens each chosen secret with the local key, encrypts it to the node's own key and sends it; the
+  opens each chosen secret with the local key, encrypts it to the node's own key and sends it;
   InCentru Cloud hands it back to this node, which encrypts it under the org key. So the secret never
   leaves the node in clear. A node locked `org_key: never` or tagged `local` cannot import.
   `connection list` and `status` show how each stands; an imported connection's local copy keeps

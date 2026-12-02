@@ -27,8 +27,8 @@ go install github.com/InCentru/incentru/cmd/incentru@latest
 
 On Windows, download `incentru_windows_amd64.exe` (or `_arm64.exe`) from the releases page,
 rename it to `incentru.exe` and put it in a folder on your `PATH`. Archives
-(`incentru_<version>_<os>_<arch>.tar.gz`, `.zip` for Windows) hold the binary with the licence
-and these docs.
+(`incentru_<version>_<os>_<arch>.tar.gz`, `.zip` for Windows) hold the binary with the licence,
+the notice and the README.
 
 The macOS binaries are not notarized. The install script and Homebrew run them as they are; a
 binary downloaded with a browser first needs `xattr -d com.apple.quarantine ./incentru_darwin_arm64`.

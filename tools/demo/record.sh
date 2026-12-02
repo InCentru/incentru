@@ -2,17 +2,18 @@
 # Copyright 2026 The InCentru owners
 # SPDX-License-Identifier: Apache-2.0
 #
-# Draws docs/images/two-sides.png: an AI session on Example Org's demo directory as the model saw
-# it, beside the InCentru Client showing the same session with the real values.
+# Draws docs/images/demo.gif: an AI session on Example Org's demo helpdesk and directory as the
+# model saw it, above the InCentru Client showing each call with the real values.
 #
-# The session is tools/demo/session.json: the request typed into an AI tool, the model's own words
-# and the tool calls it made, recorded once from a real MCP client. This script needs no model: it
-# starts `incentru demo`, sends the recorded calls to `incentru mcp` in the same order, and shows
-# the answers incentru gives now. Placeholders are numbered per session, so the same calls in the
-# same order give the same placeholders.
+# The session is tools/demo/session.json: the request typed into an AI tool, the model's own words,
+# the person's reply and the tool calls the model made, recorded once from a real MCP session. This
+# script needs no model: it starts `incentru demo`, sends the recorded calls to `incentru mcp` in
+# the same order, and shows the answers incentru gives now. Placeholders are numbered per session,
+# so the same calls in the same order give the same placeholders.
 #
-# Needs Go, Node and Playwright with Chromium (`npm i playwright && npx playwright install
-# chromium`). Run it from anywhere: sh tools/demo/record.sh
+# Needs Go, Node, Playwright with Chromium (`npm i playwright && npx playwright install chromium`)
+# and ffmpeg. CHROME may name a Chrome or Chromium to use instead of Playwright's own. Run it from
+# anywhere: sh tools/demo/record.sh
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -31,7 +32,8 @@ export INCENTRU_STATE_DIR="$work/state" INCENTRU_LOCKS_FILE="$work/locks.json"
 
 (cd "$repo" && go build -o "$work/incentru" ./cmd/incentru)
 
-"$work/incentru" demo >"$work/demo.log" 2>&1 &
+# Free ports, so that the script also runs beside a demo you have open.
+"$work/incentru" demo --directory-address 127.0.0.1:0 --api-address 127.0.0.1:0 >"$work/demo.log" 2>&1 &
 pids="$pids $!"
 i=0
 until grep -q 'Stop with Ctrl-C' "$work/demo.log"; do
@@ -43,9 +45,11 @@ done
 node "$here/replay.cjs" "$here/session.json" >"$work/requests.jsonl"
 "$work/incentru" mcp <"$work/requests.jsonl" >"$work/answers.jsonl"
 
-# The change the directory received, as the demo prints it.
-change=$(grep 'directory: changed' "$work/demo.log" | tail -n 1 | sed 's/^[0-9:]*  *//')
-[ -n "$change" ] || { echo "the recorded session changed nothing in the demo directory" >&2; exit 1; }
+# The session changes both systems; the demo prints what each one received.
+for system in directory helpdesk; do
+  grep -q "$system: changed" "$work/demo.log" ||
+    { echo "the recorded session changed nothing in the demo $system" >&2; cat "$work/demo.log" >&2; exit 1; }
+done
 
 # The reveal session the Client shows: the only one in this fresh state directory.
 session=$(ls "$work/state/reveal")
@@ -59,7 +63,11 @@ until grep -q '^InCentru Client: ' "$work/client.log"; do
 done
 link=$(sed -n 's/^InCentru Client: //p' "$work/client.log")
 
+node "$here/shoot.cjs" "$here/session.json" "$work/answers.jsonl" "$link" "$session" "$work/frames"
+
+# One palette for every frame and no dithering, which keeps the text sharp and the file small.
 mkdir -p "$repo/docs/images"
-node "$here/shoot.cjs" "$here/session.json" "$work/answers.jsonl" "$link" "$session" "$change" \
-  "$repo/docs/images/two-sides.png"
-echo "wrote docs/images/two-sides.png"
+ffmpeg -v error -y -f concat -safe 0 -i "$work/frames/list.txt" \
+  -filter_complex "split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=none" \
+  -fps_mode vfr -loop 0 "$repo/docs/images/demo.gif"
+echo "wrote docs/images/demo.gif"

@@ -1,5 +1,5 @@
-The fixtures in `../conformance` were generated with the control plane's Python engine, which is
-the reference. Each script takes the path of the control plane's `control_plane/src` first:
+The fixtures in `../conformance` were generated with InCentru Cloud's Python engine, which is
+the reference. Each script takes the path of InCentru Cloud's `control_plane/src` first:
 
     git -C <incentru> archive origin/main control_plane/src | tar -x -C /tmp/cp
     <incentru>/control_plane/.venv/bin/python -I gen_values.py /tmp/cp/control_plane/src ../conformance
