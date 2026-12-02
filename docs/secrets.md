@@ -35,6 +35,17 @@ sealed and written under the current key only. A node that joins after a rotatio
 keys too, and the recovery kit restores the current key and every earlier one. Nodes that do this
 declare the `org-key-rotation` capability.
 
+**Retiring an earlier org key.** The control plane can then retire an earlier key, so that no copy
+of it is left. First it has nodes move what was sealed under that key to the current key: a node
+opens each blob or secret reference under the key it names and seals it again under the current
+key, as the same kind of data, and returns only ciphertext, references and
+[fingerprints](cloud.md#fingerprints), never a value in clear. Then it tells every node to forget
+the key. A node moves its own run history to the current key, forgets the earlier key, saves its id
+on disk and from then on refuses every copy of it, an OrgKey or a recovery kit's copy. A node never
+retires its current key, and one that holds no current key forgets the earlier key all the same;
+history it could not move ages out as usual. Nodes under the owner lock `org_key: never` move
+nothing. Nodes that do this declare the `org-key-retire` capability.
+
 **Pinning the administrators' keys.** A node encrypts for a member's device only when an
 administrator approved it, and it checks that approval against the administrators' keys it trusts.
 It trusts the version of those keys its setup key pins (the key's `admins` field), never one the

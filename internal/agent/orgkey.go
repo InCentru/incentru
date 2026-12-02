@@ -132,6 +132,11 @@ func (a *Agent) onOrgKey(m *agentv2.OrgKey) {
 	a.mu.Lock()
 	state := a.state
 	a.mu.Unlock()
+	// A copy opens only to the key its id names (UnwrapOrgKey checks), so the id is enough.
+	if state.RetiredOrgKey(m.GetKeyId()) {
+		a.cfg.Recorder.Record(locks.Refusal{Lock: locks.OrgKey, What: "a copy of a retired org key (" + m.GetKeyId() + ")"})
+		return
+	}
 	if strings.HasPrefix(m.GetAgentId(), secrets.RecoveryIDPrefix) {
 		a.onRecoveryCopy(m)
 		return

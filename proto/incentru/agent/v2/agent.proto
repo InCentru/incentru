@@ -140,6 +140,7 @@ message AgentMessage {
     UpdateReport update_report = 10;
     AdmitNode admit_node = 11;
     RecordHead record_head = 12;
+    OrgKeyRetired org_key_retired = 13;
   }
 }
 
@@ -173,6 +174,8 @@ message Hello {
   //
   // Agents declaring the capability "org-key-rotation" keep earlier org keys (OrgKey.earlier),
   // take RotateOrgKey and ShareOrgKey.key_id, and restore earlier keys from the recovery kit.
+  //
+  // Agents declaring the capability "org-key-retire" take Reseal and RetireOrgKey.
   AdminKeysStatus admin_keys = 10;
 }
 
@@ -556,6 +559,7 @@ message ControlMessage {
     UpdateOffer update_offer = 17;
     AdmitResult admit_result = 18;
     RotateOrgKey rotate_org_key = 19;
+    RetireOrgKey retire_org_key = 20;
   }
 }
 
@@ -699,7 +703,8 @@ message Task {
   // names a key it holds neither as current nor as earlier. The control plane sets it only for
   // agents that declare the capability "sealed-run-data", and only on run steps (Invoke, ForEach,
   // Surface, Branch, Compute) and, for agents that also declare "sealed-poll-events", on Poll;
-  // never on Seal, Discover, TestConnection, Search, Chat, Preview, Fingerprint or View.
+  // never on Seal, Discover, TestConnection, Search, Chat, Preview, Fingerprint, View, Intake or
+  // Reseal.
   //
   // A sealed result carries markers (see Scope) in `output_json` and the blobs in `sealed`:
   //   - Compute value_json and output_ref_json: `{"value": M}`.
@@ -734,6 +739,7 @@ message Task {
     Fingerprint fingerprint = 28;
     View view = 29;
     Intake intake = 30;
+    Reseal reseal = 31;
   }
   reserved 11, 12, 18;
 }
@@ -1070,6 +1076,69 @@ message RunOutputs {
   map<string, SealedData> outputs = 1;
 }
 
+// Move data sealed under an earlier org key to the current key. For each item the agent opens the
+// blob or reference under the key it names, as the item's kind, and seals it again under its
+// current key as the same kind, with the same context except the key id. A control plane cannot
+// use it to turn one kind of data into another: the agent builds both contexts from the item's
+// kind and fields. Sent only to agents that declare the capability "org-key-retire", never with
+// seal_run_data or a Scope (the agent releases such a task with RELEASE_REASON_UNSUPPORTED).
+//
+// Output: `{"key_id": "<the current key's id>", "items": [...]}`, one entry per item, in order:
+//   - run_data, poll_event, chat: `{"id", "sealed": B}`, B as in Chat (`{"key_id", "salt",
+//     "ciphertext"}`, the bytes in standard base64);
+//   - secret_ref: `{"id", "ref": "<incentru-env:v1 reference>"}`, with the same secret name;
+//   - with search_fields or search_as, also `"search": [{"field", "hash"}, ...]`;
+//   - an item that does not open under the key it names: `{"id", "error": "does not open"}`.
+// Never a value in clear. An item already sealed under the current key is sealed again all the
+// same.
+//
+// The agent releases the task with RELEASE_REASON_ORG_KEY_UNAVAILABLE when it holds no current
+// key, or an item names a key it holds neither as current nor as earlier. It fails the task with
+// ERROR_CODE_INVALID_INPUT for more than 1000 items, an empty, malformed or repeated id, an item
+// with no kind or no blob, a chat item with an unknown kind or a malformed chat or user id, or
+// search fields on an item that is not run_data, or both search_fields and search_as; and with
+// ERROR_CODE_LOCAL_POLICY under the owner lock org_key: never. The control plane keeps the blobs
+// and references of one task to at most 2 MiB, so that the result fits in 4 MiB.
+//
+// Search fingerprints can be made again only from data the agent can open. A bulk-row ledger
+// entry keeps a fingerprint and nothing it was made from, so it cannot be moved to a new key.
+message Reseal {
+  repeated ResealItem items = 1;
+}
+
+message ResealItem {
+  // The control plane's name for the item, echoed in the output: 1 to 64 characters of
+  // [A-Za-z0-9_-], unique within the task.
+  string id = 1;
+  oneof kind {
+    // Run data (`incentru-run-data:v1`, see SealedData).
+    SealedData run_data = 2;
+    // A Poll event, sealed with the context `incentru-poll-event:v1:<key id>` (see Poll).
+    SealedData poll_event = 3;
+    // A blob of a sealed assistant chat (see Chat).
+    ResealChat chat = 4;
+    // A secret reference (`incentru-env:v1`). The new reference keeps the same name.
+    string secret_ref = 5;
+  }
+  // run_data only: also make the run-search fingerprints of the opened value under the current
+  // key, as Compute.search_fields makes them, for these members of the value (a value that is not
+  // an object gives an empty list).
+  repeated string search_fields = 6;
+  // run_data only, instead of search_fields: the opened value is the whole value of this one
+  // field, as a run output is (Compute run_outputs_json seals one blob per output).
+  string search_as = 7;
+}
+
+// A sealed chat's blob, with the context `incentru-chat:v1:<kind>:<key id>:<org id>:<chat id>:
+// <user id>`, the org id being the agent's own.
+message ResealChat {
+  // "state", "message", "turn" or "call".
+  string kind = 1;
+  string chat_id = 2;
+  string user_id = 3;
+  SealedData blob = 4;
+}
+
 // Open run data sealed under the org key and seal it again for one member's device, so that a
 // page can show it and only that device can read it (contracts/member-trust.md).
 // The agent seals only to an encryption key it has checked itself, never to one the control
@@ -1299,8 +1368,8 @@ message Resume {}
 // Each org has one current key that encrypts the secrets its agents resolve and seals its run
 // data: 32 random bytes, used in base64url (unpadded) as `incentru-env:v1` key material, and
 // named by that format's key id. After a rotation (RotateOrgKey) the org also has earlier keys,
-// which agents keep to open what was sealed under them; nothing new is sealed under an earlier
-// key. Keys exist in clear only on agents. The control plane stores and relays copies wrapped to
+// which agents keep to open what was sealed under them until the organisation retires them
+// (RetireOrgKey); nothing new is sealed under an earlier key. Keys exist in clear only on agents. The control plane stores and relays copies wrapped to
 // each agent's encryption key, one per agent per key.
 //
 // A wrapped copy is `incentru-seal:v1` with the agent's encryption key as recipient, except that
@@ -1332,6 +1401,9 @@ message OrgKey {
   // of the key the agent holds as current is ignored, so that key stays current until a new
   // current copy arrives. Sent only to agents that declare "org-key-rotation": an agent without
   // it would take an earlier copy as current.
+  //
+  // An agent that declares "org-key-retire" refuses (and records) every copy of a key it retired,
+  // earlier or current.
   bool earlier = 5;
 }
 
@@ -1395,6 +1467,41 @@ message ShareOrgKey {
 // from the key, as for CreateOrgKey. Sent only to agents that declare "org-key-rotation".
 message RotateOrgKey {
   string key_id = 1;
+}
+
+// Forget the earlier org key `key_id`. Sent only to agents that declare "org-key-retire", after
+// the agent's OrgKey copies on a stream, and again after each Welcome until the agent
+// acknowledges it.
+//
+// The agent answers OrgKeyRetired with `refused`:
+//   - "invalid" when key_id is not 32 lowercase hex digits;
+//   - "current" when key_id is its current key;
+//   - "rotating" when key_id is the key it made in answer to RotateOrgKey and has not yet
+//     received back;
+//   - "not saved" when it could not write the change to disk (its run history, or the key id
+//     among those it retired): the control plane sends RetireOrgKey again;
+//   - empty otherwise, also when it never held the key, so a repeated request is harmless.
+// Before it forgets the key, it moves what it keeps locally under that key (its run history)
+// to its current key; what it cannot move, because it holds no current key, it can no longer
+// open. It forgets any recovery kit copy of the key it keeps, saves the key id among those it
+// retired, and from then on refuses (and records) every copy of that key, an OrgKey or a
+// recovery kit's copy, and wraps it for nobody.
+//
+// No administrator's signature is asked for, nodes pinned to the administrators' keys included.
+// Retiring only removes a key: it never adds one or chooses which key seals, and the control
+// plane already holds, and can delete, every blob and every wrapped copy the key opens. The
+// agent refuses to retire its current key, so retiring cannot change which key seals new data,
+// and refuses later copies of a retired key, so an old key cannot be brought back by replaying
+// a signed copy.
+message RetireOrgKey {
+  string key_id = 1;
+}
+
+// The answer to RetireOrgKey.
+message OrgKeyRetired {
+  string key_id = 1;
+  // Empty when the agent no longer holds the key; otherwise see RetireOrgKey.
+  string refused = 2;
 }
 
 // An administrator admits this already enrolled node to the org key: the administrator's browser

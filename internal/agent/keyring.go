@@ -100,6 +100,17 @@ func (r *keyring) withEarlier(k *orgKey) *keyring {
 	return n
 }
 
+// without returns a ring that no longer holds the earlier key id. It never removes the current
+// key, and returns r itself when there is nothing to remove.
+func (r *keyring) without(id string) *keyring {
+	if r == nil || r.earlier[id] == nil {
+		return r
+	}
+	n := r.clone()
+	delete(n.earlier, id)
+	return n
+}
+
 // holds reports whether the ring holds the key each blob names.
 func (r *keyring) holds(sealed map[string]*agentv2.SealedData) bool {
 	if r == nil {

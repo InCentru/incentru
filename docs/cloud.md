@@ -134,6 +134,13 @@ node that declares `fingerprint-key-id` and still holds that key fingerprints un
 fingerprinted before the org key was rotated still match; a node that does not hold it hands the task
 back. The output names the key used.
 
+Before an earlier org key is retired (see [retiring an earlier org key](secrets.md)), the control
+plane can rebuild its run-search entries under the current key: when a node moves run data to the
+current key it also returns that data's fingerprints under it. Only data the node can open can be
+fingerprinted again. A bulk-row ledger keeps fingerprints and nothing they were made from, so its
+entries under a retired key cannot be rebuilt: a row the ledger knew under that key looks new and
+may run again once.
+
 A run-search term typed in the console never reaches the control plane in clear: the browser seals
 it to one node's encryption key (HKDF info and associated data `incentru-seal:v1:run-search`, so a
 term never opens as a connection secret), and only a node that declares
