@@ -128,7 +128,7 @@ func (n *recordNames) walk(v any, field string, never bool, s Settings) {
 	switch {
 	case never || rule == Never:
 		n.add(text, candidate{withheld: true, rank: 0})
-	case rule == Standin || rule == Record: // record on a value that is not free text is a placeholder
+	case rule == Standin || rule == Summary || rule == Record: // on a value that is not free text, a placeholder
 		n.add(text, candidate{value: v, field: field, number: number, rank: 1})
 		switch kindOf(field) {
 		case "name":

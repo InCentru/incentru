@@ -1,0 +1,146 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package localmodel
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/InCentru/incentru/internal/masking"
+)
+
+// server answers like an OpenAI-compatible server with content, counting requests. When
+// noFormat is set it refuses response_format with a 400, as some servers do.
+func server(t *testing.T, content string, noFormat bool) (*httptest.Server, *atomic.Int32) {
+	t.Helper()
+	var n atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n.Add(1)
+		if r.URL.Path != "/v1/chat/completions" || r.Header.Get("Authorization") != "Bearer k" {
+			http.Error(w, "wrong request", http.StatusNotFound)
+			return
+		}
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		if _, ok := body["response_format"]; ok && noFormat {
+			http.Error(w, "response_format is not supported", http.StatusBadRequest)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"choices": []any{map[string]any{"message": map[string]any{"role": "assistant", "content": content}}},
+		})
+	}))
+	t.Cleanup(srv.Close)
+	return srv, &n
+}
+
+func client(t *testing.T, url string) *Client {
+	t.Helper()
+	c, err := New(Config{URL: url + "/v1", Model: "small", Key: "k", Timeout: 5 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func TestSummarize(t *testing.T) {
+	srv, n := server(t, `{"intent":"Get a 2FA code","facts":["No alternative email"],"concerns":"2FA","personal":[]}`, false)
+	c := client(t, srv.URL)
+	d, err := c.Summarize("I can't get my 2FA code")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := masking.Draft{Intent: "Get a 2FA code", Facts: []string{"No alternative email"}, Concerns: []string{"2FA"}}
+	if d.Intent != want.Intent || len(d.Facts) != 1 || len(d.Concerns) != 1 || d.Concerns[0] != "2FA" {
+		t.Errorf("draft = %#v, want %#v", d, want)
+	}
+	if _, err := c.Summarize("I can't get my 2FA code"); err != nil || n.Load() != 1 {
+		t.Errorf("the same text was asked again (%d requests, %v)", n.Load(), err)
+	}
+}
+
+func TestSummarizeFencedAnswerAndNoJSONMode(t *testing.T) {
+	srv, n := server(t, "Here it is:\n```json\n{\"intent\": \"Reset a password\", \"facts\": []}\n```", true)
+	d, err := client(t, srv.URL).Summarize("reset please")
+	if err != nil || d.Intent != "Reset a password" {
+		t.Fatalf("draft = %#v, %v", d, err)
+	}
+	if n.Load() != 2 {
+		t.Errorf("%d requests, want 2: one refused, one without response_format", n.Load())
+	}
+}
+
+func TestNoLocalAddressIsRefused(t *testing.T) {
+	if _, err := New(Config{URL: "http://8.8.8.8/v1", Model: "m"}); err == nil {
+		t.Error("a public address was accepted")
+	}
+	if err := allowDial("tcp", "8.8.8.8:80", nil); err == nil {
+		t.Error("a connection to a public address was allowed")
+	}
+	if err := allowDial("tcp", "[2001:4860:4860::8888]:443", nil); err == nil {
+		t.Error("a connection to a public IPv6 address was allowed")
+	}
+	for _, ok := range []string{"127.0.0.1:11434", "10.1.2.3:80", "192.168.0.10:8080", "100.100.1.1:80", "[::1]:80", "[fd00::1]:80"} {
+		if err := allowDial("tcp", ok, nil); err != nil {
+			t.Errorf("%s refused: %v", ok, err)
+		}
+	}
+}
+
+type counting struct{ n int }
+
+func (c *counting) Summarize(string) (masking.Draft, error) {
+	c.n++
+	return masking.Draft{Intent: "x"}, nil
+}
+
+func TestLimit(t *testing.T) {
+	inner := &counting{}
+	l := Limit(inner, 2, time.Minute)
+	for range 2 {
+		if _, err := l.Summarize("a"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := l.Summarize("b"); !errors.Is(err, ErrLimit) || inner.n != 2 {
+		t.Errorf("third summary: %v after %d, want ErrLimit after 2", err, inner.n)
+	}
+	if Limit(nil, 1, time.Second) != nil {
+		t.Error("a limit on no model is not nil")
+	}
+}
+
+type stuck struct{ release chan struct{} }
+
+func (s stuck) Summarize(string) (masking.Draft, error) {
+	<-s.release
+	return masking.Draft{Intent: "late"}, nil
+}
+
+func TestLimitBoundsTheTimeOfOneSummary(t *testing.T) {
+	inner := stuck{release: make(chan struct{})}
+	defer close(inner.release)
+	l := Limit(inner, 5, 50*time.Millisecond)
+	started := time.Now()
+	if _, err := l.Summarize("a"); !errors.Is(err, ErrLimit) {
+		t.Fatalf("a summary past the time: %v, want ErrLimit", err)
+	}
+	if took := time.Since(started); took > 2*time.Second {
+		t.Errorf("the answer waited %s", took)
+	}
+}
+
+func TestParse(t *testing.T) {
+	if _, err := Parse("no JSON here"); err == nil {
+		t.Error("an answer with no JSON was read")
+	}
+	if _, err := Parse(`{"concerns":["x"]}`); err == nil {
+		t.Error("an answer with no intent and no facts was read")
+	}
+}

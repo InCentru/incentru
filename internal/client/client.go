@@ -43,6 +43,10 @@ type Ops interface {
 	// wipes nothing: the token arrives as a string.
 	SetWorkflows(ctx context.Context, edit WorkflowsEdit) (WorkflowsView, error)
 	RemoveWorkflows(ctx context.Context) error
+	// LocalModel is the model on this machine that summarises free text; never its API key.
+	LocalModel(ctx context.Context) (LocalModelView, error)
+	// SetLocalModel tries the model on an invented sample and stores it, or forgets it.
+	SetLocalModel(ctx context.Context, edit LocalModelEdit) (LocalModelView, error)
 	MCPConfig(ctx context.Context) (MCPConfig, error)
 	Join(ctx context.Context, setupKey, name string) (JoinResult, error)
 	// Recover hands the recovery kit to the running node, which restores the org key from it,
@@ -334,6 +338,15 @@ type RevealedCall struct {
 	Title      string    `json:"title,omitempty"`
 	Input      string    `json:"input,omitempty"`
 	Output     string    `json:"output,omitempty"`
+	// Summaries are the free texts in the answer that went with a local model's summary: the
+	// text with its values filled in, and the summary as the AI got it.
+	Summaries []SummaryPair `json:"summaries,omitempty"`
+}
+
+// SummaryPair is a free text and the summary of it the AI got.
+type SummaryPair struct {
+	Original string         `json:"original"`
+	Summary  map[string]any `json:"summary"`
 }
 
 // RevealedText is a text from the AI tool with a session's values filled in.
@@ -627,6 +640,30 @@ type WorkflowsView struct {
 	Username   string `json:"username,omitempty"`
 	// Problem says why runs cannot start with the stored token, or is "".
 	Problem string `json:"problem,omitempty"`
+}
+
+// LocalModelView is the model that summarises free text, never its API key.
+type LocalModelView struct {
+	Set      bool   `json:"set"`
+	URL      string `json:"url,omitempty"`
+	Model    string `json:"model,omitempty"`
+	HasKey   bool   `json:"has_key,omitempty"`
+	TimeoutS int    `json:"timeout_s,omitempty"`
+	// Sample and Tried are the invented text the model was just tried with and what the AI
+	// would get from it; TookMS is how long that took. Empty unless the model was just saved.
+	Sample string `json:"sample,omitempty"`
+	Tried  any    `json:"tried,omitempty"`
+	TookMS int64  `json:"took_ms,omitempty"`
+}
+
+// LocalModelEdit sets the local model; an empty Key keeps the stored one for the same URL. Off
+// forgets the model.
+type LocalModelEdit struct {
+	URL      string `json:"url"`
+	Model    string `json:"model"`
+	Key      string `json:"key"`
+	TimeoutS int    `json:"timeout_s"`
+	Off      bool   `json:"off"`
 }
 
 // WorkflowsEdit sets the control plane and token; an empty Token keeps the stored one.

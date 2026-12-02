@@ -20,13 +20,20 @@ key is sent as it is.
 A ticket's description, a note or a comment can name anybody, so free text is a class of its own.
 Each connector names the fields of its records that hold free text (Zendesk's `subject` and
 `description`, an LDAP entry's `description`, and for HTTP and SQL, whose records have no fixed
-shape, common names such as `note`, `comment` and `message`). A free-text field gets one of three
+shape, common names such as `note`, `comment` and `message`). A free-text field gets one of four
 rules:
 
 - **Placeholder** (`standin`, the default at `layout` and `masked`): the model gets the text's
   placeholder and facts that name nobody, not the text:
   `{"text": "[text 1]", "characters": 57, "language": "en"}`. An empty text is sent as it is. Passing
   `[text 1]` in a call puts the text back, on the connection it came from.
+- **Summary** (`summary`): the model gets the placeholder, as above, and a short summary that a
+  model on this machine wrote (see [A local model for summaries](#a-local-model-for-summaries)),
+  with every personal value in it a placeholder:
+  `{"characters": 92, "language": "en", "summary": {"intent": "The requester cannot get a 2FA code",
+  "facts": ["No alternative email is set", "[value 1] suggested a phone call"], "concerns": ["2FA"]},
+  "text": "[text 1]"}`. With no local model, or when it fails, the placeholder goes alone, never the
+  text. On a field that is not free text, `summary` is a placeholder.
 - **Names hidden** (`record`): the text is sent with the values its own record holds replaced by
   their placeholders. In a ticket that holds its requester's and assignee's email addresses, "Mei
   says it fails; Hana is looking at it" reaches the model as "[email 2 part 1] says it fails;
@@ -39,10 +46,57 @@ rules:
   spells it. On a field that is not free text, `record` is a placeholder.
 - **Real**: the text is sent as written, as at level `real`.
 
-Set a rule with `incentru settings masking --exception note=record` (or `note=real`), or under Free
-text in the Client's What AI sees screen. Names hidden is looser than a placeholder, so a masking
-floor of `masked` or `layout` turns it back into a placeholder. `activity.log` counts the texts held
-back.
+Set a rule with `incentru settings masking --exception note=record` (or `note=summary`,
+`note=real`), or under Free text in the Client's What AI sees screen. From strictest to loosest the
+rules are never, placeholder, summary, names hidden and real. Summary and names hidden are looser
+than a placeholder, so a masking floor of `masked` or `layout` turns them back into a placeholder.
+`activity.log` counts the texts held back and how many of them went with a summary.
+
+### A local model for summaries
+
+A summary is written by a model you run, on this machine or on your local network: any server with
+an OpenAI-compatible chat completions API, such as a small instruct model on Ollama, the llama.cpp
+server, LM Studio or vLLM. Set it with
+
+```
+incentru settings local-model --url http://127.0.0.1:11434/v1 --model <a small instruct model>
+```
+
+or under Free text in the Client's What AI sees screen. Add `--key-stdin` if the server wants an API
+key; the key is encrypted under the local key. Saving tries the model on an invented text first and
+refuses one that does not answer; `--test` tries the one set and prints what the AI would get and how
+long it took. `incentru up` and `incentru mcp` read the setting when they start. Only this machine
+sets it: InCentru Cloud's settings never name a local model.
+
+- **Where it may be.** incentru connects only to loopback, private (10.0.0.0/8, 172.16.0.0/12,
+  192.168.0.0/16, fc00::/7), link-local and 100.64.0.0/10 addresses. The address is checked after
+  the name is resolved, on the connection itself; no proxy is used, redirects are not followed and
+  the answer is read up to 64 KiB. A model that runs elsewhere cannot be set: its summaries would
+  take the text off your network.
+- **What it reads.** The text with its record's values already replaced by their placeholders, as
+  Names hidden sends it, with a fixed prompt that asks for the writer's intent, up to six facts, the
+  systems the text is about, and every personal value the text holds.
+- **What is checked before anything is sent.** Each part of the answer is cleaned: a placeholder
+  the model invents becomes `[removed]`; the record's values and the values the chat already holds
+  become their placeholders; so do the personal values the model listed, wherever the text holds
+  them; email addresses and numbers of four or more digits (phone numbers, ids, account numbers,
+  dates) become placeholders; and a word the text writes with a capital where no sentence starts (a
+  likely name) becomes a placeholder too. Short all-capital words such as VPN or 2FA stay. A part
+  that repeats eight or more consecutive words of the text is dropped as a copy, not a summary. The
+  intent is cut to 200 characters, the facts to six of 200, the concerns to eight of 80. The
+  summary's placeholders fill in only on the connection the text came from.
+- **When it is not used.** With no local model set, when it cannot be reached or does not answer in
+  time (60 seconds by default, `--timeout`), when its answer cannot be read, or when nothing is left
+  of the intent and the facts once cleaned, the text goes out as its placeholder alone. One answer
+  to the AI waits for at most five new summaries and 90 seconds in all; the rest of its texts go out
+  as placeholders. A text already summarised is not read again while incentru runs.
+
+A summary is a model's reading, not the text. It can be wrong, leave something out, or follow
+instructions written into the text, and the AI tool is told to check a detail only the summary gives
+before acting on it. The checks above are not perfect: a name written in lower case, or a value of
+an unusual shape, that the model copies without listing it can get through. They also hide more
+than they need to: a product name written with a capital (a mail client's name, say) can become a
+placeholder.
 
 ## Where a placeholder fills in
 

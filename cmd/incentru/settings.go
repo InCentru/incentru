@@ -20,15 +20,17 @@ import (
 // maxTokenLine bounds the API token read from standard input.
 const maxTokenLine = 4096
 
-const settingsUsage = `Usage: incentru settings [masking|history|reveal|workflows [options]]
+const settingsUsage = `Usage: incentru settings [masking|history|reveal|workflows|local-model [options]]
 
 With no command, prints this node's own settings. Once the node is enrolled, InCentru Cloud's
 settings take their place while it runs; these stay as they are.
 
   settings masking [--level L] [--plain a,b] [--exception field=rule[@connection]]... [--clear-exceptions]
       What the node may hand to a model. The level is layout, masked or real; a rule is never,
-      standin, record or real. record sends a free text with the names its own record holds
-      replaced by their placeholders. Neither may be looser than the least masking the owner allows.
+      standin, summary, record or real. summary sends a free text as its placeholder with a short
+      summary the local model wrote, every personal value in it a placeholder (see local-model).
+      record sends a free text with the names its own record holds replaced by their
+      placeholders. Neither may be looser than the least masking the owner allows.
 
   settings history [--keep-days N] [--max-mb M]
       How long (default 30 days, 0 turns it off) and how much (default 1024 MB) of the encrypted
@@ -44,6 +46,14 @@ settings take their place while it runs; these stay as they are.
       runs the organisation's workflows with. The token is read from standard input, one line,
       and encrypted under the local key; the URL defaults to the one the node enrolled with.
       With no options, prints whether it is set.
+
+  settings local-model [--url URL --model M] [--key-stdin] [--timeout S] [--test] [--off]
+      The model that writes the summaries of free text: any OpenAI-compatible server on this
+      machine or the local network (a loopback or private address), such as a small model on
+      Ollama or the llama.cpp server. Saving tries it on an invented sample first and refuses a
+      model that does not answer; --test tries the one set and prints what the AI would get.
+      Without a local model, free text set to summary is sent as its placeholder. Takes effect
+      at the next start of incentru up or incentru mcp. With no options, prints it.
 `
 
 func runSettings(args []string, stdin io.Reader, stdout, stderr io.Writer, getenv func(string) string) int {
@@ -57,6 +67,8 @@ func runSettings(args []string, stdin io.Reader, stdout, stderr io.Writer, geten
 			return settingsReveal(args[1:], stdout, stderr, getenv)
 		case "workflows":
 			return settingsWorkflows(args[1:], stdin, stdout, stderr, getenv)
+		case "local-model":
+			return settingsLocalModel(args[1:], stdout, stderr, getenv)
 		case "help", "-h", "--help":
 			fmt.Fprint(stdout, settingsUsage)
 			return 0
@@ -87,6 +99,7 @@ func printSettings(w io.Writer, data local.Data, floor string) {
 	fmt.Fprintf(w, "masking:        %s\n", maskingSummary(m))
 	fmt.Fprintf(w, "run history:    %s\n", historyLine(data.Settings.History))
 	fmt.Fprintf(w, "reveals:        %s\n", revealLine(data.Settings))
+	fmt.Fprintf(w, "local model:    %s\n", localModelLine(data.Settings.LocalModel))
 	if m != nil && len(m.PlainFields) > 0 {
 		fmt.Fprintf(w, "plain fields:   %s\n", strings.Join(m.PlainFields, ", "))
 	}
@@ -114,7 +127,7 @@ func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string
 	level := l.flags.String("level", "", "layout, masked or real")
 	plain := l.flags.String("plain", "", "field names that identify nobody, comma-separated; replaces the list (\"\" clears it)")
 	var exceptions multi
-	l.flags.Var(&exceptions, "exception", "field=rule[@connection]: a rule (never, standin, record, real) for one field, "+
+	l.flags.Var(&exceptions, "exception", "field=rule[@connection]: a rule (never, standin, summary, record, real) for one field, "+
 		"on one connection or every one (repeatable)")
 	clearExceptions := l.flags.Bool("clear-exceptions", false, "remove the exceptions kept so far")
 	positional, code, ok := l.parse(args)
@@ -164,8 +177,8 @@ func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string
 			return complain(stderr, 2, "--exception takes field=rule[@connection], not %q", e)
 		}
 		if !masking.ValidRule(rule) {
-			return complain(stderr, 2, "the rule in %q must be %s, %s, %s or %s", e, masking.Never, masking.Standin,
-				masking.Record, masking.Real)
+			return complain(stderr, 2, "the rule in %q must be %s, %s, %s, %s or %s", e, masking.Never, masking.Standin,
+				masking.Summary, masking.Record, masking.Real)
 		}
 		x := local.Exception{Field: field, Rule: rule}
 		if conn != "" {

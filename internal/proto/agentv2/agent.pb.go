@@ -1058,6 +1058,9 @@ type Hello struct {
 	// take RotateOrgKey and ShareOrgKey.key_id, and restore earlier keys from the recovery kit.
 	//
 	// Agents declaring the capability "org-key-retire" take Reseal and RetireOrgKey.
+	//
+	// Agents declaring the capability "text-summary" apply the masking rule `summary`
+	// (MaskingException.rule). An agent without it ignores an exception with that rule.
 	AdminKeys     *AdminKeysStatus `protobuf:"bytes,10,opt,name=admin_keys,json=adminKeys,proto3" json:"admin_keys,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3515,8 +3518,12 @@ type MaskingException struct {
 	Field string `protobuf:"bytes,1,opt,name=field,proto3" json:"field,omitempty"`
 	// The connection the exception applies to; empty applies it on every connection.
 	ConnectionId string `protobuf:"bytes,2,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
-	// `never`, `standin`, `record` or `real`. An exception with another rule is ignored. `record`
-	// sends a free-text field with the values its own record holds replaced by their placeholders.
+	// `never`, `standin`, `summary`, `record` or `real`. An exception with another rule is
+	// ignored. `record` sends a free-text field with the values its own record holds replaced by
+	// their placeholders. `summary` sends a free-text field as its placeholder with a summary a
+	// model on the machine wrote, every personal value in it a placeholder, or the placeholder
+	// alone when the machine has no such model; only agents declaring the capability
+	// "text-summary" are sent it.
 	Rule          string `protobuf:"bytes,3,opt,name=rule,proto3" json:"rule,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

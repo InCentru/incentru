@@ -77,6 +77,9 @@ type Config struct {
 	// Masking is the node's own masking until the control plane sends its own; nil is the
 	// default (level masked).
 	Masking *agentv2.Masking
+	// Summarizer writes the summaries of free text whose rule is summary: a model on this
+	// machine. nil means none, and such text goes out as its placeholder.
+	Summarizer masking.Summarizer
 	// History is the node's local copy of sealed run data; nil keeps none.
 	History *history.Store
 	// Admins is the node's trust in the administrators' keys, as saved in StateDir: its pin and
@@ -206,6 +209,7 @@ func (a *Agent) maskingFrom(m *agentv2.Masking) masking.Settings {
 	if a.cfg.Registry != nil {
 		s.Text = a.cfg.Registry.TextFields()
 	}
+	s.Summarizer = a.cfg.Summarizer
 	return s
 }
 
@@ -477,7 +481,8 @@ func (a *Agent) hello() *agentv2.Hello {
 	// record-heads: the node reports the heads of its activity and lock refusal records.
 	// chat-reach: in a chat's tool calls the node fills placeholders in only where Chat.reach_json
 	// says their values may go, and marks the other calls refused.
-	capabilities := []string{"values", "admin-keys", "record-heads", "chat-reach"}
+	// text-summary: the node knows the masking rule summary, so the control plane may send it.
+	capabilities := []string{"values", "admin-keys", "record-heads", "chat-reach", "text-summary"}
 	if a.cfg.Locks.OrgKey != locks.OrgKeyNever && !local {
 		// sealed-run-data: the node seals run data under the org key. The control
 		// plane sets Task.seal_run_data only for nodes that declare it. org-key-recovery: the node

@@ -68,11 +68,15 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
+	summarizer, err := localSummarizer(data, env)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
 	log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 	a := agent.New(agent.Config{
 		Registry: registry, Log: log, Locks: inForce, Recorder: locks.NewRecorder(directory, quietLog()),
 		Secrets: agent.LocalSecrets(getenv, getenv("INCENTRU_SECRETS_DIR")),
-		Local:   env, Masking: settings,
+		Local:   env, Masking: settings, Summarizer: summarizer,
 	})
 	connector.SetRefusalHook(a.RecordRefusal)
 	recorder := &activity.Recorder{Dir: directory}

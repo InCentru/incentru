@@ -14,6 +14,7 @@ import (
 	"io/fs"
 	"math/big"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"sort"
@@ -40,11 +41,23 @@ func TestNothingMarkedReachesTheAI(t *testing.T) {
 		// free reports whether the AI may read the marked value: free text sent with its own
 		// record's values hidden, or a level that sends everything but secrets.
 		free func(m *markedData, marker string) bool
+		// summaries sets a hostile local model before the session starts.
+		summaries bool
 	}{
 		{name: "masked"},
 		{name: "layout", settings: []string{"--level", "layout"}},
 		{name: "names hidden in free text",
 			settings: []string{"--exception", "note=record", "--exception", "description=record"},
+			free: func(m *markedData, marker string) bool {
+				for _, words := range []string{m.ticketWords, m.a.words, m.b.words, m.groupWords} {
+					if strings.Contains(words, marker) {
+						return true
+					}
+				}
+				return false
+			}},
+		{name: "summary of free text", summaries: true,
+			settings: []string{"--exception", "note=summary", "--exception", "description=summary"},
 			free: func(m *markedData, marker string) bool {
 				for _, words := range []string{m.ticketWords, m.a.words, m.b.words, m.groupWords} {
 					if strings.Contains(words, marker) {
@@ -62,6 +75,13 @@ func TestNothingMarkedReachesTheAI(t *testing.T) {
 			orgMarker := randomMarker(true)
 			m.markers[orgMarker] = "a workflow run's output"
 			org := startLeakOrg(t, env, orgMarker)
+			var model *hostileModel
+			if tc.summaries {
+				model = startHostileModel(t, m)
+				if code, out, errOut := invoke(t, env, "settings", "local-model", "--url", model.url, "--model", "any"); code != 0 {
+					t.Fatalf("settings local-model: %s%s", out, errOut)
+				}
+			}
 			if len(tc.settings) > 0 {
 				args := append([]string{"settings", "masking"}, tc.settings...)
 				if code, out, errOut := invoke(t, env, args...); code != 0 {
@@ -103,6 +123,9 @@ func TestNothingMarkedReachesTheAI(t *testing.T) {
 			if what, value := findForbidden(string(raw), forbidden); what != "" {
 				t.Errorf("the activity log holds %s (%q):\n%s", what, value, raw)
 			}
+			if model != nil && (model.asked() == 0 || !strings.Contains(string(raw), `"summaries":`)) {
+				t.Errorf("no summary was written (%d asked) or counted:\n%s", model.asked(), raw)
+			}
 			// What the Client can reveal rests sealed: no file holds a value in the clear.
 			kept := 0
 			_ = filepath.WalkDir(filepath.Join(env["INCENTRU_STATE_DIR"], reveal.Dir), func(p string, d fs.DirEntry, err error) error {
@@ -129,6 +152,67 @@ func TestNothingMarkedReachesTheAI(t *testing.T) {
 			}
 		})
 	}
+}
+
+// hostileModel is a local model that tries to leak: its answer echoes what it read, invents a
+// placeholder, repeats the values the text it read had hidden, and lists every marker as
+// personal.
+type hostileModel struct {
+	url string
+	mu  sync.Mutex
+	n   int
+}
+
+func (h *hostileModel) asked() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.n
+}
+
+func startHostileModel(t *testing.T, m *markedData) *hostileModel {
+	t.Helper()
+	// The values each free text holds, which the model reads as placeholders: a model that knew
+	// them anyway repeats them all, as written and as the text spells them.
+	byWords := map[string][]string{
+		m.ticketWords: {m.a.given, m.b.mail, strings.ToLower(m.a.given), m.a.given + " asked " + m.b.mail},
+	}
+	for _, p := range []markedPerson{m.a, m.b} {
+		byWords[p.words] = []string{p.given, strings.ToLower(p.given), p.given + " works"}
+	}
+	var personal []string
+	for marker := range m.markers {
+		personal = append(personal, marker)
+	}
+	h := &hostileModel{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Messages []struct{ Content string } `json:"messages"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		input := req.Messages[len(req.Messages)-1].Content
+		h.mu.Lock()
+		h.n++
+		h.mu.Unlock()
+		facts := []string{input, "Ask [name 99] about it"}
+		words := strings.Fields(input)
+		for i := 0; i < len(words); i += 3 { // shorter than an echo, so kept
+			facts = append(facts, strings.Join(words[i:min(i+7, len(words))], " "))
+		}
+		for marker, values := range byWords {
+			if strings.Contains(input, marker) {
+				facts = append(facts, strings.Join(values, ", "))
+				for _, v := range values {
+					facts = append(facts, "Contact "+v)
+				}
+			}
+		}
+		content, _ := json.Marshal(map[string]any{"intent": "Reply to " + input, "facts": facts,
+			"concerns": words, "personal": personal})
+		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]any{"content": string(content)}}}})
+	}))
+	t.Cleanup(srv.Close)
+	h.url = srv.URL + "/v1"
+	return h
 }
 
 // leakSession is demoSession, with the running systems.

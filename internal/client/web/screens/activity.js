@@ -40,6 +40,7 @@
     const counts = [];
     if (e.hidden) counts.push(plural(e.hidden, "value") + " hidden");
     if (e.texts) counts.push(plural(e.texts, "text") + " held back");
+    if (e.summaries) counts.push(e.summaries + " summarised");
     if (e.revealed) counts.push(plural(e.revealed, "value") + " shown");
     return el("div", { class: "rl" },
       el("span", { class: "faint t125 mono" }, ago(e.time)),

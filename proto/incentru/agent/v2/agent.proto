@@ -176,6 +176,9 @@ message Hello {
   // take RotateOrgKey and ShareOrgKey.key_id, and restore earlier keys from the recovery kit.
   //
   // Agents declaring the capability "org-key-retire" take Reseal and RetireOrgKey.
+  //
+  // Agents declaring the capability "text-summary" apply the masking rule `summary`
+  // (MaskingException.rule). An agent without it ignores an exception with that rule.
   AdminKeysStatus admin_keys = 10;
 }
 
@@ -623,8 +626,12 @@ message MaskingException {
   string field = 1;
   // The connection the exception applies to; empty applies it on every connection.
   string connection_id = 2;
-  // `never`, `standin`, `record` or `real`. An exception with another rule is ignored. `record`
-  // sends a free-text field with the values its own record holds replaced by their placeholders.
+  // `never`, `standin`, `summary`, `record` or `real`. An exception with another rule is
+  // ignored. `record` sends a free-text field with the values its own record holds replaced by
+  // their placeholders. `summary` sends a free-text field as its placeholder with a summary a
+  // model on the machine wrote, every personal value in it a placeholder, or the placeholder
+  // alone when the machine has no such model; only agents declaring the capability
+  // "text-summary" are sent it.
   string rule = 3;
 }
 

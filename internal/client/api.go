@@ -174,6 +174,18 @@ func (s *Server) routes() http.Handler {
 			return map[string]bool{"removed": true}, s.ops.RemoveWorkflows(r.Context())
 		}))
 	})
+	mux.HandleFunc("GET /api/local-model", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (LocalModelView, error) { return s.ops.LocalModel(r.Context()) }))
+	})
+	mux.HandleFunc("PUT /api/local-model", func(w http.ResponseWriter, r *http.Request) {
+		var edit LocalModelEdit
+		if !decode(w, r, &edit) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (LocalModelView, error) { return s.ops.SetLocalModel(r.Context(), edit) }))
+	})
 	mux.HandleFunc("POST /api/join", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			SetupKey string `json:"setup_key"`

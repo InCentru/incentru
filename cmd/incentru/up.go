@@ -139,6 +139,10 @@ func runUp(ctx context.Context, args []string, stderr io.Writer, getenv func(str
 			return fail("the local key cannot be read: %v", err)
 		}
 	}
+	summarizer, err := localSummarizer(localData, localKey)
+	if err != nil {
+		return fail("%v", err)
+	}
 	keepDays, maxMB := historyLimits(localData.Settings.History)
 	var runHistory *history.Store
 	if keepDays > 0 {
@@ -151,12 +155,13 @@ func runUp(ctx context.Context, args []string, stderr io.Writer, getenv func(str
 		return agent.Config{
 			Store: store, State: state, Registry: registry, Slots: *slots, Info: info,
 			Log: log, StateDir: directory,
-			Secrets:  agent.LocalSecrets(getenv, getenv("INCENTRU_SECRETS_DIR")),
-			Locks:    inForce,
-			Recorder: locks.NewRecorder(directory, log),
-			Local:    localKey,
-			Masking:  localData.Settings.Masking.Proto(),
-			History:  runHistory,
+			Secrets:    agent.LocalSecrets(getenv, getenv("INCENTRU_SECRETS_DIR")),
+			Locks:      inForce,
+			Recorder:   locks.NewRecorder(directory, log),
+			Local:      localKey,
+			Masking:    localData.Settings.Masking.Proto(),
+			Summarizer: summarizer,
+			History:    runHistory,
 		}
 	}
 

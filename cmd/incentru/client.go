@@ -32,6 +32,7 @@ import (
 	"github.com/InCentru/incentru/internal/control"
 	"github.com/InCentru/incentru/internal/identity"
 	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/localmodel"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/records"
@@ -785,6 +786,11 @@ func (o *nodeOps) Session(ctx context.Context, id string) (client.SessionDetail,
 			Action: l.Action, Change: l.Change, DryRun: l.DryRun, OK: l.OK, Title: l.Title}
 		c.Input, _, _ = reveal.Fill(l.Input, l.Values)
 		c.Output, _, _ = reveal.Fill(l.Output, l.Values)
+		for _, sum := range masking.FindSummaries(l.Output) {
+			if text, ok := l.Values[sum.Text].(string); ok {
+				c.Summaries = append(c.Summaries, client.SummaryPair{Original: text, Summary: sum.Summary})
+			}
+		}
 		for tok := range l.Values {
 			shown[tok] = true
 		}
@@ -846,7 +852,7 @@ func (o *nodeOps) SetReveal(ctx context.Context, keepHours int) (client.Sessions
 }
 
 func (o *nodeOps) MaskingPreview(ctx context.Context, edit client.MaskingEdit) (client.Preview, error) {
-	_, data, err := o.open()
+	store, data, err := o.open()
 	if err != nil {
 		return client.Preview{}, err
 	}
@@ -861,6 +867,10 @@ func (o *nodeOps) MaskingPreview(ctx context.Context, edit client.MaskingEdit) (
 	settings := masking.From(m.Proto(), inForce.MaskingFloor)
 	settings.Text = registry.TextFields()
 	settings.Text[client.ExampleText] = true // the example's own text, whichever connectors there are
+	// One new summary for the whole preview: the example's text is the same under every choice.
+	if summarizer, err := storeSummarizer(store, data); err == nil {
+		settings.Summarizer = localmodel.Limit(summarizer, 1, previewSummaryTime)
+	}
 	example := client.ExampleRecord()
 	masked, _ := masking.Mask(example, masking.NewTable(), settings, "", "", 1).(map[string]any)
 	return client.Preview{Example: example, Masked: masked, Texts: textChoices(example, settings)}, nil
@@ -875,7 +885,7 @@ func textChoices(example map[string]any, s masking.Settings) []client.TextChoice
 			continue
 		}
 		c := client.TextChoice{Field: field, InForce: s.Rule(field, ""), Choices: map[string]any{}}
-		for _, rule := range []string{masking.Standin, masking.Record, masking.Real} {
+		for _, rule := range []string{masking.Standin, masking.Summary, masking.Record, masking.Real} {
 			with := s
 			with.Exceptions = []masking.Exception{{Field: field, Rule: rule}}
 			for _, e := range s.Exceptions {
@@ -973,8 +983,8 @@ func maskingFromEdit(data local.Data, edit client.MaskingEdit) (*local.Masking, 
 			return nil, client.Problemf(http.StatusBadRequest, "an exception needs a field")
 		}
 		if !masking.ValidRule(e.Rule) {
-			return nil, client.Problemf(http.StatusBadRequest, "the rule for %s must be %s, %s, %s or %s",
-				field, masking.Never, masking.Standin, masking.Record, masking.Real)
+			return nil, client.Problemf(http.StatusBadRequest, "the rule for %s must be %s, %s, %s, %s or %s",
+				field, masking.Never, masking.Standin, masking.Summary, masking.Record, masking.Real)
 		}
 		x := local.Exception{Field: field, Rule: e.Rule}
 		if e.Connection != "" {
