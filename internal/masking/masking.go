@@ -22,9 +22,11 @@
 // characters and its language), not the text. A fourth rule, record ("names hidden"), sends the
 // text with the values its own record holds replaced by their placeholders: a ticket's requester
 // and assignee in that ticket's description. A value the chat already holds behind a placeholder
-// keeps that placeholder there too. Anybody else the text names is sent as written. An
-// exception can set record; a level never does. On a field that is not free text, record is a
-// placeholder.
+// keeps that placeholder there too. Anybody else the text names is sent as written. A fifth rule,
+// summary, sends the placeholder with a short summary that a model on the machine wrote
+// (Settings.Summarizer), with every personal value in it a placeholder; with no such model, or
+// when it fails, the placeholder goes alone. An exception can set record or summary; a level
+// never does. On a field that is not free text, either is a placeholder.
 package masking
 
 import (
@@ -53,6 +55,8 @@ const (
 const (
 	Never   = "never"
 	Standin = "standin"
+	// Summary sends free text as its placeholder with a summary a model on the machine wrote.
+	Summary = "summary"
 	// Record sends free text with the values its own record holds replaced by their placeholders.
 	Record = "record"
 )
@@ -62,7 +66,7 @@ const (
 const Withheld = "[never sent to the model]"
 
 var levelOrder = map[string]int{Layout: 0, Masked: 1, Real: 2}
-var ruleOrder = map[string]int{Never: 0, Standin: 1, Record: 2, Real: 3}
+var ruleOrder = map[string]int{Never: 0, Standin: 1, Summary: 2, Record: 3, Real: 4}
 
 // PlainFields identify nobody and are sent as they are at the masked level. A field nobody
 // classed is treated as identifying. List items take the list's field, so a list of names or
@@ -177,6 +181,9 @@ type Settings struct {
 	// Text holds the lower-case names of fields that hold free text. Nil means none: such a
 	// field is then hidden like any other value.
 	Text map[string]bool
+	// Summarizer writes the summaries of free text whose rule is summary. Nil means there is no
+	// model to write them, and such text gets its placeholder alone.
+	Summarizer Summarizer
 }
 
 // Default is what a node uses before the control plane sends anything: on, level masked.
@@ -221,7 +228,8 @@ func From(m *agentv2.Masking, floor string) Settings {
 	return s
 }
 
-// Rule is what happens to the value of field on connection conn: never, standin, record or real.
+// Rule is what happens to the value of field on connection conn: never, standin, summary, record
+// or real.
 func (s Settings) Rule(field, conn string) string {
 	if secretKey.MatchString(field) {
 		return Never
@@ -864,9 +872,9 @@ func fold(s string) string {
 // union of the items' keys, when they are objects], "rows": [the first rows items]}; only the
 // rows that are sent get placeholders.
 //
-// A free-text field (Settings.Text) whose rule is standin is sent as HeldBack gives it; one
-// whose rule is record is sent with the values of the record that holds it hidden, see
-// recordNames.
+// A free-text field (Settings.Text) whose rule is standin is sent as its placeholder; one whose
+// rule is summary as its placeholder with a summary, see summarise; one whose rule is record is
+// sent with the values of the record that holds it hidden, see recordNames.
 func Mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 	switch x := v.(type) {
 	case map[string]any:
@@ -896,6 +904,14 @@ func Mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 					out[k] = masked
 					continue
 				}
+			case Summary:
+				if !s.Text[strings.ToLower(k)] {
+					break // summary is for free text; any other value gets its placeholder
+				}
+				if masked, ok := summariseText(x[k], t, s, conn, record); ok {
+					out[k] = masked
+					continue
+				}
 			}
 			out[k] = Mask(x[k], t, s, conn, k, rows)
 		}
@@ -918,7 +934,7 @@ func Mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 	case Never:
 		return nil
 	}
-	// standin, or record on a value no record holds
+	// standin, or record or summary on a value no record holds
 	if text, ok := v.(string); ok && s.Text[strings.ToLower(field)] {
 		return heldBack(text, t, conn)
 	}
