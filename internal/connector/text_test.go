@@ -1,4 +1,4 @@
-// Copyright 2026 InCentru
+// Copyright 2026 The InCentru owners
 // SPDX-License-Identifier: Apache-2.0
 
 package connector

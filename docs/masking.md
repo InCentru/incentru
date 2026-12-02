@@ -98,6 +98,31 @@ an unusual shape, that the model copies without listing it can get through. They
 than they need to: a product name written with a capital (a mail client's name, say) can become a
 placeholder.
 
+### Help articles
+
+Freshdesk's and Confluence's `search_articles` and `get_article` return help articles: an
+`article_title`, an `article_text` (the page as plain text, a long one in parts of about 6000
+characters: pass `part` to read the next one while `more_parts` is true) and an `article_url`.
+These are free-text fields like any other, so by default the model gets them as placeholders,
+which is no help for finding the documented fix for a ticket.
+
+Articles written for an organisation's readers rarely hold anybody's details, so you can send the
+articles of one connection with names hidden:
+
+```
+incentru settings masking --articles help-center
+```
+
+This sets the rule `record` on `article_title`, `article_text` and `article_url` for that
+connection only; `--articles help-center=real` sends them exactly as written, and
+`--articles help-center=standin` holds them back again. Any value the chat already holds behind a
+placeholder, such as the email address of a person read from the directory, keeps its placeholder
+in the article. Anybody else an article names is sent as written, so do this only for articles
+written for readers, never for a knowledge base that holds people's details. A masking floor of
+`masked` or `layout` still holds the articles back. InCentru Cloud sets the same thing as
+exceptions on the three fields for one connection. `incentru demo` sends its sample helpdesk's
+articles this way.
+
 ## Where a placeholder fills in
 
 `incentru` remembers which connection each placeholder's value was read from. When the model passes
