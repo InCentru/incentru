@@ -44,9 +44,9 @@ program, free and open source, and it needs no account.
 
 ```mermaid
 flowchart LR
-    ai["Your AI tool<br/>any model"] <-- "placeholders such as [name 2]" --> inc["incentru<br/>on your machine"]
-    inc <-- "the real values" --> sys[("Your systems")]
-    inc -- "the real values, for you" --> client["InCentru Client<br/>in your browser"]
+    ai["Your AI tool<br/>any model"] <-->|"placeholders such as #91;name 2#93;"| inc["incentru<br/>on your machine"]
+    inc <-->|"the real values"| sys[("Your systems")]
+    inc -->|"the real values, for you"| client["InCentru Client<br/>in your browser"]
 ```
 
 The AI tool only ever talks to incentru. incentru signs in to your systems, reads and changes
