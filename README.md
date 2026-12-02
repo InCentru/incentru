@@ -13,6 +13,8 @@ whole session with the real values in the InCentru Client.
 It speaks standard MCP, so it works with any AI tool and any model, hosted or local. It is a single
 binary, free and open source, and needs no account.
 
+Website: [incentru.com](https://incentru.com) · Documentation: [dev.incentru.com/docs](https://dev.incentru.com/docs/)
+
 ![On the left, a chat in an AI tool: the request "Who in Example Org has no manager? Make the Head of Engineering the manager of the engineer among them.", then the model's directory searches, a dry run, the change and a read-back, where every person appears as a placeholder such as [name 3] or [id 2], and the model's answer, which describes the people by department because their names are hidden from it. On the right, the InCentru Client on the same session, showing the read-back and the change with the real entries: uid=jonas.berg, Jonas Berg, gets the manager uid=omar.haddad. Underneath, the line the directory logged: changed uid=jonas.berg, set manager to uid=omar.haddad.](docs/images/two-sides.png)
 
 ## Try it on Example Org
