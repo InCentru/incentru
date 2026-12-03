@@ -21,6 +21,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/aitools"
+	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/localmodel"
@@ -67,6 +68,11 @@ type Config struct {
 	// run_workflow that seals inputs. A pinned node seals only to an intake node an
 	// administrator admitted. Nil is an unpinned node.
 	Trust func() (roster.File, error)
+	// Approvals keeps the changes that wait for a person's approval when the owner's
+	// approve_changes lock is on. With the lock on and Approvals nil, every change is refused.
+	Approvals *approval.Store
+	// ApprovalLink returns the Client's address for the held change id.
+	ApprovalLink func(id string) string
 	// Initialized, when set, is called once, on the first initialize request: the server has
 	// started properly.
 	Initialized func()
@@ -92,13 +98,25 @@ const instructions = "This server runs actions on the user's InCentru node, agai
 	"the user). Tools whose names start with read_ only read, as do " +
 	"connections, test_connection, discover, search, workflows and run_result; the AI tool may let them " +
 	"run without asking. " +
-	"The other tools change a target and are marked destructive: ask the user before calling one, " +
-	"and use dry_run to check first. A connection's `about` (in `connections`) says what its system " +
+	askChanges + " " +
+	"A connection's `about` (in `connections`) says what its system " +
 	"offers: read it before guessing paths, objects or fields. With an organisation set up, " +
 	"`workflows` lists the organisation's workflows the user may run and their inputs, and " +
 	"`run_workflow` starts one (ask the user first): where the organisation encrypts run inputs, they " +
 	"are encrypted to its intake node and never reach InCentru Cloud in clear. A workflow input takes only values the " +
 	"user gives, never a placeholder. `run_result` reads a run again."
+
+// askChanges is what instructions say about changes when the AI tool decides whether to ask the
+// user; holdChanges replaces it when incentru holds every change for the user's approval.
+const (
+	askChanges = "The other tools change a target and are marked destructive: ask the user before " +
+		"calling one, and use dry_run to check first."
+	holdChanges = "The other tools change a target and are marked destructive. On this machine incentru " +
+		"runs none of them until the user approves the change in the incentru Client: the first call " +
+		"answers with a link and runs nothing. Give the user the link, and once they approve, call the " +
+		"tool again with exactly the same input; it then runs once. A dry_run runs at once, so use it to " +
+		"check a change first."
+)
 
 // revealInstructions is added to instructions when the user can see results in the Client.
 const revealInstructions = " When a result ends with a link to the incentru Client, offer it to the " +
@@ -107,11 +125,24 @@ const revealInstructions = " When a result ends with a link to the incentru Clie
 	"write it with the placeholders, call show_user, and give them its link; show_user only " +
 	"reads, and the AI tool may let it run without asking."
 
-func instructionsFor(revealOn bool) string {
-	if revealOn {
-		return instructions + revealInstructions
+func instructionsFor(revealOn, holdOn bool) string {
+	text := instructions
+	if holdOn {
+		text = strings.Replace(text, askChanges, holdChanges, 1)
 	}
-	return instructions
+	if revealOn {
+		text += revealInstructions
+	}
+	return text
+}
+
+// askFirst is what a tool that changes a target says about asking the user.
+func askFirst(holdOn bool) string {
+	if holdOn {
+		return "it runs only once the user approves it in the incentru Client (the call answers with a " +
+			"link: give it to the user, then call again with the same input)."
+	}
+	return "ask the user first."
 }
 
 const (
@@ -150,7 +181,12 @@ func Serve(ctx context.Context, r io.Reader, w io.Writer, cfg Config) error {
 	if cfg.Log == nil {
 		cfg.Log = slog.New(slog.NewTextHandler(io.Discard, nil))
 	}
-	s := &server{cfg: cfg, table: masking.NewTable()}
+	s := &server{cfg: cfg, table: masking.NewTable(), heldCalls: map[string]string{}}
+	if cfg.Reveal != nil {
+		s.session = cfg.Reveal.ID()
+	} else {
+		s.session = approval.NewID()
+	}
 	return newConn(r, w).serve(ctx, s.handle)
 }
 
@@ -161,6 +197,11 @@ type server struct {
 	// client is the name the AI tool gave in initialize.
 	client      string
 	initialized sync.Once
+	// session is this process's AI session id: the Reveal session's when there is one.
+	session string
+	// heldCalls maps a held call's hash (callHash) to the id of its change in Config.Approvals.
+	heldMu    sync.Mutex
+	heldCalls map[string]string
 }
 
 func (s *server) handle(ctx context.Context, method string, params json.RawMessage) (any, error) {
@@ -185,7 +226,7 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 			"protocolVersion": v,
 			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
 			"serverInfo":      map[string]any{"name": "incentru", "version": version.Version},
-			"instructions":    instructionsFor(s.cfg.Reveal != nil),
+			"instructions":    instructionsFor(s.cfg.Reveal != nil, s.holds()),
 		}, nil
 	case "ping":
 		return struct{}{}, nil
@@ -318,18 +359,18 @@ func (s *server) tools() ([]tool, error) {
 		for _, a := range c.Manifest().Actions {
 			switch {
 			case a.ReadOnly:
-				tools = append(tools, actionTool(name(readPrefix+conn.Name, a.Key), "", "", conn, c, a))
+				tools = append(tools, actionTool(name(readPrefix+conn.Name, a.Key), "", "", conn, c, a, s.holds()))
 			case split:
 				read, change := name(readPrefix+conn.Name, a.Key), ""
 				if changes {
 					change = name(conn.Name, a.Key)
 				}
-				tools = append(tools, actionTool(read, halfRead, change, conn, c, a))
+				tools = append(tools, actionTool(read, halfRead, change, conn, c, a, s.holds()))
 				if changes {
-					tools = append(tools, actionTool(change, halfChange, read, conn, c, a))
+					tools = append(tools, actionTool(change, halfChange, read, conn, c, a, s.holds()))
 				}
 			case changes:
-				tools = append(tools, actionTool(name(conn.Name, a.Key), "", "", conn, c, a))
+				tools = append(tools, actionTool(name(conn.Name, a.Key), "", "", conn, c, a, s.holds()))
 			}
 		}
 	}
@@ -354,7 +395,7 @@ func toolName(conn, action string, taken map[string]bool) string {
 
 // actionTool is the tool for action a of conn, or for one half of it (half, with peer the other
 // half's tool).
-func actionTool(name, half, peer string, conn *local.Connection, c connector.Connector, a connector.Action) tool {
+func actionTool(name, half, peer string, conn *local.Connection, c connector.Connector, a connector.Action, holdOn bool) tool {
 	readOnly := a.ReadOnly || half == halfRead
 	var input map[string]any
 	if is, ok := c.(connector.InputSchemer); ok {
@@ -392,13 +433,13 @@ func actionTool(name, half, peer string, conn *local.Connection, c connector.Con
 		}
 	case halfChange:
 		desc += "It takes only calls that change the target (for HTTP: POST, PUT, PATCH and DELETE): " +
-			"ask the user first. dry_run true checks the call without sending it. " +
+			askFirst(holdOn) + " dry_run true checks the call without sending it. " +
 			fmt.Sprintf("For a call that reads (GET, HEAD), use %s.", peer)
 	default:
 		if readOnly {
 			desc += "It only reads."
 		} else {
-			desc += "It changes the target: ask the user first. dry_run true checks the call without changing anything."
+			desc += "It changes the target: " + askFirst(holdOn) + " dry_run true checks the call without changing anything."
 		}
 	}
 	if about := strings.TrimSpace(conn.Description); about != "" {
@@ -482,10 +523,12 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 	}
 	s.record(e, out, err)
 	if m, ok := out.(map[string]any); ok {
-		if err == nil && m[refusedKey] != true && t.name != toolShow {
+		if err == nil && m[refusedKey] != true && !held(m) && t.name != toolShow {
 			s.keep(t, e, args, m)
 		}
 		delete(m, refusedKey)
+		delete(m, approvalKey)
+		delete(m, approvalIDKey)
 		delete(m, carriedKey)
 		delete(m, detailKey)
 	}
@@ -632,6 +675,8 @@ func (s *server) record(e activity.Entry, out any, err error) {
 		e.OK = m["isError"] != true
 		e.Refused = m[refusedKey] == true
 		e.Carried, _ = m[carriedKey].([]activity.Carry)
+		e.Approval, _ = m[approvalKey].(string)
+		e.ApprovalID, _ = m[approvalIDKey].(string)
 		if c, ok := m["content"].([]map[string]any); ok {
 			for _, part := range c {
 				text, _ := part["text"].(string)
@@ -954,12 +999,19 @@ func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, 
 	if err != nil {
 		return nil, err
 	}
+	approvalID := ""
+	if s.holds() && !t.readOnly && !dryRun {
+		var answer map[string]any
+		if answer, approvalID = s.hold(t.name, t.conn.Name, t.action.Key, input, raw); answer != nil {
+			return withCarried(answer, carried), nil
+		}
+	}
 	pc, err := t.conn.Proto()
 	if err != nil {
 		return nil, err
 	}
-	return withCarried(s.run(ctx, t.conn, &agentv2.Task{DryRun: dryRun, Kind: &agentv2.Task_Invoke{Invoke: &agentv2.Invoke{
-		Connector: t.conn.Connector, Action: t.action.Key, InputJson: raw, Connection: pc}}}), carried), nil
+	return approved(withCarried(s.run(ctx, t.conn, &agentv2.Task{DryRun: dryRun, Kind: &agentv2.Task_Invoke{Invoke: &agentv2.Invoke{
+		Connector: t.conn.Connector, Action: t.action.Key, InputJson: raw, Connection: pc}}}), carried), approvalID), nil
 }
 
 // withCarried keeps carried on r for record.

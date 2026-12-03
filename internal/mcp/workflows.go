@@ -68,7 +68,7 @@ func (s *server) workflowTools() []tool {
 		tools = append(tools, tool{name: toolRunWorkflow, title: "Run an organisation workflow",
 			description: "Starts one of the organisation's workflows as the user and waits for it. " +
 				"When the organisation encrypts run inputs, they are encrypted to its intake node, so " +
-				"InCentru Cloud never sees them in clear; the answer says when they were not. It can write to the organisation's systems: ask the user first. " +
+				"InCentru Cloud never sees them in clear; the answer says when they were not. It can write to the organisation's systems: " + askFirst(s.holds()) + " " +
 				"dry_run true runs it without writing.",
 			schema: map[string]any{"type": "object", "properties": map[string]any{
 				"workflow_id":  map[string]any{"type": "integer", "description": "the workflow's id, from `workflows`"},
@@ -197,8 +197,32 @@ func (s *server) runWorkflow(ctx context.Context, c *orgapi.Client, args map[str
 		return textResult(msg, true), nil
 	}
 
+	approvalID := ""
+	if s.holds() && !dryRun {
+		shown := map[string]any{"workflow_id": id, "workflow": w.Name, "inputs": given}
+		bound, err := json.Marshal(map[string]any{"workflow_id": id, "inputs": revealed})
+		if err != nil {
+			return nil, err
+		}
+		defer secrets.Wipe(bound)
+		var answer map[string]any
+		if answer, approvalID = s.hold(toolRunWorkflow, "", w.Name, shown, bound); answer != nil {
+			return answer, nil
+		}
+	}
+	res, err := s.startRun(ctx, c, id, dryRun, wait, revealed, raw)
+	if m, ok := res.(map[string]any); ok {
+		approved(m, approvalID)
+	}
+	return res, err
+}
+
+// startRun starts the workflow id with the inputs revealed (raw, encoded) and waits up to wait
+// seconds for its result.
+func (s *server) startRun(ctx context.Context, c *orgapi.Client, id int64, dryRun bool, wait int, revealed map[string]any, raw []byte) (any, error) {
 	start := orgapi.StartRun{WorkflowID: id, Inputs: map[string]any{}, DryRun: dryRun}
 	var run orgapi.Run
+	var err error
 	inputsNote := ""
 	for attempt := 0; ; attempt++ {
 		if len(revealed) > 0 {

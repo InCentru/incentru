@@ -1,0 +1,161 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package mcp
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"time"
+
+	"github.com/InCentru/incentru/internal/activity"
+	"github.com/InCentru/incentru/internal/approval"
+	"github.com/InCentru/incentru/internal/masking"
+)
+
+// approvalKey holds, for record, what the approve_changes gate did with a call: one of the
+// activity.Approval values. approvalIDKey holds the held change's id. Both are removed before the
+// result is sent.
+const (
+	approvalKey   = "incentru/approval"
+	approvalIDKey = "incentru/approval-id"
+)
+
+// approvalWaits says how long a held change waits, for the answers the AI tool reads.
+var approvalWaits = fmt.Sprintf("%d minutes", int(approval.Expiry/time.Minute))
+
+// holds reports whether the owner's approve_changes lock is on: every change waits for a person's
+// approval in the Client.
+func (s *server) holds() bool { return s.cfg.Locks.ApproveChanges }
+
+// held reports whether m is the answer to a call the gate did not let run.
+func held(m map[string]any) bool {
+	switch m[approvalKey] {
+	case activity.ApprovalRequested, activity.ApprovalRejected:
+		return true
+	}
+	return false
+}
+
+// callHash binds an approval to one call: this session, the tool, the connection, the action and
+// the input with its placeholders filled in. Encoding the input with encoding/json sorts its keys,
+// so the same input gives the same hash.
+func (s *server) callHash(tool, conn, action string, filled []byte) string {
+	h := sha256.New()
+	for _, part := range []string{s.session, tool, conn, action, string(filled)} {
+		h.Write([]byte(part))
+		h.Write([]byte{0})
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// hold is the approve_changes gate for a change: tool on conn running action with input, as the AI
+// tool sent it (with placeholders), and filled, the same input encoded with the placeholders
+// filled in. It returns the answer to give instead of running the change, or nil and the id of
+// the approval the run uses up. The answer holds no value and no placeholder.
+func (s *server) hold(tool, conn, action string, input any, filled []byte) (map[string]any, string) {
+	st := s.cfg.Approvals
+	if st == nil {
+		r := textResult("Not run: this machine holds every change until the user approves it in the "+
+			"incentru Client, but it cannot keep changes for approval here, so nothing was changed. "+
+			"Tell the user; the log of `incentru mcp` says why.", true)
+		r[refusedKey] = true
+		return r, ""
+	}
+	key := s.callHash(tool, conn, action, filled)
+
+	s.heldMu.Lock()
+	defer s.heldMu.Unlock()
+	s.sweepApprovals()
+	if id, ok := s.heldCalls[key]; ok {
+		c, err := st.Get(s.session, id)
+		if err == nil {
+			switch c.State {
+			case approval.Pending:
+				if !c.Expired(time.Now()) {
+					return s.approvalAnswer(activity.ApprovalRequested, id,
+						fmt.Sprintf("Still not run: this change waits for the user's approval in the incentru Client%s. "+
+							"Once they approve it, call %s again with exactly the same input.", s.where(id), tool)), ""
+				}
+			case approval.Rejected:
+				delete(s.heldCalls, key)
+				return s.approvalAnswer(activity.ApprovalRejected, id,
+					"Not run: the user rejected this change in the incentru Client. Do not try it again unless they ask."), ""
+			case approval.Approved:
+				if _, err := st.Use(s.session, id); err == nil {
+					delete(s.heldCalls, key)
+					return nil, id
+				}
+			}
+		}
+		delete(s.heldCalls, key)
+	}
+
+	text := compactJSON(input)
+	c := approval.Change{Session: s.session, AITool: aiTool(s.client), Tool: tool, Connection: conn,
+		Action: action, Input: text}
+	if !s.cfg.Locks.NoReveal {
+		c.Values = s.table.Subset(masking.Tokens(text))
+	}
+	c, err := st.Add(c)
+	if err != nil {
+		s.cfg.Log.Warn("a change could not be kept for approval", "err", err)
+		r := textResult("Not run: this machine holds every change until the user approves it in the "+
+			"incentru Client, and this one could not be kept for approval, so nothing was changed.", true)
+		r[refusedKey] = true
+		return r, ""
+	}
+	s.heldCalls[key] = c.ID
+	return s.approvalAnswer(activity.ApprovalRequested, c.ID, fmt.Sprintf(
+		"Not run yet: on this machine every change waits until the user approves it in the incentru Client%s. "+
+			"Give the user the link. Once they approve it, call %s again with exactly the same input and it "+
+			"runs once; a different input needs a new approval. The request expires in %s.",
+		s.where(c.ID), tool, approvalWaits)), ""
+}
+
+// where is the Client's link to change id, as the answers write it.
+func (s *server) where(id string) string {
+	if s.cfg.ApprovalLink != nil {
+		if link := s.cfg.ApprovalLink(id); link != "" {
+			return ": " + link
+		}
+	}
+	return " (the user opens it by running incentru on this machine)"
+}
+
+func (s *server) approvalAnswer(state, id, text string) map[string]any {
+	r := textResult(text, true)
+	r[approvalKey] = state
+	r[approvalIDKey] = id
+	return r
+}
+
+// approved marks r as the result of a change a person approved, for record.
+func approved(r map[string]any, id string) map[string]any {
+	if id != "" {
+		r[approvalKey] = activity.ApprovalApproved
+		r[approvalIDKey] = id
+	}
+	return r
+}
+
+// sweepApprovals deletes the changes that expired and logs each one. The caller holds heldMu.
+func (s *server) sweepApprovals() {
+	gone, err := s.cfg.Approvals.Sweep()
+	if err != nil {
+		s.cfg.Log.Warn("expired approvals could not be cleared", "err", err)
+	}
+	if s.cfg.Activity == nil {
+		return
+	}
+	for _, c := range gone {
+		s.cfg.Activity(ExpiredEntry(c))
+	}
+}
+
+// ExpiredEntry is the activity log's entry for a change that expired: names only, never a value.
+func ExpiredEntry(c approval.Change) activity.Entry {
+	return activity.Entry{Time: time.Now(), Tool: c.AITool, Connection: c.Connection, Action: c.Action,
+		Change: true, Approval: activity.ApprovalExpired, ApprovalID: c.ID}
+}

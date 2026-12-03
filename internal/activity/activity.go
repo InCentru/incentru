@@ -64,7 +64,22 @@ type Entry struct {
 	// Carried are the placeholders filled in (or stopped) on the call whose values came from
 	// another connection. Values filled in on the connection they came from are not listed.
 	Carried []Carry `json:"carried,omitempty"`
+	// Approval is set on a change that waits for a person's approval (approve_changes):
+	// "requested" when incentru held it, "approved" or "rejected" when the person decided in the
+	// Client, "expired" when nobody decided in time or the approval was not used, and "approved"
+	// again on the call that ran it.
+	Approval string `json:"approval,omitempty"`
+	// ApprovalID is the held change's id.
+	ApprovalID string `json:"approval_id,omitempty"`
 }
+
+// The values of Entry.Approval.
+const (
+	ApprovalRequested = "requested"
+	ApprovalApproved  = "approved"
+	ApprovalRejected  = "rejected"
+	ApprovalExpired   = "expired"
+)
 
 // Carry is a group of placeholders filled in on a call with values from other connections.
 type Carry struct {
@@ -97,6 +112,7 @@ func (r *Recorder) Record(e Entry) error {
 	}
 	e.Tool = ToolName(e.Tool)
 	e.Connection, e.Action = clip(e.Connection), clip(e.Action)
+	e.Approval, e.ApprovalID = clip(e.Approval), clip(e.ApprovalID)
 	if len(e.Hosts) > maxHosts {
 		e.Hosts = e.Hosts[:maxHosts]
 	}
