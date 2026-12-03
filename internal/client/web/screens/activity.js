@@ -35,7 +35,9 @@
     if (e.reveal) tags.push("shown to you");
     if (e.change) tags.push("change");
     if (e.dry_run) tags.push("dry run");
-    const approval = { requested: "held for your approval", approved: "approved", rejected: "rejected", expired: "approval expired" }[e.approval];
+    const approval = (e.approval_by
+      ? { requested: "held for the organisation's approval", approved: "approved in InCentru Cloud", rejected: "rejected in InCentru Cloud", expired: "approval expired" }
+      : { requested: "held for your approval", approved: "approved", rejected: "rejected", expired: "approval expired" })[e.approval];
     if (approval) tags.push(approval);
     if (e.refused) tags.push("refused");
     else if (!e.ok && !["requested", "rejected", "expired"].includes(e.approval)) tags.push("failed");

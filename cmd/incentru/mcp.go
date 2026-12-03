@@ -92,6 +92,9 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 		Open: func(blobs map[string]*agentv2.SealedData) (map[string][]byte, error) {
 			return control.Open(filepath.Join(directory, control.SocketFile), blobs)
 		},
+		Seal: func(values map[string][]byte) (map[string]*agentv2.SealedData, error) {
+			return control.Seal(filepath.Join(directory, control.SocketFile), values)
+		},
 		Trust:       func() (roster.File, error) { return roster.Load(directory) },
 		Initialized: func() { confirmStandalone(directory, log) },
 		Activity: func(e activity.Entry) {
@@ -99,6 +102,11 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 				log.Warn("the activity log cannot be written", "error", err)
 			}
 		},
+	}
+	if id, ok := enrolledID(directory); ok {
+		// The organisation's rule for changes made by AI tools, as `incentru up` last saved it.
+		cfg.NodeID = id
+		cfg.AIChanges = func() (*agentv2.AiChanges, error) { return agent.LoadAIChangesInForce(directory) }
 	}
 	explicitDir := *l.dir != "" || getenv("INCENTRU_STATE_DIR") != ""
 	var once sync.Once
@@ -186,12 +194,21 @@ func mcpMasking(directory string, data local.Data) (*agentv2.Masking, error) {
 }
 
 func enrolled(directory string) bool {
+	_, ok := enrolledID(directory)
+	return ok
+}
+
+// enrolledID returns the node's id in its organisation, and whether it is enrolled in one.
+func enrolledID(directory string) (string, bool) {
 	store, err := identity.Open(directory)
 	if err != nil {
-		return false
+		return "", false
 	}
 	state, err := store.Load()
-	return err == nil && state.Enrolled()
+	if err != nil || !state.Enrolled() {
+		return "", false
+	}
+	return state.AgentID, true
 }
 
 // mcpServer is the command an AI tool starts to reach this node: the binary by its absolute path,

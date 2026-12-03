@@ -4,6 +4,7 @@
 package activity
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -114,5 +115,17 @@ func TestSummariseSetsRevealsApart(t *testing.T) {
 	})
 	if s.Requests != 1 || s.Reveals != 2 || s.Revealed != 5 || len(s.Tools) != 1 {
 		t.Fatalf("%+v", s)
+	}
+}
+
+// An approval in InCentru Cloud says so in the line a person checks.
+func TestDescribeSaysWhoApproves(t *testing.T) {
+	line, _ := json.Marshal(Entry{Tool: "t", Connection: "people", Action: "create", Approval: ApprovalRequested, ApprovalBy: ApprovalByOrg})
+	if got := Describe(line); !strings.Contains(got, "approval requested in InCentru Cloud") {
+		t.Fatalf("%q", got)
+	}
+	line, _ = json.Marshal(Entry{Tool: "t", Connection: "people", Action: "create", Approval: ApprovalRequested})
+	if got := Describe(line); strings.Contains(got, "InCentru Cloud") || !strings.Contains(got, "approval requested") {
+		t.Fatalf("%q", got)
 	}
 }

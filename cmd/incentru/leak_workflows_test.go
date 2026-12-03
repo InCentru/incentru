@@ -159,6 +159,10 @@ func (n leakNode) RestoreOrgKey([]byte) (string, error) { return "", fmt.Errorf(
 func (n leakNode) Trust(string) (string, error)         { return "", fmt.Errorf("not here") }
 func (n leakNode) Admit([]byte) error                   { return fmt.Errorf("not here") }
 
+func (n leakNode) SealRunData(map[string][]byte) (map[string]*agentv2.SealedData, error) {
+	return nil, fmt.Errorf("not here")
+}
+
 func (n leakNode) OpenRunData(blobs map[string]*agentv2.SealedData) (map[string][]byte, error) {
 	out := map[string][]byte{}
 	for id, d := range blobs {

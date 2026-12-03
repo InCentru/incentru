@@ -24,3 +24,20 @@ func TestOpenRunData(t *testing.T) {
 		t.Fatalf("no key: %v", err)
 	}
 }
+
+// What SealRunData seals opens as any run data does, under the node's current key.
+func TestSealRunData(t *testing.T) {
+	a, _ := sealer(t)
+	blobs, err := a.SealRunData(map[string][]byte{"m1": []byte(`"Ada"`), "m2": []byte("42")})
+	if err != nil || len(blobs) != 2 {
+		t.Fatalf("sealed %v %v", blobs, err)
+	}
+	got, err := a.OpenRunData(blobs)
+	if err != nil || string(got["m1"]) != `"Ada"` || string(got["m2"]) != "42" {
+		t.Fatalf("opened %v %v", got, err)
+	}
+	none, _ := keyHolder(t, "agt_2", Config{})
+	if _, err := none.SealRunData(map[string][]byte{"m1": []byte("1")}); !errors.Is(err, ErrNoOrgKey) {
+		t.Fatalf("no key: %v", err)
+	}
+}

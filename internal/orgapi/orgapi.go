@@ -73,6 +73,9 @@ type APIError struct {
 	Status  int
 	Code    string
 	Message string
+	// State is the "status" field of the answer, where the control plane names the state that
+	// made it refuse (an approval that is no longer approved, for one).
+	State string
 }
 
 func (e *APIError) Error() string { return e.Message }
@@ -142,17 +145,25 @@ func apiError(status int, data []byte) error {
 	e := &APIError{Status: status}
 	var body struct {
 		Detail json.RawMessage `json:"detail"`
+		State  string          `json:"status"`
 	}
-	if json.Unmarshal(data, &body) == nil && len(body.Detail) > 0 {
+	if json.Unmarshal(data, &body) == nil {
+		e.State = body.State
+	}
+	if len(body.Detail) > 0 {
 		var obj struct {
 			Code    string `json:"code"`
 			Message string `json:"message"`
+			State   string `json:"status"`
 		}
 		var text string
 		if json.Unmarshal(body.Detail, &text) == nil {
 			e.Message = text
 		} else if json.Unmarshal(body.Detail, &obj) == nil {
 			e.Code, e.Message = obj.Code, obj.Message
+			if e.State == "" {
+				e.State = obj.State
+			}
 		}
 	}
 	if e.Message == "" {

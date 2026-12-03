@@ -76,6 +76,17 @@ type Config struct {
 	// Initialized, when set, is called once, on the first initialize request: the server has
 	// started properly.
 	Initialized func()
+	// AIChanges returns the organisation's rule for changes made by AI tools in force on this
+	// node (agent.LoadAIChangesInForce); it is called on every tools/list and tools/call. Nil, or
+	// a nil rule, applies none. With require_approval on, a change on a connection the rule does
+	// not exempt runs only once an approver approves it in InCentru Cloud, asked through Org.
+	AIChanges func() (*agentv2.AiChanges, error)
+	// NodeID is this node's id in the organisation, sent with a change for approval.
+	NodeID string
+	// Seal has the running node seal values under the org key as run data (control.Seal), for a
+	// change sent for approval. Nil, or control.ErrNotRunning or control.ErrNoOrgKey, sends the
+	// change with placeholders instead.
+	Seal func(map[string][]byte) (map[string]*agentv2.SealedData, error)
 }
 
 // DefaultRows is Config.Rows when it is not set.
@@ -118,6 +129,12 @@ const (
 		"check a change first."
 )
 
+// orgInstructions is added to instructions when the organisation holds changes for an approver.
+const orgInstructions = " Where the organisation requires it, a change also waits for an approver in " +
+	"InCentru Cloud: the call answers with a link and runs nothing. Give the user the link, and once " +
+	"it is approved, call the tool again with exactly the same input; it then runs once. Reads and " +
+	"dry runs run at once."
+
 // revealInstructions is added to instructions when the user can see results in the Client.
 const revealInstructions = " When a result ends with a link to the incentru Client, offer it to the " +
 	"user (for example: open the 3 people in the Client): there they see it with the real values, " +
@@ -125,10 +142,13 @@ const revealInstructions = " When a result ends with a link to the incentru Clie
 	"write it with the placeholders, call show_user, and give them its link; show_user only " +
 	"reads, and the AI tool may let it run without asking."
 
-func instructionsFor(revealOn, holdOn bool) string {
+func instructionsFor(revealOn, holdOn, orgOn bool) string {
 	text := instructions
 	if holdOn {
 		text = strings.Replace(text, askChanges, holdChanges, 1)
+	}
+	if orgOn {
+		text += orgInstructions
 	}
 	if revealOn {
 		text += revealInstructions
@@ -136,9 +156,19 @@ func instructionsFor(revealOn, holdOn bool) string {
 	return text
 }
 
-// askFirst is what a tool that changes a target says about asking the user.
-func askFirst(holdOn bool) string {
-	if holdOn {
+// askFirst is what a tool that changes a target says about asking the user: localHold when the
+// user approves each change in the incentru Client, orgHold when an approver of the organisation
+// approves it in InCentru Cloud.
+func askFirst(localHold, orgHold bool) string {
+	switch {
+	case localHold && orgHold:
+		return "it runs only once the user approves it in the incentru Client and then an approver " +
+			"approves it in InCentru Cloud (each call answers with a link: give it to the user, then call " +
+			"again with the same input)."
+	case orgHold:
+		return "it runs only once an approver approves it in InCentru Cloud (the call answers with a " +
+			"link: give it to the user, then call again with the same input)."
+	case localHold:
 		return "it runs only once the user approves it in the incentru Client (the call answers with a " +
 			"link: give it to the user, then call again with the same input)."
 	}
@@ -181,7 +211,8 @@ func Serve(ctx context.Context, r io.Reader, w io.Writer, cfg Config) error {
 	if cfg.Log == nil {
 		cfg.Log = slog.New(slog.NewTextHandler(io.Discard, nil))
 	}
-	s := &server{cfg: cfg, table: masking.NewTable(), heldCalls: map[string]string{}}
+	s := &server{cfg: cfg, table: masking.NewTable(), heldCalls: map[string]string{},
+		orgCalls: map[string]orgCall{}}
 	if cfg.Reveal != nil {
 		s.session = cfg.Reveal.ID()
 	} else {
@@ -202,6 +233,9 @@ type server struct {
 	// heldCalls maps a held call's hash (callHash) to the id of its change in Config.Approvals.
 	heldMu    sync.Mutex
 	heldCalls map[string]string
+	// orgCalls maps the hash of a call waiting for an approver in InCentru Cloud to its request.
+	orgMu    sync.Mutex
+	orgCalls map[string]orgCall
 }
 
 func (s *server) handle(ctx context.Context, method string, params json.RawMessage) (any, error) {
@@ -226,7 +260,7 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 			"protocolVersion": v,
 			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
 			"serverInfo":      map[string]any{"name": "incentru", "version": version.Version},
-			"instructions":    instructionsFor(s.cfg.Reveal != nil, s.holds()),
+			"instructions":    instructionsFor(s.cfg.Reveal != nil, s.holds(), s.orgOn()),
 		}, nil
 	case "ping":
 		return struct{}{}, nil
@@ -235,9 +269,11 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 		if err != nil {
 			return nil, err
 		}
-		out := make([]map[string]any, len(tools))
-		for i, t := range tools {
-			out[i] = t.describe()
+		out := make([]map[string]any, 0, len(tools))
+		for _, t := range tools {
+			if t.blocked == "" {
+				out = append(out, t.describe())
+			}
 		}
 		return map[string]any{"tools": out}, nil
 	case "tools/call":
@@ -264,6 +300,11 @@ type tool struct {
 	// peer the other half's tool name, empty when the owner's read_only lock leaves it out.
 	half string
 	peer string
+	// orgHeld is set on a change tool whose changes wait for an approver in InCentru Cloud, and
+	// blocked, the answer to every call, on one whose changes cannot run: such a tool is left out
+	// of tools/list.
+	orgHeld bool
+	blocked string
 }
 
 func (t tool) describe() map[string]any {
@@ -352,25 +393,31 @@ func (s *server) tools() ([]tool, error) {
 	// With the owner's read_only lock on, actions that change a target are left out; an action
 	// that may read or change keeps its read half.
 	changes := !s.cfg.Locks.ReadOnly
+	gate := s.orgGate()
 	for i := range conns {
 		conn := &conns[i]
 		c, _ := s.cfg.Registry.Get(conn.Connector)
 		_, split := c.(connector.ReadsOnlyCall)
+		orgHeld, blocked := gate(conn)
+		changeTool := func(t tool) tool {
+			t.orgHeld, t.blocked = orgHeld, blocked
+			return t
+		}
 		for _, a := range c.Manifest().Actions {
 			switch {
 			case a.ReadOnly:
-				tools = append(tools, actionTool(name(readPrefix+conn.Name, a.Key), "", "", conn, c, a, s.holds()))
+				tools = append(tools, actionTool(name(readPrefix+conn.Name, a.Key), "", "", conn, c, a, s.holds(), false))
 			case split:
 				read, change := name(readPrefix+conn.Name, a.Key), ""
 				if changes {
 					change = name(conn.Name, a.Key)
 				}
-				tools = append(tools, actionTool(read, halfRead, change, conn, c, a, s.holds()))
+				tools = append(tools, actionTool(read, halfRead, change, conn, c, a, s.holds(), false))
 				if changes {
-					tools = append(tools, actionTool(change, halfChange, read, conn, c, a, s.holds()))
+					tools = append(tools, changeTool(actionTool(change, halfChange, read, conn, c, a, s.holds(), orgHeld)))
 				}
 			case changes:
-				tools = append(tools, actionTool(name(conn.Name, a.Key), "", "", conn, c, a, s.holds()))
+				tools = append(tools, changeTool(actionTool(name(conn.Name, a.Key), "", "", conn, c, a, s.holds(), orgHeld)))
 			}
 		}
 	}
@@ -395,7 +442,7 @@ func toolName(conn, action string, taken map[string]bool) string {
 
 // actionTool is the tool for action a of conn, or for one half of it (half, with peer the other
 // half's tool).
-func actionTool(name, half, peer string, conn *local.Connection, c connector.Connector, a connector.Action, holdOn bool) tool {
+func actionTool(name, half, peer string, conn *local.Connection, c connector.Connector, a connector.Action, localHold, orgHold bool) tool {
 	readOnly := a.ReadOnly || half == halfRead
 	var input map[string]any
 	if is, ok := c.(connector.InputSchemer); ok {
@@ -433,13 +480,13 @@ func actionTool(name, half, peer string, conn *local.Connection, c connector.Con
 		}
 	case halfChange:
 		desc += "It takes only calls that change the target (for HTTP: POST, PUT, PATCH and DELETE): " +
-			askFirst(holdOn) + " dry_run true checks the call without sending it. " +
+			askFirst(localHold, orgHold) + " dry_run true checks the call without sending it. " +
 			fmt.Sprintf("For a call that reads (GET, HEAD), use %s.", peer)
 	default:
 		if readOnly {
 			desc += "It only reads."
 		} else {
-			desc += "It changes the target: " + askFirst(holdOn) + " dry_run true checks the call without changing anything."
+			desc += "It changes the target: " + askFirst(localHold, orgHold) + " dry_run true checks the call without changing anything."
 		}
 	}
 	if about := strings.TrimSpace(conn.Description); about != "" {
@@ -519,7 +566,11 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 		e.Connection, e.Action = t.conn.Name, t.action.Key
 		e.DryRun, _ = args["dry_run"].(bool)
 		s.reach(&e, t.conn, t.c)
-		out, err = s.invoke(ctx, t, args)
+		if t.blocked != "" {
+			out = refuse(t.blocked)
+		} else {
+			out, err = s.invoke(ctx, t, args)
+		}
 	}
 	s.record(e, out, err)
 	if m, ok := out.(map[string]any); ok {
@@ -529,6 +580,7 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 		delete(m, refusedKey)
 		delete(m, approvalKey)
 		delete(m, approvalIDKey)
+		delete(m, approvalByKey)
 		delete(m, carriedKey)
 		delete(m, detailKey)
 	}
@@ -677,6 +729,7 @@ func (s *server) record(e activity.Entry, out any, err error) {
 		e.Carried, _ = m[carriedKey].([]activity.Carry)
 		e.Approval, _ = m[approvalKey].(string)
 		e.ApprovalID, _ = m[approvalIDKey].(string)
+		e.ApprovalBy, _ = m[approvalByKey].(string)
 		if c, ok := m["content"].([]map[string]any); ok {
 			for _, part := range c {
 				text, _ := part["text"].(string)
@@ -715,7 +768,7 @@ func (s *server) listConnections() (any, error) {
 	out := []*entry{}
 	byName := map[string]*entry{}
 	for _, t := range tools {
-		if t.conn == nil {
+		if t.conn == nil || t.blocked != "" {
 			continue
 		}
 		e := byName[t.conn.Name]
@@ -999,20 +1052,47 @@ func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, 
 	if err != nil {
 		return nil, err
 	}
-	approvalID := ""
-	if s.holds() && !t.readOnly && !dryRun {
-		var answer map[string]any
-		if answer, approvalID = s.hold(t.name, t.conn.Name, t.action.Key, input, raw); answer != nil {
-			// Nothing was sent, so no value was carried.
-			return answer, nil
-		}
-	}
 	pc, err := t.conn.Proto()
 	if err != nil {
 		return nil, err
 	}
-	return approved(withCarried(s.run(ctx, t.conn, &agentv2.Task{DryRun: dryRun, Kind: &agentv2.Task_Invoke{Invoke: &agentv2.Invoke{
-		Connector: t.conn.Connector, Action: t.action.Key, InputJson: raw, Connection: pc}}}), carried), approvalID), nil
+	// The user's approval in the Client comes first, then the organisation's in InCentru Cloud.
+	// The user's approval is used up only once the organisation's lets the change run. Nothing was
+	// sent on a held call, so no value was carried.
+	approvalID := ""
+	if s.holds() && !t.readOnly && !dryRun {
+		var answer map[string]any
+		if answer, approvalID = s.hold(t.name, t.conn.Name, t.action.Key, input, raw); answer != nil {
+			return answer, nil
+		}
+	}
+	orgID := ""
+	if t.orgHeld && !t.readOnly && !dryRun {
+		var answer map[string]any
+		if answer, orgID = s.orgHold(ctx, t, input, raw); answer != nil {
+			return answer, nil
+		}
+	}
+	if approvalID != "" && !s.useApproval(s.callHash(t.name, t.conn.Name, t.action.Key, raw), approvalID) {
+		if orgID != "" {
+			s.orgOutcome(ctx, orgID, false, "not_run")
+		}
+		return refuse("Not run: the user's approval in the incentru Client was already used or expired; " +
+			"call again to ask anew. Nothing was changed."), nil
+	}
+	res := approved(withCarried(s.run(ctx, t.conn, &agentv2.Task{DryRun: dryRun, Kind: &agentv2.Task_Invoke{Invoke: &agentv2.Invoke{
+		Connector: t.conn.Connector, Action: t.action.Key, InputJson: raw, Connection: pc}}}), carried), approvalID)
+	if orgID != "" {
+		ok := res["isError"] != true
+		code := ""
+		if !ok {
+			code = "failed"
+		}
+		s.orgOutcome(ctx, orgID, ok, code)
+		res = approved(res, orgID)
+		res[approvalByKey] = activity.ApprovalByOrg
+	}
+	return res, nil
 }
 
 // withCarried keeps carried on r for record.

@@ -18,9 +18,13 @@ import (
 	"time"
 
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/rundata"
 )
 
-type fakeRestorer struct{ got string }
+type fakeRestorer struct {
+	got string
+	key *rundata.Key
+}
 
 func (f *fakeRestorer) RestoreOrgKey(kit []byte) (string, error) {
 	f.got = string(kit)
@@ -108,6 +112,58 @@ func (f *fakeRestorer) OpenRunData(blobs map[string]*agentv2.SealedData) (map[st
 		}
 	}
 	return out, nil
+}
+
+// SealRunData seals with key k; with no key it answers as a node holding none.
+func (f *fakeRestorer) SealRunData(values map[string][]byte) (map[string]*agentv2.SealedData, error) {
+	if f.key == nil {
+		return nil, errors.New("this node holds no organisation key")
+	}
+	out := map[string]*agentv2.SealedData{}
+	for id, v := range values {
+		d, err := rundata.Seal(f.key, v)
+		if err != nil {
+			return nil, err
+		}
+		out[id] = d
+	}
+	return out, nil
+}
+
+func TestSealReachesTheNode(t *testing.T) {
+	path := socketPath(t)
+	if _, err := Seal(path, map[string][]byte{"a": []byte("x")}); !errors.Is(err, ErrNotRunning) {
+		t.Fatalf("sealed with no node: %v", err)
+	}
+	key, err := rundata.NewKey("example-org-key-material")
+	if err != nil {
+		t.Fatal(err)
+	}
+	node := &fakeRestorer{}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go Serve(ctx, path, node, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	for range 100 {
+		if _, err := os.Stat(path); err == nil {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if _, err := Seal(path, map[string][]byte{"a": []byte("x")}); !errors.Is(err, ErrNoOrgKey) {
+		t.Fatalf("sealed with no key: %v", err)
+	}
+	node.key = key
+	big := bytes.Repeat([]byte("y"), 100<<10)
+	blobs, err := Seal(path, map[string][]byte{"a": []byte(`"Ada"`), "b": big})
+	if err != nil || len(blobs) != 2 {
+		t.Fatalf("sealed %v %v", blobs, err)
+	}
+	if v, err := rundata.Open(key, blobs["a"]); err != nil || string(v) != `"Ada"` {
+		t.Fatalf("a opens to %q %v", v, err)
+	}
+	if v, err := rundata.Open(key, blobs["b"]); err != nil || !bytes.Equal(v, big) {
+		t.Fatalf("b opens wrong: %v", err)
+	}
 }
 
 func TestOpenReachesTheNode(t *testing.T) {

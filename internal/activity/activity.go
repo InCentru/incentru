@@ -71,6 +71,9 @@ type Entry struct {
 	Approval string `json:"approval,omitempty"`
 	// ApprovalID is the held change's id.
 	ApprovalID string `json:"approval_id,omitempty"`
+	// ApprovalBy says who approves: empty for the person in the Client, ApprovalByOrg for an
+	// approver of the organisation in InCentru Cloud.
+	ApprovalBy string `json:"approval_by,omitempty"`
 }
 
 // ClientTool is the Tool of the entries the Client itself records.
@@ -83,6 +86,9 @@ const (
 	ApprovalRejected  = "rejected"
 	ApprovalExpired   = "expired"
 )
+
+// ApprovalByOrg is Entry.ApprovalBy for an approval in InCentru Cloud.
+const ApprovalByOrg = "organisation"
 
 // Carry is a group of placeholders filled in on a call with values from other connections.
 type Carry struct {
@@ -115,7 +121,7 @@ func (r *Recorder) Record(e Entry) error {
 	}
 	e.Tool = ToolName(e.Tool)
 	e.Connection, e.Action = clip(e.Connection), clip(e.Action)
-	e.Approval, e.ApprovalID = clip(e.Approval), clip(e.ApprovalID)
+	e.Approval, e.ApprovalID, e.ApprovalBy = clip(e.Approval), clip(e.ApprovalID), clip(e.ApprovalBy)
 	if len(e.Hosts) > maxHosts {
 		e.Hosts = e.Hosts[:maxHosts]
 	}
@@ -262,7 +268,9 @@ func Describe(line []byte) string {
 		if what := strings.TrimSpace(e.Connection + " " + e.Action); what != "" {
 			parts = append(parts, what)
 		}
-		if e.Approval != "" {
+		if e.Approval != "" && e.ApprovalBy != "" {
+			parts = append(parts, "approval "+e.Approval+" in InCentru Cloud")
+		} else if e.Approval != "" {
 			parts = append(parts, "approval "+e.Approval)
 		}
 	}

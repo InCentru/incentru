@@ -130,11 +130,12 @@ func (o *nodeOps) SetNode(ctx context.Context, on bool) (client.NodeView, error)
 
 // joinedFiles are what joining an organisation writes in the state directory, and what leaving
 // it deletes: the identity (whose key opens the node's copy of the org key), the administrators'
-// keys, the locks the setup key added and the ones in force, the organisation's masking, the
-// choices of connections to import, staged releases, the heartbeat and the run history, which is
+// keys, the locks the setup key added and the ones in force, the organisation's masking and its
+// rule for AI changes, the choices of connections to import, staged releases, the heartbeat and the run history, which is
 // sealed with the org key.
 var joinedFiles = []string{
-	roster.FileName, locks.AddedFile, locks.InForceFile, agent.MaskingInForceFile, local.ImportsFile,
+	roster.FileName, locks.AddedFile, locks.InForceFile, agent.MaskingInForceFile, agent.AIChangesInForceFile,
+	local.ImportsFile,
 	update.Dir, "history", agent.HealthFile,
 }
 

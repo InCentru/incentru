@@ -37,6 +37,10 @@ func (s *stubRestorer) OpenRunData(map[string]*agentv2.SealedData) (map[string][
 	return nil, nil
 }
 
+func (s *stubRestorer) SealRunData(map[string][]byte) (map[string]*agentv2.SealedData, error) {
+	return nil, nil
+}
+
 func (s *stubRestorer) Admit(key []byte) error {
 	s.got = string(key)
 	return s.admitErr

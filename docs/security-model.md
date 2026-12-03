@@ -220,6 +220,17 @@ still come back in the part `incentru` writes.
   have their own approvals. An AI tool with a shell running as the same user can do what that user can,
   including opening the Client; run it as another user or on another machine. Without the lock,
   incentru does not enforce a prompt: the AI tool decides whether to ask.
+- **Changes the organisation approves.** When the organisation requires an approver for changes AI tools
+  make, `incentru mcp` on an enrolled node sends each change (except on connections the organisation
+  exempts) to InCentru Cloud with the person's API token and runs it only after an approver approves it
+  and the node claims that approval, once, for exactly that call. InCentru Cloud receives the tool,
+  connection and action names and the input: when `incentru up` runs here and holds the org key, each
+  string and number in it is sealed under the org key as run data, so only a node holding the key opens
+  it for an approver, while the input's keys, booleans and nulls stay clear; without the key, or under
+  `no_reveal`, it receives the input as the AI tool sent it, with placeholders. The node never runs a held
+  change unasked: when the rule cannot be read, InCentru Cloud cannot be reached or answers with an error,
+  or the values cannot be sealed, the change is refused. Afterwards the node reports only whether the
+  change worked.
 - **Side channels.** Counts, the order of results, timing and whether a search finds anything can tell
   the model about data it never receives.
 - **Network errors and your own input.** A failure to connect is sent with the network's own text,

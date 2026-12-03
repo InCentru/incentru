@@ -65,6 +65,24 @@ same tool again with exactly the same input, and it runs once; a different input
 new approval. A rejected change answers that it was rejected. A change waits 10 minutes for a decision, an
 approval 10 minutes to be used. Reads and dry runs run at once.
 
+### Changes your organisation approves
+
+An organisation in InCentru Cloud can require that changes AI tools make through its nodes wait for an
+approver. On an enrolled node, `incentru up` keeps the organisation's rule in the state directory and
+`incentru mcp` reads it on every call. A change (every non-read tool and the change half of an HTTP
+connection) is then sent to InCentru Cloud and answered "not run yet" with a link to the console, holding
+no values or placeholders. Give the person the link. Once an approver approves it, the AI tool calls the
+same tool again with exactly the same input, and it runs once; a different input or a second call needs a
+new approval. A rejected change answers that it was rejected, with the approver's comment; an expired one
+is asked for again. Reads, dry runs and connections the organisation exempts run at once, and
+`run_workflow` keeps the approvals of the organisation's workflows.
+
+Asking needs the person's API token for InCentru Cloud (see [The organisation's
+workflows](#the-organisations-workflows)). Without one, the change tools are left out and a call to one is
+refused. A change is also refused, never run, when the rule cannot be read or InCentru Cloud cannot be
+reached. With the `approve_changes` lock on as well, both apply: the person approves the change in the
+Client first, then an approver in InCentru Cloud.
+
 A connection can describe what its system offers, its endpoints, objects and fields, so the model does
 not have to guess them: `incentru connection set <name> --description TEXT` (or `--description-file
 PATH`, or `--openapi PATH` for a summary of an OpenAPI or Swagger document). The description goes to the
