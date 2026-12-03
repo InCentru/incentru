@@ -42,16 +42,19 @@ that support tool calling.
 
 ## Tools and masking
 
-The tools are `connections`,
-`test_connection`, `discover`, `search`, `show_user` (see [Reveals](client.md#reveals) in the Client page), one per action
-and, once set up, the organisation's workflow tools (see [The organisation's workflows](#the-organisations-workflows)). An action that only reads (`read_only` in
-its manifest) is `read_<connection>__<action>` and carries MCP's read-only hint; every other action is
-`<connection>__<action>` and is marked destructive, so the client may ask before it writes (incentru does not enforce that unless `approve_changes` is on); `dry_run` checks
-a write without sending it. An HTTP connection's `request` comes as two tools: `read_<connection>__request`
-takes GET and HEAD, `<connection>__request` takes POST, PUT, PATCH and DELETE. To let reads run without
-asking, allow `connections`, `test_connection`, `discover`, `search`, `show_user`, `workflows`, `run_result` and every tool whose name starts with
-`read_`; `incentru setup <tool>` prints how, and writes the rules for Claude Code, including `show_user`. With the `read_only`
-lock on, write actions are not offered at all.
+The tools are `connections`, `test_connection`, `discover`, `search`, `show_user` (see
+[Reveals](client.md#reveals) in the Client page), one per action and, once set up, the
+organisation's workflow tools (see [The organisation's workflows](#the-organisations-workflows)). An
+action that only reads (`read_only` in its manifest) is `read_<connection>__<action>` and carries
+MCP's read-only hint; every other action is `<connection>__<action>` and is marked destructive, so a
+client that respects that asks before it writes (incentru carries out the call it receives, unless
+the `approve_changes` lock is on: see [Approving changes](#approving-changes));
+`dry_run` checks a write without sending it. An HTTP connection's `request` comes as two tools:
+`read_<connection>__request` takes GET and HEAD, `<connection>__request` takes POST, PUT, PATCH and
+DELETE. To let reads run without asking, allow `connections`, `test_connection`, `discover`,
+`search`, `show_user`, `workflows`, `run_result` and every tool whose name starts with `read_`;
+`incentru setup <tool>` prints how, and writes the rules for Claude Code, including `show_user`.
+With the `read_only` lock on, write actions are not offered at all.
 
 ### Approving changes
 
