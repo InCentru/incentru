@@ -1003,7 +1003,8 @@ func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, 
 	if s.holds() && !t.readOnly && !dryRun {
 		var answer map[string]any
 		if answer, approvalID = s.hold(t.name, t.conn.Name, t.action.Key, input, raw); answer != nil {
-			return withCarried(answer, carried), nil
+			// Nothing was sent, so no value was carried.
+			return answer, nil
 		}
 	}
 	pc, err := t.conn.Proto()
