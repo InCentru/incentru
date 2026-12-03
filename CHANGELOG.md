@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Helm chart: NetworkPolicy.** With `networkPolicy.enabled`, the chart adds a NetworkPolicy that
+  allows no incoming connections and lets the node reach only the cluster DNS, InCentru Cloud and the
+  addresses you list. See the chart's README.
 - **Changes your organisation approves.** When an organisation requires it, a change an AI tool asks
   for through `incentru mcp` waits for an approver in InCentru Cloud, then runs once. The values sent
   for approval are sealed under the organisation's key when the node holds it.

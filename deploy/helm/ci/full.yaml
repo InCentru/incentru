@@ -1,0 +1,25 @@
+existingSecret: incentru-setup
+replicas: 2
+env:
+  INCENTRU_SLOTS: "4"
+  INCENTRU_MASKING_FLOOR: masked
+selfUpdate: true
+locks:
+  masking_floor: masked
+  egress: { public_only: false, allow: [db.example.org, "*.example.org"] }
+  read_only: true
+ca:
+  configMap: example-ca
+hostAliases:
+  - ip: 10.0.0.5
+    hostnames: [incentru.example.org]
+imagePullSecrets:
+  - name: example-registry
+podAnnotations:
+  example.org/team: operations
+nodeSelector:
+  kubernetes.io/os: linux
+tolerations:
+  - { key: dedicated, operator: Equal, value: incentru, effect: NoSchedule }
+persistence:
+  storageClass: standard

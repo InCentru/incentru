@@ -22,3 +22,19 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- define "incentru.secretName" -}}
 {{- default (include "incentru.fullname" .) .Values.existingSecret -}}
 {{- end -}}
+
+{{/* NetworkPolicy ports from a list whose items are a port number (TCP) or a map. */}}
+{{- define "incentru.networkPolicyPorts" -}}
+{{- range . }}
+{{- if kindIs "map" . }}
+- port: {{ .port | int }}
+  protocol: {{ .protocol | default "TCP" }}
+  {{- with .endPort }}
+  endPort: {{ . | int }}
+  {{- end }}
+{{- else }}
+- port: {{ . | int }}
+  protocol: TCP
+{{- end }}
+{{- end }}
+{{- end -}}
