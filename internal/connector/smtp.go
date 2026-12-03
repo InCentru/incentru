@@ -8,7 +8,9 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"mime"
 	"mime/quotedprintable"
@@ -27,6 +29,8 @@ import (
 // the relay's own words, which can repeat the login.
 type SMTP struct {
 	Dial func(ctx context.Context, network, address string) (net.Conn, error)
+	// RootCAs are the authorities a relay's certificate must chain to; nil means the system's.
+	RootCAs *x509.CertPool
 }
 
 // NewSMTP returns the SMTP connector with the guarded dialer.
@@ -153,8 +157,16 @@ func (s SMTP) client(ctx context.Context, conn map[string]any) (*smtp.Client, er
 	}
 	port := num(conn["port"], 587)
 	security := str(conn["security"])
-	if security == "" {
+	switch security {
+	case "":
 		security = "starttls"
+	case "starttls", "tls", "none":
+	default:
+		return nil, invalidf("security must be starttls, tls or none")
+	}
+	user := str(conn["username"])
+	if user != "" && security == "none" {
+		return nil, invalidf("a login needs an encrypted connection: set security to starttls or tls")
 	}
 	address := net.JoinHostPort(host, strconv.Itoa(port))
 	unreachable := &Error{Code: agentv2.ErrorCode_ERROR_CODE_UNREACHABLE, NoSideEffects: true,
@@ -169,12 +181,23 @@ func (s SMTP) client(ctx context.Context, conn map[string]any) (*smtp.Client, er
 	if err != nil {
 		return nil, unreachable
 	}
-	_ = raw.SetDeadline(time.Now().Add(smtpTimeout))
-	tlsConfig := &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}
+	// Every read and write stops at the run's deadline, or after smtpTimeout at the latest.
+	deadline, _ := dctx.Deadline()
+	_ = raw.SetDeadline(deadline)
+	tlsConfig := &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12, RootCAs: s.RootCAs}
+	untrusted := func(err error) bool {
+		var cv *tls.CertificateVerificationError
+		return errors.As(err, &cv)
+	}
+	untrustedErr := &Error{Code: agentv2.ErrorCode_ERROR_CODE_UNREACHABLE, NoSideEffects: true,
+		Message: fmt.Sprintf("the SMTP relay's certificate is not trusted for %s", host)}
 	if security == "tls" {
 		tc := tls.Client(raw, tlsConfig)
 		if err := tc.HandshakeContext(dctx); err != nil {
 			_ = raw.Close()
+			if untrusted(err) {
+				return nil, untrustedErr
+			}
 			return nil, unreachable
 		}
 		raw = tc
@@ -187,13 +210,14 @@ func (s SMTP) client(ctx context.Context, conn map[string]any) (*smtp.Client, er
 	if security == "starttls" {
 		if err := c.StartTLS(tlsConfig); err != nil {
 			_ = c.Close()
+			if untrusted(err) {
+				return nil, untrustedErr
+			}
 			return nil, &Error{Code: agentv2.ErrorCode_ERROR_CODE_UNREACHABLE, NoSideEffects: true,
 				Message: "the SMTP relay did not complete STARTTLS"}
 		}
 	}
-	if user := str(conn["username"]); user != "" {
-		// smtp.PlainAuth refuses to send the password over a connection that is not encrypted,
-		// unless the relay is on this machine.
+	if user != "" {
 		if err := c.Auth(smtp.PlainAuth("", user, str(conn["password"]), host)); err != nil {
 			_ = c.Close()
 			return nil, &Error{Code: agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED, NoSideEffects: true,
