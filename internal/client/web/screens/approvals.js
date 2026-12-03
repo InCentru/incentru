@@ -75,7 +75,8 @@
     if (d.connection) rows.push(["Connection", d.connection]);
     if (d.action) rows.push(["Action", d.action]);
     rows.push(["Asked", ago(d.requested)]);
-    if (d.state === "pending" || d.state === "approved") rows.push(["Time left", left(d.expires)]);
+    if (d.state === "pending") rows.push(["Time left to decide", left(d.expires)]);
+    if (d.state === "approved") rows.push(["Time left to run it", left(d.expires)]);
     rows.push(["State", STATES[d.state] || d.state]);
     return el("div", {}, rows.map(([k, v]) => el("p", { class: "row" }, el("span", { class: "grow mute t13" }, k), el("span", { class: "t13" }, v))));
   }
