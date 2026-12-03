@@ -179,6 +179,8 @@ message Hello {
   //
   // Agents declaring the capability "text-summary" apply the masking rule `summary`
   // (MaskingException.rule). An agent without it ignores an exception with that rule.
+  //
+  // Agents declaring the capability "ai-changes" apply AgentConfig.ai_changes.
   AdminKeysStatus admin_keys = 10;
 }
 
@@ -607,6 +609,21 @@ message AgentConfig {
   // agent uses level `masked` with no exceptions. The agent applies these only as far as its own
   // masking floor allows.
   Masking masking = 6;
+  // The organisation's rule for changes that MCP clients ask for through `incentru mcp` on this
+  // node. Absent keeps the rule in use; before any arrives, none applies. The control plane sends
+  // it in every AgentConfig.
+  AiChanges ai_changes = 7;
+}
+
+// Changes that MCP clients ask for through `incentru mcp` on an enrolled node. Agents declaring
+// the capability "ai-changes" apply it: with `require_approval` on, a change through a connection
+// not in `exempt_connections` does not run until an approver approves it in InCentru Cloud, and
+// then runs once; a node that cannot ask InCentru Cloud offers no change tools for those
+// connections. Reads and dry runs are never held.
+message AiChanges {
+  bool require_approval = 1;
+  // Local connection ids on this node whose changes never need approval.
+  repeated string exempt_connections = 2;
 }
 
 // Placeholder masking: how the agent hides values before it hands data to a model. A value is
