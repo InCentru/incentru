@@ -1,0 +1,7 @@
+setupKey: example-setup-key
+networkPolicy:
+  enabled: true
+  dns:
+    enabled: false
+  cloud:
+    cidrs: [192.0.2.10/32]

@@ -1,0 +1,17 @@
+setupKey: example-setup-key
+networkPolicy:
+  enabled: true
+  cloud:
+    cidrs: [192.0.2.10/32, 198.51.100.0/28]
+    ports: [443, 8443]
+  allow:
+    - cidrs: [10.20.0.0/16]
+      except: [10.20.9.0/24]
+      ports: [5432, { port: 636, protocol: TCP }, { port: 30000, endPort: 30100 }]
+    - cidrs: [10.30.0.7/32]
+  extraEgress:
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: databases }
+      ports:
+        - { port: 3306, protocol: TCP }

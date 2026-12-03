@@ -37,7 +37,9 @@ docker run -d --restart unless-stopped -v incentru:/var/lib/incentru \
   -e INCENTRU_SETUP_KEY='inc_...' ghcr.io/incentru/incentru up
 ```
 
-**Kubernetes:** `helm install incentru ./deploy/helm/incentru --set setupKey='inc_...'`.
+**Kubernetes:** `helm install incentru ./deploy/helm/incentru --set setupKey='inc_...'`. The
+values, and a NetworkPolicy that limits what the pods reach, are in
+[the chart's README](../deploy/helm/incentru/README.md).
 Each replica is its own node, enrolled under its pod name, with its identity on its own volume.
 
 **Anything else:** `incentru up --setup-key inc_...` enrols and stays connected. To keep the key

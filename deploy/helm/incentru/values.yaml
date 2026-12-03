@@ -63,3 +63,34 @@ nodeSelector: {}
 tolerations: []
 affinity: {}
 podAnnotations: {}
+
+# A NetworkPolicy for the pods. incentru accepts no connections, so the policy allows no ingress,
+# and it allows egress only to the cluster DNS, InCentru Cloud and the addresses listed here. Only
+# a network plugin that supports NetworkPolicy enforces it. The node's own egress lock
+# (locks.egress) still applies inside the pod, by host name.
+networkPolicy:
+  enabled: false
+  # The cluster DNS. Both selectors must match the DNS pods.
+  dns:
+    enabled: true
+    namespaceSelector:
+      matchLabels: { kubernetes.io/metadata.name: kube-system }
+    podSelector:
+      matchLabels: { k8s-app: kube-dns }
+    ports:
+      - { port: 53, protocol: UDP }
+      - { port: 53, protocol: TCP }
+  # The addresses of InCentru Cloud, since a NetworkPolicy cannot name a host: enrolment, the
+  # stream endpoint and, with selfUpdate, the release downloads. Required when enabled.
+  cloud:
+    cidrs: []
+    ports: [443]
+  # The systems the node's connections reach. A port is a number (TCP) or a map with port,
+  # protocol and endPort; an entry without ports allows every port. Example:
+  #   - cidrs: [10.20.0.0/16]
+  #     except: [10.20.9.0/24]
+  #     ports: [5432, { port: 636, protocol: TCP }]
+  allow: []
+  # Further egress rules as Kubernetes writes them, e.g. to pods in another namespace or to a
+  # node-local DNS cache.
+  extraEgress: []
