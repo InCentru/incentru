@@ -10,6 +10,14 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 - **`approve_changes` lock.** With it on, every change an AI tool asks for waits until you approve it
   in the Client, then runs once. A person can turn it on for themselves under This machine.
+- **Keycloak connector fixes.** Every action is tested against a real Keycloak server, and:
+  - `discover` lists nested groups at every depth, not only the top level.
+  - `group_add_member` and `group_remove_member` report `changed: false` when the person was
+    already in the group, or not in it.
+  - The connection test explains a token the admin API refuses: on Keycloak versions with a
+    `kc-admin-api` client scope, the client needs it as a default scope.
+  - The connection test shows what an admin signed in from another realm (such as `master`) may do,
+    read from the realm's users when the token itself lists no roles.
 - **SMTP connections are stricter.** An unknown `security` value is refused instead of sending
   without encryption, and so is a login with `security: none`, so a password never travels in
   clear. A slow relay stops at the run's deadline, and a relay whose certificate is not trusted

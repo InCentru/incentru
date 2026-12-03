@@ -91,7 +91,7 @@ type DeclManifest struct {
 type DeclCheck struct {
 	If    string `json:"if"`
 	Error string `json:"error"`
-	// Code is "not_found" or, by default, invalid input.
+	// Code is "not_found", "permission_denied" or, by default, invalid input.
 	Code string `json:"code"`
 }
 
@@ -492,8 +492,11 @@ func (r *declRun) check(checks []DeclCheck, after bool) error {
 			return r.d.manifestError(err)
 		}
 		e := invalidf("%s", msg)
-		if c.Code == "not_found" {
+		switch c.Code {
+		case "not_found":
 			e.Code = agentv2.ErrorCode_ERROR_CODE_NOT_FOUND
+		case "permission_denied":
+			e.Code = agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED
 		}
 		if after {
 			// A check after the request can quote the answer, so its text is the target's.
