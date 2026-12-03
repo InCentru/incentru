@@ -62,6 +62,7 @@ jobs:
   # The connectors against real targets. The credentials are throwaway values for these containers.
   connectors:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     services:
       openldap:
         image: osixia/openldap:1.5.0
@@ -107,6 +108,30 @@ jobs:
           -e KC_BOOTSTRAP_ADMIN_USERNAME=admin -e KC_BOOTSTRAP_ADMIN_PASSWORD=admin
           -v "$PWD/internal/connector/testdata/keycloak:/opt/keycloak/data/import:ro"
           quay.io/keycloak/keycloak:26.8.2 start-dev --import-realm
+      # An Active Directory domain controller (Samba), built from Debian's packages because there is
+      # no maintained upstream image, with a certificate from a CA made here for LDAPS and StartTLS.
+      # The image passes the same vulnerability scan as the released images.
+      - name: Build the Active Directory domain controller
+        run: docker build -t incentru-test/samba-ad:ci internal/connector/testdata/samba-ad
+      - name: Scan the domain controller image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with:
+          scan-type: image
+          image-ref: incentru-test/samba-ad:ci
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: "true"
+      - name: Start the Active Directory domain controller
+        shell: bash
+        run: |
+          dir="$RUNNER_TEMP/ad-tls"; mkdir -p "$dir"; cd "$dir"
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 2 -subj /CN=Example-Test-CA -keyout ca.key -out ca.pem
+          openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj /CN=localhost -keyout server.key -out server.csr
+          printf 'subjectAltName=DNS:localhost\nextendedKeyUsage=serverAuth\n' > server.ext
+          openssl x509 -req -in server.csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 2 -extfile server.ext -out server.pem
+          chmod 644 server.key
+          docker run -d --name samba-ad --hostname dc1 -e AD_ADMIN_PASSWORD=Test-Admin-Pass1 -v "$dir:/certs:ro" \
+            -p 127.0.0.1:10389:389 -p 127.0.0.1:10636:636 incentru-test/samba-ad:ci
       - name: Wait for the directory
         run: for i in $(seq 30); do nc -z 127.0.0.1 11389 && break; sleep 2; done
       # Mail relays that require a login over STARTTLS or implicit TLS, with a certificate from a
@@ -133,6 +158,17 @@ jobs:
             sleep 2
           done
           echo "INCENTRU_TEST_KEYCLOAK=http://127.0.0.1:18080" >> "$GITHUB_ENV"
+      # Ready once LDAPS answers with the certificate made above.
+      - name: Wait for the domain controller
+        shell: bash
+        run: |
+          dir="$RUNNER_TEMP/ad-tls"
+          for i in $(seq 90); do
+            openssl s_client -connect localhost:10636 -verify_return_error -verify_hostname localhost -CAfile "$dir/ca.pem" </dev/null >/dev/null 2>&1 && break
+            [ "$i" = 90 ] && { docker logs samba-ad | tail -50; exit 1; }
+            sleep 2
+          done
+          echo "INCENTRU_TEST_AD={\"ldaps\":\"ldaps://localhost:10636\",\"ldap\":\"ldap://localhost:10389\",\"ca\":\"$dir/ca.pem\",\"password\":\"Test-Admin-Pass1\"}" >> "$GITHUB_ENV"
       - run: go test -count=1 -run 'Against|Through' -v ./internal/connector/
 
   # Everything that is neither a test nor needs a target system, in one job that shares one

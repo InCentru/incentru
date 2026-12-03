@@ -2,8 +2,13 @@ package connector
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
+
+	"github.com/go-ldap/ldap/v3"
+
+	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
 
 func TestADPrecheckExplainsLimits(t *testing.T) {
@@ -81,5 +86,31 @@ func TestLDAPInputSchemaCoversEveryAction(t *testing.T) {
 	changes := l.InputSchema("modify", false)["properties"].(map[string]any)["changes"].(map[string]any)
 	if changes["type"] != "object" || changes["additionalProperties"] == nil {
 		t.Fatalf("changes = %v", changes)
+	}
+}
+
+// A password the directory's policy refuses is wrong input, said plainly; the server's text stays
+// in the detail.
+func TestLDAPErrorExplainsAPasswordPolicyRefusal(t *testing.T) {
+	diag := "0000052D: Constraint violation - check_password_restrictions: the password is too short."
+	e := ldapError("set_password", ldap.NewError(ldap.LDAPResultConstraintViolation, errors.New(diag)))
+	if e.Code != agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT || !e.NoSideEffects ||
+		!strings.Contains(e.Message, "password policy") || e.Detail != diag {
+		t.Fatalf("%+v", e)
+	}
+	e = ldapError("modify", ldap.NewError(ldap.LDAPResultConstraintViolation, errors.New("value too long")))
+	if e.Code != agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT || strings.Contains(e.Message, "password") {
+		t.Fatalf("%+v", e)
+	}
+}
+
+// A directory that wants an encrypted connection says how to give it one.
+func TestLDAPErrorExplainsEncryptionRequired(t *testing.T) {
+	for _, code := range []uint16{ldap.LDAPResultStrongAuthRequired, ldap.LDAPResultConfidentialityRequired} {
+		e := ldapError("bind", ldap.NewError(code, errors.New("BindSimple: Transport encryption required.")))
+		if e.Code != agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED || !strings.Contains(e.Message, "ldaps://") ||
+			!strings.Contains(e.Message, "start_tls") {
+			t.Fatalf("%d: %+v", code, e)
+		}
 	}
 }
