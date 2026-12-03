@@ -53,7 +53,8 @@ func (s *server) callHash(tool, conn, action string, filled []byte) string {
 // hold is the approve_changes gate for a change: tool on conn running action with input, as the AI
 // tool sent it (with placeholders), and filled, the same input encoded with the placeholders
 // filled in. It returns the answer to give instead of running the change, or nil and the id of
-// the approval the run uses up. The answer holds no value and no placeholder.
+// the approval the run is to use up (useApproval) once every other gate let it through. The
+// answer holds no value and no placeholder.
 func (s *server) hold(tool, conn, action string, input any, filled []byte) (map[string]any, string) {
 	st := s.cfg.Approvals
 	if st == nil {
@@ -83,8 +84,7 @@ func (s *server) hold(tool, conn, action string, input any, filled []byte) (map[
 				return s.approvalAnswer(activity.ApprovalRejected, id,
 					"Not run: the user rejected this change in the incentru Client. Do not try it again unless they ask."), ""
 			case approval.Approved:
-				if _, err := st.Use(s.session, id); err == nil {
-					delete(s.heldCalls, key)
+				if !c.Expired(time.Now()) {
 					return nil, id
 				}
 			}
@@ -112,6 +112,16 @@ func (s *server) hold(tool, conn, action string, input any, filled []byte) (map[
 			"Give the user the link. Once they approve it, call %s again with exactly the same input and it "+
 			"runs once; a different input needs a new approval. The request expires in %s.",
 		s.where(c.ID), tool, approvalWaits)), ""
+}
+
+// useApproval uses up the user's approval id of the call named key, just before the change runs.
+// It reports false when the approval was already used or expired.
+func (s *server) useApproval(key, id string) bool {
+	s.heldMu.Lock()
+	defer s.heldMu.Unlock()
+	delete(s.heldCalls, key)
+	_, err := s.cfg.Approvals.Use(s.session, id)
+	return err == nil
 }
 
 // where is the Client's link to change id, as the answers write it.
