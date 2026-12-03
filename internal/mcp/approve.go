@@ -77,7 +77,7 @@ func (s *server) hold(tool, conn, action string, input any, filled []byte) (map[
 				if !c.Expired(time.Now()) {
 					return s.approvalAnswer(activity.ApprovalRequested, id,
 						fmt.Sprintf("Still not run: this change waits for the user's approval in the incentru Client%s. "+
-							"Once they approve it, call %s again with exactly the same input.", s.where(id), tool)), ""
+							"Once they approve it, call %s again with exactly the same input, in this session.", s.where(id), tool)), ""
 				}
 			case approval.Rejected:
 				delete(s.heldCalls, key)
@@ -110,7 +110,8 @@ func (s *server) hold(tool, conn, action string, input any, filled []byte) (map[
 	return s.approvalAnswer(activity.ApprovalRequested, c.ID, fmt.Sprintf(
 		"Not run yet: on this machine every change waits until the user approves it in the incentru Client%s. "+
 			"Give the user the link. Once they approve it, call %s again with exactly the same input and it "+
-			"runs once; a different input needs a new approval. The request expires in %s.",
+			"runs once; a different input needs a new approval, and so does a call after the AI tool restarts, "+
+			"because the approval holds only for this session. The request expires in %s.",
 		s.where(c.ID), tool, approvalWaits)), ""
 }
 

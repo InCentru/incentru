@@ -125,14 +125,14 @@ const (
 	holdChanges = "The other tools change a target and are marked destructive. On this machine incentru " +
 		"runs none of them until the user approves the change in the incentru Client: the first call " +
 		"answers with a link and runs nothing. Give the user the link, and once they approve, call the " +
-		"tool again with exactly the same input; it then runs once. A dry_run runs at once, so use it to " +
+		"tool again with exactly the same input in this session; it then runs once. A dry_run runs at once, so use it to " +
 		"check a change first."
 )
 
 // orgInstructions is added to instructions when the organisation holds changes for an approver.
 const orgInstructions = " Where the organisation requires it, a change also waits for an approver in " +
 	"InCentru Cloud: the call answers with a link and runs nothing. Give the user the link, and once " +
-	"it is approved, call the tool again with exactly the same input; it then runs once. Reads and " +
+	"it is approved, call the tool again with exactly the same input in this session; it then runs once. Reads and " +
 	"dry runs run at once."
 
 // revealInstructions is added to instructions when the user can see results in the Client.

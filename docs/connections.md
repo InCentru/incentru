@@ -29,6 +29,9 @@ incentru up        # with no setup key and no enrolment: runs on its own
 
 - On a terminal, `incentru connection add` with nothing else asks for the connector, the name and
   each field the connector needs (secrets without echo), then tests the connection.
+- Elsewhere (a script, a pipe), `connection add` refuses a connection without the fields its
+  connector needs and names them. `incentru connection fields <connector>` lists a connector's fields,
+  which of them it needs and which are secrets.
 - `--set field=value` gives text and `--json field=<json>` any JSON value. A secret-shaped field (a
   password, a token, a key) must be given with `--secret field`, typed without echo or read from
   standard input one line per field, or `--secret-file field=path`, so that it stays out of shell

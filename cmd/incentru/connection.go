@@ -42,10 +42,12 @@ Commands:
   show <name>                Print a connection; secrets are never shown
   remove <name>              Remove a connection
   test <name>                Check that a connection works
+  fields <connector>         List the fields a connector reads, and which it needs
   import (--all | <name>...) Choose connections to bring into the organisation this node joined
 
 On a terminal, add asks for the connector, the name and the fields the connector needs that are
-not given, then tests the connection.
+not given, then tests the connection. Otherwise add refuses a connection without the fields its
+connector needs, and names them.
 
 Fields, for add and set:
   --set field=value          a text value
@@ -163,6 +165,8 @@ func runConnection(ctx context.Context, args []string, stdout, stderr io.Writer,
 		return connectionRemove(args[1:], stdout, stderr, getenv)
 	case "test":
 		return connectionTest(ctx, args[1:], stdout, stderr, getenv)
+	case "fields":
+		return connectionFields(args[1:], stdout, stderr, getenv)
 	case "import":
 		return connectionImport(args[1:], stdout, stderr, getenv)
 	case "help", "-h", "--help":
@@ -555,6 +559,16 @@ func connectionEdit(args []string, add bool, stdout, stderr io.Writer, getenv fu
 		if err := askRequired(directory, *l.locksFile, getenv, c, &ch, stderr); err != nil {
 			return complain(stderr, 1, "%v", err)
 		}
+	} else {
+		m, _, err := connectorManifest(directory, *l.locksFile, getenv, c.Connector)
+		if err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		if missing := missingFields(m, ch); len(missing) > 0 {
+			return complain(stderr, 2, "the connector %s needs %s; give them with --set field=value, or "+
+				"--secret field for a secret (incentru connection fields %s lists every field)",
+				c.Connector, strings.Join(missing, ", "), c.Connector)
+		}
 	}
 	if err := applyChanges(store, &c, ch); err != nil {
 		return complain(stderr, 1, "%v", err)
@@ -720,29 +734,49 @@ func freeName(data local.Data, key string) string {
 	return name
 }
 
+// connectorManifest is the manifest of the connector key as this node's locks allow it, and false
+// when the node has no such connector.
+func connectorManifest(directory, locksFile string, getenv func(string) string, key string) (connector.Manifest, bool, error) {
+	_, registry, err := nodeLocks(directory, locksFile, getenv)
+	if err != nil {
+		return connector.Manifest{}, false, err
+	}
+	conn, ok := registry.Get(key)
+	if !ok {
+		return connector.Manifest{}, false, nil
+	}
+	return conn.Manifest(), true, nil
+}
+
+// given says whether ch gives field, as text, JSON or a secret.
+func (ch fieldChanges) given(field string) bool {
+	if _, ok := ch.plain[field]; ok {
+		return true
+	}
+	return slices.ContainsFunc(ch.secrets, func(s secretValue) bool { return s.field == field })
+}
+
+// missingFields are the fields m requires that ch does not give, in the manifest's order.
+func missingFields(m connector.Manifest, ch fieldChanges) []string {
+	var missing []string
+	for _, field := range m.Required {
+		if !ch.given(field) {
+			missing = append(missing, field)
+		}
+	}
+	return missing
+}
+
 // askRequired asks for each field c's connector needs that ch does not give: a secret without
 // echo, other fields as a line. It then names the optional fields, which can be set later.
 func askRequired(directory, locksFile string, getenv func(string) string, c local.Connection,
 	ch *fieldChanges, stderr io.Writer) error {
-	_, registry, err := nodeLocks(directory, locksFile, getenv)
-	if err != nil {
+	m, ok, err := connectorManifest(directory, locksFile, getenv, c.Connector)
+	if err != nil || !ok {
 		return err
 	}
-	conn, ok := registry.Get(c.Connector)
-	if !ok {
-		return nil
-	}
-	m := conn.Manifest()
-	given := func(field string) bool {
-		if _, ok := ch.plain[field]; ok {
-			return true
-		}
-		return slices.ContainsFunc(ch.secrets, func(s secretValue) bool { return s.field == field })
-	}
-	for _, field := range m.Required {
-		if given(field) {
-			continue
-		}
+	given := ch.given
+	for _, field := range missingFields(m, *ch) {
 		for {
 			var value string
 			if masking.SecretShaped(field) {
@@ -917,6 +951,62 @@ func connectionRemove(args []string, stdout, stderr io.Writer, getenv func(strin
 		return complain(stderr, 1, "%v", err)
 	}
 	fmt.Fprintf(stdout, "removed %s\n", c.Name)
+	return 0
+}
+
+// connectionFields lists the fields a connector reads: which it needs, and which are secrets.
+func connectionFields(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
+	l := newLocalFlags("connection fields", stderr)
+	positional, code, ok := l.parse(args)
+	if !ok {
+		return code
+	}
+	directory := stateDir(*l.dir, getenv)
+	_, registry, err := nodeLocks(directory, *l.locksFile, getenv)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	var keys []string
+	for _, c := range registry.Declared() {
+		keys = append(keys, c.GetKey())
+	}
+	if len(positional) != 1 {
+		return complain(stderr, 2, "give the connector: connection fields <connector>; this node has: %s",
+			strings.Join(keys, ", "))
+	}
+	key := positional[0]
+	conn, ok := registry.Get(key)
+	if !ok {
+		if _, known := connector.Builtin().Get(key); known {
+			return complain(stderr, 1, "this node's owner locked %s: the connector %s", locks.Connectors, key)
+		}
+		return complain(stderr, 2, "unknown connector %q; this node has: %s", key, strings.Join(keys, ", "))
+	}
+	m := conn.Manifest()
+	fields := slices.Clone(m.Fields)
+	for _, field := range m.Required {
+		if !slices.Contains(fields, field) {
+			fields = append(fields, field)
+		}
+	}
+	if len(fields) == 0 {
+		fmt.Fprintf(stdout, "the connector %s reads no connection fields\n", key)
+		return 0
+	}
+	w := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(w, "FIELD\tNEEDED\tGIVE WITH")
+	for _, field := range fields {
+		needed := "optional"
+		if slices.Contains(m.Required, field) {
+			needed = "required"
+		}
+		with := "--set, or --json for a number, true or false, a list or an object"
+		if masking.SecretShaped(field) {
+			with = "--secret or --secret-file"
+		}
+		fmt.Fprintf(w, "%s\t%s\t%s\n", field, needed, with)
+	}
+	w.Flush()
 	return 0
 }
 

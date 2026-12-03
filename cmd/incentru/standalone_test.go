@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -291,5 +292,26 @@ func TestRemovingAConnectionDropsFlowsToIt(t *testing.T) {
 	}
 	if a := showFlows(t, env, "a"); len(a.Sends) != 0 {
 		t.Fatalf("a still sends: %+v", a.Sends)
+	}
+}
+
+func TestAddWithoutTheNeededFieldsIsRefusedAndNamesThem(t *testing.T) {
+	env := standaloneEnv(t)
+	code, out, errOut := invoke(t, env, "connection", "add", "ldap", "--name", "dir", "--set", "uri=ldap://ldap.example.test")
+	if code != 2 || out != "" || !strings.Contains(errOut, "needs bind_dn, bind_password") ||
+		!strings.Contains(errOut, "incentru connection fields ldap") {
+		t.Fatalf("add without the needed fields: %d %q %q", code, out, errOut)
+	}
+	if _, out, _ := invoke(t, env, "connection", "list"); strings.Contains(out, "dir") {
+		t.Fatalf("a refused connection was kept: %q", out)
+	}
+	code, out, errOut = invoke(t, env, "connection", "fields", "ldap")
+	if code != 0 || !regexp.MustCompile(`uri\s+required`).MatchString(out) ||
+		!regexp.MustCompile(`bind_password\s+required\s+--secret`).MatchString(out) ||
+		!regexp.MustCompile(`use_ssl\s+optional`).MatchString(out) {
+		t.Fatalf("connection fields ldap: %d %q %q", code, out, errOut)
+	}
+	if code, _, errOut := invoke(t, env, "connection", "fields", "nope"); code != 2 || !strings.Contains(errOut, "this node has:") {
+		t.Fatalf("connection fields of an unknown connector: %d %q", code, errOut)
 	}
 }

@@ -61,21 +61,23 @@ With the `read_only` lock on, write actions are not offered at all.
 With the `approve_changes` lock on, a change is not run when the AI tool asks. incentru keeps it and
 answers "not run yet" with a link to the Client (`http://127.0.0.1:<port>/#approvals/<id>`), holding no
 values or placeholders. The person approves or rejects it there. After an approval the AI tool calls the
-same tool again with exactly the same input, and it runs once; a different input or a second call needs a
-new approval. A rejected change answers that it was rejected. A change waits 10 minutes for a decision, an
-approval 10 minutes to be used. Reads and dry runs run at once.
+same tool again with exactly the same input, and it runs once; a different input, a second call or a
+call after the AI tool restarts (a new `incentru mcp` session) needs a new approval. A rejected change
+answers that it was rejected. A change waits 10 minutes for a decision, an approval 10 minutes to be
+used. Reads and dry runs run at once.
 
 ### Changes your organisation approves
 
 An organisation in InCentru Cloud can require that changes AI tools make through its nodes wait for an
 approver. On an enrolled node, `incentru up` keeps the organisation's rule in the state directory and
 `incentru mcp` reads it on every call. A change (every non-read tool and the change half of an HTTP
-connection) is then sent to InCentru Cloud and answered "not run yet" with a link to the console, holding
-no values or placeholders. Give the person the link. Once an approver approves it, the AI tool calls the
-same tool again with exactly the same input, and it runs once; a different input or a second call needs a
-new approval. A rejected change answers that it was rejected, with the approver's comment; an expired one
-is asked for again. Reads, dry runs and connections the organisation exempts run at once, and
-`run_workflow` keeps the approvals of the organisation's workflows.
+connection) is then sent to InCentru Cloud and answered "not run yet" with a link to the console,
+holding no values or placeholders. Give the person the link. Once an approver approves it, the AI tool
+calls the same tool again with exactly the same input, and it runs once; a different input, a second
+call or a call after the AI tool restarts (a new `incentru mcp` session) needs a new approval. A
+rejected change answers that it was rejected, with the approver's comment; an expired one is asked for
+again. Reads, dry runs and connections the organisation exempts run at once, and `run_workflow` keeps
+the approvals of the organisation's workflows.
 
 Asking needs the person's API token for InCentru Cloud (see [The organisation's
 workflows](#the-organisations-workflows)). Without one, the change tools are left out and a call to one is

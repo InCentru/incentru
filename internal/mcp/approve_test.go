@@ -158,7 +158,8 @@ func TestApproveChangesHoldsAChangeUntilApprovedThenRunsItOnce(t *testing.T) {
 	if ran != 2 {
 		t.Fatalf("%d tasks ran", ran)
 	}
-	if text, isErr := resultText(t, got[6]); !isErr || !strings.Contains(text, "Not run yet") {
+	if text, isErr := resultText(t, got[6]); !isErr || !strings.Contains(text, "Not run yet") ||
+		!strings.Contains(text, "only for this session") {
 		t.Fatalf("second run of the same change: %s", text)
 	}
 
