@@ -196,8 +196,22 @@ still come back in the part `incentru` writes.
   Give each connection a least-privileged account, and use the `read_only` lock where the AI should
   only read.
 - **Instructions inside the data.** A ticket can ask the model to do something. Flows stop values
-  crossing systems, but a write on the same connection still runs once you approve it in your AI tool.
+  crossing systems, but a write on the same connection still runs once it is allowed: by your AI tool's
+  own prompt, or with `approve_changes` on, by your approval in the Client.
   Read what a write will do before approving it; a dry run shows it with the real values in the Client.
+- **Approving changes.** With the `approve_changes` lock on, no change an AI tool asks for through
+  `incentru mcp` runs until a person approves it in the Client: every non-read tool, the change half of an
+  HTTP connection and `run_workflow`. incentru keeps the change sealed under the machine's local key and
+  answers the AI tool that it has not run, with a link and no values or placeholders. The Client shows
+  the change with the real values (placeholders only under `no_reveal`). An approval is bound to the AI
+  session, the tool, the connection, the action and the input with values filled in; it is used once, and
+  a change waits 10 minutes for a decision and an approval 10 minutes to be used. Reads and dry runs run
+  at once. If approvals cannot be kept (the local key or state directory cannot be used), every change is
+  refused. The activity log records requested, approved, rejected and expired with counts and names, never
+  values. The lock does not cover tasks InCentru Cloud sends to a node started with `incentru up`, which
+  have their own approvals. An AI tool with a shell running as the same user can do what that user can,
+  including opening the Client; run it as another user or on another machine. Without the lock,
+  incentru does not enforce a prompt: the AI tool decides whether to ask.
 - **Side channels.** Counts, the order of results, timing and whether a search finds anything can tell
   the model about data it never receives.
 - **Network errors and your own input.** A failure to connect is sent with the network's own text,

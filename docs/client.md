@@ -10,7 +10,8 @@ with, with the real values filled in. Run `incentru` on its own to open it. It h
   when it starts), shows the questions to ask and what each system really receives; Stop and
   Remove take it away.
 - **Connections**: each connection's last test, its settings, its encrypted secrets (shown as set, never
-  as a value), and what an AI can do with it: reads, and changes that ask first. Testing reports
+  as a value), and what an AI can do with it: reads, and changes. With `approve_changes` on, the
+  changes say "you approve each one here"; with it off, "your AI tool decides whether to ask". Testing reports
   counts from the target's description ("entities 3 · fields 12"), never records. Adding a
   connection tests it before anything is saved.
 - **What AI sees**: the masking level, plain fields and exceptions per field, with a live preview of
@@ -28,6 +29,10 @@ with, with the real values filled in. Run `incentru` on its own to open it. It h
 - **Activity**: every request AI tools made in the last day, week or month (tool, connection,
   action, whether it changed something, how many values were hidden; never the values), and what
   the locks refused.
+- **Approvals**: with the `approve_changes` lock on, the changes AI tools asked for and are waiting.
+  Each shows the change with the real values filled in (placeholders only under `no_reveal`), with
+  Approve and Reject. A change waits 10 minutes for a decision. Opening one is recorded as a reveal
+  (how many values, never which).
 - **AI sessions**: what AI tools received as placeholders, with the real values behind them, shown
   only to the person at this machine (see Reveals below). A free text that went with a summary is
   shown as the original text next to the summary the AI got, with its placeholders.
