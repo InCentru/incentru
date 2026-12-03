@@ -4,6 +4,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Warning for free text sent as written.** When a free-text field such as `note` or `subject` is
+  set to Names hidden (`record`) or Real, What AI sees and `incentru settings masking --exception`
+  warn that text people type can carry instructions for the AI, and suggest Summary or the
+  placeholder for fields outsiders can write.
 - **Helm chart: NetworkPolicy.** With `networkPolicy.enabled`, the chart adds a NetworkPolicy that
   allows no incoming connections and lets the node reach only the cluster DNS, InCentru Cloud and the
   addresses you list. See the chart's README.

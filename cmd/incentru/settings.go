@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
@@ -176,7 +177,9 @@ func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string
 	if *clearExceptions {
 		m.Exceptions = nil
 	}
-	var warnings [][2]string // the connections and rules that now send help articles
+	var warnings [][2]string     // the connections and rules that now send help articles
+	var textWarnings [][3]string // the free-text fields, connections and rules that now reach the model
+	text := freeTextFields(directory, *l.locksFile, getenv)
 	for _, e := range exceptions {
 		field, rest, ok := strings.Cut(e, "=")
 		field = strings.ToLower(strings.TrimSpace(field))
@@ -202,6 +205,11 @@ func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string
 				conn = "any connection"
 			}
 			warnings = append(warnings, [2]string{conn, rule})
+		} else if text[field] && (rule == masking.Record || rule == masking.Real) {
+			if conn == "" {
+				conn = "every connection"
+			}
+			textWarnings = append(textWarnings, [3]string{field, conn, rule})
 		}
 	}
 	for _, a := range articles {
@@ -244,6 +252,9 @@ func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string
 	for _, w := range warnings {
 		warnArticles(stderr, w[0], w[1])
 	}
+	for _, w := range textWarnings {
+		warnText(stderr, w[0], w[1], w[2])
+	}
 	printSettings(stdout, data, floor)
 	return 0
 }
@@ -260,6 +271,35 @@ func warnArticles(w io.Writer, conn, rule string) {
 	fmt.Fprintf(w, "incentru: help articles read through %s now go to the AI model as written, %s. "+
 		"Do this only for articles written for readers, never for pages that hold people's details.\n", conn, how)
 }
+
+// freeTextFields are the names of the fields that hold text a person wrote: the ones the
+// connectors declare, less the help-article fields, which have a warning of their own.
+func freeTextFields(directory, locksFile string, getenv func(string) string) map[string]bool {
+	text := map[string]bool{}
+	if _, registry, err := nodeLocks(directory, locksFile, getenv); err == nil {
+		text = registry.TextFields()
+	}
+	for _, f := range connector.GenericText {
+		text[f] = true
+	}
+	for _, f := range articleFields {
+		delete(text, f)
+	}
+	return text
+}
+
+// warnText says what sending a free-text field to the model means.
+func warnText(w io.Writer, field, conn, rule string) {
+	how := "with the people its record holds replaced by placeholders"
+	if rule == masking.Real {
+		how = "exactly as written"
+	}
+	fmt.Fprintf(w, "incentru: %s on %s now goes to the AI model %s. %s\n", field, conn, how, freeTextCaution)
+}
+
+// freeTextCaution is the advice shown wherever a free-text field is set to reach the model as written.
+const freeTextCaution = "Text people type can carry instructions for the AI. " +
+	"For fields outsiders can write, such as tickets and comments, prefer summary or keep the placeholder."
 
 // checkMaskingFloor refuses masking settings looser than the owner's masking floor, recording the
 // refusal as a lockRefusal. It returns the floor, which is empty when the owner set none.

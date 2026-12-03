@@ -606,6 +606,9 @@ type MaskingView struct {
 	// name.
 	Flows []Flow   `json:"flows"`
 	Kinds []string `json:"kinds"`
+	// Text are the names of the fields that hold text a person wrote, which can carry
+	// instructions for the AI when they reach it as written.
+	Text []string `json:"text"`
 }
 
 // MaskingEdit replaces the node's masking settings.

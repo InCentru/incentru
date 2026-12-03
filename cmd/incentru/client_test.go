@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -219,6 +220,9 @@ func TestClientMaskingFlowsRoundTripAndAreKept(t *testing.T) {
 	got, err := ops.Masking(ctx)
 	if err != nil || len(got.Flows) != 1 || got.Flows[0].To != "b" || strings.Join(got.Flows[0].Kinds, ",") != "email,phone" {
 		t.Fatalf("read flows: %+v %v", got, err)
+	}
+	if !slices.Contains(got.Text, "note") || slices.Contains(got.Text, "article_text") {
+		t.Fatalf("free-text fields: %v", got.Text)
 	}
 	if v, err = ops.SetMasking(ctx, client.MaskingEdit{Level: "masked"}); err != nil || len(v.Flows) != 1 {
 		t.Fatalf("an edit without flows dropped them: %+v %v", v, err)
