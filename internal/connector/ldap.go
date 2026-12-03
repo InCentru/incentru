@@ -81,7 +81,16 @@ func init() {
 		memberof primarygroupid`) {
 		cloneSkip[a] = true
 	}
+	for _, a := range strings.Fields(`instancetype objectcategory samaccounttype name usncreated
+		usnchanged dscorepropagationdata lastlogoff lastlogontimestamp lockouttime
+		iscriticalsystemobject admincount`) {
+		cloneSkipAD[a] = true
+	}
 }
+
+// cloneSkipAD are also never copied on Active Directory: attributes the directory sets itself and
+// refuses on an add. Lower case.
+var cloneSkipAD = map[string]bool{}
 
 var (
 	identityAttrs = set("mail", "sn", "givenname", "cn", "displayname", "samaccountname", "uid",
@@ -267,8 +276,19 @@ func ldapError(what string, err error) *Error {
 	if errors.As(err, &le) {
 		switch le.ResultCode {
 		case ldap.LDAPResultInvalidCredentials, ldap.LDAPResultInsufficientAccessRights,
-			ldap.LDAPResultInappropriateAuthentication, ldap.LDAPResultConfidentialityRequired:
+			ldap.LDAPResultInappropriateAuthentication:
 			code = agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED
+		case ldap.LDAPResultConfidentialityRequired, ldap.LDAPResultStrongAuthRequired:
+			return &Error{Code: agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED, NoSideEffects: true,
+				Message: fmt.Sprintf("LDAP %s failed: the directory accepts this only over an encrypted "+
+					"connection; use an ldaps:// uri or set start_tls", what), Detail: ldapDetail(le)}
+		case ldap.LDAPResultConstraintViolation:
+			if passwordPolicy(le) {
+				return &Error{Code: agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT, NoSideEffects: true,
+					Message: fmt.Sprintf("LDAP %s failed: the password does not meet the directory's "+
+						"password policy (length, complexity or history)", what), Detail: ldapDetail(le)}
+			}
+			code = agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT
 		case ldap.LDAPResultNoSuchObject:
 			code = agentv2.ErrorCode_ERROR_CODE_NOT_FOUND
 		case ldap.LDAPResultEntryAlreadyExists, ldap.LDAPResultAttributeOrValueExists:
@@ -282,17 +302,34 @@ func ldapError(what string, err error) *Error {
 	}
 	if le != nil {
 		// The result code is the protocol's; the diagnostic and matched DN are the server's text.
-		e := &Error{Code: code, Message: fmt.Sprintf("LDAP %s failed: LDAP Result Code %d %q", what,
-			le.ResultCode, ldap.LDAPResultCodeMap[le.ResultCode])}
-		if le.Err != nil {
-			e.Detail = KeepDetail(le.Err.Error())
-		}
-		if le.MatchedDN != "" {
-			e.Detail = KeepDetail(strings.TrimSpace(e.Detail + "\nmatched DN: " + le.MatchedDN))
-		}
-		return e
+		return &Error{Code: code, Message: fmt.Sprintf("LDAP %s failed: LDAP Result Code %d %q", what,
+			le.ResultCode, ldap.LDAPResultCodeMap[le.ResultCode]), Detail: ldapDetail(le),
+			NoSideEffects: code == agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT}
 	}
 	return &Error{Code: code, Message: fmt.Sprintf("LDAP %s failed: %v", what, err)}
+}
+
+// ldapDetail is the server's diagnostic text and matched DN.
+func ldapDetail(le *ldap.Error) string {
+	detail := ""
+	if le.Err != nil {
+		detail = le.Err.Error()
+	}
+	if le.MatchedDN != "" {
+		detail = strings.TrimSpace(detail + "\nmatched DN: " + le.MatchedDN)
+	}
+	return KeepDetail(detail)
+}
+
+// passwordPolicy says whether a constraint violation is a password the directory's policy refuses:
+// Active Directory's ERROR_PASSWORD_RESTRICTION (0x52D), or a password policy's own wording.
+func passwordPolicy(le *ldap.Error) bool {
+	if le.Err == nil {
+		return false
+	}
+	d := strings.ToLower(le.Err.Error())
+	return strings.Contains(d, "0000052d") || strings.Contains(d, "check_password_restrictions") ||
+		strings.Contains(d, "password")
 }
 
 // usable says whether a search returned entries to use: it succeeded, or stopped at a size limit.
@@ -649,7 +686,17 @@ func (l LDAP) setPassword(ctx context.Context, conn, in map[string]any) (map[str
 		req := ldap.NewModifyRequest(dn, nil)
 		req.Replace("unicodePwd", []string{adPassword(pw)})
 		if err := c.Modify(req); err != nil {
-			return nil, ldapError("set_password", err)
+			e := ldapError("set_password", err)
+			// AD sets a password only over an encrypted connection and otherwise answers
+			// "unwilling to perform".
+			_, secure, _ := ldapAddress(conn)
+			startTLS, _ := conn["start_tls"].(bool)
+			if ldap.IsErrorWithCode(err, ldap.LDAPResultUnwillingToPerform) && !secure && !startTLS {
+				e.Message = "LDAP set_password failed: Active Directory sets passwords only over an " +
+					"encrypted connection; use an ldaps:// uri or set start_tls"
+				e.NoSideEffects = true
+			}
+			return nil, e
 		}
 	} else if _, err := c.PasswordModify(ldap.NewPasswordModifyRequest(dn, "", pw)); err != nil {
 		// The password-modify operation honours password policy; without it, replace userPassword.
@@ -836,6 +883,11 @@ func (l LDAP) clone(ctx context.Context, conn, in map[string]any) (map[string]an
 	skip := map[string]bool{}
 	for k := range cloneSkip {
 		skip[k] = true
+	}
+	if isAD(conn) {
+		for k := range cloneSkipAD {
+			skip[k] = true
+		}
 	}
 	extra, _ := strings_(in["skip_attributes"])
 	for _, a := range extra {
