@@ -6,6 +6,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 - **`approve_changes` lock.** With it on, every change an AI tool asks for waits until you approve it
   in the Client, then runs once. A person can turn it on for themselves under This machine.
+- **SMTP connections are stricter.** An unknown `security` value is refused instead of sending
+  without encryption, and so is a login with `security: none`, so a password never travels in
+  clear. A slow relay stops at the run's deadline, and a relay whose certificate is not trusted
+  is reported as such.
 
 ## 0.1.0 — 2026-12-02
 

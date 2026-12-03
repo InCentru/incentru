@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -44,24 +45,36 @@ func TestSMTPSendsThroughARelay(t *testing.T) {
 	if err != nil || out["sent"] != true {
 		t.Fatalf("send: %v %v", out, err)
 	}
-	resp, err := http.Get("http://" + parts[0] + ":" + parts[2] + "/api/v1/search?query=" + strings.ReplaceAll(subject, " ", "+"))
+	found := mailpitMessages(t, parts[0]+":"+parts[2], subject)
+	if len(found) != 1 || found[0].Subject != subject || len(found[0].Cc) != 1 || found[0].Cc[0].Address != "boss@example.org" {
+		t.Fatalf("the relay holds %+v", found)
+	}
+	if _, err := NewSMTP().Test(context.Background(), conn); err != nil {
+		t.Fatal(err)
+	}
+}
+
+type mailpitMessage struct {
+	Subject string
+	Cc      []struct{ Address string }
+}
+
+// mailpitMessages returns the messages a Mailpit relay holds with this subject; api is its
+// host:port.
+func mailpitMessages(t *testing.T, api, subject string) []mailpitMessage {
+	t.Helper()
+	resp, err := http.Get("http://" + api + "/api/v1/search?query=" + url.QueryEscape("subject:\""+subject+"\""))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer resp.Body.Close()
 	var found struct {
-		Messages []struct {
-			Subject string
-			Cc      []struct{ Address string }
-		} `json:"messages"`
+		Messages []mailpitMessage `json:"messages"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&found); err != nil || len(found.Messages) != 1 ||
-		found.Messages[0].Subject != subject || found.Messages[0].Cc[0].Address != "boss@example.org" {
-		t.Fatalf("the relay holds %+v (%v)", found, err)
-	}
-	if _, err := NewSMTP().Test(context.Background(), conn); err != nil {
+	if err := json.NewDecoder(resp.Body).Decode(&found); err != nil {
 		t.Fatal(err)
 	}
+	return found.Messages
 }
 
 func TestSecretGeneratesASealedPasswordOnly(t *testing.T) {
