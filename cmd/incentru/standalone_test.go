@@ -96,6 +96,22 @@ func TestLocalMaskingSettingsKeepTheFloor(t *testing.T) {
 	}
 }
 
+func TestLooseRuleOnFreeTextWarns(t *testing.T) {
+	env := standaloneEnv(t)
+	for _, rule := range []string{"real", "record"} {
+		code, _, errOut := invoke(t, env, "settings", "masking", "--exception", "note="+rule)
+		if code != 0 || !strings.Contains(errOut, "note on every connection now goes to the AI model") ||
+			!strings.Contains(errOut, "Text people type can carry instructions for the AI") {
+			t.Fatalf("note=%s: code %d, %q", rule, code, errOut)
+		}
+	}
+	for _, e := range []string{"note=summary", "email=real"} {
+		if code, _, errOut := invoke(t, env, "settings", "masking", "--exception", e); code != 0 || errOut != "" {
+			t.Fatalf("%s: code %d, %q", e, code, errOut)
+		}
+	}
+}
+
 func TestArticlesSettingSendsOneConnectionsHelpArticles(t *testing.T) {
 	env := standaloneEnv(t)
 	for _, name := range []string{"kb", "other"} {

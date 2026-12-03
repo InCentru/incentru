@@ -909,6 +909,10 @@ func textChoices(example map[string]any, s masking.Settings) []client.TextChoice
 func (o *nodeOps) maskingView(data local.Data, floor string) client.MaskingView {
 	v := client.MaskingView{Level: masking.Masked, Plain: []string{}, Exceptions: []client.Exception{},
 		Floor: floor, Enrolled: enrolled(o.directory), Flows: []client.Flow{}, Kinds: masking.Kinds}
+	for f := range freeTextFields(o.directory, o.locksFile, o.getenv) {
+		v.Text = append(v.Text, f)
+	}
+	slices.Sort(v.Text)
 	for _, f := range data.NamedFlows() {
 		v.Flows = append(v.Flows, client.Flow{From: f.From, To: f.To, Kinds: f.Kinds})
 	}

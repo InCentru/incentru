@@ -45,6 +45,7 @@
 
   const ICONS = {
     check: [["path", "M20 6.5 9.5 17 4 11.5"]],
+    alert: [["path", "M12 4 2.5 20h19L12 4Z"], ["path", "M12 10v4.5M12 17.5v.01"]],
     lock: [["rect", { x: 5, y: 11, width: 14, height: 9.5, rx: 2 }], ["path", "M8.5 11V8a3.5 3.5 0 0 1 7 0v3"]],
     plus: [["path", "M12 5v14M5 12h14"]],
     close: [["path", "M6 6l12 12M18 6 6 18"]],

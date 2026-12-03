@@ -36,6 +36,11 @@
       flows: (m.flows || []).map((f) => ({ from: f.from, to: f.to, kinds: (f.kinds || []).slice() })),
     };
     const kinds = m.kinds || [];
+    const textFields = new Set(m.text || []);
+    // the caution shown when a free text reaches the AI as written
+    const loose = (rule) => rule === "record" || rule === "real";
+    const caution = () => el("p", { class: "note", role: "note" }, icon("alert", 13),
+      "Text people type can carry instructions for the AI. For fields outsiders can write, such as tickets and comments, prefer Summary or keep the Placeholder.");
     const floorIdx = m.floor ? ORDER.indexOf(m.floor) : -1;
     const body = () => ({ level: state.level, plain: state.plain, exceptions: state.exceptions, flows: state.flows });
 
@@ -125,7 +130,8 @@
         const rows = TEXT_RULES.map(([rule, label]) => el("div", { class: "rl" },
           el("span", { class: "who" }, el("span", {}, label), t.in_force === rule ? [" ", el("span", { class: "tag" }, "in force")] : null),
           choice(rule)));
-        return el("div", { class: "stack s6" }, el("div", { class: "hrow" }, el("span", { class: "mono flex1" }, t.field), seg), ...rows);
+        return el("div", { class: "stack s6" }, el("div", { class: "hrow" }, el("span", { class: "mono flex1" }, t.field), seg), ...rows,
+          loose(t.in_force) ? caution() : null);
       }), el("p", { class: "faint t125" }, "Names hidden replaces the people this record holds (requester, assignee, the person’s own name) with their placeholders; anyone else the text names is sent as written. " +
         "Summary: a model on this machine reads the text and the AI gets its short summary with values as placeholders; a summary can be wrong or leave things out."), modelBox);
     };
@@ -213,8 +219,9 @@
           }));
         const rm = el("button", { type: "button", class: "btn sm quiet", "aria-label": "Remove the exception for " + e.field }, "Remove");
         rm.addEventListener("click", () => { state.exceptions.splice(i, 1); drawExc(); changed(); });
-        return el("div", { class: "rl" },
+        const row = el("div", { class: "rl" },
           el("span", { class: "who" }, el("span", { class: "mono" }, e.field), el("span", { class: "faint t12" }, e.connection || "every system")), seg, rm);
+        return textFields.has(e.field.toLowerCase()) && loose(e.rule) ? el("div", { class: "stack s4" }, row, caution()) : row;
       });
       rows.push(el("div", { class: "rl" },
         el("span", { class: "who" }, el("span", { class: "mono" }, "passwords, tokens, keys"), el("span", { class: "faint t12" }, "every system")),
