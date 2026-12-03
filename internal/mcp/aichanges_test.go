@@ -156,7 +156,8 @@ func TestOrgRuleHoldsAChangeWithItsValuesSealed(t *testing.T) {
 	cfg, cp, _, key, entries := orgHolding(t, p, &ran, locks.Locks{})
 	got := session(t, cfg, initialize, call(2, "read_crm__find", find), call(3, "crm__remove", removeMixed))
 	text, isErr := resultText(t, got[3])
-	if !isErr || !strings.Contains(text, "https://console.example/approvals/req-1") || !strings.Contains(text, "call crm__remove again") {
+	if !isErr || !strings.Contains(text, "https://console.example/approvals/req-1") || !strings.Contains(text, "call crm__remove again") ||
+		!strings.Contains(text, "after the AI tool restarts") {
 		t.Fatalf("held answer: %s", text)
 	}
 	if strings.Contains(text, "ann@example.com") || strings.Contains(text, "[email 1]") {

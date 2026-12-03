@@ -4,6 +4,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Connections need their fields.** Without a terminal, `incentru connection add` refuses a
+  connection that lacks the fields its connector needs, and names them, instead of keeping an empty
+  one. `incentru connection fields <connector>` lists a connector's fields.
+- **Approvals hold for one session.** The answer to a held change now says that an approval is used
+  by the same session: after the AI tool restarts, the change asks for a new approval.
 - **Warning for free text sent as written.** When a free-text field such as `note` or `subject` is
   set to Names hidden (`record`) or Real, What AI sees and `incentru settings masking --exception`
   warn that text people type can carry instructions for the AI, and suggest Summary or the
