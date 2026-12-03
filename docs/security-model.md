@@ -195,8 +195,14 @@ still come back in the part `incentru` writes.
 - **A connection with too many rights.** `incentru` cannot narrow what the system lets its account do.
   Give each connection a least-privileged account, and use the `read_only` lock where the AI should
   only read.
+- **An AI tool that runs changes without asking.** `incentru` marks every change as destructive, and
+  an MCP client that respects that asks you before it runs one. Whether it asks is up to the client:
+  one set to run tools on its own, or a program that talks to `incentru mcp` directly, has its changes
+  carried out. The `read_only` lock removes the tools that change things, the `connectors` and
+  `egress` locks and flows limit where a change can go, and the activity log records every change.
 - **Instructions inside the data.** A ticket can ask the model to do something. Flows stop values
-  crossing systems, but a write on the same connection still runs once you approve it in your AI tool.
+  crossing systems, but a write on the same connection still runs once your AI tool runs it, after you
+  approve it or, in a tool set to run tools on its own, straight away.
   Read what a write will do before approving it; a dry run shows it with the real values in the Client.
 - **Side channels.** Counts, the order of results, timing and whether a search finds anything can tell
   the model about data it never receives.
