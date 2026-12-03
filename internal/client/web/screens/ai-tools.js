@@ -147,7 +147,8 @@
         el("p", { class: "row" }, el("span", { class: "grow" }, conns && conns.length ? plural(reads, "reading action") : "Reading actions"),
           el("span", { class: "faint t125" }, "masked")),
         el("p", { class: "row" }, el("span", { class: "grow" }, conns && conns.length ? plural(changes, "changing action") : "Changing actions"),
-          el("span", { class: "ask t125" }, el("span", { class: "dot warn", "aria-hidden": "true" }), "asks you first"))),
+          el("span", { class: "ask t125" }, el("span", { class: "dot warn", "aria-hidden": "true" }),
+            (window.App.overview() || {}).approve_changes ? "you approve each one here" : "your AI tool decides whether to ask"))),
       el("p", { class: "faint t125 mt8" }, "The same for every tool and model. Never: passwords, keys, or a way to read them."));
 
     return el("div", { class: "cols stretch" }, setup, el("aside", { class: "w-side stack" }, activity, gets));

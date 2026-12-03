@@ -35,8 +35,10 @@
     if (e.reveal) tags.push("shown to you");
     if (e.change) tags.push("change");
     if (e.dry_run) tags.push("dry run");
+    const approval = { requested: "held for your approval", approved: "approved", rejected: "rejected", expired: "approval expired" }[e.approval];
+    if (approval) tags.push(approval);
     if (e.refused) tags.push("refused");
-    else if (!e.ok) tags.push("failed");
+    else if (!e.ok && !["requested", "rejected", "expired"].includes(e.approval)) tags.push("failed");
     const counts = [];
     if (e.hidden) counts.push(plural(e.hidden, "value") + " hidden");
     if (e.texts) counts.push(plural(e.texts, "text") + " held back");

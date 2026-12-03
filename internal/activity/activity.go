@@ -262,6 +262,9 @@ func Describe(line []byte) string {
 		if what := strings.TrimSpace(e.Connection + " " + e.Action); what != "" {
 			parts = append(parts, what)
 		}
+		if e.Approval != "" {
+			parts = append(parts, "approval "+e.Approval)
+		}
 	}
 	return strings.Join(parts, ", ")
 }
