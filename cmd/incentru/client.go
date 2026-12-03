@@ -291,6 +291,7 @@ func (o *nodeOps) Overview(ctx context.Context) (client.Overview, error) {
 		Version: version.Version, StateDir: o.directory, Enrolled: state.Enrolled(),
 		Connections: len(data.Connections), Masking: maskingSummary(data.Settings.Masking),
 		MaskingFloor: inForce.MaskingFloor, Locks: inForce.Summary(), AgentName: state.Name,
+		ApproveChanges: inForce.ApproveChanges,
 	}
 	v.MaskingChosen = data.Settings.Masking != nil
 	v.Chip = "On its own · only you, on 127.0.0.1"

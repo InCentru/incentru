@@ -68,6 +68,15 @@ type Ops interface {
 	// SetReveal sets how many hours AI sessions are kept; 0 keeps none and deletes what is kept.
 	SetReveal(ctx context.Context, keepHours int) (SessionsView, error)
 
+	// Approvals lists the changes AI tools asked for that wait for the user's approval, and those
+	// decided in the last day, without their values.
+	Approvals(ctx context.Context) (ApprovalsView, error)
+	// Approval is one change with the real values filled in. Opening it is recorded in the
+	// activity log as a reveal, with the number of values shown.
+	Approval(ctx context.Context, id string) (ApprovalDetail, error)
+	// DecideApproval approves or rejects a pending change, and records that in the activity log.
+	DecideApproval(ctx context.Context, id string, approve bool) (ApprovalDetail, error)
+
 	// Demo is the sample systems: whether they run, where, and the last requests they received.
 	Demo(ctx context.Context) (DemoView, error)
 	// StartDemo starts the sample systems and points the demo connections at them; they run
@@ -300,6 +309,36 @@ type DemoLine struct {
 	Text string    `json:"text"`
 }
 
+// ApprovalsView is the approvals screen. On is set when every change waits for the user's
+// approval (the approve_changes lock).
+type ApprovalsView struct {
+	On      bool              `json:"on"`
+	Changes []ApprovalSummary `json:"changes"`
+}
+
+// ApprovalSummary is one change an AI tool asked for. State is pending, approved, rejected or
+// used; Expires is when a pending change can no longer be decided, or an approved one used.
+type ApprovalSummary struct {
+	ID         string    `json:"id"`
+	AITool     string    `json:"ai_tool"`
+	Tool       string    `json:"tool"`
+	Connection string    `json:"connection,omitempty"`
+	Action     string    `json:"action,omitempty"`
+	Requested  time.Time `json:"requested"`
+	Expires    time.Time `json:"expires"`
+	Decided    time.Time `json:"decided,omitzero"`
+	State      string    `json:"state"`
+}
+
+// ApprovalDetail is one change with the real values filled in. ValuesKept is false when the
+// owner keeps no values (no_reveal): Input then shows the placeholders.
+type ApprovalDetail struct {
+	ApprovalSummary
+	Input      string `json:"input"`
+	Filled     int    `json:"filled"`
+	ValuesKept bool   `json:"values_kept"`
+}
+
 // SessionsView is the AI sessions screen: what is kept and for how long. Locked is set when the
 // owner of the machine switched reveals off, and then nothing else is.
 type SessionsView struct {
@@ -370,6 +409,9 @@ type Overview struct {
 	Masking      string `json:"masking"`
 	MaskingFloor string `json:"masking_floor,omitempty"`
 	Locks        string `json:"locks"`
+	// ApproveChanges is set when every change an AI tool asks for waits for the user's approval
+	// in the Client.
+	ApproveChanges bool `json:"approve_changes"`
 	// ImportDefault is whether the import prompt preselects connections, from the setup key.
 	ImportDefault bool `json:"import_default"`
 	// ImportsUndecided counts the local connections the owner has not chosen about yet.

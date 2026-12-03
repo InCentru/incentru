@@ -276,22 +276,28 @@ func TestNewRoutesNeedTheSessionAndJSON(t *testing.T) {
 	for _, r := range [][2]string{{"GET", "/api/connections/x"}, {"GET", "/api/activity"},
 		{"POST", "/api/connections/test"}, {"POST", "/api/masking/preview"},
 		{"GET", "/api/sessions"}, {"DELETE", "/api/sessions"}, {"GET", "/api/sessions/abcdefgh"},
-		{"POST", "/api/sessions/abcdefgh/text"}, {"DELETE", "/api/sessions/abcdefgh"}, {"PUT", "/api/reveal"}} {
+		{"POST", "/api/sessions/abcdefgh/text"}, {"DELETE", "/api/sessions/abcdefgh"}, {"PUT", "/api/reveal"},
+		{"GET", "/api/approvals"}, {"GET", "/api/approvals/abcdefgh"}, {"POST", "/api/approvals/abcdefgh"}} {
 		if w := h.do(r[0], r[1], "{}", nil); w.Code != http.StatusUnauthorized {
 			t.Fatalf("%s %s without a session: %d", r[0], r[1], w.Code)
 		}
 	}
 	bearer := "Bearer " + h.session()
-	for _, p := range []string{"/api/connections/test", "/api/masking/preview", "/api/sessions/abcdefgh/text"} {
+	for _, p := range []string{"/api/connections/test", "/api/masking/preview", "/api/sessions/abcdefgh/text", "/api/approvals/abcdefgh"} {
 		if w := h.do("POST", p, "{}", map[string]string{"Authorization": bearer, "Content-Type": "text/plain"}); w.Code != http.StatusUnsupportedMediaType {
 			t.Fatalf("%s as text/plain: %d", p, w.Code)
 		}
 	}
 	// A session id that is not one never reaches the node.
-	for _, p := range []string{"/api/sessions/ABCDEFGH", "/api/sessions/..%2f..%2fx", "/api/sessions/abc"} {
+	for _, p := range []string{"/api/sessions/ABCDEFGH", "/api/sessions/..%2f..%2fx", "/api/sessions/abc",
+		"/api/approvals/ABCDEFGH", "/api/approvals/..%2f..%2fx"} {
 		if w := h.do("GET", p, "", map[string]string{"Authorization": bearer}); w.Code != http.StatusNotFound {
 			t.Fatalf("GET %s: %d", p, w.Code)
 		}
+	}
+	json := map[string]string{"Authorization": bearer, "Content-Type": "application/json"}
+	if w := h.do("POST", "/api/approvals/abcdefgh", `{"decision":"maybe"}`, json); w.Code != http.StatusBadRequest {
+		t.Fatalf("a decision that is not one: %d", w.Code)
 	}
 }
 
