@@ -35,7 +35,7 @@ do it, it reads every name, email and note it touches and sends them to whoever 
 incentru sits between your AI tool and your systems, on your own machine. It does the lookups and
 the changes itself and gives the AI placeholders such as `[name 2]` instead of people's details.
 The AI can still find, compare and plan. You see the real values in the InCentru Client on your
-machine, and your AI tool asks you before anything changes.
+machine, and every change is marked as one, so AI tools that respect that ask you before they make it.
 
 It works with any AI tool that speaks MCP and with any model, hosted or local. It's a single
 program, free and open source, and it needs no account.
@@ -109,7 +109,8 @@ so it knows what every value is before anything leaves your machine.
   real value, and only for the system it came from, unless you allow a flow between two systems.
   A name read from the directory can't end up in a chat message behind your back.
 - **You decide what changes.** Tools that only read are marked as reads. Every action that changes
-  something is marked as a change, so your AI tool asks you first. `dry_run` checks a change
+  something is marked as a change, so AI tools that respect that ask you first; a tool set to run tools
+  on its own doesn't, and incentru carries out the change it receives. `dry_run` checks a change
   without sending it, and [locks](docs/locks.md) switch changes off for one connection or all of
   them.
 - **Passwords stay with incentru.** Sign-ins are encrypted on your machine and opened only when a
