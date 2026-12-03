@@ -1,0 +1,144 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package main
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"time"
+
+	"github.com/InCentru/incentru/internal/activity"
+	"github.com/InCentru/incentru/internal/approval"
+	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/locks"
+	"github.com/InCentru/incentru/internal/mcp"
+	"github.com/InCentru/incentru/internal/reveal"
+)
+
+// approvals opens the changes kept for approval, after deleting (and logging) the ones that
+// expired. With no local key no change was ever kept, and the store is nil.
+func (o *nodeOps) approvals() (*approval.Store, locks.Locks, error) {
+	inForce, err := ownerLocks(o.locksFile, o.directory, o.getenv)
+	if err != nil {
+		return nil, inForce, err
+	}
+	store, _, err := o.open()
+	if err != nil {
+		return nil, inForce, err
+	}
+	if !store.HasKey() {
+		return nil, inForce, nil
+	}
+	env, err := store.Key()
+	if err != nil {
+		return nil, inForce, err
+	}
+	st, err := approval.New(o.directory, env, nil)
+	if err != nil {
+		return nil, inForce, err
+	}
+	gone, err := st.Sweep()
+	if err != nil {
+		o.log.Warn("expired approvals could not be cleared", "error", err)
+	}
+	for _, c := range gone {
+		o.recordActivity(mcp.ExpiredEntry(c))
+	}
+	return st, inForce, nil
+}
+
+func (o *nodeOps) recordActivity(e activity.Entry) {
+	if err := (&activity.Recorder{Dir: o.directory}).Record(e); err != nil {
+		o.log.Warn("the activity log cannot be written", "error", err)
+	}
+}
+
+func approvalSummary(c approval.Change) client.ApprovalSummary {
+	return client.ApprovalSummary{ID: c.ID, AITool: c.AITool, Tool: c.Tool, Connection: c.Connection,
+		Action: c.Action, Requested: c.Requested, Expires: c.Expires, Decided: c.Decided, State: c.State}
+}
+
+// approvalDetail is c with its values filled in, unless the owner keeps no values.
+func approvalDetail(c approval.Change, inForce locks.Locks) client.ApprovalDetail {
+	d := client.ApprovalDetail{ApprovalSummary: approvalSummary(c), Input: c.Input, ValuesKept: !inForce.NoReveal}
+	if d.ValuesKept {
+		d.Input, d.Filled, _ = reveal.Fill(c.Input, c.Values)
+	} else {
+		d.Input, _, _ = reveal.Fill(c.Input, nil)
+	}
+	return d
+}
+
+func (o *nodeOps) Approvals(ctx context.Context) (client.ApprovalsView, error) {
+	st, inForce, err := o.approvals()
+	if err != nil {
+		return client.ApprovalsView{}, err
+	}
+	v := client.ApprovalsView{On: inForce.ApproveChanges, Changes: []client.ApprovalSummary{}}
+	if st == nil {
+		return v, nil
+	}
+	list, err := st.List()
+	if err != nil {
+		return client.ApprovalsView{}, err
+	}
+	for _, c := range list {
+		v.Changes = append(v.Changes, approvalSummary(c))
+	}
+	return v, nil
+}
+
+var errNoChange = client.Problemf(http.StatusNotFound, "there is no such change: it may have expired")
+
+func (o *nodeOps) Approval(ctx context.Context, id string) (client.ApprovalDetail, error) {
+	st, inForce, err := o.approvals()
+	if err != nil {
+		return client.ApprovalDetail{}, err
+	}
+	if st == nil {
+		return client.ApprovalDetail{}, errNoChange
+	}
+	c, err := st.Find(id)
+	if errors.Is(err, approval.ErrNotFound) {
+		return client.ApprovalDetail{}, errNoChange
+	}
+	if err != nil {
+		return client.ApprovalDetail{}, err
+	}
+	d := approvalDetail(c, inForce)
+	if d.Filled > 0 {
+		o.recordReveal("approval", c.Connection, d.Filled)
+	}
+	return d, nil
+}
+
+func (o *nodeOps) DecideApproval(ctx context.Context, id string, approve bool) (client.ApprovalDetail, error) {
+	st, inForce, err := o.approvals()
+	if err != nil {
+		return client.ApprovalDetail{}, err
+	}
+	if st == nil {
+		return client.ApprovalDetail{}, errNoChange
+	}
+	c, err := st.Decide(id, approve)
+	switch {
+	case errors.Is(err, approval.ErrNotFound):
+		return client.ApprovalDetail{}, errNoChange
+	case errors.Is(err, approval.ErrDecided):
+		return client.ApprovalDetail{}, client.Problemf(http.StatusConflict, "this change was already decided")
+	case errors.Is(err, approval.ErrExpired):
+		return client.ApprovalDetail{}, client.Problemf(http.StatusGone,
+			"this change expired before it was decided: ask your AI tool to try it again")
+	case err != nil:
+		return client.ApprovalDetail{}, err
+	}
+	state := activity.ApprovalRejected
+	if approve {
+		state = activity.ApprovalApproved
+	}
+	o.recordActivity(activity.Entry{Time: time.Now(), Tool: activity.ClientTool, Connection: c.Connection, Action: c.Action,
+		Change: true, OK: true, Approval: state, ApprovalID: c.ID})
+	return approvalDetail(c, inForce), nil
+}

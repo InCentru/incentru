@@ -150,7 +150,7 @@
       ["AI sees", o.masking],
     ];
     if (o.masking_floor) rows.push(["Least it hides", o.masking_floor]);
-    rows.push(["Changes", o.locks || "The AI asks you first"]);
+    rows.push(["Changes", o.approve_changes ? "You approve each one in Approvals" : (o.locks || "Your AI tool decides whether to ask")]);
     rows.push(["Kept in", el("span", { class: "mono" }, o.state_dir)]);
     const machine = el("section", { class: "pnl pad stack s6", "aria-labelledby": "mach" },
       el("h2", { id: "mach", class: "h2" }, "This machine"),

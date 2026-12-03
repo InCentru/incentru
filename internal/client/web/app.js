@@ -9,12 +9,12 @@
   "use strict";
 
   const KEY = "incentru-session";
-  // AFTER keeps a link into an AI session that was opened without a session, to go to once the
-  // one-time link is used.
+  // AFTER keeps a link into an AI session or a change to approve that was opened without a
+  // session, to go to once the one-time link is used.
   const AFTER = "incentru.after";
   const SVGNS = "http://www.w3.org/2000/svg";
   const TITLES = {
-    start: "Start", connections: "Connections", "what-ai-sees": "What AI sees", sessions: "AI sessions",
+    start: "Start", connections: "Connections", "what-ai-sees": "What AI sees", sessions: "AI sessions", approvals: "Approvals",
     "ai-tools": "AI tools", activity: "Activity", machine: "This machine", cloud: "InCentru Cloud",
   };
 
@@ -168,14 +168,14 @@
   }
 
   function keepAfter() {
-    if (!/^#sessions\//.test(location.hash)) return;
+    if (!/^#(sessions|approvals)\//.test(location.hash)) return;
     try { localStorage.setItem(AFTER, location.hash); } catch (e) { /* storage unavailable */ }
   }
   function takeAfter() {
     try {
       const h = localStorage.getItem(AFTER);
       localStorage.removeItem(AFTER);
-      return h && /^#sessions\/[a-z2-7]{8}(\/\d+)?$/.test(h) ? h : null;
+      return h && (/^#sessions\/[a-z2-7]{8}(\/\d+)?$/.test(h) || /^#approvals\/[a-z2-7]{8}$/.test(h)) ? h : null;
     } catch (e) { return null; }
   }
 

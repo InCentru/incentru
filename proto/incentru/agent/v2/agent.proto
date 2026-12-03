@@ -218,6 +218,8 @@ message NodeLocks {
   // and Poll that does not seal its run data (Task.seal_run_data false and Scope.sealed empty).
   // Other kinds of task are not affected.
   string run_data = 11;
+  // The node holds every change an MCP client asks for until a person approves it in the Client.
+  bool approve_changes = 12;
 }
 
 message ConnectorLock {

@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/secrets"
 )
@@ -265,6 +266,37 @@ func (s *Server) routes() http.Handler {
 			return map[string]bool{"cleared": true}, s.ops.ClearSessions(r.Context(), id)
 		}))
 	})
+	mux.HandleFunc("GET /api/approvals", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (ApprovalsView, error) { return s.ops.Approvals(r.Context()) }))
+	})
+	mux.HandleFunc("GET /api/approvals/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id, ok := approvalID(w, r)
+		if !ok {
+			return
+		}
+		answer(w, s, call(func() (ApprovalDetail, error) { return s.ops.Approval(r.Context(), id) }))
+	})
+	mux.HandleFunc("POST /api/approvals/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id, ok := approvalID(w, r)
+		if !ok {
+			return
+		}
+		var in struct {
+			Decision string `json:"decision"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		if in.Decision != "approve" && in.Decision != "reject" {
+			fail(w, http.StatusBadRequest, `the decision is "approve" or "reject"`)
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (ApprovalDetail, error) {
+			return s.ops.DecideApproval(r.Context(), id, in.Decision == "approve")
+		}))
+	})
 	mux.HandleFunc("PUT /api/reveal", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			KeepHours *int `json:"keep_hours"`
@@ -453,6 +485,16 @@ func sessionID(w http.ResponseWriter, r *http.Request) (string, bool) {
 	id := r.PathValue("id")
 	if !reveal.ValidID(id) {
 		fail(w, http.StatusNotFound, "there is no such AI session")
+		return "", false
+	}
+	return id, true
+}
+
+// approvalID is the route's change id, checked before it reaches a path.
+func approvalID(w http.ResponseWriter, r *http.Request) (string, bool) {
+	id := r.PathValue("id")
+	if !approval.ValidID(id) {
+		fail(w, http.StatusNotFound, "there is no such change")
 		return "", false
 	}
 	return id, true

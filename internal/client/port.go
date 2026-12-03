@@ -76,3 +76,8 @@ func ReadPort(stateDir string) int {
 func SessionLink(port int, id string, n int) string {
 	return fmt.Sprintf("http://127.0.0.1:%d/#sessions/%s/%d", port, id, n)
 }
+
+// ApprovalLink is the Client's address for the change id that waits for the user's approval.
+func ApprovalLink(port int, id string) string {
+	return fmt.Sprintf("http://127.0.0.1:%d/#approvals/%s", port, id)
+}

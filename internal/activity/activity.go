@@ -49,7 +49,7 @@ type Entry struct {
 	// Summaries is how many of those free texts went with a summary a local model wrote.
 	Summaries int `json:"summaries,omitempty"`
 	// Reveal is set when the person was shown values for real: "session" for an AI session's
-	// calls, "text" for a pasted text filled in.
+	// calls, "text" for a pasted text filled in, "approval" for a change waiting for approval.
 	Reveal string `json:"reveal,omitempty"`
 	// Revealed is how many distinct values were shown, never the values.
 	Revealed int `json:"revealed,omitempty"`
@@ -64,7 +64,25 @@ type Entry struct {
 	// Carried are the placeholders filled in (or stopped) on the call whose values came from
 	// another connection. Values filled in on the connection they came from are not listed.
 	Carried []Carry `json:"carried,omitempty"`
+	// Approval is set on a change that waits for a person's approval (approve_changes):
+	// "requested" when incentru held it, "approved" or "rejected" when the person decided in the
+	// Client, "expired" when nobody decided in time or the approval was not used, and "approved"
+	// again on the call that ran it.
+	Approval string `json:"approval,omitempty"`
+	// ApprovalID is the held change's id.
+	ApprovalID string `json:"approval_id,omitempty"`
 }
+
+// ClientTool is the Tool of the entries the Client itself records.
+const ClientTool = "incentru Client"
+
+// The values of Entry.Approval.
+const (
+	ApprovalRequested = "requested"
+	ApprovalApproved  = "approved"
+	ApprovalRejected  = "rejected"
+	ApprovalExpired   = "expired"
+)
 
 // Carry is a group of placeholders filled in on a call with values from other connections.
 type Carry struct {
@@ -97,6 +115,7 @@ func (r *Recorder) Record(e Entry) error {
 	}
 	e.Tool = ToolName(e.Tool)
 	e.Connection, e.Action = clip(e.Connection), clip(e.Action)
+	e.Approval, e.ApprovalID = clip(e.Approval), clip(e.ApprovalID)
 	if len(e.Hosts) > maxHosts {
 		e.Hosts = e.Hosts[:maxHosts]
 	}
@@ -242,6 +261,9 @@ func Describe(line []byte) string {
 	default:
 		if what := strings.TrimSpace(e.Connection + " " + e.Action); what != "" {
 			parts = append(parts, what)
+		}
+		if e.Approval != "" {
+			parts = append(parts, "approval "+e.Approval)
 		}
 	}
 	return strings.Join(parts, ", ")

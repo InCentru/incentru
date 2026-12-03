@@ -217,11 +217,13 @@
           el("span", { class: "faint t125" }, a.locked ? "turned off" : "reads")))));
     }
     if (changes.length) {
-      doBox.append(el("p", { class: "gl" }, "Changes that ask first"),
+      const held = !!(window.App.overview() || {}).approve_changes;
+      doBox.append(el("p", { class: "gl" }, held ? "Changes you approve" : "Changes"),
         el("div", {}, changes.map((a) => el("p", { class: "row" }, el("span", { class: "grow" }, humanize(a.key)),
           a.locked
             ? el("span", { class: "faint t125" }, "locked")
-            : el("span", { class: "ask" }, el("span", { class: "dot warn", "aria-hidden": "true" }), "asks you first")))));
+            : el("span", { class: "ask" }, el("span", { class: "dot warn", "aria-hidden": "true" }),
+              held ? "you approve each one here" : "your AI tool decides whether to ask")))));
     }
     if (actions.length === 0) doBox.append(el("p", { class: "faint t13" }, "This system offers no actions."));
     if (actions.some((a) => a.locked)) {

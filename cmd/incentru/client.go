@@ -291,6 +291,7 @@ func (o *nodeOps) Overview(ctx context.Context) (client.Overview, error) {
 		Version: version.Version, StateDir: o.directory, Enrolled: state.Enrolled(),
 		Connections: len(data.Connections), Masking: maskingSummary(data.Settings.Masking),
 		MaskingFloor: inForce.MaskingFloor, Locks: inForce.Summary(), AgentName: state.Name,
+		ApproveChanges: inForce.ApproveChanges,
 	}
 	v.MaskingChosen = data.Settings.Masking != nil
 	v.Chip = "On its own · only you, on 127.0.0.1"
@@ -767,7 +768,7 @@ func (o *nodeOps) openSession(id string) (reveal.Session, error) {
 
 // recordReveal notes in the activity log that the person was shown n values; never which.
 func (o *nodeOps) recordReveal(kind, connection string, n int) {
-	e := activity.Entry{Time: time.Now(), Tool: "incentru Client", Action: "reveal", Connection: connection,
+	e := activity.Entry{Time: time.Now(), Tool: activity.ClientTool, Action: "reveal", Connection: connection,
 		OK: true, Reveal: kind, Revealed: n}
 	if err := (&activity.Recorder{Dir: o.directory}).Record(e); err != nil {
 		o.log.Warn("the activity log cannot be written", "error", err)

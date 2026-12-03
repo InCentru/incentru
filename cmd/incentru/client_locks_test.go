@@ -30,7 +30,7 @@ func TestClientUserLocksOnlyAdd(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The machine's read-only lock holds although the user's own locks leave it out.
-	v, err := ops.SetLocks(ctx, client.UserLocks{ApproveUpdates: true})
+	v, err := ops.SetLocks(ctx, client.UserLocks{ApproveUpdates: true, ApproveChanges: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,8 +41,11 @@ func TestClientUserLocksOnlyAdd(t *testing.T) {
 	if au := lockView(t, v, "approve_updates"); au.Value != "on" || !slices.Equal(au.Sources, []string{"you"}) || au.Fixed != "" {
 		t.Fatalf("approve_updates: %+v", au)
 	}
+	if ac := lockView(t, v, "approve_changes"); ac.Value != "on" || !slices.Equal(ac.Sources, []string{"you"}) || ac.Fixed != "" {
+		t.Fatalf("approve_changes: %+v", ac)
+	}
 	inForce, err := ownerLocks("", ops.directory, ops.getenv)
-	if err != nil || !inForce.ReadOnly || !inForce.ApproveUpdates {
+	if err != nil || !inForce.ReadOnly || !inForce.ApproveUpdates || !inForce.ApproveChanges {
 		t.Fatalf("in force: %+v %v", inForce, err)
 	}
 	// A value no lock file may hold is refused.

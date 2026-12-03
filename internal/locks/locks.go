@@ -51,6 +51,7 @@ const (
 	NoSecretExposure = "no_secret_exposure"
 	NoReveal         = "no_reveal"
 	ApproveUpdates   = "approve_updates"
+	ApproveChanges   = "approve_changes"
 	PinnedVersion    = "pinned_version"
 	RunData          = "run_data"
 )
@@ -66,8 +67,10 @@ type Locks struct {
 	NoSecretExposure bool      `json:"no_secret_exposure,omitempty"`
 	// NoReveal: the node keeps no copy of the values behind an AI session's placeholders, and its
 	// Client shows none.
-	NoReveal       bool   `json:"no_reveal,omitempty"`
-	ApproveUpdates bool   `json:"approve_updates,omitempty"`
+	NoReveal       bool `json:"no_reveal,omitempty"`
+	ApproveUpdates bool `json:"approve_updates,omitempty"`
+	// ApproveChanges holds every change an AI tool asks for through incentru mcp until a person approves it in the Client.
+	ApproveChanges bool   `json:"approve_changes,omitempty"`
 	PinnedVersion  string `json:"pinned_version,omitempty"`
 	// RunData: with sealed_only, the node runs a workflow step or a trigger poll only when the
 	// control plane asks for its data sealed under the org key, so that data never reaches the
@@ -211,6 +214,9 @@ func FromEnv(getenv func(string) string) (Locks, error) {
 	if getenv("INCENTRU_SHARE_ORG_KEY") == "false" {
 		l.OrgKey = OrgKeyHold
 	}
+	if getenv("INCENTRU_APPROVE_CHANGES") == "true" {
+		l.ApproveChanges = true
+	}
 	if floor := strings.ToLower(strings.TrimSpace(getenv("INCENTRU_MASKING_FLOOR"))); floor != "" {
 		if !masking.ValidLevel(floor) {
 			return Locks{}, fmt.Errorf("INCENTRU_MASKING_FLOOR must be layout, masked or real, not %q", floor)
@@ -267,6 +273,7 @@ func (l Locks) Merge(o Locks) Locks {
 	out.NoSecretExposure = l.NoSecretExposure || o.NoSecretExposure
 	out.NoReveal = l.NoReveal || o.NoReveal
 	out.ApproveUpdates = l.ApproveUpdates || o.ApproveUpdates
+	out.ApproveChanges = l.ApproveChanges || o.ApproveChanges
 	if out.PinnedVersion == "" {
 		out.PinnedVersion = o.PinnedVersion
 	}
@@ -293,7 +300,7 @@ func intersect(a, b []string) []string {
 // Empty reports whether l locks nothing.
 func (l Locks) Empty() bool {
 	return l.MaskingFloor == "" && !l.Egress.PublicOnly && l.Egress.Allow == nil && l.OrgKey == "" &&
-		l.Connectors == nil && !l.ReadOnly && !l.NoSecretExposure && !l.NoReveal && !l.ApproveUpdates && l.PinnedVersion == "" &&
+		l.Connectors == nil && !l.ReadOnly && !l.NoSecretExposure && !l.NoReveal && !l.ApproveUpdates && !l.ApproveChanges && l.PinnedVersion == "" &&
 		l.RunData == ""
 }
 
@@ -317,7 +324,7 @@ func (l Locks) Proto() *agentv2.NodeLocks {
 		MaskingFloor: l.MaskingFloor, PublicEgressOnly: l.Egress.PublicOnly, EgressAllow: l.Egress.Allow,
 		OrgKey: l.OrgKey, ReadOnly: l.ReadOnly, NoSecretExposure: l.NoSecretExposure,
 		NoReveal:       l.NoReveal,
-		ApproveUpdates: l.ApproveUpdates, PinnedVersion: l.PinnedVersion, RunData: l.RunData,
+		ApproveUpdates: l.ApproveUpdates, ApproveChanges: l.ApproveChanges, PinnedVersion: l.PinnedVersion, RunData: l.RunData,
 	}
 	if l.Connectors != nil {
 		p.Connectors = &agentv2.ConnectorLock{Keys: *l.Connectors}
@@ -359,6 +366,9 @@ func (l Locks) Summary() string {
 	if l.ApproveUpdates {
 		add("approve_updates")
 	}
+	if l.ApproveChanges {
+		add("approve_changes")
+	}
 	if l.PinnedVersion != "" {
 		add("pinned_version=" + l.PinnedVersion)
 	}
@@ -374,6 +384,7 @@ const (
 	NameReadOnly         = "read-only"
 	NameNoSecretExposure = "no-secret-exposure"
 	NameApprovedUpdates  = "approved-updates"
+	NameApproveChanges   = "approve-changes"
 	NameSealedOnly       = "sealed-only"
 )
 
@@ -390,6 +401,8 @@ func FromNames(names []string) (l Locks, unknown []string) {
 			l.NoSecretExposure = true
 		case NameApprovedUpdates:
 			l.ApproveUpdates = true
+		case NameApproveChanges:
+			l.ApproveChanges = true
 		case NameSealedOnly:
 			l.RunData = RunDataSealedOnly
 		default:

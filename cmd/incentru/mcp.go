@@ -16,6 +16,7 @@ import (
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/agent"
 	"github.com/InCentru/incentru/internal/aitools"
+	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/control"
@@ -99,22 +100,38 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 			}
 		},
 	}
+	explicitDir := *l.dir != "" || getenv("INCENTRU_STATE_DIR") != ""
+	var once sync.Once
+	// startClient starts the Client in the background if it is not running, so a link opens.
+	startClient := func() {
+		if explicitDir {
+			return
+		}
+		once.Do(func() {
+			go func() {
+				if _, err := ensureClient(ctx, directory, false, io.Discard); err != nil {
+					log.Debug("the Client is not running", "error", err)
+				}
+			}()
+		})
+	}
 	if keeper != nil {
 		cfg.Reveal = keeper
-		explicitDir := *l.dir != "" || getenv("INCENTRU_STATE_DIR") != ""
-		var once sync.Once
 		cfg.Link = func(n int) string {
-			// The link should open: start the Client in the background if it is not running.
-			if !explicitDir {
-				once.Do(func() {
-					go func() {
-						if _, err := ensureClient(ctx, directory, false, io.Discard); err != nil {
-							log.Debug("the Client is not running", "error", err)
-						}
-					}()
-				})
-			}
+			startClient()
 			return client.SessionLink(client.ReadPort(directory), keeper.ID(), n)
+		}
+	}
+	if inForce.ApproveChanges {
+		// Without a store, the server refuses every change: the lock never lets one run unasked.
+		if st, err := approvalStore(directory, store); err != nil {
+			log.Warn("changes cannot be kept for approval, so every change is refused", "error", err)
+		} else {
+			cfg.Approvals = st
+			cfg.ApprovalLink = func(id string) string {
+				startClient()
+				return client.ApprovalLink(client.ReadPort(directory), id)
+			}
 		}
 	}
 	err = mcp.Serve(ctx, stdin, stdout, cfg)
@@ -122,6 +139,16 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 		return complain(stderr, 1, "mcp: %v", err)
 	}
 	return 0
+}
+
+// approvalStore opens the changes kept for approval under directory, sealed with the machine's
+// local key, which it creates when there is none.
+func approvalStore(directory string, store *local.Store) (*approval.Store, error) {
+	env, err := store.Key()
+	if err != nil {
+		return nil, err
+	}
+	return approval.New(directory, env, nil)
 }
 
 // revealWriter starts the session the Client shows with the real values, or returns nil when

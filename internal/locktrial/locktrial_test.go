@@ -54,18 +54,20 @@ func TestTry(t *testing.T) {
 		let      bool
 		gap      string
 	}{
-		"change under read_only":  {entry("crm", change), Rules{locks.Locks{ReadOnly: true}, data}, ReadOnly, false, ""},
-		"dry run under read_only": {entry("crm", func(e *activity.Entry) { change(e); e.DryRun = true }), Rules{locks.Locks{ReadOnly: true}, data}, "", false, ""},
-		"read under read_only":    {entry("crm", nil), Rules{locks.Locks{ReadOnly: true}, data}, "", false, ""},
-		"host off the list":       {entry("crm", nil), Rules{locks.Locks{Egress: locks.Egress{Allow: []string{"other.example.com"}}}, data}, EgressAllow, false, ""},
-		"host under a suffix":     {entry("crm", nil), Rules{locks.Locks{Egress: locks.Egress{Allow: []string{"*.example.com"}}}, data}, "", false, ""},
-		"address in a CIDR":       {entry("crm", nil), Rules{locks.Locks{Egress: locks.Egress{Allow: []string{"203.0.113.0/24"}}}, data}, "", false, ""},
-		"connector not listed":    {entry("crm", nil), Rules{locks.Locks{Connectors: &[]string{"smtp"}}, data}, Connectors, false, ""},
-		"private host":            {entry("crm", func(e *activity.Entry) { e.Hosts = []string{"intranet.example.com"} }), Rules{locks.Locks{Egress: locks.Egress{PublicOnly: true}}, data}, PublicEgressOnly, false, ""},
-		"public host":             {entry("crm", nil), Rules{locks.Locks{Egress: locks.Egress{PublicOnly: true}}, data}, "", false, ""},
-		"a flow removed":          {entry("mail", carried), Rules{locks.Locks{}, withoutFlows}, Flow, false, ""},
-		"a flow kept":             {entry("mail", carried), Rules{locks.Locks{}, data}, "", false, ""},
-		"an old entry":            {entry("crm", func(e *activity.Entry) { e.Reach, e.Hosts = false, nil }), Rules{locks.Locks{Egress: locks.Egress{Allow: []string{"api.example.com"}}}, data}, "", false, EgressAllow},
+		"change under read_only":         {entry("crm", change), Rules{locks.Locks{ReadOnly: true}, data}, ReadOnly, false, ""},
+		"dry run under read_only":        {entry("crm", func(e *activity.Entry) { change(e); e.DryRun = true }), Rules{locks.Locks{ReadOnly: true}, data}, "", false, ""},
+		"read under read_only":           {entry("crm", nil), Rules{locks.Locks{ReadOnly: true}, data}, "", false, ""},
+		"change under approve_changes":   {entry("crm", change), Rules{locks.Locks{ApproveChanges: true}, data}, ApproveChanges, false, ""},
+		"approved under approve_changes": {entry("crm", func(e *activity.Entry) { change(e); e.Approval = activity.ApprovalApproved }), Rules{locks.Locks{ApproveChanges: true}, data}, "", false, ""},
+		"host off the list":              {entry("crm", nil), Rules{locks.Locks{Egress: locks.Egress{Allow: []string{"other.example.com"}}}, data}, EgressAllow, false, ""},
+		"host under a suffix":            {entry("crm", nil), Rules{locks.Locks{Egress: locks.Egress{Allow: []string{"*.example.com"}}}, data}, "", false, ""},
+		"address in a CIDR":              {entry("crm", nil), Rules{locks.Locks{Egress: locks.Egress{Allow: []string{"203.0.113.0/24"}}}, data}, "", false, ""},
+		"connector not listed":           {entry("crm", nil), Rules{locks.Locks{Connectors: &[]string{"smtp"}}, data}, Connectors, false, ""},
+		"private host":                   {entry("crm", func(e *activity.Entry) { e.Hosts = []string{"intranet.example.com"} }), Rules{locks.Locks{Egress: locks.Egress{PublicOnly: true}}, data}, PublicEgressOnly, false, ""},
+		"public host":                    {entry("crm", nil), Rules{locks.Locks{Egress: locks.Egress{PublicOnly: true}}, data}, "", false, ""},
+		"a flow removed":                 {entry("mail", carried), Rules{locks.Locks{}, withoutFlows}, Flow, false, ""},
+		"a flow kept":                    {entry("mail", carried), Rules{locks.Locks{}, data}, "", false, ""},
+		"an old entry":                   {entry("crm", func(e *activity.Entry) { e.Reach, e.Hosts = false, nil }), Rules{locks.Locks{Egress: locks.Egress{Allow: []string{"api.example.com"}}}, data}, "", false, EgressAllow},
 	} {
 		now := Rules{locks.Locks{}, data}
 		if name == "a flow kept" {
@@ -114,6 +116,17 @@ func TestALockAlreadyOnIsNotNotedAsNotJudged(t *testing.T) {
 	tried.ReadOnly = true
 	r := Try(context.Background(), []activity.Entry{old}, Rules{on, data}, Rules{tried, data}, lookup)
 	if r.Calls != 1 || r.RefusedN != 0 || len(r.NotJudged) != 0 {
+		t.Fatalf("%+v", r)
+	}
+}
+
+func TestHeldChangesAndDecisionsAreNotCalls(t *testing.T) {
+	held := entry("crm", func(e *activity.Entry) { e.Change, e.Approval = true, activity.ApprovalRequested })
+	decided := entry("crm", func(e *activity.Entry) {
+		e.Change, e.Tool, e.Approval = true, activity.ClientTool, activity.ApprovalApproved
+	})
+	r := Try(context.Background(), []activity.Entry{held, decided}, Rules{locks.Locks{}, data}, Rules{locks.Locks{ReadOnly: true}, data}, lookup)
+	if r.Calls != 0 || r.RefusedN != 0 {
 		t.Fatalf("%+v", r)
 	}
 }

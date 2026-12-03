@@ -176,7 +176,8 @@
       const c = el("input", { type: "checkbox", checked: !!mine[key] });
       return { key, c, node: el("label", { class: "chk" }, c, el("span", {}, label)) };
     };
-    const flags = [box("Reads only", "read_only"), box("Secrets never shown", "no_secret_exposure"),
+    const flags = [box("Reads only", "read_only"), box("Approve every change", "approve_changes"),
+      box("Secrets never shown", "no_secret_exposure"),
       box("No automatic updates", "approve_updates"), box("Public addresses only", "public_egress_only")];
     const sealedOnly = el("input", { type: "checkbox", checked: mine.run_data === "sealed_only" });
     const orgKey = el("select", { class: "in", "aria-label": "Organisation key" },

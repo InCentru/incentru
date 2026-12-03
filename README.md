@@ -36,6 +36,8 @@ incentru sits between your AI tool and your systems, on your own machine. It doe
 the changes itself and gives the AI placeholders such as `[name 2]` instead of people's details.
 The AI can still find, compare and plan. You see the real values in the InCentru Client on your
 machine, and every change is marked as one, so AI tools that respect that ask you before they make it.
+With the `approve_changes` lock on, nothing changes until you approve it there, whatever the AI tool
+is set to.
 
 It works with any AI tool that speaks MCP and with any model, hosted or local. It's a single
 program, free and open source, and it needs no account.
@@ -110,9 +112,10 @@ so it knows what every value is before anything leaves your machine.
   A name read from the directory can't end up in a chat message behind your back.
 - **You decide what changes.** Tools that only read are marked as reads. Every action that changes
   something is marked as a change, so AI tools that respect that ask you first; a tool set to run tools
-  on its own doesn't, and incentru carries out the change it receives. `dry_run` checks a change
-  without sending it, and [locks](docs/locks.md) switch changes off for one connection or all of
-  them.
+  on its own doesn't, and incentru carries out the change it receives. With the `approve_changes` lock
+  on, incentru holds each change until you approve it in the Client, whatever the AI tool is set to.
+  `dry_run` checks a change without sending it, and [locks](docs/locks.md) switch changes off for one
+  connection or all of them.
 - **Passwords stay with incentru.** Sign-ins are encrypted on your machine and opened only when a
   request goes out. The AI never gets them, not even as a placeholder.
 - **You can check what it did.** Every request, change and refusal goes into a record on your

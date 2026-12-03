@@ -2,6 +2,11 @@
 
 Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
+## Unreleased
+
+- **`approve_changes` lock.** With it on, every change an AI tool asks for waits until you approve it
+  in the Client, then runs once. A person can turn it on for themselves under This machine.
+
 ## 0.1.0 — 2026-12-02
 
 The first public release. See the [README](README.md) for what `incentru` does and how to start.

@@ -1,0 +1,369 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+// Package approval keeps the changes an AI tool asked for that wait for a person's approval in
+// the Client.
+//
+// When the owner's approve_changes lock is on, `incentru mcp` does not run a change: it keeps it
+// here as a pending change and answers the AI tool with a link to the Client. The person reads the
+// change there with the real values filled in and approves or rejects it. Once approved, the same
+// call from the same session runs once.
+//
+// Each change is one file, <state>/approvals/<session>/<id>.json, sealed under the machine's local
+// key and bound to its session and id, so a change cannot be read without the key or moved to
+// another session or id. The states move one way: pending, then approved or rejected (by the
+// Client), then used (by the `incentru mcp` session that asked, once it runs the change). A
+// pending change expires Expiry after it was asked for, and an approved one Expiry after it was
+// approved.
+package approval
+
+import (
+	"crypto/rand"
+	"encoding/base32"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/InCentru/incentru/internal/secrets"
+)
+
+// Dir is the directory under the state directory that holds the changes.
+const Dir = "approvals"
+
+// Expiry is how long a change waits for a decision, and how long an approval waits to be used.
+const Expiry = 10 * time.Minute
+
+// keepDecided is how long a change stays listed after it was asked for.
+const keepDecided = 24 * time.Hour
+
+// maxInput caps the input a change keeps.
+const maxInput = 64 << 10
+
+// The states of a change.
+const (
+	Pending  = "pending"
+	Approved = "approved"
+	Rejected = "rejected"
+	Used     = "used"
+)
+
+// Errors a decision or a use can fail with.
+var (
+	ErrNotFound    = errors.New("approval: no such change")
+	ErrDecided     = errors.New("approval: the change was already decided")
+	ErrExpired     = errors.New("approval: the change has expired")
+	ErrNotApproved = errors.New("approval: the change is not approved")
+)
+
+var validID = regexp.MustCompile(`^[a-z2-7]{8}$`)
+
+// ValidID reports whether id has the shape of a change or session id. Check it before using an id
+// from outside in a path.
+func ValidID(id string) bool { return validID.MatchString(id) }
+
+var idEncoding = base32.StdEncoding.WithPadding(base32.NoPadding)
+
+// NewID returns a random id with the shape ValidID accepts.
+func NewID() string {
+	b := make([]byte, 5)
+	if _, err := rand.Read(b); err != nil {
+		panic(err)
+	}
+	return strings.ToLower(idEncoding.EncodeToString(b))
+}
+
+// Change is one change an AI tool asked for.
+type Change struct {
+	ID      string `json:"id"`
+	Session string `json:"session"`
+	// AITool is the AI tool's name, as it gave it.
+	AITool     string `json:"ai_tool,omitempty"`
+	Tool       string `json:"tool"`
+	Connection string `json:"connection,omitempty"`
+	Action     string `json:"action,omitempty"`
+	// Input is the call's input as the AI tool sent it, with placeholders.
+	Input string `json:"input,omitempty"`
+	// Values holds the real values behind the placeholders in Input. It is empty when the owner
+	// keeps no values (no_reveal).
+	Values    map[string]any `json:"values,omitempty"`
+	Requested time.Time      `json:"requested"`
+	Expires   time.Time      `json:"expires"`
+	Decided   time.Time      `json:"decided,omitzero"`
+	State     string         `json:"state"`
+}
+
+// Expired reports whether c can no longer be decided (pending) or used (approved) at now.
+func (c Change) Expired(now time.Time) bool {
+	return (c.State == Pending || c.State == Approved) && !now.Before(c.Expires)
+}
+
+// Store keeps the changes of one machine.
+type Store struct {
+	root string
+	env  *secrets.Envelope
+	now  func() time.Time
+	mu   sync.Mutex
+}
+
+// New opens the changes kept under stateDir, sealed with env.
+func New(stateDir string, env *secrets.Envelope, now func() time.Time) (*Store, error) {
+	if env == nil {
+		return nil, errors.New("approval: no key to encrypt with")
+	}
+	if now == nil {
+		now = time.Now
+	}
+	return &Store{root: filepath.Join(stateDir, Dir), env: env, now: now}, nil
+}
+
+func binding(session, id string) string { return "incentru-approval:" + session + "/" + id }
+
+func (s *Store) path(session, id string) string {
+	return filepath.Join(s.root, session, id+".json")
+}
+
+// Add keeps c as a new pending change of c.Session and returns it with its id and times set.
+func (s *Store) Add(c Change) (Change, error) {
+	if !ValidID(c.Session) {
+		return Change{}, errors.New("approval: the session id is not valid")
+	}
+	if len(c.Input) > maxInput {
+		return Change{}, errors.New("approval: the change is too long to keep")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.now().UTC()
+	c.Requested, c.Expires, c.Decided, c.State = now, now.Add(Expiry), time.Time{}, Pending
+	for range 10 {
+		c.ID = NewID()
+		if _, err := os.Stat(s.path(c.Session, c.ID)); errors.Is(err, fs.ErrNotExist) {
+			return c, s.write(c)
+		}
+	}
+	return Change{}, errors.New("approval: could not pick an id")
+}
+
+// write seals c into its file, replacing the file whole.
+func (s *Store) write(c Change) error {
+	raw, err := json.Marshal(c)
+	if err != nil {
+		return err
+	}
+	defer secrets.Wipe(raw)
+	ref, err := s.env.Put(binding(c.Session, c.ID), string(raw))
+	if err != nil {
+		return err
+	}
+	dir := filepath.Join(s.root, c.Session)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(dir, ".tmp-*")
+	if err != nil {
+		return err
+	}
+	_, werr := f.WriteString(ref)
+	if cerr := f.Close(); werr == nil {
+		werr = cerr
+	}
+	if werr == nil {
+		werr = os.Chmod(f.Name(), 0o600)
+	}
+	if werr == nil {
+		werr = os.Rename(f.Name(), s.path(c.Session, c.ID))
+	}
+	if werr != nil {
+		_ = os.Remove(f.Name())
+	}
+	return werr
+}
+
+// read opens the change id of session.
+func (s *Store) read(session, id string) (Change, error) {
+	if !ValidID(session) || !ValidID(id) {
+		return Change{}, ErrNotFound
+	}
+	ref, err := os.ReadFile(s.path(session, id))
+	if errors.Is(err, fs.ErrNotExist) {
+		return Change{}, ErrNotFound
+	}
+	if err != nil {
+		return Change{}, err
+	}
+	name, value, err := s.env.Get(strings.TrimSpace(string(ref)))
+	if err != nil {
+		return Change{}, err
+	}
+	if name != binding(session, id) {
+		return Change{}, errors.New("approval: the change was moved from where it was kept")
+	}
+	var c Change
+	if err := json.Unmarshal([]byte(value), &c); err != nil {
+		return Change{}, err
+	}
+	if c.Session != session || c.ID != id {
+		return Change{}, errors.New("approval: the change does not match where it was kept")
+	}
+	return c, nil
+}
+
+// Get returns the change id of session.
+func (s *Store) Get(session, id string) (Change, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.read(session, id)
+}
+
+// find returns the change id, in whichever session holds it.
+func (s *Store) find(id string) (Change, error) {
+	if !ValidID(id) {
+		return Change{}, ErrNotFound
+	}
+	sessions, err := os.ReadDir(s.root)
+	if errors.Is(err, fs.ErrNotExist) {
+		return Change{}, ErrNotFound
+	}
+	if err != nil {
+		return Change{}, err
+	}
+	for _, d := range sessions {
+		if !d.IsDir() || !ValidID(d.Name()) {
+			continue
+		}
+		if _, err := os.Stat(s.path(d.Name(), id)); err == nil {
+			return s.read(d.Name(), id)
+		}
+	}
+	return Change{}, ErrNotFound
+}
+
+// Find returns the change id, in whichever session holds it.
+func (s *Store) Find(id string) (Change, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.find(id)
+}
+
+// Decide approves or rejects the pending change id. An approval may then be used for Expiry.
+func (s *Store) Decide(id string, approve bool) (Change, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c, err := s.find(id)
+	if err != nil {
+		return Change{}, err
+	}
+	now := s.now().UTC()
+	if c.State != Pending {
+		return c, ErrDecided
+	}
+	if c.Expired(now) {
+		return c, ErrExpired
+	}
+	c.Decided, c.State = now, Rejected
+	if approve {
+		c.State, c.Expires = Approved, now.Add(Expiry)
+	}
+	return c, s.write(c)
+}
+
+// Use marks the approved change id of session as used, once: the caller then runs it.
+func (s *Store) Use(session, id string) (Change, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c, err := s.read(session, id)
+	if err != nil {
+		return Change{}, err
+	}
+	if c.State != Approved {
+		return c, ErrNotApproved
+	}
+	if c.Expired(s.now()) {
+		return c, ErrExpired
+	}
+	c.State = Used
+	return c, s.write(c)
+}
+
+// List returns the changes kept, newest first. Changes that cannot be read are left out.
+func (s *Store) List() ([]Change, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []Change
+	err := s.each(func(session, id string) {
+		if c, err := s.read(session, id); err == nil {
+			out = append(out, c)
+		}
+	})
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Requested.After(out[j].Requested) })
+	return out, err
+}
+
+// each calls f for every change file.
+func (s *Store) each(f func(session, id string)) error {
+	sessions, err := os.ReadDir(s.root)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, d := range sessions {
+		if !d.IsDir() || !ValidID(d.Name()) {
+			continue
+		}
+		files, err := os.ReadDir(filepath.Join(s.root, d.Name()))
+		if err != nil {
+			continue
+		}
+		for _, file := range files {
+			if id, ok := strings.CutSuffix(file.Name(), ".json"); ok && ValidID(id) {
+				f(d.Name(), id)
+			}
+		}
+	}
+	return nil
+}
+
+// Sweep deletes the changes that expired before a decision or before they were used, and returns
+// them, each once, so the caller can log them. It also deletes every change asked for more than a
+// day ago, and changes that cannot be read.
+func (s *Store) Sweep() ([]Change, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.now()
+	var expired []Change
+	err := s.each(func(session, id string) {
+		p := s.path(session, id)
+		c, err := s.read(session, id)
+		switch {
+		case err != nil:
+			info, serr := os.Stat(p)
+			if serr == nil && now.Sub(info.ModTime()) > keepDecided {
+				_ = os.Remove(p)
+			}
+		case c.Expired(now):
+			// Whoever removes the file logs it, so a change expires once.
+			if os.Remove(p) == nil {
+				expired = append(expired, c)
+			}
+		case now.Sub(c.Requested) > keepDecided:
+			_ = os.Remove(p)
+		}
+	})
+	// Empty session directories go too.
+	if dirs, derr := os.ReadDir(s.root); derr == nil {
+		for _, d := range dirs {
+			if d.IsDir() && ValidID(d.Name()) {
+				_ = os.Remove(filepath.Join(s.root, d.Name()))
+			}
+		}
+	}
+	return expired, err
+}

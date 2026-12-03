@@ -47,13 +47,23 @@ The tools are `connections`, `test_connection`, `discover`, `search`, `show_user
 organisation's workflow tools (see [The organisation's workflows](#the-organisations-workflows)). An
 action that only reads (`read_only` in its manifest) is `read_<connection>__<action>` and carries
 MCP's read-only hint; every other action is `<connection>__<action>` and is marked destructive, so a
-client that respects that asks before it writes (incentru carries out the call it receives);
+client that respects that asks before it writes (incentru carries out the call it receives, unless
+the `approve_changes` lock is on: see [Approving changes](#approving-changes));
 `dry_run` checks a write without sending it. An HTTP connection's `request` comes as two tools:
 `read_<connection>__request` takes GET and HEAD, `<connection>__request` takes POST, PUT, PATCH and
 DELETE. To let reads run without asking, allow `connections`, `test_connection`, `discover`,
 `search`, `show_user`, `workflows`, `run_result` and every tool whose name starts with `read_`;
 `incentru setup <tool>` prints how, and writes the rules for Claude Code, including `show_user`.
 With the `read_only` lock on, write actions are not offered at all.
+
+### Approving changes
+
+With the `approve_changes` lock on, a change is not run when the AI tool asks. incentru keeps it and
+answers "not run yet" with a link to the Client (`http://127.0.0.1:<port>/#approvals/<id>`), holding no
+values or placeholders. The person approves or rejects it there. After an approval the AI tool calls the
+same tool again with exactly the same input, and it runs once; a different input or a second call needs a
+new approval. A rejected change answers that it was rejected. A change waits 10 minutes for a decision, an
+approval 10 minutes to be used. Reads and dry runs run at once.
 
 A connection can describe what its system offers, its endpoints, objects and fields, so the model does
 not have to guess them: `incentru connection set <name> --description TEXT` (or `--description-file

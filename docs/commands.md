@@ -16,6 +16,7 @@ the InCentru Client in the browser, and starts it in the background when it is n
 | `settings [masking\|history\|reveal\|workflows]` | Show or change this node's own settings, such as masking, how long reveals are kept and the organisation's workflows. See [Connections](connections.md#on-its-own-without-incentru-cloud), [The InCentru Client](client.md) and [AI tools](ai-tools.md#the-organisations-workflows). |
 | `activity check` | Check that the activity log and the lock refusal record were not changed, and print their heads. See [Checking the records](client.md#checking-the-records). |
 | `locks try` | Show which recorded AI calls a lock or a flow would have refused, or keep trying locks from now on (`--from-now`). See [Trying a lock first](locks.md#trying-a-lock-first). |
+| `locks --approve-changes` | Turn on the `approve_changes` lock, beside `--read-only`: every change an AI tool asks for waits for your approval in the Client. See [Locks](locks.md). |
 | `locks trial` | Show what the locks being tried would have refused so far; `--turn-on` or `--stop` ends the trial. |
 | `update [--check]` | Install the latest signed release for your user, in the state directory; `--check` only says whether one is out. See [Updates](cloud.md#updates). |
 | `trust` | Pin this node to the administrators' keys, by the fingerprint the console shows. See [Secrets and org keys](secrets.md). |

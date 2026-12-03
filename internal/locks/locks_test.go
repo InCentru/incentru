@@ -23,12 +23,12 @@ func list(keys ...string) *[]string { return &keys }
 func TestParseIsStrict(t *testing.T) {
 	l, err := Parse([]byte(`{"masking_floor":"Masked","egress":{"public_only":true,"allow":["API.example.org","*.example.org","10.20.0.0/16","192.0.2.1"]},
 		"org_key":"never","connectors":["ldap","http","http"],"read_only":true,"no_secret_exposure":true,
-		"approve_updates":true,"pinned_version":"v1.4.2","run_data":"Sealed_Only"}`))
+		"approve_updates":true,"approve_changes":true,"pinned_version":"v1.4.2","run_data":"Sealed_Only"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if l.MaskingFloor != "masked" || l.OrgKey != OrgKeyNever || !slices.Equal(*l.Connectors, []string{"http", "ldap"}) ||
-		l.Egress.Allow[0] != "api.example.org" || l.PinnedVersion != "1.4.2" || !l.SealedOnly() {
+		l.Egress.Allow[0] != "api.example.org" || l.PinnedVersion != "1.4.2" || !l.SealedOnly() || !l.ApproveChanges {
 		t.Errorf("parsed %+v", l)
 	}
 	for name, bad := range map[string]string{
@@ -64,8 +64,8 @@ func TestMergeKeepsTheStricter(t *testing.T) {
 		{"connectors", Locks{Connectors: list("http", "ldap")}, Locks{Connectors: list("ldap", "sql")}, Locks{Connectors: list("ldap")}},
 		{"connectors nil", Locks{Connectors: list("http")}, Locks{}, Locks{Connectors: list("http")}},
 		{"connectors empty", Locks{}, Locks{Connectors: list()}, Locks{Connectors: list()}},
-		{"ors", Locks{ReadOnly: true, Egress: Egress{PublicOnly: true}}, Locks{NoSecretExposure: true, ApproveUpdates: true},
-			Locks{ReadOnly: true, NoSecretExposure: true, ApproveUpdates: true, Egress: Egress{PublicOnly: true}}},
+		{"ors", Locks{ReadOnly: true, Egress: Egress{PublicOnly: true}}, Locks{NoSecretExposure: true, ApproveUpdates: true, ApproveChanges: true},
+			Locks{ReadOnly: true, NoSecretExposure: true, ApproveUpdates: true, ApproveChanges: true, Egress: Egress{PublicOnly: true}}},
 	} {
 		for _, got := range []Locks{c.a.Merge(c.b), c.b.Merge(c.a)} {
 			if got.Summary() != c.want.Summary() || (got.Connectors == nil) != (c.want.Connectors == nil) {
@@ -77,12 +77,12 @@ func TestMergeKeepsTheStricter(t *testing.T) {
 
 func TestFromEnv(t *testing.T) {
 	env := map[string]string{"INCENTRU_PUBLIC_EGRESS_ONLY": "true", "INCENTRU_ALLOW_SURFACE": "false",
-		"INCENTRU_SHARE_ORG_KEY": "false", "INCENTRU_MASKING_FLOOR": "layout"}
+		"INCENTRU_SHARE_ORG_KEY": "false", "INCENTRU_MASKING_FLOOR": "layout", "INCENTRU_APPROVE_CHANGES": "true"}
 	l, err := FromEnv(func(k string) string { return env[k] })
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !l.Egress.PublicOnly || !l.NoSecretExposure || l.OrgKey != OrgKeyHold || l.MaskingFloor != "layout" {
+	if !l.Egress.PublicOnly || !l.NoSecretExposure || l.OrgKey != OrgKeyHold || l.MaskingFloor != "layout" || !l.ApproveChanges {
 		t.Errorf("from env %+v", l)
 	}
 	if l, _ := FromEnv(func(string) string { return "" }); !l.Empty() {
@@ -175,8 +175,8 @@ func TestRecorder(t *testing.T) {
 }
 
 func TestFromNames(t *testing.T) {
-	l, unknown := FromNames([]string{NameNoKeys, NameReadOnly, NameNoSecretExposure, NameApprovedUpdates, NameSealedOnly, "bogus"})
-	if !l.OrgKeyAtLeast(OrgKeyNever) || !l.ReadOnly || !l.NoSecretExposure || !l.ApproveUpdates || !l.SealedOnly() {
+	l, unknown := FromNames([]string{NameNoKeys, NameReadOnly, NameNoSecretExposure, NameApprovedUpdates, NameApproveChanges, NameSealedOnly, "bogus"})
+	if !l.OrgKeyAtLeast(OrgKeyNever) || !l.ReadOnly || !l.NoSecretExposure || !l.ApproveUpdates || !l.ApproveChanges || !l.SealedOnly() {
 		t.Fatalf("locks = %+v", l)
 	}
 	if len(unknown) != 1 || unknown[0] != "bogus" {
@@ -239,5 +239,15 @@ func TestTrialFile(t *testing.T) {
 	}
 	if tr, _ := LoadTrial(dir); tr != nil {
 		t.Fatal("the trial is still there")
+	}
+}
+
+func TestApproveChangesLock(t *testing.T) {
+	l := Locks{ApproveChanges: true}
+	if l.Empty() || l.Summary() != "approve_changes" || !l.Proto().GetApproveChanges() {
+		t.Errorf("approve_changes: empty=%v summary=%q", l.Empty(), l.Summary())
+	}
+	if err := l.ForUser(); err != nil {
+		t.Errorf("a user may turn approve_changes on: %v", err)
 	}
 }
