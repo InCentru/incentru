@@ -26,6 +26,7 @@ import (
 const (
 	Connectors       = "connectors"
 	ReadOnly         = "read_only"
+	ApproveChanges   = "approve_changes"
 	EgressAllow      = "egress_allow"
 	PublicEgressOnly = "public_egress_only"
 	Flow             = "flow"
@@ -115,7 +116,7 @@ func Try(ctx context.Context, entries []activity.Entry, now, proposed Rules, loo
 	gaps := map[[2]string]int{}
 	for i := len(entries) - 1; i >= 0; i-- {
 		e := entries[i]
-		if e.Connection == "" || e.Reveal != "" {
+		if e.Connection == "" || e.Reveal != "" || !ran(e) {
 			continue
 		}
 		res.Calls++
@@ -160,6 +161,15 @@ func Try(ctx context.Context, entries []activity.Entry, now, proposed Rules, loo
 	return res
 }
 
+// ran reports whether e is an AI tool's call that ran, or was refused: not a change held for
+// approval, nor the Client's record of a decision on one.
+func ran(e activity.Entry) bool {
+	if e.Tool == activity.ClientTool {
+		return false
+	}
+	return e.Approval == "" || e.Approval == activity.ApprovalApproved
+}
+
 // Reasons a lock could not be judged on a call.
 const (
 	gone     = "the connection no longer exists"
@@ -183,6 +193,9 @@ func (t *trial) judge(e activity.Entry, r Rules, judgeFlows bool) verdict {
 	}
 	if r.Locks.ReadOnly && e.Change && !e.DryRun {
 		return verdict{lock: ReadOnly, why: "it changes " + e.Connection}
+	}
+	if r.Locks.ApproveChanges && e.Change && !e.DryRun && e.Approval == "" {
+		return verdict{lock: ApproveChanges, why: "it would have waited for your approval in the Client: it changes " + e.Connection}
 	}
 	egress := r.Locks.Egress
 	if egress.PublicOnly || egress.Allow != nil {

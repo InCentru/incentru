@@ -17,9 +17,6 @@ import (
 	"github.com/InCentru/incentru/internal/reveal"
 )
 
-// clientTool is the name the Client's own entries carry in the activity log.
-const clientTool = "incentru Client"
-
 // approvals opens the changes kept for approval, after deleting (and logging) the ones that
 // expired. With no local key no change was ever kept, and the store is nil.
 func (o *nodeOps) approvals() (*approval.Store, locks.Locks, error) {
@@ -141,7 +138,7 @@ func (o *nodeOps) DecideApproval(ctx context.Context, id string, approve bool) (
 	if approve {
 		state = activity.ApprovalApproved
 	}
-	o.recordActivity(activity.Entry{Time: time.Now(), Tool: clientTool, Connection: c.Connection, Action: c.Action,
+	o.recordActivity(activity.Entry{Time: time.Now(), Tool: activity.ClientTool, Connection: c.Connection, Action: c.Action,
 		Change: true, OK: true, Approval: state, ApprovalID: c.ID})
 	return approvalDetail(c, inForce), nil
 }

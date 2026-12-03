@@ -73,6 +73,9 @@ type Entry struct {
 	ApprovalID string `json:"approval_id,omitempty"`
 }
 
+// ClientTool is the Tool of the entries the Client itself records.
+const ClientTool = "incentru Client"
+
 // The values of Entry.Approval.
 const (
 	ApprovalRequested = "requested"
