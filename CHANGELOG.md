@@ -10,8 +10,7 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 - **`approve_changes` lock.** With it on, every change an AI tool asks for waits until you approve it
   in the Client, then runs once. A person can turn it on for themselves under This machine.
-- **Keycloak connector, tested against Keycloak itself.** Every action now runs in CI against a real
-  Keycloak server. On the way:
+- **Keycloak connector fixes.** Every action is tested against a real Keycloak server, and:
   - `discover` lists nested groups at every depth, not only the top level.
   - `group_add_member` and `group_remove_member` report `changed: false` when the person was
     already in the group, or not in it.

@@ -32,12 +32,13 @@ const (
 	kcAppClient      = "example-app"
 )
 
-// Against a Keycloak server with the example realm imported: INCENTRU_TEST_KEYCLOAK=http://127.0.0.1:18080,
-// for
+// It runs against the Keycloak server named by INCENTRU_TEST_KEYCLOAK, with the example realm
+// imported, and skips without it. To start one and run the test:
 //
 //	docker run -p 127.0.0.1:18080:8080 -e KC_BOOTSTRAP_ADMIN_USERNAME=admin -e KC_BOOTSTRAP_ADMIN_PASSWORD=admin \
 //	  -v "$PWD/internal/connector/testdata/keycloak:/opt/keycloak/data/import:ro" \
 //	  quay.io/keycloak/keycloak:26.8.2 start-dev --import-realm
+//	INCENTRU_TEST_KEYCLOAK=http://127.0.0.1:18080 go test -run KeycloakAgainst ./internal/connector/
 //
 // Every user it creates carries a name unique to the run, and is deleted afterwards, so the suite
 // can run again against the same server.
@@ -345,11 +346,14 @@ func (k *kcLive) createUser(conn map[string]any, in map[string]any) string {
 	return id
 }
 
-// subGroup returns the id of a group's child, from the group's children list.
+// subGroup returns the id of the child called name of the group parent.
 func (k *kcLive) subGroup(conn map[string]any, parent, name string) string {
 	k.t.Helper()
 	out := k.do(conn, "list_groups", map[string]any{"search": name})
 	for _, g := range out["groups"].([]any) {
+		if g.(map[string]any)["id"] != parent {
+			continue
+		}
 		for _, s := range asList(g.(map[string]any)["subGroups"]) {
 			if s := s.(map[string]any); s["name"] == name {
 				return s["id"].(string)
