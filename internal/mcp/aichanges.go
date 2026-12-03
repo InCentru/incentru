@@ -289,7 +289,7 @@ func (s *server) sealChange(input any, filled []byte) (change any, sealed map[st
 			}
 		}()
 		marked := markLeaves(v, plain)
-		if len(plain) > maxBlobs {
+		if len(plain) > maxBlobs || size(marked) > maxChange {
 			return nil, nil, false, refuse(orgTooLarge)
 		}
 		blobs := map[string]*agentv2.SealedData{}
@@ -310,7 +310,7 @@ func (s *server) sealChange(input any, filled []byte) (change any, sealed map[st
 				}
 				sealed[id] = orgapi.SealedBlob{KeyID: b.GetKeyId(), Salt: b.GetSalt(), Ciphertext: b.GetCiphertext()}
 			}
-			if size(marked) > maxChange || size(sealed) > maxSealed {
+			if size(sealed) > maxSealed {
 				return nil, nil, false, refuse(orgTooLarge)
 			}
 			return marked, sealed, true, nil
