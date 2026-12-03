@@ -1202,9 +1202,11 @@ type NodeLocks struct {
 	// LockRefused and ERROR_CODE_LOCAL_POLICY, every Invoke, ForEach, Surface, Branch, Compute
 	// and Poll that does not seal its run data (Task.seal_run_data false and Scope.sealed empty).
 	// Other kinds of task are not affected.
-	RunData       string `protobuf:"bytes,11,opt,name=run_data,json=runData,proto3" json:"run_data,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	RunData string `protobuf:"bytes,11,opt,name=run_data,json=runData,proto3" json:"run_data,omitempty"`
+	// The node holds every change an MCP client asks for until a person approves it in the Client.
+	ApproveChanges bool `protobuf:"varint,12,opt,name=approve_changes,json=approveChanges,proto3" json:"approve_changes,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *NodeLocks) Reset() {
@@ -1312,6 +1314,13 @@ func (x *NodeLocks) GetRunData() string {
 		return x.RunData
 	}
 	return ""
+}
+
+func (x *NodeLocks) GetApproveChanges() bool {
+	if x != nil {
+		return x.ApproveChanges
+	}
+	return false
 }
 
 type ConnectorLock struct {
@@ -8361,7 +8370,7 @@ const file_incentru_agent_v2_agent_proto_rawDesc = "" +
 	"\x05locks\x18\t \x01(\v2\x1c.incentru.agent.v2.NodeLocksR\x05locks\x12A\n" +
 	"\n" +
 	"admin_keys\x18\n" +
-	" \x01(\v2\".incentru.agent.v2.AdminKeysStatusR\tadminKeys\"\xaf\x03\n" +
+	" \x01(\v2\".incentru.agent.v2.AdminKeysStatusR\tadminKeys\"\xd8\x03\n" +
 	"\tNodeLocks\x12#\n" +
 	"\rmasking_floor\x18\x01 \x01(\tR\fmaskingFloor\x12,\n" +
 	"\x12public_egress_only\x18\x02 \x01(\bR\x10publicEgressOnly\x12!\n" +
@@ -8376,7 +8385,8 @@ const file_incentru_agent_v2_agent_proto_rawDesc = "" +
 	"\x0epinned_version\x18\t \x01(\tR\rpinnedVersion\x12\x1b\n" +
 	"\tno_reveal\x18\n" +
 	" \x01(\bR\bnoReveal\x12\x19\n" +
-	"\brun_data\x18\v \x01(\tR\arunData\"#\n" +
+	"\brun_data\x18\v \x01(\tR\arunData\x12'\n" +
+	"\x0fapprove_changes\x18\f \x01(\bR\x0eapproveChanges\"#\n" +
 	"\rConnectorLock\x12\x12\n" +
 	"\x04keys\x18\x01 \x03(\tR\x04keys\"\x86\x01\n" +
 	"\vLockRefused\x12\x12\n" +

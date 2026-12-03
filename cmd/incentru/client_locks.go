@@ -45,6 +45,8 @@ func list(l *[]string) string {
 var lockInfos = []lockInfo{
 	{locks.ReadOnly, "Reads only", "AI tools can read your systems but never change them. Dry runs still work.",
 		func(l locks.Locks) string { return on(l.ReadOnly) }, true},
+	{locks.ApproveChanges, "Approve every change", "Every change an AI tool asks for waits until you approve it in this Client. Reads and dry runs run at once.",
+		func(l locks.Locks) string { return on(l.ApproveChanges) }, true},
 	{locks.Connectors, "Only these connectors", "incentru runs only the connectors listed.",
 		func(l locks.Locks) string { return list(l.Connectors) }, true},
 	{locks.PublicEgressOnly, "Public addresses only", "Actions reach public internet addresses only, never this machine's network.",
@@ -127,7 +129,7 @@ func (o *nodeOps) Locks(ctx context.Context) (client.LocksView, error) {
 
 func userLocksView(l locks.Locks) client.UserLocks {
 	u := client.UserLocks{ReadOnly: l.ReadOnly, NoSecretExposure: l.NoSecretExposure, ApproveUpdates: l.ApproveUpdates,
-		PublicEgressOnly: l.Egress.PublicOnly, OrgKey: l.OrgKey, Connectors: l.Connectors, RunData: l.RunData}
+		ApproveChanges: l.ApproveChanges, PublicEgressOnly: l.Egress.PublicOnly, OrgKey: l.OrgKey, Connectors: l.Connectors, RunData: l.RunData}
 	if l.Egress.Allow != nil {
 		allow := slices.Clone(l.Egress.Allow)
 		u.EgressAllow = &allow
@@ -153,7 +155,7 @@ func (o *nodeOps) SetLocks(ctx context.Context, mine client.UserLocks) (client.L
 // through Parse, which checks every value.
 func parseUserLocks(mine client.UserLocks) (locks.Locks, error) {
 	l := locks.Locks{ReadOnly: mine.ReadOnly, NoSecretExposure: mine.NoSecretExposure, ApproveUpdates: mine.ApproveUpdates,
-		OrgKey: mine.OrgKey, Connectors: mine.Connectors, RunData: mine.RunData}
+		ApproveChanges: mine.ApproveChanges, OrgKey: mine.OrgKey, Connectors: mine.Connectors, RunData: mine.RunData}
 	l.Egress.PublicOnly = mine.PublicEgressOnly
 	if mine.EgressAllow != nil {
 		l.Egress.Allow = *mine.EgressAllow

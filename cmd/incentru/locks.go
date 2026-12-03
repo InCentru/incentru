@@ -29,6 +29,7 @@ the activity record: it never refuses a call. The locks tried are added to your 
 
 LOCKS:
   --read-only                       AI tools read but never change
+  --approve-changes                 every change waits for your approval in the Client
   --public-egress-only              actions reach public addresses only
   --egress-allow LIST               actions reach only these host names, *.suffix names, IPs and CIDRs
   --connectors LIST                 incentru runs only these connectors
@@ -62,6 +63,7 @@ func runLocks(args []string, stdout, stderr io.Writer, getenv func(string) strin
 	turnOn := flags.Bool("turn-on", false, "turn the locks being tried on")
 	stop := flags.Bool("stop", false, "stop trying the locks")
 	readOnly := flags.Bool("read-only", false, "AI tools read but never change")
+	approveChanges := flags.Bool("approve-changes", false, "every change waits for your approval in the Client")
 	publicOnly := flags.Bool("public-egress-only", false, "actions reach public addresses only")
 	egressAllow := flags.String("egress-allow", "", "comma-separated host names, *.suffix names, IPs and CIDRs actions may reach")
 	connectors := flags.String("connectors", "", "comma-separated connectors incentru may run")
@@ -88,7 +90,7 @@ func runLocks(args []string, stdout, stderr io.Writer, getenv func(string) strin
 	}
 	set := map[string]bool{}
 	flags.Visit(func(f *flag.Flag) { set[f.Name] = true })
-	lockFlags := set["read-only"] || set["public-egress-only"] || set["egress-allow"] || set["connectors"]
+	lockFlags := set["read-only"] || set["approve-changes"] || set["public-egress-only"] || set["egress-allow"] || set["connectors"]
 	flowFlags := len(allowFlows)+len(removeFlows) > 0
 	switch {
 	case cmd == "trial" && (lockFlags || flowFlags || set["days"] || *fromNow):
@@ -140,7 +142,7 @@ func runLocks(args []string, stdout, stderr io.Writer, getenv func(string) strin
 		if mine, err = locks.LoadUser(directory); err != nil {
 			return fail(err)
 		}
-		add := locks.Locks{ReadOnly: *readOnly}
+		add := locks.Locks{ReadOnly: *readOnly, ApproveChanges: *approveChanges}
 		add.Egress.PublicOnly = *publicOnly
 		if set["egress-allow"] {
 			add.Egress.Allow = splitList(*egressAllow)

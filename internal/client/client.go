@@ -177,6 +177,7 @@ type UserLocks struct {
 	ReadOnly         bool      `json:"read_only"`
 	NoSecretExposure bool      `json:"no_secret_exposure"`
 	ApproveUpdates   bool      `json:"approve_updates"`
+	ApproveChanges   bool      `json:"approve_changes"`
 	PublicEgressOnly bool      `json:"public_egress_only"`
 	OrgKey           string    `json:"org_key"`
 	Connectors       *[]string `json:"connectors"`
