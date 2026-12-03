@@ -4,6 +4,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Changes your organisation approves.** When an organisation requires it, a change an AI tool asks
+  for through `incentru mcp` waits for an approver in InCentru Cloud, then runs once. The values sent
+  for approval are sealed under the organisation's key when the node holds it.
+
 - **`approve_changes` lock.** With it on, every change an AI tool asks for waits until you approve it
   in the Client, then runs once. A person can turn it on for themselves under This machine.
 - **SMTP connections are stricter.** An unknown `security` value is refused instead of sending
