@@ -1,7 +1,8 @@
 # incentru Helm chart
 
-Runs the InCentru node in Kubernetes. Each replica is its own node: it enrols once with the setup
-key and keeps its identity on its own volume, so a restarted pod comes back as the same node.
+Runs `incentru up` in Kubernetes, connected to InCentru Cloud. Each replica is its own node: it
+enrols once with the setup key and keeps its identity on its own volume, so a restarted pod comes
+back as the same node.
 
 ```sh
 helm install incentru ./deploy/helm/incentru --set setupKey='<setup key>'
@@ -68,7 +69,9 @@ networkPolicy:
 ```
 
 A port in `cloud.ports` or `allow[].ports` is a number (TCP) or a map with `port`, `protocol` and
-`endPort`. An `allow` entry without ports allows every port on its addresses. If the cluster's DNS
+`endPort`. An `allow` entry without ports allows every port on its addresses; an entry without
+`cidrs` is refused, since it would allow every address. `except` applies to every CIDR of its entry
+and Kubernetes rejects an `except` outside its CIDR, so give an entry with `except` one CIDR. If the cluster's DNS
 pods carry other labels or run elsewhere (OpenShift, a node-local DNS cache), set
 `networkPolicy.dns.namespaceSelector` and `networkPolicy.dns.podSelector`, or turn
 `networkPolicy.dns.enabled` off and add the rule under `extraEgress`.

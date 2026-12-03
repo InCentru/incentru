@@ -39,6 +39,11 @@ if out="$(helm template check "$chart" --set setupKey=x --set networkPolicy.enab
 	fail "a NetworkPolicy without networkPolicy.cloud.cidrs renders"
 fi
 grep -q 'networkPolicy.cloud.cidrs' <<<"$out" || fail "the missing cidrs error does not name networkPolicy.cloud.cidrs: $out"
+if out="$(helm template check "$chart" --set setupKey=x --set networkPolicy.enabled=true \
+	--set 'networkPolicy.cloud.cidrs={192.0.2.10/32}' --set 'networkPolicy.allow[0].ports={5432}' 2>&1)"; then
+	fail "an allow entry without cidrs renders"
+fi
+grep -q 'networkPolicy.allow\[0\]' <<<"$out" || fail "the missing allow cidrs error does not name the entry: $out"
 if helm template check "$chart" >/dev/null 2>&1; then
 	fail "the chart renders without setupKey or existingSecret"
 fi

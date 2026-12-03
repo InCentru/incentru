@@ -85,7 +85,8 @@ networkPolicy:
   cloud:
     cidrs: []
     ports: [443]
-  # The systems the node's connections reach. A port is a number (TCP) or a map with port,
+  # The systems the node's connections reach. Each entry needs cidrs; except leaves addresses
+  # out and must lie within every CIDR of its entry. A port is a number (TCP) or a map with port,
   # protocol and endPort; an entry without ports allows every port. Example:
   #   - cidrs: [10.20.0.0/16]
   #     except: [10.20.9.0/24]
