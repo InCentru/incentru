@@ -941,7 +941,7 @@ func (o *nodeOps) MaskingPreview(ctx context.Context, edit client.MaskingEdit) (
 	settings := masking.From(m.Proto(), inForce.MaskingFloor)
 	settings.Text = registry.TextFields()
 	settings.Text[client.ExampleText] = true // the example's own text, whichever connectors there are
-	settings.MarkText = true // as AI tools get it through incentru mcp
+	settings.MarkText = true                 // as AI tools get it through incentru mcp
 	// One new summary for the whole preview: the example's text is the same under every choice.
 	if summarizer, err := storeSummarizer(store, data); err == nil {
 		settings.Summarizer = localmodel.Limit(summarizer, 1, previewSummaryTime)

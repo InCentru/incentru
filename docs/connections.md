@@ -77,5 +77,6 @@ Once an `incentru mcp` session reads free text from such a connection as written
 with the `approve_changes` lock off. Free text held back as its placeholder does not count, because
 the model never reads it. Reads and dry runs run at once. The hold lasts for that `incentru mcp`
 process. If the change cannot be kept for approval on this machine, it is refused. See
-"Instructions inside the data" in [the security model](security-model.md#what-incentru-does-not-protect-against) for what this
-covers and what it does not.
+"Instructions inside the data" in
+[the security model](security-model.md#what-incentru-does-not-protect-against) for what this covers
+and what it does not.
