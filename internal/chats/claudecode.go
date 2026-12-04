@@ -28,12 +28,9 @@ func (ClaudeCode) Where(getenv func(string) string) (string, error) {
 	if dir := getenv("CLAUDE_CONFIG_DIR"); dir != "" {
 		return filepath.Join(dir, "projects"), nil
 	}
-	home := getenv("HOME")
-	if home == "" {
-		var err error
-		if home, err = os.UserHomeDir(); err != nil {
-			return "", err
-		}
+	home, err := homeDir(getenv)
+	if err != nil {
+		return "", err
 	}
 	return filepath.Join(home, ".claude", "projects"), nil
 }
@@ -85,12 +82,7 @@ func typed(text string) bool {
 	if t == "" {
 		return false
 	}
-	for _, p := range notTyped {
-		if strings.HasPrefix(t, p) {
-			return false
-		}
-	}
-	return true
+	return !hasAnyPrefix(t, notTyped)
 }
 
 func (ClaudeCode) Read(ref Ref) (Chat, error) {

@@ -19,8 +19,11 @@ import (
 	"os"
 	"regexp"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
+
+	"github.com/InCentru/incentru/internal/aitools"
 )
 
 // Message kinds.
@@ -68,7 +71,7 @@ func (r Ref) String() string {
 }
 
 // Sources are the AI tools whose chats can be read.
-var Sources = []Source{ClaudeCode{}}
+var Sources = []Source{ClaudeCode{}, Codex{}, Gemini{}, VSCode{}, Cursor{}}
 
 // SourceFor returns the source that reads the chats of aiTool, or nil.
 func SourceFor(aiTool string) Source {
@@ -283,4 +286,114 @@ func changedFiles(paths []string, since time.Time) []Ref {
 		out = append(out, Ref{Path: path})
 	}
 	return out
+}
+
+// incentruTool returns incentru's name for a tool from the name an AI tool gives it, which puts
+// the MCP server's name in front: mcp__incentru__search, mcp_incentru_search, mcp-incentru-search
+// or incentru__search.
+func incentruTool(name string) (string, bool) {
+	for _, p := range []string{"mcp__" + aitools.Name + "__", "mcp_" + aitools.Name + "_", "mcp-" + aitools.Name + "-", aitools.Name + "__"} {
+		if rest, ok := strings.CutPrefix(name, p); ok && rest != "" {
+			return rest, true
+		}
+	}
+	return "", false
+}
+
+// rawArgs is a call's arguments as JSON: an object as it is, or a string that holds one.
+func rawArgs(raw json.RawMessage) json.RawMessage {
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		if json.Valid([]byte(s)) {
+			return json.RawMessage(s)
+		}
+		return nil
+	}
+	return raw
+}
+
+// partsText is the text of an MCP result's or a message's content: a string, or the text of a
+// list of parts.
+func partsText(raw json.RawMessage) string {
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		return s
+	}
+	var parts []struct {
+		Type string `json:"type"`
+		Text string `json:"text"`
+	}
+	if json.Unmarshal(raw, &parts) != nil {
+		var one struct {
+			Text string `json:"text"`
+		}
+		if json.Unmarshal(raw, &one) == nil {
+			return one.Text
+		}
+		return ""
+	}
+	var texts []string
+	for _, p := range parts {
+		if p.Type == "" || p.Type == "text" || p.Type == "input_text" || p.Type == "output_text" {
+			if p.Text != "" {
+				texts = append(texts, p.Text)
+			}
+		}
+	}
+	return strings.Join(texts, "\n")
+}
+
+// builder collects a chat's messages and calls as a reader finds them.
+type builder struct {
+	chat  Chat
+	calls map[string]int // a call's id → its index in chat.Calls
+	tools map[string]bool
+}
+
+func newBuilder(ref Ref) *builder {
+	return &builder{chat: Chat{Ref: ref}, calls: map[string]int{}, tools: map[string]bool{}}
+}
+
+func (b *builder) say(kind string, at time.Time, text string) {
+	if strings.TrimSpace(text) != "" {
+		b.chat.Messages = append(b.chat.Messages, Message{Kind: kind, Time: at, Text: text})
+	}
+}
+
+// tool notes the AI using another tool, once per call id.
+func (b *builder) tool(id, name string, at time.Time) {
+	if id != "" {
+		if b.tools[id] {
+			return
+		}
+		b.tools[id] = true
+	}
+	b.chat.Messages = append(b.chat.Messages, Message{Kind: KindTool, Time: at, Name: name})
+}
+
+// call notes a call to incentru, once per call id, and returns it.
+func (b *builder) call(id, tool string, args json.RawMessage, at time.Time) *Call {
+	if i, ok := b.calls[id]; ok && id != "" {
+		c := &b.chat.Calls[i]
+		if len(c.Args) == 0 {
+			c.Args = args
+		}
+		return c
+	}
+	i := len(b.chat.Calls)
+	if id != "" {
+		b.calls[id] = i
+	}
+	b.chat.Messages = append(b.chat.Messages, Message{Kind: KindCall, Time: at, Call: i})
+	b.chat.Calls = append(b.chat.Calls, Call{Tool: tool, Args: args, Time: at})
+	return &b.chat.Calls[i]
+}
+
+// answer sets a call's answer.
+func (c *Call) answer(text string, isError bool, at time.Time) {
+	c.Result, c.IsError = text, isError
+	if !at.IsZero() {
+		c.Time = at
+	}
+	c.LinkSession, c.LinkN = link(text)
 }

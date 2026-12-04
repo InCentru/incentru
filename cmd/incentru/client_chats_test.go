@@ -73,7 +73,7 @@ func TestClientShowsASessionAsItsClaudeCodeChat(t *testing.T) {
 		t.Fatalf("off: %+v, %v", c, err)
 	}
 	v, err := ops.SetChats(ctx, "claude-code", true)
-	if err != nil || len(v.Chats) != 1 || !v.Chats[0].On || v.Chats[0].Where != filepath.Join(claudeDir, "projects") {
+	if err != nil || len(v.Chats) != 5 || !v.Chats[0].On || v.Chats[0].Where != filepath.Join(claudeDir, "projects") {
 		t.Fatalf("set: %+v, %v", v, err)
 	}
 	c, err = ops.SessionChat(ctx, w.ID())

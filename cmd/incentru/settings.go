@@ -46,8 +46,8 @@ settings take their place while it runs; these stay as they are.
       How long (default 24 hours, 0 keeps nothing, at most 720) the Client can show what AI sessions
       worked on with the real values filled in. --keep-hours 0 and --clear delete what is kept.
       --chats lets the Client read an AI tool's own chat files on this machine to show a session
-      as the whole chat (off by default; tools: claude-code). With no option, prints the current
-      setting.
+      as the whole chat (off by default; tools: claude-code, codex, gemini-cli, vscode, cursor).
+      With no option, prints the current setting.
 
   settings workflows [--url URL] [--token-stdin] [--off]
       InCentru Cloud's address and the API token (from the console's Tokens page) that ` + "`incentru mcp`" + `
@@ -411,7 +411,7 @@ func settingsReveal(args []string, stdout, stderr io.Writer, getenv func(string)
 	l := newLocalFlags("settings reveal", stderr)
 	keepHours := l.flags.Int("keep-hours", 0, "hours the Client can show real values; 0 switches reveals off")
 	clear := l.flags.Bool("clear", false, "delete what is kept")
-	chatsFlag := l.flags.String("chats", "", "TOOL=on|off,...: let the Client read an AI tool's chat files (claude-code)")
+	chatsFlag := l.flags.String("chats", "", "TOOL=on|off,...: let the Client read an AI tool's chat files (claude-code, codex, gemini-cli, vscode, cursor)")
 	positional, code, ok := l.parse(args)
 	if !ok {
 		return code

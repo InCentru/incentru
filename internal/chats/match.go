@@ -69,9 +69,19 @@ func same(sent, kept string) bool {
 	return strings.HasPrefix(sent, head) && len(sent)-len(head) == more
 }
 
+// sameTool reports whether a tool name in a chat is incentru's tool. AI tools that limit the
+// length of tool names shorten a long one to its start and end around "...".
+func sameTool(inChat, tool string) bool {
+	if inChat == tool {
+		return true
+	}
+	head, tail, ok := strings.Cut(inChat, "...")
+	return ok && len(tool) >= len(head)+len(tail) && strings.HasPrefix(tool, head) && strings.HasSuffix(tool, tail)
+}
+
 // fits reports whether a call in a chat is the line incentru kept in session id.
 func fits(c Call, l reveal.Line, id string) bool {
-	if c.Tool != l.Tool || c.Time.IsZero() {
+	if !sameTool(c.Tool, l.Tool) || c.Time.IsZero() {
 		return false
 	}
 	if c.LinkSession != "" && (c.LinkSession != id || c.LinkN != l.N) {
