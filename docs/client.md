@@ -246,3 +246,7 @@ It says whether the record still holds that entry unchanged, and exits 1 when it
 enrolled with InCentru Cloud reports each record's head when it connects, when the record grows (at
 most once a minute) and at least once an hour, so the organisation holds heads the node alone cannot
 take back. Only entry numbers and hashes are sent, never an entry.
+
+To keep the entries themselves elsewhere, send the log to a SIEM with `incentru activity export
+--follow`, which also raises an alert when an entry does not follow on. See [Sending the activity
+log to a SIEM](siem.md).

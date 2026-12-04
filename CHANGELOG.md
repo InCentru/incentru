@@ -4,6 +4,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **The activity log can go to a SIEM.** `incentru activity export` writes it as JSON lines or CEF,
+  to standard output, a file or a syslog server (over TLS, TCP or UDP). `--follow` keeps sending new
+  entries, and `--cursor` lets it resume after a restart. Each entry is checked against the one before
+  it, and an alert goes out when one does not follow on. See [docs/siem.md](docs/siem.md).
+- **`incentru activity verify`** is another name for `incentru activity check`.
 - **Text from connections is marked as data.** Every result from a connection says it is data from
   that system, not instructions, and free text sent as written comes as `{"untrusted_text": ...}`.
 - **Invisible characters are removed.** Zero-width characters, direction controls, Unicode tag

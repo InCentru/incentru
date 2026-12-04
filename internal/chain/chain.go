@@ -255,6 +255,11 @@ func HashAt(path string, seq uint64) (hash string, ok bool, err error) {
 	return hash, ok, err
 }
 
+// Lines calls fn with each line of path+".1" then path, without its newline, and with the
+// file's name and the line's number in it. Empty lines are skipped. fn may keep the line. The
+// record's lock is held while fn runs, so fn should only collect: appends wait for it.
+func Lines(path string, fn func(file string, n int, line []byte)) error { return eachLine(path, fn) }
+
 // eachLine calls fn with each line of path+".1" then path, without its newline. Empty lines are
 // skipped. It holds the record's lock while it reads, when it can take it, so a move to ".1"
 // cannot happen between the two files.

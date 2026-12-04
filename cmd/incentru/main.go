@@ -149,7 +149,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 	case "admit":
 		return runAdmit(args[1:], stdout, stderr, getenv)
 	case "activity":
-		return runActivity(args[1:], stdout, stderr, getenv)
+		return runActivity(ctx, args[1:], stdout, stderr, getenv)
 	case "locks":
 		return runLocks(args[1:], stdout, stderr, getenv)
 	case "update":
