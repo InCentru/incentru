@@ -99,7 +99,7 @@ type Ops interface {
 
 	// OpenAPISummary summarises an OpenAPI or Swagger document (JSON or YAML) as a connection's
 	// description, and saves nothing.
-	OpenAPISummary(ctx context.Context, document []byte) (string, error)
+	OpenAPISummary(ctx context.Context, document []byte) (string, []FieldClass, error)
 
 	// Machine is this machine's incentru: its version, how it runs, its updates and settings.
 	Machine(ctx context.Context) (MachineView, error)
@@ -561,6 +561,9 @@ type ConnectionEdit struct {
 	// Description, when given, replaces what the connection's system offers, as AI tools get
 	// it; "" removes it.
 	Description *string `json:"description,omitempty"`
+	// Classes, when given, replace what the system's own schema says the connection's fields
+	// hold, such as the credentials an API document names.
+	Classes *[]FieldClass `json:"classes,omitempty"`
 }
 
 // TestResult is the outcome of a connection's test. It carries counts from the target's
@@ -611,6 +614,8 @@ type Preview struct {
 	// Texts are the example's free-text fields, each with what the model would see under each
 	// rule a free text can have.
 	Texts []TextChoice `json:"texts"`
+	// Fields are what the edit's settings make each connection's classed fields hold.
+	Fields []FieldClass `json:"fields"`
 }
 
 // TextChoice is one free-text field of the preview: the rule in force on it and what the model
@@ -698,6 +703,30 @@ type MaskingView struct {
 	// Text are the names of the fields that hold text a person wrote, which can carry
 	// instructions for the AI when they reach it as written.
 	Text []string `json:"text"`
+	// Classes are the owner's choices of what fields hold; ClassNames the classes, strictest
+	// first.
+	Classes    []ClassChoice `json:"classes"`
+	ClassNames []string      `json:"class_names"`
+	// Fields are, for each local connection, the fields some source classes, with the class
+	// that wins and where it came from.
+	Fields []FieldClass `json:"fields"`
+}
+
+// ClassChoice is the owner's class for a field, on one connection or (Connection empty) on all.
+type ClassChoice struct {
+	Field      string `json:"field"`
+	Class      string `json:"class"`
+	Connection string `json:"connection,omitempty"`
+}
+
+// FieldClass is what a field holds on a connection, the source that decided it (built-in,
+// connector, schema or you; empty when no source classes it) and why.
+type FieldClass struct {
+	Connection string `json:"connection,omitempty"`
+	Field      string `json:"field"`
+	Class      string `json:"class"`
+	Source     string `json:"source,omitempty"`
+	Why        string `json:"why,omitempty"`
 }
 
 // MaskingEdit replaces the node's masking settings.
@@ -705,6 +734,8 @@ type MaskingEdit struct {
 	Level      string      `json:"level"`
 	Plain      []string    `json:"plain"`
 	Exceptions []Exception `json:"exceptions"`
+	// Classes replace the owner's choices of what fields hold.
+	Classes []ClassChoice `json:"classes"`
 	// Flows, when given, replace every flow between connections.
 	Flows *[]Flow `json:"flows,omitempty"`
 }

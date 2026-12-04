@@ -479,9 +479,9 @@ func (s *Server) routes() http.Handler {
 		if !decode(w, r, &in) {
 			return
 		}
-		answer(w, s, call(func() (map[string]string, error) {
-			text, err := s.ops.OpenAPISummary(r.Context(), []byte(in.Document))
-			return map[string]string{"description": text}, err
+		answer(w, s, call(func() (map[string]any, error) {
+			text, credentials, err := s.ops.OpenAPISummary(r.Context(), []byte(in.Document))
+			return map[string]any{"description": text, "credentials": credentials}, err
 		}))
 	})
 	mux.HandleFunc("POST /api/preflight", func(w http.ResponseWriter, r *http.Request) {
