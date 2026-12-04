@@ -26,6 +26,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/aitools"
+	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/background"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
@@ -747,7 +748,12 @@ func (o *nodeOps) Sessions(ctx context.Context) (client.SessionsView, error) {
 }
 
 func sessionSummary(s reveal.Session) client.SessionSummary {
-	return client.SessionSummary{ID: s.ID, AITool: s.AITool, Started: s.Started, Last: s.Last, Calls: s.Calls}
+	conns := s.Connections
+	if conns == nil {
+		conns = []string{}
+	}
+	return client.SessionSummary{ID: s.ID, AITool: s.AITool, Started: s.Started, Last: s.Last, Calls: s.Calls,
+		Connections: conns}
 }
 
 // openSession opens a kept session, or answers 404.
@@ -782,11 +788,32 @@ func (o *nodeOps) Session(ctx context.Context, id string) (client.SessionDetail,
 	}
 	d := client.SessionDetail{SessionSummary: sessionSummary(s), Lines: []client.RevealedCall{}}
 	shown := map[string]bool{}
+	var approvals *approval.Store
+	opened := false
 	for _, l := range s.Lines {
+		if l.ApprovalID != "" && !opened {
+			opened = true
+			if approvals, _, err = o.approvals(); err != nil {
+				o.log.Warn("the changes kept for approval cannot be read", "error", err)
+			}
+		}
 		c := client.RevealedCall{N: l.N, Time: l.Time, Kind: l.Kind, Tool: l.Tool, Connection: l.Connection,
-			Action: l.Action, Change: l.Change, DryRun: l.DryRun, OK: l.OK, Title: l.Title}
+			Action: l.Action, Change: l.Change, DryRun: l.DryRun, OK: l.OK, Title: l.Title,
+			InputAI: l.Input, OutputAI: l.Output, DetailAI: l.Detail, Values: l.Values, Refused: l.Refused,
+			Approval: l.Approval, ApprovalID: l.ApprovalID}
 		c.Input, _, _ = reveal.Fill(l.Input, l.Values)
 		c.Output, _, _ = reveal.Fill(l.Output, l.Values)
+		if l.Detail != "" {
+			c.Detail, _, _ = reveal.Fill(l.Detail, l.Values)
+		}
+		if l.ApprovalID != "" && approvals != nil {
+			c.Decision = "expired"
+			if ch, err := approvals.Get(id, l.ApprovalID); err == nil && !ch.Expired(time.Now()) {
+				c.Decision, c.DecidedAt = ch.State, ch.Decided
+			} else if err == nil && !ch.Decided.IsZero() {
+				c.DecidedAt = ch.Decided
+			}
+		}
 		for _, sum := range masking.FindSummaries(l.Output) {
 			if text, ok := l.Values[sum.Text].(string); ok {
 				c.Summaries = append(c.Summaries, client.SummaryPair{Original: text, Summary: sum.Summary})

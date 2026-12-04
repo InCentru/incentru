@@ -36,7 +36,8 @@ func TestATargetsErrorTextIsHeldBackAndKeptForTheClient(t *testing.T) {
 		t.Fatalf("parts %q", parts(t, got[2]))
 	}
 	s, err := reveal.Open(dir, w.ID(), env, time.Hour, nil)
-	if err != nil || len(s.Lines) != 1 || s.Lines[0].OK || !strings.Contains(s.Lines[0].Output, "uid=zoe.unknown") {
+	if err != nil || len(s.Lines) != 1 || s.Lines[0].OK || !strings.Contains(s.Lines[0].Detail, "uid=zoe.unknown") ||
+		strings.Contains(s.Lines[0].Output, "uid=zoe.unknown") {
 		t.Fatalf("session %+v, %v", s, err)
 	}
 }

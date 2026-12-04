@@ -15,6 +15,7 @@ import (
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/reveal"
 )
 
 // heldChange keeps one pending change in ops' state directory, as `incentru mcp` does.
@@ -92,5 +93,48 @@ func TestClientShowsNoValuesUnderNoReveal(t *testing.T) {
 	d, err := ops.Approval(ctx, c.ID)
 	if err != nil || d.ValuesKept || d.Filled != 0 || strings.Contains(d.Input, "uid=") || !strings.Contains(d.Input, "[id 1]") {
 		t.Fatalf("detail: %+v %v", d, err)
+	}
+}
+
+func TestClientSessionShowsTheDecisionOnAHeldCall(t *testing.T) {
+	ops, ctx := testOps(t, map[string]string{"INCENTRU_APPROVE_CHANGES": "true"}), context.Background()
+	store, err := local.Open(ops.directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env, err := store.Key()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, err := reveal.New(ops.directory, env, time.Hour, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := approval.New(ops.directory, env, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input, values := `{"dn":"[id 1]"}`, map[string]any{"[id 1]": "uid=ada,dc=example,dc=org"}
+	c, err := st.Add(approval.Change{Session: w.ID(), Tool: "directory__delete", Connection: "directory",
+		Action: "delete", Input: input, Values: values})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Add(reveal.Line{Kind: reveal.KindCall, Tool: "directory__delete", Connection: "directory",
+		Action: "delete", Change: true, Input: input, Output: "Not run yet.", Values: values,
+		Approval: activity.ApprovalRequested, ApprovalID: c.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Decide(c.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	d, err := ops.Session(ctx, w.ID())
+	if err != nil || len(d.Lines) != 1 || strings.Join(d.Connections, ",") != "directory" {
+		t.Fatalf("session %+v, %v", d, err)
+	}
+	l := d.Lines[0]
+	if l.Decision != approval.Rejected || l.DecidedAt.IsZero() || l.InputAI != input ||
+		l.Values["[id 1]"] != "uid=ada,dc=example,dc=org" || !strings.Contains(l.Input, "uid=ada") {
+		t.Fatalf("line %+v", l)
 	}
 }

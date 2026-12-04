@@ -65,8 +65,11 @@ func TestMaskedAnswersCarryAClientLink(t *testing.T) {
 		t.Fatalf("a result without placeholders got %d parts", n)
 	}
 	s, err := reveal.Open(dir, w.ID(), env, time.Hour, nil)
-	if err != nil || s.Calls != 2 || s.AITool != "t" {
+	if err != nil || s.Calls != 3 || s.AITool != "t" || strings.Join(s.Connections, ",") != "crm" {
 		t.Fatalf("session %+v, %v", s, err)
+	}
+	if l := s.Lines[2]; l.Tool != "connections" || !l.OK || len(l.Values) != 0 {
+		t.Fatalf("a call without placeholders was kept as %+v", l)
 	}
 	if s.Lines[1].Values["[email 1]"] != "ann@example.com" || !s.Lines[1].DryRun || !s.Lines[1].Change {
 		t.Fatalf("change line %+v", s.Lines[1])
@@ -104,5 +107,26 @@ func TestNoRevealMeansNoLinkAndNoShowUser(t *testing.T) {
 	}
 	if n := len(parts(t, got[3])); n != 1 {
 		t.Fatalf("%d parts", n)
+	}
+}
+
+func TestHeldCallsAreKeptWithoutALink(t *testing.T) {
+	p := &people{}
+	ran := 0
+	cfg, _, _ := holding(t, p, &ran)
+	rc, dir, env, w := revealConfig(t, p)
+	cfg.Reveal, cfg.Link = rc.Reveal, rc.Link
+	got := session(t, cfg, initialize,
+		call(2, "read_crm__find", find),
+		call(3, "crm__remove", removeAnn))
+	if held := parts(t, got[3]); len(held) != 1 || strings.Contains(held[0], "#sessions/") {
+		t.Fatalf("held answer %q", held)
+	}
+	s, err := reveal.Open(dir, w.ID(), env, time.Hour, nil)
+	if err != nil || len(s.Lines) != 2 {
+		t.Fatalf("session %+v, %v", s, err)
+	}
+	if l := s.Lines[1]; l.Approval != "requested" || l.ApprovalID == "" || l.OK || l.Values["[email 1]"] != "ann@example.com" {
+		t.Fatalf("held line %+v", l)
 	}
 }

@@ -33,9 +33,10 @@ with, with the real values filled in. Run `incentru` on its own to open it. It h
   Each shows the change with the real values filled in (placeholders only under `no_reveal`), with
   Approve and Reject. A change waits 10 minutes for a decision. Opening one is recorded as a reveal
   (how many values, never which).
-- **AI sessions**: what AI tools received as placeholders, with the real values behind them, shown
-  only to the person at this machine (see Reveals below). A free text that went with a summary is
-  shown as the original text next to the summary the AI got, with its placeholders.
+- **AI sessions**: each AI session as a timeline in plain words, with the real values behind the
+  placeholders the AI tool received, shown only to the person at this machine (see Reveals below).
+  A free text that went with a summary is shown as the original text next to the summary the AI got.
+  The Approvals screen shows a held change the same way: one row per field.
 - **This machine**: the version, how incentru runs here, whether `incentru up` runs, a "Check for
   updates" button (it reads the latest release's signed manifest, only when clicked; on Linux an
   Update button installs it, elsewhere it shows how to update), running the Client at sign-in, the
@@ -54,11 +55,12 @@ chart never do).
 The AI model gets placeholders and never a value. The person at the machine can still see what the
 AI tool found or proposes, with the real values, in the Client.
 
-Each `incentru mcp` process is one AI session. Every call whose input or answer holds a placeholder
-is kept on this machine: the call as the AI tool sent it, the answer it got (with placeholders), and
-the real values behind exactly those placeholders. Each line is encrypted (AES-GCM) with the machine's
-local key (`local.key`), bound to its session, and written to `reveal/<session id>/` in the state
-directory (files 0600, directories 0700). Nothing is kept for a call without placeholders.
+Each `incentru mcp` process is one AI session. Every call in it is kept on this machine, including
+calls that held no placeholder, calls that were refused, held for approval or failed: the call as the
+AI tool sent it, the answer it got (with placeholders), the target system's own message about a
+failure (which the AI tool does not get), and the real values behind exactly those placeholders.
+Each line is encrypted (AES-GCM) with the machine's local key (`local.key`), bound to its session,
+and written to `reveal/<session id>/` in the state directory (files 0600, directories 0700).
 
 - **Links.** A result that hid values carries a second text part with a link to that call in the
   Client, such as `http://127.0.0.1:7437/#sessions/xhnyje4d/1`, and the AI tool is told to offer it
@@ -69,12 +71,23 @@ directory (files 0600, directories 0700). Nothing is kept for a call without pla
   with placeholders) and an optional `title`, keeps the text for the Client and returns only a link.
   An AI tool uses it to put a plan such as "Set [name 1]'s manager to [name 2]." in front of the
   person with the real names.
-- **The AI sessions screen** lists kept sessions (AI tool, started, last call, calls) with a keep-for
-  control (Off, 1 hour, 1 day, 1 week) and Clear all. A session shows each call, newest first: the
-  tool, the connection, badges (read, change, dry run, failed, shown), the change written out with
-  the real values ("Change to check" for a dry run), the answer, and the texts shown with
-  `show_user`. "Read a text from the AI tool" fills in any pasted text that holds placeholders with
-  that session's values. Each session can be refreshed or cleared.
+- **The AI sessions screen** lists kept sessions, newest first (AI tool, when it started, the
+  connections it used, last call, calls) with a keep-for control (Off, 1 hour, 1 day, 1 week) and
+  Clear all. A session reads like the conversation, oldest first: the texts shown with `show_user`
+  are the narrative, and each call is one entry in plain words with the real values, such as
+  "Read 4 tickets where status is open" with a table of the tickets, "Found 3 people in
+  demo-directory" with the people found and what was looked for, or "Changed Jonas Berg's manager".
+  A change shows one row per field with the value before and after: the value the directory held
+  just before an LDAP modify, or the value an earlier call of the session read, marked "as read at"
+  its time. Its status says whether it was only checked (a dry run, with what the check found), is
+  waiting for your approval (with a link to it), was approved, rejected or expired, or is done.
+  Errors show the system's answer and its own message. Each value is followed by the placeholder
+  the AI tool saw in its place, such as `Jonas Berg [name 2]`; "Show what the AI saw" hides or shows
+  them. Each entry says how many values the AI saw as placeholders and how many free texts were held
+  back, and its Details show the request and the answer as they were sent, with placeholders and
+  with the real values: nothing else on the screen is raw JSON. "Read a text from the AI tool" fills
+  in any pasted text that holds placeholders with that session's values. Each session can be
+  refreshed or cleared.
 - **Keep time.** 24 hours by default. `incentru settings reveal --keep-hours N` sets it (0 to 720; 0
   switches reveals off and deletes what is kept), `incentru settings reveal --clear` deletes
   everything kept, and `incentru settings` prints a `reveals:` line (`kept 24 hours` or `off`).

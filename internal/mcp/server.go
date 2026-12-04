@@ -573,10 +573,11 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 		}
 	}
 	s.record(e, out, err)
-	if m, ok := out.(map[string]any); ok {
-		if err == nil && m[refusedKey] != true && !held(m) && t.name != toolShow {
-			s.keep(t, e, args, m)
-		}
+	m, _ := out.(map[string]any)
+	if t.name != toolShow {
+		s.keep(t, e, args, m, err)
+	}
+	if m != nil {
 		delete(m, refusedKey)
 		delete(m, approvalKey)
 		delete(m, approvalIDKey)
@@ -599,20 +600,30 @@ func (s *server) reach(e *activity.Entry, conn *local.Connection, c connector.Co
 	e.HostsUnknown = e.Hosts == nil
 }
 
-// keep adds a call whose input or answer holds a placeholder, or whose failure held back the
-// target's text, to the Reveal session, and when the answer hid values or text, or the call
-// changes a target with values it hid, adds a part to the result with the link where the user
-// sees it filled in. The part holds no value and no placeholder.
-func (s *server) keep(t tool, e activity.Entry, args map[string]any, m map[string]any) {
+// keep adds a call to the Reveal session: its input, the answer the AI tool got and the target's
+// text held back from it, so the user can follow the whole session in the Client. When the call
+// ran and its answer hid values or text, or it changes a target with values it hid, keep adds a
+// part to the result with the link where the user sees it filled in. The part holds no value and
+// no placeholder. A refused call, a call held for approval and a failed call get no part, so what
+// the AI tool reads about them stays the same.
+func (s *server) keep(t tool, e activity.Entry, args map[string]any, m map[string]any, callErr error) {
 	if s.cfg.Reveal == nil {
 		return
 	}
-	content, _ := m["content"].([]map[string]any)
-	if len(content) == 0 {
+	var content []map[string]any
+	answer, detail := "", ""
+	if m != nil {
+		content, _ = m["content"].([]map[string]any)
+		if len(content) > 0 {
+			answer, _ = content[0]["text"].(string)
+		}
+		detail, _ = m[detailKey].(string)
+	}
+	if callErr != nil {
+		answer = callErr.Error()
+	} else if len(content) == 0 {
 		return
 	}
-	answer, _ := content[0]["text"].(string)
-	detail, _ := m[detailKey].(string)
 	var in any = args
 	if t.conn != nil {
 		in = args["input"]
@@ -622,22 +633,22 @@ func (s *server) keep(t tool, e activity.Entry, args map[string]any, m map[strin
 		input = compactJSON(in)
 	}
 	inputTokens, answerTokens := masking.Tokens(input), masking.Tokens(answer)
-	if len(inputTokens)+len(answerTokens) == 0 && detail == "" {
-		return
-	}
-	output := answer
-	if detail != "" {
-		output += "\n" + detail
-	}
-	n, err := s.cfg.Reveal.Add(reveal.Line{Kind: reveal.KindCall, AITool: aiTool(s.client),
+	line := reveal.Line{Kind: reveal.KindCall, AITool: aiTool(s.client),
 		Tool: t.name, Connection: e.Connection, Action: e.Action, Change: !t.readOnly,
-		DryRun: e.DryRun && !t.readOnly, OK: m["isError"] != true, Input: input, Output: output,
-		Values: s.table.Subset(append(inputTokens, append(answerTokens, masking.Tokens(detail)...)...))})
+		DryRun: e.DryRun && !t.readOnly, OK: callErr == nil && m["isError"] != true,
+		Input: input, Output: answer, Detail: detail,
+		Values: s.table.Subset(append(inputTokens, append(answerTokens, masking.Tokens(detail)...)...))}
+	if m != nil {
+		line.Refused = m[refusedKey] == true
+		line.Approval, _ = m[approvalKey].(string)
+		line.ApprovalID, _ = m[approvalIDKey].(string)
+	}
+	n, err := s.cfg.Reveal.Add(line)
 	if err != nil {
 		s.cfg.Log.Warn("a call could not be kept for the Client", "err", err)
 		return
 	}
-	if s.cfg.Link == nil {
+	if s.cfg.Link == nil || callErr != nil || line.Refused || held(m) {
 		return
 	}
 	shown := len(s.table.Subset(answerTokens))

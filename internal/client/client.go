@@ -334,9 +334,13 @@ type ApprovalSummary struct {
 // owner keeps no values (no_reveal): Input then shows the placeholders.
 type ApprovalDetail struct {
 	ApprovalSummary
-	Input      string `json:"input"`
-	Filled     int    `json:"filled"`
-	ValuesKept bool   `json:"values_kept"`
+	Input string `json:"input"`
+	// InputAI is the input as the AI tool sent it, with placeholders; Values maps them to the real
+	// values, and is empty when no values are kept.
+	InputAI    string         `json:"input_ai"`
+	Values     map[string]any `json:"values,omitempty"`
+	Filled     int            `json:"filled"`
+	ValuesKept bool           `json:"values_kept"`
 }
 
 // SessionsView is the AI sessions screen: what is kept and for how long. Locked is set when the
@@ -354,6 +358,8 @@ type SessionSummary struct {
 	Started time.Time `json:"started"`
 	Last    time.Time `json:"last"`
 	Calls   int       `json:"calls"`
+	// Connections are the connections the session used, in the order it first used them.
+	Connections []string `json:"connections"`
 }
 
 // SessionDetail is one AI session with the real values filled in.
@@ -376,8 +382,26 @@ type RevealedCall struct {
 	DryRun     bool      `json:"dry_run"`
 	OK         bool      `json:"ok"`
 	Title      string    `json:"title,omitempty"`
-	Input      string    `json:"input,omitempty"`
-	Output     string    `json:"output,omitempty"`
+	// Input, Output and Detail have the real values filled in. Detail is the target system's own
+	// text about a failure, which the AI tool did not get.
+	Input  string `json:"input,omitempty"`
+	Output string `json:"output,omitempty"`
+	Detail string `json:"detail,omitempty"`
+	// InputAI, OutputAI and DetailAI are the same as the AI tool saw them, with placeholders.
+	InputAI  string `json:"input_ai,omitempty"`
+	OutputAI string `json:"output_ai,omitempty"`
+	DetailAI string `json:"detail_ai,omitempty"`
+	// Values maps each placeholder in this call to its real value.
+	Values map[string]any `json:"values,omitempty"`
+	// Refused is set when incentru refused the call.
+	Refused bool `json:"refused,omitempty"`
+	// Approval is requested when the call was held for a person's approval, approved when it ran
+	// under one. Decision is where that approval stands now: pending, approved, rejected, used or
+	// expired, with DecidedAt when a person decided.
+	Approval   string    `json:"approval,omitempty"`
+	ApprovalID string    `json:"approval_id,omitempty"`
+	Decision   string    `json:"decision,omitempty"`
+	DecidedAt  time.Time `json:"decided_at,omitzero"`
 	// Summaries are the free texts in the answer that went with a local model's summary: the
 	// text with its values filled in, and the summary as the AI got it.
 	Summaries []SummaryPair `json:"summaries,omitempty"`

@@ -8,7 +8,7 @@
 // activity log, so nothing here refreshes by itself.
 (function () {
   "use strict";
-  const { el, api, toast, copyButton, plural, ago, errorBox } = window.App;
+  const { el, api, toast, copyButton, plural, ago, shortDate, errorBox } = window.App;
 
   const KEEP = [[0, "Off"], [1, "1 hour"], [24, "1 day"], [168, "1 week"]];
 
@@ -67,14 +67,15 @@
         } catch (e) { toast(e.message, true); }
       };
       const rows = v.sessions.map((s) => el("a", { class: "row", href: "#sessions/" + s.id },
-        el("span", { class: "grow" }, s.ai_tool || "AI tool"),
-        el("span", { class: "faint t125" }, "started " + ago(s.started)),
+        el("span", { class: "grow stack s2" }, el("span", {}, s.ai_tool || "AI tool"),
+          (s.connections || []).length ? el("span", { class: "faint t125" }, s.connections.join(", ")) : null),
+        el("span", { class: "faint t125" }, "started " + started(s.started)),
         el("span", { class: "faint t125" }, "last call " + ago(s.last)),
         el("span", { class: "t125" }, plural(s.calls, "call"))));
       const body = v.keep_hours === 0
         ? el("p", { class: "faint t13" }, "Reveals are off: nothing AI tools receive is kept, and they get no links to the Client.")
         : rows.length ? el("div", {}, rows)
-          : el("p", { class: "faint t13" }, "No AI session is kept yet. When an AI tool gets placeholders through incentru, its calls show up here with the real values.");
+          : el("p", { class: "faint t13" }, "No AI session is kept yet. When an AI tool works through incentru, its session shows up here with the real values.");
       wrap.replaceChildren(el("section", { class: "pnl pad-l w-wide stack s14" },
         keepControl(v, setKeep), body,
         el("p", { class: "faint t125" }, "Kept encrypted under this machine's local key, and deleted when the time runs out. ",
@@ -84,48 +85,12 @@
     return wrap;
   }
 
-  // pretty shows a revealed part: JSON as it came back from the node (indented), text as text.
-  function part(label, text) {
-    const pre = el("pre", { class: "term" }, text);
-    return el("div", { class: "stack s6" },
-      el("div", { class: "hrow" }, el("span", { class: "gl" }, label), copyButton(text, { cls: "sm", node: pre })), pre);
-  }
-
-  function badges(l) {
-    const out = [];
-    if (l.kind === "shown") out.push("shown");
-    else out.push(l.change ? "change" : "read");
-    if (l.dry_run) out.push("dry run");
-    if (!l.ok) out.push("failed");
-    return out.map((b) => el("span", { class: "tag" + (b === "failed" ? " bad-text" : "") }, b));
-  }
-
-  // a free text next to the summary of it the AI got, with its placeholders
-  function summaryPair(s) {
-    const sum = s.summary || {};
-    return el("div", { class: "cols" },
-      el("div", { class: "stack s4 flex1" }, el("span", { class: "gl" }, "Original text"), el("pre", { class: "term" }, s.original)),
-      el("div", { class: "stack s4 flex1" }, el("span", { class: "gl" }, "Summary the AI got"),
-        el("pre", { class: "term" }, [sum.intent, ...(sum.facts || []).map((f) => "- " + f),
-          (sum.concerns || []).length ? "About: " + sum.concerns.join(", ") : ""].filter(Boolean).join("\n"))));
-  }
-
-  function callPanel(l, marked) {
-    const where = [l.connection, l.action && l.action !== l.tool ? l.action : ""].filter(Boolean).join(" · ");
-    const head = el("div", { class: "hrow" },
-      el("span", { class: "mk" }, String(l.n)),
-      el("span", { class: "w500 grow" }, l.kind === "shown" ? (l.title || "Shown by the AI tool") : l.tool),
-      where ? el("span", { class: "faint t125" }, where) : null,
-      badges(l), el("span", { class: "faint t125" }, ago(l.time)));
-    const parts = [head];
-    if (l.kind === "shown") {
-      parts.push(part("Text", l.output || ""));
-    } else {
-      if (l.input) parts.push(part(l.change ? (l.dry_run ? "Change to check" : "Change") : "Asked", l.input));
-      if (l.output) parts.push(part("Answer", l.output));
-      for (const s of l.summaries || []) parts.push(summaryPair(s));
-    }
-    return el("section", { class: "pnl pad stack s14 call" + (marked ? " marked" : ""), id: "call-" + l.n }, parts);
+  // started is a session's start: the time today, else the day and the time.
+  function started(ts) {
+    const d = new Date(ts);
+    if (isNaN(d)) return "";
+    const t = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+    return d.toDateString() === new Date().toDateString() ? "today, " + t : shortDate(ts) + ", " + t;
   }
 
   function textReader(id) {
@@ -178,11 +143,13 @@
       actions: [el("a", { class: "btn quiet", href: "#sessions" }, "All sessions"), refresh, clear],
     });
     const mark = Number(n) || 0;
-    const calls = d.lines.slice().reverse().map((l) => callPanel(l, l.n === mark));
+    const timeline = el("div", { class: "tl" }, window.Timeline.render(d.lines, { mark }));
     const view = el("div", { class: "cols stretch" },
-      el("div", { class: "w-main stack" }, calls),
+      el("div", { class: "w-main stack" }, el("div", { class: "hrow" }, window.Timeline.phToggle(timeline),
+        el("span", { class: "faint t125" }, "Each value is followed by the placeholder the AI tool saw instead.")), timeline),
       el("aside", { class: "w-side stack" }, textReader(id),
-        el("p", { class: "faint t125" }, "Each time you open this, the activity log records that you saw " + plural(d.values, "value") + " (never which).")));
+        el("p", { class: "faint t125" }, "Each time you open this, the activity log records that you saw " + plural(d.values, "value") + " (never which). ",
+          "Details under each entry show the request and the answer as they were sent.")));
     if (mark) {
       requestAnimationFrame(() => {
         const target = document.getElementById("call-" + mark);

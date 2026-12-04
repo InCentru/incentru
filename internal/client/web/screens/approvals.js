@@ -64,6 +64,19 @@
     return wrap;
   }
 
+  function indent(text) {
+    try { return JSON.stringify(JSON.parse(text), null, 2); } catch (e) { return text; }
+  }
+
+  // requestDetails is the change as the AI tool sent it, and with the real values, behind a toggle.
+  function requestDetails(d) {
+    const box = el("details", { class: "tl-det" }, el("summary", {}, "Details"));
+    box.append(el("div", { class: "stack s10 tl-det-body" },
+      part("Request, as the AI tool sent it", indent(d.input_ai || "{}")),
+      d.values_kept ? part("Request, with the real values", d.input || "{}") : null));
+    return box;
+  }
+
   function part(label, text) {
     const pre = el("pre", { class: "term" }, text);
     return el("div", { class: "stack s6" },
@@ -126,7 +139,8 @@
       wrap.replaceChildren(
         el("div", { class: "w-main stack" },
           el("section", { class: "pnl pad stack s14" },
-            part(d.connection ? "Change on " + d.connection : "Change", d.input || "{}"),
+            window.Timeline.changeCard(d),
+            requestDetails(d),
             el("p", { class: "faint t125" }, note),
             done ? el("p", { class: "t13" }, done) : decision)),
         el("aside", { class: "w-side stack" },

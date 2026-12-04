@@ -598,10 +598,46 @@ func (l LDAP) modify(ctx context.Context, conn, in map[string]any) (map[string]a
 		return nil, err
 	}
 	defer c.Close()
+	before := readBefore(c, dn, names)
 	if err := c.Modify(req); err != nil {
 		return nil, ldapError("modify", err)
 	}
-	return map[string]any{"dn": dn, "modified": true}, nil
+	out := map[string]any{"dn": dn, "modified": true}
+	if before != nil {
+		out["before"] = before
+	}
+	return out, nil
+}
+
+// readBefore reads the attributes a modify changes from the entry, so the answer can show the
+// values before the change. Credential attributes are never read. An attribute the entry lacks is
+// an empty list. It returns nil when the entry cannot be read; the change goes ahead without it.
+func readBefore(c *ldap.Conn, dn string, names []string) map[string]any {
+	var attrs []string
+	for _, n := range names {
+		if !credentialAttrs[strings.ToLower(n)] {
+			attrs = append(attrs, n)
+		}
+	}
+	if len(attrs) == 0 {
+		return nil
+	}
+	res, err := c.Search(ldap.NewSearchRequest(dn, ldap.ScopeBaseObject, ldap.NeverDerefAliases, 1, 0,
+		false, "(objectClass=*)", attrs, nil))
+	if err != nil || len(res.Entries) != 1 {
+		return nil
+	}
+	got, _ := entryJSON(res.Entries[0])
+	out := map[string]any{}
+	for _, n := range attrs {
+		out[n] = []any{}
+		for k, v := range got {
+			if strings.EqualFold(k, n) {
+				out[n] = v
+			}
+		}
+	}
+	return out
 }
 
 func (l LDAP) del(ctx context.Context, conn, in map[string]any) (map[string]any, error) {
