@@ -242,6 +242,13 @@ func (s *Server) routes() http.Handler {
 		}
 		answer(w, s, call(func() (SessionDetail, error) { return s.ops.Session(r.Context(), id) }))
 	})
+	mux.HandleFunc("GET /api/sessions/{id}/chat", func(w http.ResponseWriter, r *http.Request) {
+		id, ok := sessionID(w, r)
+		if !ok {
+			return
+		}
+		answer(w, s, call(func() (SessionChat, error) { return s.ops.SessionChat(r.Context(), id) }))
+	})
 	mux.HandleFunc("POST /api/sessions/{id}/text", func(w http.ResponseWriter, r *http.Request) {
 		id, ok := sessionID(w, r)
 		if !ok {
@@ -311,6 +318,22 @@ func (s *Server) routes() http.Handler {
 		s.write.Lock()
 		defer s.write.Unlock()
 		answer(w, s, call(func() (SessionsView, error) { return s.ops.SetReveal(r.Context(), *in.KeepHours) }))
+	})
+	mux.HandleFunc("PUT /api/reveal/chats", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Source string `json:"source"`
+			On     *bool  `json:"on"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		if in.Source == "" || in.On == nil {
+			fail(w, http.StatusBadRequest, "say which AI tool's chats (source) and whether to read them (on)")
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (SessionsView, error) { return s.ops.SetChats(r.Context(), in.Source, *in.On) }))
 	})
 	mux.HandleFunc("GET /api/demo", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (DemoView, error) { return s.ops.Demo(r.Context()) }))

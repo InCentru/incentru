@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/InCentru/incentru/internal/chats"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
@@ -41,10 +42,12 @@ settings take their place while it runs; these stay as they are.
       How long (default 30 days, 0 turns it off) and how much (default 1024 MB) of the encrypted
       data of past runs the node keeps in its state directory. Takes effect at the next start.
 
-  settings reveal [--keep-hours N] [--clear]
+  settings reveal [--keep-hours N] [--clear] [--chats TOOL=on|off,...]
       How long (default 24 hours, 0 keeps nothing, at most 720) the Client can show what AI sessions
       worked on with the real values filled in. --keep-hours 0 and --clear delete what is kept.
-      With no option, prints the current setting.
+      --chats lets the Client read an AI tool's own chat files on this machine to show a session
+      as the whole chat (off by default; tools: claude-code). With no option, prints the current
+      setting.
 
   settings workflows [--url URL] [--token-stdin] [--off]
       InCentru Cloud's address and the API token (from the console's Tokens page) that ` + "`incentru mcp`" + `
@@ -371,16 +374,44 @@ func settingsHistory(args []string, stdout, stderr io.Writer, getenv func(string
 
 // revealLine is the settings line for reveals.
 func revealLine(s local.Settings) string {
-	if h := local.RevealKeepHours(s); h > 0 {
-		return fmt.Sprintf("kept %d hours", h)
+	h := local.RevealKeepHours(s)
+	if h <= 0 {
+		return "off"
 	}
-	return "off"
+	line := fmt.Sprintf("kept %d hours", h)
+	for _, src := range chats.Sources {
+		if local.RevealChats(s, src.Key()) {
+			line += ", chats from " + src.Name()
+		}
+	}
+	return line
+}
+
+// parseChats reads --chats: a comma list of TOOL=on or TOOL=off.
+func parseChats(v string) (map[string]bool, error) {
+	out := map[string]bool{}
+	for _, part := range strings.Split(v, ",") {
+		key, state, ok := strings.Cut(strings.TrimSpace(part), "=")
+		if !ok || (state != "on" && state != "off") {
+			return nil, fmt.Errorf("--chats takes TOOL=on or TOOL=off, not %q", part)
+		}
+		if chats.SourceByKey(key) == nil {
+			var keys []string
+			for _, src := range chats.Sources {
+				keys = append(keys, src.Key())
+			}
+			return nil, fmt.Errorf("incentru cannot read the chats of %q; it can read: %s", key, strings.Join(keys, ", "))
+		}
+		out[key] = state == "on"
+	}
+	return out, nil
 }
 
 func settingsReveal(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
 	l := newLocalFlags("settings reveal", stderr)
 	keepHours := l.flags.Int("keep-hours", 0, "hours the Client can show real values; 0 switches reveals off")
 	clear := l.flags.Bool("clear", false, "delete what is kept")
+	chatsFlag := l.flags.String("chats", "", "TOOL=on|off,...: let the Client read an AI tool's chat files (claude-code)")
 	positional, code, ok := l.parse(args)
 	if !ok {
 		return code
@@ -393,12 +424,24 @@ func settingsReveal(args []string, stdout, stderr io.Writer, getenv func(string)
 	if given["keep-hours"] && (*keepHours < 0 || *keepHours > local.MaxRevealKeepHours) {
 		return complain(stderr, 2, "--keep-hours must be between 0 and %d", local.MaxRevealKeepHours)
 	}
+	var chatsOn map[string]bool
+	if given["chats"] {
+		var err error
+		if chatsOn, err = parseChats(*chatsFlag); err != nil {
+			return complain(stderr, 2, "%v", err)
+		}
+	}
 	store, data, directory, err := l.open(getenv)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
-	if given["keep-hours"] {
-		data.Settings.Reveal = &local.Reveal{KeepHours: keepHours}
+	if given["keep-hours"] || given["chats"] {
+		if given["keep-hours"] {
+			data.Settings.SetRevealKeepHours(*keepHours)
+		}
+		for key, on := range chatsOn {
+			data.Settings.SetRevealChats(key, on)
+		}
 		if err := store.Save(data); err != nil {
 			return complain(stderr, 1, "%v", err)
 		}

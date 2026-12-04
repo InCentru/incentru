@@ -301,6 +301,38 @@ func (w Workflows) Token(env *secrets.Envelope) (string, error) {
 // MaxRevealKeepHours.
 type Reveal struct {
 	KeepHours *int `json:"keep_hours,omitempty"`
+	// Chats says, for each AI tool that keeps its chats in files on this machine (by the key of
+	// its reader, such as "claude-code"), whether the Client may read them to show an AI session
+	// as its chat. Absent is off.
+	Chats map[string]bool `json:"chats,omitempty"`
+}
+
+// RevealChats reports whether the Client may read the chat files of the AI tool called key.
+func RevealChats(s Settings, key string) bool {
+	return s.Reveal != nil && s.Reveal.Chats[key]
+}
+
+// SetRevealKeepHours sets the hours reveals are kept for, leaving the rest of the setting.
+func (s *Settings) SetRevealKeepHours(hours int) {
+	if s.Reveal == nil {
+		s.Reveal = &Reveal{}
+	}
+	s.Reveal.KeepHours = &hours
+}
+
+// SetRevealChats sets whether the Client may read the chat files of the AI tool called key.
+func (s *Settings) SetRevealChats(key string, on bool) {
+	if s.Reveal == nil {
+		s.Reveal = &Reveal{}
+	}
+	if on {
+		if s.Reveal.Chats == nil {
+			s.Reveal.Chats = map[string]bool{}
+		}
+		s.Reveal.Chats[key] = true
+	} else {
+		delete(s.Reveal.Chats, key)
+	}
 }
 
 // DefaultRevealKeepHours is how long values are kept when the setting is absent.

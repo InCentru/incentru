@@ -36,6 +36,8 @@ with, with the real values filled in. Run `incentru` on its own to open it. It h
 - **AI sessions**: each AI session as a timeline in plain words, with the real values behind the
   placeholders the AI tool received, shown only to the person at this machine (see Reveals below).
   A free text that went with a summary is shown as the original text next to the summary the AI got.
+  For Claude Code, a session can also be shown as the whole chat: your messages and its replies
+  with the real values (see Chats from Claude Code below).
   The Approvals screen shows a held change the same way: one row per field.
 - **This machine**: the version, how incentru runs here, whether `incentru up` runs, a "Check for
   updates" button (it reads the latest release's signed manifest, only when clicked; on Linux an
@@ -88,12 +90,31 @@ and written to `reveal/<session id>/` in the state directory (files 0600, direct
   with the real values: nothing else on the screen is raw JSON. "Read a text from the AI tool" fills
   in any pasted text that holds placeholders with that session's values. Each session can be
   refreshed or cleared.
+- **Chats from Claude Code.** For sessions of Claude Code, the Client can show the whole chat: your
+  messages, Claude Code's replies, and each incentru call as its timeline entry, with the real
+  values filled in. It is off until you allow it, for each AI tool: in a Claude Code session the
+  Client asks once ("Show chats from Claude Code", or "Not now"), the AI sessions screen has a
+  checkbox, and `incentru settings reveal --chats claude-code=on` (or `=off`) sets it, after which
+  `incentru settings` prints `chats from Claude Code` on its `reveals:` line. The Client then reads
+  Claude Code's own chat files on this machine, `$CLAUDE_CONFIG_DIR/projects` or else
+  `~/.claude/projects` (the Client runs as you, so it sees the same folder unless
+  `CLAUDE_CONFIG_DIR` is set only in your shell). It only reads them, when you open a session: they
+  are never changed, copied or sent anywhere, and the chat names the file it came from. A chat is
+  shown only when it is certainly the session's: its incentru calls (Claude Code names them
+  `mcp__incentru__<tool>`, so the MCP server must be set up under the name `incentru`) are the
+  session's calls, with the same input, in the same order and within two minutes of each other, and
+  the Client links in the answers name the session. When no chat fits, or more than one chat or
+  session does, the session shows as the timeline. One session can span several chat files (after
+  `/clear`), shown in order; calls of the session that are in no chat, such as a subagent's, show
+  with "Not in this chat". A placeholder in a message is filled in only when this session gave it
+  out by then; others stay as they are. Other AI tools show the timeline.
 - **Keep time.** 24 hours by default. `incentru settings reveal --keep-hours N` sets it (0 to 720; 0
   switches reveals off and deletes what is kept), `incentru settings reveal --clear` deletes
   everything kept, and `incentru settings` prints a `reveals:` line (`kept 24 hours` or `off`).
   Expired files are deleted when `incentru mcp` starts and by the Client.
 - **Record.** Every reveal is written to `activity.log` as an entry for the tool "incentru Client",
-  with `"reveal":"session"` (a session was opened) or `"reveal":"text"` (a pasted text was filled in)
+  with `"reveal":"session"` (a session was opened), `"reveal":"chat"` (a session was shown as its
+  chat) or `"reveal":"text"` (a pasted text was filled in)
   and `"revealed": N`, the number of distinct values shown, never the values. These entries do not
   count as AI requests in the Client's figures for today.
 - **Lock.** The `no_reveal` lock (see [Locks](locks.md#locks)) switches reveals off for the machine's owner.

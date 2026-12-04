@@ -1,0 +1,245 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+// Package chats reads the chat files an AI tool keeps on this machine, so the Client can show an
+// AI session as the chat it was: the person's messages, the AI's replies and its incentru calls,
+// with the real values filled in.
+//
+// Each AI tool that keeps its chats in files is one Source. A source only reads: it never changes
+// a chat file, and nothing it reads is sent anywhere. Which chat belongs to which incentru session
+// is decided by the incentru calls in it (see Find); when that is not certain, no chat is shown.
+package chats
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"errors"
+	"io"
+	"os"
+	"regexp"
+	"strconv"
+	"sync"
+	"time"
+)
+
+// Message kinds.
+const (
+	// KindUser is a message the person wrote.
+	KindUser = "user"
+	// KindAssistant is a reply the AI wrote.
+	KindAssistant = "assistant"
+	// KindCall is a call to incentru; Message.Call is its index in Chat.Calls.
+	KindCall = "call"
+	// KindTool is the AI using another tool; only its name is kept.
+	KindTool = "tool"
+)
+
+// Source reads the chat files of one AI tool.
+type Source interface {
+	// Key names the source in the settings and the Client's API, such as "claude-code".
+	Key() string
+	// Name is the AI tool's name as people know it, such as "Claude Code".
+	Name() string
+	// For reports whether this source reads the chats of an AI session whose MCP client calls
+	// itself aiTool.
+	For(aiTool string) bool
+	// Where is the folder the source reads.
+	Where(getenv func(string) string) (string, error)
+	// Files lists the chat files changed at or after since.
+	Files(getenv func(string) string, since time.Time) ([]string, error)
+	// Read reads one chat file. A file that is not a chat of this tool gives an error.
+	Read(path string) (Chat, error)
+}
+
+// Sources are the AI tools whose chats can be read.
+var Sources = []Source{ClaudeCode{}}
+
+// SourceFor returns the source that reads the chats of aiTool, or nil.
+func SourceFor(aiTool string) Source {
+	for _, s := range Sources {
+		if s.For(aiTool) {
+			return s
+		}
+	}
+	return nil
+}
+
+// SourceByKey returns the source called key, or nil.
+func SourceByKey(key string) Source {
+	for _, s := range Sources {
+		if s.Key() == key {
+			return s
+		}
+	}
+	return nil
+}
+
+// Chat is one chat file: its messages in order, and the incentru calls among them.
+type Chat struct {
+	Path     string
+	Messages []Message
+	Calls    []Call
+}
+
+// Message is one entry of a chat.
+type Message struct {
+	Kind string
+	Time time.Time
+	// Text is the message, for KindUser and KindAssistant.
+	Text string
+	// Call indexes Chat.Calls, for KindCall.
+	Call int
+	// Name is the other tool's name, for KindTool.
+	Name string
+}
+
+// Call is a call the AI made to incentru, as the chat file has it.
+type Call struct {
+	// Tool is incentru's name for the tool, without the AI tool's prefix.
+	Tool string
+	// Args is the call's arguments as the AI sent them.
+	Args json.RawMessage
+	// Result is the text the AI got back.
+	Result  string
+	IsError bool
+	// Time is when the answer came, or when the call was made when there was no answer.
+	Time time.Time
+	// LinkSession and LinkN are the Client link in the answer, when it has one: the session and
+	// line the call was kept as.
+	LinkSession string
+	LinkN       int
+}
+
+var linkRE = regexp.MustCompile(`#sessions/([a-z2-7]{8})/([0-9]+)`)
+
+// link finds the Client's session link in an answer.
+func link(text string) (string, int) {
+	m := linkRE.FindStringSubmatch(text)
+	if m == nil {
+		return "", 0
+	}
+	n, err := strconv.Atoi(m[2])
+	if err != nil {
+		return "", 0
+	}
+	return m[1], n
+}
+
+// maxRecord is the longest line of a chat file that is read; longer ones are skipped.
+const maxRecord = 16 << 20
+
+// eachLine calls fn with each line of r, skipping lines longer than maxRecord.
+func eachLine(r io.Reader, fn func([]byte)) error {
+	br := bufio.NewReaderSize(r, 64<<10)
+	var buf []byte
+	tooLong := false
+	for {
+		part, err := br.ReadSlice('\n')
+		if !tooLong {
+			if len(buf)+len(part) > maxRecord {
+				tooLong, buf = true, buf[:0]
+			} else {
+				buf = append(buf, part...)
+			}
+		}
+		if errors.Is(err, bufio.ErrBufferFull) {
+			continue
+		}
+		if !tooLong && len(bytes.TrimSpace(buf)) > 0 {
+			fn(buf)
+		}
+		buf, tooLong = buf[:0], false
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+	}
+}
+
+// contains reports whether the file at path holds marker, reading it in pieces.
+func contains(path string, marker []byte) (bool, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return false, err
+	}
+	defer f.Close()
+	buf := make([]byte, 256<<10)
+	keep := len(marker) - 1
+	n0 := 0
+	for {
+		n, err := f.Read(buf[n0:])
+		if bytes.Contains(buf[:n0+n], marker) {
+			return true, nil
+		}
+		if err == io.EOF {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		end := n0 + n
+		if end > keep {
+			copy(buf, buf[end-keep:end])
+			n0 = keep
+		} else {
+			n0 = end
+		}
+	}
+}
+
+// Cache keeps the chats read, so a file is read again only when it changed.
+type Cache struct {
+	mu sync.Mutex
+	m  map[string]cached
+}
+
+type cached struct {
+	size int64
+	mod  time.Time
+	chat Chat
+	err  error
+}
+
+// maxCached is how many chat files the cache holds.
+const maxCached = 64
+
+// Read reads path with src, or returns what it read before when the file did not change since.
+func (c *Cache) Read(src Source, path string) (Chat, error) {
+	st, err := os.Stat(path)
+	if err != nil {
+		return Chat{}, err
+	}
+	key := src.Key() + "\x00" + path
+	c.mu.Lock()
+	if e, ok := c.m[key]; ok && e.size == st.Size() && e.mod.Equal(st.ModTime()) {
+		c.mu.Unlock()
+		return e.chat, e.err
+	}
+	c.mu.Unlock()
+	chat, err := src.Read(path)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.m == nil {
+		c.m = map[string]cached{}
+	}
+	if len(c.m) >= maxCached {
+		for k := range c.m {
+			delete(c.m, k)
+			if len(c.m) < maxCached {
+				break
+			}
+		}
+	}
+	c.m[key] = cached{size: st.Size(), mod: st.ModTime(), chat: chat, err: err}
+	return chat, err
+}
+
+// Len is how many chat files the cache holds.
+func (c *Cache) Len() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return len(c.m)
+}

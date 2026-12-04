@@ -4,6 +4,12 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **AI sessions as the whole chat, for Claude Code.** Once you allow it, the Client shows a Claude
+  Code session as the chat it was: your messages, its replies and each incentru call, with the
+  real values filled in. It reads Claude Code's chat files on this machine only when you open a
+  session, never changes or sends them, and says which file the chat came from. A chat is shown only
+  when its incentru calls are certainly the session's; otherwise the session shows as the timeline.
+  `incentru settings reveal --chats claude-code=on` switches it on from the command line.
 - **AI sessions read like the conversation.** The Client shows each AI session as a timeline in
   plain words: the tickets or people a call read as a table, each change with its value before and
   after, whether it was checked, waits for your approval, was approved or rejected, and the texts
