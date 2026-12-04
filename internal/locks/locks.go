@@ -455,9 +455,17 @@ func (l Locks) ForUser() error {
 	return nil
 }
 
-// LoadUser reads the locks the user added; none when the file is missing.
+// UserDefaults are the user's own locks until they choose their own: every change an AI tool
+// asks for waits for their approval in the Client.
+var UserDefaults = Locks{ApproveChanges: true}
+
+// LoadUser reads the locks the user added, or UserDefaults when they never chose any.
 func LoadUser(stateDir string) (Locks, error) {
-	l, err := Load(filepath.Join(stateDir, UserFile), false)
+	path := filepath.Join(stateDir, UserFile)
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		return UserDefaults, nil
+	}
+	l, err := Load(path, false)
 	if err != nil {
 		return Locks{}, fmt.Errorf("your own locks: %w", err)
 	}
@@ -467,19 +475,13 @@ func LoadUser(stateDir string) (Locks, error) {
 	return l, nil
 }
 
-// SaveUser replaces the locks the user added; with none, the file is removed.
+// SaveUser replaces the locks the user added. The file stays even with none, so a choice to
+// turn every lock off is kept rather than replaced by UserDefaults.
 func SaveUser(stateDir string, l Locks) error {
 	if err := l.ForUser(); err != nil {
 		return err
 	}
-	path := filepath.Join(stateDir, UserFile)
-	if l.Empty() {
-		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
-		return nil
-	}
-	return write(path, l)
+	return write(filepath.Join(stateDir, UserFile), l)
 }
 
 // SaveInForce writes the locks the agent runs with, for `status` to print.

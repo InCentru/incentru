@@ -4,6 +4,22 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **AI sessions look like a chat app.** The AI sessions screen has your sessions on the left, as
+  chats, with a search, and the open chat on the right. The AI's replies show their formatting:
+  headings, lists, tables, code with a Copy button, and links.
+- **Approving every change is on by default.** Every change an AI tool asks for waits for your
+  approval until you turn it off (This machine, Your own locks). You approve or reject it in the AI
+  session's chat, where it appears; the link the AI tool gives opens it there.
+- **Open the Client from another device.** On This machine you can give an address this machine has
+  on another network. The Client also listens there, and gives one-time links for it.
+- **The install script checks the signed release.** `install.sh` (get.incentru.com) checks the
+  binary against the release's manifest, signed with incentru's release key, before installing it.
+  This needs OpenSSL 3 or newer; without it, the script checks checksums.txt only, and
+  `INCENTRU_REQUIRE_SIGNATURE=1` makes it stop instead.
+- **InCentru Cloud is not open yet.** The Client's InCentru Cloud screen says what it will add and
+  links to its waitlist. The system service shows on This machine only once a machine joined an
+  organisation. The header no longer says how the machine runs.
+
 - **AI sessions as the whole chat.** For Claude Code, Codex CLI, Gemini CLI, VS Code (GitHub
   Copilot Chat) and Cursor, the Client can show a session as the chat it was: your messages, the
   AI's replies and each incentru call, with the real values filled in. It asks once per tool before

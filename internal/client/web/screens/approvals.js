@@ -111,6 +111,11 @@
       ctx.header({ title: "Approvals" });
       return el("div", { class: "stack max640" }, errorBox(e.message), el("p", {}, el("a", { href: "#approvals" }, "All approvals")));
     }
+    if (d.session) {
+      // A change an AI session asked for is decided in that session's chat.
+      location.replace("#sessions/" + d.session + "/" + d.n);
+      return el("p", { class: "faint" }, "Opening the chat…");
+    }
     const wrap = el("div", { class: "cols stretch" });
     const draw = () => {
       const decision = el("div", { class: "hrow" });

@@ -15,8 +15,13 @@
 # INCENTRU_NAME          the name the node enrols under (default: the host name)
 # INCENTRU_LOCKS         the node locks file's JSON; `service install` validates it and writes
 #                        /etc/incentru/locks.json (an existing lock file is kept without it)
+# INCENTRU_REQUIRE_SIGNATURE  set to 1 to stop rather than install when the release's signature
+#                        cannot be checked here
+# INCENTRU_RELEASE_KEY   a PEM public key to check the release with, in place of incentru's own
 #
-# The binary is checked against checksums.txt before it is installed.
+# Before it is installed, the binary is checked against the release's manifest.json, which is
+# signed with incentru's release key: the same check `incentru update` makes. Checking the
+# signature needs OpenSSL 3 or newer; without it, only checksums.txt is checked.
 set -eu
 
 base="${INCENTRU_DOWNLOAD_URL:-https://github.com/InCentru/incentru/releases/latest/download}"
@@ -82,6 +87,42 @@ fetch "${base}/${file}" "${tmp}/${file}"
 fetch "${base}/checksums.txt" "${tmp}/checksums.txt"
 (cd "$tmp" && grep " ${file}\$" checksums.txt | sha256check) ||
 	fail "the download does not match its checksum"
+
+# The public half of incentru's release key: the script trusts releases signed with it only.
+if [ -n "${INCENTRU_RELEASE_KEY:-}" ]; then
+	printf '%s\n' "$INCENTRU_RELEASE_KEY" >"${tmp}/release.pem"
+else
+	cat >"${tmp}/release.pem" <<'KEY'
+-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEA7iJNJgWQDVERrEkAziSXCpCuB3TCZ11EyzfiPdUbqzk=
+-----END PUBLIC KEY-----
+KEY
+fi
+if command -v openssl >/dev/null &&
+	openssl pkey -pubin -in "${tmp}/release.pem" -noout >/dev/null 2>&1 &&
+	openssl pkeyutl -help 2>&1 | grep -q rawin; then
+	fetch "${base}/manifest.json" "${tmp}/manifest.json" || fail "the release has no manifest.json"
+	fetch "${base}/manifest.sig" "${tmp}/manifest.sig" || fail "the release has no manifest.sig"
+	sed -n 's/.*"signature": *"\([^"]*\)".*/\1/p' "${tmp}/manifest.sig" |
+		openssl base64 -d -A >"${tmp}/signature"
+	{
+		printf 'incentru-agent-release-v1\n'
+		cat "${tmp}/manifest.json"
+	} >"${tmp}/signed"
+	openssl pkeyutl -verify -pubin -inkey "${tmp}/release.pem" -rawin -in "${tmp}/signed" \
+		-sigfile "${tmp}/signature" >/dev/null 2>&1 ||
+		fail "the release's signature does not check out, so nothing was installed"
+	want="$(awk -v name="\"${file}\"," '$1 == "\"name\":" && $2 == name { found = 1; next }
+		found && $1 == "\"sha256\":" { gsub(/[",]/, "", $2); print $2; exit }' "${tmp}/manifest.json")"
+	[ -n "$want" ] || fail "the signed release lists no ${file}"
+	(cd "$tmp" && echo "${want}  ${file}" | sha256check) ||
+		fail "the download does not match the signed release, so nothing was installed"
+	echo "Checked ${file} against the signed release"
+elif [ -n "${INCENTRU_REQUIRE_SIGNATURE:-}" ]; then
+	fail "the release's signature cannot be checked here: it needs OpenSSL 3 or newer"
+else
+	echo "Checked ${file} against checksums.txt only: checking the release's signature needs OpenSSL 3 or newer" >&2
+fi
 
 # Copied into the directory first, so the new file gets the directory's defaults (owner, SELinux
 # label) rather than the temporary directory's, then renamed over any older incentru.

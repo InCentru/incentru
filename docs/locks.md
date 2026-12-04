@@ -46,7 +46,9 @@ build does not understand is never dropped.
 A user can also add locks for themselves, in the Client (This machine, Your own locks) or in
 `user-locks.json` in the state directory: `read_only`, `approve_changes`, `connectors`, `egress`, `no_secret_exposure`,
 `org_key`, `approve_updates` and `run_data`. They only add to the others; `masking_floor`, `no_reveal` and
-`pinned_version` are the machine's administrator's alone.
+`pinned_version` are the machine's administrator's alone. Until a user saves locks of their own,
+`approve_changes` is on: every change an AI tool asks for waits for their approval. Turning it off in
+the Client is kept as their choice.
 
 ### Trying a lock first
 

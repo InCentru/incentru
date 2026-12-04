@@ -36,9 +36,13 @@ type Config struct {
 	// StateDir is where the browser sessions are kept, so they outlive a restart. Empty keeps
 	// them in memory only.
 	StateDir string
+	// Host is an address of this machine on another network that the Client also listens on,
+	// so a browser on another device can open it; "" listens on 127.0.0.1 only.
+	Host string
 }
 
-// Server is the Client's HTTP server, listening on 127.0.0.1 only.
+// Server is the Client's HTTP server, listening on 127.0.0.1 and, when set, one more address
+// of this machine.
 type Server struct {
 	ops     Ops
 	log     *slog.Logger
@@ -59,6 +63,10 @@ type Server struct {
 	sessions map[string]*session  // by the SHA-256 of the session token
 
 	write sync.Mutex // serialises the handlers that change the node
+
+	hostMu sync.Mutex
+	host   string       // the other address the Client listens on, or ""
+	hostLn net.Listener // its listener
 }
 
 // Start listens on 127.0.0.1 and makes the one-time link. Serve then serves it.
@@ -101,7 +109,78 @@ func Start(cfg Config) (*Server, error) {
 		MaxHeaderBytes:    16 << 10,
 		ErrorLog:          slog.NewLogLogger(cfg.Log.Handler(), slog.LevelWarn),
 	}
+	if cfg.Host != "" {
+		if err := s.SetHost(cfg.Host); err != nil {
+			cfg.Log.Warn("the Client listens on 127.0.0.1 only", "address", cfg.Host, "error", err)
+		}
+	}
 	return s, nil
+}
+
+// CheckHost says whether host can be the Client's other address: one IP address of this
+// machine, not a name, a loopback address or every address at once.
+func CheckHost(host string) error {
+	ip := net.ParseIP(host)
+	switch {
+	case ip == nil:
+		return fmt.Errorf("%q is not an IP address: give one, such as 192.168.1.20", host)
+	case ip.IsUnspecified():
+		return errors.New("give one address of this machine, not every address at once")
+	case ip.IsLoopback():
+		return errors.New("the Client always listens on 127.0.0.1")
+	}
+	return nil
+}
+
+// SetHost makes the Client listen on host as well as on 127.0.0.1, on the same port, in place
+// of the other address it had; "" stops listening anywhere but 127.0.0.1.
+func (s *Server) SetHost(host string) error {
+	var ln net.Listener
+	if host != "" {
+		if err := CheckHost(host); err != nil {
+			return err
+		}
+		var err error
+		if ln, err = net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(s.port))); err != nil {
+			return fmt.Errorf("the Client cannot listen on %s: %w", host, err)
+		}
+	}
+	s.hostMu.Lock()
+	old := s.hostLn
+	s.host, s.hostLn = host, ln
+	s.hostMu.Unlock()
+	if old != nil {
+		old.Close()
+	}
+	if ln != nil {
+		go func() {
+			if err := s.srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) && !errors.Is(err, net.ErrClosed) {
+				s.log.Warn("the Client stopped listening on its other address", "error", err)
+			}
+		}()
+	}
+	return nil
+}
+
+// Host is the other address the Client listens on, or "".
+func (s *Server) Host() string {
+	s.hostMu.Lock()
+	defer s.hostMu.Unlock()
+	return s.host
+}
+
+// HostLink makes a one-time link to the Client at its other address, for a browser on another
+// device; "" when there is no other address.
+func (s *Server) HostLink() (string, error) {
+	host := s.Host()
+	if host == "" {
+		return "", nil
+	}
+	t, err := s.newLink()
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("http://%s/#t=%s", net.JoinHostPort(host, strconv.Itoa(s.port)), t), nil
 }
 
 func token() (string, error) {
@@ -165,8 +244,16 @@ func (s *Server) guard(next http.Handler) http.Handler {
 	for h := range hosts {
 		origins["http://"+h] = true
 	}
+	// other is the Client's other address with its port, when it has one.
+	other := func() string {
+		if h := s.Host(); h != "" {
+			return strings.ToLower(net.JoinHostPort(h, strconv.Itoa(s.port)))
+		}
+		return ""
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !hosts[strings.ToLower(r.Host)] {
+		at := other()
+		if !hosts[strings.ToLower(r.Host)] && (at == "" || strings.ToLower(r.Host) != at) {
 			w.WriteHeader(http.StatusMisdirectedRequest)
 			return
 		}
@@ -177,7 +264,7 @@ func (s *Server) guard(next http.Handler) http.Handler {
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Cross-Origin-Opener-Policy", "same-origin")
 		h.Set("Cross-Origin-Resource-Policy", "same-origin")
-		if o := r.Header.Get("Origin"); o != "" && !origins[strings.ToLower(o)] {
+		if o := strings.ToLower(r.Header.Get("Origin")); o != "" && !origins[o] && (at == "" || o != "http://"+at) {
 			fail(w, http.StatusForbidden, "requests from other sites are refused")
 			return
 		}

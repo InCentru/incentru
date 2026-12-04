@@ -48,19 +48,35 @@ jobs:
         with:
           version: "~> v2"
           args: check
-      - name: install.sh installs a checked binary without root, and refuses a bad checksum
+      - name: install.sh installs a signed binary without root, and refuses one that is not
         run: |
           set -eu
-          dl="$RUNNER_TEMP/download"; bin="$RUNNER_TEMP/bin"
-          rm -rf "$dl" "$bin"; mkdir -p "$dl"
+          dl="$RUNNER_TEMP/download"; bin="$RUNNER_TEMP/bin"; key="$RUNNER_TEMP/release-key"
+          rm -rf "$dl" "$bin" "$key"; mkdir -p "$dl" "$key"
           CGO_ENABLED=0 go build -o "$dl/incentru_linux_amd64" -ldflags "-X github.com/InCentru/incentru/internal/version.Version=0.0.0-ci" ./cmd/incentru
           (cd "$dl" && sha256sum incentru_linux_amd64 > checksums.txt)
-          INCENTRU_DOWNLOAD_URL="file://$dl" INCENTRU_INSTALL_DIR="$bin" sh install.sh
+          # A release signed with a key made for this check, in the layout of a real release.
+          openssl genpkey -algorithm ed25519 -out "$key/private.pem"
+          openssl pkey -in "$key/private.pem" -pubout -out "$key/public.pem"
+          printf '{\n  "files": [\n    {\n      "name": "incentru_linux_amd64",\n      "sha256": "%s"\n    }\n  ]\n}\n' \
+            "$(sha256sum "$dl/incentru_linux_amd64" | cut -d' ' -f1)" > "$dl/manifest.json"
+          { printf 'incentru-agent-release-v1\n'; cat "$dl/manifest.json"; } > "$key/signed"
+          printf '{\n  "key_id": "ci",\n  "signature": "%s"\n}\n' \
+            "$(openssl pkeyutl -sign -inkey "$key/private.pem" -rawin -in "$key/signed" | openssl base64 -A)" > "$dl/manifest.sig"
+          export INCENTRU_DOWNLOAD_URL="file://$dl" INCENTRU_INSTALL_DIR="$bin" INCENTRU_REQUIRE_SIGNATURE=1
+          INCENTRU_RELEASE_KEY="$(cat "$key/public.pem")" sh install.sh
           "$bin/incentru" version | grep -q '0.0.0-ci'
+          # A changed binary, even with a checksums.txt to match, is not installed.
           rm -rf "$bin"
-          echo "0000000000000000000000000000000000000000000000000000000000000000  incentru_linux_amd64" > "$dl/checksums.txt"
-          if INCENTRU_DOWNLOAD_URL="file://$dl" INCENTRU_INSTALL_DIR="$bin" sh install.sh; then
-            echo "install.sh accepted a binary that does not match its checksum"; exit 1
+          printf x >> "$dl/incentru_linux_amd64"
+          (cd "$dl" && sha256sum incentru_linux_amd64 > checksums.txt)
+          if INCENTRU_RELEASE_KEY="$(cat "$key/public.pem")" sh install.sh; then
+            echo "install.sh installed a binary the release did not sign"; exit 1
+          fi
+          test ! -e "$bin/incentru"
+          # Nor is a release signed with another key than the one the script trusts.
+          if sh install.sh; then
+            echo "install.sh accepted a release signed with another key"; exit 1
           fi
           test ! -e "$bin/incentru"
 

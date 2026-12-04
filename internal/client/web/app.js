@@ -240,7 +240,7 @@
     return true;
   }
 
-  // ---- header, chip, overview ----
+  // ---- header, overview ----
 
   function setHeader(h) {
     document.getElementById("title").textContent = h.title || "";
@@ -251,7 +251,6 @@
 
   async function refreshOverview() {
     overview = await api("GET", "/api/overview");
-    document.getElementById("chip-text").textContent = overview.chip || "";
     return overview;
   }
 

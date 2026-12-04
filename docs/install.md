@@ -7,7 +7,8 @@ file is on the [releases page](https://github.com/InCentru/incentru/releases) an
 signed `checksums.txt` ([Verifying a release](#verifying-a-release)).
 
 ```sh
-# Linux and macOS: the install script checks the binary against checksums.txt, then puts it in
+# Linux and macOS: the install script checks the binary against the release's signed manifest
+# (with OpenSSL 3 or newer; otherwise against checksums.txt only), then puts it in
 # /usr/local/bin when that is writable, otherwise in ~/.local/bin (INCENTRU_INSTALL_DIR chooses)
 curl -fsSL https://get.incentru.com | sh
 

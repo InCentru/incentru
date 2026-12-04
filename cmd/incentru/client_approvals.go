@@ -110,10 +110,35 @@ func (o *nodeOps) Approval(ctx context.Context, id string) (client.ApprovalDetai
 		return client.ApprovalDetail{}, err
 	}
 	d := approvalDetail(c, inForce)
+	d.Session, d.N = o.approvalCall(id)
 	if d.Filled > 0 {
 		o.recordReveal("approval", c.Connection, d.Filled)
 	}
 	return d, nil
+}
+
+// approvalCall finds the kept AI session and call that asked for change id, if any.
+func (o *nodeOps) approvalCall(id string) (string, int) {
+	keep, _, env, err := o.revealState()
+	if err != nil || env == nil || keep <= 0 {
+		return "", 0
+	}
+	list, err := reveal.List(o.directory, env, keep, nil)
+	if err != nil {
+		return "", 0
+	}
+	for _, s := range list {
+		full, err := reveal.Open(o.directory, s.ID, env, keep, nil)
+		if err != nil {
+			continue
+		}
+		for _, l := range full.Lines {
+			if l.ApprovalID == id {
+				return s.ID, l.N
+			}
+		}
+	}
+	return "", 0
 }
 
 func (o *nodeOps) DecideApproval(ctx context.Context, id string, approve bool) (client.ApprovalDetail, error) {

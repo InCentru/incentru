@@ -251,3 +251,17 @@ func TestApproveChangesLock(t *testing.T) {
 		t.Errorf("a user may turn approve_changes on: %v", err)
 	}
 }
+
+func TestUserDefaultsHoldChangesUntilTheUserChooses(t *testing.T) {
+	dir := t.TempDir()
+	l, err := LoadUser(dir)
+	if err != nil || !l.ApproveChanges {
+		t.Fatalf("a new machine: %+v, %v; want approve_changes on", l, err)
+	}
+	if err := SaveUser(dir, Locks{}); err != nil {
+		t.Fatal(err)
+	}
+	if l, err = LoadUser(dir); err != nil || l.ApproveChanges {
+		t.Fatalf("after turning it off: %+v, %v; want it kept off", l, err)
+	}
+}

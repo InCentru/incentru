@@ -13,7 +13,6 @@ import (
 	"log/slog"
 	"maps"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -111,7 +110,7 @@ func runClient(ctx context.Context, args []string, stdout, stderr io.Writer, get
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return complain(stderr, 1, "the state directory cannot be made: %v", err)
 		}
-		s, err := client.Start(client.Config{Ops: ops, Port: *port, Log: log, StateDir: dir})
+		s, err := client.Start(client.Config{Ops: ops, Port: *port, Log: log, StateDir: dir, Host: savedClientHost(dir)})
 		if errors.Is(err, syscall.EADDRINUSE) {
 			return complain(stderr, 1, "port %d is in use: another Client may be running; use --port", *port)
 		}
@@ -150,6 +149,20 @@ func runClient(ctx context.Context, args []string, stdout, stderr io.Writer, get
 		return restartClient(stderr, getenv)
 	}
 	return code
+}
+
+// savedClientHost is the other address saved for the Client, or "" when there is none or the
+// settings cannot be read.
+func savedClientHost(dir string) string {
+	store, err := local.Open(dir)
+	if err != nil {
+		return ""
+	}
+	data, err := store.Load()
+	if err != nil {
+		return ""
+	}
+	return data.Settings.ClientHost
 }
 
 // restartClient runs the installed program again with the same arguments, in this process, so
@@ -298,9 +311,8 @@ func (o *nodeOps) Overview(ctx context.Context) (client.Overview, error) {
 		ApproveChanges: inForce.ApproveChanges,
 	}
 	v.MaskingChosen = data.Settings.Masking != nil
-	v.Chip = "On its own · only you, on 127.0.0.1"
+	v.CloudPage, v.Waitlist = cloudPage, cloudWaitlist
 	if v.Enrolled {
-		v.Chip = "Node of " + hostOf(state.URL)
 		v.OrgID, v.AgentID, v.ControlPlane = state.OrgID, state.AgentID, state.URL
 		ic, err := loadImportContext(o.directory)
 		if err != nil {
@@ -728,6 +740,12 @@ func (o *nodeOps) revealState() (keep time.Duration, data local.Data, env *secre
 	return local.RevealKeep(data.Settings), data, env, nil
 }
 
+// The public pages about InCentru Cloud.
+const (
+	cloudPage     = "https://incentru.com/cloud"
+	cloudWaitlist = "https://incentru.com/waitlist"
+)
+
 func (o *nodeOps) Sessions(ctx context.Context) (client.SessionsView, error) {
 	keep, data, env, err := o.revealState()
 	if errors.Is(err, errRevealLocked) {
@@ -1056,14 +1074,6 @@ func flowsFromEdit(data local.Data, flows []client.Flow) (local.Data, error) {
 		}
 	}
 	return data, nil
-}
-
-// hostOf is a control plane URL's host, or the URL as it is.
-func hostOf(raw string) string {
-	if u, err := url.Parse(raw); err == nil && u.Host != "" {
-		return u.Host
-	}
-	return raw
 }
 
 func (o *nodeOps) MCPConfig(ctx context.Context) (client.MCPConfig, error) {
