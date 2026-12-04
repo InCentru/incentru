@@ -185,11 +185,11 @@ func TestClientMaskingPreviewShowsTheTextChoices(t *testing.T) {
 	if held["text"] != "[text 1]" || p.Masked["notes"] == p.Example["notes"] {
 		t.Fatalf("standin: %#v", c["standin"])
 	}
-	if c["record"] != "[name 1] asked for access to the Finance reports. Call [name 1 part 1] on [phone 1]. Sam Doe approved it." {
+	if c["record"].(map[string]any)[masking.UntrustedKey] != "[name 1] asked for access to the Finance reports. Call [name 1 part 1] on [phone 1]. Sam Doe approved it." {
 		t.Fatalf("record: %#v", c["record"])
 	}
 	// Sent as it is, the text still keeps the values the record hides behind their placeholders.
-	if c["real"] != "[name 1] asked for access to the Finance reports. Call Ada on [phone 1]. Sam Doe approved it." {
+	if c["real"].(map[string]any)[masking.UntrustedKey] != "[name 1] asked for access to the Finance reports. Call Ada on [phone 1]. Sam Doe approved it." {
 		t.Fatalf("real: %#v", c["real"])
 	}
 

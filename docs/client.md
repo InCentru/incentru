@@ -13,7 +13,9 @@ with, with the real values filled in. Run `incentru` on its own to open it. It h
   as a value), and what an AI can do with it: reads, and changes. With `approve_changes` on, the
   changes say "you approve each one here"; with it off, "your AI tool decides whether to ask". Testing reports
   counts from the target's description ("entities 3 · fields 12"), never records. Adding a
-  connection tests it before anything is saved.
+  connection tests it before anything is saved. The Settings of a connection have a "Holds outside
+  content" checkbox, for text that people outside an AI session can write (see
+  [Outside content](connections.md#outside-content)).
 - **What AI sees**: the masking level, plain fields and exceptions per field, with a live preview of
   an invented record next to what the AI would get. The preview runs on the node, with the same
   masking rules as everything else; secrets are always left out. Under Free text, the record's note
@@ -38,7 +40,11 @@ with, with the real values filled in. Run `incentru` on its own to open it. It h
   tools asked for and are waiting. A change an AI session asked for opens in that session's chat,
   with Approve and Reject on the change; others show here with the real values filled in
   (placeholders only under `no_reveal`), with Approve and Reject. A change waits 10 minutes for a decision. Opening one is recorded as a reveal
-  (how many values, never which).
+  (how many values, never which). A change held because the AI session read outside content shows
+  "Waits because this AI session read outside content" with each read: connection, tool, input and
+  time (the latest 10, with a count of earlier ones). In the session's chat, the change says which
+  of the session's calls read such text, with links to them. Invisible characters in a held
+  change's input, and in values filled in in a chat, are shown written out, as ⟨U+202E⟩.
 - **AI sessions**: your AI sessions as chats. The list on the left holds each session, newest first,
   with a search; the chat on the right shows each call in plain words, with the real values behind
   the placeholders the AI tool received, shown only to the person at this machine (see Reveals

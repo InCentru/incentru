@@ -1109,7 +1109,7 @@ type plain struct {
 // connection, as reading its value in any other field does.
 type plainHider struct {
 	t     *Table
-	rep   *Report     // counts the invisible characters removed; may be nil
+	rep   *Report      // counts the invisible characters removed; may be nil
 	known *knownValues // made on first use
 }
 

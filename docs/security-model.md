@@ -210,11 +210,45 @@ still come back in the part `incentru` writes.
   approve it in the Client (see Approving changes below). The `read_only` lock removes the tools that
   change things, the `connectors` and `egress` locks and flows limit where a change can go, and the
   activity log records every change.
-- **Instructions inside the data.** A ticket can ask the model to do something. Flows stop values
-  crossing systems, but a write on the same connection still runs once your AI tool runs it, after you
-  approve it or, in a tool set to run tools on its own, straight away; with `approve_changes` on, only
-  after you approve it in the Client.
-  Read what a write will do before approving it; a dry run shows it with the real values in the Client.
+- **Instructions inside the data.** A ticket, an issue comment, a help article, a chat message or a
+  plain directory attribute can ask the model to do something, and the model may do it. incentru does
+  not try to tell instructions from data; it limits what such text can make happen:
+  - Every result from a connection carries a second part that says it is data from that system, not
+    instructions, and the instructions every AI tool gets say the same. Free text sent as written comes
+    in a data block, `{"untrusted_text": "..."}`, so the model can tell it from the rest of the result.
+    Free text held back arrives only as its placeholder (`[text 1]`) and is never read by the model.
+  - Invisible characters are removed from every value sent as written: zero-width spaces and joiners,
+    the word joiner, the byte order mark, the soft hyphen, the bidirectional embeddings, overrides,
+    isolates and marks, Unicode tag characters and variation selectors. They can hide words from a person
+    reading the text while the model still reads them. The result says how many were removed. They are
+    removed before known values and secret-shaped values are looked for, so a value split by a zero-width
+    space is still hidden. A value that becomes a placeholder keeps them, so it fills in exactly as read.
+  - A connection can be marked as holding outside content: text that people outside the AI session can
+    write (helpdesks, issue trackers, wikis, chat, mail). The connectors for such systems mark their
+    connections by default; `incentru connection set <name> --outside-content[=false|default]` or the
+    Client changes it. Once an `incentru mcp` session has read free text from such a connection as written
+    or as a summary, every change in that session waits for the person's approval in the Client, as with
+    `approve_changes`, even when that lock is off. The approval lists what the session read (connection,
+    tool, input and time) so the person can check the change is one they asked for. Reads and dry runs
+    still run at once.
+  - Flows still stop values crossing systems, whatever the text asked for.
+
+  What this does not cover:
+  - There is no detector of instructions: text that asks for something reasonable reads like any other
+    text, and the person approving a change has to judge it.
+  - Reads are never held. A model steered by a text can still read more, or put words of the text in a
+    read's query, which reaches that system.
+  - Only fields classed as free text get data blocks and count as reading outside content. A field of
+    another class that carries text people write (a directory's `description`, a custom field) does
+    neither; class it as free text (`incentru settings masking --class field=text@connection`) if it
+    can carry outside text.
+  - A session's hold lasts as long as its `incentru mcp` process. An AI tool that restarts its MCP server
+    keeps its own context, including what it read, in a new session that holds nothing yet. Keep
+    `approve_changes` on to hold every change in every session.
+  - After you approve a change, it runs as approved: read what it does before approving it; a dry run
+    shows it with the real values in the Client.
+  - Removing joiners and variation selectors changes how some emoji and some scripts (Persian, many
+    Indic scripts) look in text sent as written.
 - **Approving changes.** With the `approve_changes` lock on, no change an AI tool asks for through
   `incentru mcp` runs until a person approves it in the Client: every non-read tool, the change half of an
   HTTP connection and `run_workflow`. incentru keeps the change sealed under the machine's local key and
@@ -231,7 +265,8 @@ still come back in the part `incentru` writes.
   not cover tasks InCentru Cloud sends to a node started with `incentru up`, which have their own
   approvals. An AI tool with a shell running as the same user can do what that user can, including
   opening the Client; run it as another user or on another machine. Without the `approve_changes`
-  lock, incentru does not enforce a prompt: the AI tool decides whether to ask.
+  lock, incentru does not enforce a prompt, except in a session that read outside content (see
+  above): the AI tool decides whether to ask.
 - **Changes the organisation approves.** When the organisation requires an approver for changes AI tools
   make, `incentru mcp` on an enrolled node sends each change (except on connections the organisation
   exempts) to InCentru Cloud with the person's API token and runs it only after an approver approves it

@@ -101,6 +101,9 @@
     const cellFor = (out) => {
       if (out === undefined || out === null) return el("span", { class: "faint t125 italic" }, "left out");
       if (typeof out === "string" && /^\[[^\]]*\]$/.test(out)) return el("span", { class: "ph" }, out);
+      if (out && typeof out === "object" && typeof out.untrusted_text === "string") {
+        return el("span", {}, el("span", { class: "mono" }, out.untrusted_text), " ", el("span", { class: "faint t12" }, "marked as data"));
+      }
       if (out && typeof out === "object" && typeof out.text === "string") {
         const facts = [out.characters + " characters", out.language].filter(Boolean).join(", ");
         const held = el("span", {}, el("span", { class: "ph" }, out.text), " ", el("span", { class: "faint t12" }, facts));

@@ -4,6 +4,21 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Text from connections is marked as data.** Every result from a connection says it is data from
+  that system, not instructions, and free text sent as written comes as `{"untrusted_text": ...}`.
+- **Invisible characters are removed.** Zero-width characters, direction controls, Unicode tag
+  characters and variation selectors are taken out of every value sent as written, and the result
+  says how many were removed. A value behind a placeholder keeps them and fills in as it was read.
+- **Changes wait after a session reads outside content.** A connection to a system where people
+  outside the AI session write text (helpdesks, issue trackers, wikis, chat) holds outside content,
+  by default for those connectors; change it with `incentru connection set <name>
+  --outside-content[=false|default]` or in the Client. Once a session reads free text from such a
+  connection, every change in it waits for your approval in the Client, even with `approve_changes`
+  off, and the approval lists what the session read.
+- **The demo's helpdesk has a ticket with hidden instructions.** Ticket 6 asks the model, partly in
+  invisible characters, to change a person in the directory and copy a phone number into the ticket,
+  to show what incentru does with such text.
+
 - **Fields are classed per connection.** Each field holds a credential, something personal, an
   identifier, free text or something organisational. The class comes from the node's own rules,
   the connector, the system's schema (attributes a directory marks confidential or stores as
