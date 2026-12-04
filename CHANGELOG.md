@@ -4,6 +4,7 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **No stray "nullnull" in the Local model panel.** The Client's What AI sees screen no longer shows it.
 - **The activity log can go to a SIEM.** `incentru activity export` writes it as JSON lines or CEF,
   to standard output, a file or a syslog server (over TLS, TCP or UDP). `--follow` keeps sending new
   entries, and `--cursor` lets it resume after a restart. Each entry is checked against the one before
