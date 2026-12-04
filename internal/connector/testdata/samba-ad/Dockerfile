@@ -9,9 +9,9 @@ FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af6
 RUN apt-get update \
  && apt-get -y upgrade \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-      samba samba-ad-dc samba-ad-provision samba-dsdb-modules winbind \
+      samba samba-ad-dc samba-ad-provision samba-dsdb-modules winbind ldb-tools \
  && rm -rf /var/lib/apt/lists/*
 
-COPY entrypoint.sh /entrypoint.sh
+COPY entrypoint.sh schema-attributes.ldif schema-user.ldif /
 EXPOSE 389 636
 ENTRYPOINT ["/bin/sh", "/entrypoint.sh"]

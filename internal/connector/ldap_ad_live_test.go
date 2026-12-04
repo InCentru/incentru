@@ -15,6 +15,7 @@ import (
 
 	"github.com/go-ldap/ldap/v3"
 
+	"github.com/InCentru/incentru/internal/masking"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
 
@@ -173,6 +174,70 @@ func TestLDAPAgainstActiveDirectory(t *testing.T) {
 		}
 		if row := a.row(conn, "(sAMAccountName=ann.lee)", "description"); row["description"] != nil {
 			t.Fatalf("description left: %v", row)
+		}
+	})
+
+	t.Run("what fields hold", func(t *testing.T) {
+		a := ad.at(t)
+		classes, err := a.l.FieldClasses(context.Background(), conn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if masking.SecretShaped("exampleSecurityAnswer") {
+			t.Fatal("the confidential attribute's name alone hides it: pick one the name rule misses")
+		}
+		if c := classes["examplesecurityanswer"]; c.Class != "credential" || c.Why != whyConfidential {
+			t.Fatalf("exampleSecurityAnswer: %+v", c)
+		}
+		if c := classes["examplekeyblob"]; c.Class != "credential" || c.Why != whyBinary {
+			t.Fatalf("exampleKeyBlob: %+v", c)
+		}
+		if c, ok := classes["examplebadgenumber"]; ok {
+			t.Fatalf("exampleBadgeNumber: %+v", c)
+		}
+		token := "ghp_" + strings.Repeat("Ex4mple", 6)
+		set := func(op string, values map[string]string) {
+			changes := map[string]any{}
+			for k, v := range values {
+				vals := []any{}
+				if v != "" {
+					vals = append(vals, v)
+				}
+				changes[k] = map[string]any{"op": op, "values": vals}
+			}
+			a.do(conn, "modify", map[string]any{"dn": ann, "changes": changes})
+		}
+		set("replace", map[string]string{"exampleSecurityAnswer": "Example Street", "exampleBadgeNumber": "B-1001",
+			"department": token, "company": "Example Org", "title": "Engineer"})
+		defer set("delete", map[string]string{"exampleSecurityAnswer": "", "exampleBadgeNumber": "", "department": "", "company": ""})
+
+		schema := map[string]masking.Classed{}
+		for f, c := range classes {
+			schema[f] = masking.Classed{Class: masking.Class(c.Class), Source: masking.SourceSchema, Why: c.Why}
+		}
+		s := masking.Default("")
+		s.Schemas = adSchemas{"ad": schema}
+		s.Classes = []masking.ClassChoice{{Field: "company", Conn: "ad", Class: masking.Personal}, {Field: "title", Conn: "ad", Class: masking.Organisational}}
+		row := a.row(conn, "(sAMAccountName=ann.lee)", "exampleSecurityAnswer", "exampleBadgeNumber", "department", "company", "title")
+		got := masking.Mask(row, masking.NewTable(), s, "ad", "", 0).(map[string]any)
+		if got["exampleSecurityAnswer"] != masking.Withheld {
+			t.Errorf("a confidential attribute: %v", got["exampleSecurityAnswer"])
+		}
+		if v := asText(got["exampleBadgeNumber"]); !strings.HasPrefix(v, "[value ") {
+			t.Errorf("an unknown custom attribute: %v", v)
+		}
+		if got["department"] != masking.Withheld {
+			t.Errorf("a secret-shaped value in a plain field: %v", got["department"])
+		}
+		if v := asText(got["company"]); !strings.HasPrefix(v, "[value ") {
+			t.Errorf("company on this connection: %v", v)
+		}
+		if got["title"] != "Engineer" {
+			t.Errorf("title on this connection: %v", got["title"])
+		}
+		other := masking.Mask(row, masking.NewTable(), s, "other", "", 0).(map[string]any)
+		if other["company"] != "Example Org" {
+			t.Errorf("company on another connection: %v", other["company"])
 		}
 	})
 
@@ -402,3 +467,8 @@ func asText(v any) string {
 	b, _ := json.Marshal(v)
 	return string(b)
 }
+
+// adSchemas gives the classes of each connection's fields.
+type adSchemas map[string]map[string]masking.Classed
+
+func (s adSchemas) Classes(conn string) map[string]masking.Classed { return s[conn] }

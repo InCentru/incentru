@@ -13,7 +13,7 @@ import (
 
 func TestADFieldClasses(t *testing.T) {
 	got := adFieldClasses([]adAttribute{
-		{"exampleRecoveryCode", 128, "2.5.5.12"},
+		{"exampleSecurityAnswer", 128, "2.5.5.12"},
 		{"exampleKeyBlob", 0, "2.5.5.10"},
 		{"objectGUID", 0, "2.5.5.10"},
 		{"thumbnailPhoto", 0, "2.5.5.10"},
@@ -21,9 +21,9 @@ func TestADFieldClasses(t *testing.T) {
 		{"msDS-Confidential", 128 | 1, "2.5.5.10"},
 	})
 	want := map[string]FieldClass{
-		"examplerecoverycode": {"credential", whyConfidential},
-		"examplekeyblob":      {"credential", whyBinary},
-		"msds-confidential":   {"credential", whyConfidential},
+		"examplesecurityanswer": {"credential", whyConfidential},
+		"examplekeyblob":        {"credential", whyBinary},
+		"msds-confidential":     {"credential", whyConfidential},
 	}
 	if !maps.Equal(got, want) {
 		t.Fatalf("got %v", got)

@@ -271,6 +271,8 @@
     let showBuiltIn = false;
     const builtInBtn = el("button", { type: "button", class: "btn sm quiet" });
     builtInBtn.addEventListener("click", () => { showBuiltIn = !showBuiltIn; drawFields(fieldRows); });
+    const findField = el("input", { class: "in pick", type: "search", placeholder: "find a field", "aria-label": "Find a field", autocomplete: "off", spellcheck: false });
+    findField.addEventListener("input", () => drawFields(fieldRows));
     const fieldBox = el("div", { class: "fcls", role: "table", "aria-label": "Field, what it holds, decided by, your choice" });
     const choiceFor = (field, conn) => state.classes.find((c) => c.field === field && c.connection === conn);
     const choose = (field, conn, cls) => {
@@ -295,12 +297,14 @@
       for (const c of state.classes) { // a choice not shown yet, until the preview catches up
         if (c.connection === conn && !mine.some((r) => r.field === c.field)) mine.push({ field: c.field, class: c.class, source: "you" });
       }
-      // the built-in list is the same on every system: folded away unless asked for
-      const fixed = (r) => r.source === "built-in" && !choiceFor(r.field, conn);
+      // the built-in list and a system's schema can name many fields: folded away unless asked for
+      const fixed = (r) => (r.source === "built-in" || r.source === "schema") && !choiceFor(r.field, conn);
       const folded = mine.filter(fixed).length;
-      builtInBtn.textContent = showBuiltIn ? "Hide the built-in fields" : "Show the " + folded + " built-in fields";
+      builtInBtn.textContent = showBuiltIn ? "Hide the fields of the built-in list and the system’s schema"
+        : "Show the " + folded + " fields of the built-in list and the system’s schema";
       builtInBtn.hidden = !folded;
-      for (const r of mine.filter((r) => showBuiltIn || !fixed(r))) {
+      const q = findField.value.trim().toLowerCase();
+      for (const r of mine.filter((r) => (q ? r.field.includes(q) : showBuiltIn || !fixed(r)))) {
         const own = choiceFor(r.field, conn);
         const sel = classSelect("What " + r.field + " holds on " + conn, own ? own.class : "", "As found");
         sel.addEventListener("change", () => choose(r.field, conn, sel.value));
@@ -326,7 +330,7 @@
       drawFields(fieldRows);
     });
     const classPanel = el("section", { class: "pnl pad-l stack s6", "aria-labelledby": "fh" },
-      el("div", { class: "hrow" }, el("h2", { id: "fh", class: "h2 flex1" }, "What fields hold"), names.length ? classPick : null),
+      el("div", { class: "hrow" }, el("h2", { id: "fh", class: "h2 flex1" }, "What fields hold"), names.length ? findField : null, names.length ? classPick : null),
       el("p", { class: "faint t125" }, "A credential is never sent. Only the built-in list or your choice makes a field plain, sent as it is at Hide values. Of every source, the strictest wins. Values shaped like keys, tokens or webhook addresses are never sent, whatever field holds them."),
       names.length ? fieldBox : el("p", { class: "faint t125" }, "Add a connection to see what its fields hold."),
       names.length ? el("div", { class: "addrow" }, fieldName, fieldClass, fieldAdd) : null,

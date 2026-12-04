@@ -28,6 +28,10 @@ if [ ! -f /var/lib/samba/private/sam.ldb ]; then
 	sed -i '/^\[global\]/a\
 	old password allowed period = 0' /etc/samba/smb.conf
 
+	# Custom attributes, as a directory's own schema extensions would add them.
+	ldbmodify -H /var/lib/samba/private/sam.ldb --option="dsdb:schema update allowed"=true /schema-attributes.ldif
+	ldbmodify -H /var/lib/samba/private/sam.ldb --option="dsdb:schema update allowed"=true /schema-user.ldif
+
 	if [ -f /certs/server.pem ] && [ -f /certs/server.key ] && [ -f /certs/ca.pem ]; then
 		tls=/var/lib/samba/private/tls
 		mkdir -p "$tls"
