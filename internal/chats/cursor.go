@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -49,13 +50,41 @@ func openReadOnly(path string) (*sql.DB, error) {
 	if _, err := os.Stat(path); err != nil {
 		return nil, err
 	}
-	u := url.URL{Scheme: "file", Path: path, RawQuery: "mode=ro&_pragma=query_only(1)&_pragma=busy_timeout(2000)"}
+	// A file URL's path starts with a slash and uses slashes, also for C:\ on Windows
+	// (file:///C:/...).
+	p := filepath.ToSlash(path)
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+	// Without a -wal file next to it, nothing writes the database now: immutable keeps SQLite from
+	// creating -wal or -shm files beside it. With one, the latest changes are in it, so the
+	// database is read as a live one, read-only.
+	q := "mode=ro&_pragma=query_only(1)&_pragma=busy_timeout(2000)"
+	if _, err := os.Stat(path + "-wal"); errors.Is(err, fs.ErrNotExist) {
+		q = "mode=ro&immutable=1&_pragma=query_only(1)"
+	}
+	u := url.URL{Scheme: "file", Path: p, RawQuery: q}
 	db, err := sql.Open("sqlite", u.String())
 	if err != nil {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
 	return db, nil
+}
+
+// cursorUpdated reads a chat's lastUpdatedAt as the database gives it: a number or text.
+func cursorUpdated(v any) time.Time {
+	switch u := v.(type) {
+	case int64:
+		return millis(u)
+	case float64:
+		return millis(int64(u))
+	case string:
+		return cursorTime(json.RawMessage(jsonString(u)))
+	case []byte:
+		return cursorTime(json.RawMessage(jsonString(string(u))))
+	}
+	return time.Time{}
 }
 
 // cursorTime reads a time Cursor keeps as milliseconds or as text.
@@ -100,11 +129,11 @@ func (c Cursor) Chats(getenv func(string) string, since time.Time) ([]Ref, error
 	var out []Ref
 	for rows.Next() {
 		var key string
-		var updated sql.NullFloat64
+		var updated any
 		if rows.Scan(&key, &updated) != nil {
 			continue
 		}
-		if updated.Valid && millis(int64(updated.Float64)).Before(since) {
+		if t := cursorUpdated(updated); !t.IsZero() && t.Before(since) {
 			continue
 		}
 		out = append(out, Ref{Path: path, ID: strings.TrimPrefix(key, "composerData:")})
@@ -169,6 +198,9 @@ func (Cursor) Read(ref Ref) (Chat, error) {
 			}
 		}
 		rows.Close()
+		if err := rows.Err(); err != nil {
+			return Chat{Ref: ref}, err
+		}
 		bubbles = nil
 		for _, h := range composer.Headers {
 			if bb, ok := byID[h.BubbleID]; ok {

@@ -144,6 +144,21 @@ func link(text string) (string, int) {
 	return m[1], n
 }
 
+// maxFile is the largest chat file read whole; a larger one is not read.
+const maxFile = 256 << 20
+
+// readFile reads a chat file kept as one document, up to maxFile.
+func readFile(path string) ([]byte, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, err
+	}
+	if info.Size() > maxFile {
+		return nil, errors.New("chats: the chat file is too large to read")
+	}
+	return os.ReadFile(path)
+}
+
 // maxRecord is the longest line of a chat file that is read; longer ones are skipped.
 const maxRecord = 16 << 20
 

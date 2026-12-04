@@ -198,7 +198,7 @@ func (Gemini) Read(ref Ref) (Chat, error) {
 			return Chat{Ref: ref}, err
 		}
 	} else {
-		raw, err := os.ReadFile(ref.Path)
+		raw, err := readFile(ref.Path)
 		if err != nil {
 			return Chat{Ref: ref}, err
 		}

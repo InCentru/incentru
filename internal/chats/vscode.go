@@ -214,7 +214,8 @@ func setPath(state any, path []any, v any, del bool) any {
 		return s
 	case []any:
 		i, ok := index(key)
-		if !ok || i < 0 {
+		// A change log only sets an item that exists or the one after the last.
+		if !ok || i < 0 || i > len(s) {
 			return s
 		}
 		for len(s) <= i {
@@ -257,6 +258,9 @@ func pushPath(state any, path []any, items []any, start *int) any {
 func index(key any) (int, bool) {
 	switch k := key.(type) {
 	case float64:
+		if k < 0 || k > 1<<31 {
+			return -1, false
+		}
 		return int(k), true
 	case string:
 		i, err := strconv.Atoi(k)
@@ -274,7 +278,7 @@ func (VSCode) Read(ref Ref) (Chat, error) {
 	if strings.HasSuffix(ref.Path, ".jsonl") {
 		raw, err = replay(ref.Path)
 	} else {
-		raw, err = os.ReadFile(ref.Path)
+		raw, err = readFile(ref.Path)
 	}
 	if err != nil {
 		return Chat{Ref: ref}, err
@@ -329,7 +333,7 @@ func (VSCode) Read(ref Ref) (Chat, error) {
 					IsError bool `json:"isError"`
 				}
 				_ = json.Unmarshal(p.ResultDetails, &details)
-				c := b.call(p.ToolCallID, tool, rawArgs(json.RawMessage(strconv.Quote(details.Input))), at)
+				c := b.call(p.ToolCallID, tool, rawArgs(json.RawMessage(jsonString(details.Input))), at)
 				var texts []string
 				for _, o := range details.Output {
 					if o.IsText {

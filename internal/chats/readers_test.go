@@ -167,6 +167,22 @@ func TestCursorRead(t *testing.T) {
 	if after, _ := os.ReadFile(path); string(after) != string(before) {
 		t.Fatal("reading changed Cursor's database")
 	}
+	for _, extra := range []string{"-wal", "-shm", "-journal"} {
+		if _, err := os.Stat(path + extra); err == nil {
+			t.Fatalf("reading left %s next to Cursor's database", filepath.Base(path+extra))
+		}
+	}
+}
+
+func TestVSCodeLogIndexOutOfRange(t *testing.T) {
+	state := setPath(map[string]any{"requests": []any{}}, []any{"requests", float64(1 << 40)}, "x", false)
+	if got := state.(map[string]any)["requests"].([]any); len(got) != 0 {
+		t.Fatalf("requests = %d items", len(got))
+	}
+	state = setPath(map[string]any{"requests": []any{}}, []any{"requests", "0"}, "x", false)
+	if got := state.(map[string]any)["requests"].([]any); len(got) != 1 {
+		t.Fatalf("requests = %d items", len(got))
+	}
 }
 
 func TestToolNames(t *testing.T) {
