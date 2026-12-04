@@ -49,7 +49,7 @@ function seconds(step, last) {
 (async () => {
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
   try {
-    // Each call in the Client, light theme, as the session timeline shows it.
+    // Each call in the Client, light theme, as the session's chat shows it.
     const client = await browser.newPage({ viewport: { width: 1100, height: 1400 }, colorScheme: "light" });
     await client.goto(link); // the link signs this browser in once
     await client.waitForSelector(".rail");

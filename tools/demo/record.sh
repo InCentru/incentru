@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Draws docs/images/demo.gif: an AI session on Example Org's demo helpdesk and directory as the
-# model saw it, above the InCentru Client showing each call with the real values.
+# model saw it, above the InCentru Client's chat showing each call with the real values.
 #
 # The session is tools/demo/session.json: the request typed into an AI tool, the model's own words,
 # the person's reply and the tool calls the model made, recorded once from a real MCP session. This
@@ -28,6 +28,9 @@ trap cleanup EXIT INT TERM
 
 mkdir -m 700 "$work/state"
 echo '{}' >"$work/locks.json"
+# In the recorded session the person approves the plan in the chat with the model, and the replay
+# has no one to approve each change in the Client, so this state directory holds no changes.
+echo '{}' >"$work/state/user-locks.json"
 export INCENTRU_STATE_DIR="$work/state" INCENTRU_LOCKS_FILE="$work/locks.json"
 
 (cd "$repo" && go build -o "$work/incentru" ./cmd/incentru)
