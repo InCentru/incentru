@@ -67,6 +67,12 @@ type Ops interface {
 	ClearSessions(ctx context.Context, id string) error
 	// SetReveal sets how many hours AI sessions are kept; 0 keeps none and deletes what is kept.
 	SetReveal(ctx context.Context, keepHours int) (SessionsView, error)
+	// SessionChat is one AI session as the chat it was, read from the AI tool's own chat files
+	// on this machine when the person allowed that for the tool. Each time is recorded in the
+	// activity log.
+	SessionChat(ctx context.Context, id string) (SessionChat, error)
+	// SetChats sets whether the Client may read the chat files of the AI tool called source.
+	SetChats(ctx context.Context, source string, on bool) (SessionsView, error)
 
 	// Approvals lists the changes AI tools asked for that wait for the user's approval, and those
 	// decided in the last day, without their values.
@@ -349,6 +355,56 @@ type SessionsView struct {
 	Locked    bool             `json:"locked"`
 	KeepHours int              `json:"keep_hours"`
 	Sessions  []SessionSummary `json:"sessions"`
+	// Chats are the AI tools whose chat files the Client can read, and whether it may.
+	Chats []ChatSource `json:"chats"`
+}
+
+// ChatSource is an AI tool that keeps its chats in files on this machine.
+type ChatSource struct {
+	// Key names the tool in the API and the settings, such as "claude-code".
+	Key string `json:"key"`
+	// Name is the tool's name as people know it.
+	Name string `json:"name"`
+	// On is set when the person allowed the Client to read the tool's chat files.
+	On bool `json:"on"`
+	// Where is the folder the files are read from.
+	Where string `json:"where,omitempty"`
+}
+
+// SessionChat is an AI session as the chat it was. Status says what was found: "unsupported"
+// (the AI tool's chats cannot be read), "off" (the person has not allowed reading them; no file
+// was read), "none" (no chat holds the session's calls), "ambiguous" (more than one chat or
+// session fits, so none is shown) or "matched".
+type SessionChat struct {
+	Source ChatSource `json:"source"`
+	Status string     `json:"status"`
+	// Files are the chat files the messages come from, in order.
+	Files []string `json:"files"`
+	// Messages are the chat's entries, when matched.
+	Messages []ChatMessage `json:"messages"`
+	// Values is how many distinct values the messages show.
+	Values int `json:"values"`
+}
+
+// ChatMessage is one entry of a chat: a message the person wrote ("user"), a reply of the AI
+// ("assistant"), a call to incentru ("call") or the AI using another tool ("tool").
+type ChatMessage struct {
+	Kind string    `json:"kind"`
+	Time time.Time `json:"time"`
+	// Text is the message as the AI tool has it, with placeholders.
+	Text string `json:"text,omitempty"`
+	// Values maps the placeholders in Text that this session gave out to their real values.
+	Values map[string]any `json:"values,omitempty"`
+	// N is the session's call this entry shows; 0 for a call that is not in the session.
+	N int `json:"n,omitempty"`
+	// Name is the tool, for "tool" and for a call that is not in the session.
+	Name string `json:"name,omitempty"`
+	// Failed is set on a call that is not in the session and got an error.
+	Failed bool `json:"failed,omitempty"`
+	// Outside is set on a call of the session that is in none of the chat files.
+	Outside bool `json:"outside,omitempty"`
+	// File indexes Files; -1 for an Outside call.
+	File int `json:"file"`
 }
 
 // SessionSummary is one kept AI session.

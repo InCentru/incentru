@@ -49,7 +49,8 @@ type Entry struct {
 	// Summaries is how many of those free texts went with a summary a local model wrote.
 	Summaries int `json:"summaries,omitempty"`
 	// Reveal is set when the person was shown values for real: "session" for an AI session's
-	// calls, "text" for a pasted text filled in, "approval" for a change waiting for approval.
+	// calls, "chat" for an AI session shown as its chat, "text" for a pasted text filled in,
+	// "approval" for a change waiting for approval.
 	Reveal string `json:"reveal,omitempty"`
 	// Revealed is how many distinct values were shown, never the values.
 	Revealed int `json:"revealed,omitempty"`

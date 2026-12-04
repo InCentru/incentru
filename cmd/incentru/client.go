@@ -28,6 +28,7 @@ import (
 	"github.com/InCentru/incentru/internal/aitools"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/background"
+	"github.com/InCentru/incentru/internal/chats"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/control"
@@ -252,6 +253,8 @@ type nodeOps struct {
 	// restart stops the Client so that it starts again into a staged release; nil cannot.
 	restart  func()
 	updating sync.Mutex // held while a release is downloaded and staged
+
+	chats chats.Cache // the AI tools' chat files read, while the Client runs
 }
 
 func (o *nodeOps) open() (*local.Store, local.Data, error) {
@@ -728,12 +731,13 @@ func (o *nodeOps) revealState() (keep time.Duration, data local.Data, env *secre
 func (o *nodeOps) Sessions(ctx context.Context) (client.SessionsView, error) {
 	keep, data, env, err := o.revealState()
 	if errors.Is(err, errRevealLocked) {
-		return client.SessionsView{Locked: true, Sessions: []client.SessionSummary{}}, nil
+		return client.SessionsView{Locked: true, Sessions: []client.SessionSummary{}, Chats: []client.ChatSource{}}, nil
 	}
 	if err != nil {
 		return client.SessionsView{}, err
 	}
-	v := client.SessionsView{KeepHours: local.RevealKeepHours(data.Settings), Sessions: []client.SessionSummary{}}
+	v := client.SessionsView{KeepHours: local.RevealKeepHours(data.Settings), Sessions: []client.SessionSummary{},
+		Chats: o.chatSources(data.Settings)}
 	if env == nil || keep <= 0 {
 		return v, nil
 	}
@@ -869,7 +873,7 @@ func (o *nodeOps) SetReveal(ctx context.Context, keepHours int) (client.Sessions
 	if err != nil {
 		return client.SessionsView{}, err
 	}
-	data.Settings.Reveal = &local.Reveal{KeepHours: &keepHours}
+	data.Settings.SetRevealKeepHours(keepHours)
 	if err := store.Save(data); err != nil {
 		return client.SessionsView{}, err
 	}

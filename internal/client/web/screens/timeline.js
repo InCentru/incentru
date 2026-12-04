@@ -711,5 +711,5 @@
       el("div", { class: "hrow" }, sawLine(l)));
   }
 
-  window.Timeline = { render, changeCard, phToggle, Session };
+  window.Timeline = { render, entry, rich, clock, changeCard, phToggle, Session };
 })();

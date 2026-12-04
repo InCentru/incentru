@@ -254,6 +254,11 @@ a.row:hover{background:var(--raise)}
 .tl-det .term{max-height:420px;overflow:auto;font-size:12.5px}
 .ph{display:inline-block;margin:0 2px 0 5px;padding:0 5px;border-radius:5px;background:var(--inset);border:1px solid var(--line);color:var(--faint);font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:11px;line-height:1.5;white-space:nowrap;vertical-align:1px}
 .no-ph .ph{display:none}
+.tl[hidden]{display:none}
+.chat-you{align-self:flex-end;max-width:80%;display:flex;flex-direction:column;gap:4px;padding:10px 14px;border-radius:14px 14px 4px 14px;background:var(--inset);border:1px solid var(--line2)}
+.chat-ai{display:flex;flex-direction:column;gap:4px;max-width:92%}
+.chat-text{font-size:13.5px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.chat-tool{margin:0}
 .held{border-bottom:1px dotted var(--faint)}
 .tbl-wrap{overflow-x:auto;min-width:0;border:1px solid var(--line);border-radius:10px;max-height:560px;overflow-y:auto}
 .tbl{width:100%;border-collapse:collapse;font-size:13px}
