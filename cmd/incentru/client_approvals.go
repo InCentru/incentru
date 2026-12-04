@@ -62,8 +62,10 @@ func approvalSummary(c approval.Change) client.ApprovalSummary {
 
 // approvalDetail is c with its values filled in, unless the owner keeps no values.
 func approvalDetail(c approval.Change, inForce locks.Locks) client.ApprovalDetail {
-	d := client.ApprovalDetail{ApprovalSummary: approvalSummary(c), Input: c.Input, ValuesKept: !inForce.NoReveal}
+	d := client.ApprovalDetail{ApprovalSummary: approvalSummary(c), Input: c.Input, InputAI: c.Input,
+		ValuesKept: !inForce.NoReveal}
 	if d.ValuesKept {
+		d.Values = c.Values
 		d.Input, d.Filled, _ = reveal.Fill(c.Input, c.Values)
 	} else {
 		d.Input, _, _ = reveal.Fill(c.Input, nil)

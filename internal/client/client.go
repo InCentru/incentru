@@ -334,9 +334,13 @@ type ApprovalSummary struct {
 // owner keeps no values (no_reveal): Input then shows the placeholders.
 type ApprovalDetail struct {
 	ApprovalSummary
-	Input      string `json:"input"`
-	Filled     int    `json:"filled"`
-	ValuesKept bool   `json:"values_kept"`
+	Input string `json:"input"`
+	// InputAI is the input as the AI tool sent it, with placeholders; Values maps them to the real
+	// values, and is empty when no values are kept.
+	InputAI    string         `json:"input_ai"`
+	Values     map[string]any `json:"values,omitempty"`
+	Filled     int            `json:"filled"`
+	ValuesKept bool           `json:"values_kept"`
 }
 
 // SessionsView is the AI sessions screen: what is kept and for how long. Locked is set when the
