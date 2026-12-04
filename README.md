@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/demo.gif" width="840" alt="A recorded session on Example Org's demo helpdesk and directory. Above, in the AI tool: the request &quot;Find everyone with an open helpdesk ticket but no manager, suggest a manager from the same department and show me the plan. Once I approve, set the managers and add a note to each ticket saying who now owns it.&quot;, then the model's calls, where every person is a placeholder such as [name 2] or [email 4], its plan, the reply &quot;Yes, go ahead.&quot; and the four changes. Below, the InCentru Client shows each of those calls in plain words with the real values, each next to the placeholder the model saw: the tickets and people it read, the plan naming Jonas Berg, Daniel Mensah, Omar Haddad and Priya Nair, and the notes the helpdesk received, such as &quot;Priya Nair now owns this ticket as Daniel Mensah's manager.&quot;">
+  <img src="docs/images/demo.gif" width="840" alt="A recorded session on Example Org's demo helpdesk and directory. Above, in the AI tool: the request &quot;Find everyone with an open helpdesk ticket but no manager, suggest a manager from the same department and show me the plan. Once I approve, set the managers and add a note to each ticket saying who now owns it.&quot;, then the model's calls, where every person is a placeholder such as [name 2] or [email 4], its plan, the reply &quot;Yes, go ahead.&quot; and the four changes. Below, the InCentru Client shows the same session as a chat, each call in plain words with the real values, each next to the placeholder the model saw: the tickets and people it read, the plan naming Jonas Berg, Daniel Mensah, Omar Haddad and Priya Nair, and the notes the helpdesk received, such as &quot;Priya Nair now owns this ticket as Daniel Mensah's manager.&quot;">
 </p>
 
 Most IT requests are the same few jobs: a new starter needs accounts, someone can't sign in, a
@@ -34,10 +34,9 @@ do it, it reads every name, email and note it touches and sends them to whoever 
 
 incentru sits between your AI tool and your systems, on your own machine. It does the lookups and
 the changes itself and gives the AI placeholders such as `[name 2]` instead of people's details.
-The AI can still find, compare and plan. You see the real values in the InCentru Client on your
-machine, and every change is marked as one, so AI tools that respect that ask you before they make it.
-With the `approve_changes` lock on, nothing changes until you approve it there, whatever the AI tool
-is set to.
+The AI can still find, compare and plan. In the InCentru Client on your machine, each AI session
+reads like a chat, with the real values filled in. Nothing changes until you approve it there, in
+the chat, whatever the AI tool is set to. You can switch that off.
 
 It works with any AI tool that speaks MCP and with any model, hosted or local. It's a single
 program, free and open source, and it needs no account.
@@ -61,8 +60,8 @@ the way to the system it came from.
 Example Org is a made-up company with a directory and a helpdesk that incentru runs on your
 machine, so you can try everything without touching your own systems.
 
-1. Install incentru. Other ways to install, and how to verify a release, are in
-   [Install](docs/install.md).
+1. Install incentru. The script checks the download against the signed release before it installs
+   it. Other ways to install, and how to verify a release yourself, are in [Install](docs/install.md).
 
    ```sh
    curl -fsSL https://get.incentru.com | sh
@@ -93,8 +92,9 @@ machine, so you can try everything without touching your own systems.
    > ticket saying who now owns it.
 
 The model finds the two people, plans their managers and waits for your yes, all without knowing
-who they are. Its answers link to the Client, where you see the real names, and the demo shows
-what the directory and the helpdesk received. Stop the demo with Ctrl-C, and remove its
+who they are. Its answers link to the Client, where the session reads as a chat with the real
+names, and where you approve each change before it runs. The demo shows what the directory and the
+helpdesk received. Stop the demo with Ctrl-C, and remove its
 connections with `incentru demo --remove`.
 
 ## Why incentru
@@ -112,8 +112,8 @@ so it knows what every value is before anything leaves your machine.
   A name read from the directory can't end up in a chat message behind your back.
 - **You decide what changes.** Tools that only read are marked as reads. Every action that changes
   something is marked as a change, so AI tools that respect that ask you first; a tool set to run tools
-  on its own doesn't, and incentru carries out the change it receives. With the `approve_changes` lock
-  on, incentru holds each change until you approve it in the Client, whatever the AI tool is set to.
+  on its own doesn't. So incentru also holds each change until you approve it in the Client, whatever
+  the AI tool is set to: the `approve_changes` lock, on until you turn it off.
   `dry_run` checks a change without sending it, and [locks](docs/locks.md) switch changes off for one
   connection or all of them.
 - **Passwords stay with incentru.** Sign-ins are encrypted on your machine and opened only when a

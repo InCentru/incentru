@@ -4,6 +4,16 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+## 0.2.0 — 2026-12-04
+
+The InCentru Client now shows each AI session as a chat with the real values, and holds every
+change for your approval there. Three things work differently from 0.1.0:
+
+- Every change an AI tool asks for waits for your approval in the Client, until you turn that off
+  under This machine, Your own locks.
+- SMTP connections refuse settings that would send a password or mail without encryption.
+- Without a terminal, `incentru connection add` refuses a connection that lacks required fields.
+
 - **AI sessions look like a chat app.** The AI sessions screen has your sessions on the left, as
   chats, with a search, and the open chat on the right. The AI's replies show their formatting:
   headings, lists, tables, code with a Copy button, and links.
