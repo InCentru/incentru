@@ -4,6 +4,14 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **A hidden value stays hidden in fields sent as they are.** A value the chat holds behind a
+  placeholder, such as an email, is replaced by its placeholder where it turns up in a plain field
+  (`department`, `status`), at level `real` or in a system's own messages, whole or inside a longer
+  text. A placeholder an AI tool writes into a plain field comes back as the placeholder, not as the
+  value it stands for.
+- **A dry run names its connector and action.** The report of a dry run sends the connector and the
+  action as they are, not as placeholders.
+
 ## 0.2.0 — 2026-12-04
 
 The InCentru Client now shows each AI session as a chat with the real values, and holds every

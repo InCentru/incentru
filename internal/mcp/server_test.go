@@ -143,6 +143,22 @@ func TestResultsAreMaskedAndTokensComeBack(t *testing.T) {
 	}
 }
 
+func TestADryRunNamesItsConnectorAndAction(t *testing.T) {
+	cfg := config(&people{}, locks.Locks{})
+	cfg.Run = func(_ context.Context, task *agentv2.Task) (*agentv2.Result, string) {
+		inv := task.GetInvoke()
+		raw, _ := json.Marshal(map[string]any{"dry_run": true, "skipped": true, "would_invoke": map[string]any{
+			"connector": inv.GetConnector(), "action": inv.GetAction(), "input": map[string]any{"email": "ann@example.com"}}})
+		return &agentv2.Result{Outcome: &agentv2.Result_Succeeded{Succeeded: &agentv2.Succeeded{OutputJson: raw}}}, ""
+	}
+	got := session(t, cfg, initialize, call(2, "crm__remove", `{"input":{"email":"x"},"dry_run":true}`))
+	text, isErr := resultText(t, got[2])
+	want := `{"dry_run":true,"skipped":true,"would_invoke":{"action":"remove","connector":"people","input":{"email":"[email 1]"}}}`
+	if isErr || text != want {
+		t.Fatalf("got %s", text)
+	}
+}
+
 func TestReadOnlyLockLeavesWritesOut(t *testing.T) {
 	got := session(t, config(&people{}, locks.Locks{ReadOnly: true}), initialize, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`)
 	h := hints(t, got[2])

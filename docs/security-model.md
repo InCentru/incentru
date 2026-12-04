@@ -150,6 +150,14 @@ A department with one member identifies that member. An exception can hide any o
 hides them all. A value sent as it is, plain or at `real`, is in the model's hands, and flows do not
 apply to it.
 
+**A hidden value written into a plain field.** The model can write a placeholder into a field that is
+sent as it is (`department: [email 1]` on the connection the email came from) and read the field
+back. A value the chat holds behind a placeholder is replaced by it wherever it turns up in such a
+field, whole or inside a longer text, so the read gives `[email 1]` again. What still comes through:
+a value of fewer than three characters, a one-word value (a given name, a number) written against
+other letters or digits (`x[name 1]y`), a value the system stores in another form (encoded, cut
+short), and a value the chat had already sent as it is before a field hid it.
+
 **People a free text names that its record does not hold.** Under the Names hidden rule (`record`), a
 ticket's description is sent with its requester's and assignee's values replaced. Somebody else it
 names, or a name spelled differently from the record ("Hanna" for "Hana"), is sent as written. The

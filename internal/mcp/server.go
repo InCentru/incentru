@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -1120,7 +1121,7 @@ func (s *server) run(ctx context.Context, conn *local.Connection, t *agentv2.Tas
 	t.TaskId = fmt.Sprintf("mcp-%d", s.tasks)
 	r, detail := s.cfg.Run(ctx, t)
 	if ok := r.GetSucceeded(); ok != nil {
-		return textResult(s.mask(conn, ok.GetOutputJson()), false)
+		return textResult(s.maskOutput(conn, ok.GetOutputJson(), t.GetDryRun()), false)
 	}
 	f := r.GetFailed()
 	if f == nil {
@@ -1167,6 +1168,13 @@ func (s *server) maskDetail(conn *local.Connection, detail string) (shown string
 
 // mask returns raw, a JSON output, masked and compact.
 func (s *server) mask(conn *local.Connection, raw []byte) string {
+	return s.maskOutput(conn, raw, false)
+}
+
+// maskOutput is mask for a task's output. The report of a dry run names the call's connector and
+// action, which identify nobody: they are sent as they are. Hidden, they would become values the
+// chat hides, and be hidden again wherever a later answer names them.
+func (s *server) maskOutput(conn *local.Connection, raw []byte, dryRun bool) string {
 	if len(bytes.TrimSpace(raw)) == 0 {
 		return "{}"
 	}
@@ -1176,9 +1184,27 @@ func (s *server) mask(conn *local.Connection, raw []byte) string {
 	if err := dec.Decode(&v); err != nil {
 		return "the result could not be read"
 	}
+	named := map[string]any{}
+	if dryRun {
+		out, _ := v.(map[string]any)
+		would, _ := out["would_invoke"].(map[string]any)
+		for _, k := range []string{"connector", "action"} {
+			if name, ok := would[k].(string); ok {
+				named[k] = name
+				delete(would, k)
+			}
+		}
+	}
 	ms := s.cfg.Masking
 	ms.Summarizer = localmodel.ForAnswer(ms.Summarizer)
-	return compactJSON(masking.Mask(v, s.table, ms, conn.ID, "", s.cfg.Rows))
+	masked := masking.Mask(v, s.table, ms, conn.ID, "", s.cfg.Rows)
+	if len(named) > 0 {
+		out, _ := masked.(map[string]any)
+		if would, ok := out["would_invoke"].(map[string]any); ok {
+			maps.Copy(would, named)
+		}
+	}
+	return compactJSON(masked)
 }
 
 func compactJSON(v any) string {

@@ -323,6 +323,9 @@ type Table struct {
 	// placeholder; partCount is the highest part number each whole placeholder has.
 	parts     map[string]string
 	partCount map[string]int
+	// known indexes the values the table hides, for Mask to find them in values sent as they
+	// are. Entries are only ever added, so it is made again once the table has more.
+	known *knownValues
 }
 
 // NewTable returns an empty table.
@@ -780,28 +783,37 @@ const minKnown = 3
 // A folded value in whole matches only as a whole word: where the runes before and after it are
 // not letters or digits. whole may be nil.
 func replaceKnown(text string, values []string, whole map[string]bool, tok func(value, matched string) string) string {
-	ft := fold(text)
-	byFold := map[string]string{}
+	return newKnownIndex(values, whole).replace(text, tok)
+}
+
+// knownIndex is a set of values to look for in texts, made once for any number of texts. Values
+// of fewer than minKnown characters are left out.
+type knownIndex struct {
+	// byFold maps a folded value to the value it was made from: of values that differ only in
+	// case, the one sorted first.
+	byFold map[string]string
+	// byStart lists the folded values by their first minKnown runes, longest first.
+	byStart map[string][]string
+	whole   map[string]bool
+}
+
+func newKnownIndex(values []string, whole map[string]bool) *knownIndex {
+	ix := &knownIndex{byFold: map[string]string{}, byStart: map[string][]string{}, whole: whole}
 	for _, v := range values {
 		if utf8.RuneCountInString(v) < minKnown {
 			continue
 		}
-		if fv := fold(v); strings.Contains(ft, fv) {
-			if have, ok := byFold[fv]; !ok || v < have {
-				byFold[fv] = v
-			}
+		fv := fold(v)
+		have, ok := ix.byFold[fv]
+		if !ok {
+			start := fv[:runesEnd(fv, minKnown)]
+			ix.byStart[start] = append(ix.byStart[start], fv)
+		}
+		if !ok || v < have {
+			ix.byFold[fv] = v
 		}
 	}
-	if len(byFold) == 0 {
-		return text
-	}
-	// The values the text contains, folded, by their first rune, longest first.
-	byFirst := map[rune][]string{}
-	for fv := range byFold {
-		r, _ := utf8.DecodeRuneInString(fv)
-		byFirst[r] = append(byFirst[r], fv)
-	}
-	for _, l := range byFirst {
+	for _, l := range ix.byStart {
 		sort.Slice(l, func(i, j int) bool {
 			li, lj := utf8.RuneCountInString(l[i]), utf8.RuneCountInString(l[j])
 			if li != lj {
@@ -810,9 +822,29 @@ func replaceKnown(text string, values []string, whole map[string]bool, tok func(
 			return l[i] < l[j]
 		})
 	}
+	return ix
+}
+
+// runesEnd is the byte offset in s after its first n runes, or len(s) when it has fewer.
+func runesEnd(s string, n int) int {
+	end := 0
+	for ; n > 0 && end < len(s); n-- {
+		_, size := utf8.DecodeRuneInString(s[end:])
+		end += size
+	}
+	return end
+}
+
+// replace returns text with each value of the index it contains replaced by tok, reading text
+// once. Text that contains none is returned as it is.
+func (ix *knownIndex) replace(text string, tok func(value, matched string) string) string {
+	if len(ix.byFold) == 0 {
+		return text
+	}
+	ft := fold(text)
 	// text and ft hold the same runes in the same order, so i and fi step through them together.
 	var b strings.Builder
-	i, fi := 0, 0
+	i, fi, written := 0, 0, 0
 	step := func(runes int) {
 		for ; runes > 0 && i < len(text); runes-- {
 			_, size := utf8.DecodeRuneInString(text[i:])
@@ -821,24 +853,27 @@ func replaceKnown(text string, values []string, whole map[string]bool, tok func(
 		}
 	}
 	for i < len(text) {
-		r, _ := utf8.DecodeRuneInString(ft[fi:])
 		hit := ""
-		for _, fv := range byFirst[r] {
-			if strings.HasPrefix(ft[fi:], fv) && (!whole[fv] || wordAt(ft, fi, fi+len(fv))) {
+		for _, fv := range ix.byStart[ft[fi:fi+runesEnd(ft[fi:], minKnown)]] {
+			if strings.HasPrefix(ft[fi:], fv) && (!ix.whole[fv] || wordAt(ft, fi, fi+len(fv))) {
 				hit = fv
 				break
 			}
 		}
 		if hit == "" {
-			from := i
 			step(1)
-			b.WriteString(text[from:i])
 			continue
 		}
 		from := i
+		b.WriteString(text[written:from])
 		step(utf8.RuneCountInString(hit))
-		b.WriteString(tok(byFold[hit], text[from:i]))
+		b.WriteString(tok(ix.byFold[hit], text[from:i]))
+		written = i
 	}
+	if written == 0 {
+		return text
+	}
+	b.WriteString(text[written:])
 	return b.String()
 }
 
@@ -875,7 +910,18 @@ func fold(s string) string {
 // A free-text field (Settings.Text) whose rule is standin is sent as its placeholder; one whose
 // rule is summary as its placeholder with a summary, see summarise; one whose rule is record is
 // sent with the values of the record that holds it hidden, see recordNames.
+//
+// A value whose rule is real is sent as it is, but for the values the table hides: in a text,
+// each one it contains is replaced by its placeholder, and a number that is one of them becomes
+// its placeholder. That runs once the whole of v is masked, so a value hidden anywhere in v is
+// hidden everywhere in it. A value seen only where it is sent as it is stays as it is.
 func Mask(v any, t *Table, s Settings, conn, field string, rows int) any {
+	h := plainHider{t: t}
+	return h.walk(mask(v, t, s, conn, field, rows))
+}
+
+// mask is Mask without the last pass: a value whose rule is real comes back as a plain.
+func mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 	switch x := v.(type) {
 	case map[string]any:
 		keys := make([]string, 0, len(x))
@@ -913,7 +959,7 @@ func Mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 					continue
 				}
 			}
-			out[k] = Mask(x[k], t, s, conn, k, rows)
+			out[k] = mask(x[k], t, s, conn, k, rows)
 		}
 		return out
 	case []any:
@@ -922,7 +968,7 @@ func Mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 		}
 		out := make([]any, len(x))
 		for i, item := range x {
-			out[i] = Mask(item, t, s, conn, field, rows)
+			out[i] = mask(item, t, s, conn, field, rows)
 		}
 		return out
 	case nil, bool:
@@ -930,7 +976,7 @@ func Mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 	}
 	switch s.Rule(field, conn) {
 	case Real:
-		return v
+		return plain{v, conn}
 	case Never:
 		return nil
 	}
@@ -963,8 +1009,124 @@ func compact(items []any, t *Table, s Settings, conn, field string, rows int) ma
 	}
 	sent := make([]any, rows)
 	for i := range rows {
-		sent[i] = Mask(items[i], t, s, conn, field, rows)
+		sent[i] = mask(items[i], t, s, conn, field, rows)
 	}
 	out["rows"] = sent
 	return out
+}
+
+// plain is a value Mask sends as it is, once the values the table hides are hidden in it, and the
+// connection it was read from.
+type plain struct {
+	v    any
+	conn string
+}
+
+// plainHider hides, in the values a result sends as they are, the values the table hides: a
+// string or a number of at least minKnown characters, whatever its kind, but for the parts of a
+// record's text. A value that is one word (letters and digits only, such as a given name or a
+// number) matches as a whole word, so "Ion" does not rewrite "Operations" and an id does not
+// rewrite a longer number; any other value (an email, a name of several words, a phone number)
+// matches anywhere. Case is ignored and the longest value wins. A placeholder put in records the
+// connection, as reading its value in any other field does.
+type plainHider struct {
+	t     *Table
+	known *knownValues // made on first use
+}
+
+// walk returns v with each plain in it replaced by what it sends. Maps and lists are changed in
+// place: mask made them.
+func (h *plainHider) walk(v any) any {
+	switch x := v.(type) {
+	case plain:
+		return h.hide(x)
+	case map[string]any:
+		for k, item := range x {
+			if p, ok := item.(plain); ok {
+				x[k] = h.hide(p)
+			} else {
+				h.walk(item)
+			}
+		}
+	case []any:
+		for i, item := range x {
+			if p, ok := item.(plain); ok {
+				x[i] = h.hide(p)
+			} else {
+				h.walk(item)
+			}
+		}
+	}
+	return v
+}
+
+func (h *plainHider) hide(p plain) any {
+	text, number := scalarText(p.v)
+	if _, isText := p.v.(string); !isText && !number {
+		return p.v
+	}
+	if h.known == nil {
+		h.known = h.t.knownValues()
+	}
+	token := func(value string) string {
+		tok := h.known.tokens[value]
+		h.t.AddOrigins(tok, []string{p.conn})
+		return tok
+	}
+	if number {
+		if value, ok := h.known.ix.byFold[fold(text)]; ok {
+			return token(value)
+		}
+		return p.v
+	}
+	return h.known.ix.replace(text, func(value, _ string) string { return token(value) })
+}
+
+// knownValues is an index of the values a table hides, and the placeholder of each.
+type knownValues struct {
+	ix *knownIndex
+	// tokens maps the text of each value the index holds to its placeholder.
+	tokens map[string]string
+	// size is how many entries the table had when the index was made.
+	size int
+}
+
+// knownValues returns the index of the values the table hides, made again when the table grew.
+func (t *Table) knownValues() *knownValues {
+	if t.known != nil && t.known.size == len(t.m) {
+		return t.known
+	}
+	toks := make([]string, 0, len(t.m))
+	for tok := range t.m {
+		if _, _, part := partOf(tok); !part {
+			toks = append(toks, tok)
+		}
+	}
+	sort.Strings(toks) // of two values that read the same, the first placeholder wins
+	tokens := map[string]string{}
+	var values []string
+	whole := map[string]bool{}
+	add := func(text, tok string) {
+		if _, ok := tokens[text]; ok {
+			return
+		}
+		tokens[text] = tok
+		values = append(values, text)
+		if !strings.ContainsFunc(text, func(r rune) bool { return !wordRune(r) }) {
+			whole[fold(text)] = true
+		}
+	}
+	for _, tok := range toks {
+		v := t.m[tok]
+		text, number := scalarText(v)
+		if _, isText := v.(string); !isText && !number {
+			continue
+		}
+		add(text, tok)
+		if number {
+			add(fmt.Sprint(v), tok) // as Reveal writes it in a text
+		}
+	}
+	t.known = &knownValues{ix: newKnownIndex(values, whole), tokens: tokens, size: len(t.m)}
+	return t.known
 }
