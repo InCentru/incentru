@@ -49,8 +49,7 @@ function seconds(step, last) {
 (async () => {
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
   try {
-    // Each call in the Client, light theme. A read shows its answer from where the data starts,
-    // since the chat already shows what was asked.
+    // Each call in the Client, light theme, as the session timeline shows it.
     const client = await browser.newPage({ viewport: { width: 1100, height: 1400 }, colorScheme: "light" });
     await client.goto(link); // the link signs this browser in once
     await client.waitForSelector(".rail");
@@ -60,27 +59,6 @@ function seconds(step, last) {
       const card = client.locator("#call-" + s.n);
       await card.waitFor();
       await client.waitForTimeout(300); // the Client scrolls to the call on the next frame
-      await card.evaluate((el, read) => {
-        if (!read) return;
-        for (const block of el.querySelectorAll(":scope > .stack")) {
-          const label = block.querySelector(".gl")?.textContent;
-          const pre = block.querySelector("pre");
-          if (label === "Asked") block.style.display = "none";
-          if (label === "Answer" && pre) {
-            const lines = pre.textContent.split("\n");
-            let at = lines.findIndex((l) => /^\s*"rows": \[/.test(l));
-            if (at < 0) at = lines.findIndex((l) => /^\s*"json": \{/.test(l));
-            // That line at the top of the box, with no part of the line above it showing. A short
-            // answer cannot scroll that far, so the box is first made as tall as what follows the line.
-            if (at > 0) {
-              const style = getComputedStyle(pre);
-              const top = at * parseFloat(style.lineHeight) + parseFloat(style.paddingTop) - 1;
-              pre.style.maxHeight = Math.min(pre.clientHeight, pre.scrollHeight - top) + "px";
-              pre.scrollTop = top;
-            }
-          }
-        }
-      }, /^read_/.test(s.call.name));
       s.client = "data:image/png;base64," + (await card.screenshot()).toString("base64");
     }
 

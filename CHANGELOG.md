@@ -4,6 +4,17 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **AI sessions read like the conversation.** The Client shows each AI session as a timeline in
+  plain words: the tickets or people a call read as a table, each change with its value before and
+  after, whether it was checked, waits for your approval, was approved or rejected, and the texts
+  the AI tool showed you. Each value sits next to the placeholder the AI tool saw. The request and
+  the answer as they were sent are under Details. The Approvals screen shows a held change the same
+  way, and the session list names the connections each session used.
+- **Every call of an AI session is kept for the Client**, including calls with no placeholders and
+  calls that were refused, held for approval or failed, so the session reads end to end.
+- **LDAP modify answers with the values before the change**, under `before`, for the attributes it
+  changes. Password attributes are never read.
+
 - **Connections need their fields.** Without a terminal, `incentru connection add` refuses a
   connection that lacks the fields its connector needs, and names them, instead of keeping an empty
   one. `incentru connection fields <connector>` lists a connector's fields.
