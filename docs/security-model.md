@@ -242,6 +242,8 @@ still come back in the part `incentru` writes.
     another class that carries text people write (a directory's `description`, a custom field) does
     neither; class it as free text (`incentru settings masking --class field=text@connection`) if it
     can carry outside text.
+  - Only results of a connection's own tools count. The output of an organisation workflow
+    (`run_workflow`, `run_result`) is masked but does not make the session hold its changes.
   - A session's hold lasts as long as its `incentru mcp` process. An AI tool that restarts its MCP server
     keeps its own context, including what it read, in a new session that holds nothing yet. Keep
     `approve_changes` on to hold every change in every session.
