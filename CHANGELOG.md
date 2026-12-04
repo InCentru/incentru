@@ -4,6 +4,19 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Fields are classed per connection.** Each field holds a credential, something personal, an
+  identifier, free text or something organisational. The class comes from the node's own rules,
+  the connector, the system's schema (attributes a directory marks confidential or stores as
+  binary data, and the fields an API document marks as passwords or write-only) and your choice,
+  and the strictest wins. A credential is never sent; a field nobody classed is treated as
+  personal. Choose a class with `incentru settings masking --class field=class[@connection]` or in
+  the Client.
+- **Values shaped like secrets are never sent.** A private key, a signed token, a service's access
+  key or token, a webhook address or an address with a password in it is left out whatever field
+  holds it; in free text sent as written only the secret is cut out.
+- **What AI sees shows what fields hold.** For each system, its classed fields, what decided each
+  class and why, and a choice to change it.
+
 - **An approved workflow run starts once.** With `approve_changes` on, an approval of `run_workflow`
   is used by the run it allowed; the same call again asks for a new approval.
 - **Approvals stay consistent between the Client and AI sessions.** The Client and every

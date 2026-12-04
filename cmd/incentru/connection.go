@@ -474,7 +474,7 @@ func connectionEdit(args []string, add bool, stdout, stderr io.Writer, getenv fu
 	if !ok {
 		return code
 	}
-	description, described, err := about.value(l.flags)
+	description, described, classes, err := about.value(l.flags)
 	if err != nil {
 		return complain(stderr, 2, "%v", err)
 	}
@@ -515,6 +515,9 @@ func connectionEdit(args []string, add bool, stdout, stderr io.Writer, getenv fu
 		}
 		if described {
 			c.Description = description
+			if *about.openapi != "" {
+				c.Classes = classes
+			}
 		}
 		c.Updated = now
 		data.Connections[i] = c
@@ -574,6 +577,7 @@ func connectionEdit(args []string, add bool, stdout, stderr io.Writer, getenv fu
 		return complain(stderr, 1, "%v", err)
 	}
 	c.Description = description
+	c.Classes = classes
 	data.Connections = append(data.Connections, c)
 	if err := store.Save(data); err != nil {
 		return complain(stderr, 1, "%v", err)
@@ -602,8 +606,9 @@ func (a *aboutFlags) register(flags *flag.FlagSet) {
 }
 
 // value returns the description the flags give, and whether one was given at all (an empty
-// --description removes it).
-func (a *aboutFlags) value(flags *flag.FlagSet) (string, bool, error) {
+// --description removes it). With --openapi it also returns the fields the document marks as
+// secret.
+func (a *aboutFlags) value(flags *flag.FlagSet) (string, bool, map[string]local.FieldClass, error) {
 	given := map[string]bool{}
 	flags.Visit(func(f *flag.Flag) { given[f.Name] = true })
 	n := 0
@@ -614,11 +619,11 @@ func (a *aboutFlags) value(flags *flag.FlagSet) (string, bool, error) {
 	}
 	switch {
 	case n == 0:
-		return "", false, nil
+		return "", false, nil, nil
 	case n > 1:
-		return "", false, errors.New("give at most one of --description, --description-file and --openapi")
+		return "", false, nil, errors.New("give at most one of --description, --description-file and --openapi")
 	case given["description"]:
-		return strings.TrimSpace(*a.text), true, nil
+		return strings.TrimSpace(*a.text), true, nil, nil
 	}
 	path := *a.file + *a.openapi
 	var raw []byte
@@ -629,16 +634,16 @@ func (a *aboutFlags) value(flags *flag.FlagSet) (string, bool, error) {
 		raw, err = os.ReadFile(path)
 	}
 	if err != nil {
-		return "", false, err
+		return "", false, nil, err
 	}
 	if given["description-file"] {
-		return strings.TrimSpace(string(raw)), true, nil
+		return strings.TrimSpace(string(raw)), true, nil, nil
 	}
 	text, err := describeOpenAPI(raw)
 	if err != nil {
-		return "", false, fmt.Errorf("%s: %w", path, err)
+		return "", false, nil, fmt.Errorf("%s: %w", path, err)
 	}
-	return text, true, nil
+	return text, true, openAPICredentials(raw), nil
 }
 
 // changeFlows applies --allow-flow and --remove-flow, each "target[:kind,...]", to the flows
@@ -1157,8 +1162,9 @@ func runOnConnection(ctx context.Context, directory, locksFile string, getenv fu
 	a := agent.New(agent.Config{
 		Registry: registry, Log: log, Locks: inForce, Recorder: locks.NewRecorder(directory, quietLog()),
 		Secrets: agent.LocalSecrets(getenv, getenv("INCENTRU_SECRETS_DIR")),
-		Local:   env, Masking: data.Settings.Masking.Proto(),
+		Local:   env, Masking: data.Settings.Masking.Proto(), FieldClassesDir: directory,
 	})
+	declareFieldClasses(a, data)
 	connector.SetRefusalHook(a.RecordRefusal)
 	t := task(conn)
 	t.TaskId = idPrefix + c.Name

@@ -133,7 +133,7 @@ func maskMessage(m any, t *masking.Table, s masking.Settings) (any, error) {
 		if hasWords {
 			// The platform's own words (status, notes, errors) identify nobody: only
 			// secret-shaped fields are left out, and the operator's floor still holds.
-			ws := masking.Settings{Level: masking.Real, Plain: s.Plain, Floor: s.Floor}
+			ws := masking.Settings{Level: masking.Real, Plain: s.Plain, Floor: s.Floor, Classes: s.Classes, Schemas: s.Schemas}
 			merge(content, "words", masking.Mask(words, t, ws, conn, "", 0))
 		}
 		present := map[string]any{}

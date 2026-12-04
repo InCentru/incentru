@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/InCentru/incentru/internal/local"
 )
 
 // maxOpenAPISummary is how long the summary of an OpenAPI document may be.
@@ -147,4 +149,54 @@ func oneLine(v any) string {
 	}
 	s, _, _ = strings.Cut(strings.TrimSpace(s), "\n")
 	return strings.TrimSpace(s)
+}
+
+// openAPICredentials returns the properties an OpenAPI 3 or Swagger 2 document marks as secret:
+// those with format password and those that are write-only, by lower-case name. It reads the
+// document's shared schemas and the schemas of every operation's parameters, bodies and
+// responses.
+func openAPICredentials(raw []byte) map[string]local.FieldClass {
+	var doc map[string]any
+	if yaml.Unmarshal(raw, &doc) != nil {
+		return nil
+	}
+	out := map[string]local.FieldClass{}
+	seen := map[any]bool{}
+	var walk func(v any, depth int)
+	walk = func(v any, depth int) {
+		if depth > 64 {
+			return
+		}
+		switch x := resolve(doc, v).(type) {
+		case map[string]any:
+			if ref, ok := x["$ref"].(string); ok {
+				if seen[ref] {
+					return
+				}
+				seen[ref] = true
+			}
+			if props, ok := x["properties"].(map[string]any); ok {
+				for name, p := range props {
+					ps, _ := resolve(doc, p).(map[string]any)
+					switch {
+					case ps["format"] == "password":
+						out[strings.ToLower(name)] = local.FieldClass{Class: "credential", Source: "schema", Why: "the API document marks it format: password"}
+					case ps["writeOnly"] == true:
+						out[strings.ToLower(name)] = local.FieldClass{Class: "credential", Source: "schema", Why: "the API document marks it writeOnly"}
+					}
+				}
+			}
+			for _, item := range x {
+				walk(item, depth+1)
+			}
+		case []any:
+			for _, item := range x {
+				walk(item, depth+1)
+			}
+		}
+	}
+	walk(doc["components"], 0)
+	walk(doc["definitions"], 0)
+	walk(doc["paths"], 0)
+	return out
 }

@@ -287,11 +287,11 @@ func TestClientConnectionDescription(t *testing.T) {
 	if d, _ := ops.Connection(ctx, "api"); d.Description != "" {
 		t.Fatalf("not removed: %q", d.Description)
 	}
-	text, err := ops.OpenAPISummary(ctx, []byte(`{"openapi":"3.0.0","info":{"title":"Helpdesk"},
+	text, _, err := ops.OpenAPISummary(ctx, []byte(`{"openapi":"3.0.0","info":{"title":"Helpdesk"},
 		"paths":{"/tickets":{"get":{"summary":"List tickets"}}}}`))
 	if err != nil || !strings.Contains(text, "GET /tickets") {
 		t.Fatalf("summary %q %v", text, err)
 	}
-	_, err = ops.OpenAPISummary(ctx, []byte("{"))
+	_, _, err = ops.OpenAPISummary(ctx, []byte("{"))
 	wantProblem(t, err, http.StatusBadRequest)
 }

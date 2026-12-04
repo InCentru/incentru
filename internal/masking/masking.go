@@ -6,9 +6,17 @@
 // It is the one implementation: the node that hands data to a model masks it first. A value is
 // one of three things for the model: left out (never), replaced by a placeholder such as
 // "[name 2]" (standin) or sent as it is (real). The data level decides that for every field; an
-// exception names a field, on one connection or everywhere, and decides it instead. A
-// secret-shaped field is always left out, whatever any rule says. The operator's floor is a level
-// the settings can never be looser than.
+// exception names a field, on one connection or everywhere, and decides it instead. The operator's
+// floor is a level the settings can never be looser than.
+//
+// What a field holds is its class (Settings.Class): credential, personal, identifier, free text
+// or organisational. Several sources class fields: the node's own rules, the connector, the schema
+// the system describes (Settings.Schemas) and the owner (Settings.Classes); the strictest wins, and
+// a field no source classes is personal. A credential is always left out, whatever any rule says.
+// At level masked only an organisational field is sent as it is, and only the node's own list and
+// the owner make a field organisational. Apart from classes, a value shaped like a key, a token or
+// a webhook address is left out whatever its field (SecretValue); in free text sent as written
+// only the secret is cut out.
 //
 // Placeholders are stable inside a chat: the same value always gets the same token, so the model
 // can refer to "[name 2]" and pass it back as a tool argument, where Table.Reveal puts the real
@@ -17,7 +25,7 @@
 // to, so a value does not leave the systems that already hold it.
 //
 // Free text (a ticket's description, a note, a comment) is a class of its own, named by the
-// connectors' schemas in Settings.Text, because it can name anybody. Where its rule is standin
+// connectors in Settings.Text or by the owner, because it can name anybody. Where its rule is standin
 // the model gets the text's placeholder "[text N]" with facts that name nobody (its length in
 // characters and its language), not the text. A fourth rule, record ("names hidden"), sends the
 // text with the values its own record holds replaced by their placeholders: a ticket's requester
@@ -79,7 +87,7 @@ var PlainFields = []string{
 }
 
 // secretKey matches field names that hold secret material; such a field is never sent.
-var secretKey = regexp.MustCompile(`(?i)pass(word|wd)?|secret|token|credential|api[_-]?key|unicodepwd|userpassword`)
+var secretKey = regexp.MustCompile(`(?i)pass(word|wd)?|secret|token|credential|api[_-]?key|unicodepwd|userpassword|private[_-]?key|recovery[_-]?codes?|(?:otp|totp|mfa)[_-]?(?:seed|secret)`)
 
 // SecretShaped reports whether a field's name says it holds a secret (a password, token, key).
 func SecretShaped(field string) bool { return secretKey.MatchString(field) }
@@ -184,6 +192,15 @@ type Settings struct {
 	// Summarizer writes the summaries of free text whose rule is summary. Nil means there is no
 	// model to write them, and such text gets its placeholder alone.
 	Summarizer Summarizer
+	// Classes are the owner's classes for fields.
+	Classes []ClassChoice
+	// Schemas gives the classes the connectors and the systems' schemas set per connection. Nil
+	// means none.
+	Schemas Schemas
+
+	// resolved holds Schemas' classes on the connection resolvedFor, read once per Mask.
+	resolved    map[string]Classed
+	resolvedFor string
 }
 
 // Default is what a node uses before the control plane sends anything: on, level masked.
@@ -211,7 +228,7 @@ func plainSet(extra []string) map[string]bool {
 }
 
 // From converts the control plane's settings. An unknown level becomes layout, the strictest; an
-// exception with an unknown rule is dropped.
+// exception with an unknown rule and a class with an unknown name are dropped.
 func From(m *agentv2.Masking, floor string) Settings {
 	s := Settings{Level: m.GetLevel(), Plain: plainSet(m.GetPlainFields()), Floor: floor}
 	if !ValidLevel(s.Level) {
@@ -225,23 +242,29 @@ func From(m *agentv2.Masking, floor string) Settings {
 			Field: strings.ToLower(strings.TrimSpace(e.GetField())), Conn: e.GetConnectionId(), Rule: e.GetRule(),
 		})
 	}
+	var cs []ClassChoice
+	for _, c := range m.GetClasses() {
+		cs = append(cs, ClassChoice{Field: c.GetField(), Conn: c.GetConnectionId(), Class: Class(c.GetClass())})
+	}
+	s.Classes = ClassesFrom(cs)
 	return s
 }
 
 // Rule is what happens to the value of field on connection conn: never, standin, summary, record
-// or real.
+// or real. A credential is never sent, whatever an exception, the level or the floor say.
 func (s Settings) Rule(field, conn string) string {
-	if secretKey.MatchString(field) {
+	class := s.Class(field, conn).Class
+	if class == Credential {
 		return Never
 	}
-	r := s.rule(field, conn)
+	r := s.rule(field, conn, class)
 	if s.Floor != "" {
-		r = stricter(r, ruleAt(s.Floor, field, s.Plain))
+		r = stricter(r, ruleAt(s.Floor, class))
 	}
 	return r
 }
 
-func (s Settings) rule(field, conn string) string {
+func (s Settings) rule(field, conn string, class Class) string {
 	name := strings.ToLower(field)
 	found := ""
 	for _, e := range s.Exceptions {
@@ -252,14 +275,16 @@ func (s Settings) rule(field, conn string) string {
 	if found != "" { // the strictest exception that names the field decides, over the level
 		return found
 	}
-	return ruleAt(s.Level, name, s.Plain)
+	return ruleAt(s.Level, class)
 }
 
-func ruleAt(level, field string, plain map[string]bool) string {
+// ruleAt is what a level does with a field of class: real sends every field, masked only an
+// organisational one, layout none.
+func ruleAt(level string, class Class) string {
 	switch {
 	case level == Real:
 		return Real
-	case level == Masked && plain[strings.ToLower(field)]:
+	case level == Masked && class == Organisational:
 		return Real
 	}
 	return Standin
@@ -299,7 +324,7 @@ func (s Settings) Loosened() []string {
 		out = append(out, "level "+s.Level)
 	}
 	for _, e := range s.Exceptions {
-		if ruleOrder[e.Rule] > ruleOrder[ruleAt(s.Floor, e.Field, s.Plain)] {
+		if ruleOrder[e.Rule] > ruleOrder[ruleAt(s.Floor, s.Class(e.Field, e.Conn).Class)] {
 			out = append(out, fmt.Sprintf("%s=%s", e.Field, e.Rule))
 		}
 	}
@@ -917,7 +942,24 @@ func fold(s string) string {
 // hidden everywhere in it. A value seen only where it is sent as it is stays as it is.
 func Mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 	h := plainHider{t: t}
-	return h.walk(mask(v, t, s, conn, field, rows))
+	return h.walk(mask(v, t, s.forConn(conn), conn, field, rows))
+}
+
+// secretIn checks a string for a value shaped like a secret: ok is false when v holds one and is
+// to be left out whole; otherwise v comes back with any secret in it cut out. Only free text sent
+// as written, with its record's names hidden or summarised keeps the rest of its words.
+func secretIn(v any, s Settings, field, conn string) (any, bool) {
+	text, isText := v.(string)
+	if !isText || !SecretValue(text) {
+		return v, true
+	}
+	if s.isText(field, conn) {
+		switch s.Rule(field, conn) {
+		case Real, Record, Summary:
+			return HideSecrets(text), true
+		}
+	}
+	return nil, false
 }
 
 // mask is Mask without the last pass: a value whose rule is real comes back as a plain.
@@ -938,28 +980,33 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 			return names
 		}
 		for _, k := range keys {
+			value, ok := secretIn(x[k], s, k, conn)
+			if !ok {
+				out[k] = Withheld
+				continue
+			}
 			switch s.Rule(k, conn) {
 			case Never:
 				out[k] = Withheld
 				continue
 			case Record:
-				if !s.Text[strings.ToLower(k)] {
+				if !s.isText(k, conn) {
 					break // record is for free text; any other value gets its placeholder
 				}
-				if masked, ok := hideInText(x[k], record); ok {
+				if masked, ok := hideInText(value, record); ok {
 					out[k] = masked
 					continue
 				}
 			case Summary:
-				if !s.Text[strings.ToLower(k)] {
+				if !s.isText(k, conn) {
 					break // summary is for free text; any other value gets its placeholder
 				}
-				if masked, ok := summariseText(x[k], t, s, conn, record); ok {
+				if masked, ok := summariseText(value, t, s, conn, record); ok {
 					out[k] = masked
 					continue
 				}
 			}
-			out[k] = mask(x[k], t, s, conn, k, rows)
+			out[k] = mask(value, t, s, conn, k, rows)
 		}
 		return out
 	case []any:
@@ -974,6 +1021,10 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 	case nil, bool:
 		return v
 	}
+	v, ok := secretIn(v, s, field, conn)
+	if !ok {
+		return Withheld
+	}
 	switch s.Rule(field, conn) {
 	case Real:
 		return plain{v, conn}
@@ -981,10 +1032,15 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 		return nil
 	}
 	// standin, or record or summary on a value no record holds
-	if text, ok := v.(string); ok && s.Text[strings.ToLower(field)] {
+	class := s.Class(field, conn).Class
+	if text, ok := v.(string); ok && class == FreeText {
 		return heldBack(text, t, conn)
 	}
-	return t.token(v, field, conn)
+	kind := kindOf(field)
+	if kind == "value" && class == Identifier {
+		kind = "id"
+	}
+	return t.tokenOf(v, kind, conn)
 }
 
 func compact(items []any, t *Table, s Settings, conn, field string, rows int) map[string]any {

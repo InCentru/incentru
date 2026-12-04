@@ -77,8 +77,9 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 	a := agent.New(agent.Config{
 		Registry: registry, Log: log, Locks: inForce, Recorder: locks.NewRecorder(directory, quietLog()),
 		Secrets: agent.LocalSecrets(getenv, getenv("INCENTRU_SECRETS_DIR")),
-		Local:   env, Masking: settings, Summarizer: summarizer,
+		Local:   env, Masking: settings, Summarizer: summarizer, FieldClassesDir: directory,
 	})
+	declareFieldClasses(a, data)
 	connector.SetRefusalHook(a.RecordRefusal)
 	recorder := &activity.Recorder{Dir: directory}
 	keeper, err := revealWriter(directory, store, data.Settings, inForce)
@@ -259,4 +260,21 @@ func binaryPath() (string, error) {
 		bin = resolved
 	}
 	return bin, nil
+}
+
+// declareFieldClasses tells a the connector of each local connection and the classes its own
+// settings carry, so its fields are classed before its first task.
+func declareFieldClasses(a *agent.Agent, data local.Data) {
+	for _, c := range data.Connections {
+		a.DeclareFieldClasses(c.ID, c.Connector, connectionSchema(c))
+	}
+}
+
+// connectionSchema is the classes a local connection's settings carry, as a connector gives them.
+func connectionSchema(c local.Connection) map[string]connector.FieldClass {
+	out := make(map[string]connector.FieldClass, len(c.Classes))
+	for field, fc := range c.Classes {
+		out[field] = connector.FieldClass{Class: fc.Class, Why: fc.Why}
+	}
+	return out
 }

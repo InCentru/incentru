@@ -19,7 +19,12 @@ with, with the real values filled in. Run `incentru` on its own to open it. It h
   masking rules as everything else; secrets are always left out. Under Free text, the record's note
   is shown four ways (Placeholder, Summary, Names hidden, Real), and choosing one sets it for every
   system. Below it, Local model sets the model on this machine that writes summaries: saving tries
-  it on an invented text and shows that text next to the summary the AI would get.
+  it on an invented text and shows that text next to the summary the AI would get. What fields
+  hold lists, for the system you pick, the fields some source classes: what each holds
+  (credential, personal, identifier, free text, organisational), what decided it (built in, the
+  connector, the system's schema, you) and why, and lets you choose a class for a field on that
+  system; the fields of the built-in list and the system's schema are folded away until you ask
+  for them or search. See [Masking](masking.md#what-a-field-holds).
 - **AI tools**: the MCP configuration for each tool, side by side, and an "Add to <tool>" button that
   does what `incentru setup <tool> --write` does, for every project or for one project folder, or
   runs the tool's own add command (`claude mcp add`, `code --add-mcp`). It can also put the

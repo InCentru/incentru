@@ -63,6 +63,9 @@ type Config struct {
 	Log   *slog.Logger
 	// StateDir holds the heartbeat file.
 	StateDir string
+	// FieldClassesDir holds FieldClassesFile; empty means StateDir, and both empty keep what the
+	// schemas say in memory only.
+	FieldClassesDir string
 	// Secrets resolves a secret the agent holds under a name; nil holds none.
 	Secrets func(name string) (string, bool)
 	// Locks are the settings this node's owner locked: the control plane can tighten them but
@@ -157,6 +160,8 @@ type Agent struct {
 	retireMu sync.Mutex
 	// What the agent may hand to a model; on (level masked) until the control plane says more.
 	masking masking.Settings
+	// classes are what each connection's connector and schema say its fields hold.
+	classes *fieldClasses
 	// The node's tags and whether it may hold the org key, from the latest Welcome.
 	tags          []string
 	mayHoldOrgKey bool
@@ -192,6 +197,11 @@ func New(cfg Config) *Agent {
 		statuses: map[uint64]sentStatus{},
 		admins:   adminState{file: cfg.Admins},
 	}
+	dir := cfg.FieldClassesDir
+	if dir == "" {
+		dir = cfg.StateDir
+	}
+	a.classes = newFieldClasses(cfg.Registry, dir, log)
 	a.masking = a.maskingFrom(cfg.Masking)
 	cfg.Recorder.SetSend(func(m *agentv2.LockRefused) bool {
 		return a.send(&agentv2.AgentMessage{Kind: &agentv2.AgentMessage_LockRefused{LockRefused: m}})
@@ -210,6 +220,7 @@ func (a *Agent) maskingFrom(m *agentv2.Masking) masking.Settings {
 		s.Text = a.cfg.Registry.TextFields()
 	}
 	s.Summarizer = a.cfg.Summarizer
+	s.Schemas = a.classes
 	return s
 }
 
@@ -484,7 +495,8 @@ func (a *Agent) hello() *agentv2.Hello {
 	// text-summary: the node knows the masking rule summary, so the control plane may send it.
 	// ai-changes: `incentru mcp` on this node applies AgentConfig.ai_changes, the organisation's
 	// rule that changes AI tools make wait for an approver.
-	capabilities := []string{"values", "admin-keys", "record-heads", "chat-reach", "text-summary", "ai-changes"}
+	// field-classes: the node applies Masking.classes, so the control plane may send them.
+	capabilities := []string{"values", "admin-keys", "record-heads", "chat-reach", "text-summary", "ai-changes", "field-classes"}
 	if a.cfg.Locks.OrgKey != locks.OrgKeyNever && !local {
 		// sealed-run-data: the node seals run data under the org key. The control
 		// plane sets Task.seal_run_data only for nodes that declare it. org-key-recovery: the node

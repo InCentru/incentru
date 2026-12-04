@@ -638,6 +638,20 @@ message Masking {
   repeated MaskingException exceptions = 2;
   // Fields that identify nobody, sent as they are at level `masked`. Adds to the agent's own list.
   repeated string plain_fields = 3;
+  // What fields hold, as the owner classed them. The agent combines these with its own sources
+  // (its built-in rules, the connector's and the schema the system describes) and the strictest
+  // class wins. A field classed `credential` by any source is never sent.
+  repeated MaskingClass classes = 4;
+}
+
+message MaskingClass {
+  // Field name; matched without regard to case.
+  string field = 1;
+  // The connection the class applies to; empty applies it on every connection.
+  string connection_id = 2;
+  // `credential`, `personal`, `identifier`, `organisational` or `text`. A class with another
+  // value is ignored. Only `organisational` lets a field be sent as it is at level `masked`.
+  string class = 3;
 }
 
 message MaskingException {

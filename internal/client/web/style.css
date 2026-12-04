@@ -186,6 +186,11 @@ ul,ol{padding:0;list-style:none}
 .cmp{display:grid;grid-template-columns:150px minmax(0,1fr) 24px minmax(0,1fr);align-items:center;column-gap:12px}
 .cmp > span{padding:9px 0;border-top:1px solid var(--line);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cmp > .hd{border-top:0;font-size:12px;color:var(--faint)}
+.fcls{display:grid;grid-template-columns:minmax(0,1fr) 140px minmax(0,1.6fr) 170px;align-items:center;column-gap:12px}
+.fcls > span{padding:7px 0;border-top:1px solid var(--line);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fcls > .hd{border-top:0;font-size:12px;color:var(--faint)}
+.fcls select{width:100%}
+.in.pick{width:auto;min-width:160px}
 .ph{display:inline-flex;align-items:center;min-height:22px;padding:0 7px;border-radius:6px;background:var(--raise);font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:12px;color:var(--signal)}
 .seg{display:inline-flex;padding:2px;border-radius:9px;border:1px solid var(--line2);background:var(--bg)}
 .seg button{min-height:28px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:var(--mute);font-family:inherit;font-size:12.5px;cursor:pointer}
@@ -386,6 +391,7 @@ ol.md-list{list-style:decimal}
   .w-list,.w-main,.w-wide,.w-side,.w-a,.w-b{flex:1 1 100%}
   .intro{padding:20px 18px 8px}
   .cmp{grid-template-columns:minmax(0,.8fr) minmax(0,1fr) 16px minmax(0,1fr);column-gap:6px}
+  .fcls{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:6px}
   .sys,.tools{grid-template-columns:repeat(2,minmax(0,1fr))}
   .fgrid{grid-template-columns:minmax(0,1fr)}
   .cstep{padding:16px}

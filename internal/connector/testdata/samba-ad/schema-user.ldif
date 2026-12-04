@@ -1,0 +1,8 @@
+# Lets a user hold the attributes schema-attributes.ldif adds.
+dn: CN=User,CN=Schema,CN=Configuration,DC=example,DC=org
+changetype: modify
+add: mayContain
+mayContain: exampleSecurityAnswer
+mayContain: exampleBadgeNumber
+mayContain: exampleKeyBlob
+-

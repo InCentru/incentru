@@ -1,0 +1,38 @@
+# Three attributes a directory might add to its schema, for the tests of what fields hold: one the
+# directory marks confidential (searchFlags 128), one plain, and one stored as binary data. The
+# attribute ids are under the arc Microsoft documents for schema extensions without an own OID.
+dn: CN=example-Security-Answer,CN=Schema,CN=Configuration,DC=example,DC=org
+changetype: add
+objectClass: top
+objectClass: attributeSchema
+cn: example-Security-Answer
+lDAPDisplayName: exampleSecurityAnswer
+attributeID: 1.2.840.113556.1.8000.2554.28444.10813.19340.36385.5931.1406321.9087123.1
+attributeSyntax: 2.5.5.12
+oMSyntax: 64
+isSingleValued: TRUE
+searchFlags: 128
+
+dn: CN=example-Badge-Number,CN=Schema,CN=Configuration,DC=example,DC=org
+changetype: add
+objectClass: top
+objectClass: attributeSchema
+cn: example-Badge-Number
+lDAPDisplayName: exampleBadgeNumber
+attributeID: 1.2.840.113556.1.8000.2554.28444.10813.19340.36385.5931.1406321.9087123.2
+attributeSyntax: 2.5.5.12
+oMSyntax: 64
+isSingleValued: TRUE
+searchFlags: 0
+
+dn: CN=example-Key-Blob,CN=Schema,CN=Configuration,DC=example,DC=org
+changetype: add
+objectClass: top
+objectClass: attributeSchema
+cn: example-Key-Blob
+lDAPDisplayName: exampleKeyBlob
+attributeID: 1.2.840.113556.1.8000.2554.28444.10813.19340.36385.5931.1406321.9087123.3
+attributeSyntax: 2.5.5.10
+oMSyntax: 4
+isSingleValued: TRUE
+searchFlags: 0

@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/internal/activity"
+	"github.com/InCentru/incentru/internal/agent"
 	"github.com/InCentru/incentru/internal/aitools"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/background"
@@ -453,6 +454,19 @@ func (o *nodeOps) buildConnection(store *local.Store, data local.Data, ic import
 	}
 	if edit.Description != nil {
 		c.Description = strings.TrimSpace(*edit.Description)
+	}
+	if edit.Classes != nil {
+		c.Classes = nil
+		for _, fc := range *edit.Classes {
+			field := strings.ToLower(strings.TrimSpace(fc.Field))
+			if field == "" || !masking.ValidClass(fc.Class) {
+				return local.Connection{}, -1, client.Problemf(http.StatusBadRequest, "%q is not a class for the field %q", fc.Class, fc.Field)
+			}
+			if c.Classes == nil {
+				c.Classes = map[string]local.FieldClass{}
+			}
+			c.Classes[field] = local.FieldClass{Class: fc.Class, Source: masking.SourceSchema, Why: fc.Why}
+		}
 	}
 	return c, i, nil
 }
@@ -925,7 +939,48 @@ func (o *nodeOps) MaskingPreview(ctx context.Context, edit client.MaskingEdit) (
 	}
 	example := client.ExampleRecord()
 	masked, _ := masking.Mask(example, masking.NewTable(), settings, "", "", 1).(map[string]any)
-	return client.Preview{Example: example, Masked: masked, Texts: textChoices(example, settings)}, nil
+	return client.Preview{Example: example, Masked: masked, Texts: textChoices(example, settings),
+		Fields: fieldRows(o.directory, data, settings, registry)}, nil
+}
+
+// connSchemas are the classes of each connection's fields, by connection id.
+type connSchemas map[string]map[string]masking.Classed
+
+func (c connSchemas) Classes(conn string) map[string]masking.Classed { return c[conn] }
+
+// fieldRows lists, for each local connection, the fields some source classes (the node's own
+// lists, the connector, the system's schema, the owner) with the class s gives them and where it
+// came from.
+func fieldRows(directory string, data local.Data, s masking.Settings, registry *connector.Registry) []client.FieldClass {
+	learned, _ := agent.LoadFieldClasses(directory)
+	out := []client.FieldClass{}
+	for _, c := range data.Connections {
+		schema := agent.ConnectionClasses(registry, c.Connector, learned[c.ID].Schema, connectionSchema(c))
+		with := s
+		with.Schemas = connSchemas{c.ID: schema}
+		fields := map[string]bool{}
+		for f := range schema {
+			fields[f] = true
+		}
+		for f := range s.Plain {
+			fields[f] = true
+		}
+		if con, ok := registry.Get(c.Connector); ok {
+			for _, f := range con.Manifest().Text {
+				fields[strings.ToLower(f)] = true
+			}
+		}
+		for _, ch := range s.Classes {
+			if ch.Conn == "" || ch.Conn == c.ID {
+				fields[ch.Field] = true
+			}
+		}
+		for _, f := range slices.Sorted(maps.Keys(fields)) {
+			cl := with.Class(f, c.ID)
+			out = append(out, client.FieldClass{Connection: c.Name, Field: f, Class: string(cl.Class), Source: cl.Source, Why: cl.Why})
+		}
+	}
+	return out
 }
 
 // textChoices shows each free-text field of example under every rule a free text can have: the
@@ -959,7 +1014,19 @@ func textChoices(example map[string]any, s masking.Settings) []client.TextChoice
 
 func (o *nodeOps) maskingView(data local.Data, floor string) client.MaskingView {
 	v := client.MaskingView{Level: masking.Masked, Plain: []string{}, Exceptions: []client.Exception{},
-		Floor: floor, Enrolled: enrolled(o.directory), Flows: []client.Flow{}, Kinds: masking.Kinds}
+		Floor: floor, Enrolled: enrolled(o.directory), Flows: []client.Flow{}, Kinds: masking.Kinds,
+		Classes: []client.ClassChoice{}, Fields: []client.FieldClass{}}
+	for _, c := range masking.ClassNames {
+		v.ClassNames = append(v.ClassNames, string(c))
+	}
+	if _, registry, err := nodeLocks(o.directory, o.locksFile, o.getenv); err == nil {
+		s := masking.Default(floor)
+		if data.Settings.Masking != nil {
+			s = masking.From(data.Settings.Masking.Proto(), floor)
+		}
+		s.Text = registry.TextFields()
+		v.Fields = fieldRows(o.directory, data, s, registry)
+	}
 	for f := range freeTextFields(o.directory, o.locksFile, o.getenv) {
 		v.Text = append(v.Text, f)
 	}
@@ -979,6 +1046,16 @@ func (o *nodeOps) maskingView(data local.Data, floor string) client.MaskingView 
 				}
 			}
 			v.Exceptions = append(v.Exceptions, x)
+		}
+		for _, c := range m.Classes {
+			x := client.ClassChoice{Field: c.Field, Class: c.Class}
+			if c.ConnectionID != "" {
+				x.Connection = c.ConnectionID
+				if i := data.FindID(c.ConnectionID); i >= 0 {
+					x.Connection = data.Connections[i].Name
+				}
+			}
+			v.Classes = append(v.Classes, x)
 		}
 	}
 	return v
@@ -1052,6 +1129,27 @@ func maskingFromEdit(data local.Data, edit client.MaskingEdit) (*local.Masking, 
 		}
 		m.Exceptions = append(m.Exceptions, x)
 	}
+	for _, c := range edit.Classes {
+		field := strings.ToLower(strings.TrimSpace(c.Field))
+		if field == "" {
+			return nil, client.Problemf(http.StatusBadRequest, "a class needs a field")
+		}
+		if !masking.ValidClass(c.Class) {
+			return nil, client.Problemf(http.StatusBadRequest, "the class for %s must be credential, personal, identifier, organisational or text", field)
+		}
+		x := local.ClassChoice{Field: field, Class: c.Class}
+		if c.Connection != "" {
+			i := data.Find(c.Connection)
+			if i < 0 {
+				return nil, client.Problemf(http.StatusBadRequest, "there is no local connection called %q", c.Connection)
+			}
+			x.ConnectionID = data.Connections[i].ID
+		}
+		m.Classes = slices.DeleteFunc(m.Classes, func(o local.ClassChoice) bool {
+			return o.Field == x.Field && o.ConnectionID == x.ConnectionID
+		})
+		m.Classes = append(m.Classes, x)
+	}
 	return m, nil
 }
 
@@ -1101,12 +1199,17 @@ func (o *nodeOps) MCPConfig(ctx context.Context) (client.MCPConfig, error) {
 	return cfg, nil
 }
 
-func (o *nodeOps) OpenAPISummary(ctx context.Context, document []byte) (string, error) {
+func (o *nodeOps) OpenAPISummary(ctx context.Context, document []byte) (string, []client.FieldClass, error) {
 	text, err := describeOpenAPI(document)
 	if err != nil {
-		return "", client.Problemf(http.StatusBadRequest, "the document %v", err)
+		return "", nil, client.Problemf(http.StatusBadRequest, "the document %v", err)
 	}
-	return text, nil
+	credentials := []client.FieldClass{}
+	found := openAPICredentials(document)
+	for _, f := range slices.Sorted(maps.Keys(found)) {
+		credentials = append(credentials, client.FieldClass{Field: f, Class: found[f].Class, Source: found[f].Source, Why: found[f].Why})
+	}
+	return text, credentials, nil
 }
 
 // Recover hands the kit to the running node through its control socket, as `incentru

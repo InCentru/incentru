@@ -21,6 +21,49 @@ Masking is on by default at level `masked`; InCentru Cloud can change the settin
 `INCENTRU_MASKING_FLOOR` when it is set. Field names (object keys) are never masked, so data used as a
 key is sent as it is.
 
+## What a field holds
+
+Every field has a class, per connection:
+
+| Class | What it holds | At level `masked` |
+|---|---|---|
+| `credential` | a password, a key, a recovery code | never sent, at any level |
+| `personal` | something about a person | a placeholder |
+| `identifier` | a number or name that points at one record or person | a placeholder such as `[id 3]` |
+| `text` | free text people write (see [Free text](#free-text)) | its placeholder, or its rule |
+| `organisational` | something that identifies nobody, such as a status | sent as it is |
+
+Several sources class fields, and the strictest class wins:
+
+- **built in**: a field whose name says it holds a secret (`password`, `token`, `api_key`,
+  `private_key`, `recovery_code`, `totp_secret`, ...) is a credential; the list of plain fields
+  above is organisational; the free-text fields the connectors name are text.
+- **the connector**: a connector's manifest can class its fields (`"classes": {"badge": "identifier"}`).
+- **the system's schema**: on Active Directory and Samba, an attribute the directory marks
+  confidential, or stores as binary data, is a credential (ids, photos, certificates and access
+  rules stored as binary data excepted); on other LDAP directories, an attribute whose syntax is a
+  password or binary data. An OpenAPI or Swagger document given with `--openapi` (or in the Client)
+  makes each property marked `format: password` or `writeOnly` a credential. A directory's schema is
+  read when its connection is tested or first used, again at most once an hour, and kept in
+  `field-classes.json` in the state directory. A schema never makes a field plain.
+- **you**: `incentru settings masking --class field=class[@connection]` (repeatable;
+  `--clear-classes` removes them), or What fields hold in the Client. Without a connection, the
+  class applies on every connection.
+
+A field no source classes is unknown and treated as personal. Only the built-in list, your plain
+fields and your classes make a field organisational, so a custom field such as
+`extensionAttribute12` is a placeholder until you say otherwise, and you can class a built-in plain
+field such as `status` as personal on one connection where it holds more. Since the strictest class
+wins, a free-text field listed as plain stays free text: give it an exception to send it.
+
+Whatever its field and class, a value shaped like a secret is never sent: a private key, a signed
+token (JWT), an access key or token of GitHub, GitLab, Slack, AWS, Google, Stripe, npm or SendGrid,
+an `sk-` key, a Slack, Discord, Teams, Azure Logic Apps or Google Chat webhook address, an address
+with a password in it (`postgres://app:...@db`), an address with a secret query parameter
+(`?access_token=...`) and a bearer token. The model reads `[never sent to the model]` instead. In
+free text sent as written (rule `record`, `summary` or `real`), only the secret is cut out and the
+rest of the text is kept. Values that only look random, such as ids and hashes, are not affected.
+
 ## Free text
 
 A ticket's description, a note or a comment can name anybody, so free text is a class of its own.

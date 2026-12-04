@@ -301,12 +301,12 @@ func (a *Agent) run(ctx context.Context, t *task) *agentv2.Result {
 	case *agentv2.Task_Surface:
 		output, err = a.runSurface(ctx, task, k.Surface, f)
 	case *agentv2.Task_TestConnection:
-		output, err = a.runConnectionOp(k.TestConnection.GetConnection(), f, func(conn map[string]any) (map[string]any, error) {
+		output, err = a.runConnectionOp(ctx, k.TestConnection.GetConnector(), k.TestConnection.GetConnection(), f, func(conn map[string]any) (map[string]any, error) {
 			t, _ := lookup[connector.Tester](a, "test", k.TestConnection.GetConnector())
 			return t.Test(ctx, conn)
 		})
 	case *agentv2.Task_Discover:
-		output, err = a.runConnectionOp(k.Discover.GetConnection(), f, func(conn map[string]any) (map[string]any, error) {
+		output, err = a.runConnectionOp(ctx, k.Discover.GetConnector(), k.Discover.GetConnection(), f, func(conn map[string]any) (map[string]any, error) {
 			d, _ := lookup[connector.Discoverer](a, "discover", k.Discover.GetConnector())
 			return d.Discover(ctx, conn)
 		})
@@ -316,7 +316,7 @@ func (a *Agent) run(ctx context.Context, t *task) *agentv2.Result {
 		if q.Limit <= 0 || q.Limit > maxSearchLimit {
 			q.Limit = defaultSearchLimit
 		}
-		output, err = a.runConnectionOp(s.GetConnection(), f, func(conn map[string]any) (map[string]any, error) {
+		output, err = a.runConnectionOp(ctx, s.GetConnector(), s.GetConnection(), f, func(conn map[string]any) (map[string]any, error) {
 			sr, _ := lookup[connector.Searcher](a, "search", s.GetConnector())
 			return sr.Search(ctx, conn, q)
 		})
@@ -329,7 +329,7 @@ func (a *Agent) run(ctx context.Context, t *task) *agentv2.Result {
 				break
 			}
 		}
-		output, err = a.runConnectionOp(p.GetConnection(), f, func(conn map[string]any) (map[string]any, error) {
+		output, err = a.runConnectionOp(ctx, p.GetConnector(), p.GetConnection(), f, func(conn map[string]any) (map[string]any, error) {
 			pl, _ := lookup[connector.Poller](a, "poll", p.GetConnector())
 			return pl.Poll(ctx, conn, q)
 		})
@@ -538,7 +538,11 @@ func (a *Agent) runInvoke(ctx context.Context, idempotencyKey string, dryRun boo
 	if env := a.keyFor(f.local); env != nil {
 		call.Seal = env.Put
 	}
-	return invoke(ctx, c, call)
+	out, err := invoke(ctx, c, call)
+	if err == nil && !dryRun {
+		a.classes.learn(ctx, inv.GetConnection().GetId(), inv.GetConnector(), connection)
+	}
+	return out, err
 }
 
 // connection decodes a connection's config with its secrets resolved; nil when there is none.
@@ -559,7 +563,8 @@ func (a *Agent) connection(c *agentv2.Connection, f *filled) (map[string]any, er
 
 // runConnectionOp runs a test, discovery or search against a connection, turning a panic into an
 // agent fault.
-func (a *Agent) runConnectionOp(c *agentv2.Connection, f *filled, op func(map[string]any) (map[string]any, error)) (out map[string]any, err error) {
+// Once it worked, the connection's schema is read for what its fields hold.
+func (a *Agent) runConnectionOp(ctx context.Context, key string, c *agentv2.Connection, f *filled, op func(map[string]any) (map[string]any, error)) (out map[string]any, err error) {
 	config, err := a.connection(c, f)
 	if err != nil {
 		return nil, err
@@ -572,7 +577,11 @@ func (a *Agent) runConnectionOp(c *agentv2.Connection, f *filled, op func(map[st
 			err = connector.Errorf(agentv2.ErrorCode_ERROR_CODE_AGENT, "the connector failed: %v", r)
 		}
 	}()
-	return op(config)
+	out, err = op(config)
+	if err == nil {
+		a.classes.learn(ctx, c.GetId(), key, config)
+	}
+	return out, err
 }
 
 // runSeal re-encrypts values sealed to this agent's encryption key under the current org key,
