@@ -4,6 +4,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -88,5 +89,39 @@ func TestConnectionsCarryADescription(t *testing.T) {
 	}
 	if _, out, _ := invoke(t, env, "connection", "show", "api"); strings.Contains(out, `"description"`) {
 		t.Fatalf("not cleared: %s", out)
+	}
+}
+
+func TestConnectionOutsideContentFlag(t *testing.T) {
+	env := standaloneEnv(t)
+	if code, _, errOut := invoke(t, env, "connection", "add", "echo", "--name", "api", "--outside-content"); code != 0 {
+		t.Fatalf("add: %s", errOut)
+	}
+	show := func() map[string]any {
+		t.Helper()
+		code, out, errOut := invoke(t, env, "connection", "show", "api")
+		var v map[string]any
+		if code != 0 || json.Unmarshal([]byte(out), &v) != nil {
+			t.Fatalf("show: %s%s", out, errOut)
+		}
+		return v
+	}
+	if v := show(); v["outside_content"] != true || v["outside_content_default"] != false {
+		t.Fatalf("after add %v", v)
+	}
+	if code, _, errOut := invoke(t, env, "connection", "set", "api", "--outside-content=false"); code != 0 {
+		t.Fatalf("set false: %s", errOut)
+	}
+	if v := show(); v["outside_content"] != false || v["outside_content_default"] != false {
+		t.Fatalf("after false %v", v)
+	}
+	if code, _, errOut := invoke(t, env, "connection", "set", "api", "--outside-content=default"); code != 0 {
+		t.Fatalf("set default: %s", errOut)
+	}
+	if v := show(); v["outside_content"] != false || v["outside_content_default"] != true {
+		t.Fatalf("after default %v", v)
+	}
+	if code, _, _ := invoke(t, env, "connection", "set", "api", "--outside-content=maybe"); code != 2 {
+		t.Fatalf("a wrong value gave code %d", code)
 	}
 }

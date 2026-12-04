@@ -1,6 +1,7 @@
 {
   "key": "zendesk",
   "version": "1.0.0",
+  "outside_content": true,
   "text": ["description", "subject"],
   "name": "Zendesk",
   "connection_defaults": {

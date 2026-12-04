@@ -32,7 +32,8 @@
   function offNote(v) {
     if (v.on) return null;
     return el("p", { class: "faint t13" }, "Approve every change is off on this machine: AI tools run changes without waiting here, " +
-      "and their AI tool decides whether to ask you. Turn it on under This machine.");
+      "and their AI tool decides whether to ask you, except in a session that read text from a connection marked as " +
+      "holding outside content. Turn it on under This machine.");
   }
 
   async function renderList(ctx) {
@@ -81,6 +82,21 @@
     const pre = el("pre", { class: "term" }, text);
     return el("div", { class: "stack s6" },
       el("div", { class: "hrow" }, el("span", { class: "gl" }, label), copyButton(text, { cls: "sm", node: pre })), pre);
+  }
+
+  // readList is what the AI session read from connections holding outside content, when that is why
+  // the change waits.
+  function readList(d) {
+    if (!d.read || !d.read.length) return null;
+    const rows = d.read.map((r) => el("p", { class: "row" },
+      el("span", { class: "grow t13" }, r.connection + " · ", el("span", { class: "mono" }, r.tool),
+        r.input ? el("span", { class: "mono mute t125" }, "  " + r.input) : null),
+      el("span", { class: "faint t125" }, ago(r.time))));
+    return el("div", { class: "stack s6" },
+      el("span", { class: "gl" }, "Waits because this AI session read outside content"),
+      el("p", { class: "faint t125" }, "People outside the session can write text in these systems. Check that the change is one you asked for."),
+      ...rows,
+      d.read_more ? el("p", { class: "faint t125" }, "And " + plural(d.read_more, "earlier read") + ".") : null);
   }
 
   function facts(d) {
@@ -145,6 +161,7 @@
         el("div", { class: "w-main stack" },
           el("section", { class: "pnl pad stack s14" },
             window.Timeline.changeCard(d),
+            readList(d),
             requestDetails(d),
             el("p", { class: "faint t125" }, note),
             done ? el("p", { class: "t13" }, done) : decision)),

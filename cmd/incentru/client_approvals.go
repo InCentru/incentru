@@ -13,6 +13,7 @@ import (
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/locks"
+	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/mcp"
 	"github.com/InCentru/incentru/internal/reveal"
 )
@@ -69,6 +70,12 @@ func approvalDetail(c approval.Change, inForce locks.Locks) client.ApprovalDetai
 		d.Input, d.Filled, _ = reveal.Fill(c.Input, c.Values)
 	} else {
 		d.Input, _, _ = reveal.Fill(c.Input, nil)
+	}
+	d.Input = masking.ShowInvisible(d.Input)
+	d.ReadMore = c.ReadMore
+	for _, r := range c.Read {
+		d.Read = append(d.Read, client.ApprovalRead{Connection: r.Connection, Tool: r.Tool,
+			Input: masking.ShowInvisible(r.Input), Texts: r.Texts, Summaries: r.Summaries, Time: r.Time, N: r.N})
 	}
 	return d
 }

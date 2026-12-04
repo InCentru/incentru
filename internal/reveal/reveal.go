@@ -98,6 +98,9 @@ type Line struct {
 	// (it ran under one).
 	Approval   string `json:"approval,omitempty"`
 	ApprovalID string `json:"approval_id,omitempty"`
+	// ReadOutside lists the lines of the session's calls that read text from a connection holding
+	// outside content, on a change that waits for approval because of them.
+	ReadOutside []int `json:"read_outside,omitempty"`
 	// Values holds the real values behind the placeholders in Input, Output and Detail, and no
 	// others.
 	Values map[string]any `json:"values,omitempty"`

@@ -115,6 +115,10 @@ func startDemo(ctx context.Context, store *local.Store, directory, locksFile str
 			return nil, err
 		}
 		c.Description = want.about
+		if want.name == demoAPIName && c.OutsideContent == nil {
+			// Helpdesk tickets are written by the people who raise them.
+			c.OutsideContent = new(true)
+		}
 		if i >= 0 {
 			data.Connections[i] = c
 		} else {

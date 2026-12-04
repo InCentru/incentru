@@ -55,12 +55,21 @@ func (s *server) callHash(tool, conn, action string, filled []byte) string {
 // filled in. It returns the answer to give instead of running the change, or nil and the id of
 // the approval the run is to use up (useApproval) once every other gate let it through. The
 // answer holds no value and no placeholder.
+//
+// With the lock off, the gate holds a change because the session read text from a connection
+// holding outside content; the change then lists those reads.
 func (s *server) hold(tool, conn, action string, input any, filled []byte) (map[string]any, string) {
 	st := s.cfg.Approvals
+	reads, readsMore := s.sessionReads()
+	why := "on this machine every change waits until the user approves it in the incentru Client"
+	if !s.holds() {
+		why = "this session read text from " + readConnections(reads) + " that people outside this " +
+			"conversation can write, so on this machine every change in it waits until the user approves " +
+			"it in the incentru Client"
+	}
 	if st == nil {
-		r := textResult("Not run: this machine holds every change until the user approves it in the "+
-			"incentru Client, but it cannot keep changes for approval here, so nothing was changed. "+
-			"Tell the user; the log of `incentru mcp` says why.", true)
+		r := textResult("Not run: "+why+", but this machine cannot keep changes for approval here, so "+
+			"nothing was changed. Tell the user; the log of `incentru mcp` says why.", true)
 		r[refusedKey] = true
 		return r, ""
 	}
@@ -95,24 +104,31 @@ func (s *server) hold(tool, conn, action string, input any, filled []byte) (map[
 	text := compactJSON(input)
 	c := approval.Change{Session: s.session, AITool: aiTool(s.client), Tool: tool, Connection: conn,
 		Action: action, Input: text}
+	if !s.holds() {
+		c.Read, c.ReadMore = reads, readsMore
+	}
 	if !s.cfg.Locks.NoReveal {
 		c.Values = s.table.Subset(masking.Tokens(text))
 	}
 	c, err := st.Add(c)
 	if err != nil {
 		s.cfg.Log.Warn("a change could not be kept for approval", "err", err)
-		r := textResult("Not run: this machine holds every change until the user approves it in the "+
-			"incentru Client, and this one could not be kept for approval, so nothing was changed.", true)
+		r := textResult("Not run: "+why+", and this change could not be kept for approval, so nothing "+
+			"was changed.", true)
 		r[refusedKey] = true
 		return r, ""
 	}
 	s.heldCalls[key] = c.ID
-	return s.approvalAnswer(activity.ApprovalRequested, c.ID, fmt.Sprintf(
-		"Not run yet: on this machine every change waits until the user approves it in the incentru Client%s. "+
+	r := s.approvalAnswer(activity.ApprovalRequested, c.ID, fmt.Sprintf(
+		"Not run yet: %s%s. "+
 			"Give the user the link. Once they approve it, call %s again with exactly the same input and it "+
 			"runs once; a different input needs a new approval, and so does a call after the AI tool restarts, "+
 			"because the approval holds only for this session. The request expires in %s.",
-		s.where(c.ID), tool, approvalWaits)), ""
+		why, s.where(c.ID), tool, approvalWaits))
+	if len(c.Read) > 0 {
+		r[outsideKey] = readLines(c.Read)
+	}
+	return r, ""
 }
 
 // useApproval uses up the user's approval id of the call named key, just before the change runs.

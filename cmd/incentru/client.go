@@ -455,6 +455,9 @@ func (o *nodeOps) buildConnection(store *local.Store, data local.Data, ic import
 	if edit.Description != nil {
 		c.Description = strings.TrimSpace(*edit.Description)
 	}
+	if edit.OutsideContent != nil {
+		c.OutsideContent = new(*edit.OutsideContent)
+	}
 	if edit.Classes != nil {
 		c.Classes = nil
 		for _, fc := range *edit.Classes {
@@ -656,6 +659,11 @@ func (o *nodeOps) Connection(ctx context.Context, name string) (client.Connectio
 	}
 	if conn, ok := registry.Get(c.Connector); ok {
 		m := conn.Manifest()
+		d.OutsideContentDefault = m.OutsideContent
+		d.OutsideContent = m.OutsideContent
+		if c.OutsideContent != nil {
+			d.OutsideContent = *c.OutsideContent
+		}
 		for _, f := range m.Fields {
 			field(f)
 		}

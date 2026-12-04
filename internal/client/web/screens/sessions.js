@@ -218,8 +218,21 @@
   function decide(l) {
     const approve = el("button", { type: "button", class: "btn pri" }, "Approve");
     const reject = el("button", { type: "button", class: "btn" }, "Reject");
+    const why = l.read_outside && l.read_outside.length
+      ? el("span", { class: "t125 faint" }, "Waits because this session read text from outside: ",
+        ...l.read_outside.flatMap((n, i) => {
+          const a = el("a", { href: "#" }, "call " + n);
+          a.addEventListener("click", (e) => {
+            e.preventDefault();
+            const node = document.getElementById("call-" + n);
+            if (node) node.scrollIntoView({ behavior: "smooth", block: "center" });
+          });
+          return [i ? ", " : "", a];
+        }))
+      : null;
     const box = el("div", { class: "decide" },
-      el("span", { class: "t13 flex1" }, "Your AI tool runs this change once you approve it, the next time it asks."),
+      el("span", { class: "t13 flex1" }, "Your AI tool runs this change once you approve it, the next time it asks.",
+        why ? el("br") : null, why),
       reject, approve);
     const go = (choice, btn) => btn.addEventListener("click", async () => {
       approve.disabled = reject.disabled = true;

@@ -1,6 +1,7 @@
 {
   "key": "gitlab",
   "version": "1.0.0",
+  "outside_content": true,
   "name": "GitLab",
   "connection_defaults": {
     "base_url": null, "access_token": null, "timeout_s": null, "verify_tls": null, "ca_cert": null

@@ -1,6 +1,7 @@
 {
   "key": "nextcloud",
   "version": "1.0.0",
+  "outside_content": true,
   "name": "Nextcloud",
   "connection_defaults": {
     "base_url": null, "username": null, "password": null, "timeout_s": null, "verify_tls": null, "ca_cert": null

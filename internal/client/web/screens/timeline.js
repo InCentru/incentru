@@ -8,6 +8,12 @@
 // its place. The request and the answer themselves appear only under Details.
 (function () {
   "use strict";
+
+  // INVISIBLE matches the characters that change how text reads without showing.
+  const INVISIBLE = /[\p{Cf}\u{FE00}-\u{FE0F}\u{E0100}-\u{E01EF}]/gu;
+  function showInvisible(text) {
+    return text.replace(INVISIBLE, (c) => "⟨U+" + c.codePointAt(0).toString(16).toUpperCase().padStart(4, "0") + "⟩");
+  }
   const { el, plural, humanize, copyButton } = window.App;
 
   const TOKEN = /\[(?:email|phone|name|group|id|value|text) \d+(?: part \d+)?\]/g;
@@ -76,11 +82,12 @@
       return Object.prototype.hasOwnProperty.call(this.values, tok) ? this.values[tok] : undefined;
     }
 
-    // fill is text with the real values in place of the placeholders.
+    // fill is text with the real values in place of the placeholders. Invisible characters in a
+    // value (zero-width, direction controls, tag characters) are written out as ⟨U+XXXX⟩.
     fill(text) {
       return String(text === undefined || text === null ? "" : text).replace(TOKEN, (tok) => {
         const v = this.real(tok);
-        return v === undefined ? tok : String(v);
+        return v === undefined ? tok : showInvisible(String(v));
       });
     }
 

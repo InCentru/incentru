@@ -198,7 +198,7 @@ func (s *server) runWorkflow(ctx context.Context, c *orgapi.Client, args map[str
 	}
 
 	approvalID := ""
-	if s.holds() && !dryRun {
+	if s.mustHold() && !dryRun {
 		shown := map[string]any{"workflow_id": id, "workflow": w.Name, "inputs": given}
 		bound, err := json.Marshal(map[string]any{"workflow_id": id, "inputs": revealed})
 		if err != nil {

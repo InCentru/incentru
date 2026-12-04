@@ -1,6 +1,7 @@
 {
   "key": "confluence",
   "version": "1.0.0",
+  "outside_content": true,
   "text": ["article_text", "article_title", "article_url"],
   "name": "Confluence",
   "connection_defaults": {

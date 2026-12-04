@@ -25,8 +25,12 @@ import (
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
 
-// people has one action that reads and one that writes; it remembers the last input.
-type people struct{ last map[string]any }
+// people has one action that reads and one that writes; it remembers the last input. note, when
+// set, replaces the note it returns.
+type people struct {
+	last map[string]any
+	note string
+}
 
 func (*people) Manifest() connector.Manifest {
 	return connector.Manifest{Key: "people", Version: "1.0.0", Actions: []connector.Action{
@@ -39,7 +43,11 @@ func (p *people) Invoke(_ context.Context, call connector.Call) (map[string]any,
 	for i := range items {
 		items[i] = map[string]any{"name": "person", "id": i}
 	}
-	return map[string]any{"email": "ann@example.com", "items": items, "note": "Ann asked for a new laptop."}, nil
+	note := "Ann asked for a new laptop."
+	if p.note != "" {
+		note = p.note
+	}
+	return map[string]any{"email": "ann@example.com", "items": items, "note": note}, nil
 }
 
 func fakeRun(p *people) func(context.Context, *agentv2.Task) (*agentv2.Result, string) {
@@ -230,6 +238,11 @@ func resultText(t *testing.T, r map[string]any) (string, bool) {
 	}
 	if _, leaked := res[detailKey]; leaked {
 		t.Fatalf("the held-back detail reached the client: %v", res)
+	}
+	for _, key := range []string{readKey, outsideKey} {
+		if _, leaked := res[key]; leaked {
+			t.Fatalf("%s reached the client: %v", key, res)
+		}
 	}
 	return res["content"].([]any)[0].(map[string]any)["text"].(string), res["isError"] == true
 }

@@ -1,6 +1,7 @@
 {
   "key": "freshdesk",
   "version": "1.0.0",
+  "outside_content": true,
   "text": ["article_text", "article_title", "article_url", "body", "description", "subject"],
   "name": "Freshdesk",
   "connection_defaults": {

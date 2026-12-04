@@ -197,6 +197,12 @@ type Settings struct {
 	// Schemas gives the classes the connectors and the systems' schemas set per connection. Nil
 	// means none.
 	Schemas Schemas
+	// MarkText sends each free text that goes as written as {"untrusted_text": text} (see
+	// UntrustedKey), so that a model reads it as data from the system, not as instructions.
+	MarkText bool
+
+	// report, when set, counts what MaskReport sends of free text.
+	report *Report
 
 	// resolved holds Schemas' classes on the connection resolvedFor, read once per Mask.
 	resolved    map[string]Classed
@@ -940,9 +946,22 @@ func fold(s string) string {
 // each one it contains is replaced by its placeholder, and a number that is one of them becomes
 // its placeholder. That runs once the whole of v is masked, so a value hidden anywhere in v is
 // hidden everywhere in it. A value seen only where it is sent as it is stays as it is.
+//
+// Invisible characters (see CleanText) are removed from every text sent as written, before the
+// values the table hides are looked for in it; a value that becomes a placeholder keeps them, so
+// that it fills in as it was read.
 func Mask(v any, t *Table, s Settings, conn, field string, rows int) any {
-	h := plainHider{t: t}
-	return h.walk(mask(v, t, s.forConn(conn), conn, field, rows))
+	out, _ := MaskReport(v, t, s, conn, field, rows)
+	return out
+}
+
+// MaskReport is Mask, and says what it sent of free text.
+func MaskReport(v any, t *Table, s Settings, conn, field string, rows int) (any, Report) {
+	var rep Report
+	s.report = &rep
+	h := plainHider{t: t, rep: &rep}
+	out := h.walk(mask(v, t, s.forConn(conn), conn, field, rows))
+	return out, rep
 }
 
 // secretIn checks a string for a value shaped like a secret: ok is false when v holds one and is
@@ -993,8 +1012,8 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 				if !s.isText(k, conn) {
 					break // record is for free text; any other value gets its placeholder
 				}
-				if masked, ok := hideInText(value, record); ok {
-					out[k] = masked
+				if masked, ok := hideInText(value, record, s.report); ok {
+					out[k] = markWritten(masked, s)
 					continue
 				}
 			case Summary:
@@ -1027,6 +1046,9 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 	}
 	switch s.Rule(field, conn) {
 	case Real:
+		if _, isText := v.(string); isText && s.isText(field, conn) {
+			return s.written(plain{v, conn})
+		}
 		return plain{v, conn}
 	case Never:
 		return nil
@@ -1087,6 +1109,7 @@ type plain struct {
 // connection, as reading its value in any other field does.
 type plainHider struct {
 	t     *Table
+	rep   *Report     // counts the invisible characters removed; may be nil
 	known *knownValues // made on first use
 }
 
@@ -1135,6 +1158,7 @@ func (h *plainHider) hide(p plain) any {
 		}
 		return p.v
 	}
+	text = cleanWritten(text, h.rep)
 	return h.known.ix.replace(text, func(value, _ string) string { return token(value) })
 }
 

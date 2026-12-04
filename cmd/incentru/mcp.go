@@ -131,16 +131,20 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 			return client.SessionLink(client.ReadPort(directory), keeper.ID(), n)
 		}
 	}
-	if inForce.ApproveChanges {
-		// Without a store, the server refuses every change: the lock never lets one run unasked.
-		if st, err := approvalStore(directory, store); err != nil {
+	// Changes wait for approval with the approve_changes lock on, and once the session reads text
+	// from a connection holding outside content. Without a store, the server refuses every change
+	// that would wait: none runs unasked.
+	if st, err := approvalStore(directory, store); err != nil {
+		if inForce.ApproveChanges {
 			log.Warn("changes cannot be kept for approval, so every change is refused", "error", err)
 		} else {
-			cfg.Approvals = st
-			cfg.ApprovalLink = func(id string) string {
-				startClient()
-				return client.ApprovalLink(client.ReadPort(directory), id)
-			}
+			log.Debug("changes cannot be kept for approval, so a change that would wait is refused", "error", err)
+		}
+	} else {
+		cfg.Approvals = st
+		cfg.ApprovalLink = func(id string) string {
+			startClient()
+			return client.ApprovalLink(client.ReadPort(directory), id)
 		}
 	}
 	err = mcp.Serve(ctx, stdin, stdout, cfg)

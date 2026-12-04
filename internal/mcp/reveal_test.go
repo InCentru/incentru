@@ -54,7 +54,7 @@ func TestMaskedAnswersCarryAClientLink(t *testing.T) {
 		t.Fatalf("show_user is not a listed read tool: %v", a)
 	}
 	read := parts(t, got[3])
-	if len(read) != 2 || !strings.Contains(read[1], "#sessions/"+w.ID()+"/1") || strings.Contains(read[1], "ann@example.com") || strings.Contains(read[1], "[") {
+	if len(read) != 3 || !strings.Contains(read[2], "#sessions/"+w.ID()+"/1") || strings.Contains(read[2], "ann@example.com") || strings.Contains(read[2], "[") {
 		t.Fatalf("read parts %q", read)
 	}
 	change := parts(t, got[4])
@@ -105,7 +105,7 @@ func TestNoRevealMeansNoLinkAndNoShowUser(t *testing.T) {
 	if hints(t, got[2])["show_user"] != nil {
 		t.Fatal("show_user is listed")
 	}
-	if n := len(parts(t, got[3])); n != 1 {
+	if n := len(parts(t, got[3])); n != 2 {
 		t.Fatalf("%d parts", n)
 	}
 }

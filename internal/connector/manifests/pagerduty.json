@@ -1,6 +1,7 @@
 {
   "key": "pagerduty",
   "version": "1.0.0",
+  "outside_content": true,
   "name": "PagerDuty",
   "connection_defaults": {
     "routing_key": null, "base_url": null, "timeout_s": null

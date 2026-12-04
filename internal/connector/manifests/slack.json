@@ -1,6 +1,7 @@
 {
   "key": "slack",
   "version": "1.0.0",
+  "outside_content": true,
   "name": "Slack",
   "connection_defaults": {
     "bot_token": null, "base_url": null, "timeout_s": null

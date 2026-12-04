@@ -295,3 +295,20 @@ func TestClientConnectionDescription(t *testing.T) {
 	_, _, err = ops.OpenAPISummary(ctx, []byte("{"))
 	wantProblem(t, err, http.StatusBadRequest)
 }
+
+func TestClientConnectionOutsideContent(t *testing.T) {
+	ops, ctx := testOps(t, nil), context.Background()
+	if _, err := ops.SaveConnection(ctx, client.ConnectionEdit{New: true, Name: "desk", Connector: "zendesk",
+		Set: map[string]any{"base_url": "https://example.zendesk.example"}}); err != nil {
+		t.Fatal(err)
+	}
+	if d, err := ops.Connection(ctx, "desk"); err != nil || !d.OutsideContent || !d.OutsideContentDefault {
+		t.Fatalf("detail %+v %v", d, err)
+	}
+	if _, err := ops.SaveConnection(ctx, client.ConnectionEdit{Name: "desk", OutsideContent: new(false)}); err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := ops.Connection(ctx, "desk"); d.OutsideContent || !d.OutsideContentDefault {
+		t.Fatalf("after turning it off %+v", d)
+	}
+}
