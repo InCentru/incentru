@@ -315,3 +315,27 @@ func TestAddWithoutTheNeededFieldsIsRefusedAndNamesThem(t *testing.T) {
 		t.Fatalf("connection fields of an unknown connector: %d %q", code, errOut)
 	}
 }
+
+func TestSettingsMaskingClasses(t *testing.T) {
+	env := standaloneEnv(t)
+	if code, _, errOut := invoke(t, env, "connection", "add", "echo", "--name", "hr"); code != 0 {
+		t.Fatalf("add: %s", errOut)
+	}
+	code, out, errOut := invoke(t, env, "settings", "masking", "--class", "badge=identifier@hr", "--class", "Region=organisational")
+	if code != 0 || !strings.Contains(out, "badge=identifier on hr") || !strings.Contains(out, "region=organisational on every connection") {
+		t.Fatalf("classes: code %d, %q %q", code, out, errOut)
+	}
+	if code, out, _ = invoke(t, env, "settings", "masking", "--class", "badge=personal@hr"); code != 0 ||
+		strings.Contains(out, "badge=identifier") || !strings.Contains(out, "badge=personal on hr") {
+		t.Fatalf("replaced: code %d, %q", code, out)
+	}
+	if code, _, _ = invoke(t, env, "settings", "masking", "--class", "badge=secretish"); code != 2 {
+		t.Fatalf("an unknown class: code %d", code)
+	}
+	if code, _, _ = invoke(t, env, "settings", "masking", "--class", "badge=personal@nowhere"); code != 1 {
+		t.Fatalf("an unknown connection: code %d", code)
+	}
+	if code, out, _ = invoke(t, env, "settings", "masking", "--clear-classes"); code != 0 || strings.Contains(out, "class:") {
+		t.Fatalf("cleared: code %d, %q", code, out)
+	}
+}

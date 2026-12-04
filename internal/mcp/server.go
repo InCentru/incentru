@@ -1161,7 +1161,7 @@ func (s *server) maskDetail(conn *local.Connection, detail string) (shown string
 		}
 	}
 	if s.cfg.Masking.Clear() {
-		return s.table.HideKnown(detail), true
+		return masking.HideSecrets(s.table.HideKnown(detail)), true
 	}
 	return heldBack, false
 }

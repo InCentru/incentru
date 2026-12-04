@@ -28,7 +28,8 @@ With no command, prints this node's own settings. Once the node is enrolled, InC
 settings take their place while it runs; these stay as they are.
 
   settings masking [--level L] [--plain a,b] [--exception field=rule[@connection]]...
-                   [--articles connection[=rule]]... [--clear-exceptions]
+                   [--class field=class[@connection]]... [--articles connection[=rule]]...
+                   [--clear-exceptions] [--clear-classes]
       What the node may hand to a model. The level is layout, masked or real; a rule is never,
       standin, summary, record or real. summary sends a free text as its placeholder with a short
       summary the local model wrote, every personal value in it a placeholder (see local-model).
@@ -37,6 +38,10 @@ settings take their place while it runs; these stay as they are.
       --articles sends the help articles read through one connection (their title, text and
       link) with rule record (the default) or real; --articles connection=standin holds them
       back again.
+      --class says what a field holds: credential, personal, identifier, organisational or
+      text. The strictest class any source gives a field wins (the node's own rules, the
+      connector, the system's schema, you); a credential is never sent, and at level masked only
+      an organisational field is sent as it is.
 
   settings history [--keep-days N] [--max-mb M]
       How long (default 30 days, 0 turns it off) and how much (default 1024 MB) of the encrypted
@@ -122,6 +127,16 @@ func printSettings(w io.Writer, data local.Data, floor string) {
 			}
 			fmt.Fprintf(w, "exception:      %s=%s %s\n", e.Field, e.Rule, where)
 		}
+		for _, c := range m.Classes {
+			where := "on every connection"
+			if c.ConnectionID != "" {
+				where = "on " + c.ConnectionID
+				if i := data.FindID(c.ConnectionID); i >= 0 {
+					where = "on " + data.Connections[i].Name
+				}
+			}
+			fmt.Fprintf(w, "class:          %s=%s %s\n", c.Field, c.Class, where)
+		}
 	}
 	if floor == "" {
 		fmt.Fprintln(w, "least masking allowed:  none")
@@ -141,6 +156,10 @@ func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string
 	l.flags.Var(&articles, "articles", "connection[=rule]: send the help articles read through a connection with rule record "+
 		"(the default) or real; standin holds them back again (repeatable)")
 	clearExceptions := l.flags.Bool("clear-exceptions", false, "remove the exceptions kept so far")
+	var classes multi
+	l.flags.Var(&classes, "class", "field=class[@connection]: what a field holds (credential, personal, identifier, "+
+		"organisational, text), on one connection or every one (repeatable)")
+	clearClasses := l.flags.Bool("clear-classes", false, "remove the classes chosen so far")
 	positional, code, ok := l.parse(args)
 	if !ok {
 		return code
@@ -150,8 +169,9 @@ func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string
 	}
 	given := map[string]bool{}
 	l.flags.Visit(func(f *flag.Flag) { given[f.Name] = true })
-	if !given["level"] && !given["plain"] && !given["exception"] && !given["articles"] && !given["clear-exceptions"] {
-		return complain(stderr, 2, "give --level, --plain, --exception, --articles or --clear-exceptions")
+	if !given["level"] && !given["plain"] && !given["exception"] && !given["articles"] && !given["clear-exceptions"] &&
+		!given["class"] && !given["clear-classes"] {
+		return complain(stderr, 2, "give --level, --plain, --exception, --class, --articles, --clear-exceptions or --clear-classes")
 	}
 	store, data, directory, err := l.open(getenv)
 	if err != nil {
@@ -162,6 +182,7 @@ func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string
 	if data.Settings.Masking != nil {
 		m = *data.Settings.Masking
 		m.Exceptions = slices.Clone(m.Exceptions)
+		m.Classes = slices.Clone(m.Classes)
 	}
 	if given["level"] {
 		if !masking.ValidLevel(*level) {
@@ -179,6 +200,32 @@ func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string
 	}
 	if *clearExceptions {
 		m.Exceptions = nil
+	}
+	if *clearClasses {
+		m.Classes = nil
+	}
+	for _, c := range classes {
+		field, rest, ok := strings.Cut(c, "=")
+		field = strings.ToLower(strings.TrimSpace(field))
+		class, conn, _ := strings.Cut(rest, "@")
+		if !ok || field == "" {
+			return complain(stderr, 2, "--class takes field=class[@connection], not %q", c)
+		}
+		if !masking.ValidClass(class) {
+			return complain(stderr, 2, "the class in %q must be credential, personal, identifier, organisational or text", c)
+		}
+		x := local.ClassChoice{Field: field, Class: class}
+		if conn != "" {
+			i := data.Find(conn)
+			if i < 0 {
+				return complain(stderr, 1, "there is no local connection called %q", conn)
+			}
+			x.ConnectionID = data.Connections[i].ID
+		}
+		m.Classes = slices.DeleteFunc(m.Classes, func(o local.ClassChoice) bool {
+			return o.Field == x.Field && o.ConnectionID == x.ConnectionID
+		})
+		m.Classes = append(m.Classes, x)
 	}
 	var warnings [][2]string     // the connections and rules that now send help articles
 	var textWarnings [][3]string // the free-text fields, connections and rules that now reach the model

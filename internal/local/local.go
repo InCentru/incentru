@@ -62,6 +62,9 @@ type Connection struct {
 	// Flows are the other connections a placeholder for a value read from this one may be
 	// filled in on. Without one, a value read here is filled in only here.
 	Flows []Flow `json:"flows,omitempty"`
+	// Classes are what the system's own schema says fields hold, by lower-case field name, such
+	// as the fields an API document marks as passwords.
+	Classes map[string]FieldClass `json:"classes,omitempty"`
 }
 
 // Flow lets values read from one connection be filled in on another: To is that connection's
@@ -370,6 +373,23 @@ type Masking struct {
 	Level       string      `json:"level"`
 	Exceptions  []Exception `json:"exceptions,omitempty"`
 	PlainFields []string    `json:"plain_fields,omitempty"`
+	// Classes are the owner's choices of what fields hold.
+	Classes []ClassChoice `json:"classes,omitempty"`
+}
+
+// ClassChoice says what a field holds: credential, personal, identifier, organisational or text.
+// ConnectionID "" applies it everywhere.
+type ClassChoice struct {
+	Field        string `json:"field"`
+	ConnectionID string `json:"connection_id,omitempty"`
+	Class        string `json:"class"`
+}
+
+// FieldClass is what a connection's schema says a field holds, where that came from and why.
+type FieldClass struct {
+	Class  string `json:"class"`
+	Source string `json:"source,omitempty"`
+	Why    string `json:"why,omitempty"`
 }
 
 // Exception decides for one field instead of the level; ConnectionID "" applies it everywhere.
@@ -585,6 +605,11 @@ func (m *Masking) Proto() *agentv2.Masking {
 	for _, e := range m.Exceptions {
 		out.Exceptions = append(out.Exceptions, &agentv2.MaskingException{
 			Field: e.Field, ConnectionId: e.ConnectionID, Rule: e.Rule,
+		})
+	}
+	for _, c := range m.Classes {
+		out.Classes = append(out.Classes, &agentv2.MaskingClass{
+			Field: c.Field, ConnectionId: c.ConnectionID, Class: c.Class,
 		})
 	}
 	return out
