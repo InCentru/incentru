@@ -225,12 +225,13 @@ still come back in the part `incentru` writes.
   at once. If approvals cannot be kept (the local key or state directory cannot be used), every change is
   refused. The Client takes a decision only from a browser session signed in through a one-time link,
   on the Client's own address: requests from other sites get 403 and other host names 421. The Client
-  and every `incentru mcp` hold a lock file while they read or change the kept changes, so a change is
+  and every `incentru mcp` take a file lock while they read or change the kept changes, so a change is
   decided once, used once, and never both approved and expired. The activity log records requested,
-  approved, rejected and expired with counts and names, never values. The lock does not cover tasks InCentru Cloud sends to a node started with `incentru up`, which
-  have their own approvals. An AI tool with a shell running as the same user can do what that user can,
-  including opening the Client; run it as another user or on another machine. Without the lock,
-  incentru does not enforce a prompt: the AI tool decides whether to ask.
+  approved, rejected and expired with counts and names, never values. The `approve_changes` lock does
+  not cover tasks InCentru Cloud sends to a node started with `incentru up`, which have their own
+  approvals. An AI tool with a shell running as the same user can do what that user can, including
+  opening the Client; run it as another user or on another machine. Without the `approve_changes`
+  lock, incentru does not enforce a prompt: the AI tool decides whether to ask.
 - **Changes the organisation approves.** When the organisation requires an approver for changes AI tools
   make, `incentru mcp` on an enrolled node sends each change (except on connections the organisation
   exempts) to InCentru Cloud with the person's API token and runs it only after an approver approves it
