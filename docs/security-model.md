@@ -196,8 +196,10 @@ still come back in the part `incentru` writes.
   only up to their last entry. Someone in control of the machine can change the last entry, remove the
   newest ones or the older file, or write the whole record again with new links, and the local check
   alone will not see it. A head kept elsewhere sees it: one printed by `incentru activity check`, or
-  the heads an enrolled node reported. Such a person can also stop the reports, and rewrite what came
-  after the last head that left the machine.
+  the heads an enrolled node reported, and so does a copy of the log sent to a SIEM with
+  `incentru activity export --follow` ([Sending the activity log to a SIEM](siem.md)). Such a person
+  can also stop the reports and the export, and rewrite what came after the last head or entry that
+  left the machine.
 - **What you allowed.** Level `real`, a `real` exception, a plain field, a flow and a write you
   approved all do what they say.
 - **A connection with too many rights.** `incentru` cannot narrow what the system lets its account do.

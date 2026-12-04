@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -17,11 +18,15 @@ import (
 )
 
 const activityUsage = `Usage: incentru activity check [--state-dir DIR] [--json] [--head NAME:SEQ:HASH ...]
+       incentru activity export [--format jsonl|cef] [--output FILE | --syslog URL] [--follow] ...
 
 Check that this machine's activity record and lock refusal record were not changed. Each entry
 holds the SHA-256 of the one before it, so a changed, removed or inserted entry shows. The newest
 entries are only covered by a head kept somewhere else: keep a head this command prints, and
-check it later with --head.
+check it later with --head. "verify" is another name for "check".
+
+Export writes the activity log for a SIEM, as JSON lines or CEF, to a file or a syslog server, and
+with --follow keeps sending new entries. Run "incentru activity export --help" for its options.
 
 `
 
@@ -32,8 +37,11 @@ func (h *headFlag) String() string     { return strings.Join(*h, ",") }
 func (h *headFlag) Set(v string) error { *h = append(*h, v); return nil }
 
 // runActivity runs `incentru activity`.
-func runActivity(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
-	if len(args) == 0 || args[0] != "check" {
+func runActivity(ctx context.Context, args []string, stdout, stderr io.Writer, getenv func(string) string) int {
+	if len(args) > 0 && args[0] == "export" {
+		return runActivityExport(ctx, args[1:], stdout, stderr, getenv)
+	}
+	if len(args) == 0 || args[0] != "check" && args[0] != "verify" {
 		if len(args) > 0 && (args[0] == "-h" || args[0] == "--help" || args[0] == "help") {
 			fmt.Fprint(stdout, activityUsage)
 			return 0
@@ -41,7 +49,7 @@ func runActivity(args []string, stdout, stderr io.Writer, getenv func(string) st
 		fmt.Fprint(stderr, activityUsage)
 		return 2
 	}
-	flags := flag.NewFlagSet("activity check", flag.ContinueOnError)
+	flags := flag.NewFlagSet("activity "+args[0], flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	dir := flags.String("state-dir", "", stateDirHelp)
 	asJSON := flags.Bool("json", false, "print the result as JSON")

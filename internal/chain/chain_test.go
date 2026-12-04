@@ -5,6 +5,7 @@ package chain
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -166,5 +167,28 @@ func TestHashAt(t *testing.T) {
 	}
 	if _, ok, _ := HashAt(path, 9); ok {
 		t.Fatal("HashAt(9) found an entry")
+	}
+}
+
+func TestLines(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "r.log")
+	appendN(t, path, 800, 1, 12)
+	var got []uint64
+	var files []string
+	err := Lines(path, func(file string, _ int, b []byte) {
+		var l line
+		if err := json.Unmarshal(b, &l); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, l.Seq)
+		if len(files) == 0 || files[len(files)-1] != file {
+			files = append(files, file)
+		}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 12 || got[0] != 1 || got[11] != 12 || len(files) != 2 || files[0] != "r.log.1" {
+		t.Fatalf("seqs %v from %v", got, files)
 	}
 }
