@@ -11,8 +11,9 @@ import "regexp"
 // enough that ordinary values (GUIDs, hashes, base64 data, emails, plain web addresses) do not
 // match it; there is no guessing from how random a value looks.
 var secretShapes = regexp.MustCompile(`(?s)` + joinAlt(
-	// a PEM private key, from its first line to its last when the value holds it whole
-	`-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----(?:.*?-----END (?:[A-Z0-9]+ )*PRIVATE KEY-----)?`,
+	// a PEM private key, from its first line to its last, or to the end of the value when the
+	// last line is missing
+	`-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----(?:.*?-----END (?:[A-Z0-9]+ )*PRIVATE KEY-----|.*)`,
 	// a JSON Web Token
 	`\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{16,}`,
 	// GitHub, GitLab and Slack tokens

@@ -75,6 +75,17 @@ func TestSecretValueIsNeverSent(t *testing.T) {
 	}
 }
 
+func TestHideSecretsCutsAKeyToItsEnd(t *testing.T) {
+	whole := "Key: -----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBg\n-----END PRIVATE KEY----- thanks"
+	if got := HideSecrets(whole); got != "Key: "+Withheld+" thanks" {
+		t.Fatalf("whole key: %q", got)
+	}
+	cut := "Key: -----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBg\nkLm0pQ"
+	if got := HideSecrets(cut); got != "Key: "+Withheld {
+		t.Fatalf("key without its last line: %q", got)
+	}
+}
+
 func TestSecretCutFromFreeText(t *testing.T) {
 	hook := secretSamples["slackhook"]
 	rec := map[string]any{"note": "Post the result to " + hook + " when Ada Example is done.", "name": "Ada Example"}
