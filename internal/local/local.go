@@ -222,6 +222,9 @@ type Settings struct {
 	// LocalModel is the model on this machine or the local network that summarises free text;
 	// nil when none is set. Only this machine sets it: InCentru Cloud's settings never do.
 	LocalModel *LocalModel `json:"local_model,omitempty"`
+	// ClientHost is an address of this machine on another network that the Client also
+	// listens on; "" keeps it on 127.0.0.1 only.
+	ClientHost string `json:"client_host,omitempty"`
 }
 
 // LocalModel is an OpenAI-compatible server and the model on it that writes the summaries of

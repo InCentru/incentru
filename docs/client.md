@@ -29,12 +29,16 @@ with, with the real values filled in. Run `incentru` on its own to open it. It h
 - **Activity**: every request AI tools made in the last day, week or month (tool, connection,
   action, whether it changed something, how many values were hidden; never the values), and what
   the locks refused.
-- **Approvals**: with the `approve_changes` lock on, the changes AI tools asked for and are waiting.
-  Each shows the change with the real values filled in (placeholders only under `no_reveal`), with
-  Approve and Reject. A change waits 10 minutes for a decision. Opening one is recorded as a reveal
+- **Approvals**: with the `approve_changes` lock on (it is, until you turn it off), the changes AI
+  tools asked for and are waiting. A change an AI session asked for opens in that session's chat,
+  with Approve and Reject on the change; others show here with the real values filled in
+  (placeholders only under `no_reveal`), with Approve and Reject. A change waits 10 minutes for a decision. Opening one is recorded as a reveal
   (how many values, never which).
-- **AI sessions**: each AI session as a timeline in plain words, with the real values behind the
-  placeholders the AI tool received, shown only to the person at this machine (see Reveals below).
+- **AI sessions**: your AI sessions as chats. The list on the left holds each session, newest first,
+  with a search; the chat on the right shows each call in plain words, with the real values behind
+  the placeholders the AI tool received, shown only to the person at this machine (see Reveals
+  below). The AI's replies are shown with their formatting: headings, lists, tables, code and links.
+  A change waiting for your approval has Approve and Reject in the chat.
   A free text that went with a summary is shown as the original text next to the summary the AI got.
   For Claude Code, Codex CLI, Gemini CLI, VS Code and Cursor, a session can also be shown as the
   whole chat: your messages and the AI's replies with the real values (see Chats below).
@@ -42,12 +46,11 @@ with, with the real values filled in. Run `incentru` on its own to open it. It h
 - **This machine**: the version, how incentru runs here, whether `incentru up` runs, a "Check for
   updates" button (it reads the latest release's signed manifest, only when clicked; on Linux an
   Update button installs it, elsewhere it shows how to update), running the Client at sign-in, the
-  system service (installing it needs an administrator, so the Client shows the command), run
-  history limits, and the locks: each one in force, who set it, and your own locks.
-- **InCentru Cloud**: optional; check that this machine can reach InCentru Cloud, join an
-  organisation with a setup key, choose which connections to bring, Stay connected (runs `incentru
-  up` in the background for your user), pin the administrators' keys, recover the org key, and
-  leave the organisation.
+  address to open it from another device (see below), run history limits, and the locks: each one
+  in force, who set it, and your own locks. On a machine that joined an organisation, also the
+  system service (installing it needs an administrator, so the Client shows the command).
+- **InCentru Cloud**: InCentru Cloud is not open yet. The screen says what it will add, with links
+  to its page and its waitlist.
 
 It is not InCentru Cloud and runs no actions. Nothing else starts it (`up`, the service and the Helm
 chart never do).
@@ -165,16 +168,25 @@ and reboots. A session ends after 30 days without use; `incentru client --uninst
 A link opened without a session is remembered and opened once a one-time link has been used.
 
 Its protections:
-- It listens on 127.0.0.1 only; there is no option to change that. Real values reach the browser only
-  with a session.
+- It listens on 127.0.0.1, and on one more address only if you set one (below). Real values reach the
+  browser only with a session.
 - The link carries a one-time token in its fragment, which never reaches the server's logs or a
   Referer. The page trades it for a session once; the link then stops working, and an unused one
   expires after 10 minutes. Run `incentru` again for a new link. Only a process that can read
   `client.json` gets one.
-- Every request must name `127.0.0.1:<port>` or `localhost:<port>` as its Host, so a DNS-rebinding
-  page cannot reach it.
+- Every request must name `127.0.0.1:<port>`, `localhost:<port>` or the address you set as its Host,
+  so a DNS-rebinding page cannot reach it.
 - No cross-origin access: no CORS headers, requests from other origins are refused, and the API takes
   JSON with the session in an `Authorization` header only. A strict Content-Security-Policy applies.
+
+### Opening it from another device
+
+On This machine, Open from another device takes one IP address this machine has on another
+network, such as a private network or a VLAN. The Client then also listens there, on the same
+port, at once and after every restart; leave the address empty to stop. "Make a link for another
+device" gives a one-time link for that address, which works once within 10 minutes. Anyone on that
+network who gets a link sees what the Client shows, and the connection is not encrypted, so use a
+network you trust, or forward the port over SSH as below.
 
 Secrets typed into it are encrypted on the node as `connection add` encrypts them, and never shown again.
 On a remote machine, forward the port over SSH and open the link locally:

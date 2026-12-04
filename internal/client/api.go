@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/InCentru/incentru/internal/approval"
@@ -395,6 +396,40 @@ func (s *Server) routes() http.Handler {
 		s.write.Lock()
 		defer s.write.Unlock()
 		answer(w, s, call(func() (BackgroundResult, error) { return s.ops.SetBackground(r.Context(), in.On) }))
+	})
+	// The other address takes effect at once and is saved for the Client's next start.
+	mux.HandleFunc("PUT /api/machine/address", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Host string `json:"host"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		host := strings.TrimSpace(in.Host)
+		s.write.Lock()
+		defer s.write.Unlock()
+		before := s.Host()
+		if err := s.SetHost(host); err != nil {
+			fail(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if err := s.ops.SetClientHost(r.Context(), host); err != nil {
+			_ = s.SetHost(before)
+			answer(w, s, call(func() (MachineView, error) { return MachineView{}, err }))
+			return
+		}
+		answer(w, s, call(func() (MachineView, error) { return s.ops.Machine(r.Context()) }))
+	})
+	mux.HandleFunc("POST /api/machine/address/link", func(w http.ResponseWriter, r *http.Request) {
+		link, err := s.HostLink()
+		switch {
+		case err != nil:
+			fail(w, http.StatusInternalServerError, err.Error())
+		case link == "":
+			fail(w, http.StatusConflict, "the Client listens on this machine only: set an address first")
+		default:
+			reply(w, map[string]string{"url": link})
+		}
 	})
 	mux.HandleFunc("GET /api/locks", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (LocksView, error) { return s.ops.Locks(r.Context()) }))

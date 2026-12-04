@@ -145,6 +145,8 @@ type Ops interface {
 	StartLockTrial(ctx context.Context, mine UserLocks) (TrialView, error)
 	// EndLockTrial stops the running trial; with turnOn, its locks are added to the user's own.
 	EndLockTrial(ctx context.Context, turnOn bool) (LocksView, error)
+	// SetClientHost saves the other address the Client listens on, for its next start.
+	SetClientHost(ctx context.Context, host string) error
 }
 
 // PreflightReport is whether this machine can reach a control plane, line by line.
@@ -224,7 +226,6 @@ type MachineView struct {
 	Version   string `json:"version"`
 	Platform  string `json:"platform"`
 	StateDir  string `json:"state_dir"`
-	Chip      string `json:"chip"`
 	Enrolled  bool   `json:"enrolled"`
 	AgentName string `json:"agent_name,omitempty"`
 	AgentID   string `json:"agent_id,omitempty"`
@@ -249,6 +250,8 @@ type MachineView struct {
 	HistoryKeepDays     int    `json:"history_keep_days"`
 	HistoryMaxMB        int64  `json:"history_max_mb"`
 	RevealKeepHours     int    `json:"reveal_keep_hours"`
+	// ClientHost is the other address the Client listens on, saved for its next start too.
+	ClientHost string `json:"client_host"`
 }
 
 // UpdateCheck is the latest release, and how to install it here.
@@ -347,6 +350,10 @@ type ApprovalDetail struct {
 	Values     map[string]any `json:"values,omitempty"`
 	Filled     int            `json:"filled"`
 	ValuesKept bool           `json:"values_kept"`
+	// Session and N are the kept AI session and its call that asked for the change, when the
+	// session is still kept, so the Client can show the change in its chat.
+	Session string `json:"session,omitempty"`
+	N       int    `json:"n,omitempty"`
 }
 
 // SessionsView is the AI sessions screen: what is kept and for how long. Locked is set when the
@@ -500,8 +507,10 @@ type Overview struct {
 	ImportBlocked string `json:"import_blocked,omitempty"`
 	// MaskingChosen says the masking was saved here, rather than left at its default.
 	MaskingChosen bool `json:"masking_chosen"`
-	// Chip says in a few words how this machine runs: on its own, or as a node of a control plane.
-	Chip string `json:"chip"`
+	// CloudPage and Waitlist are the public pages about InCentru Cloud, which a machine that has
+	// not joined an organisation links to.
+	CloudPage string `json:"cloud_page"`
+	Waitlist  string `json:"waitlist"`
 }
 
 // Field is a connection field a connector reads.

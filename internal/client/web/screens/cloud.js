@@ -318,9 +318,27 @@
       el("summary", {}, icon("chevron", 13, 2), "Workflows from your AI tool"), box);
   }
 
+  // soon is the screen of a machine that has not joined an organisation: what InCentru Cloud
+  // adds, with links to its page and its waitlist.
+  function soon(o) {
+    const out = { target: "_blank", rel: "noopener noreferrer" };
+    return el("section", { class: "pnl pad-xl stack soon", "aria-labelledby": "soon" },
+      el("span", { class: "tag" }, "Not open yet"),
+      el("h2", { id: "soon", class: "h2 lg" }, "InCentru Cloud is on its way"),
+      el("p", { class: "mute" }, "incentru already works on its own, on this machine. InCentru Cloud will add what a team needs on top of it:"),
+      el("p", { class: "li" }, icon("flow", 15, 1.7), el("span", {}, "Workflows that run on a schedule or a form, without spending AI tokens")),
+      el("p", { class: "li" }, icon("page", 15, 1.7), el("span", {}, "Pages your colleagues can use, with approvals")),
+      el("p", { class: "li" }, icon("stack", 15, 1.7), el("span", {}, "Many machines, one team, one audit log")),
+      el("p", { class: "faint t125" }, "Your data and passwords will stay on your machines, as they do now."),
+      el("div", { class: "hrow" },
+        el("a", Object.assign({ class: "btn pri", href: o.waitlist }, out), "Join the waitlist"),
+        el("a", Object.assign({ class: "btn", href: o.cloud_page }, out), "Read about InCentru Cloud")));
+  }
+
   async function render(arg, ctx) {
     const o = await window.App.refreshOverview();
     ctx.header({ title: "InCentru Cloud", sub: "Optional. incentru keeps working on its own." });
+    if (!o.enrolled) return soon(o);
     const main = o.enrolled ? await nodePanel(o) : await joinPanel(o);
     const why = el("section", { class: "pnl pad stack", "aria-labelledby": "why" },
       el("h2", { id: "why", class: "h2" }, "What the cloud adds"),

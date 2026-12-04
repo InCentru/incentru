@@ -88,8 +88,9 @@ func (o *nodeOps) Machine(ctx context.Context) (client.MachineView, error) {
 	}
 	v := client.MachineView{
 		Version: version.Version, Platform: runtime.GOOS + "/" + runtime.GOARCH, StateDir: o.directory,
-		Chip: ov.Chip, Enrolled: ov.Enrolled, AgentName: ov.AgentName, AgentID: ov.AgentID, OrgID: ov.OrgID,
+		Enrolled: ov.Enrolled, AgentName: ov.AgentName, AgentID: ov.AgentID, OrgID: ov.OrgID,
 		Update: updateSummary(o.directory, o.getenv), RevealKeepHours: local.RevealKeepHours(data.Settings),
+		ClientHost: data.Settings.ClientHost,
 	}
 	if v.Enrolled {
 		state, err := o.identity()
@@ -241,6 +242,16 @@ func changeHistory(old *local.History, keepDays *int, maxMB *int64) (local.Histo
 		h.MaxMB = maxMB
 	}
 	return h, nil
+}
+
+// SetClientHost saves the other address the Client listens on, for its next start.
+func (o *nodeOps) SetClientHost(ctx context.Context, host string) error {
+	store, data, err := o.open()
+	if err != nil {
+		return err
+	}
+	data.Settings.ClientHost = host
+	return store.Save(data)
 }
 
 func (o *nodeOps) SetBackground(ctx context.Context, on bool) (client.BackgroundResult, error) {

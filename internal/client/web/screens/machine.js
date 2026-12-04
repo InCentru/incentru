@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// This machine: the version and how incentru runs here, updates, the background Client, run
-// history, and the locks with who set each one.
+// This machine: the version and how incentru runs here, updates, the background Client, the
+// address it may also be opened at, run history, and the locks with who set each one.
 (function () {
   "use strict";
   const { el, api, toast, codeRow, errorBox, plural, shortDate, trialPanel } = window.App;
@@ -20,7 +20,6 @@
   function statusPanel(m) {
     const rows = [
       row("Version", m.version + " · " + m.platform),
-      row("How it runs", m.chip),
       row("Node", m.node),
       row("Kept in", el("span", { class: "mono" }, m.state_dir)),
     ];
@@ -107,9 +106,42 @@
       el("div", { class: "hrow" }, el("span", { class: "grow t13" }, "Run the Client at sign-in, so links from AI sessions open"), seg),
       m.background_problem ? el("p", { class: "faint t125" }, m.background_problem) : null,
       msg,
-      el("p", { class: "row" }, el("span", { class: "mute grow" }, "System service for a node"), el("span", { class: "val" }, service)),
-      el("p", { class: "faint t125" }, "The system service runs incentru up for the whole machine, connected to InCentru Cloud. Installing or removing it needs an administrator, in a terminal:"),
-      codeRow(m.service_command));
+      // The system service runs a node of InCentru Cloud, so it shows once this machine joined
+      // an organisation or has the service.
+      m.enrolled || m.system_service ? [
+        el("p", { class: "row" }, el("span", { class: "mute grow" }, "System service for a node"), el("span", { class: "val" }, service)),
+        el("p", { class: "faint t125" }, "The system service runs incentru up for the whole machine, connected to InCentru Cloud. Installing or removing it needs an administrator, in a terminal:"),
+        codeRow(m.service_command)] : null);
+  }
+
+  // addressPanel lets the Client listen on one more address of this machine, so a browser on
+  // another device on that network can open it with a one-time link.
+  function addressPanel(m) {
+    const input = el("input", { class: "in", type: "text", value: m.client_host || "", placeholder: "192.168.1.20",
+      "aria-label": "Address of this machine", spellcheck: false, autocomplete: "off" });
+    const save = el("button", { type: "button", class: "btn" }, "Save");
+    const out = el("div", { class: "stack s6" });
+    const linkBtn = el("button", { type: "button", class: "btn" }, "Make a link for another device");
+    const drawLink = (host) => { linkBtn.hidden = !host; };
+    save.addEventListener("click", () => busy(save, async () => {
+      const r = await api("PUT", "/api/machine/address", { host: input.value.trim() });
+      out.replaceChildren();
+      drawLink(r.client_host);
+      toast(r.client_host ? "The Client also listens on " + r.client_host : "The Client listens on this machine only");
+    }));
+    linkBtn.addEventListener("click", () => busy(linkBtn, async () => {
+      const r = await api("POST", "/api/machine/address/link");
+      out.replaceChildren(
+        el("p", { class: "faint t125" }, "Open it on the other device within 10 minutes. It works once."),
+        codeRow(r.url));
+    }));
+    drawLink(m.client_host);
+    return el("section", { class: "pnl pad stack s10", "aria-labelledby": "maddr" },
+      el("h2", { id: "maddr", class: "h2" }, "Open from another device"),
+      el("p", { class: "mute t13" }, "The Client listens on this machine only. To open it from another device, give an address this machine has on a network you trust. Leave it empty to keep it here."),
+      el("div", { class: "hrow" }, input, save),
+      el("p", { class: "faint t125" }, "Anyone on that network with a link can see your real values, and the connection is not encrypted. Each link works once."),
+      linkBtn, out);
   }
 
   function historyPanel(m) {
@@ -262,7 +294,7 @@
     ctx.header({ title: "This machine", sub: "incentru " + m.version });
     return el("div", { class: "cols" },
       el("div", { class: "w-wide stack" }, statusPanel(m), locksPanel(locks, trial)),
-      el("aside", { class: "w-side stack" }, runningPanel(m), historyPanel(m)));
+      el("aside", { class: "w-side stack" }, runningPanel(m), addressPanel(m), historyPanel(m)));
   }
 
   window.Screens.machine = { render };

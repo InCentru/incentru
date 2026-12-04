@@ -497,9 +497,6 @@
       text = l.approval === "approved" ? "Done, after your approval." : "Done."; cls = "ok-text";
     }
     const parts = [el("span", { class: cls }, text)];
-    if (l.approval === "requested" && (!l.decision || l.decision === "pending") && l.approval_id) {
-      parts.push(" ", el("a", { class: "lnk", href: "#approvals/" + encodeURIComponent(l.approval_id) }, "Open the approval"));
-    }
     return el("div", { class: "stack s4" }, el("p", { class: "t13 tl-status" }, parts),
       problems && problems.length ? el("ul", { class: "tl-ul t13" }, problems.map((p) => el("li", {}, p))) : null);
   }
@@ -711,5 +708,5 @@
       el("div", { class: "hrow" }, sawLine(l)));
   }
 
-  window.Timeline = { render, entry, rich, clock, changeCard, phToggle, Session };
+  window.Timeline = { render, entry, rich, clock, changeCard, phToggle, Session, callBody, sawLine, details, summaryPair, tokens };
 })();
