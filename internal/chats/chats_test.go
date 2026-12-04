@@ -77,7 +77,7 @@ func session(id string, shift time.Duration) reveal.Session {
 }
 
 func TestClaudeCodeRead(t *testing.T) {
-	chat, err := ClaudeCode{}.Read(transcript(t, "abcdefgh"))
+	chat, err := ClaudeCode{}.Read(Ref{Path: transcript(t, "abcdefgh")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func TestClaudeCodeSkipsOverLongLinesAndOtherFiles(t *testing.T) {
 	if err := os.WriteFile(long, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	chat, err := ClaudeCode{}.Read(long)
+	chat, err := ClaudeCode{}.Read(Ref{Path: long})
 	if err != nil || len(chat.Messages) != 1 {
 		t.Fatalf("chat = %+v, %v", chat, err)
 	}
@@ -113,7 +113,7 @@ func TestClaudeCodeSkipsOverLongLinesAndOtherFiles(t *testing.T) {
 	if err := os.WriteFile(other, []byte(user(t, "u1", 1, "no incentru here")+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if chat, err := (ClaudeCode{}).Read(other); err != nil || len(chat.Messages) != 0 {
+	if chat, err := (ClaudeCode{}).Read(Ref{Path: other}); err != nil || len(chat.Messages) != 0 {
 		t.Fatalf("chat = %+v, %v", chat, err)
 	}
 }
@@ -127,17 +127,17 @@ func TestClaudeCodeFiles(t *testing.T) {
 		}
 		return ""
 	}
-	files, err := ClaudeCode{}.Files(env, time.Now().Add(-time.Hour))
-	if err != nil || len(files) != 1 || files[0] != path {
+	files, err := ClaudeCode{}.Chats(env, time.Now().Add(-time.Hour))
+	if err != nil || len(files) != 1 || files[0].Path != path {
 		t.Fatalf("files = %v, %v", files, err)
 	}
-	if files, _ := (ClaudeCode{}).Files(env, time.Now().Add(time.Hour)); len(files) != 0 {
+	if files, _ := (ClaudeCode{}).Chats(env, time.Now().Add(time.Hour)); len(files) != 0 {
 		t.Fatalf("files changed later = %v", files)
 	}
 }
 
 func read(t *testing.T, id string) Chat {
-	chat, err := ClaudeCode{}.Read(transcript(t, id))
+	chat, err := ClaudeCode{}.Read(Ref{Path: transcript(t, id)})
 	if err != nil {
 		t.Fatal(err)
 	}

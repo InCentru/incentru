@@ -65,15 +65,15 @@ func (o *nodeOps) SessionChat(ctx context.Context, id string) (client.SessionCha
 		return v, nil
 	}
 	v.Status = chats.None
-	files, err := src.Files(o.getenv, s.Started.Add(-chats.Near))
+	refs, err := src.Chats(o.getenv, s.Started.Add(-chats.Near))
 	if err != nil {
 		o.log.Warn("the AI tool's chat files cannot be listed", "tool", src.Name(), "error", err)
 		return v, nil
 	}
 	var found []chats.Chat
 	var from, to time.Time
-	for _, path := range files {
-		chat, err := o.chats.Read(src, path)
+	for _, ref := range refs {
+		chat, err := o.chats.Read(src, ref)
 		if err != nil || len(chat.Calls) == 0 {
 			continue
 		}
@@ -113,7 +113,9 @@ func (o *nodeOps) SessionChat(ctx context.Context, id string) (client.SessionCha
 		return v, nil
 	}
 	for _, f := range matched {
-		v.Files = append(v.Files, o.tilde(f.Chat.Path))
+		ref := f.Chat.Ref
+		ref.Path = o.tilde(ref.Path)
+		v.Files = append(v.Files, ref.String())
 	}
 	shown := map[string]bool{}
 	for _, it := range chats.Build(matched, s) {

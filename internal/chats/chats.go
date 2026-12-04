@@ -46,10 +46,25 @@ type Source interface {
 	For(aiTool string) bool
 	// Where is the folder the source reads.
 	Where(getenv func(string) string) (string, error)
-	// Files lists the chat files changed at or after since.
-	Files(getenv func(string) string, since time.Time) ([]string, error)
-	// Read reads one chat file. A file that is not a chat of this tool gives an error.
-	Read(path string) (Chat, error)
+	// Chats lists the chats changed at or after since.
+	Chats(getenv func(string) string, since time.Time) ([]Ref, error)
+	// Read reads one chat. A chat that is not one of this tool gives an error.
+	Read(ref Ref) (Chat, error)
+}
+
+// Ref names one chat: the file that holds it and, for a file that holds several chats such as a
+// database, which one.
+type Ref struct {
+	Path string
+	ID   string
+}
+
+// String is how the Client names where a chat came from.
+func (r Ref) String() string {
+	if r.ID == "" {
+		return r.Path
+	}
+	return r.Path + " (chat " + r.ID + ")"
 }
 
 // Sources are the AI tools whose chats can be read.
@@ -75,9 +90,9 @@ func SourceByKey(key string) Source {
 	return nil
 }
 
-// Chat is one chat file: its messages in order, and the incentru calls among them.
+// Chat is one chat: its messages in order, and the incentru calls among them.
 type Chat struct {
-	Path     string
+	Ref      Ref
 	Messages []Message
 	Calls    []Call
 }
@@ -197,29 +212,42 @@ type Cache struct {
 }
 
 type cached struct {
-	size int64
-	mod  time.Time
-	chat Chat
-	err  error
+	stamp string
+	chat  Chat
+	err   error
+}
+
+// stamp tells whether a chat's file changed: its size and time, and those of a database's
+// write-ahead log next to it.
+func stamp(path string) (string, error) {
+	st, err := os.Stat(path)
+	if err != nil {
+		return "", err
+	}
+	out := strconv.FormatInt(st.Size(), 10) + "/" + strconv.FormatInt(st.ModTime().UnixNano(), 10)
+	if wal, err := os.Stat(path + "-wal"); err == nil {
+		out += "/" + strconv.FormatInt(wal.Size(), 10) + "/" + strconv.FormatInt(wal.ModTime().UnixNano(), 10)
+	}
+	return out, nil
 }
 
 // maxCached is how many chat files the cache holds.
 const maxCached = 64
 
-// Read reads path with src, or returns what it read before when the file did not change since.
-func (c *Cache) Read(src Source, path string) (Chat, error) {
-	st, err := os.Stat(path)
+// Read reads ref with src, or returns what it read before when the file did not change since.
+func (c *Cache) Read(src Source, ref Ref) (Chat, error) {
+	st, err := stamp(ref.Path)
 	if err != nil {
 		return Chat{}, err
 	}
-	key := src.Key() + "\x00" + path
+	key := src.Key() + "\x00" + ref.Path + "\x00" + ref.ID
 	c.mu.Lock()
-	if e, ok := c.m[key]; ok && e.size == st.Size() && e.mod.Equal(st.ModTime()) {
+	if e, ok := c.m[key]; ok && e.stamp == st {
 		c.mu.Unlock()
 		return e.chat, e.err
 	}
 	c.mu.Unlock()
-	chat, err := src.Read(path)
+	chat, err := src.Read(ref)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.m == nil {
@@ -233,7 +261,7 @@ func (c *Cache) Read(src Source, path string) (Chat, error) {
 			}
 		}
 	}
-	c.m[key] = cached{size: st.Size(), mod: st.ModTime(), chat: chat, err: err}
+	c.m[key] = cached{stamp: st, chat: chat, err: err}
 	return chat, err
 }
 
@@ -242,4 +270,17 @@ func (c *Cache) Len() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return len(c.m)
+}
+
+// changedFiles are the regular files among paths changed at or after since, as chats.
+func changedFiles(paths []string, since time.Time) []Ref {
+	var out []Ref
+	for _, path := range paths {
+		st, err := os.Stat(path)
+		if err != nil || !st.Mode().IsRegular() || st.ModTime().Before(since) {
+			continue
+		}
+		out = append(out, Ref{Path: path})
+	}
+	return out
 }

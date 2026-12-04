@@ -38,7 +38,7 @@ func (ClaudeCode) Where(getenv func(string) string) (string, error) {
 	return filepath.Join(home, ".claude", "projects"), nil
 }
 
-func (c ClaudeCode) Files(getenv func(string) string, since time.Time) ([]string, error) {
+func (c ClaudeCode) Chats(getenv func(string) string, since time.Time) ([]Ref, error) {
 	dir, err := c.Where(getenv)
 	if err != nil {
 		return nil, err
@@ -47,15 +47,7 @@ func (c ClaudeCode) Files(getenv func(string) string, since time.Time) ([]string
 	if err != nil {
 		return nil, err
 	}
-	var out []string
-	for _, path := range found {
-		st, err := os.Stat(path)
-		if err != nil || !st.Mode().IsRegular() || st.ModTime().Before(since) {
-			continue
-		}
-		out = append(out, path)
-	}
-	return out, nil
+	return changedFiles(found, since), nil
 }
 
 // claudePrefix is how Claude Code names incentru's tools.
@@ -101,8 +93,9 @@ func typed(text string) bool {
 	return true
 }
 
-func (ClaudeCode) Read(path string) (Chat, error) {
-	chat := Chat{Path: path}
+func (ClaudeCode) Read(ref Ref) (Chat, error) {
+	path := ref.Path
+	chat := Chat{Ref: ref}
 	if ok, err := contains(path, []byte(claudePrefix)); err != nil || !ok {
 		return chat, err
 	}
@@ -173,10 +166,10 @@ func (ClaudeCode) Read(path string) (Chat, error) {
 		}
 	})
 	if err != nil {
-		return Chat{Path: path}, err
+		return Chat{Ref: ref}, err
 	}
 	if records == 0 {
-		return Chat{Path: path}, errors.New("chats: not a Claude Code chat")
+		return Chat{Ref: ref}, errors.New("chats: not a Claude Code chat")
 	}
 	return chat, nil
 }
