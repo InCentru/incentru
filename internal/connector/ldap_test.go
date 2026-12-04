@@ -82,8 +82,17 @@ func TestLDAPAgainstADirectory(t *testing.T) {
 	if found["count"] != 1 || found["rows"].([]any)[0].(map[string]any)["mail"] != "ann@example.org" {
 		t.Fatalf("search: %v", found)
 	}
-	do("modify", map[string]any{"dn": ann, "changes": map[string]any{
+	mod := do("modify", map[string]any{"dn": ann, "changes": map[string]any{
 		"title": map[string]any{"op": "replace", "values": []any{"Engineer"}}}})
+	if b, _ := mod["before"].(map[string]any); b == nil || len(b["title"].([]any)) != 0 {
+		t.Fatalf("modify before a title: %v", mod)
+	}
+	mod = do("modify", map[string]any{"dn": ann, "changes": map[string]any{
+		"title":        map[string]any{"op": "replace", "values": []any{"Lead"}},
+		"userPassword": map[string]any{"op": "replace", "values": []any{"another-password"}}}})
+	if b, _ := mod["before"].(map[string]any); b == nil || b["title"].([]any)[0] != "Engineer" || b["userPassword"] != nil {
+		t.Fatalf("modify before values: %v", mod)
+	}
 	do("set_password", map[string]any{"dn": ann, "password": "a-new-password"})
 	withHash := do("search", map[string]any{"filter": "(uid=ann)", "attributes": []any{"*"}})
 	if row := withHash["rows"].([]any)[0].(map[string]any); row["userPassword"] != nil {

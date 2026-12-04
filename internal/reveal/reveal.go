@@ -89,7 +89,17 @@ type Line struct {
 	Input string `json:"input,omitempty"`
 	// Output is the answer the AI tool got, or the text it asked to show, with placeholders.
 	Output string `json:"output,omitempty"`
-	// Values holds the real values behind the placeholders in Input and Output, and no others.
+	// Detail is the target system's own text about a failure, held back from the AI tool, with
+	// placeholders.
+	Detail string `json:"detail,omitempty"`
+	// Refused is set when incentru refused the call (a lock, a policy, an unknown connection).
+	Refused bool `json:"refused,omitempty"`
+	// Approval is how the call met an approval: requested (held until someone decides), or approved
+	// (it ran under one).
+	Approval   string `json:"approval,omitempty"`
+	ApprovalID string `json:"approval_id,omitempty"`
+	// Values holds the real values behind the placeholders in Input, Output and Detail, and no
+	// others.
 	Values map[string]any `json:"values,omitempty"`
 }
 
@@ -100,6 +110,8 @@ type Session struct {
 	Started time.Time `json:"started"`
 	Last    time.Time `json:"last"`
 	Calls   int       `json:"calls"`
+	// Connections are the connections the session used, in the order it first used them.
+	Connections []string `json:"connections,omitempty"`
 	// Lines is filled in by Open, oldest first.
 	Lines []Line `json:"lines,omitempty"`
 }
@@ -153,14 +165,15 @@ func (w *Writer) Add(l Line) (int, error) {
 	l.N, l.Time = w.n+1, now.UTC()
 	l.Input = cutText(l.Input, MaxInput)
 	l.Output = cutText(l.Output, MaxOutput)
-	l.Values = narrow(l.Values, l.Input+"\n"+l.Output)
+	l.Detail = cutText(l.Detail, MaxOutput)
+	l.Values = narrow(l.Values, l.Input+"\n"+l.Output+"\n"+l.Detail)
 	raw, err := marshal(l)
 	if err != nil {
 		return 0, err
 	}
 	if len(raw) > maxLine {
 		l.Output = "(this answer was too long to keep)"
-		l.Values = narrow(l.Values, l.Input)
+		l.Values = narrow(l.Values, l.Input+"\n"+l.Detail)
 		if raw, err = marshal(l); err != nil {
 			return 0, err
 		}
@@ -347,10 +360,14 @@ func Open(stateDir, id string, env *secrets.Envelope, keep time.Duration, now fu
 	sort.SliceStable(s.Lines, func(i, j int) bool { return s.Lines[i].N < s.Lines[j].N })
 	s.Calls = len(s.Lines)
 	s.Started, s.Last = s.Lines[0].Time, s.Lines[len(s.Lines)-1].Time
+	seen := map[string]bool{}
 	for _, l := range s.Lines {
-		if l.AITool != "" {
+		if s.AITool == "" && l.AITool != "" {
 			s.AITool = l.AITool
-			break
+		}
+		if l.Connection != "" && !seen[l.Connection] {
+			seen[l.Connection] = true
+			s.Connections = append(s.Connections, l.Connection)
 		}
 	}
 	return s, nil
