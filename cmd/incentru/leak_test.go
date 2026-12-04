@@ -610,6 +610,14 @@ func driveEveryTool(t *testing.T, ai *aiSide, m *markedData) {
 		"description":     map[string]any{"op": "replace", "values": []string{"Reviewed with " + bCN}},
 		"telephoneNumber": map[string]any{"op": "replace", "values": []string{bPhone}},
 		"manager":         map[string]any{"op": "replace", "values": []string{bDN}}}})
+	// A placeholder written into a field sent as it is comes back as the placeholder, whole and
+	// inside a longer value.
+	ai.change(ldap("modify"), map[string]any{"dn": aDN, "changes": map[string]any{
+		"departmentNumber": map[string]any{"op": "replace", "values": []string{aMail, "x " + aMail + " y"}}}})
+	text, _ = ai.action(search, map[string]any{"base_dn": aDN, "scope": "base", "filter": "(objectClass=*)", "attributes": []string{"departmentNumber"}})
+	if !strings.Contains(text, aMail) {
+		t.Errorf("the placeholder written into departmentNumber did not come back: %s", text)
+	}
 	ai.action(ldap("modify"), map[string]any{"dn": people("no.such.person"), "changes": map[string]any{
 		"description": map[string]any{"op": "replace", "values": []string{aCN}}}})
 	newcomer := map[string]any{"dn": people("new.starter"),

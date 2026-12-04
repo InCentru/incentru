@@ -11,6 +11,12 @@ for one field, on one connection or everywhere. A secret-shaped field (a passwor
 is never sent. Long lists are sent compact: the count, the field names and the first 5 rows. When the
 model names a placeholder in a tool call, the node puts the real value back.
 
+A value the chat already holds behind a placeholder stays behind it where values are sent as they are
+(a plain field, level `real`, a system's own messages): whole or inside a longer text, it is replaced
+by its placeholder. So a placeholder written into a plain field and read back comes back as the
+placeholder. In a field, a value of one word, such as a given name or a number, is matched as a
+whole word, so `Ion` does not change `Operations`.
+
 Masking is on by default at level `masked`; InCentru Cloud can change the settings, but never past
 `INCENTRU_MASKING_FLOOR` when it is set. Field names (object keys) are never masked, so data used as a
 key is sent as it is.

@@ -131,6 +131,75 @@ func TestOrganisationalUnitsAreSent(t *testing.T) {
 	}
 }
 
+func TestHiddenValuesStayHiddenInPlainFields(t *testing.T) {
+	tb := NewTable()
+	Mask(map[string]any{"mail": "ada@example.org", "cn": "Ion Example", "givenName": "Ion",
+		"employeeNumber": json.Number("52000")}, tb, settings(Masked), "", "", 0)
+	if tb.Len() != 4 {
+		t.Fatalf("the table holds %v", tb.Map())
+	}
+	cases := []struct {
+		field string
+		in    any
+		want  any
+	}{
+		{"department", "ada@example.org", "[email 1]"},
+		{"department", "x ada@example.org y", "x [email 1] y"},
+		{"department", "xADA@Example.orgy", "x[email 1]y"},
+		{"o", "Team of Ion", "Team of [name 2]"},
+		{"o", "Ion Example, Office", "[name 1], Office"},
+		{"status", "pay 52000 EUR", "pay [value 1] EUR"},
+		{"total", json.Number("52000"), "[value 1]"},
+		{"total", 52000.0, "[value 1]"},
+		// A one-word value matches as a whole word only.
+		{"department", "Operations", "Operations"},
+		{"total", json.Number("152000"), json.Number("152000")},
+		{"status", "Engineering", "Engineering"},
+	}
+	for _, c := range cases {
+		got := Mask(map[string]any{c.field: c.in}, tb, settings(Masked), "", "", 0)
+		if want := map[string]any{c.field: c.want}; !reflect.DeepEqual(got, want) {
+			t.Errorf("%s %v: got %v, want %v", c.field, c.in, got, want)
+		}
+	}
+	// Where values go out as they are, such as the platform's own words, the same holds.
+	got := Mask(map[string]any{"error": "no entry for ada@example.org"}, tb, settings(Real), "", "", 0)
+	if want := map[string]any{"error": "no entry for [email 1]"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("at level real: got %v", got)
+	}
+}
+
+func TestAValueHiddenInAResultIsHiddenAllOverIt(t *testing.T) {
+	tb := NewTable()
+	in := []any{
+		map[string]any{"department": "ada@example.org", "status": "Ada Example"},
+		map[string]any{"mail": "ada@example.org", "department": "Engineering"},
+	}
+	got := Mask(in, tb, settings(Masked), "", "", 0)
+	want := []any{
+		map[string]any{"department": "[email 1]", "status": "Ada Example"},
+		map[string]any{"mail": "[email 1]", "department": "Engineering"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v", got)
+	}
+	if tb.Len() != 1 {
+		t.Fatalf("a value seen only in a plain field went into the table: %v", tb.Map())
+	}
+}
+
+func TestAHiddenValueInAPlainFieldRecordsItsConnection(t *testing.T) {
+	tb := NewTable()
+	Mask(map[string]any{"mail": "ada@example.org"}, tb, settings(Masked), "crm", "", 0)
+	got := Mask(map[string]any{"department": "ada@example.org"}, tb, settings(Masked), "hr", "", 0)
+	if want := map[string]any{"department": "[email 1]"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v", got)
+	}
+	if from := tb.From("[email 1]"); !reflect.DeepEqual(from, []string{"crm", "hr"}) {
+		t.Fatalf("from %v", from)
+	}
+}
+
 func TestMembersAreMasked(t *testing.T) {
 	tb := NewTable()
 	got := Mask(map[string]any{"members": []any{"cn=a,ou=x", "cn=b,ou=x"}, "count": 2}, tb, settings(Masked), "", "", 5).(map[string]any)
