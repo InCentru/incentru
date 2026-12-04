@@ -3,7 +3,7 @@
 
 //go:build !windows
 
-package chain
+package fileutil
 
 import (
 	"os"
@@ -11,8 +11,8 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// lock takes an exclusive lock on the file at path, creating it, and returns the way to let go.
-func lock(path string) (func(), error) {
+// Lock takes an exclusive lock on the file at path, creating it, and returns the way to let go.
+func Lock(path string) (func(), error) {
 	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o600)
 	if err != nil {
 		return nil, err

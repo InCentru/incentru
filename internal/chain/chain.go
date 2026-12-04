@@ -20,6 +20,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+
+	"github.com/InCentru/incentru/internal/fileutil"
 )
 
 // tailWindow is how much of a record's end Append reads to find its last line.
@@ -49,7 +51,7 @@ func Hash(line []byte) string {
 // Append links entry to the record's last line and appends it as one JSON line. The record moves
 // to path+".1" first when the line would take it past max bytes.
 func Append(path string, max int64, entry Linked) error {
-	unlock, err := lock(path + ".lock")
+	unlock, err := fileutil.Lock(path + ".lock")
 	if err != nil {
 		return err
 	}
@@ -257,7 +259,7 @@ func HashAt(path string, seq uint64) (hash string, ok bool, err error) {
 // skipped. It holds the record's lock while it reads, when it can take it, so a move to ".1"
 // cannot happen between the two files.
 func eachLine(path string, fn func(file string, n int, line []byte)) error {
-	if unlock, err := lock(path + ".lock"); err == nil {
+	if unlock, err := fileutil.Lock(path + ".lock"); err == nil {
 		defer unlock()
 	}
 	for _, name := range []string{path + ".1", path} {

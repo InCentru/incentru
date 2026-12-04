@@ -318,12 +318,16 @@ func TestApproveChangesHoldsAWorkflowRun(t *testing.T) {
 	got := stepSession(t, cfg, initialize,
 		call(2, "run_workflow", run),
 		decide(t, st, true),
-		call(3, "run_workflow", run))
+		call(3, "run_workflow", run),
+		call(4, "run_workflow", run))
 	if text, isErr := resultText(t, got[2]); !isErr || !strings.Contains(text, "Not run yet") {
 		t.Fatalf("held run: %s", text)
 	}
 	if text, isErr := resultText(t, got[3]); isErr || !strings.Contains(text, `"run_id":"r1"`) {
 		t.Fatalf("approved run: %s", text)
+	}
+	if text, isErr := resultText(t, got[4]); !isErr || !strings.Contains(text, "Not run yet") {
+		t.Fatalf("the same run again was not held: %s", text)
 	}
 	if f.posts != 1 {
 		t.Fatalf("%d runs started", f.posts)
