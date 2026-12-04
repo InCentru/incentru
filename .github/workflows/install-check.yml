@@ -99,8 +99,11 @@ jobs:
         run: |
           curl -fsSL "$SCRIPT_URL" | INCENTRU_INSTALL_DIR="$HOME/bin" sh
           "$HOME/bin/incentru" version | grep -F "incentru $V "
+      # The runners turn off the automatic update that brew install otherwise runs first, and an
+      # older Homebrew may not read the cask.
       - name: Homebrew
         run: |
+          brew update
           brew install incentru/tap/incentru
           "$(brew --prefix)/bin/incentru" version | grep -F "incentru $V "
 
