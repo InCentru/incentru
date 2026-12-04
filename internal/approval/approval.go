@@ -15,6 +15,10 @@
 // Client), then used (by the `incentru mcp` session that asked, once it runs the change). A
 // pending change expires Expiry after it was asked for, and an approved one Expiry after it was
 // approved.
+//
+// The Client and every `incentru mcp` session open the changes from their own processes. Every read
+// and change of the files holds a lock file under the approvals directory, so they all see one
+// state: a change is decided once, used once, and never both decided and expired.
 package approval
 
 import (
@@ -31,6 +35,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/InCentru/incentru/internal/fileutil"
 	"github.com/InCentru/incentru/internal/secrets"
 )
 
@@ -123,6 +128,24 @@ func New(stateDir string, env *secrets.Envelope, now func() time.Time) (*Store, 
 	return &Store{root: filepath.Join(stateDir, Dir), env: env, now: now}, nil
 }
 
+// lock holds the changes against this Store and every other process until the returned func runs.
+func (s *Store) lock() (func(), error) {
+	s.mu.Lock()
+	if err := os.MkdirAll(s.root, 0o700); err != nil {
+		s.mu.Unlock()
+		return nil, err
+	}
+	unlock, err := fileutil.Lock(filepath.Join(s.root, ".lock"))
+	if err != nil {
+		s.mu.Unlock()
+		return nil, err
+	}
+	return func() {
+		unlock()
+		s.mu.Unlock()
+	}, nil
+}
+
 func binding(session, id string) string { return "incentru-approval:" + session + "/" + id }
 
 func (s *Store) path(session, id string) string {
@@ -137,8 +160,11 @@ func (s *Store) Add(c Change) (Change, error) {
 	if len(c.Input) > maxInput {
 		return Change{}, errors.New("approval: the change is too long to keep")
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	unlock, err := s.lock()
+	if err != nil {
+		return Change{}, err
+	}
+	defer unlock()
 	now := s.now().UTC()
 	c.Requested, c.Expires, c.Decided, c.State = now, now.Add(Expiry), time.Time{}, Pending
 	for range 10 {
@@ -216,8 +242,11 @@ func (s *Store) read(session, id string) (Change, error) {
 
 // Get returns the change id of session.
 func (s *Store) Get(session, id string) (Change, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	unlock, err := s.lock()
+	if err != nil {
+		return Change{}, err
+	}
+	defer unlock()
 	return s.read(session, id)
 }
 
@@ -246,15 +275,21 @@ func (s *Store) find(id string) (Change, error) {
 
 // Find returns the change id, in whichever session holds it.
 func (s *Store) Find(id string) (Change, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	unlock, err := s.lock()
+	if err != nil {
+		return Change{}, err
+	}
+	defer unlock()
 	return s.find(id)
 }
 
 // Decide approves or rejects the pending change id. An approval may then be used for Expiry.
 func (s *Store) Decide(id string, approve bool) (Change, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	unlock, err := s.lock()
+	if err != nil {
+		return Change{}, err
+	}
+	defer unlock()
 	c, err := s.find(id)
 	if err != nil {
 		return Change{}, err
@@ -275,8 +310,11 @@ func (s *Store) Decide(id string, approve bool) (Change, error) {
 
 // Use marks the approved change id of session as used, once: the caller then runs it.
 func (s *Store) Use(session, id string) (Change, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	unlock, err := s.lock()
+	if err != nil {
+		return Change{}, err
+	}
+	defer unlock()
 	c, err := s.read(session, id)
 	if err != nil {
 		return Change{}, err
@@ -293,10 +331,13 @@ func (s *Store) Use(session, id string) (Change, error) {
 
 // List returns the changes kept, newest first. Changes that cannot be read are left out.
 func (s *Store) List() ([]Change, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	unlock, err := s.lock()
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 	var out []Change
-	err := s.each(func(session, id string) {
+	err = s.each(func(session, id string) {
 		if c, err := s.read(session, id); err == nil {
 			out = append(out, c)
 		}
@@ -335,11 +376,14 @@ func (s *Store) each(f func(session, id string)) error {
 // them, each once, so the caller can log them. It also deletes every change asked for more than a
 // day ago, and changes that cannot be read.
 func (s *Store) Sweep() ([]Change, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	unlock, err := s.lock()
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 	now := s.now()
 	var expired []Change
-	err := s.each(func(session, id string) {
+	err = s.each(func(session, id string) {
 		p := s.path(session, id)
 		c, err := s.read(session, id)
 		switch {

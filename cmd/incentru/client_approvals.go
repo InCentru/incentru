@@ -35,7 +35,7 @@ func (o *nodeOps) approvals() (*approval.Store, locks.Locks, error) {
 	if err != nil {
 		return nil, inForce, err
 	}
-	st, err := approval.New(o.directory, env, nil)
+	st, err := approval.New(o.directory, env, o.now)
 	if err != nil {
 		return nil, inForce, err
 	}

@@ -4,6 +4,12 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **An approved workflow run starts once.** With `approve_changes` on, an approval of `run_workflow`
+  is used by the run it allowed; the same call again asks for a new approval.
+- **Approvals stay consistent between the Client and AI sessions.** The Client and every
+  `incentru mcp` share one lock on the changes kept for approval, so a change is decided once,
+  used once, and never both approved and expired, and a new change is never lost while another
+  session clears expired ones.
 - **A hidden value stays hidden in fields sent as they are.** A value the chat holds behind a
   placeholder, such as an email, is replaced by its placeholder where it turns up in a plain field
   (`department`, `status`), at level `real` or in a system's own messages, whole or inside a longer

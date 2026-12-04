@@ -1,7 +1,8 @@
 // Copyright 2026 The InCentru owners
 // SPDX-License-Identifier: Apache-2.0
 
-// Package fileutil writes files so that a crash leaves either the old content or the new one.
+// Package fileutil writes files so that a crash leaves either the old content or the new one, and
+// locks files between processes.
 package fileutil
 
 import (

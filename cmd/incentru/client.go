@@ -268,6 +268,8 @@ type nodeOps struct {
 	updating sync.Mutex // held while a release is downloaded and staged
 
 	chats chats.Cache // the AI tools' chat files read, while the Client runs
+
+	now func() time.Time // the clock approvals are decided by; nil is the real time
 }
 
 func (o *nodeOps) open() (*local.Store, local.Data, error) {

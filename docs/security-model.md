@@ -223,8 +223,11 @@ still come back in the part `incentru` writes.
   session, the tool, the connection, the action and the input with values filled in; it is used once, and
   a change waits 10 minutes for a decision and an approval 10 minutes to be used. Reads and dry runs run
   at once. If approvals cannot be kept (the local key or state directory cannot be used), every change is
-  refused. The activity log records requested, approved, rejected and expired with counts and names, never
-  values. The lock does not cover tasks InCentru Cloud sends to a node started with `incentru up`, which
+  refused. The Client takes a decision only from a browser session signed in through a one-time link,
+  on the Client's own address: requests from other sites get 403 and other host names 421. The Client
+  and every `incentru mcp` hold a lock file while they read or change the kept changes, so a change is
+  decided once, used once, and never both approved and expired. The activity log records requested,
+  approved, rejected and expired with counts and names, never values. The lock does not cover tasks InCentru Cloud sends to a node started with `incentru up`, which
   have their own approvals. An AI tool with a shell running as the same user can do what that user can,
   including opening the Client; run it as another user or on another machine. Without the lock,
   incentru does not enforce a prompt: the AI tool decides whether to ask.
@@ -254,6 +257,34 @@ sample directory and helpdesk with marked values, drives every MCP tool against 
 level that hides the field, and fails if a marker reaches an MCP answer, the server's log,
 `activity.log` or `reveal/` in clear, or if a credential reaches the AI. The masking rules themselves are
 tested in [`internal/masking/`](../internal/masking/).
+
+The approval claims are checked by [`cmd/incentru/approval_e2e_test.go`](../cmd/incentru/approval_e2e_test.go)
+and [`approval_e2e_cases_test.go`](../cmd/incentru/approval_e2e_cases_test.go). They run `incentru mcp` as
+a process of its own, driven over stdio by a plain JSON-RPC client against the sample directory and
+helpdesk, approve through the Client's HTTP API, and fail if a change reaches a system it should not.
+Each claim and the test that checks it:
+
+- A change is held, answered without values or placeholders, and reaches no system:
+  `TestApprovalHoldsAChangeAndNothingReachesTheTarget`.
+- Once approved, the same call in the same session runs once: `TestApprovalRunsOnceAfterTheClientApproves`;
+  the same call again is held anew, for directory, HTTP and workflow changes: `TestApprovalIsUsedOnce`.
+- An approval is bound to the tool and the input: `TestApprovalIsBoundToTheInput`; and to the AI session:
+  `TestApprovalDoesNotCarryToANewSession`.
+- A change waits 10 minutes for a decision and an approval 10 minutes to be used: `TestApprovalExpires`.
+- Two identical calls at once with one approval run once: `TestApprovalTwoIdenticalCallsAtOnceRunOnce`.
+- The Client and every `incentru mcp` see one state: `TestStoreAcrossProcesses` in
+  [`internal/approval/process_test.go`](../internal/approval/process_test.go) decides, uses, adds and
+  expires the same changes from several processes at once; `TestApprovalClientDecisionsDoNotRace` sends
+  two decisions on one change at once.
+- A change sealed for one session or id, or edited, is not an approval:
+  `TestApprovalRefusesATamperedOrMovedChange`.
+- If approvals cannot be kept, every change is refused: `TestApprovalFailsClosedWhenItCannotKeepChanges`.
+- The Client takes a decision only from its own signed-in page: `TestApprovalClientAPIRefusesStrangers`.
+- Every non-read tool, the change half of an HTTP connection with each changing method, `run_workflow`,
+  and a real run however `dry_run` is written, are held; reads and dry runs run at once:
+  `TestApprovalGatesEveryChange`.
+- On an enrolled node, the organisation's rule holds with the `approve_changes` lock off, and refuses
+  the change when it cannot be read or InCentru Cloud cannot be asked: `TestApprovalOrgRuleCannotBeSkipped`.
 
 ## Reporting a vulnerability
 
