@@ -25,8 +25,8 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/internal/activity"
-	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/aitools"
+	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/background"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
