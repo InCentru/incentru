@@ -165,7 +165,9 @@ With `--follow`, a send that fails is tried again, waiting longer each time up t
 entry is skipped. With `--cursor`, the last entry sent is saved after each round, so a restart sends
 only what is new. An entry can be sent twice when the export stops between sending it and saving
 the cursor, or when a connection drops in the middle of a write; the `seq` field tells the copies
-apart.
+apart. Syslog does not acknowledge messages, so an entry written just before a TCP or TLS
+connection breaks can also be lost; a gap in `seq` on the receiving side shows it, and the log on
+this machine still holds the entry.
 
 A systemd unit for a node run as a system service:
 
