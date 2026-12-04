@@ -23,6 +23,12 @@
     real: "Every value except secrets goes to the AI tool and to whichever model it uses.",
   };
 
+  // what a field holds, strictest first, as the owner reads it
+  const CLASSES = {
+    credential: "Credential", personal: "Personal", identifier: "Identifier", text: "Free text", organisational: "Organisational",
+  };
+  const SOURCES = { "built-in": "Built in", connector: "Connector", schema: "System schema", you: "You" };
+
   const splitList = (s) => s.split(",").map((x) => x.trim()).filter(Boolean);
 
   async function render(arg, ctx) {
@@ -34,7 +40,9 @@
       plain: (m.plain || []).slice(),
       exceptions: (m.exceptions || []).map((e) => ({ field: e.field, rule: e.rule, connection: e.connection || "" })),
       flows: (m.flows || []).map((f) => ({ from: f.from, to: f.to, kinds: (f.kinds || []).slice() })),
+      classes: (m.classes || []).map((c) => ({ field: c.field, class: c.class, connection: c.connection || "" })),
     };
+    const classNames = m.class_names && m.class_names.length ? m.class_names : Object.keys(CLASSES);
     const kinds = m.kinds || [];
     const textFields = new Set(m.text || []);
     // the caution shown when a free text reaches the AI as written
@@ -42,7 +50,7 @@
     const caution = () => el("p", { class: "note", role: "note" }, icon("alert", 13),
       "Text people type can carry instructions for the AI. For fields outsiders can write, such as tickets and comments, prefer Summary or keep the Placeholder.");
     const floorIdx = m.floor ? ORDER.indexOf(m.floor) : -1;
-    const body = () => ({ level: state.level, plain: state.plain, exceptions: state.exceptions, flows: state.flows });
+    const body = () => ({ level: state.level, plain: state.plain, exceptions: state.exceptions, flows: state.flows, classes: state.classes });
 
     // header: Save and its state
     const saved = el("span", { class: "check" }, icon("check", 13, 2), "Saved");
@@ -183,6 +191,7 @@
       }
       cmp.replaceChildren(...parts);
       drawTexts(p.texts || []);
+      drawFields(p.fields || []);
       noteP.textContent = NOTES[state.level] + (state.level === "masked" && state.plain.length ? " Plain fields: " + state.plain.join(", ") + "." : "");
     };
     const runPreview = async () => {
@@ -255,6 +264,75 @@
       el("div", { class: "fl mt8" }, el("label", { for: "plain" }, "Plain fields, sent as they are"), plainInput,
         el("span", { class: "faint t12" }, "Comma-separated field names, such as status or count.")),
       el("p", { class: "faint t125 mt8" }, "Placeholders stay the same for a whole chat, so the AI can say “disable [name 1]” and incentru puts the real person back before it acts, on the system the person came from."));
+
+    // what fields hold, per system
+    let fieldRows = m.fields || [];
+    const classPick = el("select", { class: "in pick", "aria-label": "System" }, names.map((n) => el("option", { value: n }, n)));
+    let showBuiltIn = false;
+    const builtInBtn = el("button", { type: "button", class: "btn sm quiet" });
+    builtInBtn.addEventListener("click", () => { showBuiltIn = !showBuiltIn; drawFields(fieldRows); });
+    const fieldBox = el("div", { class: "fcls", role: "table", "aria-label": "Field, what it holds, decided by, your choice" });
+    const choiceFor = (field, conn) => state.classes.find((c) => c.field === field && c.connection === conn);
+    const choose = (field, conn, cls) => {
+      state.classes = state.classes.filter((c) => c.field !== field || c.connection !== conn);
+      if (cls) state.classes.push({ field, class: cls, connection: conn });
+      changed();
+    };
+    const classSelect = (label, value, first) => el("select", { class: "in", "aria-label": label },
+      el("option", { value: "" }, first), classNames.map((c) => {
+        const o = el("option", { value: c }, CLASSES[c] || c);
+        if (c === value) o.selected = true;
+        return o;
+      }));
+    function drawFields(rows) {
+      fieldRows = rows;
+      const conn = classPick.value;
+      const parts = [
+        el("span", { class: "hd", role: "columnheader" }, "Field"), el("span", { class: "hd", role: "columnheader" }, "Holds"),
+        el("span", { class: "hd", role: "columnheader" }, "Decided by"), el("span", { class: "hd", role: "columnheader" }, "Your choice"),
+      ];
+      const mine = rows.filter((r) => r.connection === conn);
+      for (const c of state.classes) { // a choice not shown yet, until the preview catches up
+        if (c.connection === conn && !mine.some((r) => r.field === c.field)) mine.push({ field: c.field, class: c.class, source: "you" });
+      }
+      // the built-in list is the same on every system: folded away unless asked for
+      const fixed = (r) => r.source === "built-in" && !choiceFor(r.field, conn);
+      const folded = mine.filter(fixed).length;
+      builtInBtn.textContent = showBuiltIn ? "Hide the built-in fields" : "Show the " + folded + " built-in fields";
+      builtInBtn.hidden = !folded;
+      for (const r of mine.filter((r) => showBuiltIn || !fixed(r))) {
+        const own = choiceFor(r.field, conn);
+        const sel = classSelect("What " + r.field + " holds on " + conn, own ? own.class : "", "As found");
+        sel.addEventListener("change", () => choose(r.field, conn, sel.value));
+        const by = r.source ? (SOURCES[r.source] || r.source) + (r.why ? ": " + r.why : "") : "Nothing: unknown fields count as personal";
+        parts.push(el("span", { class: "mono", role: "cell" }, r.field),
+          el("span", { role: "cell" }, r.class === "credential" ? el("span", { class: "lock" }, icon("lock", 13), CLASSES.credential) : CLASSES[r.class] || r.class),
+          el("span", { class: "faint t12", role: "cell", title: by }, by),
+          el("span", { role: "cell" }, sel));
+      }
+      fieldBox.replaceChildren(...parts);
+    }
+    classPick.addEventListener("change", () => drawFields(fieldRows));
+    const fieldName = el("input", { class: "in", placeholder: "field name", "aria-label": "Field name", autocomplete: "off", spellcheck: false });
+    const fieldClass = classSelect("What it holds", "", "Choose what it holds");
+    const fieldAdd = el("button", { type: "button", class: "btn sm" }, "Add");
+    fieldAdd.addEventListener("click", () => {
+      const f = fieldName.value.trim().toLowerCase();
+      if (!f) { fieldName.focus(); return; }
+      if (!fieldClass.value) { fieldClass.focus(); return; }
+      choose(f, classPick.value, fieldClass.value);
+      fieldName.value = "";
+      fieldClass.value = "";
+      drawFields(fieldRows);
+    });
+    const classPanel = el("section", { class: "pnl pad-l stack s6", "aria-labelledby": "fh" },
+      el("div", { class: "hrow" }, el("h2", { id: "fh", class: "h2 flex1" }, "What fields hold"), names.length ? classPick : null),
+      el("p", { class: "faint t125" }, "A credential is never sent. Only the built-in list or your choice makes a field plain, sent as it is at Hide values. Of every source, the strictest wins. Values shaped like keys, tokens or webhook addresses are never sent, whatever field holds them."),
+      names.length ? fieldBox : el("p", { class: "faint t125" }, "Add a connection to see what its fields hold."),
+      names.length ? el("div", { class: "addrow" }, fieldName, fieldClass, fieldAdd) : null,
+      names.length ? builtInBtn : null,
+      el("p", { class: "faint t12" }, "A system’s own schema is read when its connection is tested or first used."));
+    if (names.length) drawFields(fieldRows);
 
     // flows between systems
     const kindSeg = (label, chosen, onToggle) => el("span", { class: "seg", role: "group", "aria-label": label },
@@ -334,7 +412,7 @@
       flowTrial);
 
     runPreview();
-    return el("div", { class: "view" }, levelPanel, el("div", { class: "cols stretch" }, previewPanel, exPanel), flowPanel);
+    return el("div", { class: "view" }, levelPanel, el("div", { class: "cols stretch" }, previewPanel, exPanel), classPanel, flowPanel);
   }
 
   window.Screens["what-ai-sees"] = { render };

@@ -103,7 +103,7 @@ func (s Settings) Class(field, conn string) Classed {
 		if builtInPlain[name] {
 			c = Stricter(c, Classed{Organisational, SourceBuiltIn, "it is on the list of fields that identify nobody"})
 		} else {
-			c = Stricter(c, Classed{Organisational, SourceYou, "you listed it as identifying nobody"})
+			c = Stricter(c, Classed{Organisational, SourceYou, "listed as identifying nobody"})
 		}
 	}
 	if s.Text[name] {
@@ -116,9 +116,9 @@ func (s Settings) Class(field, conn string) Classed {
 		if ch.Field != name || (ch.Conn != "" && ch.Conn != conn) {
 			continue
 		}
-		why := "you chose it for every connection"
+		why := "chosen for every connection"
 		if ch.Conn != "" {
-			why = "you chose it for this connection"
+			why = "chosen for this connection"
 		}
 		c = Stricter(c, Classed{ch.Class, SourceYou, why})
 	}

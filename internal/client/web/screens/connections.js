@@ -112,7 +112,8 @@
     const about = el("textarea", { class: "in ta", id: "cdesc", disabled: managed, spellcheck: false,
       placeholder: "The endpoints, objects and fields this system offers, in your words" }, c.description || "");
     const aboutStart = c.description || "";
-    const changed = () => about.value.trim() !== aboutStart ||
+    let docClasses = null; // the credentials an OpenAPI document names, once one was read
+    const changed = () => about.value.trim() !== aboutStart || docClasses !== null ||
       rows.some((r) => (r.secret ? r.input && r.input.value !== "" : r.input.value !== r.start));
     const refreshSave = () => {
       const dirty = changed();
@@ -169,6 +170,7 @@
       try {
         const r = await api("POST", "/api/openapi/summary", { document: await f.text() });
         about.value = r.description || "";
+        docClasses = r.credentials || [];
         refreshSave();
       } catch (e) {
         toast(e.message, true);
@@ -197,6 +199,7 @@
       try {
         const edit = { set, secrets, unset };
         if (about.value.trim() !== aboutStart) edit.description = about.value.trim();
+        if (docClasses) edit.classes = docClasses;
         await api("PUT", "/api/connections/" + q, edit);
         toast("Saved.");
         window.App.route();
