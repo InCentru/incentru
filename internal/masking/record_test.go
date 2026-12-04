@@ -61,7 +61,7 @@ func TestFreeTextByRule(t *testing.T) {
 		{"layout holds it back", textSettings(Layout), false},
 		{"real sends it", textSettings(Real), true},
 		{"a real exception sends it", textSettings(Masked, Exception{"note", "", Real}), true},
-		{"a plain field is sent", func() Settings { s := textSettings(Masked); s.Plain["note"] = true; return s }(), true},
+		{"free text listed as plain stays free text", func() Settings { s := textSettings(Masked); s.Plain["note"] = true; return s }(), false},
 		{"the floor holds it back", floor, false},
 	}
 	for _, c := range cases {

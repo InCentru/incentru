@@ -109,7 +109,7 @@ func (n *recordNames) walk(v any, field string, never bool, s Settings) {
 		}
 		sort.Strings(keys) // of two fields with the same part, the first in this order wins
 		for _, k := range keys {
-			if !never && s.Text[strings.ToLower(k)] {
+			if !never && s.isText(k, n.conn) {
 				continue // other texts name nobody by themselves
 			}
 			n.walk(x[k], k, never || s.Rule(k, n.conn) == Never, s)
