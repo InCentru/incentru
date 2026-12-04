@@ -168,7 +168,7 @@
       };
       save.addEventListener("click", () => put({ url: url.value, model: model.value, key: key.value }, save));
       off.addEventListener("click", () => put({ off: true }, off));
-      modelBox.replaceChildren(
+      modelBox.replaceChildren(...[
         el("h3", { class: "h2" }, "Local model"),
         el("p", { class: "faint t125" }, lm.set ? "Summaries are written by " + lm.model + " at " + lm.url + ". incentru up and incentru mcp use it from their next start."
           : "Any OpenAI-compatible server on this machine or the local network, such as a small model on Ollama or the llama.cpp server. Saving tries it on an invented text first."),
@@ -179,7 +179,8 @@
         tried ? el("div", { class: "cols" },
           el("div", { class: "stack s4" }, el("span", { class: "faint t12" }, "Original text"), el("span", { class: "mute t125" }, tried.sample)),
           el("div", { class: "stack s4" }, el("span", { class: "faint t12" }, "Summary the AI gets"), cellFor(tried.tried))) : null,
-        tried ? el("p", { class: "faint t12" }, "Took " + (tried.took_ms / 1000).toFixed(1) + " s.") : null);
+        tried ? el("p", { class: "faint t12" }, "Took " + (tried.took_ms / 1000).toFixed(1) + " s.") : null,
+      ].filter(Boolean));
     };
     drawModel(null);
     const drawPreview = (p) => {
