@@ -65,6 +65,9 @@ type Connection struct {
 	// Classes are what the system's own schema says fields hold, by lower-case field name, such
 	// as the fields an API document marks as passwords.
 	Classes map[string]FieldClass `json:"classes,omitempty"`
+	// OutsideContent says whether the system holds text that people outside an AI session can
+	// write (tickets, issues, comments, articles, mail). Nil means the connector's default.
+	OutsideContent *bool `json:"outside_content,omitempty"`
 }
 
 // Flow lets values read from one connection be filled in on another: To is that connection's

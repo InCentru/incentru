@@ -354,6 +354,22 @@ type ApprovalDetail struct {
 	// session is still kept, so the Client can show the change in its chat.
 	Session string `json:"session,omitempty"`
 	N       int    `json:"n,omitempty"`
+	// Read lists what the AI session read from connections holding outside content, when that
+	// is why the change waits; ReadMore counts the earlier reads left out.
+	Read     []ApprovalRead `json:"read,omitempty"`
+	ReadMore int            `json:"read_more,omitempty"`
+}
+
+// ApprovalRead is one call that read text people outside the AI session can write.
+type ApprovalRead struct {
+	Connection string    `json:"connection"`
+	Tool       string    `json:"tool"`
+	Input      string    `json:"input,omitempty"`
+	Texts      int       `json:"texts,omitempty"`
+	Summaries  int       `json:"summaries,omitempty"`
+	Time       time.Time `json:"time"`
+	// N is the call's line in the session, 0 when it was not kept.
+	N int `json:"n,omitempty"`
 }
 
 // SessionsView is the AI sessions screen: what is kept and for how long. Locked is set when the
@@ -564,6 +580,9 @@ type ConnectionEdit struct {
 	// Classes, when given, replace what the system's own schema says the connection's fields
 	// hold, such as the credentials an API document names.
 	Classes *[]FieldClass `json:"classes,omitempty"`
+	// OutsideContent, when given, says whether the system holds text people outside an AI
+	// session can write.
+	OutsideContent *bool `json:"outside_content,omitempty"`
 }
 
 // TestResult is the outcome of a connection's test. It carries counts from the target's
@@ -605,6 +624,11 @@ type ConnectionDetail struct {
 	LastTest *TestResult  `json:"last_test,omitempty"`
 	// Description is what the connection's system offers, sent to AI tools as written.
 	Description string `json:"description"`
+	// OutsideContent says whether the system holds text people outside an AI session can write
+	// (tickets, comments, articles, mail): once a session reads such text, every change it asks
+	// for waits for approval. OutsideContentDefault is the connector's default.
+	OutsideContent        bool `json:"outside_content"`
+	OutsideContentDefault bool `json:"outside_content_default"`
 }
 
 // Preview is ExampleRecord and what the model would see of it.

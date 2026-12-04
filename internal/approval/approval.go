@@ -102,6 +102,26 @@ type Change struct {
 	Expires   time.Time      `json:"expires"`
 	Decided   time.Time      `json:"decided,omitzero"`
 	State     string         `json:"state"`
+	// Read lists, latest last, what the session read from connections that hold outside content
+	// (text people outside the AI session can write), when that is why the change waits.
+	// ReadMore counts the earlier reads left out of the list.
+	Read     []Read `json:"read,omitempty"`
+	ReadMore int    `json:"read_more,omitempty"`
+}
+
+// Read is one call of a session that read text from a connection holding outside content.
+type Read struct {
+	Connection string `json:"connection"`
+	Tool       string `json:"tool"`
+	// Input is the call's input as the AI tool sent it, with placeholders.
+	Input string `json:"input,omitempty"`
+	// Texts is how many free texts the call read as written, and Summaries how many as a
+	// summary a local model wrote.
+	Texts     int       `json:"texts,omitempty"`
+	Summaries int       `json:"summaries,omitempty"`
+	Time      time.Time `json:"time"`
+	// N is the call's line in the session the Client shows, 0 when it was not kept.
+	N int `json:"n,omitempty"`
 }
 
 // Expired reports whether c can no longer be decided (pending) or used (approved) at now.

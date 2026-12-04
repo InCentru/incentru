@@ -1,6 +1,7 @@
 {
   "key": "servicenow",
   "version": "1.0.0",
+  "outside_content": true,
   "text": ["close_notes", "comments", "description", "short_description", "work_notes"],
   "name": "ServiceNow",
   "connection_defaults": {

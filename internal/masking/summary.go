@@ -76,12 +76,19 @@ func summarise(text string, t *Table, s Settings, conn string, record func() *re
 	if !ok || s.Summarizer == nil {
 		return held
 	}
-	input := record().hide(text)
+	source, _ := CleanText(text) // the model reads the text without its invisible characters
+	input := record().hide(source)
 	draft, err := s.Summarizer.Summarize(input)
 	if err != nil {
 		return held
 	}
-	c := newCleaner(text, input, draft.Personal, t, record(), conn)
+	draft.Intent = cleanWritten(draft.Intent, s.report)
+	for _, list := range [][]string{draft.Facts, draft.Concerns} {
+		for i := range list {
+			list[i] = cleanWritten(list[i], s.report)
+		}
+	}
+	c := newCleaner(source, input, draft.Personal, t, record(), conn)
 	summary := map[string]any{}
 	if intent := c.item(draft.Intent, maxIntent); intent != "" {
 		summary["intent"] = intent
@@ -96,6 +103,9 @@ func summarise(text string, t *Table, s Settings, conn string, record func() *re
 		summary["concerns"] = concerns
 	}
 	out["summary"] = summary
+	if s.report != nil {
+		s.report.Summaries++
+	}
 	return out
 }
 

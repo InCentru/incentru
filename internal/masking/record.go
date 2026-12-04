@@ -28,10 +28,11 @@ func heldBack(text string, t *Table, conn string) any {
 
 // hideInText returns v, a free text or a list of them, with the values of its record hidden. ok
 // is false when v is not text, and the value is then masked as any other.
-func hideInText(v any, record func() *recordNames) (any, bool) {
+// Invisible characters are removed first and counted on rep, which may be nil.
+func hideInText(v any, record func() *recordNames, rep *Report) (any, bool) {
 	switch x := v.(type) {
 	case string:
-		return record().hide(x), true
+		return record().hide(cleanWritten(x, rep)), true
 	case []any:
 		out := make([]any, len(x))
 		for i, item := range x {
@@ -39,7 +40,7 @@ func hideInText(v any, record func() *recordNames) (any, bool) {
 			if !ok {
 				return nil, false
 			}
-			out[i] = record().hide(s)
+			out[i] = record().hide(cleanWritten(s, rep))
 		}
 		return out, true
 	}

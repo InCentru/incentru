@@ -48,7 +48,9 @@ A user can also add locks for themselves, in the Client (This machine, Your own 
 `org_key`, `approve_updates` and `run_data`. They only add to the others; `masking_floor`, `no_reveal` and
 `pinned_version` are the machine's administrator's alone. Until a user saves locks of their own,
 `approve_changes` is on: every change an AI tool asks for waits for their approval. Turning it off in
-the Client is kept as their choice.
+the Client is kept as their choice. With `approve_changes` off, a session that read free text from a
+connection holding outside content still holds its changes for approval (see
+[Outside content](connections.md#outside-content)).
 
 ### Trying a lock first
 

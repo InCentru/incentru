@@ -1,6 +1,7 @@
 {
   "key": "microsoft_teams",
   "version": "1.0.0",
+  "outside_content": true,
   "name": "Microsoft Teams",
   "connection_defaults": {
     "webhook_url": null, "timeout_s": null

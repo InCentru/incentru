@@ -105,6 +105,9 @@ type Manifest struct {
 	// Classes say what output fields hold, by lower-case name: "credential", "personal",
 	// "identifier", "organisational" or "text".
 	Classes map[string]string `json:"classes,omitempty"`
+	// OutsideContent says the target holds text that people outside an AI session can write
+	// (tickets, issues, comments, articles, messages). A connection may say otherwise.
+	OutsideContent bool `json:"outside_content,omitempty"`
 }
 
 // FieldClassNames are the classes a manifest or a schema may give a field.

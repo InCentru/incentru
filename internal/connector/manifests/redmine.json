@@ -1,6 +1,7 @@
 {
   "key": "redmine",
   "version": "1.0.0",
+  "outside_content": true,
   "text": ["description", "subject"],
   "name": "Redmine",
   "connection_defaults": {

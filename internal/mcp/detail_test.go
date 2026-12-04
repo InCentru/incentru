@@ -51,7 +51,7 @@ func TestAJSONErrorBodyIsSentMasked(t *testing.T) {
 		!strings.Contains(text, "(masked)") {
 		t.Fatalf("text %q", text)
 	}
-	if n := len(parts(t, got[2])); n != 1 {
+	if n := len(parts(t, got[2])); n != 2 {
 		t.Fatalf("no Client, yet %d parts", n)
 	}
 }

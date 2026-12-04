@@ -1,6 +1,7 @@
 {
   "key": "matrix",
   "version": "1.0.0",
+  "outside_content": true,
   "name": "Matrix",
   "connection_defaults": {
     "base_url": null, "access_token": null, "server_name": null, "timeout_s": null, "verify_tls": null, "ca_cert": null

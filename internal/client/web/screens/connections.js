@@ -112,8 +112,11 @@
     const about = el("textarea", { class: "in ta", id: "cdesc", disabled: managed, spellcheck: false,
       placeholder: "The endpoints, objects and fields this system offers, in your words" }, c.description || "");
     const aboutStart = c.description || "";
+    const outside = el("input", { type: "checkbox", id: "coutside", disabled: managed });
+    outside.checked = !!c.outside_content;
+    const outsideStart = outside.checked;
     let docClasses = null; // the credentials an OpenAPI document names, once one was read
-    const changed = () => about.value.trim() !== aboutStart || docClasses !== null ||
+    const changed = () => about.value.trim() !== aboutStart || docClasses !== null || outside.checked !== outsideStart ||
       rows.some((r) => (r.secret ? r.input && r.input.value !== "" : r.input.value !== r.start));
     const refreshSave = () => {
       const dirty = changed();
@@ -159,6 +162,7 @@
     declared.forEach((f, i) => form.append(f.secret ? secretRow(f, i) : plainRow(f.name, i)));
     Object.keys(config).filter((k) => !known.has(k)).forEach((k, i) => form.append(plainRow(k, 100 + i)));
     about.addEventListener("input", refreshSave);
+    outside.addEventListener("change", refreshSave);
     const openapi = el("input", { type: "file", accept: ".json,.yaml,.yml,application/json", "aria-label": "OpenAPI document", hidden: true });
     const fromDoc = el("button", { type: "button", class: "btn sm", disabled: managed }, "Fill in from an OpenAPI document");
     fromDoc.addEventListener("click", () => openapi.click());
@@ -179,6 +183,11 @@
     form.append(el("div", { class: "fl" }, el("label", { for: "cdesc" }, "What it offers"), about,
       el("span", { class: "hrow" }, fromDoc, openapi,
         el("span", { class: "faint t12" }, "AI tools get this as written: put no data or secrets in it."))));
+    form.append(el("div", { class: "fl" },
+      el("span", { class: "hrow" }, outside, el("label", { for: "coutside" }, "Holds outside content")),
+      el("span", { class: "faint t12" }, "Text in this system can be written by people outside this AI session " +
+        "(tickets, issues, comments, articles, mail). Once a session reads such text, every change it asks for " +
+        "waits for your approval here." + (c.outside_content_default ? " On by default for this connector." : ""))));
     if (managed) {
       form.append(el("p", { class: "faint t125" }, "The organisation manages this connection, so it can’t be changed here."));
     } else {
@@ -200,6 +209,7 @@
         const edit = { set, secrets, unset };
         if (about.value.trim() !== aboutStart) edit.description = about.value.trim();
         if (docClasses) edit.classes = docClasses;
+        if (outside.checked !== outsideStart) edit.outside_content = outside.checked;
         await api("PUT", "/api/connections/" + q, edit);
         toast("Saved.");
         window.App.route();

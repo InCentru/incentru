@@ -86,6 +86,8 @@ type DeclManifest struct {
 	Text []string `json:"text"`
 	// Classes say what output fields hold, by lower-case name; see Manifest.Classes.
 	Classes map[string]string `json:"classes"`
+	// OutsideContent: see Manifest.OutsideContent.
+	OutsideContent bool `json:"outside_content"`
 }
 
 // DeclCheck refuses the operation when If holds: before anything is sent, or, as a request's
@@ -282,6 +284,7 @@ func (d *Declarative) Manifest() Manifest {
 	m.Required = d.m.requiredFields()
 	m.Text = d.m.Text
 	m.Classes = d.m.Classes
+	m.OutsideContent = d.m.OutsideContent
 	return m
 }
 

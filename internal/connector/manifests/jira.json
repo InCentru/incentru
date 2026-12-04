@@ -1,6 +1,7 @@
 {
   "key": "jira",
   "version": "1.0.0",
+  "outside_content": true,
   "text": ["summary"],
   "name": "Jira",
   "connection_defaults": {

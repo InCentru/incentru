@@ -8,7 +8,7 @@ the InCentru Client in the browser, and starts it in the background when it is n
 |---|---|
 | `demo` | Start Example Org's sample directory and helpdesk API on this machine and add them as connections. See [Try it in two minutes](../README.md#try-it-in-two-minutes). |
 | `up` | Enrol if needed, then run. Not enrolled and with no setup key, it runs on its own, without InCentru Cloud. |
-| `connection list\|add\|set\|show\|remove\|test` | Keep connections on this node itself. See [Connections](connections.md#on-its-own-without-incentru-cloud). |
+| `connection list\|add\|set\|show\|remove\|test` | Keep connections on this node itself. `add` and `set` take `--outside-content[=true\|false\|default]`, whether the connection holds text that people outside an AI session write; `show` prints `outside_content` and `outside_content_default`. See [Connections](connections.md#on-its-own-without-incentru-cloud) and [Outside content](connections.md#outside-content). |
 | `client` | Open the InCentru Client, a local dashboard on 127.0.0.1. See [The InCentru Client](client.md). |
 | `mcp` | Serve this node's connections to AI tools over MCP, on stdin and stdout. See [AI tools](ai-tools.md). |
 | `setup [tool]` | List AI tools, or print (`--write`: add) the MCP configuration for one. See [AI tools](ai-tools.md). |

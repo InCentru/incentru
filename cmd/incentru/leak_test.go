@@ -237,6 +237,11 @@ func leakSession(t *testing.T) (map[string]string, *demoSystems, func() string) 
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The leak test needs every change to run; holding changes after reading outside content has
+	// its own test.
+	if code, out, errOut := invoke(t, env, "connection", "set", demoAPIName, "--outside-content=false"); code != 0 {
+		t.Fatalf("connection set: %s%s", out, errOut)
+	}
 	return env, systems, func() string {
 		mu.Lock()
 		defer mu.Unlock()
@@ -583,6 +588,9 @@ func driveEveryTool(t *testing.T, ai *aiSide, m *markedData) {
 	note := ticket["note"]
 	if n, ok := note.(map[string]any); ok { // held back: the model passes its placeholder
 		note = n["text"]
+		if written, ok := n["untrusted_text"]; ok { // sent as written, in its data block
+			note = written
+		}
 	}
 	ai.action(read, map[string]any{"path": "/tickets/" + id})
 	ai.action(read, map[string]any{"path": "/tickets", "query": map[string]any{"status": "open"}})

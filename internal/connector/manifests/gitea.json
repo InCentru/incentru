@@ -1,6 +1,7 @@
 {
   "key": "gitea",
   "version": "1.0.0",
+  "outside_content": true,
   "name": "Gitea",
   "connection_defaults": {
     "base_url": null, "token": null, "organisation": null, "timeout_s": null, "verify_tls": null, "ca_cert": null

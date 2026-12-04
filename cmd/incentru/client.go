@@ -455,6 +455,9 @@ func (o *nodeOps) buildConnection(store *local.Store, data local.Data, ic import
 	if edit.Description != nil {
 		c.Description = strings.TrimSpace(*edit.Description)
 	}
+	if edit.OutsideContent != nil {
+		c.OutsideContent = new(*edit.OutsideContent)
+	}
 	if edit.Classes != nil {
 		c.Classes = nil
 		for _, fc := range *edit.Classes {
@@ -656,6 +659,11 @@ func (o *nodeOps) Connection(ctx context.Context, name string) (client.Connectio
 	}
 	if conn, ok := registry.Get(c.Connector); ok {
 		m := conn.Manifest()
+		d.OutsideContentDefault = m.OutsideContent
+		d.OutsideContent = m.OutsideContent
+		if c.OutsideContent != nil {
+			d.OutsideContent = *c.OutsideContent
+		}
 		for _, f := range m.Fields {
 			field(f)
 		}
@@ -933,6 +941,7 @@ func (o *nodeOps) MaskingPreview(ctx context.Context, edit client.MaskingEdit) (
 	settings := masking.From(m.Proto(), inForce.MaskingFloor)
 	settings.Text = registry.TextFields()
 	settings.Text[client.ExampleText] = true // the example's own text, whichever connectors there are
+	settings.MarkText = true                 // as AI tools get it through incentru mcp
 	// One new summary for the whole preview: the example's text is the same under every choice.
 	if summarizer, err := storeSummarizer(store, data); err == nil {
 		settings.Summarizer = localmodel.Limit(summarizer, 1, previewSummaryTime)

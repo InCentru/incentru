@@ -53,3 +53,30 @@ incentru up        # with no setup key and no enrolment: runs on its own
   working but can no longer be changed (change it in the organisation). Answers are kept in
   `imports.json`. While enrolled, InCentru Cloud's masking settings take the place of the local
   ones.
+
+## Outside content
+
+A connection can be marked as holding outside content: text that people outside an AI session can
+write, such as tickets, issues, comments, articles, chat messages and mail. These connectors mark
+their connections this way by default: zendesk, freshdesk, servicenow, jira, redmine, gitlab,
+github, gitea, confluence, slack, discord, mattermost, matrix, microsoft_teams, pagerduty and
+nextcloud. The others (ldap, http, sql, smtp and the rest) do not, so mark an http connection to a
+helpdesk yourself.
+
+- `incentru connection add|set <name> --outside-content` marks a connection,
+  `--outside-content=false` unmarks it and `--outside-content=default` goes back to the connector's
+  default. `incentru connection show <name>` prints `outside_content` (`true` or `false`, the value
+  in force) and `outside_content_default` (`true` when the value is the connector's default).
+- In the Client, the connection's Settings has a "Holds outside content" checkbox.
+- A connection brought in from an organisation cannot be changed here; its connector's default
+  applies.
+- The `connections` tool that AI tools call lists `"outside_content": true` on such connections.
+
+Once an `incentru mcp` session reads free text from such a connection as written (rule `real` or
+`record`) or as a summary, every change in that session waits for your approval in the Client, even
+with the `approve_changes` lock off. Free text held back as its placeholder does not count, because
+the model never reads it. Reads and dry runs run at once. The hold lasts for that `incentru mcp`
+process. If the change cannot be kept for approval on this machine, it is refused. See
+"Instructions inside the data" in
+[the security model](security-model.md#what-incentru-does-not-protect-against) for what this covers
+and what it does not.

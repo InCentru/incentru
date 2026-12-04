@@ -15,6 +15,7 @@ import (
 	"maps"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -469,6 +470,9 @@ func connectionEdit(args []string, add bool, stdout, stderr io.Writer, getenv fu
 	}
 	var about aboutFlags
 	about.register(l.flags)
+	var outside outsideFlag
+	l.flags.Var(&outside, "outside-content", "true, false or default: whether the system holds text people outside "+
+		"an AI session can write (tickets, comments, articles, mail); once a session reads such text, its changes wait for approval")
 	name := l.flags.String("name", "", "the connection's name: lower-case letters, digits, '-' and '_'")
 	positional, code, ok := l.parse(args)
 	if !ok {
@@ -492,15 +496,16 @@ func connectionEdit(args []string, add bool, stdout, stderr io.Writer, getenv fu
 		if i < 0 {
 			return complain(stderr, 1, "there is no local connection called %q", positional[0])
 		}
-		if fields.empty() && len(allowFlows)+len(removeFlows) == 0 && !described {
+		if fields.empty() && len(allowFlows)+len(removeFlows) == 0 && !described && !outside.set {
 			return complain(stderr, 2, "give the fields to change (--set, --json, --secret, --secret-file, --unset), "+
-				"the flows (--allow-flow, --remove-flow) or the description (--description, --description-file, --openapi)")
+				"the flows (--allow-flow, --remove-flow), the description (--description, --description-file, --openapi) "+
+				"or --outside-content")
 		}
 		if err := changeFlows(&data, data.Connections[i].ID, allowFlows, removeFlows); err != nil {
 			return complain(stderr, 1, "%v", err)
 		}
 		c := data.Connections[i]
-		if !fields.empty() {
+		if !fields.empty() || outside.set {
 			ic, err := loadImportContext(directory)
 			if err != nil {
 				return complain(stderr, 1, "%v", err)
@@ -508,6 +513,11 @@ func connectionEdit(args []string, add bool, stdout, stderr io.Writer, getenv fu
 			if err := ic.refuseImported(c); err != nil {
 				return complain(stderr, 1, "%v", err)
 			}
+		}
+		if outside.set {
+			c.OutsideContent = outside.v
+		}
+		if !fields.empty() {
 			c.Config = cloneConfig(c.Config)
 			if err := fields.apply(store, &c, stderr); err != nil {
 				return complain(stderr, 1, "%v", err)
@@ -578,6 +588,9 @@ func connectionEdit(args []string, add bool, stdout, stderr io.Writer, getenv fu
 	}
 	c.Description = description
 	c.Classes = classes
+	if outside.set {
+		c.OutsideContent = outside.v
+	}
 	data.Connections = append(data.Connections, c)
 	if err := store.Save(data); err != nil {
 		return complain(stderr, 1, "%v", err)
@@ -896,11 +909,19 @@ func oneConnection(command string, args []string, stderr io.Writer, getenv func(
 }
 
 func connectionShow(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
-	_, _, data, i, code, ok := oneConnection("connection show", args, stderr, getenv)
+	l, _, data, i, code, ok := oneConnection("connection show", args, stderr, getenv)
 	if !ok {
 		return code
 	}
 	c := data.Connections[i]
+	m, _, err := connectorManifest(stateDir(*l.dir, getenv), *l.locksFile, getenv, c.Connector)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	outside, outsideDefault := m.OutsideContent, c.OutsideContent == nil
+	if !outsideDefault {
+		outside = *c.OutsideContent
+	}
 	config := map[string]any{}
 	for k, v := range c.Config {
 		if local.IsSecret(v) {
@@ -938,7 +959,11 @@ func connectionShow(args []string, stdout, stderr io.Writer, getenv func(string)
 		// filled in, and the connections whose values may be filled in here.
 		Sends    []sends    `json:"sends"`
 		Receives []receives `json:"receives"`
-	}{c.Name, c.Connector, c.ID, config, c.Created, c.Updated, c.Description, out, in}, "", "  ")
+		// OutsideContent says whether the system holds text people outside an AI session can
+		// write; OutsideContentDefault that this is the connector's default.
+		OutsideContent        bool `json:"outside_content"`
+		OutsideContentDefault bool `json:"outside_content_default"`
+	}{c.Name, c.Connector, c.ID, config, c.Created, c.Updated, c.Description, out, in, outside, outsideDefault}, "", "  ")
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
@@ -1169,4 +1194,35 @@ func runOnConnection(ctx context.Context, directory, locksFile string, getenv fu
 	t := task(conn)
 	t.TaskId = idPrefix + c.Name
 	return a.RunLocal(ctx, t), nil
+}
+
+// outsideFlag is --outside-content: true, false, or default (the connector's default). Given
+// alone it means true.
+type outsideFlag struct {
+	set bool
+	v   *bool
+}
+
+func (f *outsideFlag) IsBoolFlag() bool { return true }
+
+func (f *outsideFlag) String() string {
+	if f == nil || f.v == nil {
+		return "default"
+	}
+	return strconv.FormatBool(*f.v)
+}
+
+func (f *outsideFlag) Set(s string) error {
+	switch strings.ToLower(s) {
+	case "default":
+		f.v = nil
+	case "true", "yes":
+		f.v = new(true)
+	case "false", "no":
+		f.v = new(false)
+	default:
+		return fmt.Errorf("give true, false or default")
+	}
+	f.set = true
+	return nil
 }

@@ -1,6 +1,7 @@
 {
   "key": "github",
   "version": "1.0.0",
+  "outside_content": true,
   "name": "GitHub",
   "connection_defaults": {
     "base_url": null, "organisation": null, "token": null, "timeout_s": null

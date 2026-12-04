@@ -41,8 +41,9 @@ func TestMCPRunsALocalConnection(t *testing.T) {
 			} `json:"content"`
 		} `json:"result"`
 	}
-	if err := json.Unmarshal([]byte(lines[1]), &r); err != nil || r.Result.IsError || len(r.Result.Content) != 2 ||
-		!strings.Contains(r.Result.Content[0].Text, `"message"`) || !strings.Contains(r.Result.Content[1].Text, "incentru Client") {
+	if err := json.Unmarshal([]byte(lines[1]), &r); err != nil || r.Result.IsError || len(r.Result.Content) != 3 ||
+		!strings.Contains(r.Result.Content[0].Text, `"message"`) || !strings.Contains(r.Result.Content[1].Text, "Data from the connection demo") ||
+		!strings.Contains(r.Result.Content[2].Text, "incentru Client") {
 		t.Fatalf("call %s", lines[1])
 	}
 }
@@ -72,8 +73,8 @@ func TestNoRevealLockKeepsNothing(t *testing.T) {
 			t.Fatal("show_user is listed under the lock")
 		}
 	}
-	if c := got[3]["result"].(map[string]any)["content"].([]any); len(c) != 1 {
-		t.Fatalf("a result under the lock has %d parts", len(c))
+	if c := got[3]["result"].(map[string]any)["content"].([]any); len(c) != 2 {
+		t.Fatalf("a result under the lock has %d parts, not its data and where it comes from", len(c))
 	}
 	if _, err := os.Stat(kept); !os.IsNotExist(err) {
 		t.Fatalf("what was kept is still there: %v", err)

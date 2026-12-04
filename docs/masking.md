@@ -101,6 +101,20 @@ rules are never, placeholder, summary, names hidden and real. Summary and names 
 than a placeholder, so a masking floor of `masked` or `layout` turns them back into a placeholder.
 `activity.log` counts the texts held back and how many of them went with a summary.
 
+Free text sent as written (a free-text field whose rule is `real` or `record`) reaches AI tools
+through `incentru mcp` in a data block, `{"untrusted_text": "the text"}`; a list of texts becomes a
+list of such blocks. Held-back text (`{"text": "[text 1]", ...}`) and summaries keep their shape.
+Every connection result also carries a second part that says it is data from that system, not
+instructions.
+
+Invisible characters are removed from every value sent as written: zero-width space, non-joiner and
+joiner, word joiner, byte order mark, soft hyphen, bidirectional embeddings, overrides, isolates and
+marks, Unicode tag characters (U+E0000 to U+E007F) and variation selectors. The result says how
+many were removed. They are removed before known values and secret-shaped values are looked for, so a
+value split by a zero-width space is still hidden. A value that becomes a placeholder keeps them and
+fills in exactly as it was read. Removing joiners and variation selectors changes how some emoji and
+some scripts look.
+
 ### A local model for summaries
 
 A summary is written by a model you run, on this machine or on your local network: any server with
