@@ -84,6 +84,8 @@ type DeclManifest struct {
 	Search       *DeclOp            `json:"search"`
 	// Text are the lower-case names of output fields that hold free text.
 	Text []string `json:"text"`
+	// Classes say what output fields hold, by lower-case name; see Manifest.Classes.
+	Classes map[string]string `json:"classes"`
 }
 
 // DeclCheck refuses the operation when If holds: before anything is sent, or, as a request's
@@ -202,6 +204,11 @@ func NewDeclarative(raw []byte) (*Declarative, error) {
 	if m.Key == "" || m.BaseURL == "" {
 		return nil, errors.New("a declarative manifest needs a key and a base_url")
 	}
+	for field, class := range m.Classes {
+		if !slices.Contains(FieldClassNames, class) {
+			return nil, fmt.Errorf("field %q: unknown class %q", field, class)
+		}
+	}
 	d := &Declarative{m: &m, client: guardedClient}
 	for _, expr := range m.expressions() {
 		if _, err := program(expr); err != nil {
@@ -274,6 +281,7 @@ func (d *Declarative) Manifest() Manifest {
 	m.Fields = d.m.connectionFields()
 	m.Required = d.m.requiredFields()
 	m.Text = d.m.Text
+	m.Classes = d.m.Classes
 	return m
 }
 

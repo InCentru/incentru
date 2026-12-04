@@ -102,6 +102,25 @@ type Manifest struct {
 	// Text are the lower-case names of output fields that hold free text a person wrote (a
 	// description, a note, a comment), which can name anybody.
 	Text []string `json:"text,omitempty"`
+	// Classes say what output fields hold, by lower-case name: "credential", "personal",
+	// "identifier", "organisational" or "text".
+	Classes map[string]string `json:"classes,omitempty"`
+}
+
+// FieldClassNames are the classes a manifest or a schema may give a field.
+var FieldClassNames = []string{"credential", "personal", "identifier", "organisational", "text"}
+
+// FieldClass is what a target's schema says a field holds, and why, in words for the owner.
+type FieldClass struct {
+	Class string `json:"class"`
+	Why   string `json:"why,omitempty"`
+}
+
+// Classifier is a connector that reads, from its target's schema, what fields hold: the fields
+// the target marks confidential or stores as passwords or secret data. Keys are lower-case field
+// names. It never reads records.
+type Classifier interface {
+	FieldClasses(ctx context.Context, connection map[string]any) (map[string]FieldClass, error)
 }
 
 // Connector runs actions against one kind of target.
