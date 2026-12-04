@@ -71,13 +71,14 @@ automatically) and `pinned_version` (never update to another version) hold a nod
 is recorded as a lock refusal. Deleting `<state>/releases` returns the node to the installed build.
 
 Tagged releases are signed by the `release` workflow with the key whose public half is in
-`internal/update/release_keys.json`; its private seed is the GitHub Actions secret
-`INCENTRU_PUBLIC_RELEASE_SIGNING_KEY`. Builds of the main branch are signed by the `node-release`
+`internal/update/release_keys.json`; its private seed is the secret
+`INCENTRU_PUBLIC_RELEASE_SIGNING_KEY` of the GitHub environment `release`, which only tags matching
+`v*` can use. Builds of the main branch are signed by the `node-release`
 workflow with a second key, in `internal/update/dev_release_keys.json` (secret
 `INCENTRU_RELEASE_SIGNING_KEY`). A release binary is built with the `release` build tag and trusts
 only the first key; any build without that tag trusts both, so it also follows the main branch.
 Make a key with
-`go run ./tools/release keygen -keys internal/update/release_keys.json | gh secret set INCENTRU_PUBLIC_RELEASE_SIGNING_KEY -R InCentru/incentru`,
+`go run ./tools/release keygen -keys internal/update/release_keys.json | gh secret set INCENTRU_PUBLIC_RELEASE_SIGNING_KEY --env release -R InCentru/incentru`,
 and check a release directory with `go run ./tools/release verify -dir D [-keys FILE]`.
 
 ## Networks and proxies

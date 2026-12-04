@@ -5,7 +5,8 @@
 # files; publishing the draft makes it public. The checksums file and the image are signed keyless
 # with cosign: the signature names this workflow, and Sigstore's public transparency log records
 # it. The self-update manifest is signed with the release key, whose public half is in
-# internal/update/release_keys.json.
+# internal/update/release_keys.json. The key is a secret of the GitHub environment `release`, which
+# only tags matching v* can use.
 name: Release
 
 on:
@@ -18,6 +19,7 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    environment: release   # holds INCENTRU_PUBLIC_RELEASE_SIGNING_KEY; only v* tags may use it
     permissions:
       contents: write   # create the draft release
       packages: write   # push the image
