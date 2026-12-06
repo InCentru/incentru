@@ -72,7 +72,7 @@
       "Grant admin consent for those permissions. Resetting passwords or disabling administrators needs a directory role for the application too."
     ]
   },
-  "capabilities": ["test", "discover", "search"],
+  "capabilities": ["test", "discover", "classify", "search"],
   "actions": {
     "list_users": {
       "title": "List users",
@@ -546,6 +546,18 @@
       }
     ],
     "output": "{'naming_contexts': [text(conn.tenant_id)], 'containers': ('groups' in r && r.groups.status < 300.0 ? objects(get(r.groups.body, 'value', [])).filter(g, present(get(g, 'id'))).map(g, {'dn': text(g.id), 'path': text(first([get(g, 'displayName'), g.id]))}) : []).sortBy(c, c.path), 'object_classes': [{'name': 'user', 'must': [], 'may': []}, {'name': 'group', 'must': [], 'may': []}], 'attributes': ['displayName', 'userPrincipalName', 'mail', 'id', 'givenName', 'surname', 'accountEnabled', 'jobTitle', 'department', 'officeLocation', 'mobilePhone', 'usageLocation'].map(n, {'name': n, 'is_common': true, 'is_identity': n in ['displayName', 'userPrincipalName', 'mail', 'id', 'givenName', 'surname']})}"
+  },
+  "classify": {
+    "requests": [
+      {
+        "name": "extensions",
+        "method": "POST",
+        "path": "'/directoryObjects/getAvailableExtensionProperties'",
+        "json": "{'isSyncedFromOnPremises': false}",
+        "optional": true
+      }
+    ],
+    "output": "{'fields': [['displayName', 'String', ''], ['userPrincipalName', 'String', 'email'], ['mail', 'String', 'email'], ['otherMails', 'Collection(String)', 'email'], ['givenName', 'String', 'name'], ['surname', 'String', 'name'], ['mobilePhone', 'String', 'phone'], ['businessPhones', 'Collection(String)', 'phone'], ['jobTitle', 'String', ''], ['department', 'String', ''], ['officeLocation', 'String', ''], ['employeeId', 'String', 'id'], ['usageLocation', 'String', ''], ['accountEnabled', 'Boolean', '']].map(f, {'name': f[0], 'type': f[1], 'kind': f[2], 'description': 'a property of the user in Microsoft Graph'}) + ('extensions' in r && r.extensions.status < 300.0 ? objects(get(r.extensions.body, 'value', [])).filter(e, present(get(e, 'name'))).map(e, {'name': text(e.name), 'type': text(get(e, 'dataType', '')), 'description': 'a directory extension'}) : [])}"
   },
   "search": {
     "requests": [

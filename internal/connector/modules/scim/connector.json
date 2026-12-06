@@ -62,7 +62,7 @@
       "Give the SCIM address and the token in the connection."
     ]
   },
-  "capabilities": ["test"],
+  "capabilities": ["test", "classify"],
   "actions": {
     "find_user": {
       "title": "Find a user",
@@ -370,5 +370,15 @@
   "test": {
     "requests": [{"name": "probe", "method": "GET", "path": "'/Users'", "query": {"count": "'1'", "startIndex": "'1'"}}],
     "output": "{'ok': true, 'people': get(r.probe.body, 'totalResults')}"
+  },
+  "classify": {
+    "requests": [
+      {
+        "name": "schemas",
+        "method": "GET",
+        "path": "'/Schemas'"
+      }
+    ],
+    "output": "cel.bind(attrs, objects(get(r.schemas.body, 'Resources', [])).map(s, objects(get(s, 'attributes', []))).flatten(), {'fields': (attrs + attrs.map(a, objects(get(a, 'subAttributes', []))).flatten()).filter(a, present(get(a, 'name'))).map(a, {'name': text(a.name), 'type': text(get(a, 'type', '')), 'description': text(get(a, 'description', '')), 'class': get(a, 'returned', '') == 'never' || get(a, 'mutability', '') == 'writeOnly' ? 'credential' : '', 'why': get(a, 'returned', '') == 'never' ? 'the SCIM schema says it is never returned' : (get(a, 'mutability', '') == 'writeOnly' ? 'the SCIM schema says it can only be written' : ''), 'kind': text(a.name) == 'emails' ? 'email' : (text(a.name) == 'phoneNumbers' ? 'phone' : '')})})"
   }
 }

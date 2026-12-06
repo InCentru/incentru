@@ -494,13 +494,14 @@ func (o *nodeOps) buildConnection(store *local.Store, data local.Data, ic import
 		c.Classes = nil
 		for _, fc := range *edit.Classes {
 			field := strings.ToLower(strings.TrimSpace(fc.Field))
-			if field == "" || !masking.ValidClass(fc.Class) {
+			if field == "" || (fc.Class != "" && !masking.ValidClass(fc.Class)) {
 				return local.Connection{}, -1, client.Problemf(http.StatusBadRequest, "%q is not a class for the field %q", fc.Class, fc.Field)
 			}
 			if c.Classes == nil {
 				c.Classes = map[string]local.FieldClass{}
 			}
-			c.Classes[field] = local.FieldClass{Class: fc.Class, Source: masking.SourceSchema, Why: fc.Why}
+			c.Classes[field] = local.FieldClass{Class: fc.Class, Source: masking.SourceSchema, Why: fc.Why,
+				Kind: fc.Kind, Type: fc.Type, Description: fc.Description}
 		}
 	}
 	return c, i, nil
@@ -1243,12 +1244,14 @@ func (o *nodeOps) OpenAPISummary(ctx context.Context, document []byte) (string, 
 	if err != nil {
 		return "", nil, client.Problemf(http.StatusBadRequest, "the document %v", err)
 	}
-	credentials := []client.FieldClass{}
-	found := openAPICredentials(document)
+	fields := []client.FieldClass{}
+	found := openAPIFields(document)
 	for _, f := range slices.Sorted(maps.Keys(found)) {
-		credentials = append(credentials, client.FieldClass{Field: f, Class: found[f].Class, Source: found[f].Source, Why: found[f].Why})
+		fc := found[f]
+		fields = append(fields, client.FieldClass{Field: f, Class: fc.Class, Source: fc.Source, Why: fc.Why,
+			Kind: fc.Kind, Type: fc.Type, Description: fc.Description})
 	}
-	return text, credentials, nil
+	return text, fields, nil
 }
 
 // Recover hands the kit to the running node through its control socket, as `incentru

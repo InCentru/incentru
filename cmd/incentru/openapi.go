@@ -151,11 +151,13 @@ func oneLine(v any) string {
 	return strings.TrimSpace(s)
 }
 
-// openAPICredentials returns the properties an OpenAPI 3 or Swagger 2 document marks as secret:
-// those with format password and those that are write-only, by lower-case name. It reads the
-// document's shared schemas and the schemas of every operation's parameters, bodies and
-// responses.
-func openAPICredentials(raw []byte) map[string]local.FieldClass {
+// openAPIFields returns every property an OpenAPI 3 or Swagger 2 document describes, by
+// lower-case name, with its type and description. Those with format password and those that are
+// write-only are credentials, and those with format email are personal; the others carry no
+// class. It reads the document's shared schemas and the schemas of every operation's parameters,
+// bodies and responses. Of two properties with one name, the first described keeps its
+// description and the stricter class wins.
+func openAPIFields(raw []byte) map[string]local.FieldClass {
 	var doc map[string]any
 	if yaml.Unmarshal(raw, &doc) != nil {
 		return nil
@@ -178,12 +180,26 @@ func openAPICredentials(raw []byte) map[string]local.FieldClass {
 			if props, ok := x["properties"].(map[string]any); ok {
 				for name, p := range props {
 					ps, _ := resolve(doc, p).(map[string]any)
+					key := strings.ToLower(name)
+					fc := out[key]
+					if fc.Type == "" {
+						fc.Type, _ = ps["type"].(string)
+						if f, ok := ps["format"].(string); ok && fc.Type != "" {
+							fc.Type += " (" + f + ")"
+						}
+					}
+					if fc.Description == "" {
+						fc.Description = oneLine(ps["description"])
+					}
 					switch {
 					case ps["format"] == "password":
-						out[strings.ToLower(name)] = local.FieldClass{Class: "credential", Source: "schema", Why: "the API document marks it format: password"}
+						fc.Class, fc.Source, fc.Why = "credential", "schema", "the API document marks it format: password"
 					case ps["writeOnly"] == true:
-						out[strings.ToLower(name)] = local.FieldClass{Class: "credential", Source: "schema", Why: "the API document marks it writeOnly"}
+						fc.Class, fc.Source, fc.Why = "credential", "schema", "the API document marks it writeOnly"
+					case ps["format"] == "email" && fc.Class != "credential":
+						fc.Class, fc.Source, fc.Why, fc.Kind = "personal", "schema", "the API document marks it format: email", "email"
 					}
+					out[key] = fc
 				}
 			}
 			for _, item := range x {

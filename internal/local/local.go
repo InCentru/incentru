@@ -388,11 +388,17 @@ type ClassChoice struct {
 	Class        string `json:"class"`
 }
 
-// FieldClass is what a connection's schema says a field holds, where that came from and why.
+// FieldClass is a field a connection's schema describes: what it says the field holds, where
+// that came from and why. Class "" lists the field with no class.
 type FieldClass struct {
-	Class  string `json:"class"`
+	Class  string `json:"class,omitempty"`
 	Source string `json:"source,omitempty"`
 	Why    string `json:"why,omitempty"`
+	// Kind is the kind of placeholder the field's value gets, such as "email", when the schema
+	// says; Type and Description are what the schema says of the field.
+	Kind        string `json:"kind,omitempty"`
+	Type        string `json:"type,omitempty"`
+	Description string `json:"description,omitempty"`
 }
 
 // Exception decides for one field instead of the level; ConnectionID "" applies it everywhere.

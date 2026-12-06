@@ -4,6 +4,7 @@
 package masking
 
 import (
+	"fmt"
 	"testing"
 
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
@@ -139,5 +140,135 @@ func TestLoosenedUsesClasses(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("Loosened = %v", s.Loosened())
+	}
+}
+
+// profiled is a Schemas that profiles what it observes, as the agent does.
+type profiled struct {
+	classes  map[string]Classed
+	profiles map[string]FieldProfile
+	isNew    map[string]bool
+	model    map[string]Classed
+}
+
+func (p *profiled) Classes(string) map[string]Classed { return p.classes }
+
+func (p *profiled) Observe(_ string, v any) {
+	if p.profiles == nil {
+		p.profiles = map[string]FieldProfile{}
+	}
+	for f, fp := range ProfileResult(v) {
+		p.profiles[f] = p.profiles[f].Add(fp)
+	}
+}
+
+func (p *profiled) Evidence(string) map[string]Found {
+	out := map[string]Found{}
+	for f, fp := range p.profiles {
+		c, kind, suggest := fp.Signal()
+		found := Found{Values: c, Kind: kind, Suggest: suggest}
+		if fp.NonEmpty >= 5 && fp.Found[DetectEmail] == 0 {
+			found.NotKinds = []string{"email"}
+		}
+		out[f] = found
+	}
+	for f := range p.isNew {
+		found := out[f]
+		found.New = true
+		out[f] = found
+	}
+	for f, c := range p.model {
+		found := out[f]
+		found.Model = c
+		out[f] = found
+	}
+	return out
+}
+
+func TestValuesTightenABuiltInPlainFieldOnTheFirstResult(t *testing.T) {
+	s := settings(Masked)
+	s.Schemas = &profiled{}
+	rec := map[string]any{"state": "ana@example.org"}
+	if got := maskOne(s, "a", rec)["state"]; got != "[email 1]" {
+		t.Fatalf("state went out as %v", got)
+	}
+	c := s.Class("state", "a")
+	if c.Class != Personal || c.Source != SourceValues {
+		t.Fatalf("%+v", c)
+	}
+	if ex := s.Explain("state", "a"); len(ex) != 2 || ex[0].Source != SourceValues || ex[1].Source != SourceBuiltIn {
+		t.Fatalf("explain: %+v", ex)
+	}
+}
+
+func TestValuesNeverLoosen(t *testing.T) {
+	s := settings(Masked)
+	p := &profiled{}
+	s.Schemas = p
+	for range 2 {
+		maskOne(s, "a", map[string]any{"items": records(25, func(i int) any { return []string{"Main", "Annex"}[i%2] })})
+	}
+	if c := s.Class("f", "a"); c.Class != Personal {
+		t.Fatalf("%+v", c)
+	}
+	if got := p.Evidence("a")["f"].Suggest; got != Organisational {
+		t.Fatalf("suggest %q", got)
+	}
+}
+
+func TestOwnerChoiceSwitchesValuesOff(t *testing.T) {
+	s := settings(Masked)
+	s.Schemas = &profiled{profiles: map[string]FieldProfile{"site": {Values: 3, NonEmpty: 3, Found: map[string]int{DetectEmail: 3}}},
+		model: map[string]Classed{"site": {Class: Credential, Source: SourceModel}}}
+	if c := s.Class("site", "a"); c.Class != Credential || c.Source != SourceModel {
+		t.Fatalf("before: %+v", c)
+	}
+	s.Classes = []ClassChoice{{Field: "site", Conn: "a", Class: Organisational}}
+	if c := s.Class("site", "a"); c.Class != Organisational || c.Source != SourceYou {
+		t.Fatalf("after: %+v", c)
+	}
+	if c := s.Class("site", "b"); c.Class != Credential {
+		t.Fatalf("another connection: %+v", c)
+	}
+}
+
+func TestNewFieldIgnoresTheBuiltInLists(t *testing.T) {
+	s := settings(Masked)
+	s.Schemas = &profiled{isNew: map[string]bool{"status": true, "notes": true}}
+	for _, f := range []string{"status", "notes"} {
+		if c := s.Class(f, "a"); c.Class != Personal || c.Why != NewFieldWhy {
+			t.Fatalf("%s: %+v", f, c)
+		}
+	}
+	s.Classes = []ClassChoice{{Field: "status", Class: Organisational}}
+	if c := s.Class("status", "a"); c.Class != Organisational {
+		t.Fatalf("reviewed: %+v", c)
+	}
+}
+
+func TestKindFromValues(t *testing.T) {
+	s := settings(Masked)
+	s.Schemas = &profiled{}
+	if got := maskOne(s, "a", map[string]any{"contact": "ana@example.org"})["contact"]; got != "[email 1]" {
+		t.Fatalf("contact: %v", got)
+	}
+	// a field named like an email that holds none gets no email placeholder
+	rec := map[string]any{"items": records(6, func(i int) any { return fmt.Sprint("room ", i) })}
+	for _, r := range rec["items"].([]any) {
+		m := r.(map[string]any)
+		m["mailbox"] = m["F"]
+	}
+	out := maskOne(s, "a", rec)["items"].([]any)
+	if got := out[0].(map[string]any)["mailbox"]; got != "[value 1]" {
+		t.Fatalf("mailbox: %v", got)
+	}
+}
+
+func TestSchemaReportedOverModelOnATie(t *testing.T) {
+	s := settings(Masked)
+	s.Schemas = &profiled{classes: map[string]Classed{"x": {Class: Identifier, Source: SourceSchema}},
+		model: map[string]Classed{"x": {Class: Identifier, Source: SourceModel}}}
+	if c := s.Class("x", "a"); c.Source != SourceSchema {
+		t.Fatalf("%+v", c)
 	}
 }

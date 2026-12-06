@@ -656,7 +656,7 @@ func (a *aboutFlags) value(flags *flag.FlagSet) (string, bool, map[string]local.
 	if err != nil {
 		return "", false, nil, fmt.Errorf("%s: %w", path, err)
 	}
-	return text, true, openAPICredentials(raw), nil
+	return text, true, openAPIFields(raw), nil
 }
 
 // changeFlows applies --allow-flow and --remove-flow, each "target[:kind,...]", to the flows

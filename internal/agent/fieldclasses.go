@@ -5,12 +5,17 @@ package agent
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -19,24 +24,61 @@ import (
 	"github.com/InCentru/incentru/internal/masking"
 )
 
-// FieldClassesFile, in the state directory, holds what the systems' schemas say fields hold, per
-// connection, as the node last read them.
+// FieldClassesFile, in the state directory, holds each connection's field catalogue: the fields
+// its system's schema describes and its results carry, with what the schema says they hold and
+// counts of what their values looked like. It holds no value.
 const FieldClassesFile = "field-classes.json"
 
-// How often a connection's schema is read again, and how long a read may take.
+// How often a connection's schema is read again, how long a read may take, how long after a
+// connection's first inventory its fields count as known, how often a changed catalogue is saved
+// at most, and the most fields kept per connection.
 const (
 	relearnAfter = time.Hour
 	learnTimeout = 10 * time.Second
+	baselineFor  = 24 * time.Hour
+	saveEvery    = time.Minute
+	maxFields    = 5000
 )
 
-// LearnedClasses are what a connection's schema says its fields hold.
+// Where a catalogue field was seen.
+const (
+	FromSchema  = "schema"
+	FromModule  = "module"
+	FromResults = "results"
+)
+
+// LearnedClasses are a connection's field catalogue.
 type LearnedClasses struct {
 	// Connector is the connection's connector key.
 	Connector string `json:"connector"`
-	// Schema maps lower-case field names to their class.
+	// Schema maps lower-case field names to what the system's schema says of them.
 	Schema map[string]connector.FieldClass `json:"schema,omitempty"`
 	// Learned is when the schema was read.
 	Learned time.Time `json:"learned"`
+	// Fields are every field seen, by lower-case name.
+	Fields map[string]CatalogueField `json:"fields,omitempty"`
+	// Baseline is the connection's first inventory: a field first seen more than a day after it
+	// is new, and hidden until the owner reviews it.
+	Baseline time.Time `json:"baseline,omitzero"`
+	// Model is what a local model read in fields' names and descriptions, and ModelFor the name
+	// and description it read, so a field is asked about again only when they change.
+	Model    map[string]connector.FieldClass `json:"model,omitempty"`
+	ModelFor map[string]string               `json:"model_for,omitempty"`
+}
+
+// CatalogueField is one field of a connection's catalogue.
+type CatalogueField struct {
+	// From lists where the field was seen: FromSchema, FromModule, FromResults.
+	From []string `json:"from,omitempty"`
+	// FirstSeen is when the node first saw the field.
+	FirstSeen time.Time `json:"first_seen"`
+	// Profile counts what the field's values looked like.
+	Profile masking.FieldProfile `json:"profile,omitzero"`
+}
+
+// New reports whether f was first seen more than a day after baseline.
+func (f CatalogueField) New(baseline time.Time) bool {
+	return !baseline.IsZero() && f.FirstSeen.After(baseline.Add(baselineFor))
 }
 
 // LoadFieldClasses reads FieldClassesFile from dir, keyed by connection id. It returns an empty
@@ -69,15 +111,27 @@ type fieldClasses struct {
 	dir string // "" keeps what is learned in memory only
 	log *slog.Logger
 
+	now   func() time.Time
+	model FieldModel // nil when there is no local model
+
 	mu        sync.Mutex
 	conns     map[string]LearnedClasses
-	declared  map[string]map[string]connector.FieldClass // classes a connection's settings carry
+	declared  map[string]map[string]connector.FieldClass // fields a connection's settings list
 	attempted map[string]time.Time                       // last read of the schema, whether it worked
+	saved     map[string]time.Time                       // last save of a connection's catalogue
+}
+
+// FieldModel is a local model that reads what fields hold from their names and descriptions
+// alone, never their values. It answers with a class from masking.ClassNames per field name, and
+// leaves out the fields it cannot tell.
+type FieldModel interface {
+	ClassifyFields(ctx context.Context, fields map[string]string) (map[string]string, error)
 }
 
 func newFieldClasses(reg *connector.Registry, dir string, log *slog.Logger) *fieldClasses {
-	f := &fieldClasses{reg: reg, dir: dir, log: log, conns: map[string]LearnedClasses{},
-		declared: map[string]map[string]connector.FieldClass{}, attempted: map[string]time.Time{}}
+	f := &fieldClasses{reg: reg, dir: dir, log: log, now: time.Now, conns: map[string]LearnedClasses{},
+		declared: map[string]map[string]connector.FieldClass{}, attempted: map[string]time.Time{},
+		saved: map[string]time.Time{}}
 	if dir != "" {
 		loaded, err := LoadFieldClasses(dir)
 		if err != nil {
@@ -114,8 +168,9 @@ func (f *fieldClasses) declare(id, key string, classes map[string]connector.Fiel
 	f.declared[id] = classes
 }
 
-// learn reads connection id's schema when its connector can and it was not read in the last hour.
-// A failure is logged and keeps what was learned before.
+// learn reads connection id's schema when its connector can and it was not read in the last hour,
+// and adds the fields it lists to the catalogue. A failure is logged and keeps what was learned
+// before.
 func (f *fieldClasses) learn(ctx context.Context, id, key string, config map[string]any) {
 	if f == nil {
 		return
@@ -125,13 +180,10 @@ func (f *fieldClasses) learn(ctx context.Context, id, key string, config map[str
 		return
 	}
 	c, ok := f.reg.Get(key)
-	if !ok {
+	if !ok || !slices.Contains(connector.Capabilities(c), "classify") {
 		return
 	}
-	cl, ok := c.(connector.Classifier)
-	if !ok {
-		return
-	}
+	cl := c.(connector.Classifier)
 	f.mu.Lock()
 	if time.Since(f.attempted[id]) < relearnAfter {
 		f.mu.Unlock()
@@ -147,35 +199,214 @@ func (f *fieldClasses) learn(ctx context.Context, id, key string, config map[str
 		f.log.Debug("the schema could not be read for the fields' classes", "connection", id, "error", err)
 		return
 	}
-	learned := LearnedClasses{Connector: key, Schema: classes, Learned: time.Now().UTC()}
 	f.mu.Lock()
+	learned := f.conns[id]
+	learned.Connector, learned.Schema, learned.Learned = key, classes, f.now().UTC()
+	f.inventory(&learned, classes, FromSchema)
 	f.conns[id] = learned
-	if f.dir != "" {
-		if err := saveFieldClasses(f.dir, id, learned); err != nil {
-			f.log.Warn("the fields' classes cannot be saved", "error", err)
-		}
-	}
+	f.save(id, true)
 	f.mu.Unlock()
+	f.ask(ctx, id)
 }
 
-// saveFieldClasses writes one connection's classes into FieldClassesFile, keeping the others it
-// holds: other processes on the node write it too.
-func saveFieldClasses(dir, id string, c LearnedClasses) error {
+// inventory adds fields to c's catalogue as seen at from, and starts c's baseline when this is
+// its first inventory. It reports whether a field was added. The caller holds f.mu.
+func (f *fieldClasses) inventory(c *LearnedClasses, fields map[string]connector.FieldClass, from string) bool {
+	now := f.now().UTC()
+	if c.Baseline.IsZero() {
+		c.Baseline = now
+	}
+	if c.Fields == nil {
+		c.Fields = map[string]CatalogueField{}
+	}
+	added := false
+	for name := range fields {
+		added = f.seen(c, strings.ToLower(name), from, now) || added
+	}
+	return added
+}
+
+// seen records that field name was seen at from. It reports whether the field is new to the
+// catalogue. The caller holds f.mu.
+func (f *fieldClasses) seen(c *LearnedClasses, name, from string, now time.Time) bool {
+	cf, ok := c.Fields[name]
+	if !ok && len(c.Fields) >= maxFields {
+		return false
+	}
+	if !ok {
+		cf.FirstSeen = now
+	}
+	if !slices.Contains(cf.From, from) {
+		cf.From = append(slices.Clone(cf.From), from)
+		slices.Sort(cf.From)
+	}
+	c.Fields[name] = cf
+	return !ok
+}
+
+// Observe profiles a result masked on connection conn: it adds the fields it carries to the
+// catalogue with counts of what their values looked like. It keeps no value.
+func (f *fieldClasses) Observe(conn string, v any) {
+	if f == nil || conn == "" {
+		return
+	}
+	profiles := masking.ProfileResult(v)
+	if len(profiles) == 0 {
+		return
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	c := f.conns[conn]
+	now := f.now().UTC()
+	if c.Baseline.IsZero() {
+		c.Baseline = now
+	}
+	if c.Fields == nil {
+		c.Fields = map[string]CatalogueField{}
+	}
+	changed := false
+	for name, p := range profiles {
+		changed = f.seen(&c, name, FromResults, now) || changed
+		cf, ok := c.Fields[name]
+		if !ok {
+			continue
+		}
+		before, _, beforeSuggest := cf.Profile.Signal()
+		cf.Profile = cf.Profile.Add(p)
+		after, _, afterSuggest := cf.Profile.Signal()
+		changed = changed || before != after || beforeSuggest != afterSuggest
+		c.Fields[name] = cf
+	}
+	f.conns[conn] = c
+	f.save(conn, changed)
+}
+
+// save writes connection id's catalogue when it changed in a way that matters, or when the last
+// save is a minute old, and takes in what other processes saved. The caller holds f.mu.
+func (f *fieldClasses) save(id string, now bool) {
+	if f.dir == "" || (!now && time.Since(f.saved[id]) < saveEvery) {
+		return
+	}
+	f.saved[id] = time.Now()
+	merged, err := saveFieldClasses(f.dir, id, f.conns[id])
+	if err != nil {
+		f.log.Warn("the fields' classes cannot be saved", "error", err)
+		return
+	}
+	f.conns[id] = merged
+}
+
+// saveFieldClasses writes one connection's catalogue into FieldClassesFile, merged with what the
+// file holds for it, keeping the other connections: other processes on the node write it too. It
+// returns the merged catalogue.
+func saveFieldClasses(dir, id string, c LearnedClasses) (LearnedClasses, error) {
 	conns, err := LoadFieldClasses(dir)
 	if err != nil {
 		conns = map[string]LearnedClasses{}
 	}
+	c = mergeCatalogue(c, conns[id])
 	conns[id] = c
 	raw, err := json.MarshalIndent(map[string]any{"connections": conns}, "", "  ")
 	if err != nil {
-		return err
+		return c, err
 	}
 	path := filepath.Join(dir, FieldClassesFile)
-	tmp := path + ".tmp"
+	tmp := fmt.Sprintf("%s.%d.tmp", path, os.Getpid())
 	if err := os.WriteFile(tmp, append(raw, '\n'), 0o600); err != nil {
-		return err
+		return c, err
 	}
-	return os.Rename(tmp, path)
+	return c, os.Rename(tmp, path)
+}
+
+// mergeCatalogue combines two copies of one connection's catalogue: every field of either, seen
+// at the earlier time, with the larger of each count, so neither copy's findings are lost. The
+// schema read last wins.
+func mergeCatalogue(a, b LearnedClasses) LearnedClasses {
+	if b.Learned.After(a.Learned) {
+		a.Schema, a.Learned = b.Schema, b.Learned
+	}
+	if a.Connector == "" {
+		a.Connector = b.Connector
+	}
+	if !b.Baseline.IsZero() && (a.Baseline.IsZero() || b.Baseline.Before(a.Baseline)) {
+		a.Baseline = b.Baseline
+	}
+	if len(b.Fields) > 0 {
+		fields := make(map[string]CatalogueField, len(a.Fields)+len(b.Fields))
+		maps.Copy(fields, a.Fields)
+		for name, bf := range b.Fields {
+			af, ok := fields[name]
+			if !ok {
+				fields[name] = bf
+				continue
+			}
+			if !bf.FirstSeen.IsZero() && bf.FirstSeen.Before(af.FirstSeen) {
+				af.FirstSeen = bf.FirstSeen
+			}
+			from := slices.Concat(af.From, bf.From)
+			slices.Sort(from)
+			af.From = slices.Compact(from)
+			af.Profile = af.Profile.Max(bf.Profile)
+			fields[name] = af
+		}
+		a.Fields = fields
+	}
+	for name, mc := range b.Model {
+		if _, ok := a.Model[name]; !ok {
+			if a.Model == nil {
+				a.Model, a.ModelFor = map[string]connector.FieldClass{}, map[string]string{}
+			}
+			a.Model[name] = mc
+			a.ModelFor[name] = b.ModelFor[name]
+		}
+	}
+	return a
+}
+
+// Evidence is what connection conn's values and a local model say about its fields.
+func (f *fieldClasses) Evidence(conn string) map[string]masking.Found {
+	if f == nil {
+		return nil
+	}
+	f.mu.Lock()
+	c := f.conns[conn]
+	declared := f.declared[conn]
+	f.mu.Unlock()
+	known := f.moduleFields(c.Connector)
+	out := make(map[string]masking.Found, len(c.Fields))
+	for name, cf := range c.Fields {
+		_, inModule := known[name]
+		_, inSettings := declared[name]
+		found := evidenceOf(cf, c.Baseline, !inModule && !inSettings)
+		if mc, ok := c.Model[name]; ok && masking.ValidClass(mc.Class) {
+			found.Model = masking.Classed{Class: masking.Class(mc.Class), Source: masking.SourceModel, Why: mc.Why}
+		}
+		out[name] = found
+	}
+	return out
+}
+
+// evidenceOf is what a catalogue field's values say it holds. A field that may be new (one its
+// connector's module and its connection's settings do not list) is new when it was first seen a
+// day after the baseline.
+func evidenceOf(cf CatalogueField, baseline time.Time, mayBeNew bool) masking.Found {
+	var found masking.Found
+	found.Values, found.Kind, found.Suggest = cf.Profile.Signal()
+	for _, k := range []struct{ kind, detector string }{{"email", masking.DetectEmail}, {"phone", masking.DetectPhone}} {
+		if cf.Profile.NonEmpty >= 5 && cf.Profile.Found[k.detector] == 0 {
+			found.NotKinds = append(found.NotKinds, k.kind)
+		}
+	}
+	found.New = mayBeNew && cf.New(baseline)
+	return found
+}
+
+// moduleFields are the fields connector key's module lists.
+func (f *fieldClasses) moduleFields(key string) map[string]connector.FieldClass {
+	if f.reg == nil || key == "" {
+		return nil
+	}
+	return connector.ModuleFields(f.reg.Module(key))
 }
 
 // Classes are the classes connection conn's connector and schema give its fields.
@@ -190,12 +421,86 @@ func (f *fieldClasses) Classes(conn string) map[string]masking.Classed {
 	return ConnectionClasses(f.reg, c.Connector, c.Schema, declared)
 }
 
-// ConnectionClasses combines what a connection's connector module, its learned schema and the
-// schema its own settings carry say its fields hold; of two classes for a field the stricter
-// wins. It also carries the placeholder kinds the module names.
+// ask has a local model read the names and descriptions of connection id's fields that no
+// schema or module classes, when they changed since it last read them. Its answers only ever
+// make a field stricter (masking.Settings.Class).
+func (f *fieldClasses) ask(ctx context.Context, id string) {
+	if f.model == nil {
+		return
+	}
+	f.mu.Lock()
+	c := f.conns[id]
+	f.mu.Unlock()
+	classed := ConnectionClasses(f.reg, c.Connector, c.Schema)
+	ask := map[string]string{}
+	for name, fc := range c.Schema {
+		if classed[name].Class != "" {
+			continue
+		}
+		if c.ModelFor[name] != modelKey(name, fc.Description) {
+			ask[name] = fc.Description
+		}
+	}
+	for name := range c.Fields {
+		if _, ok := c.Schema[name]; !ok && classed[name].Class == "" && c.ModelFor[name] != modelKey(name, "") {
+			ask[name] = ""
+		}
+	}
+	if len(ask) == 0 {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, learnTimeout)
+	defer cancel()
+	answers, err := f.model.ClassifyFields(ctx, ask)
+	if err != nil {
+		f.log.Debug("the local model could not read the fields", "connection", id, "error", err)
+		return
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	c = f.conns[id]
+	if c.Model == nil {
+		c.Model, c.ModelFor = map[string]connector.FieldClass{}, map[string]string{}
+	}
+	for name, description := range ask {
+		c.ModelFor[name] = modelKey(name, description)
+		class := answers[name]
+		if !masking.ValidClass(class) {
+			delete(c.Model, name)
+			continue
+		}
+		c.Model[name] = connector.FieldClass{Class: class,
+			Why: "the local model reads its name and description as " + class}
+	}
+	f.conns[id] = c
+	f.save(id, true)
+}
+
+// modelKey is what a local model was asked about a field: a hash of its name and description.
+func modelKey(name, description string) string {
+	sum := sha256.Sum256([]byte(name + "\x00" + description))
+	return hex.EncodeToString(sum[:8])
+}
+
+// ConnectionClasses combines what a connection's learned schema, the schema its own settings
+// carry and its connector module say its fields hold; of two classes for a field the stricter
+// wins, and of two alike the schema's is reported. It also carries the placeholder kinds the
+// schemas and the module name; a schema's kind wins over the module's.
 func ConnectionClasses(reg *connector.Registry, key string, schemas ...map[string]connector.FieldClass) map[string]masking.Classed {
 	out := map[string]masking.Classed{}
-	var kinds map[string]string
+	kinds := map[string]string{}
+	for _, schema := range schemas {
+		for field, fc := range schema {
+			name := strings.ToLower(field)
+			if masking.ValidClass(fc.Class) {
+				out[name] = masking.Stricter(out[name], masking.Classed{
+					Class: masking.Class(fc.Class), Source: masking.SourceSchema, Why: fc.Why})
+			}
+			if fc.Kind != "" && kinds[name] == "" {
+				kinds[name] = fc.Kind
+			}
+		}
+	}
 	if reg != nil && key != "" {
 		if c, ok := reg.Get(key); ok {
 			m := c.Manifest()
@@ -206,21 +511,25 @@ func ConnectionClasses(reg *connector.Registry, key string, schemas ...map[strin
 						Class: masking.Class(class), Source: masking.SourceConnector, Why: "the connector says so"})
 				}
 			}
-			kinds = m.Kinds
-		}
-	}
-	for _, schema := range schemas {
-		for field, fc := range schema {
-			if masking.ValidClass(fc.Class) {
+			for field, fc := range connector.ModuleFields(connector.ModuleOf(c)) {
+				if masking.ValidClass(fc.Class) {
+					out[field] = masking.Stricter(out[field], masking.Classed{
+						Class: masking.Class(fc.Class), Source: masking.SourceConnector, Why: fc.Why})
+				}
+				if fc.Kind != "" && kinds[field] == "" {
+					kinds[field] = fc.Kind
+				}
+			}
+			for field, kind := range m.Kinds {
 				name := strings.ToLower(field)
-				out[name] = masking.Stricter(out[name], masking.Classed{
-					Class: masking.Class(fc.Class), Source: masking.SourceSchema, Why: fc.Why})
+				if kinds[name] == "" {
+					kinds[name] = kind
+				}
 			}
 		}
 	}
-	// The connector's placeholder kinds apply whatever class wins, and to fields it does not class.
-	for field, kind := range kinds {
-		name := strings.ToLower(field)
+	// The placeholder kinds apply whatever class wins, and to fields nothing classes.
+	for name, kind := range kinds {
 		c := out[name]
 		c.Kind = kind
 		out[name] = c

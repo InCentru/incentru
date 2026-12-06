@@ -143,7 +143,7 @@ func expressions(m *Module) []string {
 		add(a.When, a.Value, a.Username, a.Password, a.TokenURL, a.ClientID, a.ClientSecret, a.Scope,
 			a.ServiceAccount, a.Subject, a.Error)
 	}
-	ops := []*DeclOp{m.Test, m.Discover, m.Search}
+	ops := []*DeclOp{m.Test, m.Discover, m.Classify, m.Search}
 	for _, op := range m.Actions {
 		ops = append(ops, op)
 	}
@@ -178,13 +178,16 @@ var requiredCheck = regexp.MustCompile(`^\s*!\s*present\(conn\.([A-Za-z_][A-Za-z
 // connRef matches a read of a connection field in an expression.
 var connRef = regexp.MustCompile(`\bconn(?:\.([A-Za-z_][A-Za-z0-9_]*)|\["([A-Za-z0-9_]+)"\])`)
 
-// Supports says whether the manifest has the operation: "test", "discover" or "search".
+// Supports says whether the manifest has the operation: "test", "discover", "classify" or
+// "search".
 func (d *Declarative) Supports(op string) bool {
 	switch op {
 	case "test":
 		return d.m.Test != nil
 	case "discover":
 		return d.m.Discover != nil
+	case "classify":
+		return d.m.Classify != nil
 	case "search":
 		return d.m.Search != nil
 	}
@@ -206,6 +209,50 @@ func (d *Declarative) Test(ctx context.Context, conn map[string]any) (map[string
 func (d *Declarative) Discover(ctx context.Context, conn map[string]any) (map[string]any, error) {
 	return d.run(ctx, d.m.Discover, conn, map[string]any{}, "")
 }
+
+// FieldClasses runs the module's classify section and returns the fields it lists, by
+// lower-case name. A field listed twice keeps its first entry, made stricter by the second's class.
+func (d *Declarative) FieldClasses(ctx context.Context, conn map[string]any) (map[string]FieldClass, error) {
+	out, err := d.run(ctx, d.m.Classify, conn, map[string]any{}, "")
+	if err != nil {
+		return nil, err
+	}
+	fields, _ := out["fields"].([]any)
+	classes := make(map[string]FieldClass, len(fields))
+	for _, f := range fields {
+		m, _ := f.(map[string]any)
+		name := strings.ToLower(strings.TrimSpace(str(m["name"])))
+		if name == "" {
+			continue
+		}
+		fc := FieldClass{Class: str(m["class"]), Why: str(m["why"]), Kind: str(m["kind"]),
+			Type: str(m["type"]), Description: str(m["description"])}
+		if fc.Class != "" && !slices.Contains(FieldClassNames, fc.Class) {
+			fc.Class, fc.Why = "", ""
+		}
+		if fc.Kind != "" && !slices.Contains(placeholderKinds, fc.Kind) {
+			fc.Kind = ""
+		}
+		if have, ok := classes[name]; ok {
+			if fc.Class != "" && (have.Class == "" || classRank[fc.Class] < classRank[have.Class]) {
+				have.Class, have.Why = fc.Class, fc.Why
+			}
+			if have.Kind == "" {
+				have.Kind = fc.Kind
+			}
+			classes[name] = have
+			continue
+		}
+		classes[name] = fc
+	}
+	return classes, nil
+}
+
+// placeholderKinds are the kinds a schema may give a field's placeholder.
+var placeholderKinds = []string{"email", "phone", "name", "group", "id", "value"}
+
+// classRank orders the classes strictest first.
+var classRank = map[string]int{"credential": 0, "personal": 1, "identifier": 2, "text": 3, "organisational": 4}
 
 func (d *Declarative) Search(ctx context.Context, conn map[string]any, q Query) (map[string]any, error) {
 	in := map[string]any{"query": strings.TrimSpace(q.Text), "limit": float64(q.Limit), "entity": q.Entity}

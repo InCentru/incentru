@@ -5,7 +5,12 @@ package agent
 
 import (
 	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/masking"
@@ -79,5 +84,121 @@ func TestDeclaredFieldClasses(t *testing.T) {
 	a.DeclareFieldClasses("h", "http", map[string]connector.FieldClass{"api_secret_value": {Class: "credential"}, "recovery": {Class: "credential", Why: "writeOnly"}})
 	if got := a.Masking().Rule("recovery", "h"); got != masking.Never {
 		t.Fatalf("recovery: %s", got)
+	}
+}
+
+func TestObservedValuesClassAndAreNotKept(t *testing.T) {
+	dir := t.TempDir()
+	a := New(Config{Registry: connector.Builtin(), FieldClassesDir: dir})
+	s := a.Masking()
+	rows := []any{}
+	for i := range 25 {
+		rows = append(rows, map[string]any{"contact": fmt.Sprintf("person%d@example.org", i), "site": []string{"Main office", "Warehouse"}[i%2], "state": "open"})
+	}
+	out := masking.Mask(map[string]any{"rows": rows}, masking.NewTable(), s, "c1", "", 0).(map[string]any)
+	if got := out["rows"].([]any)[0].(map[string]any)["contact"]; got != "[email 1]" {
+		t.Fatalf("contact went out as %v", got)
+	}
+	if c := s.Class("contact", "c1"); c.Class != masking.Personal || c.Source != masking.SourceValues || c.Why != "25 of 25 values looked like email addresses" {
+		t.Fatalf("contact: %+v", c)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, FieldClassesFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range []string{"person", "example.org", "Main office", "Warehouse", "open"} {
+		if strings.Contains(string(raw), v) {
+			t.Fatalf("the catalogue keeps %q:\n%s", v, raw)
+		}
+	}
+	saved, _ := LoadFieldClasses(dir)
+	if p := saved["c1"].Fields["contact"].Profile; p.Found[masking.DetectEmail] != 25 {
+		t.Fatalf("saved %+v", p)
+	}
+}
+
+func TestCatalogueMergeKeepsBothWriters(t *testing.T) {
+	early := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	a := LearnedClasses{Baseline: early.Add(time.Hour), Fields: map[string]CatalogueField{
+		"x": {From: []string{FromResults}, FirstSeen: early.Add(time.Hour), Profile: masking.FieldProfile{Values: 9, Found: map[string]int{"email": 1}}}}}
+	b := LearnedClasses{Baseline: early, Fields: map[string]CatalogueField{
+		"x": {From: []string{FromSchema}, FirstSeen: early, Profile: masking.FieldProfile{Values: 4, Found: map[string]int{"email": 3}}},
+		"y": {FirstSeen: early}}}
+	m := mergeCatalogue(a, b)
+	x := m.Fields["x"]
+	if !m.Baseline.Equal(early) || !x.FirstSeen.Equal(early) || x.Profile.Values != 9 || x.Profile.Found["email"] != 3 ||
+		len(x.From) != 2 || len(m.Fields) != 2 {
+		t.Fatalf("%+v", m)
+	}
+}
+
+func TestFieldsAfterTheBaselineAreNew(t *testing.T) {
+	a := New(Config{Registry: connector.Builtin()})
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	a.classes.now = func() time.Time { return now }
+	s := a.Masking()
+	masking.Mask(map[string]any{"status": "open"}, masking.NewTable(), s, "c1", "", 0)
+	now = now.Add(48 * time.Hour)
+	masking.Mask(map[string]any{"status": "open", "state": "open"}, masking.NewTable(), s, "c1", "", 0)
+	if c := s.Class("status", "c1"); c.Class != masking.Organisational {
+		t.Fatalf("status: %+v", c)
+	}
+	if c := s.Class("state", "c1"); c.Class != masking.Personal || c.Why != masking.NewFieldWhy {
+		t.Fatalf("state: %+v", c)
+	}
+	s.Classes = []masking.ClassChoice{{Field: "state", Conn: "c1", Class: masking.Organisational}}
+	if c := s.Class("state", "c1"); c.Class != masking.Organisational {
+		t.Fatalf("reviewed: %+v", c)
+	}
+}
+
+// fieldModel answers with fixed classes and records what it was asked.
+type fieldModel struct {
+	answers map[string]string
+	asked   []map[string]string
+}
+
+func (m *fieldModel) ClassifyFields(_ context.Context, fields map[string]string) (map[string]string, error) {
+	m.asked = append(m.asked, fields)
+	return m.answers, nil
+}
+
+type listing struct{}
+
+func (listing) Manifest() connector.Manifest {
+	return connector.Manifest{Key: "listing", Version: "1", Actions: []connector.Action{{Key: "read", ReadOnly: true}}}
+}
+
+func (listing) Invoke(context.Context, connector.Call) (map[string]any, error) { return map[string]any{}, nil }
+
+func (listing) FieldClasses(context.Context, map[string]any) (map[string]connector.FieldClass, error) {
+	return map[string]connector.FieldClass{"badge_code": {Description: "Printed on the access card"},
+		"room": {}, "state": {}, "pin": {Class: "credential"}}, nil
+}
+
+func TestLocalModelOnlyTightens(t *testing.T) {
+	model := &fieldModel{answers: map[string]string{"badge_code": "personal", "room": "identifier", "state": "organisational", "pin": "organisational"}}
+	a := New(Config{Registry: connector.NewRegistry(listing{}), FieldModel: model})
+	a.classes.learn(context.Background(), "l", "listing", map[string]any{})
+	if len(model.asked) != 1 || model.asked[0]["badge_code"] != "Printed on the access card" {
+		t.Fatalf("asked %+v", model.asked)
+	}
+	if _, ok := model.asked[0]["pin"]; ok {
+		t.Fatal("asked about a field the schema classes")
+	}
+	s := a.Masking()
+	if c := s.Class("badge_code", "l"); c.Class != masking.Personal || c.Source != masking.SourceModel {
+		t.Fatalf("badge_code: %+v", c)
+	}
+	// a class looser than personal would loosen a field nothing else classes: it is left out
+	if c := s.Class("room", "l"); c.Class != masking.Personal || c.Source != "" {
+		t.Fatalf("room: %+v", c)
+	}
+	if c := s.Class("pin", "l"); c.Class != masking.Credential {
+		t.Fatalf("pin: %+v", c)
+	}
+	// "state" is on the built-in list: the model agreeing changes nothing, and could not loosen it
+	if c := s.Class("state", "l"); c.Class != masking.Organisational || c.Source != masking.SourceBuiltIn {
+		t.Fatalf("state: %+v", c)
 	}
 }

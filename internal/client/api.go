@@ -499,8 +499,14 @@ func (s *Server) routes() http.Handler {
 			return
 		}
 		answer(w, s, call(func() (map[string]any, error) {
-			text, credentials, err := s.ops.OpenAPISummary(r.Context(), []byte(in.Document))
-			return map[string]any{"description": text, "credentials": credentials}, err
+			text, fields, err := s.ops.OpenAPISummary(r.Context(), []byte(in.Document))
+			credentials := []FieldClass{}
+			for _, f := range fields {
+				if f.Class == "credential" {
+					credentials = append(credentials, f)
+				}
+			}
+			return map[string]any{"description": text, "credentials": credentials, "fields": fields}, err
 		}))
 	})
 	mux.HandleFunc("POST /api/preflight", func(w http.ResponseWriter, r *http.Request) {

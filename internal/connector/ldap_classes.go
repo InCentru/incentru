@@ -31,9 +31,10 @@ const (
 // access rules. Every other binary attribute is taken as secret material.
 var notSecretBinary = regexp.MustCompile(`(?i)guid|photo|certificate|^objectsid$|sidhistory|^logonhours$|securitydescriptor`)
 
-// FieldClasses reads which attributes the directory's schema holds secret material in: on Active
-// Directory and Samba, attributes marked confidential and binary attributes; on other directories,
-// attribute types whose syntax is a password or binary data.
+// FieldClasses lists every attribute the directory's schema describes, with its syntax and
+// description. It classes as secret the attributes that hold secret material: on Active Directory
+// and Samba, those marked confidential and binary attributes; on other directories, attribute
+// types whose syntax is a password or binary data.
 func (l LDAP) FieldClasses(ctx context.Context, conn map[string]any) (map[string]FieldClass, error) {
 	c, err := l.open(ctx, conn)
 	if err != nil {
@@ -55,7 +56,7 @@ func (l LDAP) FieldClasses(ctx context.Context, conn map[string]any) (map[string
 		attrs := make([]adAttribute, 0, len(res.Entries))
 		for _, e := range res.Entries {
 			flags, _ := strconv.ParseInt(e.GetAttributeValue("searchFlags"), 10, 64)
-			attrs = append(attrs, adAttribute{e.GetAttributeValue("lDAPDisplayName"), flags, e.GetAttributeValue("attributeSyntax")})
+			attrs = append(attrs, adAttribute{e.GetAttributeValue("lDAPDisplayName"), flags, e.GetAttributeValue("attributeSyntax"), e.GetAttributeValue("adminDescription")})
 		}
 		return adFieldClasses(attrs), nil
 	}
@@ -73,24 +74,29 @@ func (l LDAP) FieldClasses(ctx context.Context, conn map[string]any) (map[string
 
 // adAttribute is an Active Directory attributeSchema entry.
 type adAttribute struct {
-	name   string
-	flags  int64
-	syntax string
+	name        string
+	flags       int64
+	syntax      string
+	description string
 }
 
-// adFieldClasses returns the attributes that hold secret material: the confidential ones and the
-// binary ones but for notSecretBinary.
+// adFieldClasses lists every attribute with its syntax and description. The confidential ones and
+// the binary ones but for notSecretBinary are classed as credentials.
 func adFieldClasses(attrs []adAttribute) map[string]FieldClass {
 	out := map[string]FieldClass{}
 	for _, a := range attrs {
 		name := strings.ToLower(strings.TrimSpace(a.name))
-		switch {
-		case name == "":
-		case a.flags&adConfidential != 0:
-			out[name] = FieldClass{Class: "credential", Why: whyConfidential}
-		case a.syntax == adOctetString && !notSecretBinary.MatchString(name):
-			out[name] = FieldClass{Class: "credential", Why: whyBinary}
+		if name == "" {
+			continue
 		}
+		f := FieldClass{Type: a.syntax, Description: strings.TrimSpace(a.description)}
+		switch {
+		case a.flags&adConfidential != 0:
+			f.Class, f.Why = "credential", whyConfidential
+		case a.syntax == adOctetString && !notSecretBinary.MatchString(name):
+			f.Class, f.Why = "credential", whyBinary
+		}
+		out[name] = f
 	}
 	return out
 }
@@ -98,31 +104,35 @@ func adFieldClasses(attrs []adAttribute) map[string]FieldClass {
 var (
 	typeNames  = regexp.MustCompile(`\bNAME\s+(?:'([^']+)'|\(([^)]*)\))`)
 	typeSyntax = regexp.MustCompile(`\bSYNTAX\s+'?([0-9.]+)`)
+	typeDesc   = regexp.MustCompile(`\bDESC\s+'([^']*)'`)
 )
 
-// attributeTypeClasses returns, of RFC 4512 attribute type definitions, the attributes whose
-// syntax is a password or binary data, but for notSecretBinary. Every name of a type is listed.
+// attributeTypeClasses lists every name of RFC 4512 attribute type definitions with the type's
+// syntax and description. Attributes whose syntax is a password or binary data, but for
+// notSecretBinary, are classed as credentials.
 func attributeTypeClasses(defs []string) map[string]FieldClass {
 	out := map[string]FieldClass{}
 	for _, d := range defs {
-		m := typeSyntax.FindStringSubmatch(d)
-		if m == nil {
-			continue
+		var syntax, desc string
+		if m := typeSyntax.FindStringSubmatch(d); m != nil {
+			syntax = m[1]
+		}
+		if m := typeDesc.FindStringSubmatch(d); m != nil {
+			desc = strings.TrimSpace(m[1])
 		}
 		var why string
-		switch m[1] {
+		switch syntax {
 		case rfcAuthPassword:
 			why = whyPassword
 		case rfcOctetString:
 			why = whyBinary
-		default:
-			continue
 		}
 		for _, name := range attributeTypeNames(d) {
-			if why == whyBinary && notSecretBinary.MatchString(name) {
-				continue
+			f := FieldClass{Type: syntax, Description: desc}
+			if why != "" && !(why == whyBinary && notSecretBinary.MatchString(name)) {
+				f.Class, f.Why = "credential", why
 			}
-			out[name] = FieldClass{Class: "credential", Why: why}
+			out[name] = f
 		}
 	}
 	return out

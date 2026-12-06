@@ -101,7 +101,7 @@
       "Copy the client ID and the secret from the Credentials tab into the connection. Alternatively use an admin user and password."
     ]
   },
-  "capabilities": ["test", "discover", "search"],
+  "capabilities": ["test", "discover", "classify", "search"],
   "actions": {
     "list_users": {
       "title": "List users",
@@ -732,6 +732,16 @@
       }
     ],
     "output": "{'naming_contexts': [conn.realm], 'containers': ('groups' in r && r.groups.status < 300.0 ? walk(r.groups.body, 'subGroups').filter(g, present(get(g, 'id'))).map(g, {'dn': text(g.id), 'path': text(first([get(g, 'path'), get(g, 'name'), g.id]))}) : []).sortBy(c, c.path), 'object_classes': [{'name': 'user', 'must': [], 'may': []}, {'name': 'group', 'must': [], 'may': []}], 'attributes': ['username', 'email', 'firstName', 'lastName', 'id', 'enabled', 'emailVerified', 'createdTimestamp', 'attributes'].map(n, {'name': n, 'is_common': true, 'is_identity': n in ['username', 'email', 'firstName', 'lastName', 'id']})}"
+  },
+  "classify": {
+    "requests": [
+      {
+        "name": "profile",
+        "method": "GET",
+        "path": "'/users/profile'"
+      }
+    ],
+    "output": "{'fields': objects(get(r.profile.body, 'attributes', [])).filter(a, present(get(a, 'name'))).map(a, {'name': text(a.name), 'description': text(get(a, 'displayName', '')), 'class': 'email' in get(a, 'validations', {}) ? 'personal' : '', 'why': 'email' in get(a, 'validations', {}) ? 'the realm\\'s user profile checks it as an email address' : '', 'kind': 'email' in get(a, 'validations', {}) ? 'email' : ''})}"
   },
   "search": {
     "requests": [
