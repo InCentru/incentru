@@ -48,7 +48,13 @@ func TestClientListsShowsAndDecidesAChange(t *testing.T) {
 	if err != nil || !v.On || len(v.Changes) != 0 {
 		t.Fatalf("empty: %+v %v", v, err)
 	}
+	if o, err := ops.Overview(ctx); err != nil || o.ApprovalsPending != 0 || o.AIUsed {
+		t.Fatalf("overview before: %+v %v", o, err)
+	}
 	c := heldChange(t, ops)
+	if o, err := ops.Overview(ctx); err != nil || o.ApprovalsPending != 1 {
+		t.Fatalf("overview with a held change: %+v %v", o, err)
+	}
 	v, err = ops.Approvals(ctx)
 	if err != nil || len(v.Changes) != 1 || v.Changes[0].State != approval.Pending || v.Changes[0].ID != c.ID {
 		t.Fatalf("list: %+v %v", v, err)
@@ -60,6 +66,9 @@ func TestClientListsShowsAndDecidesAChange(t *testing.T) {
 	d, err = ops.DecideApproval(ctx, c.ID, true)
 	if err != nil || d.State != approval.Approved {
 		t.Fatalf("approve: %+v %v", d, err)
+	}
+	if o, err := ops.Overview(ctx); err != nil || o.ApprovalsPending != 0 || !o.AIUsed {
+		t.Fatalf("overview after: %+v %v", o, err)
 	}
 	_, err = ops.DecideApproval(ctx, c.ID, false)
 	wantProblem(t, err, http.StatusConflict)

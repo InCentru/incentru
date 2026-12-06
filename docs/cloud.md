@@ -54,7 +54,7 @@ into it, downloads over its own mTLS stream, checks the SHA-256 and
 that the new build runs, waits up to 15 minutes for running tasks to finish, and restarts. A staged build
 that does not reach InCentru Cloud in 3 starts is marked bad, and the node goes back to the one before.
 
-On a Linux machine that is not enrolled, the Client's Update button (This machine, after Check for
+On a Linux machine that is not enrolled, the Client's Update button (Settings, after Check for
 updates) or `incentru update` installs the latest release the same way, for your user: it checks the
 signature and the SHA-256, checks that the new build runs, and stages it under
 `<state>/releases/<version>/`. The Client restarts into it; `incentru mcp` and the other commands run it

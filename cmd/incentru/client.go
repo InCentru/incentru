@@ -317,6 +317,18 @@ func (o *nodeOps) Overview(ctx context.Context) (client.Overview, error) {
 	}
 	v.MaskingChosen = data.Settings.Masking != nil
 	v.CloudPage, v.Waitlist = cloudPage, cloudWaitlist
+	ap, err := o.Approvals(ctx)
+	if err != nil {
+		return client.Overview{}, err
+	}
+	for _, c := range ap.Changes {
+		if c.State == approval.Pending {
+			v.ApprovalsPending++
+		}
+	}
+	if fi, err := os.Stat(filepath.Join(o.directory, activity.File)); err == nil && fi.Size() > 0 {
+		v.AIUsed = true
+	}
 	if v.Enrolled {
 		v.OrgID, v.AgentID, v.ControlPlane = state.OrgID, state.AgentID, state.URL
 		ic, err := loadImportContext(o.directory)
@@ -771,11 +783,11 @@ func (o *nodeOps) Activity(ctx context.Context, days int) (client.ActivityView, 
 	return v, nil
 }
 
-// errRevealLocked is what the AI sessions screen answers on a machine whose owner switched
+// errRevealLocked is what the Sessions screen answers on a machine whose owner switched
 // reveals off.
 var errRevealLocked = client.Problemf(http.StatusForbidden, "the owner of this machine switched reveals off")
 
-// revealState is what the AI sessions screen works from: the keep time, and the local key when
+// revealState is what the Sessions screen works from: the keep time, and the local key when
 // there is one. No key means no session was ever kept.
 func (o *nodeOps) revealState() (keep time.Duration, data local.Data, env *secrets.Envelope, err error) {
 	inForce, _, err := nodeLocks(o.directory, o.locksFile, o.getenv)

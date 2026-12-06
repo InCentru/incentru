@@ -58,7 +58,7 @@ With the `read_only` lock on, write actions are not offered at all.
 
 ### Approving changes
 
-The `approve_changes` lock is on until you turn it off (This machine, Your own locks). With it on, a
+The `approve_changes` lock is on until you turn it off (Settings, Your own locks). With it on, a
 change is not run when the AI tool asks. incentru keeps it and answers "not run yet" with a link to
 the Client (`http://127.0.0.1:<port>/#approvals/<id>`), holding no values or placeholders. The link
 opens the change in its AI session's chat, where the person approves or rejects it. After an approval the AI tool calls the

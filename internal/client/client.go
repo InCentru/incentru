@@ -204,7 +204,7 @@ type UserLocks struct {
 }
 
 // TryRequest is what to try against past AI calls: the user's locks as they would save them, or
-// every flow between connections as What AI sees would save them. Days is how far back to look.
+// every flow between connections as Privacy would save them. Days is how far back to look.
 type TryRequest struct {
 	Locks *UserLocks `json:"locks,omitempty"`
 	Flows *[]Flow    `json:"flows,omitempty"`
@@ -373,7 +373,7 @@ type ApprovalRead struct {
 	N int `json:"n,omitempty"`
 }
 
-// SessionsView is the AI sessions screen: what is kept and for how long. Locked is set when the
+// SessionsView is the Sessions screen: what is kept and for how long. Locked is set when the
 // owner of the machine switched reveals off, and then nothing else is.
 type SessionsView struct {
 	Locked    bool             `json:"locked"`
@@ -524,6 +524,11 @@ type Overview struct {
 	ImportBlocked string `json:"import_blocked,omitempty"`
 	// MaskingChosen says the masking was saved here, rather than left at its default.
 	MaskingChosen bool `json:"masking_chosen"`
+	// ApprovalsPending counts the changes waiting for the user's decision in Approvals.
+	ApprovalsPending int `json:"approvals_pending"`
+	// AIUsed says an AI tool has made a request through this machine: the activity log holds
+	// something.
+	AIUsed bool `json:"ai_used"`
 	// CloudPage and Waitlist are the public pages about InCentru Cloud, which a machine that has
 	// not joined an organisation links to.
 	CloudPage string `json:"cloud_page"`

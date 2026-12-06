@@ -243,7 +243,7 @@
       doBox.append(el("p", { class: "faint t125" }, "Locked means a setting on this machine or in the organisation turns it off."));
     }
     doBox.append(el("p", { class: "faint t125" }, "An AI can check a change without making it. To turn changes off entirely, switch on Reads only in ",
-      el("a", { href: "#machine", class: "ul" }, "your locks"), "."));
+      el("a", { href: "#settings", class: "ul" }, "your locks"), "."));
 
     const note = importText(c);
     const remove = el("button", { type: "button", class: "btn quiet danger" }, "Remove connection");

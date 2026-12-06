@@ -14,9 +14,11 @@
   const AFTER = "incentru.after";
   const SVGNS = "http://www.w3.org/2000/svg";
   const TITLES = {
-    start: "Start", connections: "Connections", "what-ai-sees": "What AI sees", sessions: "AI sessions", approvals: "Approvals",
-    "ai-tools": "AI tools", activity: "Activity", machine: "This machine", cloud: "InCentru Cloud",
+    sessions: "Sessions", approvals: "Approvals", connections: "Connections", privacy: "Privacy",
+    "ai-tools": "AI tools", activity: "Activity", settings: "Settings", cloud: "InCentru Cloud", start: "Setup",
   };
+  // Screens that moved keep working under their earlier addresses.
+  const MOVED = { "what-ai-sees": "privacy", machine: "settings" };
 
   const Screens = {};
   let overview = null;
@@ -251,6 +253,7 @@
 
   async function refreshOverview() {
     overview = await api("GET", "/api/overview");
+    rail(overview);
     return overview;
   }
 
@@ -259,9 +262,30 @@
   function parseHash() {
     const h = location.hash.replace(/^#\/?/, "");
     const parts = h.split("/");
-    const name = Object.prototype.hasOwnProperty.call(TITLES, parts[0]) ? parts[0] : "start";
-    const arg = parts.length > 1 && parts[1] ? decodeURIComponent(parts.slice(1).join("/")) : null;
+    const first = Object.prototype.hasOwnProperty.call(MOVED, parts[0]) ? MOVED[parts[0]] : parts[0];
+    const name = Object.prototype.hasOwnProperty.call(TITLES, first) ? first : "sessions";
+    const known = name === first;
+    if (name !== parts[0]) history.replaceState(null, "", location.pathname + "#" + (known ? [name, ...parts.slice(1)].join("/") : name));
+    const arg = known && parts.length > 1 && parts[1] ? decodeURIComponent(parts.slice(1).join("/")) : null;
     return { name, arg };
+  }
+
+  // setup is where this machine stands with the three setup steps: a connection, the masking
+  // chosen, and an AI tool that has made a request.
+  function setup(o) {
+    const done = [o.connections > 0, !!o.masking_chosen, !!o.ai_used];
+    return { done, count: done.filter(Boolean).length, complete: done.every(Boolean) };
+  }
+
+  // rail shows Setup while a step is open and the number of changes waiting in Approvals.
+  function rail(o) {
+    const s = document.querySelector('.ri[data-route="start"]');
+    if (s) s.hidden = setup(o).complete && location.hash.replace(/^#\/?/, "").split("/")[0] !== "start";
+    const n = document.getElementById("pending");
+    if (n) {
+      n.hidden = !o.approvals_pending;
+      n.textContent = o.approvals_pending > 99 ? "99+" : String(o.approvals_pending || "");
+    }
   }
 
   async function route() {
@@ -328,7 +352,7 @@
     trialPanel,
     el, icon, api, toast, copy, copyButton, codeRow, errorBox, plural, humanize, initials,
     shortDate, ago, parsePlain, showPlain, route, setHeader,
-    refreshOverview, overview: () => overview,
+    refreshOverview, overview: () => overview, setup,
   };
 
   document.addEventListener("DOMContentLoaded", start);

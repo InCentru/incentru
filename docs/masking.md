@@ -175,7 +175,7 @@ rules:
 - **Real**: the text is sent as written, as at level `real`.
 
 Set a rule with `incentru settings masking --exception note=record` (or `note=summary`,
-`note=real`), or under Free text in the Client's What AI sees screen. From strictest to loosest the
+`note=real`), or under Free text in the Client's Privacy screen. From strictest to loosest the
 rules are never, placeholder, summary, names hidden and real. Summary and names hidden are looser
 than a placeholder, so a masking floor of `masked` or `layout` turns them back into a placeholder.
 `activity.log` counts the texts held back and how many of them went with a summary.
@@ -204,7 +204,7 @@ server, LM Studio or vLLM. Set it with
 incentru settings local-model --url http://127.0.0.1:11434/v1 --model <a small instruct model>
 ```
 
-or under Free text in the Client's What AI sees screen. Add `--key-stdin` if the server wants an API
+or under Free text in the Client's Privacy screen. Add `--key-stdin` if the server wants an API
 key; the key is encrypted under the local key. Saving tries the model on an invented text first and
 refuses one that does not answer; `--test` tries the one set and prints what the AI would get and how
 long it took. `incentru up` and `incentru mcp` read the setting when they start. Only this machine
@@ -290,7 +290,7 @@ incentru connection set directory --remove-flow helpdesk        # stop that flow
 incentru connection show directory                              # "sends" and "receives" list the flows
 ```
 
-The Client's What AI sees screen shows the same flows under Between systems, and the `connections`
+The Client's Privacy screen shows the same flows under Between systems, and the `connections`
 tool lists them for the model. `incentru demo` lets the sample directory send emails and names to the
 sample helpdesk, and nothing else. Flows apply to placeholders only: a value sent as it is (level `real`, a
 plain field or a `real` exception) is already in the model's hands.

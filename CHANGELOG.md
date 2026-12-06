@@ -4,6 +4,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **The Client opens on Sessions, and its screens have short names.** The menu reads Sessions,
+  Approvals, Connections, Privacy, AI tools, Activity, Settings and Cloud. Approvals shows how many
+  changes wait for you. Setup, the three first steps, shows in the menu and on Sessions until they
+  are done. Links to `#what-ai-sees` and `#machine` open Privacy and Settings.
 - **Each connection lists every field it can return.** The list says what each field holds, what
   decided it and why, and comes from the system's schema, the connector, your choices, the values
   and the field names seen. `incentru connection catalogue <name>` prints it (`--json`, `--refresh`),

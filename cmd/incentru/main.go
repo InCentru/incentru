@@ -33,7 +33,7 @@ Commands:
   up          Enrol with a setup key if needed, then run; with no key and no enrolment, run
               on its own, without InCentru Cloud
   client      Run the InCentru Client, a local dashboard for everything here (127.0.0.1 only):
-              the demo, connections, masking, AI tools, AI sessions, activity, locks, updates
+              the demo, connections, masking, AI tools, sessions, activity, locks, updates
               and InCentru Cloud; --install runs it in the background for this user
   connection  Add, change, test and remove the connections this node keeps itself
   connector   Check a connector module against the connector contract, or list the bundled ones

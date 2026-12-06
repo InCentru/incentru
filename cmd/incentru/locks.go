@@ -266,9 +266,9 @@ func printTrial(w io.Writer, v client.TrialView, cmd string, fromNow, flows bool
 	case v.Running:
 		fmt.Fprintln(w, "To turn them on: incentru locks trial --turn-on. To stop trying: incentru locks trial --stop")
 	case flows:
-		fmt.Fprintln(w, "To change the flows: incentru connection set FROM --allow-flow TO[:kind,...] or --remove-flow TO[:kind,...], or the Client, What AI sees.")
+		fmt.Fprintln(w, "To change the flows: incentru connection set FROM --allow-flow TO[:kind,...] or --remove-flow TO[:kind,...], or the Client, Privacy.")
 	default:
-		fmt.Fprintln(w, "To keep trying them from now on: incentru locks try --from-now with the same locks. To turn them on: the Client, This machine, Locks.")
+		fmt.Fprintln(w, "To keep trying them from now on: incentru locks try --from-now with the same locks. To turn them on: the Client, Settings, Your own locks.")
 	}
 }
 

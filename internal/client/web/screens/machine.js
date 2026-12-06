@@ -291,11 +291,11 @@
 
   async function render(arg, ctx) {
     const [m, locks, trial] = await Promise.all([api("GET", "/api/machine"), api("GET", "/api/locks"), api("GET", "/api/locks/trial")]);
-    ctx.header({ title: "This machine", sub: "incentru " + m.version });
+    ctx.header({ title: "Settings", sub: "incentru " + m.version });
     return el("div", { class: "cols" },
       el("div", { class: "w-wide stack" }, statusPanel(m), locksPanel(locks, trial)),
       el("aside", { class: "w-side stack" }, runningPanel(m), addressPanel(m), historyPanel(m)));
   }
 
-  window.Screens.machine = { render };
+  window.Screens.settings = { render };
 })();

@@ -31,7 +31,8 @@ ul,ol{padding:0;list-style:none}
 .app{display:flex;min-height:100vh;background:var(--bg)}
 .rail{flex:0 0 76px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 8px;border-right:1px solid var(--line)}
 .home{display:inline-flex;padding:6px;margin-bottom:10px}
-.ri{display:flex;flex-direction:column;align-items:center;gap:3px;width:62px;padding:8px 0 6px;border-radius:10px;color:var(--mute);font-size:11px;font-weight:500;text-align:center;line-height:1.2}
+.ri{display:flex;flex-direction:column;align-items:center;gap:3px;width:62px;padding:8px 0 6px;border-radius:10px;color:var(--mute);font-size:11px;font-weight:500;text-align:center;line-height:1.2;position:relative}
+.ri .count{position:absolute;top:3px;left:calc(50% + 4px);min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--fg);color:var(--bg);font-size:10px;font-weight:600;line-height:16px;text-align:center}
 .ri:hover{background:var(--raise);color:var(--fg)}
 .ri[aria-current="page"]{background:var(--raise);color:var(--fg)}
 .ri[aria-current="page"] svg{color:var(--signal)}
