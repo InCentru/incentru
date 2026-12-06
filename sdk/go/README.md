@@ -15,7 +15,10 @@ func init() {
 			return nil, err
 		}
 		var t map[string]any
-		return t, resp.JSON(&t)
+		if err := resp.JSON(&t); err != nil {
+			return nil, err
+		}
+		return t, nil
 	})
 	incentru.Test(func(*incentru.Call) (any, error) { return map[string]any{"ok": true}, nil })
 }
