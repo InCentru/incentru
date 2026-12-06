@@ -292,6 +292,9 @@ func (s Settings) kindOf(field, conn string) string {
 	return k
 }
 
+// Kind is the kind of placeholder a hidden value of field gets on conn, such as "email".
+func (s Settings) Kind(field, conn string) string { return s.kindOf(field, conn) }
+
 // isText reports whether field holds free text on conn.
 func (s Settings) isText(field, conn string) bool {
 	return s.Class(field, conn).Class == FreeText

@@ -23,6 +23,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/InCentru/incentru/internal/agent"
+	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
@@ -43,6 +44,7 @@ Commands:
   show <name>                Print a connection; secrets are never shown
   remove <name>              Remove a connection
   test <name>                Check that a connection works
+  catalogue <name>           List the fields the connection returns, what each holds and why
   fields <connector>         List the fields a connector reads, and which it needs
   import (--all | <name>...) Choose connections to bring into the organisation this node joined
 
@@ -168,6 +170,8 @@ func runConnection(ctx context.Context, args []string, stdout, stderr io.Writer,
 		return connectionTest(ctx, args[1:], stdout, stderr, getenv)
 	case "fields":
 		return connectionFields(args[1:], stdout, stderr, getenv)
+	case "catalogue":
+		return connectionCatalogue(ctx, args[1:], stdout, stderr, getenv)
 	case "import":
 		return connectionImport(args[1:], stdout, stderr, getenv)
 	case "help", "-h", "--help":
@@ -1037,6 +1041,84 @@ func connectionFields(args []string, stdout, stderr io.Writer, getenv func(strin
 		fmt.Fprintf(w, "%s\t%s\t%s\n", field, needed, with)
 	}
 	w.Flush()
+	return 0
+}
+
+// connectionCatalogue prints a connection's field catalogue: every field its system's schema, its
+// connector and its results name, with what it holds, the source that decided it and the
+// evidence. --refresh reads the system's schema first, by testing the connection.
+func connectionCatalogue(ctx context.Context, args []string, stdout, stderr io.Writer, getenv func(string) string) int {
+	l := newLocalFlags("connection catalogue", stderr)
+	asJSON := l.flags.Bool("json", false, "print JSON")
+	refresh := l.flags.Bool("refresh", false, "read the system's schema now, by testing the connection")
+	positional, code, ok := l.parse(args)
+	if !ok {
+		return code
+	}
+	if len(positional) != 1 {
+		return complain(stderr, 2, "give the connection's name: connection catalogue <name>")
+	}
+	store, data, directory, err := l.open(getenv)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	i := data.Find(positional[0])
+	if i < 0 {
+		return complain(stderr, 1, "there is no local connection called %q", positional[0])
+	}
+	c := data.Connections[i]
+	if *refresh {
+		log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
+		if _, err := testConnection(ctx, directory, *l.locksFile, getenv, store, data, c, log); err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+	}
+	inForce, registry, err := nodeLocks(directory, *l.locksFile, getenv)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	settings := masking.From(data.Settings.Masking.Proto(), inForce.MaskingFloor)
+	rows := agent.Catalogue(directory, registry, c.ID, c.Connector, connectionSchema(c), settings)
+	if *asJSON {
+		out := make([]client.FieldClass, 0, len(rows))
+		for _, row := range rows {
+			fc := fieldRow("", row)
+			out = append(out, fc)
+		}
+		raw, err := json.MarshalIndent(out, "", "  ")
+		if err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		fmt.Fprintln(stdout, string(raw))
+		return 0
+	}
+	tw := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
+	fmt.Fprintln(tw, "FIELD\tHOLDS\tDECIDED BY\tPLACEHOLDER\tWHY")
+	news := 0
+	for _, row := range rows {
+		field := row.Field
+		if row.New {
+			field += " (new)"
+			news++
+		}
+		source := row.Class.Source
+		if source == "" {
+			source = "-"
+		}
+		why := row.Class.Why
+		if why == "" {
+			why = "nothing classes it: unknown fields count as personal"
+		}
+		if row.Suggest != "" {
+			why += "; its values suggest " + string(row.Suggest)
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", field, row.Class.Class, source, row.Kind, why)
+	}
+	tw.Flush()
+	if news > 0 {
+		fmt.Fprintf(stdout, "\n%d new fields are hidden until you say what they hold:\n"+
+			"  incentru settings masking --class field=class@%s\n", news, c.Name)
+	}
 	return 0
 }
 

@@ -27,7 +27,7 @@
   const CLASSES = {
     credential: "Credential", personal: "Personal", identifier: "Identifier", text: "Free text", organisational: "Organisational",
   };
-  const SOURCES = { "built-in": "Built in", connector: "Connector", schema: "System schema", you: "You" };
+  const SOURCES = { "built-in": "Built in", connector: "Connector", schema: "System schema", you: "You", values: "Its values", model: "Local model" };
 
   const splitList = (s) => s.split(",").map((x) => x.trim()).filter(Boolean);
 
@@ -275,6 +275,7 @@
     let showBuiltIn = false;
     const builtInBtn = el("button", { type: "button", class: "btn sm quiet" });
     builtInBtn.addEventListener("click", () => { showBuiltIn = !showBuiltIn; drawFields(fieldRows); });
+    const newCount = el("span", { class: "tag", hidden: true });
     const findField = el("input", { class: "in pick", type: "search", placeholder: "find a field", "aria-label": "Find a field", autocomplete: "off", spellcheck: false });
     findField.addEventListener("input", () => drawFields(fieldRows));
     const fieldBox = el("div", { class: "fcls", role: "table", "aria-label": "Field, what it holds, decided by, your choice" });
@@ -301,22 +302,42 @@
       for (const c of state.classes) { // a choice not shown yet, until the preview catches up
         if (c.connection === conn && !mine.some((r) => r.field === c.field)) mine.push({ field: c.field, class: c.class, source: "you" });
       }
-      // the built-in list and a system's schema can name many fields: folded away unless asked for
-      const fixed = (r) => (r.source === "built-in" || r.source === "schema") && !choiceFor(r.field, conn);
+      // the built-in list and a system's schema can name many fields: folded away unless asked
+      // for, except the new ones and those with a suggestion, which wait for a review
+      const review = (r) => (r.new || r.suggest) && !choiceFor(r.field, conn);
+      const fixed = (r) => (r.source === "built-in" || r.source === "schema" || !r.source) && !choiceFor(r.field, conn) && !review(r);
       const folded = mine.filter(fixed).length;
-      builtInBtn.textContent = showBuiltIn ? "Hide the fields of the built-in list and the system’s schema"
-        : "Show the " + folded + " fields of the built-in list and the system’s schema";
+      builtInBtn.textContent = showBuiltIn ? "Hide the other fields" : "Show the " + folded + " other fields";
       builtInBtn.hidden = !folded;
+      const waiting = mine.filter((r) => r.new && !choiceFor(r.field, conn)).length;
+      newCount.textContent = waiting + " new";
+      newCount.hidden = !waiting;
       const q = findField.value.trim().toLowerCase();
       for (const r of mine.filter((r) => (q ? r.field.includes(q) : showBuiltIn || !fixed(r)))) {
         const own = choiceFor(r.field, conn);
         const sel = classSelect("What " + r.field + " holds on " + conn, own ? own.class : "", "As found");
         sel.addEventListener("change", () => choose(r.field, conn, sel.value));
         const by = r.source ? (SOURCES[r.source] || r.source) + (r.why ? ": " + r.why : "") : "Nothing: unknown fields count as personal";
-        parts.push(el("span", { class: "mono", role: "cell" }, r.field),
+        const signal = (e) => (SOURCES[e.source] || e.source) + ": " + (CLASSES[e.class] || e.class) + (e.why ? ", " + e.why : "");
+        const evidence = (r.evidence || []).length > 1
+          ? el("details", { class: "t12" }, el("summary", {}, r.evidence.length + " sources"), el("ul", {}, r.evidence.map((e) => el("li", {}, signal(e)))))
+          : null;
+        const about = [r.type, r.description].filter(Boolean).join(": ");
+        // one step for a field waiting for a review: keep it hidden, or take the looser class
+        // its values suggest
+        let quick = null;
+        if (!own && (r.new || r.suggest)) {
+          const cls = r.suggest || "personal";
+          quick = el("button", { type: "button", class: "btn sm quiet" }, r.suggest ? "Make it " + (CLASSES[cls] || cls).toLowerCase() : "Keep hidden");
+          quick.addEventListener("click", () => { choose(r.field, conn, cls); drawFields(fieldRows); });
+        }
+        parts.push(el("span", { class: "mono", role: "cell", title: about || null }, r.field,
+            r.new && !own ? [" ", el("span", { class: "tag" }, "new")] : null),
           el("span", { role: "cell" }, r.class === "credential" ? el("span", { class: "lock" }, icon("lock", 13), CLASSES.credential) : CLASSES[r.class] || r.class),
-          el("span", { class: "faint t12", role: "cell", title: by }, by),
-          el("span", { role: "cell" }, sel));
+          el("span", { class: "faint t12 stack s4", role: "cell", title: by }, el("span", {}, by),
+            r.suggest && !own ? el("span", {}, "Its values suggest " + (CLASSES[r.suggest] || r.suggest).toLowerCase() + ": a few values repeat across many records") : null,
+            evidence),
+          el("span", { role: "cell", class: "hrow" }, sel, quick));
       }
       fieldBox.replaceChildren(...parts);
     }
@@ -334,12 +355,12 @@
       drawFields(fieldRows);
     });
     const classPanel = el("section", { class: "pnl pad-l stack s6", "aria-labelledby": "fh" },
-      el("div", { class: "hrow" }, el("h2", { id: "fh", class: "h2 flex1" }, "What fields hold"), names.length ? findField : null, names.length ? classPick : null),
+      el("div", { class: "hrow" }, el("h2", { id: "fh", class: "h2 flex1" }, "What fields hold ", newCount), names.length ? findField : null, names.length ? classPick : null),
       el("p", { class: "faint t125" }, "A credential is never sent. Only the built-in list or your choice makes a field plain, sent as it is at Hide values. Of every source, the strictest wins. Values shaped like keys, tokens or webhook addresses are never sent, whatever field holds them."),
       names.length ? fieldBox : el("p", { class: "faint t125" }, "Add a connection to see what its fields hold."),
       names.length ? el("div", { class: "addrow" }, fieldName, fieldClass, fieldAdd) : null,
       names.length ? builtInBtn : null,
-      el("p", { class: "faint t12" }, "A system’s own schema is read when its connection is tested or first used."));
+      el("p", { class: "faint t12" }, "A system’s own schema is read when its connection is tested or first used. The values of each result are read on this machine, and only counts are kept: they can make a field stricter, never looser. A field that first appears a day after a system was first used stays hidden until you choose what it holds."));
     if (names.length) drawFields(fieldRows);
 
     // flows between systems

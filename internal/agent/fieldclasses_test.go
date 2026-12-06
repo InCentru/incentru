@@ -169,7 +169,9 @@ func (listing) Manifest() connector.Manifest {
 	return connector.Manifest{Key: "listing", Version: "1", Actions: []connector.Action{{Key: "read", ReadOnly: true}}}
 }
 
-func (listing) Invoke(context.Context, connector.Call) (map[string]any, error) { return map[string]any{}, nil }
+func (listing) Invoke(context.Context, connector.Call) (map[string]any, error) {
+	return map[string]any{}, nil
+}
 
 func (listing) FieldClasses(context.Context, map[string]any) (map[string]connector.FieldClass, error) {
 	return map[string]connector.FieldClass{"badge_code": {Description: "Printed on the access card"},

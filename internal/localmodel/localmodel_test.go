@@ -4,10 +4,13 @@
 package localmodel
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -142,5 +145,27 @@ func TestParse(t *testing.T) {
 	}
 	if _, err := Parse(`{"concerns":["x"]}`); err == nil {
 		t.Error("an answer with no intent and no facts was read")
+	}
+}
+
+func TestClassifyFieldsSendsNamesOnly(t *testing.T) {
+	var sent string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		sent = string(raw)
+		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]any{
+			"content": "```json\n{\"badge_code\":\"identifier\",\"state\":\"credential\",\"other\":\"personal\",\"site\":\"maybe\"}\n```"}}}})
+	}))
+	defer srv.Close()
+	got, err := client(t, srv.URL).ClassifyFields(context.Background(),
+		map[string]string{"badge_code": "Printed on the access card", "state": "", "site": ""})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got["badge_code"] != "identifier" || got["state"] != "credential" {
+		t.Fatalf("%v", got)
+	}
+	if !strings.Contains(sent, "badge_code: Printed on the access card") || strings.Contains(sent, "example.org") {
+		t.Fatalf("sent %s", sent)
 	}
 }

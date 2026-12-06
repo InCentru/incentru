@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/InCentru/incentru/internal/agent"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/localmodel"
@@ -68,6 +69,15 @@ func localSummarizer(data local.Data, env *secrets.Envelope) (masking.Summarizer
 		return nil, fmt.Errorf("the local model: %w", err)
 	}
 	return c, nil
+}
+
+// fieldModel is the local model s is, to read what fields hold from their names and
+// descriptions, or nil when there is none.
+func fieldModel(s masking.Summarizer) agent.FieldModel {
+	if c, ok := s.(*localmodel.Client); ok && c != nil {
+		return c
+	}
+	return nil
 }
 
 // previewSummaryTime bounds the summary the Client's preview waits for.

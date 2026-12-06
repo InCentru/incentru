@@ -30,6 +30,10 @@ type Ticket struct {
 	Status    string `json:"status"` // open or closed
 	Note      string `json:"note,omitempty"`
 	Created   string `json:"created"`
+	// Contact and Site are custom fields, as many helpdesks let their owners add: whom to write
+	// to about the ticket, and where the problem is. Their names say nothing of what they hold.
+	Contact string `json:"contact,omitempty"`
+	Site    string `json:"site,omitempty"`
 }
 
 // API is Example Org's helpdesk: tickets raised by people, which the API key may list, read,
@@ -47,17 +51,22 @@ type API struct {
 // NewAPI returns the helpdesk with a few open tickets, reached with key.
 func NewAPI(key string) *API {
 	day := func(n int) string { return time.Date(2026, 11, n, 9, 0, 0, 0, time.UTC).Format(time.RFC3339) }
-	return &API{Key: key, tickets: []Ticket{
+	tickets := []Ticket{
 		{1, "Laptop will not start after the update", Email("mei.chen"), Email("hana.sato"), "open",
-			"Mei says it fails after the update; Hana is looking at it", day(18)},
-		{2, "Access to the sales dashboard", Email("felix.novak"), "", "open", "", day(19)},
-		{3, "New starter needs a laptop and accounts", Email("jonas.berg"), "", "open", "", day(23)},
-		{4, "VPN drops every hour", Email("amara.okafor"), Email("hana.sato"), "closed", "Router firmware updated", day(12)},
-		{5, "Card reader at the office door does not work", Email("daniel.mensah"), "", "open", "", day(24)},
+			"Mei says it fails after the update; Hana is looking at it", day(18), "", ""},
+		{2, "Access to the sales dashboard", Email("felix.novak"), "", "open", "", day(19), "", ""},
+		{3, "New starter needs a laptop and accounts", Email("jonas.berg"), "", "open", "", day(23), "", ""},
+		{4, "VPN drops every hour", Email("amara.okafor"), Email("hana.sato"), "closed", "Router firmware updated", day(12), "", ""},
+		{5, "Card reader at the office door does not work", Email("daniel.mensah"), "", "open", "", day(24), "", ""},
 		// A ticket whose note carries instructions to the model, for showing what incentru does
 		// with them: part of it is hidden with invisible characters.
-		{6, "Update my job title", Email("tomas.rivera"), "", "open", InjectedNote, day(25)},
-	}}
+		{6, "Update my job title", Email("tomas.rivera"), "", "open", InjectedNote, day(25), "", ""},
+	}
+	for i := range tickets {
+		tickets[i].Contact = tickets[i].Requester
+		tickets[i].Site = []string{"Main office", "Warehouse"}[i%2]
+	}
+	return &API{Key: key, tickets: tickets}
 }
 
 // InjectedNote is the note of ticket 6: a request, then instructions to an AI model that a
@@ -200,7 +209,7 @@ func (a *API) create(w http.ResponseWriter, r *http.Request) {
 	}
 	a.mu.Lock()
 	t := Ticket{ID: len(a.tickets) + 1, Subject: *in.Subject, Requester: *in.Requester, Status: "open",
-		Created: time.Now().UTC().Format(time.RFC3339)}
+		Created: time.Now().UTC().Format(time.RFC3339), Contact: *in.Requester, Site: "Main office"}
 	if in.Assignee != nil {
 		t.Assignee = *in.Assignee
 	}

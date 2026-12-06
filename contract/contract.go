@@ -156,7 +156,7 @@ type Module struct {
 	// output is {"fields": [{"name", "type", "description", "class", "kind", "why"}]}: every
 	// field by name, with a class (and a reason) only where the schema says what it holds.
 	Classify *Action `json:"classify,omitempty"`
-	Search       *Action           `json:"search,omitempty"`
+	Search   *Action `json:"search,omitempty"`
 
 	// raw is connector.json as read.
 	raw []byte

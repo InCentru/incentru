@@ -161,6 +161,7 @@ func runUp(ctx context.Context, args []string, stderr io.Writer, getenv func(str
 			Local:      localKey,
 			Masking:    localData.Settings.Masking.Proto(),
 			Summarizer: summarizer,
+			FieldModel: fieldModel(summarizer),
 			History:    runHistory,
 		}
 	}

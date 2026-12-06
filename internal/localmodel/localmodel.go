@@ -21,10 +21,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -164,11 +166,7 @@ func (c *Client) Summarize(text string) (masking.Draft, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), c.cfg.Timeout)
 	defer cancel()
-	content, err := c.ask(ctx, text, true)
-	var bad *statusError
-	if errors.As(err, &bad) && bad.code == http.StatusBadRequest {
-		content, err = c.ask(ctx, text, false) // a server that does not take response_format
-	}
+	content, err := c.askJSON(ctx, prompt, text, 400)
 	if err != nil {
 		return masking.Draft{}, err
 	}
@@ -198,14 +196,25 @@ func (e *statusError) Error() string {
 	return fmt.Sprintf("the model's server answered %d: %s", e.code, e.body)
 }
 
-func (c *Client) ask(ctx context.Context, text string, jsonMode bool) (string, error) {
+// askJSON asks the model for a JSON answer, and asks again without JSON mode of a server that
+// does not take response_format.
+func (c *Client) askJSON(ctx context.Context, system, text string, maxTokens int) (string, error) {
+	content, err := c.ask(ctx, system, text, maxTokens, true)
+	var bad *statusError
+	if errors.As(err, &bad) && bad.code == http.StatusBadRequest {
+		content, err = c.ask(ctx, system, text, maxTokens, false)
+	}
+	return content, err
+}
+
+func (c *Client) ask(ctx context.Context, system, text string, maxTokens int, jsonMode bool) (string, error) {
 	body := map[string]any{
 		"model":       c.cfg.Model,
 		"temperature": 0,
-		"max_tokens":  400,
+		"max_tokens":  maxTokens,
 		"stream":      false,
 		"messages": []map[string]string{
-			{"role": "system", "content": prompt},
+			{"role": "system", "content": system},
 			{"role": "user", "content": text},
 		},
 	}
@@ -250,6 +259,57 @@ func (c *Client) ask(ctx context.Context, text string, jsonMode bool) (string, e
 		return "", errors.New("the model's server did not answer like a chat completions API")
 	}
 	return out.Choices[0].Message.Content, nil
+}
+
+// fieldsPrompt asks for what fields hold, from their names and descriptions alone.
+const fieldsPrompt = `You classify the fields of a business system by what they hold, from each field's name and description alone. Answer with one JSON object mapping each field name to one of:
+"credential" (a password, key, token or other secret),
+"personal" (about a person: a name, an address, a phone number, a birth date),
+"identifier" (points at one record or person: a number, a login, a badge),
+"text" (text people write, such as a note),
+"organisational" (identifies nobody: a status, a type, a department).
+Leave out a field you cannot tell. Answer with the JSON object only.`
+
+// maxFieldsAsked is the most fields one question to the model carries.
+const maxFieldsAsked = 200
+
+// ClassifyFields asks the model what each field holds, from its name and description alone: no
+// value is sent. fields maps names to descriptions ("" when there is none). The answer keeps only
+// the fields asked about and the classes masking.ClassNames lists.
+func (c *Client) ClassifyFields(ctx context.Context, fields map[string]string) (map[string]string, error) {
+	names := slices.Sorted(maps.Keys(fields))
+	if len(names) > maxFieldsAsked {
+		names = names[:maxFieldsAsked]
+	}
+	var b strings.Builder
+	for _, n := range names {
+		b.WriteString("- " + n)
+		if d := strings.TrimSpace(fields[n]); d != "" {
+			b.WriteString(": " + strings.ReplaceAll(d, "\n", " "))
+		}
+		b.WriteString("\n")
+	}
+	content, err := c.askJSON(ctx, fieldsPrompt, b.String(), 20*len(names)+50)
+	if err != nil {
+		return nil, err
+	}
+	start, end := strings.Index(content, "{"), strings.LastIndex(content, "}")
+	if start < 0 || end < start {
+		return nil, errors.New("the model did not answer with JSON")
+	}
+	var raw map[string]any
+	if err := json.Unmarshal([]byte(content[start:end+1]), &raw); err != nil {
+		return nil, fmt.Errorf("the model's JSON: %w", err)
+	}
+	out := map[string]string{}
+	for name, v := range raw {
+		class, _ := v.(string)
+		class = strings.ToLower(strings.TrimSpace(class))
+		if _, asked := fields[name]; asked && masking.ValidClass(class) {
+			out[name] = class
+		}
+	}
+	return out, nil
 }
 
 // Parse reads a draft from a model's answer. It takes the first JSON object in the answer, so

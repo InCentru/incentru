@@ -984,44 +984,27 @@ func (o *nodeOps) MaskingPreview(ctx context.Context, edit client.MaskingEdit) (
 		Fields: fieldRows(o.directory, data, settings, registry)}, nil
 }
 
-// connSchemas are the classes of each connection's fields, by connection id.
-type connSchemas map[string]map[string]masking.Classed
-
-func (c connSchemas) Classes(conn string) map[string]masking.Classed { return c[conn] }
-
-// fieldRows lists, for each local connection, the fields some source classes (the node's own
-// lists, the connector, the system's schema, the owner) with the class s gives them and where it
-// came from.
+// fieldRows lists, for each local connection, every field of its catalogue (agent.Catalogue)
+// with the class s gives it, where that came from and the evidence for it.
 func fieldRows(directory string, data local.Data, s masking.Settings, registry *connector.Registry) []client.FieldClass {
-	learned, _ := agent.LoadFieldClasses(directory)
 	out := []client.FieldClass{}
 	for _, c := range data.Connections {
-		schema := agent.ConnectionClasses(registry, c.Connector, learned[c.ID].Schema, connectionSchema(c))
-		with := s
-		with.Schemas = connSchemas{c.ID: schema}
-		fields := map[string]bool{}
-		for f, cl := range schema {
-			if cl.Class != "" { // an entry may carry only a placeholder kind
-				fields[f] = true
-			}
-		}
-		for f := range s.Plain {
-			fields[f] = true
-		}
-		for f := range s.Text {
-			fields[f] = true
-		}
-		for _, ch := range s.Classes {
-			if ch.Conn == "" || ch.Conn == c.ID {
-				fields[ch.Field] = true
-			}
-		}
-		for _, f := range slices.Sorted(maps.Keys(fields)) {
-			cl := with.Class(f, c.ID)
-			out = append(out, client.FieldClass{Connection: c.Name, Field: f, Class: string(cl.Class), Source: cl.Source, Why: cl.Why})
+		for _, row := range agent.Catalogue(directory, registry, c.ID, c.Connector, connectionSchema(c), s) {
+			out = append(out, fieldRow(c.Name, row))
 		}
 	}
 	return out
+}
+
+// fieldRow is a catalogue row as the Client shows it.
+func fieldRow(conn string, row agent.CatalogueRow) client.FieldClass {
+	fc := client.FieldClass{Connection: conn, Field: row.Field, Class: string(row.Class.Class), Source: row.Class.Source,
+		Why: row.Class.Why, Kind: row.Kind, Type: row.Type, Description: row.Description, New: row.New,
+		Suggest: string(row.Suggest)}
+	for _, e := range row.Evidence {
+		fc.Evidence = append(fc.Evidence, client.Signal{Source: e.Source, Class: string(e.Class), Why: e.Why})
+	}
+	return fc
 }
 
 // textChoices shows each free-text field of example under every rule a free text can have: the
