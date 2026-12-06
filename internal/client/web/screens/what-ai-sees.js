@@ -103,7 +103,7 @@
     if (m.floor) notes.push(el("p", { class: "faint t125" }, "This machine’s minimum is “" + m.floor + "”: looser levels are turned off."));
     if (m.enrolled) notes.push(el("p", { class: "faint t125" }, "InCentru Cloud's settings take the place of these while the node runs."));
 
-    // settings that apply to every system, from the command line or earlier settings: shown
+    // settings that apply to every system, such as the ones `incentru settings masking` sets: shown
     // until the owner moves them onto each system
     const everyBox = el("div", { class: "stack s6" });
     function drawEvery() {
