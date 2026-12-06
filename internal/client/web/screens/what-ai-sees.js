@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// What AI sees: the masking level, plain fields, exceptions, the flows between systems and a live
+// Privacy: the masking level, plain fields, exceptions, the flows between systems and a live
 // preview on an invented record.
 (function () {
   "use strict";

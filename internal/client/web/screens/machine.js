@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// This machine: the version and how incentru runs here, updates, the background Client, the
+// Settings: the version and how incentru runs here, updates, the background Client, the
 // address it may also be opened at, run history, and the locks with who set each one.
 (function () {
   "use strict";

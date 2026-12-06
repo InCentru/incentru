@@ -33,7 +33,7 @@
     if (v.on) return null;
     return el("p", { class: "faint t13" }, "Approve every change is off on this machine: AI tools run changes without waiting here, " +
       "and their AI tool decides whether to ask you, except in a session that read text from a connection marked as " +
-      "holding outside content. Turn it on under This machine.");
+      "holding outside content. Turn it on under Settings.");
   }
 
   async function renderList(ctx) {
