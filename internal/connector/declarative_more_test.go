@@ -115,7 +115,7 @@ func TestMatrixManifestResolvesAliasesAndUsesTheStepsKeyAsTheTransaction(t *test
 	})
 	conn := map[string]any{"base_url": f.srv.URL, "access_token": "syt_1", "server_name": "example.org"}
 	d := declarative(t, "matrix")
-	d.client = func(bool, string, time.Duration) (*http.Client, error) { return f.srv.Client(), nil }
+	d.client = func(clientTLS, time.Duration) (*http.Client, error) { return f.srv.Client(), nil }
 	out, err := d.Invoke(context.Background(), Call{Action: "send_message", Connection: conn, IdempotencyKey: "step-9/2",
 		Input: map[string]any{"room": "#it:example.org", "message": "Hi"}})
 	if err != nil || out["event_id"] != "$e1" || out["room_id"] != "!abc:example.org" {
@@ -268,7 +268,7 @@ func TestPagerDutyManifestPutsTheKeyInTheEventAndDedupsByStep(t *testing.T) {
 		_, _ = w.Write([]byte(`{"status":"success","message":"Event processed","dedup_key":"step-3"}`))
 	})
 	d := declarative(t, "pagerduty")
-	d.client = func(bool, string, time.Duration) (*http.Client, error) { return f.srv.Client(), nil }
+	d.client = func(clientTLS, time.Duration) (*http.Client, error) { return f.srv.Client(), nil }
 	conn := map[string]any{"base_url": f.srv.URL, "routing_key": "R0UT1NG"}
 	out, err := d.Invoke(context.Background(), Call{Action: "trigger_alert", Connection: conn, IdempotencyKey: "step-3",
 		Input: map[string]any{"summary": "Sync failed", "severity": "critical"}})
@@ -290,7 +290,7 @@ func TestWebhookManifestsKeepTheWebhooksOwnQuery(t *testing.T) {
 	})
 	cl := func(key string) *Declarative {
 		d := declarative(t, key)
-		d.client = func(bool, string, time.Duration) (*http.Client, error) { return f.srv.Client(), nil }
+		d.client = func(clientTLS, time.Duration) (*http.Client, error) { return f.srv.Client(), nil }
 		return d
 	}
 	teams := cl("microsoft_teams")
@@ -453,7 +453,7 @@ func TestFreshdeskManifestNamesCodesAndSendsNotesAsHTML(t *testing.T) {
 
 	// The test signs in as the agent; the account's name needs an administrator, so it is optional.
 	d := declarative(t, "freshdesk")
-	d.client = func(bool, string, time.Duration) (*http.Client, error) { return f.srv.Client(), nil }
+	d.client = func(clientTLS, time.Duration) (*http.Client, error) { return f.srv.Client(), nil }
 	out, err = d.Test(context.Background(), conn)
 	if err != nil || out["ok"] != true || out["name"] != "Sam Doe" || out["account"] != nil {
 		t.Fatalf("test: %v %v", out, err)
@@ -573,7 +573,7 @@ func TestConfluenceManifestCloudAndDataCenter(t *testing.T) {
 	}
 
 	d := declarative(t, "confluence")
-	d.client = func(bool, string, time.Duration) (*http.Client, error) { return f.srv.Client(), nil }
+	d.client = func(clientTLS, time.Duration) (*http.Client, error) { return f.srv.Client(), nil }
 	out, err := d.Test(context.Background(), dc)
 	if err != nil || out["ok"] != true || out["name"] != "Help Desk Bot" {
 		t.Fatalf("test: %v", out)

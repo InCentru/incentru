@@ -3,6 +3,14 @@
 
 package contract
 
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+)
+
 // The declarative language: how a declarative module authenticates, which requests each action
 // makes and how its output is built from their responses. Expressions are CEL; the connector
 // package documents what they can read. A module names the language version it is written in
@@ -20,11 +28,16 @@ type Check struct {
 // Auth is one way to authenticate.
 type Auth struct {
 	When string `json:"when"`
-	// Type: header, basic, oauth2_client_credentials, oauth2_password, jwt_bearer or error.
+	// Type: header, basic, oauth2_client_credentials, oauth2_password, jwt_bearer or error; from
+	// language 2 also query, oauth2_refresh_token, hmac, aws_sigv4 and session.
 	Type string `json:"type"`
-	// header: the header and its value.
+	// header: the header and its value. hmac: the header that carries the signature and its
+	// value, over req and sig. session: the header that carries the session token and its value,
+	// over token.
 	Header string `json:"header"`
 	Value  string `json:"value"`
+	// query: the query parameter that carries the key; Value is the key.
+	Param string `json:"param,omitempty"`
 	// basic and oauth2_password: the account.
 	Username string `json:"username"`
 	Password string `json:"password"`
@@ -39,8 +52,37 @@ type Auth struct {
 	// jwt_bearer: a Google-style service account key (JSON) and the subject to act as.
 	ServiceAccount string `json:"service_account"`
 	Subject        string `json:"subject"`
+	// oauth2_refresh_token: the refresh token to trade for access tokens.
+	RefreshToken string `json:"refresh_token,omitempty"`
+	// hmac: the hash (sha256, the default, sha1 or sha512), the key and how it is written (raw,
+	// the default, base64 or hex), the message to sign, over req, and more headers to set, over
+	// req.
+	Algorithm   string            `json:"algorithm,omitempty"`
+	Key         string            `json:"key,omitempty"`
+	KeyEncoding string            `json:"key_encoding,omitempty"`
+	Message     string            `json:"message,omitempty"`
+	Headers     map[string]string `json:"headers,omitempty"`
+	// aws_sigv4: the credentials, region and service to sign requests for.
+	AccessKeyID     string `json:"access_key_id,omitempty"`
+	SecretAccessKey string `json:"secret_access_key,omitempty"`
+	SessionToken    string `json:"session_token,omitempty"`
+	Region          string `json:"region,omitempty"`
+	Service         string `json:"service,omitempty"`
+	// session: the request that signs in, the session token in its response (over resp), whether
+	// to send the cookies it sets, and how many seconds the session lasts (over resp).
+	Login    *Request `json:"login,omitempty"`
+	Token    string   `json:"token,omitempty"`
+	Cookie   bool     `json:"cookie,omitempty"`
+	ExpiresS string   `json:"expires_s,omitempty"`
 	// error: why the connection cannot authenticate.
 	Error string `json:"error"`
+}
+
+// AuthTypes are the auth types each language version knows.
+var AuthTypes = map[int][]string{
+	1: {"header", "basic", "oauth2_client_credentials", "oauth2_password", "jwt_bearer", "error"},
+	2: {"header", "basic", "oauth2_client_credentials", "oauth2_password", "jwt_bearer", "error",
+		"query", "oauth2_refresh_token", "hmac", "aws_sigv4", "session"},
 }
 
 // Action is an action, or a declarative module's test, discover or search operation.
@@ -87,6 +129,23 @@ type Request struct {
 	Headers map[string]string `json:"headers"`
 	// JSON is a CEL value sent as the body.
 	JSON string `json:"json"`
+	// Form values are CEL, sent as an application/x-www-form-urlencoded body.
+	Form map[string]string `json:"form,omitempty"`
+	// Body is a CEL string sent as it is, with ContentType.
+	Body        string `json:"body,omitempty"`
+	ContentType string `json:"content_type,omitempty"`
+	// Multipart parts are sent as a multipart/form-data body.
+	Multipart []Part `json:"multipart,omitempty"`
+	// Response says how to read the response's body: json (the default), xml or text.
+	Response string `json:"response,omitempty"`
+	// Paginate fetches the following pages of the response.
+	Paginate *Paginate `json:"paginate,omitempty"`
+	// ForEach is a CEL list: the request is sent once for each item, with item and index bound.
+	ForEach string `json:"for_each,omitempty"`
+	// MaxItems is how many items ForEach goes through at most (default 100, at most 1000).
+	MaxItems int `json:"max_items,omitempty"`
+	// Concurrency is how many of ForEach's requests run at once (default 4, at most 16).
+	Concurrency int `json:"concurrency,omitempty"`
 	// OK lists statuses beyond 2xx that do not fail the action.
 	OK []int `json:"ok_status"`
 	// OKIf is a CEL bool over `resp`, the response: when it holds, the response does not fail the
@@ -96,4 +155,216 @@ type Request struct {
 	Optional bool `json:"optional"`
 	// After checks run once the response is in, before the next request.
 	After []Check `json:"after"`
+}
+
+// Part is one part of a multipart body.
+type Part struct {
+	Name string `json:"name"`
+	// Value is a CEL string; Filename is a CEL string that makes the part a file.
+	Value       string `json:"value"`
+	Filename    string `json:"filename,omitempty"`
+	ContentType string `json:"content_type,omitempty"`
+	// Encoding "base64" sends the bytes Value decodes to.
+	Encoding string `json:"encoding,omitempty"`
+}
+
+// Paginate is how a request goes through the pages of a list. Request expressions read page:
+// {index, number, offset, cursor, size}.
+type Paginate struct {
+	// Type: page, offset, cursor, next_url or link.
+	Type string `json:"type"`
+	// Items is a CEL list over resp: the items on one page.
+	Items string `json:"items"`
+	// Next is a CEL value over resp: the next cursor (cursor) or the next page's URL (next_url).
+	// Null or empty ends.
+	Next string `json:"next,omitempty"`
+	// Start is the first page's number (page, default 1) or offset (offset, default 0).
+	Start *int `json:"start,omitempty"`
+	// Size is a CEL int: the page size asked for. A shorter page is the last.
+	Size string `json:"size,omitempty"`
+	// Limit is a CEL int: the most items in all (default 1000, at most 10000).
+	Limit string `json:"limit,omitempty"`
+	// MaxPages is the most pages fetched (default 100, at most 1000).
+	MaxPages int `json:"max_pages,omitempty"`
+	// StopIf is a CEL bool over resp: when it holds, that page is the last.
+	StopIf string `json:"stop_if,omitempty"`
+}
+
+// PageTypes are the kinds of pagination.
+var PageTypes = []string{"page", "offset", "cursor", "next_url", "link"}
+
+// Retry is how a module waits and tries again when the target is busy.
+type Retry struct {
+	// Status lists the statuses that are tried again (default 429 and 503).
+	Status []int `json:"status,omitempty"`
+	// MaxRetries is how many times a request is tried again (default 3, at most 5).
+	MaxRetries *int `json:"max_retries,omitempty"`
+	// BackoffS is the first wait in seconds (default 1), doubled each time.
+	BackoffS *float64 `json:"backoff_s,omitempty"`
+	// MaxWaitS is the longest wait in seconds (default 60, at most 300).
+	MaxWaitS *float64 `json:"max_wait_s,omitempty"`
+	// WaitS is a CEL number over resp: the seconds the target asks to wait.
+	WaitS string `json:"wait_s,omitempty"`
+}
+
+// Language limits.
+const (
+	MaxPagesLimit    = 1000
+	MaxItemsLimit    = 10000
+	MaxForEachItems  = 1000
+	MaxConcurrency   = 16
+	MaxRetriesLimit  = 5
+	MaxRetryWaitS    = 300
+	DefaultPageLimit = 1000
+)
+
+// Operations are the module's declarative operations: its actions, then test, discover,
+// classify and search, each with the name it is reported by.
+func (m *Module) Operations() []NamedAction {
+	var out []NamedAction
+	for _, k := range m.ActionKeys() {
+		out = append(out, NamedAction{"action " + strconv.Quote(k), m.Actions[k]})
+	}
+	for _, o := range []NamedAction{{"test", m.Test}, {"discover", m.Discover}, {"classify", m.Classify}, {"search", m.Search}} {
+		if o.Action != nil {
+			out = append(out, o)
+		}
+	}
+	return out
+}
+
+// NamedAction is an operation and the name errors give it.
+type NamedAction struct {
+	Name   string
+	Action *Action
+}
+
+// LanguageNeeded is the oldest language version the module's keys are in, and the first key
+// that needs it ("" when language 1 is enough).
+func (m *Module) LanguageNeeded() (int, string) {
+	switch {
+	case m.Retry != nil:
+		return 2, "retry"
+	case m.ClientCert != "" || m.ClientKey != "":
+		return 2, "client_cert"
+	}
+	for _, a := range m.Auth {
+		if !slices.Contains(AuthTypes[1], a.Type) && slices.Contains(AuthTypes[2], a.Type) {
+			return 2, "auth type " + strconv.Quote(a.Type)
+		}
+	}
+	for _, op := range m.Operations() {
+		for _, r := range op.Action.Requests {
+			if f := requestFeature(r); f != "" {
+				return 2, f
+			}
+		}
+	}
+	return 1, ""
+}
+
+func requestFeature(r Request) string {
+	switch {
+	case r.Paginate != nil:
+		return "paginate"
+	case r.ForEach != "" || r.MaxItems != 0 || r.Concurrency != 0:
+		return "for_each"
+	case r.Form != nil:
+		return "form"
+	case r.Body != "" || r.ContentType != "":
+		return "body"
+	case r.Multipart != nil:
+		return "multipart"
+	case r.Response != "":
+		return "response"
+	}
+	return ""
+}
+
+// checkLanguage refuses language values a module cannot have: limits over the language's
+// limits, more than one body, unknown names.
+func (m *Module) checkLanguage() error {
+	if r := m.Retry; r != nil {
+		if r.MaxRetries != nil && (*r.MaxRetries < 0 || *r.MaxRetries > MaxRetriesLimit) {
+			return fmt.Errorf("retry: max_retries is %d to %d", 0, MaxRetriesLimit)
+		}
+		if r.MaxWaitS != nil && (*r.MaxWaitS < 0 || *r.MaxWaitS > MaxRetryWaitS) {
+			return fmt.Errorf("retry: max_wait_s is 0 to %d", MaxRetryWaitS)
+		}
+		if r.BackoffS != nil && *r.BackoffS < 0 {
+			return errors.New("retry: backoff_s cannot be negative")
+		}
+	}
+	for i, a := range m.Auth {
+		if a.Login != nil {
+			if err := checkRequest(*a.Login); err != nil {
+				return fmt.Errorf("auth %d: login: %w", i+1, err)
+			}
+		}
+	}
+	for _, op := range m.Operations() {
+		for i, r := range op.Action.Requests {
+			if err := checkRequest(r); err != nil {
+				name := r.Name
+				if name == "" {
+					name = strconv.Itoa(i + 1)
+				}
+				return fmt.Errorf("%s: request %s: %w", op.Name, name, err)
+			}
+		}
+	}
+	return nil
+}
+
+func checkRequest(r Request) error {
+	bodies := 0
+	for _, set := range []bool{r.JSON != "", r.Form != nil, r.Body != "", r.Multipart != nil} {
+		if set {
+			bodies++
+		}
+	}
+	if bodies > 1 {
+		return errors.New("json, form, body and multipart are different bodies: give one")
+	}
+	if r.Body != "" && r.ContentType == "" {
+		return errors.New("a body needs a content_type")
+	}
+	if r.Response != "" && !slices.Contains([]string{"json", "xml", "text"}, r.Response) {
+		return fmt.Errorf("unknown response %q: json, xml or text", r.Response)
+	}
+	if r.MaxItems < 0 || r.MaxItems > MaxForEachItems {
+		return fmt.Errorf("max_items is 1 to %d", MaxForEachItems)
+	}
+	if r.Concurrency < 0 || r.Concurrency > MaxConcurrency {
+		return fmt.Errorf("concurrency is 1 to %d", MaxConcurrency)
+	}
+	if r.ForEach == "" && (r.MaxItems != 0 || r.Concurrency != 0) {
+		return errors.New("max_items and concurrency go with for_each")
+	}
+	for _, p := range r.Multipart {
+		if p.Name == "" {
+			return errors.New("a multipart part needs a name")
+		}
+		if p.Encoding != "" && p.Encoding != "base64" {
+			return fmt.Errorf("unknown part encoding %q: base64 or none", p.Encoding)
+		}
+	}
+	if p := r.Paginate; p != nil {
+		if !slices.Contains(PageTypes, p.Type) {
+			return fmt.Errorf("unknown paginate type %q: %s", p.Type, strings.Join(PageTypes, ", "))
+		}
+		if p.Items == "" {
+			return errors.New("paginate needs items: the list of items on a page")
+		}
+		if (p.Type == "cursor" || p.Type == "next_url") && p.Next == "" {
+			return fmt.Errorf("paginate type %s needs next", p.Type)
+		}
+		if p.MaxPages < 0 || p.MaxPages > MaxPagesLimit {
+			return fmt.Errorf("paginate: max_pages is 1 to %d", MaxPagesLimit)
+		}
+		if p.Start != nil && *p.Start < 0 {
+			return errors.New("paginate: start cannot be negative")
+		}
+	}
+	return nil
 }

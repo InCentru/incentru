@@ -32,8 +32,12 @@ import (
 // version; a change that breaks a module bumps it.
 const Version = 1
 
-// LanguageVersion is the version of the declarative language this package reads.
-const LanguageVersion = 1
+// LanguageVersion is the newest version of the declarative language this package reads, and
+// MinLanguage the oldest. Every version in between is read too.
+const (
+	LanguageVersion = 2
+	MinLanguage     = 1
+)
 
 // HostVersion is the version of the WebAssembly host API this package reads.
 const HostVersion = 1
@@ -102,6 +106,8 @@ var PlaceholderKinds = []string{"email", "phone", "name", "group", "id", "value"
 
 // Module is a connector module's connector.json.
 type Module struct {
+	// Schema names a JSON Schema for editors; incentru does not read it.
+	Schema string `json:"$schema,omitempty"`
 	// Contract is the version of the contract the file follows.
 	Contract int `json:"contract,omitempty"`
 	// Kind is one of Kinds.
@@ -144,6 +150,12 @@ type Module struct {
 	// VerifyTLS is a CEL bool; empty means true. CACert is a CEL string of PEM, or empty.
 	VerifyTLS string `json:"verify_tls,omitempty"`
 	CACert    string `json:"ca_cert,omitempty"`
+	// ClientCert and ClientKey are CEL strings of PEM: a client certificate presented to the
+	// target, with any auth rule.
+	ClientCert string `json:"client_cert,omitempty"`
+	ClientKey  string `json:"client_key,omitempty"`
+	// Retry says when to wait and try a request again.
+	Retry *Retry `json:"retry,omitempty"`
 	// Auth rules: the first whose When holds applies.
 	Auth []Auth `json:"auth,omitempty"`
 	// ErrorMessage is a CEL string over `body`, the error response's body: the target's own
@@ -245,9 +257,46 @@ type PrivacyControl struct {
 	Rules []string `json:"rules"`
 }
 
+// VersionError says a module needs a newer incentru than this one.
+type VersionError struct {
+	// What is versioned: "connector contract", "declarative language" or "host API".
+	What     string
+	Version  int
+	Min, Max int
+}
+
+func (e *VersionError) Error() string {
+	reads := fmt.Sprintf("%s %d", e.What, e.Max)
+	if e.Min != e.Max {
+		reads = fmt.Sprintf("%ss %d to %d", e.What, e.Min, e.Max)
+	}
+	verb := "built for"
+	if e.What == "declarative language" {
+		verb = "written in"
+	}
+	return fmt.Sprintf("the module is %s %s %d, and this incentru reads %s: update incentru to run it",
+		verb, e.What, e.Version, reads)
+}
+
 // Parse decodes connector.json. It refuses unknown keys, versions this package does not read and
-// unknown class names; it does not check that the module is complete (Check does).
+// unknown class names; it does not check that the module is complete (Check does). A module
+// written for a newer version is refused with a *VersionError, whatever keys it has.
 func Parse(raw []byte) (*Module, error) {
+	var head struct {
+		Contract int `json:"contract"`
+		Language int `json:"language"`
+		Host     int `json:"host"`
+	}
+	if err := json.Unmarshal(raw, &head); err == nil {
+		switch {
+		case head.Contract > Version:
+			return nil, &VersionError{What: "connector contract", Version: head.Contract, Min: Version, Max: Version}
+		case head.Language > LanguageVersion:
+			return nil, &VersionError{What: "declarative language", Version: head.Language, Min: MinLanguage, Max: LanguageVersion}
+		case head.Host > HostVersion:
+			return nil, &VersionError{What: "host API", Version: head.Host, Min: HostVersion, Max: HostVersion}
+		}
+	}
 	var m Module
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
@@ -264,9 +313,15 @@ func Parse(raw []byte) (*Module, error) {
 	if m.Kind != "" && !slices.Contains(Kinds, m.Kind) {
 		return nil, fmt.Errorf("unknown kind %q: a module is %s", m.Kind, strings.Join(Kinds, ", "))
 	}
-	if m.Language != 0 && m.Language != LanguageVersion {
-		return nil, fmt.Errorf("the module is written in declarative language %d, and this incentru reads language %d",
-			m.Language, LanguageVersion)
+	if m.Language != 0 && (m.Language < MinLanguage || m.Language > LanguageVersion) {
+		return nil, fmt.Errorf("the module is written in declarative language %d, and this incentru reads languages %d to %d",
+			m.Language, MinLanguage, LanguageVersion)
+	}
+	if need, feature := m.LanguageNeeded(); need > max(m.Language, MinLanguage) {
+		return nil, fmt.Errorf("%s needs \"language\": %d", feature, need)
+	}
+	if err := m.checkLanguage(); err != nil {
+		return nil, err
 	}
 	if m.Host != 0 && m.Host != HostVersion {
 		return nil, fmt.Errorf("the module is built for host API %d, and this incentru provides host API %d",

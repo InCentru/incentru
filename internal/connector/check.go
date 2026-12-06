@@ -496,6 +496,9 @@ func engineKeys(m *Module) []string {
 	add(m.TimeoutS != "", "timeout_s")
 	add(m.VerifyTLS != "", "verify_tls")
 	add(m.CACert != "", "ca_cert")
+	add(m.ClientCert != "", "client_cert")
+	add(m.ClientKey != "", "client_key")
+	add(m.Retry != nil, "retry")
 	add(len(m.Auth) > 0, "auth")
 	add(m.ErrorMessage != "", "error_message")
 	add(len(m.Headers) > 0, "headers")
@@ -611,8 +614,14 @@ func (c *checker) capabilities(m *Module, has []string) {
 }
 
 func (c *checker) declarative(m *Module) {
-	if m.Language != contract.LanguageVersion {
-		c.errorf("language", "say which declarative language the module is written in: \"language\": %d", contract.LanguageVersion)
+	if m.Language < contract.MinLanguage || m.Language > contract.LanguageVersion {
+		need, _ := m.LanguageNeeded()
+		c.errorf("language", "say which declarative language the module is written in: \"language\": %d", need)
+	}
+	for i, a := range m.Auth {
+		if !slices.Contains(contract.AuthTypes[max(m.Language, contract.MinLanguage)], a.Type) {
+			c.errorf(fmt.Sprintf("auth.%d", i), "unknown auth type %q", a.Type)
+		}
 	}
 	if m.Host != 0 {
 		c.errorf("host", "only a wasm module names a host API")

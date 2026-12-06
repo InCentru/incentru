@@ -218,7 +218,7 @@ func TestDeclarativeRequestsStayOnTheAPI(t *testing.T) {
 
 	d := &Declarative{m: &Module{Key: "t", Name: "T", BaseURL: "conn.base", Actions: map[string]*DeclOp{
 		"go": {Requests: []DeclReq{{Name: "x", Method: "GET", Path: "input.path"}}, Output: "{'status': r.x.status}"},
-	}}, client: guardedClient}
+	}}, client: guardedClient, sleep: sleepCtx}
 	for path, code := range map[string]agentv2.ErrorCode{
 		"//elsewhere.example/x":     agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT,
 		"https://elsewhere.example": agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT,
@@ -445,7 +445,7 @@ func TestLLMManifestSendsAChatAndReturnsTheModelsToolCalls(t *testing.T) {
 	}))
 	defer srv.Close()
 	llm, ctx := declarative(t, "llm"), context.Background()
-	llm.client = func(bool, string, time.Duration) (*http.Client, error) { return srv.Client(), nil }
+	llm.client = func(clientTLS, time.Duration) (*http.Client, error) { return srv.Client(), nil }
 	conn := map[string]any{"base_url": srv.URL + "/v1/", "api_key": "k-test", "model": "small"}
 
 	out, err := llm.Invoke(ctx, Call{Action: "chat", Connection: conn, Input: map[string]any{
@@ -503,7 +503,7 @@ func newFakeService(t *testing.T, reply func(w http.ResponseWriter, r *http.Requ
 func (f *fakeService) run(t *testing.T, key, action string, conn, in map[string]any) (map[string]any, error) {
 	t.Helper()
 	d := declarative(t, key)
-	d.client = func(bool, string, time.Duration) (*http.Client, error) { return f.srv.Client(), nil }
+	d.client = func(clientTLS, time.Duration) (*http.Client, error) { return f.srv.Client(), nil }
 	return d.Invoke(context.Background(), Call{Action: action, Input: in, Connection: conn})
 }
 
@@ -586,7 +586,7 @@ func TestSlackManifestPostsAndTreatsOkFalseAsAFailure(t *testing.T) {
 	}
 
 	d := declarative(t, "slack")
-	d.client = func(bool, string, time.Duration) (*http.Client, error) { return f.srv.Client(), nil }
+	d.client = func(clientTLS, time.Duration) (*http.Client, error) { return f.srv.Client(), nil }
 	if tested, err := d.Test(context.Background(), conn); err != nil || tested["team"] != "Example" {
 		t.Fatalf("test: %v %v", tested, err)
 	}

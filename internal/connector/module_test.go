@@ -88,7 +88,7 @@ func TestParseRefusesWhatItDoesNotRead(t *testing.T) {
 	for name, raw := range map[string]string{
 		"unknown key":           `{"key":"x","colour":"red"}`,
 		"unknown contract":      `{"contract":2,"key":"x"}`,
-		"unknown language":      `{"key":"x","kind":"declarative","language":2}`,
+		"unknown language":      `{"key":"x","kind":"declarative","language":-1}`,
 		"unknown host":          `{"key":"x","kind":"wasm","host":2}`,
 		"unknown kind":          `{"key":"x","kind":"plugin"}`,
 		"unknown class":         `{"key":"x","privacy":{"classes":{"pin":"secretish"}}}`,
