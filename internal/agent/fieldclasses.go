@@ -428,11 +428,10 @@ func (f *fieldClasses) ask(ctx context.Context, id string) {
 	if f.model == nil {
 		return
 	}
-	f.mu.Lock()
-	c := f.conns[id]
-	f.mu.Unlock()
-	classed := ConnectionClasses(f.reg, c.Connector, c.Schema)
 	ask := map[string]string{}
+	f.mu.Lock() // Observe and save change the catalogue's maps in place
+	c := f.conns[id]
+	classed := ConnectionClasses(f.reg, c.Connector, c.Schema)
 	for name, fc := range c.Schema {
 		if classed[name].Class != "" {
 			continue
@@ -446,6 +445,7 @@ func (f *fieldClasses) ask(ctx context.Context, id string) {
 			ask[name] = ""
 		}
 	}
+	f.mu.Unlock()
 	if len(ask) == 0 {
 		return
 	}
