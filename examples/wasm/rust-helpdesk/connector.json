@@ -44,7 +44,9 @@
       "id": "identifier",
       "subject": "text",
       "note": "text",
-      "article_text": "text"
+      "article_text": "text",
+      "article_id": "identifier",
+      "article_title": "text"
     },
     "kinds": {
       "requester_email": "email",

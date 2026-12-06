@@ -14,6 +14,12 @@ Build it with Go 1.24 or later:
 GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -trimpath -ldflags=-s -o connector.wasm .
 ```
 
+or with TinyGo 0.45 or later, for a smaller module:
+
+```sh
+tinygo build -target=wasip1 -buildmode=c-shared -no-debug -o connector.wasm .
+```
+
 Check it, with the fixtures in `tests/`, and install it:
 
 ```sh
