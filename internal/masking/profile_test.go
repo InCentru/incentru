@@ -73,7 +73,7 @@ func TestProfileSecretIsCredential(t *testing.T) {
 
 func TestProfileCardinality(t *testing.T) {
 	unique := ProfileResult(records(25, func(i int) any { return fmt.Sprintf("u%03d", i) }))["f"]
-	if c, kind, _ := unique.Signal(); c.Class != Identifier || kind != "id" {
+	if c, kind, _ := unique.Signal(); c.Class != Identifier || kind != "" {
 		t.Fatalf("unique: %+v %+v", unique, c)
 	}
 	sites := []string{"Main office", "Warehouse"}

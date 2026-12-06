@@ -369,9 +369,9 @@ func (f *fieldClasses) Evidence(conn string) map[string]masking.Found {
 		return nil
 	}
 	f.mu.Lock()
+	defer f.mu.Unlock() // Observe changes the catalogue's maps in place
 	c := f.conns[conn]
 	declared := f.declared[conn]
-	f.mu.Unlock()
 	known := f.moduleFields(c.Connector)
 	out := make(map[string]masking.Found, len(c.Fields))
 	for name, cf := range c.Fields {
@@ -392,10 +392,10 @@ func (f *fieldClasses) Evidence(conn string) map[string]masking.Found {
 func evidenceOf(cf CatalogueField, baseline time.Time, mayBeNew bool) masking.Found {
 	var found masking.Found
 	found.Values, found.Kind, found.Suggest = cf.Profile.Signal()
-	for _, k := range []struct{ kind, detector string }{{"email", masking.DetectEmail}, {"phone", masking.DetectPhone}} {
-		if cf.Profile.NonEmpty >= 5 && cf.Profile.Found[k.detector] == 0 {
-			found.NotKinds = append(found.NotKinds, k.kind)
-		}
+	// An email address is never written otherwise: a field named like one whose values are not
+	// is no email field. Phone numbers are often stored as bare digits, so their kind stays.
+	if cf.Profile.NonEmpty >= 5 && cf.Profile.Found[masking.DetectEmail] == 0 {
+		found.NotKinds = []string{"email"}
 	}
 	found.New = mayBeNew && cf.New(baseline)
 	return found

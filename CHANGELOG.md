@@ -4,6 +4,22 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Each connection lists every field it can return.** The list says what each field holds, what
+  decided it and why, and comes from the system's schema, the connector, your choices, the values
+  and the field names seen. `incentru connection catalogue <name>` prints it (`--json`, `--refresh`),
+  and What fields hold in the Client shows it. Schemas are read for LDAP and Active Directory, SQL
+  databases, SCIM, Keycloak, Microsoft Entra ID, OpenAPI documents (all their fields are kept) and
+  declarative modules, which can have a `classify` section.
+- **Values are read on this machine to make fields stricter.** Each result is read before it is
+  masked, so a field holding email addresses, phone numbers, IBANs, national identity numbers or
+  stand-alone secrets is hidden from the first result on. Values never make a field looser, and
+  only counts are kept, never a value. A field whose values suggest it is plain is shown as a
+  suggestion for you to review.
+- **New fields stay hidden until you review them.** A field that appears more than a day after a
+  connection's first inventory is hidden as personal until you say what it holds.
+- **A local model can read field names.** When one is set, it is asked what a field holds from its
+  name and description alone, never its values.
+
 - **Every connector describes itself.** Each connector is a module: a `connector.json` with its
   name, category, logo, connection form (labels, help, types, setup steps), its actions with their
   input and output, and what its fields hold. `incentru connector check <dir>` checks a module

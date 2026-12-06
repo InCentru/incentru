@@ -222,8 +222,9 @@ func (p FieldProfile) Signal() (c Classed, kind string, suggest Class) {
 			Why: fmt.Sprintf("%s looked like %s", countOf(bestN, p.NonEmpty), dc.what)}, dc.kind, ""
 	}
 	if p.Unique > 0 && p.Few == 0 {
-		return Classed{Class: Identifier, Source: SourceValues, Kind: "id",
-			Why: fmt.Sprintf("every record had its own value in %s", plural(p.Unique, "result"))}, "id", ""
+		// no kind: a field's name, such as a login's, names its placeholder better
+		return Classed{Class: Identifier, Source: SourceValues,
+			Why: fmt.Sprintf("every record had its own value in %s", plural(p.Unique, "result"))}, "", ""
 	}
 	if p.Few >= 2 && p.Unique == 0 {
 		return Classed{}, "", Organisational

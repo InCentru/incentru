@@ -22,11 +22,17 @@ with, with the real values filled in. Run `incentru` on its own to open it. It h
   is shown four ways (Placeholder, Summary, Names hidden, Real), and choosing one sets it for every
   system. Below it, Local model sets the model on this machine that writes summaries: saving tries
   it on an invented text and shows that text next to the summary the AI would get. What fields
-  hold lists, for the system you pick, the fields some source classes: what each holds
-  (credential, personal, identifier, free text, organisational), what decided it (built in, the
-  connector, the system's schema, you) and why, and lets you choose a class for a field on that
-  system; the fields of the built-in list and the system's schema are folded away until you ask
-  for them or search. See [Masking](masking.md#what-a-field-holds).
+  hold lists every field in the chosen system's catalogue: what each holds (credential, personal,
+  identifier, free text, organisational), what decided it (System schema, Connector, You, Its
+  values, Local model or Built in) and why. A row says "N sources" when more than one source speaks,
+  and shows the field's type and description as a tooltip. Fields the built-in list, the schema or
+  nothing classes are folded behind "Show the N other fields", except new fields and ones with a
+  suggestion. A new field carries a "new" tag, with a count in the section header, and a field whose
+  values suggest it is plain has a suggestion. Each of those has one button to review it: "Keep
+  hidden" for a new field (personal on this connection) or "Make it organisational" for a
+  suggestion. You can also choose a class for any field; choices are saved with Save, like the other
+  masking settings. When an OpenAPI document is read for a connection, all its fields are kept with
+  the connection, not only its credentials. See [Masking](masking.md#what-a-field-holds).
 - **AI tools**: the MCP configuration for each tool, side by side, and an "Add to <tool>" button that
   does what `incentru setup <tool> --write` does, for every project or for one project folder, or
   runs the tool's own add command (`claude mcp add`, `code --add-mcp`). It can also put the

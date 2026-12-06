@@ -54,6 +54,20 @@ incentru up        # with no setup key and no enrolment: runs on its own
   `imports.json`. While enrolled, InCentru Cloud's masking settings take the place of the local
   ones.
 
+## Field catalogue
+
+For each connection the node keeps a list of every field it can return, in `field-classes.json` in
+the state directory. The fields come from the system's schema, the connector module, the
+connection's own settings (the fields an OpenAPI document given with `--openapi` describes, with
+their type and description) and the names of fields seen in results (names only). The list says
+what each field holds and what decided it; see [Masking](masking.md#what-a-field-holds).
+
+`incentru connection catalogue <name>` prints the list as a table with the columns FIELD, HOLDS,
+DECIDED BY, PLACEHOLDER and WHY. `--json` prints a list of objects with `field`, `class`, `source`,
+`why`, `kind`, `type`, `description`, `new`, `suggest` and `evidence` (each source's class and why,
+strongest first). `--refresh` reads the system's schema first, by testing the connection. Like
+every command, it takes `--state-dir`.
+
 ## Outside content
 
 A connection can be marked as holding outside content: text that people outside an AI session can
