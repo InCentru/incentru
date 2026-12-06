@@ -463,6 +463,24 @@ func (c *checker) privacy(m *Module) {
 	for _, k := range m.ActionKeys() {
 		check("actions."+k+".classes", m.Actions[k].Classes)
 	}
+	out := map[string]bool{}
+	for f := range m.Privacy.Classes {
+		out[strings.ToLower(f)] = true
+	}
+	for _, k := range m.ActionKeys() {
+		for _, f := range outputFields(m.Actions[k].OutputSchema) {
+			out[f] = true
+		}
+	}
+	for _, ctl := range m.Privacy.Controls {
+		for _, f := range ctl.Fields {
+			if masking.SecretShaped(f) {
+				c.errorf("privacy.controls."+ctl.Key, "%q: its name says it holds a secret, which is never sent", f)
+			} else if !out[f] {
+				c.errorf("privacy.controls."+ctl.Key, "%q is not an output field of any action", f)
+			}
+		}
+	}
 }
 
 // engineKeys names the declarative language's keys m sets at its top level.

@@ -24,7 +24,7 @@ const LinkLifetime = 10 * time.Minute
 // maxBody is the largest request body the Client reads.
 const maxBody = 64 << 10
 
-const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
+const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; " +
 	"connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 
 // Config is how the Client is served.

@@ -120,6 +120,7 @@ Key `confluence`, declarative module, version 1.0.0, published by incentru. Capa
 - text: `article_text`, `article_title`, `article_url`
 - organisational: `more_parts`, `part`
 - holds text people outside an AI session can write
+- privacy control **Page text** (`pages`): sets `article_title`, `article_text`, `article_url` to one of standin, summary, record, real
 
 <a id="discord"></a>
 
@@ -277,6 +278,8 @@ Key `freshdesk`, declarative module, version 1.0.0, published by incentru. Capab
 - text: `article_text`, `article_title`, `article_url`, `body`, `description`, `subject`, `tags`
 - organisational: `due_by`, `found`, `incoming`, `more_conversations`, `more_parts`, `next_page`, `part`, `priority`, `private`, `sent`, `source`, `status`
 - holds text people outside an AI session can write
+- privacy control **Help articles** (`articles`): sets `article_title`, `article_text`, `article_url` to one of standin, summary, record, real
+- privacy control **Ticket text** (`ticket_text`): sets `subject`, `description`, `body` to one of standin, summary, record, real
 
 <a id="gitea"></a>
 
@@ -1441,3 +1444,4 @@ Key `zendesk`, declarative module, version 1.0.0, published by incentru. Capabil
 - text: `description`, `subject`, `tags`
 - organisational: `found`, `priority`, `role`, `suspended`
 - holds text people outside an AI session can write
+- privacy control **Ticket text** (`ticket_text`): sets `subject`, `description` to one of standin, summary, record, real

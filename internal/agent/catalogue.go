@@ -27,8 +27,14 @@ type CatalogueRow struct {
 	// New is set for a field first seen after the connection's first inventory that the owner
 	// has not classed: it is hidden until then.
 	New bool
-	// Suggest is a looser class the field's values suggest, never applied.
-	Suggest masking.Class
+	// Suggest is a looser class the field's values suggest, never applied; SuggestWhy says why.
+	Suggest    masking.Class
+	SuggestWhy string
+	// Rule is what the model gets of the field on the connection (masking.Settings.Rule),
+	// RuleBy what decides it, and Rules the rules a choice for this connection alone can give it
+	// (masking.Settings.RuleChoices).
+	Rule, RuleBy string
+	Rules        []string
 	// Evidence is what each source says, strongest source first.
 	Evidence []masking.Classed
 }
@@ -70,6 +76,11 @@ func Catalogue(dir string, reg *connector.Registry, id, key string, declared map
 			fields[ch.Field] = true
 		}
 	}
+	for _, e := range s.Exceptions {
+		if e.Conn == "" || e.Conn == id {
+			fields[e.Field] = true
+		}
+	}
 
 	out := make([]CatalogueRow, 0, len(fields))
 	for _, name := range slices.Sorted(maps.Keys(fields)) {
@@ -97,8 +108,9 @@ func Catalogue(dir string, reg *connector.Registry, id, key string, declared map
 		found := evidence[name]
 		row.New = found.New && !slices.ContainsFunc(row.Evidence, func(c masking.Classed) bool { return c.Source == masking.SourceYou })
 		if found.Suggest != "" && found.Suggest != row.Class.Class {
-			row.Suggest = found.Suggest
+			row.Suggest, row.SuggestWhy = found.Suggest, found.SuggestWhy
 		}
+		row.Rule, row.RuleBy, row.Rules = s.RuleChoices(name, id)
 		out = append(out, row)
 	}
 	return out

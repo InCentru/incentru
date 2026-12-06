@@ -86,13 +86,22 @@ func TestHTTPModuleSchemaIsTheConnectorsOwn(t *testing.T) {
 
 func TestParseRefusesWhatItDoesNotRead(t *testing.T) {
 	for name, raw := range map[string]string{
-		"unknown key":      `{"key":"x","colour":"red"}`,
-		"unknown contract": `{"contract":2,"key":"x"}`,
-		"unknown language": `{"key":"x","kind":"declarative","language":2}`,
-		"unknown host":     `{"key":"x","kind":"wasm","host":2}`,
-		"unknown kind":     `{"key":"x","kind":"plugin"}`,
-		"unknown class":    `{"key":"x","privacy":{"classes":{"pin":"secretish"}}}`,
-		"no key":           `{"name":"x"}`,
+		"unknown key":           `{"key":"x","colour":"red"}`,
+		"unknown contract":      `{"contract":2,"key":"x"}`,
+		"unknown language":      `{"key":"x","kind":"declarative","language":2}`,
+		"unknown host":          `{"key":"x","kind":"wasm","host":2}`,
+		"unknown kind":          `{"key":"x","kind":"plugin"}`,
+		"unknown class":         `{"key":"x","privacy":{"classes":{"pin":"secretish"}}}`,
+		"no key":                `{"name":"x"}`,
+		"control without a key": `{"key":"x","privacy":{"controls":[{"title":"T","fields":["a"],"rules":["never"]}]}}`,
+		"control twice": `{"key":"x","privacy":{"controls":[{"key":"c","title":"T","fields":["a"],"rules":["never"]},` +
+			`{"key":"c","title":"T","fields":["a"],"rules":["never"]}]}}`,
+		"control without a title":   `{"key":"x","privacy":{"controls":[{"key":"c","fields":["a"],"rules":["never"]}]}}`,
+		"control without fields":    `{"key":"x","privacy":{"controls":[{"key":"c","title":"T","rules":["never"]}]}}`,
+		"control without rules":     `{"key":"x","privacy":{"controls":[{"key":"c","title":"T","fields":["a"]}]}}`,
+		"control with unknown rule": `{"key":"x","privacy":{"controls":[{"key":"c","title":"T","fields":["a"],"rules":["shown"]}]}}`,
+		"control over a credential": `{"key":"x","privacy":{"classes":{"a":"credential"},` +
+			`"controls":[{"key":"c","title":"T","fields":["a"],"rules":["never"]}]}}`,
 	} {
 		if _, err := contract.Parse([]byte(raw)); err == nil {
 			t.Errorf("%s: parsed", name)
@@ -188,6 +197,10 @@ func TestCheckFindsWhatBreaksTheContract(t *testing.T) {
 		}, "", "not described"},
 		{"output field without a class", func(m map[string]any) { delete(get(m, "privacy", "classes"), "requester_email") }, "", "give it a class"},
 		{"secret field not credential", func(m map[string]any) { get(m, "privacy", "classes")["api_token"] = "identifier" }, "", "class is credential"},
+		{"control over an unknown field", func(m map[string]any) {
+			get(m, "privacy")["controls"] = []any{map[string]any{"key": "text", "title": "Ticket text",
+				"fields": []any{"subject", "nickname"}, "rules": []any{"standin", "real"}}}
+		}, "", "not an output field"},
 		{"bad kind", func(m map[string]any) { get(m, "privacy")["kinds"] = map[string]any{"assignee": "person"} }, "", "placeholder kind"},
 		{"capability without its section", func(m map[string]any) { m["capabilities"] = []any{"test", "search"} }, "", "does not have it"},
 		{"section without its capability", func(m map[string]any) { m["capabilities"] = []any{} }, "", "declare it"},

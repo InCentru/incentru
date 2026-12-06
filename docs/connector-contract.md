@@ -133,7 +133,16 @@ builtin module has what its Go code implements, and the check compares the two.
 "privacy": {
   "classes": {"requester_email": "personal", "id": "identifier"},
   "kinds": {"cn": "name"},
-  "outside_content": true
+  "outside_content": true,
+  "controls": [
+    {
+      "key": "ticket_text",
+      "title": "Ticket text",
+      "help": "How the model reads what people write in tickets.",
+      "fields": ["subject", "description"],
+      "rules": ["standin", "summary", "record", "real"]
+    }
+  ]
 }
 ```
 
@@ -144,6 +153,17 @@ builtin module has what its Go code implements, and the check compares the two.
   `id` or `value`. Without one, the field's name decides.
 - **`outside_content`** says the system holds text that people outside an AI session can write,
   such as tickets and messages; a connection can say otherwise.
+- **`controls`** are choices the owner makes for a group of fields at once, on each connection,
+  shown above the connection's fields in the Client's Privacy screen. `key` is lower-case and
+  unique in the module; `title` and `help` are what the owner reads; `fields` are lower-case
+  output fields; `rules` are the rules offered, in order, from `never` (left out), `standin` (a
+  placeholder), `summary` (a summary written on the machine), `record` (the text with the people
+  the record holds as placeholders) and `real` (as written). A control with `never` among its rules
+  can keep an entity's records from the model altogether. Choosing a rule sets it on each field for
+  that connection; a credential is still never sent and the machine's minimum still applies. The
+  check refuses a control without a key, title, fields or rules, an unknown rule, a key used twice,
+  and a field that is a credential, has a secret-shaped name or is not an output field of any
+  action (or named in `classes`).
 
 A module's classes and kinds apply **on its own connections only**. A field's class comes from:
 

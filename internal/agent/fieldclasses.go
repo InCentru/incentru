@@ -392,6 +392,7 @@ func (f *fieldClasses) Evidence(conn string) map[string]masking.Found {
 func evidenceOf(cf CatalogueField, baseline time.Time, mayBeNew bool) masking.Found {
 	var found masking.Found
 	found.Values, found.Kind, found.Suggest = cf.Profile.Signal()
+	found.SuggestWhy = cf.Profile.SuggestWhy()
 	// An email address is never written otherwise: a field named like one whose values are not
 	// is no email field. Phone numbers are often stored as bare digits, so their kind stays.
 	if cf.Profile.NonEmpty >= 5 && cf.Profile.Found[masking.DetectEmail] == 0 {

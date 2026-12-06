@@ -59,7 +59,23 @@
       "description": "text",
       "subject": "text"
     },
-    "outside_content": true
+    "outside_content": true,
+    "controls": [
+      {
+        "key": "articles",
+        "title": "Help articles",
+        "help": "How the model reads your knowledge-base articles.",
+        "fields": ["article_title", "article_text", "article_url"],
+        "rules": ["standin", "summary", "record", "real"]
+      },
+      {
+        "key": "ticket_text",
+        "title": "Ticket text",
+        "help": "How the model reads what people write in tickets.",
+        "fields": ["subject", "description", "body"],
+        "rules": ["standin", "summary", "record", "real"]
+      }
+    ]
   },
   "actions": {
     "list_tickets": {

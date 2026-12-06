@@ -24,6 +24,9 @@ func (fakeOps) ApplyUpdate(context.Context) (UpdateResult, error) {
 func (fakeOps) RemoveConnection(context.Context, string) error {
 	return Problemf(http.StatusNotFound, "there is no local connection called \"x\"")
 }
+func (fakeOps) MaskingEachSystem(context.Context) (MaskingView, error) {
+	return MaskingView{Level: "masked", Exceptions: []Exception{{Field: "note", Rule: "never", Connection: "crm"}}}, nil
+}
 func (fakeOps) SaveConnection(_ context.Context, e ConnectionEdit) (ConnectionView, error) {
 	return ConnectionView{Name: e.Name, Connector: e.Connector}, nil
 }
@@ -247,6 +250,15 @@ func TestImportChoicesReachTheNode(t *testing.T) {
 		map[string]string{"Authorization": "Bearer " + h.session()})
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"import":"pending"`) || !strings.Contains(w.Body.String(), `"personal":true`) {
 		t.Fatalf("imports: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestMovingMaskingIntoEachSystemReachesTheNode(t *testing.T) {
+	h := newHarness(t)
+	w := h.do("POST", "/api/masking/each-system", "{}", map[string]string{"Authorization": "Bearer " + h.session(),
+		"Content-Type": "application/json"})
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"connection":"crm"`) {
+		t.Fatalf("each system: %d %s", w.Code, w.Body)
 	}
 }
 

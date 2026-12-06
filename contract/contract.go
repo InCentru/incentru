@@ -219,6 +219,30 @@ type Privacy struct {
 	// OutsideContent says the target holds text that people outside an AI session can write
 	// (tickets, issues, comments, articles, messages). A connection may say otherwise.
 	OutsideContent bool `json:"outside_content,omitempty"`
+	// Controls are choices the module offers the owner on each of its connections, beside the
+	// field-by-field ones.
+	Controls []PrivacyControl `json:"controls,omitempty"`
+}
+
+// Rules are what the model may get of a field's value, from the strictest: nothing, a
+// placeholder, a summary written on the machine, the text with people's names hidden, the value
+// as it is.
+var Rules = []string{"never", "standin", "summary", "record", "real"}
+
+// PrivacyControl is one choice the owner makes for a group of the module's fields at once, such
+// as how the text of tickets reaches the model, or whether an entity's records reach it at all
+// (a control whose rules include never). Choosing a rule sets it on each of the fields, for that
+// connection alone. A credential is still never sent and the operator's floor still applies.
+type PrivacyControl struct {
+	// Key names the control, lower-case and unique in the module.
+	Key string `json:"key"`
+	// Title and Help are what the owner reads.
+	Title string `json:"title"`
+	Help  string `json:"help,omitempty"`
+	// Fields are the lower-case names of the output fields the control sets.
+	Fields []string `json:"fields"`
+	// Rules are the rules offered, in the order shown: some of Rules.
+	Rules []string `json:"rules"`
 }
 
 // Parse decodes connector.json. It refuses unknown keys, versions this package does not read and
@@ -256,6 +280,9 @@ func Parse(raw []byte) (*Module, error) {
 			return nil, fmt.Errorf("field %q: unknown class %q", field, class)
 		}
 	}
+	if err := checkControls(m.Privacy); err != nil {
+		return nil, err
+	}
 	for key, a := range m.Actions {
 		if a == nil {
 			return nil, fmt.Errorf("action %q is empty", key)
@@ -268,6 +295,39 @@ func Parse(raw []byte) (*Module, error) {
 	}
 	m.raw = slices.Clone(raw)
 	return &m, nil
+}
+
+func checkControls(p Privacy) error {
+	seen := map[string]bool{}
+	for i, c := range p.Controls {
+		switch {
+		case c.Key == "":
+			return fmt.Errorf("privacy control %d has no key", i+1)
+		case seen[c.Key]:
+			return fmt.Errorf("privacy control %q is there twice", c.Key)
+		case c.Title == "":
+			return fmt.Errorf("privacy control %q has no title", c.Key)
+		case len(c.Fields) == 0:
+			return fmt.Errorf("privacy control %q names no fields", c.Key)
+		case len(c.Rules) == 0:
+			return fmt.Errorf("privacy control %q offers no rules", c.Key)
+		}
+		seen[c.Key] = true
+		for _, r := range c.Rules {
+			if !slices.Contains(Rules, r) {
+				return fmt.Errorf("privacy control %q: unknown rule %q: a rule is %s", c.Key, r, strings.Join(Rules, ", "))
+			}
+		}
+		for _, f := range c.Fields {
+			if f == "" || f != strings.ToLower(f) {
+				return fmt.Errorf("privacy control %q: field %q: write field names in lower case", c.Key, f)
+			}
+			if p.Classes[f] == ClassCredential {
+				return fmt.Errorf("privacy control %q: field %q is a credential, which is never sent", c.Key, f)
+			}
+		}
+	}
+	return nil
 }
 
 // Load reads the module in directory dir of fsys, with its logo.
