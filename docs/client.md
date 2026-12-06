@@ -41,7 +41,8 @@ screens, in nav order, with Settings and InCentru Cloud at the bottom:
     `incentru settings masking`) are listed here: they keep applying, on top of
     each system's own choices, until "Move them into each system" gives each system the same choice
     and removes them. A field listed as identifying nobody becomes organisational only on the
-    systems where it is organisational today, so the move never sends a field more openly.
+    systems where it is organisational today, so the move never sends a field more openly. A system
+    added after the move starts from the level.
   - **Systems**: pick a system by its connector's logo and name; a tag counts the fields that wait
     for a review. The table lists every field of the system's catalogue: what it holds (credential,
     personal, identifier, free text, organisational, or "As found"), why (System schema, Connector,

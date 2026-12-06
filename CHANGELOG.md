@@ -13,8 +13,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **Settings for every system can move into each system.** The Privacy screen lists exceptions,
   classes and plain fields that apply to every system, and "Move them into each system" gives each
   connection the same choice and removes them. A plain field becomes organisational only where it
-  is organisational today, so no field is sent more openly. `incentru settings masking` keeps
-  working as before.
+  is organisational today, so no field is sent more openly. A system added after the move starts
+  from the level. `incentru settings masking` still sets rules for every system.
 - **Connector modules can offer privacy controls.** `privacy.controls` in `connector.json` names a
   group of fields and the rules offered for them, such as how ticket text reaches the AI; the
   Client shows them above the system's fields, and `incentru connector check` checks them. The

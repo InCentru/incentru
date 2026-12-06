@@ -154,7 +154,8 @@ is turned off there. Settings for every system still work from `incentru setting
 apply on top. "Move them into each system" in the Client gives every connection the same exception
 or class choice and removes the setting for every system; a field listed as identifying nobody
 becomes organisational only on the connections where it is organisational today, so no field is
-sent more openly afterwards.
+sent more openly afterwards. A connection added after the move gets none of these settings: it
+starts from the level and its own choices.
 
 A connector module can offer controls for groups of its fields, such as the text of tickets or help
 articles ([Connector contract](connector-contract.md#privacy)). A control sets an exception on each

@@ -138,7 +138,7 @@
       everyBox.replaceChildren(
         el("p", { class: "t125" }, (n === 1 ? "1 setting applies" : n + " settings apply") + " to every system. They keep applying, on top of each system’s own choices."),
         el("ul", { class: "t125" }, items),
-        el("div", { class: "hrow" }, move, el("span", { class: "faint t12" }, "Each system gets the same choice; a field never goes out more openly.")));
+        el("div", { class: "hrow" }, move, el("span", { class: "faint t12" }, "Each system gets the same choice; a field never goes out more openly. A system added afterwards starts from the level.")));
     }
 
     const levelPanel = el("section", { class: "pnl pad-l stack s14", "aria-labelledby": "lvl" },
