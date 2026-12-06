@@ -76,7 +76,7 @@ func writeModule(b *strings.Builder, m *Module) {
 		fmt.Fprintf(b, "| `%s` (%s) | %s | %s |\n", k, cell(a.Title), mode, cell(a.Description))
 	}
 	classes := m.FieldClasses()
-	if len(classes) > 0 || len(m.Privacy.Kinds) > 0 || m.Privacy.OutsideContent {
+	if len(classes) > 0 || len(m.Privacy.Kinds) > 0 || m.Privacy.OutsideContent || len(m.Privacy.Controls) > 0 {
 		b.WriteString("\n**Privacy defaults** on this connector's connections\n\n")
 		for _, class := range contract.Classes {
 			var fields []string
@@ -95,6 +95,10 @@ func writeModule(b *strings.Builder, m *Module) {
 		}
 		if m.Privacy.OutsideContent {
 			b.WriteString("- holds text people outside an AI session can write\n")
+		}
+		for _, ctl := range m.Privacy.Controls {
+			fmt.Fprintf(b, "- privacy control **%s** (`%s`): sets %s to one of %s\n", cell(ctl.Title), ctl.Key,
+				"`"+strings.Join(ctl.Fields, "`, `")+"`", strings.Join(ctl.Rules, ", "))
 		}
 	}
 }

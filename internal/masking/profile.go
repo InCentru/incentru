@@ -147,6 +147,8 @@ type FieldProfile struct {
 	Profiled int `json:"profiled,omitempty"`
 	Unique   int `json:"unique,omitempty"`
 	Few      int `json:"few,omitempty"`
+	// Distinct is the largest number of different values one result counted as Few showed.
+	Distinct int `json:"distinct,omitempty"`
 }
 
 // Add returns the sum of p and q.
@@ -156,6 +158,7 @@ func (p FieldProfile) Add(q FieldProfile) FieldProfile {
 	p.Profiled += q.Profiled
 	p.Unique += q.Unique
 	p.Few += q.Few
+	p.Distinct = max(p.Distinct, q.Distinct)
 	if len(q.Found) > 0 {
 		found := make(map[string]int, len(p.Found)+len(q.Found))
 		for k, n := range p.Found {
@@ -177,6 +180,7 @@ func (p FieldProfile) Max(q FieldProfile) FieldProfile {
 	p.Profiled = max(p.Profiled, q.Profiled)
 	p.Unique = max(p.Unique, q.Unique)
 	p.Few = max(p.Few, q.Few)
+	p.Distinct = max(p.Distinct, q.Distinct)
 	if len(q.Found) > 0 {
 		found := make(map[string]int, len(p.Found)+len(q.Found))
 		for k, n := range p.Found {
@@ -232,6 +236,27 @@ func (p FieldProfile) Signal() (c Classed, kind string, suggest Class) {
 	return Classed{}, "", ""
 }
 
+// SuggestWhy says why the profile suggests the field identifies nobody, for the owner to judge;
+// "" when it suggests nothing.
+func (p FieldProfile) SuggestWhy() string {
+	if _, _, suggest := p.Signal(); suggest != Organisational {
+		return ""
+	}
+	if p.Distinct == 0 {
+		return fmt.Sprintf("a few values repeat across %s", plural(p.Few, "result"))
+	}
+	return fmt.Sprintf("at most %s in %s read", plural(p.Distinct, "different value"), thousands(p.Values)+" values")
+}
+
+// thousands writes n with a comma between each group of three digits.
+func thousands(n int) string {
+	s := fmt.Sprint(n)
+	for i := len(s) - 3; i > 0 && s[i-1] != '-'; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
+}
+
 func countOf(n, of int) string {
 	if of <= 1 {
 		return plural(n, "value")
@@ -262,6 +287,7 @@ func ProfileResult(v any) map[string]FieldProfile {
 				p.Unique = 1
 			case distinct <= max(3, f.counted/10):
 				p.Few = 1
+				p.Distinct = distinct
 			}
 		}
 		out[name] = p

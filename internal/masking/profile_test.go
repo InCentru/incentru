@@ -82,6 +82,15 @@ func TestProfileCardinality(t *testing.T) {
 	if c, _, suggest := few.Signal(); c.Class != "" || suggest != Organisational {
 		t.Fatalf("few: %+v %+v %q", few, c, suggest)
 	}
+	if why := few.SuggestWhy(); few.Distinct != 3 || why != "at most 3 different values in 50 values read" {
+		t.Fatalf("few: %+v %q", few, why)
+	}
+	if why := (FieldProfile{Few: 2}).SuggestWhy(); why != "a few values repeat across 2 results" {
+		t.Fatalf("saved without counts: %q", why)
+	}
+	if got := thousands(1200); got != "1,200" {
+		t.Fatalf("thousands: %s", got)
+	}
 	// words with spaces, numbers and dates do not count towards the spread
 	for _, gen := range []func(int) any{
 		func(i int) any { return sites[i%2] + fmt.Sprint(i) },

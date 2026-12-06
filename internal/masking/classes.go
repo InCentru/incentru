@@ -115,6 +115,8 @@ type Found struct {
 	New bool
 	// Suggest is a looser class the values suggest; it is shown to the owner and never applied.
 	Suggest Class
+	// SuggestWhy says why the values suggest it, in words the owner can judge.
+	SuggestWhy string
 }
 
 // Observer is a Schemas that also reads the results masked on a connection, to profile their

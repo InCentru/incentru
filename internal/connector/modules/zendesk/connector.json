@@ -57,7 +57,22 @@
     ]
   },
   "capabilities": ["test"],
-  "privacy": {"classes": {"description": "text", "subject": "text"}, "outside_content": true},
+  "privacy": {
+    "classes": {
+      "description": "text",
+      "subject": "text"
+    },
+    "outside_content": true,
+    "controls": [
+      {
+        "key": "ticket_text",
+        "title": "Ticket text",
+        "help": "How the model reads what people write in tickets.",
+        "fields": ["subject", "description"],
+        "rules": ["standin", "summary", "record", "real"]
+      }
+    ]
+  },
   "actions": {
     "create_ticket": {
       "title": "Create a ticket",
