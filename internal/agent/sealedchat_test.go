@@ -141,7 +141,7 @@ func TestSealedChatTakesTurnsAndKeepsTheTranscriptSealed(t *testing.T) {
 	}
 
 	// Turn 2: the tool's result comes from a sealed run, as a marker and its blob.
-	run := sealed(t, k, `{"mail":"ada@example.org","cn":"Ada Example"}`)
+	run := sealed(t, k, `{"mail":"ada@example.org","displayName":"Ada Example"}`)
 	a.onAssign(chatTask("t2", srv.URL, &agentv2.Chat{ChatId: "c1", UserId: "u1", PartsJson: parts,
 		State: blobOf(t, out["state"]), Blobs: map[string]*agentv2.SealedData{"r1": run},
 		AppendJson: []byte(`[{"role":"tool","tool_call_id":"c1","connection_id":"1","words":{"status":"ok"},"data":{"$sealed":"r1"}}]`)}))
@@ -152,7 +152,7 @@ func TestSealedChatTakesTurnsAndKeepsTheTranscriptSealed(t *testing.T) {
 	if strings.Contains(sent, "Ada Example") || strings.Contains(sent, "$sealed") || strings.Count(sent, "ada@example.org") != 1 {
 		t.Fatalf("the model saw a run value or a marker: %s", sent)
 	}
-	if !strings.Contains(sent, `\"mail\":\"[email 1]\"`) || !strings.Contains(sent, `\"cn\":\"[name 1]\"`) {
+	if !strings.Contains(sent, `\"mail\":\"[email 1]\"`) || !strings.Contains(sent, `\"displayName\":\"[name 1]\"`) {
 		t.Fatalf("the model did not see the opened value masked: %s", sent)
 	}
 	if said := out["said"].([]any); len(said) != 0 {

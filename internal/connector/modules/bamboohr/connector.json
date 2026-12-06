@@ -1,0 +1,77 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 1,
+  "key": "bamboohr",
+  "name": "BambooHR",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#bamboohr",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {"key": "company_domain", "type": "string", "required": true, "group": "simple"},
+      {"key": "api_key", "type": "string", "required": true, "group": "simple", "secret": true},
+      {"key": "base_url", "type": "string", "group": "simple"},
+      {"key": "timeout_s", "type": "string", "group": "advanced"}
+    ]
+  },
+  "capabilities": ["test"],
+  "actions": {
+    "list_employees": {
+      "read_only": true,
+      "requests": [{"name": "dir", "method": "GET", "path": "'/employees/directory'"}],
+      "output": "cel.bind(xs, objects(get(r.dir.body, 'employees')), {'employees': xs.map(e, {'employee_id': text(get(e, 'id', '')), 'display_name': get(e, 'displayName'), 'first_name': get(e, 'firstName'), 'last_name': get(e, 'lastName'), 'work_email': get(e, 'workEmail'), 'job_title': get(e, 'jobTitle'), 'department': get(e, 'department'), 'division': get(e, 'division'), 'location': get(e, 'location'), 'supervisor': get(e, 'supervisor')}), 'count': size(xs)})"
+    },
+    "find_employee_by_email": {
+      "read_only": true,
+      "require": ["email"],
+      "requests": [{"name": "dir", "method": "GET", "path": "'/employees/directory'"}],
+      "output": "cel.bind(q, input.email.lowerAscii(), cel.bind(m, objects(get(r.dir.body, 'employees')).filter(e, text(get(e, 'workEmail')).lowerAscii() == q), cel.bind(e, size(m) > 0 ? m[0] : {}, {'found': size(e) > 0, 'employee_id': text(get(e, 'id', '')), 'display_name': get(e, 'displayName'), 'job_title': get(e, 'jobTitle'), 'department': get(e, 'department'), 'location': get(e, 'location')})))"
+    },
+    "get_employee": {
+      "read_only": true,
+      "require": ["employee_id"],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/employees/' + seg(input.employee_id)",
+          "query": {
+            "fields": "'firstName,lastName,preferredName,workEmail,jobTitle,department,division,location,status,employmentHistoryStatus,hireDate,terminationDate,supervisorEId,supervisorEmail,employeeNumber,mobilePhone'"
+          }
+        }
+      ],
+      "output": "cel.bind(e, obj(r.get.body), {'employee_id': text(get(e, 'id', input.employee_id)), 'first_name': get(e, 'firstName'), 'last_name': get(e, 'lastName'), 'preferred_name': get(e, 'preferredName'), 'work_email': get(e, 'workEmail'), 'job_title': get(e, 'jobTitle'), 'department': get(e, 'department'), 'division': get(e, 'division'), 'location': get(e, 'location'), 'status': get(e, 'status'), 'employment_status': get(e, 'employmentHistoryStatus'), 'hire_date': get(e, 'hireDate'), 'termination_date': get(e, 'terminationDate'), 'supervisor_id': get(e, 'supervisorEId'), 'supervisor_email': get(e, 'supervisorEmail'), 'employee_number': get(e, 'employeeNumber'), 'mobile_phone': get(e, 'mobilePhone')})"
+    },
+    "changed_employees": {
+      "read_only": true,
+      "defaults": {"type": null},
+      "require": ["since"],
+      "requests": [
+        {
+          "name": "changed",
+          "method": "GET",
+          "path": "'/employees/changed'",
+          "query": {"since": "input.since", "type": "input.type"}
+        }
+      ],
+      "output": "cel.bind(m, obj(get(r.changed.body, 'employees')), {'changes': m.map(k, {'employee_id': text(get(obj(m[k]), 'id', k)), 'action': get(obj(m[k]), 'action'), 'last_changed': get(obj(m[k]), 'lastChanged')}), 'latest': get(r.changed.body, 'latest'), 'count': size(m)})"
+    }
+  },
+  "checks": [
+    {
+      "if": "!present(conn.company_domain)",
+      "error": "'A BambooHR connection needs the company domain: the example in example.bamboohr.com'"
+    },
+    {"if": "!present(conn.api_key)", "error": "'A BambooHR connection needs an API key'"}
+  ],
+  "base_url": "trimRight(text(first([conn.base_url, 'https://api.bamboohr.com'])), '/') + '/api/gateway.php/' + seg(regexReplace(text(conn.company_domain), '\\\\.bamboohr\\\\.com$', '')) + '/v1'",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "auth": [{"type": "basic", "username": "text(conn.api_key)", "password": "'x'"}],
+  "error_message": "type(get(body, 'message')) == string ? body.message : (type(get(body, 'error.message')) == string ? body.error.message : '')",
+  "test": {
+    "requests": [{"name": "fields", "method": "GET", "path": "'/meta/fields'"}],
+    "output": "{'ok': true, 'fields': size(objects(r.fields.body))}"
+  }
+}

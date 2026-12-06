@@ -1,0 +1,17 @@
+{
+  "contract": 1,
+  "kind": "builtin",
+  "key": "echo",
+  "name": "echo",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#echo",
+  "logo": "logo.svg",
+  "connection": {"fields": [{"key": "prefix", "type": "string", "group": "simple"}]},
+  "actions": {
+    "echo": {
+      "read_only": true,
+      "input_schema": {"type": "object", "properties": {"message": {"type": "string"}}, "required": ["message"]}
+    }
+  }
+}

@@ -1,0 +1,105 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 1,
+  "key": "confluence",
+  "name": "Confluence",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#confluence",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {"key": "base_url", "type": "string", "required": true, "group": "simple"},
+      {"key": "email", "type": "string", "group": "simple"},
+      {"key": "api_token", "type": "string", "group": "simple", "secret": true},
+      {"key": "token", "type": "string", "group": "simple", "secret": true},
+      {"key": "timeout_s", "type": "string", "group": "advanced"},
+      {"key": "verify_tls", "type": "string", "group": "advanced"},
+      {"key": "ca_cert", "type": "string", "group": "advanced"}
+    ]
+  },
+  "capabilities": ["test"],
+  "privacy": {
+    "classes": {"article_text": "text", "article_title": "text", "article_url": "text"},
+    "outside_content": true
+  },
+  "actions": {
+    "search_articles": {
+      "read_only": true,
+      "defaults": {"space": null, "limit": 10},
+      "require": ["query"],
+      "checks": [{"if": "int(input.limit) < 1 || int(input.limit) > 50", "error": "'limit is between 1 and 50'"}],
+      "requests": [
+        {
+          "name": "search",
+          "method": "GET",
+          "path": "'/rest/api/search'",
+          "query": {
+            "cql": "'type = page AND text ~ \"' + input.query.replace('\\\\', '\\\\\\\\').replace('\"', '\\\\\"') + '\"' + (present(input.space) ? ' AND space = \"' + text(input.space).replace('\\\\', '\\\\\\\\').replace('\"', '\\\\\"') + '\"' : '')",
+            "limit": "int(input.limit)",
+            "expand": "'content.space'"
+          }
+        }
+      ],
+      "output": "cel.bind(base, trimRight(text(conn.base_url), '/'), cel.bind(rs, objects(get(r.search.body, 'results', [])), {'articles': rs.map(x, {'article_id': text(get(x, 'content.id', '')), 'article_title': first([get(x, 'content.title'), get(x, 'title')]), 'article_url': base + text(first([get(x, 'content._links.webui'), get(x, 'url'), ''])), 'space': get(x, 'content.space.key'), 'updated_at': get(x, 'lastModified')}), 'count': size(rs)}))"
+    },
+    "get_article": {
+      "read_only": true,
+      "defaults": {"part": 1},
+      "require": ["article_id"],
+      "checks": [
+        {
+          "if": "!input.article_id.matches('^[0-9]+$')",
+          "error": "'a Confluence page id is a number, e.g. 65601'"
+        },
+        {"if": "int(input.part) < 1", "error": "'part is 1 or more'"}
+      ],
+      "requests": [
+        {
+          "name": "cloud",
+          "when": "!present(conn.token)",
+          "method": "GET",
+          "path": "'/api/v2/pages/' + seg(input.article_id)",
+          "query": {"body-format": "'view'"}
+        },
+        {
+          "name": "dc",
+          "when": "present(conn.token)",
+          "method": "GET",
+          "path": "'/rest/api/content/' + seg(input.article_id)",
+          "query": {"expand": "'body.view,version,space'"}
+        }
+      ],
+      "output": "cel.bind(c, obj('cloud' in r ? r.cloud.body : r.dc.body), cel.bind(p, textPart(htmlText(text(get(c, 'body.view.value', ''))), int(input.part), 6000), {'article_id': text(get(c, 'id', '')), 'article_title': get(c, 'title'), 'article_text': p.text, 'part': p.part, 'more_parts': p.more, 'article_url': trimRight(text(conn.base_url), '/') + text(get(c, '_links.webui', '')), 'status': get(c, 'status'), 'updated_at': first([get(c, 'version.createdAt'), get(c, 'version.when')])}))"
+    }
+  },
+  "checks": [
+    {
+      "if": "!present(conn.base_url)",
+      "error": "'A Confluence connection needs the address of the site, e.g. https://example.atlassian.net/wiki for Confluence Cloud'"
+    },
+    {
+      "if": "!present(conn.token) && (!present(conn.email) || !present(conn.api_token))",
+      "error": "'A Confluence connection needs an email address and API token (Confluence Cloud), or a personal access token (Confluence Data Center)'"
+    }
+  ],
+  "base_url": "trimRight(text(conn.base_url), '/')",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "verify_tls": "conn.verify_tls != false",
+  "ca_cert": "type(conn.ca_cert) == string ? conn.ca_cert : ''",
+  "auth": [
+    {
+      "when": "present(conn.token)",
+      "type": "header",
+      "header": "Authorization",
+      "value": "'Bearer ' + text(conn.token)"
+    },
+    {"type": "basic", "username": "text(conn.email)", "password": "text(conn.api_token)"}
+  ],
+  "error_message": "cel.bind(es, objects(get(body, 'errors', [])), size(es) > 0 ? joinPresent(es.map(e, first([get(e, 'detail'), get(e, 'title')])), '; ') : (type(get(body, 'message')) == string ? body.message : ''))",
+  "test": {
+    "requests": [{"name": "me", "method": "GET", "path": "'/rest/api/user/current'"}],
+    "output": "{'ok': true, 'name': first([get(r.me.body, 'displayName'), get(r.me.body, 'publicName')])}"
+  }
+}

@@ -1,0 +1,393 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+// Package contract is the connector module contract: what a connector says about itself so that
+// incentru can show it, run it and mask what it returns. It depends on the standard library only,
+// so a connector's own tooling can use it, or mirror it in another language.
+//
+// A module is one directory holding connector.json and the logo it names. Every module has the
+// same identity, connection form, actions with their input and output, field classes and logo,
+// whatever its kind:
+//
+//   - builtin: a connector compiled into incentru under the module's key;
+//   - declarative: incentru runs the module from connector.json alone, in the declarative
+//     language whose version Language names;
+//   - wasm: a WebAssembly module, run in a sandbox through the host API whose version Host names.
+//
+// docs/connector-contract.md describes every key.
+package contract
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"path"
+	"slices"
+	"strings"
+)
+
+// Version is the version of the module contract this package reads. Keys may be added within a
+// version; a change that breaks a module bumps it.
+const Version = 1
+
+// LanguageVersion is the version of the declarative language this package reads.
+const LanguageVersion = 1
+
+// HostVersion is the version of the WebAssembly host API this package reads.
+const HostVersion = 1
+
+// File is the name of a module's description, in its directory.
+const File = "connector.json"
+
+// The kinds of module.
+const (
+	KindBuiltin     = "builtin"
+	KindDeclarative = "declarative"
+	KindWasm        = "wasm"
+)
+
+// Kinds are the values a module's kind may take.
+var Kinds = []string{KindBuiltin, KindDeclarative, KindWasm}
+
+// Categories are the values a module's category may take.
+var Categories = []string{"directory", "identity", "database", "helpdesk", "issues", "chat", "code", "mail",
+	"http", "alerts", "monitoring", "assets", "hr", "documents", "ai", "utility"}
+
+// FieldTypes are the types a connection field may have.
+var FieldTypes = []string{"string", "text", "url", "integer", "number", "boolean", "select", "list", "json"}
+
+// FieldGroups are the groups a connection field may be in: simple fields show first, advanced
+// ones (timeouts, TLS, tuning) behind a toggle.
+var FieldGroups = []string{"simple", "advanced"}
+
+// Capabilities are the optional operations a module may declare.
+var Capabilities = []string{"test", "discover", "classify", "search", "poll"}
+
+// The classes a field may have, from the strictest.
+const (
+	// ClassCredential is a secret: it is never sent to a model.
+	ClassCredential = "credential"
+	// ClassPersonal is about one person, such as a name, an email address or a phone number.
+	ClassPersonal = "personal"
+	// ClassIdentifier names a record, such as an id, a login or a DN.
+	ClassIdentifier = "identifier"
+	// ClassText is free text a person wrote, which can name anybody.
+	ClassText = "text"
+	// ClassOrganisational identifies nobody, such as a status, a count or a department.
+	ClassOrganisational = "organisational"
+)
+
+// Classes are the classes a field may have, from the strictest.
+var Classes = []string{ClassCredential, ClassPersonal, ClassIdentifier, ClassText, ClassOrganisational}
+
+// Stricter returns the stricter of classes a and b; an empty class loses.
+func Stricter(a, b string) string {
+	ia, ib := slices.Index(Classes, a), slices.Index(Classes, b)
+	switch {
+	case ia < 0:
+		return b
+	case ib < 0:
+		return a
+	case ib < ia:
+		return b
+	}
+	return a
+}
+
+// PlaceholderKinds are the kinds Privacy.Kinds may give a field: the word a placeholder that
+// hides its value starts with.
+var PlaceholderKinds = []string{"email", "phone", "name", "group", "id", "value"}
+
+// Module is a connector module's connector.json.
+type Module struct {
+	// Contract is the version of the contract the file follows.
+	Contract int `json:"contract,omitempty"`
+	// Kind is one of Kinds.
+	Kind string `json:"kind,omitempty"`
+	// Language is the declarative language version a declarative module is written in.
+	Language int `json:"language,omitempty"`
+	// Host is the host API version a wasm module is built for.
+	Host int    `json:"host,omitempty"`
+	Key  string `json:"key"`
+	// Name is the system's name as people know it, e.g. "Okta". Errors name the target with it.
+	Name        string `json:"name"`
+	Version     string `json:"version"`
+	Publisher   string `json:"publisher,omitempty"`
+	Category    string `json:"category,omitempty"`
+	Description string `json:"description,omitempty"`
+	// Docs is a link to the module's documentation.
+	Docs string `json:"docs,omitempty"`
+	// Logo is the path of an SVG file inside the module's directory.
+	Logo string `json:"logo,omitempty"`
+	// Signature is reserved for a publisher's signature of the module. incentru does not read it.
+	Signature *Signature `json:"signature,omitempty"`
+	// Connection is the form a connection of this connector fills in.
+	Connection Connection `json:"connection"`
+	// Capabilities are the optional operations the connector has, from the package's
+	// Capabilities.
+	Capabilities []string `json:"capabilities,omitempty"`
+	// Privacy says what the connector's fields hold, on its own connections.
+	Privacy Privacy `json:"privacy"`
+	// Actions are what the connector does, by key.
+	Actions map[string]*Action `json:"actions"`
+
+	// The keys below are the declarative language's, for a declarative module only.
+
+	// Checks run before anything is sent, with conn bound.
+	Checks []Check `json:"checks,omitempty"`
+	// BaseURL is a CEL string: the URL every request path is relative to.
+	BaseURL string `json:"base_url,omitempty"`
+	// TimeoutS is a CEL number of seconds; empty means 30.
+	TimeoutS string `json:"timeout_s,omitempty"`
+	// VerifyTLS is a CEL bool; empty means true. CACert is a CEL string of PEM, or empty.
+	VerifyTLS string `json:"verify_tls,omitempty"`
+	CACert    string `json:"ca_cert,omitempty"`
+	// Auth rules: the first whose When holds applies.
+	Auth []Auth `json:"auth,omitempty"`
+	// ErrorMessage is a CEL string over `body`, the error response's body: the target's own
+	// account of the failure.
+	ErrorMessage string            `json:"error_message,omitempty"`
+	Headers      map[string]string `json:"headers,omitempty"`
+	Test         *Action           `json:"test,omitempty"`
+	Discover     *Action           `json:"discover,omitempty"`
+	Search       *Action           `json:"search,omitempty"`
+
+	// raw is connector.json as read.
+	raw []byte
+	// logo is the logo file's content, when the module was loaded from a directory.
+	logo []byte
+}
+
+// Signature is reserved for signed modules.
+type Signature struct {
+	KeyID string `json:"key_id"`
+	Value string `json:"value"`
+}
+
+// Connection is a module's connection form.
+type Connection struct {
+	Fields []Field `json:"fields,omitempty"`
+	// Setup are the steps to take in the target before a connection works, such as the account
+	// to create and the rights it needs.
+	Setup []string `json:"setup,omitempty"`
+}
+
+// Field is one field of a connection form.
+type Field struct {
+	Key   string `json:"key"`
+	Label string `json:"label,omitempty"`
+	// Type is one of FieldTypes; empty means string.
+	Type     string `json:"type,omitempty"`
+	Required bool   `json:"required,omitempty"`
+	// Group is one of FieldGroups; empty means simple.
+	Group       string `json:"group,omitempty"`
+	Help        string `json:"help,omitempty"`
+	Placeholder string `json:"placeholder,omitempty"`
+	// Secret fields are kept in the secret store and never shown again.
+	Secret  bool `json:"secret,omitempty"`
+	Default any  `json:"default,omitempty"`
+	// Pattern is a regular expression a string value must match.
+	Pattern string `json:"pattern,omitempty"`
+	// Min and Max bound a number, or the length of a string.
+	Min *float64 `json:"min,omitempty"`
+	Max *float64 `json:"max,omitempty"`
+	// Options are a select field's choices.
+	Options []Option `json:"options,omitempty"`
+}
+
+// Option is one choice of a select field.
+type Option struct {
+	Value string `json:"value"`
+	Label string `json:"label,omitempty"`
+}
+
+// Privacy is what a module says its fields hold. It applies on the module's own connections, on
+// top of incentru's defaults: the fields that identify nobody, the common free-text fields and
+// secret-shaped names.
+type Privacy struct {
+	// Classes give output fields a class, by lower-case name.
+	Classes map[string]string `json:"classes,omitempty"`
+	// Kinds name the placeholder a hidden field's value gets, by lower-case name: one of
+	// PlaceholderKinds.
+	Kinds map[string]string `json:"kinds,omitempty"`
+	// OutsideContent says the target holds text that people outside an AI session can write
+	// (tickets, issues, comments, articles, messages). A connection may say otherwise.
+	OutsideContent bool `json:"outside_content,omitempty"`
+}
+
+// Parse decodes connector.json. It refuses unknown keys, versions this package does not read and
+// unknown class names; it does not check that the module is complete (Check does).
+func Parse(raw []byte) (*Module, error) {
+	var m Module
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&m); err != nil {
+		return nil, err
+	}
+	if dec.More() {
+		return nil, errors.New("there is more after the module's JSON object")
+	}
+	if m.Contract != 0 && m.Contract != Version {
+		return nil, fmt.Errorf("the module follows connector contract %d, and this incentru reads connector contract %d",
+			m.Contract, Version)
+	}
+	if m.Kind != "" && !slices.Contains(Kinds, m.Kind) {
+		return nil, fmt.Errorf("unknown kind %q: a module is %s", m.Kind, strings.Join(Kinds, ", "))
+	}
+	if m.Language != 0 && m.Language != LanguageVersion {
+		return nil, fmt.Errorf("the module is written in declarative language %d, and this incentru reads language %d",
+			m.Language, LanguageVersion)
+	}
+	if m.Host != 0 && m.Host != HostVersion {
+		return nil, fmt.Errorf("the module is built for host API %d, and this incentru provides host API %d",
+			m.Host, HostVersion)
+	}
+	if m.Key == "" {
+		return nil, errors.New("the module has no key")
+	}
+	for field, class := range m.Privacy.Classes {
+		if !slices.Contains(Classes, class) {
+			return nil, fmt.Errorf("field %q: unknown class %q", field, class)
+		}
+	}
+	for key, a := range m.Actions {
+		if a == nil {
+			return nil, fmt.Errorf("action %q is empty", key)
+		}
+		for field, class := range a.Classes {
+			if !slices.Contains(Classes, class) {
+				return nil, fmt.Errorf("action %q: field %q: unknown class %q", key, field, class)
+			}
+		}
+	}
+	m.raw = slices.Clone(raw)
+	return &m, nil
+}
+
+// Load reads the module in directory dir of fsys, with its logo.
+func Load(fsys fs.FS, dir string) (*Module, error) {
+	raw, err := fs.ReadFile(fsys, path.Join(dir, File))
+	if err != nil {
+		return nil, err
+	}
+	m, err := Parse(raw)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path.Join(dir, File), err)
+	}
+	if p, ok := LocalPath(m.Logo); ok {
+		if logo, err := fs.ReadFile(fsys, path.Join(dir, p)); err == nil {
+			m.logo = logo
+		}
+	}
+	return m, nil
+}
+
+// LoadAll reads every module directory under dir of fsys, sorted by directory name.
+func LoadAll(fsys fs.FS, dir string) ([]*Module, error) {
+	entries, err := fs.ReadDir(fsys, dir)
+	if err != nil {
+		return nil, err
+	}
+	var out []*Module
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		m, err := Load(fsys, path.Join(dir, e.Name()))
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, nil
+}
+
+// LocalPath cleans p, a path inside a module's directory, and reports whether it is one.
+func LocalPath(p string) (string, bool) {
+	if p == "" || strings.Contains(p, `\`) || path.IsAbs(p) {
+		return "", false
+	}
+	p = path.Clean(p)
+	return p, fs.ValidPath(p) && p != "."
+}
+
+// Raw is connector.json as it was read.
+func (m *Module) Raw() []byte { return m.raw }
+
+// LogoSVG is the module's logo, or nil when it has none or was not loaded from a directory.
+func (m *Module) LogoSVG() []byte { return m.logo }
+
+// TheKind is the module's kind: Kind, or for a file that leaves it out, declarative when it has a
+// base_url and builtin otherwise.
+func (m *Module) TheKind() string {
+	switch {
+	case m.Kind != "":
+		return m.Kind
+	case m.BaseURL != "":
+		return KindDeclarative
+	}
+	return KindBuiltin
+}
+
+// Field returns the connection field named key.
+func (m *Module) Field(key string) (Field, bool) {
+	for _, f := range m.Connection.Fields {
+		if f.Key == key {
+			return f, true
+		}
+	}
+	return Field{}, false
+}
+
+// ActionKeys are the module's action keys, sorted.
+func (m *Module) ActionKeys() []string {
+	keys := make([]string, 0, len(m.Actions))
+	for k := range m.Actions {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	return keys
+}
+
+// HasCapability reports whether the module declares capability name.
+func (m *Module) HasCapability(name string) bool { return slices.Contains(m.Capabilities, name) }
+
+// FieldClasses are the classes the module gives output fields, its own and every action's, by
+// lower-case name. Where two give one field different classes, the stricter wins.
+func (m *Module) FieldClasses() map[string]string {
+	out := map[string]string{}
+	add := func(classes map[string]string) {
+		for f, c := range classes {
+			name := strings.ToLower(f)
+			out[name] = Stricter(out[name], c)
+		}
+	}
+	add(m.Privacy.Classes)
+	for _, k := range m.ActionKeys() {
+		add(m.Actions[k].Classes)
+	}
+	return out
+}
+
+// ConnectionDefaults are the values a connection has for the fields it leaves out: each field's
+// default, or nil.
+func (m *Module) ConnectionDefaults() map[string]any {
+	out := make(map[string]any, len(m.Connection.Fields))
+	for _, f := range m.Connection.Fields {
+		out[f.Key] = f.Default
+	}
+	return out
+}
+
+// InputSchema is the input_schema of action, or nil.
+func (m *Module) InputSchema(action string) map[string]any {
+	if m == nil {
+		return nil
+	}
+	if a := m.Actions[action]; a != nil {
+		return a.InputSchema
+	}
+	return nil
+}

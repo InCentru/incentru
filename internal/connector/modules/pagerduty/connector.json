@@ -1,0 +1,84 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 1,
+  "key": "pagerduty",
+  "name": "PagerDuty",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#pagerduty",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {"key": "routing_key", "type": "string", "required": true, "group": "simple"},
+      {"key": "base_url", "type": "string", "group": "simple"},
+      {"key": "timeout_s", "type": "string", "group": "advanced"}
+    ]
+  },
+  "capabilities": [],
+  "privacy": {"outside_content": true},
+  "actions": {
+    "trigger_alert": {
+      "defaults": {
+        "severity": "error",
+        "source": "InCentru",
+        "dedup_key": null,
+        "component": null,
+        "group": null,
+        "class": null,
+        "details": null,
+        "link": null
+      },
+      "require": ["summary"],
+      "checks": [
+        {
+          "if": "!(text(input.severity) in ['critical', 'error', 'warning', 'info'])",
+          "error": "'the severity is critical, error, warning or info'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "send",
+          "method": "POST",
+          "path": "'/enqueue'",
+          "json": "compact({'routing_key': text(conn.routing_key), 'event_action': 'trigger', 'dedup_key': text(first([input.dedup_key, call.idempotency_key])), 'client': 'InCentru', 'payload': compact({'summary': input.summary, 'source': text(input.source), 'severity': text(input.severity), 'component': input.component, 'group': input.group, 'class': input.class, 'custom_details': input.details}), 'links': present(input.link) ? dyn([{'href': input.link}]) : null})"
+        }
+      ],
+      "output": "{'dedup_key': get(r.send.body, 'dedup_key'), 'status': get(r.send.body, 'status'), 'triggered': true}"
+    },
+    "acknowledge_alert": {
+      "require": ["dedup_key"],
+      "requests": [
+        {
+          "name": "send",
+          "method": "POST",
+          "path": "'/enqueue'",
+          "json": "{'routing_key': text(conn.routing_key), 'event_action': 'acknowledge', 'dedup_key': input.dedup_key}"
+        }
+      ],
+      "output": "{'dedup_key': input.dedup_key, 'acknowledged': true}"
+    },
+    "resolve_alert": {
+      "require": ["dedup_key"],
+      "requests": [
+        {
+          "name": "send",
+          "method": "POST",
+          "path": "'/enqueue'",
+          "json": "{'routing_key': text(conn.routing_key), 'event_action': 'resolve', 'dedup_key': input.dedup_key}"
+        }
+      ],
+      "output": "{'dedup_key': input.dedup_key, 'resolved': true}"
+    }
+  },
+  "checks": [
+    {
+      "if": "!present(conn.routing_key)",
+      "error": "'A PagerDuty connection needs the integration key of an Events API v2 integration'"
+    }
+  ],
+  "base_url": "trimRight(text(first([conn.base_url, 'https://events.pagerduty.com'])), '/') + '/v2'",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "auth": [],
+  "error_message": "cel.bind(m, get(body, 'message'), cel.bind(e, get(body, 'errors'), type(m) == string ? (type(e) == list && size(e) > 0 ? m + ': ' + joinPresent(e, '; ') : m) : ''))"
+}

@@ -140,12 +140,10 @@ func GuardedDialer() *net.Dialer {
 	}
 }
 
-// httpFields are the connection fields the HTTP connector reads; base_url is required.
-var httpFields = []string{"base_url", "api_key", "api_key_header", "auth_type", "password", "token", "username", "verify_tls"}
+func (HTTP) Manifest() Manifest { return ManifestOf(builtinModule("http")) }
 
-func (HTTP) Manifest() Manifest {
-	return Manifest{Key: "http", Version: "1.0.0", Actions: []Action{{Key: "request"}}, Fields: httpFields, Required: httpFields[:1], Text: GenericText}
-}
+// Module is the http module.
+func (HTTP) Module() *Module { return builtinModule("http") }
 
 var methods = map[string]bool{"GET": true, "POST": true, "PUT": true, "PATCH": true,
 	"DELETE": true, "HEAD": true}

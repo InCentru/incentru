@@ -216,7 +216,7 @@ func TestDeclarativeRequestsStayOnTheAPI(t *testing.T) {
 		t.Fatalf("a dot segment: %v", err)
 	}
 
-	d := &Declarative{m: &DeclManifest{Key: "t", Name: "T", BaseURL: "conn.base", Actions: map[string]*DeclOp{
+	d := &Declarative{m: &Module{Key: "t", Name: "T", BaseURL: "conn.base", Actions: map[string]*DeclOp{
 		"go": {Requests: []DeclReq{{Name: "x", Method: "GET", Path: "input.path"}}, Output: "{'status': r.x.status}"},
 	}}, client: guardedClient}
 	for path, code := range map[string]agentv2.ErrorCode{

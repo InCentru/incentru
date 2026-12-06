@@ -1,0 +1,240 @@
+{
+  "contract": 1,
+  "kind": "builtin",
+  "key": "ldap",
+  "name": "ldap",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#ldap",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {"key": "uri", "type": "string", "required": true, "group": "simple"},
+      {"key": "bind_dn", "type": "string", "required": true, "group": "simple"},
+      {"key": "bind_password", "type": "string", "required": true, "group": "simple", "secret": true},
+      {"key": "base_dn", "type": "string", "group": "simple"},
+      {"key": "ca_cert", "type": "string", "group": "advanced"},
+      {"key": "connect_timeout_s", "type": "string", "group": "advanced"},
+      {"key": "directory_type", "type": "string", "group": "simple"},
+      {"key": "start_tls", "type": "string", "group": "advanced"},
+      {"key": "tls_validate", "type": "string", "group": "advanced"},
+      {"key": "use_ssl", "type": "string", "group": "advanced"}
+    ]
+  },
+  "privacy": {
+    "classes": {
+      "comment": "text", "departmentnumber": "organisational", "description": "text", "employeetype": "organisational",
+      "info": "text", "o": "organisational", "ou": "organisational"
+    },
+    "kinds": {"cn": "name", "uid": "name"}
+  },
+  "actions": {
+    "search": {
+      "read_only": true,
+      "input_schema": {
+        "properties": {
+          "attributes": {
+            "description": "the attributes to return; all when not given",
+            "items": {"type": "string"},
+            "type": "array"
+          },
+          "base_dn": {"description": "where to search; the connection's base_dn when not given", "type": "string"},
+          "filter": {
+            "description": "an LDAP filter, such as (&(objectClass=person)(sn=Example)), with values escaped",
+            "type": "string"
+          },
+          "page_size": {"description": "entries per page read from the directory (default 500)", "type": "integer"},
+          "scope": {
+            "default": "subtree",
+            "description": "base: the base entry only; level: the entries directly under it; subtree: everything under it",
+            "enum": ["base", "level", "subtree"],
+            "type": "string"
+          },
+          "size_limit": {"description": "the most entries to return (default 1000)", "type": "integer"}
+        },
+        "required": ["filter"],
+        "type": "object"
+      }
+    },
+    "add": {
+      "input_schema": {
+        "properties": {
+          "attributes": {
+            "additionalProperties": {"anyOf": [{"type": "string"}, {"items": {"type": "string"}, "type": "array"}]},
+            "description": "the entry's attributes: attribute name to a value or a list of values, such as {\"cn\": \"Ann Example\", \"sn\": \"Example\", \"mail\": [\"ann@example.org\"]}",
+            "type": "object"
+          },
+          "dn": {
+            "description": "the new entry's DN, such as CN=Ann Example,OU=People,DC=example,DC=org",
+            "type": "string"
+          },
+          "object_class": {
+            "description": "the entry's object classes, such as [\"top\", \"person\", \"organizationalPerson\", \"inetOrgPerson\"]",
+            "items": {"type": "string"},
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": ["dn", "object_class"],
+        "type": "object"
+      }
+    },
+    "modify": {
+      "input_schema": {
+        "properties": {
+          "changes": {
+            "additionalProperties": {
+              "properties": {
+                "op": {
+                  "description": "replace sets the attribute to values; add adds values; delete removes values, or the whole attribute when values is empty",
+                  "enum": ["replace", "add", "delete"],
+                  "type": "string"
+                },
+                "values": {"description": "the values", "items": {"type": "string"}, "type": "array"}
+              },
+              "required": ["op"],
+              "type": "object"
+            },
+            "description": "attribute name to the change for it, such as {\"title\": {\"op\": \"replace\", \"values\": [\"Engineer\"]}, \"mail\": {\"op\": \"add\", \"values\": [\"ann@example.org\"]}}",
+            "minProperties": 1,
+            "type": "object"
+          },
+          "dn": {
+            "description": "the entry to change, such as CN=Ann Example,OU=People,DC=example,DC=org",
+            "type": "string"
+          }
+        },
+        "required": ["dn", "changes"],
+        "type": "object"
+      }
+    },
+    "delete": {
+      "input_schema": {
+        "properties": {
+          "dn": {"description": "the entry, such as CN=Ann Example,OU=People,DC=example,DC=org", "type": "string"}
+        },
+        "required": ["dn"],
+        "type": "object"
+      }
+    },
+    "move": {
+      "input_schema": {
+        "properties": {
+          "dn": {
+            "description": "the entry to move, such as CN=Ann Example,OU=People,DC=example,DC=org",
+            "type": "string"
+          },
+          "new_parent_dn": {
+            "description": "the container to move it into, such as OU=Former staff,DC=example,DC=org",
+            "type": "string"
+          }
+        },
+        "required": ["dn", "new_parent_dn"],
+        "type": "object"
+      }
+    },
+    "set_password": {
+      "input_schema": {
+        "properties": {
+          "dn": {"description": "the account, such as CN=Ann Example,OU=People,DC=example,DC=org", "type": "string"},
+          "password": {"description": "the new password", "type": "string"}
+        },
+        "required": ["dn", "password"],
+        "type": "object"
+      }
+    },
+    "unlock": {
+      "input_schema": {
+        "properties": {
+          "dn": {"description": "the entry, such as CN=Ann Example,OU=People,DC=example,DC=org", "type": "string"}
+        },
+        "required": ["dn"],
+        "type": "object"
+      }
+    },
+    "enable": {
+      "input_schema": {
+        "properties": {
+          "dn": {"description": "the entry, such as CN=Ann Example,OU=People,DC=example,DC=org", "type": "string"}
+        },
+        "required": ["dn"],
+        "type": "object"
+      }
+    },
+    "disable": {
+      "input_schema": {
+        "properties": {
+          "dn": {"description": "the entry, such as CN=Ann Example,OU=People,DC=example,DC=org", "type": "string"}
+        },
+        "required": ["dn"],
+        "type": "object"
+      }
+    },
+    "group_add_member": {
+      "input_schema": {
+        "properties": {
+          "group_dn": {"description": "the group, such as CN=Ann Example,OU=People,DC=example,DC=org", "type": "string"},
+          "member_dn": {"description": "the member, such as CN=Ann Example,OU=People,DC=example,DC=org", "type": "string"}
+        },
+        "required": ["group_dn", "member_dn"],
+        "type": "object"
+      }
+    },
+    "group_remove_member": {
+      "input_schema": {
+        "properties": {
+          "group_dn": {"description": "the group, such as CN=Ann Example,OU=People,DC=example,DC=org", "type": "string"},
+          "member_dn": {"description": "the member, such as CN=Ann Example,OU=People,DC=example,DC=org", "type": "string"}
+        },
+        "required": ["group_dn", "member_dn"],
+        "type": "object"
+      }
+    },
+    "find_available": {
+      "read_only": true,
+      "input_schema": {
+        "properties": {
+          "attribute": {
+            "description": "the attribute that must be unique, such as uid or sAMAccountName",
+            "type": "string"
+          },
+          "base_dn": {"description": "where to search; the connection's base_dn when not given", "type": "string"},
+          "candidate": {"description": "the value to try first; then candidate2, candidate3, and so on", "type": "string"},
+          "max_tries": {"description": "how many numbered values to try (default 100, at most 1000)", "type": "integer"},
+          "scope": {
+            "default": "subtree",
+            "description": "base: the base entry only; level: the entries directly under it; subtree: everything under it",
+            "enum": ["base", "level", "subtree"],
+            "type": "string"
+          },
+          "start": {"description": "the first number appended to the candidate (default 2)", "type": "integer"}
+        },
+        "required": ["attribute", "candidate"],
+        "type": "object"
+      }
+    },
+    "clone": {
+      "input_schema": {
+        "properties": {
+          "dn": {
+            "description": "the entry to copy, such as CN=Ann Example,OU=People,DC=example,DC=org",
+            "type": "string"
+          },
+          "new_dn": {
+            "description": "the new entry's DN, such as CN=Ann Example,OU=People,DC=example,DC=org",
+            "type": "string"
+          },
+          "overrides": {
+            "additionalProperties": {"anyOf": [{"type": "string"}, {"items": {"type": "string"}, "type": "array"}]},
+            "description": "attributes to set on the copy instead of the source's values: attribute name to a value or a list of values, such as {\"givenName\": \"Ben\", \"sn\": \"Example\"}",
+            "type": "object"
+          },
+          "replay_memberships": {"description": "add the copy to the source's groups (default true)", "type": "boolean"},
+          "skip_attributes": {"description": "more attributes not to copy", "items": {"type": "string"}, "type": "array"}
+        },
+        "required": ["dn", "new_dn"],
+        "type": "object"
+      }
+    }
+  }
+}

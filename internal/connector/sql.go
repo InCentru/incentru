@@ -53,16 +53,10 @@ func NewSQL() SQL {
 	return SQL{Dial: GuardedDial}
 }
 
-// sqlFields are the connection fields the SQL connector reads; host, database and user are required.
-var sqlFields = []string{"host", "database", "user", "ca_cert", "connect_timeout_s", "dialect", "password", "port",
-	"read_only", "search_path", "statement_timeout_ms", "tls_mode"}
+func (SQL) Manifest() Manifest { return ManifestOf(builtinModule("sql")) }
 
-func (SQL) Manifest() Manifest {
-	return Manifest{Key: "sql", Version: "1.0.0", Actions: []Action{
-		{Key: "query", ReadOnly: true}, {Key: "execute"}, {Key: "insert_rows"}, {Key: "update_rows"},
-		{Key: "upsert_rows"}, {Key: "delete_rows"},
-	}, Fields: sqlFields, Required: sqlFields[:3], Text: GenericText}
-}
+// Module is the sql module.
+func (SQL) Module() *Module { return builtinModule("sql") }
 
 const (
 	sqlConnectDefaultS, sqlConnectMaxS     = 10, 30

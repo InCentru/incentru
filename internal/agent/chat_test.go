@@ -35,7 +35,7 @@ func TestChatMasksBeforeTheModelAndRevealsAfter(t *testing.T) {
 		map[string]any{"role": "system", "content": "You help."},
 		map[string]any{"role": "tool", "tool_call_id": "t0", "connection_id": 7,
 			"words": map[string]any{"connector": "ldap"},
-			"data":  map[string]any{"mail": "ada@example.org", "cn": "Ada Example", "status": "active"}},
+			"data":  map[string]any{"mail": "ada@example.org", "displayName": "Ada Example", "status": "active"}},
 		map[string]any{"role": "user", "content": "Disable ada example please"},
 	}}
 	raw, _ := json.Marshal(input)

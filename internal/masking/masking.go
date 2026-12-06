@@ -10,11 +10,12 @@
 // floor is a level the settings can never be looser than.
 //
 // What a field holds is its class (Settings.Class): credential, personal, identifier, free text
-// or organisational. Several sources class fields: the node's own rules, the connector, the schema
-// the system describes (Settings.Schemas) and the owner (Settings.Classes); the strictest wins, and
-// a field no source classes is personal. A credential is always left out, whatever any rule says.
-// At level masked only an organisational field is sent as it is, and only the node's own list and
-// the owner make a field organisational. Apart from classes, a value shaped like a key, a token or
+// or organisational. Several sources class fields: the node's own defaults (DefaultPlain,
+// DefaultText, secret-shaped names), the connector module on its own connections, the schema the
+// system describes (Settings.Schemas) and the owner (Settings.Classes); the strictest wins, and a
+// field no source classes is personal. A credential is always left out, whatever any rule says.
+// At level masked only an organisational field is sent as it is, and only the node's defaults,
+// the connector module on its own connections and the owner make a field organisational. Apart from classes, a value shaped like a key, a token or
 // a webhook address is left out whatever its field (SecretValue); in free text sent as written
 // only the secret is cut out.
 //
@@ -25,7 +26,7 @@
 // to, so a value does not leave the systems that already hold it.
 //
 // Free text (a ticket's description, a note, a comment) is a class of its own, named by the
-// connectors in Settings.Text or by the owner, because it can name anybody. Where its rule is standin
+// defaults in Settings.Text, by a connector module on its own connections or by the owner, because it can name anybody. Where its rule is standin
 // the model gets the text's placeholder "[text N]" with facts that name nobody (its length in
 // characters and its language), not the text. A fourth rule, record ("names hidden"), sends the
 // text with the values its own record holds replaced by their placeholders: a ticket's requester
@@ -76,32 +77,41 @@ const Withheld = "[never sent to the model]"
 var levelOrder = map[string]int{Layout: 0, Masked: 1, Real: 2}
 var ruleOrder = map[string]int{Never: 0, Standin: 1, Summary: 2, Record: 3, Real: 4}
 
-// PlainFields identify nobody and are sent as they are at the masked level. A field nobody
-// classed is treated as identifying. List items take the list's field, so a list of names or
-// DNs (such as members) must never be here. Organisational unit names (department, division,
-// organisation) are included because they name groups, not people.
-var PlainFields = []string{
-	"active", "company", "count", "created", "created_at", "department", "departmentnumber",
-	"disabled", "division", "employeetype", "enabled", "kind", "locked", "o", "ok", "organization",
-	"ou", "state", "status", "total", "type", "updated", "updated_at",
+// DefaultPlain are the fields that identify nobody on any connection: sent as they are at the
+// masked level. A field nobody classed is treated as identifying. List items take the list's
+// field, so a list of names or DNs (such as members) must never be here. Organisational unit
+// names (department, division, organisation) are included because they name groups, not people.
+// A connector module adds the names that identify nobody in its own system, on its own
+// connections.
+var DefaultPlain = []string{
+	"active", "company", "count", "created", "created_at", "department", "disabled", "division",
+	"enabled", "kind", "locked", "ok", "organization", "state", "status", "total", "type", "updated",
+	"updated_at",
 }
 
+// DefaultText are the fields that hold free text a person wrote on any connection, with the
+// fields connectors give a help article (article_title, article_text, article_url). A connector
+// module adds the free-text fields of its own system, on its own connections.
+var DefaultText = []string{"article_text", "article_title", "article_url", "body", "comment", "comments",
+	"description", "details", "message", "note", "notes", "subject", "summary", "text"}
+
 // secretKey matches field names that hold secret material; such a field is never sent.
-var secretKey = regexp.MustCompile(`(?i)pass(word|wd)?|secret|token|credential|api[_-]?key|unicodepwd|userpassword|private[_-]?key|recovery[_-]?codes?|(?:otp|totp|mfa)[_-]?(?:seed|secret)`)
+var secretKey = regexp.MustCompile(`(?i)pass(word|wd)?|secret|token|credential|api[_-]?key|pwd$|private[_-]?key|recovery[_-]?codes?|(?:otp|totp|mfa)[_-]?(?:seed|secret)`)
 
 // SecretShaped reports whether a field's name says it holds a secret (a password, token, key).
 func SecretShaped(field string) bool { return secretKey.MatchString(field) }
 
-// kinds name a placeholder by the field it hides: enough for the model to reason with.
+// kinds name a placeholder by the field it hides: enough for the model to reason with. A
+// connector module may name the kind of its own fields instead (Classed.Kind).
 var kinds = []struct {
 	re   *regexp.Regexp
 	kind string
 }{
 	{regexp.MustCompile(`(?i)mail`), "email"},
 	{regexp.MustCompile(`(?i)phone|mobile`), "phone"},
-	{regexp.MustCompile(`(?i)name|cn$|uid|login|user`), "name"},
+	{regexp.MustCompile(`(?i)name|login|user`), "name"},
 	{regexp.MustCompile(`(?i)group|team|department|unit`), "group"},
-	{regexp.MustCompile(`(?i)(^|_)(id|dn|guid)$`), "id"},
+	{regexp.MustCompile(`(?i)(^|_)(id|uid|dn|guid)$`), "id"},
 }
 
 // tokenRE matches a placeholder: "[email 2]", or "[email 2 part 1]" for a word of that value.
@@ -162,6 +172,10 @@ func KindOf(token string) string {
 	return kind
 }
 
+// KindOfField is the kind of placeholder a value of field gets when nothing names it: the first
+// of the generic patterns its name matches, or "value".
+func KindOfField(field string) string { return kindOf(field) }
+
 func kindOf(field string) string {
 	for _, k := range kinds {
 		if k.re.MatchString(field) {
@@ -186,8 +200,9 @@ type Settings struct {
 	Plain map[string]bool
 	// Floor is the operator's lock: a level the settings are never looser than. "" is no floor.
 	Floor string
-	// Text holds the lower-case names of fields that hold free text. Nil means none: such a
-	// field is then hidden like any other value.
+	// Text holds the lower-case names of fields that hold free text on every connection:
+	// DefaultText, from Default and From. Nil means none: such a field is then hidden like any
+	// other value. A connector's own free-text fields come through Schemas, on its connections.
 	Text map[string]bool
 	// Summarizer writes the summaries of free text whose rule is summary. Nil means there is no
 	// model to write them, and such text gets its placeholder alone.
@@ -211,7 +226,16 @@ type Settings struct {
 
 // Default is what a node uses before the control plane sends anything: on, level masked.
 func Default(floor string) Settings {
-	return Settings{Level: Masked, Plain: plainSet(nil), Floor: floor}
+	return Settings{Level: Masked, Plain: plainSet(nil), Text: TextSet(), Floor: floor}
+}
+
+// TextSet returns DefaultText as a set.
+func TextSet() map[string]bool {
+	t := make(map[string]bool, len(DefaultText))
+	for _, f := range DefaultText {
+		t[f] = true
+	}
+	return t
 }
 
 // ValidLevel reports whether l names a level.
@@ -221,8 +245,8 @@ func ValidLevel(l string) bool { _, ok := levelOrder[l]; return ok }
 func ValidRule(r string) bool { _, ok := ruleOrder[r]; return ok }
 
 func plainSet(extra []string) map[string]bool {
-	p := make(map[string]bool, len(PlainFields)+len(extra))
-	for _, f := range PlainFields {
+	p := make(map[string]bool, len(DefaultPlain)+len(extra))
+	for _, f := range DefaultPlain {
 		p[f] = true
 	}
 	for _, f := range extra {
@@ -236,7 +260,7 @@ func plainSet(extra []string) map[string]bool {
 // From converts the control plane's settings. An unknown level becomes layout, the strictest; an
 // exception with an unknown rule and a class with an unknown name are dropped.
 func From(m *agentv2.Masking, floor string) Settings {
-	s := Settings{Level: m.GetLevel(), Plain: plainSet(m.GetPlainFields()), Floor: floor}
+	s := Settings{Level: m.GetLevel(), Plain: plainSet(m.GetPlainFields()), Text: TextSet(), Floor: floor}
 	if !ValidLevel(s.Level) {
 		s.Level = Layout
 	}
@@ -1058,7 +1082,7 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 	if text, ok := v.(string); ok && class == FreeText {
 		return heldBack(text, t, conn)
 	}
-	kind := kindOf(field)
+	kind := s.kindOf(field, conn)
 	if kind == "value" && class == Identifier {
 		kind = "id"
 	}

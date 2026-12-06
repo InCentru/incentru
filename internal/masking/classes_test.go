@@ -65,7 +65,7 @@ func TestOwnerMakesFieldOrganisational(t *testing.T) {
 
 func TestCredentialBeatsEverything(t *testing.T) {
 	s := settings(Real, Exception{"pin", "", Real})
-	s.Schemas = fixedSchemas{"a": {"pin": {Credential, SourceSchema, "the directory marks it confidential"}}}
+	s.Schemas = fixedSchemas{"a": {"pin": {Class: Credential, Source: SourceSchema, Why: "the directory marks it confidential"}}}
 	s.Classes = []ClassChoice{{Field: "pin", Class: Organisational}}
 	if got := maskOne(s, "a", map[string]any{"pin": "4711"})["pin"]; got != Withheld {
 		t.Fatalf("pin: %v", got)
@@ -80,7 +80,7 @@ func TestCredentialBeatsEverything(t *testing.T) {
 
 func TestIdentifierPlaceholder(t *testing.T) {
 	s := settings(Masked)
-	s.Schemas = fixedSchemas{"a": {"badge": {Identifier, SourceConnector, ""}}}
+	s.Schemas = fixedSchemas{"a": {"badge": {Class: Identifier, Source: SourceConnector, Why: ""}}}
 	if got := maskOne(s, "a", map[string]any{"badge": "B-1001"})["badge"]; got != "[id 1]" {
 		t.Fatalf("badge: %v", got)
 	}
@@ -102,7 +102,7 @@ func TestOwnerTextClass(t *testing.T) {
 
 func TestStrictestSourceWins(t *testing.T) {
 	s := settings(Masked)
-	s.Schemas = fixedSchemas{"a": {"title": {Identifier, SourceConnector, ""}}}
+	s.Schemas = fixedSchemas{"a": {"title": {Class: Identifier, Source: SourceConnector, Why: ""}}}
 	s.Classes = []ClassChoice{{Field: "title", Class: Organisational}, {Field: "title", Conn: "a", Class: Personal}}
 	if c := s.Class("title", "a"); c.Class != Personal || c.Source != SourceYou {
 		t.Fatalf("a: %+v", c)

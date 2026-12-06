@@ -1,0 +1,68 @@
+{
+  "contract": 1,
+  "kind": "builtin",
+  "key": "http",
+  "name": "http",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#http",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {"key": "base_url", "type": "string", "required": true, "group": "simple"},
+      {"key": "api_key", "type": "string", "group": "simple", "secret": true},
+      {"key": "api_key_header", "type": "string", "group": "simple", "secret": true},
+      {"key": "auth_type", "type": "string", "group": "simple"},
+      {"key": "password", "type": "string", "group": "simple", "secret": true},
+      {"key": "token", "type": "string", "group": "simple", "secret": true},
+      {"key": "username", "type": "string", "group": "simple"},
+      {"key": "verify_tls", "type": "string", "group": "advanced"}
+    ]
+  },
+  "privacy": {
+    "classes": {
+      "body": "text",
+      "comment": "text",
+      "comments": "text",
+      "description": "text",
+      "details": "text",
+      "message": "text",
+      "note": "text",
+      "notes": "text",
+      "subject": "text",
+      "summary": "text",
+      "text": "text"
+    }
+  },
+  "actions": {
+    "request": {
+      "input_schema": {
+        "properties": {
+          "body": {"description": "a raw request body, sent when json is not given", "type": "string"},
+          "fail_on_error": {
+            "description": "fail the call when the target answers 4xx or 5xx (default: return the answer)",
+            "type": "boolean"
+          },
+          "headers": {
+            "additionalProperties": {"type": "string"},
+            "description": "extra request headers, by name",
+            "type": "object"
+          },
+          "json": {"description": "the request body, sent as JSON", "type": ["object", "array"]},
+          "method": {"description": "the request method", "enum": ["POST", "PUT", "PATCH", "DELETE"], "type": "string"},
+          "path": {
+            "description": "the path, relative to the connection's base URL, such as /tickets",
+            "type": "string"
+          },
+          "query": {
+            "additionalProperties": {"type": "string"},
+            "description": "query parameters, by name",
+            "type": "object"
+          }
+        },
+        "required": ["method", "path"],
+        "type": "object"
+      }
+    }
+  }
+}

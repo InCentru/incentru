@@ -939,7 +939,6 @@ func (o *nodeOps) MaskingPreview(ctx context.Context, edit client.MaskingEdit) (
 		return client.Preview{}, err
 	}
 	settings := masking.From(m.Proto(), inForce.MaskingFloor)
-	settings.Text = registry.TextFields()
 	settings.Text[client.ExampleText] = true // the example's own text, whichever connectors there are
 	settings.MarkText = true                 // as AI tools get it through incentru mcp
 	// One new summary for the whole preview: the example's text is the same under every choice.
@@ -968,16 +967,16 @@ func fieldRows(directory string, data local.Data, s masking.Settings, registry *
 		with := s
 		with.Schemas = connSchemas{c.ID: schema}
 		fields := map[string]bool{}
-		for f := range schema {
-			fields[f] = true
+		for f, cl := range schema {
+			if cl.Class != "" { // an entry may carry only a placeholder kind
+				fields[f] = true
+			}
 		}
 		for f := range s.Plain {
 			fields[f] = true
 		}
-		if con, ok := registry.Get(c.Connector); ok {
-			for _, f := range con.Manifest().Text {
-				fields[strings.ToLower(f)] = true
-			}
+		for f := range s.Text {
+			fields[f] = true
 		}
 		for _, ch := range s.Classes {
 			if ch.Conn == "" || ch.Conn == c.ID {
@@ -1033,7 +1032,6 @@ func (o *nodeOps) maskingView(data local.Data, floor string) client.MaskingView 
 		if data.Settings.Masking != nil {
 			s = masking.From(data.Settings.Masking.Proto(), floor)
 		}
-		s.Text = registry.TextFields()
 		v.Fields = fieldRows(o.directory, data, s, registry)
 	}
 	for f := range freeTextFields(o.directory, o.locksFile, o.getenv) {

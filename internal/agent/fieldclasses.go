@@ -190,20 +190,23 @@ func (f *fieldClasses) Classes(conn string) map[string]masking.Classed {
 	return ConnectionClasses(f.reg, c.Connector, c.Schema, declared)
 }
 
-// ConnectionClasses combines what a connection's connector manifest, its learned schema and the
+// ConnectionClasses combines what a connection's connector module, its learned schema and the
 // schema its own settings carry say its fields hold; of two classes for a field the stricter
-// wins.
+// wins. It also carries the placeholder kinds the module names.
 func ConnectionClasses(reg *connector.Registry, key string, schemas ...map[string]connector.FieldClass) map[string]masking.Classed {
 	out := map[string]masking.Classed{}
+	var kinds map[string]string
 	if reg != nil && key != "" {
 		if c, ok := reg.Get(key); ok {
-			for field, class := range c.Manifest().Classes {
+			m := c.Manifest()
+			for field, class := range m.Classes {
 				if masking.ValidClass(class) {
 					name := strings.ToLower(field)
 					out[name] = masking.Stricter(out[name], masking.Classed{
 						Class: masking.Class(class), Source: masking.SourceConnector, Why: "the connector says so"})
 				}
 			}
+			kinds = m.Kinds
 		}
 	}
 	for _, schema := range schemas {
@@ -214,6 +217,13 @@ func ConnectionClasses(reg *connector.Registry, key string, schemas ...map[strin
 					Class: masking.Class(fc.Class), Source: masking.SourceSchema, Why: fc.Why})
 			}
 		}
+	}
+	// The connector's placeholder kinds apply whatever class wins, and to fields it does not class.
+	for field, kind := range kinds {
+		name := strings.ToLower(field)
+		c := out[name]
+		c.Kind = kind
+		out[name] = c
 	}
 	return out
 }

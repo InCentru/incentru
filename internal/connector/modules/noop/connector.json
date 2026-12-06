@@ -1,0 +1,12 @@
+{
+  "contract": 1,
+  "kind": "builtin",
+  "key": "noop",
+  "name": "noop",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#noop",
+  "logo": "logo.svg",
+  "connection": {"fields": []},
+  "actions": {"noop": {"read_only": true}}
+}

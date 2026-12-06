@@ -38,12 +38,10 @@ func NewSMTP() SMTP {
 	return SMTP{Dial: GuardedDial}
 }
 
-// smtpFields are the connection fields the SMTP connector reads; host and from_address are required.
-var smtpFields = []string{"host", "from_address", "password", "port", "security", "username"}
+func (SMTP) Manifest() Manifest { return ManifestOf(builtinModule("smtp")) }
 
-func (SMTP) Manifest() Manifest {
-	return Manifest{Key: "smtp", Version: "1.0.0", Actions: []Action{{Key: "send"}}, Fields: smtpFields, Required: smtpFields[:2]}
-}
+// Module is the smtp module.
+func (SMTP) Module() *Module { return builtinModule("smtp") }
 
 const smtpTimeout = 30 * time.Second
 

@@ -38,10 +38,10 @@ func ValidClass(c string) bool { _, ok := classOrder[Class(c)]; return ok }
 // Where a class comes from. Of two sources that class a field alike, the first in this order is
 // the one reported.
 const (
-	// SourceBuiltIn is the node's own rules: secret-shaped names, the list of fields that
-	// identify nobody and the free-text fields the connectors name.
+	// SourceBuiltIn is the node's own defaults: secret-shaped names, the fields that identify
+	// nobody and the common free-text fields.
 	SourceBuiltIn = "built-in"
-	// SourceConnector is the connector's manifest.
+	// SourceConnector is the connector's module, on its own connections.
 	SourceConnector = "connector"
 	// SourceSchema is the schema the system describes, such as a directory's attribute types or
 	// an API document.
@@ -56,6 +56,10 @@ type Classed struct {
 	Class  Class
 	Source string
 	Why    string
+	// Kind, when set, is the kind of placeholder the field's value gets (one of Kinds, never
+	// "text"), where the connector knows better than the field's name. It is no class: an entry
+	// may carry a Kind and no Class.
+	Kind string
 }
 
 // Schemas gives the classes the connectors and the systems' schemas set on one connection,
@@ -84,8 +88,8 @@ func Stricter(a, b Classed) Classed {
 }
 
 var builtInPlain = func() map[string]bool {
-	m := make(map[string]bool, len(PlainFields))
-	for _, f := range PlainFields {
+	m := make(map[string]bool, len(DefaultPlain))
+	for _, f := range DefaultPlain {
 		m[f] = true
 	}
 	return m
@@ -97,19 +101,20 @@ func (s Settings) Class(field, conn string) Classed {
 	name := strings.ToLower(field)
 	var c Classed
 	if secretKey.MatchString(name) {
-		c = Stricter(c, Classed{Credential, SourceBuiltIn, "its name says it holds a secret"})
+		c = Stricter(c, Classed{Class: Credential, Source: SourceBuiltIn, Why: "its name says it holds a secret"})
 	}
 	if s.Plain[name] {
 		if builtInPlain[name] {
-			c = Stricter(c, Classed{Organisational, SourceBuiltIn, "it is on the list of fields that identify nobody"})
+			c = Stricter(c, Classed{Class: Organisational, Source: SourceBuiltIn, Why: "it is on the list of fields that identify nobody"})
 		} else {
-			c = Stricter(c, Classed{Organisational, SourceYou, "listed as identifying nobody"})
+			c = Stricter(c, Classed{Class: Organisational, Source: SourceYou, Why: "listed as identifying nobody"})
 		}
 	}
 	if s.Text[name] {
-		c = Stricter(c, Classed{FreeText, SourceBuiltIn, "a connector names it free text"})
+		c = Stricter(c, Classed{Class: FreeText, Source: SourceBuiltIn, Why: "it is on the list of fields that hold free text"})
 	}
-	if found, ok := s.schemaClasses(conn)[name]; ok {
+	if found, ok := s.schemaClasses(conn)[name]; ok && found.Class != "" {
+		found.Kind = ""
 		c = Stricter(c, found)
 	}
 	for _, ch := range s.Classes {
@@ -120,7 +125,7 @@ func (s Settings) Class(field, conn string) Classed {
 		if ch.Conn != "" {
 			why = "chosen for this connection"
 		}
-		c = Stricter(c, Classed{ch.Class, SourceYou, why})
+		c = Stricter(c, Classed{Class: ch.Class, Source: SourceYou, Why: why})
 	}
 	if c.Class == "" {
 		return Classed{Class: Personal}
@@ -151,6 +156,15 @@ func (s Settings) forConn(conn string) Settings {
 	}
 	s.resolvedFor = conn
 	return s
+}
+
+// kindOf is the kind of placeholder a value of field gets on conn: the kind the connector names
+// for it, or the generic one its name gives.
+func (s Settings) kindOf(field, conn string) string {
+	if k := s.schemaClasses(conn)[strings.ToLower(field)].Kind; k != "" {
+		return k
+	}
+	return kindOf(field)
 }
 
 // isText reports whether field holds free text on conn.

@@ -108,6 +108,9 @@ type Manifest struct {
 	// OutsideContent says the target holds text that people outside an AI session can write
 	// (tickets, issues, comments, articles, messages). A connection may say otherwise.
 	OutsideContent bool `json:"outside_content,omitempty"`
+	// Kinds name the placeholder a hidden field's value gets, by lower-case name, where the
+	// connector knows better than the field's name.
+	Kinds map[string]string `json:"kinds,omitempty"`
 }
 
 // FieldClassNames are the classes a manifest or a schema may give a field.
@@ -199,14 +202,44 @@ func NewRegistry(connectors ...Connector) *Registry {
 	return r
 }
 
-// Builtin returns the connectors compiled into the agent.
+// Builtin returns the connectors of the modules bundled with incentru.
 func Builtin() *Registry {
-	cs := []Connector{Echo{}, Noop{}, NewHTTP(), NewLDAP(), Secret{}, NewSMTP(), NewSQL()}
-	decl, err := LoadDeclarative()
+	ms, err := bundled()
 	if err != nil {
-		panic(err) // the manifests are compiled in, and a test loads every one
+		panic(err) // the modules are compiled in, and a test loads every one
 	}
-	return NewRegistry(append(cs, decl...)...)
+	keys := make([]string, 0, len(ms))
+	for k := range ms {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	cs := make([]Connector, 0, len(keys))
+	for _, k := range keys {
+		c, err := FromModule(ms[k])
+		if err != nil {
+			panic(err)
+		}
+		cs = append(cs, c)
+	}
+	return NewRegistry(cs...)
+}
+
+// Module returns the module of connector key, or nil when it has none.
+func (r *Registry) Module(key string) *Module {
+	if c, ok := r.byKey[key]; ok {
+		return ModuleOf(c)
+	}
+	return nil
+}
+
+// Keys are the registry's connector keys, sorted.
+func (r *Registry) Keys() []string {
+	keys := make([]string, 0, len(r.byKey))
+	for k := range r.byKey {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	return keys
 }
 
 // Get returns the connector for key.
@@ -240,7 +273,8 @@ func (r *Registry) Only(keys []string) *Registry {
 	return out
 }
 
-// TextFields returns the names of the output fields any connector declares as free text.
+// TextFields returns the names of the output fields any connector declares as free text. Each
+// applies on its own connector's connections only; this list is for showing them.
 func (r *Registry) TextFields() map[string]bool {
 	out := map[string]bool{}
 	for _, c := range r.byKey {
@@ -250,10 +284,6 @@ func (r *Registry) TextFields() map[string]bool {
 	}
 	return out
 }
-
-// GenericText are the free-text field names declared by the connectors whose output has no
-// fixed shape, such as HTTP and SQL.
-var GenericText = []string{"body", "comment", "comments", "description", "details", "message", "note", "notes", "subject", "summary", "text"}
 
 // ReadsOnlyCall is a connector whose action reads or writes depending on its input; the HTTP
 // connector's request reads with GET and HEAD.
@@ -293,9 +323,14 @@ func (r *Registry) Declared() []*agentv2.Connector {
 	slices.Sort(keys)
 	out := make([]*agentv2.Connector, 0, len(keys))
 	for _, k := range keys {
-		m := r.byKey[k].Manifest()
-		m.Fields, m.Required = nil, nil // for forms only: the digest stays what it was before connectors listed them
-		raw, _ := json.Marshal(m)
+		c := r.byKey[k]
+		m := c.Manifest()
+		var raw []byte
+		if mod := ModuleOf(c); mod != nil && mod.Raw() != nil {
+			raw = mod.Raw() // the module's connector.json, byte for byte
+		} else {
+			raw, _ = json.Marshal(m)
+		}
 		digest := sha256.Sum256(raw)
 		out = append(out, &agentv2.Connector{Key: m.Key, Version: m.Version, Digest: digest[:]})
 	}
@@ -305,9 +340,10 @@ func (r *Registry) Declared() []*agentv2.Connector {
 // Echo returns its input's message, after the connection's optional prefix.
 type Echo struct{}
 
-func (Echo) Manifest() Manifest {
-	return Manifest{Key: "echo", Version: "1.0.0", Actions: []Action{{Key: "echo", ReadOnly: true}}, Fields: []string{"prefix"}}
-}
+func (Echo) Manifest() Manifest { return ManifestOf(builtinModule("echo")) }
+
+// Module is the echo module.
+func (Echo) Module() *Module { return builtinModule("echo") }
 
 func (Echo) Invoke(_ context.Context, call Call) (map[string]any, error) {
 	message := call.Input["message"]
@@ -336,9 +372,10 @@ func (Echo) Search(_ context.Context, connection map[string]any, q Query) (map[s
 // Noop does nothing and reports {"ok": true}.
 type Noop struct{}
 
-func (Noop) Manifest() Manifest {
-	return Manifest{Key: "noop", Version: "1.0.0", Actions: []Action{{Key: "noop", ReadOnly: true}}}
-}
+func (Noop) Manifest() Manifest { return ManifestOf(builtinModule("noop")) }
+
+// Module is the noop module.
+func (Noop) Module() *Module { return builtinModule("noop") }
 
 func (Noop) Invoke(context.Context, Call) (map[string]any, error) {
 	return map[string]any{"ok": true}, nil

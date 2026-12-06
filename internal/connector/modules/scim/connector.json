@@ -1,0 +1,176 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 1,
+  "key": "scim",
+  "name": "SCIM",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#scim",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {"key": "base_url", "type": "string", "required": true, "group": "simple"},
+      {"key": "token", "type": "string", "required": true, "group": "simple", "secret": true},
+      {"key": "timeout_s", "type": "string", "group": "advanced"},
+      {"key": "verify_tls", "type": "string", "group": "advanced"},
+      {"key": "ca_cert", "type": "string", "group": "advanced"}
+    ]
+  },
+  "capabilities": ["test"],
+  "actions": {
+    "find_user": {
+      "read_only": true,
+      "defaults": {"user_name": null, "email": null},
+      "checks": [
+        {
+          "if": "present(input.user_name) == present(input.email)",
+          "error": "'give either a username or an email address, not both or neither'"
+        },
+        {
+          "if": "text(first([input.user_name, input.email])).matches('[\"\\\\\\\\]')",
+          "error": "'the value cannot contain a double quote or a backslash'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "find",
+          "method": "GET",
+          "path": "'/Users'",
+          "query": {
+            "filter": "present(input.user_name) ? 'userName eq \"' + text(input.user_name) + '\"' : 'emails.value eq \"' + text(input.email) + '\"'",
+            "count": "'1'"
+          }
+        }
+      ],
+      "output": "cel.bind(xs, objects(get(r.find.body, 'Resources')), cel.bind(u, size(xs) > 0 ? xs[0] : {}, {'found': size(u) > 0, 'user_id': get(u, 'id'), 'user_name': get(u, 'userName'), 'display_name': get(u, 'displayName'), 'given_name': get(u, 'name.givenName'), 'family_name': get(u, 'name.familyName'), 'email': cel.bind(es, objects(get(u, 'emails', [])), size(es) > 0 ? first([es.filter(e, get(e, 'primary') == true).map(e, get(e, 'value')).first().orValue(null), get(es[0], 'value')]) : null), 'active': get(u, 'active'), 'external_id': get(u, 'externalId')}))"
+    },
+    "get_user": {
+      "read_only": true,
+      "require": ["user_id"],
+      "requests": [{"name": "get", "method": "GET", "path": "'/Users/' + seg(input.user_id)", "ok_status": [404]}],
+      "output": "cel.bind(u, r.get.status == 404.0 ? {} : obj(r.get.body), {'found': size(u) > 0, 'user_id': get(u, 'id'), 'user_name': get(u, 'userName'), 'display_name': get(u, 'displayName'), 'given_name': get(u, 'name.givenName'), 'family_name': get(u, 'name.familyName'), 'email': cel.bind(es, objects(get(u, 'emails', [])), size(es) > 0 ? first([es.filter(e, get(e, 'primary') == true).map(e, get(e, 'value')).first().orValue(null), get(es[0], 'value')]) : null), 'active': get(u, 'active'), 'external_id': get(u, 'externalId')})"
+    },
+    "create_user": {
+      "defaults": {
+        "given_name": null,
+        "family_name": null,
+        "display_name": null,
+        "email": null,
+        "external_id": null,
+        "active": true
+      },
+      "require": ["user_name"],
+      "requests": [
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/Users'",
+          "headers": {"Content-Type": "'application/scim+json'"},
+          "json": "compact({'schemas': ['urn:ietf:params:scim:schemas:core:2.0:User'], 'userName': input.user_name, 'externalId': input.external_id, 'displayName': input.display_name, 'name': present(input.given_name) || present(input.family_name) ? dyn(compact({'givenName': input.given_name, 'familyName': input.family_name})) : null, 'emails': present(input.email) ? dyn([{'value': input.email, 'type': 'work', 'primary': true}]) : null, 'active': input.active != false})"
+        }
+      ],
+      "output": "{'user_id': get(r.create.body, 'id'), 'user_name': get(r.create.body, 'userName'), 'created': true}"
+    },
+    "deactivate_user": {
+      "require": ["user_id"],
+      "requests": [
+        {
+          "method": "PATCH",
+          "path": "'/Users/' + seg(input.user_id)",
+          "headers": {"Content-Type": "'application/scim+json'"},
+          "json": "{'schemas': ['urn:ietf:params:scim:api:messages:2.0:PatchOp'], 'Operations': [{'op': 'replace', 'path': 'active', 'value': false}]}"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'active': false}"
+    },
+    "activate_user": {
+      "require": ["user_id"],
+      "requests": [
+        {
+          "method": "PATCH",
+          "path": "'/Users/' + seg(input.user_id)",
+          "headers": {"Content-Type": "'application/scim+json'"},
+          "json": "{'schemas': ['urn:ietf:params:scim:api:messages:2.0:PatchOp'], 'Operations': [{'op': 'replace', 'path': 'active', 'value': true}]}"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'active': true}"
+    },
+    "delete_user": {
+      "require": ["user_id"],
+      "requests": [{"method": "DELETE", "path": "'/Users/' + seg(input.user_id)", "ok_status": [404]}],
+      "output": "{'user_id': input.user_id, 'deleted': true}"
+    },
+    "find_group": {
+      "read_only": true,
+      "require": ["name"],
+      "checks": [
+        {
+          "if": "input.name.matches('[\"\\\\\\\\]')",
+          "error": "'the value cannot contain a double quote or a backslash'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "find",
+          "method": "GET",
+          "path": "'/Groups'",
+          "query": {
+            "filter": "'displayName eq \"' + input.name + '\"'",
+            "excludedAttributes": "'members'",
+            "count": "'1'"
+          }
+        }
+      ],
+      "output": "cel.bind(xs, objects(get(r.find.body, 'Resources')), cel.bind(g, size(xs) > 0 ? xs[0] : {}, {'found': size(g) > 0, 'group_id': get(g, 'id'), 'name': get(g, 'displayName')}))"
+    },
+    "add_to_group": {
+      "require": ["group_id", "user_id"],
+      "requests": [
+        {
+          "method": "PATCH",
+          "path": "'/Groups/' + seg(input.group_id)",
+          "headers": {"Content-Type": "'application/scim+json'"},
+          "json": "{'schemas': ['urn:ietf:params:scim:api:messages:2.0:PatchOp'], 'Operations': [{'op': 'add', 'path': 'members', 'value': [{'value': input.user_id}]}]}"
+        }
+      ],
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'added': true}"
+    },
+    "remove_from_group": {
+      "require": ["group_id", "user_id"],
+      "checks": [
+        {
+          "if": "input.user_id.matches('[\"\\\\\\\\]')",
+          "error": "'the value cannot contain a double quote or a backslash'"
+        }
+      ],
+      "requests": [
+        {
+          "method": "PATCH",
+          "path": "'/Groups/' + seg(input.group_id)",
+          "headers": {"Content-Type": "'application/scim+json'"},
+          "json": "{'schemas': ['urn:ietf:params:scim:api:messages:2.0:PatchOp'], 'Operations': [{'op': 'remove', 'path': 'members[value eq \"' + input.user_id + '\"]'}]}"
+        }
+      ],
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'removed': true}"
+    }
+  },
+  "checks": [
+    {
+      "if": "!present(conn.base_url)",
+      "error": "'A SCIM connection needs the address of the SCIM API, e.g. https://example.org/scim/v2'"
+    },
+    {"if": "!present(conn.token)", "error": "'A SCIM connection needs a bearer token'"}
+  ],
+  "base_url": "trimRight(text(conn.base_url), '/')",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "verify_tls": "conn.verify_tls != false",
+  "ca_cert": "type(conn.ca_cert) == string ? conn.ca_cert : ''",
+  "auth": [{"type": "header", "header": "Authorization", "value": "'Bearer ' + text(conn.token)"}],
+  "error_message": "cel.bind(d, get(body, 'detail'), type(d) == string ? d : (type(get(body, 'scimType')) == string ? body.scimType : ''))",
+  "headers": {"Accept": "'application/scim+json, application/json'"},
+  "test": {
+    "requests": [{"name": "probe", "method": "GET", "path": "'/Users'", "query": {"count": "'1'", "startIndex": "'1'"}}],
+    "output": "{'ok': true, 'people': get(r.probe.body, 'totalResults')}"
+  }
+}

@@ -77,8 +77,8 @@ func TestLDAPInputSchemaCoversEveryAction(t *testing.T) {
 			t.Fatalf("no schema for %s", a.Key)
 		}
 		props := s["properties"].(map[string]any)
-		for _, r := range s["required"].([]string) {
-			if props[r] == nil {
+		for _, r := range s["required"].([]any) {
+			if props[r.(string)] == nil {
 				t.Errorf("%s requires %s, which it does not describe", a.Key, r)
 			}
 		}

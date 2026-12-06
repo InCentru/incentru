@@ -1,0 +1,21 @@
+{
+  "contract": 1,
+  "kind": "builtin",
+  "key": "smtp",
+  "name": "smtp",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#smtp",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {"key": "host", "type": "string", "required": true, "group": "simple"},
+      {"key": "from_address", "type": "string", "required": true, "group": "simple"},
+      {"key": "password", "type": "string", "group": "simple", "secret": true},
+      {"key": "port", "type": "string", "group": "simple"},
+      {"key": "security", "type": "string", "group": "simple"},
+      {"key": "username", "type": "string", "group": "simple"}
+    ]
+  },
+  "actions": {"send": {}}
+}

@@ -1,0 +1,81 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 1,
+  "key": "ntfy",
+  "name": "ntfy",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#ntfy",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {"key": "base_url", "type": "string", "group": "simple"},
+      {"key": "token", "type": "string", "group": "simple", "secret": true},
+      {"key": "username", "type": "string", "group": "simple"},
+      {"key": "password", "type": "string", "group": "simple", "secret": true},
+      {"key": "timeout_s", "type": "string", "group": "advanced"},
+      {"key": "verify_tls", "type": "string", "group": "advanced"},
+      {"key": "ca_cert", "type": "string", "group": "advanced"}
+    ]
+  },
+  "capabilities": ["test"],
+  "actions": {
+    "send_notification": {
+      "defaults": {"title": null, "priority": null, "tags": null, "click": null, "markdown": false},
+      "require": ["topic", "message"],
+      "checks": [
+        {
+          "if": "present(input.priority) && !(int(input.priority) >= 1 && int(input.priority) <= 5)",
+          "error": "'the priority is 1 (lowest) to 5 (urgent)'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "publish",
+          "method": "POST",
+          "path": "'/'",
+          "json": "compact({'topic': input.topic, 'message': input.message, 'title': input.title, 'priority': present(input.priority) ? dyn(int(input.priority)) : null, 'tags': input.tags, 'click': input.click, 'markdown': input.markdown == true ? dyn(true) : null})"
+        }
+      ],
+      "output": "{'message_id': get(r.publish.body, 'id'), 'topic': get(r.publish.body, 'topic'), 'sent': true}"
+    }
+  },
+  "checks": [
+    {
+      "if": "present(conn.username) != present(conn.password)",
+      "error": "'give both a username and a password, or neither'"
+    }
+  ],
+  "base_url": "trimRight(text(first([conn.base_url, 'https://ntfy.sh'])), '/')",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "verify_tls": "conn.verify_tls != false",
+  "ca_cert": "type(conn.ca_cert) == string ? conn.ca_cert : ''",
+  "auth": [
+    {
+      "when": "present(conn.token)",
+      "type": "header",
+      "header": "Authorization",
+      "value": "'Bearer ' + text(conn.token)"
+    },
+    {
+      "when": "present(conn.username)",
+      "type": "basic",
+      "username": "text(conn.username)",
+      "password": "text(conn.password)"
+    }
+  ],
+  "error_message": "type(get(body, 'error')) == string ? body.error : ''",
+  "test": {
+    "requests": [
+      {"name": "health", "method": "GET", "path": "'/v1/health'"},
+      {
+        "name": "account",
+        "when": "present(conn.token) || present(conn.username)",
+        "method": "GET",
+        "path": "'/v1/account'"
+      }
+    ],
+    "output": "{'ok': get(r.health.body, 'healthy', true) == true, 'username': 'account' in r ? get(r.account.body, 'username') : null}"
+  }
+}

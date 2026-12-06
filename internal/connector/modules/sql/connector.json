@@ -1,0 +1,49 @@
+{
+  "contract": 1,
+  "kind": "builtin",
+  "key": "sql",
+  "name": "sql",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#sql",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {"key": "host", "type": "string", "required": true, "group": "simple"},
+      {"key": "database", "type": "string", "required": true, "group": "simple"},
+      {"key": "user", "type": "string", "required": true, "group": "simple"},
+      {"key": "ca_cert", "type": "string", "group": "advanced"},
+      {"key": "connect_timeout_s", "type": "string", "group": "advanced"},
+      {"key": "dialect", "type": "string", "group": "advanced"},
+      {"key": "password", "type": "string", "group": "simple", "secret": true},
+      {"key": "port", "type": "string", "group": "simple"},
+      {"key": "read_only", "type": "string", "group": "simple"},
+      {"key": "search_path", "type": "string", "group": "advanced"},
+      {"key": "statement_timeout_ms", "type": "string", "group": "advanced"},
+      {"key": "tls_mode", "type": "string", "group": "advanced"}
+    ]
+  },
+  "privacy": {
+    "classes": {
+      "body": "text",
+      "comment": "text",
+      "comments": "text",
+      "description": "text",
+      "details": "text",
+      "message": "text",
+      "note": "text",
+      "notes": "text",
+      "subject": "text",
+      "summary": "text",
+      "text": "text"
+    }
+  },
+  "actions": {
+    "query": {"read_only": true},
+    "execute": {},
+    "insert_rows": {},
+    "update_rows": {},
+    "upsert_rows": {},
+    "delete_rows": {}
+  }
+}
