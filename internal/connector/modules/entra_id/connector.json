@@ -6,22 +6,124 @@
   "name": "Entra ID",
   "version": "1.0.0",
   "publisher": "incentru",
+  "category": "identity",
+  "description": "Microsoft Entra ID users, groups and licences: look up, create, enable, disable, change group members and assign licences.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#entra_id",
   "logo": "logo.svg",
   "connection": {
     "fields": [
-      {"key": "tenant_id", "type": "string", "group": "simple"},
-      {"key": "client_id", "type": "string", "group": "simple"},
-      {"key": "client_secret", "type": "string", "group": "simple", "secret": true},
-      {"key": "authority_host", "type": "string", "group": "simple"},
-      {"key": "graph_base", "type": "string", "group": "simple"},
-      {"key": "timeout_s", "type": "string", "group": "advanced"}
+      {
+        "key": "tenant_id",
+        "label": "Tenant ID",
+        "type": "string",
+        "group": "simple",
+        "help": "The directory (tenant) ID, shown on the app registration's overview page.",
+        "placeholder": "00000000-0000-0000-0000-000000000000"
+      },
+      {
+        "key": "client_id",
+        "label": "Application (client) ID",
+        "type": "string",
+        "group": "simple",
+        "help": "The application ID of the app registration incentru signs in as.",
+        "placeholder": "00000000-0000-0000-0000-000000000000"
+      },
+      {
+        "key": "client_secret",
+        "label": "Client secret",
+        "type": "string",
+        "group": "simple",
+        "secret": true,
+        "help": "A client secret of the app registration, made under Certificates and secrets. Copy its value, not its ID."
+      },
+      {
+        "key": "authority_host",
+        "label": "Sign-in address",
+        "type": "url",
+        "group": "advanced",
+        "pattern": "^https://",
+        "help": "Only for a national or sovereign cloud; the public cloud's sign-in address when empty.",
+        "placeholder": "https://login.microsoftonline.com"
+      },
+      {
+        "key": "graph_base",
+        "label": "Graph API address",
+        "type": "url",
+        "group": "advanced",
+        "pattern": "^https://",
+        "help": "Only for a national or sovereign cloud; the public cloud's Microsoft Graph v1.0 address when empty.",
+        "placeholder": "https://graph.microsoft.com/v1.0"
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "min": 1,
+        "max": 300,
+        "help": "How long a request may take before it fails; 30 when empty.",
+        "placeholder": "30"
+      }
+    ],
+    "setup": [
+      "In the Entra admin center, register an application for incentru and note its tenant ID and application ID.",
+      "Under Certificates and secrets, add a client secret and copy its value.",
+      "Under API permissions, add Microsoft Graph application permissions: User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences.",
+      "Grant admin consent for those permissions. Resetting passwords or disabling administrators needs a directory role for the application too."
     ]
   },
   "capabilities": ["test", "discover", "search"],
   "actions": {
     "list_users": {
+      "title": "List users",
+      "description": "Lists users, optionally those whose name or address starts with a text or match an OData filter.",
       "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "top": {"type": "integer", "description": "how many users to return at most; 100 by default"},
+          "filter": {
+            "type": "string",
+            "description": "an OData $filter, such as accountEnabled eq true; wins over search"
+          },
+          "search": {
+            "type": "string",
+            "description": "a text that the display name, user principal name or mail starts with"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "users": {"type": "array", "items": {"type": "object"}},
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "string"},
+                "displayName": {"type": "string"},
+                "userPrincipalName": {"type": "string"},
+                "mail": {"type": "string"},
+                "accountEnabled": {"type": "boolean"},
+                "jobTitle": {"type": "string"}
+              }
+            }
+          },
+          "next_link": {"type": "string"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "users": "personal",
+        "id": "identifier",
+        "displayname": "personal",
+        "userprincipalname": "personal",
+        "mail": "personal",
+        "accountenabled": "organisational",
+        "jobtitle": "personal",
+        "next_link": "credential"
+      },
       "defaults": {"top": 100, "filter": null, "search": null},
       "requests": [
         {
@@ -38,12 +140,41 @@
       "output": "cel.bind(users, objects(get(r.list.body, 'value', [])), {'users': users, 'rows': users.map(u, {'id': get(u, 'id'), 'displayName': get(u, 'displayName'), 'userPrincipalName': get(u, 'userPrincipalName'), 'mail': get(u, 'mail'), 'accountEnabled': get(u, 'accountEnabled'), 'jobTitle': get(u, 'jobTitle')}), 'next_link': obj(r.list.body)[?'@odata.nextLink'].orValue(null), 'count': size(users)})"
     },
     "get_user": {
+      "title": "Get a user",
+      "description": "Reads one user's record.",
       "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the user's object ID or user principal name"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user": {"type": "object"}}},
+      "classes": {"user": "personal"},
       "require": ["user_id"],
       "requests": [{"name": "get", "method": "GET", "path": "'/users/' + seg(input.user_id)"}],
       "output": "{'user': obj(r.get.body)}"
     },
     "create_user": {
+      "title": "Create a user",
+      "description": "Creates a user with an initial password.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "display_name": {"type": "string", "description": "the full name, such as Ada Example"},
+          "user_principal_name": {"type": "string", "description": "the sign-in name, such as ada@example.org"},
+          "mail_nickname": {"type": "string", "description": "the mail alias, such as ada"},
+          "password": {"type": "string", "description": "the initial password"},
+          "enabled": {"type": "boolean", "description": "whether the account can sign in; true by default"},
+          "force_change_password": {"type": "boolean", "description": "ask for a new password at first sign-in; true by default"},
+          "fields": {"type": "object", "description": "more user fields, as Microsoft Graph names them"}
+        },
+        "required": ["display_name", "user_principal_name", "mail_nickname"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string"}, "user": {"type": "object"}, "created": {"type": "boolean"}}
+      },
+      "classes": {"user_id": "identifier", "user": "personal"},
       "defaults": {"password": null, "enabled": true, "force_change_password": true, "fields": null},
       "require": ["display_name", "user_principal_name", "mail_nickname"],
       "checks": [
@@ -63,6 +194,18 @@
       "output": "{'user_id': text(get(obj(r.create.body), 'id', '')), 'user': obj(r.create.body), 'created': true}"
     },
     "update_user": {
+      "title": "Update a user",
+      "description": "Changes fields of a user.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string", "description": "the user's object ID or user principal name"},
+          "changes": {"type": "object", "description": "the fields to change, as Microsoft Graph names them"}
+        },
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "updated": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier"},
       "defaults": {"changes": null},
       "require": ["user_id"],
       "checks": [
@@ -75,21 +218,61 @@
       "output": "{'user_id': input.user_id, 'updated': true}"
     },
     "enable_user": {
+      "title": "Enable a user",
+      "description": "Lets a user sign in.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the user's object ID or user principal name"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "enabled": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier"},
       "require": ["user_id"],
       "requests": [{"method": "PATCH", "path": "'/users/' + seg(input.user_id)", "json": "{'accountEnabled': true}"}],
       "output": "{'user_id': input.user_id, 'enabled': true}"
     },
     "disable_user": {
+      "title": "Disable a user",
+      "description": "Stops a user from signing in.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the user's object ID or user principal name"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "enabled": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier"},
       "require": ["user_id"],
       "requests": [{"method": "PATCH", "path": "'/users/' + seg(input.user_id)", "json": "{'accountEnabled': false}"}],
       "output": "{'user_id': input.user_id, 'enabled': false}"
     },
     "delete_user": {
+      "title": "Delete a user",
+      "description": "Deletes a user; Entra ID keeps it recoverable for a limited time.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the user's object ID or user principal name"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "deleted": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier", "deleted": "organisational"},
       "require": ["user_id"],
       "requests": [{"method": "DELETE", "path": "'/users/' + seg(input.user_id)"}],
       "output": "{'user_id': input.user_id, 'deleted': true}"
     },
     "set_password": {
+      "title": "Set a password",
+      "description": "Sets a new password for a user.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string", "description": "the user's object ID or user principal name"},
+          "password": {"type": "string", "description": "the new password"},
+          "force_change_password": {"type": "boolean", "description": "ask for a new password at next sign-in; true by default"}
+        },
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "ok": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier"},
       "defaults": {"password": null, "force_change_password": true},
       "require": ["user_id"],
       "checks": [
@@ -108,7 +291,44 @@
       "output": "{'user_id': input.user_id, 'ok': true}"
     },
     "list_groups": {
+      "title": "List groups",
+      "description": "Lists groups, optionally those whose name or mail starts with a text or match an OData filter.",
       "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "top": {"type": "integer", "description": "how many groups to return at most; 100 by default"},
+          "filter": {"type": "string", "description": "an OData $filter; wins over search"},
+          "search": {"type": "string", "description": "a text that the display name or mail starts with"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "groups": {"type": "array", "items": {"type": "object"}},
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "string"},
+                "displayName": {"type": "string"},
+                "description": {"type": "string"},
+                "mail": {"type": "string"}
+              }
+            }
+          },
+          "next_link": {"type": "string"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "groups": "personal",
+        "id": "identifier",
+        "displayname": "personal",
+        "mail": "personal",
+        "next_link": "credential"
+      },
       "defaults": {"top": 100, "filter": null, "search": null},
       "requests": [
         {
@@ -125,12 +345,36 @@
       "output": "cel.bind(groups, objects(get(r.list.body, 'value', [])), {'groups': groups, 'rows': groups.map(g, {'id': get(g, 'id'), 'displayName': get(g, 'displayName'), 'description': get(g, 'description'), 'mail': get(g, 'mail')}), 'next_link': obj(r.list.body)[?'@odata.nextLink'].orValue(null), 'count': size(groups)})"
     },
     "get_group": {
+      "title": "Get a group",
+      "description": "Reads one group's record.",
       "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"group_id": {"type": "string", "description": "the group's object ID"}},
+        "required": ["group_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"group": {"type": "object"}}},
+      "classes": {"group": "personal"},
       "require": ["group_id"],
       "requests": [{"name": "get", "method": "GET", "path": "'/groups/' + seg(input.group_id)"}],
       "output": "{'group': obj(r.get.body)}"
     },
     "group_add_member": {
+      "title": "Add a group member",
+      "description": "Adds a user to a group.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {"type": "string", "description": "the group's object ID"},
+          "user_id": {"type": "string", "description": "the user's object ID or user principal name"}
+        },
+        "required": ["group_id", "user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"group_id": {"type": "string"}, "user_id": {"type": "string"}, "changed": {"type": "boolean"}}
+      },
+      "classes": {"group_id": "identifier", "user_id": "identifier", "changed": "organisational"},
       "require": ["group_id", "user_id"],
       "requests": [
         {
@@ -144,6 +388,21 @@
       "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': r.add.status < 300.0}"
     },
     "group_remove_member": {
+      "title": "Remove a group member",
+      "description": "Removes a user from a group; does nothing if they are not a member.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {"type": "string", "description": "the group's object ID"},
+          "user_id": {"type": "string", "description": "the user's object ID or user principal name"}
+        },
+        "required": ["group_id", "user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"group_id": {"type": "string"}, "user_id": {"type": "string"}, "changed": {"type": "boolean"}}
+      },
+      "classes": {"group_id": "identifier", "user_id": "identifier", "changed": "organisational"},
       "require": ["group_id", "user_id"],
       "requests": [
         {
@@ -156,11 +415,54 @@
       "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': r.remove.status != 404.0}"
     },
     "list_licenses": {
+      "title": "List licences",
+      "description": "Lists the licence plans the tenant has, with how many are in use.",
       "read_only": true,
+      "input_schema": {"type": "object", "properties": {}},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "skus": {"type": "array", "items": {"type": "object"}},
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "skuId": {"type": "string"},
+                "skuPartNumber": {"type": "string"},
+                "consumed": {"type": "integer"},
+                "total": {"type": "integer"}
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "skus": "identifier",
+        "skuid": "identifier",
+        "skupartnumber": "identifier",
+        "consumed": "organisational"
+      },
       "requests": [{"name": "skus", "method": "GET", "path": "'/subscribedSkus'"}],
       "output": "cel.bind(skus, objects(get(r.skus.body, 'value', [])), {'skus': skus, 'rows': skus.map(s, {'skuId': get(s, 'skuId'), 'skuPartNumber': get(s, 'skuPartNumber'), 'consumed': get(s, 'consumedUnits'), 'total': get(s, 'prepaidUnits.enabled')}), 'count': size(skus)})"
     },
     "assign_license": {
+      "title": "Assign a licence",
+      "description": "Gives a user a licence plan.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string", "description": "the user's object ID or user principal name"},
+          "sku_id": {"type": "string", "description": "the licence plan ID, as list_licenses gives it as skuId"}
+        },
+        "required": ["user_id", "sku_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string"}, "sku_id": {"type": "string"}, "assigned": {"type": "boolean"}}
+      },
+      "classes": {"user_id": "identifier", "sku_id": "identifier", "assigned": "organisational"},
       "require": ["user_id", "sku_id"],
       "requests": [
         {
@@ -172,6 +474,21 @@
       "output": "{'user_id': input.user_id, 'sku_id': input.sku_id, 'assigned': true}"
     },
     "remove_license": {
+      "title": "Remove a licence",
+      "description": "Takes a licence plan from a user.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string", "description": "the user's object ID or user principal name"},
+          "sku_id": {"type": "string", "description": "the licence plan ID, as list_licenses gives it as skuId"}
+        },
+        "required": ["user_id", "sku_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string"}, "sku_id": {"type": "string"}, "removed": {"type": "boolean"}}
+      },
+      "classes": {"user_id": "identifier", "sku_id": "identifier", "removed": "organisational"},
       "require": ["user_id", "sku_id"],
       "requests": [
         {

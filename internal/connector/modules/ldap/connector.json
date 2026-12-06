@@ -2,34 +2,126 @@
   "contract": 1,
   "kind": "builtin",
   "key": "ldap",
-  "name": "ldap",
+  "name": "LDAP and Active Directory",
   "version": "1.0.0",
   "publisher": "incentru",
+  "category": "directory",
+  "description": "Searches and changes entries, groups and passwords in an LDAP directory or Active Directory.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#ldap",
   "logo": "logo.svg",
   "connection": {
     "fields": [
-      {"key": "uri", "type": "string", "required": true, "group": "simple"},
-      {"key": "bind_dn", "type": "string", "required": true, "group": "simple"},
-      {"key": "bind_password", "type": "string", "required": true, "group": "simple", "secret": true},
-      {"key": "base_dn", "type": "string", "group": "simple"},
-      {"key": "ca_cert", "type": "string", "group": "advanced"},
-      {"key": "connect_timeout_s", "type": "string", "group": "advanced"},
-      {"key": "directory_type", "type": "string", "group": "simple"},
-      {"key": "start_tls", "type": "string", "group": "advanced"},
-      {"key": "tls_validate", "type": "string", "group": "advanced"},
-      {"key": "use_ssl", "type": "string", "group": "advanced"}
+      {
+        "key": "uri",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "label": "Directory address",
+        "placeholder": "ldaps://ldap.example.org:636",
+        "help": "The directory server, as ldap://host:389 or ldaps://host:636. The port is 389, or 636 for ldaps, when left out."
+      },
+      {
+        "key": "bind_dn",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "label": "Bind DN",
+        "placeholder": "CN=incentru,OU=Service accounts,DC=example,DC=org",
+        "help": "The distinguished name of the account incentru signs in as."
+      },
+      {
+        "key": "bind_password",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "secret": true,
+        "label": "Bind password",
+        "help": "The password of the bind account."
+      },
+      {
+        "key": "base_dn",
+        "type": "string",
+        "group": "simple",
+        "label": "Base DN",
+        "placeholder": "DC=example,DC=org",
+        "help": "Where searches start, and the limit for every change: nothing outside it can be written. Searches ask for a base DN when this is empty."
+      },
+      {
+        "key": "ca_cert",
+        "type": "text",
+        "group": "advanced",
+        "label": "CA certificate",
+        "help": "The PEM certificate of the authority that signed the directory server certificate, when it is a private one.",
+        "placeholder": "-----BEGIN CERTIFICATE-----"
+      },
+      {
+        "key": "connect_timeout_s",
+        "type": "integer",
+        "group": "advanced",
+        "label": "Connect timeout (seconds)",
+        "min": 1,
+        "max": 120,
+        "placeholder": "10",
+        "help": "How long to wait to reach the directory; 10 when empty."
+      },
+      {
+        "key": "directory_type",
+        "type": "select",
+        "group": "simple",
+        "label": "Directory type",
+        "options": [
+          {"value": "active_directory", "label": "Active Directory"},
+          {"value": "other", "label": "Other LDAP directory"}
+        ],
+        "help": "Choose Active Directory for password, enable, disable and unlock changes done the Active Directory way."
+      },
+      {
+        "key": "start_tls",
+        "type": "boolean",
+        "group": "advanced",
+        "label": "Use StartTLS",
+        "help": "Switch the connection to TLS after it opens on a plain ldap address."
+      },
+      {
+        "key": "tls_validate",
+        "type": "select",
+        "group": "advanced",
+        "label": "Check the server certificate",
+        "options": [{"value": "full", "label": "Check it"}, {"value": "none", "label": "Do not check it"}],
+        "help": "Check the directory server certificate; only choose \"Do not check it\" for a closed test directory."
+      },
+      {
+        "key": "use_ssl",
+        "type": "boolean",
+        "group": "advanced",
+        "label": "Use TLS from the start",
+        "help": "Open the connection with TLS even on an ldap address (ldaps addresses always do)."
+      }
+    ],
+    "setup": [
+      "Create a service account for incentru in the directory, and note its distinguished name for the bind DN.",
+      "For searching only, give it read access to the entries and attributes the searches need.",
+      "To change entries, give it write rights only on the container named by the base DN; changes outside it are refused.",
+      "For passwords, enable, disable and unlock, give it the matching rights (reset password, write userAccountControl or lockoutTime)."
     ]
   },
+  "capabilities": ["test", "discover", "classify", "search"],
   "privacy": {
     "classes": {
-      "comment": "text", "departmentnumber": "organisational", "description": "text", "employeetype": "organisational",
-      "info": "text", "o": "organisational", "ou": "organisational"
+      "comment": "text",
+      "departmentnumber": "organisational",
+      "description": "text",
+      "employeetype": "organisational",
+      "info": "text",
+      "o": "organisational",
+      "ou": "organisational"
     },
     "kinds": {"cn": "name", "uid": "name"}
   },
   "actions": {
     "search": {
+      "title": "Search entries",
+      "description": "Searches the directory with a filter and returns the matching entries and their attributes. Password attributes are never returned.",
       "read_only": true,
       "input_schema": {
         "properties": {
@@ -54,9 +146,34 @@
         },
         "required": ["filter"],
         "type": "object"
-      }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "description": "each match with its attributes",
+            "items": {
+              "type": "object",
+              "properties": {
+                "dn": {"type": "string"},
+                "attributes": {"type": "object", "description": "attribute name to a list of values"}
+              }
+            }
+          },
+          "rows": {
+            "type": "array",
+            "description": "each match flattened: dn and one key per attribute",
+            "items": {"type": "object"}
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"dn": "identifier", "attributes": "personal", "rows": "personal"}
     },
     "add": {
+      "title": "Add an entry",
+      "description": "Creates a new entry with the given object classes and attributes.",
       "input_schema": {
         "properties": {
           "attributes": {
@@ -77,9 +194,13 @@
         },
         "required": ["dn", "object_class"],
         "type": "object"
-      }
+      },
+      "output_schema": {"type": "object", "properties": {"dn": {"type": "string"}, "created": {"type": "boolean"}}},
+      "classes": {"dn": "identifier"}
     },
     "modify": {
+      "title": "Modify an entry",
+      "description": "Replaces, adds or deletes attribute values on an entry. The answer shows the values before the change.",
       "input_schema": {
         "properties": {
           "changes": {
@@ -106,18 +227,36 @@
         },
         "required": ["dn", "changes"],
         "type": "object"
-      }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "dn": {"type": "string"},
+          "modified": {"type": "boolean"},
+          "before": {
+            "type": "object",
+            "description": "attribute name to its values before the change; password attributes are left out"
+          }
+        }
+      },
+      "classes": {"dn": "identifier", "modified": "organisational", "before": "personal"}
     },
     "delete": {
+      "title": "Delete an entry",
+      "description": "Deletes one entry.",
       "input_schema": {
         "properties": {
           "dn": {"description": "the entry, such as CN=Ann Example,OU=People,DC=example,DC=org", "type": "string"}
         },
         "required": ["dn"],
         "type": "object"
-      }
+      },
+      "output_schema": {"type": "object", "properties": {"dn": {"type": "string"}, "deleted": {"type": "boolean"}}},
+      "classes": {"dn": "identifier", "deleted": "organisational"}
     },
     "move": {
+      "title": "Move an entry",
+      "description": "Moves an entry into another container, keeping its name.",
       "input_schema": {
         "properties": {
           "dn": {
@@ -131,9 +270,16 @@
         },
         "required": ["dn", "new_parent_dn"],
         "type": "object"
-      }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"dn": {"type": "string"}, "new_dn": {"type": "string"}, "moved": {"type": "boolean"}}
+      },
+      "classes": {"dn": "identifier", "new_dn": "identifier", "moved": "organisational"}
     },
     "set_password": {
+      "title": "Set a password",
+      "description": "Sets the password of an account. The password is not returned.",
       "input_schema": {
         "properties": {
           "dn": {"description": "the account, such as CN=Ann Example,OU=People,DC=example,DC=org", "type": "string"},
@@ -141,36 +287,52 @@
         },
         "required": ["dn", "password"],
         "type": "object"
-      }
+      },
+      "output_schema": {"type": "object", "properties": {"dn": {"type": "string"}, "ok": {"type": "boolean"}}},
+      "classes": {"dn": "identifier"}
     },
     "unlock": {
+      "title": "Unlock an account",
+      "description": "Clears the lockout of an Active Directory account.",
       "input_schema": {
         "properties": {
           "dn": {"description": "the entry, such as CN=Ann Example,OU=People,DC=example,DC=org", "type": "string"}
         },
         "required": ["dn"],
         "type": "object"
-      }
+      },
+      "output_schema": {"type": "object", "properties": {"dn": {"type": "string"}, "ok": {"type": "boolean"}}},
+      "classes": {"dn": "identifier"}
     },
     "enable": {
+      "title": "Enable an account",
+      "description": "Enables an Active Directory account.",
       "input_schema": {
         "properties": {
           "dn": {"description": "the entry, such as CN=Ann Example,OU=People,DC=example,DC=org", "type": "string"}
         },
         "required": ["dn"],
         "type": "object"
-      }
+      },
+      "output_schema": {"type": "object", "properties": {"dn": {"type": "string"}, "enabled": {"type": "boolean"}}},
+      "classes": {"dn": "identifier"}
     },
     "disable": {
+      "title": "Disable an account",
+      "description": "Disables an Active Directory account.",
       "input_schema": {
         "properties": {
           "dn": {"description": "the entry, such as CN=Ann Example,OU=People,DC=example,DC=org", "type": "string"}
         },
         "required": ["dn"],
         "type": "object"
-      }
+      },
+      "output_schema": {"type": "object", "properties": {"dn": {"type": "string"}, "enabled": {"type": "boolean"}}},
+      "classes": {"dn": "identifier"}
     },
     "group_add_member": {
+      "title": "Add a group member",
+      "description": "Adds an entry to a group. Nothing changes when it is already a member.",
       "input_schema": {
         "properties": {
           "group_dn": {"description": "the group, such as CN=Ann Example,OU=People,DC=example,DC=org", "type": "string"},
@@ -178,9 +340,20 @@
         },
         "required": ["group_dn", "member_dn"],
         "type": "object"
-      }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "group_dn": {"type": "string"},
+          "member_dn": {"type": "string"},
+          "changed": {"type": "boolean", "description": "false when the group already was as asked"}
+        }
+      },
+      "classes": {"group_dn": "identifier", "member_dn": "identifier", "changed": "organisational"}
     },
     "group_remove_member": {
+      "title": "Remove a group member",
+      "description": "Removes an entry from a group. Nothing changes when it is not a member.",
       "input_schema": {
         "properties": {
           "group_dn": {"description": "the group, such as CN=Ann Example,OU=People,DC=example,DC=org", "type": "string"},
@@ -188,9 +361,20 @@
         },
         "required": ["group_dn", "member_dn"],
         "type": "object"
-      }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "group_dn": {"type": "string"},
+          "member_dn": {"type": "string"},
+          "changed": {"type": "boolean", "description": "false when the group already was as asked"}
+        }
+      },
+      "classes": {"group_dn": "identifier", "member_dn": "identifier", "changed": "organisational"}
     },
     "find_available": {
+      "title": "Find an available value",
+      "description": "Finds the first value of an attribute no entry has yet: the candidate, then the candidate with 2, 3 and so on added.",
       "read_only": true,
       "input_schema": {
         "properties": {
@@ -211,9 +395,16 @@
         },
         "required": ["attribute", "candidate"],
         "type": "object"
-      }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"value": {"type": "string"}, "attribute": {"type": "string"}, "tries": {"type": "integer"}}
+      },
+      "classes": {"value": "personal", "attribute": "identifier", "tries": "organisational"}
     },
     "clone": {
+      "title": "Clone an entry",
+      "description": "Creates a new entry from a copy of an existing one's attributes, with changes, and optionally adds it to the same groups.",
       "input_schema": {
         "properties": {
           "dn": {
@@ -234,7 +425,16 @@
         },
         "required": ["dn", "new_dn"],
         "type": "object"
-      }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "dn": {"type": "string"},
+          "created": {"type": "boolean"},
+          "replayed_memberships": {"type": "integer"}
+        }
+      },
+      "classes": {"dn": "identifier", "replayed_memberships": "organisational"}
     }
   }
 }

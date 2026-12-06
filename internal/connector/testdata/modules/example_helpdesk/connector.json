@@ -1,0 +1,108 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 1,
+  "key": "example_helpdesk",
+  "name": "Example Helpdesk",
+  "version": "1.0.0",
+  "publisher": "Example Org",
+  "category": "helpdesk",
+  "description": "Tickets in Example Helpdesk: list them and comment on one.",
+  "docs": "https://helpdesk.example.org/docs/incentru",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "base_url", "label": "Helpdesk address", "type": "url", "required": true, "group": "simple",
+        "help": "The address you open Example Helpdesk at.", "placeholder": "https://helpdesk.example.org",
+        "pattern": "^https://"
+      },
+      {
+        "key": "api_token", "label": "API token", "type": "string", "required": true, "group": "simple",
+        "secret": true, "help": "A token of the helpdesk account incentru acts as, from its profile page."
+      },
+      {
+        "key": "timeout_s", "label": "Timeout (seconds)", "type": "integer", "group": "advanced",
+        "help": "How long a request may take before it fails.", "default": 30, "min": 1, "max": 300
+      }
+    ],
+    "setup": [
+      "Create a helpdesk account for incentru with the agent role, which can read tickets and comment on them.",
+      "Signed in as that account, create an API token on its profile page."
+    ]
+  },
+  "capabilities": ["test"],
+  "privacy": {
+    "classes": {"requester_email": "personal", "assignee": "personal", "id": "identifier"},
+    "outside_content": true
+  },
+  "actions": {
+    "list_tickets": {
+      "title": "List tickets",
+      "description": "Lists the tickets in a status, newest first.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "status": {"type": "string", "enum": ["open", "pending", "closed"], "description": "the tickets' status"},
+          "limit": {"type": "integer", "description": "the most tickets to return"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "tickets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "string"}, "subject": {"type": "string"}, "status": {"type": "string"},
+                "requester_email": {"type": "string"}, "assignee": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "defaults": {"status": "open", "limit": 50},
+      "requests": [
+        {"name": "list", "method": "GET", "path": "'/api/tickets'", "query": {"status": "input.status", "limit": "int(input.limit)"}}
+      ],
+      "output": "cel.bind(ts, objects(get(r.list.body, 'tickets')), {'tickets': ts.map(t, {'id': text(get(t, 'id', '')), 'subject': get(t, 'subject'), 'status': get(t, 'status'), 'requester_email': get(t, 'requester.email'), 'assignee': get(t, 'assignee.name')}), 'count': size(ts)})"
+    },
+    "add_comment": {
+      "title": "Comment on a ticket",
+      "description": "Adds a comment to a ticket, visible to the requester.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {"type": "string", "description": "the ticket's id, as list_tickets gives it"},
+          "body": {"type": "string", "description": "the comment"}
+        },
+        "required": ["ticket_id", "body"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"comment_id": {"type": "string"}, "created_at": {"type": "string"}}
+      },
+      "classes": {"comment_id": "identifier"},
+      "require": ["ticket_id", "body"],
+      "requests": [
+        {"name": "add", "method": "POST", "path": "'/api/tickets/' + seg(input.ticket_id) + '/comments'", "json": "{'body': input.body}"}
+      ],
+      "output": "{'comment_id': text(get(r.add.body, 'id', '')), 'created_at': get(r.add.body, 'created_at')}"
+    }
+  },
+  "checks": [
+    {"if": "!present(conn.base_url)", "error": "'An Example Helpdesk connection needs the helpdesk address'"},
+    {"if": "!present(conn.api_token)", "error": "'An Example Helpdesk connection needs an API token'"}
+  ],
+  "base_url": "trimRight(text(conn.base_url), '/')",
+  "timeout_s": "conn.timeout_s",
+  "auth": [{"type": "header", "header": "Authorization", "value": "'Bearer ' + text(conn.api_token)"}],
+  "error_message": "type(get(body, 'error')) == string ? body.error : ''",
+  "test": {
+    "requests": [{"name": "me", "method": "GET", "path": "'/api/me'"}],
+    "output": "{'ok': true}"
+  }
+}

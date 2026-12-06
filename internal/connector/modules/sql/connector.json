@@ -2,27 +2,137 @@
   "contract": 1,
   "kind": "builtin",
   "key": "sql",
-  "name": "sql",
+  "name": "SQL database",
   "version": "1.0.0",
   "publisher": "incentru",
+  "category": "database",
+  "description": "Reads and writes a PostgreSQL, MySQL or SQL Server database with parameterised statements and table actions.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#sql",
   "logo": "logo.svg",
   "connection": {
     "fields": [
-      {"key": "host", "type": "string", "required": true, "group": "simple"},
-      {"key": "database", "type": "string", "required": true, "group": "simple"},
-      {"key": "user", "type": "string", "required": true, "group": "simple"},
-      {"key": "ca_cert", "type": "string", "group": "advanced"},
-      {"key": "connect_timeout_s", "type": "string", "group": "advanced"},
-      {"key": "dialect", "type": "string", "group": "advanced"},
-      {"key": "password", "type": "string", "group": "simple", "secret": true},
-      {"key": "port", "type": "string", "group": "simple"},
-      {"key": "read_only", "type": "string", "group": "simple"},
-      {"key": "search_path", "type": "string", "group": "advanced"},
-      {"key": "statement_timeout_ms", "type": "string", "group": "advanced"},
-      {"key": "tls_mode", "type": "string", "group": "advanced"}
+      {
+        "key": "host",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "label": "Host",
+        "placeholder": "db.example.org",
+        "help": "The name or address of the database server."
+      },
+      {
+        "key": "database",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "label": "Database",
+        "placeholder": "app",
+        "help": "The name of the database to use."
+      },
+      {
+        "key": "user",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "label": "User",
+        "placeholder": "incentru",
+        "help": "The database user incentru signs in as."
+      },
+      {
+        "key": "ca_cert",
+        "type": "text",
+        "group": "advanced",
+        "label": "CA certificate",
+        "placeholder": "-----BEGIN CERTIFICATE-----",
+        "help": "The PEM certificate of the authority that signed the server certificate, when it is a private one."
+      },
+      {
+        "key": "connect_timeout_s",
+        "type": "integer",
+        "group": "advanced",
+        "label": "Connect timeout (seconds)",
+        "min": 1,
+        "max": 30,
+        "placeholder": "10",
+        "help": "How long to wait to reach the server; 10 when empty, 30 at most."
+      },
+      {
+        "key": "dialect",
+        "type": "select",
+        "group": "advanced",
+        "label": "Database type",
+        "options": [
+          {"value": "postgresql", "label": "PostgreSQL"},
+          {"value": "mysql", "label": "MySQL or MariaDB"},
+          {"value": "sqlserver", "label": "SQL Server"}
+        ],
+        "help": "Which database software the server runs; PostgreSQL when empty."
+      },
+      {
+        "key": "password",
+        "type": "string",
+        "group": "simple",
+        "secret": true,
+        "label": "Password",
+        "help": "The password of the database user."
+      },
+      {
+        "key": "port",
+        "type": "integer",
+        "group": "simple",
+        "label": "Port",
+        "min": 1,
+        "max": 65535,
+        "placeholder": "5432",
+        "help": "The server port; 5432 for PostgreSQL, 3306 for MySQL, 1433 for SQL Server when empty."
+      },
+      {
+        "key": "read_only",
+        "type": "boolean",
+        "group": "simple",
+        "label": "Read only",
+        "help": "Allow queries only: every action that writes is refused."
+      },
+      {
+        "key": "search_path",
+        "type": "string",
+        "group": "advanced",
+        "label": "Schema search path",
+        "placeholder": "public",
+        "help": "PostgreSQL only: the schemas searched for table names, in order."
+      },
+      {
+        "key": "statement_timeout_ms",
+        "type": "integer",
+        "group": "advanced",
+        "label": "Statement timeout (milliseconds)",
+        "min": 1,
+        "max": 20000,
+        "placeholder": "15000",
+        "help": "How long one statement may run before it is stopped; 15000 when empty, 20000 at most."
+      },
+      {
+        "key": "tls_mode",
+        "type": "select",
+        "group": "advanced",
+        "label": "TLS mode",
+        "options": [
+          {"value": "disable", "label": "No TLS"},
+          {"value": "require", "label": "TLS, certificate not checked"},
+          {"value": "verify_ca", "label": "TLS, certificate checked"},
+          {"value": "verify_full", "label": "TLS, certificate and name checked"}
+        ],
+        "help": "How the connection is protected; TLS without checking the certificate when empty."
+      }
+    ],
+    "setup": [
+      "Create a database user for incentru, with a password.",
+      "For reading only, grant it SELECT on the tables it should see, and switch on Read only in the connection.",
+      "To change data, also grant INSERT, UPDATE or DELETE on just the tables the actions should change.",
+      "Give the host, database and user here; the table actions only work on tables the user can see."
     ]
   },
+  "capabilities": ["test", "discover"],
   "privacy": {
     "classes": {
       "body": "text",
@@ -39,11 +149,152 @@
     }
   },
   "actions": {
-    "query": {"read_only": true},
-    "execute": {},
-    "insert_rows": {},
-    "update_rows": {},
-    "upsert_rows": {},
-    "delete_rows": {}
+    "query": {
+      "title": "Run a query",
+      "description": "Runs one read-only statement and returns its rows.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "statement": {
+            "type": "string",
+            "description": "one SQL statement, with values written as :name placeholders, such as SELECT * FROM staff WHERE department = :dept"
+          },
+          "params": {"type": "object", "description": "placeholder name to its value, such as {\"dept\": \"Sales\"}"},
+          "max_rows": {"type": "integer", "description": "the most rows to return (default 1000, at most 50000)"}
+        },
+        "required": ["statement"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "description": "one object per row, column name to value",
+            "items": {"type": "object"}
+          },
+          "columns": {"type": "array", "items": {"type": "string"}},
+          "row_count": {"type": "integer"},
+          "truncated": {"type": "boolean", "description": "true when more rows existed than were returned"}
+        }
+      },
+      "classes": {
+        "rows": "personal",
+        "columns": "identifier",
+        "row_count": "organisational",
+        "truncated": "organisational"
+      }
+    },
+    "execute": {
+      "title": "Run a statement",
+      "description": "Runs one statement that changes data or the schema, inside a transaction, and returns how many rows it affected.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "statement": {
+            "type": "string",
+            "description": "one SQL statement, with values written as :name placeholders, such as SELECT * FROM staff WHERE department = :dept"
+          },
+          "params": {"type": "object", "description": "placeholder name to its value, such as {\"dept\": \"Sales\"}"}
+        },
+        "required": ["statement"]
+      },
+      "output_schema": {"type": "object", "properties": {"affected_rows": {"type": "integer"}}},
+      "classes": {"affected_rows": "organisational"}
+    },
+    "insert_rows": {
+      "title": "Insert a row",
+      "description": "Inserts one row into a table.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "table": {"type": "string", "description": "the table, as table or schema.table, such as staff"},
+          "values": {"type": "object", "description": "column name to its value, such as {\"name\": \"Ada Example\"}"},
+          "returning": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "columns to return from the new row; PostgreSQL only"
+          }
+        },
+        "required": ["table", "values"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "affected_rows": {"type": "integer"},
+          "rows": {
+            "type": "array",
+            "description": "the new row with the returning columns",
+            "items": {"type": "object"}
+          }
+        }
+      },
+      "classes": {"affected_rows": "organisational", "rows": "personal"}
+    },
+    "update_rows": {
+      "title": "Update rows",
+      "description": "Sets columns on the rows of a table that match the conditions. Without conditions it refuses, unless all_rows is true.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "table": {"type": "string", "description": "the table, as table or schema.table, such as staff"},
+          "values": {
+            "type": "object",
+            "description": "column name to its new value, such as {\"status\": \"inactive\"}"
+          },
+          "where": {
+            "type": "object",
+            "description": "column name to the value it must equal, such as {\"id\": 7}; null matches an empty column"
+          },
+          "all_rows": {
+            "type": "boolean",
+            "description": "set to true to apply the change to every row when where is empty"
+          }
+        },
+        "required": ["table", "values"]
+      },
+      "output_schema": {"type": "object", "properties": {"affected_rows": {"type": "integer"}}},
+      "classes": {"affected_rows": "organisational"}
+    },
+    "upsert_rows": {
+      "title": "Insert or update a row",
+      "description": "Inserts a row, or updates the existing one when the conflict_on columns already match a row.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "table": {"type": "string", "description": "the table, as table or schema.table, such as staff"},
+          "values": {"type": "object", "description": "column name to its value, such as {\"name\": \"Ada Example\"}"},
+          "conflict_on": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "the column or columns that identify an existing row, such as [\"id\"]"
+          }
+        },
+        "required": ["table", "values", "conflict_on"]
+      },
+      "output_schema": {"type": "object", "properties": {"affected_rows": {"type": "integer"}}},
+      "classes": {"affected_rows": "organisational"}
+    },
+    "delete_rows": {
+      "title": "Delete rows",
+      "description": "Deletes the rows of a table that match the conditions. Without conditions it refuses, unless all_rows is true.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "table": {"type": "string", "description": "the table, as table or schema.table, such as staff"},
+          "where": {
+            "type": "object",
+            "description": "column name to the value it must equal, such as {\"id\": 7}; null matches an empty column"
+          },
+          "all_rows": {
+            "type": "boolean",
+            "description": "set to true to apply the change to every row when where is empty"
+          }
+        },
+        "required": ["table"]
+      },
+      "output_schema": {"type": "object", "properties": {"affected_rows": {"type": "integer"}}},
+      "classes": {"affected_rows": "organisational"}
+    }
   }
 }

@@ -11,6 +11,7 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -78,6 +79,24 @@ func (s *Server) routes() http.Handler {
 	})
 	mux.HandleFunc("GET /api/connectors", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() ([]ConnectorInfo, error) { return s.ops.Connectors(r.Context()) }))
+	})
+	mux.HandleFunc("GET /api/connectors/{key}/logo.svg", func(w http.ResponseWriter, r *http.Request) {
+		connectors, err := s.ops.Connectors(r.Context())
+		if err != nil {
+			answer(w, s, result{err: err})
+			return
+		}
+		i := slices.IndexFunc(connectors, func(c ConnectorInfo) bool { return c.Key == r.PathValue("key") })
+		if i < 0 || len(connectors[i].LogoSVG) == 0 {
+			fail(w, http.StatusNotFound, "no such logo")
+			return
+		}
+		// A logo is shown as an image: it may not run anything or load anything.
+		w.Header().Set("Content-Type", "image/svg+xml")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
+		w.Header().Set("Cache-Control", "no-cache")
+		_, _ = w.Write(connectors[i].LogoSVG)
 	})
 	mux.HandleFunc("GET /api/connections", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() ([]ConnectionView, error) { return s.ops.Connections(r.Context()) }))

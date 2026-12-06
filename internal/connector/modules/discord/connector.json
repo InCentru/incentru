@@ -6,18 +6,59 @@
   "name": "Discord",
   "version": "1.0.0",
   "publisher": "incentru",
+  "category": "chat",
+  "description": "Posts messages to a Discord channel through its webhook.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#discord",
   "logo": "logo.svg",
   "connection": {
     "fields": [
-      {"key": "webhook_url", "type": "string", "required": true, "group": "simple"},
-      {"key": "timeout_s", "type": "string", "group": "advanced"}
+      {
+        "key": "webhook_url",
+        "label": "Webhook address",
+        "type": "url",
+        "required": true,
+        "group": "simple",
+        "help": "The address of a channel webhook, made in the channel settings under Integrations, Webhooks. Anyone who has it can post to the channel.",
+        "placeholder": "https://discord.example.org/api/webhooks/123/token",
+        "pattern": "^https://"
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "help": "How long a request may take before it fails; 30 when empty.",
+        "placeholder": "30",
+        "min": 1,
+        "max": 600
+      }
+    ],
+    "setup": [
+      "Open the settings of the channel that should receive the messages and choose Integrations, then Webhooks.",
+      "Create a webhook, name it and copy its address.",
+      "Give the address in the connection. It lets incentru post to that one channel and nothing else."
     ]
   },
   "capabilities": ["test"],
   "privacy": {"outside_content": true},
   "actions": {
     "send_message": {
+      "title": "Send a message",
+      "description": "Posts a message to the channel of the webhook, with no mentions unless you allow them.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "message": {"type": "string", "description": "the text to post, at most 2000 characters", "maxLength": 2000},
+          "username": {"type": "string", "description": "a name to show as the sender instead of the webhook name"},
+          "allow_mentions": {"type": "boolean", "description": "let @mentions in the text notify people; off when empty"}
+        },
+        "required": ["message"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"message_id": {"type": "string"}, "channel_id": {"type": "string"}, "sent": {"type": "boolean"}}
+      },
+      "classes": {"message_id": "identifier", "channel_id": "identifier", "sent": "organisational"},
       "defaults": {"username": null, "allow_mentions": false},
       "require": ["message"],
       "checks": [{"if": "size(input.message) > 2000", "error": "'a Discord message is at most 2000 characters'"}],

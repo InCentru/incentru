@@ -6,22 +6,115 @@
   "name": "The model",
   "version": "1.0.0",
   "publisher": "incentru",
+  "category": "ai",
+  "description": "Asks a language model through an OpenAI-compatible API, such as a local server, and lists its models.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#llm",
   "logo": "logo.svg",
   "connection": {
     "fields": [
-      {"key": "base_url", "type": "string", "group": "simple"},
-      {"key": "api_key", "type": "string", "group": "simple", "secret": true},
-      {"key": "model", "type": "string", "group": "simple"},
-      {"key": "timeout_s", "type": "string", "group": "advanced"},
-      {"key": "verify_tls", "type": "string", "group": "advanced"},
-      {"key": "ca_cert", "type": "string", "group": "advanced"}
+      {
+        "key": "base_url",
+        "label": "API address",
+        "type": "url",
+        "group": "simple",
+        "help": "The address of an OpenAI-compatible API, up to and including its version path.",
+        "placeholder": "http://localhost:11434/v1",
+        "pattern": "^https?://"
+      },
+      {
+        "key": "api_key",
+        "label": "API key",
+        "type": "string",
+        "group": "simple",
+        "secret": true,
+        "help": "The key the service gives you. Leave empty for a local server that needs none."
+      },
+      {
+        "key": "model",
+        "label": "Model",
+        "type": "string",
+        "group": "simple",
+        "help": "The model to ask when a request names none.",
+        "placeholder": "example-model"
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "help": "How long a request may take before it fails; 120 when empty.",
+        "placeholder": "120",
+        "min": 1,
+        "max": 600
+      },
+      {
+        "key": "verify_tls",
+        "label": "Check the TLS certificate",
+        "type": "boolean",
+        "group": "advanced",
+        "help": "Leave on. Turn off only for a test server with a self-signed certificate; on when empty."
+      },
+      {
+        "key": "ca_cert",
+        "label": "CA certificate",
+        "type": "text",
+        "group": "advanced",
+        "help": "A PEM certificate of the authority that signed the server certificate, when it is not a public one.",
+        "placeholder": "-----BEGIN CERTIFICATE-----"
+      }
+    ],
+    "setup": [
+      "Run or choose an OpenAI-compatible service: a local model server, or a hosted one.",
+      "For a hosted service, create an API key limited to chat requests and listing models.",
+      "Give the API address, the key if there is one, and the name of the model to use."
     ]
   },
   "capabilities": ["test"],
   "actions": {
     "chat": {
+      "title": "Ask the model",
+      "description": "Sends a conversation to the model and returns its reply, which may be a request to call a tool.",
       "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "messages": {
+            "type": "array",
+            "items": {"type": "object"},
+            "description": "the conversation, each item with a role (system, user, assistant or tool) and content"
+          },
+          "model": {"type": "string", "description": "the model to ask; the connection model when empty"},
+          "tools": {
+            "type": "array",
+            "items": {"type": "object"},
+            "description": "tools the model may ask to call, in the API function format"
+          },
+          "tool_choice": {"description": "auto, none, required, or one named tool"},
+          "response_format": {
+            "type": "object",
+            "description": "the shape the reply must have, such as {\"type\": \"json_object\"}"
+          },
+          "temperature": {"type": "number", "description": "how varied the reply is; the model default when empty"},
+          "max_tokens": {"type": "integer", "description": "the most tokens in the reply; the model default when empty"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "content": {"type": "string"},
+          "tool_calls": {"type": "array", "items": {"type": "object"}},
+          "finish_reason": {"type": "string"},
+          "model": {"type": "string"},
+          "usage": {"type": "object", "description": "the token counts the service reports"}
+        }
+      },
+      "classes": {
+        "content": "text",
+        "tool_calls": "text",
+        "finish_reason": "organisational",
+        "model": "organisational",
+        "usage": "organisational"
+      },
       "defaults": {
         "messages": [],
         "model": null,
@@ -49,7 +142,12 @@
       "output": "cel.bind(cs, objects(get(r.chat.body, 'choices', [])), cel.bind(c, size(cs) > 0 ? cs[0] : {}, cel.bind(m, get(c, 'message', {}), {'content': get(m, 'content'), 'tool_calls': get(m, 'tool_calls', []), 'finish_reason': get(c, 'finish_reason'), 'model': get(r.chat.body, 'model'), 'usage': get(r.chat.body, 'usage', {})})))"
     },
     "list_models": {
+      "title": "List models",
+      "description": "Lists the names of the models the service offers.",
       "read_only": true,
+      "input_schema": {"type": "object", "properties": {}},
+      "output_schema": {"type": "object", "properties": {"models": {"type": "array", "items": {"type": "string"}}}},
+      "classes": {"models": "organisational"},
       "requests": [{"name": "models", "method": "GET", "path": "'/models'"}],
       "output": "{'models': objects(get(r.models.body, 'data', [])).map(m, get(m, 'id'))}"
     }

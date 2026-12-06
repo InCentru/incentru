@@ -6,17 +6,77 @@
   "name": "Confluence",
   "version": "1.0.0",
   "publisher": "incentru",
+  "category": "documents",
+  "description": "Searches Confluence pages and reads one page as text, on Confluence Cloud or Data Center.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#confluence",
   "logo": "logo.svg",
   "connection": {
     "fields": [
-      {"key": "base_url", "type": "string", "required": true, "group": "simple"},
-      {"key": "email", "type": "string", "group": "simple"},
-      {"key": "api_token", "type": "string", "group": "simple", "secret": true},
-      {"key": "token", "type": "string", "group": "simple", "secret": true},
-      {"key": "timeout_s", "type": "string", "group": "advanced"},
-      {"key": "verify_tls", "type": "string", "group": "advanced"},
-      {"key": "ca_cert", "type": "string", "group": "advanced"}
+      {
+        "key": "base_url",
+        "label": "Site address",
+        "type": "url",
+        "required": true,
+        "group": "simple",
+        "help": "The address of the Confluence site. On Confluence Cloud it ends in /wiki.",
+        "placeholder": "https://example.atlassian.net/wiki",
+        "pattern": "^https?://"
+      },
+      {
+        "key": "email",
+        "label": "Email",
+        "type": "string",
+        "group": "simple",
+        "help": "The email address of the Atlassian account the API token belongs to. Confluence Cloud only.",
+        "placeholder": "incentru@example.org"
+      },
+      {
+        "key": "api_token",
+        "label": "API token",
+        "type": "string",
+        "group": "simple",
+        "secret": true,
+        "help": "An API token of that account, made in the Atlassian account security settings. Confluence Cloud only."
+      },
+      {
+        "key": "token",
+        "label": "Personal access token",
+        "type": "string",
+        "group": "simple",
+        "secret": true,
+        "help": "A personal access token, made in the profile settings. Confluence Data Center only; when set, the email and API token are not used."
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "help": "How long a request may take before it fails; 30 when empty.",
+        "placeholder": "30",
+        "min": 1,
+        "max": 300
+      },
+      {
+        "key": "verify_tls",
+        "label": "Check the TLS certificate",
+        "type": "boolean",
+        "group": "advanced",
+        "help": "Turn off only for a test system with a self-signed certificate; on when empty."
+      },
+      {
+        "key": "ca_cert",
+        "label": "CA certificate",
+        "type": "text",
+        "group": "advanced",
+        "help": "The PEM certificate of the authority that signed the server certificate, when it is not a public one.",
+        "placeholder": "-----BEGIN CERTIFICATE-----"
+      }
+    ],
+    "setup": [
+      "Create an account for incentru that can view the spaces whose pages it should read.",
+      "On Confluence Cloud, make an API token for that account and give its email and the token.",
+      "On Data Center, make a personal access token for the account and give it as the personal access token.",
+      "Give the site address, including /wiki on Confluence Cloud."
     ]
   },
   "capabilities": ["test"],
@@ -26,7 +86,38 @@
   },
   "actions": {
     "search_articles": {
+      "title": "Search pages",
+      "description": "Finds pages whose text contains the query, optionally in one space. Returns titles, addresses and ids.",
       "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "description": "the words to look for"},
+          "space": {"type": "string", "description": "only search this space, by its key, such as DOCS"},
+          "limit": {"type": "integer", "description": "the most pages to return, 1 to 50; 10 by default"}
+        },
+        "required": ["query"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "articles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "article_id": {"type": "string"},
+                "article_title": {"type": "string"},
+                "article_url": {"type": "string"},
+                "space": {"type": "string"},
+                "updated_at": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"article_id": "identifier", "space": "identifier"},
       "defaults": {"space": null, "limit": 10},
       "require": ["query"],
       "checks": [{"if": "int(input.limit) < 1 || int(input.limit) > 50", "error": "'limit is between 1 and 50'"}],
@@ -45,7 +136,31 @@
       "output": "cel.bind(base, trimRight(text(conn.base_url), '/'), cel.bind(rs, objects(get(r.search.body, 'results', [])), {'articles': rs.map(x, {'article_id': text(get(x, 'content.id', '')), 'article_title': first([get(x, 'content.title'), get(x, 'title')]), 'article_url': base + text(first([get(x, 'content._links.webui'), get(x, 'url'), ''])), 'space': get(x, 'content.space.key'), 'updated_at': get(x, 'lastModified')}), 'count': size(rs)}))"
     },
     "get_article": {
+      "title": "Read a page",
+      "description": "Reads one page as plain text, in parts when it is long.",
       "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "article_id": {"type": "string", "description": "the page id, a number such as 65601"},
+          "part": {"type": "integer", "description": "which part of a long page to read; 1 by default"}
+        },
+        "required": ["article_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "article_id": {"type": "string"},
+          "article_title": {"type": "string"},
+          "article_text": {"type": "string"},
+          "part": {"type": "integer"},
+          "more_parts": {"type": "boolean"},
+          "article_url": {"type": "string"},
+          "status": {"type": "string"},
+          "updated_at": {"type": "string"}
+        }
+      },
+      "classes": {"article_id": "identifier", "part": "organisational", "more_parts": "organisational"},
       "defaults": {"part": 1},
       "require": ["article_id"],
       "checks": [

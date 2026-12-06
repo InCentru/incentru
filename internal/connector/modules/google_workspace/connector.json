@@ -6,21 +6,116 @@
   "name": "Google Workspace",
   "version": "1.0.0",
   "publisher": "incentru",
+  "category": "directory",
+  "description": "Google Workspace users, groups and organisational units: look up, create, suspend, move and change group members.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#google_workspace",
   "logo": "logo.svg",
   "connection": {
     "fields": [
-      {"key": "service_account_json", "type": "string", "group": "simple"},
-      {"key": "subject", "type": "string", "group": "simple"},
-      {"key": "customer_id", "type": "string", "group": "simple"},
-      {"key": "domain", "type": "string", "group": "simple"},
-      {"key": "timeout_s", "type": "string", "group": "advanced"}
+      {
+        "key": "service_account_json", "secret": true,
+        "label": "Service account key",
+        "type": "text",
+        "group": "simple",
+        "help": "The JSON key file of a service account that has domain-wide delegation, pasted whole.",
+        "placeholder": "{\"type\": \"service_account\", ...}"
+      },
+      {
+        "key": "subject",
+        "label": "Administrator to act as",
+        "type": "string",
+        "group": "simple",
+        "help": "The email of the Google Workspace administrator the service account acts for.",
+        "placeholder": "admin@example.org"
+      },
+      {
+        "key": "customer_id",
+        "label": "Customer ID",
+        "type": "string",
+        "group": "simple",
+        "help": "The ID of your Google Workspace account, shown in the Admin console under Account settings. \"my_customer\" when empty.",
+        "placeholder": "C01234567"
+      },
+      {
+        "key": "domain",
+        "label": "Domain",
+        "type": "string",
+        "group": "simple",
+        "help": "Limits user and group lists to one domain of the account. All domains when empty.",
+        "placeholder": "example.org"
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "min": 1,
+        "max": 300,
+        "help": "How long a request may take before it fails; 30 when empty.",
+        "placeholder": "30"
+      }
+    ],
+    "setup": [
+      "In a Google Cloud project, create a service account and download a JSON key for it.",
+      "Turn on the Admin SDK API for that project and enable domain-wide delegation on the service account.",
+      "In the Admin console, under API controls, authorise the service account's client ID for the user, group, group member and organisational unit scopes of the Directory API.",
+      "Choose an administrator account for incentru to act as; it needs the user and group management privileges for the actions you use.",
+      "Give the key and the administrator's email in the connection."
     ]
   },
   "capabilities": ["test", "discover", "search"],
   "actions": {
     "list_users": {
+      "title": "List users",
+      "description": "Lists the users of the account or domain, optionally narrowed by a search query or an organisational unit.",
       "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "max_results": {"type": "integer", "description": "how many users to return at most; 200 by default"},
+          "page_token": {"type": "string", "description": "the next_page_token of the previous page"},
+          "query": {"type": "string", "description": "a Directory API user search, such as \"givenName:Ada*\""},
+          "org_unit_path": {"type": "string", "description": "only users in this organisational unit, such as /Sales"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "users": {"type": "array", "items": {"type": "object"}},
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "primaryEmail": {"type": "string"},
+                "fullName": {"type": "string"},
+                "givenName": {"type": "string"},
+                "familyName": {"type": "string"},
+                "orgUnitPath": {"type": "string"},
+                "lastLoginTime": {"type": "string"},
+                "id": {"type": "string"},
+                "suspended": {"type": "boolean"},
+                "isAdmin": {"type": "boolean"}
+              }
+            }
+          },
+          "next_page_token": {"type": "string"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "users": "personal",
+        "primaryemail": "personal",
+        "fullname": "personal",
+        "givenname": "personal",
+        "familyname": "personal",
+        "orgunitpath": "identifier",
+        "lastlogintime": "personal",
+        "id": "identifier",
+        "suspended": "organisational",
+        "isadmin": "organisational",
+        "next_page_token": "credential"
+      },
       "defaults": {"max_results": 200, "page_token": null, "query": null, "org_unit_path": null},
       "vars": [
         {
@@ -46,12 +141,38 @@
       "output": "cel.bind(users, objects(get(r.list.body, 'users', [])), {'users': users, 'rows': users.map(u, {'primaryEmail': get(u, 'primaryEmail'), 'fullName': get(u, 'name.fullName'), 'givenName': get(u, 'name.givenName'), 'familyName': get(u, 'name.familyName'), 'orgUnitPath': get(u, 'orgUnitPath'), 'suspended': get(u, 'suspended', false), 'isAdmin': get(u, 'isAdmin', false), 'lastLoginTime': get(u, 'lastLoginTime'), 'id': get(u, 'id')}), 'next_page_token': get(r.list.body, 'nextPageToken'), 'count': size(users)})"
     },
     "get_user": {
+      "title": "Get a user",
+      "description": "Reads one user's full record.",
       "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_key": {"type": "string", "description": "the user's primary email address or unique ID"}},
+        "required": ["user_key"]
+      },
+      "output_schema": {"type": "object", "properties": {"user": {"type": "object"}}},
+      "classes": {"user": "personal"},
       "require": ["user_key"],
       "requests": [{"name": "get", "method": "GET", "path": "'/users/' + seg(input.user_key)"}],
       "output": "{'user': obj(r.get.body)}"
     },
     "create_user": {
+      "title": "Create a user",
+      "description": "Creates a user with a name and an optional initial password.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "primary_email": {"type": "string", "description": "the new address, such as ada@example.org"},
+          "given_name": {"type": "string", "description": "first name"},
+          "family_name": {"type": "string", "description": "last name"},
+          "password": {"type": "string", "description": "the initial password"},
+          "change_password_at_next_login": {"type": "boolean", "description": "ask for a new password at first sign-in; used with password"},
+          "org_unit_path": {"type": "string", "description": "the organisational unit to put the user in, such as /Sales"},
+          "fields": {"type": "object", "description": "more user fields, as the Directory API names them"}
+        },
+        "required": ["primary_email", "given_name", "family_name"]
+      },
+      "output_schema": {"type": "object", "properties": {"user": {"type": "object"}, "created": {"type": "boolean"}}},
+      "classes": {"user": "personal"},
       "defaults": {"password": null, "change_password_at_next_login": null, "org_unit_path": null, "fields": null},
       "require": ["primary_email", "given_name", "family_name"],
       "checks": [
@@ -71,6 +192,18 @@
       "output": "{'user': obj(r.create.body), 'created': true}"
     },
     "update_user": {
+      "title": "Update a user",
+      "description": "Changes fields of a user.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_key": {"type": "string", "description": "the user's primary email address or unique ID"},
+          "changes": {"type": "object", "description": "the fields to change, as the Directory API names them"}
+        },
+        "required": ["user_key"]
+      },
+      "output_schema": {"type": "object", "properties": {"user": {"type": "object"}, "updated": {"type": "boolean"}}},
+      "classes": {"user": "personal"},
       "defaults": {"changes": null},
       "require": ["user_key"],
       "checks": [
@@ -90,21 +223,61 @@
       "output": "{'user': obj(r.patch.body), 'updated': true}"
     },
     "suspend_user": {
+      "title": "Suspend a user",
+      "description": "Suspends a user so they can no longer sign in.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_key": {"type": "string", "description": "the user's primary email address or unique ID"}},
+        "required": ["user_key"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_key": {"type": "string"}, "suspended": {"type": "boolean"}}},
+      "classes": {"user_key": "identifier", "suspended": "organisational"},
       "require": ["user_key"],
       "requests": [{"method": "PATCH", "path": "'/users/' + seg(input.user_key)", "json": "{'suspended': true}"}],
       "output": "{'user_key': input.user_key, 'suspended': true}"
     },
     "unsuspend_user": {
+      "title": "Unsuspend a user",
+      "description": "Lets a suspended user sign in again.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_key": {"type": "string", "description": "the user's primary email address or unique ID"}},
+        "required": ["user_key"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_key": {"type": "string"}, "suspended": {"type": "boolean"}}},
+      "classes": {"user_key": "identifier", "suspended": "organisational"},
       "require": ["user_key"],
       "requests": [{"method": "PATCH", "path": "'/users/' + seg(input.user_key)", "json": "{'suspended': false}"}],
       "output": "{'user_key': input.user_key, 'suspended': false}"
     },
     "delete_user": {
+      "title": "Delete a user",
+      "description": "Deletes a user; Google keeps the account recoverable for a limited time.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_key": {"type": "string", "description": "the user's primary email address or unique ID"}},
+        "required": ["user_key"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_key": {"type": "string"}, "deleted": {"type": "boolean"}}},
+      "classes": {"user_key": "identifier", "deleted": "organisational"},
       "require": ["user_key"],
       "requests": [{"method": "DELETE", "path": "'/users/' + seg(input.user_key)"}],
       "output": "{'user_key': input.user_key, 'deleted': true}"
     },
     "set_password": {
+      "title": "Set a password",
+      "description": "Sets a new password for a user.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_key": {"type": "string", "description": "the user's primary email address or unique ID"},
+          "password": {"type": "string", "description": "the new password"},
+          "change_password_at_next_login": {"type": "boolean", "description": "ask for a new password at next sign-in"}
+        },
+        "required": ["user_key"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_key": {"type": "string"}, "ok": {"type": "boolean"}}},
+      "classes": {"user_key": "identifier"},
       "defaults": {"password": null, "change_password_at_next_login": null},
       "require": ["user_key"],
       "checks": [
@@ -123,6 +296,21 @@
       "output": "{'user_key': input.user_key, 'ok': true}"
     },
     "move_user": {
+      "title": "Move a user",
+      "description": "Moves a user to another organisational unit.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_key": {"type": "string", "description": "the user's primary email address or unique ID"},
+          "org_unit_path": {"type": "string", "description": "the target organisational unit, such as /Sales"}
+        },
+        "required": ["user_key", "org_unit_path"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"user_key": {"type": "string"}, "org_unit_path": {"type": "string"}, "moved": {"type": "boolean"}}
+      },
+      "classes": {"user_key": "identifier", "org_unit_path": "identifier", "moved": "organisational"},
       "require": ["user_key", "org_unit_path"],
       "requests": [
         {
@@ -134,7 +322,50 @@
       "output": "{'user_key': input.user_key, 'org_unit_path': input.org_unit_path, 'moved': true}"
     },
     "list_groups": {
+      "title": "List groups",
+      "description": "Lists the groups of the account or domain, or the groups one user belongs to.",
       "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "max_results": {"type": "integer", "description": "how many groups to return at most; 200 by default"},
+          "page_token": {"type": "string", "description": "the next_page_token of the previous page"},
+          "user_key": {
+            "type": "string",
+            "description": "only the groups this user belongs to: the user's primary email address or unique ID"
+          },
+          "query": {"type": "string", "description": "a Directory API group search, such as \"email:sales*\""}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "groups": {"type": "array", "items": {"type": "object"}},
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "email": {"type": "string"},
+                "name": {"type": "string"},
+                "description": {"type": "string"},
+                "directMembersCount": {"type": "string"},
+                "id": {"type": "string"}
+              }
+            }
+          },
+          "next_page_token": {"type": "string"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "groups": "personal",
+        "email": "personal",
+        "name": "personal",
+        "directmemberscount": "organisational",
+        "id": "identifier",
+        "next_page_token": "credential"
+      },
       "defaults": {"max_results": 200, "page_token": null, "user_key": null, "query": null},
       "requests": [
         {
@@ -154,12 +385,37 @@
       "output": "cel.bind(groups, objects(get(r.list.body, 'groups', [])), {'groups': groups, 'rows': groups.map(g, {'email': get(g, 'email'), 'name': get(g, 'name'), 'description': get(g, 'description'), 'directMembersCount': get(g, 'directMembersCount'), 'id': get(g, 'id')}), 'next_page_token': get(r.list.body, 'nextPageToken'), 'count': size(groups)})"
     },
     "get_group": {
+      "title": "Get a group",
+      "description": "Reads one group's record.",
       "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"group_key": {"type": "string", "description": "the group's email address or unique ID"}},
+        "required": ["group_key"]
+      },
+      "output_schema": {"type": "object", "properties": {"group": {"type": "object"}}},
+      "classes": {"group": "personal"},
       "require": ["group_key"],
       "requests": [{"name": "get", "method": "GET", "path": "'/groups/' + seg(input.group_key)"}],
       "output": "{'group': obj(r.get.body)}"
     },
     "group_add_member": {
+      "title": "Add a group member",
+      "description": "Adds a user to a group; does nothing if they are already a member.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "group_key": {"type": "string", "description": "the group's email address or unique ID"},
+          "member_key": {"type": "string", "description": "the member's email address or unique ID"},
+          "role": {"type": "string", "description": "MEMBER, MANAGER or OWNER; MEMBER by default"}
+        },
+        "required": ["group_key", "member_key"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"group_key": {"type": "string"}, "member_key": {"type": "string"}, "changed": {"type": "boolean"}}
+      },
+      "classes": {"group_key": "identifier", "member_key": "identifier", "changed": "organisational"},
       "defaults": {"role": "MEMBER"},
       "require": ["group_key", "member_key"],
       "requests": [
@@ -174,6 +430,21 @@
       "output": "{'group_key': input.group_key, 'member_key': input.member_key, 'changed': r.add.status != 409.0}"
     },
     "group_remove_member": {
+      "title": "Remove a group member",
+      "description": "Removes a user from a group; does nothing if they are not a member.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "group_key": {"type": "string", "description": "the group's email address or unique ID"},
+          "member_key": {"type": "string", "description": "the member's email address or unique ID"}
+        },
+        "required": ["group_key", "member_key"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"group_key": {"type": "string"}, "member_key": {"type": "string"}, "changed": {"type": "boolean"}}
+      },
+      "classes": {"group_key": "identifier", "member_key": "identifier", "changed": "organisational"},
       "require": ["group_key", "member_key"],
       "requests": [
         {
@@ -186,7 +457,35 @@
       "output": "{'group_key': input.group_key, 'member_key': input.member_key, 'changed': r.remove.status != 404.0}"
     },
     "list_org_units": {
+      "title": "List organisational units",
+      "description": "Lists the organisational units of the account.",
       "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "type": {"type": "string", "description": "all or children; all by default"},
+          "org_unit_path": {"type": "string", "description": "the unit to list below, such as /Sales; the top when empty"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "org_units": {"type": "array", "items": {"type": "object"}},
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "orgUnitPath": {"type": "string"},
+                "name": {"type": "string"},
+                "description": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"org_units": "identifier", "orgunitpath": "identifier", "name": "personal"},
       "defaults": {"type": "all", "org_unit_path": null},
       "requests": [
         {

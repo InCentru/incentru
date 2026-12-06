@@ -2,20 +2,108 @@
   "contract": 1,
   "kind": "builtin",
   "key": "smtp",
-  "name": "smtp",
+  "name": "SMTP mail",
   "version": "1.0.0",
   "publisher": "incentru",
+  "category": "mail",
+  "description": "Sends email through an SMTP relay, as the sender address of the connection.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#smtp",
   "logo": "logo.svg",
   "connection": {
     "fields": [
-      {"key": "host", "type": "string", "required": true, "group": "simple"},
-      {"key": "from_address", "type": "string", "required": true, "group": "simple"},
-      {"key": "password", "type": "string", "group": "simple", "secret": true},
-      {"key": "port", "type": "string", "group": "simple"},
-      {"key": "security", "type": "string", "group": "simple"},
-      {"key": "username", "type": "string", "group": "simple"}
+      {
+        "key": "host",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "label": "Mail server",
+        "help": "The host name of the SMTP relay that accepts the mail.",
+        "placeholder": "smtp.example.org"
+      },
+      {
+        "key": "from_address",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "label": "Sender address",
+        "help": "The address mail is sent from; a plain address or a name with an address.",
+        "placeholder": "Example Org <noreply@example.org>"
+      },
+      {
+        "key": "password",
+        "type": "string",
+        "group": "simple",
+        "secret": true,
+        "label": "Password",
+        "help": "The password for the login."
+      },
+      {
+        "key": "port",
+        "type": "integer",
+        "group": "advanced",
+        "label": "Port",
+        "min": 1,
+        "max": 65535,
+        "help": "The relay port; 587 when empty.",
+        "placeholder": "587"
+      },
+      {
+        "key": "security",
+        "type": "select",
+        "group": "advanced",
+        "label": "Security",
+        "help": "How the connection is secured; starttls when empty.",
+        "options": [
+          {"value": "starttls", "label": "STARTTLS"},
+          {"value": "tls", "label": "TLS from the start"},
+          {"value": "none", "label": "None"}
+        ]
+      },
+      {
+        "key": "username",
+        "type": "string",
+        "group": "simple",
+        "label": "User name",
+        "help": "The login for the relay; leave empty when the relay needs none. A login needs an encrypted connection.",
+        "placeholder": "noreply@example.org"
+      }
+    ],
+    "setup": [
+      "Ask the mail administrator for a relay that accepts mail from this machine, and for its host name and port.",
+      "Create a mailbox or relay account for incentru, allowed to send only, with the sender address it should use.",
+      "Give the host, the sender address and, if the relay asks for a login, the user name and password in the connection.",
+      "Keep the security on starttls or tls whenever a login is used."
     ]
   },
-  "actions": {"send": {}}
+  "capabilities": ["test"],
+  "actions": {
+    "send": {
+      "title": "Send an email",
+      "description": "Sends one plain-text email, or a text and HTML email, to the recipients given. The sender is the connection address.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": ["string", "array"],
+            "items": {"type": "string"},
+            "description": "a recipient address, or a list of them, such as ada@example.org"
+          },
+          "cc": {
+            "type": ["string", "array"],
+            "items": {"type": "string"},
+            "description": "addresses to copy, as one address or a list"
+          },
+          "subject": {"type": "string", "description": "the subject line, on one line"},
+          "body": {"type": "string", "description": "the plain-text body"},
+          "body_html": {"type": "string", "description": "an HTML body, sent beside the plain text when given"}
+        },
+        "required": ["to"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"sent": {"type": "boolean"}, "recipients": {"type": "array", "items": {"type": "string"}}}
+      },
+      "classes": {"sent": "organisational", "recipients": "personal"}
+    }
+  }
 }

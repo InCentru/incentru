@@ -36,6 +36,7 @@ Commands:
               the demo, connections, masking, AI tools, AI sessions, activity, locks, updates
               and InCentru Cloud; --install runs it in the background for this user
   connection  Add, change, test and remove the connections this node keeps itself
+  connector   Check a connector module against the connector contract, or list the bundled ones
   mcp         Serve this node's connections to any MCP-capable AI tool on stdin and stdout
   setup       Print or write the MCP configuration for an AI tool (cursor, claude-code,
               claude-desktop, vscode, codex, gemini, lm-studio, generic)
@@ -134,6 +135,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		return runClient(ctx, args[1:], stdout, stderr, getenv)
 	case "connection":
 		return runConnection(ctx, args[1:], stdout, stderr, getenv)
+	case "connector":
+		return runConnector(args[1:], stdout, stderr)
 	case "mcp":
 		return runMCP(ctx, args[1:], stdin, stdout, stderr, getenv)
 	case "setup":

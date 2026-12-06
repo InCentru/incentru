@@ -6,26 +6,144 @@
   "name": "Keycloak",
   "version": "1.0.1",
   "publisher": "incentru",
+  "category": "identity",
+  "description": "Keycloak users, groups, realm roles and user federation: find, create, change, disable, set passwords, manage membership.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#keycloak",
   "logo": "logo.svg",
   "connection": {
     "fields": [
-      {"key": "server_url", "type": "string", "group": "simple"},
-      {"key": "realm", "type": "string", "group": "simple"},
-      {"key": "auth_realm", "type": "string", "group": "simple"},
-      {"key": "client_id", "type": "string", "group": "simple"},
-      {"key": "client_secret", "type": "string", "group": "simple", "secret": true},
-      {"key": "username", "type": "string", "group": "simple"},
-      {"key": "password", "type": "string", "group": "simple", "secret": true},
-      {"key": "verify_tls", "type": "string", "group": "advanced"},
-      {"key": "ca_cert", "type": "string", "group": "advanced"},
-      {"key": "timeout_s", "type": "string", "group": "advanced"}
+      {
+        "key": "server_url",
+        "label": "Server address",
+        "type": "url",
+        "group": "simple",
+        "help": "The address people open Keycloak at, without the /admin path. Add the context path if Keycloak runs under one.",
+        "placeholder": "https://sso.example.org",
+        "pattern": "^https?://"
+      },
+      {
+        "key": "realm",
+        "label": "Realm",
+        "type": "string",
+        "group": "simple",
+        "help": "The realm whose users and groups the actions manage: its name in the realm list.",
+        "placeholder": "example"
+      },
+      {
+        "key": "auth_realm",
+        "label": "Sign-in realm",
+        "type": "string",
+        "group": "advanced",
+        "help": "The realm the account or client signs in to, when it is not the managed realm (often master); the managed realm when empty.",
+        "placeholder": "master"
+      },
+      {
+        "key": "client_id",
+        "label": "Client ID",
+        "type": "string",
+        "group": "simple",
+        "help": "The client used to sign in: the service account client when there is a client secret, otherwise a public client such as admin-cli. admin-cli when empty.",
+        "placeholder": "incentru"
+      },
+      {
+        "key": "client_secret",
+        "label": "Client secret",
+        "type": "string",
+        "group": "simple",
+        "secret": true,
+        "help": "The secret of a client with service accounts enabled, from the client Credentials tab. Use it instead of a username and password."
+      },
+      {
+        "key": "username",
+        "label": "Admin username",
+        "type": "string",
+        "group": "simple",
+        "help": "A user that may manage the realm, when signing in as a user instead of with a client secret.",
+        "placeholder": "incentru-admin"
+      },
+      {
+        "key": "password",
+        "label": "Admin password",
+        "type": "string",
+        "group": "simple",
+        "secret": true,
+        "help": "The password of that user."
+      },
+      {
+        "key": "verify_tls",
+        "label": "Check the TLS certificate",
+        "type": "boolean",
+        "group": "advanced",
+        "help": "Turn off only for a test system with a self-signed certificate; on when empty."
+      },
+      {
+        "key": "ca_cert",
+        "label": "CA certificate",
+        "type": "text",
+        "group": "advanced",
+        "help": "The PEM certificate of the authority that signed the server certificate, when it is not a public one.",
+        "placeholder": "-----BEGIN CERTIFICATE-----"
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "help": "How long a request may take before it fails; 30 when empty.",
+        "placeholder": "30",
+        "min": 1,
+        "max": 300
+      }
+    ],
+    "setup": [
+      "Preferred: in the realm, create a client for incentru with Client authentication and Service accounts roles turned on.",
+      "Under the client's Service account roles, add the realm-management roles manage-users and view-users; add query-groups and view-realm if the actions need to list groups and roles.",
+      "Copy the client ID and the secret from the Credentials tab into the connection. Alternatively use an admin user and password."
     ]
   },
   "capabilities": ["test", "discover", "search"],
   "actions": {
     "list_users": {
+      "title": "List users",
+      "description": "Lists the realm's users, optionally matching a search text. Returns the full records and a short row for each.",
       "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "search": {"type": "string", "description": "only users or groups matching this text"},
+          "first": {"type": "integer", "description": "how many to skip, for paging; 0 starts at the beginning"},
+          "max": {"type": "integer", "description": "the most to return; 100 by default"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "users": {"type": "array", "items": {"type": "object"}},
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "string"},
+                "username": {"type": "string"},
+                "email": {"type": "string"},
+                "firstName": {"type": "string"},
+                "lastName": {"type": "string"},
+                "enabled": {"type": "boolean"}
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "users": "personal",
+        "id": "identifier",
+        "username": "identifier",
+        "email": "personal",
+        "firstname": "personal",
+        "lastname": "personal"
+      },
       "defaults": {"search": null, "first": 0, "max": 100},
       "requests": [
         {
@@ -43,12 +161,39 @@
       "output": "cel.bind(users, objects(r.list.body), {'users': users, 'rows': users.map(u, {'id': get(u, 'id'), 'username': get(u, 'username'), 'email': get(u, 'email'), 'firstName': get(u, 'firstName'), 'lastName': get(u, 'lastName'), 'enabled': 'enabled' in u ? u.enabled : true}), 'count': size(users)})"
     },
     "get_user": {
+      "title": "Get a user",
+      "description": "Reads one user's full record, with attributes.",
       "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the user id (a UUID), as list_users gives it"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user": {"type": "object"}}},
+      "classes": {"user": "personal"},
       "require": ["user_id"],
       "requests": [{"name": "get", "method": "GET", "path": "'/users/' + seg(input.user_id)"}],
       "output": "{'user': obj(r.get.body)}"
     },
     "create_user": {
+      "title": "Create a user",
+      "description": "Creates a user in the realm and returns its id. Extra fields are merged into the record.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "username": {"type": "string", "description": "the login name, such as ada.example"},
+          "enabled": {"type": "boolean", "description": "whether the user may sign in; true by default"},
+          "email": {"type": "string", "description": "the email address, such as ada@example.org"},
+          "first_name": {"type": "string", "description": "the given name"},
+          "last_name": {"type": "string", "description": "the family name"},
+          "email_verified": {"type": "boolean", "description": "whether the email address counts as verified"},
+          "attributes": {"type": "object", "description": "custom attributes, each name with a list of values"},
+          "fields": {"type": "object", "description": "other fields of the user record to set, as Keycloak names them"}
+        },
+        "required": ["username"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "created": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier"},
       "defaults": {
         "enabled": true,
         "email": null,
@@ -78,6 +223,21 @@
       "output": "{'user_id': truthy(get(r.create, 'headers.location')) ? cel.bind(parts, trimRight(r.create.headers.location, '/').split('/'), parts[size(parts) - 1]) : ('lookup' in r && size(objects(r.lookup.body)) > 0 ? text(get(objects(r.lookup.body)[0], 'id', '')) : ''), 'created': true}"
     },
     "update_user": {
+      "title": "Update a user",
+      "description": "Changes fields of a user. Fields not named stay as they are; attributes are merged.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string", "description": "the user id (a UUID), as list_users gives it"},
+          "changes": {
+            "type": "object",
+            "description": "the fields to change, as Keycloak names them, such as {\"email\": \"ada@example.org\"}"
+          }
+        },
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "updated": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier"},
       "defaults": {"changes": null},
       "require": ["user_id"],
       "checks": [
@@ -108,6 +268,15 @@
       "output": "{'user_id': input.user_id, 'updated': true}"
     },
     "enable_user": {
+      "title": "Enable a user",
+      "description": "Lets a user sign in again.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the user id (a UUID), as list_users gives it"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "enabled": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier"},
       "require": ["user_id"],
       "requests": [
         {
@@ -131,6 +300,15 @@
       "output": "{'user_id': input.user_id, 'enabled': true}"
     },
     "disable_user": {
+      "title": "Disable a user",
+      "description": "Stops a user from signing in, keeping the account.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the user id (a UUID), as list_users gives it"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "enabled": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier"},
       "require": ["user_id"],
       "requests": [
         {
@@ -154,11 +332,36 @@
       "output": "{'user_id': input.user_id, 'enabled': false}"
     },
     "delete_user": {
+      "title": "Delete a user",
+      "description": "Deletes a user and its data from the realm. This cannot be undone.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the user id (a UUID), as list_users gives it"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "deleted": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier", "deleted": "organisational"},
       "require": ["user_id"],
       "requests": [{"method": "DELETE", "path": "'/users/' + seg(input.user_id)"}],
       "output": "{'user_id': input.user_id, 'deleted': true}"
     },
     "set_password": {
+      "title": "Set a password",
+      "description": "Sets a user's password, optionally to be changed at the next sign-in.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string", "description": "the user id (a UUID), as list_users gives it"},
+          "password": {"type": "string", "description": "the new password"},
+          "temporary": {
+            "type": "boolean",
+            "description": "whether the user must change it at the next sign-in; false by default"
+          }
+        },
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "ok": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier"},
       "defaults": {"password": null, "temporary": false},
       "require": ["user_id"],
       "checks": [
@@ -177,7 +380,32 @@
       "output": "{'user_id': input.user_id, 'ok': true}"
     },
     "list_groups": {
+      "title": "List groups",
+      "description": "Lists the realm's top-level groups, optionally matching a search text.",
       "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "search": {"type": "string", "description": "only users or groups matching this text"},
+          "first": {"type": "integer", "description": "how many to skip, for paging; 0 starts at the beginning"},
+          "max": {"type": "integer", "description": "the most to return; 100 by default"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "groups": {"type": "array", "items": {"type": "object"}},
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "path": {"type": "string"}}
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"groups": "personal", "id": "identifier", "name": "personal", "path": "identifier"},
       "defaults": {"search": null, "first": 0, "max": 100},
       "requests": [
         {
@@ -190,12 +418,36 @@
       "output": "cel.bind(groups, objects(r.list.body), {'groups': groups, 'rows': groups.map(g, {'id': get(g, 'id'), 'name': get(g, 'name'), 'path': get(g, 'path')}), 'count': size(groups)})"
     },
     "get_group": {
+      "title": "Get a group",
+      "description": "Reads one group's full record.",
       "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"group_id": {"type": "string", "description": "the group id, as list_groups gives it"}},
+        "required": ["group_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"group": {"type": "object"}}},
+      "classes": {"group": "personal"},
       "require": ["group_id"],
       "requests": [{"name": "get", "method": "GET", "path": "'/groups/' + seg(input.group_id)"}],
       "output": "{'group': obj(r.get.body)}"
     },
     "group_add_member": {
+      "title": "Add a user to a group",
+      "description": "Makes a user a member of a group. Does nothing when the user already is one.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string", "description": "the user id (a UUID), as list_users gives it"},
+          "group_id": {"type": "string", "description": "the group id, as list_groups gives it"}
+        },
+        "required": ["user_id", "group_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string"}, "group_id": {"type": "string"}, "changed": {"type": "boolean"}}
+      },
+      "classes": {"user_id": "identifier", "group_id": "identifier", "changed": "organisational"},
       "require": ["user_id", "group_id"],
       "requests": [
         {
@@ -214,6 +466,21 @@
       "output": "{'user_id': input.user_id, 'group_id': input.group_id, 'changed': 'add' in r}"
     },
     "group_remove_member": {
+      "title": "Remove a user from a group",
+      "description": "Removes a user from a group. Does nothing when the user is not a member.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string", "description": "the user id (a UUID), as list_users gives it"},
+          "group_id": {"type": "string", "description": "the group id, as list_groups gives it"}
+        },
+        "required": ["user_id", "group_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string"}, "group_id": {"type": "string"}, "changed": {"type": "boolean"}}
+      },
+      "classes": {"user_id": "identifier", "group_id": "identifier", "changed": "organisational"},
       "require": ["user_id", "group_id"],
       "requests": [
         {
@@ -233,11 +500,44 @@
       "output": "{'user_id': input.user_id, 'group_id': input.group_id, 'changed': 'remove' in r && r.remove.status != 404.0}"
     },
     "list_realm_roles": {
+      "title": "List realm roles",
+      "description": "Lists the roles defined in the realm.",
       "read_only": true,
+      "input_schema": {"type": "object", "properties": {}},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "roles": {"type": "array", "items": {"type": "object"}},
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "description": {"type": "string"}}
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"roles": "personal", "id": "identifier", "name": "personal"},
       "requests": [{"name": "roles", "method": "GET", "path": "'/roles'"}],
       "output": "cel.bind(roles, objects(r.roles.body), {'roles': roles, 'rows': roles.map(x, {'id': get(x, 'id'), 'name': get(x, 'name'), 'description': get(x, 'description')}), 'count': size(roles)})"
     },
     "assign_realm_role": {
+      "title": "Assign a realm role",
+      "description": "Gives a user a realm role.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string", "description": "the user id (a UUID), as list_users gives it"},
+          "role_name": {"type": "string", "description": "the realm role name, as list_realm_roles gives it"}
+        },
+        "required": ["user_id", "role_name"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string"}, "role_name": {"type": "string"}, "assigned": {"type": "boolean"}}
+      },
+      "classes": {"user_id": "identifier", "role_name": "personal", "assigned": "organisational"},
       "require": ["user_id", "role_name"],
       "requests": [
         {
@@ -261,6 +561,21 @@
       "output": "{'user_id': input.user_id, 'role_name': input.role_name, 'assigned': true}"
     },
     "remove_realm_role": {
+      "title": "Remove a realm role",
+      "description": "Takes a realm role away from a user.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string", "description": "the user id (a UUID), as list_users gives it"},
+          "role_name": {"type": "string", "description": "the realm role name, as list_realm_roles gives it"}
+        },
+        "required": ["user_id", "role_name"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string"}, "role_name": {"type": "string"}, "removed": {"type": "boolean"}}
+      },
+      "classes": {"user_id": "identifier", "role_name": "personal", "removed": "organisational"},
       "require": ["user_id", "role_name"],
       "requests": [
         {
@@ -284,7 +599,25 @@
       "output": "{'user_id': input.user_id, 'role_name': input.role_name, 'removed': true}"
     },
     "list_user_federations": {
+      "title": "List user federations",
+      "description": "Lists the external user directories (such as LDAP) the realm is linked to.",
       "read_only": true,
+      "input_schema": {"type": "object", "properties": {}},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "federations": {"type": "array", "items": {"type": "object"}},
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "providerId": {"type": "string"}}
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"federations": "personal", "id": "identifier", "name": "personal", "providerid": "identifier"},
       "requests": [
         {
           "name": "comps",
@@ -296,6 +629,25 @@
       "output": "cel.bind(comps, objects(r.comps.body), {'federations': comps, 'rows': comps.map(c, {'id': get(c, 'id'), 'name': get(c, 'name'), 'providerId': get(c, 'providerId')}), 'count': size(comps)})"
     },
     "sync_federation": {
+      "title": "Sync a user federation",
+      "description": "Starts a synchronisation of users from a linked directory and returns Keycloak's result.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "federation_id": {"type": "string", "description": "the id of the federation, as list_user_federations gives it"},
+          "action": {
+            "type": "string",
+            "enum": ["full", "changed"],
+            "description": "full syncs every user; changed only those changed since the last sync. full by default"
+          }
+        },
+        "required": ["federation_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"federation_id": {"type": "string"}, "action": {"type": "string"}, "result": {"type": "object"}}
+      },
+      "classes": {"federation_id": "identifier", "action": "organisational", "result": "personal"},
       "defaults": {"action": "full"},
       "require": ["federation_id"],
       "requests": [

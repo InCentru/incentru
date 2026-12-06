@@ -6,18 +6,60 @@
   "name": "Microsoft Teams",
   "version": "1.0.0",
   "publisher": "incentru",
+  "category": "chat",
+  "description": "Posts messages to a Microsoft Teams channel through a workflow that accepts webhook requests.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#microsoft_teams",
   "logo": "logo.svg",
   "connection": {
     "fields": [
-      {"key": "webhook_url", "type": "string", "required": true, "group": "simple"},
-      {"key": "timeout_s", "type": "string", "group": "advanced"}
+      {
+        "key": "webhook_url",
+        "label": "Workflow address",
+        "type": "url",
+        "required": true,
+        "group": "simple",
+        "help": "The address of a Teams workflow that starts on a webhook request and posts to a channel. Anyone who has it can post to the channel.",
+        "placeholder": "https://teams.example.org/workflows/123/triggers/manual/run",
+        "pattern": "^https://"
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "help": "How long a request may take before it fails; 30 when empty.",
+        "placeholder": "30",
+        "min": 1,
+        "max": 600
+      }
+    ],
+    "setup": [
+      "In Teams, open the channel that should receive the messages and add a workflow that posts a card when a webhook request arrives.",
+      "Copy the address of the workflow trigger once it is saved.",
+      "Give the address in the connection. It lets incentru post to that one channel and nothing else."
     ]
   },
   "capabilities": [],
   "privacy": {"outside_content": true},
   "actions": {
     "send_message": {
+      "title": "Send a message",
+      "description": "Posts a card with an optional title and an optional link button to the channel.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "message": {"type": "string", "description": "the text of the card"},
+          "title": {"type": "string", "description": "a bold heading above the text"},
+          "link": {
+            "type": "string",
+            "description": "an address to add as a button, such as https://example.org/report"
+          },
+          "link_text": {"type": "string", "description": "the label of the button; Open when empty"}
+        },
+        "required": ["message"]
+      },
+      "output_schema": {"type": "object", "properties": {"sent": {"type": "boolean"}}},
+      "classes": {"sent": "organisational"},
       "defaults": {"title": null, "link": null, "link_text": "Open"},
       "require": ["message"],
       "vars": [
