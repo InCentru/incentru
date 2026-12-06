@@ -1,0 +1,348 @@
+# The declarative language
+
+The reference for the language a declarative module is written in. A declarative module is a
+`connector.json` and a logo, with no code: the file says how to authenticate, which requests each
+action sends and how its output is built from the responses. Expressions are
+[CEL](https://cel.dev). `"language": N` names the version the module is written in.
+[Write a connector](write-a-connector.md) walks through writing one; [the connector
+contract](connector-contract.md) describes the rest of the file.
+
+## Language versions
+
+| Version | What it has |
+|---|---|
+| 1 | The base language. Auth: `header`, `basic`, `oauth2_client_credentials`, `oauth2_password`, `jwt_bearer`, `error`. Requests with `query`, `headers` and `json`; `checks`, `vars` and `output`; the `test`, `discover`, `classify` and `search` operations. |
+| 2 | Language 1, plus pagination, `for_each` loops, the auth types `query`, `oauth2_refresh_token`, `hmac`, `aws_sigv4` and `session`, client certificates (`client_cert`, `client_key`), `form`, raw and `multipart` bodies, XML and text responses, and retries. |
+
+incentru reads every language version it has shipped. A module that uses a language 2 key must say
+`"language": 2`; otherwise it is refused:
+
+```text
+paginate needs "language": 2
+```
+
+A module written in a newer language than the incentru that reads it is refused with the version
+it needs:
+
+```text
+the module is written in declarative language 3, and this incentru reads declarative languages 1 to 2: update incentru to run it (this is incentru 0.4.0)
+```
+
+Write a module in the lowest language that has what it needs, so that older incentru releases can
+run it.
+
+## What expressions read
+
+| Name | What it is |
+|---|---|
+| `conn` | the connection's values, its secrets resolved, each field's `default` (or null) beneath |
+| `input` | the action's input, with its `defaults` beneath |
+| `v` | the action's `vars`, evaluated in order |
+| `r` | the responses so far, by request name: `{status, headers, body}`, and more for [pages](#pagination) and [loops](#loops) |
+| `call` | `{idempotency_key}`, for systems that deduplicate requests by a key the client picks |
+| `token` | the access token's claims, in a connection test only |
+| `body` | the response's body, in `error_message` |
+| `resp` | a response, `{status, headers, body}`, in `ok_if`, the pagination expressions, `retry.wait_s` and the session's `token` and `expires_s` |
+| `page` | the page being asked for, in a paginated request: `{index, number, offset, cursor, size}` |
+| `item`, `index` | the item of a `for_each` loop and its position |
+| `req`, `sig` | the request being signed, and its signature, in an `hmac` rule |
+| `session` | `{token}`, in a `session` rule's `value` |
+
+Header names in `headers` are lower case. Beside CEL's own functions, expressions can use
+`present`, `text`, `first`, `get`, `obj`, `objects`, `seg` (one path segment, encoded),
+`trimRight`, `regexReplace`, `merge`, `compact`, `joinPresent`, `linkNext`, `uniqueBy`, `walk`,
+`toJSON`, `truthy`, `htmlText`, `textPart`, `odataQuote`, `host`, `origin`, `probe` and `asList`
+(a list as it is, a single value as a list of one, null as an empty list). The bundled modules in
+[`internal/connector/modules`](../internal/connector/modules) use them.
+
+## Requests
+
+Each action, and each of `test`, `discover`, `classify` and `search`, has `requests`, sent in
+order. A request stays on the connection's base URL, goes through the same guarded network access
+as every connector, and does not follow redirects.
+
+| Key | What it is |
+|---|---|
+| `name` | what `r.<name>` is called |
+| `method`, `path` | the method, and a CEL string relative to the base URL |
+| `query` | CEL values by parameter; null and empty values are left out, a list repeats the parameter |
+| `headers` | CEL strings by header, beside the module's own `headers` |
+| `json` | a CEL value sent as the body |
+| `ok_status` | statuses beyond 2xx that do not fail the action |
+| `ok_if` | a CEL bool over `resp`: when it holds, the response does not fail the action whatever its status |
+| `optional` | the request never fails the action; when it cannot be sent, `r.<name>` is missing |
+| `after` | checks run once the response is in, before the next request |
+| `when` | a CEL bool: the request is skipped when it does not hold |
+
+```json
+{"name": "create", "method": "POST", "path": "'/tickets'", "json": "{'subject': input.subject}",
+ "ok_status": [409], "after": [{"if": "r.create.status == 409", "error": "'The ticket exists'"}]}
+```
+
+### Bodies
+
+A request has at most one body.
+
+```json
+{"form": {"grant": "'client'", "scope": "input.scope"}}
+{"body": "'<ping/>'", "content_type": "'application/xml'"}
+{"multipart": [
+  {"name": "note", "value": "input.note"},
+  {"name": "file", "value": "input.data", "filename": "'report.pdf'",
+   "content_type": "'application/pdf'", "encoding": "base64"}
+]}
+```
+
+- `json` is sent as JSON.
+- `form` values are CEL, sent as `application/x-www-form-urlencoded`.
+- `body` is a CEL string sent as it is; `content_type` is required with it.
+- `multipart` parts are sent as `multipart/form-data`. A part has a `name`, a CEL `value`, and
+  optionally a CEL `filename` (which makes it a file), a `content_type` and `"encoding": "base64"`,
+  which sends the bytes `value` decodes to.
+
+## Responses
+
+A request's `response` says how its body is read into `body`.
+
+- `json` (the default): parsed. A body that is not JSON is kept as a string.
+- `text`: the body as a string.
+- `xml`: an object holding the root element by its name. Names are local; namespaces are dropped.
+  An element holding text only is that text. Any other element is an object of its children by
+  name, its attributes as `@name` and its text, if any, as `#text`. Siblings of the same name make
+  a list.
+
+```xml
+<users><user id="7"><name>Alex Example</name></user><user id="8"><name>Sam Example</name></user></users>
+```
+
+reads as
+
+```json
+{"users": {"user": [{"@id": "7", "name": "Alex Example"}, {"@id": "8", "name": "Sam Example"}]}}
+```
+
+An element that appears once is an object, not a list of one. `asList` makes both the same, and
+`get` copes with an element that is absent:
+
+```json
+{"response": "xml", "name": "list", "method": "GET", "path": "'/users.xml'"}
+```
+
+```cel
+asList(get(r.list.body, 'users.user')).map(u, {'id': u['@id'], 'name': u.name})
+```
+
+## Pagination
+
+`paginate` fetches the pages of a list and gathers their items.
+
+```json
+{"name": "list", "method": "GET", "path": "'/users'",
+ "query": {"offset": "page.offset", "limit": "page.size"},
+ "paginate": {"type": "offset", "items": "objects(resp.body)", "size": "100", "limit": "input.max"}}
+```
+
+| Key | What it is |
+|---|---|
+| `type` | `page`, `offset`, `cursor`, `next_url` or `link` |
+| `items` | a CEL list over `resp`: the items on one page |
+| `next` | a CEL value over `resp`: the next cursor (`cursor`) or the next page's URL (`next_url`); null or empty ends |
+| `start` | the first page's number (`page`, default 1) or offset (`offset`, default 0), an integer |
+| `size` | a CEL int: the page size asked for |
+| `limit` | a CEL int: the most items in all (default 1000, at most 10000) |
+| `max_pages` | the most pages fetched (default 100, at most 1000) |
+| `stop_if` | a CEL bool over `resp`: when it holds, that page is the last |
+
+The request's expressions read `page`: `index` (0 for the first page), `number`, `offset`, `cursor`
+(null on the first page) and `size`. The five types:
+
+```json
+{"type": "page", "items": "resp.body.rows", "size": "50"}
+{"type": "offset", "items": "resp.body.rows", "size": "50"}
+{"type": "cursor", "items": "resp.body.rows", "next": "get(resp.body, 'meta.next')", "size": "50"}
+{"type": "next_url", "items": "resp.body.rows", "next": "get(resp.body, 'links.next')"}
+{"type": "link", "items": "resp.body"}
+```
+
+- `page` asks for page numbers one after the other (`page.number`).
+- `offset` asks for the offset after the items already read (`page.offset`).
+- `cursor` passes the value `next` read from the last page as `page.cursor`.
+- `next_url` asks for the URL `next` reads.
+- `link` asks for the `rel="next"` URL of the `Link` header.
+
+For `offset` and `cursor`, the last page asks only for what is left of the limit: `page.size`
+shrinks. `page` and `offset` stop on an empty page or a page shorter than the size asked for.
+`cursor`, `next_url` and `link` also stop on an empty page, and `cursor` and `next_url` when `next`
+is null or empty.
+
+A next URL is resolved against the page's URL and must stay on the API: the same scheme, host and
+port, and a path under the base URL's path. Otherwise the request fails.
+
+`r.<name>` is `{status, headers, body, items, pages, more, next}`:
+
+- `status`, `headers` and `body` are the last page's.
+- `items` is every page's items, cut to the limit.
+- `pages` is how many pages were fetched.
+- `more` says there is more to fetch.
+- `next` is the next page number, offset, cursor or URL to continue from, and null when there is
+  nothing more. For `page`, `next_url` and `link`, when the limit cuts a page, `next` continues
+  after that page.
+
+## Loops
+
+`for_each` sends a request once for each item of a CEL list.
+
+```json
+{"name": "groups", "for_each": "r.list.items", "max_items": 500, "concurrency": 4,
+ "method": "GET", "path": "'/users/' + seg(item.id) + '/groups'"}
+```
+
+| Key | What it is |
+|---|---|
+| `for_each` | a CEL list |
+| `max_items` | the most items gone through (default 100, at most 1000) |
+| `concurrency` | how many requests run at once (default 4, at most 16) |
+
+`item` and `index` are bound in `when`, `path`, `query`, `headers`, the body and `paginate`, so each
+is evaluated for each item. A request that paginates paginates for every item.
+
+`r.<name>` is a list, in the items' order, of `{item, status, headers, body}`, and with the
+[pagination fields](#pagination) when the request paginates. An item skipped by `when`, or whose
+`optional` request fails, is left out. The first failure stops the other requests and fails the
+action. `after` checks run once, after every item.
+
+## Retries
+
+A module's top-level `retry` says when to wait and send a request again. Without it, a request is
+sent once.
+
+```json
+"retry": {"status": [429, 503], "max_retries": 3, "backoff_s": 1, "max_wait_s": 60,
+          "wait_s": "get(resp.body, 'retry_after')"}
+```
+
+| Key | What it is |
+|---|---|
+| `status` | the statuses that are tried again (default 429 and 503) |
+| `max_retries` | how many times a request is tried again (default 3, at most 5) |
+| `backoff_s` | the first wait in seconds (default 1), doubled each try, with up to 25% more at random |
+| `max_wait_s` | the longest wait in seconds (default 60, at most 300) |
+| `wait_s` | a CEL number over `resp`: the seconds the target asks to wait |
+
+The wait is `wait_s` when it gives a number, else the `Retry-After` header (seconds or an HTTP
+date), else the backoff. A wait longer than `max_wait_s`, or past the action's deadline, fails at
+once as rate limited. Retries apply to every request, page and loop item, and to a session's
+login.
+
+## Authentication
+
+`auth` is a list of rules. The first whose `when` holds applies.
+
+```json
+"auth": [
+  {"when": "present(conn.api_token)", "type": "header", "header": "Authorization",
+   "value": "'Bearer ' + text(conn.api_token)"},
+  {"type": "error", "error": "'The connection needs an API token'"}
+]
+```
+
+| Type | Version | Keys |
+|---|---|---|
+| `header` | 1 | `header`, `value` |
+| `basic` | 1 | `username`, `password` |
+| `oauth2_client_credentials` | 1 | `token_url`, `client_id`, `client_secret`, `scope`, `client_auth` |
+| `oauth2_password` | 1 | the same as `oauth2_client_credentials`, and `username`, `password` |
+| `jwt_bearer` | 1 | `service_account`, `subject`, `scope`, `token_url` |
+| `error` | 1 | `error`: why the connection cannot authenticate |
+| `query` | 2 | `param`, `value` |
+| `oauth2_refresh_token` | 2 | `token_url`, `client_id`, `client_secret`, `refresh_token` |
+| `hmac` | 2 | see below |
+| `aws_sigv4` | 2 | see below |
+| `session` | 2 | see below |
+
+`client_auth` is `body` (the default: the client's id and secret go in the form) or `basic` (an
+`Authorization` header). `query` adds `?param=value` to every request:
+
+```json
+{"type": "query", "param": "api_key", "value": "text(conn.api_key)"}
+```
+
+**oauth2_refresh_token** trades `refresh_token` for access tokens:
+
+```json
+{"type": "oauth2_refresh_token", "token_url": "text(conn.token_url)", "client_id": "text(conn.client_id)",
+ "client_secret": "text(conn.client_secret)", "refresh_token": "text(conn.refresh_token)"}
+```
+
+When the provider returns a new refresh token, incentru keeps it in memory and uses it for later
+refreshes while it runs. After a restart it uses the token in the connection again, so for a
+provider that revokes used refresh tokens, update the connection's token.
+
+**hmac** signs each request with a keyed hash:
+
+```json
+{"type": "hmac", "algorithm": "sha256", "key": "text(conn.secret)", "key_encoding": "base64",
+ "headers": {"X-Timestamp": "req.timestamp"},
+ "message": "req.method + '\\n' + req.path + '\\n' + req.timestamp + '\\n' + req.body",
+ "header": "X-Signature", "value": "sig.hex"}
+```
+
+- `algorithm` is `sha256` (the default), `sha1` or `sha512`.
+- `key` is a CEL string, and `key_encoding` says how it is written: `raw` (the default), `base64` or
+  `hex`.
+- `headers` are set first, over `req`; `message` is signed, over `req`; `header` carries `value`,
+  over `req` and `sig`.
+- `req` is `{method, path (encoded), query (encoded), body, timestamp (unix seconds), nonce (random
+  hex), headers (lower-case names), host}`. The timestamp and nonce are the same throughout one
+  request.
+- `sig` is `{hex, base64}`, the signature of `message`.
+
+**aws_sigv4** signs requests with AWS Signature Version 4: `access_key_id`, `secret_access_key`,
+`session_token` (optional), `region` and `service`, all CEL strings. It signs the `Host` header and
+every `X-Amz-` header; for `s3` it also sets `X-Amz-Content-Sha256`.
+
+**session** signs in with a request, then sends what it returns with every request:
+
+```json
+{"type": "session", "login": {"path": "'/login'", "json": "{'user': text(conn.user), 'password': text(conn.password)}"},
+ "token": "resp.body.token", "header": "X-Session", "value": "session.token", "expires_s": "resp.body.ttl"}
+```
+
+- `login` is a request, relative to the base URL; its method is `POST` by default, and it may have
+  `json`, `form` or `body`.
+- `token` is a CEL string over `resp`, the login's response. It is optional.
+- `cookie`: `true` sends the cookies the login sets.
+- `header` and `value` say how the token is sent: `header` defaults to `Authorization` and `value`,
+  over `session` (`{token}`), to `'Bearer ' + session.token`.
+- `expires_s` is a CEL number over `resp`: how long the session lasts, in seconds (default 600).
+
+The session is reused until it expires.
+
+After a 401, the OAuth 2.0 rules and `session` sign in again once and send the request again once.
+
+### Client certificates
+
+`client_cert` and `client_key` are CEL strings of PEM: a certificate presented to the target. They
+go with any auth rule. `ca_cert` (a PEM to trust) and `verify_tls` are top-level keys too.
+
+```json
+"client_cert": "text(conn.client_cert)", "client_key": "text(conn.client_key)"
+```
+
+## Limits
+
+- At most 5000 HTTP requests per action run, pages, items and retries included.
+- The per-key limits above: pages, items per list, loop items, concurrency and retries.
+- At most 4 MiB per response.
+- `timeout_s` is a CEL number: how long a request may take (default 30, at most 300).
+
+## Editor support
+
+A module may carry a `"$schema"` key. incentru accepts and ignores it, so editors can use it.
+
+```console
+$ incentru connector schema > connector.schema.json
+```
+
+prints the JSON Schema of `connector.json`. `incentru connector check <dir>` checks the language
+version and every key.

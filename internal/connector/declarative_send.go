@@ -301,11 +301,11 @@ func (r *declRun) paginate(ctx context.Context, req DeclReq, scope map[string]an
 		switch p.Type {
 		case "page":
 			if len(items) > 0 && (size == 0 || len(items) >= size) {
-				next = float64(number + 1)
+				next = int64(number + 1)
 			}
 		case "offset":
 			if len(items) > 0 && (asked == 0 || len(items) >= asked) {
-				next = float64(offset + len(items))
+				next = int64(offset + len(items))
 			}
 		case "cursor", "next_url":
 			c, err := r.eval(p.Next, map[string]any{"resp": parsed})
@@ -338,8 +338,11 @@ func (r *declRun) paginate(ctx context.Context, req DeclReq, scope map[string]an
 			next, nextURL = u.String(), u
 		}
 		more := next != nil
-		if len(all) > limit {
+		if over := len(all) - limit; over > 0 {
 			all, more = all[:limit], true
+			if p.Type == "offset" { // continue from the first item cut
+				next = int64(offset + len(items) - over)
+			}
 		}
 		if next == nil || len(all) >= limit || pages >= min(maxPages, contract.MaxPagesLimit) {
 			res := map[string]any{"status": last["status"], "headers": last["headers"], "body": last["body"],

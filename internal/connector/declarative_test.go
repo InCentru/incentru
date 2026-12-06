@@ -19,6 +19,7 @@ import (
 	"net/url"
 	"reflect"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -482,6 +483,7 @@ func TestLLMManifestSendsAChatAndReturnsTheModelsToolCalls(t *testing.T) {
 // "METHOD request-URI | Authorization | body", and reply answers it.
 type fakeService struct {
 	srv  *httptest.Server
+	mu   sync.Mutex
 	seen []string
 	hdr  []http.Header
 }
@@ -490,8 +492,10 @@ func newFakeService(t *testing.T, reply func(w http.ResponseWriter, r *http.Requ
 	f := &fakeService{}
 	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
+		f.mu.Lock()
 		f.seen = append(f.seen, r.Method+" "+r.URL.RequestURI()+" | "+r.Header.Get("Authorization")+" | "+string(raw))
 		f.hdr = append(f.hdr, r.Header.Clone())
+		f.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		reply(w, r, string(raw))
 	}))

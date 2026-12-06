@@ -12,6 +12,7 @@ the InCentru Client in the browser, and starts it in the background when it is n
 | `connection catalogue <name> [--json] [--refresh]` | List every field a connection can return, with what it holds, what decided it and why. `--refresh` reads the system's schema first. See [Connections](connections.md#field-catalogue). |
 | `connector check [<dir>...]` | Check connector modules against the connector contract; with no directory, every bundled connector. Exits 1 when a module has an error. See [Write a connector](write-a-connector.md). |
 | `connector list` | List the bundled connectors, with their kind, category, version and capabilities. See [Connectors](connectors.md). |
+| `connector schema` | Print the JSON Schema of `connector.json`, for editors. See [The declarative language](connector-language.md#editor-support). |
 | `client` | Open the InCentru Client, a local dashboard on 127.0.0.1. See [The InCentru Client](client.md). |
 | `mcp` | Serve this node's connections to AI tools over MCP, on stdin and stdout. See [AI tools](ai-tools.md). |
 | `setup [tool]` | List AI tools, or print (`--write`: add) the MCP configuration for one. See [AI tools](ai-tools.md). |
