@@ -535,6 +535,9 @@ func (a *Agent) runInvoke(ctx context.Context, idempotencyKey string, dryRun boo
 		Action: inv.GetAction(), Input: obj, Connection: connection,
 		IdempotencyKey: idempotencyKey,
 	}
+	for _, s := range inv.GetSecrets() {
+		call.Opened = append(call.Opened, s.GetPointer())
+	}
 	if env := a.keyFor(f.local); env != nil {
 		call.Seal = env.Put
 	}

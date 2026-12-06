@@ -26,7 +26,7 @@
     },
     "language": {
       "type": "integer",
-      "description": "The declarative language version a declarative module is written in.",
+      "description": "The declarative language version a declarative module is written in, or the version of the connection-level request keys a wasm module carries.",
       "enum": [
         1,
         2
