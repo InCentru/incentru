@@ -1,0 +1,292 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package connector
+
+import (
+	"encoding/json"
+	"io/fs"
+	"os"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/InCentru/incentru/contract"
+)
+
+func TestBundledModulesMeetTheContract(t *testing.T) {
+	entries, err := fs.ReadDir(modulesFS, "modules")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 33 {
+		t.Errorf("%d bundled modules", len(entries))
+	}
+	for _, e := range entries {
+		sub, _ := fs.Sub(modulesFS, "modules/"+e.Name())
+		for _, p := range CheckModule(sub) {
+			t.Errorf("%s: %s", e.Name(), p)
+		}
+	}
+}
+
+func TestEveryCompiledConnectorHasABuiltinModule(t *testing.T) {
+	ms, err := bundled()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for key := range compiled {
+		if m := ms[key]; m == nil || m.Kind != contract.KindBuiltin {
+			t.Errorf("%s has no builtin module", key)
+		}
+	}
+	for key, m := range ms {
+		if m.Kind == contract.KindBuiltin && compiled[key] == nil {
+			t.Errorf("the builtin module %s has no compiled connector", key)
+		}
+	}
+	reg := Builtin()
+	if len(reg.Keys()) != len(ms) {
+		t.Fatalf("the registry has %d connectors and there are %d modules", len(reg.Keys()), len(ms))
+	}
+	for _, k := range reg.Keys() {
+		if reg.Module(k) == nil {
+			t.Errorf("%s has no module", k)
+		}
+	}
+}
+
+func TestRequiredFieldsOfTheCompiledConnectors(t *testing.T) {
+	for key, want := range map[string][]string{
+		"http": {"base_url"},
+		"sql":  {"host", "database", "user"},
+		"ldap": {"uri", "bind_dn", "bind_password"},
+		"smtp": {"host", "from_address"},
+	} {
+		if got := CompiledConnector(key).Manifest().Required; !slices.Equal(got, want) {
+			t.Errorf("%s: required %v, want %v", key, got, want)
+		}
+	}
+}
+
+// The HTTP connector describes its actions in Go, split into reads and changes; its module holds
+// the changes' schema for readers.
+func TestHTTPModuleSchemaIsTheConnectorsOwn(t *testing.T) {
+	raw, _ := json.Marshal(HTTP{}.InputSchema("request", false))
+	var want map[string]any
+	if err := json.Unmarshal(raw, &want); err != nil {
+		t.Fatal(err)
+	}
+	if got := builtinModule("http").InputSchema("request"); !reflect.DeepEqual(got, want) {
+		t.Fatalf("module %v\nconnector %v", got, want)
+	}
+}
+
+func TestParseRefusesWhatItDoesNotRead(t *testing.T) {
+	for name, raw := range map[string]string{
+		"unknown key":      `{"key":"x","colour":"red"}`,
+		"unknown contract": `{"contract":2,"key":"x"}`,
+		"unknown language": `{"key":"x","kind":"declarative","language":2}`,
+		"unknown host":     `{"key":"x","kind":"wasm","host":2}`,
+		"unknown kind":     `{"key":"x","kind":"plugin"}`,
+		"unknown class":    `{"key":"x","privacy":{"classes":{"pin":"secretish"}}}`,
+		"no key":           `{"name":"x"}`,
+	} {
+		if _, err := contract.Parse([]byte(raw)); err == nil {
+			t.Errorf("%s: parsed", name)
+		}
+	}
+	if _, err := contract.Parse([]byte(`{"contract":2,"key":"x"}`)); err == nil ||
+		!strings.Contains(err.Error(), "reads connector contract 1") {
+		t.Errorf("the error does not say which contract incentru reads: %v", err)
+	}
+}
+
+// exampleModule is the guide's example module, as a map to change, and its logo.
+func exampleModule(t *testing.T) (map[string]any, []byte) {
+	t.Helper()
+	raw, err := os.ReadFile("testdata/modules/example_helpdesk/connector.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	logo, err := os.ReadFile("testdata/modules/example_helpdesk/logo.svg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(raw, &m); err != nil {
+		t.Fatal(err)
+	}
+	return m, logo
+}
+
+func checkMap(t *testing.T, m map[string]any, logo []byte) []Problem {
+	t.Helper()
+	raw, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return CheckModule(fstest.MapFS{"connector.json": {Data: raw}, "logo.svg": {Data: logo}})
+}
+
+func TestTheExampleModuleMeetsTheContract(t *testing.T) {
+	m, logo := exampleModule(t)
+	if got := checkMap(t, m, logo); len(got) != 0 {
+		t.Fatalf("problems: %v", got)
+	}
+}
+
+func TestCheckFindsWhatBreaksTheContract(t *testing.T) {
+	get := func(m map[string]any, path ...string) map[string]any {
+		for _, p := range path {
+			m = m[p].(map[string]any)
+		}
+		return m
+	}
+	field := func(m map[string]any, i int) map[string]any {
+		return get(m, "connection")["fields"].([]any)[i].(map[string]any)
+	}
+	cases := []struct {
+		name   string
+		change func(m map[string]any)
+		logo   string
+		want   string
+	}{
+		{"no contract", func(m map[string]any) { delete(m, "contract") }, "", "which contract"},
+		{"no kind", func(m map[string]any) { delete(m, "kind") }, "", "what kind of module"},
+		{"bad key", func(m map[string]any) { m["key"] = "Example-Helpdesk" }, "", "is not a key"},
+		{"no name", func(m map[string]any) { m["name"] = "" }, "", "has no name"},
+		{"bad version", func(m map[string]any) { m["version"] = "1" }, "", "semantic version"},
+		{"no publisher", func(m map[string]any) { delete(m, "publisher") }, "", "who publishes"},
+		{"bad category", func(m map[string]any) { m["category"] = "tickets" }, "", "not a category"},
+		{"long description", func(m map[string]any) { m["description"] = strings.Repeat("x", 141) }, "", "at most 140"},
+		{"docs not https", func(m map[string]any) { m["docs"] = "http://example.org" }, "", "https link"},
+		{"bad capability", func(m map[string]any) { m["capabilities"] = []any{"test", "fly"} }, "", "not a capability"},
+		{"logo outside", func(m map[string]any) { m["logo"] = "../logo.svg" }, "", "inside the module's directory"},
+		{"logo not svg", nil, `<html viewBox="0 0 1 1"/>`, "not <svg>"},
+		{"logo without viewBox", nil, `<svg xmlns="http://www.w3.org/2000/svg"/>`, "no viewBox"},
+		{"logo with script", nil, `<svg viewBox="0 0 1 1"><script>x()</script></svg>`, "no <script>"},
+		{"logo with handler", nil, `<svg viewBox="0 0 1 1" onload="x()"/>`, "event attributes"},
+		{"logo with link", nil, `<svg viewBox="0 0 1 1"><use href="https://example.org/a.svg#x"/></svg>`, "links only inside"},
+		{"logo too big", nil, `<svg viewBox="0 0 1 1">` + strings.Repeat(" ", MaxLogo) + `</svg>`, "at most"},
+		{"bad field key", func(m map[string]any) { field(m, 2)["key"] = "Timeout" }, "", "not a field key"},
+		{"bad field type", func(m map[string]any) { field(m, 2)["type"] = "duration" }, "", "not a field type"},
+		{"required advanced", func(m map[string]any) { field(m, 0)["group"] = "advanced" }, "", "simple group"},
+		{"no help", func(m map[string]any) { delete(field(m, 2), "help") }, "", "help"},
+		{"secret not marked", func(m map[string]any) { delete(field(m, 1), "secret") }, "", "mark it \"secret\""},
+		{"secret default", func(m map[string]any) { field(m, 1)["default"] = "x" }, "", "no default"},
+		{"select without options", func(m map[string]any) { field(m, 2)["type"] = "select"; delete(field(m, 2), "default") }, "", "lists its options"},
+		{"bad pattern", func(m map[string]any) { field(m, 0)["pattern"] = "(" }, "", "does not compile"},
+		{"default of another type", func(m map[string]any) { field(m, 2)["default"] = "thirty" }, "", "is not a integer"},
+		{"no actions", func(m map[string]any) { m["actions"] = map[string]any{} }, "", "no actions"},
+		{"no title", func(m map[string]any) { delete(get(m, "actions", "list_tickets"), "title") }, "", "no title"},
+		{"no output schema", func(m map[string]any) { delete(get(m, "actions", "list_tickets"), "output_schema") }, "", "JSON Schema"},
+		{"required not described", func(m map[string]any) {
+			get(m, "actions", "add_comment", "input_schema")["required"] = []any{"ticket_id", "body", "visibility"}
+		}, "", "not described"},
+		{"output field without a class", func(m map[string]any) { delete(get(m, "privacy", "classes"), "requester_email") }, "", "give it a class"},
+		{"secret field not credential", func(m map[string]any) { get(m, "privacy", "classes")["api_token"] = "identifier" }, "", "class is credential"},
+		{"bad kind", func(m map[string]any) { get(m, "privacy")["kinds"] = map[string]any{"assignee": "person"} }, "", "placeholder kind"},
+		{"capability without its section", func(m map[string]any) { m["capabilities"] = []any{"test", "search"} }, "", "does not have it"},
+		{"section without its capability", func(m map[string]any) { m["capabilities"] = []any{} }, "", "declare it"},
+		{"no language", func(m map[string]any) { delete(m, "language") }, "", "which declarative language"},
+		{"host on a declarative module", func(m map[string]any) { m["host"] = 1.0 }, "", "only a wasm module"},
+		{"bad expression", func(m map[string]any) { m["base_url"] = "text(conn.base_url" }, "", "does not compile"},
+		{"undeclared field", func(m map[string]any) { m["timeout_s"] = "conn.timeout" }, "", "not a field of its form"},
+		{"checked field not required", func(m map[string]any) { delete(field(m, 1), "required") }, "", "mark it required"},
+		{"required differs from require", func(m map[string]any) {
+			get(m, "actions", "add_comment")["require"] = []any{"ticket_id"}
+		}, "", "the action requires"},
+		{"default not described", func(m map[string]any) {
+			get(m, "actions", "list_tickets", "defaults")["sort"] = "newest"
+		}, "", "describe it in properties"},
+		{"builtin unknown key", func(m map[string]any) { m["kind"] = "builtin"; delete(m, "language") }, "", "no declarative keys"},
+		{"wasm without host", func(m map[string]any) {
+			m["kind"] = "wasm"
+			delete(m, "language")
+		}, "", "which host API"},
+	}
+	for _, c := range cases {
+		m, logo := exampleModule(t)
+		if c.change != nil {
+			c.change(m)
+		}
+		if c.logo != "" {
+			logo = []byte(c.logo)
+		}
+		problems := checkMap(t, m, logo)
+		if !Failed(problems) || !slices.ContainsFunc(problems, func(p Problem) bool { return strings.Contains(p.Message, c.want) }) {
+			t.Errorf("%s: want an error saying %q, got %v", c.name, c.want, problems)
+		}
+	}
+}
+
+func TestCheckWarns(t *testing.T) {
+	cases := []struct {
+		name   string
+		change func(m map[string]any)
+		want   string
+	}{
+		{"no setup", func(m map[string]any) { delete(m["connection"].(map[string]any), "setup") }, "set up"},
+		{"organisational person", func(m map[string]any) {
+			m["privacy"].(map[string]any)["classes"].(map[string]any)["assignee_name"] = "organisational"
+		}, "person's detail"},
+		{"classes differ", func(m map[string]any) {
+			actions := m["actions"].(map[string]any)
+			actions["list_tickets"].(map[string]any)["classes"] = map[string]any{"status": "organisational"}
+			actions["add_comment"].(map[string]any)["classes"] = map[string]any{"comment_id": "identifier", "status": "personal"}
+		}, "different classes"},
+		{"signature", func(m map[string]any) { m["signature"] = map[string]any{"key_id": "k1", "value": "c2ln"} }, "does not verify"},
+	}
+	for _, c := range cases {
+		m, logo := exampleModule(t)
+		c.change(m)
+		problems := checkMap(t, m, logo)
+		if Failed(problems) || !slices.ContainsFunc(problems, func(p Problem) bool {
+			return p.Severity == "warning" && strings.Contains(p.Message, c.want)
+		}) {
+			t.Errorf("%s: want a warning saying %q, got %v", c.name, c.want, problems)
+		}
+	}
+}
+
+// A WebAssembly module meets the same contract; this incentru checks its description and logo.
+func TestCheckAcceptsAWasmModule(t *testing.T) {
+	m, logo := exampleModule(t)
+	m["kind"], m["host"] = "wasm", 1.0
+	delete(m, "language")
+	for _, k := range []string{"checks", "base_url", "timeout_s", "auth", "error_message", "test"} {
+		delete(m, k)
+	}
+	m["capabilities"] = []any{"test"}
+	for _, a := range m["actions"].(map[string]any) {
+		for _, k := range []string{"defaults", "require", "requests", "output"} {
+			delete(a.(map[string]any), k)
+		}
+	}
+	problems := checkMap(t, m, logo)
+	if Failed(problems) || len(problems) != 1 || !strings.Contains(problems[0].Message, "WebAssembly") {
+		t.Fatalf("problems: %v", problems)
+	}
+	if _, err := FromModule(mustParse(t, m)); err == nil {
+		t.Fatal("this incentru runs a WebAssembly module")
+	}
+}
+
+func mustParse(t *testing.T, m map[string]any) *Module {
+	t.Helper()
+	raw, _ := json.Marshal(m)
+	mod, err := contract.Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return mod
+}
+
+func TestBrokenModuleFails(t *testing.T) {
+	if !Failed(CheckModule(os.DirFS("testdata/modules/broken"))) {
+		t.Fatal("the broken module passed")
+	}
+}
