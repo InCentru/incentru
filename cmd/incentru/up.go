@@ -307,7 +307,7 @@ func nodeRegistry(directory string, inForce locks.Locks, log *slog.Logger) (*con
 	if err := connector.SetEgressAllow(inForce.Egress.Allow); err != nil {
 		return nil, err
 	}
-	registry := connector.Builtin()
+	registry := knownConnectors(directory, log)
 	if inForce.Connectors != nil {
 		registry = registry.Only(*inForce.Connectors)
 	}

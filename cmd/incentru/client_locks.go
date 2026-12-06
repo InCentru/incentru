@@ -13,7 +13,6 @@ import (
 	"strings"
 
 	"github.com/InCentru/incentru/internal/client"
-	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/locks"
 )
 
@@ -96,7 +95,7 @@ func (o *nodeOps) Locks(ctx context.Context) (client.LocksView, error) {
 	inForce := machine.Merge(env).Merge(key).Merge(mine)
 	v := client.LocksView{MachineFile: path, UserFile: filepath.Join(o.directory, locks.UserFile),
 		Mine: userLocksView(mine), Connectors: []string{}}
-	for _, d := range connector.Builtin().Declared() {
+	for _, d := range knownConnectors(o.directory, nil).Declared() {
 		v.Connectors = append(v.Connectors, d.GetKey())
 	}
 	slices.Sort(v.Connectors)

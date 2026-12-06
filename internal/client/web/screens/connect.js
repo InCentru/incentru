@@ -85,7 +85,8 @@
     return el("a", { class: "gcard", href: "#connect/" + encodeURIComponent(c.key) },
       el("span", { class: "hrow" }, mark(c), el("span", { class: "flex1 w500" }, c.name || c.key)),
       el("span", { class: "desc mute t13" }, c.description || ""),
-      el("span", { class: "tag" }, catLabel(c.category)));
+      el("span", { class: "hrow" }, el("span", { class: "tag" }, catLabel(c.category)),
+        c.verified === false ? el("span", { class: "tag", title: "Installed on this machine, not shipped with incentru" }, "not verified") : null));
   }
 
   // ---- steps 2 and 3: set it up, test it, save it ----
@@ -164,7 +165,7 @@
     left.append(
       el("div", { class: "hrow" }, mark(c, "lg"),
         el("span", { class: "dhead flex1" }, el("h2", { id: "cn-h" }, c.name || c.key),
-          el("span", { class: "faint t125" }, [c.publisher, c.version ? "version " + c.version : ""].filter(Boolean).join(" · ")))),
+          el("span", { class: "faint t125" }, [c.publisher, c.version ? "version " + c.version : "", c.verified === false ? "not verified" : ""].filter(Boolean).join(" · ")))),
       c.description ? el("p", { class: "mute t13" }, c.description) : null,
       el("div", { class: "fl" },
         el("span", { class: "flab" }, el("label", { for: "cn-name" }, "Name the AI will use"), el("span", { class: "req" }, "Required")),

@@ -22,13 +22,14 @@ Commands:
   check [<dir>...]  Check connector modules against the connector contract: each <dir> holds a
                     connector.json. With no <dir>, check every connector bundled with incentru.
                     Exits 1 when a module has an error.
-  list              List the connectors bundled with incentru
+  list              List the connectors: those bundled with incentru, and the integrations installed
+                    on this machine (incentru integrations), which are not verified
   schema            Print the JSON Schema of connector.json, for editors
 
 docs/write-a-connector.md shows how to write one.
 `
 
-func runConnector(args []string, stdout, stderr io.Writer) int {
+func runConnector(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
 	if len(args) == 0 {
 		fmt.Fprint(stderr, connectorUsage)
 		return 2
@@ -37,7 +38,11 @@ func runConnector(args []string, stdout, stderr io.Writer) int {
 	case "check":
 		return connectorCheck(args[1:], stdout, stderr)
 	case "list":
-		return connectorList(stdout)
+		l := newLocalFlags("connector list", stderr)
+		if _, code, ok := l.parse(args[1:]); !ok {
+			return code
+		}
+		return connectorList(stateDir(*l.dir, getenv), stdout)
 	case "schema":
 		_, _ = stdout.Write(contract.Schema)
 		return 0
@@ -96,8 +101,8 @@ func connectorCheck(dirs []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func connectorList(stdout io.Writer) int {
-	reg := connector.Builtin()
+func connectorList(directory string, stdout io.Writer) int {
+	reg := knownConnectors(directory, nil)
 	fmt.Fprintf(stdout, "%-18s %-24s %-11s %-12s %-8s %s\n", "KEY", "NAME", "KIND", "CATEGORY", "VERSION", "CAPABILITIES")
 	for _, k := range reg.Keys() {
 		m := reg.Module(k)
@@ -105,7 +110,11 @@ func connectorList(stdout io.Writer) int {
 			continue
 		}
 		caps := slices.Clone(m.Capabilities)
-		fmt.Fprintf(stdout, "%-18s %-24s %-11s %-12s %-8s %s\n", m.Key, m.Name, m.Kind, m.Category, m.Version, strings.Join(caps, " "))
+		unverified := ""
+		if !reg.Verified(k) {
+			unverified = " (not verified)"
+		}
+		fmt.Fprintf(stdout, "%-18s %-24s %-11s %-12s %-8s %s%s\n", m.Key, m.Name, m.Kind, m.Category, m.Version, strings.Join(caps, " "), unverified)
 	}
 	return 0
 }

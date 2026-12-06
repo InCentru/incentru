@@ -353,7 +353,9 @@ func (o *nodeOps) Connectors(ctx context.Context) ([]client.ConnectorInfo, error
 		if !ok {
 			continue
 		}
-		out = append(out, connectorInfo(c))
+		info := connectorInfo(c)
+		info.Verified = registry.Verified(d.GetKey())
+		out = append(out, info)
 	}
 	return out, nil
 }
