@@ -38,6 +38,9 @@ type Ops interface {
 	Activity(ctx context.Context, days int) (ActivityView, error)
 	Masking(ctx context.Context) (MaskingView, error)
 	SetMasking(ctx context.Context, edit MaskingEdit) (MaskingView, error)
+	// MaskingEachSystem moves the settings that apply to every system onto each connection, as
+	// the same choice for each, and removes them: no field is sent more openly afterwards.
+	MaskingEachSystem(ctx context.Context) (MaskingView, error)
 	// Workflows is how `incentru mcp` reaches the organisation's workflows; never the token.
 	Workflows(ctx context.Context) (WorkflowsView, error)
 	// SetWorkflows checks the token with the control plane and stores it sealed. The caller
@@ -776,6 +779,31 @@ type MaskingView struct {
 	// Fields are, for each local connection, the fields some source classes, with the class
 	// that wins and where it came from.
 	Fields []FieldClass `json:"fields"`
+	// Connections are the local connections, in order, with what their connector module adds to
+	// the privacy settings.
+	Connections []PrivacyConnection `json:"connections"`
+}
+
+// PrivacyConnection is a local connection as the privacy settings show it.
+type PrivacyConnection struct {
+	Name string `json:"name"`
+	// Connector is the connector's key and ConnectorName its name; Logo the address of its logo
+	// on the Client, "" when it has none.
+	Connector     string `json:"connector"`
+	ConnectorName string `json:"connector_name,omitempty"`
+	Logo          string `json:"logo,omitempty"`
+	// Controls are the choices the connector module offers for groups of its fields.
+	Controls []PrivacyControl `json:"controls"`
+}
+
+// PrivacyControl is a choice of rule for a group of a connection's fields at once, which sets
+// an exception for each of them on that connection.
+type PrivacyControl struct {
+	Key    string   `json:"key"`
+	Title  string   `json:"title"`
+	Help   string   `json:"help,omitempty"`
+	Fields []string `json:"fields"`
+	Rules  []string `json:"rules"`
 }
 
 // ClassChoice is the owner's class for a field, on one connection or (Connection empty) on all.
@@ -800,8 +828,15 @@ type FieldClass struct {
 	Description string `json:"description,omitempty"`
 	// New is set for a field first seen after the connection's first inventory, hidden until
 	// the owner reviews it. Suggest is a looser class its values suggest, never applied.
-	New     bool   `json:"new,omitempty"`
-	Suggest string `json:"suggest,omitempty"`
+	New        bool   `json:"new,omitempty"`
+	Suggest    string `json:"suggest,omitempty"`
+	SuggestWhy string `json:"suggest_why,omitempty"`
+	// Rule is what the model gets of the field on the connection: never, standin, summary,
+	// record or real. RuleBy says what decides it: level, connection, every-system, floor or
+	// credential. Rules are the rules a choice for this connection alone can give it.
+	Rule   string   `json:"rule,omitempty"`
+	RuleBy string   `json:"rule_by,omitempty"`
+	Rules  []string `json:"rules,omitempty"`
 	// Evidence is what each source says the field holds, strongest source first.
 	Evidence []Signal `json:"evidence,omitempty"`
 }
@@ -822,6 +857,9 @@ type MaskingEdit struct {
 	Classes []ClassChoice `json:"classes"`
 	// Flows, when given, replace every flow between connections.
 	Flows *[]Flow `json:"flows,omitempty"`
+	// Connection, in a preview, is the name of the connection the example is masked as coming
+	// from; "" is none.
+	Connection string `json:"connection,omitempty"`
 }
 
 // Flow lets values of Kinds read from the connection called From be filled in on the one called

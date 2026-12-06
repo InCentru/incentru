@@ -990,9 +990,17 @@ func (o *nodeOps) MaskingPreview(ctx context.Context, edit client.MaskingEdit) (
 	if summarizer, err := storeSummarizer(store, data); err == nil {
 		settings.Summarizer = localmodel.Limit(summarizer, 1, previewSummaryTime)
 	}
+	conn := ""
+	if edit.Connection != "" {
+		i := data.Find(edit.Connection)
+		if i < 0 {
+			return client.Preview{}, client.Problemf(http.StatusBadRequest, "there is no connection called %q", edit.Connection)
+		}
+		conn = data.Connections[i].ID
+	}
 	example := client.ExampleRecord()
-	masked, _ := masking.Mask(example, masking.NewTable(), settings, "", "", 1).(map[string]any)
-	return client.Preview{Example: example, Masked: masked, Texts: textChoices(example, settings),
+	masked, _ := masking.Mask(example, masking.NewTable(), settings, conn, "", 1).(map[string]any)
+	return client.Preview{Example: example, Masked: masked, Texts: textChoices(example, settings, conn),
 		Fields: fieldRows(o.directory, data, settings, registry)}, nil
 }
 
@@ -1012,35 +1020,36 @@ func fieldRows(directory string, data local.Data, s masking.Settings, registry *
 func fieldRow(conn string, row agent.CatalogueRow) client.FieldClass {
 	fc := client.FieldClass{Connection: conn, Field: row.Field, Class: string(row.Class.Class), Source: row.Class.Source,
 		Why: row.Class.Why, Kind: row.Kind, Type: row.Type, Description: row.Description, New: row.New,
-		Suggest: string(row.Suggest)}
+		Suggest: string(row.Suggest), SuggestWhy: row.SuggestWhy, Rule: row.Rule, RuleBy: row.RuleBy, Rules: row.Rules}
 	for _, e := range row.Evidence {
 		fc.Evidence = append(fc.Evidence, client.Signal{Source: e.Source, Class: string(e.Class), Why: e.Why})
 	}
 	return fc
 }
 
-// textChoices shows each free-text field of example under every rule a free text can have: the
-// settings with an every-connection exception for the field set to that rule.
-func textChoices(example map[string]any, s masking.Settings) []client.TextChoice {
+// textChoices shows each free-text field of example, masked as coming from connection conn,
+// under every rule a free text can have: the settings with an exception for the field on conn
+// ("" every connection) set to that rule.
+func textChoices(example map[string]any, s masking.Settings, conn string) []client.TextChoice {
 	var out []client.TextChoice
 	for _, field := range slices.Sorted(maps.Keys(example)) {
 		if !s.Text[field] {
 			continue
 		}
-		c := client.TextChoice{Field: field, InForce: s.Rule(field, ""), Choices: map[string]any{}}
+		c := client.TextChoice{Field: field, InForce: s.Rule(field, conn), Choices: map[string]any{}}
 		for _, rule := range []string{masking.Standin, masking.Summary, masking.Record, masking.Real} {
 			with := s
-			with.Exceptions = []masking.Exception{{Field: field, Rule: rule}}
+			with.Exceptions = []masking.Exception{{Field: field, Conn: conn, Rule: rule}}
 			for _, e := range s.Exceptions {
-				if e.Field != field || e.Conn != "" {
+				if e.Field != field || e.Conn != conn {
 					with.Exceptions = append(with.Exceptions, e)
 				}
 			}
-			if with.Rule(field, "") != rule {
-				c.Choices[rule] = nil // the floor forbids it
+			if with.Rule(field, conn) != rule {
+				c.Choices[rule] = nil // the floor or a stricter exception forbids it
 				continue
 			}
-			masked, _ := masking.Mask(example, masking.NewTable(), with, "", "", 1).(map[string]any)
+			masked, _ := masking.Mask(example, masking.NewTable(), with, conn, "", 1).(map[string]any)
 			c.Choices[rule] = masked[field]
 		}
 		out = append(out, c)
@@ -1051,7 +1060,7 @@ func textChoices(example map[string]any, s masking.Settings) []client.TextChoice
 func (o *nodeOps) maskingView(data local.Data, floor string) client.MaskingView {
 	v := client.MaskingView{Level: masking.Masked, Plain: []string{}, Exceptions: []client.Exception{},
 		Floor: floor, Enrolled: enrolled(o.directory), Flows: []client.Flow{}, Kinds: masking.Kinds,
-		Classes: []client.ClassChoice{}, Fields: []client.FieldClass{}}
+		Classes: []client.ClassChoice{}, Fields: []client.FieldClass{}, Connections: []client.PrivacyConnection{}}
 	for _, c := range masking.ClassNames {
 		v.ClassNames = append(v.ClassNames, string(c))
 	}
@@ -1061,6 +1070,7 @@ func (o *nodeOps) maskingView(data local.Data, floor string) client.MaskingView 
 			s = masking.From(data.Settings.Masking.Proto(), floor)
 		}
 		v.Fields = fieldRows(o.directory, data, s, registry)
+		v.Connections = privacyConnections(data, registry)
 	}
 	for f := range freeTextFields(o.directory, o.locksFile, o.getenv) {
 		v.Text = append(v.Text, f)
@@ -1094,6 +1104,27 @@ func (o *nodeOps) maskingView(data local.Data, floor string) client.MaskingView 
 		}
 	}
 	return v
+}
+
+// privacyConnections lists the local connections with their connector's name, logo and privacy
+// controls.
+func privacyConnections(data local.Data, registry *connector.Registry) []client.PrivacyConnection {
+	out := []client.PrivacyConnection{}
+	for _, c := range data.Connections {
+		pc := client.PrivacyConnection{Name: c.Name, Connector: c.Connector, Controls: []client.PrivacyControl{}}
+		if mod := registry.Module(c.Connector); mod != nil {
+			pc.ConnectorName = mod.Name
+			if len(mod.LogoSVG()) > 0 {
+				pc.Logo = "/api/connectors/" + url.PathEscape(c.Connector) + "/logo.svg"
+			}
+			for _, ctl := range mod.Privacy.Controls {
+				pc.Controls = append(pc.Controls, client.PrivacyControl{Key: ctl.Key, Title: ctl.Title, Help: ctl.Help,
+					Fields: slices.Clone(ctl.Fields), Rules: slices.Clone(ctl.Rules)})
+			}
+		}
+		out = append(out, pc)
+	}
+	return out
 }
 
 func (o *nodeOps) Masking(ctx context.Context) (client.MaskingView, error) {
@@ -1131,6 +1162,90 @@ func (o *nodeOps) SetMasking(ctx context.Context, edit client.MaskingEdit) (clie
 		return client.MaskingView{}, err
 	}
 	return o.maskingView(data, floor), nil
+}
+
+func (o *nodeOps) MaskingEachSystem(ctx context.Context) (client.MaskingView, error) {
+	store, data, err := o.open()
+	if err != nil {
+		return client.MaskingView{}, err
+	}
+	inForce, registry, err := nodeLocks(o.directory, o.locksFile, o.getenv)
+	if err != nil {
+		return client.MaskingView{}, err
+	}
+	if len(data.Connections) == 0 {
+		return client.MaskingView{}, client.Problemf(http.StatusConflict, "there are no connections to move the settings onto")
+	}
+	if data.Settings.Masking != nil {
+		s := masking.From(data.Settings.Masking.Proto(), inForce.MaskingFloor)
+		classes := map[string]map[string]masking.Class{}
+		for _, c := range data.Connections {
+			classes[c.ID] = map[string]masking.Class{}
+			for _, row := range agent.Catalogue(o.directory, registry, c.ID, c.Connector, connectionSchema(c), s) {
+				classes[c.ID][row.Field] = row.Class.Class
+			}
+		}
+		m := eachSystem(data, func(field, conn string) masking.Class { return classes[conn][field] })
+		if _, err := checkMaskingFloor(*m, o.directory, o.locksFile, o.getenv); err != nil {
+			return client.MaskingView{}, problem(err)
+		}
+		data.Settings.Masking = m
+		if err := store.Save(data); err != nil {
+			return client.MaskingView{}, err
+		}
+	}
+	return o.maskingView(data, inForce.MaskingFloor), nil
+}
+
+// eachSystem moves data's masking settings for every connection onto each connection: an
+// exception and a class choice become the same one on each connection, and a field the owner
+// listed as identifying nobody becomes a choice of organisational on each connection where
+// classOf (the field's class on a connection today) says it is organisational. Where the field
+// is stricter, nothing is written, so no field is sent more openly. A choice the owner already
+// made for a connection is kept.
+func eachSystem(data local.Data, classOf func(field, conn string) masking.Class) *local.Masking {
+	old := data.Settings.Masking
+	if old == nil {
+		return nil
+	}
+	m := &local.Masking{Level: old.Level}
+	for _, e := range old.Exceptions {
+		if e.ConnectionID != "" {
+			m.Exceptions = append(m.Exceptions, e)
+		}
+	}
+	for _, c := range old.Classes {
+		if c.ConnectionID != "" {
+			m.Classes = append(m.Classes, c)
+		}
+	}
+	chosen := func(field, conn string) bool {
+		return slices.ContainsFunc(m.Classes, func(c local.ClassChoice) bool { return c.Field == field && c.ConnectionID == conn })
+	}
+	for _, conn := range data.Connections {
+		for _, e := range old.Exceptions {
+			if e.ConnectionID != "" {
+				continue
+			}
+			x := local.Exception{Field: e.Field, ConnectionID: conn.ID, Rule: e.Rule}
+			if !slices.Contains(m.Exceptions, x) {
+				m.Exceptions = append(m.Exceptions, x)
+			}
+		}
+		for _, c := range old.Classes {
+			if c.ConnectionID == "" && !chosen(c.Field, conn.ID) {
+				m.Classes = append(m.Classes, local.ClassChoice{Field: c.Field, ConnectionID: conn.ID, Class: c.Class})
+			}
+		}
+		for _, f := range old.PlainFields {
+			f = strings.ToLower(strings.TrimSpace(f))
+			if f != "" && !chosen(f, conn.ID) && classOf(f, conn.ID) == masking.Organisational {
+				m.Classes = append(m.Classes, local.ClassChoice{Field: f, ConnectionID: conn.ID,
+					Class: string(masking.Organisational)})
+			}
+		}
+	}
+	return m
 }
 
 // maskingFromEdit checks the Client's masking edit and makes the settings it asks for.

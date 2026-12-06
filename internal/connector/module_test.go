@@ -86,19 +86,19 @@ func TestHTTPModuleSchemaIsTheConnectorsOwn(t *testing.T) {
 
 func TestParseRefusesWhatItDoesNotRead(t *testing.T) {
 	for name, raw := range map[string]string{
-		"unknown key":      `{"key":"x","colour":"red"}`,
-		"unknown contract": `{"contract":2,"key":"x"}`,
-		"unknown language": `{"key":"x","kind":"declarative","language":2}`,
-		"unknown host":     `{"key":"x","kind":"wasm","host":2}`,
-		"unknown kind":     `{"key":"x","kind":"plugin"}`,
-		"unknown class":    `{"key":"x","privacy":{"classes":{"pin":"secretish"}}}`,
-		"no key":           `{"name":"x"}`,
+		"unknown key":           `{"key":"x","colour":"red"}`,
+		"unknown contract":      `{"contract":2,"key":"x"}`,
+		"unknown language":      `{"key":"x","kind":"declarative","language":2}`,
+		"unknown host":          `{"key":"x","kind":"wasm","host":2}`,
+		"unknown kind":          `{"key":"x","kind":"plugin"}`,
+		"unknown class":         `{"key":"x","privacy":{"classes":{"pin":"secretish"}}}`,
+		"no key":                `{"name":"x"}`,
 		"control without a key": `{"key":"x","privacy":{"controls":[{"title":"T","fields":["a"],"rules":["never"]}]}}`,
 		"control twice": `{"key":"x","privacy":{"controls":[{"key":"c","title":"T","fields":["a"],"rules":["never"]},` +
 			`{"key":"c","title":"T","fields":["a"],"rules":["never"]}]}}`,
-		"control without a title":  `{"key":"x","privacy":{"controls":[{"key":"c","fields":["a"],"rules":["never"]}]}}`,
-		"control without fields":   `{"key":"x","privacy":{"controls":[{"key":"c","title":"T","rules":["never"]}]}}`,
-		"control without rules":    `{"key":"x","privacy":{"controls":[{"key":"c","title":"T","fields":["a"]}]}}`,
+		"control without a title":   `{"key":"x","privacy":{"controls":[{"key":"c","fields":["a"],"rules":["never"]}]}}`,
+		"control without fields":    `{"key":"x","privacy":{"controls":[{"key":"c","title":"T","rules":["never"]}]}}`,
+		"control without rules":     `{"key":"x","privacy":{"controls":[{"key":"c","title":"T","fields":["a"]}]}}`,
 		"control with unknown rule": `{"key":"x","privacy":{"controls":[{"key":"c","title":"T","fields":["a"],"rules":["shown"]}]}}`,
 		"control over a credential": `{"key":"x","privacy":{"classes":{"a":"credential"},` +
 			`"controls":[{"key":"c","title":"T","fields":["a"],"rules":["never"]}]}}`,

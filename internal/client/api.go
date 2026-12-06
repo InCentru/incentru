@@ -173,6 +173,11 @@ func (s *Server) routes() http.Handler {
 		defer s.write.Unlock()
 		answer(w, s, call(func() (MaskingView, error) { return s.ops.SetMasking(r.Context(), edit) }))
 	})
+	mux.HandleFunc("POST /api/masking/each-system", func(w http.ResponseWriter, r *http.Request) {
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (MaskingView, error) { return s.ops.MaskingEachSystem(r.Context()) }))
+	})
 	mux.HandleFunc("GET /api/mcp", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (MCPConfig, error) { return s.ops.MCPConfig(r.Context()) }))
 	})
