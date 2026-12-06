@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/InCentru/incentru/internal/chats"
-	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
@@ -322,14 +321,14 @@ func warnArticles(w io.Writer, conn, rule string) {
 		"Do this only for articles written for readers, never for pages that hold people's details.\n", conn, how)
 }
 
-// freeTextFields are the names of the fields that hold text a person wrote: the ones the
-// connectors declare, less the help-article fields, which have a warning of their own.
+// freeTextFields are the names of the fields that hold text a person wrote: the defaults and the
+// ones the connectors declare, less the help-article fields, which have a warning of their own.
 func freeTextFields(directory, locksFile string, getenv func(string) string) map[string]bool {
 	text := map[string]bool{}
 	if _, registry, err := nodeLocks(directory, locksFile, getenv); err == nil {
 		text = registry.TextFields()
 	}
-	for _, f := range connector.GenericText {
+	for _, f := range masking.DefaultText {
 		text[f] = true
 	}
 	for _, f := range articleFields {

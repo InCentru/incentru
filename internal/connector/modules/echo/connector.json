@@ -1,0 +1,43 @@
+{
+  "contract": 1,
+  "kind": "builtin",
+  "key": "echo",
+  "name": "Echo",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "utility",
+  "description": "Returns the message it is given, after an optional prefix. Useful to check that a connection and a flow work.",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#echo",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "prefix",
+        "label": "Prefix",
+        "type": "string",
+        "group": "simple",
+        "help": "Text put in front of every message the connector returns; nothing when empty.",
+        "placeholder": "echo: "
+      }
+    ],
+    "setup": [
+      "Nothing to set up: the connector reaches no other system.",
+      "Give a prefix if the answers should show which connection produced them."
+    ]
+  },
+  "capabilities": ["test", "discover", "search"],
+  "actions": {
+    "echo": {
+      "title": "Echo a message",
+      "description": "Returns the message, with the connection prefix in front when one is set.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"message": {"type": "string", "description": "the text to return, such as hello"}},
+        "required": ["message"]
+      },
+      "output_schema": {"type": "object", "properties": {"message": {"type": "string"}}},
+      "classes": {}
+    }
+  }
+}

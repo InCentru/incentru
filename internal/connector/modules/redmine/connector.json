@@ -1,0 +1,470 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 1,
+  "key": "redmine",
+  "name": "Redmine",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "issues",
+  "description": "Redmine issues, users, and project memberships: create and update issues, manage users, and list projects.",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#redmine",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "base_url",
+        "label": "Server address",
+        "type": "url",
+        "required": true,
+        "group": "simple",
+        "help": "The address of your Redmine server, without a path.",
+        "placeholder": "https://redmine.example.org"
+      },
+      {
+        "key": "api_key",
+        "label": "API key",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "secret": true,
+        "help": "The REST API key of the Redmine user incentru acts as, shown on that user's My account page."
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "min": 1,
+        "max": 300,
+        "help": "How long a request may take before it fails; 30 when empty.",
+        "placeholder": "30"
+      },
+      {
+        "key": "verify_tls",
+        "label": "Verify the TLS certificate",
+        "type": "boolean",
+        "group": "advanced",
+        "help": "Check the server certificate. Leave on unless the server uses a self-signed certificate; on when empty."
+      },
+      {
+        "key": "ca_cert",
+        "label": "CA certificate",
+        "type": "text",
+        "group": "advanced",
+        "help": "A PEM certificate authority to trust, when the server certificate is signed by a private authority.",
+        "placeholder": "-----BEGIN CERTIFICATE-----"
+      }
+    ],
+    "setup": [
+      "Under Administration, Settings, API, switch on the REST web service.",
+      "Create a Redmine user for incentru. Make it an administrator if it should manage users; otherwise a member of the projects it works in is enough.",
+      "Signed in as that user, open My account and show the API access key.",
+      "Give the server address and the key in the connection."
+    ]
+  },
+  "capabilities": ["test"],
+  "privacy": {"classes": {"description": "text", "subject": "text"}, "outside_content": true},
+  "actions": {
+    "create_issue": {
+      "title": "Create an issue",
+      "description": "Creates an issue in a project, with an optional tracker, priority and assignee.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string", "description": "the project identifier or id, such as example-project"},
+          "subject": {"type": "string", "description": "the issue title"},
+          "description": {"type": "string", "description": "the issue text"},
+          "tracker": {"type": "string", "description": "the tracker name, such as Bug"},
+          "priority": {"type": "string", "description": "the priority name, such as Normal"},
+          "assigned_to_id": {"type": "string", "description": "the id of the user to assign it to"}
+        },
+        "required": ["project", "subject"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"issue_id": {"type": "string"}, "status": {"type": "string"}, "created": {"type": "boolean"}}
+      },
+      "classes": {"issue_id": "identifier", "status": "organisational"},
+      "defaults": {"description": null, "tracker": null, "priority": null, "assigned_to_id": null},
+      "require": ["project", "subject"],
+      "requests": [
+        {
+          "name": "trackers",
+          "when": "present(input.tracker)",
+          "method": "GET",
+          "path": "'/trackers.json'",
+          "after": [
+            {
+              "if": "!objects(get(r.trackers.body, 'trackers')).exists(t, get(t, 'name') == input.tracker)",
+              "error": "'there is no tracker ' + input.tracker"
+            }
+          ]
+        },
+        {
+          "name": "priorities",
+          "when": "present(input.priority)",
+          "method": "GET",
+          "path": "'/enumerations/issue_priorities.json'",
+          "after": [
+            {
+              "if": "!objects(get(r.priorities.body, 'issue_priorities')).exists(p, get(p, 'name') == input.priority)",
+              "error": "'there is no priority ' + input.priority"
+            }
+          ]
+        },
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/issues.json'",
+          "json": "{'issue': compact({'project_id': input.project, 'subject': input.subject, 'description': input.description, 'tracker_id': 'trackers' in r ? objects(r.trackers.body.trackers).filter(t, get(t, 'name') == input.tracker)[0].id : null, 'priority_id': 'priorities' in r ? objects(r.priorities.body.issue_priorities).filter(p, get(p, 'name') == input.priority)[0].id : null, 'assigned_to_id': present(input.assigned_to_id) ? dyn(int(input.assigned_to_id)) : null})}"
+        }
+      ],
+      "output": "{'issue_id': text(get(r.create.body, 'issue.id', '')), 'status': get(r.create.body, 'issue.status.name'), 'created': true}"
+    },
+    "get_issue": {
+      "title": "Get an issue",
+      "description": "Reads one issue: title, text, status, tracker, priority, author and assignee.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"issue_id": {"type": "string", "description": "the issue number"}},
+        "required": ["issue_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "issue_id": {"type": "string"},
+          "project": {"type": "string"},
+          "subject": {"type": "string"},
+          "description": {"type": "string"},
+          "status": {"type": "string"},
+          "tracker": {"type": "string"},
+          "priority": {"type": "string"},
+          "author": {"type": "string"},
+          "assigned_to": {"type": "string"},
+          "done_ratio": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "issue_id": "identifier",
+        "project": "identifier",
+        "tracker": "organisational",
+        "priority": "organisational",
+        "author": "personal",
+        "assigned_to": "personal",
+        "done_ratio": "organisational"
+      },
+      "require": ["issue_id"],
+      "requests": [{"name": "get", "method": "GET", "path": "'/issues/' + seg(input.issue_id) + '.json'"}],
+      "output": "cel.bind(i, obj(get(r.get.body, 'issue')), {'issue_id': text(get(i, 'id', '')), 'project': get(i, 'project.name'), 'subject': get(i, 'subject'), 'description': get(i, 'description'), 'status': get(i, 'status.name'), 'tracker': get(i, 'tracker.name'), 'priority': get(i, 'priority.name'), 'author': get(i, 'author.name'), 'assigned_to': get(i, 'assigned_to.name'), 'done_ratio': get(i, 'done_ratio')})"
+    },
+    "update_issue": {
+      "title": "Update an issue",
+      "description": "Adds a note to an issue, or changes its status, priority or assignee.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "issue_id": {"type": "string", "description": "the issue number"},
+          "notes": {"type": "string", "description": "a note to add to the issue"},
+          "status": {"type": "string", "description": "the new status name, such as Closed"},
+          "priority": {"type": "string", "description": "the new priority name, such as High"},
+          "assigned_to_id": {"type": "string", "description": "the id of the user to assign it to"},
+          "private_notes": {"type": "boolean", "description": "make the note private; false when not given"}
+        },
+        "required": ["issue_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"issue_id": {"type": "string"}, "updated": {"type": "boolean"}}},
+      "classes": {"issue_id": "identifier"},
+      "defaults": {"notes": null, "status": null, "priority": null, "assigned_to_id": null, "private_notes": false},
+      "require": ["issue_id"],
+      "checks": [
+        {
+          "if": "!present(input.notes) && !present(input.status) && !present(input.priority) && !present(input.assigned_to_id)",
+          "error": "'give a note, a status, a priority or a person to assign'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "statuses",
+          "when": "present(input.status)",
+          "method": "GET",
+          "path": "'/issue_statuses.json'",
+          "after": [
+            {
+              "if": "!objects(get(r.statuses.body, 'issue_statuses')).exists(s, get(s, 'name').lowerAscii() == text(input.status).lowerAscii())",
+              "error": "'there is no status ' + input.status"
+            }
+          ]
+        },
+        {
+          "name": "priorities",
+          "when": "present(input.priority)",
+          "method": "GET",
+          "path": "'/enumerations/issue_priorities.json'",
+          "after": [
+            {
+              "if": "!objects(get(r.priorities.body, 'issue_priorities')).exists(p, get(p, 'name').lowerAscii() == text(input.priority).lowerAscii())",
+              "error": "'there is no priority ' + input.priority"
+            }
+          ]
+        },
+        {
+          "method": "PUT",
+          "path": "'/issues/' + seg(input.issue_id) + '.json'",
+          "json": "{'issue': compact({'notes': input.notes, 'private_notes': present(input.notes) && input.private_notes == true ? dyn(true) : null, 'status_id': 'statuses' in r ? objects(r.statuses.body.issue_statuses).filter(s, get(s, 'name').lowerAscii() == text(input.status).lowerAscii())[0].id : null, 'priority_id': 'priorities' in r ? objects(r.priorities.body.issue_priorities).filter(p, get(p, 'name').lowerAscii() == text(input.priority).lowerAscii())[0].id : null, 'assigned_to_id': present(input.assigned_to_id) ? dyn(int(input.assigned_to_id)) : null})}"
+        }
+      ],
+      "output": "{'issue_id': input.issue_id, 'updated': true}"
+    },
+    "find_user": {
+      "title": "Find a user",
+      "description": "Finds the user whose login or email is the one given.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "login_or_email": {"type": "string", "description": "the login or email address, such as ada@example.org"}
+        },
+        "required": ["login_or_email"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {"type": "boolean"},
+          "user_id": {"type": "string"},
+          "login": {"type": "string"},
+          "first_name": {"type": "string"},
+          "last_name": {"type": "string"},
+          "email": {"type": "string"},
+          "locked": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "found": "organisational",
+        "user_id": "identifier",
+        "login": "identifier",
+        "first_name": "personal",
+        "last_name": "personal",
+        "email": "personal"
+      },
+      "require": ["login_or_email"],
+      "requests": [
+        {
+          "name": "search",
+          "method": "GET",
+          "path": "'/users.json'",
+          "query": {"name": "input.login_or_email", "status": "'*'", "limit": "100"}
+        }
+      ],
+      "output": "cel.bind(q, input.login_or_email.lowerAscii(), cel.bind(m, objects(get(r.search.body, 'users')).filter(u, text(get(u, 'login')).lowerAscii() == q || text(get(u, 'mail')).lowerAscii() == q), cel.bind(u, size(m) > 0 ? m[0] : {}, {'found': size(u) > 0, 'user_id': text(get(u, 'id', '')), 'login': get(u, 'login'), 'first_name': get(u, 'firstname'), 'last_name': get(u, 'lastname'), 'email': get(u, 'mail'), 'locked': get(u, 'status') == 3.0})))"
+    },
+    "create_user": {
+      "title": "Create a user",
+      "description": "Creates a Redmine user. A password is generated unless one is given.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "login": {"type": "string", "description": "the login, such as ada"},
+          "first_name": {"type": "string", "description": "the first name, such as Ada"},
+          "last_name": {"type": "string", "description": "the last name, such as Example"},
+          "email": {"type": "string", "description": "the email address, such as ada@example.org"},
+          "password": {"type": "string", "description": "the initial password; one is generated when not given"},
+          "send_information": {"type": "boolean", "description": "email the account details to the user; true when not given"}
+        },
+        "required": ["login", "first_name", "last_name", "email"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string"}, "login": {"type": "string"}, "created": {"type": "boolean"}}
+      },
+      "classes": {"user_id": "identifier", "login": "identifier"},
+      "defaults": {"password": null, "send_information": true},
+      "require": ["login", "first_name", "last_name", "email"],
+      "requests": [
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/users.json'",
+          "json": "{'user': compact({'login': input.login, 'firstname': input.first_name, 'lastname': input.last_name, 'mail': input.email, 'password': input.password, 'generate_password': present(input.password) ? null : dyn(true), 'send_information': input.send_information != false})}"
+        }
+      ],
+      "output": "{'user_id': text(get(r.create.body, 'user.id', '')), 'login': get(r.create.body, 'user.login'), 'created': true}"
+    },
+    "lock_user": {
+      "title": "Lock a user",
+      "description": "Locks a user so that they can no longer sign in.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the user id"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "locked": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier"},
+      "require": ["user_id"],
+      "requests": [
+        {
+          "method": "PUT",
+          "path": "'/users/' + seg(input.user_id) + '.json'",
+          "json": "{'user': {'status': 3}}"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'locked': true}"
+    },
+    "unlock_user": {
+      "title": "Unlock a user",
+      "description": "Unlocks a locked user so that they can sign in again.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the user id"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "locked": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier"},
+      "require": ["user_id"],
+      "requests": [
+        {
+          "method": "PUT",
+          "path": "'/users/' + seg(input.user_id) + '.json'",
+          "json": "{'user': {'status': 1}}"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'locked': false}"
+    },
+    "add_project_member": {
+      "title": "Add a project member",
+      "description": "Adds a user to a project with a role. Nothing changes if they already are a member.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string", "description": "the project identifier or id, such as example-project"},
+          "user_id": {"type": "string", "description": "the user id"},
+          "role": {"type": "string", "description": "the role name, such as Developer"}
+        },
+        "required": ["project", "user_id", "role"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string"},
+          "user_id": {"type": "string"},
+          "role": {"type": "string"},
+          "added": {"type": "boolean"}
+        }
+      },
+      "classes": {"project": "identifier", "user_id": "identifier", "role": "organisational", "added": "organisational"},
+      "require": ["project", "user_id", "role"],
+      "requests": [
+        {
+          "name": "roles",
+          "method": "GET",
+          "path": "'/roles.json'",
+          "after": [
+            {
+              "if": "!objects(get(r.roles.body, 'roles')).exists(x, get(x, 'name') == input.role)",
+              "error": "'there is no role ' + input.role"
+            }
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "'/projects/' + seg(input.project) + '/memberships.json'",
+          "json": "{'membership': {'user_id': int(input.user_id), 'role_ids': [objects(r.roles.body.roles).filter(x, get(x, 'name') == input.role)[0].id]}}",
+          "ok_if": "resp.status == 422.0 && joinPresent(get(resp.body, 'errors', []), ' ').contains('already been taken')"
+        }
+      ],
+      "output": "{'project': input.project, 'user_id': input.user_id, 'role': input.role, 'added': true}"
+    },
+    "remove_project_member": {
+      "title": "Remove a project member",
+      "description": "Removes a user from a project. Nothing changes if they are not a member.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string", "description": "the project identifier or id, such as example-project"},
+          "user_id": {"type": "string", "description": "the user id"}
+        },
+        "required": ["project", "user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"project": {"type": "string"}, "user_id": {"type": "string"}, "removed": {"type": "boolean"}}
+      },
+      "classes": {"project": "identifier", "user_id": "identifier", "removed": "organisational"},
+      "require": ["project", "user_id"],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/projects/' + seg(input.project) + '/memberships.json'",
+          "query": {"limit": "100"}
+        },
+        {
+          "when": "objects(get(r.list.body, 'memberships')).exists(m, text(get(m, 'user.id', '')) == input.user_id)",
+          "method": "DELETE",
+          "path": "'/memberships/' + seg(text(objects(r.list.body.memberships).filter(m, text(get(m, 'user.id', '')) == input.user_id)[0].id)) + '.json'"
+        }
+      ],
+      "output": "{'project': input.project, 'user_id': input.user_id, 'removed': objects(get(r.list.body, 'memberships')).exists(m, text(get(m, 'user.id', '')) == input.user_id)}"
+    },
+    "list_projects": {
+      "title": "List projects",
+      "description": "Lists the projects, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {"type": "integer", "description": "how many projects to return; 100 when not given"},
+          "offset": {"type": "integer", "description": "how many projects to skip; 0 when not given"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "string"},
+                "identifier": {"type": "string"},
+                "name": {"type": "string"},
+                "description": {"type": "string"}
+              }
+            }
+          },
+          "next_offset": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"id": "identifier", "identifier": "identifier", "name": "personal", "next_offset": "identifier"},
+      "defaults": {"limit": 100, "offset": 0},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/projects.json'",
+          "query": {"limit": "int(input.limit)", "offset": "int(input.offset)"}
+        }
+      ],
+      "output": "cel.bind(ps, objects(get(r.list.body, 'projects')), {'projects': ps.map(p, {'id': text(get(p, 'id', '')), 'identifier': get(p, 'identifier'), 'name': get(p, 'name'), 'description': get(p, 'description')}), 'next_offset': int(input.offset) + size(ps) < int(get(r.list.body, 'total_count', 0)) ? dyn(int(input.offset) + size(ps)) : null, 'count': size(ps)})"
+    }
+  },
+  "checks": [
+    {
+      "if": "!present(conn.base_url)",
+      "error": "'A Redmine connection needs the address of the server, e.g. https://redmine.example.org'"
+    },
+    {"if": "!present(conn.api_key)", "error": "'A Redmine connection needs an API key'"}
+  ],
+  "base_url": "trimRight(text(conn.base_url), '/')",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "verify_tls": "conn.verify_tls != false",
+  "ca_cert": "type(conn.ca_cert) == string ? conn.ca_cert : ''",
+  "auth": [{"type": "header", "header": "X-Redmine-API-Key", "value": "text(conn.api_key)"}],
+  "error_message": "joinPresent(get(body, 'errors', []), '; ')",
+  "test": {
+    "requests": [{"name": "me", "method": "GET", "path": "'/users/current.json'"}],
+    "output": "{'ok': true, 'login': get(r.me.body, 'user.login'), 'admin': get(r.me.body, 'user.admin', false)}"
+  }
+}

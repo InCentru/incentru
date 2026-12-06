@@ -1,0 +1,503 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 1,
+  "key": "okta",
+  "name": "Okta",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "identity",
+  "description": "Okta accounts and groups: find, create, change, suspend and delete users, reset passwords, and manage group members.",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#okta",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "org_url",
+        "label": "Okta address",
+        "type": "url",
+        "required": true,
+        "group": "simple",
+        "pattern": "^https://",
+        "help": "The address of your Okta organisation, such as https://example.okta.com.",
+        "placeholder": "https://example.okta.com"
+      },
+      {
+        "key": "api_token",
+        "label": "API token",
+        "type": "string",
+        "secret": true,
+        "group": "simple",
+        "help": "An API token created in the Okta admin console under Security, API, Tokens. Use this or the app credentials below."
+      },
+      {
+        "key": "client_id",
+        "label": "Client ID",
+        "type": "string",
+        "group": "simple",
+        "help": "The client ID of an API services app in Okta. Use with the client secret instead of an API token."
+      },
+      {
+        "key": "client_secret",
+        "label": "Client secret",
+        "type": "string",
+        "secret": true,
+        "group": "simple",
+        "help": "The client secret of the same app."
+      },
+      {
+        "key": "scopes",
+        "label": "Scopes",
+        "type": "string",
+        "group": "advanced",
+        "help": "The scopes requested for the app, separated by spaces; okta.users.manage okta.groups.manage okta.users.read okta.groups.read when empty.",
+        "placeholder": "okta.users.manage okta.groups.manage okta.users.read okta.groups.read"
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "min": 1,
+        "max": 300,
+        "help": "How long a request may take before it fails; 30 when empty.",
+        "placeholder": "30"
+      }
+    ],
+    "setup": [
+      "In the Okta admin console, create an API token under Security, API, Tokens, or an API services app with a client secret.",
+      "Use an administrator role that can manage users and groups, such as a group administrator for the groups concerned.",
+      "For an app, grant the scopes okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage.",
+      "Give the Okta address and either the token or the client ID and secret in the connection."
+    ]
+  },
+  "capabilities": ["test", "discover", "search"],
+  "actions": {
+    "list_users": {
+      "title": "List users",
+      "description": "Lists Okta users, optionally filtered by an Okta expression or a search text. Returns a page and a cursor for the next one.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {"type": "integer", "description": "how many users to return, up to 200; 100 when empty"},
+          "after": {"type": "string", "description": "the cursor from next_after of the previous page"},
+          "filter": {"type": "string", "description": "an Okta filter expression, such as status eq \"ACTIVE\""},
+          "search": {
+            "type": "string",
+            "description": "text matched against name, login and email; ignored when a filter is given"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "users": {"type": "array", "items": {"type": "object"}},
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "string"},
+                "login": {"type": "string"},
+                "email": {"type": "string"},
+                "firstName": {"type": "string"},
+                "lastName": {"type": "string"},
+                "status": {"type": "string"}
+              }
+            }
+          },
+          "next_after": {"type": "string"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "users": "personal",
+        "id": "identifier",
+        "login": "identifier",
+        "email": "personal",
+        "firstName": "personal",
+        "lastName": "personal",
+        "next_after": "identifier"
+      },
+      "defaults": {"limit": 100, "after": null, "filter": null, "search": null},
+      "vars": [],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/users'",
+          "query": {
+            "limit": "int(input.limit)",
+            "after": "input.after",
+            "filter": "present(input.filter) ? input.filter : null",
+            "q": "!present(input.filter) && present(input.search) ? input.search : null"
+          }
+        }
+      ],
+      "output": "cel.bind(users, objects(r.list.body), {'users': users, 'rows': users.map(u, {'id': get(u, 'id'), 'login': get(u, 'profile.login'), 'email': get(u, 'profile.email'), 'firstName': get(u, 'profile.firstName'), 'lastName': get(u, 'profile.lastName'), 'status': get(u, 'status')}), 'next_after': linkNext(r.list, 'after'), 'count': size(users)})"
+    },
+    "get_user": {
+      "title": "Get a user",
+      "description": "Reads one user's full Okta record.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the Okta user id, as list_users gives it"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user": {"type": "object"}}},
+      "classes": {"user": "personal"},
+      "require": ["user_id"],
+      "requests": [{"name": "get", "method": "GET", "path": "'/users/' + seg(input.user_id)"}],
+      "output": "{'user': obj(r.get.body)}"
+    },
+    "create_user": {
+      "title": "Create a user",
+      "description": "Creates a user, optionally with a password, and activates it unless told not to.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "email": {"type": "string", "description": "the email address, such as ada@example.org"},
+          "first_name": {"type": "string", "description": "the first name"},
+          "last_name": {"type": "string", "description": "the last name"},
+          "login": {"type": "string", "description": "the login; the email address when empty"},
+          "password": {"type": "string", "description": "an initial password"},
+          "activate": {"type": "boolean", "description": "whether to activate the user at once; true when empty"},
+          "profile": {"type": "object", "description": "more profile attributes, such as title or department"}
+        },
+        "required": ["email", "first_name", "last_name"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string"}, "user": {"type": "object"}, "created": {"type": "boolean"}}
+      },
+      "classes": {"user_id": "identifier", "user": "personal", "created": "organisational"},
+      "defaults": {"login": null, "password": null, "activate": true, "profile": null},
+      "require": ["email", "first_name", "last_name"],
+      "checks": [
+        {
+          "if": "present(input.password) && type(input.password) != string",
+          "error": "\"'password' must be a string\""
+        }
+      ],
+      "vars": [
+        {
+          "name": "profile",
+          "expr": "merge({'firstName': input.first_name, 'lastName': input.last_name, 'email': input.email, 'login': first([input.login, input.email])}, obj(input.profile))"
+        }
+      ],
+      "requests": [
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/users'",
+          "query": {"activate": "truthy(input.activate) ? 'true' : 'false'"},
+          "json": "present(input.password) ? {'profile': v.profile, 'credentials': {'password': {'value': input.password}}} : {'profile': v.profile}"
+        }
+      ],
+      "output": "{'user_id': text(get(obj(r.create.body), 'id', '')), 'user': obj(r.create.body), 'created': true}"
+    },
+    "update_user": {
+      "title": "Update a user",
+      "description": "Changes profile attributes of a user.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string", "description": "the Okta user id, as list_users gives it"},
+          "changes": {
+            "type": "object",
+            "description": "the attributes to change, as Okta takes them, such as {\"profile\": {\"title\": \"Engineer\"}}"
+          }
+        },
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "updated": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier"},
+      "defaults": {"changes": null},
+      "require": ["user_id"],
+      "checks": [
+        {
+          "if": "type(input.changes) != map || size(input.changes) == 0",
+          "error": "\"'changes' is required and must be a non-empty object\""
+        }
+      ],
+      "requests": [{"method": "POST", "path": "'/users/' + seg(input.user_id)", "json": "input.changes"}],
+      "output": "{'user_id': input.user_id, 'updated': true}"
+    },
+    "activate_user": {
+      "title": "Activate a user",
+      "description": "Activates a user without sending an email.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the Okta user id, as list_users gives it"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "activated": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier", "activated": "organisational"},
+      "require": ["user_id"],
+      "requests": [
+        {
+          "method": "POST",
+          "path": "'/users/' + seg(input.user_id) + '/lifecycle/activate'",
+          "query": {"sendEmail": "'false'"}
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'activated': true}"
+    },
+    "suspend_user": {
+      "title": "Suspend a user",
+      "description": "Suspends a user, who then cannot sign in until unsuspended.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the Okta user id, as list_users gives it"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "suspended": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier", "suspended": "organisational"},
+      "require": ["user_id"],
+      "requests": [{"method": "POST", "path": "'/users/' + seg(input.user_id) + '/lifecycle/suspend'"}],
+      "output": "{'user_id': input.user_id, 'suspended': true}"
+    },
+    "unsuspend_user": {
+      "title": "Unsuspend a user",
+      "description": "Lets a suspended user sign in again.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the Okta user id, as list_users gives it"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "suspended": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier", "suspended": "organisational"},
+      "require": ["user_id"],
+      "requests": [{"method": "POST", "path": "'/users/' + seg(input.user_id) + '/lifecycle/unsuspend'"}],
+      "output": "{'user_id': input.user_id, 'suspended': false}"
+    },
+    "deactivate_user": {
+      "title": "Deactivate a user",
+      "description": "Deactivates a user without sending an email.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the Okta user id, as list_users gives it"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "deactivated": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier", "deactivated": "organisational"},
+      "require": ["user_id"],
+      "requests": [
+        {
+          "method": "POST",
+          "path": "'/users/' + seg(input.user_id) + '/lifecycle/deactivate'",
+          "query": {"sendEmail": "'false'"}
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'deactivated': true}"
+    },
+    "delete_user": {
+      "title": "Delete a user",
+      "description": "Deactivates a user if needed and deletes it permanently.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the Okta user id, as list_users gives it"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "deleted": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier", "deleted": "organisational"},
+      "require": ["user_id"],
+      "requests": [
+        {
+          "method": "POST",
+          "path": "'/users/' + seg(input.user_id) + '/lifecycle/deactivate'",
+          "query": {"sendEmail": "'false'"},
+          "optional": true
+        },
+        {"method": "DELETE", "path": "'/users/' + seg(input.user_id)"}
+      ],
+      "output": "{'user_id': input.user_id, 'deleted': true}"
+    },
+    "set_password": {
+      "title": "Set a password",
+      "description": "Sets a new password for a user.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string", "description": "the Okta user id, as list_users gives it"},
+          "password": {"type": "string", "description": "the new password"}
+        },
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "ok": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier"},
+      "defaults": {"password": null},
+      "require": ["user_id"],
+      "checks": [
+        {
+          "if": "type(input.password) != string || input.password == ''",
+          "error": "\"'password' is required and must be a non-empty string\""
+        }
+      ],
+      "requests": [
+        {
+          "method": "POST",
+          "path": "'/users/' + seg(input.user_id)",
+          "json": "{'credentials': {'password': {'value': input.password}}}"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'ok': true}"
+    },
+    "list_groups": {
+      "title": "List groups",
+      "description": "Lists Okta groups, optionally matching a search text. Returns a page and a cursor for the next one.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {"type": "integer", "description": "how many groups to return, up to 200; 100 when empty"},
+          "after": {"type": "string", "description": "the cursor from next_after of the previous page"},
+          "search": {"type": "string", "description": "text matched against the start of the group name"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "groups": {"type": "array", "items": {"type": "object"}},
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "string"},
+                "name": {"type": "string"},
+                "description": {"type": "string"},
+                "type": {"type": "string"}
+              }
+            }
+          },
+          "next_after": {"type": "string"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"groups": "text", "id": "identifier", "name": "personal", "next_after": "identifier"},
+      "defaults": {"limit": 100, "after": null, "search": null},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/groups'",
+          "query": {
+            "limit": "int(input.limit)",
+            "after": "input.after",
+            "q": "present(input.search) ? input.search : null"
+          }
+        }
+      ],
+      "output": "cel.bind(groups, objects(r.list.body), {'groups': groups, 'rows': groups.map(g, {'id': get(g, 'id'), 'name': get(g, 'profile.name'), 'description': get(g, 'profile.description'), 'type': get(g, 'type')}), 'next_after': linkNext(r.list, 'after'), 'count': size(groups)})"
+    },
+    "get_group": {
+      "title": "Get a group",
+      "description": "Reads one group's full Okta record.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"group_id": {"type": "string", "description": "the Okta group id, as list_groups gives it"}},
+        "required": ["group_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"group": {"type": "object"}}},
+      "classes": {"group": "text"},
+      "require": ["group_id"],
+      "requests": [{"name": "get", "method": "GET", "path": "'/groups/' + seg(input.group_id)"}],
+      "output": "{'group': obj(r.get.body)}"
+    },
+    "group_add_member": {
+      "title": "Add a group member",
+      "description": "Adds a user to a group.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {"type": "string", "description": "the Okta group id, as list_groups gives it"},
+          "user_id": {"type": "string", "description": "the Okta user id, as list_users gives it"}
+        },
+        "required": ["group_id", "user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"group_id": {"type": "string"}, "user_id": {"type": "string"}, "changed": {"type": "boolean"}}
+      },
+      "classes": {"group_id": "identifier", "user_id": "identifier", "changed": "organisational"},
+      "require": ["group_id", "user_id"],
+      "requests": [{"method": "PUT", "path": "'/groups/' + seg(input.group_id) + '/users/' + seg(input.user_id)"}],
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': true}"
+    },
+    "group_remove_member": {
+      "title": "Remove a group member",
+      "description": "Removes a user from a group; it is not an error when the user is not a member.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {"type": "string", "description": "the Okta group id, as list_groups gives it"},
+          "user_id": {"type": "string", "description": "the Okta user id, as list_users gives it"}
+        },
+        "required": ["group_id", "user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"group_id": {"type": "string"}, "user_id": {"type": "string"}, "changed": {"type": "boolean"}}
+      },
+      "classes": {"group_id": "identifier", "user_id": "identifier", "changed": "organisational"},
+      "require": ["group_id", "user_id"],
+      "requests": [
+        {
+          "name": "remove",
+          "method": "DELETE",
+          "path": "'/groups/' + seg(input.group_id) + '/users/' + seg(input.user_id)",
+          "ok_status": [404]
+        }
+      ],
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': r.remove.status != 404.0}"
+    }
+  },
+  "checks": [{"if": "!present(conn.org_url)", "error": "'Okta connection requires org_url'"}],
+  "base_url": "trimRight(text(conn.org_url), '/') + '/api/v1'",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "auth": [
+    {
+      "when": "present(conn.api_token)",
+      "type": "header",
+      "header": "Authorization",
+      "value": "'SSWS ' + text(conn.api_token)"
+    },
+    {
+      "when": "present(conn.client_id) && present(conn.client_secret)",
+      "type": "oauth2_client_credentials",
+      "token_url": "trimRight(text(conn.org_url), '/') + '/oauth2/v1/token'",
+      "client_id": "text(conn.client_id)",
+      "client_secret": "text(conn.client_secret)",
+      "scope": "text(first([conn.scopes, 'okta.users.manage okta.groups.manage okta.users.read okta.groups.read']))"
+    },
+    {
+      "type": "error",
+      "error": "'Okta connection needs an api_token (SSWS) or client_id + client_secret (OAuth)'"
+    }
+  ],
+  "error_message": "type(get(body, 'errorSummary')) == string && body.errorSummary != '' ? body.errorSummary + cel.bind(c, objects(get(body, 'errorCauses', [])).filter(x, type(get(x, 'errorSummary')) == string).map(x, x.errorSummary), size(c) > 0 ? ': ' + c.join('; ') : '') : ''",
+  "test": {
+    "requests": [{"method": "GET", "path": "'/users'", "query": {"limit": "1"}}],
+    "output": "cel.bind(scp, 'scp' in token ? token.scp : [], {'ok': true, 'org': trimRight(text(conn.org_url), '/'), 'checks': [{'key': 'reach', 'ok': true, 'title': 'Reached ' + host(trimRight(text(conn.org_url), '/'))}, {'key': 'sign_in', 'ok': true, 'title': present(conn.api_token) ? 'Signed in with an API token' : 'Signed in as the app ' + text(conn.client_id)}] + ('scp' in token ? [probe('allow.accounts', 'okta.users.manage' in scp, 'Can create, change and deactivate accounts', \"Can't create, change or deactivate accounts\", 'Grant the \"okta.users.manage\" scope to the app in Okta.', ['create_user', 'update_user', 'activate_user', 'deactivate_user', 'suspend_user', 'unsuspend_user', 'delete_user']), probe('allow.password', 'okta.users.manage' in scp, 'Can reset passwords', \"Can't reset passwords\", 'Grant the \"okta.users.manage\" scope to the app in Okta.', ['set_password']), probe('allow.groups', 'okta.groups.manage' in scp, 'Can change group members', \"Can't change group members\", 'Grant the \"okta.groups.manage\" scope to the app in Okta.', ['group_add_member', 'group_remove_member'])] : [])})"
+  },
+  "discover": {
+    "requests": [{"name": "groups", "method": "GET", "path": "'/groups'", "query": {"limit": "200"}, "optional": true}],
+    "output": "{'naming_contexts': [host(trimRight(text(conn.org_url), '/'))], 'containers': ('groups' in r && r.groups.status < 300.0 ? objects(r.groups.body).filter(g, present(get(g, 'id'))).map(g, {'dn': text(g.id), 'path': text(first([get(g, 'profile.name'), g.id]))}) : []).sortBy(c, c.path), 'object_classes': [{'name': 'user', 'must': [], 'may': []}, {'name': 'group', 'must': [], 'may': []}], 'attributes': ['login', 'email', 'firstName', 'lastName', 'displayName', 'secondEmail', 'mobilePhone', 'title', 'department', 'manager', 'employeeNumber'].map(n, {'name': n, 'is_common': true, 'is_identity': n in ['login', 'email', 'firstName', 'lastName', 'displayName']})}"
+  },
+  "search": {
+    "requests": [
+      {
+        "name": "users",
+        "when": "present(input.query)",
+        "method": "GET",
+        "path": "'/users'",
+        "query": {"q": "input.query", "limit": "int(input.limit)"}
+      }
+    ],
+    "output": "cel.bind(items, 'users' in r ? objects(r.users.body).filter(u, present(get(u, 'id'))).map(u, cel.bind(p, obj(get(u, 'profile')), cel.bind(name, text(first([joinPresent([get(p, 'firstName'), get(p, 'lastName')], ' '), get(p, 'login'), text(u.id)])), cel.bind(email, first([get(p, 'email'), get(p, 'login')]), {'dn': text(u.id), 'label': email != null ? name + ' <' + text(email) + '>' : name})))) : [], {'items': items, 'has_more': size(items) >= int(input.limit)})"
+  }
+}

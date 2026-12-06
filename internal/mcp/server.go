@@ -468,6 +468,10 @@ func actionTool(name, half, peer string, conn *local.Connection, c connector.Con
 		input = is.InputSchema(a.Key, readOnly)
 	}
 	if input == nil {
+		input = connector.ModuleOf(c).InputSchema(a.Key)
+	}
+	input = maps.Clone(input) // a module's schema is shared: the description below goes on a copy
+	if input == nil {
 		input = map[string]any{"type": "object"}
 		if req := connector.RequiredInput(c, a.Key); len(req) > 0 {
 			props := map[string]any{}

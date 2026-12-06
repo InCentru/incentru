@@ -1,0 +1,457 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 1,
+  "key": "snipe_it",
+  "name": "Snipe-IT",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "assets",
+  "description": "Assets and people in Snipe-IT: find and list assets, check them in and out, and manage people.",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#snipe_it",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "base_url",
+        "label": "Server address",
+        "type": "url",
+        "required": true,
+        "group": "simple",
+        "help": "The address of your Snipe-IT server, without /api.",
+        "placeholder": "https://assets.example.org",
+        "pattern": "^https?://"
+      },
+      {
+        "key": "api_key",
+        "label": "API key",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "secret": true,
+        "help": "A personal API token of the Snipe-IT user incentru acts as, made under the account menu, Manage API Keys."
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "help": "How long a request may take before it fails; 30 when empty.",
+        "placeholder": "30",
+        "min": 1,
+        "max": 300
+      },
+      {
+        "key": "verify_tls",
+        "label": "Verify TLS certificate",
+        "type": "boolean",
+        "group": "advanced",
+        "help": "Turn off only for a test server with a self-signed certificate; on when empty."
+      },
+      {
+        "key": "ca_cert",
+        "label": "CA certificate",
+        "type": "text",
+        "group": "advanced",
+        "help": "A PEM certificate authority to trust, for a server whose certificate a private authority signed. Empty uses the system authorities."
+      }
+    ],
+    "setup": [
+      "Create a Snipe-IT user for incentru with permission to view and check out assets, and to create and edit users if those actions are used.",
+      "Signed in as that user, open the account menu, choose Manage API Keys and create a personal token.",
+      "Give the server address and the token in the connection."
+    ]
+  },
+  "capabilities": ["test"],
+  "actions": {
+    "find_asset": {
+      "title": "Find an asset",
+      "description": "Finds an asset by its tag and returns its model, status and who has it.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"asset_tag": {"type": "string", "description": "the asset tag, such as A-1001"}},
+        "required": ["asset_tag"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {"type": "boolean"},
+          "asset_id": {"type": "string"},
+          "asset_tag": {"type": "string"},
+          "name": {"type": "string"},
+          "serial": {"type": "string"},
+          "model": {"type": "string"},
+          "status": {"type": "string"},
+          "assigned_to_id": {"type": "string"},
+          "assigned_to": {"type": "string"},
+          "assigned_type": {"type": "string"}
+        }
+      },
+      "classes": {
+        "found": "organisational",
+        "asset_id": "identifier",
+        "asset_tag": "identifier",
+        "name": "personal",
+        "serial": "identifier",
+        "model": "organisational",
+        "assigned_to_id": "identifier",
+        "assigned_to": "personal",
+        "assigned_type": "organisational"
+      },
+      "require": ["asset_tag"],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/hardware/bytag/' + seg(input.asset_tag)",
+          "ok_status": [404]
+        }
+      ],
+      "output": "cel.bind(a, get(r.get.body, 'status') == 'error' || r.get.status == 404.0 ? {} : obj(r.get.body), {'found': size(a) > 0, 'asset_id': text(get(a, 'id', '')), 'asset_tag': get(a, 'asset_tag'), 'name': get(a, 'name'), 'serial': get(a, 'serial'), 'model': get(a, 'model.name'), 'status': get(a, 'status_label.name'), 'assigned_to_id': text(get(a, 'assigned_to.id', '')), 'assigned_to': get(a, 'assigned_to.name'), 'assigned_type': get(a, 'assigned_to.type')})"
+    },
+    "list_assets": {
+      "title": "List assets",
+      "description": "Lists assets, optionally those matching a search text, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "description": "text to search for, such as a tag, name or serial number"},
+          "limit": {"type": "integer", "description": "how many assets to return; 100 when empty"},
+          "offset": {"type": "integer", "description": "how many assets to skip; 0 when empty"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "assets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "asset_id": {"type": "string"},
+                "asset_tag": {"type": "string"},
+                "name": {"type": "string"},
+                "serial": {"type": "string"},
+                "model": {"type": "string"},
+                "status": {"type": "string"},
+                "assigned_to": {"type": "string"}
+              }
+            }
+          },
+          "total": {"type": "integer"},
+          "next_offset": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "asset_id": "identifier",
+        "asset_tag": "identifier",
+        "name": "personal",
+        "serial": "identifier",
+        "model": "organisational",
+        "assigned_to": "personal",
+        "next_offset": "organisational"
+      },
+      "defaults": {"query": null, "limit": 100, "offset": 0},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/hardware'",
+          "query": {"search": "input.query", "limit": "int(input.limit)", "offset": "int(input.offset)"}
+        }
+      ],
+      "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'assets': xs.map(a, {'asset_id': text(get(a, 'id', '')), 'asset_tag': get(a, 'asset_tag'), 'name': get(a, 'name'), 'serial': get(a, 'serial'), 'model': get(a, 'model.name'), 'status': get(a, 'status_label.name'), 'assigned_to': get(a, 'assigned_to.name')}), 'total': get(r.list.body, 'total', size(xs)), 'next_offset': int(input.offset) + size(xs) < int(get(r.list.body, 'total', 0)) ? dyn(int(input.offset) + size(xs)) : null, 'count': size(xs)})"
+    },
+    "find_user": {
+      "title": "Find a person",
+      "description": "Finds the person whose username or email is the one given.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "username_or_email": {"type": "string", "description": "a username or email address, such as ada@example.org"}
+        },
+        "required": ["username_or_email"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {"type": "boolean"},
+          "user_id": {"type": "string"},
+          "username": {"type": "string"},
+          "email": {"type": "string"},
+          "name": {"type": "string"},
+          "can_sign_in": {"type": "boolean"},
+          "assets_count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "found": "organisational",
+        "user_id": "identifier",
+        "username": "identifier",
+        "email": "personal",
+        "name": "personal",
+        "can_sign_in": "organisational",
+        "assets_count": "organisational"
+      },
+      "require": ["username_or_email"],
+      "requests": [
+        {
+          "name": "search",
+          "method": "GET",
+          "path": "'/users'",
+          "query": {"search": "input.username_or_email", "limit": "50"}
+        }
+      ],
+      "output": "cel.bind(q, input.username_or_email.lowerAscii(), cel.bind(m, objects(get(r.search.body, 'rows')).filter(u, text(get(u, 'username')).lowerAscii() == q || text(get(u, 'email')).lowerAscii() == q), cel.bind(u, size(m) > 0 ? m[0] : {}, {'found': size(u) > 0, 'user_id': text(get(u, 'id', '')), 'username': get(u, 'username'), 'email': get(u, 'email'), 'name': get(u, 'name'), 'can_sign_in': get(u, 'activated', false), 'assets_count': get(u, 'assets_count', 0)})))"
+    },
+    "create_user": {
+      "title": "Create a person",
+      "description": "Creates a person in Snipe-IT who can have assets checked out to them, and optionally sign in.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "first_name": {"type": "string", "description": "the first name, such as Ada"},
+          "username": {"type": "string", "description": "the username, such as ada"},
+          "password": {"type": "string", "description": "the initial password"},
+          "last_name": {"type": "string", "description": "the last name, such as Example"},
+          "email": {"type": "string", "description": "the email address, such as ada@example.org"},
+          "employee_number": {"type": "string", "description": "the employee number"},
+          "can_sign_in": {"type": "boolean", "description": "whether the person may sign in to Snipe-IT; false when empty"}
+        },
+        "required": ["first_name", "username", "password"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string"}, "username": {"type": "string"}, "created": {"type": "boolean"}}
+      },
+      "classes": {"user_id": "identifier", "username": "identifier"},
+      "defaults": {"last_name": null, "email": null, "employee_number": null, "can_sign_in": false},
+      "require": ["first_name", "username", "password"],
+      "requests": [
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/users'",
+          "json": "compact({'first_name': input.first_name, 'last_name': input.last_name, 'username': input.username, 'email': input.email, 'employee_num': input.employee_number, 'password': input.password, 'password_confirmation': input.password, 'activated': input.can_sign_in == true})",
+          "after": [
+            {
+              "if": "get(r.create.body, 'status') == 'error'",
+              "error": "'Snipe-IT refused the person: ' + cel.bind(m, get(r.create.body, 'messages'), type(m) == string ? m : toJSON(m))"
+            }
+          ]
+        }
+      ],
+      "output": "{'user_id': text(get(r.create.body, 'payload.id', '')), 'username': get(r.create.body, 'payload.username'), 'created': true}"
+    },
+    "set_sign_in": {
+      "title": "Allow or block sign-in",
+      "description": "Sets whether a person may sign in to Snipe-IT.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string", "description": "the person id, as find_user gives it"},
+          "can_sign_in": {"type": "boolean", "description": "true to allow sign-in, false to block it"}
+        },
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "can_sign_in": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier", "can_sign_in": "organisational"},
+      "defaults": {"can_sign_in": false},
+      "require": ["user_id"],
+      "requests": [
+        {
+          "name": "patch",
+          "method": "PATCH",
+          "path": "'/users/' + seg(input.user_id)",
+          "json": "{'activated': input.can_sign_in == true}",
+          "after": [
+            {
+              "if": "get(r.patch.body, 'status') == 'error'",
+              "error": "'Snipe-IT refused the change: ' + cel.bind(m, get(r.patch.body, 'messages'), type(m) == string ? m : toJSON(m))"
+            }
+          ]
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'can_sign_in': input.can_sign_in == true}"
+    },
+    "check_out_asset": {
+      "title": "Check out an asset",
+      "description": "Checks an asset out to a person.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "asset_tag": {"type": "string", "description": "the asset tag, such as A-1001"},
+          "user_id": {"type": "string", "description": "the person id, as find_user gives it"},
+          "note": {"type": "string", "description": "a note to keep with the checkout"},
+          "expected_checkin": {"type": "string", "description": "the date the asset is due back, such as 2026-06-30"}
+        },
+        "required": ["asset_tag", "user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "asset_id": {"type": "string"},
+          "asset_tag": {"type": "string"},
+          "user_id": {"type": "string"},
+          "checked_out": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "asset_id": "identifier",
+        "asset_tag": "identifier",
+        "user_id": "identifier",
+        "checked_out": "organisational"
+      },
+      "defaults": {"note": null, "expected_checkin": null},
+      "require": ["asset_tag", "user_id"],
+      "requests": [
+        {
+          "name": "asset",
+          "method": "GET",
+          "path": "'/hardware/bytag/' + seg(input.asset_tag)",
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "get(r.asset.body, 'status') == 'error' || r.asset.status == 404.0",
+              "error": "'there is no asset tagged ' + input.asset_tag",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "checkout",
+          "method": "POST",
+          "path": "'/hardware/' + seg(text(r.asset.body.id)) + '/checkout'",
+          "json": "compact({'checkout_to_type': 'user', 'assigned_user': int(input.user_id), 'note': input.note, 'expected_checkin': input.expected_checkin})",
+          "after": [
+            {
+              "if": "get(r.checkout.body, 'status') == 'error'",
+              "error": "'Snipe-IT refused the checkout: ' + cel.bind(m, get(r.checkout.body, 'messages'), type(m) == string ? m : toJSON(m))"
+            }
+          ]
+        }
+      ],
+      "output": "{'asset_id': text(r.asset.body.id), 'asset_tag': input.asset_tag, 'user_id': input.user_id, 'checked_out': true}"
+    },
+    "check_in_asset": {
+      "title": "Check in an asset",
+      "description": "Checks an asset back in. Nothing changes if nobody has it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "asset_tag": {"type": "string", "description": "the asset tag, such as A-1001"},
+          "note": {"type": "string", "description": "a note to keep with the check-in"}
+        },
+        "required": ["asset_tag"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "asset_id": {"type": "string"},
+          "asset_tag": {"type": "string"},
+          "checked_in": {"type": "boolean"},
+          "was_checked_out": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "asset_id": "identifier",
+        "asset_tag": "identifier",
+        "checked_in": "organisational",
+        "was_checked_out": "organisational"
+      },
+      "defaults": {"note": null},
+      "require": ["asset_tag"],
+      "requests": [
+        {
+          "name": "asset",
+          "method": "GET",
+          "path": "'/hardware/bytag/' + seg(input.asset_tag)",
+          "ok_status": [404],
+          "after": [
+            {
+              "if": "get(r.asset.body, 'status') == 'error' || r.asset.status == 404.0",
+              "error": "'there is no asset tagged ' + input.asset_tag",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "checkin",
+          "when": "get(r.asset.body, 'assigned_to') != null",
+          "method": "POST",
+          "path": "'/hardware/' + seg(text(r.asset.body.id)) + '/checkin'",
+          "json": "compact({'note': input.note})",
+          "after": [
+            {
+              "if": "get(r.checkin.body, 'status') == 'error'",
+              "error": "'Snipe-IT refused the check-in: ' + cel.bind(m, get(r.checkin.body, 'messages'), type(m) == string ? m : toJSON(m))"
+            }
+          ]
+        }
+      ],
+      "output": "{'asset_id': text(r.asset.body.id), 'asset_tag': input.asset_tag, 'checked_in': true, 'was_checked_out': 'checkin' in r}"
+    },
+    "list_user_assets": {
+      "title": "List the assets of a person",
+      "description": "Lists the assets checked out to one person.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the person id, as find_user gives it"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string"},
+          "assets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "asset_id": {"type": "string"},
+                "asset_tag": {"type": "string"},
+                "name": {"type": "string"},
+                "serial": {"type": "string"},
+                "model": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "user_id": "identifier",
+        "asset_id": "identifier",
+        "asset_tag": "identifier",
+        "name": "personal",
+        "serial": "identifier",
+        "model": "organisational"
+      },
+      "require": ["user_id"],
+      "requests": [{"name": "list", "method": "GET", "path": "'/users/' + seg(input.user_id) + '/assets'"}],
+      "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'user_id': input.user_id, 'assets': xs.map(a, {'asset_id': text(get(a, 'id', '')), 'asset_tag': get(a, 'asset_tag'), 'name': get(a, 'name'), 'serial': get(a, 'serial'), 'model': get(a, 'model.name')}), 'count': size(xs)})"
+    }
+  },
+  "checks": [
+    {
+      "if": "!present(conn.base_url)",
+      "error": "'A Snipe-IT connection needs the address of the server, e.g. https://assets.example.org'"
+    },
+    {"if": "!present(conn.api_key)", "error": "'A Snipe-IT connection needs an API key'"}
+  ],
+  "base_url": "trimRight(text(conn.base_url), '/') + '/api/v1'",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "verify_tls": "conn.verify_tls != false",
+  "ca_cert": "type(conn.ca_cert) == string ? conn.ca_cert : ''",
+  "auth": [{"type": "header", "header": "Authorization", "value": "'Bearer ' + text(conn.api_key)"}],
+  "error_message": "cel.bind(m, get(body, 'messages', get(body, 'message')), type(m) == string ? m : (m == null ? '' : toJSON(m)))",
+  "test": {
+    "requests": [{"name": "me", "method": "GET", "path": "'/users/me'"}],
+    "output": "{'ok': true, 'username': get(r.me.body, 'username')}"
+  }
+}

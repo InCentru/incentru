@@ -1,0 +1,27 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 1,
+  "key": "broken",
+  "name": "Broken",
+  "version": "1.0",
+  "publisher": "Example Org",
+  "category": "helpdesk",
+  "description": "A module that does not meet the contract.",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [{"key": "api_token", "label": "Token", "help": "A token."}]
+  },
+  "actions": {
+    "list_tickets": {
+      "title": "List tickets",
+      "description": "Lists tickets.",
+      "read_only": true,
+      "input_schema": {"type": "object", "properties": {}},
+      "output_schema": {"type": "object", "properties": {"requester_email": {"type": "string"}}},
+      "requests": [{"name": "list", "method": "GET", "path": "'/api/tickets'"}],
+      "output": "{'requester_email': get(r.list.body, 'email')}"
+    }
+  },
+  "base_url": "text(conn.base_url)"
+}

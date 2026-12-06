@@ -1,0 +1,334 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 1,
+  "key": "slack",
+  "name": "Slack",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "chat",
+  "description": "Slack: send messages, find people by email, and list, create and manage channel members.",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#slack",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "bot_token",
+        "label": "Bot token",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "secret": true,
+        "help": "The bot user OAuth token of your Slack app; it starts with xoxb-. Find it under OAuth and Permissions.",
+        "placeholder": "xoxb-..."
+      },
+      {
+        "key": "base_url",
+        "label": "API address",
+        "type": "url",
+        "group": "advanced",
+        "pattern": "^https://",
+        "help": "Only when Slack gives your workspace another API address; https://slack.com/api when empty.",
+        "placeholder": "https://slack.com/api"
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "min": 1,
+        "max": 300,
+        "help": "How long a request may take before it fails; 30 when empty.",
+        "placeholder": "30"
+      }
+    ],
+    "setup": [
+      "Create a Slack app for your workspace and add a bot user to it.",
+      "Under OAuth and Permissions, add the bot scopes the actions need: chat:write to send messages, users:read.email to find people, channels:read (and groups:read for private channels) to list channels, and channels:manage (groups:write for private channels) to create channels and change members.",
+      "Install the app to the workspace and copy the bot user OAuth token.",
+      "Invite the bot to the channels it should post in or manage."
+    ]
+  },
+  "capabilities": ["test"],
+  "privacy": {"outside_content": true},
+  "actions": {
+    "send_message": {
+      "title": "Send a message",
+      "description": "Posts a message to a channel, or as a reply in a thread.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "description": "the channel ID, such as C0123456789, or a channel name the bot may post to"
+          },
+          "text": {"type": "string", "description": "the message text"},
+          "thread_ts": {"type": "string", "description": "the ts of a message to reply to in its thread"}
+        },
+        "required": ["channel", "text"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"channel": {"type": "string"}, "ts": {"type": "string"}, "sent": {"type": "boolean"}}
+      },
+      "classes": {"channel": "identifier", "ts": "identifier", "sent": "organisational"},
+      "defaults": {"thread_ts": null},
+      "require": ["channel", "text"],
+      "requests": [
+        {
+          "name": "send",
+          "method": "POST",
+          "path": "'/chat.postMessage'",
+          "json": "compact({'channel': input.channel, 'text': input.text, 'thread_ts': present(input.thread_ts) ? input.thread_ts : null})",
+          "after": [
+            {
+              "if": "get(r.send.body, 'ok') != true",
+              "error": "'Slack would not post the message: ' + text(get(r.send.body, 'error', 'unknown error'))"
+            }
+          ]
+        }
+      ],
+      "output": "{'channel': get(r.send.body, 'channel'), 'ts': get(r.send.body, 'ts'), 'sent': true}"
+    },
+    "find_user_by_email": {
+      "title": "Find a user by email",
+      "description": "Finds the workspace member with an email address.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"email": {"type": "string", "description": "the email address, such as ada@example.org"}},
+        "required": ["email"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {"type": "boolean"},
+          "user_id": {"type": "string"},
+          "name": {"type": "string"},
+          "real_name": {"type": "string"},
+          "email": {"type": "string"},
+          "deleted": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "found": "organisational",
+        "user_id": "identifier",
+        "name": "personal",
+        "real_name": "personal",
+        "email": "personal",
+        "deleted": "organisational"
+      },
+      "require": ["email"],
+      "requests": [
+        {
+          "name": "find",
+          "method": "GET",
+          "path": "'/users.lookupByEmail'",
+          "query": {"email": "input.email"},
+          "after": [
+            {
+              "if": "get(r.find.body, 'ok') != true && get(r.find.body, 'error') != 'users_not_found'",
+              "error": "'Slack would not look the person up: ' + text(get(r.find.body, 'error', 'unknown error'))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(u, obj(get(r.find.body, 'user')), {'found': get(r.find.body, 'ok') == true, 'user_id': get(u, 'id'), 'name': get(u, 'name'), 'real_name': get(u, 'real_name'), 'email': get(u, 'profile.email'), 'deleted': get(u, 'deleted', false)})"
+    },
+    "list_channels": {
+      "title": "List channels",
+      "description": "Lists channels of the workspace, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "types": {
+            "type": "string",
+            "description": "a comma-separated list of public_channel, private_channel, mpim, im; public_channel by default"
+          },
+          "limit": {"type": "integer", "description": "how many channels to return at most; 200 by default"},
+          "cursor": {"type": "string", "description": "the next_cursor of the previous page"},
+          "exclude_archived": {"type": "boolean", "description": "leave out archived channels; true by default"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "string"},
+                "name": {"type": "string"},
+                "is_private": {"type": "boolean"},
+                "is_archived": {"type": "boolean"},
+                "num_members": {"type": "integer"}
+              }
+            }
+          },
+          "next_cursor": {"type": "string"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "name": "personal",
+        "is_private": "organisational",
+        "is_archived": "organisational",
+        "num_members": "organisational",
+        "next_cursor": "credential"
+      },
+      "defaults": {"types": "public_channel", "limit": 200, "cursor": null, "exclude_archived": true},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/conversations.list'",
+          "query": {
+            "types": "text(input.types)",
+            "limit": "int(input.limit)",
+            "cursor": "input.cursor",
+            "exclude_archived": "truthy(input.exclude_archived) ? 'true' : 'false'"
+          },
+          "after": [
+            {
+              "if": "get(r.list.body, 'ok') != true",
+              "error": "'Slack would not list the channels: ' + text(get(r.list.body, 'error', 'unknown error'))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(cs, objects(get(r.list.body, 'channels', [])), {'channels': cs.map(c, {'id': get(c, 'id'), 'name': get(c, 'name'), 'is_private': get(c, 'is_private', false), 'is_archived': get(c, 'is_archived', false), 'num_members': get(c, 'num_members')}), 'next_cursor': first([get(r.list.body, 'response_metadata.next_cursor')]), 'count': size(cs)})"
+    },
+    "create_channel": {
+      "title": "Create a channel",
+      "description": "Creates a public or private channel.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "the channel name: lower case, no spaces, such as project-example"
+          },
+          "is_private": {"type": "boolean", "description": "make the channel private; false by default"}
+        },
+        "required": ["name"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"channel_id": {"type": "string"}, "name": {"type": "string"}, "created": {"type": "boolean"}}
+      },
+      "classes": {"channel_id": "identifier", "name": "personal"},
+      "defaults": {"is_private": false},
+      "require": ["name"],
+      "requests": [
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/conversations.create'",
+          "json": "{'name': input.name, 'is_private': truthy(input.is_private)}",
+          "after": [
+            {
+              "if": "get(r.create.body, 'ok') != true",
+              "error": "'Slack would not create the channel: ' + text(get(r.create.body, 'error', 'unknown error'))"
+            }
+          ]
+        }
+      ],
+      "output": "{'channel_id': get(r.create.body, 'channel.id'), 'name': get(r.create.body, 'channel.name'), 'created': true}"
+    },
+    "invite_to_channel": {
+      "title": "Invite to a channel",
+      "description": "Adds a user to a channel.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "channel": {"type": "string", "description": "the channel ID, such as C0123456789"},
+          "user_id": {"type": "string", "description": "the user ID, such as U0123456789; find_user_by_email gives it"}
+        },
+        "required": ["channel", "user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"channel": {"type": "string"}, "user_id": {"type": "string"}, "changed": {"type": "boolean"}}
+      },
+      "classes": {"channel": "identifier", "user_id": "identifier", "changed": "organisational"},
+      "require": ["channel", "user_id"],
+      "requests": [
+        {
+          "name": "invite",
+          "method": "POST",
+          "path": "'/conversations.invite'",
+          "json": "{'channel': input.channel, 'users': input.user_id}",
+          "after": [
+            {
+              "if": "get(r.invite.body, 'ok') != true && get(r.invite.body, 'error') != 'already_in_channel'",
+              "error": "'Slack would not add the person to the channel: ' + text(get(r.invite.body, 'error', 'unknown error'))"
+            }
+          ]
+        }
+      ],
+      "output": "{'channel': input.channel, 'user_id': input.user_id, 'changed': get(r.invite.body, 'ok') == true}"
+    },
+    "remove_from_channel": {
+      "title": "Remove from a channel",
+      "description": "Removes a user from a channel.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "channel": {"type": "string", "description": "the channel ID, such as C0123456789"},
+          "user_id": {"type": "string", "description": "the user ID, such as U0123456789; find_user_by_email gives it"}
+        },
+        "required": ["channel", "user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"channel": {"type": "string"}, "user_id": {"type": "string"}, "changed": {"type": "boolean"}}
+      },
+      "classes": {"channel": "identifier", "user_id": "identifier", "changed": "organisational"},
+      "require": ["channel", "user_id"],
+      "requests": [
+        {
+          "name": "kick",
+          "method": "POST",
+          "path": "'/conversations.kick'",
+          "json": "{'channel': input.channel, 'user': input.user_id}",
+          "after": [
+            {
+              "if": "get(r.kick.body, 'ok') != true && get(r.kick.body, 'error') != 'not_in_channel'",
+              "error": "'Slack would not remove the person from the channel: ' + text(get(r.kick.body, 'error', 'unknown error'))"
+            }
+          ]
+        }
+      ],
+      "output": "{'channel': input.channel, 'user_id': input.user_id, 'changed': get(r.kick.body, 'ok') == true}"
+    }
+  },
+  "checks": [
+    {
+      "if": "!present(conn.bot_token)",
+      "error": "'A Slack connection needs a bot token (it starts with xoxb-)'"
+    }
+  ],
+  "base_url": "trimRight(text(first([conn.base_url, 'https://slack.com/api'])), '/')",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "auth": [{"type": "header", "header": "Authorization", "value": "'Bearer ' + text(conn.bot_token)"}],
+  "error_message": "type(get(body, 'error')) == string ? body.error : ''",
+  "test": {
+    "requests": [
+      {
+        "name": "who",
+        "method": "POST",
+        "path": "'/auth.test'",
+        "after": [
+          {
+            "if": "get(r.who.body, 'ok') != true",
+            "error": "'Slack did not accept the token: ' + text(get(r.who.body, 'error', 'unknown error'))"
+          }
+        ]
+      }
+    ],
+    "output": "{'ok': true, 'team': get(r.who.body, 'team'), 'user': get(r.who.body, 'user')}"
+  }
+}

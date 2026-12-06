@@ -70,7 +70,7 @@ type recordNames struct {
 // a value of the chat's table.
 type candidate struct {
 	value    any
-	field    string
+	kind     string
 	withheld bool
 	part     bool
 	number   bool
@@ -130,13 +130,14 @@ func (n *recordNames) walk(v any, field string, never bool, s Settings) {
 	case never || rule == Never:
 		n.add(text, candidate{withheld: true, rank: 0})
 	case rule == Standin || rule == Summary || rule == Record: // on a value that is not free text, a placeholder
-		n.add(text, candidate{value: v, field: field, number: number, rank: 1})
-		switch kindOf(field) {
+		kind := s.kindOf(field, n.conn)
+		n.add(text, candidate{value: v, kind: kind, number: number, rank: 1})
+		switch kind {
 		case "name":
-			n.addParts(text, candidate{value: v, field: field, part: true, rank: 2})
+			n.addParts(text, candidate{value: v, kind: kind, part: true, rank: 2})
 		case "email":
 			local, _, _ := strings.Cut(text, "@")
-			n.addParts(local, candidate{value: v, field: field, part: true, rank: 3})
+			n.addParts(local, candidate{value: v, kind: kind, part: true, rank: 3})
 		}
 	}
 }
@@ -178,7 +179,7 @@ func (n *recordNames) hide(text string) string {
 		if c.known {
 			return n.t.byVal[valueKey(c.value)]
 		}
-		tok := n.t.token(c.value, c.field, n.conn)
+		tok := n.t.tokenOf(c.value, c.kind, n.conn)
 		if c.part {
 			return n.t.partToken(tok, matched, n.conn)
 		}

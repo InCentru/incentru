@@ -28,9 +28,10 @@ const (
 // under the org key; a later task resolves it where it is used.
 type Secret struct{}
 
-func (Secret) Manifest() Manifest {
-	return Manifest{Key: "secret", Version: "1.0.0", Actions: []Action{{Key: "generate"}}}
-}
+func (Secret) Manifest() Manifest { return ManifestOf(builtinModule("secret")) }
+
+// Module is the secret module.
+func (Secret) Module() *Module { return builtinModule("secret") }
 
 func flag(in map[string]any, key string) bool {
 	v, ok := in[key].(bool)

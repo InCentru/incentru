@@ -1,0 +1,152 @@
+{
+  "contract": 1,
+  "kind": "builtin",
+  "key": "http",
+  "name": "HTTP API",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "http",
+  "description": "Calls any HTTP API under a base address, with the credentials of the connection kept on this machine.",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#http",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "base_url",
+        "type": "url",
+        "required": true,
+        "group": "simple",
+        "label": "Base address",
+        "pattern": "^https?://",
+        "help": "The address every path is relative to; requests cannot leave it.",
+        "placeholder": "https://api.example.org/v1"
+      },
+      {
+        "key": "api_key",
+        "type": "string",
+        "group": "simple",
+        "secret": true,
+        "label": "API key",
+        "help": "The key sent in a header; used when the sign-in method is API key."
+      },
+      {
+        "key": "api_key_header",
+        "type": "string",
+        "group": "simple",
+        "secret": true,
+        "label": "API key header",
+        "help": "The header that carries the API key; X-API-Key when empty.",
+        "placeholder": "X-API-Key"
+      },
+      {
+        "key": "auth_type",
+        "type": "select",
+        "group": "simple",
+        "label": "Sign-in method",
+        "help": "How requests are signed; none when empty.",
+        "options": [
+          {"value": "none", "label": "None"},
+          {"value": "bearer", "label": "Bearer token"},
+          {"value": "basic", "label": "User name and password"},
+          {"value": "api_key", "label": "API key in a header"}
+        ]
+      },
+      {
+        "key": "password",
+        "type": "string",
+        "group": "simple",
+        "secret": true,
+        "label": "Password",
+        "help": "The password for basic sign-in."
+      },
+      {
+        "key": "token",
+        "type": "string",
+        "group": "simple",
+        "secret": true,
+        "label": "Bearer token",
+        "help": "The token sent as a bearer token; used when the sign-in method is bearer."
+      },
+      {
+        "key": "username",
+        "type": "string",
+        "group": "simple",
+        "label": "User name",
+        "help": "The login for basic sign-in.",
+        "placeholder": "ada"
+      },
+      {
+        "key": "verify_tls",
+        "type": "boolean",
+        "group": "advanced",
+        "label": "Verify TLS certificate",
+        "help": "Check the server certificate; on when not set. Turn off only for a test server."
+      }
+    ],
+    "setup": [
+      "In the target system, create a service account or API client for incentru with the least rights the calls need.",
+      "Issue it a credential: a bearer token, a user name and password, or an API key.",
+      "Give the base address of the API, the sign-in method and the credential in the connection."
+    ]
+  },
+  "capabilities": ["test", "poll"],
+  "privacy": {
+    "classes": {
+      "body": "text",
+      "comment": "text",
+      "comments": "text",
+      "description": "text",
+      "details": "text",
+      "message": "text",
+      "note": "text",
+      "notes": "text",
+      "subject": "text",
+      "summary": "text",
+      "text": "text"
+    }
+  },
+  "actions": {
+    "request": {
+      "title": "Send an HTTP request",
+      "description": "Sends a request to a path under the connection address and returns the status, headers and body of the answer.",
+      "input_schema": {
+        "properties": {
+          "body": {"description": "a raw request body, sent when json is not given", "type": "string"},
+          "fail_on_error": {
+            "description": "fail the call when the target answers 4xx or 5xx (default: return the answer)",
+            "type": "boolean"
+          },
+          "headers": {
+            "additionalProperties": {"type": "string"},
+            "description": "extra request headers, by name",
+            "type": "object"
+          },
+          "json": {"description": "the request body, sent as JSON", "type": ["object", "array"]},
+          "method": {"description": "the request method", "enum": ["POST", "PUT", "PATCH", "DELETE"], "type": "string"},
+          "path": {
+            "description": "the path, relative to the connection's base URL, such as /tickets",
+            "type": "string"
+          },
+          "query": {
+            "additionalProperties": {"type": "string"},
+            "description": "query parameters, by name",
+            "type": "object"
+          }
+        },
+        "required": ["method", "path"],
+        "type": "object"
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "status": {"type": "integer"},
+          "ok": {"type": "boolean"},
+          "headers": {"type": "object", "additionalProperties": {"type": "string"}},
+          "json": {"type": ["object", "array"]},
+          "text": {"type": "string"}
+        }
+      },
+      "classes": {"headers": "credential", "json": "personal"}
+    }
+  }
+}

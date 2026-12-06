@@ -1,0 +1,516 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 1,
+  "key": "gitea",
+  "name": "Gitea",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "code",
+  "description": "Gitea users, organisation members and teams, and issues: find, create and suspend users, manage teams, open issues.",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#gitea",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "base_url",
+        "label": "Server address",
+        "type": "url",
+        "required": true,
+        "group": "simple",
+        "help": "The address of your Gitea server, without /api/v1.",
+        "placeholder": "https://git.example.org"
+      },
+      {
+        "key": "token",
+        "label": "Access token",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "secret": true,
+        "help": "An access token of the Gitea user incentru acts as, made under Settings, Applications."
+      },
+      {
+        "key": "organisation",
+        "label": "Default organisation",
+        "type": "string",
+        "group": "simple",
+        "help": "The organisation used by the team and member actions when none is given.",
+        "placeholder": "example-org"
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "min": 1,
+        "max": 300,
+        "help": "How long a request may take before it fails; 30 when empty.",
+        "placeholder": "30"
+      },
+      {
+        "key": "verify_tls",
+        "label": "Verify the TLS certificate",
+        "type": "boolean",
+        "group": "advanced",
+        "help": "Check the server certificate. Leave on unless the server uses a self-signed certificate; on when empty."
+      },
+      {
+        "key": "ca_cert",
+        "label": "CA certificate",
+        "type": "text",
+        "group": "advanced",
+        "help": "A PEM certificate authority to trust, when the server certificate is signed by a private authority.",
+        "placeholder": "-----BEGIN CERTIFICATE-----"
+      }
+    ],
+    "setup": [
+      "Create a Gitea user for incentru. Make it a site administrator if it should create, suspend or delete users; otherwise an owner of the organisation is enough for teams.",
+      "Signed in as that user, open Settings, Applications and generate a token.",
+      "Give the token the scopes for what the actions do: users and organisations for management, issues for opening issues.",
+      "Give the server address and the token in the connection."
+    ]
+  },
+  "capabilities": ["test"],
+  "privacy": {"outside_content": true},
+  "actions": {
+    "find_user": {
+      "title": "Find a user",
+      "description": "Finds a user by username.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"username": {"type": "string", "description": "the username, such as ada"}},
+        "required": ["username"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {"type": "boolean"},
+          "id": {"type": "integer"},
+          "username": {"type": "string"},
+          "full_name": {"type": "string"},
+          "email": {"type": "string"},
+          "is_admin": {"type": "boolean"},
+          "suspended": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "found": "organisational",
+        "id": "identifier",
+        "username": "identifier",
+        "full_name": "personal",
+        "email": "personal",
+        "is_admin": "organisational",
+        "suspended": "organisational"
+      },
+      "require": ["username"],
+      "requests": [{"name": "get", "method": "GET", "path": "'/users/' + seg(input.username)", "ok_status": [404]}],
+      "output": "cel.bind(u, r.get.status == 404.0 ? {} : obj(r.get.body), {'found': size(u) > 0, 'id': get(u, 'id'), 'username': get(u, 'login'), 'full_name': get(u, 'full_name'), 'email': get(u, 'email'), 'is_admin': get(u, 'is_admin', false), 'suspended': get(u, 'prohibit_login', false)})"
+    },
+    "search_users": {
+      "title": "Search users",
+      "description": "Searches users by name, username or email, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "description": "the text to search for; all users when empty"},
+          "limit": {"type": "integer", "description": "how many to return; 50 when not given"},
+          "page": {"type": "integer", "description": "the page number, from 1; 1 when not given"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "integer"},
+                "username": {"type": "string"},
+                "full_name": {"type": "string"},
+                "email": {"type": "string"}
+              }
+            }
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "username": "identifier",
+        "full_name": "personal",
+        "email": "personal",
+        "next_page": "identifier"
+      },
+      "defaults": {"query": "", "limit": 50, "page": 1},
+      "requests": [
+        {
+          "name": "search",
+          "method": "GET",
+          "path": "'/users/search'",
+          "query": {"q": "text(input.query)", "limit": "int(input.limit)", "page": "int(input.page)"}
+        }
+      ],
+      "output": "cel.bind(us, objects(get(r.search.body, 'data')), {'users': us.map(u, {'id': get(u, 'id'), 'username': get(u, 'login'), 'full_name': get(u, 'full_name'), 'email': get(u, 'email')}), 'next_page': size(us) >= int(input.limit) ? dyn(int(input.page) + 1) : null, 'count': size(us)})"
+    },
+    "create_user": {
+      "title": "Create a user",
+      "description": "Creates a user. Needs a token of a site administrator.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "username": {"type": "string", "description": "the username, such as ada"},
+          "email": {"type": "string", "description": "the email address, such as ada@example.org"},
+          "password": {"type": "string", "description": "the initial password"},
+          "full_name": {"type": "string", "description": "the full name, such as Ada Example"},
+          "must_change_password": {"type": "boolean", "description": "require a new password at first sign-in; true when not given"},
+          "send_notify": {"type": "boolean", "description": "email the user about the account; false when not given"}
+        },
+        "required": ["username", "email", "password"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"id": {"type": "integer"}, "username": {"type": "string"}, "created": {"type": "boolean"}}
+      },
+      "classes": {"id": "identifier", "username": "identifier"},
+      "defaults": {"full_name": null, "must_change_password": true, "send_notify": false},
+      "require": ["username", "email", "password"],
+      "requests": [
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/admin/users'",
+          "json": "compact({'username': input.username, 'email': input.email, 'full_name': input.full_name, 'password': input.password, 'must_change_password': input.must_change_password == true, 'send_notify': input.send_notify == true})"
+        }
+      ],
+      "output": "{'id': get(r.create.body, 'id'), 'username': get(r.create.body, 'login'), 'created': true}"
+    },
+    "suspend_user": {
+      "title": "Suspend a user",
+      "description": "Stops a user from signing in. Needs a token of a site administrator.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"username": {"type": "string", "description": "the username"}},
+        "required": ["username"]
+      },
+      "output_schema": {"type": "object", "properties": {"username": {"type": "string"}, "suspended": {"type": "boolean"}}},
+      "classes": {"username": "identifier", "suspended": "organisational"},
+      "require": ["username"],
+      "requests": [
+        {
+          "method": "PATCH",
+          "path": "'/admin/users/' + seg(input.username)",
+          "json": "{'prohibit_login': true}"
+        }
+      ],
+      "output": "{'username': input.username, 'suspended': true}"
+    },
+    "unsuspend_user": {
+      "title": "Unsuspend a user",
+      "description": "Lets a suspended user sign in again. Needs a token of a site administrator.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"username": {"type": "string", "description": "the username"}},
+        "required": ["username"]
+      },
+      "output_schema": {"type": "object", "properties": {"username": {"type": "string"}, "suspended": {"type": "boolean"}}},
+      "classes": {"username": "identifier", "suspended": "organisational"},
+      "require": ["username"],
+      "requests": [
+        {
+          "method": "PATCH",
+          "path": "'/admin/users/' + seg(input.username)",
+          "json": "{'prohibit_login': false}"
+        }
+      ],
+      "output": "{'username': input.username, 'suspended': false}"
+    },
+    "delete_user": {
+      "title": "Delete a user",
+      "description": "Deletes a user. Needs a token of a site administrator.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "username": {"type": "string", "description": "the username"},
+          "purge": {
+            "type": "boolean",
+            "description": "also delete the user's repositories and other data; false when not given"
+          }
+        },
+        "required": ["username"]
+      },
+      "output_schema": {"type": "object", "properties": {"username": {"type": "string"}, "deleted": {"type": "boolean"}}},
+      "classes": {"username": "identifier", "deleted": "organisational"},
+      "defaults": {"purge": false},
+      "require": ["username"],
+      "requests": [
+        {
+          "method": "DELETE",
+          "path": "'/admin/users/' + seg(input.username)",
+          "query": {"purge": "input.purge == true ? dyn('true') : null"}
+        }
+      ],
+      "output": "{'username': input.username, 'deleted': true}"
+    },
+    "list_org_members": {
+      "title": "List organisation members",
+      "description": "Lists the members of an organisation, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "organisation": {"type": "string", "description": "the organisation; the connection's default when not given"},
+          "limit": {"type": "integer", "description": "how many to return; 50 when not given"},
+          "page": {"type": "integer", "description": "the page number, from 1; 1 when not given"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"id": {"type": "integer"}, "username": {"type": "string"}, "full_name": {"type": "string"}}
+            }
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"id": "identifier", "username": "identifier", "full_name": "personal", "next_page": "identifier"},
+      "defaults": {"organisation": null, "limit": 50, "page": 1},
+      "checks": [
+        {
+          "if": "!present(input.organisation) && !present(conn.organisation)",
+          "error": "'give the organisation, or set one on the connection'"
+        }
+      ],
+      "vars": [{"name": "org", "expr": "text(first([input.organisation, conn.organisation]))"}],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/orgs/' + seg(v.org) + '/members'",
+          "query": {"limit": "int(input.limit)", "page": "int(input.page)"}
+        }
+      ],
+      "output": "cel.bind(ms, objects(r.list.body), {'members': ms.map(m, {'id': get(m, 'id'), 'username': get(m, 'login'), 'full_name': get(m, 'full_name')}), 'next_page': size(ms) >= int(input.limit) ? dyn(int(input.page) + 1) : null, 'count': size(ms)})"
+    },
+    "list_teams": {
+      "title": "List teams",
+      "description": "Lists the teams of an organisation, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "organisation": {"type": "string", "description": "the organisation; the connection's default when not given"},
+          "limit": {"type": "integer", "description": "how many to return; 50 when not given"},
+          "page": {"type": "integer", "description": "the page number, from 1; 1 when not given"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "teams": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "integer"},
+                "name": {"type": "string"},
+                "description": {"type": "string"},
+                "permission": {"type": "string"}
+              }
+            }
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"id": "identifier", "name": "personal", "permission": "organisational", "next_page": "identifier"},
+      "defaults": {"organisation": null, "limit": 50, "page": 1},
+      "checks": [
+        {
+          "if": "!present(input.organisation) && !present(conn.organisation)",
+          "error": "'give the organisation, or set one on the connection'"
+        }
+      ],
+      "vars": [{"name": "org", "expr": "text(first([input.organisation, conn.organisation]))"}],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/orgs/' + seg(v.org) + '/teams'",
+          "query": {"limit": "int(input.limit)", "page": "int(input.page)"}
+        }
+      ],
+      "output": "cel.bind(ts, objects(r.list.body), {'teams': ts.map(t, {'id': get(t, 'id'), 'name': get(t, 'name'), 'description': get(t, 'description'), 'permission': get(t, 'permission')}), 'next_page': size(ts) >= int(input.limit) ? dyn(int(input.page) + 1) : null, 'count': size(ts)})"
+    },
+    "add_to_team": {
+      "title": "Add a user to a team",
+      "description": "Adds a user to a team of an organisation.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "team": {"type": "string", "description": "the team name, such as developers"},
+          "username": {"type": "string", "description": "the username"},
+          "organisation": {"type": "string", "description": "the organisation; the connection's default when not given"}
+        },
+        "required": ["team", "username"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"team": {"type": "string"}, "username": {"type": "string"}, "added": {"type": "boolean"}}
+      },
+      "classes": {"team": "identifier", "username": "identifier", "added": "organisational"},
+      "defaults": {"organisation": null},
+      "require": ["team", "username"],
+      "checks": [
+        {
+          "if": "!present(input.organisation) && !present(conn.organisation)",
+          "error": "'give the organisation, or set one on the connection'"
+        }
+      ],
+      "vars": [{"name": "org", "expr": "text(first([input.organisation, conn.organisation]))"}],
+      "requests": [
+        {
+          "name": "team",
+          "method": "GET",
+          "path": "'/orgs/' + seg(v.org) + '/teams/search'",
+          "query": {"q": "input.team"},
+          "after": [
+            {
+              "if": "!objects(get(r.team.body, 'data')).exists(t, get(t, 'name') == input.team)",
+              "error": "'there is no team ' + input.team + ' in ' + v.org",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "method": "PUT",
+          "path": "'/teams/' + seg(objects(get(r.team.body, 'data')).filter(t, get(t, 'name') == input.team)[0].id) + '/members/' + seg(input.username)"
+        }
+      ],
+      "output": "{'team': input.team, 'username': input.username, 'added': true}"
+    },
+    "remove_from_team": {
+      "title": "Remove a user from a team",
+      "description": "Removes a user from a team of an organisation. Nothing changes if they are not a member.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "team": {"type": "string", "description": "the team name, such as developers"},
+          "username": {"type": "string", "description": "the username"},
+          "organisation": {"type": "string", "description": "the organisation; the connection's default when not given"}
+        },
+        "required": ["team", "username"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"team": {"type": "string"}, "username": {"type": "string"}, "removed": {"type": "boolean"}}
+      },
+      "classes": {"team": "identifier", "username": "identifier", "removed": "organisational"},
+      "defaults": {"organisation": null},
+      "require": ["team", "username"],
+      "checks": [
+        {
+          "if": "!present(input.organisation) && !present(conn.organisation)",
+          "error": "'give the organisation, or set one on the connection'"
+        }
+      ],
+      "vars": [{"name": "org", "expr": "text(first([input.organisation, conn.organisation]))"}],
+      "requests": [
+        {
+          "name": "team",
+          "method": "GET",
+          "path": "'/orgs/' + seg(v.org) + '/teams/search'",
+          "query": {"q": "input.team"},
+          "after": [
+            {
+              "if": "!objects(get(r.team.body, 'data')).exists(t, get(t, 'name') == input.team)",
+              "error": "'there is no team ' + input.team + ' in ' + v.org",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "method": "DELETE",
+          "path": "'/teams/' + seg(objects(get(r.team.body, 'data')).filter(t, get(t, 'name') == input.team)[0].id) + '/members/' + seg(input.username)",
+          "ok_status": [404]
+        }
+      ],
+      "output": "{'team': input.team, 'username': input.username, 'removed': true}"
+    },
+    "create_issue": {
+      "title": "Create an issue",
+      "description": "Opens an issue in a repository.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "description": "the repository as owner/name, such as example-org/example-repo; just the name when the organisation is set"
+          },
+          "title": {"type": "string", "description": "the issue title"},
+          "body": {"type": "string", "description": "the issue text"},
+          "organisation": {"type": "string", "description": "the owner of the repository when it is given without one"}
+        },
+        "required": ["repository", "title"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"number": {"type": "integer"}, "url": {"type": "string"}, "created": {"type": "boolean"}}
+      },
+      "classes": {"number": "identifier", "url": "identifier"},
+      "defaults": {"organisation": null, "body": null},
+      "require": ["repository", "title"],
+      "checks": [
+        {
+          "if": "!input.repository.contains('/') && !present(input.organisation) && !present(conn.organisation)",
+          "error": "'give the repository as owner/name, or set an organisation on the connection'"
+        }
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "input.repository.contains('/') ? input.repository.split('/')[0] : text(first([input.organisation, conn.organisation]))"
+        },
+        {
+          "name": "repo",
+          "expr": "input.repository.contains('/') ? input.repository.split('/')[1] : input.repository"
+        }
+      ],
+      "requests": [
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/issues'",
+          "json": "compact({'title': input.title, 'body': input.body})"
+        }
+      ],
+      "output": "{'number': get(r.create.body, 'number'), 'url': get(r.create.body, 'html_url'), 'created': true}"
+    }
+  },
+  "checks": [
+    {
+      "if": "!present(conn.base_url)",
+      "error": "'A Gitea connection needs the address of the server, e.g. https://git.example.org'"
+    },
+    {"if": "!present(conn.token)", "error": "'A Gitea connection needs an access token'"}
+  ],
+  "base_url": "trimRight(text(conn.base_url), '/') + '/api/v1'",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "verify_tls": "conn.verify_tls != false",
+  "ca_cert": "type(conn.ca_cert) == string ? conn.ca_cert : ''",
+  "auth": [{"type": "header", "header": "Authorization", "value": "'token ' + text(conn.token)"}],
+  "error_message": "type(get(body, 'message')) == string ? body.message : ''",
+  "test": {
+    "requests": [{"name": "me", "method": "GET", "path": "'/user'"}],
+    "output": "{'ok': true, 'username': get(r.me.body, 'login'), 'is_admin': get(r.me.body, 'is_admin', false)}"
+  }
+}

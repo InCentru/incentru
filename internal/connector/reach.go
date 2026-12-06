@@ -94,7 +94,7 @@ func (Secret) Reaches(map[string]any) []string { return []string{} }
 // token endpoint, that endpoint's host. nil when an expression cannot be worked out from the
 // connection's fields.
 func (d *Declarative) Reaches(conn map[string]any) []string {
-	r := &declRun{d: d, conn: withDefaults(d.m.ConnectionDefaults, conn), input: map[string]any{},
+	r := &declRun{d: d, conn: withDefaults(d.m.ConnectionDefaults(), conn), input: map[string]any{},
 		vars: map[string]any{}, resps: map[string]any{}, call: map[string]any{}}
 	base, err := r.evalString(d.m.BaseURL)
 	if err != nil {

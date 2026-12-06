@@ -5,9 +5,6 @@ package connector
 
 import (
 	"maps"
-	"os"
-	"path/filepath"
-	"slices"
 	"testing"
 )
 
@@ -49,35 +46,15 @@ func TestAttributeTypeClasses(t *testing.T) {
 }
 
 func TestDeclarativeUnknownClass(t *testing.T) {
-	_, err := NewDeclarative([]byte(`{"key":"x","base_url":"'https://example.org'","classes":{"pin":"secretish"}}`))
+	_, err := NewDeclarative([]byte(`{"key":"x","base_url":"'https://example.org'","privacy":{"classes":{"pin":"secretish"}}}`))
 	if err == nil {
 		t.Fatal("a manifest with an unknown class loaded")
 	}
-	d, err := NewDeclarative([]byte(`{"key":"x","base_url":"'https://example.org'","classes":{"badge":"identifier"}}`))
+	d, err := NewDeclarative([]byte(`{"key":"x","base_url":"'https://example.org'","privacy":{"classes":{"badge":"identifier"}}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if d.Manifest().Classes["badge"] != "identifier" {
 		t.Fatalf("classes: %v", d.Manifest().Classes)
-	}
-}
-
-func TestBuiltInManifestClasses(t *testing.T) {
-	files, _ := filepath.Glob("manifests/*.json")
-	for _, f := range files {
-		raw, err := os.ReadFile(f)
-		if err != nil {
-			t.Fatal(err)
-		}
-		d, err := NewDeclarative(raw)
-		if err != nil {
-			t.Errorf("%s: %v", f, err)
-			continue
-		}
-		for field, class := range d.Manifest().Classes {
-			if !slices.Contains(FieldClassNames, class) {
-				t.Errorf("%s: %s: %s", f, field, class)
-			}
-		}
 	}
 }

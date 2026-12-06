@@ -1,0 +1,167 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 1,
+  "key": "pagerduty",
+  "name": "PagerDuty",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "alerts",
+  "description": "Sends alerts to PagerDuty through an Events API v2 integration: trigger, acknowledge and resolve.",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#pagerduty",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "routing_key", "secret": true,
+        "label": "Integration key",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "help": "The integration key of an Events API v2 integration on a service, shown on the service's Integrations tab.",
+        "placeholder": "e93facc04764012d7bfb002500d5d1a6"
+      },
+      {
+        "key": "base_url",
+        "label": "Events address",
+        "type": "url",
+        "group": "advanced",
+        "help": "Only when PagerDuty gives your account another events address; https://events.pagerduty.com when empty.",
+        "placeholder": "https://events.pagerduty.com",
+        "pattern": "^https://"
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "help": "How long a request may take before it fails; 30 when empty.",
+        "placeholder": "30",
+        "min": 1,
+        "max": 300
+      }
+    ],
+    "setup": [
+      "In PagerDuty, open the service that should receive the alerts, or create one.",
+      "On its Integrations tab add an integration of type Events API v2.",
+      "Copy its integration key into the connection. That key is all the actions need."
+    ]
+  },
+  "capabilities": [],
+  "privacy": {"outside_content": true},
+  "actions": {
+    "trigger_alert": {
+      "title": "Trigger an alert",
+      "description": "Opens an alert, or adds to the open one with the same dedup key, on the service of the integration.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "summary": {"type": "string", "description": "what is wrong, in one line"},
+          "severity": {
+            "type": "string",
+            "enum": ["critical", "error", "warning", "info"],
+            "description": "how urgent it is; error by default"
+          },
+          "source": {"type": "string", "description": "what raised the alert, such as a host name; InCentru by default"},
+          "dedup_key": {"type": "string", "description": "a key that groups events into one alert; one is made when empty"},
+          "component": {"type": "string", "description": "the part of the system that is affected"},
+          "group": {"type": "string", "description": "a logical grouping of components"},
+          "class": {"type": "string", "description": "the kind of event, such as disk-full"},
+          "details": {"description": "any extra detail to show on the alert"},
+          "link": {
+            "type": "string",
+            "description": "an address to attach to the alert, such as https://status.example.org"
+          }
+        },
+        "required": ["summary"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"dedup_key": {"type": "string"}, "status": {"type": "string"}, "triggered": {"type": "boolean"}}
+      },
+      "classes": {"dedup_key": "identifier", "triggered": "organisational"},
+      "defaults": {
+        "severity": "error",
+        "source": "InCentru",
+        "dedup_key": null,
+        "component": null,
+        "group": null,
+        "class": null,
+        "details": null,
+        "link": null
+      },
+      "require": ["summary"],
+      "checks": [
+        {
+          "if": "!(text(input.severity) in ['critical', 'error', 'warning', 'info'])",
+          "error": "'the severity is critical, error, warning or info'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "send",
+          "method": "POST",
+          "path": "'/enqueue'",
+          "json": "compact({'routing_key': text(conn.routing_key), 'event_action': 'trigger', 'dedup_key': text(first([input.dedup_key, call.idempotency_key])), 'client': 'InCentru', 'payload': compact({'summary': input.summary, 'source': text(input.source), 'severity': text(input.severity), 'component': input.component, 'group': input.group, 'class': input.class, 'custom_details': input.details}), 'links': present(input.link) ? dyn([{'href': input.link}]) : null})"
+        }
+      ],
+      "output": "{'dedup_key': get(r.send.body, 'dedup_key'), 'status': get(r.send.body, 'status'), 'triggered': true}"
+    },
+    "acknowledge_alert": {
+      "title": "Acknowledge an alert",
+      "description": "Marks an open alert as being worked on.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "dedup_key": {"type": "string", "description": "the dedup key of the alert, as trigger_alert returned it"}
+        },
+        "required": ["dedup_key"]
+      },
+      "output_schema": {"type": "object", "properties": {"dedup_key": {"type": "string"}, "acknowledged": {"type": "boolean"}}},
+      "classes": {"dedup_key": "identifier", "acknowledged": "organisational"},
+      "require": ["dedup_key"],
+      "requests": [
+        {
+          "name": "send",
+          "method": "POST",
+          "path": "'/enqueue'",
+          "json": "{'routing_key': text(conn.routing_key), 'event_action': 'acknowledge', 'dedup_key': input.dedup_key}"
+        }
+      ],
+      "output": "{'dedup_key': input.dedup_key, 'acknowledged': true}"
+    },
+    "resolve_alert": {
+      "title": "Resolve an alert",
+      "description": "Closes an alert.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "dedup_key": {"type": "string", "description": "the dedup key of the alert, as trigger_alert returned it"}
+        },
+        "required": ["dedup_key"]
+      },
+      "output_schema": {"type": "object", "properties": {"dedup_key": {"type": "string"}, "resolved": {"type": "boolean"}}},
+      "classes": {"dedup_key": "identifier", "resolved": "organisational"},
+      "require": ["dedup_key"],
+      "requests": [
+        {
+          "name": "send",
+          "method": "POST",
+          "path": "'/enqueue'",
+          "json": "{'routing_key': text(conn.routing_key), 'event_action': 'resolve', 'dedup_key': input.dedup_key}"
+        }
+      ],
+      "output": "{'dedup_key': input.dedup_key, 'resolved': true}"
+    }
+  },
+  "checks": [
+    {
+      "if": "!present(conn.routing_key)",
+      "error": "'A PagerDuty connection needs the integration key of an Events API v2 integration'"
+    }
+  ],
+  "base_url": "trimRight(text(first([conn.base_url, 'https://events.pagerduty.com'])), '/') + '/v2'",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "auth": [],
+  "error_message": "cel.bind(m, get(body, 'message'), cel.bind(e, get(body, 'errors'), type(m) == string ? (type(e) == list && size(e) > 0 ? m + ': ' + joinPresent(e, '; ') : m) : ''))"
+}

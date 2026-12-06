@@ -1,0 +1,352 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 1,
+  "key": "gitlab",
+  "name": "GitLab",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "code",
+  "description": "GitLab users, groups and issues: find users, manage group members, open issues and comment on them, block and unblock users.",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#gitlab",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "base_url",
+        "label": "GitLab address",
+        "type": "url",
+        "required": true,
+        "group": "simple",
+        "pattern": "^https?://",
+        "help": "The address of your GitLab server, such as https://gitlab.example.org.",
+        "placeholder": "https://gitlab.example.org"
+      },
+      {
+        "key": "access_token",
+        "label": "Access token",
+        "type": "string",
+        "required": true,
+        "secret": true,
+        "group": "simple",
+        "help": "A personal or group access token, made under the user menu, Preferences, Access tokens, with the api scope."
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "min": 1,
+        "max": 300,
+        "help": "How long a request may take before it fails; 30 when empty.",
+        "placeholder": "30"
+      },
+      {
+        "key": "verify_tls",
+        "label": "Verify the TLS certificate",
+        "type": "boolean",
+        "group": "advanced",
+        "help": "Turn off only for a test server with a self-signed certificate; on when empty."
+      },
+      {
+        "key": "ca_cert",
+        "label": "CA certificate",
+        "type": "text",
+        "group": "advanced",
+        "help": "A PEM certificate authority to trust, for a server whose certificate is signed by a private authority."
+      }
+    ],
+    "setup": [
+      "In GitLab, create a user for incentru, or use a service account.",
+      "Create an access token for it with the api scope. Blocking users and changing group members need an administrator or an owner of the group.",
+      "Give the GitLab address and the token in the connection."
+    ]
+  },
+  "capabilities": ["test"],
+  "privacy": {"outside_content": true},
+  "actions": {
+    "find_user": {
+      "title": "Find a user",
+      "description": "Finds users by exact username or by a search text.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "username": {"type": "string", "description": "the exact username"},
+          "search": {
+            "type": "string",
+            "description": "text matched against name, username and email; ignored when a username is given"
+          },
+          "limit": {"type": "integer", "description": "how many users to return; 20 when empty"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "string"},
+                "username": {"type": "string"},
+                "name": {"type": "string"},
+                "state": {"type": "string"}
+              }
+            }
+          },
+          "found": {"type": "boolean"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"id": "identifier", "username": "identifier", "name": "personal", "found": "organisational"},
+      "defaults": {"username": null, "search": null, "limit": 20},
+      "checks": [
+        {
+          "if": "!present(input.username) && !present(input.search)",
+          "error": "'give a username or something to search for'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "find",
+          "method": "GET",
+          "path": "'/users'",
+          "query": {
+            "username": "present(input.username) ? input.username : null",
+            "search": "!present(input.username) && present(input.search) ? input.search : null",
+            "per_page": "int(input.limit)"
+          }
+        }
+      ],
+      "output": "cel.bind(us, objects(r.find.body), {'users': us.map(u, {'id': get(u, 'id'), 'username': get(u, 'username'), 'name': get(u, 'name'), 'state': get(u, 'state')}), 'found': size(us) > 0, 'count': size(us)})"
+    },
+    "list_group_members": {
+      "title": "List group members",
+      "description": "Lists the members of a group, with their access level, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {"type": "string", "description": "the group id or its full path, such as example-org/team"},
+          "page": {"type": "integer", "description": "the page number, from 1; 1 when empty"},
+          "per_page": {"type": "integer", "description": "members per page; 100 when empty"}
+        },
+        "required": ["group_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "string"},
+                "username": {"type": "string"},
+                "name": {"type": "string"},
+                "state": {"type": "string"},
+                "access_level": {"type": "integer"}
+              }
+            }
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "username": "identifier",
+        "name": "personal",
+        "access_level": "organisational",
+        "next_page": "identifier"
+      },
+      "defaults": {"page": 1, "per_page": 100},
+      "require": ["group_id"],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/groups/' + seg(input.group_id) + '/members'",
+          "query": {"page": "int(input.page)", "per_page": "int(input.per_page)"}
+        }
+      ],
+      "output": "cel.bind(ms, objects(r.list.body), {'members': ms.map(m, {'id': get(m, 'id'), 'username': get(m, 'username'), 'name': get(m, 'name'), 'state': get(m, 'state'), 'access_level': get(m, 'access_level')}), 'next_page': size(ms) >= int(input.per_page) ? dyn(int(input.page) + 1) : null, 'count': size(ms)})"
+    },
+    "add_to_group": {
+      "title": "Add to a group",
+      "description": "Adds a user to a group with an access level.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {"type": "string", "description": "the group id or its full path, such as example-org/team"},
+          "user_id": {"type": "string", "description": "the GitLab user id, as find_user gives it"},
+          "access_level": {
+            "type": "string",
+            "enum": ["guest", "planner", "reporter", "developer", "maintainer", "owner"],
+            "description": "the role in the group; developer when empty"
+          }
+        },
+        "required": ["group_id", "user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {"type": "string"},
+          "user_id": {"type": "string"},
+          "access_level": {"type": "integer"},
+          "added": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "group_id": "identifier",
+        "user_id": "identifier",
+        "access_level": "organisational",
+        "added": "organisational"
+      },
+      "defaults": {"access_level": "developer"},
+      "require": ["group_id", "user_id"],
+      "checks": [
+        {
+          "if": "!(text(input.access_level) in ['guest', 'planner', 'reporter', 'developer', 'maintainer', 'owner'])",
+          "error": "\"'access_level' must be guest, planner, reporter, developer, maintainer or owner\""
+        }
+      ],
+      "requests": [
+        {
+          "name": "add",
+          "method": "POST",
+          "path": "'/groups/' + seg(input.group_id) + '/members'",
+          "json": "{'user_id': input.user_id, 'access_level': {'guest': 10, 'planner': 15, 'reporter': 20, 'developer': 30, 'maintainer': 40, 'owner': 50}[text(input.access_level)]}"
+        }
+      ],
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'access_level': get(r.add.body, 'access_level'), 'added': true}"
+    },
+    "remove_from_group": {
+      "title": "Remove from a group",
+      "description": "Removes a user from a group.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {"type": "string", "description": "the group id or its full path, such as example-org/team"},
+          "user_id": {"type": "string", "description": "the GitLab user id, as find_user gives it"}
+        },
+        "required": ["group_id", "user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"group_id": {"type": "string"}, "user_id": {"type": "string"}, "removed": {"type": "boolean"}}
+      },
+      "classes": {"group_id": "identifier", "user_id": "identifier", "removed": "organisational"},
+      "require": ["group_id", "user_id"],
+      "requests": [{"method": "DELETE", "path": "'/groups/' + seg(input.group_id) + '/members/' + seg(input.user_id)"}],
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'removed': true}"
+    },
+    "create_issue": {
+      "title": "Create an issue",
+      "description": "Opens an issue in a project.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project_id": {"type": "string", "description": "the project id or its full path, such as example-org/app"},
+          "title": {"type": "string", "description": "the issue title"},
+          "description": {"type": "string", "description": "the issue text"},
+          "labels": {"type": "array", "items": {"type": "string"}, "description": "labels to add, such as [\"bug\"]"},
+          "confidential": {"type": "boolean", "description": "whether only project members may see it; false when empty"}
+        },
+        "required": ["project_id", "title"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "issue_iid": {"type": "integer"},
+          "id": {"type": "integer"},
+          "url": {"type": "string"},
+          "created": {"type": "boolean"}
+        }
+      },
+      "classes": {"issue_iid": "identifier", "id": "identifier", "url": "identifier"},
+      "defaults": {"description": null, "labels": null, "confidential": false},
+      "require": ["project_id", "title"],
+      "requests": [
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/projects/' + seg(input.project_id) + '/issues'",
+          "json": "compact({'title': input.title, 'description': input.description, 'labels': type(input.labels) == list ? input.labels.join(',') : input.labels, 'confidential': truthy(input.confidential)})"
+        }
+      ],
+      "output": "{'issue_iid': get(r.create.body, 'iid'), 'id': get(r.create.body, 'id'), 'url': get(r.create.body, 'web_url'), 'created': true}"
+    },
+    "add_issue_comment": {
+      "title": "Comment on an issue",
+      "description": "Adds a comment to an issue.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project_id": {"type": "string", "description": "the project id or its full path"},
+          "issue_iid": {"type": "string", "description": "the issue's number within the project, such as 12"},
+          "body": {"type": "string", "description": "the comment text"}
+        },
+        "required": ["project_id", "issue_iid", "body"]
+      },
+      "output_schema": {"type": "object", "properties": {"note_id": {"type": "integer"}, "created": {"type": "boolean"}}},
+      "classes": {"note_id": "identifier"},
+      "require": ["project_id", "issue_iid", "body"],
+      "requests": [
+        {
+          "name": "note",
+          "method": "POST",
+          "path": "'/projects/' + seg(input.project_id) + '/issues/' + seg(input.issue_iid) + '/notes'",
+          "json": "{'body': input.body}"
+        }
+      ],
+      "output": "{'note_id': get(r.note.body, 'id'), 'created': true}"
+    },
+    "block_user": {
+      "title": "Block a user",
+      "description": "Blocks a user, who then cannot sign in.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the GitLab user id, as find_user gives it"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "blocked": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier", "blocked": "organisational"},
+      "require": ["user_id"],
+      "requests": [{"method": "POST", "path": "'/users/' + seg(input.user_id) + '/block'"}],
+      "output": "{'user_id': input.user_id, 'blocked': true}"
+    },
+    "unblock_user": {
+      "title": "Unblock a user",
+      "description": "Lets a blocked user sign in again.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the GitLab user id, as find_user gives it"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "blocked": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier", "blocked": "organisational"},
+      "require": ["user_id"],
+      "requests": [{"method": "POST", "path": "'/users/' + seg(input.user_id) + '/unblock'"}],
+      "output": "{'user_id': input.user_id, 'blocked': false}"
+    }
+  },
+  "checks": [
+    {
+      "if": "!present(conn.base_url)",
+      "error": "'A GitLab connection needs the address of the server, e.g. https://gitlab.example.org'"
+    },
+    {"if": "!present(conn.access_token)", "error": "'A GitLab connection needs an access token'"}
+  ],
+  "base_url": "trimRight(text(conn.base_url), '/') + '/api/v4'",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "verify_tls": "conn.verify_tls != false",
+  "ca_cert": "type(conn.ca_cert) == string ? conn.ca_cert : ''",
+  "auth": [{"type": "header", "header": "PRIVATE-TOKEN", "value": "text(conn.access_token)"}],
+  "error_message": "type(get(body, 'message')) == string ? body.message : (type(get(body, 'message')) == map ? toJSON(body.message) : (type(get(body, 'error')) == string ? body.error : ''))",
+  "test": {
+    "requests": [{"name": "me", "method": "GET", "path": "'/user'"}],
+    "output": "{'ok': true, 'username': get(r.me.body, 'username')}"
+  }
+}

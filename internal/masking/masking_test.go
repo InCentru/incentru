@@ -19,6 +19,25 @@ func settings(level string, ex ...Exception) Settings {
 	return s
 }
 
+// directory is the connection whose connector classes fields as the LDAP module does.
+const directory = "dir"
+
+// directorySchemas give connection directory what the LDAP module says of its fields.
+var directorySchemas = fixedSchemas{directory: {
+	"cn": {Kind: "name"}, "uid": {Kind: "name"},
+	"o":                {Class: Organisational, Source: SourceConnector},
+	"ou":               {Class: Organisational, Source: SourceConnector},
+	"departmentnumber": {Class: Organisational, Source: SourceConnector},
+	"employeetype":     {Class: Organisational, Source: SourceConnector},
+}}
+
+// directorySettings are settings(level, ex...) with directorySchemas.
+func directorySettings(level string, ex ...Exception) Settings {
+	s := settings(level, ex...)
+	s.Schemas = directorySchemas
+	return s
+}
+
 func TestRules(t *testing.T) {
 	cases := []struct {
 		name        string
@@ -68,7 +87,7 @@ func TestTokens(t *testing.T) {
 	if a != "[email 1]" || tb.Token("ada@example.org", "otherMail") != a {
 		t.Fatalf("not stable: %s", a)
 	}
-	for field, want := range map[string]string{"cn": "[name 1]", "object_id": "[id 1]", "team": "[group 1]", "office": "[value 1]", "mobile": "[phone 1]"} {
+	for field, want := range map[string]string{"displayName": "[name 1]", "object_id": "[id 1]", "team": "[group 1]", "office": "[value 1]", "mobile": "[phone 1]"} {
 		if got := tb.Token(field+"-value", field); got != want {
 			t.Errorf("%s: got %s, want %s", field, got, want)
 		}
@@ -93,9 +112,9 @@ func TestTokens(t *testing.T) {
 
 func TestHideKnown(t *testing.T) {
 	tb := NewTable()
-	tb.Token("Ada", "cn")
+	tb.Token("Ada", "givenName")
 	tb.Token("Ada Example", "displayName")
-	tb.Token("ab", "cn")
+	tb.Token("ab", "givenName")
 	got := tb.HideKnown("Is ADA EXAMPLE the same as ada? ab")
 	if got != "Is [name 2] the same as [name 1]? ab" {
 		t.Fatalf("got %q", got)
@@ -124,7 +143,7 @@ func TestMask(t *testing.T) {
 
 func TestOrganisationalUnitsAreSent(t *testing.T) {
 	tb := NewTable()
-	got := Mask(map[string]any{"departmentNumber": "Engineering", "cn": "Some Person"}, tb, settings(Masked), "", "", 0)
+	got := Mask(map[string]any{"departmentNumber": "Engineering", "cn": "Some Person"}, tb, directorySettings(Masked), directory, "", 0)
 	want := map[string]any{"departmentNumber": "Engineering", "cn": "[name 1]"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v", got)
@@ -134,7 +153,7 @@ func TestOrganisationalUnitsAreSent(t *testing.T) {
 func TestHiddenValuesStayHiddenInPlainFields(t *testing.T) {
 	tb := NewTable()
 	Mask(map[string]any{"mail": "ada@example.org", "cn": "Ion Example", "givenName": "Ion",
-		"employeeNumber": json.Number("52000")}, tb, settings(Masked), "", "", 0)
+		"employeeNumber": json.Number("52000")}, tb, directorySettings(Masked), directory, "", 0)
 	if tb.Len() != 4 {
 		t.Fatalf("the table holds %v", tb.Map())
 	}
@@ -157,7 +176,7 @@ func TestHiddenValuesStayHiddenInPlainFields(t *testing.T) {
 		{"status", "Engineering", "Engineering"},
 	}
 	for _, c := range cases {
-		got := Mask(map[string]any{c.field: c.in}, tb, settings(Masked), "", "", 0)
+		got := Mask(map[string]any{c.field: c.in}, tb, directorySettings(Masked), directory, "", 0)
 		if want := map[string]any{c.field: c.want}; !reflect.DeepEqual(got, want) {
 			t.Errorf("%s %v: got %v, want %v", c.field, c.in, got, want)
 		}

@@ -210,14 +210,11 @@ func New(cfg Config) *Agent {
 }
 
 // maskingFrom returns the control plane's masking settings, or the default ones when m is
-// nil, with the free-text fields the connectors declare.
+// nil, with the classes each connection's connector and schema give its fields.
 func (a *Agent) maskingFrom(m *agentv2.Masking) masking.Settings {
 	s := masking.Default(a.cfg.Locks.MaskingFloor)
 	if m != nil {
 		s = masking.From(m, a.cfg.Locks.MaskingFloor)
-	}
-	if a.cfg.Registry != nil {
-		s.Text = a.cfg.Registry.TextFields()
 	}
 	s.Summarizer = a.cfg.Summarizer
 	s.Schemas = a.classes

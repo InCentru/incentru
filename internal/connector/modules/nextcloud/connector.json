@@ -1,0 +1,433 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 1,
+  "key": "nextcloud",
+  "name": "Nextcloud",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "documents",
+  "description": "People and groups in Nextcloud: find, create, change, disable and delete accounts, and manage group membership.",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#nextcloud",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "base_url",
+        "label": "Server address",
+        "type": "url",
+        "required": true,
+        "group": "simple",
+        "help": "The address of your Nextcloud server.",
+        "placeholder": "https://files.example.org",
+        "pattern": "^https?://"
+      },
+      {
+        "key": "username",
+        "label": "Admin username",
+        "type": "string",
+        "group": "simple",
+        "help": "The username of an administrator account, or of a subadmin for the groups it manages.",
+        "placeholder": "incentru"
+      },
+      {
+        "key": "password",
+        "label": "App password",
+        "type": "string",
+        "group": "simple",
+        "secret": true,
+        "help": "An app password for that account, made under Personal settings, Security, Devices and sessions. The account password also works."
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "help": "How long a request may take before it fails; 30 when empty.",
+        "placeholder": "30",
+        "min": 1,
+        "max": 300
+      },
+      {
+        "key": "verify_tls",
+        "label": "Verify TLS certificate",
+        "type": "boolean",
+        "group": "advanced",
+        "help": "Turn off only for a test server with a self-signed certificate; on when empty."
+      },
+      {
+        "key": "ca_cert",
+        "label": "CA certificate",
+        "type": "text",
+        "group": "advanced",
+        "help": "A PEM certificate authority to trust, for a server whose certificate a private authority signed. Empty uses the system authorities."
+      }
+    ],
+    "setup": [
+      "Create a Nextcloud account for incentru and add it to the admin group, or make it a subadmin of the groups it should manage.",
+      "Signed in as that account, open Personal settings, Security, and create an app password.",
+      "Give the server address, the username and the app password in the connection."
+    ]
+  },
+  "capabilities": ["test"],
+  "privacy": {"outside_content": true},
+  "actions": {
+    "get_user": {
+      "title": "Get a person",
+      "description": "Reads one person's account: name, email, state, groups and last login.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the account id (the login name), such as ada"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {"type": "boolean"},
+          "user_id": {"type": "string"},
+          "display_name": {"type": "string"},
+          "email": {"type": "string"},
+          "enabled": {"type": "boolean"},
+          "groups": {"type": "array", "items": {"type": "string"}},
+          "last_login": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "found": "organisational",
+        "user_id": "identifier",
+        "display_name": "personal",
+        "email": "personal",
+        "groups": "identifier",
+        "last_login": "personal"
+      },
+      "require": ["user_id"],
+      "requests": [{"name": "get", "method": "GET", "path": "'/users/' + seg(input.user_id)", "ok_status": [404]}],
+      "output": "cel.bind(u, r.get.status == 404.0 ? {} : obj(get(r.get.body, 'ocs.data')), {'found': size(u) > 0, 'user_id': get(u, 'id'), 'display_name': get(u, 'displayname'), 'email': get(u, 'email'), 'enabled': get(u, 'enabled'), 'groups': get(u, 'groups', []), 'last_login': get(u, 'lastLogin')})"
+    },
+    "find_users": {
+      "title": "Find people",
+      "description": "Lists the accounts matching a search text, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "description": "text to search for in names and emails; all accounts when empty"},
+          "limit": {"type": "integer", "description": "how many accounts to return; 50 when empty"},
+          "offset": {"type": "integer", "description": "how many accounts to skip; 0 when empty"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {"type": "string"},
+                "display_name": {"type": "string"},
+                "email": {"type": "string"},
+                "enabled": {"type": "boolean"},
+                "groups": {"type": "array", "items": {"type": "string"}}
+              }
+            }
+          },
+          "next_offset": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "user_id": "identifier",
+        "display_name": "personal",
+        "email": "personal",
+        "groups": "identifier",
+        "last_login": "personal",
+        "next_offset": "organisational"
+      },
+      "defaults": {"query": "", "limit": 50, "offset": 0},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/users/details'",
+          "query": {"search": "text(input.query)", "limit": "int(input.limit)", "offset": "int(input.offset)"}
+        }
+      ],
+      "output": "cel.bind(m, obj(get(r.list.body, 'ocs.data.users')), {'users': m.map(k, cel.bind(u, obj(m[k]), {'user_id': get(u, 'id', k), 'display_name': get(u, 'displayname'), 'email': get(u, 'email'), 'enabled': get(u, 'enabled'), 'groups': get(u, 'groups', [])})), 'next_offset': size(m) >= int(input.limit) ? dyn(int(input.offset) + size(m)) : null, 'count': size(m)})"
+    },
+    "create_user": {
+      "title": "Create a person",
+      "description": "Creates an account. Give a password, or an email address for Nextcloud to send a link to set one.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string", "description": "the account id (the login name), such as ada"},
+          "password": {"type": "string", "description": "the initial password"},
+          "display_name": {"type": "string", "description": "the name shown, such as Ada Example"},
+          "email": {"type": "string", "description": "the email address, such as ada@example.org"},
+          "groups": {"type": "array", "items": {"type": "string"}, "description": "the groups to add the account to"},
+          "quota": {"type": "string", "description": "the storage quota, such as 5 GB or none"}
+        },
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "created": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier"},
+      "defaults": {"password": null, "display_name": null, "email": null, "groups": null, "quota": null},
+      "require": ["user_id"],
+      "checks": [
+        {
+          "if": "!present(input.password) && !present(input.email)",
+          "error": "'give a password, or an email address for Nextcloud to send the person a link to set one'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/users'",
+          "json": "compact({'userid': input.user_id, 'password': input.password, 'displayName': input.display_name, 'email': input.email, 'groups': input.groups, 'quota': input.quota})"
+        }
+      ],
+      "output": "{'user_id': text(first([get(r.create.body, 'ocs.data.id'), input.user_id])), 'created': true}"
+    },
+    "update_user": {
+      "title": "Change a person",
+      "description": "Changes an account's display name, email address or storage quota.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string", "description": "the account id (the login name), such as ada"},
+          "display_name": {"type": "string", "description": "the new name shown"},
+          "email": {"type": "string", "description": "the new email address"},
+          "quota": {"type": "string", "description": "the new storage quota, such as 5 GB or none"}
+        },
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "updated": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier"},
+      "defaults": {"display_name": null, "email": null, "quota": null},
+      "require": ["user_id"],
+      "checks": [
+        {
+          "if": "!present(input.display_name) && !present(input.email) && !present(input.quota)",
+          "error": "'give a display name, an email address or a quota to change'"
+        }
+      ],
+      "requests": [
+        {
+          "when": "present(input.display_name)",
+          "method": "PUT",
+          "path": "'/users/' + seg(input.user_id)",
+          "json": "{'key': 'displayname', 'value': input.display_name}"
+        },
+        {
+          "when": "present(input.email)",
+          "method": "PUT",
+          "path": "'/users/' + seg(input.user_id)",
+          "json": "{'key': 'email', 'value': input.email}"
+        },
+        {
+          "when": "present(input.quota)",
+          "method": "PUT",
+          "path": "'/users/' + seg(input.user_id)",
+          "json": "{'key': 'quota', 'value': text(input.quota)}"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'updated': true}"
+    },
+    "disable_user": {
+      "title": "Disable a person",
+      "description": "Disables an account so the person cannot sign in. Their files are kept.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the account id (the login name), such as ada"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "enabled": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier"},
+      "require": ["user_id"],
+      "requests": [{"method": "PUT", "path": "'/users/' + seg(input.user_id) + '/disable'"}],
+      "output": "{'user_id': input.user_id, 'enabled': false}"
+    },
+    "enable_user": {
+      "title": "Enable a person",
+      "description": "Enables a disabled account.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the account id (the login name), such as ada"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "enabled": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier"},
+      "require": ["user_id"],
+      "requests": [{"method": "PUT", "path": "'/users/' + seg(input.user_id) + '/enable'"}],
+      "output": "{'user_id': input.user_id, 'enabled': true}"
+    },
+    "delete_user": {
+      "title": "Delete a person",
+      "description": "Deletes an account and its files.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the account id (the login name), such as ada"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "deleted": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier", "deleted": "organisational"},
+      "require": ["user_id"],
+      "requests": [{"method": "DELETE", "path": "'/users/' + seg(input.user_id)"}],
+      "output": "{'user_id': input.user_id, 'deleted': true}"
+    },
+    "add_to_group": {
+      "title": "Add a person to a group",
+      "description": "Adds an account to a group.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string", "description": "the account id (the login name), such as ada"},
+          "group_id": {"type": "string", "description": "the group id, such as staff"}
+        },
+        "required": ["user_id", "group_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string"}, "group_id": {"type": "string"}, "added": {"type": "boolean"}}
+      },
+      "classes": {"user_id": "identifier", "group_id": "identifier", "added": "organisational"},
+      "require": ["user_id", "group_id"],
+      "requests": [
+        {
+          "method": "POST",
+          "path": "'/users/' + seg(input.user_id) + '/groups'",
+          "json": "{'groupid': input.group_id}"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'group_id': input.group_id, 'added': true}"
+    },
+    "remove_from_group": {
+      "title": "Remove a person from a group",
+      "description": "Removes an account from a group.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string", "description": "the account id (the login name), such as ada"},
+          "group_id": {"type": "string", "description": "the group id, such as staff"}
+        },
+        "required": ["user_id", "group_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string"}, "group_id": {"type": "string"}, "removed": {"type": "boolean"}}
+      },
+      "classes": {"user_id": "identifier", "group_id": "identifier", "removed": "organisational"},
+      "require": ["user_id", "group_id"],
+      "requests": [
+        {
+          "method": "DELETE",
+          "path": "'/users/' + seg(input.user_id) + '/groups'",
+          "json": "{'groupid': input.group_id}"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'group_id': input.group_id, 'removed': true}"
+    },
+    "list_groups": {
+      "title": "List groups",
+      "description": "Lists the groups matching a search text, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "description": "text to search for in group ids; all groups when empty"},
+          "limit": {"type": "integer", "description": "how many groups to return; 100 when empty"},
+          "offset": {"type": "integer", "description": "how many groups to skip; 0 when empty"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "groups": {"type": "array", "items": {"type": "string"}},
+          "next_offset": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"groups": "identifier", "next_offset": "organisational"},
+      "defaults": {"query": "", "limit": 100, "offset": 0},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/groups'",
+          "query": {"search": "text(input.query)", "limit": "int(input.limit)", "offset": "int(input.offset)"}
+        }
+      ],
+      "output": "cel.bind(gs, get(r.list.body, 'ocs.data.groups', []), {'groups': gs, 'next_offset': size(gs) >= int(input.limit) ? dyn(int(input.offset) + size(gs)) : null, 'count': size(gs)})"
+    },
+    "list_group_members": {
+      "title": "List the members of a group",
+      "description": "Lists the account ids in a group.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"group_id": {"type": "string", "description": "the group id, such as staff"}},
+        "required": ["group_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {"type": "string"},
+          "members": {"type": "array", "items": {"type": "string"}},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"group_id": "identifier", "members": "identifier"},
+      "require": ["group_id"],
+      "requests": [{"name": "list", "method": "GET", "path": "'/groups/' + seg(input.group_id) + '/users'"}],
+      "output": "cel.bind(us, get(r.list.body, 'ocs.data.users', []), {'group_id': input.group_id, 'members': us, 'count': size(us)})"
+    },
+    "create_group": {
+      "title": "Create a group",
+      "description": "Creates a group.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {"type": "string", "description": "the group id, such as staff"},
+          "display_name": {"type": "string", "description": "the name shown, such as Staff"}
+        },
+        "required": ["group_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"group_id": {"type": "string"}, "created": {"type": "boolean"}}},
+      "classes": {"group_id": "identifier"},
+      "defaults": {"display_name": null},
+      "require": ["group_id"],
+      "requests": [
+        {
+          "method": "POST",
+          "path": "'/groups'",
+          "json": "compact({'groupid': input.group_id, 'displayname': input.display_name})"
+        }
+      ],
+      "output": "{'group_id': input.group_id, 'created': true}"
+    }
+  },
+  "checks": [
+    {
+      "if": "!present(conn.base_url)",
+      "error": "'A Nextcloud connection needs the address of the server, e.g. https://files.example.org'"
+    },
+    {
+      "if": "!present(conn.username) || !present(conn.password)",
+      "error": "'A Nextcloud connection needs the username and password of an admin account'"
+    }
+  ],
+  "base_url": "trimRight(text(conn.base_url), '/') + '/ocs/v2.php/cloud'",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "verify_tls": "conn.verify_tls != false",
+  "ca_cert": "type(conn.ca_cert) == string ? conn.ca_cert : ''",
+  "auth": [{"type": "basic", "username": "text(conn.username)", "password": "text(conn.password)"}],
+  "error_message": "cel.bind(m, get(body, 'ocs.meta.message'), type(m) == string && m != '' ? m : (get(body, 'ocs.meta.statuscode') != null ? 'status ' + text(get(body, 'ocs.meta.statuscode')) + ' (for groups: 102 means the group does not exist, 103 the person does not)' : ''))",
+  "headers": {"OCS-APIRequest": "'true'"},
+  "test": {
+    "requests": [{"name": "me", "method": "GET", "path": "'/user'"}],
+    "output": "{'ok': true, 'username': get(r.me.body, 'ocs.data.id'), 'groups': get(r.me.body, 'ocs.data.groups', [])}"
+  }
+}

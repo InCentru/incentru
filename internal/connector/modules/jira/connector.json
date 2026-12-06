@@ -1,0 +1,381 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 1,
+  "key": "jira",
+  "name": "Jira",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "issues",
+  "description": "Issues in Jira: create, read, search, comment on, assign and move issues through their workflow, and find people.",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#jira",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "base_url",
+        "label": "Site address",
+        "type": "url",
+        "required": true,
+        "group": "simple",
+        "help": "The address of your Jira site.",
+        "placeholder": "https://example.atlassian.net",
+        "pattern": "^https://"
+      },
+      {
+        "key": "email",
+        "label": "Account email",
+        "type": "string",
+        "group": "simple",
+        "help": "The email address of the Jira account incentru acts as.",
+        "placeholder": "incentru@example.org"
+      },
+      {
+        "key": "api_token",
+        "label": "API token",
+        "type": "string",
+        "group": "simple",
+        "secret": true,
+        "help": "An API token of that account, made in the Atlassian account settings under Security, API tokens."
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "help": "How long a request may take before it fails; 30 when empty.",
+        "placeholder": "30",
+        "min": 1,
+        "max": 300
+      }
+    ],
+    "setup": [
+      "Create an Atlassian account for incentru, or use an existing one.",
+      "Give it access to the projects the actions use, with permission to browse, create and edit issues, add comments, assign and transition issues.",
+      "Signed in as that account, create an API token in the Atlassian account settings.",
+      "Give the site address, the account email and the token in the connection."
+    ]
+  },
+  "capabilities": ["test"],
+  "privacy": {"classes": {"summary": "text"}, "outside_content": true},
+  "actions": {
+    "create_issue": {
+      "title": "Create an issue",
+      "description": "Creates an issue in a project and returns its key and link.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project_key": {"type": "string", "description": "the project key, such as EX"},
+          "summary": {"type": "string", "description": "the issue title"},
+          "issue_type": {"type": "string", "description": "the issue type, such as Task or Bug; Task when empty"},
+          "description": {"type": "string", "description": "the issue description"},
+          "labels": {"type": "array", "items": {"type": "string"}, "description": "labels to add"},
+          "assignee_account_id": {"type": "string", "description": "the account id of the assignee, as find_user gives it"}
+        },
+        "required": ["project_key", "summary"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "key": {"type": "string"},
+          "id": {"type": "string"},
+          "url": {"type": "string"},
+          "created": {"type": "boolean"}
+        }
+      },
+      "classes": {"key": "identifier", "id": "identifier", "url": "identifier"},
+      "defaults": {"issue_type": "Task", "description": null, "labels": null, "assignee_account_id": null},
+      "require": ["project_key", "summary"],
+      "requests": [
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/issue'",
+          "json": "{'fields': compact({'project': {'key': input.project_key}, 'summary': input.summary, 'issuetype': {'name': text(input.issue_type)}, 'description': input.description, 'labels': input.labels, 'assignee': present(input.assignee_account_id) ? dyn({'accountId': text(input.assignee_account_id)}) : null})}"
+        }
+      ],
+      "output": "{'key': get(r.create.body, 'key'), 'id': get(r.create.body, 'id'), 'url': trimRight(text(conn.base_url), '/') + '/browse/' + text(get(r.create.body, 'key', '')), 'created': true}"
+    },
+    "get_issue": {
+      "title": "Get an issue",
+      "description": "Reads an issue: title, status, type, project, assignee, priority and labels.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"issue_key": {"type": "string", "description": "the issue key, such as EX-123"}},
+        "required": ["issue_key"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "key": {"type": "string"},
+          "id": {"type": "string"},
+          "summary": {"type": "string"},
+          "status": {"type": "string"},
+          "issue_type": {"type": "string"},
+          "project_key": {"type": "string"},
+          "assignee": {"type": "string"},
+          "assignee_account_id": {"type": "string"},
+          "priority": {"type": "string"},
+          "labels": {"type": "array", "items": {"type": "string"}},
+          "url": {"type": "string"}
+        }
+      },
+      "classes": {
+        "key": "identifier",
+        "id": "identifier",
+        "issue_type": "organisational",
+        "project_key": "identifier",
+        "assignee": "personal",
+        "assignee_account_id": "identifier",
+        "priority": "organisational",
+        "labels": "text",
+        "url": "identifier"
+      },
+      "require": ["issue_key"],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/issue/' + seg(input.issue_key)",
+          "query": {"fields": "'summary,status,assignee,issuetype,project,labels,priority'"}
+        }
+      ],
+      "output": "cel.bind(f, obj(get(r.get.body, 'fields')), {'key': get(r.get.body, 'key'), 'id': get(r.get.body, 'id'), 'summary': get(f, 'summary'), 'status': get(f, 'status.name'), 'issue_type': get(f, 'issuetype.name'), 'project_key': get(f, 'project.key'), 'assignee': get(f, 'assignee.displayName'), 'assignee_account_id': get(f, 'assignee.accountId'), 'priority': get(f, 'priority.name'), 'labels': get(f, 'labels', []), 'url': trimRight(text(conn.base_url), '/') + '/browse/' + text(get(r.get.body, 'key', ''))})"
+    },
+    "add_comment": {
+      "title": "Add a comment",
+      "description": "Adds a comment to an issue.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "issue_key": {"type": "string", "description": "the issue key, such as EX-123"},
+          "body": {"type": "string", "description": "the comment text"}
+        },
+        "required": ["issue_key", "body"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"issue_key": {"type": "string"}, "comment_id": {"type": "string"}, "created": {"type": "boolean"}}
+      },
+      "classes": {"issue_key": "identifier", "comment_id": "identifier"},
+      "require": ["issue_key", "body"],
+      "requests": [
+        {
+          "name": "comment",
+          "method": "POST",
+          "path": "'/issue/' + seg(input.issue_key) + '/comment'",
+          "json": "{'body': input.body}"
+        }
+      ],
+      "output": "{'issue_key': input.issue_key, 'comment_id': get(r.comment.body, 'id'), 'created': true}"
+    },
+    "list_transitions": {
+      "title": "List transitions",
+      "description": "Lists the workflow steps an issue can move to now.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"issue_key": {"type": "string", "description": "the issue key, such as EX-123"}},
+        "required": ["issue_key"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "transitions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "to": {"type": "string"}}
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"id": "identifier", "name": "personal", "to": "organisational"},
+      "require": ["issue_key"],
+      "requests": [{"name": "t", "method": "GET", "path": "'/issue/' + seg(input.issue_key) + '/transitions'"}],
+      "output": "cel.bind(ts, objects(get(r.t.body, 'transitions', [])), {'transitions': ts.map(t, {'id': get(t, 'id'), 'name': get(t, 'name'), 'to': get(t, 'to.name')}), 'count': size(ts)})"
+    },
+    "transition_issue": {
+      "title": "Move an issue",
+      "description": "Moves an issue through a workflow step, given by its id or name.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "issue_key": {"type": "string", "description": "the issue key, such as EX-123"},
+          "transition": {
+            "type": "string",
+            "description": "the transition id or name, such as Done; list_transitions shows the choices"
+          }
+        },
+        "required": ["issue_key", "transition"]
+      },
+      "output_schema": {"type": "object", "properties": {"issue_key": {"type": "string"}, "transitioned": {"type": "boolean"}}},
+      "classes": {"issue_key": "identifier", "transitioned": "organisational"},
+      "require": ["issue_key", "transition"],
+      "requests": [
+        {
+          "name": "t",
+          "method": "GET",
+          "path": "'/issue/' + seg(input.issue_key) + '/transitions'",
+          "after": [
+            {
+              "if": "size(objects(get(r.t.body, 'transitions', [])).filter(t, text(get(t, 'id')) == text(input.transition) || text(get(t, 'name')).lowerAscii() == text(input.transition).lowerAscii())) == 0",
+              "code": "not_found",
+              "error": "'the issue has no available transition called ' + text(input.transition) + ': it offers ' + joinPresent(objects(get(r.t.body, 'transitions', [])).map(t, get(t, 'name')), ', ')"
+            }
+          ]
+        },
+        {
+          "name": "go",
+          "method": "POST",
+          "path": "'/issue/' + seg(input.issue_key) + '/transitions'",
+          "json": "{'transition': {'id': text(get(objects(get(r.t.body, 'transitions', [])).filter(t, text(get(t, 'id')) == text(input.transition) || text(get(t, 'name')).lowerAscii() == text(input.transition).lowerAscii())[0], 'id'))}}"
+        }
+      ],
+      "output": "{'issue_key': input.issue_key, 'transitioned': true}"
+    },
+    "search_issues": {
+      "title": "Search issues",
+      "description": "Finds issues with a JQL query, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "jql": {"type": "string", "description": "the JQL query, such as project = EX AND status = Open"},
+          "max_results": {"type": "integer", "description": "how many issues to return; 50 when empty"},
+          "next_page_token": {"type": "string", "description": "the next_page_token of the previous page"}
+        },
+        "required": ["jql"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {"type": "string"},
+                "id": {"type": "string"},
+                "summary": {"type": "string"},
+                "status": {"type": "string"},
+                "issue_type": {"type": "string"},
+                "assignee": {"type": "string"}
+              }
+            }
+          },
+          "next_page_token": {"type": "string"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"key": "identifier", "id": "identifier", "issue_type": "organisational", "assignee": "personal"},
+      "defaults": {"max_results": 50, "next_page_token": null},
+      "require": ["jql"],
+      "requests": [
+        {
+          "name": "search",
+          "method": "GET",
+          "path": "'/search/jql'",
+          "query": {
+            "jql": "input.jql",
+            "maxResults": "int(input.max_results)",
+            "nextPageToken": "input.next_page_token",
+            "fields": "'summary,status,assignee,issuetype'"
+          }
+        }
+      ],
+      "output": "cel.bind(iss, objects(get(r.search.body, 'issues', [])), {'issues': iss.map(i, {'key': get(i, 'key'), 'id': get(i, 'id'), 'summary': get(i, 'fields.summary'), 'status': get(i, 'fields.status.name'), 'issue_type': get(i, 'fields.issuetype.name'), 'assignee': get(i, 'fields.assignee.displayName')}), 'next_page_token': get(r.search.body, 'nextPageToken'), 'count': size(iss)})"
+    },
+    "assign_issue": {
+      "title": "Assign an issue",
+      "description": "Assigns an issue to a person, or removes the assignee when no account is given.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "issue_key": {"type": "string", "description": "the issue key, such as EX-123"},
+          "account_id": {
+            "type": "string",
+            "description": "the account id of the assignee, as find_user gives it; empty to unassign"
+          }
+        },
+        "required": ["issue_key"]
+      },
+      "output_schema": {"type": "object", "properties": {"issue_key": {"type": "string"}, "assigned": {"type": "boolean"}}},
+      "classes": {"issue_key": "identifier", "assigned": "organisational"},
+      "defaults": {"account_id": null},
+      "require": ["issue_key"],
+      "requests": [
+        {
+          "method": "PUT",
+          "path": "'/issue/' + seg(input.issue_key) + '/assignee'",
+          "json": "{'accountId': present(input.account_id) ? dyn(text(input.account_id)) : null}"
+        }
+      ],
+      "output": "{'issue_key': input.issue_key, 'assigned': present(input.account_id)}"
+    },
+    "find_user": {
+      "title": "Find a person",
+      "description": "Finds people by name or email.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "description": "part of a name or email address, such as ada"},
+          "max_results": {"type": "integer", "description": "how many people to return; 10 when empty"}
+        },
+        "required": ["query"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "account_id": {"type": "string"},
+                "display_name": {"type": "string"},
+                "email": {"type": "string"},
+                "active": {"type": "boolean"}
+              }
+            }
+          },
+          "found": {"type": "boolean"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"account_id": "identifier", "display_name": "personal", "email": "personal", "found": "organisational"},
+      "defaults": {"max_results": 10},
+      "require": ["query"],
+      "requests": [
+        {
+          "name": "find",
+          "method": "GET",
+          "path": "'/user/search'",
+          "query": {"query": "input.query", "maxResults": "int(input.max_results)"}
+        }
+      ],
+      "output": "cel.bind(us, objects(r.find.body), {'users': us.map(u, {'account_id': get(u, 'accountId'), 'display_name': get(u, 'displayName'), 'email': get(u, 'emailAddress'), 'active': get(u, 'active')}), 'found': size(us) > 0, 'count': size(us)})"
+    }
+  },
+  "checks": [
+    {
+      "if": "!present(conn.base_url)",
+      "error": "'A Jira connection needs the address of your site, e.g. https://example.atlassian.net'"
+    },
+    {
+      "if": "!present(conn.email) || !present(conn.api_token)",
+      "error": "'A Jira connection needs the email address of the account and its API token'"
+    }
+  ],
+  "base_url": "trimRight(text(conn.base_url), '/') + '/rest/api/2'",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "auth": [{"type": "basic", "username": "text(conn.email)", "password": "text(conn.api_token)"}],
+  "error_message": "cel.bind(a, joinPresent(get(body, 'errorMessages', []), '; '), cel.bind(b, size(obj(get(body, 'errors'))) > 0 ? toJSON(body.errors) : '', joinPresent([a, b], '; ')))",
+  "test": {
+    "requests": [{"name": "me", "method": "GET", "path": "'/myself'"}],
+    "output": "{'ok': true, 'display_name': get(r.me.body, 'displayName'), 'account_id': get(r.me.body, 'accountId')}"
+  }
+}

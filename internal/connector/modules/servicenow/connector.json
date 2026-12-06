@@ -1,0 +1,430 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 1,
+  "key": "servicenow",
+  "name": "ServiceNow",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "helpdesk",
+  "description": "ServiceNow incidents and users: create and update incidents, read and query any table, and manage user accounts.",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#servicenow",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "base_url",
+        "label": "Instance address",
+        "type": "url",
+        "required": true,
+        "group": "simple",
+        "pattern": "^https://",
+        "help": "The address of your ServiceNow instance, such as https://example.service-now.com.",
+        "placeholder": "https://example.service-now.com"
+      },
+      {
+        "key": "username",
+        "label": "Username",
+        "type": "string",
+        "group": "simple",
+        "help": "The user name of the integration account incentru signs in as.",
+        "placeholder": "incentru.integration"
+      },
+      {
+        "key": "password",
+        "label": "Password",
+        "type": "string",
+        "secret": true,
+        "group": "simple",
+        "help": "The password of that account."
+      },
+      {
+        "key": "client_id",
+        "label": "OAuth client ID",
+        "type": "string",
+        "group": "simple",
+        "help": "Only when you sign in with OAuth: the client ID of an OAuth application registered in the instance, under System OAuth, Application Registry."
+      },
+      {
+        "key": "client_secret",
+        "label": "OAuth client secret",
+        "type": "string",
+        "secret": true,
+        "group": "simple",
+        "help": "The client secret of the same OAuth application."
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "min": 1,
+        "max": 300,
+        "help": "How long a request may take before it fails; 30 when empty.",
+        "placeholder": "30"
+      }
+    ],
+    "setup": [
+      "In ServiceNow, create a user for incentru, an integration account that signs in only through the API.",
+      "Give it the roles to read the tables you query, to create and update incidents (itil), and to change users (user_admin) if you use the user actions.",
+      "Give the instance address, the user name and the password in the connection.",
+      "To use OAuth instead of basic sign-in, register an OAuth application under System OAuth and add its client ID and secret."
+    ]
+  },
+  "capabilities": ["test"],
+  "privacy": {
+    "classes": {
+      "close_notes": "text",
+      "comments": "text",
+      "description": "text",
+      "short_description": "text",
+      "work_notes": "text"
+    },
+    "outside_content": true
+  },
+  "actions": {
+    "create_incident": {
+      "title": "Create an incident",
+      "description": "Opens a new incident.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "short_description": {"type": "string", "description": "a one-line summary of the incident"},
+          "description": {"type": "string", "description": "the full description"},
+          "caller": {"type": "string", "description": "the person reporting it, by name or user name"},
+          "urgency": {"type": "string", "description": "the urgency, such as 1, 2 or 3"},
+          "impact": {"type": "string", "description": "the impact, such as 1, 2 or 3"},
+          "category": {"type": "string", "description": "the category, such as software or network"},
+          "assignment_group": {"type": "string", "description": "the group to assign it to, by name"}
+        },
+        "required": ["short_description"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "sys_id": {"type": "string"},
+          "number": {"type": "string"},
+          "state": {"type": "string"},
+          "created": {"type": "boolean"}
+        }
+      },
+      "classes": {"sys_id": "identifier", "number": "identifier"},
+      "defaults": {
+        "description": null,
+        "caller": null,
+        "urgency": null,
+        "impact": null,
+        "category": null,
+        "assignment_group": null
+      },
+      "require": ["short_description"],
+      "requests": [
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/table/incident'",
+          "query": {
+            "sysparm_input_display_value": "'true'",
+            "sysparm_display_value": "'true'",
+            "sysparm_exclude_reference_link": "'true'"
+          },
+          "json": "compact({'short_description': input.short_description, 'description': input.description, 'caller_id': input.caller, 'urgency': present(input.urgency) ? dyn(text(input.urgency)) : null, 'impact': present(input.impact) ? dyn(text(input.impact)) : null, 'category': input.category, 'assignment_group': input.assignment_group})"
+        }
+      ],
+      "output": "cel.bind(x, obj(get(r.create.body, 'result')), {'sys_id': get(x, 'sys_id'), 'number': get(x, 'number'), 'state': get(x, 'state'), 'created': true})"
+    },
+    "update_incident": {
+      "title": "Update an incident",
+      "description": "Changes the state of an incident, adds a work note or a comment, or assigns it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "incident": {"type": "string", "description": "the incident number, such as INC0010001, or its sys_id"},
+          "state": {"type": "string", "description": "the new state, such as In Progress or Resolved"},
+          "work_notes": {"type": "string", "description": "a note for the support team only"},
+          "comments": {"type": "string", "description": "a comment visible to the caller"},
+          "assigned_to": {"type": "string", "description": "the person to assign it to, by name or user name"}
+        },
+        "required": ["incident"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "sys_id": {"type": "string"},
+          "number": {"type": "string"},
+          "state": {"type": "string"},
+          "updated": {"type": "boolean"}
+        }
+      },
+      "classes": {"sys_id": "identifier", "number": "identifier"},
+      "defaults": {"state": null, "work_notes": null, "comments": null, "assigned_to": null},
+      "require": ["incident"],
+      "checks": [
+        {
+          "if": "!present(input.state) && !present(input.work_notes) && !present(input.comments) && !present(input.assigned_to)",
+          "error": "'give a state, a work note, a comment or a person to assign'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "find",
+          "when": "!input.incident.matches('^[0-9a-f]{32}$')",
+          "method": "GET",
+          "path": "'/table/incident'",
+          "query": {
+            "sysparm_query": "'number=' + regexReplace(input.incident, '[\\\\^=]', '')",
+            "sysparm_fields": "'sys_id,number'",
+            "sysparm_limit": "'1'"
+          },
+          "after": [
+            {
+              "if": "size(objects(get(r.find.body, 'result'))) == 0",
+              "error": "'there is no incident ' + input.incident",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "name": "update",
+          "method": "PATCH",
+          "path": "'/table/incident/' + seg('find' in r ? text(objects(r.find.body.result)[0].sys_id) : input.incident)",
+          "query": {
+            "sysparm_input_display_value": "'true'",
+            "sysparm_display_value": "'true'",
+            "sysparm_exclude_reference_link": "'true'"
+          },
+          "json": "compact({'state': input.state, 'work_notes': input.work_notes, 'comments': input.comments, 'assigned_to': input.assigned_to})"
+        }
+      ],
+      "output": "cel.bind(x, obj(get(r.update.body, 'result')), {'sys_id': get(x, 'sys_id'), 'number': get(x, 'number'), 'state': get(x, 'state'), 'updated': true})"
+    },
+    "get_record": {
+      "title": "Get a record",
+      "description": "Reads one record of any table by its sys_id, with reference fields shown as readable values.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "table": {"type": "string", "description": "the table name, such as incident or sys_user"},
+          "sys_id": {"type": "string", "description": "the sys_id of the record"},
+          "fields": {"type": "string", "description": "the fields to return, separated by commas; all when empty"}
+        },
+        "required": ["table", "sys_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"record": {"type": "object"}}},
+      "classes": {"record": "personal"},
+      "defaults": {"fields": null},
+      "require": ["table", "sys_id"],
+      "checks": [
+        {
+          "if": "!input.table.matches('^[a-z0-9_]+$')",
+          "error": "'a table name is lower-case letters, digits and underscores, e.g. incident or sys_user'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/table/' + seg(input.table) + '/' + seg(input.sys_id)",
+          "query": {
+            "sysparm_display_value": "'true'",
+            "sysparm_exclude_reference_link": "'true'",
+            "sysparm_fields": "input.fields"
+          }
+        }
+      ],
+      "output": "{'record': obj(get(r.get.body, 'result'))}"
+    },
+    "query_table": {
+      "title": "Query a table",
+      "description": "Lists records of any table that match an encoded query, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "table": {"type": "string", "description": "the table name, such as incident or sys_user"},
+          "query": {"type": "string", "description": "an encoded query, such as active=true^priority=1"},
+          "fields": {"type": "string", "description": "the fields to return, separated by commas; all when empty"},
+          "limit": {"type": "integer", "description": "how many records to return; 100 when empty"},
+          "offset": {"type": "integer", "description": "how many records to skip; 0 when empty"}
+        },
+        "required": ["table"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "records": {"type": "array", "items": {"type": "object"}},
+          "next_offset": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"records": "personal", "next_offset": "identifier"},
+      "defaults": {"query": null, "fields": null, "limit": 100, "offset": 0},
+      "require": ["table"],
+      "checks": [
+        {
+          "if": "!input.table.matches('^[a-z0-9_]+$')",
+          "error": "'a table name is lower-case letters, digits and underscores, e.g. incident or sys_user'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/table/' + seg(input.table)",
+          "query": {
+            "sysparm_query": "input.query",
+            "sysparm_fields": "input.fields",
+            "sysparm_limit": "int(input.limit)",
+            "sysparm_offset": "int(input.offset)",
+            "sysparm_display_value": "'true'",
+            "sysparm_exclude_reference_link": "'true'"
+          }
+        }
+      ],
+      "output": "cel.bind(xs, objects(get(r.list.body, 'result')), {'records': xs, 'next_offset': size(xs) >= int(input.limit) ? dyn(int(input.offset) + size(xs)) : null, 'count': size(xs)})"
+    },
+    "find_user": {
+      "title": "Find a user",
+      "description": "Finds a user by user name or email address.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_name_or_email": {"type": "string", "description": "a user name or an email address, such as ada@example.org"}
+        },
+        "required": ["user_name_or_email"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {"type": "boolean"},
+          "sys_id": {"type": "string"},
+          "user_name": {"type": "string"},
+          "email": {"type": "string"},
+          "first_name": {"type": "string"},
+          "last_name": {"type": "string"},
+          "department": {"type": "string"},
+          "title": {"type": "string"},
+          "active": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "found": "organisational",
+        "sys_id": "identifier",
+        "user_name": "identifier",
+        "email": "personal",
+        "first_name": "personal",
+        "last_name": "personal",
+        "title": "personal"
+      },
+      "require": ["user_name_or_email"],
+      "vars": [{"name": "q", "expr": "regexReplace(input.user_name_or_email, '[\\\\^=]', '')"}],
+      "requests": [
+        {
+          "name": "find",
+          "method": "GET",
+          "path": "'/table/sys_user'",
+          "query": {
+            "sysparm_query": "'user_name=' + v.q + '^ORemail=' + v.q",
+            "sysparm_limit": "'1'",
+            "sysparm_fields": "'sys_id,user_name,email,first_name,last_name,active,department,title'",
+            "sysparm_display_value": "'true'",
+            "sysparm_exclude_reference_link": "'true'"
+          }
+        }
+      ],
+      "output": "cel.bind(xs, objects(get(r.find.body, 'result')), cel.bind(u, size(xs) > 0 ? xs[0] : {}, {'found': size(u) > 0, 'sys_id': get(u, 'sys_id'), 'user_name': get(u, 'user_name'), 'email': get(u, 'email'), 'first_name': get(u, 'first_name'), 'last_name': get(u, 'last_name'), 'department': get(u, 'department'), 'title': get(u, 'title'), 'active': text(get(u, 'active', '')) == 'true'}))"
+    },
+    "create_user": {
+      "title": "Create a user",
+      "description": "Creates an active user account.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_name": {"type": "string", "description": "the user name to sign in with"},
+          "first_name": {"type": "string", "description": "the first name"},
+          "last_name": {"type": "string", "description": "the last name"},
+          "email": {"type": "string", "description": "the email address, such as ada@example.org"},
+          "department": {"type": "string", "description": "the department, by name"},
+          "title": {"type": "string", "description": "the job title"},
+          "manager": {"type": "string", "description": "the manager, by name or user name"}
+        },
+        "required": ["user_name", "first_name", "last_name"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"sys_id": {"type": "string"}, "user_name": {"type": "string"}, "created": {"type": "boolean"}}
+      },
+      "classes": {"sys_id": "identifier", "user_name": "identifier"},
+      "defaults": {"email": null, "department": null, "title": null, "manager": null},
+      "require": ["user_name", "first_name", "last_name"],
+      "requests": [
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/table/sys_user'",
+          "query": {"sysparm_input_display_value": "'true'"},
+          "json": "compact({'user_name': input.user_name, 'first_name': input.first_name, 'last_name': input.last_name, 'email': input.email, 'department': input.department, 'title': input.title, 'manager': input.manager, 'active': 'true'})"
+        }
+      ],
+      "output": "{'sys_id': get(r.create.body, 'result.sys_id'), 'user_name': input.user_name, 'created': true}"
+    },
+    "deactivate_user": {
+      "title": "Deactivate a user",
+      "description": "Deactivates a user account and locks it out.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"sys_id": {"type": "string", "description": "the sys_id of the user, as find_user gives it"}},
+        "required": ["sys_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"sys_id": {"type": "string"}, "active": {"type": "boolean"}}},
+      "classes": {"sys_id": "identifier"},
+      "require": ["sys_id"],
+      "requests": [
+        {
+          "method": "PATCH",
+          "path": "'/table/sys_user/' + seg(input.sys_id)",
+          "json": "{'active': 'false', 'locked_out': 'true'}"
+        }
+      ],
+      "output": "{'sys_id': input.sys_id, 'active': false}"
+    }
+  },
+  "checks": [
+    {
+      "if": "!present(conn.base_url)",
+      "error": "'A ServiceNow connection needs the address of the instance, e.g. https://example.service-now.com'"
+    },
+    {
+      "if": "!present(conn.username) || !present(conn.password)",
+      "error": "'A ServiceNow connection needs the username and password of an integration account'"
+    }
+  ],
+  "base_url": "trimRight(text(conn.base_url), '/') + '/api/now'",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "auth": [
+    {
+      "when": "present(conn.client_id)",
+      "type": "oauth2_password",
+      "token_url": "trimRight(text(conn.base_url), '/') + '/oauth_token.do'",
+      "client_id": "text(conn.client_id)",
+      "client_secret": "text(conn.client_secret)",
+      "username": "text(conn.username)",
+      "password": "text(conn.password)"
+    },
+    {"type": "basic", "username": "text(conn.username)", "password": "text(conn.password)"}
+  ],
+  "error_message": "cel.bind(m, get(body, 'error.message'), cel.bind(d, get(body, 'error.detail'), type(m) == string ? (type(d) == string && d != '' && d != m ? m + ': ' + d : m) : ''))",
+  "test": {
+    "requests": [
+      {
+        "name": "probe",
+        "method": "GET",
+        "path": "'/table/sys_user'",
+        "query": {"sysparm_limit": "'1'", "sysparm_fields": "'sys_id'"}
+      }
+    ],
+    "output": "{'ok': true}"
+  }
+}

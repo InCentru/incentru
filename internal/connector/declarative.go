@@ -12,7 +12,6 @@ import (
 	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
-	"embed"
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
@@ -35,14 +34,15 @@ import (
 	"cel.dev/cel-go/common/types/traits"
 	"cel.dev/cel-go/ext"
 
+	"github.com/InCentru/incentru/contract"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
 
 // A declarative connector is a manifest: how to authenticate, which requests each action makes and
 // how its output is built from their responses. Expressions in a manifest are CEL, over:
 //
-//   - conn: the connection's config, its secrets resolved, with the manifest's connection_defaults
-//     beneath it;
+//   - conn: the connection's config, its secrets resolved, with each connection field's default
+//     (or null) beneath it;
 //   - input: the action's input, with the action's defaults beneath it;
 //   - v: the action's vars, evaluated in order;
 //   - r: the responses so far, by request name: {status, body, headers}, header names lower case;
@@ -53,174 +53,74 @@ import (
 // followed. A response that is not a success, and not one the request allows, fails the action
 // with an error typed by its status.
 
-//go:embed manifests/*.json
-var declarativeFS embed.FS
+// The declarative language's types live in package contract, with the rest of the module
+// contract.
+type (
+	DeclCheck = contract.Check
+	DeclAuth  = contract.Auth
+	DeclOp    = contract.Action
+	DeclVar   = contract.Var
+	DeclReq   = contract.Request
+)
 
-// DeclManifest is a declarative connector.
-type DeclManifest struct {
-	Key     string `json:"key"`
-	Version string `json:"version"`
-	// Name is how errors name the target, e.g. "Okta".
-	Name               string         `json:"name"`
-	ConnectionDefaults map[string]any `json:"connection_defaults"`
-	// Checks run before anything is sent, with conn bound.
-	Checks []DeclCheck `json:"checks"`
-	// BaseURL is a CEL string: the URL every request path is relative to.
-	BaseURL string `json:"base_url"`
-	// TimeoutS is a CEL number of seconds; empty means 30.
-	TimeoutS string `json:"timeout_s"`
-	// VerifyTLS is a CEL bool; empty means true. CACert is a CEL string of PEM, or empty.
-	VerifyTLS string `json:"verify_tls"`
-	CACert    string `json:"ca_cert"`
-	// Auth rules: the first whose When holds applies.
-	Auth []DeclAuth `json:"auth"`
-	// ErrorMessage is a CEL string over `body`, the error response's body: the target's own
-	// account of the failure.
-	ErrorMessage string             `json:"error_message"`
-	Headers      map[string]string  `json:"headers"`
-	Actions      map[string]*DeclOp `json:"actions"`
-	Test         *DeclOp            `json:"test"`
-	Discover     *DeclOp            `json:"discover"`
-	Search       *DeclOp            `json:"search"`
-	// Text are the lower-case names of output fields that hold free text.
-	Text []string `json:"text"`
-	// Classes say what output fields hold, by lower-case name; see Manifest.Classes.
-	Classes map[string]string `json:"classes"`
-	// OutsideContent: see Manifest.OutsideContent.
-	OutsideContent bool `json:"outside_content"`
-}
-
-// DeclCheck refuses the operation when If holds: before anything is sent, or, as a request's
-// After, once its response is in.
-type DeclCheck struct {
-	If    string `json:"if"`
-	Error string `json:"error"`
-	// Code is "not_found", "permission_denied" or, by default, invalid input.
-	Code string `json:"code"`
-}
-
-// DeclAuth is one way to authenticate.
-type DeclAuth struct {
-	When string `json:"when"`
-	// Type: header, basic, oauth2_client_credentials, oauth2_password, jwt_bearer or error.
-	Type string `json:"type"`
-	// header: the header and its value.
-	Header string `json:"header"`
-	Value  string `json:"value"`
-	// basic and oauth2_password: the account.
-	Username string `json:"username"`
-	Password string `json:"password"`
-	// oauth2: the token endpoint and client.
-	TokenURL     string `json:"token_url"`
-	ClientID     string `json:"client_id"`
-	ClientSecret string `json:"client_secret"`
-	Scope        string `json:"scope"`
-	// ClientAuth: "body" (default) puts the client's id and secret in the form, "basic" in an
-	// Authorization header.
-	ClientAuth string `json:"client_auth"`
-	// jwt_bearer: a Google-style service account key (JSON) and the subject to act as.
-	ServiceAccount string `json:"service_account"`
-	Subject        string `json:"subject"`
-	// error: why the connection cannot authenticate.
-	Error string `json:"error"`
-}
-
-// DeclOp is an action, or the test, discover or search operation.
-type DeclOp struct {
-	ReadOnly bool           `json:"read_only"`
-	Defaults map[string]any `json:"defaults"`
-	// Require names inputs that must be non-empty strings; they are trimmed.
-	Require  []string    `json:"require"`
-	Checks   []DeclCheck `json:"checks"`
-	Vars     []DeclVar   `json:"vars"`
-	Requests []DeclReq   `json:"requests"`
-	// Output is a CEL expression for the output object.
-	Output string `json:"output"`
-}
-
-// DeclVar is a named CEL value.
-type DeclVar struct {
-	Name string `json:"name"`
-	Expr string `json:"expr"`
-}
-
-// DeclReq is one request.
-type DeclReq struct {
-	Name string `json:"name"`
-	// When is a CEL bool; the request is skipped when it does not hold.
-	When   string `json:"when"`
-	Method string `json:"method"`
-	// Path is a CEL string relative to the base URL; seg() encodes a path segment.
-	Path string `json:"path"`
-	// Query values are CEL; null and empty values are left out, a list repeats the parameter.
-	Query   map[string]string `json:"query"`
-	Headers map[string]string `json:"headers"`
-	// JSON is a CEL value sent as the body.
-	JSON string `json:"json"`
-	// OK lists statuses beyond 2xx that do not fail the action.
-	OK []int `json:"ok_status"`
-	// OKIf is a CEL bool over `resp`, the response: when it holds, the response does not fail the
-	// action whatever its status.
-	OKIf string `json:"ok_if"`
-	// Optional requests never fail the action.
-	Optional bool `json:"optional"`
-	// After checks run once the response is in, before the next request.
-	After []DeclCheck `json:"after"`
-}
-
-// Declarative is a connector run from a manifest.
+// Declarative is a connector run from a declarative module.
 type Declarative struct {
-	m      *DeclManifest
+	m      *Module
 	client func(verify bool, ca string, timeout time.Duration) (*http.Client, error)
 }
 
-// LoadDeclarative reads the manifests compiled into the agent.
+// LoadDeclarative returns the declarative connectors of the modules compiled into incentru.
 func LoadDeclarative() ([]Connector, error) {
-	entries, err := declarativeFS.ReadDir("manifests")
+	ms, err := bundled()
 	if err != nil {
 		return nil, err
 	}
 	var out []Connector
-	for _, e := range entries {
-		raw, err := declarativeFS.ReadFile("manifests/" + e.Name())
-		if err != nil {
-			return nil, err
+	for _, m := range ms {
+		if m.TheKind() != contract.KindDeclarative {
+			continue
 		}
-		d, err := NewDeclarative(raw)
+		d, err := newDeclarative(m)
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", e.Name(), err)
+			return nil, fmt.Errorf("%s: %w", m.Key, err)
 		}
 		out = append(out, d)
 	}
+	slices.SortFunc(out, func(a, b Connector) int { return strings.Compare(a.Manifest().Key, b.Manifest().Key) })
 	return out, nil
 }
 
-// NewDeclarative parses a manifest and compiles every expression in it.
+// NewDeclarative parses a declarative module's connector.json and compiles every expression in
+// it.
 func NewDeclarative(raw []byte) (*Declarative, error) {
-	var m DeclManifest
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&m); err != nil {
+	m, err := contract.Parse(raw)
+	if err != nil {
 		return nil, err
 	}
-	if m.Key == "" || m.BaseURL == "" {
-		return nil, errors.New("a declarative manifest needs a key and a base_url")
+	return newDeclarative(m)
+}
+
+func newDeclarative(m *Module) (*Declarative, error) {
+	if m.BaseURL == "" || m.TheKind() != contract.KindDeclarative {
+		return nil, errors.New("a declarative module needs a key and a base_url")
 	}
-	for field, class := range m.Classes {
-		if !slices.Contains(FieldClassNames, class) {
-			return nil, fmt.Errorf("field %q: unknown class %q", field, class)
-		}
-	}
-	d := &Declarative{m: &m, client: guardedClient}
-	for _, expr := range m.expressions() {
+	for _, expr := range expressions(m) {
 		if _, err := program(expr); err != nil {
 			return nil, fmt.Errorf("expression %q: %w", expr, err)
 		}
 	}
-	return d, nil
+	return &Declarative{m: m, client: guardedClient}, nil
 }
 
-func (m *DeclManifest) expressions() []string {
+// Module is the module the connector runs from.
+func (d *Declarative) Module() *Module { return d.m }
+
+// InputSchema is the action's input_schema from the module.
+func (d *Declarative) InputSchema(action string, _ bool) map[string]any {
+	return d.m.InputSchema(action)
+}
+
+func expressions(m *Module) []string {
 	var out []string
 	add := func(xs ...string) {
 		for _, x := range xs {
@@ -270,59 +170,13 @@ func (m *DeclManifest) expressions() []string {
 	return out
 }
 
-func (d *Declarative) Manifest() Manifest {
-	m := Manifest{Key: d.m.Key, Version: d.m.Version}
-	keys := make([]string, 0, len(d.m.Actions))
-	for k := range d.m.Actions {
-		keys = append(keys, k)
-	}
-	slices.Sort(keys)
-	for _, k := range keys {
-		m.Actions = append(m.Actions, Action{Key: k, ReadOnly: d.m.Actions[k].ReadOnly})
-	}
-	m.Fields = d.m.connectionFields()
-	m.Required = d.m.requiredFields()
-	m.Text = d.m.Text
-	m.Classes = d.m.Classes
-	m.OutsideContent = d.m.OutsideContent
-	return m
-}
+func (d *Declarative) Manifest() Manifest { return ManifestOf(d.m) }
 
+// requiredCheck matches a check that is exactly !present(conn.x): x is a required field.
 var requiredCheck = regexp.MustCompile(`^\s*!\s*present\(conn\.([A-Za-z_][A-Za-z0-9_]*)\)\s*$`)
 
-// requiredFields are the connection fields a check refuses to go without: those of a check that
-// is exactly !present(conn.x).
-func (m *DeclManifest) requiredFields() []string {
-	var out []string
-	for _, c := range m.Checks {
-		if g := requiredCheck.FindStringSubmatch(c.If); g != nil && !slices.Contains(out, g[1]) {
-			out = append(out, g[1])
-		}
-	}
-	return out
-}
-
+// connRef matches a read of a connection field in an expression.
 var connRef = regexp.MustCompile(`\bconn(?:\.([A-Za-z_][A-Za-z0-9_]*)|\["([A-Za-z0-9_]+)"\])`)
-
-// connectionFields are the connection fields the manifest uses: its defaults and every conn.x its
-// expressions read, sorted.
-func (m *DeclManifest) connectionFields() []string {
-	set := map[string]bool{}
-	for k := range m.ConnectionDefaults {
-		set[k] = true
-	}
-	for _, e := range m.expressions() {
-		for _, g := range connRef.FindAllStringSubmatch(e, -1) {
-			set[g[1]+g[2]] = true
-		}
-	}
-	out := make([]string, 0, len(set))
-	for k := range set {
-		out = append(out, k)
-	}
-	slices.Sort(out)
-	return out
-}
 
 // Supports says whether the manifest has the operation: "test", "discover" or "search".
 func (d *Declarative) Supports(op string) bool {
@@ -446,7 +300,7 @@ func (d *Declarative) runOp(ctx context.Context, op *DeclOp, conn, input map[str
 		_, _ = rand.Read(b[:])
 		key = fmt.Sprintf("%x", b)
 	}
-	r := &declRun{d: d, conn: withDefaults(d.m.ConnectionDefaults, conn), vars: map[string]any{},
+	r := &declRun{d: d, conn: withDefaults(d.m.ConnectionDefaults(), conn), vars: map[string]any{},
 		resps: map[string]any{}, call: map[string]any{"idempotency_key": key}, test: test}
 	r.input = withDefaults(op.Defaults, input)
 	for _, name := range op.Require {

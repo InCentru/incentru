@@ -1,0 +1,26 @@
+{
+  "contract": 1,
+  "kind": "builtin",
+  "key": "noop",
+  "name": "No-op",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "utility",
+  "description": "Does nothing and reports success. Useful as a step that stands for a real action.",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#noop",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [],
+    "setup": ["Nothing to set up: the connector has no connection settings and reaches no other system."]
+  },
+  "actions": {
+    "noop": {
+      "title": "Do nothing",
+      "description": "Changes nothing anywhere and answers ok.",
+      "read_only": true,
+      "input_schema": {"type": "object", "properties": {}},
+      "output_schema": {"type": "object", "properties": {"ok": {"type": "boolean"}}},
+      "classes": {}
+    }
+  }
+}

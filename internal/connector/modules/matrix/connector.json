@@ -1,0 +1,529 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 1,
+  "key": "matrix",
+  "name": "Matrix",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "chat",
+  "description": "Matrix rooms and Synapse users: send messages, invite or remove people, and create or deactivate users.",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#matrix",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "base_url",
+        "label": "Homeserver address",
+        "type": "url",
+        "required": true,
+        "group": "simple",
+        "help": "The address of your Matrix homeserver.",
+        "placeholder": "https://matrix.example.org"
+      },
+      {
+        "key": "access_token",
+        "label": "Access token",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "secret": true,
+        "help": "The access token of the Matrix user incentru acts as. In a Matrix client it is under Settings, Help and About, Advanced."
+      },
+      {
+        "key": "server_name",
+        "label": "Server name",
+        "type": "string",
+        "group": "simple",
+        "help": "The part after the colon in your Matrix IDs; lets actions take a short user name such as ada instead of @ada:example.org.",
+        "placeholder": "example.org"
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "min": 1,
+        "max": 300,
+        "help": "How long a request may take before it fails; 30 when empty.",
+        "placeholder": "30"
+      },
+      {
+        "key": "verify_tls",
+        "label": "Verify the TLS certificate",
+        "type": "boolean",
+        "group": "advanced",
+        "help": "Check the server certificate. Leave on unless the server uses a self-signed certificate; on when empty."
+      },
+      {
+        "key": "ca_cert",
+        "label": "CA certificate",
+        "type": "text",
+        "group": "advanced",
+        "help": "A PEM certificate authority to trust, when the server certificate is signed by a private authority.",
+        "placeholder": "-----BEGIN CERTIFICATE-----"
+      }
+    ],
+    "setup": [
+      "Create a Matrix user for incentru. Make it a Synapse server administrator if it should manage users or add people to rooms.",
+      "Sign in as that user and copy its access token.",
+      "Invite the user to the rooms it should send messages to or manage.",
+      "Give the homeserver address, the token and the server name in the connection."
+    ]
+  },
+  "capabilities": ["test"],
+  "privacy": {"outside_content": true},
+  "actions": {
+    "send_message": {
+      "title": "Send a message",
+      "description": "Sends a text message to a room.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "room": {
+            "type": "string",
+            "description": "a room id such as !abc:example.org, or an alias such as #general:example.org"
+          },
+          "message": {"type": "string", "description": "the message text"},
+          "notice": {
+            "type": "boolean",
+            "description": "send it as a notice, which bots use for automatic messages; false when not given"
+          }
+        },
+        "required": ["room", "message"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"event_id": {"type": "string"}, "room_id": {"type": "string"}, "sent": {"type": "boolean"}}
+      },
+      "classes": {"event_id": "identifier", "room_id": "identifier", "sent": "organisational"},
+      "defaults": {"notice": false},
+      "require": ["room", "message"],
+      "requests": [
+        {
+          "name": "alias",
+          "when": "input.room.startsWith('#')",
+          "method": "GET",
+          "path": "'/_matrix/client/v3/directory/room/' + seg(input.room)"
+        },
+        {
+          "name": "send",
+          "method": "PUT",
+          "path": "'/_matrix/client/v3/rooms/' + seg('alias' in r ? r.alias.body.room_id : input.room) + '/send/m.room.message/' + seg(call.idempotency_key)",
+          "json": "{'msgtype': input.notice == true ? 'm.notice' : 'm.text', 'body': input.message}"
+        }
+      ],
+      "output": "{'event_id': get(r.send.body, 'event_id'), 'room_id': 'alias' in r ? r.alias.body.room_id : input.room, 'sent': true}"
+    },
+    "get_user": {
+      "title": "Get a user",
+      "description": "Reads a user's display name, status and email addresses from the homeserver. Needs a server administrator.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "string",
+            "description": "a full Matrix ID such as @ada:example.org, or just ada when the connection has a server name"
+          }
+        },
+        "required": ["user"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {"type": "boolean"},
+          "user_id": {"type": "string"},
+          "display_name": {"type": "string"},
+          "admin": {"type": "boolean"},
+          "deactivated": {"type": "boolean"},
+          "emails": {"type": "array", "items": {"type": "string"}}
+        }
+      },
+      "classes": {
+        "found": "organisational",
+        "user_id": "identifier",
+        "display_name": "personal",
+        "admin": "organisational",
+        "deactivated": "organisational",
+        "emails": "personal"
+      },
+      "require": ["user"],
+      "checks": [
+        {
+          "if": "!input.user.startsWith('@') && !present(conn.server_name)",
+          "error": "'give the full Matrix ID, e.g. @ada:example.org, or set the server name on the connection'"
+        }
+      ],
+      "vars": [
+        {
+          "name": "uid",
+          "expr": "input.user.startsWith('@') ? input.user : '@' + input.user + ':' + text(conn.server_name)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/_synapse/admin/v2/users/' + seg(v.uid)",
+          "ok_status": [404]
+        }
+      ],
+      "output": "cel.bind(u, r.get.status == 404.0 ? {} : obj(r.get.body), {'found': size(u) > 0, 'user_id': size(u) > 0 ? v.uid : null, 'display_name': get(u, 'displayname'), 'admin': get(u, 'admin', false), 'deactivated': get(u, 'deactivated', false), 'emails': objects(get(u, 'threepids', [])).filter(t, get(t, 'medium') == 'email').map(t, get(t, 'address'))})"
+    },
+    "list_users": {
+      "title": "List users",
+      "description": "Lists the users of the homeserver, a page at a time. Needs a server administrator.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "description": "only users whose ID or display name contains this"},
+          "limit": {"type": "integer", "description": "how many users to return; 100 when not given"},
+          "from": {"type": "string", "description": "where to continue, as next_from of the previous page"},
+          "deactivated": {"type": "boolean", "description": "include deactivated users; false when not given"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {"type": "string"},
+                "display_name": {"type": "string"},
+                "admin": {"type": "boolean"},
+                "deactivated": {"type": "boolean"}
+              }
+            }
+          },
+          "next_from": {"type": "string"},
+          "total": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "user_id": "identifier",
+        "display_name": "personal",
+        "admin": "organisational",
+        "deactivated": "organisational",
+        "next_from": "identifier"
+      },
+      "defaults": {"query": null, "limit": 100, "from": null, "deactivated": false},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/_synapse/admin/v2/users'",
+          "query": {
+            "name": "input.query",
+            "limit": "int(input.limit)",
+            "from": "input.from",
+            "guests": "'false'",
+            "deactivated": "input.deactivated == true ? 'true' : 'false'"
+          }
+        }
+      ],
+      "output": "cel.bind(us, objects(get(r.list.body, 'users')), {'users': us.map(u, {'user_id': get(u, 'name'), 'display_name': get(u, 'displayname'), 'admin': get(u, 'admin') == true || get(u, 'admin') == 1.0, 'deactivated': get(u, 'deactivated') == true || get(u, 'deactivated') == 1.0}), 'next_from': get(r.list.body, 'next_token'), 'total': get(r.list.body, 'total', size(us)), 'count': size(us)})"
+    },
+    "create_user": {
+      "title": "Create a user",
+      "description": "Creates a user, or updates it if it exists. Needs a server administrator.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "string",
+            "description": "a full Matrix ID such as @ada:example.org, or just ada when the connection has a server name"
+          },
+          "password": {"type": "string", "description": "the initial password"},
+          "display_name": {"type": "string", "description": "the display name, such as Ada Example"},
+          "email": {"type": "string", "description": "an email address to attach, such as ada@example.org"},
+          "admin": {"type": "boolean", "description": "make the user a server administrator; false when not given"}
+        },
+        "required": ["user"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "created": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier"},
+      "defaults": {"password": null, "display_name": null, "email": null, "admin": false},
+      "require": ["user"],
+      "checks": [
+        {
+          "if": "!input.user.startsWith('@') && !present(conn.server_name)",
+          "error": "'give the full Matrix ID, e.g. @ada:example.org, or set the server name on the connection'"
+        }
+      ],
+      "vars": [
+        {
+          "name": "uid",
+          "expr": "input.user.startsWith('@') ? input.user : '@' + input.user + ':' + text(conn.server_name)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "put",
+          "method": "PUT",
+          "path": "'/_synapse/admin/v2/users/' + seg(v.uid)",
+          "json": "compact({'password': input.password, 'displayname': input.display_name, 'admin': input.admin == true, 'threepids': present(input.email) ? dyn([{'medium': 'email', 'address': input.email}]) : null})"
+        }
+      ],
+      "output": "{'user_id': v.uid, 'created': r.put.status == 201.0}"
+    },
+    "deactivate_user": {
+      "title": "Deactivate a user",
+      "description": "Deactivates a user so that they can no longer sign in. Needs a server administrator.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "string",
+            "description": "a full Matrix ID such as @ada:example.org, or just ada when the connection has a server name"
+          },
+          "erase": {
+            "type": "boolean",
+            "description": "also erase the user's data, as far as the server can; false when not given"
+          }
+        },
+        "required": ["user"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "deactivated": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier", "deactivated": "organisational"},
+      "defaults": {"erase": false},
+      "require": ["user"],
+      "checks": [
+        {
+          "if": "!input.user.startsWith('@') && !present(conn.server_name)",
+          "error": "'give the full Matrix ID, e.g. @ada:example.org, or set the server name on the connection'"
+        }
+      ],
+      "vars": [
+        {
+          "name": "uid",
+          "expr": "input.user.startsWith('@') ? input.user : '@' + input.user + ':' + text(conn.server_name)"
+        }
+      ],
+      "requests": [
+        {
+          "method": "POST",
+          "path": "'/_synapse/admin/v1/deactivate/' + seg(v.uid)",
+          "json": "{'erase': input.erase == true}"
+        }
+      ],
+      "output": "{'user_id': v.uid, 'deactivated': true}"
+    },
+    "add_to_room": {
+      "title": "Add a user to a room",
+      "description": "Makes a user join a room without an invitation. Needs a server administrator.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "room": {
+            "type": "string",
+            "description": "a room id such as !abc:example.org, or an alias the server knows"
+          },
+          "user": {
+            "type": "string",
+            "description": "a full Matrix ID such as @ada:example.org, or just ada when the connection has a server name"
+          }
+        },
+        "required": ["room", "user"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"room_id": {"type": "string"}, "user_id": {"type": "string"}, "added": {"type": "boolean"}}
+      },
+      "classes": {"room_id": "identifier", "user_id": "identifier", "added": "organisational"},
+      "require": ["room", "user"],
+      "checks": [
+        {
+          "if": "!input.user.startsWith('@') && !present(conn.server_name)",
+          "error": "'give the full Matrix ID, e.g. @ada:example.org, or set the server name on the connection'"
+        }
+      ],
+      "vars": [
+        {
+          "name": "uid",
+          "expr": "input.user.startsWith('@') ? input.user : '@' + input.user + ':' + text(conn.server_name)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "join",
+          "method": "POST",
+          "path": "'/_synapse/admin/v1/join/' + seg(input.room)",
+          "json": "{'user_id': v.uid}"
+        }
+      ],
+      "output": "{'room_id': get(r.join.body, 'room_id'), 'user_id': v.uid, 'added': true}"
+    },
+    "invite_to_room": {
+      "title": "Invite a user to a room",
+      "description": "Invites a user to a room. Nothing changes if they are already in it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "room": {
+            "type": "string",
+            "description": "a room id such as !abc:example.org, or an alias such as #general:example.org"
+          },
+          "user": {
+            "type": "string",
+            "description": "a full Matrix ID such as @ada:example.org, or just ada when the connection has a server name"
+          }
+        },
+        "required": ["room", "user"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"room_id": {"type": "string"}, "user_id": {"type": "string"}, "invited": {"type": "boolean"}}
+      },
+      "classes": {"room_id": "identifier", "user_id": "identifier", "invited": "organisational"},
+      "require": ["room", "user"],
+      "checks": [
+        {
+          "if": "!input.user.startsWith('@') && !present(conn.server_name)",
+          "error": "'give the full Matrix ID, e.g. @ada:example.org, or set the server name on the connection'"
+        }
+      ],
+      "vars": [
+        {
+          "name": "uid",
+          "expr": "input.user.startsWith('@') ? input.user : '@' + input.user + ':' + text(conn.server_name)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "alias",
+          "when": "input.room.startsWith('#')",
+          "method": "GET",
+          "path": "'/_matrix/client/v3/directory/room/' + seg(input.room)"
+        },
+        {
+          "method": "POST",
+          "path": "'/_matrix/client/v3/rooms/' + seg('alias' in r ? r.alias.body.room_id : input.room) + '/invite'",
+          "json": "{'user_id': v.uid}",
+          "ok_if": "resp.status == 403.0 && text(get(resp.body, 'error')).contains('already in the room')"
+        }
+      ],
+      "output": "{'room_id': 'alias' in r ? r.alias.body.room_id : input.room, 'user_id': v.uid, 'invited': true}"
+    },
+    "remove_from_room": {
+      "title": "Remove a user from a room",
+      "description": "Removes a user from a room.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "room": {
+            "type": "string",
+            "description": "a room id such as !abc:example.org, or an alias such as #general:example.org"
+          },
+          "user": {
+            "type": "string",
+            "description": "a full Matrix ID such as @ada:example.org, or just ada when the connection has a server name"
+          },
+          "reason": {"type": "string", "description": "the reason, shown to the user"}
+        },
+        "required": ["room", "user"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"room_id": {"type": "string"}, "user_id": {"type": "string"}, "removed": {"type": "boolean"}}
+      },
+      "classes": {"room_id": "identifier", "user_id": "identifier", "removed": "organisational"},
+      "defaults": {"reason": null},
+      "require": ["room", "user"],
+      "checks": [
+        {
+          "if": "!input.user.startsWith('@') && !present(conn.server_name)",
+          "error": "'give the full Matrix ID, e.g. @ada:example.org, or set the server name on the connection'"
+        }
+      ],
+      "vars": [
+        {
+          "name": "uid",
+          "expr": "input.user.startsWith('@') ? input.user : '@' + input.user + ':' + text(conn.server_name)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "alias",
+          "when": "input.room.startsWith('#')",
+          "method": "GET",
+          "path": "'/_matrix/client/v3/directory/room/' + seg(input.room)"
+        },
+        {
+          "method": "POST",
+          "path": "'/_matrix/client/v3/rooms/' + seg('alias' in r ? r.alias.body.room_id : input.room) + '/kick'",
+          "json": "compact({'user_id': v.uid, 'reason': input.reason})"
+        }
+      ],
+      "output": "{'room_id': 'alias' in r ? r.alias.body.room_id : input.room, 'user_id': v.uid, 'removed': true}"
+    },
+    "list_room_members": {
+      "title": "List room members",
+      "description": "Lists the users in a room. Needs a server administrator.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "room": {
+            "type": "string",
+            "description": "a room id such as !abc:example.org, or an alias such as #general:example.org"
+          }
+        },
+        "required": ["room"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "room_id": {"type": "string"},
+          "members": {"type": "array", "items": {"type": "string"}},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"room_id": "identifier", "members": "identifier"},
+      "require": ["room"],
+      "requests": [
+        {
+          "name": "alias",
+          "when": "input.room.startsWith('#')",
+          "method": "GET",
+          "path": "'/_matrix/client/v3/directory/room/' + seg(input.room)"
+        },
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/_synapse/admin/v1/rooms/' + seg('alias' in r ? r.alias.body.room_id : input.room) + '/members'"
+        }
+      ],
+      "output": "cel.bind(ms, get(r.list.body, 'members', []), {'room_id': 'alias' in r ? r.alias.body.room_id : input.room, 'members': ms, 'count': size(ms)})"
+    }
+  },
+  "checks": [
+    {
+      "if": "!present(conn.base_url)",
+      "error": "'A Matrix connection needs the address of the homeserver, e.g. https://matrix.example.org'"
+    },
+    {"if": "!present(conn.access_token)", "error": "'A Matrix connection needs an access token'"}
+  ],
+  "base_url": "trimRight(text(conn.base_url), '/')",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "verify_tls": "conn.verify_tls != false",
+  "ca_cert": "type(conn.ca_cert) == string ? conn.ca_cert : ''",
+  "auth": [{"type": "header", "header": "Authorization", "value": "'Bearer ' + text(conn.access_token)"}],
+  "error_message": "type(get(body, 'error')) == string ? body.error : ''",
+  "test": {
+    "requests": [
+      {"name": "me", "method": "GET", "path": "'/_matrix/client/v3/account/whoami'"},
+      {
+        "name": "admin",
+        "method": "GET",
+        "path": "'/_synapse/admin/v1/users/' + seg(text(get(r.me.body, 'user_id'))) + '/admin'",
+        "optional": true
+      }
+    ],
+    "output": "{'ok': true, 'user_id': get(r.me.body, 'user_id'), 'server_admin': 'admin' in r && r.admin.status == 200.0 && get(r.admin.body, 'admin') == true}"
+  }
+}

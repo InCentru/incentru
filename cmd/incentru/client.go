@@ -4,6 +4,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -13,6 +14,7 @@ import (
 	"log/slog"
 	"maps"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -338,14 +340,44 @@ func (o *nodeOps) Connectors(ctx context.Context) ([]client.ConnectorInfo, error
 		if !ok {
 			continue
 		}
-		m := c.Manifest()
-		info := client.ConnectorInfo{Key: m.Key, Version: m.Version, Fields: []client.Field{}}
-		for _, f := range m.Fields {
-			info.Fields = append(info.Fields, client.Field{Name: f, Secret: masking.SecretShaped(f)})
-		}
-		out = append(out, info)
+		out = append(out, connectorInfo(c))
 	}
 	return out, nil
+}
+
+// connectorInfo describes connector c for the Client, from its module.
+func connectorInfo(c connector.Connector) client.ConnectorInfo {
+	m := c.Manifest()
+	info := client.ConnectorInfo{Key: m.Key, Version: m.Version, Capabilities: []string{}, Fields: []client.Field{},
+		Actions: []client.ConnectorAction{}}
+	mod := connector.ModuleOf(c)
+	if mod == nil {
+		for _, f := range m.Fields {
+			info.Fields = append(info.Fields, client.Field{Name: f, Type: "string", Group: "simple",
+				Required: slices.Contains(m.Required, f), Secret: masking.SecretShaped(f)})
+		}
+		for _, a := range m.Actions {
+			info.Actions = append(info.Actions, client.ConnectorAction{Key: a.Key, ReadOnly: a.ReadOnly})
+		}
+		return info
+	}
+	info.Name, info.Description, info.Category = mod.Name, mod.Description, mod.Category
+	info.Publisher, info.Kind, info.Docs, info.Setup = mod.Publisher, mod.TheKind(), mod.Docs, mod.Connection.Setup
+	info.Capabilities = append(info.Capabilities, connector.Capabilities(c)...)
+	if logo := mod.LogoSVG(); len(logo) > 0 {
+		info.LogoSVG = logo
+		info.Logo = "/api/connectors/" + url.PathEscape(m.Key) + "/logo.svg"
+	}
+	for _, f := range mod.Connection.Fields {
+		info.Fields = append(info.Fields, client.Field{Name: f.Key, Label: f.Label, Type: cmp.Or(f.Type, "string"),
+			Required: f.Required, Group: cmp.Or(f.Group, "simple"), Help: f.Help, Placeholder: f.Placeholder,
+			Secret: f.Secret || masking.SecretShaped(f.Key), Default: f.Default, Options: f.Options,
+			Pattern: f.Pattern, Min: f.Min, Max: f.Max})
+	}
+	for _, k := range mod.ActionKeys() {
+		info.Actions = append(info.Actions, client.ConnectorAction{Key: k, Title: mod.Actions[k].Title, ReadOnly: mod.Actions[k].ReadOnly})
+	}
+	return info
 }
 
 func view(c local.Connection, ic importContext) client.ConnectionView {
@@ -939,7 +971,6 @@ func (o *nodeOps) MaskingPreview(ctx context.Context, edit client.MaskingEdit) (
 		return client.Preview{}, err
 	}
 	settings := masking.From(m.Proto(), inForce.MaskingFloor)
-	settings.Text = registry.TextFields()
 	settings.Text[client.ExampleText] = true // the example's own text, whichever connectors there are
 	settings.MarkText = true                 // as AI tools get it through incentru mcp
 	// One new summary for the whole preview: the example's text is the same under every choice.
@@ -968,16 +999,16 @@ func fieldRows(directory string, data local.Data, s masking.Settings, registry *
 		with := s
 		with.Schemas = connSchemas{c.ID: schema}
 		fields := map[string]bool{}
-		for f := range schema {
-			fields[f] = true
+		for f, cl := range schema {
+			if cl.Class != "" { // an entry may carry only a placeholder kind
+				fields[f] = true
+			}
 		}
 		for f := range s.Plain {
 			fields[f] = true
 		}
-		if con, ok := registry.Get(c.Connector); ok {
-			for _, f := range con.Manifest().Text {
-				fields[strings.ToLower(f)] = true
-			}
+		for f := range s.Text {
+			fields[f] = true
 		}
 		for _, ch := range s.Classes {
 			if ch.Conn == "" || ch.Conn == c.ID {
@@ -1033,7 +1064,6 @@ func (o *nodeOps) maskingView(data local.Data, floor string) client.MaskingView 
 		if data.Settings.Masking != nil {
 			s = masking.From(data.Settings.Masking.Proto(), floor)
 		}
-		s.Text = registry.TextFields()
 		v.Fields = fieldRows(o.directory, data, s, registry)
 	}
 	for f := range freeTextFields(o.directory, o.locksFile, o.getenv) {

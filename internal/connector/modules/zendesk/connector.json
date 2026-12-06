@@ -1,0 +1,301 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 1,
+  "key": "zendesk",
+  "name": "Zendesk",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "helpdesk",
+  "description": "Zendesk tickets and users: create, read and update tickets, and find, create and suspend users.",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#zendesk",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "base_url",
+        "label": "Account address",
+        "type": "url",
+        "required": true,
+        "group": "simple",
+        "pattern": "^https://",
+        "help": "The address of your Zendesk account, without a path.",
+        "placeholder": "https://example.zendesk.com"
+      },
+      {
+        "key": "email",
+        "label": "Email address",
+        "type": "string",
+        "group": "simple",
+        "help": "The email address of the Zendesk user incentru acts as.",
+        "placeholder": "incentru@example.org"
+      },
+      {
+        "key": "api_token",
+        "label": "API token",
+        "type": "string",
+        "group": "simple",
+        "secret": true,
+        "help": "An API token made in the Admin Center, under Apps and integrations, APIs, Zendesk API."
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "min": 1,
+        "max": 300,
+        "help": "How long a request may take before it fails; 30 when empty.",
+        "placeholder": "30"
+      }
+    ],
+    "setup": [
+      "Create an agent in Zendesk for incentru. Make it an administrator if it should create or suspend users; an agent is enough for tickets.",
+      "In the Admin Center, open Apps and integrations, APIs, Zendesk API and switch on token access.",
+      "Add an API token and copy it; it is shown once.",
+      "Give the account address, the agent's email address and the token in the connection."
+    ]
+  },
+  "capabilities": ["test"],
+  "privacy": {"classes": {"description": "text", "subject": "text"}, "outside_content": true},
+  "actions": {
+    "create_ticket": {
+      "title": "Create a ticket",
+      "description": "Creates a ticket with a first comment, and optionally a requester, priority and tags.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "description": {"type": "string", "description": "the first comment of the ticket"},
+          "subject": {"type": "string", "description": "the ticket title"},
+          "priority": {"type": "string", "enum": ["urgent", "high", "normal", "low"], "description": "the priority"},
+          "requester_email": {"type": "string", "description": "the email address of the requester, such as ada@example.org"},
+          "requester_name": {"type": "string", "description": "the name of the requester, such as Ada Example"},
+          "tags": {"type": "array", "items": {"type": "string"}, "description": "tags to put on the ticket"}
+        },
+        "required": ["description"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"ticket_id": {"type": "string"}, "status": {"type": "string"}, "created": {"type": "boolean"}}
+      },
+      "classes": {"ticket_id": "identifier"},
+      "defaults": {"subject": null, "priority": null, "requester_email": null, "requester_name": null, "tags": null},
+      "require": ["description"],
+      "requests": [
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/tickets'",
+          "json": "{'ticket': compact({'subject': input.subject, 'comment': {'body': input.description}, 'priority': input.priority, 'requester': present(input.requester_email) ? dyn(compact({'email': input.requester_email, 'name': input.requester_name})) : null, 'tags': input.tags})}"
+        }
+      ],
+      "output": "{'ticket_id': text(get(r.create.body, 'ticket.id', '')), 'status': get(r.create.body, 'ticket.status'), 'created': true}"
+    },
+    "get_ticket": {
+      "title": "Get a ticket",
+      "description": "Reads one ticket with its requester and assignee.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"ticket_id": {"type": "string", "description": "the ticket number"}},
+        "required": ["ticket_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {"type": "string"},
+          "subject": {"type": "string"},
+          "description": {"type": "string"},
+          "status": {"type": "string"},
+          "priority": {"type": "string"},
+          "requester_id": {"type": "integer"},
+          "requester_name": {"type": "string"},
+          "requester_email": {"type": "string"},
+          "assignee_id": {"type": "integer"},
+          "assignee_name": {"type": "string"},
+          "assignee_email": {"type": "string"},
+          "tags": {"type": "array", "items": {"type": "string"}}
+        }
+      },
+      "classes": {
+        "ticket_id": "identifier",
+        "priority": "organisational",
+        "requester_id": "identifier",
+        "requester_name": "personal",
+        "requester_email": "personal",
+        "assignee_id": "identifier",
+        "assignee_name": "personal",
+        "assignee_email": "personal",
+        "tags": "text"
+      },
+      "require": ["ticket_id"],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/tickets/' + seg(input.ticket_id)",
+          "query": {"include": "'users'"}
+        }
+      ],
+      "output": "cel.bind(t, obj(get(r.get.body, 'ticket')), cel.bind(us, objects(get(r.get.body, 'users', [])), cel.bind(rq, us.filter(u, get(u, 'id') == get(t, 'requester_id')), cel.bind(an, us.filter(u, get(u, 'id') == get(t, 'assignee_id')), {'ticket_id': text(get(t, 'id', '')), 'subject': get(t, 'subject'), 'description': get(t, 'description'), 'status': get(t, 'status'), 'priority': get(t, 'priority'), 'requester_id': get(t, 'requester_id'), 'requester_name': size(rq) > 0 ? get(rq[0], 'name') : null, 'requester_email': size(rq) > 0 ? get(rq[0], 'email') : null, 'assignee_id': get(t, 'assignee_id'), 'assignee_name': size(an) > 0 ? get(an[0], 'name') : null, 'assignee_email': size(an) > 0 ? get(an[0], 'email') : null, 'tags': get(t, 'tags', [])}))))"
+    },
+    "update_ticket": {
+      "title": "Update a ticket",
+      "description": "Adds a comment to a ticket, or changes its status or priority.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {"type": "string", "description": "the ticket number"},
+          "comment": {"type": "string", "description": "a comment to add"},
+          "public": {"type": "boolean", "description": "make the comment visible to the requester; true when not given"},
+          "status": {
+            "type": "string",
+            "enum": ["new", "open", "pending", "hold", "solved", "closed"],
+            "description": "the new status"
+          },
+          "priority": {"type": "string", "enum": ["urgent", "high", "normal", "low"], "description": "the new priority"}
+        },
+        "required": ["ticket_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"ticket_id": {"type": "string"}, "status": {"type": "string"}, "updated": {"type": "boolean"}}
+      },
+      "classes": {"ticket_id": "identifier"},
+      "defaults": {"comment": null, "public": true, "status": null, "priority": null},
+      "require": ["ticket_id"],
+      "checks": [
+        {
+          "if": "!present(input.comment) && !present(input.status) && !present(input.priority)",
+          "error": "'give a comment, a status or a priority to change'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "update",
+          "method": "PUT",
+          "path": "'/tickets/' + seg(input.ticket_id)",
+          "json": "{'ticket': compact({'comment': present(input.comment) ? dyn({'body': input.comment, 'public': truthy(input.public)}) : null, 'status': input.status, 'priority': input.priority})}"
+        }
+      ],
+      "output": "{'ticket_id': input.ticket_id, 'status': get(r.update.body, 'ticket.status'), 'updated': true}"
+    },
+    "find_user": {
+      "title": "Find users",
+      "description": "Searches users by name or email.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"query": {"type": "string", "description": "the text to search for, such as ada@example.org"}},
+        "required": ["query"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "string"},
+                "name": {"type": "string"},
+                "email": {"type": "string"},
+                "role": {"type": "string"},
+                "suspended": {"type": "boolean"}
+              }
+            }
+          },
+          "found": {"type": "boolean"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "name": "personal",
+        "email": "personal",
+        "role": "organisational",
+        "suspended": "organisational",
+        "found": "organisational"
+      },
+      "require": ["query"],
+      "requests": [{"name": "find", "method": "GET", "path": "'/users/search'", "query": {"query": "input.query"}}],
+      "output": "cel.bind(us, objects(get(r.find.body, 'users', [])), {'users': us.map(u, {'id': text(get(u, 'id', '')), 'name': get(u, 'name'), 'email': get(u, 'email'), 'role': get(u, 'role'), 'suspended': get(u, 'suspended', false)}), 'found': size(us) > 0, 'count': size(us)})"
+    },
+    "create_user": {
+      "title": "Create a user",
+      "description": "Creates a user, by default an end user.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string", "description": "the name, such as Ada Example"},
+          "email": {"type": "string", "description": "the email address, such as ada@example.org"},
+          "role": {
+            "type": "string",
+            "enum": ["end-user", "agent", "admin"],
+            "description": "the role; end-user when not given"
+          }
+        },
+        "required": ["name", "email"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "created": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier"},
+      "defaults": {"role": "end-user"},
+      "require": ["name", "email"],
+      "requests": [
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/users'",
+          "json": "{'user': {'name': input.name, 'email': input.email, 'role': text(input.role)}}"
+        }
+      ],
+      "output": "{'user_id': text(get(r.create.body, 'user.id', '')), 'created': true}"
+    },
+    "suspend_user": {
+      "title": "Suspend a user",
+      "description": "Suspends a user so that they can no longer sign in.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the user id"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "suspended": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier", "suspended": "organisational"},
+      "require": ["user_id"],
+      "requests": [{"method": "PUT", "path": "'/users/' + seg(input.user_id)", "json": "{'user': {'suspended': true}}"}],
+      "output": "{'user_id': input.user_id, 'suspended': true}"
+    },
+    "unsuspend_user": {
+      "title": "Unsuspend a user",
+      "description": "Lets a suspended user sign in again.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the user id"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "suspended": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier", "suspended": "organisational"},
+      "require": ["user_id"],
+      "requests": [{"method": "PUT", "path": "'/users/' + seg(input.user_id)", "json": "{'user': {'suspended': false}}"}],
+      "output": "{'user_id': input.user_id, 'suspended': false}"
+    }
+  },
+  "checks": [
+    {
+      "if": "!present(conn.base_url)",
+      "error": "'A Zendesk connection needs the address of your account, e.g. https://example.zendesk.com'"
+    },
+    {
+      "if": "!present(conn.email) || !present(conn.api_token)",
+      "error": "'A Zendesk connection needs the email address of the account and its API token'"
+    }
+  ],
+  "base_url": "trimRight(text(conn.base_url), '/') + '/api/v2'",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "auth": [{"type": "basic", "username": "text(conn.email) + '/token'", "password": "text(conn.api_token)"}],
+  "error_message": "cel.bind(e, get(body, 'error'), type(e) == string ? (type(get(body, 'description')) == string ? e + ': ' + body.description : e) : (type(get(e, 'message')) == string ? e.message : (type(get(body, 'description')) == string ? body.description : '')))",
+  "test": {
+    "requests": [{"name": "me", "method": "GET", "path": "'/users/me'"}],
+    "output": "{'ok': true, 'name': get(r.me.body, 'user.name'), 'role': get(r.me.body, 'user.role')}"
+  }
+}

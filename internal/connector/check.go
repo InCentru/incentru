@@ -1,0 +1,662 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package connector
+
+import (
+	"bytes"
+	"encoding/xml"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"maps"
+	"net/url"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/masking"
+)
+
+// Problem is one thing CheckModule found wrong with a module.
+type Problem struct {
+	// Severity is "error" (the module does not meet the contract) or "warning".
+	Severity string
+	// Where names the part of the module, such as "actions.list_users.output_schema".
+	Where   string
+	Message string
+}
+
+func (p Problem) String() string {
+	if p.Where == "" {
+		return p.Severity + ": " + p.Message
+	}
+	return p.Where + ": " + p.Severity + ": " + p.Message
+}
+
+// MaxLogo is the largest logo file a module may have.
+const MaxLogo = 16 << 10
+
+var (
+	moduleKeyRE   = regexp.MustCompile(`^[a-z][a-z0-9_]{1,40}$`)
+	fieldKeyRE    = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
+	semverRE      = regexp.MustCompile(`^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$`)
+	personShapeRE = regexp.MustCompile(`(?i)mail|phone|name|user|login`)
+)
+
+// CheckModule checks the module whose directory is fsys against the contract: what any module
+// must meet whatever its kind, and what its kind adds. It reads files only and runs nothing.
+func CheckModule(fsys fs.FS) []Problem {
+	c := &checker{}
+	raw, err := fs.ReadFile(fsys, contract.File)
+	if err != nil {
+		c.errorf("", "cannot read %s: %v", contract.File, err)
+		return c.out
+	}
+	m, err := contract.Parse(raw)
+	if err != nil {
+		c.errorf(contract.File, "%v", err)
+		return c.out
+	}
+	c.identity(m)
+	c.logo(fsys, m)
+	c.form(m)
+	c.actions(m)
+	c.privacy(m)
+	switch m.Kind {
+	case contract.KindBuiltin:
+		c.builtin(m)
+	case contract.KindDeclarative:
+		c.declarative(m)
+	case contract.KindWasm:
+		c.wasm(m)
+	}
+	return c.out
+}
+
+// Failed reports whether problems hold an error.
+func Failed(problems []Problem) bool {
+	return slices.ContainsFunc(problems, func(p Problem) bool { return p.Severity == "error" })
+}
+
+type checker struct{ out []Problem }
+
+func (c *checker) errorf(where, format string, args ...any) {
+	c.out = append(c.out, Problem{Severity: "error", Where: where, Message: fmt.Sprintf(format, args...)})
+}
+
+func (c *checker) warnf(where, format string, args ...any) {
+	c.out = append(c.out, Problem{Severity: "warning", Where: where, Message: fmt.Sprintf(format, args...)})
+}
+
+func (c *checker) identity(m *Module) {
+	if m.Contract != contract.Version {
+		c.errorf("contract", "say which contract the module follows: \"contract\": %d", contract.Version)
+	}
+	if !slices.Contains(contract.Kinds, m.Kind) {
+		c.errorf("kind", "say what kind of module this is: one of %s", strings.Join(contract.Kinds, ", "))
+	}
+	if !moduleKeyRE.MatchString(m.Key) {
+		c.errorf("key", "%q is not a key: lower-case letters, digits and _, starting with a letter, 2 to 41 characters", m.Key)
+	}
+	if strings.TrimSpace(m.Name) == "" {
+		c.errorf("name", "the module has no name")
+	}
+	if !semverRE.MatchString(m.Version) {
+		c.errorf("version", "%q is not a semantic version such as 1.0.0", m.Version)
+	}
+	if strings.TrimSpace(m.Publisher) == "" {
+		c.errorf("publisher", "say who publishes the module")
+	}
+	if !slices.Contains(contract.Categories, m.Category) {
+		c.errorf("category", "%q is not a category: one of %s", m.Category, strings.Join(contract.Categories, ", "))
+	}
+	switch d := m.Description; {
+	case strings.TrimSpace(d) == "":
+		c.errorf("description", "the module has no description")
+	case strings.ContainsAny(d, "\n\r") || len([]rune(d)) > 140:
+		c.errorf("description", "the description is one line of at most 140 characters")
+	}
+	if m.Docs != "" {
+		if u, err := url.Parse(m.Docs); err != nil || u.Scheme != "https" || u.Host == "" {
+			c.errorf("docs", "%q is not an https link", m.Docs)
+		}
+	}
+	if m.Signature != nil {
+		c.warnf("signature", "incentru does not verify module signatures; the signature is not checked")
+	}
+	for _, name := range m.Capabilities {
+		if !slices.Contains(contract.Capabilities, name) {
+			c.errorf("capabilities", "%q is not a capability: one of %s", name, strings.Join(contract.Capabilities, ", "))
+		}
+	}
+}
+
+func (c *checker) logo(fsys fs.FS, m *Module) {
+	p, ok := contract.LocalPath(m.Logo)
+	if !ok {
+		c.errorf("logo", "name an SVG file inside the module's directory")
+		return
+	}
+	raw, err := fs.ReadFile(fsys, p)
+	if err != nil {
+		c.errorf("logo", "cannot read %s: %v", p, err)
+		return
+	}
+	if len(raw) > MaxLogo {
+		c.errorf("logo", "%s is %d bytes; a logo is at most %d", p, len(raw), MaxLogo)
+		return
+	}
+	if err := checkSVG(raw); err != nil {
+		c.errorf("logo", "%s: %v", p, err)
+	}
+}
+
+// checkSVG accepts well-formed SVG with a viewBox that runs nothing and loads nothing.
+func checkSVG(raw []byte) error {
+	dec := xml.NewDecoder(bytes.NewReader(raw))
+	dec.Strict = true
+	root := true
+	for {
+		tok, err := dec.Token()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return fmt.Errorf("not well-formed XML: %v", err)
+		}
+		switch t := tok.(type) {
+		case xml.StartElement:
+			name := strings.ToLower(t.Name.Local)
+			if root {
+				if name != "svg" {
+					return errors.New("the root element is not <svg>")
+				}
+				if !slices.ContainsFunc(t.Attr, func(a xml.Attr) bool { return a.Name.Local == "viewBox" }) {
+					return errors.New("the <svg> has no viewBox")
+				}
+				root = false
+			}
+			switch name {
+			case "script", "foreignobject", "image":
+				return fmt.Errorf("a logo has no <%s>", t.Name.Local)
+			}
+			for _, a := range t.Attr {
+				attr := strings.ToLower(a.Name.Local)
+				if strings.HasPrefix(attr, "on") {
+					return fmt.Errorf("a logo has no event attributes such as %s", a.Name.Local)
+				}
+				if attr == "href" && !strings.HasPrefix(strings.TrimSpace(a.Value), "#") {
+					return errors.New("a logo links only inside itself (href=\"#...\")")
+				}
+			}
+		case xml.Directive:
+			return errors.New("a logo has no DTD or entity declarations")
+		case xml.ProcInst:
+			if t.Target != "xml" {
+				return fmt.Errorf("a logo has no <?%s?> instruction", t.Target)
+			}
+		}
+	}
+	if root {
+		return errors.New("there is no <svg> element")
+	}
+	return nil
+}
+
+func (c *checker) form(m *Module) {
+	seen := map[string]bool{}
+	if len(m.Connection.Fields) > 0 && len(m.Connection.Setup) == 0 {
+		c.warnf("connection.setup", "say what to set up in the system before a connection works, such as the account and the rights it needs")
+	}
+	for i, f := range m.Connection.Fields {
+		where := fmt.Sprintf("connection.fields[%d]", i)
+		if f.Key != "" {
+			where = "connection.fields." + f.Key
+		}
+		if !fieldKeyRE.MatchString(f.Key) {
+			c.errorf(where, "%q is not a field key: lower-case letters, digits and _, starting with a letter", f.Key)
+		}
+		if seen[f.Key] {
+			c.errorf(where, "the form has two fields %q", f.Key)
+		}
+		seen[f.Key] = true
+		typ := cmpOr(f.Type, "string")
+		if !slices.Contains(contract.FieldTypes, typ) {
+			c.errorf(where, "%q is not a field type: one of %s", f.Type, strings.Join(contract.FieldTypes, ", "))
+		}
+		group := cmpOr(f.Group, "simple")
+		if !slices.Contains(contract.FieldGroups, group) {
+			c.errorf(where, "%q is not a group: simple or advanced", f.Group)
+		}
+		if f.Required && group != "simple" {
+			c.errorf(where, "a required field belongs in the simple group")
+		}
+		if strings.TrimSpace(f.Label) == "" {
+			c.errorf(where, "the field has no label")
+		}
+		if strings.TrimSpace(f.Help) == "" {
+			c.errorf(where, "say what the field is and where to find it (help)")
+		}
+		if masking.SecretShaped(f.Key) && !f.Secret {
+			c.errorf(where, "its name says it holds a secret: mark it \"secret\": true")
+		}
+		if f.Secret && f.Default != nil {
+			c.errorf(where, "a secret field has no default")
+		}
+		if typ == "select" && len(f.Options) == 0 {
+			c.errorf(where, "a select field lists its options")
+		}
+		if f.Pattern != "" {
+			if _, err := regexp.Compile(f.Pattern); err != nil {
+				c.errorf(where, "the pattern does not compile: %v", err)
+			}
+		}
+		if f.Default != nil && !fitsType(f.Default, typ, f.Options) {
+			c.errorf(where, "the default %v is not a %s", f.Default, typ)
+		}
+		if f.Required && f.Default != nil {
+			c.warnf(where, "a required field with a default is never missing; make it optional")
+		}
+	}
+}
+
+func cmpOr(s, def string) string {
+	if s == "" {
+		return def
+	}
+	return s
+}
+
+// fitsType reports whether v, decoded from JSON, is a value of a field of type typ.
+func fitsType(v any, typ string, options []contract.Option) bool {
+	switch typ {
+	case "string", "text", "url":
+		_, ok := v.(string)
+		return ok
+	case "integer":
+		n, ok := v.(float64)
+		return ok && n == float64(int64(n))
+	case "number":
+		_, ok := v.(float64)
+		return ok
+	case "boolean":
+		_, ok := v.(bool)
+		return ok
+	case "select":
+		s, ok := v.(string)
+		return ok && slices.ContainsFunc(options, func(o contract.Option) bool { return o.Value == s })
+	case "list":
+		_, ok := v.([]any)
+		return ok
+	}
+	return true // json takes any value
+}
+
+// defaultClass is the class incentru gives field on every connection, or "".
+func defaultClass(field string) string {
+	switch {
+	case masking.SecretShaped(field):
+		return contract.ClassCredential
+	case slices.Contains(masking.DefaultText, field):
+		return contract.ClassText
+	case slices.Contains(masking.DefaultPlain, field):
+		return contract.ClassOrganisational
+	}
+	return ""
+}
+
+func (c *checker) actions(m *Module) {
+	if len(m.Actions) == 0 {
+		c.errorf("actions", "the module has no actions")
+	}
+	classed := map[string]map[string]string{} // field → class → action
+	for _, k := range m.ActionKeys() {
+		a := m.Actions[k]
+		where := "actions." + k
+		if !fieldKeyRE.MatchString(k) {
+			c.errorf(where, "%q is not an action key: lower-case letters, digits and _, starting with a letter", k)
+		}
+		if strings.TrimSpace(a.Title) == "" {
+			c.errorf(where, "the action has no title")
+		}
+		if strings.TrimSpace(a.Description) == "" {
+			c.errorf(where, "the action has no description")
+		}
+		c.schema(where+".input_schema", a.InputSchema)
+		c.schema(where+".output_schema", a.OutputSchema)
+		for f, class := range a.Classes {
+			f = strings.ToLower(f)
+			if classed[f] == nil {
+				classed[f] = map[string]string{}
+			}
+			classed[f][class] = k
+		}
+		for _, f := range outputFields(a.OutputSchema) {
+			if _, ok := classOf(m, a, f); !ok {
+				c.errorf(where+".classes", "say what the output field %q holds: give it a class", f)
+			}
+		}
+	}
+	for _, f := range slices.Sorted(maps.Keys(classed)) {
+		if len(classed[f]) > 1 {
+			c.warnf("actions", "actions give %q different classes (%s); the strictest applies on every action",
+				f, strings.Join(slices.Sorted(maps.Keys(classed[f])), ", "))
+		}
+	}
+}
+
+// classOf is the class field has in action a's output: the action's, the module's or incentru's
+// default.
+func classOf(m *Module, a *contract.Action, field string) (string, bool) {
+	for f, class := range a.Classes {
+		if strings.EqualFold(f, field) {
+			return class, true
+		}
+	}
+	for f, class := range m.Privacy.Classes {
+		if strings.EqualFold(f, field) {
+			return class, true
+		}
+	}
+	class := defaultClass(field)
+	return class, class != ""
+}
+
+// schema checks that s is a JSON Schema object describing an object whose required names are
+// all described.
+func (c *checker) schema(where string, s map[string]any) {
+	if s == nil {
+		c.errorf(where, "describe it as a JSON Schema of an object: {\"type\": \"object\", ...}")
+		return
+	}
+	if s["type"] != "object" {
+		c.errorf(where, "the schema's type is \"object\"")
+	}
+	props, _ := s["properties"].(map[string]any)
+	if req, ok := s["required"]; ok {
+		names, ok := req.([]any)
+		if !ok {
+			c.errorf(where, "required is a list of property names")
+		}
+		for _, n := range names {
+			if name, _ := n.(string); props[name] == nil {
+				c.errorf(where, "%v is required and not described in properties", n)
+			}
+		}
+	}
+}
+
+// outputFields are the lower-case names of every property schema describes, at any depth, that
+// holds values: masking classes values, so an object, or a list of objects, takes the classes of
+// the fields inside it.
+func outputFields(schema map[string]any) []string {
+	set := map[string]bool{}
+	var walk func(s map[string]any)
+	walk = func(s map[string]any) {
+		if props, ok := s["properties"].(map[string]any); ok {
+			for name, sub := range props {
+				sm, _ := sub.(map[string]any)
+				if !container(sm) {
+					set[strings.ToLower(name)] = true
+				}
+				if sm != nil {
+					walk(sm)
+				}
+			}
+		}
+		for _, key := range []string{"items", "additionalProperties"} {
+			if sm, ok := s[key].(map[string]any); ok {
+				walk(sm)
+			}
+		}
+		for _, key := range []string{"anyOf", "oneOf", "allOf"} {
+			if list, ok := s[key].([]any); ok {
+				for _, x := range list {
+					if sm, ok := x.(map[string]any); ok {
+						walk(sm)
+					}
+				}
+			}
+		}
+	}
+	if schema != nil {
+		walk(schema)
+	}
+	return slices.Sorted(maps.Keys(set))
+}
+
+// container reports whether schema describes an object with properties, or a list of such
+// objects.
+func container(schema map[string]any) bool {
+	if schema == nil {
+		return false
+	}
+	if schema["type"] == "array" {
+		items, _ := schema["items"].(map[string]any)
+		return container(items)
+	}
+	_, props := schema["properties"].(map[string]any)
+	return schema["type"] == "object" && props
+}
+
+func (c *checker) privacy(m *Module) {
+	for f, kind := range m.Privacy.Kinds {
+		if !slices.Contains(contract.PlaceholderKinds, kind) {
+			c.errorf("privacy.kinds."+f, "%q is not a placeholder kind: one of %s", kind, strings.Join(contract.PlaceholderKinds, ", "))
+		}
+	}
+	check := func(where string, classes map[string]string) {
+		for _, f := range slices.Sorted(maps.Keys(classes)) {
+			class := classes[f]
+			if masking.SecretShaped(f) && class != contract.ClassCredential {
+				c.errorf(where+"."+f, "its name says it holds a secret: its class is credential")
+			}
+			if class == contract.ClassOrganisational && personShapeRE.MatchString(f) {
+				c.warnf(where+"."+f, "its name reads like a person's detail, and organisational sends it as it is; be sure it never names a person")
+			}
+		}
+	}
+	check("privacy.classes", m.Privacy.Classes)
+	for _, k := range m.ActionKeys() {
+		check("actions."+k+".classes", m.Actions[k].Classes)
+	}
+}
+
+// engineKeys names the declarative language's keys m sets at its top level.
+func engineKeys(m *Module) []string {
+	var out []string
+	add := func(set bool, key string) {
+		if set {
+			out = append(out, key)
+		}
+	}
+	add(len(m.Checks) > 0, "checks")
+	add(m.BaseURL != "", "base_url")
+	add(m.TimeoutS != "", "timeout_s")
+	add(m.VerifyTLS != "", "verify_tls")
+	add(m.CACert != "", "ca_cert")
+	add(len(m.Auth) > 0, "auth")
+	add(m.ErrorMessage != "", "error_message")
+	add(len(m.Headers) > 0, "headers")
+	add(m.Test != nil, "test")
+	add(m.Discover != nil, "discover")
+	add(m.Search != nil, "search")
+	return out
+}
+
+// actionEngine names the declarative language's keys action a sets.
+func actionEngine(a *contract.Action) []string {
+	var out []string
+	add := func(set bool, key string) {
+		if set {
+			out = append(out, key)
+		}
+	}
+	add(a.Defaults != nil, "defaults")
+	add(len(a.Require) > 0, "require")
+	add(len(a.Checks) > 0, "checks")
+	add(len(a.Vars) > 0, "vars")
+	add(len(a.Requests) > 0, "requests")
+	add(a.Output != "", "output")
+	return out
+}
+
+// notDeclarative refuses the declarative language's keys in a module of another kind.
+func (c *checker) notDeclarative(m *Module) {
+	if keys := engineKeys(m); len(keys) > 0 {
+		c.errorf("", "a %s module has no declarative keys (%s)", m.Kind, strings.Join(keys, ", "))
+	}
+	for _, k := range m.ActionKeys() {
+		if keys := actionEngine(m.Actions[k]); len(keys) > 0 {
+			c.errorf("actions."+k, "a %s module's action has no declarative keys (%s)", m.Kind, strings.Join(keys, ", "))
+		}
+	}
+	if m.Language != 0 {
+		c.errorf("language", "only a declarative module names a language")
+	}
+}
+
+func (c *checker) builtin(m *Module) {
+	c.notDeclarative(m)
+	if m.Host != 0 {
+		c.errorf("host", "only a wasm module names a host API")
+	}
+	impl := CompiledConnector(m.Key)
+	if impl == nil {
+		c.errorf("key", "a builtin module describes a connector compiled into incentru, and none has the key %q", m.Key)
+		return
+	}
+	c.capabilities(m, implemented(impl))
+	have := map[string]bool{}
+	for _, a := range impl.Manifest().Actions {
+		have[a.Key] = true
+		if ma := m.Actions[a.Key]; ma != nil && ma.ReadOnly != a.ReadOnly {
+			c.errorf("actions."+a.Key, "read_only is %v, and the connector's action is %v", ma.ReadOnly, a.ReadOnly)
+		}
+	}
+	for _, k := range m.ActionKeys() {
+		if !have[k] {
+			c.errorf("actions."+k, "the %s connector has no action %q", m.Key, k)
+		}
+	}
+}
+
+func (c *checker) wasm(m *Module) {
+	c.notDeclarative(m)
+	if m.Host != contract.HostVersion {
+		c.errorf("host", "say which host API the module is built for: \"host\": %d", contract.HostVersion)
+	}
+	c.warnf("kind", "this incentru does not run WebAssembly modules: the check covers connector.json and the logo, not the module's code")
+}
+
+// Capabilities are the optional operations connector c has: test, discover, classify, search
+// and poll, in that order.
+func Capabilities(c Connector) []string { return implemented(c) }
+
+// implemented are the capabilities connector impl has.
+func implemented(impl Connector) []string {
+	var out []string
+	part, partial := impl.(Partial)
+	has := func(name string, ok bool) {
+		if ok && (!partial || name == "classify" || name == "poll" || part.Supports(name)) {
+			out = append(out, name)
+		}
+	}
+	_, test := impl.(Tester)
+	_, discover := impl.(Discoverer)
+	_, classify := impl.(Classifier)
+	_, search := impl.(Searcher)
+	_, poll := impl.(Poller)
+	has("test", test)
+	has("discover", discover)
+	has("classify", classify)
+	has("search", search)
+	has("poll", poll)
+	return out
+}
+
+// capabilities checks that the module declares exactly the capabilities it has.
+func (c *checker) capabilities(m *Module, has []string) {
+	for _, name := range contract.Capabilities {
+		declared, ok := m.HasCapability(name), slices.Contains(has, name)
+		switch {
+		case declared && !ok:
+			c.errorf("capabilities", "the module declares %s, and the connector does not have it", name)
+		case ok && !declared:
+			c.errorf("capabilities", "the connector has %s: declare it", name)
+		}
+	}
+}
+
+func (c *checker) declarative(m *Module) {
+	if m.Language != contract.LanguageVersion {
+		c.errorf("language", "say which declarative language the module is written in: \"language\": %d", contract.LanguageVersion)
+	}
+	if m.Host != 0 {
+		c.errorf("host", "only a wasm module names a host API")
+	}
+	if m.BaseURL == "" {
+		c.errorf("base_url", "a declarative module has a base_url")
+		return
+	}
+	for _, expr := range expressions(m) {
+		if _, err := program(expr); err != nil {
+			c.errorf("", "the expression %q does not compile: %v", expr, err)
+		}
+	}
+	var has []string
+	for name, op := range map[string]*contract.Action{"test": m.Test, "discover": m.Discover, "search": m.Search} {
+		if op != nil {
+			has = append(has, name)
+		}
+	}
+	c.capabilities(m, has)
+	for _, e := range expressions(m) {
+		for _, g := range connRef.FindAllStringSubmatch(e, -1) {
+			if _, ok := m.Field(g[1] + g[2]); !ok {
+				c.errorf("connection.fields", "the module reads conn.%s, which is not a field of its form", g[1]+g[2])
+			}
+		}
+	}
+	for _, ch := range m.Checks {
+		if g := requiredCheck.FindStringSubmatch(ch.If); g != nil {
+			if f, ok := m.Field(g[1]); ok && !f.Required {
+				c.errorf("connection.fields."+g[1], "a check refuses a connection without it: mark it required")
+			}
+		}
+	}
+	for _, k := range m.ActionKeys() {
+		a := m.Actions[k]
+		where := "actions." + k
+		if a.Output == "" && len(a.Requests) == 0 {
+			c.errorf(where, "a declarative action makes requests or builds an output")
+		}
+		props, _ := a.InputSchema["properties"].(map[string]any)
+		var required []string
+		if list, ok := a.InputSchema["required"].([]any); ok {
+			for _, r := range list {
+				if s, ok := r.(string); ok {
+					required = append(required, s)
+				}
+			}
+		}
+		if a.InputSchema != nil && !sameSet(required, a.Require) {
+			c.errorf(where+".input_schema", "required is %v, and the action requires %v", required, a.Require)
+		}
+		for _, d := range slices.Sorted(maps.Keys(a.Defaults)) {
+			if a.InputSchema != nil && props[d] == nil {
+				c.errorf(where+".input_schema", "the action has a default for %q: describe it in properties", d)
+			}
+		}
+	}
+}
+
+func sameSet(a, b []string) bool {
+	a, b = slices.Clone(a), slices.Clone(b)
+	slices.Sort(a)
+	slices.Sort(b)
+	return slices.Equal(slices.Compact(a), slices.Compact(b))
+}

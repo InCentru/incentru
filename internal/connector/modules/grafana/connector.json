@@ -1,0 +1,450 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 1,
+  "key": "grafana",
+  "name": "Grafana",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "monitoring",
+  "description": "People and teams in Grafana: find and create users, set roles, disable or remove them, and manage team membership.",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#grafana",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "base_url",
+        "label": "Server address",
+        "type": "url",
+        "required": true,
+        "group": "simple",
+        "help": "The address of your Grafana server, without /api.",
+        "placeholder": "https://grafana.example.org",
+        "pattern": "^https?://"
+      },
+      {
+        "key": "token",
+        "label": "Service account token",
+        "type": "string",
+        "group": "simple",
+        "secret": true,
+        "help": "A token of a Grafana service account with the Admin role, made under Administration, Users and access, Service accounts. Used when set."
+      },
+      {
+        "key": "username",
+        "label": "Admin username",
+        "type": "string",
+        "group": "simple",
+        "help": "Only when no token is given: the username of a Grafana server admin.",
+        "placeholder": "admin"
+      },
+      {
+        "key": "password",
+        "label": "Admin password",
+        "type": "string",
+        "group": "simple",
+        "secret": true,
+        "help": "Only when no token is given: the password of that admin."
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "help": "How long a request may take before it fails; 30 when empty.",
+        "placeholder": "30",
+        "min": 1,
+        "max": 300
+      },
+      {
+        "key": "verify_tls",
+        "label": "Verify TLS certificate",
+        "type": "boolean",
+        "group": "advanced",
+        "help": "Turn off only for a test server with a self-signed certificate; on when empty."
+      },
+      {
+        "key": "ca_cert",
+        "label": "CA certificate",
+        "type": "text",
+        "group": "advanced",
+        "help": "A PEM certificate authority to trust, for a server whose certificate a private authority signed. Empty uses the system authorities."
+      }
+    ],
+    "setup": [
+      "In Grafana create a service account for incentru with the Admin role in the organisation, and add a token to it.",
+      "Creating, disabling and enabling users uses the server admin API, which a service account token cannot reach: for those actions use the username and password of a server admin instead.",
+      "Give the server address and the token, or the admin username and password, in the connection."
+    ]
+  },
+  "capabilities": ["test"],
+  "actions": {
+    "find_user": {
+      "title": "Find a person",
+      "description": "Finds the person in the organisation whose login or email is the one given.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "login_or_email": {"type": "string", "description": "a login or email address, such as ada@example.org"}
+        },
+        "required": ["login_or_email"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {"type": "boolean"},
+          "user_id": {"type": "string"},
+          "login": {"type": "string"},
+          "email": {"type": "string"},
+          "name": {"type": "string"},
+          "role": {"type": "string"},
+          "disabled": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "found": "organisational",
+        "user_id": "identifier",
+        "login": "identifier",
+        "email": "personal",
+        "name": "personal",
+        "role": "organisational"
+      },
+      "require": ["login_or_email"],
+      "requests": [
+        {
+          "name": "search",
+          "method": "GET",
+          "path": "'/org/users/search'",
+          "query": {"query": "input.login_or_email", "perpage": "50"}
+        }
+      ],
+      "output": "cel.bind(q, input.login_or_email.lowerAscii(), cel.bind(m, objects(get(r.search.body, 'orgUsers')).filter(u, text(get(u, 'login')).lowerAscii() == q || text(get(u, 'email')).lowerAscii() == q), cel.bind(u, size(m) > 0 ? m[0] : {}, {'found': size(u) > 0, 'user_id': text(get(u, 'userId', '')), 'login': get(u, 'login'), 'email': get(u, 'email'), 'name': get(u, 'name'), 'role': get(u, 'role'), 'disabled': get(u, 'isDisabled', false)})))"
+    },
+    "list_users": {
+      "title": "List people",
+      "description": "Lists the people in the organisation, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "text to search for in logins, names and emails; everyone when empty"
+          },
+          "per_page": {"type": "integer", "description": "how many people per page; 100 when empty"},
+          "page": {"type": "integer", "description": "the page number, from 1"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {"type": "string"},
+                "login": {"type": "string"},
+                "email": {"type": "string"},
+                "name": {"type": "string"},
+                "role": {"type": "string"},
+                "disabled": {"type": "boolean"}
+              }
+            }
+          },
+          "total": {"type": "integer"},
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "user_id": "identifier",
+        "login": "identifier",
+        "email": "personal",
+        "name": "personal",
+        "role": "organisational",
+        "next_page": "organisational"
+      },
+      "defaults": {"query": "", "per_page": 100, "page": 1},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/org/users/search'",
+          "query": {"query": "text(input.query)", "perpage": "int(input.per_page)", "page": "int(input.page)"}
+        }
+      ],
+      "output": "cel.bind(us, objects(get(r.list.body, 'orgUsers')), {'users': us.map(u, {'user_id': text(get(u, 'userId', '')), 'login': get(u, 'login'), 'email': get(u, 'email'), 'name': get(u, 'name'), 'role': get(u, 'role'), 'disabled': get(u, 'isDisabled', false)}), 'total': get(r.list.body, 'totalCount', size(us)), 'next_page': size(us) >= int(input.per_page) ? dyn(int(input.page) + 1) : null, 'count': size(us)})"
+    },
+    "create_user": {
+      "title": "Create a person",
+      "description": "Creates a user, and sets the role in the organisation when one is given.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "email": {"type": "string", "description": "the email address, such as ada@example.org"},
+          "password": {"type": "string", "description": "the initial password"},
+          "name": {"type": "string", "description": "the full name, such as Ada Example"},
+          "login": {"type": "string", "description": "the login; the email address when empty"},
+          "role": {
+            "type": "string",
+            "enum": ["Viewer", "Editor", "Admin", "None"],
+            "description": "the role in the organisation"
+          }
+        },
+        "required": ["email", "password"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "created": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier"},
+      "defaults": {"name": null, "login": null, "role": null},
+      "require": ["email", "password"],
+      "checks": [
+        {
+          "if": "present(input.role) && !(text(input.role) in ['Viewer', 'Editor', 'Admin', 'None'])",
+          "error": "'the role is Viewer, Editor, Admin or None'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/admin/users'",
+          "json": "compact({'email': input.email, 'login': input.login, 'name': input.name, 'password': input.password})"
+        },
+        {
+          "when": "present(input.role)",
+          "method": "PATCH",
+          "path": "'/org/users/' + seg(text(get(r.create.body, 'id')))",
+          "json": "{'role': input.role}"
+        }
+      ],
+      "output": "{'user_id': text(get(r.create.body, 'id', '')), 'created': true}"
+    },
+    "set_role": {
+      "title": "Set a role",
+      "description": "Sets a person's role in the organisation.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_id": {"type": "string", "description": "the user id, as find_user gives it"},
+          "role": {
+            "type": "string",
+            "enum": ["Viewer", "Editor", "Admin", "None"],
+            "description": "the role in the organisation"
+          }
+        },
+        "required": ["user_id", "role"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "role": {"type": "string"}}},
+      "classes": {"user_id": "identifier", "role": "organisational"},
+      "require": ["user_id", "role"],
+      "checks": [
+        {
+          "if": "!(input.role in ['Viewer', 'Editor', 'Admin', 'None'])",
+          "error": "'the role is Viewer, Editor, Admin or None'"
+        }
+      ],
+      "requests": [{"method": "PATCH", "path": "'/org/users/' + seg(input.user_id)", "json": "{'role': input.role}"}],
+      "output": "{'user_id': input.user_id, 'role': input.role}"
+    },
+    "remove_from_org": {
+      "title": "Remove a person from the organisation",
+      "description": "Removes a person from the organisation. The user keeps their account.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the user id, as find_user gives it"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "removed": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier", "removed": "organisational"},
+      "require": ["user_id"],
+      "requests": [{"method": "DELETE", "path": "'/org/users/' + seg(input.user_id)"}],
+      "output": "{'user_id': input.user_id, 'removed': true}"
+    },
+    "disable_user": {
+      "title": "Disable a person",
+      "description": "Disables a user so they cannot sign in.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the user id, as find_user gives it"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "disabled": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier"},
+      "require": ["user_id"],
+      "requests": [{"method": "POST", "path": "'/admin/users/' + seg(input.user_id) + '/disable'"}],
+      "output": "{'user_id': input.user_id, 'disabled': true}"
+    },
+    "enable_user": {
+      "title": "Enable a person",
+      "description": "Enables a disabled user.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the user id, as find_user gives it"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "disabled": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier"},
+      "require": ["user_id"],
+      "requests": [{"method": "POST", "path": "'/admin/users/' + seg(input.user_id) + '/enable'"}],
+      "output": "{'user_id': input.user_id, 'disabled': false}"
+    },
+    "list_teams": {
+      "title": "List teams",
+      "description": "Lists the teams in the organisation, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "description": "text to search for in team names; all teams when empty"},
+          "per_page": {"type": "integer", "description": "how many teams per page; 100 when empty"},
+          "page": {"type": "integer", "description": "the page number, from 1"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "teams": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "string"},
+                "name": {"type": "string"},
+                "email": {"type": "string"},
+                "member_count": {"type": "integer"}
+              }
+            }
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "name": "personal",
+        "email": "personal",
+        "member_count": "organisational",
+        "next_page": "organisational"
+      },
+      "defaults": {"query": "", "per_page": 100, "page": 1},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/teams/search'",
+          "query": {"query": "text(input.query)", "perpage": "int(input.per_page)", "page": "int(input.page)"}
+        }
+      ],
+      "output": "cel.bind(ts, objects(get(r.list.body, 'teams')), {'teams': ts.map(t, {'id': text(get(t, 'id', '')), 'name': get(t, 'name'), 'email': get(t, 'email'), 'member_count': get(t, 'memberCount')}), 'next_page': size(ts) >= int(input.per_page) ? dyn(int(input.page) + 1) : null, 'count': size(ts)})"
+    },
+    "add_to_team": {
+      "title": "Add a person to a team",
+      "description": "Adds a person to a team. Nothing changes if they are already in it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "team": {"type": "string", "description": "the team name, such as Platform"},
+          "user_id": {"type": "string", "description": "the user id, as find_user gives it"}
+        },
+        "required": ["team", "user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"team": {"type": "string"}, "user_id": {"type": "string"}, "added": {"type": "boolean"}}
+      },
+      "classes": {"team": "personal", "user_id": "identifier", "added": "organisational"},
+      "require": ["team", "user_id"],
+      "requests": [
+        {
+          "name": "team",
+          "method": "GET",
+          "path": "'/teams/search'",
+          "query": {"name": "input.team"},
+          "after": [
+            {
+              "if": "size(objects(get(r.team.body, 'teams'))) == 0",
+              "error": "'there is no team ' + input.team",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "'/teams/' + seg(text(objects(r.team.body.teams)[0].id)) + '/members'",
+          "json": "{'userId': int(input.user_id)}",
+          "ok_if": "resp.status == 400.0 && text(get(resp.body, 'message')).contains('already')"
+        }
+      ],
+      "output": "{'team': input.team, 'user_id': input.user_id, 'added': true}"
+    },
+    "remove_from_team": {
+      "title": "Remove a person from a team",
+      "description": "Removes a person from a team. Nothing changes if they are not in it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "team": {"type": "string", "description": "the team name, such as Platform"},
+          "user_id": {"type": "string", "description": "the user id, as find_user gives it"}
+        },
+        "required": ["team", "user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"team": {"type": "string"}, "user_id": {"type": "string"}, "removed": {"type": "boolean"}}
+      },
+      "classes": {"team": "personal", "user_id": "identifier", "removed": "organisational"},
+      "require": ["team", "user_id"],
+      "requests": [
+        {
+          "name": "team",
+          "method": "GET",
+          "path": "'/teams/search'",
+          "query": {"name": "input.team"},
+          "after": [
+            {
+              "if": "size(objects(get(r.team.body, 'teams'))) == 0",
+              "error": "'there is no team ' + input.team",
+              "code": "not_found"
+            }
+          ]
+        },
+        {
+          "method": "DELETE",
+          "path": "'/teams/' + seg(text(objects(r.team.body.teams)[0].id)) + '/members/' + seg(input.user_id)",
+          "ok_status": [404]
+        }
+      ],
+      "output": "{'team': input.team, 'user_id': input.user_id, 'removed': true}"
+    }
+  },
+  "checks": [
+    {
+      "if": "!present(conn.base_url)",
+      "error": "'A Grafana connection needs the address of the server, e.g. https://grafana.example.org'"
+    },
+    {
+      "if": "!present(conn.token) && (!present(conn.username) || !present(conn.password))",
+      "error": "'A Grafana connection needs a service account token, or the username and password of an admin'"
+    }
+  ],
+  "base_url": "trimRight(text(conn.base_url), '/') + '/api'",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "verify_tls": "conn.verify_tls != false",
+  "ca_cert": "type(conn.ca_cert) == string ? conn.ca_cert : ''",
+  "auth": [
+    {
+      "when": "present(conn.token)",
+      "type": "header",
+      "header": "Authorization",
+      "value": "'Bearer ' + text(conn.token)"
+    },
+    {"type": "basic", "username": "text(conn.username)", "password": "text(conn.password)"}
+  ],
+  "error_message": "type(get(body, 'message')) == string ? body.message : ''",
+  "test": {
+    "requests": [{"name": "org", "method": "GET", "path": "'/org'"}],
+    "output": "{'ok': true, 'organisation': get(r.org.body, 'name')}"
+  }
+}

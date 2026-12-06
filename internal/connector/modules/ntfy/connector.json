@@ -1,0 +1,168 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 1,
+  "key": "ntfy",
+  "name": "ntfy",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "alerts",
+  "description": "Sends push notifications to ntfy topics, on ntfy.sh or your own server.",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#ntfy",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "base_url",
+        "label": "Server address",
+        "type": "url",
+        "group": "simple",
+        "help": "The address of your ntfy server; https://ntfy.sh when empty.",
+        "placeholder": "https://ntfy.example.org",
+        "pattern": "^https?://"
+      },
+      {
+        "key": "token",
+        "label": "Access token",
+        "type": "string",
+        "group": "simple",
+        "secret": true,
+        "help": "An access token of the ntfy user to publish as. Use it, or a username and password, when the topic is protected."
+      },
+      {
+        "key": "username",
+        "label": "Username",
+        "type": "string",
+        "group": "simple",
+        "help": "The ntfy user to publish as, with the password. Leave both empty for open topics or when you use a token.",
+        "placeholder": "ada"
+      },
+      {
+        "key": "password",
+        "label": "Password",
+        "type": "string",
+        "group": "simple",
+        "secret": true,
+        "help": "The password of that user."
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "help": "How long a request may take before it fails; 30 when empty.",
+        "placeholder": "30",
+        "min": 1,
+        "max": 600
+      },
+      {
+        "key": "verify_tls",
+        "label": "Check the TLS certificate",
+        "type": "boolean",
+        "group": "advanced",
+        "help": "Leave on. Turn off only for a test server with a self-signed certificate; on when empty."
+      },
+      {
+        "key": "ca_cert",
+        "label": "CA certificate",
+        "type": "text",
+        "group": "advanced",
+        "help": "A PEM certificate of the authority that signed the server certificate, when it is not a public one.",
+        "placeholder": "-----BEGIN CERTIFICATE-----"
+      }
+    ],
+    "setup": [
+      "For a protected topic, create a ntfy user for incentru, or an access token for an existing one.",
+      "Give that user write access to the topics incentru should publish to, and no read access.",
+      "Give the server address and the token, or the username and password, in the connection. Open topics need neither."
+    ]
+  },
+  "capabilities": ["test"],
+  "actions": {
+    "send_notification": {
+      "title": "Send a notification",
+      "description": "Publishes a notification to a topic, with an optional title, priority, tags and link.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "topic": {"type": "string", "description": "the topic to publish to, such as alerts"},
+          "message": {"type": "string", "description": "the text of the notification"},
+          "title": {"type": "string", "description": "a title shown above the text"},
+          "priority": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "description": "from 1 (lowest) to 5 (urgent); 3 when empty"
+          },
+          "tags": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "tags or emoji names to show, such as [\"warning\"]"
+          },
+          "click": {"type": "string", "description": "an address to open when the notification is tapped"},
+          "markdown": {"type": "boolean", "description": "format the text as Markdown; off when empty"}
+        },
+        "required": ["topic", "message"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"message_id": {"type": "string"}, "topic": {"type": "string"}, "sent": {"type": "boolean"}}
+      },
+      "classes": {"message_id": "identifier", "topic": "identifier", "sent": "organisational"},
+      "defaults": {"title": null, "priority": null, "tags": null, "click": null, "markdown": false},
+      "require": ["topic", "message"],
+      "checks": [
+        {
+          "if": "present(input.priority) && !(int(input.priority) >= 1 && int(input.priority) <= 5)",
+          "error": "'the priority is 1 (lowest) to 5 (urgent)'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "publish",
+          "method": "POST",
+          "path": "'/'",
+          "json": "compact({'topic': input.topic, 'message': input.message, 'title': input.title, 'priority': present(input.priority) ? dyn(int(input.priority)) : null, 'tags': input.tags, 'click': input.click, 'markdown': input.markdown == true ? dyn(true) : null})"
+        }
+      ],
+      "output": "{'message_id': get(r.publish.body, 'id'), 'topic': get(r.publish.body, 'topic'), 'sent': true}"
+    }
+  },
+  "checks": [
+    {
+      "if": "present(conn.username) != present(conn.password)",
+      "error": "'give both a username and a password, or neither'"
+    }
+  ],
+  "base_url": "trimRight(text(first([conn.base_url, 'https://ntfy.sh'])), '/')",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "verify_tls": "conn.verify_tls != false",
+  "ca_cert": "type(conn.ca_cert) == string ? conn.ca_cert : ''",
+  "auth": [
+    {
+      "when": "present(conn.token)",
+      "type": "header",
+      "header": "Authorization",
+      "value": "'Bearer ' + text(conn.token)"
+    },
+    {
+      "when": "present(conn.username)",
+      "type": "basic",
+      "username": "text(conn.username)",
+      "password": "text(conn.password)"
+    }
+  ],
+  "error_message": "type(get(body, 'error')) == string ? body.error : ''",
+  "test": {
+    "requests": [
+      {"name": "health", "method": "GET", "path": "'/v1/health'"},
+      {
+        "name": "account",
+        "when": "present(conn.token) || present(conn.username)",
+        "method": "GET",
+        "path": "'/v1/account'"
+      }
+    ],
+    "output": "{'ok': get(r.health.body, 'healthy', true) == true, 'username': 'account' in r ? get(r.account.body, 'username') : null}"
+  }
+}

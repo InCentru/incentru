@@ -1,0 +1,380 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 1,
+  "key": "github",
+  "name": "GitHub",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "code",
+  "description": "GitHub organisation members, teams and issues: invite and remove people, manage teams, open and comment on issues.",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#github",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "token",
+        "label": "Access token",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "secret": true,
+        "help": "A personal access token of the account incentru acts as, made under Settings, Developer settings."
+      },
+      {
+        "key": "organisation",
+        "label": "Organisation",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "help": "The name of the organisation, as in its address.",
+        "placeholder": "example-org"
+      },
+      {
+        "key": "base_url",
+        "label": "API address",
+        "type": "url",
+        "group": "advanced",
+        "pattern": "^https?://",
+        "help": "Only for GitHub Enterprise Server: its API address. https://api.github.com when empty.",
+        "placeholder": "https://github.example.org/api/v3"
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "min": 1,
+        "max": 300,
+        "help": "How long a request may take before it fails; 30 when empty.",
+        "placeholder": "30"
+      }
+    ],
+    "setup": [
+      "Use an account that is an owner of the organisation, or create a machine account and make it one.",
+      "Create a personal access token for that account with the admin:org scope to manage members and teams, and repo (or issues access) to open and comment on issues.",
+      "Give the token and the organisation name in the connection. If the organisation enforces SAML single sign-on, authorise the token for it."
+    ]
+  },
+  "capabilities": ["test"],
+  "privacy": {"outside_content": true},
+  "actions": {
+    "list_members": {
+      "title": "List members",
+      "description": "Lists the members of the organisation, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "role": {"type": "string", "description": "all, admin or member; all by default"},
+          "per_page": {"type": "integer", "description": "how many results per page; 100 by default"},
+          "page": {"type": "integer", "description": "the page number, from 1; next_page of the previous page"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"login": {"type": "string"}, "id": {"type": "integer"}}}
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"login": "identifier", "id": "identifier", "next_page": "identifier"},
+      "defaults": {"role": "all", "per_page": 100, "page": 1},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/members'",
+          "query": {"role": "text(input.role)", "per_page": "int(input.per_page)", "page": "int(input.page)"}
+        }
+      ],
+      "output": "cel.bind(ms, objects(r.list.body), {'members': ms.map(m, {'login': get(m, 'login'), 'id': get(m, 'id')}), 'next_page': linkNext(r.list, 'page'), 'count': size(ms)})"
+    },
+    "invite_member": {
+      "title": "Invite a member",
+      "description": "Invites a person to the organisation, by GitHub username or by email.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "username": {"type": "string", "description": "the GitHub username; used when given"},
+          "email": {"type": "string", "description": "an email address to invite, when there is no username"},
+          "role": {"type": "string", "description": "member or admin; member by default"}
+        }
+      },
+      "output_schema": {"type": "object", "properties": {"invited": {"type": "boolean"}, "state": {"type": "string"}}},
+      "classes": {"invited": "organisational"},
+      "defaults": {"username": null, "email": null, "role": "member"},
+      "checks": [
+        {
+          "if": "present(input.username) == present(input.email)",
+          "error": "'give either a username or an email address to invite, not both or neither'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "by_username",
+          "when": "present(input.username)",
+          "method": "PUT",
+          "path": "'/orgs/' + seg(conn.organisation) + '/memberships/' + seg(input.username)",
+          "json": "{'role': text(input.role)}"
+        },
+        {
+          "name": "by_email",
+          "when": "present(input.email)",
+          "method": "POST",
+          "path": "'/orgs/' + seg(conn.organisation) + '/invitations'",
+          "json": "{'email': text(input.email), 'role': text(input.role) == 'admin' ? 'admin' : 'direct_member'}"
+        }
+      ],
+      "output": "{'invited': true, 'state': 'by_username' in r ? get(r.by_username.body, 'state') : 'pending'}"
+    },
+    "remove_member": {
+      "title": "Remove a member",
+      "description": "Removes a person from the organisation, with their access to its repositories.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"username": {"type": "string", "description": "the GitHub username"}},
+        "required": ["username"]
+      },
+      "output_schema": {"type": "object", "properties": {"username": {"type": "string"}, "removed": {"type": "boolean"}}},
+      "classes": {"username": "identifier", "removed": "organisational"},
+      "require": ["username"],
+      "requests": [{"method": "DELETE", "path": "'/orgs/' + seg(conn.organisation) + '/members/' + seg(input.username)"}],
+      "output": "{'username': input.username, 'removed': true}"
+    },
+    "list_teams": {
+      "title": "List teams",
+      "description": "Lists the teams of the organisation, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "per_page": {"type": "integer", "description": "how many results per page; 100 by default"},
+          "page": {"type": "integer", "description": "the page number, from 1; next_page of the previous page"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "teams": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "integer"},
+                "name": {"type": "string"},
+                "slug": {"type": "string"},
+                "description": {"type": "string"},
+                "privacy": {"type": "string"}
+              }
+            }
+          },
+          "next_page": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "name": "personal",
+        "slug": "identifier",
+        "privacy": "organisational",
+        "next_page": "identifier"
+      },
+      "defaults": {"per_page": 100, "page": 1},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/orgs/' + seg(conn.organisation) + '/teams'",
+          "query": {"per_page": "int(input.per_page)", "page": "int(input.page)"}
+        }
+      ],
+      "output": "cel.bind(ts, objects(r.list.body), {'teams': ts.map(t, {'id': get(t, 'id'), 'name': get(t, 'name'), 'slug': get(t, 'slug'), 'description': get(t, 'description'), 'privacy': get(t, 'privacy')}), 'next_page': linkNext(r.list, 'page'), 'count': size(ts)})"
+    },
+    "add_to_team": {
+      "title": "Add to a team",
+      "description": "Adds a person to a team, or changes their role in it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "team_slug": {"type": "string", "description": "the team's slug, as list_teams gives it"},
+          "username": {"type": "string", "description": "the GitHub username"},
+          "role": {"type": "string", "description": "member or maintainer; member by default"}
+        },
+        "required": ["team_slug", "username"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "team_slug": {"type": "string"},
+          "username": {"type": "string"},
+          "state": {"type": "string"},
+          "role": {"type": "string"}
+        }
+      },
+      "classes": {"team_slug": "identifier", "username": "identifier", "role": "organisational"},
+      "defaults": {"role": "member"},
+      "require": ["team_slug", "username"],
+      "requests": [
+        {
+          "name": "add",
+          "method": "PUT",
+          "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(input.team_slug) + '/memberships/' + seg(input.username)",
+          "json": "{'role': text(input.role)}"
+        }
+      ],
+      "output": "{'team_slug': input.team_slug, 'username': input.username, 'state': get(r.add.body, 'state'), 'role': get(r.add.body, 'role')}"
+    },
+    "remove_from_team": {
+      "title": "Remove from a team",
+      "description": "Removes a person from a team.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "team_slug": {"type": "string", "description": "the team's slug, as list_teams gives it"},
+          "username": {"type": "string", "description": "the GitHub username"}
+        },
+        "required": ["team_slug", "username"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"team_slug": {"type": "string"}, "username": {"type": "string"}, "removed": {"type": "boolean"}}
+      },
+      "classes": {"team_slug": "identifier", "username": "identifier", "removed": "organisational"},
+      "require": ["team_slug", "username"],
+      "requests": [
+        {
+          "method": "DELETE",
+          "path": "'/orgs/' + seg(conn.organisation) + '/teams/' + seg(input.team_slug) + '/memberships/' + seg(input.username)"
+        }
+      ],
+      "output": "{'team_slug': input.team_slug, 'username': input.username, 'removed': true}"
+    },
+    "create_issue": {
+      "title": "Create an issue",
+      "description": "Opens an issue in a repository.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "description": "the repository: a name in the organisation, or owner/name, such as example-org/website"
+          },
+          "title": {"type": "string", "description": "the issue title"},
+          "body": {"type": "string", "description": "the issue text"},
+          "labels": {"type": "array", "items": {"type": "string"}, "description": "label names to set"},
+          "assignees": {"type": "array", "items": {"type": "string"}, "description": "GitHub usernames to assign"}
+        },
+        "required": ["repository", "title"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "number": {"type": "integer"},
+          "id": {"type": "integer"},
+          "url": {"type": "string"},
+          "created": {"type": "boolean"}
+        }
+      },
+      "classes": {"number": "identifier", "id": "identifier", "url": "identifier"},
+      "defaults": {"body": null, "labels": null, "assignees": null},
+      "require": ["repository", "title"],
+      "checks": [
+        {
+          "if": "size(text(input.repository).split('/')) > 2",
+          "error": "\"'repository' must be a name, or owner/name\""
+        }
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/issues'",
+          "json": "compact({'title': input.title, 'body': input.body, 'labels': input.labels, 'assignees': input.assignees})"
+        }
+      ],
+      "output": "{'number': get(r.create.body, 'number'), 'id': get(r.create.body, 'id'), 'url': get(r.create.body, 'html_url'), 'created': true}"
+    },
+    "comment_on_issue": {
+      "title": "Comment on an issue",
+      "description": "Adds a comment to an issue or pull request.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "description": "the repository: a name in the organisation, or owner/name, such as example-org/website"
+          },
+          "issue_number": {"type": "integer", "description": "the issue or pull request number"},
+          "body": {"type": "string", "description": "the comment text"}
+        },
+        "required": ["repository", "issue_number", "body"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"comment_id": {"type": "integer"}, "url": {"type": "string"}, "created": {"type": "boolean"}}
+      },
+      "classes": {"comment_id": "identifier", "url": "identifier"},
+      "require": ["repository", "issue_number", "body"],
+      "checks": [
+        {
+          "if": "size(text(input.repository).split('/')) > 2",
+          "error": "\"'repository' must be a name, or owner/name\""
+        }
+      ],
+      "vars": [
+        {
+          "name": "owner",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[0] : text(conn.organisation)"
+        },
+        {
+          "name": "repo",
+          "expr": "text(input.repository).contains('/') ? text(input.repository).split('/')[1] : text(input.repository)"
+        }
+      ],
+      "requests": [
+        {
+          "name": "comment",
+          "method": "POST",
+          "path": "'/repos/' + seg(v.owner) + '/' + seg(v.repo) + '/issues/' + seg(input.issue_number) + '/comments'",
+          "json": "{'body': input.body}"
+        }
+      ],
+      "output": "{'comment_id': get(r.comment.body, 'id'), 'url': get(r.comment.body, 'html_url'), 'created': true}"
+    }
+  },
+  "checks": [
+    {"if": "!present(conn.token)", "error": "'A GitHub connection needs an access token'"},
+    {"if": "!present(conn.organisation)", "error": "'A GitHub connection needs the name of the organisation'"}
+  ],
+  "base_url": "trimRight(text(first([conn.base_url, 'https://api.github.com'])), '/')",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "auth": [{"type": "header", "header": "Authorization", "value": "'Bearer ' + text(conn.token)"}],
+  "error_message": "type(get(body, 'message')) == string ? body.message : ''",
+  "headers": {"Accept": "'application/vnd.github+json'", "X-GitHub-Api-Version": "'2022-11-28'"},
+  "test": {
+    "requests": [
+      {
+        "name": "members",
+        "method": "GET",
+        "path": "'/orgs/' + seg(conn.organisation) + '/members'",
+        "query": {"per_page": "1"}
+      }
+    ],
+    "output": "{'ok': true, 'organisation': text(conn.organisation)}"
+  }
+}

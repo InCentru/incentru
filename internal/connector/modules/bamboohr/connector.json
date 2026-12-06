@@ -1,0 +1,262 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 1,
+  "key": "bamboohr",
+  "name": "BambooHR",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "hr",
+  "description": "Employees in BambooHR: the directory, one employee, and who changed since a date.",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#bamboohr",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "company_domain",
+        "label": "Company domain",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "help": "The name in your BambooHR address: example for example.bamboohr.com.",
+        "placeholder": "example"
+      },
+      {
+        "key": "api_key",
+        "label": "API key",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "secret": true,
+        "help": "An API key of the BambooHR user incentru acts as, made under the account menu, API Keys."
+      },
+      {
+        "key": "base_url",
+        "label": "API address",
+        "type": "url",
+        "group": "advanced",
+        "pattern": "^https://",
+        "help": "Only when BambooHR gives your company another API address; https://api.bamboohr.com when empty.",
+        "placeholder": "https://api.bamboohr.com"
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "min": 1,
+        "max": 300,
+        "help": "How long a request may take before it fails; 30 when empty.",
+        "placeholder": "30"
+      }
+    ],
+    "setup": [
+      "Create a BambooHR user for incentru, or use an existing one, with an access level that can see the employee fields the actions read.",
+      "Signed in as that user, open the account menu, choose API Keys and add a key.",
+      "Give the company domain and the key in the connection."
+    ]
+  },
+  "capabilities": ["test"],
+  "actions": {
+    "list_employees": {
+      "title": "List employees",
+      "description": "Lists the employees in the company directory, with their job title, department and supervisor.",
+      "read_only": true,
+      "input_schema": {"type": "object", "properties": {}},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "employees": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "employee_id": {"type": "string"},
+                "display_name": {"type": "string"},
+                "first_name": {"type": "string"},
+                "last_name": {"type": "string"},
+                "work_email": {"type": "string"},
+                "job_title": {"type": "string"},
+                "department": {"type": "string"},
+                "division": {"type": "string"},
+                "location": {"type": "string"},
+                "supervisor": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "employee_id": "identifier",
+        "display_name": "personal",
+        "first_name": "personal",
+        "last_name": "personal",
+        "work_email": "personal",
+        "job_title": "personal",
+        "location": "personal",
+        "supervisor": "personal"
+      },
+      "requests": [{"name": "dir", "method": "GET", "path": "'/employees/directory'"}],
+      "output": "cel.bind(xs, objects(get(r.dir.body, 'employees')), {'employees': xs.map(e, {'employee_id': text(get(e, 'id', '')), 'display_name': get(e, 'displayName'), 'first_name': get(e, 'firstName'), 'last_name': get(e, 'lastName'), 'work_email': get(e, 'workEmail'), 'job_title': get(e, 'jobTitle'), 'department': get(e, 'department'), 'division': get(e, 'division'), 'location': get(e, 'location'), 'supervisor': get(e, 'supervisor')}), 'count': size(xs)})"
+    },
+    "find_employee_by_email": {
+      "title": "Find an employee by email",
+      "description": "Finds the employee whose work email is the one given.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"email": {"type": "string", "description": "the work email address, such as ada@example.org"}},
+        "required": ["email"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {"type": "boolean"},
+          "employee_id": {"type": "string"},
+          "display_name": {"type": "string"},
+          "job_title": {"type": "string"},
+          "department": {"type": "string"},
+          "location": {"type": "string"}
+        }
+      },
+      "classes": {
+        "found": "organisational",
+        "employee_id": "identifier",
+        "display_name": "personal",
+        "job_title": "personal",
+        "location": "personal"
+      },
+      "require": ["email"],
+      "requests": [{"name": "dir", "method": "GET", "path": "'/employees/directory'"}],
+      "output": "cel.bind(q, input.email.lowerAscii(), cel.bind(m, objects(get(r.dir.body, 'employees')).filter(e, text(get(e, 'workEmail')).lowerAscii() == q), cel.bind(e, size(m) > 0 ? m[0] : {}, {'found': size(e) > 0, 'employee_id': text(get(e, 'id', '')), 'display_name': get(e, 'displayName'), 'job_title': get(e, 'jobTitle'), 'department': get(e, 'department'), 'location': get(e, 'location')})))"
+    },
+    "get_employee": {
+      "title": "Get an employee",
+      "description": "Reads one employee's record: names, contact, job, status and dates.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"employee_id": {"type": "string", "description": "the employee id, as list_employees gives it"}},
+        "required": ["employee_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "employee_id": {"type": "string"},
+          "first_name": {"type": "string"},
+          "last_name": {"type": "string"},
+          "preferred_name": {"type": "string"},
+          "work_email": {"type": "string"},
+          "job_title": {"type": "string"},
+          "department": {"type": "string"},
+          "division": {"type": "string"},
+          "location": {"type": "string"},
+          "status": {"type": "string"},
+          "employment_status": {"type": "string"},
+          "hire_date": {"type": "string"},
+          "termination_date": {"type": "string"},
+          "supervisor_id": {"type": "string"},
+          "supervisor_email": {"type": "string"},
+          "employee_number": {"type": "string"},
+          "mobile_phone": {"type": "string"}
+        }
+      },
+      "classes": {
+        "employee_id": "identifier",
+        "first_name": "personal",
+        "last_name": "personal",
+        "preferred_name": "personal",
+        "work_email": "personal",
+        "job_title": "personal",
+        "location": "personal",
+        "employment_status": "personal",
+        "hire_date": "personal",
+        "termination_date": "personal",
+        "supervisor_id": "identifier",
+        "supervisor_email": "personal",
+        "employee_number": "identifier",
+        "mobile_phone": "personal"
+      },
+      "require": ["employee_id"],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/employees/' + seg(input.employee_id)",
+          "query": {
+            "fields": "'firstName,lastName,preferredName,workEmail,jobTitle,department,division,location,status,employmentHistoryStatus,hireDate,terminationDate,supervisorEId,supervisorEmail,employeeNumber,mobilePhone'"
+          }
+        }
+      ],
+      "output": "cel.bind(e, obj(r.get.body), {'employee_id': text(get(e, 'id', input.employee_id)), 'first_name': get(e, 'firstName'), 'last_name': get(e, 'lastName'), 'preferred_name': get(e, 'preferredName'), 'work_email': get(e, 'workEmail'), 'job_title': get(e, 'jobTitle'), 'department': get(e, 'department'), 'division': get(e, 'division'), 'location': get(e, 'location'), 'status': get(e, 'status'), 'employment_status': get(e, 'employmentHistoryStatus'), 'hire_date': get(e, 'hireDate'), 'termination_date': get(e, 'terminationDate'), 'supervisor_id': get(e, 'supervisorEId'), 'supervisor_email': get(e, 'supervisorEmail'), 'employee_number': get(e, 'employeeNumber'), 'mobile_phone': get(e, 'mobilePhone')})"
+    },
+    "changed_employees": {
+      "title": "List changed employees",
+      "description": "Lists the employees added, changed or deleted since a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "since": {"type": "string", "description": "an ISO 8601 time, such as 2026-01-31T00:00:00Z"},
+          "type": {
+            "type": "string",
+            "enum": ["inserted", "updated", "deleted"],
+            "description": "only changes of this type"
+          }
+        },
+        "required": ["since"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "employee_id": {"type": "string"},
+                "action": {"type": "string"},
+                "last_changed": {"type": "string"}
+              }
+            }
+          },
+          "latest": {"type": "string"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "employee_id": "identifier",
+        "action": "organisational",
+        "last_changed": "organisational",
+        "latest": "organisational"
+      },
+      "defaults": {"type": null},
+      "require": ["since"],
+      "requests": [
+        {
+          "name": "changed",
+          "method": "GET",
+          "path": "'/employees/changed'",
+          "query": {"since": "input.since", "type": "input.type"}
+        }
+      ],
+      "output": "cel.bind(m, obj(get(r.changed.body, 'employees')), {'changes': m.map(k, {'employee_id': text(get(obj(m[k]), 'id', k)), 'action': get(obj(m[k]), 'action'), 'last_changed': get(obj(m[k]), 'lastChanged')}), 'latest': get(r.changed.body, 'latest'), 'count': size(m)})"
+    }
+  },
+  "checks": [
+    {
+      "if": "!present(conn.company_domain)",
+      "error": "'A BambooHR connection needs the company domain: the example in example.bamboohr.com'"
+    },
+    {"if": "!present(conn.api_key)", "error": "'A BambooHR connection needs an API key'"}
+  ],
+  "base_url": "trimRight(text(first([conn.base_url, 'https://api.bamboohr.com'])), '/') + '/api/gateway.php/' + seg(regexReplace(text(conn.company_domain), '\\\\.bamboohr\\\\.com$', '')) + '/v1'",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "auth": [{"type": "basic", "username": "text(conn.api_key)", "password": "'x'"}],
+  "error_message": "type(get(body, 'message')) == string ? body.message : (type(get(body, 'error.message')) == string ? body.error.message : '')",
+  "test": {
+    "requests": [{"name": "fields", "method": "GET", "path": "'/meta/fields'"}],
+    "output": "{'ok': true, 'fields': size(objects(r.fields.body))}"
+  }
+}

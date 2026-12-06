@@ -6,7 +6,8 @@ The node that hands data to an AI model masks it first, so real values stay on t
 left out, replaced by a placeholder such as `[name 2]` (the same value always gets the same placeholder in
 a chat), or sent as it is. The level decides for every field: `layout` hides every value, `masked` hides
 every value except plain fields such as `status`, `count` and the organisational fields `department`,
-`departmentNumber`, `division`, `ou`, `o`, `organization`, `company` and `employeeType`, `real` hides nothing. Exceptions can decide
+`division`, `organization` and `company` (and on a directory connection `ou`, `o`, `departmentNumber`
+and `employeeType`, which the LDAP connector names), `real` hides nothing. Exceptions can decide
 for one field, on one connection or everywhere. A secret-shaped field (a password, a token, an API key)
 is never sent. Long lists are sent compact: the count, the field names and the first 5 rows. When the
 model names a placeholder in a tool call, the node puts the real value back.
@@ -35,10 +36,19 @@ Every field has a class, per connection:
 
 Several sources class fields, and the strictest class wins:
 
-- **built in**: a field whose name says it holds a secret (`password`, `token`, `api_key`,
-  `private_key`, `recovery_code`, `totp_secret`, ...) is a credential; the list of plain fields
-  above is organisational; the free-text fields the connectors name are text.
-- **the connector**: a connector's manifest can class its fields (`"classes": {"badge": "identifier"}`).
+- **built in**, on every connection: a field whose name says it holds a secret (`password`,
+  `token`, `api_key`, `private_key`, `recovery_code`, `totp_secret`, a name ending in `pwd`, ...) is
+  a credential; the default plain fields (`active`, `company`, `count`, `created`, `created_at`,
+  `department`, `disabled`, `division`, `enabled`, `kind`, `locked`, `ok`, `organization`, `state`,
+  `status`, `total`, `type`, `updated`, `updated_at`) are organisational; the common free-text fields
+  (`body`, `comment`, `comments`, `description`, `details`, `message`, `note`, `notes`, `subject`,
+  `summary`, `text` and the help-article fields) are text.
+- **the connector**, on its own connections only: a connector's module classes the fields of its
+  system (`"privacy": {"classes": {"badge": "identifier"}}`, and each action's `classes`). The LDAP
+  connector makes `ou`, `o`, `departmentNumber` and `employeeType` organisational and `info` free
+  text on directory connections; on a Jira connection `ou` stays personal. Each connector's defaults
+  are listed in [Connectors](connectors.md); [the connector contract](connector-contract.md#privacy)
+  describes the format.
 - **the system's schema**: on Active Directory and Samba, an attribute the directory marks
   confidential, or stores as binary data, is a credential (ids, photos, certificates and access
   rules stored as binary data excepted); on other LDAP directories, an attribute whose syntax is a
@@ -50,8 +60,8 @@ Several sources class fields, and the strictest class wins:
   `--clear-classes` removes them), or What fields hold in the Client. Without a connection, the
   class applies on every connection.
 
-A field no source classes is unknown and treated as personal. Only the built-in list, your plain
-fields and your classes make a field organisational, so a custom field such as
+A field no source classes is unknown and treated as personal. Only the built-in list, a connector
+on its own connections, your plain fields and your classes make a field organisational, so a custom field such as
 `extensionAttribute12` is a placeholder until you say otherwise, and you can class a built-in plain
 field such as `status` as personal on one connection where it holds more. Since the strictest class
 wins, a free-text field listed as plain stays free text: give it an exception to send it.
@@ -64,12 +74,19 @@ with a password in it (`postgres://app:...@db`), an address with a secret query 
 free text sent as written (rule `record`, `summary` or `real`), only the secret is cut out and the
 rest of the text is kept. Values that only look random, such as ids and hashes, are not affected.
 
+### Placeholder kinds
+
+A placeholder's first word says what kind of value it hides: `email`, `phone`, `name`, `group`,
+`id`, `value` or `text`. The field's name decides it (`mail` gives `email`, a name ending in `_id` or
+`uid` gives `id`), and a connector can name the kind of its own fields on its own connections: on a
+directory connection `cn` and `uid` hide behind `[name N]`.
+
 ## Free text
 
 A ticket's description, a note or a comment can name anybody, so free text is a class of its own.
-Each connector names the fields of its records that hold free text (Zendesk's `subject` and
-`description`, an LDAP entry's `description`, and for HTTP and SQL, whose records have no fixed
-shape, common names such as `note`, `comment` and `message`). A free-text field gets one of four
+The common free-text names (`description`, `note`, `comment`, `message`, ...) are free text on every
+connection, and each connector names the other fields of its records that hold free text, on its own
+connections (an LDAP entry's `info`, for example). A free-text field gets one of four
 rules:
 
 - **Placeholder** (`standin`, the default at `layout` and `masked`): the model gets the text's

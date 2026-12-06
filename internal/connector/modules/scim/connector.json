@@ -1,0 +1,374 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 1,
+  "key": "scim",
+  "name": "SCIM",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "identity",
+  "description": "Users and groups of any system with a SCIM 2.0 API: find, create, activate, deactivate and delete users, and manage group members.",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#scim",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "base_url",
+        "label": "SCIM address",
+        "type": "url",
+        "required": true,
+        "group": "simple",
+        "pattern": "^https?://",
+        "help": "The address of the SCIM API, as the system gives it, usually ending in /scim/v2.",
+        "placeholder": "https://example.org/scim/v2"
+      },
+      {
+        "key": "token",
+        "label": "Bearer token",
+        "type": "string",
+        "required": true,
+        "secret": true,
+        "group": "simple",
+        "help": "The token the system issues for SCIM provisioning, often under its provisioning or API settings."
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "min": 1,
+        "max": 300,
+        "help": "How long a request may take before it fails; 30 when empty.",
+        "placeholder": "30"
+      },
+      {
+        "key": "verify_tls",
+        "label": "Verify the TLS certificate",
+        "type": "boolean",
+        "group": "advanced",
+        "help": "Turn off only for a test system with a self-signed certificate; on when empty."
+      },
+      {
+        "key": "ca_cert",
+        "label": "CA certificate",
+        "type": "text",
+        "group": "advanced",
+        "help": "A PEM certificate authority to trust, for a system whose certificate is signed by a private authority."
+      }
+    ],
+    "setup": [
+      "In the system that offers SCIM, enable SCIM provisioning and create a bearer token for it.",
+      "Use a token that can read, create and change users and groups, and delete users if you use delete_user.",
+      "Give the SCIM address and the token in the connection."
+    ]
+  },
+  "capabilities": ["test"],
+  "actions": {
+    "find_user": {
+      "title": "Find a user",
+      "description": "Finds one user by user name or by email address.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_name": {"type": "string", "description": "the user name to match exactly"},
+          "email": {"type": "string", "description": "the email address to match exactly, such as ada@example.org"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {"type": "boolean"},
+          "user_id": {"type": "string"},
+          "user_name": {"type": "string"},
+          "display_name": {"type": "string"},
+          "given_name": {"type": "string"},
+          "family_name": {"type": "string"},
+          "email": {"type": "string"},
+          "active": {"type": "boolean"},
+          "external_id": {"type": "string"}
+        }
+      },
+      "classes": {
+        "user_id": "identifier",
+        "user_name": "identifier",
+        "display_name": "personal",
+        "given_name": "personal",
+        "family_name": "personal",
+        "email": "personal",
+        "external_id": "identifier",
+        "found": "organisational"
+      },
+      "defaults": {"user_name": null, "email": null},
+      "checks": [
+        {
+          "if": "present(input.user_name) == present(input.email)",
+          "error": "'give either a username or an email address, not both or neither'"
+        },
+        {
+          "if": "text(first([input.user_name, input.email])).matches('[\"\\\\\\\\]')",
+          "error": "'the value cannot contain a double quote or a backslash'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "find",
+          "method": "GET",
+          "path": "'/Users'",
+          "query": {
+            "filter": "present(input.user_name) ? 'userName eq \"' + text(input.user_name) + '\"' : 'emails.value eq \"' + text(input.email) + '\"'",
+            "count": "'1'"
+          }
+        }
+      ],
+      "output": "cel.bind(xs, objects(get(r.find.body, 'Resources')), cel.bind(u, size(xs) > 0 ? xs[0] : {}, {'found': size(u) > 0, 'user_id': get(u, 'id'), 'user_name': get(u, 'userName'), 'display_name': get(u, 'displayName'), 'given_name': get(u, 'name.givenName'), 'family_name': get(u, 'name.familyName'), 'email': cel.bind(es, objects(get(u, 'emails', [])), size(es) > 0 ? first([es.filter(e, get(e, 'primary') == true).map(e, get(e, 'value')).first().orValue(null), get(es[0], 'value')]) : null), 'active': get(u, 'active'), 'external_id': get(u, 'externalId')}))"
+    },
+    "get_user": {
+      "title": "Get a user",
+      "description": "Reads one user by id; found is false when there is no such user.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the SCIM user id, as find_user gives it"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {"type": "boolean"},
+          "user_id": {"type": "string"},
+          "user_name": {"type": "string"},
+          "display_name": {"type": "string"},
+          "given_name": {"type": "string"},
+          "family_name": {"type": "string"},
+          "email": {"type": "string"},
+          "active": {"type": "boolean"},
+          "external_id": {"type": "string"}
+        }
+      },
+      "classes": {
+        "user_id": "identifier",
+        "user_name": "identifier",
+        "display_name": "personal",
+        "given_name": "personal",
+        "family_name": "personal",
+        "email": "personal",
+        "external_id": "identifier",
+        "found": "organisational"
+      },
+      "require": ["user_id"],
+      "requests": [{"name": "get", "method": "GET", "path": "'/Users/' + seg(input.user_id)", "ok_status": [404]}],
+      "output": "cel.bind(u, r.get.status == 404.0 ? {} : obj(r.get.body), {'found': size(u) > 0, 'user_id': get(u, 'id'), 'user_name': get(u, 'userName'), 'display_name': get(u, 'displayName'), 'given_name': get(u, 'name.givenName'), 'family_name': get(u, 'name.familyName'), 'email': cel.bind(es, objects(get(u, 'emails', [])), size(es) > 0 ? first([es.filter(e, get(e, 'primary') == true).map(e, get(e, 'value')).first().orValue(null), get(es[0], 'value')]) : null), 'active': get(u, 'active'), 'external_id': get(u, 'externalId')})"
+    },
+    "create_user": {
+      "title": "Create a user",
+      "description": "Creates a user, active unless told otherwise.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_name": {"type": "string", "description": "the user name, such as ada@example.org"},
+          "given_name": {"type": "string", "description": "the first name"},
+          "family_name": {"type": "string", "description": "the last name"},
+          "display_name": {"type": "string", "description": "the name to show"},
+          "email": {"type": "string", "description": "the work email address"},
+          "external_id": {"type": "string", "description": "an id from another system"},
+          "active": {"type": "boolean", "description": "whether the user may sign in; true when empty"}
+        },
+        "required": ["user_name"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string"}, "user_name": {"type": "string"}, "created": {"type": "boolean"}}
+      },
+      "classes": {"user_id": "identifier", "user_name": "identifier"},
+      "defaults": {
+        "given_name": null,
+        "family_name": null,
+        "display_name": null,
+        "email": null,
+        "external_id": null,
+        "active": true
+      },
+      "require": ["user_name"],
+      "requests": [
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/Users'",
+          "headers": {"Content-Type": "'application/scim+json'"},
+          "json": "compact({'schemas': ['urn:ietf:params:scim:schemas:core:2.0:User'], 'userName': input.user_name, 'externalId': input.external_id, 'displayName': input.display_name, 'name': present(input.given_name) || present(input.family_name) ? dyn(compact({'givenName': input.given_name, 'familyName': input.family_name})) : null, 'emails': present(input.email) ? dyn([{'value': input.email, 'type': 'work', 'primary': true}]) : null, 'active': input.active != false})"
+        }
+      ],
+      "output": "{'user_id': get(r.create.body, 'id'), 'user_name': get(r.create.body, 'userName'), 'created': true}"
+    },
+    "deactivate_user": {
+      "title": "Deactivate a user",
+      "description": "Marks a user inactive, so the user can no longer sign in.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the SCIM user id, as find_user gives it"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "active": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier"},
+      "require": ["user_id"],
+      "requests": [
+        {
+          "method": "PATCH",
+          "path": "'/Users/' + seg(input.user_id)",
+          "headers": {"Content-Type": "'application/scim+json'"},
+          "json": "{'schemas': ['urn:ietf:params:scim:api:messages:2.0:PatchOp'], 'Operations': [{'op': 'replace', 'path': 'active', 'value': false}]}"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'active': false}"
+    },
+    "activate_user": {
+      "title": "Activate a user",
+      "description": "Marks a user active again.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the SCIM user id, as find_user gives it"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "active": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier"},
+      "require": ["user_id"],
+      "requests": [
+        {
+          "method": "PATCH",
+          "path": "'/Users/' + seg(input.user_id)",
+          "headers": {"Content-Type": "'application/scim+json'"},
+          "json": "{'schemas': ['urn:ietf:params:scim:api:messages:2.0:PatchOp'], 'Operations': [{'op': 'replace', 'path': 'active', 'value': true}]}"
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'active': true}"
+    },
+    "delete_user": {
+      "title": "Delete a user",
+      "description": "Deletes a user; it is not an error when the user does not exist.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the SCIM user id, as find_user gives it"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "deleted": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier", "deleted": "organisational"},
+      "require": ["user_id"],
+      "requests": [{"method": "DELETE", "path": "'/Users/' + seg(input.user_id)", "ok_status": [404]}],
+      "output": "{'user_id': input.user_id, 'deleted': true}"
+    },
+    "find_group": {
+      "title": "Find a group",
+      "description": "Finds one group by its exact name.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"name": {"type": "string", "description": "the group name, such as Example Team"}},
+        "required": ["name"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"found": {"type": "boolean"}, "group_id": {"type": "string"}, "name": {"type": "string"}}
+      },
+      "classes": {"found": "organisational", "group_id": "identifier", "name": "personal"},
+      "require": ["name"],
+      "checks": [
+        {
+          "if": "input.name.matches('[\"\\\\\\\\]')",
+          "error": "'the value cannot contain a double quote or a backslash'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "find",
+          "method": "GET",
+          "path": "'/Groups'",
+          "query": {
+            "filter": "'displayName eq \"' + input.name + '\"'",
+            "excludedAttributes": "'members'",
+            "count": "'1'"
+          }
+        }
+      ],
+      "output": "cel.bind(xs, objects(get(r.find.body, 'Resources')), cel.bind(g, size(xs) > 0 ? xs[0] : {}, {'found': size(g) > 0, 'group_id': get(g, 'id'), 'name': get(g, 'displayName')}))"
+    },
+    "add_to_group": {
+      "title": "Add to a group",
+      "description": "Adds a user to a group.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {"type": "string", "description": "the SCIM group id, as find_group gives it"},
+          "user_id": {"type": "string", "description": "the SCIM user id, as find_user gives it"}
+        },
+        "required": ["group_id", "user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"group_id": {"type": "string"}, "user_id": {"type": "string"}, "added": {"type": "boolean"}}
+      },
+      "classes": {"group_id": "identifier", "user_id": "identifier", "added": "organisational"},
+      "require": ["group_id", "user_id"],
+      "requests": [
+        {
+          "method": "PATCH",
+          "path": "'/Groups/' + seg(input.group_id)",
+          "headers": {"Content-Type": "'application/scim+json'"},
+          "json": "{'schemas': ['urn:ietf:params:scim:api:messages:2.0:PatchOp'], 'Operations': [{'op': 'add', 'path': 'members', 'value': [{'value': input.user_id}]}]}"
+        }
+      ],
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'added': true}"
+    },
+    "remove_from_group": {
+      "title": "Remove from a group",
+      "description": "Removes a user from a group.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {"type": "string", "description": "the SCIM group id, as find_group gives it"},
+          "user_id": {"type": "string", "description": "the SCIM user id, as find_user gives it"}
+        },
+        "required": ["group_id", "user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"group_id": {"type": "string"}, "user_id": {"type": "string"}, "removed": {"type": "boolean"}}
+      },
+      "classes": {"group_id": "identifier", "user_id": "identifier", "removed": "organisational"},
+      "require": ["group_id", "user_id"],
+      "checks": [
+        {
+          "if": "input.user_id.matches('[\"\\\\\\\\]')",
+          "error": "'the value cannot contain a double quote or a backslash'"
+        }
+      ],
+      "requests": [
+        {
+          "method": "PATCH",
+          "path": "'/Groups/' + seg(input.group_id)",
+          "headers": {"Content-Type": "'application/scim+json'"},
+          "json": "{'schemas': ['urn:ietf:params:scim:api:messages:2.0:PatchOp'], 'Operations': [{'op': 'remove', 'path': 'members[value eq \"' + input.user_id + '\"]'}]}"
+        }
+      ],
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'removed': true}"
+    }
+  },
+  "checks": [
+    {
+      "if": "!present(conn.base_url)",
+      "error": "'A SCIM connection needs the address of the SCIM API, e.g. https://example.org/scim/v2'"
+    },
+    {"if": "!present(conn.token)", "error": "'A SCIM connection needs a bearer token'"}
+  ],
+  "base_url": "trimRight(text(conn.base_url), '/')",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "verify_tls": "conn.verify_tls != false",
+  "ca_cert": "type(conn.ca_cert) == string ? conn.ca_cert : ''",
+  "auth": [{"type": "header", "header": "Authorization", "value": "'Bearer ' + text(conn.token)"}],
+  "error_message": "cel.bind(d, get(body, 'detail'), type(d) == string ? d : (type(get(body, 'scimType')) == string ? body.scimType : ''))",
+  "headers": {"Accept": "'application/scim+json, application/json'"},
+  "test": {
+    "requests": [{"name": "probe", "method": "GET", "path": "'/Users'", "query": {"count": "'1'", "startIndex": "'1'"}}],
+    "output": "{'ok': true, 'people': get(r.probe.body, 'totalResults')}"
+  }
+}

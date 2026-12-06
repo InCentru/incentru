@@ -12,6 +12,7 @@ package client
 import (
 	"context"
 	"fmt"
+	"github.com/InCentru/incentru/contract"
 	"time"
 
 	"github.com/InCentru/incentru/internal/activity"
@@ -529,17 +530,53 @@ type Overview struct {
 	Waitlist  string `json:"waitlist"`
 }
 
-// Field is a connection field a connector reads.
+// Field is a connection field a connector reads, as its module describes it for the form.
 type Field struct {
-	Name   string `json:"name"`
-	Secret bool   `json:"secret"`
+	Name     string `json:"name"`
+	Label    string `json:"label,omitempty"`
+	Type     string `json:"type"`
+	Required bool   `json:"required"`
+	// Group is "simple" or "advanced".
+	Group       string `json:"group"`
+	Help        string `json:"help,omitempty"`
+	Placeholder string `json:"placeholder,omitempty"`
+	// Secret fields go to the secret store; a field whose name says it holds a secret is one.
+	Secret  bool              `json:"secret"`
+	Default any               `json:"default,omitempty"`
+	Options []contract.Option `json:"options,omitempty"`
+	Pattern string            `json:"pattern,omitempty"`
+	Min     *float64          `json:"min,omitempty"`
+	Max     *float64          `json:"max,omitempty"`
 }
 
-// ConnectorInfo is a connector this node may use.
+// ConnectorAction is one action of a connector.
+type ConnectorAction struct {
+	Key      string `json:"key"`
+	Title    string `json:"title,omitempty"`
+	ReadOnly bool   `json:"read_only"`
+}
+
+// ConnectorInfo is a connector this node may use, from its module.
 type ConnectorInfo struct {
-	Key     string  `json:"key"`
-	Version string  `json:"version"`
-	Fields  []Field `json:"fields"`
+	Key         string `json:"key"`
+	Version     string `json:"version"`
+	Name        string `json:"name,omitempty"`
+	Description string `json:"description,omitempty"`
+	Category    string `json:"category,omitempty"`
+	Publisher   string `json:"publisher,omitempty"`
+	// Kind is "builtin", "declarative" or "wasm".
+	Kind string `json:"kind,omitempty"`
+	Docs string `json:"docs,omitempty"`
+	// Logo is the address of the connector's logo on the Client, or "" when it has none.
+	Logo string `json:"logo,omitempty"`
+	// Capabilities are the optional operations the connector has: test, discover, classify,
+	// search, poll.
+	Capabilities []string          `json:"capabilities"`
+	Setup        []string          `json:"setup,omitempty"`
+	Fields       []Field           `json:"fields"`
+	Actions      []ConnectorAction `json:"actions"`
+	// LogoSVG is the logo itself, served at Logo.
+	LogoSVG []byte `json:"-"`
 }
 
 // ConnectionView is a local connection; a secret field's value is "(secret)".

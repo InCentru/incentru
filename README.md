@@ -159,6 +159,10 @@ connection. See [Connections](docs/connections.md) for the details and the files
   GitHub, GitLab, Google Workspace, Grafana, Jira, Keycloak, Matrix, Mattermost, Microsoft Teams,
   Nextcloud, ntfy, Okta, PagerDuty, Redmine, SCIM, ServiceNow, Slack, Snipe-IT and Zendesk.
 
+Each connector is a module that describes itself: its form, its actions' input and output, and what
+its fields hold. [Connectors](docs/connectors.md) lists them, and
+[Write a connector](docs/write-a-connector.md) shows how to add one with no Go code.
+
 ## Works with any AI tool
 
 incentru is a standard MCP server, so it works with Cursor, VS Code, Codex, Gemini CLI, Claude
@@ -170,6 +174,8 @@ yourself. `incentru instructions` prints a short guide to put in your tool's rul
 
 - **Setting up:** [Install](docs/install.md), [Connections](docs/connections.md),
   [AI tools](docs/ai-tools.md) and the [command reference](docs/commands.md).
+- **Connectors:** [the bundled connectors](docs/connectors.md), [Write a connector](docs/write-a-connector.md)
+  and [the connector contract](docs/connector-contract.md).
 - **What the AI gets:** [Masking](docs/masking.md), including free text and where a placeholder
   may be filled in; [the InCentru Client](docs/client.md) and the sessions it shows; the
   [security model](docs/security-model.md).

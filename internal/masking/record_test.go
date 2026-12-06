@@ -135,6 +135,7 @@ func TestNamesHiddenKeepsTheChatsPlaceholders(t *testing.T) {
 
 func TestNamesHiddenInListValues(t *testing.T) {
 	s := textSettings(Masked, Exception{"description", "", Record})
+	s.Schemas = directorySchemas
 	entry := map[string]any{
 		"dn": "uid=ada,ou=people,dc=example,dc=org",
 		"attributes": map[string]any{
@@ -143,7 +144,7 @@ func TestNamesHiddenInListValues(t *testing.T) {
 			"description": []any{"Account of Ada", "Mail ada@example.org for keys"},
 		},
 	}
-	got := Mask(entry, NewTable(), s, "", "", 0).(map[string]any)
+	got := Mask(entry, NewTable(), s, directory, "", 0).(map[string]any)
 	desc := got["attributes"].(map[string]any)["description"]
 	want := []any{"Account of [name 1 part 1]", "Mail [email 1] for keys"}
 	if !reflect.DeepEqual(desc, want) {

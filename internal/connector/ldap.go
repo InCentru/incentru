@@ -48,18 +48,10 @@ func NewLDAP() LDAP {
 	return LDAP{Dial: GuardedDial}
 }
 
-// ldapFields are the connection fields the LDAP connector reads; uri, bind_dn and bind_password are required.
-var ldapFields = []string{"uri", "bind_dn", "bind_password", "base_dn", "ca_cert", "connect_timeout_s",
-	"directory_type", "start_tls", "tls_validate", "use_ssl"}
+func (LDAP) Manifest() Manifest { return ManifestOf(builtinModule("ldap")) }
 
-func (LDAP) Manifest() Manifest {
-	return Manifest{Key: "ldap", Version: "1.0.0", Actions: []Action{
-		{Key: "search", ReadOnly: true}, {Key: "add"}, {Key: "modify"}, {Key: "delete"},
-		{Key: "move"}, {Key: "set_password"}, {Key: "unlock"}, {Key: "enable"}, {Key: "disable"},
-		{Key: "group_add_member"}, {Key: "group_remove_member"},
-		{Key: "find_available", ReadOnly: true}, {Key: "clone"},
-	}, Fields: ldapFields, Required: ldapFields[:3], Text: []string{"comment", "description", "info"}}
-}
+// Module is the ldap module.
+func (LDAP) Module() *Module { return builtinModule("ldap") }
 
 const (
 	// Active Directory userAccountControl ACCOUNTDISABLE.

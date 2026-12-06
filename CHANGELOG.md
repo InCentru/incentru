@@ -4,6 +4,20 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Every connector describes itself.** Each connector is a module: a `connector.json` with its
+  name, category, logo, connection form (labels, help, types, setup steps), its actions with their
+  input and output, and what its fields hold. `incentru connector check <dir>` checks a module
+  against the contract and `incentru connector list` lists the bundled ones. See
+  [docs/write-a-connector.md](docs/write-a-connector.md) and [docs/connectors.md](docs/connectors.md).
+- **AI tools get each action's input.** Every action of every connector now tells the AI tool what
+  input it takes, with a description of each value.
+- **A connector's free-text and plain fields apply to its own connections only.** The LDAP
+  connector's `ou`, `o`, `departmentNumber` and `employeeType` are sent as they are on directory
+  connections only, and its `info` is free text there only; the common free-text names such as
+  `description` and `note` stay free text everywhere. On a directory connection `cn` and `uid` hide
+  behind `[name N]`; elsewhere `uid` hides behind `[id N]`. A field name ending in `pwd` is a secret.
+- **The Client knows more about each connector.** `/api/connectors` gives each connector's name,
+  description, category, logo, capabilities, setup steps, actions and full form.
 - **No stray "nullnull" in the Local model panel.** The Client's What AI sees screen no longer shows it.
 - **The activity log can go to a SIEM.** `incentru activity export` writes it as JSON lines or CEF,
   to standard output, a file or a syslog server (over TLS, TCP or UDP). `--follow` keeps sending new

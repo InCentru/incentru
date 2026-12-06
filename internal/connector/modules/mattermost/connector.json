@@ -1,0 +1,312 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 1,
+  "key": "mattermost",
+  "name": "Mattermost",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "chat",
+  "description": "Mattermost chat: post messages, list channels, manage channel members and user accounts.",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#mattermost",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "base_url",
+        "label": "Server address",
+        "type": "url",
+        "required": true,
+        "group": "simple",
+        "help": "The address people open Mattermost at, without /api.",
+        "placeholder": "https://chat.example.org",
+        "pattern": "^https?://"
+      },
+      {
+        "key": "access_token",
+        "label": "Access token",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "secret": true,
+        "help": "A personal access token of a user or bot, made under the profile or in the integrations settings."
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "help": "How long a request may take before it fails; 30 when empty.",
+        "placeholder": "30",
+        "min": 1,
+        "max": 300
+      },
+      {
+        "key": "verify_tls",
+        "label": "Check the TLS certificate",
+        "type": "boolean",
+        "group": "advanced",
+        "help": "Turn off only for a test system with a self-signed certificate; on when empty."
+      },
+      {
+        "key": "ca_cert",
+        "label": "CA certificate",
+        "type": "text",
+        "group": "advanced",
+        "help": "The PEM certificate of the authority that signed the server certificate, when it is not a public one.",
+        "placeholder": "-----BEGIN CERTIFICATE-----"
+      }
+    ],
+    "setup": [
+      "Create a bot account for incentru under Integrations, Bot Accounts, or use a user.",
+      "For the user actions give it the system role that manages users; for posting and channel members, make it a member of those channels or give it a role that may manage them.",
+      "Create a personal access token for it and give the token and the server address."
+    ]
+  },
+  "capabilities": ["test"],
+  "privacy": {"outside_content": true},
+  "actions": {
+    "post_message": {
+      "title": "Post a message",
+      "description": "Posts a message to a channel, or as a reply in a thread.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "channel_id": {"type": "string", "description": "the channel id"},
+          "message": {"type": "string", "description": "the message text, in Markdown"},
+          "root_id": {"type": "string", "description": "the id of the post to reply to; empty starts a new thread"}
+        },
+        "required": ["channel_id", "message"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"post_id": {"type": "string"}, "channel_id": {"type": "string"}, "posted": {"type": "boolean"}}
+      },
+      "classes": {"post_id": "identifier", "channel_id": "identifier", "posted": "organisational"},
+      "defaults": {"root_id": null},
+      "require": ["channel_id", "message"],
+      "requests": [
+        {
+          "name": "post",
+          "method": "POST",
+          "path": "'/posts'",
+          "json": "compact({'channel_id': input.channel_id, 'message': input.message, 'root_id': present(input.root_id) ? input.root_id : null})"
+        }
+      ],
+      "output": "{'post_id': get(r.post.body, 'id'), 'channel_id': get(r.post.body, 'channel_id'), 'posted': true}"
+    },
+    "find_user_by_email": {
+      "title": "Find a user by email",
+      "description": "Finds the user with the email address given.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"email": {"type": "string", "description": "the email address, such as ada@example.org"}},
+        "required": ["email"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {"type": "boolean"},
+          "user_id": {"type": "string"},
+          "username": {"type": "string"},
+          "email": {"type": "string"},
+          "first_name": {"type": "string"},
+          "last_name": {"type": "string"},
+          "deactivated": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "found": "organisational",
+        "user_id": "identifier",
+        "username": "identifier",
+        "email": "personal",
+        "first_name": "personal",
+        "last_name": "personal",
+        "deactivated": "organisational"
+      },
+      "require": ["email"],
+      "requests": [{"name": "find", "method": "GET", "path": "'/users/email/' + seg(input.email)", "ok_status": [404]}],
+      "output": "cel.bind(u, r.find.status == 404.0 ? {} : obj(r.find.body), {'found': size(u) > 0, 'user_id': get(u, 'id'), 'username': get(u, 'username'), 'email': get(u, 'email'), 'first_name': get(u, 'first_name'), 'last_name': get(u, 'last_name'), 'deactivated': int(get(u, 'delete_at', 0)) > 0})"
+    },
+    "add_to_channel": {
+      "title": "Add a user to a channel",
+      "description": "Makes a user a member of a channel.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "channel_id": {"type": "string", "description": "the channel id"},
+          "user_id": {"type": "string", "description": "the user id"}
+        },
+        "required": ["channel_id", "user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"channel_id": {"type": "string"}, "user_id": {"type": "string"}, "added": {"type": "boolean"}}
+      },
+      "classes": {"channel_id": "identifier", "user_id": "identifier", "added": "organisational"},
+      "require": ["channel_id", "user_id"],
+      "requests": [
+        {
+          "method": "POST",
+          "path": "'/channels/' + seg(input.channel_id) + '/members'",
+          "json": "{'user_id': input.user_id}"
+        }
+      ],
+      "output": "{'channel_id': input.channel_id, 'user_id': input.user_id, 'added': true}"
+    },
+    "remove_from_channel": {
+      "title": "Remove a user from a channel",
+      "description": "Removes a user from a channel.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "channel_id": {"type": "string", "description": "the channel id"},
+          "user_id": {"type": "string", "description": "the user id"}
+        },
+        "required": ["channel_id", "user_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"channel_id": {"type": "string"}, "user_id": {"type": "string"}, "removed": {"type": "boolean"}}
+      },
+      "classes": {"channel_id": "identifier", "user_id": "identifier", "removed": "organisational"},
+      "require": ["channel_id", "user_id"],
+      "requests": [
+        {
+          "method": "DELETE",
+          "path": "'/channels/' + seg(input.channel_id) + '/members/' + seg(input.user_id)"
+        }
+      ],
+      "output": "{'channel_id': input.channel_id, 'user_id': input.user_id, 'removed': true}"
+    },
+    "list_channels": {
+      "title": "List channels",
+      "description": "Lists a team's public channels, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "team_id": {"type": "string", "description": "the team id"},
+          "page": {"type": "integer", "description": "the page to read, from 0"},
+          "per_page": {"type": "integer", "description": "how many channels a page holds; 100 by default"}
+        },
+        "required": ["team_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "string"},
+                "name": {"type": "string"},
+                "display_name": {"type": "string"},
+                "type": {"type": "string"},
+                "purpose": {"type": "string"}
+              }
+            }
+          },
+          "next_page": {"type": ["integer", "null"]},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "id": "identifier",
+        "name": "personal",
+        "display_name": "personal",
+        "purpose": "text",
+        "next_page": "organisational"
+      },
+      "defaults": {"page": 0, "per_page": 100},
+      "require": ["team_id"],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/teams/' + seg(input.team_id) + '/channels'",
+          "query": {"page": "int(input.page)", "per_page": "int(input.per_page)"}
+        }
+      ],
+      "output": "cel.bind(cs, objects(r.list.body), {'channels': cs.map(c, {'id': get(c, 'id'), 'name': get(c, 'name'), 'display_name': get(c, 'display_name'), 'type': get(c, 'type'), 'purpose': get(c, 'purpose')}), 'next_page': size(cs) >= int(input.per_page) ? dyn(int(input.page) + 1) : null, 'count': size(cs)})"
+    },
+    "create_user": {
+      "title": "Create a user",
+      "description": "Creates a user account.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "username": {"type": "string", "description": "the login name, such as ada.example"},
+          "email": {"type": "string", "description": "the email address, such as ada@example.org"},
+          "password": {"type": "string", "description": "the first password of the account"},
+          "first_name": {"type": "string", "description": "the given name"},
+          "last_name": {"type": "string", "description": "the family name"}
+        },
+        "required": ["username", "email", "password"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string"}, "username": {"type": "string"}, "created": {"type": "boolean"}}
+      },
+      "classes": {"user_id": "identifier", "username": "identifier"},
+      "defaults": {"first_name": null, "last_name": null},
+      "require": ["username", "email", "password"],
+      "requests": [
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/users'",
+          "json": "compact({'username': input.username, 'email': input.email, 'password': input.password, 'first_name': input.first_name, 'last_name': input.last_name})"
+        }
+      ],
+      "output": "{'user_id': get(r.create.body, 'id'), 'username': get(r.create.body, 'username'), 'created': true}"
+    },
+    "deactivate_user": {
+      "title": "Deactivate a user",
+      "description": "Deactivates a user so they cannot sign in. Their posts stay.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the user id"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "deactivated": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier", "deactivated": "organisational"},
+      "require": ["user_id"],
+      "requests": [{"method": "DELETE", "path": "'/users/' + seg(input.user_id)"}],
+      "output": "{'user_id': input.user_id, 'deactivated': true}"
+    },
+    "activate_user": {
+      "title": "Activate a user",
+      "description": "Lets a deactivated user sign in again.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the user id"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "deactivated": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier", "deactivated": "organisational"},
+      "require": ["user_id"],
+      "requests": [{"method": "PUT", "path": "'/users/' + seg(input.user_id) + '/active'", "json": "{'active': true}"}],
+      "output": "{'user_id': input.user_id, 'deactivated': false}"
+    }
+  },
+  "checks": [
+    {
+      "if": "!present(conn.base_url)",
+      "error": "'A Mattermost connection needs the address of the server, e.g. https://chat.example.org'"
+    },
+    {"if": "!present(conn.access_token)", "error": "'A Mattermost connection needs an access token'"}
+  ],
+  "base_url": "trimRight(text(conn.base_url), '/') + '/api/v4'",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "verify_tls": "conn.verify_tls != false",
+  "ca_cert": "type(conn.ca_cert) == string ? conn.ca_cert : ''",
+  "auth": [{"type": "header", "header": "Authorization", "value": "'Bearer ' + text(conn.access_token)"}],
+  "error_message": "type(get(body, 'message')) == string ? body.message : ''",
+  "test": {
+    "requests": [{"name": "me", "method": "GET", "path": "'/users/me'"}],
+    "output": "{'ok': true, 'username': get(r.me.body, 'username')}"
+  }
+}
