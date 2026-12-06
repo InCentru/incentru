@@ -30,14 +30,14 @@ import (
 const (
 	// maxRunRequests is the most HTTP requests one operation sends, pages, items and retries
 	// included.
-	maxRunRequests = 5000
-	defaultMaxPages  = 100
-	defaultForEach   = 100
-	defaultParallel  = 4
-	defaultRetries   = 3
-	defaultBackoffS  = 1.0
-	defaultMaxWaitS  = 60.0
-	defaultSessionS  = 600.0
+	maxRunRequests  = 5000
+	defaultMaxPages = 100
+	defaultForEach  = 100
+	defaultParallel = 4
+	defaultRetries  = 3
+	defaultBackoffS = 1.0
+	defaultMaxWaitS = 60.0
+	defaultSessionS = 600.0
 )
 
 // built is one HTTP request, ready to send.

@@ -75,7 +75,7 @@ type Declarative struct {
 // clientTLS is how a connection's TLS is set up: whether to verify the target's certificate, the
 // CA to verify it with, and the client certificate and key to present (all PEM).
 type clientTLS struct {
-	verify         bool
+	verify        bool
 	ca, cert, key string
 }
 
