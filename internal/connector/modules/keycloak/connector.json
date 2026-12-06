@@ -1,7 +1,7 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 1,
+  "language": 2,
   "key": "keycloak",
   "name": "Keycloak",
   "version": "1.0.1",
@@ -105,14 +105,15 @@
   "actions": {
     "list_users": {
       "title": "List users",
-      "description": "Lists the realm's users, optionally matching a search text. Returns the full records and a short row for each.",
+      "description": "Lists the realm's users, optionally matching a search text, fetching as many pages as max needs, optionally with each user's groups. Returns the full records and a short row for each.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "search": {"type": "string", "description": "only users or groups matching this text"},
           "first": {"type": "integer", "description": "how many to skip, for paging; 0 starts at the beginning"},
-          "max": {"type": "integer", "description": "the most to return; 100 by default"}
+          "max": {"type": "integer", "description": "the most to return, up to 1000; 100 by default"},
+          "with_groups": {"type": "boolean", "description": "also list each user's groups, by name"}
         }
       },
       "output_schema": {
@@ -129,7 +130,8 @@
                 "email": {"type": "string"},
                 "firstName": {"type": "string"},
                 "lastName": {"type": "string"},
-                "enabled": {"type": "boolean"}
+                "enabled": {"type": "boolean"},
+                "groups": {"type": "array", "items": {"type": "string"}}
               }
             }
           },
@@ -142,9 +144,10 @@
         "username": "identifier",
         "email": "personal",
         "firstname": "personal",
-        "lastname": "personal"
+        "lastname": "personal",
+        "groups": "personal"
       },
-      "defaults": {"search": null, "first": 0, "max": 100},
+      "defaults": {"search": null, "first": 0, "max": 100, "with_groups": false},
       "requests": [
         {
           "name": "list",
@@ -152,13 +155,29 @@
           "path": "'/users'",
           "query": {
             "search": "input.search",
-            "first": "int(input.first)",
-            "max": "int(input.max)",
+            "first": "int(input.first) + page.offset",
+            "max": "page.size",
             "briefRepresentation": "false"
+          },
+          "paginate": {
+            "type": "offset",
+            "items": "objects(resp.body)",
+            "size": "100",
+            "limit": "math.least(int(input.max), 1000)"
           }
+        },
+        {
+          "name": "groups",
+          "when": "input.with_groups == true",
+          "for_each": "r.list.items",
+          "max_items": 1000,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/users/' + seg(item.id) + '/groups'",
+          "query": {"briefRepresentation": "true"}
         }
       ],
-      "output": "cel.bind(users, objects(r.list.body), {'users': users, 'rows': users.map(u, {'id': get(u, 'id'), 'username': get(u, 'username'), 'email': get(u, 'email'), 'firstName': get(u, 'firstName'), 'lastName': get(u, 'lastName'), 'enabled': 'enabled' in u ? u.enabled : true}), 'count': size(users)})"
+      "output": "cel.bind(users, r.list.items, {'users': users, 'rows': input.with_groups == true ? r.groups.map(g, {'id': get(g.item, 'id'), 'username': get(g.item, 'username'), 'email': get(g.item, 'email'), 'firstName': get(g.item, 'firstName'), 'lastName': get(g.item, 'lastName'), 'enabled': 'enabled' in g.item ? g.item.enabled : true, 'groups': objects(g.body).map(x, get(x, 'name'))}) : users.map(u, {'id': get(u, 'id'), 'username': get(u, 'username'), 'email': get(u, 'email'), 'firstName': get(u, 'firstName'), 'lastName': get(u, 'lastName'), 'enabled': 'enabled' in u ? u.enabled : true}), 'count': size(users)})"
     },
     "get_user": {
       "title": "Get a user",

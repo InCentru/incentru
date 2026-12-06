@@ -1,0 +1,921 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "incentru connector module",
+  "description": "A connector module's connector.json: its identity, connection form, privacy classes and actions. Expressions in declarative modules are CEL.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Names a JSON Schema for editors; incentru does not read it."
+    },
+    "contract": {
+      "type": "integer",
+      "description": "The version of the contract the file follows.",
+      "enum": [
+        1
+      ]
+    },
+    "kind": {
+      "type": "string",
+      "description": "builtin: compiled into incentru; declarative: run from this file alone; wasm: a WebAssembly module.",
+      "enum": [
+        "builtin",
+        "declarative",
+        "wasm"
+      ]
+    },
+    "language": {
+      "type": "integer",
+      "description": "The declarative language version a declarative module is written in.",
+      "enum": [
+        1,
+        2
+      ]
+    },
+    "host": {
+      "type": "integer",
+      "description": "The host API version a wasm module is built for.",
+      "enum": [
+        1
+      ]
+    },
+    "key": {
+      "type": "string",
+      "description": "The module's key."
+    },
+    "name": {
+      "type": "string",
+      "description": "The system's name as people know it, e.g. \"Okta\". Errors name the target with it."
+    },
+    "version": {
+      "type": "string",
+      "description": "The module's version."
+    },
+    "publisher": {
+      "type": "string",
+      "description": "Who publishes the module."
+    },
+    "category": {
+      "type": "string",
+      "description": "The module's category."
+    },
+    "description": {
+      "type": "string",
+      "description": "What the connector does."
+    },
+    "docs": {
+      "type": "string",
+      "description": "A link to the module's documentation."
+    },
+    "logo": {
+      "type": "string",
+      "description": "The path of an SVG file inside the module's directory."
+    },
+    "signature": {
+      "description": "Reserved for a publisher's signature of the module. incentru does not read it.",
+      "$ref": "#/$defs/Signature"
+    },
+    "connection": {
+      "description": "The form a connection of this connector fills in.",
+      "$ref": "#/$defs/Connection"
+    },
+    "capabilities": {
+      "type": "array",
+      "description": "The optional operations the connector has.",
+      "items": {
+        "type": "string",
+        "enum": [
+          "test",
+          "discover",
+          "classify",
+          "search",
+          "poll"
+        ]
+      }
+    },
+    "privacy": {
+      "description": "What the connector's fields hold, on its own connections.",
+      "$ref": "#/$defs/Privacy"
+    },
+    "actions": {
+      "type": "object",
+      "description": "What the connector does, by key.",
+      "additionalProperties": {
+        "$ref": "#/$defs/Action"
+      }
+    },
+    "checks": {
+      "type": "array",
+      "description": "Checks run before anything is sent, with conn bound. Declarative modules only.",
+      "items": {
+        "$ref": "#/$defs/Check"
+      }
+    },
+    "base_url": {
+      "type": "string",
+      "description": "The URL every request path is relative to. A CEL expression."
+    },
+    "timeout_s": {
+      "type": "string",
+      "description": "Seconds before a request times out; empty means 30. A CEL expression."
+    },
+    "verify_tls": {
+      "type": "string",
+      "description": "Whether to verify the target's certificate (a bool); empty means true. A CEL expression."
+    },
+    "ca_cert": {
+      "type": "string",
+      "description": "PEM of the certificate authority to trust, or empty. A CEL expression."
+    },
+    "client_cert": {
+      "type": "string",
+      "description": "PEM of a client certificate presented to the target, with any auth rule. A CEL expression."
+    },
+    "client_key": {
+      "type": "string",
+      "description": "PEM of the client certificate's key. A CEL expression."
+    },
+    "retry": {
+      "description": "When to wait and try a request again.",
+      "$ref": "#/$defs/Retry"
+    },
+    "auth": {
+      "type": "array",
+      "description": "Auth rules: the first whose when holds applies.",
+      "items": {
+        "$ref": "#/$defs/Auth"
+      }
+    },
+    "error_message": {
+      "type": "string",
+      "description": "The target's own account of a failure, over body, the error response's body. A CEL expression."
+    },
+    "headers": {
+      "type": "object",
+      "description": "Headers sent with every request. Values are CEL expressions.",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "test": {
+      "description": "Checks that the connection works.",
+      "$ref": "#/$defs/Action"
+    },
+    "discover": {
+      "description": "Discovers what the target holds.",
+      "$ref": "#/$defs/Action"
+    },
+    "classify": {
+      "description": "Lists the fields the target's schema describes, for the classify capability: {\"fields\": [{\"name\", \"type\", \"description\", \"class\", \"kind\", \"why\"}]}.",
+      "$ref": "#/$defs/Action"
+    },
+    "search": {
+      "description": "Searches the target.",
+      "$ref": "#/$defs/Action"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "key"
+  ],
+  "$defs": {
+    "Signature": {
+      "type": "object",
+      "description": "Reserved for a publisher's signature of the module. incentru does not read it.",
+      "properties": {
+        "key_id": {
+          "type": "string",
+          "description": "Identifier of the publisher's key."
+        },
+        "value": {
+          "type": "string",
+          "description": "The signature."
+        }
+      },
+      "additionalProperties": false
+    },
+    "Option": {
+      "type": "object",
+      "description": "One choice of a select field.",
+      "properties": {
+        "value": {
+          "type": "string",
+          "description": "The value stored."
+        },
+        "label": {
+          "type": "string",
+          "description": "What the person sees."
+        }
+      },
+      "additionalProperties": false
+    },
+    "Field": {
+      "type": "object",
+      "description": "One field of a connection form.",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "The field's key."
+        },
+        "label": {
+          "type": "string",
+          "description": "What the person sees."
+        },
+        "type": {
+          "type": "string",
+          "description": "The field's type; empty means string.",
+          "enum": [
+            "string",
+            "text",
+            "url",
+            "integer",
+            "number",
+            "boolean",
+            "select",
+            "list",
+            "json"
+          ]
+        },
+        "required": {
+          "type": "boolean",
+          "description": "The form needs a value."
+        },
+        "group": {
+          "type": "string",
+          "description": "Simple fields show first, advanced ones (timeouts, TLS, tuning) behind a toggle; empty means simple.",
+          "enum": [
+            "simple",
+            "advanced"
+          ]
+        },
+        "help": {
+          "type": "string",
+          "description": "Help text under the field."
+        },
+        "placeholder": {
+          "type": "string",
+          "description": "Placeholder shown in the empty field."
+        },
+        "secret": {
+          "type": "boolean",
+          "description": "The value is kept in the secret store and never shown again."
+        },
+        "default": {
+          "description": "The value the field starts with."
+        },
+        "pattern": {
+          "type": "string",
+          "description": "A regular expression a string value must match."
+        },
+        "min": {
+          "type": "number",
+          "description": "The smallest number, or the shortest length of a string."
+        },
+        "max": {
+          "type": "number",
+          "description": "The largest number, or the longest length of a string."
+        },
+        "options": {
+          "type": "array",
+          "description": "A select field's choices.",
+          "items": {
+            "$ref": "#/$defs/Option"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "key"
+      ]
+    },
+    "Connection": {
+      "type": "object",
+      "description": "A module's connection form.",
+      "properties": {
+        "fields": {
+          "type": "array",
+          "description": "The form's fields.",
+          "items": {
+            "$ref": "#/$defs/Field"
+          }
+        },
+        "setup": {
+          "type": "array",
+          "description": "Steps to take in the target before a connection works, such as the account to create and the rights it needs.",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "PrivacyControl": {
+      "type": "object",
+      "description": "A choice the owner makes for a group of the module's fields at once. Choosing a rule sets it on each of the fields, for that connection alone.",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "Names the control, lower-case and unique in the module."
+        },
+        "title": {
+          "type": "string",
+          "description": "What the owner reads as the control's title."
+        },
+        "help": {
+          "type": "string",
+          "description": "What the owner reads as help."
+        },
+        "fields": {
+          "type": "array",
+          "description": "Lower-case names of the output fields the control sets.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rules": {
+          "type": "array",
+          "description": "The rules offered, in the order shown.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "never",
+              "standin",
+              "summary",
+              "record",
+              "real"
+            ]
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "title",
+        "fields",
+        "rules"
+      ]
+    },
+    "Privacy": {
+      "type": "object",
+      "description": "What a module says its fields hold. It applies on the module's own connections, on top of incentru's defaults.",
+      "properties": {
+        "classes": {
+          "type": "object",
+          "description": "Gives output fields a class, by lower-case name.",
+          "additionalProperties": {
+            "type": "string",
+            "enum": [
+              "credential",
+              "personal",
+              "identifier",
+              "text",
+              "organisational"
+            ]
+          }
+        },
+        "kinds": {
+          "type": "object",
+          "description": "Names the placeholder a hidden field's value gets, by lower-case name.",
+          "additionalProperties": {
+            "type": "string",
+            "enum": [
+              "email",
+              "phone",
+              "name",
+              "group",
+              "id",
+              "value"
+            ]
+          }
+        },
+        "outside_content": {
+          "type": "boolean",
+          "description": "The target holds text that people outside an AI session can write (tickets, issues, comments, articles, messages). A connection may say otherwise."
+        },
+        "controls": {
+          "type": "array",
+          "description": "Choices the module offers the owner on each of its connections, beside the field-by-field ones.",
+          "items": {
+            "$ref": "#/$defs/PrivacyControl"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "Check": {
+      "type": "object",
+      "description": "Refuses the operation when its condition holds: before anything is sent, or, as a request's after, once its response is in.",
+      "properties": {
+        "if": {
+          "type": "string",
+          "description": "The operation is refused when this holds. A CEL expression."
+        },
+        "error": {
+          "type": "string",
+          "description": "The message given when the check refuses."
+        },
+        "code": {
+          "type": "string",
+          "description": "The kind of error; by default, invalid input.",
+          "enum": [
+            "not_found",
+            "permission_denied",
+            "invalid_input"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "if"
+      ]
+    },
+    "Var": {
+      "type": "object",
+      "description": "A named CEL value.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The variable's name."
+        },
+        "expr": {
+          "type": "string",
+          "description": "The variable's value. A CEL expression."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "expr"
+      ]
+    },
+    "Part": {
+      "type": "object",
+      "description": "One part of a multipart body.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The part's name."
+        },
+        "value": {
+          "type": "string",
+          "description": "The part's value. A CEL expression."
+        },
+        "filename": {
+          "type": "string",
+          "description": "Makes the part a file, with this name. A CEL expression."
+        },
+        "content_type": {
+          "type": "string",
+          "description": "The part's content type."
+        },
+        "encoding": {
+          "type": "string",
+          "description": "\"base64\" sends the bytes the value decodes to.",
+          "enum": [
+            "base64"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "value"
+      ]
+    },
+    "Paginate": {
+      "type": "object",
+      "description": "How a request goes through the pages of a list. Request expressions read page: {index, number, offset, cursor, size}.",
+      "properties": {
+        "type": {
+          "type": "string",
+          "description": "How pages are walked.",
+          "enum": [
+            "page",
+            "offset",
+            "cursor",
+            "next_url",
+            "link"
+          ]
+        },
+        "items": {
+          "type": "string",
+          "description": "The list of items on one page, over resp. A CEL expression."
+        },
+        "next": {
+          "type": "string",
+          "description": "The next cursor (cursor) or the next page's URL (next_url), over resp. Null or empty ends. A CEL expression."
+        },
+        "start": {
+          "type": "integer",
+          "description": "The first page's number (page, default 1) or offset (offset, default 0)."
+        },
+        "size": {
+          "type": "string",
+          "description": "The page size asked for, an integer. A shorter page is the last. A CEL expression."
+        },
+        "limit": {
+          "type": "string",
+          "description": "The most items in all (default 1000, at most 10000), an integer. A CEL expression."
+        },
+        "max_pages": {
+          "type": "integer",
+          "description": "The most pages fetched (default 100, at most 1000).",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "stop_if": {
+          "type": "string",
+          "description": "When it holds, that page is the last, over resp. A CEL expression."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "items"
+      ]
+    },
+    "Retry": {
+      "type": "object",
+      "description": "How a module waits and tries again when the target is busy.",
+      "properties": {
+        "status": {
+          "type": "array",
+          "description": "Statuses that are tried again (default 429 and 503).",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "max_retries": {
+          "type": "integer",
+          "description": "How many times a request is tried again (default 3, at most 5).",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "backoff_s": {
+          "type": "number",
+          "description": "The first wait in seconds (default 1), doubled each time.",
+          "minimum": 0
+        },
+        "max_wait_s": {
+          "type": "number",
+          "description": "The longest wait in seconds (default 60, at most 300).",
+          "minimum": 0,
+          "maximum": 300
+        },
+        "wait_s": {
+          "type": "string",
+          "description": "The seconds the target asks to wait, a number over resp. A CEL expression."
+        }
+      },
+      "additionalProperties": false
+    },
+    "Request": {
+      "type": "object",
+      "description": "One request.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The request's name, for the expressions that read its response."
+        },
+        "when": {
+          "type": "string",
+          "description": "The request is skipped when this does not hold (a bool). A CEL expression."
+        },
+        "method": {
+          "type": "string",
+          "description": "The HTTP method."
+        },
+        "path": {
+          "type": "string",
+          "description": "The path relative to the base URL; seg() encodes a path segment. A CEL expression."
+        },
+        "query": {
+          "type": "object",
+          "description": "Query parameters; null and empty values are left out, a list repeats the parameter. Values are CEL expressions.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "headers": {
+          "type": "object",
+          "description": "Headers to send. Values are CEL expressions.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "json": {
+          "type": "string",
+          "description": "The value sent as the JSON body. A CEL expression."
+        },
+        "form": {
+          "type": "object",
+          "description": "Sent as an application/x-www-form-urlencoded body. Values are CEL expressions.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "body": {
+          "type": "string",
+          "description": "A string sent as it is, with content_type. A CEL expression."
+        },
+        "content_type": {
+          "type": "string",
+          "description": "The content type of body."
+        },
+        "multipart": {
+          "type": "array",
+          "description": "Parts sent as a multipart/form-data body.",
+          "items": {
+            "$ref": "#/$defs/Part"
+          }
+        },
+        "response": {
+          "type": "string",
+          "description": "How to read the response's body (default json).",
+          "enum": [
+            "json",
+            "xml",
+            "text"
+          ]
+        },
+        "paginate": {
+          "description": "Fetches the following pages of the response.",
+          "$ref": "#/$defs/Paginate"
+        },
+        "for_each": {
+          "type": "string",
+          "description": "A list: the request is sent once for each item, with item and index bound. A CEL expression."
+        },
+        "max_items": {
+          "type": "integer",
+          "description": "How many items for_each goes through at most (default 100, at most 1000).",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "concurrency": {
+          "type": "integer",
+          "description": "How many of for_each's requests run at once (default 4, at most 16).",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "ok_status": {
+          "type": "array",
+          "description": "Statuses beyond 2xx that do not fail the action.",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "ok_if": {
+          "type": "string",
+          "description": "When it holds, the response does not fail the action whatever its status; over resp, the response. A CEL expression."
+        },
+        "optional": {
+          "type": "boolean",
+          "description": "The request never fails the action."
+        },
+        "after": {
+          "type": "array",
+          "description": "Checks run once the response is in, before the next request.",
+          "items": {
+            "$ref": "#/$defs/Check"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "Auth": {
+      "type": "object",
+      "description": "One way to authenticate.",
+      "properties": {
+        "when": {
+          "type": "string",
+          "description": "The rule applies when this holds; the first rule that holds is used. A CEL expression."
+        },
+        "type": {
+          "type": "string",
+          "description": "The way to authenticate; types after the first six need language 2.",
+          "enum": [
+            "header",
+            "basic",
+            "oauth2_client_credentials",
+            "oauth2_password",
+            "jwt_bearer",
+            "error",
+            "query",
+            "oauth2_refresh_token",
+            "hmac",
+            "aws_sigv4",
+            "session"
+          ]
+        },
+        "header": {
+          "type": "string",
+          "description": "header: the header's name. hmac: the header that carries the signature. session: the header that carries the session token."
+        },
+        "value": {
+          "type": "string",
+          "description": "header: the header's value. hmac: the signature header's value, over req and sig. session: the token header's value, over token. query: the key. A CEL expression."
+        },
+        "param": {
+          "type": "string",
+          "description": "query: the query parameter that carries the key."
+        },
+        "username": {
+          "type": "string",
+          "description": "basic and oauth2_password: the account's name. A CEL expression."
+        },
+        "password": {
+          "type": "string",
+          "description": "basic and oauth2_password: the account's password. A CEL expression."
+        },
+        "token_url": {
+          "type": "string",
+          "description": "oauth2: the token endpoint. A CEL expression."
+        },
+        "client_id": {
+          "type": "string",
+          "description": "oauth2: the client's id. A CEL expression."
+        },
+        "client_secret": {
+          "type": "string",
+          "description": "oauth2: the client's secret. A CEL expression."
+        },
+        "scope": {
+          "type": "string",
+          "description": "oauth2: the scope asked for. A CEL expression."
+        },
+        "client_auth": {
+          "type": "string",
+          "description": "\"body\" (default) puts the client's id and secret in the form, \"basic\" in an Authorization header.",
+          "enum": [
+            "body",
+            "basic"
+          ]
+        },
+        "service_account": {
+          "type": "string",
+          "description": "jwt_bearer: a Google-style service account key (JSON). A CEL expression."
+        },
+        "subject": {
+          "type": "string",
+          "description": "jwt_bearer: the subject to act as. A CEL expression."
+        },
+        "refresh_token": {
+          "type": "string",
+          "description": "oauth2_refresh_token: the refresh token to trade for access tokens. A CEL expression."
+        },
+        "algorithm": {
+          "type": "string",
+          "description": "hmac: the hash (default sha256).",
+          "enum": [
+            "sha256",
+            "sha1",
+            "sha512"
+          ]
+        },
+        "key": {
+          "type": "string",
+          "description": "hmac: the key. A CEL expression."
+        },
+        "key_encoding": {
+          "type": "string",
+          "description": "hmac: how the key is written (default raw).",
+          "enum": [
+            "raw",
+            "base64",
+            "hex"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "description": "hmac: the message to sign, over req. A CEL expression."
+        },
+        "headers": {
+          "type": "object",
+          "description": "hmac: more headers to set, over req. Values are CEL expressions.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "access_key_id": {
+          "type": "string",
+          "description": "aws_sigv4: the access key id. A CEL expression."
+        },
+        "secret_access_key": {
+          "type": "string",
+          "description": "aws_sigv4: the secret access key. A CEL expression."
+        },
+        "session_token": {
+          "type": "string",
+          "description": "aws_sigv4: the session token. A CEL expression."
+        },
+        "region": {
+          "type": "string",
+          "description": "aws_sigv4: the region to sign for. A CEL expression."
+        },
+        "service": {
+          "type": "string",
+          "description": "aws_sigv4: the service to sign for. A CEL expression."
+        },
+        "login": {
+          "description": "session: the request that signs in.",
+          "$ref": "#/$defs/Request"
+        },
+        "token": {
+          "type": "string",
+          "description": "session: the session token in the login response, over resp. A CEL expression."
+        },
+        "cookie": {
+          "type": "boolean",
+          "description": "session: send the cookies the login sets."
+        },
+        "expires_s": {
+          "type": "string",
+          "description": "session: how many seconds the session lasts, over resp. A CEL expression."
+        },
+        "error": {
+          "type": "string",
+          "description": "error: why the connection cannot authenticate. A CEL expression."
+        }
+      },
+      "additionalProperties": false
+    },
+    "Action": {
+      "type": "object",
+      "description": "An action, or a declarative module's test, discover, classify or search operation.",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Says what the action does, for people."
+        },
+        "description": {
+          "type": "string",
+          "description": "Says what the action does, for AI tools."
+        },
+        "read_only": {
+          "type": "boolean",
+          "description": "The action changes nothing in the target."
+        },
+        "input_schema": {
+          "type": "object",
+          "description": "A JSON Schema object describing the action's input."
+        },
+        "output_schema": {
+          "type": "object",
+          "description": "A JSON Schema object describing the action's output."
+        },
+        "classes": {
+          "type": "object",
+          "description": "Says what the action's output fields hold, by lower-case name.",
+          "additionalProperties": {
+            "type": "string",
+            "enum": [
+              "credential",
+              "personal",
+              "identifier",
+              "text",
+              "organisational"
+            ]
+          }
+        },
+        "defaults": {
+          "type": "object",
+          "description": "Default values for inputs."
+        },
+        "require": {
+          "type": "array",
+          "description": "Names inputs that must be non-empty strings; they are trimmed.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "checks": {
+          "type": "array",
+          "description": "Checks run before anything is sent.",
+          "items": {
+            "$ref": "#/$defs/Check"
+          }
+        },
+        "vars": {
+          "type": "array",
+          "description": "Named CEL values.",
+          "items": {
+            "$ref": "#/$defs/Var"
+          }
+        },
+        "requests": {
+          "type": "array",
+          "description": "The requests the action makes, in order.",
+          "items": {
+            "$ref": "#/$defs/Request"
+          }
+        },
+        "output": {
+          "type": "string",
+          "description": "The output object. A CEL expression."
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

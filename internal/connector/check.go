@@ -18,6 +18,7 @@ import (
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/version"
 )
 
 // Problem is one thing CheckModule found wrong with a module.
@@ -57,6 +58,10 @@ func CheckModule(fsys fs.FS) []Problem {
 	}
 	m, err := contract.Parse(raw)
 	if err != nil {
+		if ve := (*contract.VersionError)(nil); errors.As(err, &ve) {
+			c.errorf(contract.File, "%v (this is incentru %s)", err, version.Version)
+			return c.out
+		}
 		c.errorf(contract.File, "%v", err)
 		return c.out
 	}

@@ -205,6 +205,7 @@ func TestCheckFindsWhatBreaksTheContract(t *testing.T) {
 		{"capability without its section", func(m map[string]any) { m["capabilities"] = []any{"test", "search"} }, "", "does not have it"},
 		{"section without its capability", func(m map[string]any) { m["capabilities"] = []any{} }, "", "declare it"},
 		{"no language", func(m map[string]any) { delete(m, "language") }, "", "which declarative language"},
+		{"unknown auth type", func(m map[string]any) { m["auth"] = []any{map[string]any{"type": "magic"}} }, "", "unknown auth type"},
 		{"host on a declarative module", func(m map[string]any) { m["host"] = 1.0 }, "", "only a wasm module"},
 		{"bad expression", func(m map[string]any) { m["base_url"] = "text(conn.base_url" }, "", "does not compile"},
 		{"undeclared field", func(m map[string]any) { m["timeout_s"] = "conn.timeout" }, "", "not a field of its form"},

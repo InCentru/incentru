@@ -23,6 +23,7 @@ Commands:
                     connector.json. With no <dir>, check every connector bundled with incentru.
                     Exits 1 when a module has an error.
   list              List the connectors bundled with incentru
+  schema            Print the JSON Schema of connector.json, for editors
 
 docs/write-a-connector.md shows how to write one.
 `
@@ -37,6 +38,9 @@ func runConnector(args []string, stdout, stderr io.Writer) int {
 		return connectorCheck(args[1:], stdout, stderr)
 	case "list":
 		return connectorList(stdout)
+	case "schema":
+		_, _ = stdout.Write(contract.Schema)
+		return 0
 	case "help", "-h", "--help":
 		fmt.Fprint(stdout, connectorUsage)
 		return 0

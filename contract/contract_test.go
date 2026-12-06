@@ -1,0 +1,74 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package contract
+
+import (
+	"errors"
+	"strings"
+	"testing"
+)
+
+func TestParseReadsEveryLanguageVersion(t *testing.T) {
+	for _, raw := range []string{
+		`{"key":"x","kind":"declarative","language":1,"base_url":"conn.base"}`,
+		`{"$schema":"https://example.org/connector.schema.json","key":"x","kind":"declarative","language":2,"base_url":"conn.base",
+			"retry":{},"actions":{"a":{"requests":[{"path":"'/x'","paginate":{"type":"page","items":"resp.body"}}]}}}`,
+	} {
+		if _, err := Parse([]byte(raw)); err != nil {
+			t.Errorf("%s: %v", raw, err)
+		}
+	}
+}
+
+func TestParseRefusesANewerLanguageWithAVersionError(t *testing.T) {
+	_, err := Parse([]byte(`{"key":"x","kind":"declarative","language":3,"base_url":"conn.base","stream":{"a":1}}`))
+	var ve *VersionError
+	if !errors.As(err, &ve) || ve.Version != 3 || ve.Min != MinLanguage || ve.Max != LanguageVersion {
+		t.Fatalf("err: %v", err)
+	}
+	if want := "the module is written in declarative language 3, and this incentru reads declarative languages 1 to 2: update incentru to run it"; err.Error() != want {
+		t.Fatalf("message: %q", err.Error())
+	}
+	if _, err := Parse([]byte(`{"contract":2,"key":"x","new":true}`)); !errors.As(err, &ve) {
+		t.Fatalf("contract: %v", err)
+	}
+}
+
+func TestParseRefusesLanguage2KeysInALanguage1Module(t *testing.T) {
+	for feature, raw := range map[string]string{
+		"paginate":         `"actions":{"a":{"requests":[{"path":"'/x'","paginate":{"type":"page","items":"resp.body"}}]}}`,
+		"for_each":         `"actions":{"a":{"requests":[{"path":"'/x'","for_each":"[1]"}]}}`,
+		"retry":            `"retry":{}`,
+		"client_cert":      `"client_cert":"conn.cert"`,
+		`auth type "hmac"`: `"auth":[{"type":"hmac"}]`,
+		"form":             `"test":{"requests":[{"path":"'/x'","form":{}}]}`,
+	} {
+		_, err := Parse([]byte(`{"key":"x","kind":"declarative","language":1,"base_url":"conn.base",` + raw + `}`))
+		if err == nil || err.Error() != feature+` needs "language": 2` {
+			t.Errorf("%s: %v", feature, err)
+		}
+	}
+}
+
+func TestParseRefusesValuesOverTheLanguagesLimits(t *testing.T) {
+	for want, req := range map[string]string{
+		"give one":         `{"json":"{}","body":"'x'","content_type":"text/plain"}`,
+		"content_type":     `{"body":"'x'"}`,
+		"max_items":        `{"for_each":"[1]","max_items":5000}`,
+		"concurrency":      `{"for_each":"[1]","concurrency":64}`,
+		"go with for_each": `{"concurrency":2}`,
+		"paginate type":    `{"paginate":{"type":"scroll","items":"resp.body"}}`,
+		"needs next":       `{"paginate":{"type":"cursor","items":"resp.body"}}`,
+		"max_pages":        `{"paginate":{"type":"page","items":"resp.body","max_pages":2000}}`,
+		"unknown response": `{"response":"yaml"}`,
+	} {
+		_, err := Parse([]byte(`{"key":"x","kind":"declarative","language":2,"base_url":"conn.base","actions":{"a":{"requests":[` + req + `]}}}`))
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", want, err)
+		}
+	}
+	if _, err := Parse([]byte(`{"key":"x","language":2,"retry":{"max_retries":9}}`)); err == nil {
+		t.Error("max_retries 9 parsed")
+	}
+}
