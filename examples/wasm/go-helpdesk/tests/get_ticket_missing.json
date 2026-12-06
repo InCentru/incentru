@@ -1,0 +1,10 @@
+{
+  "action": "get_ticket",
+  "input": {"id": 99},
+  "connection": {"base_url": "{{target}}"},
+  "secrets": {"api_key": "fixture-key"},
+  "responses": [
+    {"method": "GET", "path": "/tickets/99", "status": 404, "body": {"error": "no such ticket"}}
+  ],
+  "expect": {"error_code": "not_found"}
+}

@@ -1,0 +1,242 @@
+{
+  "contract": 1,
+  "kind": "wasm",
+  "host": 1,
+  "key": "example_helpdesk_go",
+  "name": "Example Helpdesk (Go)",
+  "version": "1.0.0",
+  "publisher": "Example Org",
+  "category": "helpdesk",
+  "description": "Example Org's helpdesk, from a connector written in Go: list, read and open tickets.",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "base_url",
+        "label": "Helpdesk address",
+        "type": "url",
+        "required": true,
+        "group": "simple",
+        "help": "The address of Example Org's helpdesk API.",
+        "placeholder": "https://helpdesk.example.org"
+      },
+      {
+        "key": "api_key",
+        "label": "API key",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "secret": true,
+        "help": "An API key of the helpdesk, sent in X-API-Key."
+      }
+    ],
+    "setup": [
+      "Create an API key in the helpdesk for incentru to use."
+    ]
+  },
+  "capabilities": [
+    "test"
+  ],
+  "privacy": {
+    "classes": {
+      "requester_email": "personal",
+      "assignee_email": "personal",
+      "id": "identifier",
+      "subject": "text",
+      "note": "text",
+      "article_text": "text"
+    },
+    "kinds": {
+      "requester_email": "email",
+      "assignee_email": "email"
+    },
+    "outside_content": true
+  },
+  "actions": {
+    "list_tickets": {
+      "title": "List tickets",
+      "description": "Lists tickets, optionally those in a status or raised by one person.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed"
+            ],
+            "description": "only tickets in this status"
+          },
+          "requester_email": {
+            "type": "string",
+            "description": "only tickets raised by this person"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "tickets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "description": "the ticket's number"
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "closed"
+                  ]
+                },
+                "requester_email": {
+                  "type": "string",
+                  "description": "who raised the ticket"
+                },
+                "assignee_email": {
+                  "type": "string",
+                  "description": "who works on it"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "created": {
+                  "type": "string",
+                  "description": "when it was raised, RFC 3339"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "get_ticket": {
+      "title": "Get a ticket",
+      "description": "Reads one ticket by its number.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "the ticket's number"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "the ticket's number"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed"
+            ]
+          },
+          "requester_email": {
+            "type": "string",
+            "description": "who raised the ticket"
+          },
+          "assignee_email": {
+            "type": "string",
+            "description": "who works on it"
+          },
+          "note": {
+            "type": "string"
+          },
+          "created": {
+            "type": "string",
+            "description": "when it was raised, RFC 3339"
+          }
+        }
+      }
+    },
+    "create_ticket": {
+      "title": "Open a ticket",
+      "description": "Opens a ticket for a person.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string",
+            "description": "what the ticket is about"
+          },
+          "requester_email": {
+            "type": "string",
+            "description": "the email address of the person it is for"
+          },
+          "note": {
+            "type": "string",
+            "description": "a first note"
+          }
+        },
+        "required": [
+          "subject",
+          "requester_email"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "the ticket's number"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed"
+            ]
+          },
+          "requester_email": {
+            "type": "string",
+            "description": "who raised the ticket"
+          },
+          "assignee_email": {
+            "type": "string",
+            "description": "who works on it"
+          },
+          "note": {
+            "type": "string"
+          },
+          "created": {
+            "type": "string",
+            "description": "when it was raised, RFC 3339"
+          }
+        }
+      }
+    }
+  },
+  "base_url": "trimRight(text(conn.base_url), '/')",
+  "auth": [
+    {
+      "type": "header",
+      "header": "X-API-Key",
+      "value": "text(conn.api_key)"
+    }
+  ]
+}
