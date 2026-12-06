@@ -4,6 +4,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Adding a connection is guided.** In the Client, pick a system from a searchable gallery, then
+  fill in a form with required and optional fields marked, help and an example under each field,
+  the rarely needed settings folded under "Advanced", and the system's setup steps beside it. A
+  failed test says what went wrong and how to fix it; one that works lists the kinds of records and
+  field names it found. Editing a connection uses the same form.
 - **Privacy is set one system at a time.** In the Client, pick a system and see each of its fields
   with what it holds, why, what the AI gets (Never, Placeholder, Summary, Names hidden or As
   written) and an example. Filter by fields that need a review, by class or by name. A suggestion

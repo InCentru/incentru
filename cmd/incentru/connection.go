@@ -1207,7 +1207,10 @@ func formatChecks(w io.Writer, out map[string]any) bool {
 }
 
 // testConnectionFailed is a test that ran and reported that the connection does not work.
-type testConnectionFailed struct{ message string }
+type testConnectionFailed struct {
+	message string
+	code    agentv2.ErrorCode
+}
 
 func (t testConnectionFailed) Error() string { return "does not work: " + t.message }
 
@@ -1230,7 +1233,7 @@ func testConnection(ctx context.Context, directory, locksFile string, getenv fun
 	if msg == "" {
 		msg = "the test gave no result"
 	}
-	return nil, testConnectionFailed{msg}
+	return nil, testConnectionFailed{msg, r.GetFailed().GetError().GetCode()}
 }
 
 // discoverConnection asks the target to describe itself, and returns the description, or nil

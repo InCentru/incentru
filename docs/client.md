@@ -32,10 +32,19 @@ screens, in nav order, with Settings and InCentru Cloud at the bottom:
 - **Connections**: each connection's last test, its settings, its encrypted secrets (shown as set, never
   as a value), and what an AI can do with it: reads, and changes. With `approve_changes` on, the
   changes say "you approve each one here"; with it off, "your AI tool decides whether to ask". Testing reports
-  counts from the target's description ("entities 3 · fields 12"), never records. Adding a
-  connection tests it before anything is saved. The Settings of a connection have a "Holds outside
-  content" checkbox, for text that people outside an AI session can write (see
-  [Outside content](connections.md#outside-content)).
+  counts from the target's description ("entities 3 · fields 12"), never records. The Settings of
+  a connection have a "Holds outside content" checkbox, for text that people outside an AI session
+  can write (see [Outside content](connections.md#outside-content)).
+- **Add a connection** opens a gallery of the systems this machine can connect, with a search and
+  a filter by category. Picking one shows its settings, built from what its connector declares:
+  required fields marked, optional ones labelled, help and an example under each, the rarely
+  needed ones under "Advanced settings", and secrets as password fields that are stored encrypted
+  on this machine. Beside the form are the system's setup steps (the account to create and the
+  rights it needs) and a link to its guide. Test tries the settings before anything is saved; a
+  failure says what went wrong and how to fix it, and a test that works lists what the system
+  describes of itself: the kinds of records and their field names, never values. After saving,
+  the page links to the connection and to what the AI gets of it in Privacy. Editing a connection
+  uses the same form; a secret that is set changes only with Replace.
 - **Privacy**: what the AI gets of your data, in four parts.
   - **For every system**: the masking level. Settings that apply to every system (made with
     `incentru settings masking`) are listed here: they keep applying, on top of
