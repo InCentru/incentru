@@ -143,6 +143,23 @@ of fields on their own connections (on a directory connection `cn` and `uid` hid
 `email`, a name ending in `_id` or `uid` gives `id`). A field named like an email field whose
 values hold no email address (at least 5 read, none matched) gets `value` instead.
 
+### One system at a time
+
+An exception or a class can be for one connection or for every connection. The Client's Privacy
+screen sets them one system at a time: each field of a system shows the rule in force, what decides
+it (the level, your choice for the system, a setting for every system, the machine's minimum or a
+credential) and the rules a choice for that system can give it. The strictest exception that names
+a field decides, so a choice for one system never loosens a setting for every system: such a rule
+is turned off there. Settings for every system still work from `incentru settings masking` and
+apply on top. "Move them into each system" in the Client gives every connection the same exception
+or class choice and removes the setting for every system; a field listed as identifying nobody
+becomes organisational only on the connections where it is organisational today, so no field is
+sent more openly afterwards.
+
+A connector module can offer controls for groups of its fields, such as the text of tickets or help
+articles ([Connector contract](connector-contract.md#privacy)). A control sets an exception on each
+of its fields for that connection; a credential is still never sent and the floor still applies.
+
 ## Free text
 
 A ticket's description, a note or a comment can name anybody, so free text is a class of its own.
@@ -175,7 +192,7 @@ rules:
 - **Real**: the text is sent as written, as at level `real`.
 
 Set a rule with `incentru settings masking --exception note=record` (or `note=summary`,
-`note=real`), or under Free text in the Client's Privacy screen. From strictest to loosest the
+`note=real`), or per system in the Client's Privacy screen. From strictest to loosest the
 rules are never, placeholder, summary, names hidden and real. Summary and names hidden are looser
 than a placeholder, so a masking floor of `masked` or `layout` turns them back into a placeholder.
 `activity.log` counts the texts held back and how many of them went with a summary.

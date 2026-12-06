@@ -4,6 +4,22 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Privacy is set one system at a time.** In the Client, pick a system and see each of its fields
+  with what it holds, why, what the AI gets (Never, Placeholder, Summary, Names hidden or As
+  written) and an example. Filter by fields that need a review, by class or by name. A suggestion
+  says why, such as "at most 4 different values in 1,200 values read", and takes one click. Rules a
+  setting for every system, the machine's minimum or a credential forbid are turned off and the
+  row says why. The preview shows the invented record as if it came from the chosen system.
+- **Settings for every system can move into each system.** The Privacy screen lists exceptions,
+  classes and plain fields that apply to every system, and "Move them into each system" gives each
+  connection the same choice and removes them. A plain field becomes organisational only where it
+  is organisational today, so no field is sent more openly. `incentru settings masking` keeps
+  working as before.
+- **Connector modules can offer privacy controls.** `privacy.controls` in `connector.json` names a
+  group of fields and the rules offered for them, such as how ticket text reaches the AI; the
+  Client shows them above the system's fields, and `incentru connector check` checks them. The
+  Freshdesk, Zendesk and Confluence modules offer controls for ticket text, help articles and page
+  text. The Privacy screen shows each connector's logo.
 - **The Client opens on Sessions, and its screens have short names.** The menu reads Sessions,
   Approvals, Connections, Privacy, AI tools, Activity, Settings and Cloud. Approvals shows how many
   changes wait for you. Setup, the three first steps, shows in the menu and on Sessions until they

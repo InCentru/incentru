@@ -99,7 +99,7 @@
       el("span", { class: "mk lg" }, initials(c.connector)),
       el("span", { class: "dhead" }, el("h2", { id: "cd", class: "mono" }, c.name),
         el("span", { class: "faint t125" }, c.connector + (c.created ? " · added " + shortDate(c.created) : ""))),
-      pill, testBtn);
+      pill, el("a", { href: "#privacy/" + q, class: "btn" }, "Fields and privacy"), testBtn);
 
     // Settings form
     const config = c.config || {};

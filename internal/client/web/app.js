@@ -215,6 +215,22 @@
     return data;
   }
 
+  // connectorLogo shows a connector's logo, fetched with the session. A logo comes from a
+  // connector module, which anyone may write, so it is only ever shown as an image: an image
+  // runs no script and loads nothing else.
+  const logos = new Map();
+  function connectorLogo(url) {
+    const img = el("img", { class: "clogo", alt: "", width: 16, height: 16, hidden: true });
+    if (!logos.has(url)) {
+      logos.set(url, fetch(url, { headers: { Authorization: "Bearer " + getSession() } })
+        .then((res) => (res.ok ? res.blob() : null))
+        .then((b) => (b ? URL.createObjectURL(b) : null))
+        .catch(() => null));
+    }
+    logos.get(url).then((src) => { if (src) { img.src = src; img.hidden = false; } });
+    return img;
+  }
+
   async function openSession() {
     const m = /(?:^#|&)t=([^&]*)/.exec(location.hash);
     if (!m) return;
@@ -350,7 +366,7 @@
   window.Screens = Screens;
   window.App = {
     trialPanel,
-    el, icon, api, toast, copy, copyButton, codeRow, errorBox, plural, humanize, initials,
+    el, icon, api, toast, connectorLogo, copy, copyButton, codeRow, errorBox, plural, humanize, initials,
     shortDate, ago, parsePlain, showPlain, route, setHeader,
     refreshOverview, overview: () => overview, setup,
   };

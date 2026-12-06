@@ -36,23 +36,36 @@ screens, in nav order, with Settings and InCentru Cloud at the bottom:
   connection tests it before anything is saved. The Settings of a connection have a "Holds outside
   content" checkbox, for text that people outside an AI session can write (see
   [Outside content](connections.md#outside-content)).
-- **Privacy**: the masking level, plain fields and exceptions per field, with a live preview of
-  an invented record next to what the AI would get. The preview runs on the node, with the same
-  masking rules as everything else; secrets are always left out. Under Free text, the record's note
-  is shown four ways (Placeholder, Summary, Names hidden, Real), and choosing one sets it for every
-  system. Below it, Local model sets the model on this machine that writes summaries: saving tries
-  it on an invented text and shows that text next to the summary the AI would get. What fields
-  hold lists every field in the chosen system's catalogue: what each holds (credential, personal,
-  identifier, free text, organisational), what decided it (System schema, Connector, You, Its
-  values, Local model or Built in) and why. A row says "N sources" when more than one source speaks,
-  and shows the field's type and description as a tooltip. Fields the built-in list, the schema or
-  nothing classes are folded behind "Show the N other fields", except new fields and ones with a
-  suggestion. A new field carries a "new" tag, with a count in the section header, and a field whose
-  values suggest it is plain has a suggestion. Each of those has one button to review it: "Keep
-  hidden" for a new field (personal on this connection) or "Make it organisational" for a
-  suggestion. You can also choose a class for any field; choices are saved with Save, like the other
-  masking settings. When an OpenAPI document is read for a connection, all its fields are kept with
-  the connection, not only its credentials. See [Masking](masking.md#what-a-field-holds).
+- **Privacy**: what the AI gets of your data, in four parts.
+  - **For every system**: the masking level. Settings that apply to every system (made with
+    `incentru settings masking`) are listed here: they keep applying, on top of
+    each system's own choices, until "Move them into each system" gives each system the same choice
+    and removes them. A field listed as identifying nobody becomes organisational only on the
+    systems where it is organisational today, so the move never sends a field more openly.
+  - **Systems**: pick a system by its connector's logo and name; a tag counts the fields that wait
+    for a review. The table lists every field of the system's catalogue: what it holds (credential,
+    personal, identifier, free text, organisational, or "As found"), why (System schema, Connector,
+    You, Its values, Local model or Built in, with "N sources" when more than one speaks), what the
+    AI gets (Never, Placeholder, Summary, Names hidden or As written) and an example of it. A choice
+    there is for that system alone. A rule a setting for every system, this machine's minimum or a
+    credential forbids is turned off, and the row says which. Filter by "Needs review" (new fields
+    and fields whose values suggest a looser class), by class, or by name; fields the built-in list,
+    the schema or nothing classes are folded behind "Show the N other fields". A new field has
+    "Keep hidden" (personal on this system); a suggestion says why, such as "Looks organisational:
+    at most 4 different values in 1,200 values read", with one button to take it. A connector can
+    add its own controls above the table, such as how ticket text reaches the AI: choosing one sets
+    the rule on each of its fields, for that system. The Connections screen links each connection
+    here with "Fields and privacy", and `#privacy/<name>` opens a system directly.
+  - **How a person reaches the AI**: a live preview of an invented record, masked as if it came from
+    the chosen system, next to what the AI would get. Under Free text, the record's note is shown
+    four ways (Placeholder, Summary, Names hidden, As written), and choosing one sets it for that
+    system. Local model sets the model on this machine that writes summaries: saving tries it on an
+    invented text and shows that text next to the summary the AI would get.
+  - **Between systems**: the flows that let one kind of value go from one system to another.
+
+  Choices are saved with Save. When an OpenAPI document is read for a connection, all its fields are
+  kept with the connection, not only its credentials. See
+  [Masking](masking.md#what-a-field-holds).
 - **AI tools**: the MCP configuration for each tool, side by side, and an "Add to <tool>" button that
   does what `incentru setup <tool> --write` does, for every project or for one project folder, or
   runs the tool's own add command (`claude mcp add`, `code --add-mcp`). It can also put the

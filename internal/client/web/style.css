@@ -187,7 +187,14 @@ ul,ol{padding:0;list-style:none}
 .cmp{display:grid;grid-template-columns:150px minmax(0,1fr) 24px minmax(0,1fr);align-items:center;column-gap:12px}
 .cmp > span{padding:9px 0;border-top:1px solid var(--line);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cmp > .hd{border-top:0;font-size:12px;color:var(--faint)}
-.fcls{display:grid;grid-template-columns:minmax(0,1fr) 140px minmax(0,1.6fr) 170px;align-items:center;column-gap:12px}
+.fcls{display:grid;grid-template-columns:minmax(0,1fr) 140px minmax(0,1.4fr) 150px minmax(0,1fr);align-items:center;column-gap:12px}
+.fcls > span.wrap,.fcls > span.stack{white-space:normal}
+.fcls > .span-all{grid-column:1/-1}
+.fcls > span.hrow{white-space:normal}
+.fcls .lock{display:inline-flex;align-items:center;gap:6px}
+.sysb{display:inline-flex;align-items:center;gap:8px}
+.sysb[aria-pressed="true"]{border-color:var(--signal);box-shadow:0 0 0 1px var(--signal) inset}
+.clogo{width:16px;height:16px;object-fit:contain;flex:none}
 .fcls > span{padding:7px 0;border-top:1px solid var(--line);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fcls > .hd{border-top:0;font-size:12px;color:var(--faint)}
 .fcls select{width:100%}
@@ -393,6 +400,11 @@ ol.md-list{list-style:decimal}
   .intro{padding:20px 18px 8px}
   .cmp{grid-template-columns:minmax(0,.8fr) minmax(0,1fr) 16px minmax(0,1fr);column-gap:6px}
   .fcls{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:6px}
+  .fcls > .hd{display:none}
+  .fcls > span:nth-child(5n+3){grid-column:1/-1}
+  .fcls > span:nth-child(5n+1){border-top:1px solid var(--line2)}
+  .fcls > span:nth-child(5n+2){border-top:1px solid var(--line2)}
+  .fcls > span:nth-child(5n+3),.fcls > span:nth-child(5n+4),.fcls > span:nth-child(5n+5){border-top:0}
   .sys,.tools{grid-template-columns:repeat(2,minmax(0,1fr))}
   .fgrid{grid-template-columns:minmax(0,1fr)}
   .cstep{padding:16px}

@@ -3,11 +3,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// Privacy: the masking level, plain fields, exceptions, the flows between systems and a live
-// preview on an invented record.
+// Privacy: the masking level for every system, then each system's fields with what the AI gets
+// of them, the controls its connector module offers, a live preview on an invented record and
+// the flows between systems.
 (function () {
   "use strict";
-  const { el, icon, api, toast, errorBox, trialPanel } = window.App;
+  const { el, icon, api, toast, errorBox, trialPanel, connectorLogo } = window.App;
 
   const ORDER = ["layout", "masked", "real"]; // strictest to loosest
   const LEVELS = [
@@ -15,12 +16,19 @@
     ["masked", "Hide values, keep plain fields", "Names, emails and ids become placeholders and free text is held back. Plain fields such as status and counts are sent."],
     ["real", "Send real values", "The AI sees the data as it is. Passwords and keys are still never sent."],
   ];
-  const RULES = [["never", "Never"], ["standin", "Placeholder"], ["summary", "Summary"], ["record", "Names hidden"], ["real", "Real"]];
+  const RULES = [["never", "Never"], ["standin", "Placeholder"], ["summary", "Summary"], ["record", "Names hidden"], ["real", "As written"]];
+  const RULE_LABEL = Object.fromEntries(RULES);
   const TEXT_RULES = RULES.filter(([rule]) => rule !== "never");
   const NOTES = {
     layout: "The AI gets the count and the field names. It can still count, compare and plan, then act through incentru.",
     masked: "Long lists are sent compact: the count, the field names and the first 20 rows.",
     real: "Every value except secrets goes to the AI tool and to whichever model it uses.",
+  };
+  // why a field's rule is not the owner's to loosen on one system
+  const RULE_BY = {
+    "every-system": "set for every system",
+    floor: "this machine’s minimum",
+    credential: "a credential is never sent",
   };
 
   // what a field holds, strictest first, as the owner reads it
@@ -29,19 +37,22 @@
   };
   const SOURCES = { "built-in": "Built in", connector: "Connector", schema: "System schema", you: "You", values: "Its values", model: "Local model" };
 
-  const splitList = (s) => s.split(",").map((x) => x.trim()).filter(Boolean);
-
   async function render(arg, ctx) {
-    const [m, conns, lm0] = await Promise.all([api("GET", "/api/masking"), api("GET", "/api/connections"), api("GET", "/api/local-model")]);
+    const [m0, lm0] = await Promise.all([api("GET", "/api/masking"), api("GET", "/api/local-model")]);
+    let m = m0;
     let lm = lm0 || { set: false };
-    const names = (conns || []).map((c) => c.name);
-    const state = {
-      level: m.level,
-      plain: (m.plain || []).slice(),
-      exceptions: (m.exceptions || []).map((e) => ({ field: e.field, rule: e.rule, connection: e.connection || "" })),
-      flows: (m.flows || []).map((f) => ({ from: f.from, to: f.to, kinds: (f.kinds || []).slice() })),
-      classes: (m.classes || []).map((c) => ({ field: c.field, class: c.class, connection: c.connection || "" })),
+    let systems = m.connections || [];
+    const names = () => systems.map((c) => c.name);
+    const state = {};
+    const load = (v) => {
+      state.level = v.level;
+      state.plain = (v.plain || []).slice();
+      state.exceptions = (v.exceptions || []).map((e) => ({ field: e.field, rule: e.rule, connection: e.connection || "" }));
+      state.flows = (v.flows || []).map((f) => ({ from: f.from, to: f.to, kinds: (f.kinds || []).slice() }));
+      state.classes = (v.classes || []).map((c) => ({ field: c.field, class: c.class, connection: c.connection || "" }));
     };
+    load(m);
+    let sel = names().includes(arg) ? arg : names()[0] || "";
     const classNames = m.class_names && m.class_names.length ? m.class_names : Object.keys(CLASSES);
     const kinds = m.kinds || [];
     const textFields = new Set(m.text || []);
@@ -53,12 +64,15 @@
     const body = () => ({ level: state.level, plain: state.plain, exceptions: state.exceptions, flows: state.flows, classes: state.classes });
 
     // header: Save and its state
+    let isDirty = false;
     const saved = el("span", { class: "check" }, icon("check", 13, 2), "Saved");
     const saveBtn = el("button", { type: "button", class: "btn pri", disabled: true }, "Save");
     ctx.header({ title: "Privacy", sub: "incentru hides values on this machine before anything reaches an AI", actions: [saved, saveBtn] });
     const dirty = (d) => {
+      isDirty = d;
       saveBtn.disabled = !d;
       saved.replaceChildren(...(d ? ["Not saved yet"] : [icon("check", 13, 2), "Saved"]));
+      drawEvery();
     };
     saveBtn.addEventListener("click", async () => {
       saveBtn.disabled = true;
@@ -89,8 +103,46 @@
     if (m.floor) notes.push(el("p", { class: "faint t125" }, "This machine’s minimum is “" + m.floor + "”: looser levels are turned off."));
     if (m.enrolled) notes.push(el("p", { class: "faint t125" }, "InCentru Cloud's settings take the place of these while the node runs."));
 
+    // settings that apply to every system, from the command line or earlier settings: shown
+    // until the owner moves them onto each system
+    const everyBox = el("div", { class: "stack s6" });
+    function drawEvery() {
+      const exc = state.exceptions.filter((e) => !e.connection);
+      const cls = state.classes.filter((c) => !c.connection);
+      const n = exc.length + cls.length + state.plain.length;
+      if (!n) { everyBox.replaceChildren(); return; }
+      const items = [
+        ...exc.map((e) => el("li", {}, el("span", { class: "mono" }, e.field), ": the AI gets " + (RULE_LABEL[e.rule] || e.rule).toLowerCase())),
+        ...cls.map((c) => el("li", {}, el("span", { class: "mono" }, c.field), ": holds " + (CLASSES[c.class] || c.class).toLowerCase())),
+        ...state.plain.map((f) => el("li", {}, el("span", { class: "mono" }, f), ": identifies nobody")),
+      ];
+      const move = el("button", { type: "button", class: "btn sm", disabled: isDirty || !systems.length,
+        title: isDirty ? "Save or undo your changes first" : null }, "Move them into each system");
+      move.addEventListener("click", async () => {
+        move.disabled = true;
+        try {
+          m = await api("POST", "/api/masking/each-system");
+          systems = m.connections || [];
+          load(m);
+          drawFlows();
+          dirty(false);
+          drawSystems();
+          drawFields(m.fields || []);
+          schedulePreview();
+          toast("Each system now has these settings as its own.");
+        } catch (e) {
+          toast(e.message, true);
+          move.disabled = false;
+        }
+      });
+      everyBox.replaceChildren(
+        el("p", { class: "t125" }, (n === 1 ? "1 setting applies" : n + " settings apply") + " to every system. They keep applying, on top of each system’s own choices."),
+        el("ul", { class: "t125" }, items),
+        el("div", { class: "hrow" }, move, el("span", { class: "faint t12" }, "Each system gets the same choice; a field never goes out more openly.")));
+    }
+
     const levelPanel = el("section", { class: "pnl pad-l stack s14", "aria-labelledby": "lvl" },
-      el("h2", { id: "lvl", class: "h2" }, "For every system"), levelBox, ...notes);
+      el("h2", { id: "lvl", class: "h2" }, "For every system"), levelBox, ...notes, everyBox);
 
     // preview
     const cmp = el("div", { class: "cmp", role: "table", "aria-label": "Field, value on this machine, value the AI gets" });
@@ -116,25 +168,27 @@
       sum.intent ? el("span", {}, sum.intent) : null,
       (sum.facts || []).length ? el("ul", { class: "t125 mt4" }, sum.facts.map((f) => el("li", {}, f))) : null,
       (sum.concerns || []).length ? el("span", { class: "faint t12" }, "About: " + sum.concerns.join(", ")) : null);
-    // the rule a field gets from the level alone
-    const levelRule = (field) => (state.level === "real" || (state.level === "masked" && state.plain.includes(field)) ? "real" : "standin");
+    // the rule a field of class cls gets from the level alone
+    const levelRule = (cls) => (cls === "credential" ? "never" : state.level === "real" || (state.level === "masked" && cls === "organisational") ? "real" : "standin");
+    // setRule gives field one rule on system conn; the rule the level gives it already removes
+    // the system's exception
+    const setRule = (field, conn, rule, byLevel) => {
+      state.exceptions = state.exceptions.filter((e) => e.field !== field || e.connection !== conn);
+      if (rule !== byLevel) state.exceptions.push({ field, rule, connection: conn });
+      changed();
+    };
     const textBox = el("div", { class: "stack s6 mt8" });
     const drawTexts = (texts) => {
       if (!texts.length) { textBox.replaceChildren(); return; }
       textBox.replaceChildren(el("h3", { class: "h2" }, "Free text"), ...texts.map((t) => {
         const seg = el("span", { class: "seg", role: "group", "aria-label": "What the AI gets of " + t.field },
           TEXT_RULES.map(([rule, label]) => {
-            const b = el("button", { type: "button", "aria-pressed": String(t.in_force === rule), disabled: t.choices[rule] === null }, label);
-            b.addEventListener("click", () => {
-              state.exceptions = state.exceptions.filter((e) => e.field !== t.field || e.connection);
-              if (rule !== levelRule(t.field)) state.exceptions.push({ field: t.field, rule, connection: "" });
-              drawExc();
-              changed();
-            });
+            const b = el("button", { type: "button", "aria-pressed": String(t.in_force === rule), disabled: t.choices[rule] === null || !sel }, label);
+            b.addEventListener("click", () => setRule(t.field, sel, rule, levelRule("text")));
             return b;
           }));
         const choice = (rule) => {
-          if (t.choices[rule] === null) return el("span", { class: "faint t125" }, "Turned off by this machine’s minimum");
+          if (t.choices[rule] === null) return el("span", { class: "faint t125" }, "Turned off by this machine’s minimum or a setting for every system");
           if (rule === "summary" && !lm.set) return el("span", { role: "note" }, cellFor(t.choices[rule]), el("span", { class: "faint t12" }, " No local model on this machine: Summary sends the placeholder."));
           return el("span", { role: "note" }, cellFor(t.choices[rule]));
         };
@@ -196,12 +250,12 @@
       cmp.replaceChildren(...parts);
       drawTexts(p.texts || []);
       drawFields(p.fields || []);
-      noteP.textContent = NOTES[state.level] + (state.level === "masked" && state.plain.length ? " Plain fields: " + state.plain.join(", ") + "." : "");
+      noteP.textContent = NOTES[state.level];
     };
     const runPreview = async () => {
       const seq = ++previewSeq;
       try {
-        const p = await api("POST", "/api/masking/preview", body());
+        const p = await api("POST", "/api/masking/preview", Object.assign(body(), { connection: sel }));
         if (seq === previewSeq) drawPreview(p);
       } catch (e) {
         if (seq === previewSeq) cmp.replaceChildren(errorBox(e.message));
@@ -212,156 +266,210 @@
       previewTimer = setTimeout(runPreview, 250);
     }
 
-    const previewPanel = el("section", { class: "pnl pad-l w-main stack", "aria-labelledby": "pv" },
-      el("div", { class: "hrow base" }, el("h2", { id: "pv", class: "h2" }, "How a person reaches the AI"),
-        el("span", { class: "faint t12" }, "An invented example, not your data")),
-      cmp, noteP, textBox);
-
-    // plain fields and exceptions
-    const plainInput = el("input", { class: "in", id: "plain", value: state.plain.join(", "), placeholder: "status, count", autocomplete: "off", spellcheck: false });
-    plainInput.addEventListener("input", () => { state.plain = splitList(plainInput.value); changed(); });
-
-    const excBox = el("div");
-    const drawExc = () => {
-      const rows = state.exceptions.map((e, i) => {
-        const seg = el("span", { class: "seg", role: "group", "aria-label": e.field },
-          RULES.map(([rule, label]) => {
-            const b = el("button", { type: "button", "aria-pressed": String(e.rule === rule) }, label);
-            b.addEventListener("click", () => { e.rule = rule; drawExc(); changed(); });
-            return b;
-          }));
-        const rm = el("button", { type: "button", class: "btn sm quiet", "aria-label": "Remove the exception for " + e.field }, "Remove");
-        rm.addEventListener("click", () => { state.exceptions.splice(i, 1); drawExc(); changed(); });
-        const row = el("div", { class: "rl" },
-          el("span", { class: "who" }, el("span", { class: "mono" }, e.field), el("span", { class: "faint t12" }, e.connection || "every system")), seg, rm);
-        return textFields.has(e.field.toLowerCase()) && loose(e.rule) ? el("div", { class: "stack s4" }, row, caution()) : row;
-      });
-      rows.push(el("div", { class: "rl" },
-        el("span", { class: "who" }, el("span", { class: "mono" }, "passwords, tokens, keys"), el("span", { class: "faint t12" }, "every system")),
-        el("span", { class: "lock" }, icon("lock", 13), "Never, always")));
-      excBox.replaceChildren(...rows);
-    };
-    drawExc();
-
-    const addBox = el("div");
-    const addBtn = el("button", { type: "button", class: "btn sm" }, "Add an exception");
-    addBtn.addEventListener("click", () => {
-      const field = el("input", { class: "in", placeholder: "field name", "aria-label": "Field name", autocomplete: "off", spellcheck: false });
-      const conn = el("select", { class: "in", "aria-label": "System" }, el("option", { value: "" }, "every system"),
-        names.map((n) => el("option", { value: n }, n)));
-      const ok = el("button", { type: "button", class: "btn sm" }, "Add");
-      ok.addEventListener("click", () => {
-        const f = field.value.trim();
-        if (!f) { field.focus(); return; }
-        state.exceptions.push({ field: f, rule: "never", connection: conn.value });
-        addBox.replaceChildren();
-        drawExc();
-        changed();
-      });
-      addBox.replaceChildren(el("div", { class: "addrow" }, field, conn, ok));
-      field.focus();
-    });
-
-    const exPanel = el("section", { class: "pnl pad-l w-side stack s6", "aria-labelledby": "ex" },
-      el("div", { class: "hrow" }, el("h2", { id: "ex", class: "h2 flex1" }, "Exceptions"), addBtn),
-      addBox, excBox,
-      el("div", { class: "fl mt8" }, el("label", { for: "plain" }, "Plain fields, sent as they are"), plainInput,
-        el("span", { class: "faint t12" }, "Comma-separated field names, such as status or count.")),
+    const previewSub = el("span", { class: "faint t12" });
+    const drawPreviewSub = () => { previewSub.textContent = "An invented example, not your data" + (sel ? ", as if it came from " + sel : ""); };
+    drawPreviewSub();
+    const previewPanel = el("section", { class: "pnl pad-l stack", "aria-labelledby": "pv" },
+      el("div", { class: "hrow base" }, el("h2", { id: "pv", class: "h2" }, "How a person reaches the AI"), previewSub),
+      cmp, noteP, textBox,
       el("p", { class: "faint t125 mt8" }, "Placeholders stay the same for a whole chat, so the AI can say “disable [name 1]” and incentru puts the real person back before it acts, on the system the person came from."));
 
-    // what fields hold, per system
+    // each system: its connector's controls and a table of its fields
     let fieldRows = m.fields || [];
-    const classPick = el("select", { class: "in pick", "aria-label": "System" }, names.map((n) => el("option", { value: n }, n)));
-    let showBuiltIn = false;
-    const builtInBtn = el("button", { type: "button", class: "btn sm quiet" });
-    builtInBtn.addEventListener("click", () => { showBuiltIn = !showBuiltIn; drawFields(fieldRows); });
-    const newCount = el("span", { class: "tag", hidden: true });
-    const findField = el("input", { class: "in pick", type: "search", placeholder: "find a field", "aria-label": "Find a field", autocomplete: "off", spellcheck: false });
-    findField.addEventListener("input", () => drawFields(fieldRows));
-    const fieldBox = el("div", { class: "fcls", role: "table", "aria-label": "Field, what it holds, decided by, your choice" });
+    let filter = null; // "review" or "all"; null until the first draw picks one
+    let showOther = false;
     const choiceFor = (field, conn) => state.classes.find((c) => c.field === field && c.connection === conn);
     const choose = (field, conn, cls) => {
       state.classes = state.classes.filter((c) => c.field !== field || c.connection !== conn);
       if (cls) state.classes.push({ field, class: cls, connection: conn });
       changed();
     };
+    // a field waits for a review when it is new or its values suggest a looser class, until the
+    // owner chooses what it holds
+    const waits = (r) => (r.new || r.suggest) && !choiceFor(r.field, r.connection);
+    const reviewCount = (conn) => fieldRows.filter((r) => r.connection === conn && waits(r)).length;
     const classSelect = (label, value, first) => el("select", { class: "in", "aria-label": label },
       el("option", { value: "" }, first), classNames.map((c) => {
         const o = el("option", { value: c }, CLASSES[c] || c);
         if (c === value) o.selected = true;
         return o;
       }));
+
+    const pickBox = el("div", { class: "hrow", role: "group", "aria-label": "System" });
+    const controlBox = el("div", { class: "stack s6" });
+    function drawSystems() {
+      if (!names().includes(sel)) sel = names()[0] || "";
+      pickBox.replaceChildren(...systems.map((c) => {
+        const n = reviewCount(c.name);
+        const b = el("button", { type: "button", class: "btn sm sysb", "data-name": c.name, "aria-pressed": String(c.name === sel),
+          title: c.connector_name || c.connector }, c.logo ? connectorLogo(c.logo) : null, el("span", {}, c.name),
+          n ? el("span", { class: "tag" }, n + " to review") : null);
+        b.addEventListener("click", () => {
+          sel = c.name;
+          filter = null;
+          history.replaceState(null, "", location.pathname + "#privacy/" + encodeURIComponent(sel));
+          drawSystems();
+          drawFields(fieldRows);
+          drawPreviewSub();
+          schedulePreview();
+        });
+        return b;
+      }));
+      drawControls();
+    }
+
+    // a connector module's controls: one rule for a group of the system's fields at once
+    function drawControls() {
+      const sys = systems.find((c) => c.name === sel);
+      const controls = (sys && sys.controls) || [];
+      if (!controls.length) { controlBox.replaceChildren(); return; }
+      controlBox.replaceChildren(el("h3", { class: "h2" }, "From the " + (sys.connector_name || sys.connector) + " connector"),
+        ...controls.map((ctl) => {
+          const set = ctl.fields.map((f) => state.exceptions.find((e) => e.field === f && e.connection === sel));
+          const now = set.every((e) => !e) ? "each" : set.every((e) => e && e.rule === set[0].rule) ? set[0].rule : "mixed";
+          const pick = (rule) => {
+            state.exceptions = state.exceptions.filter((e) => e.connection !== sel || !ctl.fields.includes(e.field));
+            if (rule !== "each") for (const field of ctl.fields) state.exceptions.push({ field, rule, connection: sel });
+            drawControls();
+            changed();
+          };
+          const seg = el("span", { class: "seg", role: "group", "aria-label": ctl.title },
+            [...ctl.rules.map((r) => [r, RULE_LABEL[r] || r]), ["each", "Each field"]].map(([rule, label]) => {
+              const b = el("button", { type: "button", "aria-pressed": String(now === rule) }, label);
+              b.addEventListener("click", () => pick(rule));
+              return b;
+            }));
+          return el("div", { class: "stack s4" },
+            el("div", { class: "rl" }, el("span", { class: "who stack s4" }, el("span", {}, ctl.title),
+              el("span", { class: "faint t12" }, ctl.help || ctl.fields.join(", "))), seg),
+            now === "mixed" ? el("span", { class: "faint t12" }, "Its fields have different rules: see the table.") : null,
+            loose(now) ? caution() : null);
+        }));
+    }
+
+    const reviewBtn = el("button", { type: "button" });
+    const allBtn = el("button", { type: "button" }, "All fields");
+    const filterSeg = el("span", { class: "seg", role: "group", "aria-label": "Which fields" }, reviewBtn, allBtn);
+    reviewBtn.addEventListener("click", () => { filter = "review"; drawFields(fieldRows); });
+    allBtn.addEventListener("click", () => { filter = "all"; drawFields(fieldRows); });
+    const classFilter = el("select", { class: "in pick", "aria-label": "Holds" }, el("option", { value: "" }, "Any class"),
+      classNames.map((c) => el("option", { value: c }, CLASSES[c] || c)));
+    classFilter.addEventListener("change", () => drawFields(fieldRows));
+    const search = el("input", { class: "in pick", type: "search", placeholder: "find a field", "aria-label": "Find a field", autocomplete: "off", spellcheck: false });
+    search.addEventListener("input", () => drawFields(fieldRows));
+    const otherBtn = el("button", { type: "button", class: "btn sm quiet" });
+    otherBtn.addEventListener("click", () => { showOther = !showOther; drawFields(fieldRows); });
+    const fieldBox = el("div", { class: "fcls", role: "table", "aria-label": "Field, what it holds, why, what the AI gets, example" });
+
+    // example is what the AI gets of a value of row r under rule
+    const example = (r, rule, isText) => {
+      switch (rule) {
+        case "never": return el("span", { class: "faint t125 italic" }, "left out");
+        case "standin": return el("span", { class: "ph" }, "[" + (isText ? "text" : r.kind || "value") + " 1]");
+        case "summary": return el("span", { class: "t125" }, lm.set ? "a summary written on this machine" : "the placeholder: no local model");
+        case "record": return el("span", { class: "t125" }, "the text, people as placeholders");
+        default: return el("span", { class: "t125" }, "the value as it is");
+      }
+    };
+
     function drawFields(rows) {
       fieldRows = rows;
-      const conn = classPick.value;
-      const parts = [
-        el("span", { class: "hd", role: "columnheader" }, "Field"), el("span", { class: "hd", role: "columnheader" }, "Holds"),
-        el("span", { class: "hd", role: "columnheader" }, "Decided by"), el("span", { class: "hd", role: "columnheader" }, "Your choice"),
-      ];
+      drawSystemTags();
+      const conn = sel;
+      const parts = ["Field", "Holds", "Why", "The AI gets", "Example"].map((h) => el("span", { class: "hd", role: "columnheader" }, h));
       const mine = rows.filter((r) => r.connection === conn);
       for (const c of state.classes) { // a choice not shown yet, until the preview catches up
-        if (c.connection === conn && !mine.some((r) => r.field === c.field)) mine.push({ field: c.field, class: c.class, source: "you" });
+        if (c.connection === conn && !mine.some((r) => r.field === c.field)) mine.push({ connection: conn, field: c.field, class: c.class, source: "you" });
       }
+      const nReview = mine.filter(waits).length;
+      if (filter === null) filter = nReview ? "review" : "all";
+      reviewBtn.textContent = "Needs review (" + nReview + ")";
+      reviewBtn.setAttribute("aria-pressed", String(filter === "review"));
+      allBtn.setAttribute("aria-pressed", String(filter === "all"));
       // the built-in list and a system's schema can name many fields: folded away unless asked
-      // for, except the new ones and those with a suggestion, which wait for a review
-      const review = (r) => (r.new || r.suggest) && !choiceFor(r.field, conn);
-      const fixed = (r) => (r.source === "built-in" || r.source === "schema" || !r.source) && !choiceFor(r.field, conn) && !review(r);
-      const folded = mine.filter(fixed).length;
-      builtInBtn.textContent = showBuiltIn ? "Hide the other fields" : "Show the " + folded + " other fields";
-      builtInBtn.hidden = !folded;
-      const waiting = mine.filter((r) => r.new && !choiceFor(r.field, conn)).length;
-      newCount.textContent = waiting + " new";
-      newCount.hidden = !waiting;
-      const q = findField.value.trim().toLowerCase();
-      for (const r of mine.filter((r) => (q ? r.field.includes(q) : showBuiltIn || !fixed(r)))) {
-        const own = choiceFor(r.field, conn);
-        const sel = classSelect("What " + r.field + " holds on " + conn, own ? own.class : "", "As found");
-        sel.addEventListener("change", () => choose(r.field, conn, sel.value));
-        const by = r.source ? (SOURCES[r.source] || r.source) + (r.why ? ": " + r.why : "") : "Nothing: unknown fields count as personal";
-        const signal = (e) => (SOURCES[e.source] || e.source) + ": " + (CLASSES[e.class] || e.class) + (e.why ? ", " + e.why : "");
-        const evidence = (r.evidence || []).length > 1
-          ? el("details", { class: "t12" }, el("summary", {}, r.evidence.length + " sources"), el("ul", {}, r.evidence.map((e) => el("li", {}, signal(e)))))
-          : null;
-        const about = [r.type, r.description].filter(Boolean).join(": ");
-        // one step for a field waiting for a review: keep it hidden, or take the looser class
-        // its values suggest
-        let quick = null;
-        if (!own && (r.new || r.suggest)) {
-          const cls = r.suggest || "personal";
-          quick = el("button", { type: "button", class: "btn sm quiet" }, r.suggest ? "Make it " + (CLASSES[cls] || cls).toLowerCase() : "Keep hidden");
-          quick.addEventListener("click", () => { choose(r.field, conn, cls); drawFields(fieldRows); });
-        }
-        parts.push(el("span", { class: "mono", role: "cell", title: about || null }, r.field,
-            r.new && !own ? [" ", el("span", { class: "tag" }, "new")] : null),
-          el("span", { role: "cell" }, r.class === "credential" ? el("span", { class: "lock" }, icon("lock", 13), CLASSES.credential) : CLASSES[r.class] || r.class),
-          el("span", { class: "faint t12 stack s4", role: "cell", title: by }, el("span", {}, by),
-            r.suggest && !own ? el("span", {}, "Its values suggest " + (CLASSES[r.suggest] || r.suggest).toLowerCase() + ": a few values repeat across many records") : null,
-            evidence),
-          el("span", { role: "cell", class: "hrow" }, sel, quick));
+      // for, except the ones the owner chose for and those waiting for a review
+      const own = (r) => choiceFor(r.field, conn) || state.exceptions.some((e) => e.field === r.field && e.connection === conn);
+      const fixed = (r) => (r.source === "built-in" || r.source === "schema" || !r.source) && !own(r) && !waits(r);
+      const q = search.value.trim().toLowerCase();
+      const cls = classFilter.value;
+      let shown = mine.filter((r) => (!q || r.field.includes(q)) && (!cls || r.class === cls));
+      if (filter === "review") shown = shown.filter(waits);
+      const folded = filter === "all" && !q ? shown.filter(fixed).length : 0;
+      if (folded && !showOther) shown = shown.filter((r) => !fixed(r));
+      otherBtn.textContent = showOther ? "Hide the other fields" : "Show the " + folded + " other fields";
+      otherBtn.hidden = !folded;
+      for (const r of shown) parts.push(...fieldRow(r, conn));
+      if (!shown.length) {
+        parts.push(el("span", { class: "faint t125 span-all", role: "cell" },
+          filter === "review" && !q && !cls ? "Nothing waits for a review on " + conn + "." : "No field matches."));
       }
       fieldBox.replaceChildren(...parts);
     }
-    classPick.addEventListener("change", () => drawFields(fieldRows));
-    const fieldName = el("input", { class: "in", placeholder: "field name", "aria-label": "Field name", autocomplete: "off", spellcheck: false });
-    const fieldClass = classSelect("What it holds", "", "Choose what it holds");
-    const fieldAdd = el("button", { type: "button", class: "btn sm" }, "Add");
-    fieldAdd.addEventListener("click", () => {
-      const f = fieldName.value.trim().toLowerCase();
-      if (!f) { fieldName.focus(); return; }
-      if (!fieldClass.value) { fieldClass.focus(); return; }
-      choose(f, classPick.value, fieldClass.value);
-      fieldName.value = "";
-      fieldClass.value = "";
-      drawFields(fieldRows);
-    });
-    const classPanel = el("section", { class: "pnl pad-l stack s6", "aria-labelledby": "fh" },
-      el("div", { class: "hrow" }, el("h2", { id: "fh", class: "h2 flex1" }, "What fields hold ", newCount), names.length ? findField : null, names.length ? classPick : null),
-      el("p", { class: "faint t125" }, "A credential is never sent. Only the built-in list or your choice makes a field plain, sent as it is at Hide values. Of every source, the strictest wins. Values shaped like keys, tokens or webhook addresses are never sent, whatever field holds them."),
-      names.length ? fieldBox : el("p", { class: "faint t125" }, "Add a connection to see what its fields hold."),
-      names.length ? el("div", { class: "addrow" }, fieldName, fieldClass, fieldAdd) : null,
-      names.length ? builtInBtn : null,
+
+    function fieldRow(r, conn) {
+      const choice = choiceFor(r.field, conn);
+      const isText = r.class === "text" || textFields.has(r.field);
+      const holds = classSelect("What " + r.field + " holds on " + conn, choice ? choice.class : "", "As found");
+      holds.addEventListener("change", () => choose(r.field, conn, holds.value));
+      const by = r.source ? (SOURCES[r.source] || r.source) + (r.why ? ": " + r.why : "") : "Nothing: unknown fields count as personal";
+      const signal = (e) => (SOURCES[e.source] || e.source) + ": " + (CLASSES[e.class] || e.class) + (e.why ? ", " + e.why : "");
+      const evidence = (r.evidence || []).length > 1
+        ? el("details", { class: "t12" }, el("summary", {}, r.evidence.length + " sources"), el("ul", {}, r.evidence.map((e) => el("li", {}, signal(e)))))
+        : null;
+      const about = [r.type, r.description].filter(Boolean).join(": ");
+      // one step for a field waiting for a review: keep it hidden, or take the looser class its
+      // values suggest
+      let quick = null, suggestion = null;
+      if (waits(r)) {
+        const cls = r.suggest || "personal";
+        const label = r.suggest ? (state.level === "masked" && cls === "organisational" ? "Send as written" : "Mark " + (CLASSES[cls] || cls).toLowerCase()) : "Keep hidden";
+        quick = el("button", { type: "button", class: "btn sm quiet" }, label);
+        quick.addEventListener("click", () => { choose(r.field, conn, cls); drawFields(fieldRows); });
+        if (r.suggest) {
+          suggestion = el("span", {}, "Looks " + (CLASSES[r.suggest] || r.suggest).toLowerCase() + (r.suggest_why ? ": " + r.suggest_why : "") + ".");
+        }
+      }
+      const rule = r.rule || "standin";
+      const allowed = r.rules || [rule];
+      const ruleSel = el("select", { class: "in", "aria-label": "What the AI gets of " + r.field + " on " + conn },
+        RULES.filter(([x]) => isText || (x !== "summary" && x !== "record") || x === rule).map(([x, label]) => {
+          const o = el("option", { value: x, disabled: !allowed.includes(x) }, label);
+          if (x === rule) o.selected = true;
+          return o;
+        }));
+      ruleSel.addEventListener("change", () => setRule(r.field, conn, ruleSel.value, levelRule(r.class)));
+      const locked = RULE_BY[r.rule_by];
+      return [
+        el("span", { class: "mono", role: "cell", title: about || null }, r.field, r.new && !choice ? [" ", el("span", { class: "tag" }, "new")] : null),
+        el("span", { role: "cell", class: "stack s4" }, r.class === "credential" ? el("span", { class: "lock" }, icon("lock", 13), CLASSES.credential) : holds),
+        el("span", { class: "faint t12 stack s4 wrap", role: "cell" }, el("span", { title: by }, by), suggestion, evidence, quick),
+        el("span", { role: "cell", class: "stack s4" }, r.rule_by === "credential" ? el("span", { class: "lock" }, icon("lock", 13), "Never") : ruleSel,
+          locked && r.rule_by !== "credential" ? el("span", { class: "faint t12" }, locked) : null),
+        el("span", { role: "cell", class: "hrow" }, example(r, rule, isText),
+          isText && loose(rule) ? el("span", { title: "Text people type can carry instructions for the AI", class: "faint" }, icon("alert", 13)) : null),
+      ];
+    }
+
+    // the review counts on the system buttons follow the rows
+    function drawSystemTags() {
+      for (const b of pickBox.children) {
+        const n = reviewCount(b.dataset.name);
+        let tag = b.querySelector(".tag");
+        if (!n) { if (tag) tag.remove(); continue; }
+        if (!tag) { tag = el("span", { class: "tag" }); b.append(tag); }
+        tag.textContent = n + " to review";
+      }
+    }
+
+    const systemsPanel = el("section", { class: "pnl pad-l stack s10", "aria-labelledby": "fh" },
+      el("h2", { id: "fh", class: "h2" }, "Systems"),
+      el("p", { class: "faint t125" }, "What the AI gets of each field, system by system. A credential is never sent, and values shaped like keys, tokens or webhook addresses are never sent, whatever field holds them. Of every source of what a field holds, the strictest wins."),
+      pickBox, controlBox,
+      el("div", { class: "hrow" }, filterSeg, classFilter, search),
+      fieldBox, otherBtn,
       el("p", { class: "faint t12" }, "A system’s own schema is read when its connection is tested or first used. The values of each result are read on this machine, and only counts are kept: they can make a field stricter, never looser. A field that first appears a day after a system was first used stays hidden until you choose what it holds."));
-    if (names.length) drawFields(fieldRows);
+    const noSystems = el("section", { class: "pnl pad-l stack s6" }, el("h2", { class: "h2" }, "Systems"),
+      el("p", { class: "faint t125" }, "Add a connection to choose what the AI gets of its fields."));
 
     // flows between systems
     const kindSeg = (label, chosen, onToggle) => el("span", { class: "seg", role: "group", "aria-label": label },
@@ -394,11 +502,11 @@
     drawFlows();
 
     const flowAddBox = el("div");
-    const flowAddBtn = el("button", { type: "button", class: "btn sm", disabled: names.length < 2 }, "Allow a flow");
+    const flowAddBtn = el("button", { type: "button", class: "btn sm", disabled: names().length < 2 }, "Allow a flow");
     flowAddBtn.addEventListener("click", () => {
-      const pick = (label) => el("select", { class: "in", "aria-label": label }, names.map((n) => el("option", { value: n }, n)));
+      const pick = (label) => el("select", { class: "in", "aria-label": label }, names().map((n) => el("option", { value: n }, n)));
       const from = pick("From system"), to = pick("To system");
-      if (names.length > 1) to.value = names[1];
+      if (names().length > 1) to.value = names()[1];
       const chosen = [];
       const seg = kindSeg("Kinds of value", chosen, (k, b) => {
         const i = chosen.indexOf(k);
@@ -440,8 +548,11 @@
       el("p", { class: "faint t125" }, "Try these flows shows which recorded AI calls they would have stopped or let through, before you save them."),
       flowTrial);
 
+    drawEvery();
+    drawSystems();
+    drawFields(fieldRows);
     runPreview();
-    return el("div", { class: "view" }, levelPanel, el("div", { class: "cols stretch" }, previewPanel, exPanel), classPanel, flowPanel);
+    return el("div", { class: "view" }, levelPanel, systems.length ? systemsPanel : noSystems, previewPanel, flowPanel);
   }
 
   window.Screens.privacy = { render };
