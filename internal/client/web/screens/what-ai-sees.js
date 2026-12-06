@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// What AI sees: the masking level, plain fields, exceptions, the flows between systems and a live
+// Privacy: the masking level, plain fields, exceptions, the flows between systems and a live
 // preview on an invented record.
 (function () {
   "use strict";
@@ -55,7 +55,7 @@
     // header: Save and its state
     const saved = el("span", { class: "check" }, icon("check", 13, 2), "Saved");
     const saveBtn = el("button", { type: "button", class: "btn pri", disabled: true }, "Save");
-    ctx.header({ title: "What AI sees", sub: "incentru hides values on this machine before anything reaches an AI", actions: [saved, saveBtn] });
+    ctx.header({ title: "Privacy", sub: "incentru hides values on this machine before anything reaches an AI", actions: [saved, saveBtn] });
     const dirty = (d) => {
       saveBtn.disabled = !d;
       saved.replaceChildren(...(d ? ["Not saved yet"] : [icon("check", 13, 2), "Saved"]));
@@ -444,5 +444,5 @@
     return el("div", { class: "view" }, levelPanel, el("div", { class: "cols stretch" }, previewPanel, exPanel), classPanel, flowPanel);
   }
 
-  window.Screens["what-ai-sees"] = { render };
+  window.Screens.privacy = { render };
 })();

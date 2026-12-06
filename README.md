@@ -73,7 +73,7 @@ machine, so you can try everything without touching your own systems.
    incentru demo
    ```
 
-   You can also run `incentru` and choose **Start the demo** in the Client it opens.
+   You can also run `incentru` and choose **Start the demo** in the Client's Setup screen.
 
 3. In another terminal, connect your AI tool once:
 

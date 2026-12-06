@@ -66,7 +66,7 @@ var lockInfos = []lockInfo{
 		func(l locks.Locks) string { return l.RunData }, true},
 	{locks.ApproveUpdates, "No automatic updates", "This machine refuses every update its organisation offers.",
 		func(l locks.Locks) string { return on(l.ApproveUpdates) }, true},
-	{locks.MaskingFloor, "Least that is hidden", "Masking is never looser than this, whatever What AI sees says.",
+	{locks.MaskingFloor, "Least that is hidden", "Masking is never looser than this, whatever Privacy says.",
 		func(l locks.Locks) string { return l.MaskingFloor }, false},
 	{locks.NoReveal, "No real values in the Client", "Nothing is kept for AI sessions, and the Client shows no real values.",
 		func(l locks.Locks) string { return on(l.NoReveal) }, false},

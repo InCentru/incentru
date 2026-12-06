@@ -38,12 +38,12 @@ build does not understand is never dropped.
 | `read_only` | Only actions that read run. HTTP GET and HEAD count as reads. Dry runs are always allowed. |
 | `approve_changes` | Every change an AI tool asks for through `incentru mcp` (every non-read tool, the change half of an HTTP connection and `run_workflow`) waits for a person to approve it in the Client, and runs once. Reads and dry runs run at once. Also `INCENTRU_APPROVE_CHANGES=true`, the setup-key lock `approve-changes` and `incentru locks --approve-changes`. An AI tool cannot turn it off and InCentru Cloud can only add it. See [Approving changes](ai-tools.md#approving-changes). An organisation can also require an approver in InCentru Cloud; see [Changes your organisation approves](ai-tools.md#changes-your-organisation-approves). |
 | `no_secret_exposure` | Surface tasks are always masked. |
-| `no_reveal` | `incentru mcp` keeps nothing for the Client, offers no links and no `show_user`, and deletes `reveal/` in the state directory when it starts. The Client's AI sessions screen says reveals are switched off and shows no values. |
+| `no_reveal` | `incentru mcp` keeps nothing for the Client, offers no links and no `show_user`, and deletes `reveal/` in the state directory when it starts. The Client's Sessions screen says reveals are switched off and shows no values. |
 | `approve_updates` | The node never updates automatically: it refuses every offered update. |
 | `pinned_version` | The node refuses to start on any other version, and never updates to another one. |
 | `run_data` | `clear` (or left out): the default. `sealed_only`: a workflow step (an action, a loop over items, a value to show, a branch or a computed value) or a poll for a trigger runs only when InCentru Cloud asks for its data encrypted under the org key, so its data never reaches InCentru Cloud in clear. Anything else is refused. It does not touch local runs, such as AI tools' calls, whose results stay on the machine. A node that never holds the org key (`org_key` `never`) runs no workflow step under it. See [InCentru Cloud](cloud.md#what-a-run-handled). |
 
-A user can also add locks for themselves, in the Client (This machine, Your own locks) or in
+A user can also add locks for themselves, in the Client (Settings, Your own locks) or in
 `user-locks.json` in the state directory: `read_only`, `approve_changes`, `connectors`, `egress`, `no_secret_exposure`,
 `org_key`, `approve_updates` and `run_data`. They only add to the others; `masking_floor`, `no_reveal` and
 `pinned_version` are the machine's administrator's alone. Until a user saves locks of their own,
@@ -57,8 +57,8 @@ connection holding outside content still holds its changes for approval (see
 incentru records, for each AI call, the hosts the call's connection reaches and the connections the
 values it filled in came from (names and counts, never values). A lock can therefore be tried against
 the calls already made before it is turned on: `read_only`, `approve_changes` (which past changes would have waited), `connectors`, `egress.public_only`,
-`egress.allow`, and the flows between connections. In the Client, This machine, Your own locks has
-Try first, and What AI sees has Try these flows; on the command line:
+`egress.allow`, and the flows between connections. In the Client, Settings, Your own locks has
+Try first, and Privacy has Try these flows; on the command line:
 
 ```
 incentru locks try --read-only --egress-allow 'api.example.com,*.example.org'

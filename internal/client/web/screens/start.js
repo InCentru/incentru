@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// Start: the three setup steps and this machine's state.
+// Setup: the three setup steps and this machine's state. The rail and Sessions link here while a
+// step is open.
 (function () {
   "use strict";
   const { el, icon, api, codeRow, toast } = window.App;
@@ -94,19 +95,16 @@
   }
 
   async function render(arg, ctx) {
-    const [o, conns, act] = await Promise.all([
+    const [o, conns] = await Promise.all([
       window.App.refreshOverview(),
       api("GET", "/api/connections"),
-      api("GET", "/api/activity").catch(() => null),
     ]);
-    const today = (act && act.today) || { requests: 0, tools: [] };
-    const done = [
-      o.connections > 0,
-      !!o.masking_chosen,
-      today.requests > 0 || (today.tools || []).length > 0,
-    ];
+    const { done, count: doneCount, complete } = window.App.setup(o);
     const next = done.indexOf(false);
-    ctx.header({ title: "Start", sub: "incentru " + o.version + " on this machine" });
+    ctx.header({
+      title: "Setup", sub: "incentru " + o.version + " on this machine",
+      actions: complete ? [el("a", { class: "btn pri", href: "#sessions" }, "Go to Sessions")] : [],
+    });
 
     const addSystem = () => window.Screens.addConnection.open((c) => { location.hash = "#connections/" + encodeURIComponent(c.name); });
     const go = (hash) => () => { location.hash = hash; };
@@ -127,7 +125,7 @@
         el("span", { class: "mute t13" }, done[1]
           ? o.masking
           : "Values are hidden, except plain fields such as status and counts. This is the default.")),
-      btn(done[1] ? "Change" : "Choose", 1, go("#what-ai-sees")));
+      btn(done[1] ? "Change" : "Choose", 1, go("#privacy")));
 
     const toolLink = el("a", { href: "#ai-tools", class: "faint t125 ul" }, "The exact setup for your tool");
     const step3 = el("li", { class: "step" + (next === 2 ? " now" : "") }, mark(done[2], 3),
@@ -137,7 +135,6 @@
           el("span", { class: "mute t13" }, "Any tool that speaks MCP can use incentru: Cursor, VS Code, Codex, Gemini CLI, a local model. Point it at this command and it starts incentru when it needs it.")),
         codeRow("incentru mcp", "max560"), toolLink));
 
-    const doneCount = done.filter(Boolean).length;
     const setup = el("section", { class: "pnl", "aria-labelledby": "setup" },
       el("div", { class: "intro" },
         el("h2", { id: "setup", class: "h2 xl" }, "Let any AI work with your systems without seeing their data"),
@@ -160,7 +157,7 @@
     await demo.load();
 
     const closes = el("p", { class: "note" }, icon("lock", 13),
-      el("span", {}, "Real values appear here only for you, from what AI tools received as placeholders (AI sessions), on this machine."));
+      el("span", {}, "Real values appear here only for you, from what AI tools received as placeholders (Sessions), on this machine."));
 
     return el("div", { class: "cols" }, el("div", { class: "w-wide stack" }, setup, demo.box), el("aside", { class: "w-side stack" }, machine, closes));
   }

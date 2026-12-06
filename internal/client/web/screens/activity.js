@@ -103,7 +103,7 @@
             el("span", { class: "who t13" }, r.what),
             el("span", { class: "tag" }, humanize(r.lock)))))
           : el("p", { class: "faint t13" }, "Nothing was refused in this time."),
-        el("a", { href: "#machine", class: "ul t125" }, "See the locks")));
+        el("a", { href: "#settings", class: "ul t125" }, "See the locks")));
     return el("div", { class: "cols stretch" }, main, side);
   }
 

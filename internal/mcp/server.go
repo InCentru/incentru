@@ -1055,7 +1055,7 @@ func refused(data local.Data, to string, stopped []masking.Stopped) map[string]a
 		from := strings.Join(g.from, " and ")
 		fmt.Fprintf(&b, " %s came from %s, and incentru fills in values from %s only on %s.", tokens, from, from, from)
 		fixes = append(fixes, fmt.Sprintf("To let %s values go from %s to %s, allow that flow in the Client "+
-			"(What AI sees) or run: incentru connection set %s --allow-flow %s:%s", g.kind, g.from[0], to, g.from[0], to, g.kind))
+			"(Privacy) or run: incentru connection set %s --allow-flow %s:%s", g.kind, g.from[0], to, g.from[0], to, g.kind))
 	}
 	for _, f := range fixes {
 		b.WriteString(" " + f)

@@ -3,12 +3,32 @@
 What the InCentru Client, the local dashboard, shows and how it handles real values.
 
 The Client is a local page to set up this machine for any AI tool and to see what AI tools worked
-with, with the real values filled in. Run `incentru` on its own to open it. It has these screens:
+with, with the real values filled in. Run `incentru` on its own to open it. It opens on Sessions.
+Setup, a checklist, is reachable from Sessions and first in the nav until every step is done. The
+screens, in nav order, with Settings and InCentru Cloud at the bottom:
 
-- **Start**: three steps (add a system, choose what AI sees, connect your AI tool), this machine's
-  state, and the demo: Start the demo runs the sample systems while the Client runs (and again
-  when it starts), shows the questions to ask and what each system really receives; Stop and
-  Remove take it away.
+- **Setup**: in the nav only while a step is open. Three steps (add a system, choose what AI sees,
+  connect your AI tool), this machine's state, and the demo: Start the demo runs the sample
+  systems while the Client runs (and again when it starts), shows the questions to ask and what
+  each system really receives; Stop and Remove take it away.
+- **Sessions**: your AI sessions as chats. The list on the left holds each session, newest first,
+  with a search; the chat on the right shows each call in plain words, with the real values behind
+  the placeholders the AI tool received, shown only to the person at this machine (see Reveals
+  below). The AI's replies are shown with their formatting: headings, lists, tables, code and links.
+  A change waiting for your approval has Approve and Reject in the chat.
+  A free text that went with a summary is shown as the original text next to the summary the AI got.
+  For Claude Code, Codex CLI, Gemini CLI, VS Code and Cursor, a session can also be shown as the
+  whole chat: your messages and the AI's replies with the real values (see Chats below).
+  The Approvals screen shows a held change the same way: one row per field.
+- **Approvals**: the nav shows how many changes wait. With the `approve_changes` lock on (it is,
+  until you turn it off), the changes AI tools asked for and are waiting. A change an AI session asked for opens in that session's chat,
+  with Approve and Reject on the change; others show here with the real values filled in
+  (placeholders only under `no_reveal`), with Approve and Reject. A change waits 10 minutes for a decision. Opening one is recorded as a reveal
+  (how many values, never which). A change held because the AI session read outside content shows
+  "Waits because this AI session read outside content" with each read: connection, tool, input and
+  time (the latest 10, with a count of earlier ones). In the session's chat, the change says which
+  of the session's calls read such text, with links to them. Invisible characters in a held
+  change's input, and in values filled in in a chat, are shown written out, as ⟨U+202E⟩.
 - **Connections**: each connection's last test, its settings, its encrypted secrets (shown as set, never
   as a value), and what an AI can do with it: reads, and changes. With `approve_changes` on, the
   changes say "you approve each one here"; with it off, "your AI tool decides whether to ask". Testing reports
@@ -16,7 +36,7 @@ with, with the real values filled in. Run `incentru` on its own to open it. It h
   connection tests it before anything is saved. The Settings of a connection have a "Holds outside
   content" checkbox, for text that people outside an AI session can write (see
   [Outside content](connections.md#outside-content)).
-- **What AI sees**: the masking level, plain fields and exceptions per field, with a live preview of
+- **Privacy**: the masking level, plain fields and exceptions per field, with a live preview of
   an invented record next to what the AI would get. The preview runs on the node, with the same
   masking rules as everything else; secrets are always left out. Under Free text, the record's note
   is shown four ways (Placeholder, Summary, Names hidden, Real), and choosing one sets it for every
@@ -42,25 +62,7 @@ with, with the real values filled in. Run `incentru` on its own to open it. It h
 - **Activity**: every request AI tools made in the last day, week or month (tool, connection,
   action, whether it changed something, how many values were hidden; never the values), and what
   the locks refused.
-- **Approvals**: with the `approve_changes` lock on (it is, until you turn it off), the changes AI
-  tools asked for and are waiting. A change an AI session asked for opens in that session's chat,
-  with Approve and Reject on the change; others show here with the real values filled in
-  (placeholders only under `no_reveal`), with Approve and Reject. A change waits 10 minutes for a decision. Opening one is recorded as a reveal
-  (how many values, never which). A change held because the AI session read outside content shows
-  "Waits because this AI session read outside content" with each read: connection, tool, input and
-  time (the latest 10, with a count of earlier ones). In the session's chat, the change says which
-  of the session's calls read such text, with links to them. Invisible characters in a held
-  change's input, and in values filled in in a chat, are shown written out, as ⟨U+202E⟩.
-- **AI sessions**: your AI sessions as chats. The list on the left holds each session, newest first,
-  with a search; the chat on the right shows each call in plain words, with the real values behind
-  the placeholders the AI tool received, shown only to the person at this machine (see Reveals
-  below). The AI's replies are shown with their formatting: headings, lists, tables, code and links.
-  A change waiting for your approval has Approve and Reject in the chat.
-  A free text that went with a summary is shown as the original text next to the summary the AI got.
-  For Claude Code, Codex CLI, Gemini CLI, VS Code and Cursor, a session can also be shown as the
-  whole chat: your messages and the AI's replies with the real values (see Chats below).
-  The Approvals screen shows a held change the same way: one row per field.
-- **This machine**: the version, how incentru runs here, whether `incentru up` runs, a "Check for
+- **Settings**: the version, how incentru runs here, whether `incentru up` runs, a "Check for
   updates" button (it reads the latest release's signed manifest, only when clicked; on Linux an
   Update button installs it, elsewhere it shows how to update), running the Client at sign-in, the
   address to open it from another device (see below), run history limits, and the locks: each one
@@ -93,7 +95,7 @@ and written to `reveal/<session id>/` in the state directory (files 0600, direct
   with placeholders) and an optional `title`, keeps the text for the Client and returns only a link.
   An AI tool uses it to put a plan such as "Set [name 1]'s manager to [name 2]." in front of the
   person with the real names.
-- **The AI sessions screen** lists kept sessions, newest first (AI tool, when it started, the
+- **The Sessions screen** lists kept sessions, newest first (AI tool, when it started, the
   connections it used, last call, calls) with a keep-for control (Off, 1 hour, 1 day, 1 week) and
   Clear all. A session reads like the conversation, oldest first: the texts shown with `show_user`
   are the narrative, and each call is one entry in plain words with the real values, such as
@@ -123,7 +125,7 @@ and written to `reveal/<session id>/` in the state directory (files 0600, direct
   | Cursor | `cursor` | the database `User/globalStorage/state.vscdb` in Cursor's user data folder, opened read-only |
 
   It is off until you allow it, for each tool: in a session of that tool the Client asks once
-  ("Show chats from …", or "Not now"), the AI sessions screen has a checkbox per tool, and
+  ("Show chats from …", or "Not now"), the Sessions screen has a checkbox per tool, and
   `incentru settings reveal --chats claude-code=on,codex=off` sets it, after which `incentru
   settings` names the tools on its `reveals:` line. The Client runs as you, so it reads the same
   folders, unless you set a variable such as `CLAUDE_CONFIG_DIR` only in your shell. It reads them
@@ -198,7 +200,7 @@ Its protections:
 
 ### Opening it from another device
 
-On This machine, Open from another device takes one IP address this machine has on another
+On Settings, Open from another device takes one IP address this machine has on another
 network, such as a private network or a VLAN. The Client then also listens there, on the same
 port, at once and after every restart; leave the address empty to stop. "Make a link for another
 device" gives a one-time link for that address, which works once within 10 minutes. Anyone on that

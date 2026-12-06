@@ -433,7 +433,12 @@
   async function render(arg, ctx) {
     const [id, n] = arg ? String(arg).split("/") : [null, null];
     let v = await api("GET", "/api/sessions");
-    ctx.header({ title: "AI sessions", sub: "Your AI chats with the real values filled in. Only you see them, on this machine." });
+    const st = window.App.setup(window.App.overview());
+    const finish = st.complete ? null : el("a", { class: "btn", href: "#start" }, "Finish setup (" + st.count + " of 3)");
+    ctx.header({
+      title: "Sessions", sub: "Your AI chats with the real values filled in. Only you see them, on this machine.",
+      actions: finish ? [finish] : [],
+    });
     if (v.locked) return lockedPanel();
     const root = el("div", { class: "cs" + (id ? " open" : "") });
     const pane = el("section", { class: "cs-pane", "aria-label": "Chat" });
@@ -448,10 +453,12 @@
       const latest = v.sessions[0];
       pane.append(el("div", { class: "cs-blank" },
         el("div", { class: "stack s10 cs-blank-in" },
-          el("h2", { class: "h2 lg" }, "Pick a session"),
+          el("h2", { class: "h2 lg" }, latest ? "Pick a session" : "No session yet"),
           el("p", { class: "mute t13" }, "Each AI session is a chat: what your AI tool showed you and did through incentru, with the real values " +
             "where it only had placeholders."),
-          latest ? el("div", {}, el("a", { class: "btn pri", href: "#sessions/" + latest.id }, "Open the latest")) : null)));
+          latest ? el("div", {}, el("a", { class: "btn pri", href: "#sessions/" + latest.id }, "Open the latest"))
+            : st.complete ? null
+              : el("div", {}, el("a", { class: "btn pri", href: "#start" }, "Finish setup")))));
     }
     return root;
   }
