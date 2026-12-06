@@ -29,7 +29,9 @@
 
     // The fields: the connector's, or the connection's own list when the connector is unknown,
     // and in edit mode any setting the connector does not declare, as an advanced text field.
-    let fields = (connector && connector.fields) || ((detail && detail.fields) || []).map((f) => ({ name: f.name, secret: f.secret }));
+    // Without the connector's types, a number, boolean, list or object is read as one and the rest as text.
+    let fields = (connector && connector.fields) ||
+      ((detail && detail.fields) || []).map((f) => ({ name: f.name, secret: f.secret, undeclared: true }));
     const declared = new Set(fields.map((f) => f.name));
     if (edit) {
       fields = fields.concat(Object.keys(config).filter((k) => !declared.has(k))
@@ -201,10 +203,12 @@
       onChange(fn) { listeners.push(fn); },
       dirty: () => rows.some((r) => r.dirty()),
       // validate marks each field with a problem and returns the first one's input, or null.
+      // Editing checks only the fields that changed, so a setting that was already missing does
+      // not block saving another change.
       validate() {
         let first = null;
         for (const r of rows) {
-          const p = r.problem();
+          const p = edit && !r.dirty() ? "" : r.problem();
           r.err.textContent = p;
           r.err.hidden = !p;
           const target = r.input;
