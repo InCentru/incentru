@@ -232,7 +232,7 @@ func (c *checker) form(m *Module) {
 			c.errorf(where, "%q is not a group: simple or advanced", f.Group)
 		}
 		if f.Required && group != "simple" {
-			c.errorf(where, "a required field is in the simple group")
+			c.errorf(where, "a required field belongs in the simple group")
 		}
 		if strings.TrimSpace(f.Label) == "" {
 			c.errorf(where, "the field has no label")

@@ -15,9 +15,9 @@
 // system describes (Settings.Schemas) and the owner (Settings.Classes); the strictest wins, and a
 // field no source classes is personal. A credential is always left out, whatever any rule says.
 // At level masked only an organisational field is sent as it is, and only the node's defaults,
-// the connector module on its own connections and the owner make a field organisational. Apart from classes, a value shaped like a key, a token or
-// a webhook address is left out whatever its field (SecretValue); in free text sent as written
-// only the secret is cut out.
+// the connector module on its own connections and the owner make a field organisational. Apart
+// from classes, a value shaped like a key, a token or a webhook address is left out whatever its
+// field (SecretValue); in free text sent as written only the secret is cut out.
 //
 // Placeholders are stable inside a chat: the same value always gets the same token, so the model
 // can refer to "[name 2]" and pass it back as a tool argument, where Table.Reveal puts the real
@@ -26,11 +26,12 @@
 // to, so a value does not leave the systems that already hold it.
 //
 // Free text (a ticket's description, a note, a comment) is a class of its own, named by the
-// defaults in Settings.Text, by a connector module on its own connections or by the owner, because it can name anybody. Where its rule is standin
-// the model gets the text's placeholder "[text N]" with facts that name nobody (its length in
-// characters and its language), not the text. A fourth rule, record ("names hidden"), sends the
-// text with the values its own record holds replaced by their placeholders: a ticket's requester
-// and assignee in that ticket's description. A value the chat already holds behind a placeholder
+// defaults in Settings.Text, by a connector module on its own connections or by the owner,
+// because it can name anybody. Where its rule is standin the model gets the text's placeholder
+// "[text N]" with facts that name nobody (its length in characters and its language), not the
+// text. A fourth rule, record ("names hidden"), sends the text with the values its own record
+// holds replaced by their placeholders: a ticket's requester and assignee in that ticket's
+// description. A value the chat already holds behind a placeholder
 // keeps that placeholder there too. Anybody else the text names is sent as written. A fifth rule,
 // summary, sends the placeholder with a short summary that a model on the machine wrote
 // (Settings.Summarizer), with every personal value in it a placeholder; with no such model, or
@@ -171,10 +172,6 @@ func KindOf(token string) string {
 	kind, _, _ := strings.Cut(strings.TrimPrefix(token, "["), " ")
 	return kind
 }
-
-// KindOfField is the kind of placeholder a value of field gets when nothing names it: the first
-// of the generic patterns its name matches, or "value".
-func KindOfField(field string) string { return kindOf(field) }
 
 func kindOf(field string) string {
 	for _, k := range kinds {
