@@ -340,9 +340,9 @@ func TestWasmFixtures(t *testing.T) {
 		  "expect": {"output": {"status": 200, "body": "{\"items\":[1]}"}}}`: "",
 		`{"action": "request", "input": {"path": "tickets"}, ` + conn + `, "responses": [],
 		  "expect": {"output": {}}}`: "has no response for: GET /api/tickets",
-		`{"action": "fail", "input": {"message": "taken"}, ` + conn + `, "expect": {"error_code": "conflict"}}`: "",
+		`{"action": "fail", "input": {"message": "taken"}, ` + conn + `, "expect": {"error_code": "conflict"}}`:               "",
 		`{"op": "test", ` + conn + `, "responses": [{"path": "/api", "status": 204}], "expect": {"output": {"status": 204}}}`: "",
-		`{"action": "echo", "input": {"a": 1}, ` + conn + `, "expect": {"output": {"input": {"a": 2}}}}`: "output.input is",
+		`{"action": "echo", "input": {"a": 1}, ` + conn + `, "expect": {"output": {"input": {"a": 2}}}}`:                      "output.input is",
 	} {
 		got := runFixture(t.Context(), w, fixture(raw))
 		if want == "" && got != "" || !strings.Contains(got, want) {

@@ -576,8 +576,8 @@ type ConnectorInfo struct {
 	Kind string `json:"kind,omitempty"`
 	// Verified is false for a connector installed on this machine rather than shipped with
 	// incentru.
-	Verified bool `json:"verified"`
-	Docs string `json:"docs,omitempty"`
+	Verified bool   `json:"verified"`
+	Docs     string `json:"docs,omitempty"`
 	// Logo is the address of the connector's logo on the Client, or "" when it has none.
 	Logo string `json:"logo,omitempty"`
 	// Capabilities are the optional operations the connector has: test, discover, classify,
