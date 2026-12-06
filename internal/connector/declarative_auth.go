@@ -103,7 +103,8 @@ func (r *declRun) authenticate(ctx context.Context) error {
 				if err != nil {
 					return err
 				}
-				if r.test {
+				// Claims are read by concurrent requests, so only the first sign-in sets them.
+				if r.test && !fresh {
 					r.claims = tokenClaims(token)
 				}
 				r.auth = func(h *http.Request, _ []byte) error { h.Header.Set("Authorization", "Bearer "+token); return nil }

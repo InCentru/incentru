@@ -68,7 +68,7 @@ as every connector, and does not follow redirects.
 | `query` | CEL values by parameter; null and empty values are left out, a list repeats the parameter |
 | `headers` | CEL strings by header, beside the module's own `headers` |
 | `json` | a CEL value sent as the body |
-| `ok_status` | statuses beyond 2xx that do not fail the action |
+| `ok_status` | statuses of 300 or more that do not fail the action |
 | `ok_if` | a CEL bool over `resp`: when it holds, the response does not fail the action whatever its status |
 | `optional` | the request never fails the action; when it cannot be sent, `r.<name>` is missing |
 | `after` | checks run once the response is in, before the next request |
@@ -85,19 +85,19 @@ A request has at most one body.
 
 ```json
 {"form": {"grant": "'client'", "scope": "input.scope"}}
-{"body": "'<ping/>'", "content_type": "'application/xml'"}
+{"body": "'<ping/>'", "content_type": "application/xml"}
 {"multipart": [
   {"name": "note", "value": "input.note"},
   {"name": "file", "value": "input.data", "filename": "'report.pdf'",
-   "content_type": "'application/pdf'", "encoding": "base64"}
+   "content_type": "application/pdf", "encoding": "base64"}
 ]}
 ```
 
 - `json` is sent as JSON.
 - `form` values are CEL, sent as `application/x-www-form-urlencoded`.
-- `body` is a CEL string sent as it is; `content_type` is required with it.
+- `body` is a CEL string sent as it is; `content_type`, a plain string, is required with it.
 - `multipart` parts are sent as `multipart/form-data`. A part has a `name`, a CEL `value`, and
-  optionally a CEL `filename` (which makes it a file), a `content_type` and `"encoding": "base64"`,
+  optionally a CEL `filename` (which makes it a file), a plain-string `content_type` and `"encoding": "base64"`,
   which sends the bytes `value` decodes to.
 
 ## Responses
@@ -185,7 +185,7 @@ port, and a path under the base URL's path. Otherwise the request fails.
 - `pages` is how many pages were fetched.
 - `more` says there is more to fetch.
 - `next` is the next page number, offset, cursor or URL to continue from, and null when there is
-  nothing more. For `page`, `next_url` and `link`, when the limit cuts a page, `next` continues
+  nothing more. For `page`, `cursor`, `next_url` and `link`, when the limit cuts a page, `next` continues
   after that page.
 
 ## Loops
