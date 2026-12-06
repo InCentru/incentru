@@ -129,6 +129,34 @@ placeholder into a workflow, because the workflow runs elsewhere. The run's resu
 under the org key and are opened only by the running `incentru up`, through its control socket, which
 any process of the machine's user can reach; they are masked before the AI tool sees them.
 
+## WebAssembly connectors
+
+A connector written as code runs as a WebAssembly module in a sandbox inside incentru
+([WebAssembly connectors](wasm-connectors.md)). Anyone can write one, so incentru treats its code
+as untrusted:
+
+- **Nothing but the host API.** A module has no files, no environment, no arguments, no sockets and
+  no network of its own. Its only way out is host API 1: HTTP requests, which the host sends, and
+  short log lines. A module that imports anything else is refused when it loads.
+- **Requests stay on the connection's API.** The host joins each path to the connection's base URL
+  and refuses one that would leave it: an absolute URL, `//host`, a dot segment, even
+  percent-encoded. Redirects are not followed. Requests go through the same guarded dialer, egress
+  allowlist and public-only lock as every connector's.
+- **Secrets stay with the host.** The module never receives a connection's secret fields or an
+  opened secret in an action's input. It names them as placeholders, which the host fills in as a
+  request leaves, and the host signs requests in from `connector.json`'s `auth`. Every secret of the
+  call, raw and base64-, URL- and JSON-encoded, is scrubbed from the responses the module reads, and
+  from its output, its errors and its log lines.
+- **Reads only read.** In an action declared `read_only`, and in a test, discovery, search,
+  classification or poll, the host sends only GET and HEAD. Changes are the host's calls, so
+  `approve_changes`, dry runs, the `read_only` lock and the activity log apply as to any connector.
+- **Limits.** A call runs in a fresh instance with 64 MiB of memory, until its deadline or 300
+  seconds, with at most 5000 requests, a 16 MiB body per request and a 16 MiB answer; at most 4
+  calls run at once. Log lines are at most 200 printable bytes, 100 per call, and go to the local
+  log only.
+- **Not verified.** A module installed with `incentru integrations install --dev` passes the full
+  check first, and is shown as not verified wherever incentru lists connectors.
+
 ## What the model can still learn
 
 Masking hides values, not the existence or the shape of the data. With Example Org's directory and
@@ -201,6 +229,16 @@ still come back in the part `incentru` writes.
   `incentru activity export --follow` ([Sending the activity log to a SIEM](siem.md)). Such a person
   can also stop the reports and the export, and rewrite what came after the last head or entry that
   left the machine.
+- **What a WebAssembly connector does with what it reads.** A module sees the records it fetches,
+  as the AI does not, and any token it gets by signing in itself rather than through
+  `connector.json`'s `auth`. It can send them only to the connection's own API, but it can send
+  them there. Install only modules you trust with that API.
+- **An API that changes data on GET.** The read-only rule for WebAssembly connectors stops methods
+  that change data, not an API whose GET does.
+- **Very short secrets.** A secret under 4 bytes is not scrubbed from what a WebAssembly module
+  reads and says, since it would match ordinary text.
+- **An unverified integration.** incentru does not verify who wrote a module installed with
+  `integrations install --dev`; it shows it as not verified.
 - **What you allowed.** Level `real`, a `real` exception, a plain field, a flow and a write you
   approved all do what they say.
 - **A connection with too many rights.** `incentru` cannot narrow what the system lets its account do.
@@ -326,6 +364,29 @@ Each claim and the test that checks it:
   `TestApprovalGatesEveryChange`.
 - On an enrolled node, the organisation's rule holds with the `approve_changes` lock off, and refuses
   the change when it cannot be read or InCentru Cloud cannot be asked: `TestApprovalOrgRuleCannotBeSkipped`.
+
+The WebAssembly sandbox claims are checked by [`internal/sandbox/sandbox_test.go`](../internal/sandbox/sandbox_test.go)
+and [`internal/connector/wasm_test.go`](../internal/connector/wasm_test.go), against a hostile module
+([`internal/wasmtest/testdata/hostile`](../internal/wasmtest/testdata/hostile/main.go)):
+
+- A loop that never ends and a long sleep stop at the deadline, and a 1 GiB allocation fails under
+  the memory cap: `TestLimits`.
+- The module reads, lists and creates no files and sees no environment or arguments:
+  `TestNoFilesNoEnvironment`.
+- A module that imports anything but the host API, or is a program rather than a library, is
+  refused: `TestContract`. An answer over the limit is refused, and log lines are capped:
+  `TestOutputAndLogs`. At most 4 calls run at once: `TestParallel`.
+- An absolute URL, another host, `//host`, dot segments (also percent-encoded) and a redirect reach
+  nothing outside the API, and the egress allowlist holds: `TestWasmRequestsStayOnTheAPI`.
+- Secret placeholders are filled in headers, queries and JSON; a secret the API echoes, and one in
+  the module's output, error or log, comes back as its placeholder; secret fields are not in what
+  the module receives; an unknown secret, a secret in the path and a refused header send nothing:
+  `TestWasmFillsAndHidesSecrets`, `TestWasmOpenedInputSecret`.
+- A read-only action sends no POST, PATCH or DELETE, and a call sends at most 5000 requests:
+  `TestWasmReadOnlyAndLimits`.
+- The sample connectors, installed with `integrations install --dev`, are masked, held for approval,
+  skipped by a dry run and recorded through `incentru mcp`: `TestWasmSamplesEndToEnd` in
+  [`cmd/incentru/wasm_e2e_test.go`](../cmd/incentru/wasm_e2e_test.go).
 
 ## Reporting a vulnerability
 

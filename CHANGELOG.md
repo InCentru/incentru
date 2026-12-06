@@ -4,6 +4,20 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Connectors written as code, run in a sandbox.** A connector can be a WebAssembly module, written
+  in any language that compiles to WebAssembly, for an API the declarative language cannot
+  describe. The module runs with no files, no environment and no network of its own, under limits on
+  memory, time and requests. Its only way out is the host API: HTTP requests to the connection's
+  own API, which incentru checks, signs in and sends, and short log lines. The module never sees a
+  secret: it names one as a placeholder that incentru fills in, and every secret is scrubbed from
+  what the module reads and says. A Go SDK (Go or TinyGo), a Rust crate and two sample connectors
+  for the demo helpdesk come with it. See [WebAssembly connectors](docs/wasm-connectors.md).
+- **`incentru connector check` runs a WebAssembly module**: it checks the module's code against
+  its description and runs its test fixtures.
+- **`incentru integrations`** installs a connector module you are writing (`install --dev`), after
+  the full check, and lists and removes installed ones. Installed integrations are shown as not
+  verified in `incentru connector list` and in the Client's gallery. With the sample connectors
+  installed, `incentru demo` adds connections for them.
 - **Declarative language 2.** A connector module written with `"language": 2` can page through
   results (page numbers, offsets, cursors, next-page URLs or Link headers, up to a limit), send a
   request for each item of an earlier response a few at a time, and wait and try again when the

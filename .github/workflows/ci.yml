@@ -83,6 +83,36 @@ jobs:
           test ! -e "$bin/incentru"
 
   # The connectors against real targets. The credentials are throwaway values for these containers.
+  wasm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e  # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Go SDK
+        working-directory: sdk/go
+        run: |
+          go vet ./...
+          GOOS=wasip1 GOARCH=wasm go vet ./...
+          go test ./...
+      - name: Rust crate
+        working-directory: sdk/rust
+        run: cargo test --locked
+      - name: Build the Go sample
+        working-directory: examples/wasm/go-helpdesk
+        run: GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -trimpath -ldflags=-s -o connector.wasm .
+      - name: Build the Rust sample
+        working-directory: examples/wasm/rust-helpdesk
+        run: |
+          rustup target add wasm32-wasip1
+          cargo build --release --locked --target wasm32-wasip1
+          cp target/wasm32-wasip1/release/example_helpdesk_rust.wasm connector.wasm
+      - name: Check the samples
+        run: go run ./cmd/incentru connector check examples/wasm/*
+      - name: The samples end to end
+        run: INCENTRU_RUST_SAMPLE="$PWD/examples/wasm/rust-helpdesk" go test ./cmd/incentru -run WasmSamples -v
   connectors:
     runs-on: ubuntu-latest
     timeout-minutes: 25
