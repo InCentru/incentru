@@ -1,3 +1,6 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
 // A module that tries what a connector must not do, and helps tests drive the host.
 package main
 

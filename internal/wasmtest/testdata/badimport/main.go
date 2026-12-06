@@ -1,3 +1,6 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
 // A module that imports a function the host does not provide.
 package main
 
