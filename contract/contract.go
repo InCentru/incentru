@@ -152,7 +152,11 @@ type Module struct {
 	Headers      map[string]string `json:"headers,omitempty"`
 	Test         *Action           `json:"test,omitempty"`
 	Discover     *Action           `json:"discover,omitempty"`
-	Search       *Action           `json:"search,omitempty"`
+	// Classify lists the fields the target's schema describes, for the classify capability. Its
+	// output is {"fields": [{"name", "type", "description", "class", "kind", "why"}]}: every
+	// field by name, with a class (and a reason) only where the schema says what it holds.
+	Classify *Action `json:"classify,omitempty"`
+	Search   *Action `json:"search,omitempty"`
 
 	// raw is connector.json as read.
 	raw []byte

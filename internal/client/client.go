@@ -99,7 +99,7 @@ type Ops interface {
 	SetUpTool(ctx context.Context, setup ToolSetup) (ToolSetupResult, error)
 
 	// OpenAPISummary summarises an OpenAPI or Swagger document (JSON or YAML) as a connection's
-	// description, and saves nothing.
+	// description, with the fields it describes, and saves nothing.
 	OpenAPISummary(ctx context.Context, document []byte) (string, []FieldClass, error)
 
 	// Machine is this machine's incentru: its version, how it runs, its updates and settings.
@@ -780,14 +780,32 @@ type ClassChoice struct {
 	Connection string `json:"connection,omitempty"`
 }
 
-// FieldClass is what a field holds on a connection, the source that decided it (built-in,
-// connector, schema or you; empty when no source classes it) and why.
+// FieldClass is what a field holds on a connection, the source that decided it (schema,
+// connector, you, values, model or built-in; empty when no source classes it) and why.
 type FieldClass struct {
 	Connection string `json:"connection,omitempty"`
 	Field      string `json:"field"`
 	Class      string `json:"class"`
 	Source     string `json:"source,omitempty"`
 	Why        string `json:"why,omitempty"`
+	// Kind is the kind of placeholder the field's value gets; Type and Description are what the
+	// system's schema says of the field.
+	Kind        string `json:"kind,omitempty"`
+	Type        string `json:"type,omitempty"`
+	Description string `json:"description,omitempty"`
+	// New is set for a field first seen after the connection's first inventory, hidden until
+	// the owner reviews it. Suggest is a looser class its values suggest, never applied.
+	New     bool   `json:"new,omitempty"`
+	Suggest string `json:"suggest,omitempty"`
+	// Evidence is what each source says the field holds, strongest source first.
+	Evidence []Signal `json:"evidence,omitempty"`
+}
+
+// Signal is what one source says a field holds, and why.
+type Signal struct {
+	Source string `json:"source"`
+	Class  string `json:"class"`
+	Why    string `json:"why,omitempty"`
 }
 
 // MaskingEdit replaces the node's masking settings.

@@ -483,6 +483,7 @@ func engineKeys(m *Module) []string {
 	add(len(m.Headers) > 0, "headers")
 	add(m.Test != nil, "test")
 	add(m.Discover != nil, "discover")
+	add(m.Classify != nil, "classify")
 	add(m.Search != nil, "search")
 	return out
 }
@@ -561,7 +562,7 @@ func implemented(impl Connector) []string {
 	var out []string
 	part, partial := impl.(Partial)
 	has := func(name string, ok bool) {
-		if ok && (!partial || name == "classify" || name == "poll" || part.Supports(name)) {
+		if ok && (!partial || name == "poll" || part.Supports(name)) {
 			out = append(out, name)
 		}
 	}
@@ -608,7 +609,7 @@ func (c *checker) declarative(m *Module) {
 		}
 	}
 	var has []string
-	for name, op := range map[string]*contract.Action{"test": m.Test, "discover": m.Discover, "search": m.Search} {
+	for name, op := range map[string]*contract.Action{"test": m.Test, "discover": m.Discover, "classify": m.Classify, "search": m.Search} {
 		if op != nil {
 			has = append(has, name)
 		}

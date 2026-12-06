@@ -120,11 +120,11 @@ Besides its actions a connector may have optional operations. A module lists the
 |---|---|
 | `test` | checks that a connection works: it reaches the system and signs in |
 | `discover` | describes the system's structure (entity kinds, attributes, containers), never records |
-| `classify` | reads from the system's schema what its fields hold, such as the attributes it marks confidential |
+| `classify` | reads from the system's schema the fields it can return and, where the schema says, what they hold, such as the attributes it marks confidential |
 | `search` | looks up entities by text, for pickers |
 | `poll` | reports what changed since a cursor, for triggers |
 
-A declarative module has `test`, `discover` and `search` when it has the matching sections. A
+A declarative module has `test`, `discover`, `classify` and `search` when it has the matching sections. A
 builtin module has what its Go code implements, and the check compares the two.
 
 ## Privacy
@@ -147,18 +147,51 @@ builtin module has what its Go code implements, and the check compares the two.
 
 A module's classes and kinds apply **on its own connections only**. A field's class comes from:
 
-1. incentru's defaults, on every connection: secret-shaped names are credentials, the default plain
+1. what the system's schema says, where the connector can read it (`classify`);
+2. the connector's module, on its own connections;
+3. you, in the Client or with `incentru settings masking --class`;
+4. values profiled on this machine;
+5. an optional local model's reading of the field's name and description;
+6. incentru's defaults, on every connection: secret-shaped names are credentials, the default plain
    fields (`status`, `count`, `department`, ...) are organisational and the common free-text fields
    (`description`, `note`, `comment`, ...) are text ([Masking](masking.md#what-a-field-holds) lists
-   them);
-2. the connector's module, on its own connections;
-3. the system's schema, where the connector can read it (`classify`);
-4. you, in the Client or with `incentru settings masking --class`.
+   them).
 
-The strictest class wins, and a credential is never sent, whatever any source says. A field no
+The strictest class wins (values and the local model only make a field stricter), and a credential is never sent, whatever any source says. A field no
 source classes is personal. Every field an action's `output_schema` names that holds values (an
 object with properties, or a list of such objects, is a container and takes the classes of the
 fields inside) has a class from the action, the module or the defaults.
+
+### The `classify` section
+
+A declarative module can read its system's schema with a `classify` section. It is written like
+`discover`: `requests` and `output`. The output is `{"fields": [...]}`, one entry per field the
+system can return:
+
+```json
+"classify": {
+  "requests": [{"name": "profile", "method": "GET", "path": "'/users/profile'"}],
+  "output": "{'fields': objects(get(r.profile.body, 'attributes', [])).map(a, {'name': text(a.name), 'description': text(get(a, 'displayName', '')), 'class': 'email' in get(a, 'validations', {}) ? 'personal' : '', 'kind': 'email' in get(a, 'validations', {}) ? 'email' : ''})}"
+}
+```
+
+This one reads a user profile that lists `attributes`, and classes those checked as email
+addresses. The bundled `scim`, `keycloak` and `entra_id` modules have complete examples. An entry
+has these keys:
+
+| Key | What it is |
+|---|---|
+| `name` | the field's name; names are matched in lower case |
+| `type`, `description` | what the schema says, shown in the catalogue |
+| `class` | `credential`, `personal`, `identifier`, `text` or `organisational`, only where the schema says what the field holds |
+| `why` | the reason for `class` |
+| `kind` | the placeholder kind: `email`, `phone`, `name`, `group`, `id` or `value` |
+
+A field with no `class` is listed only: it appears in the field catalogue and takes its class from
+the other signals. A field listed twice keeps the stricter class. The schema is read when the
+connection is tested or first used, at most once an hour and within 10 seconds, and never reads
+records. A module with the section lists `"classify"` in its capabilities, and the check requires
+the two to agree.
 
 ## What the check checks
 

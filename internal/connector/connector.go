@@ -116,15 +116,22 @@ type Manifest struct {
 // FieldClassNames are the classes a manifest or a schema may give a field.
 var FieldClassNames = []string{"credential", "personal", "identifier", "organisational", "text"}
 
-// FieldClass is what a target's schema says a field holds, and why, in words for the owner.
+// FieldClass is a field a target's schema describes: what the schema says it holds, and why, in
+// words for the owner. Class "" lists the field with no class.
 type FieldClass struct {
-	Class string `json:"class"`
+	Class string `json:"class,omitempty"`
 	Why   string `json:"why,omitempty"`
+	// Kind, when set, is the kind of placeholder the field's value gets, such as "email".
+	Kind string `json:"kind,omitempty"`
+	// Type and Description are what the schema says of the field, as written there.
+	Type        string `json:"type,omitempty"`
+	Description string `json:"description,omitempty"`
 }
 
-// Classifier is a connector that reads, from its target's schema, what fields hold: the fields
-// the target marks confidential or stores as passwords or secret data. Keys are lower-case field
-// names. It never reads records.
+// Classifier is a connector that lists, from its target's schema, every field the target
+// describes and what the schema says each holds: the fields it marks confidential, stores as
+// passwords or secret data, or formats as an email address. Keys are lower-case field names. It
+// never reads records.
 type Classifier interface {
 	FieldClasses(ctx context.Context, connection map[string]any) (map[string]FieldClass, error)
 }

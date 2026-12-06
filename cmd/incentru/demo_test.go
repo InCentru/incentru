@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	"github.com/InCentru/incentru/internal/activity"
+	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/reveal"
 )
@@ -486,4 +487,45 @@ func TestDemoRunsTheManagerPrompt(t *testing.T) {
 func dryRun(name string, input any) string {
 	raw, _ := json.Marshal(map[string]any{"name": name, "arguments": map[string]any{"input": input, "dry_run": true}})
 	return `"method":"tools/call","params":` + string(raw)
+}
+
+func TestDemoCatalogueShowsACustomFieldsEvidence(t *testing.T) {
+	env := standaloneEnv(t)
+	getenv := func(name string) string { return env[name] }
+	directory := stateDir("", getenv)
+	store, err := local.Open(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if _, err := startDemo(ctx, store, directory, "", getenv, "127.0.0.1:0", "127.0.0.1:0", func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	withStdin(t, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_demo-api__request","arguments":{"input":{"method":"GET","path":"/tickets"}}}}
+`)
+	code, out, errOut := invoke(t, env, "mcp")
+	if code != 0 || strings.Contains(out, "example.org") {
+		t.Fatalf("mcp: code %d, %s%s", code, out, errOut)
+	}
+	code, out, errOut = invoke(t, env, "connection", "catalogue", demoAPIName, "--json")
+	if code != 0 {
+		t.Fatalf("catalogue: %s%s", out, errOut)
+	}
+	var rows []client.FieldClass
+	if err := json.Unmarshal([]byte(out), &rows); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	i := slices.IndexFunc(rows, func(r client.FieldClass) bool { return r.Field == "contact" })
+	if i < 0 {
+		t.Fatalf("no contact in %s", out)
+	}
+	if r := rows[i]; r.Class != "personal" || r.Source != "values" || r.Kind != "email" || r.Why != "6 of 6 values looked like email addresses" {
+		t.Fatalf("contact: %+v", r)
+	}
+	code, out, _ = invoke(t, env, "connection", "catalogue", demoAPIName)
+	if code != 0 || !strings.Contains(out, "contact") || !strings.Contains(out, "looked like email addresses") {
+		t.Fatalf("catalogue table: %s", out)
+	}
 }

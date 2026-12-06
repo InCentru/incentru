@@ -132,7 +132,7 @@
       "Give the host, database and user here; the table actions only work on tables the user can see."
     ]
   },
-  "capabilities": ["test", "discover"],
+  "capabilities": ["test", "discover", "classify"],
   "privacy": {
     "classes": {
       "body": "text",

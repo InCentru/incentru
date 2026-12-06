@@ -115,7 +115,7 @@
     const outside = el("input", { type: "checkbox", id: "coutside", disabled: managed });
     outside.checked = !!c.outside_content;
     const outsideStart = outside.checked;
-    let docClasses = null; // the credentials an OpenAPI document names, once one was read
+    let docClasses = null; // the fields an OpenAPI document describes, once one was read
     const changed = () => about.value.trim() !== aboutStart || docClasses !== null || outside.checked !== outsideStart ||
       rows.some((r) => (r.secret ? r.input && r.input.value !== "" : r.input.value !== r.start));
     const refreshSave = () => {
@@ -174,7 +174,7 @@
       try {
         const r = await api("POST", "/api/openapi/summary", { document: await f.text() });
         about.value = r.description || "";
-        docClasses = r.credentials || [];
+        docClasses = r.fields || r.credentials || [];
         refreshSave();
       } catch (e) {
         toast(e.message, true);

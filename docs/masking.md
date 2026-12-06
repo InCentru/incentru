@@ -34,37 +34,97 @@ Every field has a class, per connection:
 | `text` | free text people write (see [Free text](#free-text)) | its placeholder, or its rule |
 | `organisational` | something that identifies nobody, such as a status | sent as it is |
 
-Several sources class fields, and the strictest class wins:
+Several signals class a field, strongest first, and the field's class is the strictest of them. The
+source shown as "decided by" is the first of these that gives that class:
 
-- **built in**, on every connection: a field whose name says it holds a secret (`password`,
-  `token`, `api_key`, `private_key`, `recovery_code`, `totp_secret`, a name ending in `pwd`, ...) is
-  a credential; the default plain fields (`active`, `company`, `count`, `created`, `created_at`,
-  `department`, `disabled`, `division`, `enabled`, `kind`, `locked`, `ok`, `organization`, `state`,
-  `status`, `total`, `type`, `updated`, `updated_at`) are organisational; the common free-text fields
-  (`body`, `comment`, `comments`, `description`, `details`, `message`, `note`, `notes`, `subject`,
-  `summary`, `text` and the help-article fields) are text.
-- **the connector**, on its own connections only: a connector's module classes the fields of its
-  system (`"privacy": {"classes": {"badge": "identifier"}}`, and each action's `classes`). The LDAP
-  connector makes `ou`, `o`, `departmentNumber` and `employeeType` organisational and `info` free
-  text on directory connections; on a Jira connection `ou` stays personal. Each connector's defaults
-  are listed in [Connectors](connectors.md); [the connector contract](connector-contract.md#privacy)
-  describes the format.
-- **the system's schema**: on Active Directory and Samba, an attribute the directory marks
-  confidential, or stores as binary data, is a credential (ids, photos, certificates and access
-  rules stored as binary data excepted); on other LDAP directories, an attribute whose syntax is a
-  password or binary data. An OpenAPI or Swagger document given with `--openapi` (or in the Client)
-  makes each property marked `format: password` or `writeOnly` a credential. A directory's schema is
-  read when its connection is tested or first used, again at most once an hour, and kept in
-  `field-classes.json` in the state directory. A schema never makes a field plain.
-- **you**: `incentru settings masking --class field=class[@connection]` (repeatable;
-  `--clear-classes` removes them), or What fields hold in the Client. Without a connection, the
-  class applies on every connection.
+1. **the system's schema** (decided by "schema"): on Active Directory and Samba, an attribute the
+   directory marks confidential, or stores as binary data, is a credential (ids, photos,
+   certificates and access rules stored as binary data excepted); on other LDAP directories, an
+   attribute whose syntax is a password or binary data (RFC 4512). In SCIM, an attribute with
+   `returned: never` or `mutability: writeOnly` is a credential, and `emails` and `phoneNumbers` get
+   email and phone placeholders. In Keycloak, an attribute of the realm's user profile with an
+   `email` validation is personal with email placeholders. Microsoft Entra ID lists the user
+   properties incentru knows and the directory extension properties (that needs the
+   Directory.Read.All permission; without it only the known properties are listed). An OpenAPI or
+   Swagger document given with `--openapi` (or in the Client) makes each property marked
+   `format: password` or `writeOnly` a credential and `format: email` personal with email
+   placeholders. SQL databases (PostgreSQL, MySQL and MariaDB, SQL Server) list every column with
+   its data type and comment, and class none from the type. The schema is read when the
+   connection is tested or first used, at most once an hour, within 10 seconds, and never reads
+   records. It is kept in `field-classes.json` in the state directory. A schema never makes a field
+   plain.
+2. **the connector** (decided by "connector"), on its own connections only: a connector's module
+   classes the fields of its system (`"privacy": {"classes": {"badge": "identifier"}}`, and each
+   action's `classes`). The LDAP connector makes `ou`, `o`, `departmentNumber` and `employeeType`
+   organisational and `info` free text on directory connections; on a Jira connection `ou` stays
+   personal. Each connector's defaults are listed in [Connectors](connectors.md);
+   [the connector contract](connector-contract.md#privacy) describes the format.
+3. **you** (decided by "you"): `incentru settings masking --class field=class[@connection]`
+   (repeatable; `--clear-classes` removes them), or What fields hold in the Client. Without a
+   connection, the class applies on every connection. Your choice for a field switches signals 4 and
+   5 off for that field on that connection: that is the review.
+4. **its values** (decided by "values"): see [Values are read on this machine](#values-are-read-on-this-machine).
+5. **a local model** (decided by "model"), optional: it reads the field's name and description. See
+   [Reading field names](#reading-field-names).
+6. **built in** (decided by "built in"), on every connection: a field whose name says it holds a
+   secret (`password`, `token`, `api_key`, `private_key`, `recovery_code`, `totp_secret`, a name
+   ending in `pwd`, ...) is a credential; the default plain fields (`active`, `company`, `count`,
+   `created`, `created_at`, `department`, `disabled`, `division`, `enabled`, `kind`, `locked`, `ok`,
+   `organization`, `state`, `status`, `total`, `type`, `updated`, `updated_at`) are organisational;
+   the common free-text fields (`body`, `comment`, `comments`, `description`, `details`, `message`,
+   `note`, `notes`, `subject`, `summary`, `text` and the help-article fields) are text.
 
-A field no source classes is unknown and treated as personal. Only the built-in list, a connector
-on its own connections, your plain fields and your classes make a field organisational, so a custom field such as
-`extensionAttribute12` is a placeholder until you say otherwise, and you can class a built-in plain
-field such as `status` as personal on one connection where it holds more. Since the strictest class
-wins, a free-text field listed as plain stays free text: give it an exception to send it.
+Values and the local model only ever make a field stricter. They count only when they are at least
+as strict as what the other sources give (or as personal when nothing classes the field), and they
+never make a field organisational.
+
+A field no source classes is unknown and treated as personal. Only the connector module, the
+built-in list and you make a field organisational, so a custom field such as `extensionAttribute12`
+is a placeholder until you say otherwise, and you can class a built-in plain field such as `status`
+as personal on one connection where it holds more. Since the strictest class wins, a free-text
+field listed as plain stays free text: give it an exception to send it.
+
+`incentru connection catalogue <name>` lists every field of a connection with its class, what
+decided it and why (see [Field catalogue](connections.md#field-catalogue)).
+
+### Values are read on this machine
+
+Each result masked on a connection is read on this machine before it is masked, so the first result
+is already masked with what its own values show. The detectors work on whole values: an email
+address, a phone number (7 to 15 digits with separators or a leading `+`, not a date, an IP address
+or a decimal), an IBAN with a valid check number, a national identity number (the Romanian CNP,
+with a valid control digit) and a password, key or token standing alone (the shapes listed below
+that incentru never sends).
+
+- A field is personal when at least half its non-empty values match one of the person detectors,
+  with that placeholder kind (`email`, `phone`, `id`). Its reason reads like "6 of 6 values looked
+  like email addresses". A field is a credential when any value is a standalone secret. A built-in
+  plain field becomes stricter when its values contradict it: a `state` field that holds email
+  addresses is hidden from the first result on.
+- When a result has at least 20 single-word values of a field (numbers, dates and text with spaces
+  do not count), every value differing suggests an identifier. A few values repeating across many
+  records, in two results or more, is shown only as a suggestion that the field may be
+  organisational. A suggestion is never applied: you review it.
+- Only counts are kept in `field-classes.json`: no value, no part of a value, no hash of one. At
+  most 500 values per field and 2 KiB per value are read in a result.
+
+### New fields
+
+A connection's first inventory starts its baseline. A field first seen more than a day after the
+baseline, for example after the system's schema changed, is new. The built-in plain and free-text
+lists do not apply to a new field, so it is hidden as personal until you say what it holds (the
+reason reads "new since the first inventory: hidden until you review it"). Fields that the connector
+module or the connection's settings list are never new. The Client marks new fields "new" and the
+catalogue command marks them "(new)" and prints the `incentru settings masking --class
+field=class@<connection>` line that reviews them.
+
+### Reading field names
+
+When a local model is set (the one that writes summaries, see
+[A local model for summaries](#a-local-model-for-summaries)), incentru asks it, after a schema read,
+what each field holds. It sends only field names and descriptions, never values, and only for fields
+no schema or module classes. It asks again only when a field's name or description changes. The
+answer is kept in `field-classes.json` as the source "model".
 
 Whatever its field and class, a value shaped like a secret is never sent: a private key, a signed
 token (JWT), an access key or token of GitHub, GitLab, Slack, AWS, Google, Stripe, npm or SendGrid,
@@ -77,9 +137,11 @@ rest of the text is kept. Values that only look random, such as ids and hashes, 
 ### Placeholder kinds
 
 A placeholder's first word says what kind of value it hides: `email`, `phone`, `name`, `group`,
-`id`, `value` or `text`. The field's name decides it (`mail` gives `email`, a name ending in `_id` or
-`uid` gives `id`), and a connector can name the kind of its own fields on its own connections: on a
-directory connection `cn` and `uid` hide behind `[name N]`.
+`id`, `value` or `text`. The kind comes from the schema or the connector, which can name the kind
+of fields on their own connections (on a directory connection `cn` and `uid` hide behind
+`[name N]`); else from the kind the field's values show; else from the field's name (`mail` gives
+`email`, a name ending in `_id` or `uid` gives `id`). A field named like an email field whose
+values hold no email address (at least 5 read, none matched) gets `value` instead.
 
 ## Free text
 

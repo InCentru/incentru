@@ -83,6 +83,9 @@ type Config struct {
 	// Summarizer writes the summaries of free text whose rule is summary: a model on this
 	// machine. nil means none, and such text goes out as its placeholder.
 	Summarizer masking.Summarizer
+	// FieldModel, when set, is a local model that reads what fields hold from their names and
+	// descriptions; nil means none.
+	FieldModel FieldModel
 	// History is the node's local copy of sealed run data; nil keeps none.
 	History *history.Store
 	// Admins is the node's trust in the administrators' keys, as saved in StateDir: its pin and
@@ -202,6 +205,7 @@ func New(cfg Config) *Agent {
 		dir = cfg.StateDir
 	}
 	a.classes = newFieldClasses(cfg.Registry, dir, log)
+	a.classes.model = cfg.FieldModel
 	a.masking = a.maskingFrom(cfg.Masking)
 	cfg.Recorder.SetSend(func(m *agentv2.LockRefused) bool {
 		return a.send(&agentv2.AgentMessage{Kind: &agentv2.AgentMessage_LockRefused{LockRefused: m}})

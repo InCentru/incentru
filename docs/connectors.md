@@ -185,7 +185,7 @@ Key `echo`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 
 Microsoft Entra ID users, groups and licences: look up, create, enable, disable, change group members and assign licences.
 
-Key `entra_id`, declarative module, version 1.0.0, published by incentru. Capabilities: test, discover, search.
+Key `entra_id`, declarative module, version 1.0.0, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
@@ -603,7 +603,7 @@ Key `jira`, declarative module, version 1.0.0, published by incentru. Capabiliti
 
 Keycloak users, groups, realm roles and user federation: find, create, change, disable, set passwords, manage membership.
 
-Key `keycloak`, declarative module, version 1.0.1, published by incentru. Capabilities: test, discover, search.
+Key `keycloak`, declarative module, version 1.0.1, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
@@ -1118,7 +1118,7 @@ Key `redmine`, declarative module, version 1.0.0, published by incentru. Capabil
 
 Users and groups of any system with a SCIM 2.0 API: find, create, activate, deactivate and delete users, and manage group members.
 
-Key `scim`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `scim`, declarative module, version 1.0.0, published by incentru. Capabilities: test, classify.
 
 **Setup**
 
@@ -1354,7 +1354,7 @@ Key `snipe_it`, declarative module, version 1.0.0, published by incentru. Capabi
 
 Reads and writes a PostgreSQL, MySQL or SQL Server database with parameterised statements and table actions.
 
-Key `sql`, builtin module, version 1.0.0, published by incentru. Capabilities: test, discover.
+Key `sql`, builtin module, version 1.0.0, published by incentru. Capabilities: test, discover, classify.
 
 **Setup**
 

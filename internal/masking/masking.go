@@ -218,6 +218,7 @@ type Settings struct {
 
 	// resolved holds Schemas' classes on the connection resolvedFor, read once per Mask.
 	resolved    map[string]Classed
+	found       map[string]Found
 	resolvedFor string
 }
 
@@ -981,6 +982,9 @@ func MaskReport(v any, t *Table, s Settings, conn, field string, rows int) (any,
 	var rep Report
 	s.report = &rep
 	h := plainHider{t: t, rep: &rep}
+	if o, ok := s.Schemas.(Observer); ok && conn != "" {
+		o.Observe(conn, v) // before the classes are read, so this result's own values count
+	}
 	out := h.walk(mask(v, t, s.forConn(conn), conn, field, rows))
 	return out, rep
 }

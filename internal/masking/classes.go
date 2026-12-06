@@ -35,19 +35,24 @@ var classOrder = map[Class]int{Credential: 0, Personal: 1, Identifier: 2, FreeTe
 // ValidClass reports whether c names a class.
 func ValidClass(c string) bool { _, ok := classOrder[Class(c)]; return ok }
 
-// Where a class comes from. Of two sources that class a field alike, the first in this order is
-// the one reported.
+// Where a class comes from, strongest signal first. Of two sources that class a field alike, the
+// first in this order is the one reported. Values, the local model and the built-in name rules
+// only ever make a field stricter.
 const (
-	// SourceBuiltIn is the node's own defaults: secret-shaped names, the fields that identify
-	// nobody and the common free-text fields.
-	SourceBuiltIn = "built-in"
-	// SourceConnector is the connector's module, on its own connections.
-	SourceConnector = "connector"
 	// SourceSchema is the schema the system describes, such as a directory's attribute types or
 	// an API document.
 	SourceSchema = "schema"
+	// SourceConnector is the connector's module, on its own connections.
+	SourceConnector = "connector"
 	// SourceYou is the owner's choice.
 	SourceYou = "you"
+	// SourceValues is what the field's values looked like, read on this machine (FieldProfile).
+	SourceValues = "values"
+	// SourceModel is a local model's reading of the field's name and description.
+	SourceModel = "model"
+	// SourceBuiltIn is the node's own defaults: secret-shaped names, the fields that identify
+	// nobody and the common free-text fields.
+	SourceBuiltIn = "built-in"
 )
 
 // Classed is a field's class, the source that set it and why, in words for the owner. A field no
@@ -95,28 +100,88 @@ var builtInPlain = func() map[string]bool {
 	return m
 }()
 
+// Found is what a connection's values and a local model say about one of its fields.
+type Found struct {
+	// Values is the class the field's values show (Source SourceValues); Model the one a local
+	// model reads in its name and description (Source SourceModel). Zero when they say nothing.
+	Values Classed
+	Model  Classed
+	// Kind is the kind of placeholder the values show, such as "email".
+	Kind string
+	// NotKinds are kinds the field's name suggests that its values contradict.
+	NotKinds []string
+	// New is set for a field first seen after the connection's first inventory: the lists of
+	// fields that identify nobody or hold free text do not apply to it until the owner classes it.
+	New bool
+	// Suggest is a looser class the values suggest; it is shown to the owner and never applied.
+	Suggest Class
+}
+
+// Observer is a Schemas that also reads the results masked on a connection, to profile their
+// values (ProfileResult).
+type Observer interface {
+	Observe(conn string, v any)
+}
+
+// Evidence is a Schemas that also knows, per connection, what the fields' values and a local
+// model say, keyed by lower-case field name.
+type Evidence interface {
+	Evidence(conn string) map[string]Found
+}
+
+// Unobserved returns s without its Observer, for masking text whose values say nothing about a
+// connection's fields, such as the platform's own words.
+func Unobserved(s Schemas) Schemas {
+	if s == nil {
+		return nil
+	}
+	return unobserved{s}
+}
+
+type unobserved struct{ Schemas }
+
+func (u unobserved) Evidence(conn string) map[string]Found {
+	if e, ok := u.Schemas.(Evidence); ok {
+		return e.Evidence(conn)
+	}
+	return nil
+}
+
 // Class is what field holds on connection conn: the strictest class its sources give it, or
 // personal when none classes it.
 func (s Settings) Class(field, conn string) Classed {
-	name := strings.ToLower(field)
 	var c Classed
-	if secretKey.MatchString(name) {
-		c = Stricter(c, Classed{Class: Credential, Source: SourceBuiltIn, Why: "its name says it holds a secret"})
+	for _, sig := range s.signals(field, conn) {
+		c = Stricter(c, sig)
 	}
-	if s.Plain[name] {
-		if builtInPlain[name] {
-			c = Stricter(c, Classed{Class: Organisational, Source: SourceBuiltIn, Why: "it is on the list of fields that identify nobody"})
-		} else {
-			c = Stricter(c, Classed{Class: Organisational, Source: SourceYou, Why: "listed as identifying nobody"})
-		}
+	if c.Class == "" {
+		return Classed{Class: Personal}
 	}
-	if s.Text[name] {
-		c = Stricter(c, Classed{Class: FreeText, Source: SourceBuiltIn, Why: "it is on the list of fields that hold free text"})
+	c.Kind = ""
+	return c
+}
+
+// Explain lists what each source says field holds on conn, strongest source first. The class is
+// the strictest of them (Class).
+func (s Settings) Explain(field, conn string) []Classed {
+	var out []Classed
+	for _, sig := range s.signals(field, conn) {
+		sig.Kind = ""
+		out = append(out, sig)
 	}
+	return out
+}
+
+// signals are the classes the sources give field on conn, in the order of the sources. What the
+// values and a local model say counts only where it is as strict as the class the other sources
+// give, or as personal when none does, or stricter: they never loosen a field.
+func (s Settings) signals(field, conn string) []Classed {
+	name := strings.ToLower(field)
+	var head, tail []Classed
 	if found, ok := s.schemaClasses(conn)[name]; ok && found.Class != "" {
-		found.Kind = ""
-		c = Stricter(c, found)
+		head = append(head, found)
 	}
+	chosen := false
 	for _, ch := range s.Classes {
 		if ch.Field != name || (ch.Conn != "" && ch.Conn != conn) {
 			continue
@@ -125,12 +190,59 @@ func (s Settings) Class(field, conn string) Classed {
 		if ch.Conn != "" {
 			why = "chosen for this connection"
 		}
-		c = Stricter(c, Classed{Class: ch.Class, Source: SourceYou, Why: why})
+		chosen = true
+		head = append(head, Classed{Class: ch.Class, Source: SourceYou, Why: why})
 	}
-	if c.Class == "" {
-		return Classed{Class: Personal}
+	found := s.evidence(conn)[name]
+	if secretKey.MatchString(name) {
+		tail = append(tail, Classed{Class: Credential, Source: SourceBuiltIn, Why: "its name says it holds a secret"})
 	}
-	return c
+	if s.Plain[name] {
+		switch {
+		case !builtInPlain[name]:
+			tail = append(tail, Classed{Class: Organisational, Source: SourceYou, Why: "listed as identifying nobody"})
+		case !found.New || chosen:
+			tail = append(tail, Classed{Class: Organisational, Source: SourceBuiltIn, Why: "it is on the list of fields that identify nobody"})
+		}
+	}
+	if s.Text[name] && (!found.New || chosen) {
+		tail = append(tail, Classed{Class: FreeText, Source: SourceBuiltIn, Why: "it is on the list of fields that hold free text"})
+	}
+	if found.New && !chosen && len(head)+len(tail) == 0 {
+		tail = append(tail, Classed{Class: Personal, Source: SourceBuiltIn, Why: NewFieldWhy})
+	}
+	out := head
+	if !chosen {
+		base := Classed{Class: Personal}
+		if len(head)+len(tail) > 0 {
+			base = Classed{}
+			for _, c := range append(slices.Clone(head), tail...) {
+				base = Stricter(base, c)
+			}
+		}
+		for _, auto := range []Classed{found.Values, found.Model} {
+			if auto.Class != "" && auto.Class != Organisational && classOrder[auto.Class] <= classOrder[base.Class] {
+				out = append(out, auto)
+			}
+		}
+	}
+	return append(out, tail...)
+}
+
+// NewFieldWhy is the reason given for a field first seen after the connection's first inventory
+// that nothing else classes.
+const NewFieldWhy = "new since the first inventory: hidden until you review it"
+
+// evidence returns what the values and a local model say about conn's fields: the ones forConn
+// read, or Schemas'.
+func (s Settings) evidence(conn string) map[string]Found {
+	if s.resolved != nil && s.resolvedFor == conn {
+		return s.found
+	}
+	if e, ok := s.Schemas.(Evidence); ok && conn != "" {
+		return e.Evidence(conn)
+	}
+	return nil
 }
 
 // schemaClasses returns the connector's and the schema's classes on conn: the ones forConn read,
@@ -154,18 +266,34 @@ func (s Settings) forConn(conn string) Settings {
 	if s.resolved == nil {
 		s.resolved = map[string]Classed{}
 	}
+	if e, ok := s.Schemas.(Evidence); ok && conn != "" {
+		s.found = e.Evidence(conn)
+	}
 	s.resolvedFor = conn
 	return s
 }
 
-// kindOf is the kind of placeholder a value of field gets on conn: the kind the connector names
-// for it, or the generic one its name gives.
+// kindOf is the kind of placeholder a value of field gets on conn: the kind the connector or the
+// schema names for it, else the one its values show, else the generic one its name gives, unless
+// its values contradict that.
 func (s Settings) kindOf(field, conn string) string {
-	if k := s.schemaClasses(conn)[strings.ToLower(field)].Kind; k != "" {
+	name := strings.ToLower(field)
+	if k := s.schemaClasses(conn)[name].Kind; k != "" {
 		return k
 	}
-	return kindOf(field)
+	found := s.evidence(conn)[name]
+	if found.Kind != "" {
+		return found.Kind
+	}
+	k := kindOf(field)
+	if slices.Contains(found.NotKinds, k) {
+		return "value"
+	}
+	return k
 }
+
+// Kind is the kind of placeholder a hidden value of field gets on conn, such as "email".
+func (s Settings) Kind(field, conn string) string { return s.kindOf(field, conn) }
 
 // isText reports whether field holds free text on conn.
 func (s Settings) isText(field, conn string) bool {
