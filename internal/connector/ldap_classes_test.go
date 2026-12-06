@@ -58,4 +58,3 @@ func TestDeclarativeUnknownClass(t *testing.T) {
 		t.Fatalf("classes: %v", d.Manifest().Classes)
 	}
 }
-
