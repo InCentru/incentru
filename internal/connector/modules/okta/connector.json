@@ -1,7 +1,7 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 1,
+  "language": 2,
   "key": "okta",
   "name": "Okta",
   "version": "1.0.0",
@@ -75,18 +75,19 @@
   "actions": {
     "list_users": {
       "title": "List users",
-      "description": "Lists Okta users, optionally filtered by an Okta expression or a search text. Returns a page and a cursor for the next one.",
+      "description": "Lists Okta users, optionally filtered by an Okta expression or a search text, fetching as many pages as the limit needs, optionally with each user's groups. Returns the users and a cursor to continue from.",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "limit": {"type": "integer", "description": "how many users to return, up to 200; 100 when empty"},
+          "limit": {"type": "integer", "description": "how many users to return, up to 1000; 100 when empty"},
           "after": {"type": "string", "description": "the cursor from next_after of the previous page"},
           "filter": {"type": "string", "description": "an Okta filter expression, such as status eq \"ACTIVE\""},
           "search": {
             "type": "string",
             "description": "text matched against name, login and email; ignored when a filter is given"
-          }
+          },
+          "with_groups": {"type": "boolean", "description": "also list each user's groups, by name"}
         }
       },
       "output_schema": {
@@ -103,7 +104,8 @@
                 "email": {"type": "string"},
                 "firstName": {"type": "string"},
                 "lastName": {"type": "string"},
-                "status": {"type": "string"}
+                "status": {"type": "string"},
+                "groups": {"type": "array", "items": {"type": "string"}}
               }
             }
           },
@@ -118,9 +120,10 @@
         "email": "personal",
         "firstName": "personal",
         "lastName": "personal",
-        "next_after": "identifier"
+        "next_after": "identifier",
+        "groups": "text"
       },
-      "defaults": {"limit": 100, "after": null, "filter": null, "search": null},
+      "defaults": {"limit": 100, "after": null, "filter": null, "search": null, "with_groups": false},
       "vars": [],
       "requests": [
         {
@@ -128,14 +131,30 @@
           "method": "GET",
           "path": "'/users'",
           "query": {
-            "limit": "int(input.limit)",
-            "after": "input.after",
+            "limit": "page.size",
+            "after": "page.index == 0 ? input.after : page.cursor",
             "filter": "present(input.filter) ? input.filter : null",
             "q": "!present(input.filter) && present(input.search) ? input.search : null"
+          },
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(resp.body)",
+            "next": "linkNext(resp, 'after')",
+            "size": "math.least(int(input.limit), 200)",
+            "limit": "math.least(int(input.limit), 1000)"
           }
+        },
+        {
+          "name": "groups",
+          "when": "input.with_groups == true",
+          "for_each": "r.list.items",
+          "max_items": 1000,
+          "concurrency": 4,
+          "method": "GET",
+          "path": "'/users/' + seg(item.id) + '/groups'"
         }
       ],
-      "output": "cel.bind(users, objects(r.list.body), {'users': users, 'rows': users.map(u, {'id': get(u, 'id'), 'login': get(u, 'profile.login'), 'email': get(u, 'profile.email'), 'firstName': get(u, 'profile.firstName'), 'lastName': get(u, 'profile.lastName'), 'status': get(u, 'status')}), 'next_after': linkNext(r.list, 'after'), 'count': size(users)})"
+      "output": "cel.bind(users, r.list.items, {'users': users, 'rows': input.with_groups == true ? r.groups.map(g, {'id': get(g.item, 'id'), 'login': get(g.item, 'profile.login'), 'email': get(g.item, 'profile.email'), 'firstName': get(g.item, 'profile.firstName'), 'lastName': get(g.item, 'profile.lastName'), 'status': get(g.item, 'status'), 'groups': objects(g.body).map(x, get(x, 'profile.name'))}) : users.map(u, {'id': get(u, 'id'), 'login': get(u, 'profile.login'), 'email': get(u, 'profile.email'), 'firstName': get(u, 'profile.firstName'), 'lastName': get(u, 'profile.lastName'), 'status': get(u, 'status')}), 'next_after': r.list.next, 'count': size(users)})"
     },
     "get_user": {
       "title": "Get a user",

@@ -1,0 +1,12 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 99,
+  "key": "newer_language",
+  "name": "Newer Language",
+  "version": "1.0",
+  "logo": "logo.svg",
+  "base_url": "conn.base_url",
+  "stream": {"events": "resp.body.events"},
+  "actions": {}
+}

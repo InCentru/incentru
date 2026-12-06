@@ -19,7 +19,7 @@ actions depends on its `kind`:
 | `declarative` | incentru itself, from `connector.json` alone: no code | `language`: the declarative language version |
 | `wasm` | a WebAssembly module run in a sandbox | `host`: the host API version |
 
-This version of incentru reads contract 1, declarative language 1 and host API 1. It runs builtin
+This version of incentru reads contract 1, declarative languages 1 and 2, and host API 1. It runs builtin
 and declarative modules; `incentru connector check` checks all three kinds.
 
 ## Versions
@@ -29,6 +29,11 @@ and incentru ignores none silently: an unknown key is an error. A change that br
 modules bumps `contract`. `language` and `host` version the declarative language and the
 WebAssembly host API the same way. incentru refuses a module whose versions it does not read, and
 says which ones it reads.
+
+The declarative language has versions 1 and 2, described in
+[The declarative language](connector-language.md#language-versions). incentru reads every version
+it has shipped, and refuses a module written in a newer one with a version error that names the
+versions it reads.
 
 ## Identity
 
@@ -108,8 +113,14 @@ and the least rights the actions need.
 | `classes` | what the output's fields hold, by lower-case name (see [Privacy](#privacy)) |
 
 A declarative action adds the keys of the declarative language (`defaults`, `require`, `checks`,
-`vars`, `requests`, `output`); see [Write a connector](write-a-connector.md#the-declarative-language).
+`vars`, `requests`, `output`); see [The declarative language](connector-language.md).
 Its `input_schema`'s `required` is its `require`.
+
+A declarative module's top-level keys, beside the identity and the form: `base_url`, `timeout_s`,
+`verify_tls`, `ca_cert`, `client_cert` and `client_key` (a client certificate), `auth`, `headers`,
+`retry`, `checks`, `error_message`, and the `test`, `discover`, `classify` and `search`
+operations. `$schema` may name a JSON Schema for editors; incentru ignores it. Each is described in
+[The declarative language](connector-language.md).
 
 ## Capabilities
 

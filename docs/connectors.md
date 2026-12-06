@@ -645,7 +645,7 @@ Key `keycloak`, declarative module, version 1.0.1, published by incentru. Capabi
 | `list_groups` (List groups) | reads | Lists the realm's top-level groups, optionally matching a search text. |
 | `list_realm_roles` (List realm roles) | reads | Lists the roles defined in the realm. |
 | `list_user_federations` (List user federations) | reads | Lists the external user directories (such as LDAP) the realm is linked to. |
-| `list_users` (List users) | reads | Lists the realm's users, optionally matching a search text. Returns the full records and a short row for each. |
+| `list_users` (List users) | reads | Lists the realm's users, optionally matching a search text, fetching as many pages as max needs, optionally with each user's groups. Returns the full records and a short row for each. |
 | `remove_realm_role` (Remove a realm role) | changes | Takes a realm role away from a user. |
 | `set_password` (Set a password) | changes | Sets a user's password, optionally to be changed at the next sign-in. |
 | `sync_federation` (Sync a user federation) | changes | Starts a synchronisation of users from a linked directory and returns Keycloak's result. |
@@ -1018,7 +1018,7 @@ Key `okta`, declarative module, version 1.0.0, published by incentru. Capabiliti
 | `group_add_member` (Add a group member) | changes | Adds a user to a group. |
 | `group_remove_member` (Remove a group member) | changes | Removes a user from a group; it is not an error when the user is not a member. |
 | `list_groups` (List groups) | reads | Lists Okta groups, optionally matching a search text. Returns a page and a cursor for the next one. |
-| `list_users` (List users) | reads | Lists Okta users, optionally filtered by an Okta expression or a search text. Returns a page and a cursor for the next one. |
+| `list_users` (List users) | reads | Lists Okta users, optionally filtered by an Okta expression or a search text, fetching as many pages as the limit needs, optionally with each user's groups. Returns the users and a cursor to continue from. |
 | `set_password` (Set a password) | changes | Sets a new password for a user. |
 | `suspend_user` (Suspend a user) | changes | Suspends a user, who then cannot sign in until unsuspended. |
 | `unsuspend_user` (Unsuspend a user) | changes | Lets a suspended user sign in again. |

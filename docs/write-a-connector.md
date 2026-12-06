@@ -178,7 +178,10 @@ ok example_helpdesk
 ```
 
 The check reads the module and runs nothing; [the contract](connector-contract.md#what-the-check-checks)
-lists what it checks. A module that fails says where and why:
+lists what it checks, including the declarative language version and its keys. To get completion
+and errors in an editor, print the JSON Schema of `connector.json` with
+`incentru connector schema > connector.schema.json` and name it in the module with a `"$schema"`
+key; incentru ignores that key. A module that fails says where and why:
 
 ```console
 $ incentru connector check broken
@@ -189,24 +192,6 @@ broken: actions.list_tickets.classes: error: say what the output field "requeste
 
 ## The declarative language
 
-Language 1. Expressions are CEL. What they read:
-
-- `conn`: the connection's values, its secrets resolved, each field's `default` (or null) beneath;
-- `input`: the action's input, with its `defaults` beneath;
-- `v`: the action's `vars`, evaluated in order;
-- `r`: the responses so far, by request name: `{status, body, headers}`;
-- `call`: `{idempotency_key}`, for systems that deduplicate requests by a key the client picks.
-
-Top-level keys: `base_url`, `timeout_s`, `verify_tls`, `ca_cert`, `auth` (the first rule whose
-`when` holds applies: `header`, `basic`, `oauth2_client_credentials`, `oauth2_password`,
-`jwt_bearer`, or `error`), `headers`, `checks`, `error_message`, and the `test`, `discover` and
-`search` operations. Each action or operation may have `defaults`, `require`, `checks`, `vars`,
-`requests` (each with `name`, `method`, `path`, `query`, `headers`, `json`, `when`, `ok_status`,
-`ok_if`, `optional` and `after` checks) and `output`.
-
-Requests stay on the connection's base URL, go through the same guarded network access as every
-connector, and do not follow redirects. Beside CEL's own functions, expressions can use `present`,
-`text`, `first`, `get`, `obj`, `objects`, `seg` (one path segment, encoded), `trimRight`,
-`regexReplace`, `merge`, `compact`, `joinPresent`, `linkNext`, `uniqueBy`, `walk`, `toJSON`,
-`truthy`, `htmlText`, `textPart`, `odataQuote`, `host`, `origin` and `probe`. The bundled
-declarative modules in [`internal/connector/modules`](../internal/connector/modules) use them all.
+Expressions are CEL, over `conn`, `input`, `v`, `r` and `call`. The keys of a module, the
+variables, the functions, pagination, loops, retries and every kind of authentication are in
+[The declarative language](connector-language.md).

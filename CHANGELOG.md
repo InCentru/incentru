@@ -4,6 +4,21 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Declarative language 2.** A connector module written with `"language": 2` can page through
+  results (page numbers, offsets, cursors, next-page URLs or Link headers, up to a limit), send a
+  request for each item of an earlier response a few at a time, and wait and try again when the
+  system is busy or rate limited. It can sign in with an API key in the query, a refresh token,
+  HMAC request signatures, AWS Signature Version 4, a login session (a token or cookies, signed in
+  again after a 401) or a client certificate; send form, raw and multipart bodies; and read XML
+  and plain-text responses. Modules written in language 1 run as before.
+  [The declarative language](docs/connector-language.md) describes every key.
+- **Newer modules are refused with a clear message.** A module written in a language newer than
+  the running incentru reads is refused with the version it needs and the version of incentru, and
+  a module that uses a language 2 key without saying `"language": 2` is refused with the key.
+- **`incentru connector schema`** prints a JSON Schema of `connector.json` for editors; a module
+  may name it with `"$schema"`.
+- **Keycloak and Okta list every page.** `list_users` fetches as many pages as its limit asks (up
+  to 1000 users) and, with `with_groups`, lists each user's groups.
 - **Adding a connection is guided.** In the Client, pick a system from a searchable gallery, then
   fill in a form with required and optional fields marked, help and an example under each field,
   the rarely needed settings folded under "Advanced", and the system's setup steps beside it. A

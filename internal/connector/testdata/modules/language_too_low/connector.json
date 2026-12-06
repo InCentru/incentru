@@ -1,0 +1,20 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 1,
+  "key": "language_too_low",
+  "name": "Language Too Low",
+  "version": "1.0",
+  "logo": "logo.svg",
+  "base_url": "conn.base_url",
+  "connection": {"fields": [{"key": "base_url", "label": "Address", "type": "url", "required": true}]},
+  "actions": {
+    "list_items": {
+      "title": "List items",
+      "read_only": true,
+      "requests": [{"name": "list", "method": "GET", "path": "'/items'",
+        "paginate": {"type": "page", "items": "resp.body", "size": "50"}}],
+      "output": "{'items': r.list.items}"
+    }
+  }
+}

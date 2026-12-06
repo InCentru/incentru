@@ -19,6 +19,7 @@ import (
 	"net/url"
 	"reflect"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -218,7 +219,7 @@ func TestDeclarativeRequestsStayOnTheAPI(t *testing.T) {
 
 	d := &Declarative{m: &Module{Key: "t", Name: "T", BaseURL: "conn.base", Actions: map[string]*DeclOp{
 		"go": {Requests: []DeclReq{{Name: "x", Method: "GET", Path: "input.path"}}, Output: "{'status': r.x.status}"},
-	}}, client: guardedClient}
+	}}, client: guardedClient, sleep: sleepCtx}
 	for path, code := range map[string]agentv2.ErrorCode{
 		"//elsewhere.example/x":     agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT,
 		"https://elsewhere.example": agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT,
@@ -445,7 +446,7 @@ func TestLLMManifestSendsAChatAndReturnsTheModelsToolCalls(t *testing.T) {
 	}))
 	defer srv.Close()
 	llm, ctx := declarative(t, "llm"), context.Background()
-	llm.client = func(bool, string, time.Duration) (*http.Client, error) { return srv.Client(), nil }
+	llm.client = func(clientTLS, time.Duration) (*http.Client, error) { return srv.Client(), nil }
 	conn := map[string]any{"base_url": srv.URL + "/v1/", "api_key": "k-test", "model": "small"}
 
 	out, err := llm.Invoke(ctx, Call{Action: "chat", Connection: conn, Input: map[string]any{
@@ -482,6 +483,7 @@ func TestLLMManifestSendsAChatAndReturnsTheModelsToolCalls(t *testing.T) {
 // "METHOD request-URI | Authorization | body", and reply answers it.
 type fakeService struct {
 	srv  *httptest.Server
+	mu   sync.Mutex
 	seen []string
 	hdr  []http.Header
 }
@@ -490,8 +492,10 @@ func newFakeService(t *testing.T, reply func(w http.ResponseWriter, r *http.Requ
 	f := &fakeService{}
 	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
+		f.mu.Lock()
 		f.seen = append(f.seen, r.Method+" "+r.URL.RequestURI()+" | "+r.Header.Get("Authorization")+" | "+string(raw))
 		f.hdr = append(f.hdr, r.Header.Clone())
+		f.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		reply(w, r, string(raw))
 	}))
@@ -503,7 +507,7 @@ func newFakeService(t *testing.T, reply func(w http.ResponseWriter, r *http.Requ
 func (f *fakeService) run(t *testing.T, key, action string, conn, in map[string]any) (map[string]any, error) {
 	t.Helper()
 	d := declarative(t, key)
-	d.client = func(bool, string, time.Duration) (*http.Client, error) { return f.srv.Client(), nil }
+	d.client = func(clientTLS, time.Duration) (*http.Client, error) { return f.srv.Client(), nil }
 	return d.Invoke(context.Background(), Call{Action: action, Input: in, Connection: conn})
 }
 
@@ -586,7 +590,7 @@ func TestSlackManifestPostsAndTreatsOkFalseAsAFailure(t *testing.T) {
 	}
 
 	d := declarative(t, "slack")
-	d.client = func(bool, string, time.Duration) (*http.Client, error) { return f.srv.Client(), nil }
+	d.client = func(clientTLS, time.Duration) (*http.Client, error) { return f.srv.Client(), nil }
 	if tested, err := d.Test(context.Background(), conn); err != nil || tested["team"] != "Example" {
 		t.Fatalf("test: %v %v", tested, err)
 	}

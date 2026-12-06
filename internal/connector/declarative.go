@@ -26,6 +26,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"cel.dev/cel-go/cel"
@@ -66,7 +67,16 @@ type (
 // Declarative is a connector run from a declarative module.
 type Declarative struct {
 	m      *Module
-	client func(verify bool, ca string, timeout time.Duration) (*http.Client, error)
+	client func(t clientTLS, timeout time.Duration) (*http.Client, error)
+	// sleep waits before a request is tried again.
+	sleep func(ctx context.Context, d time.Duration) error
+}
+
+// clientTLS is how a connection's TLS is set up: whether to verify the target's certificate, the
+// CA to verify it with, and the client certificate and key to present (all PEM).
+type clientTLS struct {
+	verify        bool
+	ca, cert, key string
 }
 
 // LoadDeclarative returns the declarative connectors of the modules compiled into incentru.
@@ -109,7 +119,7 @@ func newDeclarative(m *Module) (*Declarative, error) {
 			return nil, fmt.Errorf("expression %q: %w", expr, err)
 		}
 	}
-	return &Declarative{m: m, client: guardedClient}, nil
+	return &Declarative{m: m, client: guardedClient, sleep: sleepCtx}, nil
 }
 
 // Module is the module the connector runs from.
@@ -134,14 +144,39 @@ func expressions(m *Module) []string {
 			add(c.If, c.Error)
 		}
 	}
-	add(m.BaseURL, m.TimeoutS, m.VerifyTLS, m.CACert, m.ErrorMessage)
+	request := func(r DeclReq) {
+		add(r.When, r.Path, r.JSON, r.OKIf, r.Body, r.ForEach)
+		checks(r.After)
+		for _, m := range []map[string]string{r.Query, r.Headers, r.Form} {
+			for _, x := range m {
+				add(x)
+			}
+		}
+		for _, p := range r.Multipart {
+			add(p.Value, p.Filename)
+		}
+		if p := r.Paginate; p != nil {
+			add(p.Items, p.Next, p.Size, p.Limit, p.StopIf)
+		}
+	}
+	add(m.BaseURL, m.TimeoutS, m.VerifyTLS, m.CACert, m.ClientCert, m.ClientKey, m.ErrorMessage)
+	if m.Retry != nil {
+		add(m.Retry.WaitS)
+	}
 	checks(m.Checks)
 	for _, h := range m.Headers {
 		add(h)
 	}
 	for _, a := range m.Auth {
 		add(a.When, a.Value, a.Username, a.Password, a.TokenURL, a.ClientID, a.ClientSecret, a.Scope,
-			a.ServiceAccount, a.Subject, a.Error)
+			a.ServiceAccount, a.Subject, a.Error, a.RefreshToken, a.Key, a.Message, a.AccessKeyID,
+			a.SecretAccessKey, a.SessionToken, a.Region, a.Service, a.Token, a.ExpiresS)
+		for _, h := range a.Headers {
+			add(h)
+		}
+		if a.Login != nil {
+			request(*a.Login)
+		}
 	}
 	ops := []*DeclOp{m.Test, m.Discover, m.Classify, m.Search}
 	for _, op := range m.Actions {
@@ -157,14 +192,7 @@ func expressions(m *Module) []string {
 			add(v.Expr)
 		}
 		for _, r := range op.Requests {
-			add(r.When, r.Path, r.JSON, r.OKIf)
-			checks(r.After)
-			for _, q := range r.Query {
-				add(q)
-			}
-			for _, h := range r.Headers {
-				add(h)
-			}
+			request(r)
 		}
 	}
 	return out
@@ -270,7 +298,14 @@ type declRun struct {
 	call   map[string]any
 	client *http.Client
 	base   *url.URL
-	auth   func(*http.Request) error
+	// auth authenticates a request; reauth, when the auth rule can, signs in again and replaces
+	// it. authGen counts the renewals, so that concurrent 401s sign in again once.
+	authMu  sync.Mutex
+	auth    signFunc
+	reauth  func(context.Context) error
+	authGen atomic.Int64
+	// requests counts the HTTP requests the run has sent.
+	requests atomic.Int64
 	// claims are the access token's claims, read for a connection test only: the test reports what
 	// the token's roles allow. Never verified and never used to decide what the connector does.
 	claims map[string]any
@@ -295,7 +330,12 @@ func (r *declRun) eval(expr string, extra map[string]any) (any, error) {
 }
 
 func (r *declRun) evalString(expr string) (string, error) {
-	v, err := r.eval(expr, nil)
+	return r.evalStringIn(expr, nil)
+}
+
+// evalStringIn evaluates expr to a string with extra bound.
+func (r *declRun) evalStringIn(expr string, extra map[string]any) (string, error) {
+	v, err := r.eval(expr, extra)
 	if err != nil {
 		return "", err
 	}
@@ -444,11 +484,19 @@ func (r *declRun) prepare(ctx context.Context) error {
 			verify = false
 		}
 	}
-	ca := ""
+	t := clientTLS{verify: verify}
 	if m.CACert != "" {
-		ca, _ = r.evalString(m.CACert)
+		t.ca, _ = r.evalString(m.CACert)
 	}
-	r.client, err = r.d.client(verify, ca, time.Duration(timeout*float64(time.Second)))
+	if m.ClientCert != "" || m.ClientKey != "" {
+		cert, err1 := r.evalString(m.ClientCert)
+		key, err2 := r.evalString(m.ClientKey)
+		if err := errors.Join(err1, err2); err != nil {
+			return r.d.manifestError(err)
+		}
+		t.cert, t.key = cert, key
+	}
+	r.client, err = r.d.client(t, time.Duration(timeout*float64(time.Second)))
 	if err != nil {
 		return err
 	}
@@ -511,129 +559,6 @@ func (r *declRun) scoped(path string) (*url.URL, error) {
 	return &root, nil
 }
 
-func (r *declRun) send(ctx context.Context, req DeclReq, i int) error {
-	name := req.Name
-	if name == "" {
-		name = "r" + strconv.Itoa(i)
-	}
-	if req.When != "" {
-		ok, err := r.eval(req.When, nil)
-		if err != nil {
-			return r.d.manifestError(err)
-		}
-		if ok != true {
-			return nil
-		}
-	}
-	path, err := r.evalString(req.Path)
-	if err != nil {
-		return r.d.manifestError(err)
-	}
-	target, err := r.scoped(path)
-	if err != nil {
-		return err
-	}
-	q := target.Query()
-	keys := make([]string, 0, len(req.Query))
-	for k := range req.Query {
-		keys = append(keys, k)
-	}
-	slices.Sort(keys)
-	for _, k := range keys {
-		v, err := r.eval(req.Query[k], nil)
-		if err != nil {
-			return r.d.manifestError(err)
-		}
-		values := []any{v}
-		if list, ok := v.([]any); ok {
-			values = list
-		}
-		for _, x := range values {
-			if x == nil || x == "" {
-				continue
-			}
-			q.Add(k, scalarText(x))
-		}
-	}
-	target.RawQuery = encodeQuery(q)
-	var body io.Reader
-	if req.JSON != "" {
-		v, err := r.eval(req.JSON, nil)
-		if err != nil {
-			return r.d.manifestError(err)
-		}
-		raw, err := json.Marshal(v)
-		if err != nil {
-			return r.d.manifestError(err)
-		}
-		body = bytes.NewReader(raw)
-	}
-	method := strings.ToUpper(req.Method)
-	hr, err := http.NewRequestWithContext(ctx, method, target.String(), body)
-	if err != nil {
-		return r.d.manifestError(err)
-	}
-	hr.Header.Set("Accept", "application/json")
-	hr.Header.Set("User-Agent", "incentru")
-	if body != nil {
-		hr.Header.Set("Content-Type", "application/json")
-	}
-	for _, hs := range []map[string]string{r.d.m.Headers, req.Headers} {
-		for k, expr := range hs {
-			v, err := r.evalString(expr)
-			if err != nil {
-				return r.d.manifestError(err)
-			}
-			if v != "" {
-				hr.Header.Set(k, v)
-			}
-		}
-	}
-	if err := r.auth(hr); err != nil {
-		return err
-	}
-	resp, err := r.client.Do(hr)
-	if err != nil {
-		if req.Optional {
-			return nil
-		}
-		code := agentv2.ErrorCode_ERROR_CODE_UNREACHABLE
-		if errors.Is(err, context.DeadlineExceeded) {
-			code = agentv2.ErrorCode_ERROR_CODE_TIMEOUT
-		}
-		return &Error{Code: code, Message: fmt.Sprintf("%s %s %s failed: %v", r.d.m.Name, method, path, unwrap(err))}
-	}
-	parsed, err := readResponse(resp)
-	if err != nil {
-		return err
-	}
-	r.resps[name] = parsed
-	status := resp.StatusCode
-	if status < 300 || slices.Contains(req.OK, status) || req.Optional {
-		return r.check(req.After, true)
-	}
-	if req.OKIf != "" {
-		if ok, err := r.eval(req.OKIf, map[string]any{"resp": parsed}); err == nil && ok == true {
-			return r.check(req.After, true)
-		}
-	}
-	detail := ""
-	if r.d.m.ErrorMessage != "" {
-		if v, err := r.eval(r.d.m.ErrorMessage, map[string]any{"body": parsed["body"]}); err == nil {
-			if s, ok := v.(string); ok {
-				detail = s
-			}
-		}
-	}
-	msg := fmt.Sprintf("%s %s %s failed", r.d.m.Name, method, path)
-	if detail == "" {
-		return httpError(status, resp.Header, msg+": HTTP "+strconv.Itoa(status))
-	}
-	e := httpError(status, resp.Header, msg)
-	e.Detail = KeepDetail(detail)
-	return e
-}
-
 // encodeQuery is url.Values.Encode, but keeps the `$` of OData's parameter names ($top, $filter).
 func encodeQuery(q url.Values) string {
 	keys := make([]string, 0, len(q))
@@ -654,7 +579,10 @@ func encodeQuery(q url.Values) string {
 	return b.String()
 }
 
-func readResponse(resp *http.Response) (map[string]any, error) {
+// readResponse reads a response's status, headers and body. format says how to read the body:
+// "json" (or empty) parses JSON and keeps any other body as a string, "xml" parses XML (see
+// xmlValue) and "text" keeps the body as a string.
+func readResponse(resp *http.Response, format string) (map[string]any, error) {
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, MaxResponseBytes+1))
 	if err != nil {
@@ -670,8 +598,19 @@ func readResponse(resp *http.Response) (map[string]any, error) {
 	var body any
 	// Some APIs (Microsoft Graph's $count) start a plain-text body with a UTF-8 byte order mark.
 	if trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf"))); len(trimmed) > 0 {
-		if err := json.Unmarshal(trimmed, &body); err != nil {
+		switch format {
+		case "text":
 			body = string(raw)
+		case "xml":
+			if v, err := xmlValue(trimmed); err == nil {
+				body = v
+			} else {
+				body = string(raw)
+			}
+		default:
+			if err := json.Unmarshal(trimmed, &body); err != nil {
+				body = string(raw)
+			}
 		}
 	}
 	return map[string]any{"status": float64(resp.StatusCode), "body": body, "headers": headers}, nil
@@ -691,8 +630,8 @@ func httpError(status int, h http.Header, msg string) *Error {
 		e.Code = agentv2.ErrorCode_ERROR_CODE_CONFLICT
 	case status == 429:
 		e.Code = agentv2.ErrorCode_ERROR_CODE_RATE_LIMITED
-		if s, err := strconv.Atoi(h.Get("Retry-After")); err == nil {
-			e.RetryAfter = time.Duration(s) * time.Second
+		if d, ok := retryAfter(h); ok {
+			e.RetryAfter = d
 		}
 	case status >= 500:
 		e.Code = agentv2.ErrorCode_ERROR_CODE_TRANSIENT
@@ -700,14 +639,21 @@ func httpError(status int, h http.Header, msg string) *Error {
 	return e
 }
 
-func guardedClient(verify bool, ca string, timeout time.Duration) (*http.Client, error) {
-	cfg := &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: !verify} // an operator's explicit choice
-	if strings.TrimSpace(ca) != "" {
+func guardedClient(t clientTLS, timeout time.Duration) (*http.Client, error) {
+	cfg := &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: !t.verify} // an operator's explicit choice
+	if strings.TrimSpace(t.ca) != "" {
 		pool := x509.NewCertPool()
-		if !pool.AppendCertsFromPEM([]byte(ca)) {
+		if !pool.AppendCertsFromPEM([]byte(t.ca)) {
 			return nil, invalidf("the connection's ca_cert holds no PEM certificate")
 		}
 		cfg.RootCAs = pool
+	}
+	if strings.TrimSpace(t.cert) != "" || strings.TrimSpace(t.key) != "" {
+		pair, err := tls.X509KeyPair([]byte(t.cert), []byte(t.key))
+		if err != nil {
+			return nil, invalidf("the connection's client certificate and key are not a PEM certificate and its private key")
+		}
+		cfg.Certificates = []tls.Certificate{pair}
 	}
 	transport := &http.Transport{DialContext: GuardedDial, TLSClientConfig: cfg,
 		ForceAttemptHTTP2: true, TLSHandshakeTimeout: 15 * time.Second}
@@ -723,52 +669,6 @@ type cachedToken struct {
 }
 
 var tokenCache sync.Map // sha256 of the grant → cachedToken
-
-func (r *declRun) authenticate(ctx context.Context) error {
-	r.auth = func(*http.Request) error { return nil }
-	for _, a := range r.d.m.Auth {
-		if a.When != "" {
-			ok, err := r.eval(a.When, nil)
-			if err != nil {
-				return r.d.manifestError(err)
-			}
-			if ok != true {
-				continue
-			}
-		}
-		switch a.Type {
-		case "error":
-			msg, _ := r.evalString(a.Error)
-			return invalidf("%s", msg)
-		case "header":
-			v, err := r.evalString(a.Value)
-			if err != nil {
-				return r.d.manifestError(err)
-			}
-			r.auth = func(h *http.Request) error { h.Header.Set(a.Header, v); return nil }
-		case "basic":
-			user, err1 := r.evalString(a.Username)
-			pass, err2 := r.evalString(a.Password)
-			if err := errors.Join(err1, err2); err != nil {
-				return r.d.manifestError(err)
-			}
-			r.auth = func(h *http.Request) error { h.SetBasicAuth(user, pass); return nil }
-		case "oauth2_client_credentials", "oauth2_password", "jwt_bearer":
-			token, err := r.token(ctx, a)
-			if err != nil {
-				return err
-			}
-			if r.test {
-				r.claims = tokenClaims(token)
-			}
-			r.auth = func(h *http.Request) error { h.Header.Set("Authorization", "Bearer "+token); return nil }
-		default:
-			return r.d.manifestError(fmt.Errorf("unknown auth type %q", a.Type))
-		}
-		return nil
-	}
-	return nil
-}
 
 // tokenClaims reads a JWT's payload without checking its signature; nil when the token is not a
 // JWT.
@@ -788,7 +688,12 @@ func tokenClaims(token string) map[string]any {
 	return claims
 }
 
-func (r *declRun) token(ctx context.Context, a DeclAuth) (string, error) {
+// refreshTokens keeps the refresh token a provider rotated, by the sha256 of the token the
+// connection gives, while incentru runs.
+var refreshTokens sync.Map
+
+// token gets an access token for an oauth2 or jwt_bearer rule, from the cache unless fresh.
+func (r *declRun) token(ctx context.Context, a DeclAuth, fresh bool) (string, error) {
 	tokenURL, err := r.evalString(a.TokenURL)
 	if err != nil {
 		return "", r.d.manifestError(err)
@@ -832,7 +737,14 @@ func (r *declRun) token(ctx context.Context, a DeclAuth) (string, error) {
 		if err := errors.Join(err1, err2); err != nil {
 			return "", r.d.manifestError(err)
 		}
-		if a.Type == "oauth2_password" {
+		if a.Type == "oauth2_refresh_token" {
+			given, err := field(a.RefreshToken)
+			if err != nil {
+				return "", r.d.manifestError(err)
+			}
+			form.Set("grant_type", "refresh_token")
+			form.Set("refresh_token", given)
+		} else if a.Type == "oauth2_password" {
 			user, err1 := field(a.Username)
 			pass, err2 := field(a.Password)
 			if err := errors.Join(err1, err2); err != nil {
@@ -859,8 +771,20 @@ func (r *declRun) token(ctx context.Context, a DeclAuth) (string, error) {
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
 		return "", invalidf("the %s token endpoint is not a usable address", r.d.m.Name)
 	}
+	// The cache key holds the refresh token the connection gives, whichever one is sent.
 	sum := sha256.Sum256([]byte(tokenURL + "\x00" + form.Encode() + "\x00" + basicID + "\x00" + basicSecret))
 	cacheKey := string(sum[:])
+	var rotated string
+	if a.Type == "oauth2_refresh_token" {
+		given := sha256.Sum256([]byte(form.Get("refresh_token")))
+		rotated = string(given[:])
+		if latest, ok := refreshTokens.Load(rotated); ok {
+			form.Set("refresh_token", latest.(string))
+		}
+	}
+	if fresh {
+		tokenCache.Delete(cacheKey)
+	}
 	if c, ok := tokenCache.Load(cacheKey); ok && time.Now().Before(c.(cachedToken).expires) {
 		return c.(cachedToken).token, nil
 	}
@@ -878,7 +802,7 @@ func (r *declRun) token(ctx context.Context, a DeclAuth) (string, error) {
 		return "", &Error{Code: agentv2.ErrorCode_ERROR_CODE_UNREACHABLE, NoSideEffects: true,
 			Message: fmt.Sprintf("%s auth request failed: %v", r.d.m.Name, unwrap(err))}
 	}
-	parsed, err := readResponse(resp)
+	parsed, err := readResponse(resp, "")
 	if err != nil {
 		return "", err
 	}
@@ -906,6 +830,9 @@ func (r *declRun) token(ctx context.Context, a DeclAuth) (string, error) {
 	token, _ := body["access_token"].(string)
 	if token == "" {
 		return "", Errorf(agentv2.ErrorCode_ERROR_CODE_PERMANENT, "%s auth returned no access_token", r.d.m.Name)
+	}
+	if next, _ := body["refresh_token"].(string); rotated != "" && next != "" {
+		refreshTokens.Store(rotated, next)
 	}
 	ttl := 300.0
 	if f, ok := toFloat(body["expires_in"]); ok && f > 0 {
@@ -990,6 +917,23 @@ func env() (*cel.Env, error) {
 			cel.Variable("resp", dyn),
 			cel.Variable("call", cel.MapType(cel.StringType, dyn)),
 			cel.Variable("token", cel.MapType(cel.StringType, dyn)),
+			cel.Variable("page", cel.MapType(cel.StringType, dyn)),
+			cel.Variable("item", dyn),
+			cel.Variable("index", cel.IntType),
+			cel.Variable("req", cel.MapType(cel.StringType, dyn)),
+			cel.Variable("sig", cel.MapType(cel.StringType, dyn)),
+			cel.Variable("session", cel.MapType(cel.StringType, dyn)),
+			cel.Function("asList", cel.Overload("aslist_dyn", []*cel.Type{dyn}, cel.ListType(dyn),
+				cel.UnaryBinding(func(v ref.Val) ref.Val {
+					switch x := native(v).(type) {
+					case nil:
+						return types.DefaultTypeAdapter.NativeToValue([]any{})
+					case []any:
+						return v
+					default:
+						return types.DefaultTypeAdapter.NativeToValue([]any{x})
+					}
+				}))),
 			cel.OptionalTypes(),
 			ext.Strings(), ext.Lists(), ext.Bindings(), ext.Encoders(), ext.Math(),
 			cel.Function("seg", cel.Overload("seg_dyn", []*cel.Type{dyn}, cel.StringType,

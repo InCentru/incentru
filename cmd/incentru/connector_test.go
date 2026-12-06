@@ -19,9 +19,24 @@ func TestConnectorCheck(t *testing.T) {
 	if code != 1 || !strings.Contains(out, "error: ") || strings.Contains(out, "ok broken") {
 		t.Fatalf("broken: %d %q", code, out)
 	}
+	code, out, _ = invoke(t, nil, "connector", "check", modulesDir+"newer_language")
+	if code != 1 || !strings.Contains(out, "written in declarative language 99, and this incentru reads declarative languages 1 to 2: update incentru to run it (this is incentru ") {
+		t.Fatalf("newer language: %d %q", code, out)
+	}
+	code, out, _ = invoke(t, nil, "connector", "check", modulesDir+"language_too_low")
+	if code != 1 || !strings.Contains(out, `paginate needs "language": 2`) {
+		t.Fatalf("language too low: %d %q", code, out)
+	}
 	code, out, _ = invoke(t, nil, "connector", "check")
 	if code != 0 || strings.Count(out, "\nok ")+1 != 33 || strings.Contains(out, "warning") {
 		t.Fatalf("bundled: %d %q", code, out)
+	}
+}
+
+func TestConnectorSchema(t *testing.T) {
+	code, out, _ := invoke(t, nil, "connector", "schema")
+	if code != 0 || !strings.Contains(out, `"$defs"`) || !strings.Contains(out, `"paginate"`) {
+		t.Fatalf("schema: %d %.200q", code, out)
 	}
 }
 
