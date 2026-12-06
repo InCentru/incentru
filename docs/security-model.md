@@ -142,10 +142,11 @@ the model knows that one person did both, without knowing who. A new session num
 record holds and which are empty, how long a list is, and how long a free text is and its language.
 
 **Plain fields.** At the `masked` level these fields are sent as they are: `active`, `company`,
-`count`, `created`, `created_at`, `department`, `departmentnumber`, `disabled`, `division`,
-`employeetype`, `enabled`, `kind`, `locked`, `o`, `ok`, `organization`, `ou`, `state`, `status`,
-`total`, `type`, `updated`, `updated_at` (the list is `PlainFields` in
-[`internal/masking/masking.go`](../internal/masking/masking.go)), and any field you add as plain.
+`count`, `created`, `created_at`, `department`, `disabled`, `division`, `enabled`, `kind`, `locked`,
+`ok`, `organization`, `state`, `status`, `total`, `type`, `updated`, `updated_at` (the list is
+`DefaultPlain` in [`internal/masking/masking.go`](../internal/masking/masking.go)); the fields a
+connector classes organisational, on that connector's connections only (listed in
+[Connectors](connectors.md)); and any field you add as plain.
 A department with one member identifies that member. An exception can hide any of them, and `layout`
 hides them all. A value sent as it is, plain or at `real`, is in the model's hands, and flows do not
 apply to it.

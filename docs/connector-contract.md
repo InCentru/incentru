@@ -1,0 +1,195 @@
+# The connector contract
+
+A connector is a module: one directory that holds `connector.json` and a logo. The file says
+everything incentru needs to show the connector, run it and mask what it returns. This page is the
+reference for every key; [Write a connector](write-a-connector.md) walks through writing one, and
+[Connectors](connectors.md) lists the bundled ones.
+
+The contract's types are the Go package [`contract`](../contract/contract.go), which depends on
+the standard library only, so tooling written for connectors can use it or mirror it.
+
+## Kinds of module
+
+Every module has the same identity, connection form, actions, field classes and logo. What runs the
+actions depends on its `kind`:
+
+| Kind | What runs it | Version key |
+|---|---|---|
+| `builtin` | a connector written in Go and compiled into incentru under the module's key | none |
+| `declarative` | incentru itself, from `connector.json` alone: no code | `language`: the declarative language version |
+| `wasm` | a WebAssembly module run in a sandbox | `host`: the host API version |
+
+This version of incentru reads contract 1, declarative language 1 and host API 1. It runs builtin
+and declarative modules; `incentru connector check` checks all three kinds.
+
+## Versions
+
+`contract` is the version of this contract the file follows. Keys may be added within a version,
+and incentru ignores none silently: an unknown key is an error. A change that breaks existing
+modules bumps `contract`. `language` and `host` version the declarative language and the
+WebAssembly host API the same way. incentru refuses a module whose versions it does not read, and
+says which ones it reads.
+
+## Identity
+
+| Key | Required | What it is |
+|---|---|---|
+| `contract` | yes | `1` |
+| `kind` | yes | `builtin`, `declarative` or `wasm` |
+| `language` | declarative | `1` |
+| `host` | wasm | `1` |
+| `key` | yes | lower-case letters, digits and `_`, starting with a letter, 2 to 41 characters; how connections name the connector |
+| `name` | yes | the system's name as people know it, such as `Example Helpdesk` |
+| `version` | yes | the module's own semantic version, such as `1.2.0` |
+| `publisher` | yes | who publishes the module |
+| `category` | yes | one of `directory`, `identity`, `database`, `helpdesk`, `issues`, `chat`, `code`, `mail`, `http`, `alerts`, `monitoring`, `assets`, `hr`, `documents`, `ai`, `utility` |
+| `description` | yes | one line, at most 140 characters |
+| `docs` | no | an https link to the module's documentation |
+| `logo` | yes | the path of an SVG file inside the module's directory |
+| `signature` | no | reserved: `{"key_id": ..., "value": ...}`. incentru does not read it, and the check warns that it is not verified |
+
+**The logo** is at most 16 KiB of well-formed SVG with a `viewBox`. It has no `<script>`,
+`<foreignObject>` or `<image>`, no event attributes (`onload`, ...) and no links outside itself
+(every `href` starts with `#`). Draw it in `currentColor` so it follows the light and dark themes.
+The Client serves it with a policy that lets it load nothing.
+
+## Connection form
+
+```json
+"connection": {
+  "fields": [
+    {"key": "base_url", "label": "Helpdesk address", "type": "url", "required": true, "group": "simple",
+     "help": "The address you open Example Helpdesk at.", "placeholder": "https://helpdesk.example.org",
+     "pattern": "^https://"}
+  ],
+  "setup": ["Create a helpdesk account for incentru with the agent role."]
+}
+```
+
+| Field key | What it is |
+|---|---|
+| `key` | lower-case letters, digits and `_`; unique in the form |
+| `label` | what the form calls it |
+| `type` | `string` (the default), `text` (several lines), `url`, `integer`, `number`, `boolean`, `select`, `list`, `json` |
+| `required` | a connection cannot work without it; required fields are in the `simple` group |
+| `group` | `simple` (the default) or `advanced`: timeouts, TLS, tuning |
+| `help` | what it is and where to find it in the system |
+| `placeholder` | an example value |
+| `secret` | the value goes to the secret store and is never shown again. A field whose name says it holds a secret (`password`, `token`, `api_key`, a name ending in `pwd`, ...) must be secret |
+| `default` | the value when the connection leaves the field out; a secret has none |
+| `pattern` | a regular expression a string value matches |
+| `min`, `max` | bounds of a number, or of a string's length |
+| `options` | a `select` field's choices: `[{"value": "tls", "label": "TLS"}]` |
+
+`setup` lists the steps to take in the system before a connection works: which account to create
+and the least rights the actions need.
+
+## Actions
+
+```json
+"actions": {
+  "list_tickets": {
+    "title": "List tickets",
+    "description": "Lists the tickets in a status, newest first.",
+    "read_only": true,
+    "input_schema": {"type": "object", "properties": {"status": {"type": "string"}}},
+    "output_schema": {"type": "object", "properties": {"tickets": {"type": "array", "items": {...}}}},
+    "classes": {"assignee": "personal"}
+  }
+}
+```
+
+| Key | What it is |
+|---|---|
+| `title`, `description` | what the action does, for people and AI tools |
+| `read_only` | the action only reads. Actions that change the target wait for approval where the owner asks for it, and are skipped in a dry run |
+| `input_schema` | a JSON Schema object describing the input; AI tools get it as the tool's input. Every name in `required` is described in `properties` |
+| `output_schema` | a JSON Schema object describing the output |
+| `classes` | what the output's fields hold, by lower-case name (see [Privacy](#privacy)) |
+
+A declarative action adds the keys of the declarative language (`defaults`, `require`, `checks`,
+`vars`, `requests`, `output`); see [Write a connector](write-a-connector.md#the-declarative-language).
+Its `input_schema`'s `required` is its `require`.
+
+## Capabilities
+
+Besides its actions a connector may have optional operations. A module lists the ones it has in
+`capabilities`, and the Client shows them:
+
+| Capability | What it does |
+|---|---|
+| `test` | checks that a connection works: it reaches the system and signs in |
+| `discover` | describes the system's structure (entity kinds, attributes, containers), never records |
+| `classify` | reads from the system's schema what its fields hold, such as the attributes it marks confidential |
+| `search` | looks up entities by text, for pickers |
+| `poll` | reports what changed since a cursor, for triggers |
+
+A declarative module has `test`, `discover` and `search` when it has the matching sections. A
+builtin module has what its Go code implements, and the check compares the two.
+
+## Privacy
+
+```json
+"privacy": {
+  "classes": {"requester_email": "personal", "id": "identifier"},
+  "kinds": {"cn": "name"},
+  "outside_content": true
+}
+```
+
+- **`classes`** give fields a class, by lower-case name: `credential` (never sent), `personal`,
+  `identifier`, `text` (free text a person wrote) or `organisational` (identifies nobody, sent as it
+  is at the `masked` level). An action's `classes` add to the module's.
+- **`kinds`** name the placeholder a field's value hides behind: `email`, `phone`, `name`, `group`,
+  `id` or `value`. Without one, the field's name decides.
+- **`outside_content`** says the system holds text that people outside an AI session can write,
+  such as tickets and messages; a connection can say otherwise.
+
+A module's classes and kinds apply **on its own connections only**. A field's class comes from:
+
+1. incentru's defaults, on every connection: secret-shaped names are credentials, the default plain
+   fields (`status`, `count`, `department`, ...) are organisational and the common free-text fields
+   (`description`, `note`, `comment`, ...) are text ([Masking](masking.md#what-a-field-holds) lists
+   them);
+2. the connector's module, on its own connections;
+3. the system's schema, where the connector can read it (`classify`);
+4. you, in the Client or with `incentru settings masking --class`.
+
+The strictest class wins, and a credential is never sent, whatever any source says. A field no
+source classes is personal. Every field an action's `output_schema` names that holds values (an
+object with properties, or a list of such objects, is a container and takes the classes of the
+fields inside) has a class from the action, the module or the defaults.
+
+## What the check checks
+
+`incentru connector check <dir>` reads the module and runs nothing. It exits 1 on any error.
+
+**Errors**
+
+- The file parses, with no unknown key, and its `contract`, `kind` and `language` or `host` are
+  ones this incentru reads.
+- The identity is complete and well formed, as in the table above.
+- The logo exists and is safe, as above.
+- The form: unique, well-formed keys; known types and groups; required fields in `simple`; a label
+  and help on every field; secret-shaped names marked secret; no default on a secret; options on a
+  select; patterns that compile; defaults that fit their type.
+- Actions: at least one; a title and a description on each; `input_schema` and `output_schema`
+  are objects of type `object` whose required names are described; every output field has a class;
+  classes and kinds are known names; a secret-shaped field is classed credential.
+- Capabilities: known names, and exactly the ones the connector has.
+- Builtin: a connector of that key is compiled into incentru, with the same actions, and the module
+  has no declarative keys.
+- Declarative: every expression compiles; every `conn.x` an expression reads is a field of the
+  form; a field a check refuses to go without is required; each action's `input_schema` requires
+  exactly what its `require` names and describes each of its `defaults`.
+- WebAssembly: a `host` version and no declarative keys.
+
+**Warnings**
+
+- A form with no setup steps.
+- An `organisational` class on a name that reads like a person's detail (mail, phone, name, user,
+  login).
+- One field given different classes by different actions (the strictest applies to all).
+- A required field with a default.
+- A `signature`, which is not verified.
+- A WebAssembly module: this incentru checks its description and logo, not its code.
