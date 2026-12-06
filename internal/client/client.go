@@ -633,10 +633,22 @@ type ConnectionEdit struct {
 // TestResult is the outcome of a connection's test. It carries counts from the target's
 // description, never records or values.
 type TestResult struct {
-	Works   bool      `json:"works"`
-	Message string    `json:"message,omitempty"`
+	Works   bool   `json:"works"`
+	Message string `json:"message,omitempty"`
+	// Problem names what kind of failure it was: unreachable, denied, invalid, not_found,
+	// rate_limited, transient or failed. Hint says how to fix it, in plain words.
+	Problem string    `json:"problem,omitempty"`
+	Hint    string    `json:"hint,omitempty"`
 	Counts  []Count   `json:"counts"`
+	Found   []Entity  `json:"found,omitempty"`
 	Tested  time.Time `json:"tested"`
+}
+
+// Entity is a kind of record the target describes, with the names of its fields: names from
+// the target's schema, never values.
+type Entity struct {
+	Name   string   `json:"name"`
+	Fields []string `json:"fields"`
 }
 
 // Count is a number of things a test found, such as "entities 3".

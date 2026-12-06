@@ -16,9 +16,12 @@
   const TITLES = {
     sessions: "Sessions", approvals: "Approvals", connections: "Connections", privacy: "Privacy",
     "ai-tools": "AI tools", activity: "Activity", settings: "Settings", cloud: "InCentru Cloud", start: "Setup",
+    connect: "Add a connection",
   };
   // Screens that moved keep working under their earlier addresses.
   const MOVED = { "what-ai-sees": "privacy", machine: "settings" };
+  // Screens reached from another screen keep its place in the rail lit.
+  const RAIL = { connect: "connections" };
 
   const Screens = {};
   let overview = null;
@@ -311,7 +314,7 @@
     const { name, arg } = parseHash();
     const id = ++routeId;
     for (const a of document.querySelectorAll(".ri")) {
-      if (a.dataset.route === name) a.setAttribute("aria-current", "page");
+      if (a.dataset.route === (RAIL[name] || name)) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     }
     const view = document.getElementById("view");

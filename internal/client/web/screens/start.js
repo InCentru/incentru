@@ -106,7 +106,7 @@
       actions: complete ? [el("a", { class: "btn pri", href: "#sessions" }, "Go to Sessions")] : [],
     });
 
-    const addSystem = () => window.Screens.addConnection.open((c) => { location.hash = "#connections/" + encodeURIComponent(c.name); });
+    const addSystem = () => { location.hash = "#connect"; };
     const go = (hash) => () => { location.hash = hash; };
     const btn = (label, i, fn) => el("button", { type: "button", class: "btn" + (next === i ? " pri" : ""), on: { click: fn } }, label);
 

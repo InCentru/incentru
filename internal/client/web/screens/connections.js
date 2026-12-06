@@ -6,7 +6,7 @@
 // Connections: the list with test status, and one connection's detail.
 (function () {
   "use strict";
-  const { el, icon, api, toast, errorBox, initials, humanize, shortDate, ago, parsePlain, showPlain } = window.App;
+  const { el, api, toast, errorBox, initials, humanize, shortDate, ago } = window.App;
 
   // What the last test says, as {cls, text, short}.
   function status(t) {
@@ -34,14 +34,12 @@
     }));
 
     const addBtn = el("button", { type: "button", class: "btn pri" }, window.App.icon("plus", 15), "Add a connection");
-    const add = () => window.Screens.addConnection.open((c) => { location.hash = "#connections/" + encodeURIComponent(c.name); });
-    addBtn.addEventListener("click", add);
+    addBtn.addEventListener("click", () => { location.hash = "#connect"; });
     ctx.header({ title: "Connections", sub: "The systems your AI tools can reach through incentru", actions: [addBtn] });
 
     if (arg === "new") {
-      history.replaceState(null, "", "#connections");
-      add();
-      arg = null;
+      history.replaceState(null, "", "#connect");
+      return window.Screens.connect.render(null, ctx);
     }
 
     if (list.length === 0) {
@@ -102,11 +100,9 @@
       pill, el("a", { href: "#privacy/" + q, class: "btn" }, "Fields and privacy"), testBtn);
 
     // Settings form
-    const config = c.config || {};
-    const declared = c.fields || [];
-    const known = new Set(declared.map((f) => f.name));
-    const rows = []; // {name, secret, input, start, existing}
-    const form = el("div", { class: "sec s14" }, el("h3", {}, "Settings"));
+    const connector = ((await api("GET", "/api/connectors").catch(() => null)) || []).find((x) => x.key === c.connector) || null;
+    const settings = window.ConnectionForm.build({ connector, mode: "edit", detail: c, disabled: managed });
+    const form = el("div", { class: "sec s14" }, el("h3", {}, "Settings"), settings.node);
     const saveBtn = el("button", { type: "button", class: "btn", disabled: true }, "Save changes");
     const state = el("span", { class: "faint t125" }, "No changes");
     const about = el("textarea", { class: "in ta", id: "cdesc", disabled: managed, spellcheck: false,
@@ -116,51 +112,16 @@
     outside.checked = !!c.outside_content;
     const outsideStart = outside.checked;
     let docClasses = null; // the fields an OpenAPI document describes, once one was read
-    const changed = () => about.value.trim() !== aboutStart || docClasses !== null || outside.checked !== outsideStart ||
-      rows.some((r) => (r.secret ? r.input && r.input.value !== "" : r.input.value !== r.start));
+    const changed = () => about.value.trim() !== aboutStart || docClasses !== null || outside.checked !== outsideStart || settings.dirty();
     const refreshSave = () => {
       const dirty = changed();
       saveBtn.disabled = !dirty;
       saveBtn.className = "btn" + (dirty ? " pri" : "");
       state.textContent = dirty ? "Unsaved changes" : "No changes";
     };
-
-    const plainRow = (name, i) => {
-      const id = "cf" + i;
-      const input = el("input", { class: "in", id, value: name in config ? showPlain(config[name]) : "", disabled: managed, autocomplete: "off", spellcheck: false });
-      input.addEventListener("input", refreshSave);
-      rows.push({ name, secret: false, input, start: input.value, existing: name in config });
-      return el("div", { class: "fl" }, el("label", { for: id }, name), input);
-    };
-    const secretRow = (f, i) => {
-      const r = { name: f.name, secret: true, input: null };
-      rows.push(r);
-      const holder = el("div", { class: "fl" });
-      const label = el("span", { class: "lab" }, f.name);
-      const entry = () => {
-        const input = el("input", { class: "in", type: "password", autocomplete: "new-password", "aria-label": f.name, placeholder: f.set ? "New value" : "Not set" });
-        input.addEventListener("input", refreshSave);
-        r.input = input;
-        const parts = [label, input];
-        if (f.set) {
-          const cancel = el("button", { type: "button", class: "btn sm quiet" }, "Keep the current one");
-          cancel.addEventListener("click", () => { r.input = null; sealed(); refreshSave(); });
-          parts.push(cancel);
-        }
-        holder.replaceChildren(...parts);
-      };
-      const sealed = () => {
-        const replace = el("button", { type: "button", class: "btn sm", disabled: managed }, "Replace");
-        replace.addEventListener("click", () => { entry(); r.input.focus(); });
-        holder.replaceChildren(label,
-          el("span", { class: "sealed" }, icon("lock", 14), el("span", {}, "Set · encrypted on this machine"), replace),
-          el("span", { class: "faint t12" }, "It can’t be shown again, here or to any AI."));
-      };
-      if (f.set) sealed(); else entry();
-      return holder;
-    };
-    declared.forEach((f, i) => form.append(f.secret ? secretRow(f, i) : plainRow(f.name, i)));
-    Object.keys(config).filter((k) => !known.has(k)).forEach((k, i) => form.append(plainRow(k, 100 + i)));
+    settings.onChange(refreshSave);
+    form.append(el("details", { class: "adv" }, el("summary", {}, "Setup steps"),
+      window.ConnectionForm.setupPanel(connector || { name: c.connector }, { title: false })));
     about.addEventListener("input", refreshSave);
     outside.addEventListener("change", refreshSave);
     const openapi = el("input", { type: "file", accept: ".json,.yaml,.yml,application/json", "aria-label": "OpenAPI document", hidden: true });
@@ -195,18 +156,11 @@
     }
 
     saveBtn.addEventListener("click", async () => {
-      const set = {}, secrets = {}, unset = [];
-      for (const r of rows) {
-        if (r.secret) {
-          if (r.input && r.input.value !== "") secrets[r.name] = r.input.value;
-        } else if (r.input.value !== r.start) {
-          if (r.input.value === "" && r.existing) unset.push(r.name);
-          else if (r.input.value !== "") set[r.name] = parsePlain(r.input.value);
-        }
-      }
+      const bad = settings.validate();
+      if (bad) { bad.focus(); return; }
       saveBtn.disabled = true;
       try {
-        const edit = { set, secrets, unset };
+        const edit = settings.draft();
         if (about.value.trim() !== aboutStart) edit.description = about.value.trim();
         if (docClasses) edit.classes = docClasses;
         if (outside.checked !== outsideStart) edit.outside_content = outside.checked;
