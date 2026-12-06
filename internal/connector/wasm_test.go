@@ -323,3 +323,30 @@ func TestInstalledConnectors(t *testing.T) {
 		}
 	}
 }
+
+func TestWasmFixtures(t *testing.T) {
+	w := hostileConnector(t)
+	fixture := func(raw string) wasmFixture {
+		var f wasmFixture
+		if err := json.Unmarshal([]byte(raw), &f); err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	conn := `"connection": {"base_url": "{{target}}/api"}, "secrets": {"api_key": "k-123456"}`
+	for raw, want := range map[string]string{
+		`{"action": "request", "input": {"path": "tickets"}, ` + conn + `,
+		  "responses": [{"path": "/api/tickets", "body": {"items": [1]}}],
+		  "expect": {"output": {"status": 200, "body": "{\"items\":[1]}"}}}`: "",
+		`{"action": "request", "input": {"path": "tickets"}, ` + conn + `, "responses": [],
+		  "expect": {"output": {}}}`: "has no response for: GET /api/tickets",
+		`{"action": "fail", "input": {"message": "taken"}, ` + conn + `, "expect": {"error_code": "conflict"}}`: "",
+		`{"op": "test", ` + conn + `, "responses": [{"path": "/api", "status": 204}], "expect": {"output": {"status": 204}}}`: "",
+		`{"action": "echo", "input": {"a": 1}, ` + conn + `, "expect": {"output": {"input": {"a": 2}}}}`: "output.input is",
+	} {
+		got := runFixture(t.Context(), w, fixture(raw))
+		if want == "" && got != "" || !strings.Contains(got, want) {
+			t.Errorf("%s:\n got %q, want %q", raw, got, want)
+		}
+	}
+}
