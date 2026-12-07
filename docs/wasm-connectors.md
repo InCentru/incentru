@@ -77,7 +77,8 @@ The host writes one JSON object, the envelope:
  "connection": {"base_url": "https://helpdesk.example.org"},
  "query": {"entity": "", "text": "", "limit": 0},
  "poll": {"trigger": "", "config": {}, "cursor": "", "max_events": 0},
- "idempotency_key": "4f1c…", "now": "2026-11-24T09:00:00Z"}
+ "idempotency_key": "4f1c…", "now": "2026-11-24T09:00:00Z",
+ "secret_tag": "9b2e…"}
 ```
 
 - `op` is `describe`, `invoke`, `test`, `discover`, `classify`, `search` or `poll`. `action` and
@@ -85,6 +86,7 @@ The host writes one JSON object, the envelope:
 - `connection` holds the connection's declared fields, but not those marked `secret` or classed
   `credential`.
 - `idempotency_key` is the same for every try of an action.
+- `secret_tag` is the tag secret placeholders carry in this call (see [Secrets](#secrets)).
 
 The module answers `{"output": {...}}`, an object, or
 `{"error": {"code": "...", "message": "...", "retry_after_s": 30}}`. The codes are `invalid_input`,
@@ -128,21 +130,29 @@ again once after a 401.
 ### Secrets
 
 The module never receives a secret. It names one as a placeholder, which the host fills in as the
-request leaves:
+request leaves. Each placeholder ends in `@<tag>`, where `<tag>` is the envelope's `secret_tag`, new
+for every call (the SDKs' `Secret` and `secret` add it):
 
-- `{{secret.<field>}}` is the connection's secret field `<field>`.
-- `{{secret.input.<name>}}` is an opened secret in the action's input. Before the call, the host
-  replaces each opened value in `input` with this placeholder, where `<name>` is its place in the
-  input with dots between the parts (`{{secret.input.credentials.password}}`).
-- `|base64` fills the value in base64-encoded: `{{secret.api_key|base64}}`.
+- `{{secret.<field>@<tag>}}` is the connection's secret field `<field>`.
+- `{{secret.input.<name>@<tag>}}` is an opened secret in the action's input. Before the call, the
+  host replaces each opened value in `input` with this placeholder, where `<name>` is its place in
+  the input with dots between the parts (`{{secret.input.credentials.password@<tag>}}`).
+- `|base64` before the `@` fills the value in base64-encoded: `{{secret.api_key|base64@<tag>}}`.
+
+The tag is what makes a placeholder one: text without it, or with another call's, is sent as it is.
+So a placeholder a model writes into an action's input, or one an API returns, never makes the host
+fill in a secret, even when the module passes that text on.
 
 Placeholders are filled in header values, query values, `body`, and the strings inside `json` and
 `form` (before `json` is encoded, so the escaping is right). They are not allowed in the path or the
-method. A placeholder that names no secret of the call makes the request fail, and nothing is sent.
+method. A placeholder with the call's tag that names no secret of the call makes the request fail,
+and nothing is sent.
 
 Every secret of the call, 4 bytes or longer, is scrubbed: raw, base64- (standard and URL),
-URL- and JSON-encoded, it is replaced by its placeholder in every response the module reads, and in
-its output, its error messages and its log lines.
+URL- and JSON-encoded, it is replaced by its placeholder (without the tag) in every response the
+module reads, and in its output, its error messages and its log lines. What the host's own sign-in
+adds to a request, such as a token or a session cookie, is scrubbed the same way and shows as
+`[sign-in]`.
 
 ### Reads only read
 

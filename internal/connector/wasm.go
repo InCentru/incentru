@@ -175,7 +175,7 @@ func (w *Wasm) run(ctx context.Context, c wasmCall) (map[string]any, error) {
 		return nil, err
 	}
 	env := map[string]any{"host": contract.HostVersion, "op": c.op, "action": c.action, "input": input,
-		"connection": w.visibleConnection(conn), "idempotency_key": c.key,
+		"connection": w.visibleConnection(conn), "idempotency_key": c.key, "secret_tag": h.tag,
 		"now": time.Now().UTC().Format(time.RFC3339Nano)}
 	if c.query != nil {
 		env["query"] = c.query
@@ -195,7 +195,7 @@ func (w *Wasm) run(ctx context.Context, c wasmCall) (map[string]any, error) {
 		e := &Error{Code: agentv2.ErrorCode_ERROR_CODE_PERMANENT, Message: failed}
 		var se *sandbox.Error
 		if errors.As(err, &se) {
-			e.Detail = KeepDetail(se.Message)
+			e.Detail = KeepDetail(h.scrubText(se.Message))
 			switch se.Kind {
 			case sandbox.Deadline:
 				e.Code = agentv2.ErrorCode_ERROR_CODE_TIMEOUT

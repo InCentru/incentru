@@ -152,12 +152,22 @@ func Search(h SearchHandler) { searchFn = h }
 // Poll registers polling for events: {"events": [...], "cursor": "..."}.
 func Poll(h PollHandler) { pollFn = h }
 
+// secretTag is the current call's secret_tag. A placeholder must carry it to be filled in, so
+// placeholder text in the input or in a response is never taken for one.
+var secretTag string
+
 // Secret is a placeholder the host replaces with the connection's secret field when it sends a
 // request. Use it in a header value, a query value or the body; the module never sees the value.
-func Secret(field string) string { return "{{secret." + field + "}}" }
+// Call it while handling a call: a placeholder holds that call's tag and works only in it.
+func Secret(field string) string { return "{{secret." + field + "@" + secretTag + "}}" }
 
 // Base64 marks a placeholder from Secret to be filled in base64-encoded.
-func Base64(placeholder string) string { return strings.TrimSuffix(placeholder, "}}") + "|base64}}" }
+func Base64(placeholder string) string {
+	if i := strings.LastIndex(placeholder, "@"); i >= 0 {
+		return placeholder[:i] + "|base64" + placeholder[i:]
+	}
+	return strings.TrimSuffix(placeholder, "}}") + "|base64}}"
+}
 
 // Log records a short line in the local log: at most 200 printable bytes, with no values in it.
 // Count is a number to go with it, such as how many records a page held.
@@ -301,6 +311,7 @@ type envelope struct {
 	} `json:"poll"`
 	IdempotencyKey string    `json:"idempotency_key"`
 	Now            time.Time `json:"now"`
+	SecretTag      string    `json:"secret_tag"`
 }
 
 // capabilities are the optional operations registered, in the contract's order.
@@ -332,6 +343,7 @@ func handle(raw []byte) (answer []byte) {
 	if env.Host != 0 && env.Host != HostVersion {
 		return failed(Errorf(CodePermanent, "the call is for host API %d, and the module is built for %d", env.Host, HostVersion))
 	}
+	secretTag = env.SecretTag
 	call := &Call{Action: env.Action, Connection: env.Conn, IdempotencyKey: env.IdempotencyKey, Now: env.Now, rawInput: env.Input}
 	if len(env.Input) > 0 {
 		if err := json.Unmarshal(env.Input, &call.Input); err != nil {

@@ -135,15 +135,24 @@ pub struct Handlers {
     pub poll: Option<PollHandler>,
 }
 
+/// The current call's `secret_tag`. A placeholder must carry it to be filled in, so placeholder
+/// text in the input or in a response is never taken for one.
+static SECRET_TAG: Mutex<String> = Mutex::new(String::new());
+
 /// A placeholder the host replaces with the connection's secret `field` when it sends a request.
-/// Use it in a header value, a query value or the body; the module never sees the value.
+/// Use it in a header value, a query value or the body; the module never sees the value. Call it
+/// while handling a call: a placeholder holds that call's tag and works only in it.
 pub fn secret(field: &str) -> String {
-    format!("{{{{secret.{field}}}}}")
+    let tag = SECRET_TAG.lock().map(|t| t.clone()).unwrap_or_default();
+    format!("{{{{secret.{field}@{tag}}}}}")
 }
 
 /// Marks a placeholder from [`secret`] to be filled in base64-encoded.
 pub fn base64(placeholder: &str) -> String {
-    format!("{}|base64}}}}", placeholder.trim_end_matches("}}"))
+    match placeholder.rfind('@') {
+        Some(i) => format!("{}|base64{}", &placeholder[..i], &placeholder[i..]),
+        None => format!("{}|base64}}}}", placeholder.trim_end_matches("}}")),
+    }
 }
 
 /// Records a short line in the local log: at most 200 printable bytes, with no values in it.
@@ -331,6 +340,7 @@ struct Envelope {
     poll: PollQuery,
     idempotency_key: String,
     now: String,
+    secret_tag: String,
 }
 
 fn failed(e: Error) -> Vec<u8> {
@@ -348,6 +358,9 @@ pub fn handle(raw: &[u8], h: &Handlers) -> Vec<u8> {
             code::PERMANENT,
             format!("the call is for host API {}, and the module is built for {HOST_VERSION}", env.host),
         ));
+    }
+    if let Ok(mut tag) = SECRET_TAG.lock() {
+        *tag = env.secret_tag.clone();
     }
     let call = Call {
         action: env.action.clone(),
@@ -604,8 +617,9 @@ mod tests {
 
     #[test]
     fn placeholders_and_base64() {
-        assert_eq!(secret("api_key"), "{{secret.api_key}}");
-        assert_eq!(base64(&secret("k")), "{{secret.k|base64}}");
+        assert_eq!(secret("api_key"), "{{secret.api_key@}}");
+        assert_eq!(base64(&secret("k")), "{{secret.k|base64@}}");
+        assert_eq!(base64("{{secret.k@0a}}"), "{{secret.k|base64@0a}}");
         for s in ["", "f", "fo", "foo", "foob", "fooba", "foobar"] {
             assert_eq!(b64::decode(&b64::encode(s.as_bytes())).unwrap(), s.as_bytes());
         }

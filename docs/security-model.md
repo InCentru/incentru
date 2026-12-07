@@ -144,9 +144,12 @@ as untrusted:
   allowlist and public-only lock as every connector's.
 - **Secrets stay with the host.** The module never receives a connection's secret fields or an
   opened secret in an action's input. It names them as placeholders, which the host fills in as a
-  request leaves, and the host signs requests in from `connector.json`'s `auth`. Every secret of the
-  call, raw and base64-, URL- and JSON-encoded, is scrubbed from the responses the module reads, and
-  from its output, its errors and its log lines.
+  request leaves, and the host signs requests in from `connector.json`'s `auth`. A placeholder must
+  carry a tag that is new for each call and known only to the module, so placeholder text a model
+  writes into the input, or an API returns, is never filled in. Every secret of the call, raw and
+  base64-, URL- and JSON-encoded, and what the host's sign-in adds to a request (a token, a
+  cookie), is scrubbed from the responses the module reads, and from its output, its errors and
+  its log lines.
 - **Reads only read.** In an action declared `read_only`, and in a test, discovery, search,
   classification or poll, the host sends only GET and HEAD. Changes are the host's calls, so
   `approve_changes`, dry runs, the `read_only` lock and the activity log apply as to any connector.
@@ -380,8 +383,9 @@ and [`internal/connector/wasm_test.go`](../internal/connector/wasm_test.go), aga
   nothing outside the API, and the egress allowlist holds: `TestWasmRequestsStayOnTheAPI`.
 - Secret placeholders are filled in headers, queries and JSON; a secret the API echoes, and one in
   the module's output, error or log, comes back as its placeholder; secret fields are not in what
-  the module receives; an unknown secret, a secret in the path and a refused header send nothing:
-  `TestWasmFillsAndHidesSecrets`, `TestWasmOpenedInputSecret`.
+  the module receives; an unknown secret, a secret in the path and a refused header send nothing;
+  placeholder text in the input is sent as text, not filled in; a sign-in token or cookie is
+  scrubbed: `TestWasmFillsAndHidesSecrets`, `TestWasmOpenedInputSecret`, `TestWasmScrubsSignIn`.
 - A read-only action sends no POST, PATCH or DELETE, and a call sends at most 5000 requests:
   `TestWasmReadOnlyAndLimits`.
 - The sample connectors, installed with `integrations install --dev`, are masked, held for approval,

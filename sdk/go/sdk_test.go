@@ -63,6 +63,8 @@ func TestSend(t *testing.T) {
 		_ = json.Unmarshal(req, &sent)
 		return []byte(`{"status":200,"headers":{"content-type":"application/json"},"body":"{\"id\":7}"}`)
 	}
+	secretTag = "0123456789abcdef0123456789abcdef"
+	defer func() { secretTag = "" }()
 	resp, err := Send(Request{Method: "POST", Path: "/tickets", JSON: map[string]any{"subject": "x"},
 		Header: map[string]string{"X-Key": Secret("api_key")}, NoAuth: true})
 	if err != nil || resp.Status != 200 {
@@ -72,10 +74,10 @@ func TestSend(t *testing.T) {
 	if err := resp.JSON(&body); err != nil || body.ID != 7 {
 		t.Fatal(body, err)
 	}
-	if sent["auth"] != false || sent["headers"].(map[string]any)["X-Key"] != "{{secret.api_key}}" {
+	if sent["auth"] != false || sent["headers"].(map[string]any)["X-Key"] != "{{secret.api_key@0123456789abcdef0123456789abcdef}}" {
 		t.Fatalf("sent %v", sent)
 	}
-	if Base64(Secret("k")) != "{{secret.k|base64}}" {
+	if Base64(Secret("k")) != "{{secret.k|base64@0123456789abcdef0123456789abcdef}}" {
 		t.Fatal(Base64(Secret("k")))
 	}
 	roundTrip = func([]byte) []byte {

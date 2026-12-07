@@ -6,8 +6,10 @@ package main
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 
@@ -90,6 +92,8 @@ func init() {
 	})
 }
 
+var fillRef = regexp.MustCompile(`\{\{fill\.([A-Za-z0-9_.~-]+?)(\|base64)?\}\}`)
+
 // request sends what the input describes and answers with what came back.
 func request(c *incentru.Call) (any, error) {
 	var in struct {
@@ -102,7 +106,21 @@ func request(c *incentru.Call) (any, error) {
 		NoAuth  bool `json:"no_auth"`
 		Times   int
 	}
-	if err := c.Decode(&in); err != nil {
+	// {{fill.<name>}} in the input becomes the module's own placeholder for the secret <name>;
+	// a {{secret...}} in the input is text, as the model wrote it.
+	raw, err := json.Marshal(c.Input)
+	if err != nil {
+		return nil, err
+	}
+	raw = fillRef.ReplaceAllFunc(raw, func(m []byte) []byte {
+		g := fillRef.FindSubmatch(m)
+		p := incentru.Secret(string(g[1]))
+		if len(g[2]) > 0 {
+			p = incentru.Base64(p)
+		}
+		return []byte(p)
+	})
+	if err := json.Unmarshal(raw, &in); err != nil {
 		return nil, err
 	}
 	req := incentru.Request{Method: in.Method, Path: in.Path, Query: in.Query, Header: in.Headers, JSON: in.JSON, NoAuth: in.NoAuth}
@@ -110,7 +128,6 @@ func request(c *incentru.Call) (any, error) {
 		req.Body = []byte(in.Body)
 	}
 	var resp *incentru.Response
-	var err error
 	for i := 0; i < max(in.Times, 1); i++ {
 		if resp, err = incentru.Send(req); err != nil {
 			return nil, err

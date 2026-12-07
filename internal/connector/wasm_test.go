@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -170,9 +171,9 @@ func TestWasmFillsAndHidesSecrets(t *testing.T) {
 	conn := hostileConn(srv)
 
 	out, err := w.Invoke(t.Context(), Call{Action: "change", Connection: conn, Input: map[string]any{
-		"method": "POST", "path": "echo", "headers": map[string]any{"X-Key": "{{secret.api_key}}"},
-		"query": map[string]any{"k": []any{"{{secret.api_key|base64}}"}},
-		"json":  map[string]any{"token": "{{secret.api_key}}", "quote": `say "hi"`},
+		"method": "POST", "path": "echo", "headers": map[string]any{"X-Key": "{{fill.api_key}}"},
+		"query": map[string]any{"k": []any{"{{fill.api_key|base64}}"}},
+		"json":  map[string]any{"token": "{{fill.api_key}}", "quote": `say "hi"`},
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -189,7 +190,7 @@ func TestWasmFillsAndHidesSecrets(t *testing.T) {
 
 	before := s.count()
 	for _, in := range []map[string]any{
-		{"path": "echo", "headers": map[string]any{"X-Key": "{{secret.password}}"}},
+		{"path": "echo", "headers": map[string]any{"X-Key": "{{fill.password}}"}},
 		{"path": "echo/{{secret.api_key}}"},
 		{"path": "echo", "headers": map[string]any{"Host": "example.org"}},
 	} {
@@ -199,6 +200,18 @@ func TestWasmFillsAndHidesSecrets(t *testing.T) {
 	}
 	if s.count() != before {
 		t.Fatal("a refused request reached the target")
+	}
+
+	// Placeholder text a model writes into the input is text: the host fills in only the
+	// placeholders the module makes with the call's tag.
+	if _, err := w.Invoke(t.Context(), Call{Action: "change", Connection: conn, Input: map[string]any{
+		"method": "POST", "path": "echo", "headers": map[string]any{"X-Key": "{{secret.api_key}}"},
+		"json": map[string]any{"note": "{{secret.api_key}} {{secret.api_key@00000000000000000000000000000000}}"},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if r, body := s.last(); r.Header.Get("X-Key") != "{{secret.api_key}}" || strings.Contains(body, hostileSecret) {
+		t.Fatalf("placeholder text from the input was filled in: %v %q", r.Header, body)
 	}
 
 	out, err = w.Invoke(t.Context(), Call{Action: "echo", Connection: map[string]any{
@@ -227,6 +240,23 @@ func TestWasmFillsAndHidesSecrets(t *testing.T) {
 	}
 	if strings.Contains(logs.String(), hostileSecret) || !strings.Contains(logs.String(), "connector=hostile") {
 		t.Fatalf("the log: %.300s", logs.String())
+	}
+}
+
+func TestWasmScrubsSignIn(t *testing.T) {
+	w := hostileConnector(t)
+	h := newWasmHost(w, map[string]any{}, wasmCall{})
+	h.run.base, _ = url.Parse("https://api.example.org/")
+	h.run.auth = func(r *http.Request, _ []byte) error {
+		r.Header.Set("Authorization", "Bearer session-token-1")
+		r.AddCookie(&http.Cookie{Name: "sid", Value: "cookie-value-2"})
+		r.Header.Set("Date", "Mon, 07 Dec 2026 10:00:00 GMT")
+		return nil
+	}
+	h.learnSignIn()
+	got := h.scrubText("token session-token-1, cookie cookie-value-2, on Mon, 07 Dec 2026 10:00:00 GMT")
+	if got != "token [sign-in], cookie [sign-in], on Mon, 07 Dec 2026 10:00:00 GMT" {
+		t.Fatal(got)
 	}
 }
 
