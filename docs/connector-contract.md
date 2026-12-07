@@ -60,10 +60,10 @@ versions it reads.
 
 The Client draws the logo in one colour, the text colour of the light or dark theme, from its shape:
 whatever is opaque is drawn. So draw it in a single colour on a transparent background, at about
-24×24. If a brand's guidelines don't let you use its mark to name the system, use a neutral glyph,
-or the system's initials in a rounded square. A logo that contains text is shown as the
-system's initials in the Client's own font, since text in an image can't use it. [Logos](logos.md) lists the marks the built-in
-connectors use.
+24×24. If a brand's guidelines don't let you use its mark to name the system, draw a neutral glyph
+or show initials. A logo that contains text is shown as the system's initials in the Client's own
+font, since text in an image can't use it. [Logos](logos.md) lists the marks the built-in connectors
+use.
 
 ## Connection form
 
