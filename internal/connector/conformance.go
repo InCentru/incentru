@@ -356,7 +356,9 @@ func checkStep(out map[string]any, err error, errorCode string, expect map[strin
 		shown = append(shown, err.Error()...)
 	}
 	for _, s := range secrets {
-		if bytes.Contains(shown, []byte(s)) {
+		// The output is JSON, where a secret holding characters such as & or " appears escaped.
+		quoted, _ := json.Marshal(s)
+		if bytes.Contains(shown, []byte(s)) || bytes.Contains(shown, quoted[1:len(quoted)-1]) {
 			return "the answer holds a secret of the connection"
 		}
 	}

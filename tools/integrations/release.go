@@ -416,15 +416,20 @@ func writeIndex(stdout io.Writer, a indexArgs) error {
 	}
 	slices.SortFunc(ix.Integrations, func(x, y marketplace.IndexEntry) int { return strings.Compare(x.Key, y.Key) })
 	ix.Generated = time.Now().UTC().Format(time.RFC3339)
-	doc, err := json.MarshalIndent(ix, "", "  ")
-	if err != nil {
+	// The encoder must not escape HTML characters: it would rewrite them inside the embedded
+	// release documents, whose signatures cover their exact characters.
+	var doc bytes.Buffer
+	enc := json.NewEncoder(&doc)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(ix); err != nil {
 		return err
 	}
 	if err := os.MkdirAll(a.out, 0o755); err != nil {
 		return err
 	}
 	name := filepath.Join(a.out, "index.json")
-	if err := os.WriteFile(name, append(doc, '\n'), 0o644); err != nil {
+	if err := os.WriteFile(name, doc.Bytes(), 0o644); err != nil {
 		return err
 	}
 	fmt.Fprintf(stdout, "wrote %s: serial %d, %d integrations\n", name, ix.Serial, len(ix.Integrations))

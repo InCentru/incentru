@@ -52,7 +52,7 @@ func TestReleaseRoundTrip(t *testing.T) {
 	write(t, dir+"/connector.json", string(connectorJSON))
 	write(t, dir+"/logo.svg", string(logo))
 	write(t, dir+"/CHANGELOG.md", "# Changelog\n\n## 1.0.0\n\nFirst release.\n")
-	write(t, dir+"/compat.json", `{"system": "Example Helpdesk", "fixtures": {"api": "v2"}}`)
+	write(t, dir+"/compat.json", `{"system": "Example Helpdesk & Desk", "fixtures": {"api": "v2"}}`)
 	write(t, dir+"/tests/list.json", `{"action": "list_tickets", "connection": {"base_url": "{{target}}"}, "secrets": {"api_token": "t"},
 	  "responses": [{"path": "/api/tickets", "body": {"tickets": []}}], "expect": {"output": {"count": 0}}}`)
 	write(t, dir+"/tests/live/comment.json", `{"steps": [{"op": "test"}]}`)
@@ -82,7 +82,7 @@ func TestReleaseRoundTrip(t *testing.T) {
 	if out, err := tool(t, nil, "readme", "-check", dir); err != nil {
 		t.Fatalf("readme -check: %s %v", out, err)
 	}
-	if b, _ := os.ReadFile(dir + "/README.md"); !bytes.Contains(b, []byte("- Example Helpdesk API v2, with fixtures, not live")) {
+	if b, _ := os.ReadFile(dir + "/README.md"); !bytes.Contains(b, []byte("- Example Helpdesk & Desk API v2, with fixtures, not live")) {
 		t.Fatalf("README:\n%s", b)
 	}
 
@@ -96,6 +96,9 @@ func TestReleaseRoundTrip(t *testing.T) {
 		t.Fatalf("pack: %s %v", out, err)
 	}
 	release := "dist/example_helpdesk-1.0.0.release.json"
+	// A release document may hold characters such as & unescaped; the index must keep them so.
+	b, _ := os.ReadFile(release)
+	write(t, release, strings.ReplaceAll(string(b), `\u0026`, "&"))
 	if _, err := tool(t, nil, "verify", "-release", release, "-keys", "keys.json"); err == nil {
 		t.Fatal("an unsigned release verified")
 	}
@@ -109,7 +112,7 @@ func TestReleaseRoundTrip(t *testing.T) {
 	if err != nil || !strings.HasPrefix(out, "example_helpdesk 1.0.0 verified: 5 files, built from "+commit) {
 		t.Fatalf("verify: %s %v", out, err)
 	}
-	b, _ := os.ReadFile(release)
+	b, _ = os.ReadFile(release)
 	var r marketplace.Release
 	if err := json.Unmarshal(b, &r); err != nil || r.Compatibility.Results[0].Mode != "fixtures" || r.Compatibility.Results[0].Incentru != "v0.3.0" {
 		t.Fatalf("%+v %v", r.Compatibility, err)

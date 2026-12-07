@@ -204,3 +204,12 @@ func TestDeclarativeFixtures(t *testing.T) {
 		t.Fatalf("%v", problems)
 	}
 }
+
+func TestCheckStepFindsEscapedSecrets(t *testing.T) {
+	for _, secret := range []string{`p&ss<word>`, `say "hi"`, `back\slash`} {
+		out := map[string]any{"note": "the key is " + secret}
+		if got := checkStep(out, nil, "", nil, []string{secret}); got != "the answer holds a secret of the connection" {
+			t.Errorf("secret %q: %q", secret, got)
+		}
+	}
+}
