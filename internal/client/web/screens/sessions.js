@@ -9,7 +9,7 @@
 // entry in the activity log, so nothing here refreshes or opens a session by itself.
 (function () {
   "use strict";
-  const { el, api, toast, copyButton, plural, ago, shortDate, errorBox, initials } = window.App;
+  const { el, api, toast, copyButton, plural, ago, shortDate, errorBox, aiToolMark, connectionMark } = window.App;
 
   const KEEP = [[0, "Off"], [1, "1 hour"], [24, "1 day"], [168, "1 week"]];
 
@@ -25,8 +25,14 @@
         "nothing they received is kept here, and the Client shows no real values."));
   }
 
-  function avatar(name, cls) {
-    return el("span", { class: "av" + (cls ? " " + cls : ""), "aria-hidden": "true" }, initials(name || "AI").slice(0, 2));
+  // connNames lists connection names, each after its mark.
+  function connNames(names) {
+    const out = [];
+    names.filter(Boolean).forEach((n, i) => {
+      if (i) out.push(", ");
+      out.push(connectionMark(n, "xs"), " ", n);
+    });
+    return out;
   }
 
   // dayLabel names a day the way chat apps do: Today, Yesterday, else the date.
@@ -132,11 +138,11 @@
         const d = dayLabel(s.last);
         if (d !== day) { out.push(el("div", { class: "cs-day" }, d)); day = d; }
         out.push(el("a", { class: "cs-item", href: "#sessions/" + s.id, "aria-current": s.id === openId ? "page" : null },
-          avatar(toolName(s.ai_tool)),
+          aiToolMark(toolName(s.ai_tool), "av"),
           el("span", { class: "cs-item-main" },
             el("span", { class: "cs-item-top" }, el("span", { class: "cs-name" }, toolName(s.ai_tool)),
               el("span", { class: "cs-time" }, listTime(s.last))),
-            el("span", { class: "cs-prev" }, (s.connections || []).length ? s.connections.join(", ") : "No connection used",
+            el("span", { class: "cs-prev" }, (s.connections || []).length ? connNames(s.connections) : "No connection used",
               " · ", plural(s.calls, "call")))));
       }
       if (!out.length) {
@@ -174,7 +180,7 @@
 
   function msgAI(name, time, body, extra) {
     return el("div", { class: "msg msg-ai" },
-      avatar(name, "av-ai"),
+      aiToolMark(name, "av-ai"),
       el("div", { class: "msg-col" },
         el("div", { class: "msg-who" }, el("span", { class: "w500" }, name), el("span", { class: "faint" }, window.Timeline.clock(time))),
         el("div", { class: "msg-body" }, body),
@@ -206,7 +212,7 @@
       el("summary", {},
         el("span", { class: "dot" + (state ? " " + state : "") , "aria-hidden": "true" }),
         el("span", { class: "call-h" }, head),
-        el("span", { class: "call-meta" }, [kind, l.connection].filter(Boolean).join(" · "))),
+        el("span", { class: "call-meta" }, kind, l.connection ? [" · ", connectionMark(l.connection, "xs"), " ", l.connection] : null)),
       el("div", { class: "call-body stack s10" }, body,
         pending && l.approval_id ? decide(l) : null,
         (l.summaries || []).map((p) => T.summaryPair(s, p)),
@@ -416,11 +422,11 @@
     });
     const head = el("header", { class: "cs-head" },
       el("a", { class: "btn sm quiet cs-back", href: "#sessions", "aria-label": "All sessions" }, "‹"),
-      avatar(who),
+      aiToolMark(who, "av"),
       el("div", { class: "stack s2 flex1 cs-head-main" },
         el("span", { class: "w500" }, who),
-        el("span", { class: "faint t12" }, "Started " + ago(d.started) + " · " + plural(d.calls, "call") + " · " + plural(d.values, "real value") +
-          ((d.connections || []).length ? " · " + d.connections.join(", ") : ""))),
+        el("span", { class: "faint t12" }, "Started " + ago(d.started) + " · " + plural(d.calls, "call") + " · " + plural(d.values, "real value"),
+          (d.connections || []).length ? [" · ", ...connNames(d.connections)] : null)),
       window.Timeline.phToggle(stream), refresh, del);
     pane.replaceChildren(head, stream, composer(id, col, who));
     requestAnimationFrame(() => {

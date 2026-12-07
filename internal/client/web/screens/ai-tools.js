@@ -6,7 +6,7 @@
 // AI tools: how to add incentru to each tool, the instructions for AI tools, and today's activity.
 (function () {
   "use strict";
-  const { el, api, copyButton, codeRow, plural, ago, toast } = window.App;
+  const { el, api, copyButton, codeRow, plural, ago, toast, aiToolMark } = window.App;
 
   // The project folder typed for a tool, kept while the screen is open.
   let projectPath = "";
@@ -54,7 +54,7 @@
     const detail = el("div", { class: "stack s14" });
     const draw = () => {
       picker.replaceChildren(...tools.map((t) => {
-        const b = el("button", { type: "button", class: "tb", "aria-pressed": String(t === current) }, t.name);
+        const b = el("button", { type: "button", class: "tb", "aria-pressed": String(t === current) }, aiToolMark(t.id, "sm"), " ", t.name);
         b.addEventListener("click", () => { current = t; draw(); });
         return b;
       }));
@@ -127,7 +127,7 @@
         rulesOut));
 
     const fig = (n, label) => el("p", { class: "fig" }, el("b", {}, String(n)), el("span", { class: "faint t12" }, label));
-    const toolRows = (today.tools || []).map((t) => el("p", { class: "row" }, el("span", { class: "grow" }, t.tool),
+    const toolRows = (today.tools || []).map((t) => el("p", { class: "row" }, el("span", { class: "grow" }, t.tool ? [aiToolMark(t.tool, "xs"), " "] : null, t.tool),
       el("span", { class: "faint t125" }, [ago(t.last), plural(t.requests, "request")].filter(Boolean).join(" · "))));
     const activity = el("section", { class: "pnl pad stack", "aria-labelledby": "today" },
       el("h2", { id: "today", class: "h2" }, "Today, through incentru"),

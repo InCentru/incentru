@@ -7,7 +7,7 @@
 // beside them, test it, save it, and see what it found.
 (function () {
   "use strict";
-  const { el, api, errorBox, initials, plural, connectorLogo } = window.App;
+  const { el, api, errorBox, plural, logoMark, connectionsChanged } = window.App;
 
   // The categories in the order the gallery offers them; any other category follows.
   const ORDER = ["directory", "identity", "database", "helpdesk", "issues", "chat", "code", "mail", "http"];
@@ -21,18 +21,6 @@
 
   const catLabel = (k) => CATEGORY[k] || (k ? k[0].toUpperCase() + k.slice(1) : "Other");
   const rank = (k) => (k === "utility" ? 1000 : ORDER.indexOf(k) < 0 ? 100 : ORDER.indexOf(k));
-
-  // mark is a connector's logo, with its initials until the logo has loaded.
-  function mark(c, cls) {
-    const ini = el("span", { class: "ini" }, initials(c.key));
-    const m = el("span", { class: "mk " + (cls || "") }, ini);
-    if (c.logo) {
-      const img = connectorLogo(c.logo);
-      img.addEventListener("load", () => m.classList.add("logo"));
-      m.append(img);
-    }
-    return m;
-  }
 
   async function render(arg, ctx) {
     const connectors = (await api("GET", "/api/connectors")) || [];
@@ -83,7 +71,7 @@
 
   function card(c) {
     return el("a", { class: "gcard", href: "#connect/" + encodeURIComponent(c.key) },
-      el("span", { class: "hrow" }, mark(c), el("span", { class: "flex1 w500" }, c.name || c.key)),
+      el("span", { class: "hrow" }, logoMark(c.logo, c.name || c.key), el("span", { class: "flex1 w500" }, c.name || c.key)),
       el("span", { class: "desc mute t13" }, c.description || ""),
       el("span", { class: "hrow" }, el("span", { class: "tag" }, catLabel(c.category)),
         c.verified === false ? el("span", { class: "tag", title: "Installed on this machine, not shipped with incentru" }, "not verified") : null));
@@ -158,12 +146,13 @@
         saveBtn.disabled = false;
         return;
       }
+      connectionsChanged();
       window.App.refreshOverview().catch(() => {});
       saved(left, c, conn.name || draft().name, canDiscover);
     });
 
     left.append(
-      el("div", { class: "hrow" }, mark(c, "lg"),
+      el("div", { class: "hrow" }, logoMark(c.logo, c.name || c.key, "lg"),
         el("span", { class: "dhead flex1" }, el("h2", { id: "cn-h" }, c.name || c.key),
           el("span", { class: "faint t125" }, [c.publisher, c.version ? "version " + c.version : "", c.verified === false ? "not verified" : ""].filter(Boolean).join(" · ")))),
       c.description ? el("p", { class: "mute t13" }, c.description) : null,
@@ -188,7 +177,7 @@
     const res = el("div", { class: "testbox", "aria-live": "polite" }, el("p", { class: "lab" }, "Test"),
       el("p", { class: "chk faint" }, "Testing…"));
     box.replaceChildren(
-      el("div", { class: "hrow" }, mark(c, "lg"),
+      el("div", { class: "hrow" }, logoMark(c.logo, c.name || c.key, "lg"),
         el("span", { class: "dhead flex1" }, el("h2", { id: "cn-h", class: "mono" }, name),
           el("span", { class: "faint t125" }, "Saved · " + (c.name || c.key)))),
       res,

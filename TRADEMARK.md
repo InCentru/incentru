@@ -31,3 +31,8 @@ project is "a fork of the InCentru agent" is fine.
 ## Questions
 
 If you are unsure whether a use is allowed, open an issue and ask before you publish.
+
+## Other marks
+
+The names and logos of the systems and AI tools that incentru works with belong to their owners. How the
+Client shows them, and where each one comes from, is described in [docs/logos.md](docs/logos.md).

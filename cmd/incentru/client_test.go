@@ -51,7 +51,8 @@ func TestClientKeepsAConnectionWithASealedSecret(t *testing.T) {
 		t.Fatal("local.json holds the secret in plain")
 	}
 	list, err := ops.Connections(ctx)
-	if err != nil || len(list) != 1 || list[0].Config["prefix"] != "(secret)" || list[0].Config["note"] != "kept" {
+	if err != nil || len(list) != 1 || list[0].Config["prefix"] != "(secret)" || list[0].Config["note"] != "kept" ||
+		list[0].Logo != "/api/connectors/echo/logo.svg" {
 		t.Fatalf("connections: %+v %v", list, err)
 	}
 	if r, err := ops.TestConnection(ctx, "demo"); err != nil || !r.Works {

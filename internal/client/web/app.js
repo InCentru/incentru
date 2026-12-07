@@ -57,6 +57,7 @@
     chevron: [["path", "m9 6 6 6-6 6"]],
     flow: [["circle", { cx: 6, cy: 6, r: 2.5 }], ["circle", { cx: 18, cy: 18, r: 2.5 }], ["path", "M8.5 6H15a3 3 0 0 1 3 3v6.5"]],
     page: [["rect", { x: 4.5, y: 3.5, width: 15, height: 17, rx: 2 }], ["path", "M8.5 8.5h7M8.5 12h7"]],
+    plug: [["path", "M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"]],
     stack: [["rect", { x: 3.5, y: 4, width: 17, height: 7, rx: 1.5 }], ["rect", { x: 3.5, y: 13, width: 17, height: 7, rx: 1.5 }]],
   };
 
@@ -67,7 +68,7 @@
     svg.setAttribute("viewBox", "0 0 24 24");
     svg.setAttribute("fill", "none");
     svg.setAttribute("stroke", "currentColor");
-    svg.setAttribute("stroke-width", String(stroke || 1.8));
+    svg.setAttribute("stroke-width", String(stroke || 1.6));
     svg.setAttribute("aria-hidden", "true");
     for (const [tag, spec] of ICONS[name]) {
       const part = document.createElementNS(SVGNS, tag);
@@ -218,20 +219,86 @@
     return data;
   }
 
-  // connectorLogo shows a connector's logo, fetched with the session. A logo comes from a
-  // connector module, which anyone may write, so it is only ever shown as an image: an image
-  // runs no script and loads nothing else.
+  // ---- marks: the logo of a connection or an AI tool ----
+
+  // A mark is a rounded square holding the system's logo or, until a logo loads or when there is
+  // none, its initials. Sizes: "lg", "sm", "xs" (inline in a line of text), or the default.
+  function mark(cls, ...children) {
+    return el("span", { class: "mk" + (cls ? " " + cls : ""), "aria-hidden": "true" }, children);
+  }
+
+  // A connector's logo comes from a connector module, which anyone may write, so it is only ever
+  // used as an image: fetched with the session and drawn as a mask in the text colour. An image
+  // runs no script and loads nothing else, and the mask makes the logo follow the theme.
   const logos = new Map();
-  function connectorLogo(url) {
-    const img = el("img", { class: "clogo", alt: "", width: 16, height: 16, hidden: true });
+  function setLogo(m, url) {
+    if (!url) return;
     if (!logos.has(url)) {
       logos.set(url, fetch(url, { headers: { Authorization: "Bearer " + getSession() } })
-        .then((res) => (res.ok ? res.blob() : null))
-        .then((b) => (b ? URL.createObjectURL(b) : null))
+        .then((res) => (res.ok ? res.text() : null))
+        // Text in an image can't use the Client's font, so a logo drawn with text is shown as
+        // the initials instead.
+        .then((svg) => (svg && !/<text[\s>]/.test(svg)
+          ? URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })) : null))
         .catch(() => null));
     }
-    logos.get(url).then((src) => { if (src) { img.src = src; img.hidden = false; } });
-    return img;
+    logos.get(url).then((src) => {
+      if (!src) return;
+      const g = el("span", { class: "lgm" });
+      g.style.setProperty("--logo", 'url("' + src + '")');
+      m.append(g);
+      m.classList.add("logo");
+    });
+  }
+
+  // logoMark shows a connector's logo, with the label's initials until it loads.
+  function logoMark(url, label, cls) {
+    const m = mark(cls, el("span", { class: "ini" }, initials(label)));
+    setLogo(m, url);
+    return m;
+  }
+
+  // connectionMark shows the logo of a local connection, found by its name. A connection that no
+  // longer exists gets the plug glyph.
+  let connectionsByName = null;
+  function knownConnections() {
+    if (!connectionsByName) {
+      connectionsByName = api("GET", "/api/connections")
+        .then((list) => new Map((list || []).map((c) => [c.name, c])))
+        .catch(() => new Map());
+    }
+    return connectionsByName;
+  }
+  function connectionsChanged() { connectionsByName = null; }
+  function connectionMark(name, cls) {
+    const m = mark(cls);
+    knownConnections().then((byName) => {
+      const c = byName.get(name);
+      if (!c) { m.append(icon("plug")); return; }
+      m.append(el("span", { class: "ini" }, initials(c.connector)));
+      setLogo(m, c.logo);
+    });
+    return m;
+  }
+
+  // AI tool marks, drawn from Simple Icons (CC0). Only tools whose owners allow their mark to name
+  // the tool have one (docs/logos.md); any other tool shows its initials.
+  const AI_MARKS = {
+    lmstudio: "M14.025 0c3.492 0 5.237 0 6.571.68a6.24 6.24 0 0 1 2.725 2.724C24 4.738 24 6.484 24 9.975v4.05c0 3.492 0 5.237-.68 6.571a6.24 6.24 0 0 1-2.724 2.725c-1.334.679-3.08.679-6.571.679h-4.05c-3.492 0-5.237 0-6.571-.68A6.24 6.24 0 0 1 .68 20.597C0 19.262 0 17.516 0 14.025v-4.05c0-3.492 0-5.237.68-6.571A6.23 6.23 0 0 1 3.404.68C4.738 0 6.484 0 9.975 0zM7.688 16.313a1.313 1.313 0 0 0 0 2.625h11.625a1.313 1.313 0 0 0 0-2.625zm-3-3.75a1.313 1.313 0 0 0 0 2.624h11.625a1.313 1.313 0 0 0 0-2.624zm3-3.75a1.313 1.313 0 0 0 0 2.624h11.625a1.313 1.313 0 0 0 0-2.624zm-3-3.75a1.313 1.313 0 0 0 0 2.625h11.625a1.313 1.313 0 0 0 0-2.625z",
+  };
+  const AI_MATCH = [[/lm.?studio/, "lmstudio"]];
+  function aiToolMark(name, cls) {
+    const n = String(name || "").toLowerCase();
+    const hit = AI_MATCH.find(([re]) => re.test(n));
+    if (!hit) return mark(cls, el("span", { class: "ini" }, initials(name || "?")));
+    const svg = document.createElementNS(SVGNS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "currentColor");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(SVGNS, "path");
+    path.setAttribute("d", AI_MARKS[hit[1]]);
+    svg.append(path);
+    return mark((cls ? cls + " " : "") + "brand", svg);
   }
 
   async function openSession() {
@@ -427,7 +494,7 @@
   window.Screens = Screens;
   window.App = {
     trialPanel, advice, adviceRow, shownOn, recommendations, dismissAdvice,
-    el, icon, api, toast, connectorLogo, copy, copyButton, codeRow, errorBox, plural, humanize, initials,
+    el, icon, api, toast, logoMark, connectionMark, connectionsChanged, aiToolMark, copy, copyButton, codeRow, errorBox, plural, humanize, initials,
     shortDate, ago, parsePlain, showPlain, route, setHeader,
     refreshOverview, overview: () => overview, setup,
   };

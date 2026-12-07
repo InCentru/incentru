@@ -8,7 +8,7 @@
 // the flows between systems.
 (function () {
   "use strict";
-  const { el, icon, api, toast, errorBox, trialPanel, connectorLogo } = window.App;
+  const { el, icon, api, toast, errorBox, trialPanel, logoMark } = window.App;
 
   const ORDER = ["layout", "masked", "real"]; // strictest to loosest
   const LEVELS = [
@@ -302,7 +302,7 @@
       pickBox.replaceChildren(...systems.map((c) => {
         const n = reviewCount(c.name);
         const b = el("button", { type: "button", class: "btn sm sysb", "data-name": c.name, "aria-pressed": String(c.name === sel),
-          title: c.connector_name || c.connector }, c.logo ? connectorLogo(c.logo) : null, el("span", {}, c.name),
+          title: c.connector_name || c.connector }, logoMark(c.logo, c.connector, "xs"), el("span", {}, c.name),
           n ? el("span", { class: "tag" }, n + " to review") : null);
         b.addEventListener("click", () => {
           sel = c.name;
