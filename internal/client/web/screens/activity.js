@@ -7,7 +7,7 @@
 // holds no values: only which tool, which connection and action, and counts.
 (function () {
   "use strict";
-  const { el, api, plural, ago, humanize } = window.App;
+  const { el, api, plural, ago, humanize, connectionMark } = window.App;
 
   let days = 1;
   let tool = "";
@@ -30,7 +30,7 @@
   }
 
   function entryRow(e) {
-    const what = [e.connection, e.action].filter(Boolean).join(" · ");
+    const what = [e.connection ? [connectionMark(e.connection, "xs"), " ", e.connection] : null, e.connection && e.action ? " · " : null, e.action];
     const tags = [];
     if (e.reveal) tags.push("shown to you");
     if (e.change) tags.push("change");
@@ -48,7 +48,7 @@
     if (e.revealed) counts.push(plural(e.revealed, "value") + " shown");
     return el("div", { class: "rl" },
       el("span", { class: "faint t125 mono" }, ago(e.time)),
-      el("span", { class: "who" }, el("span", { class: "mono t13" }, e.tool), what ? el("span", { class: "mute t125" }, "  " + what) : null),
+      el("span", { class: "who" }, el("span", { class: "mono t13" }, e.tool), (e.connection || e.action) ? el("span", { class: "mute t125" }, "  ", what) : null),
       tags.map((t) => el("span", { class: "tag" }, t)),
       counts.length ? el("span", { class: "faint t125" }, counts.join(", ")) : null);
   }

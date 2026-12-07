@@ -33,6 +33,7 @@
       try {
         await api(method, path);
         if (ok) toast(ok);
+        window.App.connectionsChanged();
         window.App.route(); // the steps and the connection count change with the demo
       } catch (err) {
         toast(err.message, true);

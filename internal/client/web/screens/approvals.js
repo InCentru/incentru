@@ -9,7 +9,7 @@
 // real values and records that in the activity log, so the change view does not refresh.
 (function () {
   "use strict";
-  const { el, api, toast, copyButton, plural, ago, errorBox } = window.App;
+  const { el, api, toast, copyButton, plural, ago, errorBox, aiToolMark, connectionMark } = window.App;
 
   const STATES = { pending: "waiting for you", approved: "approved", rejected: "rejected", used: "approved and run" };
   const POLL = 5000;
@@ -23,6 +23,12 @@
 
   function where(c) {
     return [c.connection, c.action].filter(Boolean).join(" · ");
+  }
+
+  // whereNodes is where() with the connection's mark before its name.
+  function whereNodes(c) {
+    return [c.connection ? [connectionMark(c.connection, "xs"), " ", c.connection] : null,
+      c.connection && c.action ? " · " : null, c.action];
   }
 
   function stateTag(c) {
@@ -42,8 +48,8 @@
       const pending = v.changes.filter((c) => c.state === "pending");
       const rest = v.changes.filter((c) => c.state !== "pending");
       const row = (c) => el("a", { class: "row", href: "#approvals/" + c.id },
-        el("span", { class: "grow" }, el("span", { class: "mono t13" }, c.tool), where(c) ? el("span", { class: "mute t125" }, "  " + where(c)) : null),
-        el("span", { class: "faint t125" }, (c.ai_tool || "AI tool") + ", " + ago(c.requested)),
+        el("span", { class: "grow" }, el("span", { class: "mono t13" }, c.tool), where(c) ? el("span", { class: "mute t125" }, "  ", whereNodes(c)) : null),
+        el("span", { class: "faint t125" }, c.ai_tool ? [aiToolMark(c.ai_tool, "xs"), " "] : null, (c.ai_tool || "AI tool") + ", " + ago(c.requested)),
         c.state === "pending" || c.state === "approved" ? el("span", { class: "faint t125" }, left(c.expires)) : null,
         stateTag(c));
       wrap.replaceChildren(el("section", { class: "pnl pad-l w-wide stack s14" },
@@ -89,7 +95,7 @@
   function readList(d) {
     if (!d.read || !d.read.length) return null;
     const rows = d.read.map((r) => el("p", { class: "row" },
-      el("span", { class: "grow t13" }, r.connection + " · ", el("span", { class: "mono" }, r.tool),
+      el("span", { class: "grow t13" }, r.connection ? [connectionMark(r.connection, "xs"), " "] : null, r.connection + " · ", el("span", { class: "mono" }, r.tool),
         r.input ? el("span", { class: "mono mute t125" }, "  " + r.input) : null),
       el("span", { class: "faint t125" }, ago(r.time))));
     return el("div", { class: "stack s6" },
@@ -100,8 +106,8 @@
   }
 
   function facts(d) {
-    const rows = [["AI tool", d.ai_tool || "AI tool"], ["Tool", el("span", { class: "mono" }, d.tool)]];
-    if (d.connection) rows.push(["Connection", d.connection]);
+    const rows = [["AI tool", d.ai_tool ? [aiToolMark(d.ai_tool, "xs"), " ", d.ai_tool] : "AI tool"], ["Tool", el("span", { class: "mono" }, d.tool)]];
+    if (d.connection) rows.push(["Connection", [connectionMark(d.connection, "xs"), " ", d.connection]]);
     if (d.action) rows.push(["Action", d.action]);
     rows.push(["Asked", ago(d.requested)]);
     if (d.state === "pending") rows.push(["Time left to decide", left(d.expires)]);

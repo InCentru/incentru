@@ -6,7 +6,7 @@
 // Connections: the list with test status, and one connection's detail.
 (function () {
   "use strict";
-  const { el, api, toast, errorBox, initials, humanize, shortDate, ago } = window.App;
+  const { el, api, toast, errorBox, logoMark, connectionsChanged, humanize, shortDate, ago } = window.App;
 
   // What the last test says, as {cls, text, short}.
   function status(t) {
@@ -54,7 +54,7 @@
         const d = details.get(c.name);
         const st = status(d && d.last_test);
         const row = el("button", { type: "button", class: "nr", "aria-pressed": String(c.name === selected.name) },
-          el("span", { class: "mk" }, initials(c.connector)),
+          logoMark(c.logo, c.connector),
           el("span", { class: "flex1" }, el("span", { class: "mono" }, c.name),
             el("small", { class: st.bad ? "bad-text" : "" }, c.connector + " · " + st.short)),
           el("span", { class: "dot " + st.cls, "aria-label": st.bad ? "Failing" : st.cls ? "Works" : "Not tested" }));
@@ -94,7 +94,7 @@
     });
 
     const head = el("div", { class: "hrow" },
-      el("span", { class: "mk lg" }, initials(c.connector)),
+      logoMark(c.logo, c.connector, "lg"),
       el("span", { class: "dhead" }, el("h2", { id: "cd", class: "mono" }, c.name),
         el("span", { class: "faint t125" }, c.connector + (c.created ? " · added " + shortDate(c.created) : ""))),
       pill, el("a", { href: "#privacy/" + q, class: "btn" }, "Fields and privacy"), testBtn);
@@ -165,6 +165,7 @@
         if (docClasses) edit.classes = docClasses;
         if (outside.checked !== outsideStart) edit.outside_content = outside.checked;
         await api("PUT", "/api/connections/" + q, edit);
+        connectionsChanged();
         toast("Saved.");
         window.App.route();
       } catch (e) {
@@ -205,6 +206,7 @@
       if (!window.confirm("Remove the connection " + c.name + "?")) return;
       try {
         await api("DELETE", "/api/connections/" + q);
+        connectionsChanged();
         location.hash = "#connections";
         window.App.route();
       } catch (e) {

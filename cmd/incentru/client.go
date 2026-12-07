@@ -779,6 +779,7 @@ func (o *nodeOps) Connection(ctx context.Context, name string) (client.Connectio
 	if err != nil {
 		return client.ConnectionDetail{}, err
 	}
+	d.Logo = connectorLogo(registry, c.Connector)
 	seen := map[string]bool{}
 	field := func(f string) {
 		if seen[f] {

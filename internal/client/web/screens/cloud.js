@@ -8,7 +8,7 @@
 // administrators' keys, restore the key and leave.
 (function () {
   "use strict";
-  const { el, icon, api, toast, errorBox, initials, codeRow } = window.App;
+  const { el, icon, api, toast, errorBox, logoMark, connectionsChanged, codeRow } = window.App;
 
   let lastJoin = null; // the answer to the most recent join, shown once
 
@@ -39,7 +39,7 @@
       const own = el("input", { type: "checkbox", checked: p.personal, id: "own-" + p.c.name });
       own.addEventListener("change", () => { p.personal = own.checked; });
       return el("div", { class: "cr" },
-        el("span", { class: "mk" }, initials(p.c.connector)),
+        logoMark(p.c.logo, p.c.connector),
         el("span", { class: "flex1" }, el("span", { class: "mono t13" }, p.c.name), el("br"),
           p.c.import === "refused"
             ? el("span", { class: "bad-text t12" }, "Refused: " + p.c.import_problem)
@@ -55,6 +55,7 @@
         await api("POST", "/api/imports", { choices: picks.map((p) => ({ name: p.c.name, import: p.bring, personal: p.personal })) });
         box.replaceChildren(el("p", { class: "faint t13" },
           "Chosen. The node sends them when ", el("span", { class: "mono" }, "incentru up"), " runs and holds the organisation's key; the Connections screen shows how each stands."));
+        connectionsChanged();
         await window.App.refreshOverview();
       } catch (e) {
         box.append(errorBox(e.message));

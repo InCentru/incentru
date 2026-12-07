@@ -214,7 +214,7 @@ select.in{min-height:34px}
 
 /* AI tools */
 .tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.tb{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg);font-family:inherit;font-size:13px;text-align:left;cursor:pointer}
+.tb{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg);font-family:inherit;font-size:13px;text-align:left;cursor:pointer}
 .tb:hover{background:var(--raise)}
 .tb[aria-pressed="true"]{border-color:var(--signal);box-shadow:0 0 0 1px var(--signal) inset}
 .term{padding:16px 18px;border-radius:12px;border:1px solid var(--line2);background:var(--inset);font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--fg);overflow-x:auto;max-width:100%}
@@ -436,7 +436,8 @@ button.chip{background:var(--card);color:var(--mute);font-family:inherit;cursor:
 button.chip:hover{background:var(--raise)}
 button.chip[aria-pressed="true"]{color:var(--on-paper);background:var(--paper);border-color:var(--paper)}
 .mk.sm{width:20px;height:20px;border-radius:6px;font-size:8.5px}
-.mk.xs{width:16px;height:16px;border-radius:4px;background:none;font-size:7.5px;vertical-align:-3px}
+.mk.xs{width:16px;height:16px;border-radius:4px;font-size:7px;letter-spacing:-.02em;vertical-align:-3px}
+.mk.xs.logo,.mk.xs:has(> svg){background:none}
 .mk.av{width:34px;height:34px;border-radius:50%;border:1px solid var(--line2);font-size:11.5px}
 .mk.av-ai{width:30px;height:30px}
 .mk > svg{width:60%;height:60%}
