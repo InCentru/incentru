@@ -24,7 +24,7 @@ func Catalogue() ([]byte, error) {
 	b.WriteString("The connectors bundled with incentru. This page is generated from each connector's module\n")
 	b.WriteString("(`internal/connector/modules/<key>/connector.json`); [the connector contract](connector-contract.md)\n")
 	b.WriteString("describes the format, and [Write a connector](write-a-connector.md) shows how to write one.\n\n")
-	b.WriteString("`incentru connector list` prints the same list on any machine.\n\n")
+	b.WriteString("`incentru connector list` prints the same list on any machine. More systems can be connected with\nintegrations from the marketplace: see [Integrations](integrations.md).\n\n")
 	b.WriteString("| Connector | Key | Kind | Category | What it does |\n|---|---|---|---|---|\n")
 	keys := slices.Sorted(maps.Keys(ms))
 	for _, k := range keys {

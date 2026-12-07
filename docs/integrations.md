@@ -1,0 +1,134 @@
+# Integrations
+
+An integration is a connector installed on this machine, beside the connectors that ship with
+incentru: a declarative module or a WebAssembly module. Integrations come from the marketplace,
+where every release is signed, or from a folder holding a module you are writing.
+
+Everything here works without an account. Installed and bundled integrations never need the
+network.
+
+## Find and install one
+
+```sh
+incentru integrations search keycloak
+incentru integrations install keycloak            # the latest release
+incentru integrations install keycloak@1.2.0      # a given version
+```
+
+`search` lists the marketplace's integrations that match every word, with the latest release and
+what is installed. Searching for one key also lists its releases and the system versions each was
+tested against.
+
+`install` takes the newest release that is not withdrawn and that this incentru can run; when a
+newer release needs a newer incentru, it says so. A running node uses the integration once it
+restarts; AI tools use it the next time they start incentru.
+
+In the Client, **Add a connection** shows the marketplace's integrations under "From the
+marketplace", each with an Install button.
+
+## What incentru checks
+
+The marketplace key's public half is built into incentru, like the key that signs incentru's own
+releases. No setting or variable adds another key.
+
+When it installs a release, incentru:
+
+1. fetches the index and checks its signature, and the signature of every release it lists;
+2. refuses an index older than the last one this machine saw (its `serial` is lower);
+3. refuses a withdrawn release;
+4. downloads the bundle and checks its hash and size against the signed release document, then
+   every file in it, and refuses a file the document does not list;
+5. runs the module check, and checks that the module is the key, version, kind and digest the
+   release names.
+
+Nothing is written until every check passes. The module's files are then written to
+`integrations/<key>/` in the state directory, with `installed.json`, which keeps the signed
+release document.
+
+Every time incentru loads an integration (when a node starts, when an AI tool starts incentru,
+when the Client lists connectors), it checks the signature of that release document again and
+that the files on disk are exactly the ones it lists, byte for byte. An integration that fails is
+left out, with a message, and never used as unverified. Install it again, or remove it.
+
+## Verified and not verified
+
+| Source | Shown as | Checked |
+|---|---|---|
+| ships with incentru | verified | part of the signed incentru release |
+| marketplace | verified | signed release, at install and at every load |
+| folder (`install --dev`) | not verified | the module check, at install only |
+
+`incentru connector list` and the Client mark a connector installed from a folder as not
+verified. The `connectors` lock applies to integrations as to any connector: an install says so
+when the lock leaves the integration out.
+
+## Versions stay until you change them
+
+The version installed on a machine is the one it uses until someone installs another. Updates
+are offered, never applied by themselves:
+
+```sh
+incentru integrations update            # shows what is on offer, changes nothing
+incentru integrations update keycloak   # installs the latest release of keycloak
+incentru integrations update --all      # does so for everything installed from the marketplace
+incentru integrations list              # what is installed, and any update or withdrawal
+```
+
+`list` never uses the network: it compares with the index this machine last fetched. In the
+Client, a connector with an update on offer shows it in the gallery, and its page has an
+"Update to" button.
+
+Installing a marketplace release of a connector that also ships with incentru (a newer Keycloak
+integration, say) puts the release in place of the bundled copy, whatever their versions.
+Removing it brings the bundled copy back, so connections that use it keep working.
+
+## Tested system versions
+
+A release lists the system versions it was tested against. When a connection's test reports the
+version of the system it reached (a connector's `test` returns `system_version`), `incentru
+connection test` and the Client's Test compare it with that list: "tested with Keycloak 26.0.4
+(pass)", the closest tested version, or "not among the versions release 1.3.0 was tested with".
+For a connector that ships with incentru, the comparison uses the matching release in the index
+this machine last fetched.
+
+## Remove one
+
+```sh
+incentru integrations remove keycloak
+```
+
+`remove` refuses while a connection uses an integration that has no bundled copy to fall back
+on: remove those connections first.
+
+## Without the network
+
+- Installed and bundled integrations work offline.
+- `search` and the Client use the index this machine last fetched when the marketplace cannot be
+  reached, and say so.
+- To install on a machine that cannot reach the marketplace, copy a release's three files to it
+  and install the bundle:
+
+  ```sh
+  incentru integrations install ./keycloak-1.3.0.tar.gz
+  ```
+
+  `keycloak-1.3.0.release.json` and `keycloak-1.3.0.release.json.sig` must be beside it. The same
+  checks apply; when the machine has an index from an earlier fetch, a release it lists as
+  withdrawn is refused.
+
+## A mirror
+
+`INCENTRU_INTEGRATIONS_URL` points incentru at another copy of the index, such as a mirror on
+your own network; the signature is at the same address with `.sig` added. A bundle address in the
+index that is relative resolves against the index's address. The index and every release must
+still be signed by the marketplace key built into incentru.
+
+## A module you are writing
+
+`incentru integrations install --dev <dir>` installs a module from a folder after the full
+check; it is not verified. See
+[WebAssembly connectors](wasm-connectors.md#install-it-while-you-write-it) and
+[Write a connector](write-a-connector.md). A marketplace install refuses a key installed from a
+folder, and the other way round: remove the one installed first.
+
+How releases are built, tested and signed is in [Integration releases](integration-releases.md).

@@ -351,6 +351,7 @@ func (o *nodeOps) Connectors(ctx context.Context) ([]client.ConnectorInfo, error
 		return nil, err
 	}
 	var out []client.ConnectorInfo
+	release := releases(o.directory, o.getenv)
 	for _, d := range registry.Declared() {
 		c, ok := registry.Get(d.GetKey())
 		if !ok {
@@ -360,7 +361,7 @@ func (o *nodeOps) Connectors(ctx context.Context) ([]client.ConnectorInfo, error
 		info.Verified = registry.Verified(d.GetKey())
 		info.Source = registry.Source(d.GetKey())
 		if info.Source != connector.SourceDev {
-			if r := releaseOf(o.directory, o.getenv, d.GetKey()); r != nil {
+			if r := release(d.GetKey()); r != nil {
 				info.System, info.Tested = r.Compatibility.System, integrations.Tested(r)
 			}
 		}

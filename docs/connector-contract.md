@@ -136,7 +136,7 @@ Besides its actions a connector may have optional operations. A module lists the
 
 | Capability | What it does |
 |---|---|
-| `test` | checks that a connection works: it reaches the system and signs in |
+| `test` | checks that a connection works: it reaches the system and signs in. It may return `system_version`, the version of the system it reached, which incentru compares with the versions the release was tested against (see [Integrations](integrations.md#tested-system-versions)) |
 | `discover` | describes the system's structure (entity kinds, attributes, containers), never records |
 | `classify` | reads from the system's schema the fields it can return and, where the schema says, what they hold, such as the attributes it marks confidential |
 | `search` | looks up entities by text, for pickers |

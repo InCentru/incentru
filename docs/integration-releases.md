@@ -125,3 +125,5 @@ list or whose hash differs.
 - A release that should no longer be installed is marked `"withdrawn": {"reason": "...", "date":
   "..."}`. It stays listed, and `latest` names the newest release that is not withdrawn.
 - A release is never replaced: a fix is a new version.
+
+How incentru installs a release, and what it checks, is in [Integrations](integrations.md).

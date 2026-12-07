@@ -169,27 +169,28 @@ func (o *nodeOps) RemoveIntegration(ctx context.Context, key string) (client.Int
 	return res, nil
 }
 
-// releaseOf returns the marketplace release of the connector key as this machine has it: the
-// release of one installed from the marketplace, or for one that ships with incentru, the
-// release with the same version and digest in the index kept on this machine.
-func releaseOf(directory string, getenv func(string) string, key string) *marketplace.Release {
+// releases returns a lookup of the marketplace release of a connector as this machine has it:
+// the release of one installed from the marketplace, or for one that ships with incentru, the
+// release with the same version and digest in the index kept on this machine. It reads what is
+// installed and the kept index once.
+func releases(directory string, getenv func(string) string) func(key string) *marketplace.Release {
 	installed, _ := installedByKey(directory)
-	if in, ok := installed[key]; ok {
-		return in.Release
-	}
-	c, ok := connector.Builtin().Get(key)
-	if !ok {
-		return nil
-	}
 	ix, _ := marketSource(directory, getenv).Cached()
-	if ix == nil {
-		return nil
+	bundled := connector.Builtin()
+	return func(key string) *marketplace.Release {
+		if in, ok := installed[key]; ok {
+			return in.Release
+		}
+		c, ok := bundled.Get(key)
+		if !ok || ix == nil {
+			return nil
+		}
+		r, _, ok := ix.Find(key, c.Manifest().Version)
+		if !ok || r.Digest != integrations.Digest(c) {
+			return nil
+		}
+		return r
 	}
-	r, _, ok := ix.Find(key, c.Manifest().Version)
-	if !ok || r.Digest != integrations.Digest(c) {
-		return nil
-	}
-	return r
 }
 
 // testCompatibility reads the system version a connection test reported, in its output's
@@ -202,7 +203,7 @@ func testCompatibility(directory string, getenv func(string) string, key string,
 	if json.Unmarshal(out, &v) != nil || strings.TrimSpace(v.SystemVersion) == "" {
 		return nil
 	}
-	r := releaseOf(directory, getenv, key)
+	r := releases(directory, getenv)(key)
 	if r == nil {
 		return &integrations.Match{Version: v.SystemVersion, How: "none"}
 	}
