@@ -214,6 +214,7 @@
 
     box.replaceChildren(...[head,
       note ? el("p", { class: "faint t125" }, note) : null,
+      window.App.advice(window.App.shownOn("connection", c.name)),
       el("div", { class: "cols tight" }, el("div", { class: "w-a stack" }, form), el("div", { class: "w-b stack" }, doBox)),
       el("div", { class: "hrow btm foot" },
         el("span", { class: "faint t125 flex1" }, "Removing it deletes its settings and its encrypted secrets from this machine."), remove),

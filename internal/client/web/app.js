@@ -337,6 +337,64 @@
     route();
   }
 
+  // ---- recommendations ----
+
+  // recommendations fetches the next steps to set up, once per route.
+  let adviceCache = null;
+  function recommendations() {
+    if (!adviceCache || adviceCache.id !== routeId) {
+      adviceCache = { id: routeId, items: api("GET", "/api/recommendations").then((v) => v.items || []).catch(() => []) };
+    }
+    return adviceCache.items;
+  }
+
+  async function dismissAdvice(id, dismissed) {
+    const v = await api("PUT", "/api/recommendations/dismiss", { id, dismissed });
+    adviceCache = { id: routeId, items: Promise.resolve(v.items || []) };
+    return v.items || [];
+  }
+
+  // adviceRow shows one recommendation: what to do, a button to the fix and Dismiss.
+  function adviceRow(r, onDismiss) {
+    const dismiss = el("button", { type: "button", class: "btn quiet sm" }, "Dismiss");
+    const row = el("div", { class: "rl adv" },
+      el("span", { class: "flex1 t13" }, r.message),
+      el("span", { class: "hrow" }, el("a", { class: "btn sm", href: r.link }, r.action), dismiss));
+    dismiss.addEventListener("click", async () => {
+      dismiss.disabled = true;
+      try {
+        await dismissAdvice(r.id, true);
+        onDismiss(row);
+      } catch (e) {
+        dismiss.disabled = false;
+        toast(e.message, true);
+      }
+    });
+    return row;
+  }
+
+  // advice is a panel of the open recommendations keep picks, at most max. It is empty and
+  // hidden until they arrive, and stays hidden when there are none.
+  function advice(keep, max) {
+    const list = el("div", {});
+    const box = el("section", { class: "pnl pad stack s6 advice", hidden: true, "aria-label": "Recommended next steps" },
+      el("span", { class: "faint t125" }, "Recommended"), list);
+    recommendations().then((items) => {
+      const shown = items.filter((r) => !r.dismissed && keep(r)).slice(0, max || items.length);
+      list.replaceChildren(...shown.map((r) => adviceRow(r, (row) => {
+        row.remove();
+        if (!list.children.length) box.hidden = true;
+      })));
+      box.hidden = !shown.length;
+    });
+    return box;
+  }
+
+  // shownOn picks the recommendations a place shows, and those about connection subject.
+  function shownOn(where, subject) {
+    return (r) => (subject ? r.subject === subject : r.where.includes(where));
+  }
+
   // trialPanel shows what a set of locks or flows would have done to past AI calls.
   function trialPanel(v) {
     const title = (lock) => (v.titles && v.titles[lock]) || lock;
@@ -368,7 +426,7 @@
 
   window.Screens = Screens;
   window.App = {
-    trialPanel,
+    trialPanel, advice, adviceRow, shownOn, recommendations, dismissAdvice,
     el, icon, api, toast, connectorLogo, copy, copyButton, codeRow, errorBox, plural, humanize, initials,
     shortDate, ago, parsePlain, showPlain, route, setHeader,
     refreshOverview, overview: () => overview, setup,

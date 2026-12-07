@@ -146,6 +146,9 @@ type Module struct {
 	Privacy Privacy `json:"privacy"`
 	// Actions are what the connector does, by key.
 	Actions map[string]*Action `json:"actions"`
+	// Recommendations are next steps the Client suggests on a connection of this connector,
+	// each when one of its settings has a given state.
+	Recommendations []Recommendation `json:"recommendations,omitempty"`
 
 	// The keys below are the declarative language's, for a declarative module only.
 
@@ -267,6 +270,27 @@ type PrivacyControl struct {
 	Rules []string `json:"rules"`
 }
 
+// Recommendation is a next step the Client suggests on a connection of the module when the
+// connection setting Field is in the state When says.
+type Recommendation struct {
+	// Key names the recommendation, lower-case and unique in the module.
+	Key string `json:"key"`
+	// Message is what the owner reads: one short sentence saying what to do and why.
+	Message string `json:"message"`
+	// Action is the label of the button that opens the connection, such as "Edit connection".
+	Action string `json:"action,omitempty"`
+	// Field is the key of the connection setting the recommendation looks at.
+	Field string `json:"field"`
+	// When is one of RecommendWhen: the setting is empty, is set, or equals Value. A secret
+	// setting may only be checked for empty or set.
+	When string `json:"when"`
+	// Value is what the setting equals, for When "equals".
+	Value string `json:"value,omitempty"`
+}
+
+// RecommendWhen are the states Recommendation.When may name.
+var RecommendWhen = []string{"empty", "set", "equals"}
+
 // VersionError says a module needs a newer incentru than this one.
 type VersionError struct {
 	// What is versioned: "connector contract", "declarative language" or "host API".
@@ -348,6 +372,9 @@ func Parse(raw []byte) (*Module, error) {
 	if err := checkControls(m.Privacy); err != nil {
 		return nil, err
 	}
+	if err := checkRecommendations(m); err != nil {
+		return nil, err
+	}
 	for key, a := range m.Actions {
 		if a == nil {
 			return nil, fmt.Errorf("action %q is empty", key)
@@ -360,6 +387,37 @@ func Parse(raw []byte) (*Module, error) {
 	}
 	m.raw = slices.Clone(raw)
 	return &m, nil
+}
+
+func checkRecommendations(m Module) error {
+	seen := map[string]bool{}
+	for i, r := range m.Recommendations {
+		switch {
+		case r.Key == "":
+			return fmt.Errorf("recommendation %d has no key", i+1)
+		case r.Key != strings.ToLower(r.Key):
+			return fmt.Errorf("recommendation %q: write its key in lower case", r.Key)
+		case seen[r.Key]:
+			return fmt.Errorf("recommendation %q is there twice", r.Key)
+		case r.Message == "":
+			return fmt.Errorf("recommendation %q has no message", r.Key)
+		case r.Field == "":
+			return fmt.Errorf("recommendation %q names no setting", r.Key)
+		case !slices.Contains(RecommendWhen, r.When):
+			return fmt.Errorf("recommendation %q: when is %s", r.Key, strings.Join(RecommendWhen, ", "))
+		case r.When == "equals" && r.Value == "":
+			return fmt.Errorf("recommendation %q: when equals needs a value", r.Key)
+		}
+		seen[r.Key] = true
+		i := slices.IndexFunc(m.Connection.Fields, func(f Field) bool { return f.Key == r.Field })
+		if i < 0 {
+			return fmt.Errorf("recommendation %q: the connection has no setting %q", r.Key, r.Field)
+		}
+		if m.Connection.Fields[i].Secret && r.When == "equals" {
+			return fmt.Errorf("recommendation %q: %q is a secret, so check only whether it is empty or set", r.Key, r.Field)
+		}
+	}
+	return nil
 }
 
 func checkControls(p Privacy) error {

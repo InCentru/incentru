@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/internal/activity"
+	"github.com/InCentru/incentru/internal/advice"
 	"github.com/InCentru/incentru/internal/locktrial"
 )
 
@@ -107,6 +108,10 @@ type Ops interface {
 
 	// Machine is this machine's incentru: its version, how it runs, its updates and settings.
 	Machine(ctx context.Context) (MachineView, error)
+	// Recommendations are the next steps to set up on this machine, dismissed ones marked.
+	Recommendations(ctx context.Context) (RecommendationsView, error)
+	// DismissRecommendation dismisses recommendation id, or shows it again.
+	DismissRecommendation(ctx context.Context, id string, dismissed bool) (RecommendationsView, error)
 	// CheckUpdate fetches the latest release's signed manifest and compares it with this build.
 	// It runs only when asked.
 	CheckUpdate(ctx context.Context) (UpdateCheck, error)
@@ -973,4 +978,12 @@ type LocalModelEdit struct {
 type WorkflowsEdit struct {
 	URL   string `json:"url"`
 	Token string `json:"token"`
+}
+
+// Recommendation is a next step the Client suggests: a message and one button to the fix.
+type Recommendation = advice.Item
+
+// RecommendationsView lists the recommendations, the most important first.
+type RecommendationsView struct {
+	Items []Recommendation `json:"items"`
 }

@@ -7,6 +7,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -163,5 +165,38 @@ func TestMergeAllow(t *testing.T) {
 	}
 	if cursor, _ := Find("cursor"); cursor.AllowRules() != nil {
 		t.Fatal("rules for a tool whose format incentru doesn't know")
+	}
+}
+
+func TestConfigured(t *testing.T) {
+	home := t.TempDir()
+	env := Env{GOOS: "linux", Home: home, ConfigDir: filepath.Join(home, ".config")}
+	if Configured(env, Name) {
+		t.Fatal("configured with no files")
+	}
+	cursor := tool(t, "cursor").UserFile(env)
+	if err := os.MkdirAll(filepath.Dir(cursor), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cursor, []byte(`{"mcpServers":{"other":{}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if Configured(env, Name) {
+		t.Fatal("configured by another server")
+	}
+	if err := os.WriteFile(cursor, []byte(`{"mcpServers":{"incentru":{"command":"incentru"}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !Configured(env, Name) {
+		t.Fatal("not configured")
+	}
+	codex := Env{GOOS: "linux", Home: t.TempDir()}
+	path := tool(t, "codex").UserFile(codex)
+	_ = os.MkdirAll(filepath.Dir(path), 0o700)
+	if err := os.WriteFile(path, []byte("[mcp_servers.incentru]\ncommand = \"incentru\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !Configured(codex, Name) {
+		t.Fatal("codex not configured")
 	}
 }

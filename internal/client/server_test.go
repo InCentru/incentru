@@ -54,6 +54,13 @@ func (fakeOps) ChooseImports(_ context.Context, choices []ImportChoice) ([]Conne
 	return out, nil
 }
 
+func (fakeOps) Recommendations(context.Context) (RecommendationsView, error) {
+	return RecommendationsView{Items: []Recommendation{{ID: "no-ai-tool", Rule: "no-ai-tool", Message: "m", Action: "a", Link: "#ai-tools"}}}, nil
+}
+func (fakeOps) DismissRecommendation(_ context.Context, id string, dismissed bool) (RecommendationsView, error) {
+	return RecommendationsView{Items: []Recommendation{{ID: id, Rule: id, Dismissed: dismissed}}}, nil
+}
+
 type harness struct {
 	t    *testing.T
 	s    *Server
@@ -250,6 +257,24 @@ func TestImportChoicesReachTheNode(t *testing.T) {
 		map[string]string{"Authorization": "Bearer " + h.session()})
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"import":"pending"`) || !strings.Contains(w.Body.String(), `"personal":true`) {
 		t.Fatalf("imports: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestRecommendationsReachTheNode(t *testing.T) {
+	h := newHarness(t)
+	auth := map[string]string{"Authorization": "Bearer " + h.session()}
+	if w := h.do("GET", "/api/recommendations", "", nil); w.Code != http.StatusUnauthorized {
+		t.Fatalf("without a session: %d", w.Code)
+	}
+	if w := h.do("GET", "/api/recommendations", "", auth); w.Code != 200 || !strings.Contains(w.Body.String(), `"id":"no-ai-tool"`) {
+		t.Fatalf("list: %d %s", w.Code, w.Body)
+	}
+	if w := h.do("PUT", "/api/recommendations/dismiss", `{}`, auth); w.Code != http.StatusBadRequest {
+		t.Fatalf("no id: %d %s", w.Code, w.Body)
+	}
+	w := h.do("PUT", "/api/recommendations/dismiss", `{"id":"no-ai-tool","dismissed":true}`, auth)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"dismissed":true`) {
+		t.Fatalf("dismiss: %d %s", w.Code, w.Body)
 	}
 }
 

@@ -154,6 +154,7 @@ func (o *nodeOps) CheckUpdate(ctx context.Context) (client.UpdateCheck, error) {
 		}
 		c.Command = installCommand
 	}
+	o.noteUpdate(c)
 	return c, nil
 }
 

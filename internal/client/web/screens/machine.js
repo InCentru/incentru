@@ -289,11 +289,45 @@
         out));
   }
 
+  // checklistPanel lists every recommendation: the open ones, then the dismissed ones, which
+  // can be shown again. It is left out when there is nothing to recommend.
+  function checklistPanel(items) {
+    const box = el("section", { class: "pnl pad stack s10", "aria-labelledby": "mcheck" });
+    const draw = (items) => {
+      const open = items.filter((r) => !r.dismissed);
+      const dismissed = items.filter((r) => r.dismissed);
+      box.hidden = !items.length;
+      const again = (r) => {
+        const b = el("button", { type: "button", class: "btn quiet sm" }, "Show again");
+        b.addEventListener("click", async () => {
+          b.disabled = true;
+          try { draw(await window.App.dismissAdvice(r.id, false)); } catch (e) { b.disabled = false; toast(e.message, true); }
+        });
+        return el("div", { class: "rl" }, el("span", { class: "flex1 faint t13" }, r.message), b);
+      };
+      box.replaceChildren(...[
+        el("h2", { id: "mcheck", class: "h2" }, "Checklist"),
+        open.length ? el("div", { class: "advice" }, open.map((r) => window.App.adviceRow(r, async () => {
+          draw(await window.App.recommendations());
+        })))
+          : el("p", { class: "mute t13" }, "Nothing else to set up."),
+        dismissed.length ? el("details", {},
+          el("summary", { class: "faint t125" }, "Dismissed (" + dismissed.length + ")"),
+          el("div", {}, dismissed.map(again))) : null].filter(Boolean));
+    };
+    draw(items);
+    return box;
+  }
+
   async function render(arg, ctx) {
-    const [m, locks, trial] = await Promise.all([api("GET", "/api/machine"), api("GET", "/api/locks"), api("GET", "/api/locks/trial")]);
+    const [m, locks, trial, advice] = await Promise.all([api("GET", "/api/machine"), api("GET", "/api/locks"), api("GET", "/api/locks/trial"),
+      window.App.recommendations()]);
     ctx.header({ title: "Settings", sub: "incentru " + m.version });
+    // A recommendation opens Settings at the panel it is about.
+    const at = { locks: "mlocks", update: "mst" }[arg];
+    if (at) setTimeout(() => { const h = document.getElementById(at); if (h && ctx.current()) h.scrollIntoView({ block: "start" }); }, 0);
     return el("div", { class: "cols" },
-      el("div", { class: "w-wide stack" }, statusPanel(m), locksPanel(locks, trial)),
+      el("div", { class: "w-wide stack" }, checklistPanel(advice), statusPanel(m), locksPanel(locks, trial)),
       el("aside", { class: "w-side stack" }, runningPanel(m), addressPanel(m), historyPanel(m)));
   }
 

@@ -97,6 +97,32 @@ screens, in nav order, with Settings and InCentru Cloud at the bottom:
 It is not InCentru Cloud and runs no actions. Nothing else starts it (`up`, the service and the Helm
 chart never do).
 
+## Recommendations
+
+The Client checks how this machine is set up and recommends the next step where it matters: on
+Sessions while there is no session, on the page of the connection concerned and on Privacy, and all
+of them in the Checklist at the top of Settings. Each recommendation has one
+button that opens the fix. It recommends:
+
+| When | Button opens |
+|---|---|
+| there is no connection | Add a connection |
+| a connection failed its last test (tests run while the Client runs) | the connection |
+| no AI tool has used incentru and none has it in its settings | AI tools |
+| incentru does not know a connection's fields yet: nothing read its schema or results, and it was not tested | the connection |
+| a connection has new fields nobody reviewed | Privacy, at that connection |
+| Approve every change is off | the locks in Settings |
+| Reads only is off and a connection signs in with an administrator account (`admin`, `root`, `Administrator`, `cn=admin,...`) | the locks in Settings |
+| a free-text field of a connection reaches the AI as written | Privacy, at that connection |
+| a connection reaches a host on the internet and Only these places is off | the locks in Settings |
+| some free text is to be sent as a summary and no local model is set | Privacy |
+| the last "Check for updates" found a newer release (not on a node that joined an organisation) | Settings |
+
+A connector module can add its own, about one of its connection settings
+([Recommendations](connector-contract.md#recommendations)). Dismiss hides a recommendation; this
+machine remembers it in its settings, and the Checklist lists dismissed ones with Show again. The
+checks look only at this machine's settings, locks and files: they connect to nothing.
+
 ## Reveals
 
 The AI model gets placeholders and never a value. The person at the machine can still see what the

@@ -225,6 +225,34 @@ connection is tested or first used, at most once an hour and within 10 seconds, 
 records. A module with the section lists `"classify"` in its capabilities, and the check requires
 the two to agree.
 
+## Recommendations
+
+`recommendations` are next steps the Client suggests on a connection of the module, each when one
+of the connection's settings is in a given state. The Client shows them with its own
+recommendations, on the connection's page and in the Checklist in Settings, with a button that
+opens the connection.
+
+```json
+"recommendations": [
+  {"key": "region", "message": "Choose the region your account is in, so requests stay in it.",
+   "action": "Edit connection", "field": "region", "when": "empty"},
+  {"key": "legacy-api", "message": "The legacy API is going away: switch the API version to v2.",
+   "field": "api_version", "when": "equals", "value": "v1"}
+]
+```
+
+| Key | What it is |
+|---|---|
+| `key` | names the recommendation, lower case and unique in the module |
+| `message` | what the owner reads: one short sentence, what to do and why; the Client puts the connection's name before it |
+| `action` | the button's label; `Open the connection` when left out |
+| `field` | the key of a setting in `connection.fields` |
+| `when` | `empty` (the setting has no value), `set` (it has one) or `equals` (it is `value`) |
+| `value` | the value, for `equals` |
+
+A secret setting may be checked only for `empty` or `set`: its value never reaches a
+recommendation.
+
 ## What the check checks
 
 `incentru connector check <dir>` reads the module and runs nothing. It exits 1 on any error.
