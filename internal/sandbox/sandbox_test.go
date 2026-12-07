@@ -61,6 +61,14 @@ func invoke(t *testing.T, ctx context.Context, p *Program, h Host, action string
 	return answer, nil
 }
 
+// singleThreaded skips a test that runs one call at a time under the race detector, where it
+// would find nothing and take long; the tests run in full without it.
+func singleThreaded(t *testing.T) {
+	if underRace {
+		t.Skip("one call at a time: run without -race")
+	}
+}
+
 func kind(err error) Kind {
 	var e *Error
 	if errors.As(err, &e) {
@@ -70,6 +78,7 @@ func kind(err error) Kind {
 }
 
 func TestLimits(t *testing.T) {
+	singleThreaded(t)
 	p := hostile(t)
 	h := &testHost{}
 
@@ -108,6 +117,7 @@ func TestLimits(t *testing.T) {
 }
 
 func TestNoFilesNoEnvironment(t *testing.T) {
+	singleThreaded(t)
 	t.Setenv("INCENTRU_SANDBOX_PROBE", "visible")
 	p := hostile(t)
 	out, err := invoke(t, t.Context(), p, &testHost{}, "files", nil)
@@ -128,6 +138,7 @@ func TestNoFilesNoEnvironment(t *testing.T) {
 }
 
 func TestContract(t *testing.T) {
+	singleThreaded(t)
 	for name, want := range map[string]string{
 		"badimport": "imports other.reach",
 		"command":   "exports _start",
@@ -146,6 +157,7 @@ func TestContract(t *testing.T) {
 }
 
 func TestOutputAndLogs(t *testing.T) {
+	singleThreaded(t)
 	p := hostile(t)
 	h := &testHost{}
 	defer func(n int) { maxOutput = n }(maxOutput)
