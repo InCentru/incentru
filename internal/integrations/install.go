@@ -52,7 +52,7 @@ func Install(ctx context.Context, src *Source, dir, key, version string) (Result
 	if err != nil {
 		return Result{}, err
 	}
-	if res, done, err := installed(dir, r); done || err != nil {
+	if res, done, err := installed(dir, r, src.Keys); done || err != nil {
 		return res, err
 	}
 	fsys, err := src.Bundle(ctx, ir, r)
@@ -96,7 +96,7 @@ func InstallFile(dir, bundlePath string, keys map[string]ed25519.PublicKey, ix *
 	if err := Runnable(r); err != nil {
 		return Result{}, fmt.Errorf("%s %s: %w", r.Key, r.Version, err)
 	}
-	if res, done, err := installed(dir, r); done || err != nil {
+	if res, done, err := installed(dir, r, keys); done || err != nil {
 		return res, err
 	}
 	bundle, err := readCapped(bundlePath, marketplace.MaxBundle)
@@ -114,18 +114,22 @@ func InstallFile(dir, bundlePath string, keys map[string]ed25519.PublicKey, ix *
 }
 
 // installed checks what is installed under r's key: one installed from a folder is refused, and
-// the same release from the marketplace needs nothing done.
-func installed(dir string, r *marketplace.Release) (Result, bool, error) {
+// the same release from the marketplace needs nothing done, unless its files no longer match the
+// release, in which case it is installed again.
+func installed(dir string, r *marketplace.Release, keys map[string]ed25519.PublicKey) (Result, bool, error) {
 	in, ok := Read(dir, r.Key)
 	switch {
 	case !ok:
 		return Result{}, false, nil
 	case in.Source != connector.SourceMarketplace:
 		return Result{}, true, fmt.Errorf("%s is installed from the folder %s: remove it first (incentru integrations remove %s)", r.Key, in.From, r.Key)
-	case in.Version == r.Version:
-		return Result{Key: r.Key, Name: r.Name, Version: r.Version, Unchanged: true}, true, nil
+	case in.Version != r.Version:
+		return Result{}, false, nil
 	}
-	return Result{}, false, nil
+	if _, err := loadOne(filepath.Join(dir, r.Key), r.Key, keys); err != nil {
+		return Result{}, false, nil
+	}
+	return Result{Key: r.Key, Name: r.Name, Version: r.Version, Unchanged: true}, true, nil
 }
 
 // installRelease writes a release's module, whose files fsys holds and match r, after checking

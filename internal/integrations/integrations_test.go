@@ -160,6 +160,14 @@ func TestLoadRefusesChangedInstalls(t *testing.T) {
 	if got, errs := Load(dir, m.Keys); len(got) != 1 {
 		t.Fatalf("restored: %v", errs)
 	}
+	// Installing the same release again repairs a changed install.
+	_ = os.WriteFile(filepath.Join(mod, contract.File), []byte(strings.Replace(string(raw), "Example", "Exampel", 1)), 0o600)
+	if res, err := Install(context.Background(), source(t, m), dir, "example_helpdesk", ""); err != nil || res.Unchanged {
+		t.Fatalf("install over a changed copy: %+v %v", res, err)
+	}
+	if got, errs := Load(dir, m.Keys); len(got) != 1 {
+		t.Fatalf("repaired: %v", errs)
+	}
 
 	// A folder install whose record claims the marketplace is left out, not loaded as verified.
 	dev := filepath.Join(t.TempDir(), "mod")
