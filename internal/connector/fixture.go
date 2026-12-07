@@ -1,0 +1,262 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package connector
+
+import (
+	"bytes"
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"maps"
+	"net"
+	"net/http"
+	"reflect"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+// fixture is one test of a module, in tests/<name>.json: a call, the responses the API gives,
+// and what the call must answer. In connection, {{target}} stands for the address of the local
+// server that gives the responses. In expect.output, a key that starts with / is a JSON pointer
+// (RFC 6901) into the output, and any other key names a top-level key of the output.
+type fixture struct {
+	Op         string            `json:"op"`
+	Action     string            `json:"action"`
+	Input      map[string]any    `json:"input"`
+	Connection map[string]any    `json:"connection"`
+	Secrets    map[string]string `json:"secrets"`
+	Query      string            `json:"query"`
+	Responses  []struct {
+		Method  string            `json:"method"`
+		Path    string            `json:"path"`
+		Status  int               `json:"status"`
+		Headers map[string]string `json:"headers"`
+		Body    any               `json:"body"`
+	} `json:"responses"`
+	Expect struct {
+		Output    map[string]any `json:"output"`
+		ErrorCode string         `json:"error_code"`
+	} `json:"expect"`
+}
+
+// FixtureResult is the result of one fixture.
+type FixtureResult struct {
+	File  string `json:"file"`
+	OK    bool   `json:"ok"`
+	Error string `json:"error,omitempty"`
+}
+
+// fixtures runs the module's tests/*.json against a local server that gives each fixture's
+// responses.
+func (c *checker) fixtures(ctx context.Context, fsys fs.FS, conn Connector) {
+	names, _ := fs.Glob(fsys, "tests/*.json")
+	for _, name := range names {
+		msg := ""
+		raw, err := fs.ReadFile(fsys, name)
+		if err != nil {
+			msg = err.Error()
+		} else {
+			var f fixture
+			dec := json.NewDecoder(bytes.NewReader(raw))
+			dec.DisallowUnknownFields()
+			if err := dec.Decode(&f); err != nil {
+				msg = "the fixture does not decode: " + err.Error()
+			} else {
+				msg = runFixture(ctx, conn, f)
+			}
+		}
+		c.ran = append(c.ran, FixtureResult{File: name, OK: msg == "", Error: msg})
+		if msg != "" {
+			c.errorf(name, "%s", msg)
+		}
+	}
+}
+
+func runFixture(ctx context.Context, conn Connector, f fixture) string {
+	var mu sync.Mutex
+	var unmatched []string
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		for _, resp := range f.Responses {
+			method := resp.Method
+			if method == "" {
+				method = http.MethodGet
+			}
+			if !strings.EqualFold(method, r.Method) || resp.Path != r.URL.Path {
+				continue
+			}
+			for k, v := range resp.Headers {
+				w.Header().Set(k, v)
+			}
+			status := resp.Status
+			if status == 0 {
+				status = http.StatusOK
+			}
+			body, ok := resp.Body.(string)
+			if !ok && resp.Body != nil {
+				b, _ := json.Marshal(resp.Body)
+				body = string(b)
+				if w.Header().Get("Content-Type") == "" {
+					w.Header().Set("Content-Type", "application/json")
+				}
+			}
+			w.WriteHeader(status)
+			_, _ = w.Write([]byte(body))
+			return
+		}
+		mu.Lock()
+		unmatched = append(unmatched, r.Method+" "+r.URL.Path)
+		mu.Unlock()
+		http.Error(w, "no response in the fixture", http.StatusNotImplemented)
+	})
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return "the fixture server does not start: " + err.Error()
+	}
+	srv := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
+	go func() { _ = srv.Serve(ln) }()
+	defer srv.Close()
+	target := "http://" + ln.Addr().String()
+
+	connection := map[string]any{}
+	for k, v := range f.Connection {
+		if s, ok := v.(string); ok {
+			v = strings.ReplaceAll(s, "{{target}}", target)
+		}
+		connection[k] = v
+	}
+	for k, v := range f.Secrets {
+		connection[k] = v
+	}
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	var out map[string]any
+	switch op := cmp.Or(f.Op, "invoke"); op {
+	case "invoke":
+		out, err = conn.Invoke(ctx, Call{Action: f.Action, Input: f.Input, Connection: connection})
+	case "test", "discover", "classify", "search", "poll":
+		out, err = runOp(ctx, conn, op, connection, f.Query)
+	default:
+		return fmt.Sprintf("unknown op %q: invoke, test, discover, classify, search or poll", f.Op)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(unmatched) > 0 {
+		return "the module sent requests the fixture has no response for: " + strings.Join(unmatched, ", ")
+	}
+	if f.Expect.ErrorCode != "" {
+		var e *Error
+		if !errors.As(err, &e) {
+			return fmt.Sprintf("expected the error %s, and the call answered %v", f.Expect.ErrorCode, out)
+		}
+		if want := moduleCodes[f.Expect.ErrorCode]; e.Code != want {
+			return fmt.Sprintf("expected the error %s, and got %s (%s)", f.Expect.ErrorCode, e.Code, e.Text())
+		}
+		return ""
+	}
+	if err != nil {
+		return "the call failed: " + err.Error()
+	}
+	return expectOutput(out, f.Expect.Output)
+}
+
+// expectOutput compares out with the expected values, and describes the first difference.
+func expectOutput(out map[string]any, expect map[string]any) string {
+	for _, k := range slices.Sorted(maps.Keys(expect)) {
+		want := expect[k]
+		got, ok := outputAt(out, k)
+		if !ok {
+			return fmt.Sprintf("the output has no %s", where(k))
+		}
+		if !reflect.DeepEqual(normal(got), normal(want)) {
+			g, _ := json.Marshal(got)
+			w, _ := json.Marshal(want)
+			return fmt.Sprintf("%s is %.300s, expected %.300s", where(k), g, w)
+		}
+	}
+	return ""
+}
+
+func where(k string) string {
+	if strings.HasPrefix(k, "/") {
+		return "output" + k
+	}
+	return "output." + k
+}
+
+// outputAt finds k in out: a JSON pointer when it starts with /, otherwise a top-level key.
+func outputAt(out map[string]any, k string) (any, bool) {
+	if !strings.HasPrefix(k, "/") {
+		v, ok := out[k]
+		return v, ok
+	}
+	var node any = normal(out)
+	for _, t := range pointerTokens(k) {
+		switch n := node.(type) {
+		case map[string]any:
+			v, ok := n[t]
+			if !ok {
+				return nil, false
+			}
+			node = v
+		case []any:
+			i, err := strconv.Atoi(t)
+			if err != nil || i < 0 || i >= len(n) {
+				return nil, false
+			}
+			node = n[i]
+		default:
+			return nil, false
+		}
+	}
+	return node, true
+}
+
+// runOp runs an operation that takes the connection.
+func runOp(ctx context.Context, c Connector, op string, conn map[string]any, query string) (map[string]any, error) {
+	switch op {
+	case "test":
+		if t, ok := c.(Tester); ok {
+			return t.Test(ctx, conn)
+		}
+	case "discover":
+		if d, ok := c.(Discoverer); ok {
+			return d.Discover(ctx, conn)
+		}
+	case "classify":
+		if cl, ok := c.(Classifier); ok {
+			classes, err := cl.FieldClasses(ctx, conn)
+			if err != nil {
+				return nil, err
+			}
+			out := map[string]any{}
+			for k, v := range classes {
+				out[k] = map[string]any{"class": v.Class, "kind": v.Kind}
+			}
+			return out, nil
+		}
+	case "search":
+		if s, ok := c.(Searcher); ok {
+			return s.Search(ctx, conn, Query{Text: query, Limit: 10})
+		}
+	case "poll":
+		if p, ok := c.(Poller); ok {
+			return p.Poll(ctx, conn, PollQuery{MaxEvents: 10})
+		}
+	}
+	return nil, invalidf("the connector has no %s", op)
+}
+
+// normal is v as encoding/json reads it, so that numbers compare equal.
+func normal(v any) any {
+	raw, _ := json.Marshal(v)
+	var out any
+	_ = json.Unmarshal(raw, &out)
+	return out
+}

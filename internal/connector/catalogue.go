@@ -37,6 +37,14 @@ func Catalogue() ([]byte, error) {
 	return []byte(b.String()), nil
 }
 
+// ModuleDoc describes a module in Markdown, as docs/connectors.md does: its form, actions,
+// capabilities and privacy defaults.
+func ModuleDoc(m *Module) string {
+	var b strings.Builder
+	writeModule(&b, m)
+	return b.String()
+}
+
 func writeModule(b *strings.Builder, m *Module) {
 	fmt.Fprintf(b, "\n<a id=\"%s\"></a>\n\n## %s\n\n%s\n\n", m.Key, m.Name, m.Description)
 	caps := "none"

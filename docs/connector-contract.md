@@ -261,7 +261,9 @@ recommendation.
 
 ## What the check checks
 
-`incentru connector check <dir>` reads the module and runs nothing. It exits 1 on any error.
+`incentru connector check <dir>` reads the module, and runs its fixtures in `tests/*.json` against a
+local server ([Test a connector](write-a-connector.md#8-test-it)); it contacts no other system. It
+exits 1 on any error.
 
 **Errors**
 

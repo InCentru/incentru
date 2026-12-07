@@ -4,6 +4,10 @@
 package main
 
 import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -44,5 +48,37 @@ func TestConnectorList(t *testing.T) {
 	code, out, _ := invoke(t, nil, "connector", "list")
 	if code != 0 || !strings.Contains(out, "ldap") || !strings.Contains(out, "LDAP") || !strings.Contains(out, "builtin") {
 		t.Fatalf("%d %q", code, out)
+	}
+}
+
+func TestConnectorTest(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"connector.json", "logo.svg"} {
+		b, err := os.ReadFile(modulesDir + "example_helpdesk/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = os.Mkdir(filepath.Join(dir, "tests"), 0o755)
+	fixture := `{"action": "list_tickets", "connection": {"base_url": "{{target}}"}, "secrets": {"api_token": "t"},
+	  "responses": [{"path": "/api/tickets", "body": {"tickets": [{"id": 7}]}}], "expect": {"output": {"/tickets/0/id": "7"}}}`
+	if err := os.WriteFile(filepath.Join(dir, "tests", "list.json"), []byte(fixture), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, out, _ := invoke(t, nil, "connector", "test", "--json", dir)
+	var r testReport
+	if err := json.Unmarshal([]byte(out), &r); err != nil || code != 0 {
+		t.Fatalf("%d %v %s", code, err, out)
+	}
+	if r.Key != "example_helpdesk" || !r.Passed || len(r.Fixtures) != 1 || !r.Fixtures[0].OK ||
+		!slices.Equal(r.Coverage.Covered, []string{"list_tickets"}) || !slices.Equal(r.Coverage.Missing, []string{"test", "add_comment"}) {
+		t.Fatalf("%+v", r)
+	}
+	code, out, _ = invoke(t, nil, "connector", "test", "--require-coverage", dir)
+	if code != 1 || !strings.Contains(out, "no test calls test, add_comment") || !strings.HasSuffix(out, "FAIL example_helpdesk\n") {
+		t.Fatalf("%d %s", code, out)
 	}
 }

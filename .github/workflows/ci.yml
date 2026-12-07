@@ -113,6 +113,13 @@ jobs:
         run: go run ./cmd/incentru connector check examples/wasm/*
       - name: The samples end to end
         run: INCENTRU_RUST_SAMPLE="$PWD/examples/wasm/rust-helpdesk" go test ./cmd/incentru -run WasmSamples -v
+      - name: The Go sample builds reproducibly
+        run: |
+          go run ./tools/integrations build examples/wasm/go-helpdesk -out "$RUNNER_TEMP/a.wasm"
+          go run ./tools/integrations build examples/wasm/go-helpdesk -out "$RUNNER_TEMP/b.wasm"
+          test "$(sha256sum < "$RUNNER_TEMP/a.wasm")" = "$(sha256sum < "$RUNNER_TEMP/b.wasm")"
+          cp "$RUNNER_TEMP/a.wasm" examples/wasm/go-helpdesk/connector.wasm
+          go run ./cmd/incentru connector test examples/wasm/go-helpdesk
   connectors:
     runs-on: ubuntu-latest
     timeout-minutes: 25
