@@ -244,8 +244,12 @@ var accountKeys = []string{"user", "username", "login", "bind_dn", "binddn", "cl
 
 // Account is the account a connection with settings config signs in with, or "".
 func Account(config map[string]string) string {
+	lower := make(map[string]string, len(config))
 	for k, v := range config {
-		if slices.Contains(accountKeys, strings.ToLower(k)) && v != "" {
+		lower[strings.ToLower(k)] = v
+	}
+	for _, k := range accountKeys {
+		if v := strings.TrimSpace(lower[k]); v != "" {
 			return v
 		}
 	}
