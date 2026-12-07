@@ -356,8 +356,8 @@ func TestInstalledConnectors(t *testing.T) {
 
 func TestWasmFixtures(t *testing.T) {
 	w := hostileConnector(t)
-	fixture := func(raw string) wasmFixture {
-		var f wasmFixture
+	fixture := func(raw string) fixture {
+		var f fixture
 		if err := json.Unmarshal([]byte(raw), &f); err != nil {
 			t.Fatal(err)
 		}

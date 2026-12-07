@@ -5,6 +5,7 @@ package connector
 
 import (
 	"bytes"
+	"context"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -48,23 +49,35 @@ var (
 )
 
 // CheckModule checks the module whose directory is fsys against the contract: what any module
-// must meet whatever its kind, and what its kind adds. It reads files only, except for a wasm
-// module, whose code it runs in the sandbox: its description and its test fixtures.
+// must meet whatever its kind, and what its kind adds. It runs a wasm module's code in the
+// sandbox to read its description, and runs the test fixtures in tests/*.json against a local
+// server that gives each fixture's responses; it contacts nothing else.
 func CheckModule(fsys fs.FS) []Problem {
+	problems, _ := CheckModuleFixtures(fsys)
+	return problems
+}
+
+// CheckModuleFixtures is CheckModule, and also returns the result of each fixture it ran.
+func CheckModuleFixtures(fsys fs.FS) ([]Problem, []FixtureResult) {
 	c := &checker{}
+	c.check(fsys)
+	return c.out, c.ran
+}
+
+func (c *checker) check(fsys fs.FS) {
 	raw, err := fs.ReadFile(fsys, contract.File)
 	if err != nil {
 		c.errorf("", "cannot read %s: %v", contract.File, err)
-		return c.out
+		return
 	}
 	m, err := contract.Parse(raw)
 	if err != nil {
 		if ve := (*contract.VersionError)(nil); errors.As(err, &ve) {
 			c.errorf(contract.File, "%v (this is incentru %s)", err, version.Version)
-			return c.out
+			return
 		}
 		c.errorf(contract.File, "%v", err)
-		return c.out
+		return
 	}
 	c.identity(m)
 	c.logo(fsys, m)
@@ -76,10 +89,27 @@ func CheckModule(fsys fs.FS) []Problem {
 		c.builtin(m)
 	case contract.KindDeclarative:
 		c.declarative(m)
+		if !c.failed() {
+			c.declarativeFixtures(fsys)
+		}
 	case contract.KindWasm:
 		c.wasm(fsys, m)
 	}
-	return c.out
+}
+
+// declarativeFixtures runs a declarative module's tests/*.json.
+func (c *checker) declarativeFixtures(fsys fs.FS) {
+	loaded, err := contract.Load(fsys, ".")
+	if err != nil {
+		c.errorf(contract.File, "%v", err)
+		return
+	}
+	conn, err := FromModule(loaded)
+	if err != nil {
+		c.errorf(contract.File, "%v", err)
+		return
+	}
+	c.fixtures(context.Background(), fsys, conn)
 }
 
 // Failed reports whether problems hold an error.
@@ -87,7 +117,10 @@ func Failed(problems []Problem) bool {
 	return slices.ContainsFunc(problems, func(p Problem) bool { return p.Severity == "error" })
 }
 
-type checker struct{ out []Problem }
+type checker struct {
+	out []Problem
+	ran []FixtureResult
+}
 
 func (c *checker) errorf(where, format string, args ...any) {
 	c.out = append(c.out, Problem{Severity: "error", Where: where, Message: fmt.Sprintf(format, args...)})

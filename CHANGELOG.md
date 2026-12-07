@@ -4,6 +4,21 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Test a connector against a real system.** `incentru connector test <dir>` checks a module and
+  runs its tests: fixtures in `tests/*.json` against a local server, and with `--live`, scenarios in
+  `tests/live/*.json` against a test system. A scenario's steps can keep values for later steps,
+  run every change as a dry run first, and clean up after themselves. The command lists the actions
+  no test calls, and `--json` prints the whole result. Fixtures now run for declarative modules too,
+  and can check any part of the output with a JSON pointer. See
+  [Test it](docs/write-a-connector.md#8-test-it).
+
+- **Signed integration releases.** Integrations for particular systems can be released on their
+  own, each with its version, a bundle, a signed release document and the system versions it was
+  tested against; a signed index lists them all. `tools/integrations` tests, packs, signs and
+  checks them. See [Integration releases](docs/integration-releases.md).
+
+- A build installed with `go install` reports the module version it was built from.
+
 - **Connections and AI tools show their logo across the Client**: in the gallery, the connection
   list, sessions, approvals, activity, privacy and the tool calls of a chat. A system whose mark
   can't be shown gets a neutral glyph or its initials. Logos follow the light or dark theme. See

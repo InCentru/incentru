@@ -264,7 +264,11 @@ it with `connector.json` both ways, and runs each fixture in `tests/`:
   `body` that is not a string is sent as JSON. A request no response matches fails the fixture.
 - `{{target}}` in a connection value is that server's address. `secrets` are the connection's
   secret fields.
-- `expect` holds `output`, whose keys must equal the output's, or `error_code`.
+- `expect` holds `output`, whose keys must equal the output's (a key starting with `/` is a JSON
+  pointer), or `error_code`.
+
+Fixtures and live scenarios work the same for every kind of module: see
+[Test it](write-a-connector.md#8-test-it).
 
 ## Install it while you write it
 

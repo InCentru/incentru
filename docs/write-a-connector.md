@@ -181,8 +181,8 @@ $ incentru connector check example_helpdesk
 ok example_helpdesk
 ```
 
-The check reads the module and runs nothing; [the contract](connector-contract.md#what-the-check-checks)
-lists what it checks, including the declarative language version and its keys. To get completion
+The check reads the module and runs its fixtures (see [Test it](#8-test-it)), and contacts no other
+system; [the contract](connector-contract.md#what-the-check-checks) lists what it checks, including the declarative language version and its keys. To get completion
 and errors in an editor, print the JSON Schema of `connector.json` with
 `incentru connector schema > connector.schema.json` and name it in the module with a `"$schema"`
 key; incentru ignores that key. A module that fails says where and why:
@@ -193,6 +193,87 @@ broken: version: error: "1.0" is not a semantic version such as 1.0.0
 broken: connection.fields.api_token: error: its name says it holds a secret: mark it "secret": true
 broken: actions.list_tickets.classes: error: say what the output field "requester_email" holds: give it a class
 ```
+
+## 8. Test it
+
+`incentru connector test <dir>` checks the module as `connector check` does, then runs its tests
+and says which actions no test calls. A module has two kinds of tests:
+
+- **Fixtures**, in `tests/<name>.json`: one call each, against a local server that gives the answers
+  the fixture lists. They run anywhere, need no system, and run with every `connector check`.
+- **Live scenarios**, in `tests/live/<name>.json`: steps against a real system, run only with
+  `--live`. Use a test system: scenarios create and delete objects.
+
+```console
+$ incentru connector test example_helpdesk
+ok   tests/add_comment.json
+ok   tests/list_tickets.json
+no test calls test
+ok example_helpdesk
+```
+
+`--require-coverage` fails when an action, or the module's `test` or `discover`, is called by no
+fixture and no scenario. `--json` prints the whole result, which a compatibility report is made from.
+
+### Fixtures
+
+```json
+{
+  "action": "list_tickets",
+  "input": {"status": "open"},
+  "connection": {"base_url": "{{target}}"},
+  "secrets": {"api_token": "fixture-token"},
+  "responses": [
+    {"method": "GET", "path": "/api/tickets", "body": {"tickets": [{"id": 101, "subject": "Printer on floor 2"}]}}
+  ],
+  "expect": {"output": {"count": 1, "/tickets/0/subject": "Printer on floor 2"}}
+}
+```
+
+- `op` is `invoke` (the default), `test`, `discover`, `classify`, `search` (with `query`) or `poll`.
+- The local server answers each request with the response of the same method and path; a `body`
+  that is not a string is sent as JSON. A request no response matches fails the fixture.
+- `{{target}}` in a connection value is the local server's address. `secrets` are the connection's
+  secret fields.
+- `expect` holds `output` or `error_code` (`not_found`, `permission_denied`, `invalid_input`,
+  `conflict`, ...). An `output` key that starts with `/` is a JSON pointer into the output; any
+  other key names a top-level field, whose whole value must match.
+
+Write responses from the system's API documentation, with invented data (Example Org, invented
+people).
+
+### Live scenarios
+
+```json
+{
+  "description": "Comment on a ticket",
+  "connection": {"base_url": "${HELPDESK_URL}"},
+  "secrets": {"api_token": "${HELPDESK_TOKEN}"},
+  "steps": [
+    {"op": "test"},
+    {"action": "list_tickets", "save": {"ticket": "/tickets/0/id"}},
+    {"action": "add_comment", "input": {"ticket_id": "${ticket}", "body": "test-${run}"},
+     "save": {"comment": "/comment_id"}},
+    {"action": "add_comment", "input": {"ticket_id": "none", "body": "x"}, "expect": {"error_code": "not_found"}}
+  ],
+  "cleanup": [{"action": "delete_comment", "input": {"comment_id": "${comment}"}}]
+}
+```
+
+```console
+$ incentru connector test --live --env-file helpdesk.env example_helpdesk
+```
+
+- `${NAME}` in any string is filled from the `--env-file` (lines of `NAME=value`), then the
+  environment, then `${run}` (six random characters, new on every run, to keep names unique), then
+  the values earlier steps kept with `save` (name → JSON pointer into the step's output). A string
+  that is only `${name}` takes a saved value as it is, number or object. A name with no value fails
+  the step.
+- Steps run in order and stop at the first failure; `cleanup` always runs, and its failures are
+  reported without failing the scenario.
+- A step for an action that changes the system runs as a dry run first, which sends nothing and must
+  find no problem, then for real.
+- A step fails when its answer holds any of the connection's `secrets`, and after one minute.
 
 ## The declarative language
 
