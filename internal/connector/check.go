@@ -48,7 +48,8 @@ var (
 )
 
 // CheckModule checks the module whose directory is fsys against the contract: what any module
-// must meet whatever its kind, and what its kind adds. It reads files only and runs nothing.
+// must meet whatever its kind, and what its kind adds. It reads files only, except for a wasm
+// module, whose code it runs in the sandbox: its description and its test fixtures.
 func CheckModule(fsys fs.FS) []Problem {
 	c := &checker{}
 	raw, err := fs.ReadFile(fsys, contract.File)
@@ -76,7 +77,7 @@ func CheckModule(fsys fs.FS) []Problem {
 	case contract.KindDeclarative:
 		c.declarative(m)
 	case contract.KindWasm:
-		c.wasm(m)
+		c.wasm(fsys, m)
 	}
 	return c.out
 }
@@ -569,14 +570,6 @@ func (c *checker) builtin(m *Module) {
 			c.errorf("actions."+k, "the %s connector has no action %q", m.Key, k)
 		}
 	}
-}
-
-func (c *checker) wasm(m *Module) {
-	c.notDeclarative(m)
-	if m.Host != contract.HostVersion {
-		c.errorf("host", "say which host API the module is built for: \"host\": %d", contract.HostVersion)
-	}
-	c.warnf("kind", "this incentru does not run WebAssembly modules: the check covers connector.json and the logo, not the module's code")
 }
 
 // Capabilities are the optional operations connector c has: test, discover, classify, search

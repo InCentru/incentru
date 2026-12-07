@@ -1,0 +1,12 @@
+{
+  "action": "list_tickets",
+  "input": {"status": "open"},
+  "connection": {"base_url": "{{target}}"},
+  "secrets": {"api_key": "fixture-key"},
+  "responses": [
+    {"method": "GET", "path": "/tickets", "body": {"tickets": [
+      {"id": 2, "subject": "Access to the sales dashboard", "status": "open", "requester_email": "felix.novak@example.org", "created": "2026-11-19T09:00:00Z"}
+    ]}}
+  ],
+  "expect": {"output": {"count": 1}}
+}

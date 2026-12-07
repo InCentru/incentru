@@ -45,6 +45,13 @@ const HostVersion = 1
 // File is the name of a module's description, in its directory.
 const File = "connector.json"
 
+// WasmFile is the name of a wasm module's WebAssembly code, in its directory, and MaxWasm the
+// largest it may be.
+const (
+	WasmFile = "connector.wasm"
+	MaxWasm  = 32 << 20
+)
+
 // The kinds of module.
 const (
 	KindBuiltin     = "builtin"
@@ -112,7 +119,8 @@ type Module struct {
 	Contract int `json:"contract,omitempty"`
 	// Kind is one of Kinds.
 	Kind string `json:"kind,omitempty"`
-	// Language is the declarative language version a declarative module is written in.
+	// Language is the declarative language version a declarative module is written in, or the
+	// version of the connection-level request keys a wasm module carries.
 	Language int `json:"language,omitempty"`
 	// Host is the host API version a wasm module is built for.
 	Host int    `json:"host,omitempty"`
@@ -174,6 +182,8 @@ type Module struct {
 	raw []byte
 	// logo is the logo file's content, when the module was loaded from a directory.
 	logo []byte
+	// wasm is a wasm module's code, when the module was loaded from a directory.
+	wasm []byte
 }
 
 // Signature is reserved for signed modules.
@@ -400,6 +410,15 @@ func Load(fsys fs.FS, dir string) (*Module, error) {
 			m.logo = logo
 		}
 	}
+	if m.Kind == KindWasm {
+		where := path.Join(dir, WasmFile)
+		if info, err := fs.Stat(fsys, where); err == nil && info.Size() > MaxWasm {
+			return nil, fmt.Errorf("%s is larger than %d MiB", where, MaxWasm>>20)
+		}
+		if m.wasm, err = fs.ReadFile(fsys, where); err != nil {
+			return nil, fmt.Errorf("a wasm module has its code in %s: %w", WasmFile, err)
+		}
+	}
 	return m, nil
 }
 
@@ -434,6 +453,9 @@ func LocalPath(p string) (string, bool) {
 
 // Raw is connector.json as it was read.
 func (m *Module) Raw() []byte { return m.raw }
+
+// Wasm is a wasm module's WebAssembly code, or nil when it was not loaded from a directory.
+func (m *Module) Wasm() []byte { return m.wasm }
 
 // LogoSVG is the module's logo, or nil when it has none or was not loaded from a directory.
 func (m *Module) LogoSVG() []byte { return m.logo }

@@ -1,0 +1,193 @@
+{
+  "contract": 1,
+  "kind": "wasm",
+  "host": 1,
+  "key": "example_helpdesk_rust",
+  "name": "Example Helpdesk (Rust)",
+  "version": "1.0.0",
+  "publisher": "Example Org",
+  "category": "helpdesk",
+  "description": "Example Org's helpdesk, from a connector written in Rust: search and read help articles, and close tickets.",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "base_url",
+        "label": "Helpdesk address",
+        "type": "url",
+        "required": true,
+        "group": "simple",
+        "help": "The address of Example Org's helpdesk API.",
+        "placeholder": "https://helpdesk.example.org"
+      },
+      {
+        "key": "api_key",
+        "label": "API key",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "secret": true,
+        "help": "An API key of the helpdesk, sent in X-API-Key."
+      }
+    ],
+    "setup": [
+      "Create an API key in the helpdesk for incentru to use."
+    ]
+  },
+  "capabilities": [
+    "test"
+  ],
+  "privacy": {
+    "classes": {
+      "requester_email": "personal",
+      "assignee_email": "personal",
+      "id": "identifier",
+      "subject": "text",
+      "note": "text",
+      "article_text": "text",
+      "article_id": "identifier",
+      "article_title": "text"
+    },
+    "kinds": {
+      "requester_email": "email",
+      "assignee_email": "email"
+    },
+    "outside_content": true
+  },
+  "actions": {
+    "search_articles": {
+      "title": "Search help articles",
+      "description": "Finds help articles by words, best first.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "words to look for"
+          }
+        },
+        "required": [
+          "search"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "articles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "article_id": {
+                  "type": "integer"
+                },
+                "article_title": {
+                  "type": "string"
+                },
+                "article_text": {
+                  "type": "string"
+                },
+                "article_url": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "get_article": {
+      "title": "Read a help article",
+      "description": "Reads one help article, with its text.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "article_id": {
+            "type": "integer",
+            "description": "the article's number"
+          }
+        },
+        "required": [
+          "article_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "article_id": {
+            "type": "integer"
+          },
+          "article_title": {
+            "type": "string"
+          },
+          "article_text": {
+            "type": "string"
+          },
+          "article_url": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "close_ticket": {
+      "title": "Close a ticket",
+      "description": "Closes a ticket, with a note on how it was solved.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "the ticket's number"
+          },
+          "note": {
+            "type": "string",
+            "description": "how it was solved"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "the ticket's number"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed"
+            ]
+          },
+          "requester_email": {
+            "type": "string",
+            "description": "who raised the ticket"
+          },
+          "assignee_email": {
+            "type": "string",
+            "description": "who works on it"
+          },
+          "note": {
+            "type": "string"
+          },
+          "created": {
+            "type": "string",
+            "description": "when it was raised, RFC 3339"
+          }
+        }
+      }
+    }
+  },
+  "base_url": "trimRight(text(conn.base_url), '/')"
+}

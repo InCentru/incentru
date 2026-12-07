@@ -6,6 +6,10 @@ incentru runs it from the file. The finished module is in
 [`internal/connector/testdata/modules/example_helpdesk`](../internal/connector/testdata/modules/example_helpdesk/connector.json);
 [the connector contract](connector-contract.md) describes every key.
 
+When an API needs more than the declarative language says (a protocol of its own, signing it
+does not offer, logic between requests), write the connector as code instead, in any language that
+compiles to WebAssembly: see [WebAssembly connectors](wasm-connectors.md).
+
 ## 1. Who it is
 
 Make a directory, `example_helpdesk/`, and start `connector.json` with the module's identity:

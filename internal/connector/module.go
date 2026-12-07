@@ -129,6 +129,8 @@ func FromModule(m *Module) (Connector, error) {
 			return c, nil
 		}
 		return nil, fmt.Errorf("the module %q is builtin, and no connector of that key is compiled into incentru", m.Key)
+	case contract.KindWasm:
+		return newWasm(m)
 	}
-	return nil, fmt.Errorf("the module %q is a WebAssembly module, which this incentru does not run", m.Key)
+	return nil, fmt.Errorf("the module %q is of kind %q, which this incentru does not run", m.Key, m.TheKind())
 }

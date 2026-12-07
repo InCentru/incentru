@@ -237,6 +237,13 @@ func newApprovalRig(t *testing.T, extra map[string]string) *approvalRig {
 	for k, v := range extra {
 		env[k] = v
 	}
+	return approvalRigFor(t, env, demoLog)
+}
+
+// approvalRigFor is newApprovalRig on a machine the caller set up, with env and the sample
+// systems' log.
+func approvalRigFor(t *testing.T, env map[string]string, demoLog func() string) *approvalRig {
+	t.Helper()
 	r := &approvalRig{t: t, env: env, dir: env["INCENTRU_STATE_DIR"], demoLog: demoLog}
 	getenv := func(name string) string { return env[name] }
 	ops := &nodeOps{directory: r.dir, explicitDir: true, getenv: getenv, log: quietLog(),

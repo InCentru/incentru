@@ -7,6 +7,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 func TestParseReadsEveryLanguageVersion(t *testing.T) {
@@ -70,5 +71,22 @@ func TestParseRefusesValuesOverTheLanguagesLimits(t *testing.T) {
 	}
 	if _, err := Parse([]byte(`{"key":"x","language":2,"retry":{"max_retries":9}}`)); err == nil {
 		t.Error("max_retries 9 parsed")
+	}
+}
+
+func TestLoadReadsAWasmModulesCode(t *testing.T) {
+	manifest := `{"contract":1,"kind":"wasm","host":1,"key":"example","name":"Example","version":"1.0.0","connection":{"fields":[]},"privacy":{},"actions":{}}`
+	fsys := fstest.MapFS{"m/connector.json": {Data: []byte(manifest)}}
+	if _, err := Load(fsys, "m"); err == nil || !strings.Contains(err.Error(), WasmFile) {
+		t.Fatalf("without %s: %v", WasmFile, err)
+	}
+	fsys["m/connector.wasm"] = &fstest.MapFile{Data: []byte("\x00asm\x01\x00\x00\x00")}
+	m, err := Load(fsys, "m")
+	if err != nil || len(m.Wasm()) != 8 {
+		t.Fatalf("with it: %v %d", err, len(m.Wasm()))
+	}
+	fsys["m/connector.wasm"] = &fstest.MapFile{Data: make([]byte, MaxWasm+1)}
+	if _, err := Load(fsys, "m"); err == nil {
+		t.Fatal("an oversized module loaded")
 	}
 }

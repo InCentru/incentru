@@ -852,7 +852,7 @@ func newConnection(directory, locksFile string, getenv func(string) string, data
 		return local.Connection{}, err
 	}
 	if _, ok := registry.Get(key); !ok {
-		if _, known := connector.Builtin().Get(key); known {
+		if _, known := knownConnectors(directory, nil).Get(key); known {
 			what := "the connector " + key
 			locks.NewRecorder(directory, quietLog()).Record(locks.Refusal{Lock: locks.Connectors, What: what})
 			return local.Connection{}, lockRefusal{fmt.Errorf("this node's owner locked %s: %s", locks.Connectors, what)}
@@ -1011,7 +1011,7 @@ func connectionFields(args []string, stdout, stderr io.Writer, getenv func(strin
 	key := positional[0]
 	conn, ok := registry.Get(key)
 	if !ok {
-		if _, known := connector.Builtin().Get(key); known {
+		if _, known := knownConnectors(directory, nil).Get(key); known {
 			return complain(stderr, 1, "this node's owner locked %s: the connector %s", locks.Connectors, key)
 		}
 		return complain(stderr, 2, "unknown connector %q; this node has: %s", key, strings.Join(keys, ", "))

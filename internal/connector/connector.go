@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -28,6 +29,9 @@ type Call struct {
 	// Seal encrypts a value the action produced under the org key and returns its reference, or
 	// is nil when the agent holds no org key. The value itself must never be returned.
 	Seal func(name, value string) (string, error)
+	// Opened are the JSON pointers of the input values that are opened secrets. A connector that
+	// runs code it does not trust (a wasm module) hides them from that code.
+	Opened []string
 }
 
 // Error is a failure with a typed code. Message is the text incentru writes (the step, the status,
@@ -198,6 +202,8 @@ type Partial interface {
 // Registry holds the connectors an agent can run, by key.
 type Registry struct {
 	byKey map[string]Connector
+	// installed are the keys of connectors installed on this machine rather than bundled.
+	installed map[string]bool
 }
 
 // NewRegistry returns a registry of connectors.
@@ -229,6 +235,33 @@ func Builtin() *Registry {
 		cs = append(cs, c)
 	}
 	return NewRegistry(cs...)
+}
+
+// With returns a registry with r's connectors and cs, connectors installed on this machine, which
+// are not verified. It refuses one whose key r already has.
+func (r *Registry) With(cs ...Connector) (*Registry, []error) {
+	out := &Registry{byKey: maps.Clone(r.byKey), installed: maps.Clone(r.installed)}
+	if out.installed == nil {
+		out.installed = map[string]bool{}
+	}
+	var errs []error
+	for _, c := range cs {
+		key := c.Manifest().Key
+		if _, ok := out.byKey[key]; ok {
+			errs = append(errs, fmt.Errorf("the installed connector %q has the key of a connector incentru already has", key))
+			continue
+		}
+		out.byKey[key] = c
+		out.installed[key] = true
+	}
+	return out, errs
+}
+
+// Verified reports whether the connector with key ships with incentru, rather than being
+// installed on this machine from a source incentru has not verified.
+func (r *Registry) Verified(key string) bool {
+	_, ok := r.byKey[key]
+	return ok && !r.installed[key]
 }
 
 // Module returns the module of connector key, or nil when it has none.
@@ -271,10 +304,11 @@ func (r *Registry) Action(key, action string) (Connector, Action, bool) {
 
 // Only returns a copy holding just the connectors keys names, for the owner's connectors lock.
 func (r *Registry) Only(keys []string) *Registry {
-	out := &Registry{byKey: map[string]Connector{}}
+	out := &Registry{byKey: map[string]Connector{}, installed: map[string]bool{}}
 	for _, k := range keys {
 		if c, ok := r.byKey[k]; ok {
 			out.byKey[k] = c
+			out.installed[k] = r.installed[k]
 		}
 	}
 	return out
@@ -337,6 +371,10 @@ func (r *Registry) Declared() []*agentv2.Connector {
 			raw = mod.Raw() // the module's connector.json, byte for byte
 		} else {
 			raw, _ = json.Marshal(m)
+		}
+		if mod := ModuleOf(c); mod != nil && mod.Wasm() != nil {
+			code := sha256.Sum256(mod.Wasm()) // a wasm module is its description and its code
+			raw = append(slices.Clone(raw), code[:]...)
 		}
 		digest := sha256.Sum256(raw)
 		out = append(out, &agentv2.Connector{Key: m.Key, Version: m.Version, Digest: digest[:]})

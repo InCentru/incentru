@@ -5,6 +5,7 @@ package connector
 
 import (
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"os"
 	"reflect"
@@ -14,6 +15,7 @@ import (
 	"testing/fstest"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/wasmtest"
 )
 
 func TestBundledModulesMeetTheContract(t *testing.T) {
@@ -267,11 +269,10 @@ func TestCheckWarns(t *testing.T) {
 }
 
 // A WebAssembly module meets the same contract; this incentru checks its description and logo.
-func TestCheckAcceptsAWasmModule(t *testing.T) {
+func TestCheckRunsAWasmModule(t *testing.T) {
 	m, logo := exampleModule(t)
 	m["kind"], m["host"] = "wasm", 1.0
-	delete(m, "language")
-	for _, k := range []string{"checks", "base_url", "timeout_s", "auth", "error_message", "test"} {
+	for _, k := range []string{"checks", "test"} {
 		delete(m, k)
 	}
 	m["capabilities"] = []any{"test"}
@@ -280,12 +281,25 @@ func TestCheckAcceptsAWasmModule(t *testing.T) {
 			delete(a.(map[string]any), k)
 		}
 	}
-	problems := checkMap(t, m, logo)
-	if Failed(problems) || len(problems) != 1 || !strings.Contains(problems[0].Message, "WebAssembly") {
-		t.Fatalf("problems: %v", problems)
+	raw, _ := json.Marshal(m)
+	fsys := fstest.MapFS{"connector.json": {Data: raw}, "logo.svg": {Data: logo}}
+	problems := CheckModule(fsys)
+	if len(problems) != 1 || !strings.Contains(problems[0].String(), "connector.wasm") {
+		t.Fatalf("without its code: %v", problems)
 	}
-	if _, err := FromModule(mustParse(t, m)); err == nil {
-		t.Fatal("this incentru runs a WebAssembly module")
+	fsys["connector.wasm"] = &fstest.MapFile{Data: wasmtest.Fixture(t, "hostile")}
+	text := fmt.Sprint(CheckModule(fsys))
+	for _, want := range []string{`the module's code has the action "spin"`, `the module's code has no action "list_tickets"`,
+		"the connector has search: declare it"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the check does not say %q: %s", want, text)
+		}
+	}
+	m["test"] = map[string]any{"requests": []any{}}
+	raw, _ = json.Marshal(m)
+	fsys["connector.json"] = &fstest.MapFile{Data: raw}
+	if text := fmt.Sprint(CheckModule(fsys)); !strings.Contains(text, "not test") {
+		t.Errorf("a declarative operation in a wasm module: %s", text)
 	}
 }
 

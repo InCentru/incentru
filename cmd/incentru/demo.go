@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -28,6 +29,10 @@ credentials encrypted on this machine, and run until you stop this command (Ctrl
 needed and nothing leaves the machine. The InCentru Client (run "incentru") starts and stops
 the same demo with a button.
 
+When the sample WebAssembly connectors in examples/wasm are installed (incentru integrations
+install --dev), the demo also adds demo-helpdesk-go and demo-helpdesk-rust, which reach the same
+helpdesk through them.
+
 Then connect your AI tool with "incentru setup <tool>", and ask it: who in Example Org
 has no manager?
 
@@ -39,6 +44,13 @@ const (
 	demoDirectoryName = "demo-directory"
 	demoAPIName       = "demo-api"
 )
+
+// demoSamples are the sample WebAssembly connectors for the demo helpdesk, by connector key, and
+// the connections the demo adds for those installed (incentru integrations install --dev).
+var demoSamples = map[string]string{
+	"example_helpdesk_go":   "demo-helpdesk-go",
+	"example_helpdesk_rust": "demo-helpdesk-rust",
+}
 
 // demoSystems are the running sample systems and the connections that reach them.
 type demoSystems struct {
@@ -89,6 +101,19 @@ func startDemo(ctx context.Context, store *local.Store, directory, locksFile str
 			plain:   map[string]any{"base_url": "http://" + s.apiAddress, "auth_type": "api_key"},
 			secrets: []secretValue{{"api_key", key}}}},
 	}
+	helpdesks := []string{demoAPIName}
+	known := knownConnectors(directory, nil)
+	for _, ck := range slices.Sorted(maps.Keys(demoSamples)) {
+		if _, ok := known.Get(ck); ok && !known.Verified(ck) {
+			conns = append(conns, struct {
+				name, connector, about string
+				ch                     fieldChanges
+			}{demoSamples[ck], ck, demo.APIDescription, fieldChanges{
+				plain:   map[string]any{"base_url": "http://" + s.apiAddress},
+				secrets: []secretValue{{"api_key", key}}}})
+			helpdesks = append(helpdesks, demoSamples[ck])
+		}
+	}
 	ic, err := loadImportContext(directory)
 	if err != nil {
 		return nil, err
@@ -115,7 +140,7 @@ func startDemo(ctx context.Context, store *local.Store, directory, locksFile str
 			return nil, err
 		}
 		c.Description = want.about
-		if want.name == demoAPIName && c.OutsideContent == nil {
+		if slices.Contains(helpdesks, want.name) && c.OutsideContent == nil {
 			// Helpdesk tickets are written by the people who raise them.
 			c.OutsideContent = new(true)
 		}
@@ -125,25 +150,28 @@ func startDemo(ctx context.Context, store *local.Store, directory, locksFile str
 			data.Connections = append(data.Connections, c)
 		}
 	}
-	// The directory may send emails and names to the helpdesk, so a ticket can be opened for a
+	// The directory may send emails and names to the helpdesks, so a ticket can be opened for a
 	// person found there and a note can name them; every other value stays in the system it
 	// came from.
-	from, to := data.Connections[data.Find(demoDirectoryName)].ID, data.Connections[data.Find(demoAPIName)].ID
-	for _, kind := range []string{"email", "name"} {
-		if !data.FlowAllowed(from, to, kind) {
-			if err := data.AllowFlow(from, to, []string{kind}); err != nil {
-				return nil, err
-			}
-		}
-	}
-	// The helpdesk's help articles are sample text written for readers, so they go to the model
-	// with names hidden, as "incentru settings masking --articles demo-api" sets.
+	from := data.Connections[data.Find(demoDirectoryName)].ID
 	if data.Settings.Masking == nil {
 		data.Settings.Masking = &local.Masking{Level: masking.Masked}
 	}
-	for _, f := range articleFields {
-		if !slices.ContainsFunc(data.Settings.Masking.Exceptions, func(e local.Exception) bool { return e.ConnectionID == to && e.Field == f }) {
-			data.Settings.Masking.Exceptions = append(data.Settings.Masking.Exceptions, local.Exception{Field: f, Rule: masking.Record, ConnectionID: to})
+	for _, name := range helpdesks {
+		to := data.Connections[data.Find(name)].ID
+		for _, kind := range []string{"email", "name"} {
+			if !data.FlowAllowed(from, to, kind) {
+				if err := data.AllowFlow(from, to, []string{kind}); err != nil {
+					return nil, err
+				}
+			}
+		}
+		// The helpdesk's help articles are sample text written for readers, so they go to the model
+		// with names hidden, as "incentru settings masking --articles demo-api" sets.
+		for _, f := range articleFields {
+			if !slices.ContainsFunc(data.Settings.Masking.Exceptions, func(e local.Exception) bool { return e.ConnectionID == to && e.Field == f }) {
+				data.Settings.Masking.Exceptions = append(data.Settings.Masking.Exceptions, local.Exception{Field: f, Rule: masking.Record, ConnectionID: to})
+			}
 		}
 	}
 	if err := store.Save(data); err != nil {
@@ -160,7 +188,11 @@ func removeDemoConnections(store *local.Store, data local.Data, directory string
 		return 0, err
 	}
 	removed := 0
-	for _, name := range []string{demoDirectoryName, demoAPIName} {
+	names := []string{demoDirectoryName, demoAPIName}
+	for _, ck := range slices.Sorted(maps.Keys(demoSamples)) {
+		names = append(names, demoSamples[ck])
+	}
+	for _, name := range names {
 		if i := data.Find(name); i >= 0 {
 			if err := ic.refuseImported(data.Connections[i]); err != nil {
 				return 0, err

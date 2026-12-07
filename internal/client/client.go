@@ -574,7 +574,10 @@ type ConnectorInfo struct {
 	Publisher   string `json:"publisher,omitempty"`
 	// Kind is "builtin", "declarative" or "wasm".
 	Kind string `json:"kind,omitempty"`
-	Docs string `json:"docs,omitempty"`
+	// Verified is false for a connector installed on this machine rather than shipped with
+	// incentru.
+	Verified bool   `json:"verified"`
+	Docs     string `json:"docs,omitempty"`
 	// Logo is the address of the connector's logo on the Client, or "" when it has none.
 	Logo string `json:"logo,omitempty"`
 	// Capabilities are the optional operations the connector has: test, discover, classify,

@@ -1,0 +1,12 @@
+{
+  "action": "search_articles",
+  "input": {"search": "two-factor"},
+  "connection": {"base_url": "{{target}}"},
+  "secrets": {"api_key": "fixture-key"},
+  "responses": [
+    {"method": "GET", "path": "/articles", "body": {"articles": [
+      {"article_id": 1, "article_title": "Set an alternative email for two-factor sign-in", "article_url": "http://helpdesk.example.org/articles/1"}
+    ]}}
+  ],
+  "expect": {"output": {"count": 1}}
+}

@@ -114,6 +114,12 @@ func newDeclarative(m *Module) (*Declarative, error) {
 	if m.BaseURL == "" || m.TheKind() != contract.KindDeclarative {
 		return nil, errors.New("a declarative module needs a key and a base_url")
 	}
+	return compileDeclarative(m)
+}
+
+// compileDeclarative compiles the module's expressions into an engine, whatever its kind: a wasm
+// module's connection-level request keys run on it too.
+func compileDeclarative(m *Module) (*Declarative, error) {
 	for _, expr := range expressions(m) {
 		if _, err := program(expr); err != nil {
 			return nil, fmt.Errorf("expression %q: %w", expr, err)
@@ -245,6 +251,12 @@ func (d *Declarative) FieldClasses(ctx context.Context, conn map[string]any) (ma
 	if err != nil {
 		return nil, err
 	}
+	return fieldClassesOf(out), nil
+}
+
+// fieldClassesOf reads a classify operation's output, {"fields": [...]}: each field's class,
+// kind and reason, the strictest class where a name is there twice.
+func fieldClassesOf(out map[string]any) map[string]FieldClass {
 	fields, _ := out["fields"].([]any)
 	classes := make(map[string]FieldClass, len(fields))
 	for _, f := range fields {
@@ -273,7 +285,7 @@ func (d *Declarative) FieldClasses(ctx context.Context, conn map[string]any) (ma
 		}
 		classes[name] = fc
 	}
-	return classes, nil
+	return classes
 }
 
 // placeholderKinds are the kinds a schema may give a field's placeholder.

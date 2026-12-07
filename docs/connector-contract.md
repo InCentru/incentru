@@ -17,10 +17,11 @@ actions depends on its `kind`:
 |---|---|---|
 | `builtin` | a connector written in Go and compiled into incentru under the module's key | none |
 | `declarative` | incentru itself, from `connector.json` alone: no code | `language`: the declarative language version |
-| `wasm` | a WebAssembly module run in a sandbox | `host`: the host API version |
+| `wasm` | a WebAssembly module, `connector.wasm` in the module's directory, run in a sandbox | `host`: the host API version |
 
-This version of incentru reads contract 1, declarative languages 1 and 2, and host API 1. It runs builtin
-and declarative modules; `incentru connector check` checks all three kinds.
+This version of incentru reads contract 1, declarative languages 1 and 2, and host API 1, and runs
+all three kinds. [WebAssembly connectors](wasm-connectors.md) describes the sandbox and the host
+API.
 
 ## Versions
 
@@ -41,7 +42,7 @@ versions it reads.
 |---|---|---|
 | `contract` | yes | `1` |
 | `kind` | yes | `builtin`, `declarative` or `wasm` |
-| `language` | declarative | `1` |
+| `language` | declarative; optional in wasm | `1` or `2`: in a wasm module, the version of the connection-level request keys it carries |
 | `host` | wasm | `1` |
 | `key` | yes | lower-case letters, digits and `_`, starting with a letter, 2 to 41 characters; how connections name the connector |
 | `name` | yes | the system's name as people know it, such as `Example Helpdesk` |
@@ -246,7 +247,13 @@ the two to agree.
 - Declarative: every expression compiles; every `conn.x` an expression reads is a field of the
   form; a field a check refuses to go without is required; each action's `input_schema` requires
   exactly what its `require` names and describes each of its `defaults`.
-- WebAssembly: a `host` version and no declarative keys.
+- WebAssembly: a `host` version; of the declarative keys, only the connection-level request keys
+  (`base_url`, `timeout_s`, `verify_tls`, `ca_cert`, `client_cert`, `client_key`, `retry`, `auth`,
+  `headers`, `error_message`), whose expressions compile; `connector.wasm` is there, at most 32 MiB,
+  compiles, imports only what host API 1 offers and exports what it needs; its `describe` answers,
+  within 5 seconds, with exactly the actions and capabilities `connector.json` declares; and each
+  fixture in `tests/*.json` gives the output or error it expects. See
+  [WebAssembly connectors](wasm-connectors.md#check-and-fixtures).
 
 **Warnings**
 
@@ -256,4 +263,3 @@ the two to agree.
 - One field given different classes by different actions (the strictest applies to all).
 - A required field with a default.
 - A `signature`, which is not verified.
-- A WebAssembly module: this incentru checks its description and logo, not its code.
