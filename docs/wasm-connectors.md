@@ -283,7 +283,8 @@ the key of a connector that ships with incentru. It copies `connector.json`, the
 `connector.wasm` and `tests/` into the state directory, under `integrations/<key>`. An installed
 integration is shown as not verified in `incentru connector list` and in the Client's gallery, and
 the `connectors` lock applies to it as to any connector. A running node picks up a change when it
-restarts. `remove` refuses while a connection uses the integration.
+restarts. `remove` refuses while a connection uses the integration. Integrations from the
+marketplace are signed and verified: see [Integrations](integrations.md).
 
 ## The samples
 

@@ -1135,6 +1135,9 @@ func connectionTest(ctx context.Context, args []string, stdout, stderr io.Writer
 		return complain(stderr, 1, "%v", err)
 	}
 	fmt.Fprintln(stdout, "works")
+	if line := compatibilityLine(testCompatibility(directory, getenv, data.Connections[i].Connector, out)); line != "" {
+		fmt.Fprintln(stdout, line)
+	}
 	var shown map[string]any
 	if json.Unmarshal(out, &shown) == nil && formatChecks(stdout, shown) {
 		return 0

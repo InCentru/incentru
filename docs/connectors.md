@@ -4,7 +4,8 @@ The connectors bundled with incentru. This page is generated from each connector
 (`internal/connector/modules/<key>/connector.json`); [the connector contract](connector-contract.md)
 describes the format, and [Write a connector](write-a-connector.md) shows how to write one.
 
-`incentru connector list` prints the same list on any machine.
+`incentru connector list` prints the same list on any machine. More systems can be connected with
+integrations from the marketplace: see [Integrations](integrations.md).
 
 | Connector | Key | Kind | Category | What it does |
 |---|---|---|---|---|

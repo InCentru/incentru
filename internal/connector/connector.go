@@ -202,9 +202,22 @@ type Partial interface {
 // Registry holds the connectors an agent can run, by key.
 type Registry struct {
 	byKey map[string]Connector
-	// installed are the keys of connectors installed on this machine rather than bundled.
-	installed map[string]bool
+	// source says where each connector installed on this machine came from; a key it does not
+	// hold ships with incentru.
+	source map[string]string
 }
+
+// Where a connector comes from.
+const (
+	// SourceBundled is a connector that ships with incentru.
+	SourceBundled = "bundled"
+	// SourceMarketplace is an integration installed from a signed marketplace release, which
+	// incentru verifies when it installs it and every time it loads it.
+	SourceMarketplace = "marketplace"
+	// SourceDev is an integration installed from a folder (integrations install --dev), which
+	// incentru has not verified.
+	SourceDev = "dev"
+)
 
 // NewRegistry returns a registry of connectors.
 func NewRegistry(connectors ...Connector) *Registry {
@@ -237,13 +250,10 @@ func Builtin() *Registry {
 	return NewRegistry(cs...)
 }
 
-// With returns a registry with r's connectors and cs, connectors installed on this machine, which
-// are not verified. It refuses one whose key r already has.
+// With returns a registry with r's connectors and cs, connectors installed on this machine from a
+// folder, which are not verified. It refuses one whose key r already has.
 func (r *Registry) With(cs ...Connector) (*Registry, []error) {
-	out := &Registry{byKey: maps.Clone(r.byKey), installed: maps.Clone(r.installed)}
-	if out.installed == nil {
-		out.installed = map[string]bool{}
-	}
+	out := r.clone()
 	var errs []error
 	for _, c := range cs {
 		key := c.Manifest().Key
@@ -252,16 +262,49 @@ func (r *Registry) With(cs ...Connector) (*Registry, []error) {
 			continue
 		}
 		out.byKey[key] = c
-		out.installed[key] = true
+		out.source[key] = SourceDev
 	}
 	return out, errs
 }
 
-// Verified reports whether the connector with key ships with incentru, rather than being
-// installed on this machine from a source incentru has not verified.
+// WithVerified returns a registry with r's connectors and cs, integrations installed from signed
+// marketplace releases that the caller has verified. One with the key of a connector r has
+// replaces it: installing a release is the owner's choice of version.
+func (r *Registry) WithVerified(cs ...Connector) *Registry {
+	out := r.clone()
+	for _, c := range cs {
+		key := c.Manifest().Key
+		out.byKey[key] = c
+		out.source[key] = SourceMarketplace
+	}
+	return out
+}
+
+func (r *Registry) clone() *Registry {
+	out := &Registry{byKey: maps.Clone(r.byKey), source: maps.Clone(r.source)}
+	if out.source == nil {
+		out.source = map[string]string{}
+	}
+	return out
+}
+
+// Verified reports whether the connector with key ships with incentru or was installed from a
+// signed marketplace release, rather than from a folder incentru has not verified.
 func (r *Registry) Verified(key string) bool {
 	_, ok := r.byKey[key]
-	return ok && !r.installed[key]
+	return ok && r.source[key] != SourceDev
+}
+
+// Source says where the connector with key comes from: SourceBundled, SourceMarketplace or
+// SourceDev, or "" when the registry has no such connector.
+func (r *Registry) Source(key string) string {
+	if _, ok := r.byKey[key]; !ok {
+		return ""
+	}
+	if s := r.source[key]; s != "" {
+		return s
+	}
+	return SourceBundled
 }
 
 // Module returns the module of connector key, or nil when it has none.
@@ -304,11 +347,13 @@ func (r *Registry) Action(key, action string) (Connector, Action, bool) {
 
 // Only returns a copy holding just the connectors keys names, for the owner's connectors lock.
 func (r *Registry) Only(keys []string) *Registry {
-	out := &Registry{byKey: map[string]Connector{}, installed: map[string]bool{}}
+	out := &Registry{byKey: map[string]Connector{}, source: map[string]string{}}
 	for _, k := range keys {
 		if c, ok := r.byKey[k]; ok {
 			out.byKey[k] = c
-			out.installed[k] = r.installed[k]
+			if s, ok := r.source[k]; ok {
+				out.source[k] = s
+			}
 		}
 	}
 	return out

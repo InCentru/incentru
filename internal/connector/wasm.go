@@ -9,9 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -262,38 +259,4 @@ func (w *Wasm) secretFields(conn map[string]any) map[string]string {
 		}
 	}
 	return out
-}
-
-// Installed loads the connector modules installed under dir, one per subdirectory, sorted by
-// directory name. A module that does not load is left out, with its error.
-func Installed(dir string) ([]Connector, []error) {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil, nil
-		}
-		return nil, []error{err}
-	}
-	var out []Connector
-	var errs []error
-	fsys := os.DirFS(dir)
-	for _, e := range entries {
-		if !e.IsDir() {
-			continue
-		}
-		m, err := contract.Load(fsys, e.Name())
-		if err == nil && m.TheKind() == contract.KindBuiltin {
-			err = errors.New("a builtin module describes a connector compiled into incentru, and cannot be installed")
-		}
-		var c Connector
-		if err == nil {
-			c, err = FromModule(m)
-		}
-		if err != nil {
-			errs = append(errs, fmt.Errorf("the connector installed in %s: %w", filepath.Join(dir, e.Name()), err))
-			continue
-		}
-		out = append(out, c)
-	}
-	return out, errs
 }

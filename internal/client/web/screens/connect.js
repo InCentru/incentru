@@ -7,7 +7,7 @@
 // beside them, test it, save it, and see what it found.
 (function () {
   "use strict";
-  const { el, api, errorBox, plural, logoMark, connectionsChanged } = window.App;
+  const { el, api, errorBox, plural, logoMark, connectionsChanged, toast } = window.App;
 
   // The categories in the order the gallery offers them; any other category follows.
   const ORDER = ["directory", "identity", "database", "helpdesk", "issues", "chat", "code", "mail", "http"];
@@ -23,8 +23,13 @@
   const rank = (k) => (k === "utility" ? 1000 : ORDER.indexOf(k) < 0 ? 100 : ORDER.indexOf(k));
 
   async function render(arg, ctx) {
-    const connectors = (await api("GET", "/api/connectors")) || [];
-    if (!arg) return gallery(connectors, ctx);
+    // The marketplace is optional: what is installed and bundled works without it.
+    const [connectors, market] = await Promise.all([
+      api("GET", "/api/connectors").then((x) => x || []),
+      api("GET", "/api/integrations").catch((e) => ({ problem: e.message, entries: [] })),
+    ]);
+    const entries = (market && market.entries) || [];
+    if (!arg) return gallery(connectors, market, ctx);
     const c = connectors.find((x) => x.key === arg);
     if (!c) {
       ctx.header({ title: "Add a connection" });
@@ -32,23 +37,29 @@
         el("a", { href: "#connect", class: "ul t13" }, "See all systems"));
     }
     const conns = (await api("GET", "/api/connections")) || [];
-    return setupPage(c, conns.map((x) => x.name), ctx);
+    return setupPage(c, conns.map((x) => x.name), entries.find((x) => x.key === c.key), ctx);
   }
 
   // ---- step 1: the gallery ----
 
-  function gallery(connectors, ctx) {
+  function gallery(connectors, market, ctx) {
     ctx.header({ title: "Add a connection", sub: "Pick the system your AI tools should reach",
       actions: [el("a", { class: "btn", href: "#connections" }, "Back to connections")] });
-    const list = connectors.slice().sort((a, b) => rank(a.category) - rank(b.category) ||
-      (a.name || a.key).localeCompare(b.name || b.key));
-    const cats = [...new Set(list.map((c) => c.category || ""))];
+    const byName = (a, b) => rank(a.category) - rank(b.category) || (a.name || a.key).localeCompare(b.name || b.key);
+    const list = connectors.slice().sort(byName);
+    const entries = (market && market.entries) || [];
+    const byKey = Object.fromEntries(entries.map((e) => [e.key, e]));
+    const have = new Set(connectors.map((c) => c.key));
+    const offered = entries.filter((e) => !have.has(e.key) && !e.problem).sort(byName);
+    const cats = [...new Set(list.concat(offered).map((c) => c.category || ""))];
     let cat = "";
     const search = el("input", { class: "in", type: "search", placeholder: "Search systems", "aria-label": "Search systems",
       autocomplete: "off", spellcheck: false });
     const chips = el("div", { class: "chips", role: "group", "aria-label": "Category" });
     const grid = el("div", { class: "gallery" });
     const none = el("p", { class: "faint t13", hidden: true }, "No system matches. Try another word or category.");
+    const mgrid = el("div", { class: "gallery" });
+    const mhead = el("h2", { class: "lab" }, "From the marketplace");
 
     const renderChips = () => chips.replaceChildren(...[""].concat(cats).map((k) => {
       const b = el("button", { type: "button", class: "chip", "aria-pressed": String(k === cat) }, k ? catLabel(k) : "All");
@@ -57,29 +68,63 @@
     }));
     const renderGrid = () => {
       const q = search.value.trim().toLowerCase();
-      const shown = list.filter((c) => (!cat || (c.category || "") === cat) &&
-        (!q || [c.name, c.key, c.description, catLabel(c.category)].some((s) => String(s || "").toLowerCase().includes(q))));
-      grid.replaceChildren(...shown.map(card));
-      none.hidden = shown.length > 0;
+      const match = (c) => (!cat || (c.category || "") === cat) &&
+        (!q || [c.name, c.key, c.description, catLabel(c.category)].some((s) => String(s || "").toLowerCase().includes(q)));
+      const shown = list.filter(match);
+      const mshown = offered.filter(match);
+      grid.replaceChildren(...shown.map((c) => card(c, byKey[c.key])));
+      mgrid.replaceChildren(...mshown.map(marketCard));
+      mhead.hidden = mgrid.hidden = mshown.length === 0;
+      none.hidden = shown.length + mshown.length > 0;
     };
     search.addEventListener("input", renderGrid);
     renderChips();
     renderGrid();
-    if (list.length === 0) return el("section", { class: "pnl empty" }, el("p", { class: "mute t13" }, "No systems are available to connect."));
-    return el("div", { class: "stack s14" }, el("div", { class: "stack s10" }, search, chips), grid, none);
+    if (list.length === 0 && offered.length === 0) return el("section", { class: "pnl empty" }, el("p", { class: "mute t13" }, "No systems are available to connect."));
+    const unreachable = market && market.problem && !market.serial ?
+      el("p", { class: "faint t125" }, "The marketplace cannot be reached; installed and bundled integrations still work.") : null;
+    return el("div", { class: "stack s14" }, el("div", { class: "stack s10" }, search, chips), grid, none, mhead, mgrid, unreachable);
   }
 
-  function card(c) {
+  function card(c, entry) {
+    const tags = [el("span", { class: "tag" }, catLabel(c.category))];
+    if (c.verified === false) tags.push(el("span", { class: "tag", title: "Installed from a folder; incentru has not verified it" }, "not verified"));
+    if (entry && entry.withdrawn) tags.push(el("span", { class: "tag", title: entry.withdrawn }, "withdrawn"));
+    else if (entry && entry.update) tags.push(el("span", { class: "tag", title: "A newer release is on offer" }, "update " + entry.update));
     return el("a", { class: "gcard", href: "#connect/" + encodeURIComponent(c.key) },
       el("span", { class: "hrow" }, logoMark(c.logo, c.name || c.key), el("span", { class: "flex1 w500" }, c.name || c.key)),
       el("span", { class: "desc mute t13" }, c.description || ""),
-      el("span", { class: "hrow" }, el("span", { class: "tag" }, catLabel(c.category)),
-        c.verified === false ? el("span", { class: "tag", title: "Installed on this machine, not shipped with incentru" }, "not verified") : null));
+      el("span", { class: "hrow" }, ...tags));
+  }
+
+  // marketCard is an integration of the marketplace that is not on this machine yet.
+  function marketCard(e) {
+    const btn = el("button", { type: "button", class: "btn" }, "Install");
+    btn.disabled = !e.latest;
+    btn.addEventListener("click", () => install(btn, e.key, ""));
+    return el("div", { class: "gcard" },
+      el("span", { class: "hrow" }, logoMark("", e.name || e.key), el("span", { class: "flex1 w500" }, e.name || e.key)),
+      el("span", { class: "desc mute t13" }, e.description || ""),
+      el("span", { class: "hrow" }, el("span", { class: "tag" }, catLabel(e.category)),
+        el("span", { class: "faint t125 flex1" }, e.latest ? "version " + e.latest : (e.latest_note || "")), btn));
+  }
+
+  // install installs (or updates to) a marketplace release, then shows the gallery again.
+  async function install(btn, key, version) {
+    btn.disabled = true;
+    try {
+      const r = await api("POST", "/api/integrations/install", { key, version });
+      toast(r.message || "Installed.");
+      window.App.route();
+    } catch (e) {
+      toast(e.message, true);
+      btn.disabled = false;
+    }
   }
 
   // ---- steps 2 and 3: set it up, test it, save it ----
 
-  function setupPage(c, taken, ctx) {
+  function setupPage(c, taken, entry, ctx) {
     ctx.header({ title: "Add a connection", sub: c.name || c.key,
       actions: [el("a", { class: "btn", href: "#connect" }, "All systems")] });
 
@@ -167,8 +212,27 @@
         el("span", { class: "faint t125" }, "Same as ", el("span", { class: "mono t12" }, "incentru connection add " + c.key))));
 
     const right = el("aside", { class: "pnl pad-l w-b stack s14", "aria-label": "Setup steps" },
-      window.ConnectionForm.setupPanel(c));
+      ...releasePanel(c, entry), window.ConnectionForm.setupPanel(c));
     return el("div", { class: "cols" }, left, right);
+  }
+
+  // releasePanel says where the connector comes from, which versions of the system its release
+  // was tested with, and offers an update when there is one.
+  function releasePanel(c, entry) {
+    const out = [];
+    if (c.tested && c.tested.length) {
+      out.push(el("p", { class: "t13 mute" }, "Tested with " + (c.system ? c.system + " " : "") + c.tested.join(", ") +
+        " (release " + c.version + ")"));
+    }
+    if (entry && entry.withdrawn) {
+      out.push(errorBox("Release " + entry.installed + " was withdrawn: " + entry.withdrawn));
+    }
+    if (entry && entry.update) {
+      const btn = el("button", { type: "button", class: "btn" }, "Update to " + entry.update);
+      btn.addEventListener("click", () => install(btn, c.key, entry.update));
+      out.push(el("div", { class: "hrow" }, btn, el("span", { class: "faint t125" }, "Nothing changes until you update.")));
+    }
+    return out;
   }
 
   // saved replaces the form with the saved connection: its first test and where to go next.
@@ -203,6 +267,15 @@
       return rows;
     }
     rows.push(el("p", { class: "chk" }, el("span", { class: "dot ok", "aria-hidden": "true" }), el("span", { class: "flex1" }, "Works")));
+    const m = r.compatibility;
+    if (m && m.all && m.all.length) {
+      const sys = (m.system ? m.system + " " : "") + m.version;
+      rows.push(el("p", { class: "chk mute t13" }, m.how === "none" ?
+        sys + ": not among the versions release " + m.release + " was tested with (" + m.all.join(", ") + ")" :
+        sys + ": tested with " + m.tested + " (" + m.result + ")" + (m.how === "exact" ? "" : ", the closest version")));
+    } else if (r.system_version) {
+      rows.push(el("p", { class: "chk mute t13" }, "System version " + r.system_version));
+    }
     const counts = (r.counts || []).filter((x) => x.n > 0).map((x) => x.label.replace(/_/g, " ") + " " + x.n).join(" · ");
     if (counts) rows.push(el("p", { class: "chk mute t13" }, "Can see " + counts));
     const found = r.found || [];

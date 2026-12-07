@@ -45,7 +45,11 @@ AI tool appears, it carries its mark: the logo, a neutral glyph or its initials 
   rights it needs) and a link to its guide. Test tries the settings before anything is saved; a
   failure says what went wrong and how to fix it, and a test that works lists what the system
   describes of itself: the kinds of records and their field names, never values. After saving,
-  the page links to the connection and to what the AI gets of it in Privacy. Editing a connection
+  the page links to the connection and to what the AI gets of it in Privacy. The gallery also
+  lists the marketplace's integrations not on this machine yet, with an Install button; a
+  connector with a newer release on offer shows it, and its page has an "Update to" button and the
+  system versions its release was tested with (see [Integrations](integrations.md)). When a test
+  reports the system's version, it is compared with those. Editing a connection
   uses the same form; a secret that is set changes only with Replace.
 - **Privacy**: what the AI gets of your data, in four parts.
   - **For every system**: the masking level. Settings that apply to every system (made with

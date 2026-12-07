@@ -4,6 +4,15 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Install integrations from the marketplace.** `incentru integrations search`, `install
+  <key>[@<version>]`, `update` and `remove`, and an Install button in the Client's gallery.
+  incentru installs only releases signed by the marketplace key built into it, checks every file,
+  and checks them again every time it loads an integration; one that does not match is left out.
+  The version installed stays until you install another: updates are offered, never applied by
+  themselves. A connection test shows how the system's version compares with the versions the
+  release was tested against. Installed integrations work offline, and a release can be installed
+  from its files on a machine without the network. See [Integrations](docs/integrations.md).
+
 - **Test a connector against a real system.** `incentru connector test <dir>` checks a module and
   runs its tests: fixtures in `tests/*.json` against a local server, and with `--live`, scenarios in
   `tests/live/*.json` against a test system. A scenario's steps can keep values for later steps,

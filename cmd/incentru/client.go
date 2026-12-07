@@ -35,6 +35,7 @@ import (
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/control"
 	"github.com/InCentru/incentru/internal/identity"
+	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/localmodel"
 	"github.com/InCentru/incentru/internal/locks"
@@ -350,6 +351,7 @@ func (o *nodeOps) Connectors(ctx context.Context) ([]client.ConnectorInfo, error
 		return nil, err
 	}
 	var out []client.ConnectorInfo
+	release := releases(o.directory, o.getenv)
 	for _, d := range registry.Declared() {
 		c, ok := registry.Get(d.GetKey())
 		if !ok {
@@ -357,6 +359,12 @@ func (o *nodeOps) Connectors(ctx context.Context) ([]client.ConnectorInfo, error
 		}
 		info := connectorInfo(c)
 		info.Verified = registry.Verified(d.GetKey())
+		info.Source = registry.Source(d.GetKey())
+		if info.Source != connector.SourceDev {
+			if r := release(d.GetKey()); r != nil {
+				info.System, info.Tested = r.Compatibility.System, integrations.Tested(r)
+			}
+		}
 		out = append(out, info)
 	}
 	return out, nil
@@ -639,7 +647,7 @@ func (o *nodeOps) TestDraft(ctx context.Context, edit client.ConnectionEdit) (cl
 // test tests c and, when it works, counts what the target describes of itself.
 func (o *nodeOps) test(ctx context.Context, store *local.Store, data local.Data, c local.Connection) (client.TestResult, error) {
 	now := time.Now().UTC()
-	_, err := testConnection(ctx, o.directory, o.locksFile, o.getenv, store, data, c, o.log)
+	out, err := testConnection(ctx, o.directory, o.locksFile, o.getenv, store, data, c, o.log)
 	var failed testConnectionFailed
 	if errors.As(err, &failed) {
 		problem, hint := testProblem(failed.code)
@@ -658,7 +666,14 @@ func (o *nodeOps) test(ctx context.Context, store *local.Store, data local.Data,
 			found = discoverEntities(v)
 		}
 	}
-	return client.TestResult{Works: true, Counts: counts, Found: found, Tested: now}, nil
+	res := client.TestResult{Works: true, Counts: counts, Found: found, Tested: now}
+	if m := testCompatibility(o.directory, o.getenv, c.Connector, out); m != nil {
+		res.SystemVersion = m.Version
+		if m.Release != "" {
+			res.Compatibility = m
+		}
+	}
+	return res, nil
 }
 
 // testProblem names the kind of failure a test reported and says how to fix it.
