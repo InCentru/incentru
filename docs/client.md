@@ -5,7 +5,9 @@ What the InCentru Client, the local dashboard, shows and how it handles real val
 The Client is a local page to set up this machine for any AI tool and to see what AI tools worked
 with, with the real values filled in. Run `incentru` on its own to open it. It opens on Sessions.
 Setup, a checklist, is reachable from Sessions and first in the nav until every step is done. The
-screens, in nav order, with Settings and InCentru Cloud at the bottom:
+screens, in nav order, with Settings and InCentru Cloud at the bottom. Wherever a connection or an
+AI tool appears, it carries its mark: the logo, a neutral glyph or its initials (see
+[Logos](logos.md)).
 
 - **Setup**: in the nav only while a step is open. Three steps (add a system, choose what AI sees,
   connect your AI tool), this machine's state, and the demo: Start the demo runs the sample

@@ -609,6 +609,8 @@ type ConnectionView struct {
 	ImportedAs    string `json:"imported_as,omitempty"`
 	ImportProblem string `json:"import_problem,omitempty"`
 	Personal      bool   `json:"personal,omitempty"`
+	// Logo is where the connector's logo is served, or "" when it has none.
+	Logo string `json:"logo,omitempty"`
 }
 
 // ImportChoice is the owner's choice for one connection.

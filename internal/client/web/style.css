@@ -194,7 +194,6 @@ ul,ol{padding:0;list-style:none}
 .fcls .lock{display:inline-flex;align-items:center;gap:6px}
 .sysb{display:inline-flex;align-items:center;gap:8px}
 .sysb[aria-pressed="true"]{border-color:var(--signal);box-shadow:0 0 0 1px var(--signal) inset}
-.clogo{width:16px;height:16px;object-fit:contain;flex:none}
 .fcls > span{padding:7px 0;border-top:1px solid var(--line);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fcls > .hd{border-top:0;font-size:12px;color:var(--faint)}
 .fcls select{width:100%}
@@ -436,8 +435,15 @@ ol.md-list{list-style:decimal}
 button.chip{background:var(--card);color:var(--mute);font-family:inherit;cursor:pointer}
 button.chip:hover{background:var(--raise)}
 button.chip[aria-pressed="true"]{color:var(--on-paper);background:var(--paper);border-color:var(--paper)}
-.mk .clogo{width:18px;height:18px}
-.mk.lg .clogo{width:22px;height:22px}
+.mk.sm{width:20px;height:20px;border-radius:6px;font-size:8.5px}
+.mk.xs{width:16px;height:16px;border-radius:4px;background:none;font-size:7.5px;vertical-align:-3px}
+.mk.av{width:34px;height:34px;border-radius:50%;border:1px solid var(--line2);font-size:11.5px}
+.mk.av-ai{width:30px;height:30px}
+.mk > svg{width:60%;height:60%}
+.mk.xs > svg{width:100%;height:100%}
+.mk.brand{color:var(--fg)}
+.mk .lgm{width:60%;height:60%;background:var(--fg);-webkit-mask:var(--logo) center/contain no-repeat;mask:var(--logo) center/contain no-repeat}
+.mk.xs .lgm{width:100%;height:100%}
 .mk.logo .ini{display:none}
 
 /* The settings form of a connection */
@@ -455,11 +461,6 @@ details.adv[open] > summary::before{content:"−"}
 details.adv[open] > summary{margin-bottom:14px}
 ol.setup{margin:0;padding-left:20px;list-style:decimal;font-size:13px;line-height:1.5}
 ol.setup li + li{margin-top:8px}
-/* Logos are drawn in one dark colour; an image can't take the page's text colour, so the dark
-   theme turns them light. */
-.clogo{filter:invert(.9)}
-@media (prefers-color-scheme: light){:root:not([data-theme=dark]) .clogo{filter:none}}
-:root[data-theme=light] .clogo{filter:none}
 
 /* recommendations */
 .advice .rl.adv{padding:9px 0}

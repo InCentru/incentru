@@ -4,6 +4,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Connections and AI tools show their logo across the Client**: in the gallery, the connection
+  list, sessions, approvals, activity, privacy and the tool calls of a chat. A system whose mark
+  can't be shown gets a neutral glyph or its initials. Logos follow the light or dark theme. See
+  [Logos](docs/logos.md).
+
 - **The Client recommends what to set up next.** It checks the machine and suggests the next step
   where it matters, with one button to the fix: add a connection, test one that fails or whose
   fields are unknown, review new fields, connect an AI tool, turn on Approve every change, use Reads

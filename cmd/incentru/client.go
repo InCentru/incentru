@@ -424,9 +424,14 @@ func (o *nodeOps) Connections(ctx context.Context) ([]client.ConnectionView, err
 	if err != nil {
 		return nil, err
 	}
+	_, registry, rerr := nodeLocks(o.directory, o.locksFile, o.getenv)
 	out := []client.ConnectionView{}
 	for _, c := range data.Connections {
-		out = append(out, view(c, ic))
+		v := view(c, ic)
+		if rerr == nil {
+			v.Logo = connectorLogo(registry, c.Connector)
+		}
+		out = append(out, v)
 	}
 	return out, nil
 }
@@ -1187,6 +1192,14 @@ func (o *nodeOps) maskingView(data local.Data, floor string) client.MaskingView 
 	return v
 }
 
+// connectorLogo is where the Client fetches a connector's logo, or "" when it has none.
+func connectorLogo(registry *connector.Registry, key string) string {
+	if mod := registry.Module(key); mod != nil && len(mod.LogoSVG()) > 0 {
+		return "/api/connectors/" + url.PathEscape(key) + "/logo.svg"
+	}
+	return ""
+}
+
 // privacyConnections lists the local connections with their connector's name, logo and privacy
 // controls.
 func privacyConnections(data local.Data, registry *connector.Registry) []client.PrivacyConnection {
@@ -1195,9 +1208,7 @@ func privacyConnections(data local.Data, registry *connector.Registry) []client.
 		pc := client.PrivacyConnection{Name: c.Name, Connector: c.Connector, Controls: []client.PrivacyControl{}}
 		if mod := registry.Module(c.Connector); mod != nil {
 			pc.ConnectorName = mod.Name
-			if len(mod.LogoSVG()) > 0 {
-				pc.Logo = "/api/connectors/" + url.PathEscape(c.Connector) + "/logo.svg"
-			}
+			pc.Logo = connectorLogo(registry, c.Connector)
 			for _, ctl := range mod.Privacy.Controls {
 				pc.Controls = append(pc.Controls, client.PrivacyControl{Key: ctl.Key, Title: ctl.Title, Help: ctl.Help,
 					Fields: slices.Clone(ctl.Fields), Rules: slices.Clone(ctl.Rules)})

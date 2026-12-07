@@ -56,8 +56,13 @@ versions it reads.
 
 **The logo** is at most 16 KiB of well-formed SVG with a `viewBox`. It has no `<script>`,
 `<foreignObject>` or `<image>`, no event attributes (`onload`, ...) and no links outside itself
-(every `href` starts with `#`). Draw it in `currentColor` so it follows the light and dark themes.
-The Client serves it with a policy that lets it load nothing.
+(every `href` starts with `#`). The Client serves it with a policy that lets it load nothing.
+
+The Client draws the logo in one colour, the text colour of the light or dark theme, from its shape:
+whatever is opaque is drawn. So draw it in a single colour on a transparent background, at about
+24×24. If a brand's guidelines don't let you use its mark to name the system, use a neutral glyph,
+or the system's initials in a rounded square. [Logos](logos.md) lists the marks the built-in
+connectors use.
 
 ## Connection form
 
