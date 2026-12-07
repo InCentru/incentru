@@ -261,6 +261,8 @@ type nodeOps struct {
 
 	mu    sync.Mutex
 	tests map[string]client.TestResult // each connection's last test, while the Client runs
+	// newer is the newer release the owner's last look for one found, while the Client runs.
+	newer string
 
 	inBackground bool            // this Client runs for the service manager
 	base         context.Context // the Client's own; what it starts runs until it is done

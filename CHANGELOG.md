@@ -4,6 +4,14 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **The Client recommends what to set up next.** It checks the machine and suggests the next step
+  where it matters, with one button to the fix: add a connection, test one that fails or whose
+  fields are unknown, review new fields, connect an AI tool, turn on Approve every change, use Reads
+  only with an administrator account, limit the places actions reach, choose how free text sent as written
+  reaches the AI, set a local model for summaries, and install a newer release. Settings has a
+  Checklist of all of them; each can be dismissed, and the machine remembers it. Connector modules
+  can add their own with `recommendations`. See [Recommendations](docs/client.md#recommendations).
+
 - **Connectors written as code, run in a sandbox.** A connector can be a WebAssembly module, written
   in any language that compiles to WebAssembly, for an API the declarative language cannot
   describe. The module runs with no files, no environment and no network of its own, under limits on

@@ -11,8 +11,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -272,6 +274,25 @@ func Tools() []Tool {
 			format:     formatPlain, key: "mcpServers",
 		},
 	}
+}
+
+// Configured says some AI tool's settings file for every project names the MCP server called
+// server.
+func Configured(e Env, server string) bool {
+	for _, t := range Tools() {
+		if t.UserFile == nil {
+			continue
+		}
+		path := t.UserFile(e)
+		if path == "" {
+			continue
+		}
+		raw, err := os.ReadFile(path)
+		if err == nil && (bytes.Contains(raw, []byte(strconv.Quote(server))) || bytes.Contains(raw, []byte("[mcp_servers."+server+"]"))) {
+			return true
+		}
+	}
+	return false
 }
 
 // Find returns the tool with the given id.

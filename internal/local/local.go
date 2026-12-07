@@ -231,6 +231,8 @@ type Settings struct {
 	// ClientHost is an address of this machine on another network that the Client also
 	// listens on; "" keeps it on 127.0.0.1 only.
 	ClientHost string `json:"client_host,omitempty"`
+	// Dismissed are the Client's recommendations the owner dismissed, by id.
+	Dismissed []string `json:"dismissed,omitempty"`
 }
 
 // LocalModel is an OpenAI-compatible server and the model on it that writes the summaries of

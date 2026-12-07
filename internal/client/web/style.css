@@ -460,3 +460,7 @@ ol.setup li + li{margin-top:8px}
 .clogo{filter:invert(.9)}
 @media (prefers-color-scheme: light){:root:not([data-theme=dark]) .clogo{filter:none}}
 :root[data-theme=light] .clogo{filter:none}
+
+/* recommendations */
+.advice .rl.adv{padding:9px 0}
+.advice .rl.adv .flex1{flex-basis:220px}

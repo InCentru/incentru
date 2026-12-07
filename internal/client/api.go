@@ -387,6 +387,27 @@ func (s *Server) routes() http.Handler {
 		defer s.write.Unlock()
 		answer(w, s, call(func() (ToolSetupResult, error) { return s.ops.SetUpTool(r.Context(), in) }))
 	})
+	mux.HandleFunc("GET /api/recommendations", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (RecommendationsView, error) { return s.ops.Recommendations(r.Context()) }))
+	})
+	mux.HandleFunc("PUT /api/recommendations/dismiss", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			ID        string `json:"id"`
+			Dismissed bool   `json:"dismissed"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		if in.ID == "" {
+			fail(w, http.StatusBadRequest, "say which recommendation (id)")
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (RecommendationsView, error) {
+			return s.ops.DismissRecommendation(r.Context(), in.ID, in.Dismissed)
+		}))
+	})
 	mux.HandleFunc("GET /api/machine", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (MachineView, error) { return s.ops.Machine(r.Context()) }))
 	})

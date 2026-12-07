@@ -97,6 +97,13 @@
       "description": "What the connector's fields hold, on its own connections.",
       "$ref": "#/$defs/Privacy"
     },
+    "recommendations": {
+      "type": "array",
+      "description": "Next steps the Client suggests on a connection of this connector, each when one of its settings has a given state.",
+      "items": {
+        "$ref": "#/$defs/Recommendation"
+      }
+    },
     "actions": {
       "type": "object",
       "description": "What the connector does, by key.",
@@ -307,6 +314,48 @@
           }
         }
       },
+      "additionalProperties": false
+    },
+    "Recommendation": {
+      "type": "object",
+      "description": "A next step the Client suggests on a connection of the module when one of its settings is in a given state.",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "Names the recommendation, lower-case and unique in the module."
+        },
+        "message": {
+          "type": "string",
+          "description": "What the owner reads: one short sentence saying what to do and why."
+        },
+        "action": {
+          "type": "string",
+          "description": "The label of the button that opens the connection."
+        },
+        "field": {
+          "type": "string",
+          "description": "The key of the connection setting the recommendation looks at."
+        },
+        "when": {
+          "type": "string",
+          "description": "The setting is empty, is set, or equals value. A secret setting may only be checked for empty or set.",
+          "enum": [
+            "empty",
+            "set",
+            "equals"
+          ]
+        },
+        "value": {
+          "type": "string",
+          "description": "What the setting equals, for when equals."
+        }
+      },
+      "required": [
+        "key",
+        "message",
+        "field",
+        "when"
+      ],
       "additionalProperties": false
     },
     "PrivacyControl": {

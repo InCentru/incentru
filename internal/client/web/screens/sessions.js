@@ -458,7 +458,8 @@
             "where it only had placeholders."),
           latest ? el("div", {}, el("a", { class: "btn pri", href: "#sessions/" + latest.id }, "Open the latest"))
             : st.complete ? null
-              : el("div", {}, el("a", { class: "btn pri", href: "#start" }, "Finish setup")))));
+              : el("div", {}, el("a", { class: "btn pri", href: "#start" }, "Finish setup")),
+          latest ? null : window.App.advice(() => true, 3))));
     }
     return root;
   }

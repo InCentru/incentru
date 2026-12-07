@@ -90,3 +90,29 @@ func TestLoadReadsAWasmModulesCode(t *testing.T) {
 		t.Fatal("an oversized module loaded")
 	}
 }
+
+func TestParseChecksRecommendations(t *testing.T) {
+	const conn = `"connection":{"fields":[{"key":"region"},{"key":"token","secret":true}]}`
+	ok := `{"key":"x",` + conn + `,"recommendations":[{"key":"region","message":"Choose the region.","field":"region","when":"empty"},
+		{"key":"legacy","message":"Move off the legacy region.","field":"region","when":"equals","value":"old"},
+		{"key":"token","message":"Add a token.","field":"token","when":"empty"}]}`
+	if _, err := Parse([]byte(ok)); err != nil {
+		t.Fatal(err)
+	}
+	for want, rec := range map[string]string{
+		"has no key":       `{"message":"m","field":"region","when":"empty"}`,
+		"lower case":       `{"key":"Region","message":"m","field":"region","when":"empty"}`,
+		"has no message":   `{"key":"r","field":"region","when":"empty"}`,
+		"names no setting": `{"key":"r","message":"m","when":"empty"}`,
+		"when is":          `{"key":"r","message":"m","field":"region","when":"later"}`,
+		"needs a value":    `{"key":"r","message":"m","field":"region","when":"equals"}`,
+		"has no setting":   `{"key":"r","message":"m","field":"zone","when":"empty"}`,
+		"is a secret":      `{"key":"r","message":"m","field":"token","when":"equals","value":"x"}`,
+		"is there twice":   `{"key":"r","message":"m","field":"region","when":"set"},{"key":"r","message":"m","field":"region","when":"empty"}`,
+	} {
+		_, err := Parse([]byte(`{"key":"x",` + conn + `,"recommendations":[` + rec + `]}`))
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", want, err)
+		}
+	}
+}
