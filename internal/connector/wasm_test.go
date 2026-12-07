@@ -330,19 +330,24 @@ func TestInstalledConnectors(t *testing.T) {
 	}
 	_ = os.WriteFile(filepath.Join(mod, contract.File), []byte(hostileManifest), 0o644)
 	_ = os.WriteFile(filepath.Join(mod, contract.WasmFile), wasmtest.Fixture(t, "hostile"), 0o644)
-	_ = os.MkdirAll(filepath.Join(dir, "broken"), 0o755)
-	_ = os.WriteFile(filepath.Join(dir, "broken", contract.File), []byte(`{"key":`), 0o644)
-
-	cs, errs := Installed(dir)
-	if len(cs) != 1 || len(errs) != 1 {
-		t.Fatalf("%d connectors, errors %v", len(cs), errs)
+	m, err := contract.Load(os.DirFS(dir), "hostile")
+	if err != nil {
+		t.Fatal(err)
 	}
+	c, err := FromModule(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cs := []Connector{c}
 	r, errs := Builtin().With(cs...)
-	if len(errs) != 0 || r.Verified("hostile") || !r.Verified("http") {
+	if len(errs) != 0 || r.Verified("hostile") || !r.Verified("http") || r.Source("hostile") != SourceDev {
 		t.Fatalf("with: %v, verified %v %v", errs, r.Verified("hostile"), r.Verified("http"))
 	}
 	if _, errs := r.With(cs...); len(errs) != 1 {
 		t.Fatal("a second connector with the same key was added")
+	}
+	if r.Source("http") != SourceBundled || r.Source("nothing") != "" {
+		t.Fatal("sources", r.Source("http"), r.Source("nothing"))
 	}
 	for _, d := range r.Declared() {
 		if d.Key == "hostile" {

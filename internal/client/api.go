@@ -98,6 +98,29 @@ func (s *Server) routes() http.Handler {
 		w.Header().Set("Cache-Control", "no-cache")
 		_, _ = w.Write(connectors[i].LogoSVG)
 	})
+	mux.HandleFunc("GET /api/integrations", func(w http.ResponseWriter, r *http.Request) {
+		refresh := r.URL.Query().Get("refresh") == "1"
+		answer(w, s, call(func() (IntegrationsView, error) { return s.ops.Integrations(r.Context(), refresh) }))
+	})
+	mux.HandleFunc("POST /api/integrations/install", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Key     string `json:"key"`
+			Version string `json:"version"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (IntegrationResult, error) {
+			return s.ops.InstallIntegration(r.Context(), in.Key, in.Version)
+		}))
+	})
+	mux.HandleFunc("DELETE /api/integrations/{key}", func(w http.ResponseWriter, r *http.Request) {
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (IntegrationResult, error) { return s.ops.RemoveIntegration(r.Context(), r.PathValue("key")) }))
+	})
 	mux.HandleFunc("GET /api/connections", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() ([]ConnectionView, error) { return s.ops.Connections(r.Context()) }))
 	})

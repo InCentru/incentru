@@ -1,0 +1,228 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+
+	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/integrations"
+	"github.com/InCentru/incentru/internal/marketplace"
+	"github.com/InCentru/incentru/internal/update"
+)
+
+// integrationsNote says what picks up a change of integrations.
+const integrationsNote = "AI tools use it the next time they start incentru; restart an AI tool that is open, or a running node, to use it now."
+
+func (o *nodeOps) Integrations(ctx context.Context, refresh bool) (client.IntegrationsView, error) {
+	src := marketSource(o.directory, o.getenv)
+	var v client.IntegrationsView
+	var ix *marketplace.Index
+	if !refresh {
+		ix, _ = src.Cached()
+		v.Cached = ix != nil
+	}
+	if ix == nil {
+		var st integrations.IndexState
+		var err error
+		ix, st, err = src.Index(ctx)
+		if err != nil {
+			v.Problem = err.Error()
+		}
+		v.Cached, v.Problem = st.Cached, firstNonEmpty(v.Problem, st.Problem)
+	}
+	installed, errs := installedByKey(o.directory)
+	bundled := connector.Builtin()
+	seen := map[string]bool{}
+	if ix != nil {
+		v.Serial, v.Generated = ix.Serial, ix.Generated
+		for i := range ix.Integrations {
+			e := &ix.Integrations[i]
+			seen[e.Key] = true
+			v.Entries = append(v.Entries, integrationEntry(ix, e, installed, bundled))
+		}
+	}
+	for key, in := range installed {
+		if seen[key] {
+			continue
+		}
+		m := connector.ModuleOf(in.Connector)
+		v.Entries = append(v.Entries, client.IntegrationEntry{Key: key, Name: m.Name, Category: m.Category,
+			Description: m.Description, Publisher: m.Publisher, Installed: in.Version, Source: in.Source})
+	}
+	for _, err := range errs {
+		var le *integrations.LoadError
+		if errors.As(err, &le) {
+			v.Entries = append(v.Entries, client.IntegrationEntry{Key: le.Key, Name: le.Key, Problem: le.Error()})
+		}
+	}
+	if v.Entries == nil {
+		v.Entries = []client.IntegrationEntry{}
+	}
+	return v, nil
+}
+
+func firstNonEmpty(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}
+
+func integrationEntry(ix *marketplace.Index, e *marketplace.IndexEntry, installed map[string]integrations.Installed, bundled *connector.Registry) client.IntegrationEntry {
+	out := client.IntegrationEntry{Key: e.Key, Name: e.Name, Category: e.Category, Description: e.Description, Publisher: e.Publisher}
+	if r, _, note, err := integrations.Pick(ix, e.Key, ""); err == nil {
+		out.Latest, out.LatestNote = r.Version, note
+		out.System, out.Tested = r.Compatibility.System, integrations.Tested(r)
+	} else {
+		out.LatestNote = err.Error()
+	}
+	for _, rel := range integrations.Releases(e) {
+		ir := client.IntegrationRelease{Version: rel.Version}
+		if r, _, ok := ix.Find(e.Key, rel.Version); ok {
+			ir.Released = r.Released
+		}
+		if rel.Withdrawn != nil {
+			ir.Withdrawn = rel.Withdrawn.Reason
+		}
+		out.Releases = append(out.Releases, ir)
+	}
+	current := ""
+	if b, ok := bundled.Get(e.Key); ok {
+		out.Bundled = b.Manifest().Version
+		current = out.Bundled
+	}
+	if in, ok := installed[e.Key]; ok {
+		out.Installed, out.Source = in.Version, in.Source
+		current = in.Version
+		if in.Source != connector.SourceMarketplace {
+			current = "" // installed from a folder: nothing to offer over it
+		}
+		if _, ir, ok := ix.Find(e.Key, in.Version); ok && ir.Withdrawn != nil {
+			out.Withdrawn = ir.Withdrawn.Reason
+		}
+	}
+	if current != "" && update.Newer(out.Latest, current) {
+		out.Update = out.Latest
+	}
+	return out
+}
+
+func (o *nodeOps) InstallIntegration(ctx context.Context, key, version string) (client.IntegrationResult, error) {
+	if !integrations.ValidKey(key) {
+		return client.IntegrationResult{}, client.Problemf(http.StatusBadRequest, "%q is not an integration key", key)
+	}
+	res, err := integrations.Install(ctx, marketSource(o.directory, o.getenv), integrations.Dir(o.directory), key, version)
+	if err != nil {
+		return client.IntegrationResult{}, client.Problemf(http.StatusConflict, "%v; nothing was installed", err)
+	}
+	msg := fmt.Sprintf("Installed %s %s from the marketplace, verified. %s", res.Name, res.Version, integrationsNote)
+	if res.Unchanged {
+		msg = fmt.Sprintf("%s %s is already installed.", res.Name, res.Version)
+	}
+	if res.Note != "" {
+		msg += " " + sentence(res.Note)
+	}
+	return client.IntegrationResult{Result: res, Message: msg}, nil
+}
+
+func (o *nodeOps) RemoveIntegration(ctx context.Context, key string) (client.IntegrationResult, error) {
+	dir := integrations.Dir(o.directory)
+	in, ok := integrations.Read(dir, key)
+	if !ok {
+		return client.IntegrationResult{}, client.Problemf(http.StatusNotFound, "no integration %s is installed", key)
+	}
+	b, ships := connector.Builtin().Get(key)
+	if !ships {
+		_, data, err := o.open()
+		if err != nil {
+			return client.IntegrationResult{}, err
+		}
+		var using []string
+		for _, c := range data.Connections {
+			if c.Connector == key {
+				using = append(using, c.Name)
+			}
+		}
+		if len(using) > 0 {
+			return client.IntegrationResult{}, client.Problemf(http.StatusConflict,
+				"the connections %s use %s: remove them first", strings.Join(using, ", "), key)
+		}
+	}
+	if err := integrations.Remove(dir, key); err != nil {
+		return client.IntegrationResult{}, err
+	}
+	res := client.IntegrationResult{Result: integrations.Result{Key: key, Previous: in.Version}}
+	res.Message = fmt.Sprintf("Removed %s. %s", key, integrationsNote)
+	if ships && in.Source == connector.SourceMarketplace {
+		res.Replaces = b.Manifest().Version
+		res.Message = fmt.Sprintf("Removed %s %s; the %s that ships with incentru is used again. %s",
+			key, in.Version, b.Manifest().Version, integrationsNote)
+	}
+	return res, nil
+}
+
+// releaseOf returns the marketplace release of the connector key as this machine has it: the
+// release of one installed from the marketplace, or for one that ships with incentru, the
+// release with the same version and digest in the index kept on this machine.
+func releaseOf(directory string, getenv func(string) string, key string) *marketplace.Release {
+	installed, _ := installedByKey(directory)
+	if in, ok := installed[key]; ok {
+		return in.Release
+	}
+	c, ok := connector.Builtin().Get(key)
+	if !ok {
+		return nil
+	}
+	ix, _ := marketSource(directory, getenv).Cached()
+	if ix == nil {
+		return nil
+	}
+	r, _, ok := ix.Find(key, c.Manifest().Version)
+	if !ok || r.Digest != integrations.Digest(c) {
+		return nil
+	}
+	return r
+}
+
+// testCompatibility reads the system version a connection test reported, in its output's
+// system_version, and compares it with the versions the connector's release was tested against.
+// It returns nil when the test reported no version.
+func testCompatibility(directory string, getenv func(string) string, key string, out []byte) *integrations.Match {
+	var v struct {
+		SystemVersion string `json:"system_version"`
+	}
+	if json.Unmarshal(out, &v) != nil || strings.TrimSpace(v.SystemVersion) == "" {
+		return nil
+	}
+	r := releaseOf(directory, getenv, key)
+	if r == nil {
+		return &integrations.Match{Version: v.SystemVersion, How: "none"}
+	}
+	m := integrations.Compare(r, v.SystemVersion)
+	return &m
+}
+
+// compatibilityLine says in a sentence how the system's version compares with the tested ones.
+func compatibilityLine(m *integrations.Match) string {
+	switch {
+	case m == nil:
+		return ""
+	case m.Release == "":
+		return "System version: " + m.Version
+	case len(m.All) == 0:
+		return fmt.Sprintf("System version: %s; release %s lists no tests against a live system", m.Version, m.Release)
+	case m.How == "exact":
+		return fmt.Sprintf("System version: %s; release %s was tested with %s %s (%s)", m.Version, m.Release, m.System, m.Tested, m.Result)
+	case m.How == "none":
+		return fmt.Sprintf("System version: %s; not among the versions release %s was tested with (%s)", m.Version, m.Release, strings.Join(m.All, ", "))
+	}
+	return fmt.Sprintf("System version: %s; release %s was tested with %s %s (%s), the closest version", m.Version, m.Release, m.System, m.Tested, m.Result)
+}

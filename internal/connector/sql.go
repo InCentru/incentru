@@ -1157,7 +1157,7 @@ func (s SQL) Test(ctx context.Context, conn map[string]any) (map[string]any, err
 	if err := c.QueryRowContext(ctx, version).Scan(&v); err != nil {
 		return nil, sqlFailure("the connection test", err)
 	}
-	out := map[string]any{"ok": true, "dialect": t.d.name, "server_version": v}
+	out := map[string]any{"ok": true, "dialect": t.d.name, "server_version": v, "system_version": strings.TrimSpace(v)}
 	return withChecks(out, sqlChecks(conn, t.d.name, v), nil), nil
 }
 

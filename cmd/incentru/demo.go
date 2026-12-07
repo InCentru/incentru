@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/demo"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
@@ -104,7 +105,7 @@ func startDemo(ctx context.Context, store *local.Store, directory, locksFile str
 	helpdesks := []string{demoAPIName}
 	known := knownConnectors(directory, nil)
 	for _, ck := range slices.Sorted(maps.Keys(demoSamples)) {
-		if _, ok := known.Get(ck); ok && !known.Verified(ck) {
+		if src := known.Source(ck); src != "" && src != connector.SourceBundled {
 			conns = append(conns, struct {
 				name, connector, about string
 				ch                     fieldChanges

@@ -17,6 +17,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/advice"
+	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/locktrial"
 )
 
@@ -156,6 +157,69 @@ type Ops interface {
 	EndLockTrial(ctx context.Context, turnOn bool) (LocksView, error)
 	// SetClientHost saves the other address the Client listens on, for its next start.
 	SetClientHost(ctx context.Context, host string) error
+	// Integrations lists the marketplace's integrations and what is installed. Refresh fetches
+	// the marketplace index; without it, the index kept on this machine is used when there is
+	// one.
+	Integrations(ctx context.Context, refresh bool) (IntegrationsView, error)
+	// InstallIntegration installs a release of an integration from the marketplace, the latest
+	// when version is empty, after verifying its signature and files.
+	InstallIntegration(ctx context.Context, key, version string) (IntegrationResult, error)
+	// RemoveIntegration removes an installed integration.
+	RemoveIntegration(ctx context.Context, key string) (IntegrationResult, error)
+}
+
+// IntegrationsView is the marketplace as this machine sees it.
+type IntegrationsView struct {
+	// Serial and Generated identify the marketplace index shown; Cached is set when it is the
+	// copy kept on this machine, and Problem says why the marketplace's own was not used.
+	Serial    int    `json:"serial,omitempty"`
+	Generated string `json:"generated,omitempty"`
+	Cached    bool   `json:"cached,omitempty"`
+	Problem   string `json:"problem,omitempty"`
+	// Entries are the marketplace's integrations, and those installed that it does not list.
+	Entries []IntegrationEntry `json:"entries"`
+}
+
+// IntegrationEntry is one integration.
+type IntegrationEntry struct {
+	Key         string `json:"key"`
+	Name        string `json:"name"`
+	Category    string `json:"category,omitempty"`
+	Description string `json:"description,omitempty"`
+	Publisher   string `json:"publisher,omitempty"`
+	// Latest is the release an install or update would take, when there is one, and LatestNote
+	// says when a newer release needs a newer incentru or none can be installed.
+	Latest     string `json:"latest,omitempty"`
+	LatestNote string `json:"latest_note,omitempty"`
+	// Installed is the version installed on this machine, and Source where it came from:
+	// marketplace or dev. Problem says why an installed one is left out.
+	Installed string `json:"installed,omitempty"`
+	Source    string `json:"source,omitempty"`
+	Problem   string `json:"problem,omitempty"`
+	// Bundled is the version of the copy that ships with incentru, if any.
+	Bundled string `json:"bundled,omitempty"`
+	// Update is the release on offer to replace what is used now.
+	Update string `json:"update,omitempty"`
+	// Withdrawn is why the installed release was withdrawn.
+	Withdrawn string               `json:"withdrawn,omitempty"`
+	Releases  []IntegrationRelease `json:"releases,omitempty"`
+	// System and Tested are the system versions the latest release was tested against.
+	System string   `json:"system,omitempty"`
+	Tested []string `json:"tested,omitempty"`
+}
+
+// IntegrationRelease is one release of an integration.
+type IntegrationRelease struct {
+	Version   string `json:"version"`
+	Released  string `json:"released,omitempty"`
+	Withdrawn string `json:"withdrawn,omitempty"`
+}
+
+// IntegrationResult says what an install or removal did.
+type IntegrationResult struct {
+	integrations.Result
+	// Message says it in a sentence, with what to restart.
+	Message string `json:"message"`
 }
 
 // PreflightReport is whether this machine can reach a control plane, line by line.
@@ -579,10 +643,15 @@ type ConnectorInfo struct {
 	Publisher   string `json:"publisher,omitempty"`
 	// Kind is "builtin", "declarative" or "wasm".
 	Kind string `json:"kind,omitempty"`
-	// Verified is false for a connector installed on this machine rather than shipped with
-	// incentru.
+	// Verified is false for a connector installed from a folder, which incentru has not
+	// verified, and Source says where it comes from: bundled, marketplace or dev.
 	Verified bool   `json:"verified"`
-	Docs     string `json:"docs,omitempty"`
+	Source   string `json:"source,omitempty"`
+	// System and Tested are the system versions the connector's release was tested against,
+	// when it is known.
+	System string   `json:"system,omitempty"`
+	Tested []string `json:"tested,omitempty"`
+	Docs   string   `json:"docs,omitempty"`
 	// Logo is the address of the connector's logo on the Client, or "" when it has none.
 	Logo string `json:"logo,omitempty"`
 	// Capabilities are the optional operations the connector has: test, discover, classify,
@@ -652,6 +721,11 @@ type TestResult struct {
 	Counts  []Count   `json:"counts"`
 	Found   []Entity  `json:"found,omitempty"`
 	Tested  time.Time `json:"tested"`
+	// SystemVersion is the version of the system the test reached, when the connector reports
+	// it, and Compatibility how it compares with the versions the connector's release was
+	// tested against.
+	SystemVersion string              `json:"system_version,omitempty"`
+	Compatibility *integrations.Match `json:"compatibility,omitempty"`
 }
 
 // Entity is a kind of record the target describes, with the names of its fields: names from
