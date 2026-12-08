@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="{{.CSP}}">
+<title>{{.Title}}</title>
+<meta name="description" content="{{.Description}}">
+{{if not .NotFound}}<link rel="canonical" href="{{.Canonical}}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="incentru integrations">
+<meta property="og:title" content="{{.Title}}">
+<meta property="og:description" content="{{.Description}}">
+<meta property="og:url" content="{{.Canonical}}">
+{{else}}<meta name="robots" content="noindex">
+{{end}}<link rel="stylesheet" href="/assets/site.css">
+<script src="/assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="/">incentru <span>integrations</span></a>
+    <nav aria-label="Site">
+      <a href="/"{{if eq .Path "/"}} aria-current="page"{{end}}>Integrations</a>
+      <a href="/about/"{{if eq .Path "/about/"}} aria-current="page"{{end}}>How publishing works</a>
+      <a href="https://incentru.com">incentru.com</a>
+    </nav>
+  </div>
+</header>
+<main id="main" class="wrap">
+{{template "content" .}}
+</main>
+<footer class="foot">
+  <div class="wrap foot-in">
+    <p>Every integration here was tested, approved and signed by InCentru. incentru checks the signature before it installs one.</p>
+    <p><a href="/about/">How integrations are verified</a> · <a href="https://github.com/InCentru/integrations">Submit an integration</a> · <a href="https://incentru.com">incentru.com</a></p>
+  </div>
+</footer>
+</body>
+</html>
+
+{{define "logo"}}{{if .Logo}}<span class="logo"><img src="{{.Logo}}" alt="" width="40" height="40"></span>{{else}}<span class="logo letter" aria-hidden="true">{{.Initial}}</span>{{end}}{{end}}

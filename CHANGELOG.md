@@ -4,6 +4,15 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Warnings about withdrawn integrations.** When a version installed on a machine is withdrawn
+  from the marketplace, `incentru up` logs a warning with the reason and the command to update,
+  and the Client recommends updating or removing it.
+
+- **Build the marketplace site.** `tools/integrations site` writes the marketplace's static web
+  site from its signed index: a page per integration with what it reads and changes, what the AI
+  sees by default, setup steps, tested versions, releases and changelog. Only releases that verify
+  appear.
+
 - **Install integrations from the marketplace.** `incentru integrations search`, `install
   <key>[@<version>]`, `update` and `remove`, and an Install button in the Client's gallery.
   incentru installs only releases signed by the marketplace key built into it, checks every file,

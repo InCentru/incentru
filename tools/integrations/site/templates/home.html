@@ -1,0 +1,56 @@
+{{define "content"}}
+{{if .NotFound}}
+<section class="intro">
+  <h1>Page not found</h1>
+  <p class="lead">There is no page at this address. <a href="/">See every integration</a>.</p>
+</section>
+{{else}}
+<section class="intro">
+  {{if .Category}}<p class="crumb"><a href="/">Integrations</a> / {{category .Category}}</p>
+  <h1>{{category .Category}} integrations</h1>
+  {{else}}<h1>Integrations for incentru</h1>{{end}}
+  <p class="lead">Connect an AI model to your systems through <a href="https://incentru.com">incentru</a>: it reaches the system for the model, keeps the credentials on your machine and hides personal data behind placeholders. Each integration here is tested against real versions of its system and signed by InCentru.</p>
+</section>
+{{if not .Category}}
+<div class="filters" id="filters" hidden>
+  <label class="search"><span class="sr">Search integrations</span>
+    <input type="search" id="q" placeholder="Search integrations" autocomplete="off">
+  </label>
+  <label><span class="sr">Category</span>
+    <select id="category">
+      <option value="">All categories</option>
+      {{range .Categories}}<option value="{{.Name}}">{{.Value}}</option>
+      {{end}}
+    </select>
+  </label>
+</div>
+{{end}}
+<nav class="cats" aria-label="Categories">
+  <a href="/"{{if not .Category}} aria-current="page"{{end}}>All</a>
+  {{range .Categories}}<a href="/category/{{.Name}}/"{{if eq .Name $.Category}} aria-current="page"{{end}}>{{.Value}}</a>
+  {{end}}
+</nav>
+<ul class="grid" id="grid">
+{{range .Shown}}
+  <li class="card" data-text="{{.Name}} {{.Key}} {{.Description}} {{.Publisher}} {{category .Category}}" data-category="{{.Category}}">
+    <a href="/{{.Key}}/">
+      <span class="card-head">
+        {{template "logo" .}}
+        <span>
+          <span class="card-name">{{.Name}}</span>
+          <span class="card-pub">{{.Publisher}}</span>
+        </span>
+      </span>
+      <span class="card-desc">{{.Description}}</span>
+      <span class="card-meta">
+        <span>{{category .Category}}</span>
+        <span class="mono">{{.Shown.Version}}</span>
+        {{if .AllWithdrawn}}<span class="tag bad">Withdrawn</span>{{else}}<span class="tag ok">Verified</span>{{end}}
+      </span>
+    </a>
+  </li>
+{{end}}
+</ul>
+<p class="empty" id="none" hidden>No integrations match.</p>
+{{end}}
+{{end}}

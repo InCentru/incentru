@@ -19,12 +19,15 @@
 //	integrations verify -release F [-sig F] [-bundle F] | -index F [-sig F]
 //	integrations index -releases D [-previous F] [-withdrawn F] -out O
 //	                                      writes the index of every release
+//	integrations site -out DIR [-index URL] [-keys F] [-base URL]
+//	                                      writes the marketplace web site from the signed index
 //
 // sign reads the base64 Ed25519 seed from INCENTRU_MARKETPLACE_SIGNING_KEY. It writes a
 // signature only once it verifies with the keys this build trusts.
 package main
 
 import (
+	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/base64"
@@ -33,11 +36,15 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"strings"
+	"time"
 
+	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/marketplace"
 	"github.com/InCentru/incentru/internal/update"
+	"github.com/InCentru/incentru/tools/integrations/site"
 )
 
 func main() {
@@ -58,7 +65,7 @@ type exitError int
 
 func (e exitError) Error() string { return fmt.Sprintf("exit %d", int(e)) }
 
-const usage = "usage: integrations keygen | matrix | unreleased | lint | readme | build | report | pack | sign | verify | index"
+const usage = "usage: integrations keygen | matrix | unreleased | lint | readme | build | report | pack | sign | verify | index | site"
 
 func run(args []string, stdout io.Writer, getenv func(string) string) error {
 	if len(args) == 0 {
@@ -185,6 +192,22 @@ func run(args []string, stdout io.Writer, getenv func(string) string) error {
 		}
 		a.keys = keys
 		return writeIndex(stdout, a)
+	case "site":
+		out := f.String("out", "", "the directory to write the site to")
+		index := f.String("index", integrations.URL(getenv), "the address of the marketplace index")
+		keysFile := f.String("keys", "", "a marketplace_keys.json to check against (default: the keys this build trusts)")
+		base := f.String("base", "https://marketplace.incentru.com", "the address the site is served at")
+		if err := f.Parse(args[1:]); err != nil {
+			return err
+		}
+		if *out == "" {
+			return errors.New("site needs -out")
+		}
+		keys, err := loadKeys(*keysFile)
+		if err != nil {
+			return err
+		}
+		return writeSite(stdout, *out, *base, &integrations.Source{HTTP: &http.Client{Timeout: 2 * time.Minute}, URL: *index, Keys: keys})
 	}
 	return fmt.Errorf("unknown command %q\n%s", args[0], usage)
 }
@@ -335,5 +358,19 @@ func verify(stdout io.Writer, release, index, sig, bundle string, keys map[strin
 		}
 	}
 	fmt.Fprintf(stdout, "%s %s verified: %d files, built from %s\n", r.Key, r.Version, len(r.Files), r.Source.Commit)
+	return nil
+}
+
+// writeSite builds the marketplace site from the index src reads, into out.
+func writeSite(stdout io.Writer, out, base string, src *integrations.Source) error {
+	d, err := site.Load(context.Background(), src)
+	if err != nil {
+		return err
+	}
+	pages, err := site.Write(d, out, base)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(stdout, "site: %d integrations, %d pages\n", len(d.Integrations), pages)
 	return nil
 }

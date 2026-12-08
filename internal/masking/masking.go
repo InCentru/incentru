@@ -306,6 +306,15 @@ func (s Settings) rule(field, conn string, class Class) string {
 	return ruleAt(s.Level, class)
 }
 
+// DefaultRule is what happens to a field of class c under the default settings: a credential is
+// never sent, an organisational field is sent as it is, and every other field gets a placeholder.
+func DefaultRule(c Class) string {
+	if c == Credential {
+		return Never
+	}
+	return ruleAt(Masked, c)
+}
+
 // ruleAt is what a level does with a field of class: real sends every field, masked only an
 // organisational one, layout none.
 func ruleAt(level string, class Class) string {

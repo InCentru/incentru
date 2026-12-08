@@ -17,6 +17,7 @@ import (
 	"github.com/InCentru/incentru/internal/agent"
 	"github.com/InCentru/incentru/internal/aitools"
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
 )
@@ -64,6 +65,7 @@ func (o *nodeOps) adviceState(data local.Data) (advice.State, []advice.Rule, err
 		EgressLimited: len(inForce.Egress.Allow) > 0, LocalModelSet: data.Settings.LocalModel != nil,
 		AIToolConfigured: aitools.Configured(aitoolsEnv(o.getenv), aitools.Name),
 		UpdateLatest:     o.knownUpdate(),
+		Withdrawn:        withdrawnAdvice(o.directory),
 	}
 	if fi, err := os.Stat(filepath.Join(o.directory, activity.File)); err == nil && fi.Size() > 0 {
 		s.AIUsed = true
@@ -147,4 +149,20 @@ func (o *nodeOps) noteUpdate(c client.UpdateCheck) {
 	if c.Newer {
 		o.newer = c.Latest
 	}
+}
+
+// withdrawnAdvice lists the installed integrations whose version the marketplace index kept on
+// this machine marks withdrawn. It reads no network.
+func withdrawnAdvice(directory string) []advice.Withdrawn {
+	src := integrations.Source{CacheDir: integrations.CacheDir(directory), Keys: integrationKeys}
+	ix, err := src.Cached()
+	if err != nil || ix == nil {
+		return nil
+	}
+	installed, _ := integrations.Load(integrations.Dir(directory), integrationKeys)
+	var out []advice.Withdrawn
+	for _, w := range withdrawnInstalled(installed, ix) {
+		out = append(out, advice.Withdrawn(w))
+	}
+	return out
 }

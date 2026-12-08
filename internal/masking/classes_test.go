@@ -272,3 +272,12 @@ func TestSchemaReportedOverModelOnATie(t *testing.T) {
 		t.Fatalf("%+v", c)
 	}
 }
+
+func TestDefaultRule(t *testing.T) {
+	want := map[Class]string{Credential: Never, Personal: Standin, Identifier: Standin, FreeText: Standin, Organisational: Real}
+	for _, c := range ClassNames {
+		if got := DefaultRule(c); got != want[c] {
+			t.Errorf("DefaultRule(%s) = %s, want %s", c, got, want[c])
+		}
+	}
+}

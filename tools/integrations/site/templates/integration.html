@@ -1,0 +1,120 @@
+{{define "content"}}{{with .Integration}}
+<p class="crumb"><a href="/">Integrations</a> / <a href="/category/{{.Category}}/">{{category .Category}}</a></p>
+<header class="head">
+  {{template "logo" .}}
+  <div>
+    <h1>{{.Name}}</h1>
+    <p class="head-meta">
+      <span>by {{.Publisher}}</span>
+      <a class="tag ok" href="/about/#verified">Verified by InCentru</a>
+      <span class="mono">{{.Shown.Version}}</span>
+      <span>released {{.Shown.Date}}</span>
+    </p>
+  </div>
+</header>
+
+{{if .AllWithdrawn}}
+<p class="banner bad" role="note">Every version of this integration was withdrawn. It cannot be installed; see the reasons under Versions.</p>
+{{else}}
+<section class="panel install" aria-labelledby="install">
+  <h2 id="install">Install</h2>
+  <div class="cmd"><code id="cmd">incentru integrations install {{.Key}}</code><button type="button" class="copy" data-copy="cmd" hidden>Copy</button></div>
+  {{if .Builtin}}<p class="note">Also ships with incentru.</p>{{end}}
+</section>
+{{end}}
+
+<p class="lead">{{.Description}}</p>
+
+<section aria-labelledby="actions">
+  <h2 id="actions">What it can do</h2>
+  <div class="cols">
+    <div class="panel">
+      <h3>Reads</h3>
+      {{if .Reads}}<ul class="acts">{{range .Reads}}<li><span class="act">{{.Title}}</span>{{if .Description}}<span class="muted">{{.Description}}</span>{{end}}</li>{{end}}</ul>
+      {{else}}<p class="muted">Nothing.</p>{{end}}
+    </div>
+    <div class="panel">
+      <h3>Changes</h3>
+      {{if .Changes}}<ul class="acts">{{range .Changes}}<li><span class="act">{{.Title}}</span>{{if .Description}}<span class="muted">{{.Description}}</span>{{end}}</li>{{end}}</ul>
+      {{else}}<p class="muted">Nothing: it only reads.</p>{{end}}
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="sees">
+  <h2 id="sees">What the AI sees</h2>
+  <p>incentru decides on your machine what reaches the model. By default:</p>
+  {{if .Classes}}
+  <div class="scroll"><table>
+    <thead><tr><th>Fields</th><th>What they hold</th><th>By default</th></tr></thead>
+    <tbody>
+    {{range .Classes}}<tr><td class="mono">{{join .Fields ", "}}</td><td>{{.Label}}</td><td>{{.Rule}}</td></tr>
+    {{end}}
+    </tbody>
+  </table></div>
+  {{end}}
+  <p class="muted">Other fields follow incentru's defaults: secrets never leave the machine, fields that identify nobody are sent as they are, and the rest are replaced by placeholders.</p>
+  {{if .Kinds}}<p>Placeholders name what they stand for: {{range $i, $k := .Kinds}}{{if $i}}, {{end}}<span class="mono">{{$k.Name}}</span> as {{$k.Value}}{{end}}.</p>{{end}}
+  {{if .OutsideContent}}<p>The system holds text that people outside an AI session can write, such as tickets or comments.</p>{{end}}
+  {{if .Controls}}
+  <h3>Choices on each connection</h3>
+  <ul>{{range .Controls}}<li><strong>{{.Title}}</strong>{{if .Help}}: {{.Help}}{{end}}</li>{{end}}</ul>
+  {{end}}
+</section>
+
+{{if or .Setup .Fields}}
+<section aria-labelledby="setup">
+  <h2 id="setup">Setup</h2>
+  {{if .Setup}}<ol>{{range .Setup}}<li>{{.}}</li>{{end}}</ol>{{end}}
+  {{if .Fields}}
+  <div class="scroll"><table>
+    <thead><tr><th>Connection field</th><th>Type</th><th></th></tr></thead>
+    <tbody>
+    {{range .Fields}}<tr><td>{{.Label}}{{if .Help}}<span class="muted block">{{.Help}}</span>{{end}}</td><td class="mono">{{.Type}}</td><td>{{if .Required}}required{{else}}optional{{end}}{{if .Secret}}, secret{{end}}</td></tr>
+    {{end}}
+    </tbody>
+  </table></div>
+  {{end}}
+</section>
+{{end}}
+
+<section aria-labelledby="compat">
+  <h2 id="compat">Compatibility</h2>
+  <p class="muted">Version {{.Shown.Version}}{{if .Shown.System}}, tested against {{.Shown.System}}{{end}}.</p>
+  {{template "compat" .Shown}}
+</section>
+
+<section aria-labelledby="versions">
+  <h2 id="versions">Versions</h2>
+  <ul class="versions">
+  {{range .Versions}}
+    <li class="panel">
+      <p class="ver-head"><span class="mono strong">{{.Version}}</span> <span class="muted">{{.Date}}</span>
+        {{if .Withdrawn}}<span class="tag bad">Withdrawn {{.Withdrawn.Date}}</span>{{end}}
+        {{if .Source}}<a href="{{.Source}}">Source</a>{{end}}
+        {{if .Bundle}}<a href="{{.Bundle}}">Bundle</a>{{end}}
+      </p>
+      {{if .Withdrawn}}<p class="bad-text">Withdrawn: {{.Withdrawn.Reason}}</p>{{end}}
+      <details><summary>Compatibility</summary>{{template "compat" .}}</details>
+    </li>
+  {{end}}
+  </ul>
+</section>
+
+{{if .Changelog}}
+<section aria-labelledby="changelog" class="prose">
+  <h2 id="changelog">Changelog</h2>
+  {{.Changelog}}
+</section>
+{{end}}
+{{end}}{{end}}
+
+{{define "compat"}}{{if .Compat}}
+<div class="scroll"><table>
+  <thead><tr><th>System or API</th><th>Tested with</th><th>Result</th><th>Date</th><th>incentru</th></tr></thead>
+  <tbody>
+  {{range .Compat}}<tr><td>{{.Target}}</td><td>{{.Tested}}</td><td class="{{if .Fails}}bad-text{{else}}ok-text{{end}}">{{.Result}}</td><td class="mono">{{.Date}}</td><td class="mono">{{.Incentru}}</td></tr>
+  {{end}}
+  </tbody>
+</table></div>
+{{else}}<p class="muted">No test results.</p>{{end}}{{end}}
