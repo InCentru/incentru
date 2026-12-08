@@ -120,6 +120,13 @@ jobs:
           test "$(sha256sum < "$RUNNER_TEMP/a.wasm")" = "$(sha256sum < "$RUNNER_TEMP/b.wasm")"
           cp "$RUNNER_TEMP/a.wasm" examples/wasm/go-helpdesk/connector.wasm
           go run ./cmd/incentru connector test examples/wasm/go-helpdesk
+      - name: The Rust sample builds reproducibly
+        run: |
+          go run ./tools/integrations build examples/wasm/rust-helpdesk -out "$RUNNER_TEMP/c.wasm"
+          go run ./tools/integrations build examples/wasm/rust-helpdesk -out "$RUNNER_TEMP/d.wasm"
+          test "$(sha256sum < "$RUNNER_TEMP/c.wasm")" = "$(sha256sum < "$RUNNER_TEMP/d.wasm")"
+          cp "$RUNNER_TEMP/c.wasm" examples/wasm/rust-helpdesk/connector.wasm
+          go run ./cmd/incentru connector test examples/wasm/rust-helpdesk
   connectors:
     runs-on: ubuntu-latest
     timeout-minutes: 25

@@ -55,6 +55,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+      # Go finds a module in a subdirectory by a tag with the directory's path in front.
+      - name: Tag the Go SDK
+        run: |
+          git tag "sdk/go/$GITHUB_REF_NAME" "$GITHUB_SHA"
+          git push origin "sdk/go/$GITHUB_REF_NAME"
       # The manifest nodes check before they update themselves: every incentru_<os>_<arch> file,
       # signed with the release key and checked against release_keys.json before it is uploaded.
       - name: Sign the self-update manifest

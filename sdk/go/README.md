@@ -33,6 +33,13 @@ func main() {}
 - `Errorf(incentru.CodeNotFound, ...)` answers with an error code; `Log` writes a short line to the
   local log.
 
+Depend on it from your module's directory. A release vX.Y.Z of incentru tags the SDK as
+`sdk/go/vX.Y.Z`:
+
+```sh
+go get github.com/InCentru/incentru/sdk/go@vX.Y.Z
+```
+
 Build:
 
 ```sh
@@ -41,4 +48,5 @@ tinygo build -target=wasip1 -buildmode=c-shared -no-debug -o connector.wasm .
 ```
 
 See [WebAssembly connectors](../../docs/wasm-connectors.md) and the sample in
-[`examples/wasm/go-helpdesk`](../../examples/wasm/go-helpdesk).
+[`examples/wasm/go-helpdesk`](../../examples/wasm/go-helpdesk). The
+[connector template](https://github.com/InCentru/connector-template) is a repository to start a connector from.

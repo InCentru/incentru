@@ -28,6 +28,14 @@ fn test(_: &Call) -> Result<Value> {
 - `Error::new(code::NOT_FOUND, ...)` answers with an error code; `log` writes a short line to the
   local log.
 
+Depend on it from Git, at an incentru release:
+
+```toml
+[dependencies]
+incentru = { git = "https://github.com/InCentru/incentru", tag = "vX.Y.Z" }
+serde_json = "1"
+```
+
 Build the connector crate as a `cdylib`:
 
 ```sh
@@ -36,4 +44,5 @@ cargo build --release --target wasm32-wasip1
 ```
 
 See [WebAssembly connectors](../../docs/wasm-connectors.md) and the sample in
-[`examples/wasm/rust-helpdesk`](../../examples/wasm/rust-helpdesk).
+[`examples/wasm/rust-helpdesk`](../../examples/wasm/rust-helpdesk). The
+[connector template](https://github.com/InCentru/connector-template) is a repository to start a connector from.
