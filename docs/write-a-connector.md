@@ -8,7 +8,8 @@ incentru runs it from the file. The finished module is in
 
 When an API needs more than the declarative language says (a protocol of its own, signing it
 does not offer, logic between requests), write the connector as code instead, in any language that
-compiles to WebAssembly: see [WebAssembly connectors](wasm-connectors.md).
+compiles to WebAssembly: see [WebAssembly connectors](wasm-connectors.md), and start from the
+[connector template](https://github.com/InCentru/connector-template).
 
 A connector for a vendor system is published in the
 [integrations repository](https://github.com/InCentru/integrations), which tests, signs and releases it.

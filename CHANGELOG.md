@@ -4,6 +4,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Connector template.** https://github.com/InCentru/connector-template is a repository to start a
+  WebAssembly connector from, in Go, TinyGo or Rust, with fixtures, a reproducible build and a CI
+  workflow. Each release now also tags the Go SDK as `sdk/go/vX.Y.Z`, so a module outside this
+  repository can depend on it with `go get github.com/InCentru/incentru/sdk/go@vX.Y.Z`.
+
 - **Marketplace links.** Each integration offered in the Client's Connect screen links to its page on
   https://marketplace.incentru.com, and the documentation links to the site.
 

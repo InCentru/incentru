@@ -9,6 +9,11 @@ The module is written in any language that compiles to WebAssembly with WASI pre
 (`wasm32-wasip1`). incentru ships a [Go SDK](../sdk/go) (Go or TinyGo) and a [Rust crate](../sdk/rust).
 Two samples for the helpdesk of `incentru demo` are in [`examples/wasm`](../examples/wasm).
 
+To start a connector of your own, use the
+[connector template](https://github.com/InCentru/connector-template): a repository with a starter
+connector in Go (or TinyGo) and in Rust, fixtures, a reproducible build and a CI workflow that
+builds, checks and tests it.
+
 ## The module's directory
 
 | File | What it is |
