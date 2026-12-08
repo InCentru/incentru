@@ -187,6 +187,8 @@ type IntegrationEntry struct {
 	Category    string `json:"category,omitempty"`
 	Description string `json:"description,omitempty"`
 	Publisher   string `json:"publisher,omitempty"`
+	// Page is the integration's page on the marketplace site.
+	Page string `json:"page,omitempty"`
 	// Latest is the release an install or update would take, when there is one, and LatestNote
 	// says when a newer release needs a newer incentru or none can be installed.
 	Latest     string `json:"latest,omitempty"`

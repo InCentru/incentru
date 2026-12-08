@@ -106,7 +106,8 @@
       el("span", { class: "hrow" }, logoMark("", e.name || e.key), el("span", { class: "flex1 w500" }, e.name || e.key)),
       el("span", { class: "desc mute t13" }, e.description || ""),
       el("span", { class: "hrow" }, el("span", { class: "tag" }, catLabel(e.category)),
-        el("span", { class: "faint t125 flex1" }, e.latest ? "version " + e.latest : (e.latest_note || "")), btn));
+        el("span", { class: "faint t125 flex1" }, e.latest ? "version " + e.latest : (e.latest_note || "")), btn),
+      el("a", { class: "ul t125", href: e.page, target: "_blank", rel: "noopener noreferrer" }, "See it in the marketplace"));
   }
 
   // install installs (or updates to) a marketplace release, then shows the gallery again.

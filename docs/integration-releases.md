@@ -128,7 +128,7 @@ list or whose hash differs.
 
 ## The marketplace site
 
-The marketplace's web site is built from the signed index by `tools/integrations`:
+The marketplace's web site, <https://marketplace.incentru.com>, is built from the signed index by `tools/integrations`:
 
 ```sh
 go run ./tools/integrations site -out _site
