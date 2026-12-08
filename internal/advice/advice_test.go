@@ -50,6 +50,9 @@ func TestEachRuleFiresOnlyWhenItShould(t *testing.T) {
 		}, "egress-unlimited:crm"},
 		"summary-without-model": {func(s *State) { s.SummaryChosen, s.LocalModelSet = true, false }, "summary-without-model"},
 		"update-available":      {func(s *State) { s.UpdateLatest = "v1.4.0" }, "update-available"},
+		"integration-withdrawn": {func(s *State) {
+			s.Withdrawn = []Withdrawn{{Key: "example_helpdesk", Name: "Example Helpdesk", Version: "1.0.0", Reason: "It posted comments twice."}}
+		}, "integration-withdrawn"},
 	}
 	if got := Evaluate(settled(), nil, nil); len(got) != 0 {
 		t.Fatalf("a settled machine: %v", ids(got))
@@ -183,4 +186,18 @@ func TestHostAndPublic(t *testing.T) {
 			t.Errorf("%q: %v", host, got)
 		}
 	}
+}
+
+func TestWithdrawnMessage(t *testing.T) {
+	got := Evaluate(State{Withdrawn: []Withdrawn{{Key: "example_helpdesk", Name: "Example Helpdesk", Version: "1.0.0",
+		Reason: "It posted comments twice."}}, AIUsed: true, ApproveChanges: true}, nil, nil)
+	for _, it := range got {
+		if it.ID == "integration-withdrawn" {
+			if it.Message != "Example Helpdesk 1.0.0 was withdrawn: It posted comments twice." || it.Link != "#connect" {
+				t.Fatalf("%+v", it)
+			}
+			return
+		}
+	}
+	t.Fatalf("no withdrawn item in %v", ids(got))
 }

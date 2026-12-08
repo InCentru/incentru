@@ -181,6 +181,7 @@ func runUp(ctx context.Context, args []string, stderr io.Writer, getenv func(str
 			a := agent.New(agentConfig(registry, inForce))
 			connector.SetRefusalHook(a.RecordRefusal)
 			log.Info("starting on its own", "version", version.Version)
+			go watchWithdrawn(ctx, directory, getenv, log)
 			if err := a.RunStandalone(ctx); err != nil {
 				return fail("%v", err)
 			}
@@ -240,6 +241,7 @@ func runUp(ctx context.Context, args []string, stderr io.Writer, getenv func(str
 	a := agent.New(cfg)
 	connector.SetRefusalHook(a.RecordRefusal)
 	log.Info("starting", "version", version.Version, "agent_id", state.AgentID, "slots", *slots)
+	go watchWithdrawn(ctx, directory, getenv, log)
 	go control.Serve(ctx, filepath.Join(directory, control.SocketFile), a, log)
 	if err := a.Run(ctx); err != nil {
 		return fail("%v", err)

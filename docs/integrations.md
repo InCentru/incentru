@@ -78,6 +78,11 @@ incentru integrations list              # what is installed, and any update or w
 Client, a connector with an update on offer shows it in the gallery, and its page has an
 "Update to" button.
 
+When a version installed here is withdrawn, incentru says so: `incentru up` logs a warning with
+the reason and the command to update, at start from the index this machine last fetched and
+then once a day from the marketplace (a machine with nothing installed from the marketplace makes
+no such requests), and the Client recommends updating or removing it. `list` shows the reason too.
+
 Installing a marketplace release of a connector that also ships with incentru (a newer Keycloak
 integration, say) puts the release in place of the bundled copy, whatever their versions.
 Removing it brings the bundled copy back, so connections that use it keep working.

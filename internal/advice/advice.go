@@ -41,7 +41,12 @@ type State struct {
 	LocalModelSet, SummaryChosen bool
 	// UpdateLatest is a newer release of incentru, or "" when there is none or it is not known.
 	UpdateLatest string
+	// Withdrawn are the installed integrations whose installed version was withdrawn.
+	Withdrawn []Withdrawn
 }
+
+// Withdrawn is an installed integration whose installed version was withdrawn.
+type Withdrawn struct{ Key, Name, Version, Reason string }
 
 // Conn is a local connection as the rules see it.
 type Conn struct {
@@ -201,6 +206,13 @@ var Rules = []Rule{
 	{ID: "update-available", Where: []string{Settings}, Check: func(s State) []Finding {
 		return when(s.UpdateLatest != "", Finding{Message: "incentru " + s.UpdateLatest + " is available.",
 			Action: "See the update", Link: "#settings/update"})
+	}},
+	{ID: "integration-withdrawn", Where: []string{Settings}, Check: func(s State) []Finding {
+		var msgs []string
+		for _, w := range s.Withdrawn {
+			msgs = append(msgs, w.Name+" "+w.Version+" was withdrawn: "+strings.TrimSuffix(w.Reason, ".")+".")
+		}
+		return when(len(msgs) > 0, Finding{Message: strings.Join(msgs, " "), Action: "Update or remove it", Link: "#connect"})
 	}},
 }
 

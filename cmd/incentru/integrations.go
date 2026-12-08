@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/InCentru/incentru/internal/connector"
@@ -66,8 +67,83 @@ func knownConnectors(directory string, log *slog.Logger) *connector.Registry {
 		for _, err := range append(errs, refused...) {
 			log.Warn("an installed integration is left out", "problem", err)
 		}
+		// The index kept on this machine, without the network: a node starts as quickly offline.
+		src := integrations.Source{CacheDir: integrations.CacheDir(directory), Keys: integrationKeys}
+		if ix, err := src.Cached(); err == nil && ix != nil {
+			for _, w := range withdrawnInstalled(installed, ix) {
+				warnWithdrawn(log, w)
+			}
+		}
 	}
 	return reg
+}
+
+// withdrawn is an installed integration whose installed version the marketplace withdrew.
+type withdrawn struct{ Key, Name, Version, Reason string }
+
+// withdrawnInstalled lists the integrations installed from the marketplace whose installed
+// version ix marks withdrawn, by key.
+func withdrawnInstalled(installed []integrations.Installed, ix *marketplace.Index) []withdrawn {
+	var out []withdrawn
+	for _, in := range installed {
+		if in.Source != connector.SourceMarketplace {
+			continue
+		}
+		if _, ir, ok := ix.Find(in.Key, in.Version); ok && ir.Withdrawn != nil {
+			name := in.Key
+			if in.Release != nil && in.Release.Name != "" {
+				name = in.Release.Name
+			}
+			out = append(out, withdrawn{Key: in.Key, Name: name, Version: in.Version, Reason: ir.Withdrawn.Reason})
+		}
+	}
+	slices.SortFunc(out, func(a, b withdrawn) int { return strings.Compare(a.Key, b.Key) })
+	return out
+}
+
+// warnedWithdrawn holds the key@version of each withdrawn integration this process warned about.
+var warnedWithdrawn sync.Map
+
+// warnWithdrawn logs that w was withdrawn, once per version in a process.
+func warnWithdrawn(log *slog.Logger, w withdrawn) {
+	if _, done := warnedWithdrawn.LoadOrStore(w.Key+"@"+w.Version, true); done {
+		return
+	}
+	log.Warn("an installed integration was withdrawn", "integration", w.Key, "version", w.Version, "reason", w.Reason,
+		"next", "incentru integrations update "+w.Key)
+}
+
+// watchWithdrawn checks the marketplace index once a day while the node runs, and warns about
+// each installed integration whose version was withdrawn, once per version. A node with nothing
+// installed from the marketplace makes no requests.
+func watchWithdrawn(ctx context.Context, directory string, getenv func(string) string, log *slog.Logger) {
+	fromMarket := func() []integrations.Installed {
+		installed, _ := integrations.Load(integrations.Dir(directory), integrationKeys)
+		return slices.DeleteFunc(installed, func(in integrations.Installed) bool { return in.Source != connector.SourceMarketplace })
+	}
+	if len(fromMarket()) == 0 {
+		return
+	}
+	wait := time.Minute
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+		wait = 24 * time.Hour
+		ix, state, err := marketSource(directory, getenv).Index(ctx)
+		if err != nil {
+			log.Debug("the marketplace index cannot be read", "problem", err)
+			continue
+		}
+		if state.Problem != "" {
+			log.Debug("the marketplace index kept on this machine is used", "problem", state.Problem)
+		}
+		for _, w := range withdrawnInstalled(fromMarket(), ix) {
+			warnWithdrawn(log, w)
+		}
+	}
 }
 
 // marketSource reads the marketplace, keeping its index in the state directory.

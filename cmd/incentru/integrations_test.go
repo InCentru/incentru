@@ -6,11 +6,13 @@ package main
 import (
 	"bytes"
 	"context"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/InCentru/incentru/internal/advice"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/integrations/testmarket"
@@ -154,5 +156,36 @@ func TestClientIntegrations(t *testing.T) {
 	}
 	if _, err := ops.RemoveIntegration(ctx, "example_helpdesk"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// An installed version the marketplace withdraws is reported, from the index kept on this
+// machine, in the node's log and the Client's recommendations.
+func TestWithdrawnInstalled(t *testing.T) {
+	m := testmarket.New(t)
+	v1 := m.Publish(t, testmarket.Module(t, helpdeskModule, "1.0.0"))
+	m.PublishIndex(1, nil, v1)
+	getenv := useMarket(t, m)
+	state := getenv("INCENTRU_STATE_DIR")
+	if _, errs, code := integrationsCmd(t, getenv, "install", "example_helpdesk"); code != 0 {
+		t.Fatalf("install: %s", errs)
+	}
+	if got := withdrawnAdvice(state); len(got) != 0 {
+		t.Fatalf("nothing is withdrawn yet: %v", got)
+	}
+	v2 := m.Publish(t, testmarket.Module(t, helpdeskModule, "1.1.0"))
+	m.PublishIndex(2, map[string]string{"1.0.0": "It posted comments twice."}, v2, v1)
+	if _, _, code := integrationsCmd(t, getenv, "search"); code != 0 {
+		t.Fatal("search failed")
+	}
+	want := advice.Withdrawn{Key: "example_helpdesk", Name: "Example Helpdesk", Version: "1.0.0", Reason: "It posted comments twice."}
+	if got := withdrawnAdvice(state); len(got) != 1 || got[0] != want {
+		t.Fatalf("withdrawn: %v", got)
+	}
+	var logs bytes.Buffer
+	knownConnectors(state, slog.New(slog.NewTextHandler(&logs, nil)))
+	if !strings.Contains(logs.String(), "an installed integration was withdrawn") ||
+		!strings.Contains(logs.String(), `next="incentru integrations update example_helpdesk"`) {
+		t.Fatalf("log: %s", logs.String())
 	}
 }

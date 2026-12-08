@@ -1,0 +1,29 @@
+{{define "content"}}
+<article class="prose">
+  <h1>How integrations are verified and published</h1>
+  <p class="lead">An integration connects incentru to one kind of system. This page says what the Verified by InCentru mark means, how an integration gets here, and what happens when a version is withdrawn.</p>
+
+  <h2 id="verified">What Verified by InCentru means</h2>
+  <ul>
+    <li>The integration passed the conformance suite, and its tests ran against the versions of its system listed on its page: live systems where it says so, otherwise fixtures written from the system's API documentation.</li>
+    <li>InCentru reviewed the release and approved it, and signed it with the marketplace key. Only an approved release is signed.</li>
+    <li>incentru checks that signature, and the checksum of every file of the integration, before it installs one. A release that does not verify is not installed.</li>
+  </ul>
+  <p>The keys this site's releases are signed with:</p>
+  <ul class="mono">
+    {{range .Site.Keys}}<li>{{.}}</li>
+    {{end}}
+  </ul>
+  <p>Every release is listed in a signed index: <a class="mono break" href="{{.Site.IndexURL}}">{{.Site.IndexURL}}</a>. This site is built from that index, and shows only what verifies.</p>
+
+  <h2 id="submit">How to submit an integration</h2>
+  <ol>
+    <li>Write the integration: a <code>connector.json</code> that describes the system's actions, the fields it returns and what they hold. <a href="https://github.com/InCentru/incentru/blob/main/docs/write-a-connector.md">How to write a connector</a>.</li>
+    <li>Open a pull request to <a href="https://github.com/InCentru/integrations">github.com/InCentru/integrations</a>. It must pass the conformance suite and the compatibility tests against real versions of the system.</li>
+    <li>InCentru reviews it. Once approved, the release is signed and appears here.</li>
+  </ol>
+
+  <h2 id="withdrawn">Withdrawn versions</h2>
+  <p>When a version turns out to be wrong, InCentru withdraws it. A withdrawn version stays listed here with the reason, incentru refuses to install it, and a machine that has it installed warns in its log and in the Client, with the command to update.</p>
+</article>
+{{end}}

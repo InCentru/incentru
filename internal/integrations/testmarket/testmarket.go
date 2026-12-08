@@ -51,6 +51,12 @@ type Published struct {
 
 // Publish builds a release of the module in fsys, signed with the market's key.
 func (m *Market) Publish(t *testing.T, fsys fstest.MapFS) Published {
+	t.Helper()
+	return m.PublishWith(t, fsys, nil)
+}
+
+// PublishWith is Publish with edit changing the release document before it is signed.
+func (m *Market) PublishWith(t *testing.T, fsys fstest.MapFS, edit func(*marketplace.Release)) Published {
 	priv := m.priv
 	t.Helper()
 	bundle, files, err := marketplace.Pack(fsys, nil)
@@ -76,6 +82,9 @@ func (m *Market) Publish(t *testing.T, fsys fstest.MapFS) Published {
 			{SystemVersion: "26.0.4", Mode: "live", Result: "pass", Date: "2026-01-02", Incentru: "v0.3.0"},
 			{SystemVersion: "24.0.5", Mode: "live", Result: "pass", Date: "2026-01-02", Incentru: "v0.3.0"}}},
 		Released: "2026-01-02T03:04:05Z"}
+	if edit != nil {
+		edit(r)
+	}
 	doc, _ := json.MarshalIndent(r, "", "  ")
 	sig, err := marketplace.Sign(priv, marketplace.ReleaseSchema, doc)
 	if err != nil {
