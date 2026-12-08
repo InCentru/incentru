@@ -176,7 +176,8 @@ yourself. `incentru instructions` prints a short guide to put in your tool's rul
   [AI tools](docs/ai-tools.md) and the [command reference](docs/commands.md).
 - **Connectors:** [the bundled connectors](docs/connectors.md), [Write a connector](docs/write-a-connector.md),
   [the declarative language](docs/connector-language.md), [the connector contract](docs/connector-contract.md)
-  and [integration releases](docs/integration-releases.md).
+  [integration releases](docs/integration-releases.md) and the
+  [marketplace](https://marketplace.incentru.com).
 - **What the AI gets:** [Masking](docs/masking.md), including free text and where a placeholder
   may be filled in; [the InCentru Client](docs/client.md) and the sessions it shows; the
   [security model](docs/security-model.md).

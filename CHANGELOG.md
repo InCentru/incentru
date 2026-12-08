@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Marketplace links.** Each integration offered in the Client's Connect screen links to its page on
+  https://marketplace.incentru.com, and the documentation links to the site.
+
 - **Bundled integrations come from signed releases.** The integrations for vendor systems that ship
   with incentru are now copies of the marketplace's signed releases, pinned in
   `internal/connector/integrations.lock.json` and updated with `tools/integrations vendor`. This

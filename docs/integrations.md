@@ -1,7 +1,7 @@
 # Integrations
 
 An integration is a connector installed on this machine, beside the connectors that ship with
-incentru: a declarative module or a WebAssembly module. Integrations come from the marketplace,
+incentru: a declarative module or a WebAssembly module. Integrations come from the [marketplace](https://marketplace.incentru.com),
 where every release is signed, or from a folder holding a module you are writing.
 
 Everything here works without an account. Installed and bundled integrations never need the
@@ -24,7 +24,7 @@ newer release needs a newer incentru, it says so. A running node uses the integr
 restarts; AI tools use it the next time they start incentru.
 
 In the Client, **Add a connection** shows the marketplace's integrations under "From the
-marketplace", each with an Install button.
+marketplace", each with an Install button and a link to its page on the marketplace site.
 
 ## What incentru checks
 
