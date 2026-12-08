@@ -131,7 +131,8 @@ func (r *renderer) all() error {
 	})
 }
 
-// render writes the page at path p (a directory, ending in /, or a file) with template name.
+// render writes the page at path p (a directory, ending in /, or a file) with template name,
+// and lists it in the sitemap unless it is the not-found page.
 func (r *renderer) render(name, p, lastmod string, pg page) error {
 	pg.Path, pg.Canonical, pg.CSP, pg.Site, pg.Categories = p, r.base+p, csp, r.d, r.categories
 	var buf bytes.Buffer
@@ -142,7 +143,7 @@ func (r *renderer) render(name, p, lastmod string, pg page) error {
 	if file == "" || strings.HasSuffix(file, "/") {
 		file += "index.html"
 	}
-	if lastmod != "" {
+	if !pg.NotFound {
 		r.pages = append(r.pages, entry{p, lastmod})
 	}
 	return r.file(file, buf.Bytes())

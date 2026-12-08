@@ -1,5 +1,5 @@
 {{define "content"}}{{with .Integration}}
-<p class="crumb"><a href="/">Integrations</a> / <a href="/category/{{.Category}}/">{{category .Category}}</a></p>
+<p class="crumb"><a href="/">Integrations</a>{{if .Category}} / <a href="/category/{{.Category}}/">{{category .Category}}</a>{{end}}</p>
 <header class="head">
   {{template "logo" .}}
   <div>

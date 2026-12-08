@@ -60,6 +60,9 @@ var Categories = map[string]string{
 	"utility":    "Utilities",
 }
 
+// reserved are the keys whose page would take the place of one of the site's own.
+var reserved = map[string]bool{"about": true, "assets": true, "category": true}
+
 // Data is what the site shows.
 type Data struct {
 	// IndexURL is where the index was read from.
@@ -153,6 +156,9 @@ func Load(ctx context.Context, src *integrations.Source) (*Data, error) {
 		if !integrations.ValidKey(e.Key) || seen[e.Key] {
 			return nil, fmt.Errorf("the index lists the integration %q more than once or under a key that is not valid", e.Key)
 		}
+		if reserved[e.Key] {
+			return nil, fmt.Errorf("the integration key %q names a page of the site", e.Key)
+		}
 		seen[e.Key] = true
 		in, err := load(ctx, &s, e)
 		if err != nil {
@@ -212,6 +218,13 @@ func load(ctx context.Context, s *integrations.Source, e *marketplace.IndexEntry
 		return nil, nil
 	}
 	in.Name, in.Category, in.Description, in.Publisher = shownRel.Name, shownRel.Category, shownRel.Description, shownRel.Publisher
+	if in.Name == "" {
+		in.Name = in.Key
+	}
+	if _, ok := Categories[in.Category]; !ok {
+		// The site has a page only for the categories it knows.
+		in.Category = ""
+	}
 	fsys, err := s.Bundle(ctx, shownIR, shownRel)
 	if err != nil {
 		return nil, err
