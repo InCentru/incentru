@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/InCentru/incentru/internal/client"
@@ -77,7 +78,8 @@ func firstNonEmpty(a, b string) string {
 }
 
 func integrationEntry(ix *marketplace.Index, e *marketplace.IndexEntry, installed map[string]integrations.Installed, bundled *connector.Registry) client.IntegrationEntry {
-	out := client.IntegrationEntry{Key: e.Key, Name: e.Name, Category: e.Category, Description: e.Description, Publisher: e.Publisher}
+	out := client.IntegrationEntry{Key: e.Key, Name: e.Name, Category: e.Category, Description: e.Description, Publisher: e.Publisher,
+		Page: "https://marketplace.incentru.com/" + url.PathEscape(e.Key) + "/"}
 	if r, _, note, err := integrations.Pick(ix, e.Key, ""); err == nil {
 		out.Latest, out.LatestNote = r.Version, note
 		out.System, out.Tested = r.Compatibility.System, integrations.Tested(r)
