@@ -4,6 +4,13 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Bundled integrations come from signed releases.** The integrations for vendor systems that ship
+  with incentru are now copies of the marketplace's signed releases, pinned in
+  `internal/connector/integrations.lock.json` and updated with `tools/integrations vendor`. This
+  brings three newer versions: Discord and Microsoft Teams also accept a webhook relay on
+  `127.0.0.1` or `localhost` with a port, and Google Workspace takes an optional API address and
+  token address, for a proxy or a test server.
+
 - **Rotated refresh tokens are saved.** When a provider answers an `oauth2_refresh_token` refresh
   with a new refresh token, incentru saves it into the connection kept on the machine, so the
   connection still signs in after a restart with a provider that refuses a used token. Refreshes

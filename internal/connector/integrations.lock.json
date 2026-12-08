@@ -1,0 +1,2707 @@
+[
+  {
+    "key": "bamboohr",
+    "version": "1.0.0",
+    "release": {
+      "schema": "incentru-integration-release/1",
+      "key": "bamboohr",
+      "version": "1.0.0",
+      "name": "BambooHR",
+      "kind": "declarative",
+      "contract": 1,
+      "language": 1,
+      "category": "hr",
+      "description": "Employees in BambooHR: the directory, one employee, and who changed since a date.",
+      "publisher": "incentru",
+      "source": {
+        "repository": "https://github.com/InCentru/integrations",
+        "tag": "bamboohr/v1.0.0",
+        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+      },
+      "bundle": {
+        "name": "bamboohr-1.0.0.tar.gz",
+        "sha256": "313f5b4c914d0b127f7d963dd724c1b6a107930ab00077d7916167b17997ed51",
+        "size": 4458
+      },
+      "files": [
+        {
+          "path": "CHANGELOG.md",
+          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
+          "size": 38
+        },
+        {
+          "path": "README.md",
+          "sha256": "958595f674f90f4ad65736f4be48838ad84402e79bfe7e580ff487e88e963698",
+          "size": 2337
+        },
+        {
+          "path": "connector.json",
+          "sha256": "6ac3ad4641c840ff32d18c1be3c8f62a50cacecb85280002c48028edba50dd44",
+          "size": 11064
+        },
+        {
+          "path": "logo.svg",
+          "sha256": "f779b29b26b4966035b86b57663205c80de673966c895e65ef834cdb4aee674f",
+          "size": 329
+        },
+        {
+          "path": "tests/changed_employees.json",
+          "sha256": "48eb6667236c686802f76bb41496faf5034fd83af24e6a298b4be64cbd68bea5",
+          "size": 900
+        },
+        {
+          "path": "tests/find_employee_by_email.json",
+          "sha256": "b70f19d0d57c0b091c2a7035bfb50af522400858cd2b2dd4e927e50eaf7305fe",
+          "size": 1369
+        },
+        {
+          "path": "tests/get_employee.json",
+          "sha256": "3c95295cb1dbf66ff14044be448a9c33b9ef5d5316a3ac393d9b9b4320ea1b89",
+          "size": 1135
+        },
+        {
+          "path": "tests/get_employee_not_found.json",
+          "sha256": "896de2a01bcfc8d65d4c0ff7918c60f5671645b0f06f74bf7b472edbb6b7cd79",
+          "size": 544
+        },
+        {
+          "path": "tests/list_employees.json",
+          "sha256": "cc0759f3d6c002ca228af24842f31c15e73012317563440a3821041d96361eac",
+          "size": 1324
+        },
+        {
+          "path": "tests/test.json",
+          "sha256": "49b66fabd65f4c5b09d77785984addb55c546c9b10761ed3c898ee325fa08e46",
+          "size": 687
+        }
+      ],
+      "digest": "6ac3ad4641c840ff32d18c1be3c8f62a50cacecb85280002c48028edba50dd44",
+      "compatibility": {
+        "system": "BambooHR",
+        "results": [
+          {
+            "api": "REST v1",
+            "mode": "fixtures",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          }
+        ]
+      },
+      "released": "2026-12-08T22:40:54Z"
+    },
+    "signature": {
+      "key_id": "a66b5c4ecb72bdde",
+      "signature": "jWBOi/+7XknkLMBmegu4fNlO9rJjLkQifubKxuzCqnCC3cfrcIOaK39pQw4E/iqyWu5FIVq3qTg81N1ovBMnDA=="
+    }
+  },
+  {
+    "key": "confluence",
+    "version": "1.0.0",
+    "release": {
+      "schema": "incentru-integration-release/1",
+      "key": "confluence",
+      "version": "1.0.0",
+      "name": "Confluence",
+      "kind": "declarative",
+      "contract": 1,
+      "language": 1,
+      "category": "documents",
+      "description": "Searches Confluence pages and reads one page as text, on Confluence Cloud or Data Center.",
+      "publisher": "incentru",
+      "source": {
+        "repository": "https://github.com/InCentru/integrations",
+        "tag": "confluence/v1.0.0",
+        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+      },
+      "bundle": {
+        "name": "confluence-1.0.0.tar.gz",
+        "sha256": "e59419b8ad56fd4898b4929c6b627ac4b8f6f49a94a7c7aa8c9c9e12d8f32b2d",
+        "size": 4698
+      },
+      "files": [
+        {
+          "path": "CHANGELOG.md",
+          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
+          "size": 38
+        },
+        {
+          "path": "README.md",
+          "sha256": "3b9bb51bb210d8205764dbd42b615ea822617b4c5f4695c26cb01690b2528759",
+          "size": 2640
+        },
+        {
+          "path": "connector.json",
+          "sha256": "7a524c58bcd491f07ee54a56caf28cf8ecfd3ba0a71aee7ebfeb883047ff296a",
+          "size": 9473
+        },
+        {
+          "path": "logo.svg",
+          "sha256": "9e778d348d343d627f3b40dcc7630f7d33d01ed11d23d3c71797fd7a2a4bae8e",
+          "size": 329
+        },
+        {
+          "path": "tests/get_article.json",
+          "sha256": "2d6eb8796b14ba7b3b1ec5804344faade30d4f940c04000dfc26e9feffb8dfd2",
+          "size": 924
+        },
+        {
+          "path": "tests/get_article_data_center.json",
+          "sha256": "38e9230a157bf4a592eed5bffe95340b553dfff9b04e2bd14aae73563523164b",
+          "size": 793
+        },
+        {
+          "path": "tests/get_article_not_found.json",
+          "sha256": "bdaa89a5a2543028e1a7cd1292f4e340a7fa5035e6285c7810a49acaf4994020",
+          "size": 468
+        },
+        {
+          "path": "tests/search_articles.json",
+          "sha256": "40ad1687fcb58ce8bddf9ffa01b1d92ff5f29c56beb9b87caada1323f952d93e",
+          "size": 1219
+        },
+        {
+          "path": "tests/test.json",
+          "sha256": "5d3eb8b949add6d56419b95dcc8ab8dc3dc663e935145a4413770af74843a8fd",
+          "size": 434
+        }
+      ],
+      "digest": "7a524c58bcd491f07ee54a56caf28cf8ecfd3ba0a71aee7ebfeb883047ff296a",
+      "compatibility": {
+        "system": "Confluence",
+        "results": [
+          {
+            "api": "REST v1 and v2",
+            "mode": "fixtures",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          }
+        ]
+      },
+      "released": "2026-12-08T22:40:54Z"
+    },
+    "signature": {
+      "key_id": "a66b5c4ecb72bdde",
+      "signature": "KljRVigIoHYSbMPppCprZv8IWlgsLNP7+H0NFQgvKnUCWO1CEOrZHvDxfQmyuoobD0tHL4y531wf49iUkJ5WDQ=="
+    }
+  },
+  {
+    "key": "discord",
+    "version": "1.1.0",
+    "release": {
+      "schema": "incentru-integration-release/1",
+      "key": "discord",
+      "version": "1.1.0",
+      "name": "Discord",
+      "kind": "declarative",
+      "contract": 1,
+      "language": 1,
+      "category": "chat",
+      "description": "Posts messages to a Discord channel through its webhook.",
+      "publisher": "incentru",
+      "source": {
+        "repository": "https://github.com/InCentru/integrations",
+        "tag": "discord/v1.1.0",
+        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+      },
+      "bundle": {
+        "name": "discord-1.1.0.tar.gz",
+        "sha256": "5dc9d3a7ffde958e932c24c03277f328b1e88e61d1a4b0443040b6fd3b12db9d",
+        "size": 2875
+      },
+      "files": [
+        {
+          "path": "CHANGELOG.md",
+          "sha256": "49f846afc8b0709ffb6bc1c084e5bb5b4f99cca1fc5958cb7e39d5fe93bcf85e",
+          "size": 179
+        },
+        {
+          "path": "README.md",
+          "sha256": "73f40e69fccb85602e69f8dcde226d9d01f3f98ef4daaf190c53b4f78bd0f1d2",
+          "size": 1457
+        },
+        {
+          "path": "connector.json",
+          "sha256": "959afcd36df564d4d2dd59f4828ff7f979693ca77c2f5f4595f4c63930a66893",
+          "size": 4160
+        },
+        {
+          "path": "logo.svg",
+          "sha256": "6bd53f56b2d83e1bec836735c49fa3fade8567f8211cad1ac3fc0f4a876365c3",
+          "size": 329
+        },
+        {
+          "path": "tests/send_message.json",
+          "sha256": "00da1968f6c49b717a07fd0d7b4173b46656e05a3ced977773f8117d8a72e21b",
+          "size": 685
+        },
+        {
+          "path": "tests/send_message_not_found.json",
+          "sha256": "b6435ab7cd2223481c1b7e16e3c67517e03517f0dfc702d9018b2c4dcf8e3aee",
+          "size": 443
+        },
+        {
+          "path": "tests/test.json",
+          "sha256": "cab650411b4ba88db580e2504c2a0dc8182de2f7ab507c4d233bfefb2dca8870",
+          "size": 568
+        },
+        {
+          "path": "tests/test_plain_http.json",
+          "sha256": "07d7274888a436b65376459f5a464f1716734c46faf6551be013f358fe28c4ea",
+          "size": 195
+        }
+      ],
+      "digest": "959afcd36df564d4d2dd59f4828ff7f979693ca77c2f5f4595f4c63930a66893",
+      "compatibility": {
+        "system": "Discord",
+        "results": [
+          {
+            "api": "Webhooks",
+            "mode": "fixtures",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          }
+        ]
+      },
+      "released": "2026-12-08T22:40:54Z"
+    },
+    "signature": {
+      "key_id": "a66b5c4ecb72bdde",
+      "signature": "buDmuvUrS9KcgEbXzrMKv8jhbKxNxG75lyDb57IFXLE941fE9Y/LtQ1OVnlQ3QpSQn7wR6Ltqzq6iVJsgaYyAw=="
+    }
+  },
+  {
+    "key": "entra_id",
+    "version": "1.0.0",
+    "release": {
+      "schema": "incentru-integration-release/1",
+      "key": "entra_id",
+      "version": "1.0.0",
+      "name": "Entra ID",
+      "kind": "declarative",
+      "contract": 1,
+      "language": 1,
+      "category": "identity",
+      "description": "Microsoft Entra ID users, groups and licences: look up, create, enable, disable, change group members and assign licences.",
+      "publisher": "incentru",
+      "source": {
+        "repository": "https://github.com/InCentru/integrations",
+        "tag": "entra_id/v1.0.0",
+        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+      },
+      "bundle": {
+        "name": "entra_id-1.0.0.tar.gz",
+        "sha256": "ff9c11deaf12ce7bbad9130189fc2ec5647ba5952a07223677cf21f02497996d",
+        "size": 9138
+      },
+      "files": [
+        {
+          "path": "CHANGELOG.md",
+          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
+          "size": 38
+        },
+        {
+          "path": "README.md",
+          "sha256": "605d2357bb7e691c2d92d77a7abe1bfa41e3c7035c9cd336a93c6676e611cd34",
+          "size": 3826
+        },
+        {
+          "path": "connector.json",
+          "sha256": "cabd421a316ad7dfb126b2a177a2078325fae2ebf4e0fe0143fd25d42a065c12",
+          "size": 29011
+        },
+        {
+          "path": "logo.svg",
+          "sha256": "11946af1b94447cc33e131c4aee6e9dfd21e475e6c5fbdc775fd5e5d305c1055",
+          "size": 329
+        },
+        {
+          "path": "tests/assign_license.json",
+          "sha256": "6ec8fc732a154783fc9b194705bf2697d1f0deb541f45803253b5b0789eec439",
+          "size": 937
+        },
+        {
+          "path": "tests/classify.json",
+          "sha256": "1890b90193f30f248c5dfad05b78ff017fbc4564d3d71ab1c3da9c175dcde8a8",
+          "size": 1209
+        },
+        {
+          "path": "tests/create_user.json",
+          "sha256": "89fda1928faa4f55b1534787444487570e62968cf5380b73dc9c2b19d2a15562",
+          "size": 1122
+        },
+        {
+          "path": "tests/delete_user.json",
+          "sha256": "dbe0d405800ba65f9436f24d529657ce9cf63a54baf311d6f28c861c92072963",
+          "size": 773
+        },
+        {
+          "path": "tests/disable_user.json",
+          "sha256": "6704cbc992610f222f8369b399877a0fa3a6d99635f13d7788b0e38fb3b7b77f",
+          "size": 774
+        },
+        {
+          "path": "tests/discover.json",
+          "sha256": "fb631802b47f1624f5dd1ecc2f2030d638138ef9726920fbf973abc2749cb991",
+          "size": 1259
+        },
+        {
+          "path": "tests/enable_user.json",
+          "sha256": "b852c674a56b185121013e331dffbda4338b016f639eaf20d21786cd6332fbd1",
+          "size": 772
+        },
+        {
+          "path": "tests/get_group.json",
+          "sha256": "a96fe6f4f93faa143081117a25bd1a5b15303cb9501d326c6569ea1781e7585f",
+          "size": 1031
+        },
+        {
+          "path": "tests/get_user.json",
+          "sha256": "31603cffc3e04eac50c782d5b721381e6e5b2c7adc5c3fe5300dd4a877565719",
+          "size": 1111
+        },
+        {
+          "path": "tests/get_user_not_found.json",
+          "sha256": "547c5861c55433908c11f870813864e5d8182b99f8663a6ace66178135d3ada3",
+          "size": 984
+        },
+        {
+          "path": "tests/group_add_member.json",
+          "sha256": "9f164f2b00094ea51393dbba9e3d893d06dfce9383f044709cee10060cf09e51",
+          "size": 844
+        },
+        {
+          "path": "tests/group_add_member_already.json",
+          "sha256": "d47a0f48731c3fa510b6d9a18aa62a794edfd124cd903af9003a819d7ed40d56",
+          "size": 1007
+        },
+        {
+          "path": "tests/group_remove_member.json",
+          "sha256": "259b1f8bd9729b7cce3e62145ccf2063822180247aa97805c97ab3da05bf73fc",
+          "size": 856
+        },
+        {
+          "path": "tests/list_groups.json",
+          "sha256": "8ca818614509da332da04d4471dd87a84d42bd4167c1b8b0ac79eac1acb1910e",
+          "size": 1277
+        },
+        {
+          "path": "tests/list_licenses.json",
+          "sha256": "dc661ed6b5f93984debf65ba9fc531a99746abd9e43a13cde75cc9a23bddb537",
+          "size": 1183
+        },
+        {
+          "path": "tests/list_users.json",
+          "sha256": "52bcd87e161b94d78845ffe013d543a69ed364b1ad39d669d21b3f06ab9d7251",
+          "size": 1511
+        },
+        {
+          "path": "tests/remove_license.json",
+          "sha256": "86b2f9e0eb3adc169fb1bb34802f61135399db01f23cb4c1106691e52892bb2f",
+          "size": 907
+        },
+        {
+          "path": "tests/search.json",
+          "sha256": "e178d509bff94a36b4732879ee4f25d7dbdd9d4e0d5e349e067b6afaceb78099",
+          "size": 1288
+        },
+        {
+          "path": "tests/set_password.json",
+          "sha256": "1b5b43e2c31cba4d1f296edc91d96c94b79aa77f9ae80f12eae91c45e0f8ac7b",
+          "size": 802
+        },
+        {
+          "path": "tests/test.json",
+          "sha256": "ab193218cc185dcad4dd4c2bf6c66a85dfa7dc043f2cf81ecaf743627612952b",
+          "size": 1376
+        },
+        {
+          "path": "tests/update_user.json",
+          "sha256": "30824d22e1535c42e1d86fa9b5b0033ea635fbcedd56d1e2ec304239ba20b386",
+          "size": 832
+        }
+      ],
+      "digest": "cabd421a316ad7dfb126b2a177a2078325fae2ebf4e0fe0143fd25d42a065c12",
+      "compatibility": {
+        "system": "Entra ID",
+        "results": [
+          {
+            "api": "Graph v1.0",
+            "mode": "fixtures",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          }
+        ]
+      },
+      "released": "2026-12-08T22:40:54Z"
+    },
+    "signature": {
+      "key_id": "a66b5c4ecb72bdde",
+      "signature": "PljtRLTfWnPNVps8wvOt5vCPAX7lSogk9fUh0vpBpOOnUBLgH0EX25rlM8v5cn5MjMlaNm+yIs+3jM9ptZrlCw=="
+    }
+  },
+  {
+    "key": "freshdesk",
+    "version": "1.0.0",
+    "release": {
+      "schema": "incentru-integration-release/1",
+      "key": "freshdesk",
+      "version": "1.0.0",
+      "name": "Freshdesk",
+      "kind": "declarative",
+      "contract": 1,
+      "language": 1,
+      "category": "helpdesk",
+      "description": "Tickets, contacts and knowledge base articles in Freshdesk: search and read them, add notes and replies, update tickets.",
+      "publisher": "incentru",
+      "source": {
+        "repository": "https://github.com/InCentru/integrations",
+        "tag": "freshdesk/v1.0.0",
+        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+      },
+      "bundle": {
+        "name": "freshdesk-1.0.0.tar.gz",
+        "sha256": "8965759f92655c783f17703e273d9690f3205d9e2e1ea657c7156edba724e3ee",
+        "size": 9605
+      },
+      "files": [
+        {
+          "path": "CHANGELOG.md",
+          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
+          "size": 38
+        },
+        {
+          "path": "README.md",
+          "sha256": "920f0cbe68ae93bac3003658cf46bdeb9f6993d7d2d5e0bdf721e2b2890a25b5",
+          "size": 3786
+        },
+        {
+          "path": "connector.json",
+          "sha256": "2f0b1b5c810d9293beed831d3f1e6d2e64b2f266698ed5bda583327b098c1af8",
+          "size": 37000
+        },
+        {
+          "path": "logo.svg",
+          "sha256": "84062d960790dc29593e2175bb9b07470fffcf760f22cec703c52cbbf839f888",
+          "size": 329
+        },
+        {
+          "path": "tests/add_note.json",
+          "sha256": "7aed74d19263192a39086fedbf3d90968cc2f4d7672de3b9672b901e3e2be74f",
+          "size": 521
+        },
+        {
+          "path": "tests/find_contacts.json",
+          "sha256": "3eed8b63d3a856a9cefde75da0808c39aaedbb9a7492d0bfb910a6dd4dd58a5a",
+          "size": 491
+        },
+        {
+          "path": "tests/get_article.json",
+          "sha256": "640b6a3f4427d052cb193e974c7d974885a08f2e2407581d2cbbf28d21427920",
+          "size": 667
+        },
+        {
+          "path": "tests/get_contact.json",
+          "sha256": "b1a47915379fc5a053285a4f03bfe1e5f83b5e92e9018a4545ed7f1ca4dd3a47",
+          "size": 816
+        },
+        {
+          "path": "tests/get_ticket.json",
+          "sha256": "dc224ba8e156e64b18b3b2cc67e0d30d41d1a95646b8ec26b8bbfc9705438cf7",
+          "size": 1471
+        },
+        {
+          "path": "tests/get_ticket_not_found.json",
+          "sha256": "2150392e568779f5337dd51716e719d58cea1b185fac2faec89729c326c44a1f",
+          "size": 510
+        },
+        {
+          "path": "tests/list_tickets.json",
+          "sha256": "79821a4030214a141be1b7f4fe73e1d2509941722a8b6887ac36c44855692c52",
+          "size": 1178
+        },
+        {
+          "path": "tests/reply_to_ticket.json",
+          "sha256": "3b8ee53fe842c55c0cc90b0c5c8e2e3646c7ea5a70436f1d046afc11ca7d0562",
+          "size": 537
+        },
+        {
+          "path": "tests/search_articles.json",
+          "sha256": "051d6e04d68ff5c6a1ad6351387c5cd2c4949f98542cd6d3241db4b8191dab31",
+          "size": 759
+        },
+        {
+          "path": "tests/search_tickets.json",
+          "sha256": "317de7627361bf270e345264a3176b1cf3fb00a5678bf0358bbd014e9a9976f8",
+          "size": 759
+        },
+        {
+          "path": "tests/test.json",
+          "sha256": "5ee812a55ccb0961e20631f2227a3521235d6269a52d07357c82a1e0f429659e",
+          "size": 539
+        },
+        {
+          "path": "tests/update_ticket.json",
+          "sha256": "7322ea2e2bad522d26de961fd2e6eaa5741381091402668e826f5a9f61307f79",
+          "size": 543
+        }
+      ],
+      "digest": "2f0b1b5c810d9293beed831d3f1e6d2e64b2f266698ed5bda583327b098c1af8",
+      "compatibility": {
+        "system": "Freshdesk",
+        "results": [
+          {
+            "api": "REST v2",
+            "mode": "fixtures",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          }
+        ]
+      },
+      "released": "2026-12-08T22:40:54Z"
+    },
+    "signature": {
+      "key_id": "a66b5c4ecb72bdde",
+      "signature": "7jCxx//lGgdAKznbqbuXGBoHL00HkW0unPAt71Pg+zY0vli9lU54AYAR2Saj/la52z2D7tiB9wAHXrW0VR79Dg=="
+    }
+  },
+  {
+    "key": "gitea",
+    "version": "1.0.0",
+    "release": {
+      "schema": "incentru-integration-release/1",
+      "key": "gitea",
+      "version": "1.0.0",
+      "name": "Gitea",
+      "kind": "declarative",
+      "contract": 1,
+      "language": 1,
+      "category": "code",
+      "description": "Gitea users, organisation members and teams, and issues: find, create and suspend users, manage teams, open issues.",
+      "publisher": "incentru",
+      "source": {
+        "repository": "https://github.com/InCentru/integrations",
+        "tag": "gitea/v1.0.0",
+        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+      },
+      "bundle": {
+        "name": "gitea-1.0.0.tar.gz",
+        "sha256": "43a9e2032cf8adfbac34cec12cf2ed9223867d684f22a8465a825f90c4922387",
+        "size": 4751
+      },
+      "files": [
+        {
+          "path": "CHANGELOG.md",
+          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
+          "size": 38
+        },
+        {
+          "path": "README.md",
+          "sha256": "3fe5f8502ed5b07c28b45a6fd25b5aff80aca1348d1202a39548a019760b6cd0",
+          "size": 3404
+        },
+        {
+          "path": "connector.json",
+          "sha256": "6a750e6bda0b5a15ae77a84abec1842ec919b56235056fba5cb0cf9ff2595310",
+          "size": 21477
+        },
+        {
+          "path": "logo.svg",
+          "sha256": "12baf862c2fa7487f9985291e263cc901789c67799be64aeca7b77f24be2ac23",
+          "size": 329
+        }
+      ],
+      "digest": "6a750e6bda0b5a15ae77a84abec1842ec919b56235056fba5cb0cf9ff2595310",
+      "compatibility": {
+        "system": "Gitea",
+        "results": [
+          {
+            "system_version": "28.4.0",
+            "mode": "live",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          },
+          {
+            "system_version": "1.27.3",
+            "mode": "live",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          }
+        ]
+      },
+      "released": "2026-12-08T22:40:54Z"
+    },
+    "signature": {
+      "key_id": "a66b5c4ecb72bdde",
+      "signature": "RUgGR+msZamQn0b+nBHBjlO4QoKrMmJ8UC9od7DqlIBdbpA02FhweByxM6LRR6W6Fpjh7ueBzDenhiSBWIxpDg=="
+    }
+  },
+  {
+    "key": "github",
+    "version": "1.0.0",
+    "release": {
+      "schema": "incentru-integration-release/1",
+      "key": "github",
+      "version": "1.0.0",
+      "name": "GitHub",
+      "kind": "declarative",
+      "contract": 1,
+      "language": 1,
+      "category": "code",
+      "description": "GitHub organisation members, teams and issues: invite and remove people, manage teams, open and comment on issues.",
+      "publisher": "incentru",
+      "source": {
+        "repository": "https://github.com/InCentru/integrations",
+        "tag": "github/v1.0.0",
+        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+      },
+      "bundle": {
+        "name": "github-1.0.0.tar.gz",
+        "sha256": "603065829f3cecf4042b34ae5486fab051bf2dd5cefd13929b668d26fbfb4e9b",
+        "size": 5690
+      },
+      "files": [
+        {
+          "path": "CHANGELOG.md",
+          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
+          "size": 38
+        },
+        {
+          "path": "README.md",
+          "sha256": "6adc59612598e8335bd090674fe8a4c4d45403e903a18c9aac44fe194258834b",
+          "size": 2713
+        },
+        {
+          "path": "connector.json",
+          "sha256": "b67746b6172c2ef574dca8710ba206432a08b35ae873c006a55ebb4e07b0b682",
+          "size": 15498
+        },
+        {
+          "path": "logo.svg",
+          "sha256": "96405d9dff3beebadc0dc6b7e6a991ad4f7f6f278c4327e7d328eca470cf5376",
+          "size": 803
+        },
+        {
+          "path": "tests/add_to_team.json",
+          "sha256": "95ea04f854f9942e5601df9d2cb90fe9f8245f70ffc198a490d8745ee15cb3e0",
+          "size": 637
+        },
+        {
+          "path": "tests/comment_on_issue.json",
+          "sha256": "6d962982039c62c5631c677ce2c32bd73ac66b7af87d2111f1af2371100b0d2d",
+          "size": 785
+        },
+        {
+          "path": "tests/comment_on_issue_not_found.json",
+          "sha256": "4c7599f45098dc034437a5ce8f6e88cf30505a7a0f2739bb8dbf709bca9bae99",
+          "size": 569
+        },
+        {
+          "path": "tests/create_issue.json",
+          "sha256": "149f0a7ee65943cc636ae08ea2eaa8c59f731ed1d5d929a67438ee2e12e8d5c5",
+          "size": 885
+        },
+        {
+          "path": "tests/invite_member.json",
+          "sha256": "349156b0b76f351ec036b30a7d51f17271ce0cec041ac27bd657e303120ef885",
+          "size": 670
+        },
+        {
+          "path": "tests/invite_member_by_email.json",
+          "sha256": "b681d54351f410fc42988138f0992b4199285286be7b24e43cb8c4d0966f5846",
+          "size": 517
+        },
+        {
+          "path": "tests/list_members.json",
+          "sha256": "0d0f9a07c76f151fb257d2bf883c83b5b6d78d8b7154223170f6144ce6751b8b",
+          "size": 808
+        },
+        {
+          "path": "tests/list_teams.json",
+          "sha256": "5f6c2e5b8bfd6f3113eab8e20984efa1f332b1ea5a0c1e4e6be3937531901b8e",
+          "size": 681
+        },
+        {
+          "path": "tests/remove_from_team.json",
+          "sha256": "c7373d8b32991dca47014bd394eafc10bf55231f6163397aa6f391f53f5dfc11",
+          "size": 453
+        },
+        {
+          "path": "tests/remove_member.json",
+          "sha256": "9d448b567f8e243a96b16d031a0cb4c67d435623e30bf1d2d9891f66a161cf2a",
+          "size": 369
+        },
+        {
+          "path": "tests/test.json",
+          "sha256": "4155216743d9237cff80329e77535fb39fd3794a68a44c892a5d4896b9503b39",
+          "size": 346
+        }
+      ],
+      "digest": "b67746b6172c2ef574dca8710ba206432a08b35ae873c006a55ebb4e07b0b682",
+      "compatibility": {
+        "system": "GitHub",
+        "results": [
+          {
+            "api": "REST v3",
+            "mode": "fixtures",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          }
+        ]
+      },
+      "released": "2026-12-08T22:40:54Z"
+    },
+    "signature": {
+      "key_id": "a66b5c4ecb72bdde",
+      "signature": "CJMoOOhjFpXMnNQCfwL0px+vN8Mr0PfvqOu8ZyyoNGZnKKUxyWe2ZQNYtXdIFOKf34j3/9OMTIuDXrJrFIUcDA=="
+    }
+  },
+  {
+    "key": "gitlab",
+    "version": "1.0.0",
+    "release": {
+      "schema": "incentru-integration-release/1",
+      "key": "gitlab",
+      "version": "1.0.0",
+      "name": "GitLab",
+      "kind": "declarative",
+      "contract": 1,
+      "language": 1,
+      "category": "code",
+      "description": "GitLab users, groups and issues: find users, manage group members, open issues and comment on them, block and unblock users.",
+      "publisher": "incentru",
+      "source": {
+        "repository": "https://github.com/InCentru/integrations",
+        "tag": "gitlab/v1.0.0",
+        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+      },
+      "bundle": {
+        "name": "gitlab-1.0.0.tar.gz",
+        "sha256": "0f7700f55818af5f57244c56b5c4df215895b5b6b870dd5620a23233086debec",
+        "size": 5410
+      },
+      "files": [
+        {
+          "path": "CHANGELOG.md",
+          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
+          "size": 38
+        },
+        {
+          "path": "README.md",
+          "sha256": "f2d29cbb79009fdf707289ab44aa0a20c660196c87d049ad3a60bc084513e3f3",
+          "size": 2725
+        },
+        {
+          "path": "connector.json",
+          "sha256": "6aae9f68ae4cc6e2a8c566375c70c0db49432f611deb9abccdef6bdd1f9e2976",
+          "size": 14651
+        },
+        {
+          "path": "logo.svg",
+          "sha256": "17cedbdb92a88d1abc6d4f79d697d91d9ed8940102cc0b80fc6f58e0291c39f5",
+          "size": 554
+        },
+        {
+          "path": "tests/add_issue_comment.json",
+          "sha256": "e0151803e0771bfee7444453f072418bf8a28bce9647072825cc049122b440b0",
+          "size": 578
+        },
+        {
+          "path": "tests/add_to_group.json",
+          "sha256": "91731cf5bc9327e9109d93c5ba2026703c4d1006c2f05c45a7ace5ea5ccfe735",
+          "size": 551
+        },
+        {
+          "path": "tests/block_user.json",
+          "sha256": "aba4f70cc510f73c50dd65b1bbfddb60fcc1b01bf4f1aa88eb57bf60ba4c0d2a",
+          "size": 301
+        },
+        {
+          "path": "tests/block_user_not_found.json",
+          "sha256": "f49ee620b65ab2c7572f67c4d754b2796bd96356f18fac5738d0db7956498646",
+          "size": 330
+        },
+        {
+          "path": "tests/create_issue.json",
+          "sha256": "d0506988ac8db7632c97d9062de53ce41d72a9f5770b0c032bfd34077ce55970",
+          "size": 825
+        },
+        {
+          "path": "tests/find_user.json",
+          "sha256": "490bde0f7fa2754522cc47473d19b048f524fc2980866e0a13568821ab57eb06",
+          "size": 665
+        },
+        {
+          "path": "tests/list_group_members.json",
+          "sha256": "13ab872284d17723629334d29b17ff4180a45c77fa63599e5fd29901fe6b7e5f",
+          "size": 677
+        },
+        {
+          "path": "tests/remove_from_group.json",
+          "sha256": "e0b5695f9fb86cdc5764cc0bdc821f2c6f3520c29a8eb0cd167a44bc98d4f50f",
+          "size": 353
+        },
+        {
+          "path": "tests/test.json",
+          "sha256": "23b94c345519b7991695c36349e77ce1d3465e10fb3aefcc4823deaca60836ba",
+          "size": 336
+        },
+        {
+          "path": "tests/unblock_user.json",
+          "sha256": "e67abd1821e6b9dbee3b1da047b00a0464a985a4f4e788cdb547f09380b108ab",
+          "size": 306
+        }
+      ],
+      "digest": "6aae9f68ae4cc6e2a8c566375c70c0db49432f611deb9abccdef6bdd1f9e2976",
+      "compatibility": {
+        "system": "GitLab",
+        "results": [
+          {
+            "api": "REST v4",
+            "mode": "fixtures",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          }
+        ]
+      },
+      "released": "2026-12-08T22:40:54Z"
+    },
+    "signature": {
+      "key_id": "a66b5c4ecb72bdde",
+      "signature": "dp8jt0K/UVMfK937gMMsriClxP/ZFi3/eBOPHoxfT+i/yarde9EBNJ4coPdHf1hKcWil8T9nGn7q0V6zJ1g+Ag=="
+    }
+  },
+  {
+    "key": "google_workspace",
+    "version": "1.1.0",
+    "release": {
+      "schema": "incentru-integration-release/1",
+      "key": "google_workspace",
+      "version": "1.1.0",
+      "name": "Google Workspace",
+      "kind": "declarative",
+      "contract": 1,
+      "language": 1,
+      "category": "directory",
+      "description": "Google Workspace users, groups and organisational units: look up, create, suspend, move and change group members.",
+      "publisher": "incentru",
+      "source": {
+        "repository": "https://github.com/InCentru/integrations",
+        "tag": "google_workspace/v1.1.0",
+        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+      },
+      "bundle": {
+        "name": "google_workspace-1.1.0.tar.gz",
+        "sha256": "85f7aeb569f6427acfa59e96aab63f4058ee043815b58c852a180b5c29ae16d6",
+        "size": 10758
+      },
+      "files": [
+        {
+          "path": "CHANGELOG.md",
+          "sha256": "674d807624163e74f18b908293b79c3bab0e3cf691560bbc978cc83f8f2fd0d7",
+          "size": 192
+        },
+        {
+          "path": "README.md",
+          "sha256": "da419692a516273836544e1ef2fcd9e3da1ed3f3c79e15a129df0ecb3bb486e0",
+          "size": 4207
+        },
+        {
+          "path": "connector.json",
+          "sha256": "ab7a24b8cf05cc886f1ec2439b01490e556510b0e4c3a961c1c5b79c8d6f4331",
+          "size": 29959
+        },
+        {
+          "path": "logo.svg",
+          "sha256": "ee020a1f9ff6bd9f16f7c1b7ad126b332e9b1c5b36cba8d8f29f339cca213c29",
+          "size": 329
+        },
+        {
+          "path": "tests/create_user.json",
+          "sha256": "2d254e2b78d9ba1c1def709d626fe94b6cf3af907fd0d4ae8f546914b7be7961",
+          "size": 3243
+        },
+        {
+          "path": "tests/delete_user.json",
+          "sha256": "db00e1d482f03cbd43ce51c0bba25eb0cce37971e5d293d51d2d91fce2ecf5ac",
+          "size": 2676
+        },
+        {
+          "path": "tests/discover.json",
+          "sha256": "a272db8385626431dd67aac0a947bf4a303f281fbdd28cf8807764c2fad53e52",
+          "size": 3146
+        },
+        {
+          "path": "tests/get_group.json",
+          "sha256": "a758e47c4d829f7146c88dd54106b222880276f977f41052db8075f7e03bc266",
+          "size": 2928
+        },
+        {
+          "path": "tests/get_user.json",
+          "sha256": "8d502cb043570a5233749eacc17c45a75886310029d43970fc29a84e8e755776",
+          "size": 3115
+        },
+        {
+          "path": "tests/get_user_not_found.json",
+          "sha256": "4e0fdf63da6e51cd1775bdec23455d38c9badb9d2891e039e50086e898f66356",
+          "size": 2933
+        },
+        {
+          "path": "tests/group_add_member.json",
+          "sha256": "efbb413e94d9ee24ab412972e1dd69eccf167f720f245d1d1d264a653c40b26d",
+          "size": 2884
+        },
+        {
+          "path": "tests/group_add_member_exists.json",
+          "sha256": "119756f1006b9cad337374809c12e0bab7cc8f76ed0baeb0ea52d4d567e50781",
+          "size": 2994
+        },
+        {
+          "path": "tests/group_remove_member.json",
+          "sha256": "ec650cfb96188dab47eeb0849849a092d9e3a2baa6a024023bd2dc58e22249c5",
+          "size": 2707
+        },
+        {
+          "path": "tests/list_groups.json",
+          "sha256": "7441a10bcfa59c8fad474dfc580ecb0a5122eee54363046952298b75ec49a5b6",
+          "size": 3038
+        },
+        {
+          "path": "tests/list_org_units.json",
+          "sha256": "ce257d952fc6277b913b1aa036532ba3d893bfa6d8ebc010a1cd2ea4cbdbfc65",
+          "size": 3197
+        },
+        {
+          "path": "tests/list_users.json",
+          "sha256": "eeb56f1c4d0bad43d94266792a2712302415e634ef0d1bc8b1dc1ab0b23ec719",
+          "size": 3726
+        },
+        {
+          "path": "tests/move_user.json",
+          "sha256": "295bcc2e5cc69f271a98addcaf76f9e464d6fbc9235351eea1e7e92f5f0f4aa6",
+          "size": 3048
+        },
+        {
+          "path": "tests/set_password.json",
+          "sha256": "72df415131813eabaeb9e5332645ff8650d2d57ec0a85a522a1790d102d3b63f",
+          "size": 3146
+        },
+        {
+          "path": "tests/suspend_user.json",
+          "sha256": "2e039e2505c332a8e57e56fffc4c17ba3ad4eec1e6b40dcb654813a706d5238c",
+          "size": 3018
+        },
+        {
+          "path": "tests/test.json",
+          "sha256": "19d5d9108cbfcb253c22b6ab9a51df289a79f0d085c29b2c6e8b9c814c66b5fb",
+          "size": 3983
+        },
+        {
+          "path": "tests/unsuspend_user.json",
+          "sha256": "d969f833075afb8a62072d3925678eda7226e3fb0424a32ef3b59349fa0562d3",
+          "size": 3022
+        },
+        {
+          "path": "tests/update_user.json",
+          "sha256": "1d0e264a21f6dcb53229e433a2fd1a916685bd5df98ff7d5c976a829abe030b5",
+          "size": 3182
+        }
+      ],
+      "digest": "ab7a24b8cf05cc886f1ec2439b01490e556510b0e4c3a961c1c5b79c8d6f4331",
+      "compatibility": {
+        "system": "Google Workspace",
+        "results": [
+          {
+            "api": "Directory v1",
+            "mode": "fixtures",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          }
+        ]
+      },
+      "released": "2026-12-08T22:40:54Z"
+    },
+    "signature": {
+      "key_id": "a66b5c4ecb72bdde",
+      "signature": "5zqourshV3U9IvsywEIazDzidwfqRsR41stV87AsJ72G9PJ0qV0WTlKE9J9mrZ46ywZsVzBe6DbeuZMFUhvFBg=="
+    }
+  },
+  {
+    "key": "grafana",
+    "version": "1.0.0",
+    "release": {
+      "schema": "incentru-integration-release/1",
+      "key": "grafana",
+      "version": "1.0.0",
+      "name": "Grafana",
+      "kind": "declarative",
+      "contract": 1,
+      "language": 1,
+      "category": "monitoring",
+      "description": "People and teams in Grafana: find and create users, set roles, disable or remove them, and manage team membership.",
+      "publisher": "incentru",
+      "source": {
+        "repository": "https://github.com/InCentru/integrations",
+        "tag": "grafana/v1.0.0",
+        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+      },
+      "bundle": {
+        "name": "grafana-1.0.0.tar.gz",
+        "sha256": "a2e8e82aca0e1913c87fec52725f90e6f652ad83e89ac43c67621be2911b1ad3",
+        "size": 4438
+      },
+      "files": [
+        {
+          "path": "CHANGELOG.md",
+          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
+          "size": 38
+        },
+        {
+          "path": "README.md",
+          "sha256": "d516e057b05af6e7644814ac09d49eafdbb333ac846331fac23de9e6983f7df0",
+          "size": 3349
+        },
+        {
+          "path": "connector.json",
+          "sha256": "9846c4ad7356557abe53de90f94644d397565e2548d58d0e72f3d4b24af1b7fe",
+          "size": 17962
+        },
+        {
+          "path": "logo.svg",
+          "sha256": "0c69b281a728eb366d9cc13bca73ec6ba892897fc41527c6ac7ca189eb9497ea",
+          "size": 329
+        }
+      ],
+      "digest": "9846c4ad7356557abe53de90f94644d397565e2548d58d0e72f3d4b24af1b7fe",
+      "compatibility": {
+        "system": "Grafana",
+        "results": [
+          {
+            "system_version": "13.4.0",
+            "mode": "live",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          },
+          {
+            "system_version": "12.4.17",
+            "mode": "live",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          }
+        ]
+      },
+      "released": "2026-12-08T22:40:54Z"
+    },
+    "signature": {
+      "key_id": "a66b5c4ecb72bdde",
+      "signature": "msmdmqmPXR39bb2XOywOQ4v0RbKtfz3qf3yo8jk1qv4Gy9aLtvuQNCBsM5YlnA2Q9Ik2vOw4TcFEodMkZmO2Aw=="
+    }
+  },
+  {
+    "key": "jira",
+    "version": "1.0.0",
+    "release": {
+      "schema": "incentru-integration-release/1",
+      "key": "jira",
+      "version": "1.0.0",
+      "name": "Jira",
+      "kind": "declarative",
+      "contract": 1,
+      "language": 1,
+      "category": "issues",
+      "description": "Issues in Jira: create, read, search, comment on, assign and move issues through their workflow, and find people.",
+      "publisher": "incentru",
+      "source": {
+        "repository": "https://github.com/InCentru/integrations",
+        "tag": "jira/v1.0.0",
+        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+      },
+      "bundle": {
+        "name": "jira-1.0.0.tar.gz",
+        "sha256": "0e2378032836dee6c127d6ba46bd20e2caddd8b0a82ddccf115240fea3c92721",
+        "size": 5760
+      },
+      "files": [
+        {
+          "path": "CHANGELOG.md",
+          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
+          "size": 38
+        },
+        {
+          "path": "README.md",
+          "sha256": "9cd48235eff4007b8624daeefa726caae1ba5cb58a285beb4229246f38d800e4",
+          "size": 2706
+        },
+        {
+          "path": "connector.json",
+          "sha256": "7347744ddb9f9896cf0002ff998ed0f60617dd7a9f10f2ee496bd3d371ad7ad3",
+          "size": 16326
+        },
+        {
+          "path": "logo.svg",
+          "sha256": "8699883baea551f606e5031d2622cb986eb7d740fe941d83686820c8e02cbddc",
+          "size": 329
+        },
+        {
+          "path": "tests/add_comment.json",
+          "sha256": "89ff1733b0aa4ce24f9b7e7f4de2c9488620c67f773266e735bc883ed22dd50e",
+          "size": 526
+        },
+        {
+          "path": "tests/assign_issue.json",
+          "sha256": "5a0d12938686edc31e0e6245ad9cdb2b596574d3ecd2bcd896555ced7b8793bb",
+          "size": 399
+        },
+        {
+          "path": "tests/create_issue.json",
+          "sha256": "9ffd9d7e4c3901bffd460c8eefcd1ea44f5c98b984e595749107ae67fd0fa950",
+          "size": 650
+        },
+        {
+          "path": "tests/find_user.json",
+          "sha256": "8f62c82a4023dcd22eb615994f6195db2390230e260fca639f90c7517138f92d",
+          "size": 663
+        },
+        {
+          "path": "tests/get_issue.json",
+          "sha256": "80c7828d5bdc3c2ce61a7a258892b4fcb20e78c069753e96ad69982ec7407c3a",
+          "size": 1058
+        },
+        {
+          "path": "tests/get_issue_not_found.json",
+          "sha256": "d85a9150222e7e68310fdbb21a05f907ee04ea495203d03c1dd0e91852af7a03",
+          "size": 429
+        },
+        {
+          "path": "tests/list_transitions.json",
+          "sha256": "183ccaf45db5ff6182d3c16bcbfd0db9b82994c230cb71a8044ae8b3330b28a8",
+          "size": 675
+        },
+        {
+          "path": "tests/search_issues.json",
+          "sha256": "727922aba5a172ba6f636a40deb17376a7a57fbb41c5fa8a36c6915b01823d78",
+          "size": 982
+        },
+        {
+          "path": "tests/test.json",
+          "sha256": "337016630d1cfc92aa8d0bb0f803f8342d881fe281339dc97b5428568686cf4d",
+          "size": 470
+        },
+        {
+          "path": "tests/transition_issue.json",
+          "sha256": "1bea9e8567a3985494797495168be4739c81f334a5bab88c94b31c3287abe30e",
+          "size": 636
+        },
+        {
+          "path": "tests/transition_issue_unavailable.json",
+          "sha256": "ffd468bc61d253ef23538838df6b06bbecc6917c975fb20681cca76e774168e9",
+          "size": 453
+        }
+      ],
+      "digest": "7347744ddb9f9896cf0002ff998ed0f60617dd7a9f10f2ee496bd3d371ad7ad3",
+      "compatibility": {
+        "system": "Jira",
+        "results": [
+          {
+            "api": "REST v2",
+            "mode": "fixtures",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          }
+        ]
+      },
+      "released": "2026-12-08T22:40:55Z"
+    },
+    "signature": {
+      "key_id": "a66b5c4ecb72bdde",
+      "signature": "D0/E4fLAd4xsnAB8l0IY9jEPjGe2fVBAqKF5JkATHRyKufAWtpt9G+ZL7mi2JQ2F+SlHnrSpxDlBlj4YsmM4DQ=="
+    }
+  },
+  {
+    "key": "keycloak",
+    "version": "1.0.1",
+    "release": {
+      "schema": "incentru-integration-release/1",
+      "key": "keycloak",
+      "version": "1.0.1",
+      "name": "Keycloak",
+      "kind": "declarative",
+      "contract": 1,
+      "language": 2,
+      "category": "identity",
+      "description": "Keycloak users, groups, realm roles and user federation: find, create, change, disable, set passwords, manage membership.",
+      "publisher": "incentru",
+      "source": {
+        "repository": "https://github.com/InCentru/integrations",
+        "tag": "keycloak/v1.0.1",
+        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+      },
+      "bundle": {
+        "name": "keycloak-1.0.1.tar.gz",
+        "sha256": "8f83358a5d273f0f66fbf1745be252daf43f93f99851986a3fba49169e576ac6",
+        "size": 8435
+      },
+      "files": [
+        {
+          "path": "CHANGELOG.md",
+          "sha256": "d85bc5edc524f6a504584de96af8b94e13f635b7f0cccb8334191d6b07958793",
+          "size": 38
+        },
+        {
+          "path": "README.md",
+          "sha256": "b489826f379186ee63e6bfd6d8409dfe5e9c1fea8d358b9b59b7d37dbffeae06",
+          "size": 5066
+        },
+        {
+          "path": "connector.json",
+          "sha256": "b4d853fc845fd8ff3dce2e717915cdea2dc270198b38aa1f5b279b78c45e1164",
+          "size": 35433
+        },
+        {
+          "path": "logo.svg",
+          "sha256": "fd02b7b27ec01a8fabcc05a52425b06c80d3d14e10b926a588f8338941af87aa",
+          "size": 329
+        },
+        {
+          "path": "tests/get_user_not_found.json",
+          "sha256": "2b8958ff5886dbd4540dce2884bc4bace536f6629a87f480634fc3357fe1fe3a",
+          "size": 613
+        },
+        {
+          "path": "tests/sync_federation.json",
+          "sha256": "140cd8bd9e672e719721b633dff1283d97a8bacb63d75f48893b5cf237183665",
+          "size": 867
+        }
+      ],
+      "digest": "b4d853fc845fd8ff3dce2e717915cdea2dc270198b38aa1f5b279b78c45e1164",
+      "compatibility": {
+        "system": "Keycloak",
+        "results": [
+          {
+            "system_version": "26.8.2",
+            "mode": "live",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          },
+          {
+            "system_version": "25.0.6",
+            "mode": "live",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          },
+          {
+            "system_version": "24.0.5",
+            "mode": "live",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          },
+          {
+            "api": "Admin REST",
+            "mode": "fixtures",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          }
+        ]
+      },
+      "released": "2026-12-08T22:40:55Z"
+    },
+    "signature": {
+      "key_id": "a66b5c4ecb72bdde",
+      "signature": "Czh+CfaAS0vEkXyF8jbNOCyiMLZCWjl8ApKxOvL9D+mLrvFZFIzc5wgOoSMkq4p1EJbhrJ0CDSQZMD3vXQJtDA=="
+    }
+  },
+  {
+    "key": "matrix",
+    "version": "1.0.0",
+    "release": {
+      "schema": "incentru-integration-release/1",
+      "key": "matrix",
+      "version": "1.0.0",
+      "name": "Matrix",
+      "kind": "declarative",
+      "contract": 1,
+      "language": 1,
+      "category": "chat",
+      "description": "Matrix rooms and Synapse users: send messages, invite or remove people, and create or deactivate users.",
+      "publisher": "incentru",
+      "source": {
+        "repository": "https://github.com/InCentru/integrations",
+        "tag": "matrix/v1.0.0",
+        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+      },
+      "bundle": {
+        "name": "matrix-1.0.0.tar.gz",
+        "sha256": "9fcad5e2ad90d18d8e70b4e1a57998c0f5e48bec859c95d70a9647b7c271dd43",
+        "size": 5886
+      },
+      "files": [
+        {
+          "path": "CHANGELOG.md",
+          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
+          "size": 38
+        },
+        {
+          "path": "README.md",
+          "sha256": "87bf55c9ed848642f8414ed491abecad37fdbf8d70e4cbaf72f97807e8610d74",
+          "size": 3336
+        },
+        {
+          "path": "connector.json",
+          "sha256": "4a44d3d00ac68a1efa5674f9f337694cbb29550253c3017f7aecdf7be0e6f8a4",
+          "size": 20785
+        },
+        {
+          "path": "logo.svg",
+          "sha256": "5c4be15a66500c2d3740f2504f0367fe19d2e05393e629cff6473f1c7b2accad",
+          "size": 329
+        },
+        {
+          "path": "tests/add_to_room.json",
+          "sha256": "ffc92851bb1902ca0f3720e15800bbddb1fa68107b0ea18b45653ff042a68028",
+          "size": 462
+        },
+        {
+          "path": "tests/create_user.json",
+          "sha256": "37dc2f334ebf8de9922f4f480c5cf35c719a67463281c3d032e3dbebce307b22",
+          "size": 569
+        },
+        {
+          "path": "tests/deactivate_user.json",
+          "sha256": "89ade211b87bc646cd7fa3b26044a7cec5bb512f7e36c8306a7f77987fab07a3",
+          "size": 431
+        },
+        {
+          "path": "tests/get_user.json",
+          "sha256": "c2183e438eaccd9a94509c5513456bc52836d3f35e9765f5f6b2464cdc8953d7",
+          "size": 641
+        },
+        {
+          "path": "tests/get_user_not_found.json",
+          "sha256": "972aac97da2fa473a4368020c52faa9290fef8c03268f3912791053fe88d2391",
+          "size": 410
+        },
+        {
+          "path": "tests/invite_to_room.json",
+          "sha256": "031360ec6d420836c0bd035164261510d55eaccb51b1e2aca98cdff1af1d0960",
+          "size": 618
+        },
+        {
+          "path": "tests/invite_to_room_not_found.json",
+          "sha256": "f1a986f30c9a5d595fb2c0112d4cbcd7faed5586c6f734c881a9c4d265585958",
+          "size": 455
+        },
+        {
+          "path": "tests/list_room_members.json",
+          "sha256": "6aa8b582cc78300c12c13bc348b959a746b75e41768375c0f86e682fb87dcfdc",
+          "size": 526
+        },
+        {
+          "path": "tests/list_users.json",
+          "sha256": "87939956172331727b8fb7abfea8212561c1b3df3836af89ccf283cb10980587",
+          "size": 692
+        },
+        {
+          "path": "tests/remove_from_room.json",
+          "sha256": "ca1d165d2cbc7c4dd90be39b191f3fa04f26533a760938dae0319ec83250f397",
+          "size": 473
+        },
+        {
+          "path": "tests/test.json",
+          "sha256": "d9bedd7c08bb49bb43240060278261fb31b6a4cc2b953fd5d7de495c7062870a",
+          "size": 510
+        }
+      ],
+      "digest": "4a44d3d00ac68a1efa5674f9f337694cbb29550253c3017f7aecdf7be0e6f8a4",
+      "compatibility": {
+        "system": "Synapse",
+        "results": [
+          {
+            "system_version": "1.167.0",
+            "mode": "live",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          },
+          {
+            "system_version": "1.166.0",
+            "mode": "live",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          },
+          {
+            "api": "Client-Server v3 and Synapse Admin",
+            "mode": "fixtures",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          }
+        ]
+      },
+      "released": "2026-12-08T22:40:55Z"
+    },
+    "signature": {
+      "key_id": "a66b5c4ecb72bdde",
+      "signature": "6Yw6DKsX18ZDtTEzGmvzCqlJnq43Z0c5s4bTjJKH1dsodtxmTPyN49NlQBi3KF296gJryqMSqOZfuJrvTeBFDA=="
+    }
+  },
+  {
+    "key": "mattermost",
+    "version": "1.0.0",
+    "release": {
+      "schema": "incentru-integration-release/1",
+      "key": "mattermost",
+      "version": "1.0.0",
+      "name": "Mattermost",
+      "kind": "declarative",
+      "contract": 1,
+      "language": 1,
+      "category": "chat",
+      "description": "Mattermost chat: post messages, list channels, manage channel members and user accounts.",
+      "publisher": "incentru",
+      "source": {
+        "repository": "https://github.com/InCentru/integrations",
+        "tag": "mattermost/v1.0.0",
+        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+      },
+      "bundle": {
+        "name": "mattermost-1.0.0.tar.gz",
+        "sha256": "932c0fc7cbc6eddb65fd13ca361407512a9265f9f2948c35364ec58ad3afd13d",
+        "size": 5283
+      },
+      "files": [
+        {
+          "path": "CHANGELOG.md",
+          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
+          "size": 38
+        },
+        {
+          "path": "README.md",
+          "sha256": "a390910d00c55da3cb9c2428f1104eb4346a1681780c7c41d5705d29b877fbf7",
+          "size": 2806
+        },
+        {
+          "path": "connector.json",
+          "sha256": "affdd49f8a6f735421c464a639906165bc4fe4e7de5286da63ea5beddd7bc185",
+          "size": 12935
+        },
+        {
+          "path": "logo.svg",
+          "sha256": "31e76e518476f8845d9295f3a318f841222e8b099aaab239296fb29d70741987",
+          "size": 329
+        },
+        {
+          "path": "tests/activate_user.json",
+          "sha256": "df329f19639f85e3b6a0a1f8c92d705273d526d39d33f3fb011749875de8204c",
+          "size": 393
+        },
+        {
+          "path": "tests/add_to_channel.json",
+          "sha256": "cea13174bd32a5c9e7757e75c802d906b041ad1c7033f754ef2564b2ed73324e",
+          "size": 605
+        },
+        {
+          "path": "tests/create_user.json",
+          "sha256": "84082febbea1a06c1af00fd4c970b2352e28ddb488a2c4e37d93fd317988f91e",
+          "size": 697
+        },
+        {
+          "path": "tests/create_user_conflict.json",
+          "sha256": "c2402840f125298091c4c1297e912a0e7d7f17731ac3d9a7db2b89599a315a50",
+          "size": 521
+        },
+        {
+          "path": "tests/deactivate_user.json",
+          "sha256": "3ea88b59001c0b0a8b0c18a7084bc93f3650361c36a944e8370228c90997108c",
+          "size": 390
+        },
+        {
+          "path": "tests/deactivate_user_not_found.json",
+          "sha256": "b350fccf36e0ea88ae6f43ee9b4373a1cbfd65082cfb38e061a65660671cc4a8",
+          "size": 441
+        },
+        {
+          "path": "tests/find_user_by_email.json",
+          "sha256": "78605fade16e2bc490048bb0f87697f11403df9ac370e028df43f6e2d787a5bb",
+          "size": 672
+        },
+        {
+          "path": "tests/find_user_by_email_not_found.json",
+          "sha256": "0fde84625b6ff107113a9822371544c5c2b593695ab4b12ef8f684de04d2af7c",
+          "size": 526
+        },
+        {
+          "path": "tests/list_channels.json",
+          "sha256": "12ebcbd040fbe5f1db347d9703c6e42aff876947811a4e6ed2e3384e28bcfdca",
+          "size": 927
+        },
+        {
+          "path": "tests/post_message.json",
+          "sha256": "2584cadacb101d0600a8b940e81bbebc05ec1f8f0dd2330a7cb130303bcec1ff",
+          "size": 742
+        },
+        {
+          "path": "tests/remove_from_channel.json",
+          "sha256": "47f8112adde3cb3efa95b11e8eb7526b6a3548c5d687a8ba6b2edc7401a54c9e",
+          "size": 516
+        },
+        {
+          "path": "tests/test.json",
+          "sha256": "9f5d17c3f45c69272cd08ecb0e932fd4f95927e19063c153c560a3e62d34efff",
+          "size": 377
+        }
+      ],
+      "digest": "affdd49f8a6f735421c464a639906165bc4fe4e7de5286da63ea5beddd7bc185",
+      "compatibility": {
+        "system": "Mattermost",
+        "results": [
+          {
+            "api": "REST v4",
+            "mode": "fixtures",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          }
+        ]
+      },
+      "released": "2026-12-08T22:40:55Z"
+    },
+    "signature": {
+      "key_id": "a66b5c4ecb72bdde",
+      "signature": "0/3FtjQ6I/P6qPONr3uBiLQnSTYcm9bJLq3VSSgcvYk/l8fNVjT3b4p+YAvgVW/R0F5br5W/tzHkYzy8XYnfCg=="
+    }
+  },
+  {
+    "key": "microsoft_teams",
+    "version": "1.1.0",
+    "release": {
+      "schema": "incentru-integration-release/1",
+      "key": "microsoft_teams",
+      "version": "1.1.0",
+      "name": "Microsoft Teams",
+      "kind": "declarative",
+      "contract": 1,
+      "language": 1,
+      "category": "chat",
+      "description": "Posts messages to a Microsoft Teams channel through a workflow that accepts webhook requests.",
+      "publisher": "incentru",
+      "source": {
+        "repository": "https://github.com/InCentru/integrations",
+        "tag": "microsoft_teams/v1.1.0",
+        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+      },
+      "bundle": {
+        "name": "microsoft_teams-1.1.0.tar.gz",
+        "sha256": "cde45ee2044f07cc647eb95107eada7d5cabd3e9d3c5492ae1e2491560155995",
+        "size": 2839
+      },
+      "files": [
+        {
+          "path": "CHANGELOG.md",
+          "sha256": "49f846afc8b0709ffb6bc1c084e5bb5b4f99cca1fc5958cb7e39d5fe93bcf85e",
+          "size": 179
+        },
+        {
+          "path": "README.md",
+          "sha256": "4aac7dfbdcc6743516e12e21bbf967eef2b382181c9a6c5d2702621b63ca787c",
+          "size": 1555
+        },
+        {
+          "path": "connector.json",
+          "sha256": "770f15b8c8918d1961ad61222133f07d8549b2abb6d59826e25e41883ff279ae",
+          "size": 4247
+        },
+        {
+          "path": "logo.svg",
+          "sha256": "35371927e4b0d9270509e1cdea1de1aaaf9730c6b32c8e31da5a188fdfec123c",
+          "size": 329
+        },
+        {
+          "path": "tests/send_message.json",
+          "sha256": "4b6a5f0bf271093ae89fcf125e3138bc23d379160d5aff39c94070b73adad71d",
+          "size": 518
+        },
+        {
+          "path": "tests/send_message_not_found.json",
+          "sha256": "5a0b51d5a4023d9f95e90fff2a4c954ded72604c2a02b10f43394fbf4e5130e7",
+          "size": 501
+        },
+        {
+          "path": "tests/test_plain_http.json",
+          "sha256": "8466836e21eb579aebe1cb776652d3c9112a571d5be455756ec6b6c5cb4712e8",
+          "size": 248
+        }
+      ],
+      "digest": "770f15b8c8918d1961ad61222133f07d8549b2abb6d59826e25e41883ff279ae",
+      "compatibility": {
+        "system": "Microsoft Teams",
+        "results": [
+          {
+            "api": "Workflows webhook",
+            "mode": "fixtures",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          }
+        ]
+      },
+      "released": "2026-12-08T22:40:55Z"
+    },
+    "signature": {
+      "key_id": "a66b5c4ecb72bdde",
+      "signature": "nMAnQfJW5y6hBpXnZTLvNP0OFcFfiZRgAuZB3WddVaw8nvo4UTsraqwaXznMwec9ZjDucVBUGYW772HuSUdXBA=="
+    }
+  },
+  {
+    "key": "nextcloud",
+    "version": "1.0.0",
+    "release": {
+      "schema": "incentru-integration-release/1",
+      "key": "nextcloud",
+      "version": "1.0.0",
+      "name": "Nextcloud",
+      "kind": "declarative",
+      "contract": 1,
+      "language": 1,
+      "category": "documents",
+      "description": "People and groups in Nextcloud: find, create, change, disable and delete accounts, and manage group membership.",
+      "publisher": "incentru",
+      "source": {
+        "repository": "https://github.com/InCentru/integrations",
+        "tag": "nextcloud/v1.0.0",
+        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+      },
+      "bundle": {
+        "name": "nextcloud-1.0.0.tar.gz",
+        "sha256": "c700d370ea2734c7e7959a0485f8cd34a212fe329ed5d161114e4de755756fd6",
+        "size": 5644
+      },
+      "files": [
+        {
+          "path": "CHANGELOG.md",
+          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
+          "size": 38
+        },
+        {
+          "path": "README.md",
+          "sha256": "c3623f9340a456c42ea65ded95660c001d844650e930da4e33a98b1a97583908",
+          "size": 3346
+        },
+        {
+          "path": "connector.json",
+          "sha256": "ad158ed129a2bd2e0ca9e64b515380f5a5d7df2c1d962ac73e606a2ebf0da34a",
+          "size": 18571
+        },
+        {
+          "path": "logo.svg",
+          "sha256": "663a692dfcdfe0485649fe04eafbe9629216c3e719c27980cca5dfa683054e73",
+          "size": 329
+        },
+        {
+          "path": "tests/add_to_group.json",
+          "sha256": "28e21b3be075b4fb1f590fe0d645e647bcb51c323debd1a4b410e739b9de87ac",
+          "size": 459
+        },
+        {
+          "path": "tests/create_group.json",
+          "sha256": "23124c306dc97e14b045de89f2602709a8d295b41de4182cb91e753c5eac7a97",
+          "size": 445
+        },
+        {
+          "path": "tests/create_user.json",
+          "sha256": "704672e428dcd1003de355f87473fe59240c0d690906c3edcc7196308f205d59",
+          "size": 534
+        },
+        {
+          "path": "tests/delete_user.json",
+          "sha256": "0fa1afff2d0eb99cd27389d01aa3af431e7de45ba5ac69ec03a37117a8082629",
+          "size": 418
+        },
+        {
+          "path": "tests/delete_user_not_found.json",
+          "sha256": "28860fef29f62d754b2a17dfa6dbe69221524b462e33501e928197c0bf826a33",
+          "size": 463
+        },
+        {
+          "path": "tests/disable_user.json",
+          "sha256": "32f442684dd25976d010ad37f8cf702cc04f96ff1bd744ec3bf57f409811ad1a",
+          "size": 425
+        },
+        {
+          "path": "tests/enable_user.json",
+          "sha256": "197770fb2e799eafacd19f30bba820240f95ef0b7713cd93ce1d2d9e82efa4b5",
+          "size": 422
+        },
+        {
+          "path": "tests/find_users.json",
+          "sha256": "3f6fbb7750fed356b6bfa1468c2c307a0bf9d97d3d2fe53c4214eb986a82562a",
+          "size": 1030
+        },
+        {
+          "path": "tests/get_user.json",
+          "sha256": "2ce4f5362d69473a161f982f0850be080d318e8193818fe255f1b628c04ac5b1",
+          "size": 646
+        },
+        {
+          "path": "tests/get_user_not_found.json",
+          "sha256": "a57289c638bdc36c64b97953bd9046c55a651daed3214ac764a1671752f4709f",
+          "size": 454
+        },
+        {
+          "path": "tests/list_group_members.json",
+          "sha256": "75a2df958c7278838d975291b49b8fe4491a8e50956b61edd8a7209fd75605a9",
+          "size": 472
+        },
+        {
+          "path": "tests/list_groups.json",
+          "sha256": "2ab6826479090ef066163558a660f88a38c7f74c15f0fcd289a47475ad686f79",
+          "size": 427
+        },
+        {
+          "path": "tests/remove_from_group.json",
+          "sha256": "4f18830a6be1d7858e234e0a857a33f0ed216de3eaa867df6d16a5633ca0d4f9",
+          "size": 468
+        },
+        {
+          "path": "tests/test.json",
+          "sha256": "4bef89a35324f0d3d30e425963143f925c2b09a8058821627e5bde8f4c9db7f0",
+          "size": 416
+        },
+        {
+          "path": "tests/update_user.json",
+          "sha256": "2cf1c9fbc9e99a70cee41360dcef1a535f2b8686a5a9f1125c3c4a31604b2e2a",
+          "size": 443
+        }
+      ],
+      "digest": "ad158ed129a2bd2e0ca9e64b515380f5a5d7df2c1d962ac73e606a2ebf0da34a",
+      "compatibility": {
+        "system": "Nextcloud",
+        "results": [
+          {
+            "api": "OCS Provisioning v2",
+            "mode": "fixtures",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          }
+        ]
+      },
+      "released": "2026-12-08T22:40:55Z"
+    },
+    "signature": {
+      "key_id": "a66b5c4ecb72bdde",
+      "signature": "bgOcUhVvLV8PGfAVEBVCVJ92iJtgs9ESr7IdItXtVco0uqQHYCW4Hdm3dws278oa/nDmTv9MFHkBWiK41JCcCw=="
+    }
+  },
+  {
+    "key": "ntfy",
+    "version": "1.0.0",
+    "release": {
+      "schema": "incentru-integration-release/1",
+      "key": "ntfy",
+      "version": "1.0.0",
+      "name": "ntfy",
+      "kind": "declarative",
+      "contract": 1,
+      "language": 1,
+      "category": "alerts",
+      "description": "Sends push notifications to ntfy topics, on ntfy.sh or your own server.",
+      "publisher": "incentru",
+      "source": {
+        "repository": "https://github.com/InCentru/integrations",
+        "tag": "ntfy/v1.0.0",
+        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+      },
+      "bundle": {
+        "name": "ntfy-1.0.0.tar.gz",
+        "sha256": "a8e3958391a531046b0225c76984a90af519d057fea37d4501c1c24529dbb8f4",
+        "size": 2850
+      },
+      "files": [
+        {
+          "path": "CHANGELOG.md",
+          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
+          "size": 38
+        },
+        {
+          "path": "README.md",
+          "sha256": "1167144862dadbcdaec3fb9a7147d3e1ec951766a0dfb8f9dcbb48feec96335a",
+          "size": 2072
+        },
+        {
+          "path": "connector.json",
+          "sha256": "8062346cb3320bd60d1e90c02c0050539127e5ffc462d380c6a1394da27ea6a2",
+          "size": 6220
+        },
+        {
+          "path": "logo.svg",
+          "sha256": "fcf9d91d2f4a283b0594395f1c762a58f3ee647bd236841b55d2edba34ab3928",
+          "size": 329
+        }
+      ],
+      "digest": "8062346cb3320bd60d1e90c02c0050539127e5ffc462d380c6a1394da27ea6a2",
+      "compatibility": {
+        "system": "ntfy",
+        "results": [
+          {
+            "system_version": "2.38.4",
+            "mode": "live",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          },
+          {
+            "system_version": "2.37.2",
+            "mode": "live",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          }
+        ]
+      },
+      "released": "2026-12-08T22:40:55Z"
+    },
+    "signature": {
+      "key_id": "a66b5c4ecb72bdde",
+      "signature": "INd1ceOwNj/i0RYQj81dmSqz3OeF/2TW2sqaznVZmf4/sFtpuqcyVtzSo7F7LqYG67iPj9KlDW3D6XNqfUiXCQ=="
+    }
+  },
+  {
+    "key": "okta",
+    "version": "1.0.0",
+    "release": {
+      "schema": "incentru-integration-release/1",
+      "key": "okta",
+      "version": "1.0.0",
+      "name": "Okta",
+      "kind": "declarative",
+      "contract": 1,
+      "language": 2,
+      "category": "identity",
+      "description": "Okta accounts and groups: find, create, change, suspend and delete users, reset passwords, and manage group members.",
+      "publisher": "incentru",
+      "source": {
+        "repository": "https://github.com/InCentru/integrations",
+        "tag": "okta/v1.0.0",
+        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+      },
+      "bundle": {
+        "name": "okta-1.0.0.tar.gz",
+        "sha256": "ec1231353674300b4b480a8ebd85f41b08549f6d970f8b62a874a664a79bc034",
+        "size": 7675
+      },
+      "files": [
+        {
+          "path": "CHANGELOG.md",
+          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
+          "size": 38
+        },
+        {
+          "path": "README.md",
+          "sha256": "ffe18bd08c2b79d313b13d40234e6a0dd47221eeea7874cd5105f1d8bce365b4",
+          "size": 3813
+        },
+        {
+          "path": "connector.json",
+          "sha256": "4f9ee4538b79a00928c359dde2d79296f06f20b0b5c5370fa47f3be051daf732",
+          "size": 24581
+        },
+        {
+          "path": "logo.svg",
+          "sha256": "2b7e6d22c6133b233233c02e9966b6a9688507c37c2f50c7c14070e7ff4f792d",
+          "size": 329
+        },
+        {
+          "path": "tests/activate_user.json",
+          "sha256": "085075eff9139febc49bd47248307babad59685454e95c4ce67d09858ada1cac",
+          "size": 552
+        },
+        {
+          "path": "tests/create_user.json",
+          "sha256": "4e9014f39801b09ae27ab474a45356e6a5f77655f3e450b0daf9fc3dea39bdd1",
+          "size": 958
+        },
+        {
+          "path": "tests/deactivate_user.json",
+          "sha256": "a58aa5ceb57a9907796e1ef6cb6f0cf38bb244e996a4611bb0f769d818c83d60",
+          "size": 447
+        },
+        {
+          "path": "tests/delete_user.json",
+          "sha256": "bd67ea951b371bd2858ad396088e6eb19af537407a151b3881ca17db2e650aaf",
+          "size": 550
+        },
+        {
+          "path": "tests/discover.json",
+          "sha256": "45c0ba235df730a6515882f28b4edef07071c8d51dee60b8f77ae622092f0339",
+          "size": 603
+        },
+        {
+          "path": "tests/get_group.json",
+          "sha256": "5777ec03b22042b63ed1814b76387d81160d03a7e1e41b365f2fb41738dffcd8",
+          "size": 648
+        },
+        {
+          "path": "tests/get_user.json",
+          "sha256": "1986dca5b9f71acf0a98648125bb1110c0dba74afff1c018a68137e56034ffc1",
+          "size": 900
+        },
+        {
+          "path": "tests/get_user_not_found.json",
+          "sha256": "9428e1ea8e77e58935690d9427d44ba6005a43252677cb6b2eeb45fe1fcf1723",
+          "size": 605
+        },
+        {
+          "path": "tests/group_add_member.json",
+          "sha256": "41b0afbe5d37f2044b824b23aa7b33480a7d5c6bffa59703d1f5fb012bc90a56",
+          "size": 535
+        },
+        {
+          "path": "tests/group_remove_member.json",
+          "sha256": "0d4ed5944eb089a7b6b6d946096a8f618c680e77d19d8a12ac88769e10a6c900",
+          "size": 541
+        },
+        {
+          "path": "tests/group_remove_member_absent.json",
+          "sha256": "dc52f38fd211656dd7fe5c6b89bd79c0ab358a15d7be1f9679261539c9f10d12",
+          "size": 629
+        },
+        {
+          "path": "tests/list_groups.json",
+          "sha256": "39da9a0e5dda28cbeae9a0f045e21d631de1615ce7e01cb09c38027fe18dadb1",
+          "size": 839
+        },
+        {
+          "path": "tests/list_users.json",
+          "sha256": "6afe760455ae068f42a164d2a7fd8dca2d7f4ab98aa201e4323ab0a2df4b10e9",
+          "size": 1412
+        },
+        {
+          "path": "tests/list_users_with_groups.json",
+          "sha256": "e39f1e804993358a94aa5a392f75f2511da4d4a7de5534323d0db0ae5fc8cd96",
+          "size": 1267
+        },
+        {
+          "path": "tests/search.json",
+          "sha256": "9aca8df1173172936bdf94f34430764acd5586abc4f6e176481fd6bf4f9e9edb",
+          "size": 868
+        },
+        {
+          "path": "tests/set_password.json",
+          "sha256": "0d75f67070ed2fe2ec221c1a9f540e5f89e80d0a147e75a821f344d057fb87d6",
+          "size": 881
+        },
+        {
+          "path": "tests/suspend_user.json",
+          "sha256": "7f32db648c0680414042b083a6b37b966d36ef60e849a21b06b38bf629bdf3f3",
+          "size": 439
+        },
+        {
+          "path": "tests/test.json",
+          "sha256": "e8a2e76542549d26a9f7772e853c766cc761f0b9cff7b79401fddfed4b93b786",
+          "size": 852
+        },
+        {
+          "path": "tests/unsuspend_user.json",
+          "sha256": "803bbf400b4eee63e627a8447a5ba3ccacec4a9f80d4c8bd7a18bf1e91765601",
+          "size": 444
+        },
+        {
+          "path": "tests/update_user.json",
+          "sha256": "be520b2f8b80540df1fef60c39703a4cfea8c7b2edf7c96d2d9e5d6a12083f79",
+          "size": 937
+        }
+      ],
+      "digest": "4f9ee4538b79a00928c359dde2d79296f06f20b0b5c5370fa47f3be051daf732",
+      "compatibility": {
+        "system": "Okta",
+        "results": [
+          {
+            "api": "REST v1",
+            "mode": "fixtures",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          }
+        ]
+      },
+      "released": "2026-12-08T22:40:55Z"
+    },
+    "signature": {
+      "key_id": "a66b5c4ecb72bdde",
+      "signature": "k8mE/vFHeXs2YohE3fhFF7dM6u2F4H1vhqao3v0NSDDFlGhlvY7l4rM1wa18gojp4OTjZD1TUaN5ReX/1aEABg=="
+    }
+  },
+  {
+    "key": "pagerduty",
+    "version": "1.0.0",
+    "release": {
+      "schema": "incentru-integration-release/1",
+      "key": "pagerduty",
+      "version": "1.0.0",
+      "name": "PagerDuty",
+      "kind": "declarative",
+      "contract": 1,
+      "language": 1,
+      "category": "alerts",
+      "description": "Sends alerts to PagerDuty through an Events API v2 integration: trigger, acknowledge and resolve.",
+      "publisher": "incentru",
+      "source": {
+        "repository": "https://github.com/InCentru/integrations",
+        "tag": "pagerduty/v1.0.0",
+        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+      },
+      "bundle": {
+        "name": "pagerduty-1.0.0.tar.gz",
+        "sha256": "adbf72bd45fea7d7db3b0042d4558ff9c3f2c6b3d33a1a70c1f8a8236d5c97ee",
+        "size": 3237
+      },
+      "files": [
+        {
+          "path": "CHANGELOG.md",
+          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
+          "size": 38
+        },
+        {
+          "path": "README.md",
+          "sha256": "c61e99a783cc8ab1b9612e27a148ae6ab9378d0d466905df63f48e84d9726176",
+          "size": 1860
+        },
+        {
+          "path": "connector.json",
+          "sha256": "299c988f5e45cb62eb00ad6393bb04fa817415a0bae2b5a3d920a80f9109b88c",
+          "size": 6986
+        },
+        {
+          "path": "logo.svg",
+          "sha256": "63e569ba845a955c0b903d502e48f5c2773458e08cc5cb0f5528b0e405b1da3a",
+          "size": 329
+        },
+        {
+          "path": "tests/acknowledge_alert.json",
+          "sha256": "aafd2d7769f877d1a0a252cd28769d1bca8c59075964c19ccc2aa9a4b32d92dd",
+          "size": 445
+        },
+        {
+          "path": "tests/resolve_alert.json",
+          "sha256": "eafdf8148c90edbd5230105a2a92f488d9cfb669feb33e688972d2612dd41596",
+          "size": 437
+        },
+        {
+          "path": "tests/resolve_alert_not_found.json",
+          "sha256": "b78f532c1f21572f7f77b2d67bf47df1ccd1058ea9126b0dada11058ebfaf37f",
+          "size": 438
+        },
+        {
+          "path": "tests/trigger_alert.json",
+          "sha256": "1cb2080c7e512e680c78e35deef92b57e50ac1a6be2bd1b4e8aeaaeaefd24da4",
+          "size": 565
+        }
+      ],
+      "digest": "299c988f5e45cb62eb00ad6393bb04fa817415a0bae2b5a3d920a80f9109b88c",
+      "compatibility": {
+        "system": "PagerDuty",
+        "results": [
+          {
+            "api": "Events v2",
+            "mode": "fixtures",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          }
+        ]
+      },
+      "released": "2026-12-08T22:40:55Z"
+    },
+    "signature": {
+      "key_id": "a66b5c4ecb72bdde",
+      "signature": "+gdNRrSSKcl6QIo6Hjvf/1cdlkLzNAYJt+oDl5Q8DAceIYzTNBAVR8wZEeeS+iL18uXEO1WawQtf1QhekMpiCQ=="
+    }
+  },
+  {
+    "key": "redmine",
+    "version": "1.0.0",
+    "release": {
+      "schema": "incentru-integration-release/1",
+      "key": "redmine",
+      "version": "1.0.0",
+      "name": "Redmine",
+      "kind": "declarative",
+      "contract": 1,
+      "language": 1,
+      "category": "issues",
+      "description": "Redmine issues, users, and project memberships: create and update issues, manage users, and list projects.",
+      "publisher": "incentru",
+      "source": {
+        "repository": "https://github.com/InCentru/integrations",
+        "tag": "redmine/v1.0.0",
+        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+      },
+      "bundle": {
+        "name": "redmine-1.0.0.tar.gz",
+        "sha256": "8d3079b609bd83cd90e6bcae92763a4131721a1469aa27d06a0ae97621725cff",
+        "size": 6590
+      },
+      "files": [
+        {
+          "path": "CHANGELOG.md",
+          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
+          "size": 38
+        },
+        {
+          "path": "README.md",
+          "sha256": "ef0d0e970172d4f0540d19c493ddc48bd2748615f0a354b03ed2684688ac8b85",
+          "size": 3266
+        },
+        {
+          "path": "connector.json",
+          "sha256": "27de00f49ddcc55219d6fa8b7000970b783eb3c5e2402c06efb90c12fa4ccecd",
+          "size": 21145
+        },
+        {
+          "path": "logo.svg",
+          "sha256": "e390ff75a4d257b1816293f4beec9fc965c4485cb0e46ae77dded7641c80a6b0",
+          "size": 329
+        },
+        {
+          "path": "tests/add_project_member.json",
+          "sha256": "c08e6d8a86271ed444d3b9a23843196ec14f841c8eb6b0c44e77111794595f21",
+          "size": 751
+        },
+        {
+          "path": "tests/create_issue.json",
+          "sha256": "f3cb9e8f7288f3731c9836c4d20404cc40f05ccb68dc55b15a70bb6add826029",
+          "size": 1192
+        },
+        {
+          "path": "tests/create_user.json",
+          "sha256": "97fb8387201cbd88ed1b729261aa8f58a68f0f16d2484dc10a84bd7cbef954c7",
+          "size": 500
+        },
+        {
+          "path": "tests/find_user.json",
+          "sha256": "f15d9665b44cc95f5cdba6d627d36e664fbd5772ce0d32be3fd1f8a9b13bc525",
+          "size": 681
+        },
+        {
+          "path": "tests/get_issue.json",
+          "sha256": "5d84e853a1e7944a7d16b7225cdbe8e16f8a3fac3b5f008f26c873112e9be054",
+          "size": 861
+        },
+        {
+          "path": "tests/get_issue_not_found.json",
+          "sha256": "caed6b624b43d79cf1d91b6ec9ad02f4e2f1e465315c007cf6d55c9d52a45a0a",
+          "size": 284
+        },
+        {
+          "path": "tests/list_projects.json",
+          "sha256": "d13eee1d631f4e40dc7f3e1ee0eaf15d1ea977212378787e2c2a903269c50d4f",
+          "size": 627
+        },
+        {
+          "path": "tests/lock_user.json",
+          "sha256": "6881f12f8ee61cd4945b3ebf8ff8e537b9e723959842390d11a5ab2740007db3",
+          "size": 293
+        },
+        {
+          "path": "tests/remove_project_member.json",
+          "sha256": "5b28a25ef1aac0af45271171721b1881deaaac85d4c1d3fae069cda1ec577569",
+          "size": 671
+        },
+        {
+          "path": "tests/test.json",
+          "sha256": "f743309e63a42a0fee428b48454ea3380d74055cdcd835998842cb2e4b3f783d",
+          "size": 375
+        },
+        {
+          "path": "tests/unlock_user.json",
+          "sha256": "5c182b33e3e560225a4d414c87a69d20a6e740ddb4527481ef222f651409076b",
+          "size": 296
+        },
+        {
+          "path": "tests/update_issue.json",
+          "sha256": "4fa203d641040aaf2fbb1c003932b4c71bf5f5c2cc78e049d6a67fbea100ac52",
+          "size": 785
+        }
+      ],
+      "digest": "27de00f49ddcc55219d6fa8b7000970b783eb3c5e2402c06efb90c12fa4ccecd",
+      "compatibility": {
+        "system": "Redmine",
+        "results": [
+          {
+            "api": "REST",
+            "mode": "fixtures",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          }
+        ]
+      },
+      "released": "2026-12-08T22:40:55Z"
+    },
+    "signature": {
+      "key_id": "a66b5c4ecb72bdde",
+      "signature": "A1zw19PPflqMDkZTN9SjexhtQoE7xHXivlpoUEZS9UuAWEL14PYtSYSaGAeD7rM4rTJ1QD9rRtChzRC0DSeGCQ=="
+    }
+  },
+  {
+    "key": "servicenow",
+    "version": "1.0.0",
+    "release": {
+      "schema": "incentru-integration-release/1",
+      "key": "servicenow",
+      "version": "1.0.0",
+      "name": "ServiceNow",
+      "kind": "declarative",
+      "contract": 1,
+      "language": 1,
+      "category": "helpdesk",
+      "description": "ServiceNow incidents and users: create and update incidents, read and query any table, and manage user accounts.",
+      "publisher": "incentru",
+      "source": {
+        "repository": "https://github.com/InCentru/integrations",
+        "tag": "servicenow/v1.0.0",
+        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+      },
+      "bundle": {
+        "name": "servicenow-1.0.0.tar.gz",
+        "sha256": "e80c0f92d3e00ce19462646e0ea5a707ec9cc52892d42a23918b84bafce7adaf",
+        "size": 5854
+      },
+      "files": [
+        {
+          "path": "CHANGELOG.md",
+          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
+          "size": 38
+        },
+        {
+          "path": "README.md",
+          "sha256": "db82040ccff4cfa3ba721b025c0f5a7b5ec9eacab75602861cd265bebb6e9224",
+          "size": 2982
+        },
+        {
+          "path": "connector.json",
+          "sha256": "548de2e1889b10d305f032c10c3190d0af527947b12f6fb7a2f6850f1c3a2cc6",
+          "size": 17775
+        },
+        {
+          "path": "logo.svg",
+          "sha256": "10bbc84114414c77751194b4ae82520042a3c3a81d1d39636162ba4bf724d558",
+          "size": 329
+        },
+        {
+          "path": "tests/create_incident.json",
+          "sha256": "b618cdf0127b5ac97bd0bd848d621a5e93ea6f439242b308a4eeac68a71a1a05",
+          "size": 967
+        },
+        {
+          "path": "tests/create_user.json",
+          "sha256": "7a05c427f442d0af247cfbc6ecfee838b754f837d3197b230a42e73c3c59030e",
+          "size": 785
+        },
+        {
+          "path": "tests/deactivate_user.json",
+          "sha256": "705911da95cc33ec87a149334beaace4bb41e177942e46324e968753a052f80f",
+          "size": 633
+        },
+        {
+          "path": "tests/find_user.json",
+          "sha256": "a3776b5bcfa601780d03bcef834db052ff031f848e09211a30be4437c6ac95e9",
+          "size": 919
+        },
+        {
+          "path": "tests/get_record.json",
+          "sha256": "a861be573c54223bf9001859740e85a4b07b0dcd5edf8c4ab34a7d6a030013c8",
+          "size": 647
+        },
+        {
+          "path": "tests/query_table.json",
+          "sha256": "2d416c0e690f2944d101f3452148b3d1becb030023480a34490c64573c3aa3f0",
+          "size": 830
+        },
+        {
+          "path": "tests/test.json",
+          "sha256": "b1fd294562273c4398ce839240e750164241daac375ddd0d4ad67a8aac62cd0b",
+          "size": 454
+        },
+        {
+          "path": "tests/update_incident.json",
+          "sha256": "b8e744807e66fdc71eea13b40e4b29fd47106246929a3960c91d155103c7e306",
+          "size": 1135
+        },
+        {
+          "path": "tests/update_incident_not_found.json",
+          "sha256": "4b3cba2da25efc93e22239d840d89df05384d023bac71b1d97af656a9288ee3b",
+          "size": 446
+        }
+      ],
+      "digest": "548de2e1889b10d305f032c10c3190d0af527947b12f6fb7a2f6850f1c3a2cc6",
+      "compatibility": {
+        "system": "ServiceNow",
+        "results": [
+          {
+            "api": "Table API",
+            "mode": "fixtures",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          }
+        ]
+      },
+      "released": "2026-12-08T22:40:55Z"
+    },
+    "signature": {
+      "key_id": "a66b5c4ecb72bdde",
+      "signature": "3x9lzqyGtOK863T+lSoHRUg59o0+flME4AHNg0I6o9T49Y+SacFTuRBTFAfb2ENh5+LviDBxVq2d+EgwcG76Cg=="
+    }
+  },
+  {
+    "key": "slack",
+    "version": "1.0.0",
+    "release": {
+      "schema": "incentru-integration-release/1",
+      "key": "slack",
+      "version": "1.0.0",
+      "name": "Slack",
+      "kind": "declarative",
+      "contract": 1,
+      "language": 1,
+      "category": "chat",
+      "description": "Slack: send messages, find people by email, and list, create and manage channel members.",
+      "publisher": "incentru",
+      "source": {
+        "repository": "https://github.com/InCentru/integrations",
+        "tag": "slack/v1.0.0",
+        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+      },
+      "bundle": {
+        "name": "slack-1.0.0.tar.gz",
+        "sha256": "fc0617faf64ec9077ef1fb77b04c3378dc063de0d63b78f21cbfff3b7bd9c2da",
+        "size": 4735
+      },
+      "files": [
+        {
+          "path": "CHANGELOG.md",
+          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
+          "size": 38
+        },
+        {
+          "path": "README.md",
+          "sha256": "12a088cae7d9233836d559744ad3369f6cebe01713c01365f5b7bb2b7b0ac1df",
+          "size": 2466
+        },
+        {
+          "path": "connector.json",
+          "sha256": "aaae98b0401d8651eb88a2efd299682f2bcba744bf9c8cd0571d4e6cd6cf6f5c",
+          "size": 13127
+        },
+        {
+          "path": "logo.svg",
+          "sha256": "4458c8a4281dcab5340b29b8314625568018c19a738ec15fe7eae677239ea86f",
+          "size": 329
+        },
+        {
+          "path": "tests/create_channel.json",
+          "sha256": "dcf35cf3b14c0e9e55e9174169e07f2e70e79ab36a04ff397649a3d20adc6600",
+          "size": 610
+        },
+        {
+          "path": "tests/find_user_by_email.json",
+          "sha256": "5d4bf8c0fb4c56b550cbfc104af7f0180b38daaa4162b9370b7442b71bb79247",
+          "size": 715
+        },
+        {
+          "path": "tests/invite_to_channel.json",
+          "sha256": "3aa7c5250c25a4fe2b3d1dabf69e22de1733fa37f33a0b4436a8418548986f11",
+          "size": 547
+        },
+        {
+          "path": "tests/list_channels.json",
+          "sha256": "b4eced28ec93cb7c452440432818753c38fca72e80950d2f136b27b37de3f913",
+          "size": 953
+        },
+        {
+          "path": "tests/remove_from_channel.json",
+          "sha256": "c7813d6bf002999f9918c38e274e8385d504dac18e498eb5cfe731155753f359",
+          "size": 452
+        },
+        {
+          "path": "tests/send_message.json",
+          "sha256": "6bc22efa6672dee1d3223a74da39bd2f0a41b96e69462e8ee2f3136e3597aca3",
+          "size": 652
+        },
+        {
+          "path": "tests/send_message_channel_not_found.json",
+          "sha256": "774aa1c7c067d4afcccc19de6e89ae79a66c794a55b45320ba18143cb5905142",
+          "size": 429
+        },
+        {
+          "path": "tests/test.json",
+          "sha256": "f3025b60b07d3ed69b5033e9d852624288bca08890a570811d8e820999a503e3",
+          "size": 541
+        }
+      ],
+      "digest": "aaae98b0401d8651eb88a2efd299682f2bcba744bf9c8cd0571d4e6cd6cf6f5c",
+      "compatibility": {
+        "system": "Slack",
+        "results": [
+          {
+            "api": "Web API",
+            "mode": "fixtures",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          }
+        ]
+      },
+      "released": "2026-12-08T22:40:55Z"
+    },
+    "signature": {
+      "key_id": "a66b5c4ecb72bdde",
+      "signature": "xvezrniVjMJugGGnpeBflk+Smkq88/2lDXy+cwpUpXDXQ5sDZNyBonDW+1JjG7kXNjStuHkqdn2xkhTzWjVxDg=="
+    }
+  },
+  {
+    "key": "snipe_it",
+    "version": "1.0.0",
+    "release": {
+      "schema": "incentru-integration-release/1",
+      "key": "snipe_it",
+      "version": "1.0.0",
+      "name": "Snipe-IT",
+      "kind": "declarative",
+      "contract": 1,
+      "language": 1,
+      "category": "assets",
+      "description": "Assets and people in Snipe-IT: find and list assets, check them in and out, and manage people.",
+      "publisher": "incentru",
+      "source": {
+        "repository": "https://github.com/InCentru/integrations",
+        "tag": "snipe_it/v1.0.0",
+        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+      },
+      "bundle": {
+        "name": "snipe_it-1.0.0.tar.gz",
+        "sha256": "09892294938485fdcc1dcd2d686221acc000a01c9444026cc41177aa8fa95a5d",
+        "size": 5929
+      },
+      "files": [
+        {
+          "path": "CHANGELOG.md",
+          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
+          "size": 38
+        },
+        {
+          "path": "README.md",
+          "sha256": "6740cab7c2fe88df1aa5bd9dcc96134b4c2ff8ee256dc51642513ee5a48b04ae",
+          "size": 2885
+        },
+        {
+          "path": "connector.json",
+          "sha256": "0ad45ce5d066164135a2eaff7679d2d7aa099b3817b79067a6bff17e94a32cb2",
+          "size": 18877
+        },
+        {
+          "path": "logo.svg",
+          "sha256": "3d3320dcb4cf7f7b2079636cae19f3795357dd23c96f84b47412cf090f28c392",
+          "size": 329
+        },
+        {
+          "path": "tests/check_in_asset.json",
+          "sha256": "75dfa97884bdbb5eb06c97f0761214249f4ea7d4ae372af970d542372f70bc19",
+          "size": 1154
+        },
+        {
+          "path": "tests/check_out_asset.json",
+          "sha256": "00de5bc63d54bf1f9a83e27c89c7b3360d871e9ffab6c5c69fc652fa37b731e8",
+          "size": 1119
+        },
+        {
+          "path": "tests/create_user.json",
+          "sha256": "cc747d794d89d62d3089f3562e6efeadc3e6e3d3b8906f4c09a2ebf170f0c4f1",
+          "size": 810
+        },
+        {
+          "path": "tests/find_asset.json",
+          "sha256": "cfbd9e16090ee91c2c71d03f368d573991dbe68c66a88531465bce7b4dde27db",
+          "size": 980
+        },
+        {
+          "path": "tests/find_asset_not_found.json",
+          "sha256": "516087ab91c7ba9c887dda4e4e2da21c6ce7e38104078bd158c08eddb0b0fb7f",
+          "size": 472
+        },
+        {
+          "path": "tests/find_user.json",
+          "sha256": "4904f38ef5f7bb50ac0984275bad87fb2e1f7120fb75dd707dfe832e56e94194",
+          "size": 947
+        },
+        {
+          "path": "tests/list_assets.json",
+          "sha256": "4ad184e939a631fa33eb2d70ca0f669ead669081cd9a0803786a0edaf7926635",
+          "size": 1473
+        },
+        {
+          "path": "tests/list_user_assets.json",
+          "sha256": "88df51ee7516c24d7ee8025b1cfb9571ebe77cdb118d02997b0420443d2a1c47",
+          "size": 1052
+        },
+        {
+          "path": "tests/set_sign_in.json",
+          "sha256": "888deff9da2439c7878df3182c8417020a22aa089cebb370180f6f7a1d86251f",
+          "size": 560
+        },
+        {
+          "path": "tests/test.json",
+          "sha256": "c9f0a3c10618ecba282b1e5eceed90fbfb9a2f595b2c6208e630c17e4606d61d",
+          "size": 451
+        }
+      ],
+      "digest": "0ad45ce5d066164135a2eaff7679d2d7aa099b3817b79067a6bff17e94a32cb2",
+      "compatibility": {
+        "system": "Snipe-IT",
+        "results": [
+          {
+            "api": "REST v1",
+            "mode": "fixtures",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          }
+        ]
+      },
+      "released": "2026-12-08T22:40:55Z"
+    },
+    "signature": {
+      "key_id": "a66b5c4ecb72bdde",
+      "signature": "ouY9HrmIv8OedvFI9+L9LUVQE6A6TZgIRUm6GUyU/gSEp/a+5xbtQhYfIgjh9oioKFvP270GmoTDZKn3dkRYAA=="
+    }
+  },
+  {
+    "key": "zendesk",
+    "version": "1.0.0",
+    "release": {
+      "schema": "incentru-integration-release/1",
+      "key": "zendesk",
+      "version": "1.0.0",
+      "name": "Zendesk",
+      "kind": "declarative",
+      "contract": 1,
+      "language": 1,
+      "category": "helpdesk",
+      "description": "Zendesk tickets and users: create, read and update tickets, and find, create and suspend users.",
+      "publisher": "incentru",
+      "source": {
+        "repository": "https://github.com/InCentru/integrations",
+        "tag": "zendesk/v1.0.0",
+        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+      },
+      "bundle": {
+        "name": "zendesk-1.0.0.tar.gz",
+        "sha256": "baa22f251acf5089d18f48b3bc24bc1ca402bb7ebc0496e572e3ece1eec924b5",
+        "size": 5095
+      },
+      "files": [
+        {
+          "path": "CHANGELOG.md",
+          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
+          "size": 38
+        },
+        {
+          "path": "README.md",
+          "sha256": "da94af5233a64a79db06655bb36c516461845aefc6d5fb9182b60a12a76b605a",
+          "size": 2676
+        },
+        {
+          "path": "connector.json",
+          "sha256": "0d2a97e7afb3442b406aaa41e8735ebb9652d380ef5602c6b435f8316817a3db",
+          "size": 13775
+        },
+        {
+          "path": "logo.svg",
+          "sha256": "d36ddbef772d76d68be2288635805a9f096eefdbf9c1f44f62346c9a982a2711",
+          "size": 329
+        },
+        {
+          "path": "tests/create_ticket.json",
+          "sha256": "b1716169b7d0a1c4105e8c9012fe20562b65cfb48f046a16f002df4c47d3d33a",
+          "size": 881
+        },
+        {
+          "path": "tests/create_user.json",
+          "sha256": "3a5ae839293ad9a8e5cde4cf6033d12ee785ba8daeac3a62ffcfc1e84e4f51b4",
+          "size": 640
+        },
+        {
+          "path": "tests/find_user.json",
+          "sha256": "61012933ced9c5bddea9e8a30f12b0220b3b5443056fd35774278b3f6a264238",
+          "size": 710
+        },
+        {
+          "path": "tests/get_ticket.json",
+          "sha256": "47426774e7fe3e19efccc76ecb5a6f471d64770f089f80f140a549286d19ef25",
+          "size": 1150
+        },
+        {
+          "path": "tests/get_ticket_not_found.json",
+          "sha256": "4f1e33bc5f915e4c6a13be1b347fd0aa4798a8c19d59dfc5a29b0ab6efdf42db",
+          "size": 468
+        },
+        {
+          "path": "tests/suspend_user.json",
+          "sha256": "b1066ac73aa8e316e892c1fa390264c6e39169e4010a28c7d3ba2a6fcfd2f1ec",
+          "size": 494
+        },
+        {
+          "path": "tests/test.json",
+          "sha256": "098524829c05aae0dfc6631ae56181a073255df4a55155fa4687750f17d6518b",
+          "size": 507
+        },
+        {
+          "path": "tests/unsuspend_user.json",
+          "sha256": "d14816396ac5fec4068f0b9e407da15cba21292f01065e369ae18429ba1e6dfb",
+          "size": 498
+        },
+        {
+          "path": "tests/update_ticket.json",
+          "sha256": "9465c41804abf0e4e4a95f1c11dc13fdfd35be0862ed44e824240d0a9a3975de",
+          "size": 618
+        }
+      ],
+      "digest": "0d2a97e7afb3442b406aaa41e8735ebb9652d380ef5602c6b435f8316817a3db",
+      "compatibility": {
+        "system": "Zendesk",
+        "results": [
+          {
+            "api": "v2",
+            "mode": "fixtures",
+            "result": "pass",
+            "date": "2026-12-08",
+            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+          }
+        ]
+      },
+      "released": "2026-12-08T22:40:55Z"
+    },
+    "signature": {
+      "key_id": "a66b5c4ecb72bdde",
+      "signature": "5mELOg+svBdqCnVQfoO7r0OC9A8Mt0s5M+8CXhd+fQj0VgYV3uh8rrLC4T13C06WLhOCSdMHO0AyLx/tZ2veBQ=="
+    }
+  }
+]

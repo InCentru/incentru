@@ -4,7 +4,7 @@
   "language": 1,
   "key": "discord",
   "name": "Discord",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "incentru",
   "category": "chat",
   "description": "Posts messages to a Discord channel through its webhook.",
@@ -20,7 +20,7 @@
         "group": "simple",
         "help": "The address of a channel webhook, made in the channel settings under Integrations, Webhooks. Anyone who has it can post to the channel.",
         "placeholder": "https://discord.example.org/api/webhooks/123/token",
-        "pattern": "^https://"
+        "pattern": "^(https://|http://(127[.]0[.]0[.]1|localhost):[0-9]+(/|$))"
       },
       {
         "key": "timeout_s",
@@ -85,8 +85,8 @@
       "error": "'A Discord connection needs the address of a channel webhook'"
     },
     {
-      "if": "!text(conn.webhook_url).startsWith('https://')",
-      "error": "'the webhook address starts with https://'"
+      "if": "!text(conn.webhook_url).matches('^(https://|http://(127[.]0[.]0[.]1|localhost):[0-9]+(/|$))')",
+      "error": "'the webhook address starts with https://, or with http:// and a port for a relay on this machine (127.0.0.1 or localhost)'"
     }
   ],
   "base_url": "regexReplace(text(conn.webhook_url), '\\\\?.*$', '')",

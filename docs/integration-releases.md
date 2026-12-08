@@ -143,4 +143,26 @@ anything fails to verify, nothing is written and the site already in `-out` stay
 same index gives the same files. `-index`, `-keys` and `-base` set the index's address, the keys
 file and the address the site is served at.
 
+## Bundled copies
+
+The integrations bundled with incentru are copies of signed releases. `internal/connector/integrations.lock.json`
+pins each one to its release document and signature, and `tools/integrations vendor` writes both:
+
+```sh
+go run ./tools/integrations vendor -lock internal/connector/integrations.lock.json \
+  -modules internal/connector/modules -set keycloak          # add or move one, to its newest release
+go run ./tools/integrations vendor ... -set keycloak@1.0.1   # to one version
+go run ./tools/integrations vendor ... -latest               # every locked integration to its newest
+```
+
+It checks the index, the release and the bundle against the keys this build trusts, refuses a
+withdrawn release and one this build cannot run, and only then writes `connector.json`, the logos
+and any `connector.wasm` of each module, and the lock. The README, changelog and tests stay in the
+integrations repository. When anything fails, nothing is written. With no `-set` or `-latest`, it
+writes the locked versions again.
+
+A test in `internal/connector` checks the copies offline: every lock entry verifies with the trusted
+keys, every bundled file has the size and SHA-256 its release lists, the module declares the
+release's digest, and every bundled module that is not part of incentru itself is in the lock.
+
 How incentru installs a release, and what it checks, is in [Integrations](integrations.md).

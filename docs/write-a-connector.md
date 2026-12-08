@@ -10,6 +10,12 @@ When an API needs more than the declarative language says (a protocol of its own
 does not offer, logic between requests), write the connector as code instead, in any language that
 compiles to WebAssembly: see [WebAssembly connectors](wasm-connectors.md).
 
+A connector for a vendor system is published in the
+[integrations repository](https://github.com/InCentru/integrations), which tests, signs and releases it.
+The connectors bundled with incentru are copies of those releases: to change one, change it there; the
+copies in `internal/connector/modules` are never edited by hand (see
+[Integration releases](integration-releases.md#bundled-copies)).
+
 ## 1. Who it is
 
 Make a directory, `example_helpdesk/`, and start `connector.json` with the module's identity:
@@ -195,6 +201,8 @@ broken: actions.list_tickets.classes: error: say what the output field "requeste
 ```
 
 ## 8. Test it
+
+The integrations repository runs these tests on every change, together with live scenarios.
 
 `incentru connector test <dir>` checks the module as `connector check` does, then runs its tests
 and says which actions no test calls. A module has two kinds of tests:
