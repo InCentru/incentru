@@ -1275,7 +1275,7 @@ func runOnConnection(ctx context.Context, directory, locksFile string, getenv fu
 	a := agent.New(agent.Config{
 		Registry: registry, Log: log, Locks: inForce, Recorder: locks.NewRecorder(directory, quietLog()),
 		Secrets: agent.LocalSecrets(getenv, getenv("INCENTRU_SECRETS_DIR")),
-		Local:   env, Masking: data.Settings.Masking.Proto(), FieldClassesDir: directory,
+		Local:   env, LocalStore: store, Masking: data.Settings.Masking.Proto(), FieldClassesDir: directory,
 	})
 	declareFieldClasses(a, data)
 	connector.SetRefusalHook(a.RecordRefusal)

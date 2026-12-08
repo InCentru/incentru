@@ -4,6 +4,7 @@
 package connector
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/hmac"
@@ -20,6 +21,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -120,6 +122,101 @@ func TestRefreshTokenGrantKeepsARotatedToken(t *testing.T) {
 	mustGo(t, d, srv, nil)
 	if got := strings.Join(grants, ","); got != "refresh_token:rt0,refresh_token:rt1" {
 		t.Fatalf("grants: %s", got)
+	}
+}
+
+// rotatingTarget is a fake API whose token endpoint rotates the refresh token on every grant:
+// grant n returns at<n> and rt<n>. Only the latest access token opens /api/x.
+type rotatingTarget struct {
+	srv    *httptest.Server
+	mu     sync.Mutex
+	grants []string
+	access atomic.Int64
+}
+
+func newRotatingTarget(t *testing.T, delay time.Duration) *rotatingTarget {
+	rt := &rotatingTarget{}
+	rt.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/token" {
+			_ = r.ParseForm()
+			time.Sleep(delay)
+			rt.mu.Lock()
+			rt.grants = append(rt.grants, r.Form.Get("refresh_token"))
+			rt.mu.Unlock()
+			n := rt.access.Add(1)
+			writeJSON(w, map[string]any{"access_token": "at" + scalarText(float64(n)), "refresh_token": "rt" + scalarText(float64(n)), "expires_in": 3600})
+			return
+		}
+		if r.Header.Get("Authorization") != "Bearer at"+scalarText(float64(rt.access.Load())) {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true})
+	}))
+	t.Cleanup(rt.srv.Close)
+	return rt
+}
+
+func (rt *rotatingTarget) sent() string {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	return strings.Join(rt.grants, ",")
+}
+
+// run runs the action on a connection that gives refreshToken, with keep told of rotations.
+func (rt *rotatingTarget) run(t *testing.T, refreshToken string, keep RotationFunc) {
+	t.Helper()
+	d := lang2(t, rt.srv, `"auth":[{"type":"oauth2_refresh_token","token_url":"conn.base + '/token'","client_id":"'c'","refresh_token":"conn.refresh_token"}],`,
+		`{"name":"x","method":"GET","path":"'/x'"}`, "{'ok': r.x.body.ok}")
+	ctx := context.Background()
+	if keep != nil {
+		ctx = WithRotation(ctx, keep)
+	}
+	out, err := d.Invoke(ctx, Call{Action: "go", Connection: map[string]any{"base": rt.srv.URL, "refresh_token": refreshToken}})
+	if err != nil || out["ok"] != true {
+		t.Fatalf("out %v, err %v", out, err)
+	}
+}
+
+func TestARotatedRefreshTokenIsHandedOnAndItsAccessTokenReused(t *testing.T) {
+	rt := newRotatingTarget(t, 0)
+	var kept []string
+	keep := func(replaced []string, next string) { kept = append(kept, strings.Join(replaced, "|")+">"+next) }
+	rt.run(t, "rt0", keep)
+	// The connection now gives the rotated token: the access token it was traded with is reused.
+	rt.run(t, "rt1", keep)
+	// The target revokes the access token: a refresh with the latest token, from either one.
+	rt.access.Add(1)
+	rt.run(t, "rt1", keep)
+	rt.run(t, "rt0", keep)
+	if got := rt.sent(); got != "rt0,rt1" {
+		t.Fatalf("refresh tokens sent: %s", got)
+	}
+	if got := strings.Join(kept, ","); got != "rt0>rt1,rt1>rt3" {
+		t.Fatalf("rotations: %s", got)
+	}
+	// A connection that still gives the first token, after both rotations, names it and the
+	// token sent in its place.
+	rt.access.Add(1)
+	rt.run(t, "rt0", keep)
+	if got := kept[len(kept)-1]; got != "rt0|rt3>rt5" {
+		t.Fatalf("rotation from an earlier token: %s", got)
+	}
+}
+
+func TestRunsRefreshOneAtATime(t *testing.T) {
+	rt := newRotatingTarget(t, 50*time.Millisecond)
+	var wg sync.WaitGroup
+	for range 5 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			rt.run(t, "rt0", nil)
+		}()
+	}
+	wg.Wait()
+	if got := rt.sent(); got != "rt0" {
+		t.Fatalf("refresh tokens sent: %s", got)
 	}
 }
 

@@ -4,6 +4,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Rotated refresh tokens are saved.** When a provider answers an `oauth2_refresh_token` refresh
+  with a new refresh token, incentru saves it into the connection kept on the machine, so the
+  connection still signs in after a restart with a provider that refuses a used token. Refreshes
+  for one token endpoint and client run one at a time, so the same token is never sent twice.
+
 - **Warnings about withdrawn integrations.** When a version installed on a machine is withdrawn
   from the marketplace, `incentru up` logs a warning with the reason and the command to update,
   and the Client recommends updating or removing it.

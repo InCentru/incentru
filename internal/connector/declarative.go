@@ -700,9 +700,51 @@ func tokenClaims(token string) map[string]any {
 	return claims
 }
 
-// refreshTokens keeps the refresh token a provider rotated, by the sha256 of the token the
-// connection gives, while incentru runs.
+// refreshTokens maps a refresh token a target replaced, by the sha256 of its token endpoint, client
+// and value, to the token that replaced it, while incentru runs. The latest token of a chain has
+// no entry.
 var refreshTokens sync.Map
+
+// refreshLocks holds one lock per token endpoint and client (lockRefresh).
+var refreshLocks sync.Map
+
+// refreshKey is the key of refresh token t for endpoint, a token endpoint and client.
+func refreshKey(endpoint, t string) string {
+	sum := sha256.Sum256([]byte(endpoint + "\x00" + t))
+	return string(sum[:])
+}
+
+// latestRefreshToken follows the replacements of t to the token a target expects now.
+func latestRefreshToken(endpoint, t string) string {
+	for range 64 { // longer than any chain: the entries never form a cycle
+		next, ok := refreshTokens.Load(refreshKey(endpoint, t))
+		if !ok {
+			break
+		}
+		t = next.(string)
+	}
+	return t
+}
+
+// replaceRefreshToken records that next replaced old; next is the latest of its chain again.
+func replaceRefreshToken(endpoint, old, next string) {
+	refreshTokens.Store(refreshKey(endpoint, old), next)
+	refreshTokens.Delete(refreshKey(endpoint, next))
+}
+
+// lockRefresh waits until no other run refreshes a token at endpoint, a token endpoint and
+// client, and returns the way to let go. A target that rotates refresh tokens refuses a token sent
+// twice, and may revoke every token issued from it.
+func lockRefresh(ctx context.Context, endpoint string) (func(), error) {
+	v, _ := refreshLocks.LoadOrStore(refreshKey(endpoint, ""), make(chan struct{}, 1))
+	held := v.(chan struct{})
+	select {
+	case held <- struct{}{}:
+		return func() { <-held }, nil
+	case <-ctx.Done():
+		return nil, context.Cause(ctx)
+	}
+}
 
 // token gets an access token for an oauth2 or jwt_bearer rule, from the cache unless fresh.
 func (r *declRun) token(ctx context.Context, a DeclAuth, fresh bool) (string, error) {
@@ -783,17 +825,25 @@ func (r *declRun) token(ctx context.Context, a DeclAuth, fresh bool) (string, er
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
 		return "", invalidf("the %s token endpoint is not a usable address", r.d.m.Name)
 	}
-	// The cache key holds the refresh token the connection gives, whichever one is sent.
-	sum := sha256.Sum256([]byte(tokenURL + "\x00" + form.Encode() + "\x00" + basicID + "\x00" + basicSecret))
-	cacheKey := string(sum[:])
-	var rotated string
+	var given, endpoint string // the refresh token the connection gives; its endpoint and client
 	if a.Type == "oauth2_refresh_token" {
-		given := sha256.Sum256([]byte(form.Get("refresh_token")))
-		rotated = string(given[:])
-		if latest, ok := refreshTokens.Load(rotated); ok {
-			form.Set("refresh_token", latest.(string))
+		endpoint = tokenURL + "\x00" + form.Get("client_id") + "\x00" + basicID
+		unlock, err := lockRefresh(ctx, endpoint)
+		if err != nil {
+			return "", &Error{Code: agentv2.ErrorCode_ERROR_CODE_TRANSIENT, NoSideEffects: true,
+				Message: r.d.m.Name + " auth stopped while another sign-in was running"}
 		}
+		defer unlock()
+		given = form.Get("refresh_token")
+		form.Set("refresh_token", latestRefreshToken(endpoint, given))
 	}
+	// The cache key holds the refresh token sent, the latest one, so that a connection that gives an
+	// earlier token shares the access token the latest one was traded for.
+	key := func() string {
+		sum := sha256.Sum256([]byte(tokenURL + "\x00" + form.Encode() + "\x00" + basicID + "\x00" + basicSecret))
+		return string(sum[:])
+	}
+	cacheKey := key()
 	if fresh {
 		tokenCache.Delete(cacheKey)
 	}
@@ -843,8 +893,18 @@ func (r *declRun) token(ctx context.Context, a DeclAuth, fresh bool) (string, er
 	if token == "" {
 		return "", Errorf(agentv2.ErrorCode_ERROR_CODE_PERMANENT, "%s auth returned no access_token", r.d.m.Name)
 	}
-	if next, _ := body["refresh_token"].(string); rotated != "" && next != "" {
-		refreshTokens.Store(rotated, next)
+	if next, _ := body["refresh_token"].(string); given != "" && next != "" && next != form.Get("refresh_token") {
+		sent := form.Get("refresh_token")
+		replaceRefreshToken(endpoint, sent, next)
+		form.Set("refresh_token", next)
+		cacheKey = key()
+		if keep := rotation(ctx); keep != nil {
+			replaced := []string{given}
+			if sent != given {
+				replaced = append(replaced, sent)
+			}
+			keep(replaced, next)
+		}
 	}
 	ttl := 300.0
 	if f, ok := toFloat(body["expires_in"]); ok && f > 0 {

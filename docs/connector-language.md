@@ -274,9 +274,16 @@ login.
  "client_secret": "text(conn.client_secret)", "refresh_token": "text(conn.refresh_token)"}
 ```
 
-When the provider returns a new refresh token, incentru keeps it in memory and uses it for later
-refreshes while it runs. After a restart it uses the token in the connection again, so for a
-provider that revokes used refresh tokens, update the connection's token.
+When the provider returns a new refresh token, incentru uses it for every later refresh. For a
+connection kept on the machine (see [Connections](connections.md)), it also saves the new token
+into the connection, encrypted like the one it replaces, so a restart, another `incentru` command
+or the Client goes on with it. A token changed in the connection in the meantime is not
+overwritten. A connection from InCentru Cloud keeps the new token in memory while incentru
+runs; for a provider that refuses a refresh token once it has been used, update that connection's
+token after a restart.
+
+incentru sends one refresh at a time for each token endpoint and client, so two runs never send
+the same refresh token, which such a provider can take for a stolen token.
 
 **hmac** signs each request with a keyed hash:
 

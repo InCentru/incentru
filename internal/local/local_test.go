@@ -76,6 +76,53 @@ func TestKeyCreatedOnceAndSealsBound(t *testing.T) {
 	}
 }
 
+func TestReplaceSecretChangesOnlyTheReplacedValue(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	env, err := s.Key()
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn := func(id string) Connection {
+		c := Connection{ID: id, Name: id, Config: map[string]any{"base": "https://api.example.org"}}
+		for field, v := range map[string]string{"refresh_token": "rt0", "client_secret": "cs"} {
+			if err := SetSecret(env, &c, field, v); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return c
+	}
+	if err := s.Save(Data{Connections: []Connection{conn("local-a"), conn("local-b")}}); err != nil {
+		t.Fatal(err)
+	}
+	fields, err := s.ReplaceSecret(env, "local-a", []string{"rt0", "rt-earlier"}, "rt1")
+	if err != nil || len(fields) != 1 || fields[0] != "refresh_token" {
+		t.Fatalf("fields %v, err %v", fields, err)
+	}
+	// The same value again is no longer there: nothing changes.
+	if fields, err := s.ReplaceSecret(env, "local-a", []string{"rt0"}, "rt2"); err != nil || fields != nil {
+		t.Fatalf("a second replacement: fields %v, err %v", fields, err)
+	}
+	d, err := s.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	opened := func(c Connection, field string) string {
+		name, value, err := env.Get(c.Config[field].(map[string]any)["secret_ref"].(string))
+		if err != nil || name != secrets.ConnectionSecretName(c.ID, field) {
+			t.Fatalf("%s %s: %q %v", c.ID, field, name, err)
+		}
+		return value
+	}
+	a, b := d.Connections[d.FindID("local-a")], d.Connections[d.FindID("local-b")]
+	if opened(a, "refresh_token") != "rt1" || opened(a, "client_secret") != "cs" || a.Config["base"] != "https://api.example.org" ||
+		opened(b, "refresh_token") != "rt0" {
+		t.Fatalf("after the replacement: %v", d.Connections)
+	}
+}
+
 func TestRevealKeep(t *testing.T) {
 	n := func(v int) Settings { return Settings{Reveal: &Reveal{KeepHours: &v}} }
 	for _, c := range []struct {

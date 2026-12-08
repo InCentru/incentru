@@ -159,6 +159,7 @@ func runUp(ctx context.Context, args []string, stderr io.Writer, getenv func(str
 			Locks:      inForce,
 			Recorder:   locks.NewRecorder(directory, log),
 			Local:      localKey,
+			LocalStore: localStore,
 			Masking:    localData.Settings.Masking.Proto(),
 			Summarizer: summarizer,
 			FieldModel: fieldModel(summarizer),
