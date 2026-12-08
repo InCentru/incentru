@@ -4,7 +4,7 @@
   "language": 1,
   "key": "microsoft_teams",
   "name": "Microsoft Teams",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "incentru",
   "category": "chat",
   "description": "Posts messages to a Microsoft Teams channel through a workflow that accepts webhook requests.",
@@ -20,7 +20,7 @@
         "group": "simple",
         "help": "The address of a Teams workflow that starts on a webhook request and posts to a channel. Anyone who has it can post to the channel.",
         "placeholder": "https://teams.example.org/workflows/123/triggers/manual/run",
-        "pattern": "^https://"
+        "pattern": "^(https://|http://(127[.]0[.]0[.]1|localhost):[0-9]+(/|$))"
       },
       {
         "key": "timeout_s",
@@ -85,8 +85,8 @@
       "error": "'A Microsoft Teams connection needs the address of a channel workflow that posts webhook requests'"
     },
     {
-      "if": "!text(conn.webhook_url).startsWith('https://')",
-      "error": "'the webhook address starts with https://'"
+      "if": "!text(conn.webhook_url).matches('^(https://|http://(127[.]0[.]0[.]1|localhost):[0-9]+(/|$))')",
+      "error": "'the webhook address starts with https://, or with http:// and a port for a relay on this machine (127.0.0.1 or localhost)'"
     }
   ],
   "base_url": "regexReplace(text(conn.webhook_url), '\\\\?.*$', '')",

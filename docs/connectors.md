@@ -4,6 +4,10 @@ The connectors bundled with incentru. This page is generated from each connector
 (`internal/connector/modules/<key>/connector.json`); [the connector contract](connector-contract.md)
 describes the format, and [Write a connector](write-a-connector.md) shows how to write one.
 
+The connectors for vendor systems are changed in the [integrations repository](https://github.com/InCentru/integrations).
+The copies here come from its signed releases, pinned in `internal/connector/integrations.lock.json`
+and updated with `go run ./tools/integrations vendor`; see [Integration releases](integration-releases.md#bundled-copies).
+
 `incentru connector list` prints the same list on any machine. More systems can be connected with
 integrations from the marketplace: see [Integrations](integrations.md).
 
@@ -129,7 +133,7 @@ Key `confluence`, declarative module, version 1.0.0, published by incentru. Capa
 
 Posts messages to a Discord channel through its webhook.
 
-Key `discord`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `discord`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -424,7 +428,7 @@ Key `gitlab`, declarative module, version 1.0.0, published by incentru. Capabili
 
 Google Workspace users, groups and organisational units: look up, create, suspend, move and change group members.
 
-Key `google_workspace`, declarative module, version 1.0.0, published by incentru. Capabilities: test, discover, search.
+Key `google_workspace`, declarative module, version 1.1.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
@@ -442,6 +446,8 @@ Key `google_workspace`, declarative module, version 1.0.0, published by incentru
 | `subject` (Administrator to act as) | string |  | The email of the Google Workspace administrator the service account acts for. |
 | `customer_id` (Customer ID) | string |  | The ID of your Google Workspace account, shown in the Admin console under Account settings. "my_customer" when empty. |
 | `domain` (Domain) | string |  | Limits user and group lists to one domain of the account. All domains when empty. |
+| `base_url` (API address) | url | advanced | Only to reach the Directory API through a proxy or a test server; https://admin.googleapis.com/admin/directory/v1 when empty. |
+| `auth_url` (Token address) | url | advanced | Only for a key that names no token address (token_uri), to get tokens through a proxy or a test server; https://oauth2.googleapis.com/token when empty. |
 | `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
 
 **Actions**
@@ -850,7 +856,7 @@ Key `mattermost`, declarative module, version 1.0.0, published by incentru. Capa
 
 Posts messages to a Microsoft Teams channel through a workflow that accepts webhook requests.
 
-Key `microsoft_teams`, declarative module, version 1.0.0, published by incentru. Capabilities: none.
+Key `microsoft_teams`, declarative module, version 1.1.0, published by incentru. Capabilities: none.
 
 **Setup**
 

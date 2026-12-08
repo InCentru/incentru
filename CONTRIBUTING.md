@@ -58,6 +58,13 @@ A connector lets incentru talk to one kind of system. Each connector has:
   is destructive;
 - an **implementation**: either compiled into incentru, or declared in the manifest alone for HTTP APIs.
 
+The connectors for vendor systems (everything in `internal/connector/modules` except `echo`, `http`,
+`ldap`, `llm`, `noop`, `scim`, `secret`, `smtp` and `sql`) are developed in the
+[integrations repository](https://github.com/InCentru/integrations), and the copies here come from its
+signed releases. Change them there, never by hand here; once a new version is released, update the copies
+with `go run ./tools/integrations vendor` (see
+[Integration releases](docs/integration-releases.md#bundled-copies)).
+
 When you add or change a connector:
 
 - Validate inputs against the manifest schema, and report failures with the typed error that fits

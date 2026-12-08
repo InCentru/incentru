@@ -4,7 +4,7 @@
   "language": 1,
   "key": "google_workspace",
   "name": "Google Workspace",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "incentru",
   "category": "directory",
   "description": "Google Workspace users, groups and organisational units: look up, create, suspend, move and change group members.",
@@ -43,6 +43,22 @@
         "group": "simple",
         "help": "Limits user and group lists to one domain of the account. All domains when empty.",
         "placeholder": "example.org"
+      },
+      {
+        "key": "base_url",
+        "label": "API address",
+        "type": "url",
+        "group": "advanced",
+        "help": "Only to reach the Directory API through a proxy or a test server; https://admin.googleapis.com/admin/directory/v1 when empty.",
+        "placeholder": "https://admin.googleapis.com/admin/directory/v1"
+      },
+      {
+        "key": "auth_url",
+        "label": "Token address",
+        "type": "url",
+        "group": "advanced",
+        "help": "Only for a key that names no token address (token_uri), to get tokens through a proxy or a test server; https://oauth2.googleapis.com/token when empty.",
+        "placeholder": "https://oauth2.googleapis.com/token"
       },
       {
         "key": "timeout_s",
@@ -507,12 +523,12 @@
       "error": "'Google Workspace connection requires service_account_json and subject'"
     }
   ],
-  "base_url": "'https://admin.googleapis.com/admin/directory/v1'",
+  "base_url": "trimRight(text(first([conn.base_url, 'https://admin.googleapis.com/admin/directory/v1'])), '/')",
   "timeout_s": "first([conn.timeout_s, 30])",
   "auth": [
     {
       "type": "jwt_bearer",
-      "token_url": "'https://oauth2.googleapis.com/token'",
+      "token_url": "trimRight(text(first([conn.auth_url, 'https://oauth2.googleapis.com/token'])), '/')",
       "service_account": "type(conn.service_account_json) == string ? conn.service_account_json : toJSON(conn.service_account_json)",
       "subject": "text(conn.subject)",
       "scope": "'https://www.googleapis.com/auth/admin.directory.user https://www.googleapis.com/auth/admin.directory.group https://www.googleapis.com/auth/admin.directory.group.member https://www.googleapis.com/auth/admin.directory.orgunit'"

@@ -21,6 +21,8 @@
 //	                                      writes the index of every release
 //	integrations site -out DIR [-index URL] [-keys F] [-base URL]
 //	                                      writes the marketplace web site from the signed index
+//	integrations vendor -lock F -modules D [-set key[@version],...] [-latest] [-index URL] [-keys F]
+//	                                      copies integrations from signed releases into D and pins them in F
 //
 // sign reads the base64 Ed25519 seed from INCENTRU_MARKETPLACE_SIGNING_KEY. It writes a
 // signature only once it verifies with the keys this build trusts.
@@ -65,7 +67,7 @@ type exitError int
 
 func (e exitError) Error() string { return fmt.Sprintf("exit %d", int(e)) }
 
-const usage = "usage: integrations keygen | matrix | unreleased | lint | readme | build | report | pack | sign | verify | index | site"
+const usage = "usage: integrations keygen | matrix | unreleased | lint | readme | build | report | pack | sign | verify | index | site | vendor"
 
 func run(args []string, stdout io.Writer, getenv func(string) string) error {
 	if len(args) == 0 {
@@ -208,6 +210,23 @@ func run(args []string, stdout io.Writer, getenv func(string) string) error {
 			return err
 		}
 		return writeSite(stdout, *out, *base, &integrations.Source{HTTP: &http.Client{Timeout: 2 * time.Minute}, URL: *index, Keys: keys})
+	case "vendor":
+		a := vendorArgs{set: setFlag{}}
+		f.StringVar(&a.lock, "lock", "", "the lock file pinning each vendored integration to a signed release")
+		f.StringVar(&a.modules, "modules", "", "the directory of bundled modules, one directory per key")
+		f.Var(a.set, "set", "key or key@version to add or move (repeat or separate with commas); no version means the newest")
+		f.BoolVar(&a.latest, "latest", false, "move every locked integration to its newest release")
+		index := f.String("index", integrations.URL(getenv), "the address of the marketplace index")
+		keysFile := f.String("keys", "", "a marketplace_keys.json to check against (default: the keys this build trusts)")
+		if err := f.Parse(args[1:]); err != nil {
+			return err
+		}
+		keys, err := loadKeys(*keysFile)
+		if err != nil {
+			return err
+		}
+		a.source = &integrations.Source{HTTP: &http.Client{Timeout: 2 * time.Minute}, URL: *index, Keys: keys}
+		return vendor(context.Background(), stdout, a)
 	}
 	return fmt.Errorf("unknown command %q\n%s", args[0], usage)
 }

@@ -165,13 +165,13 @@ func verifyInstalled(info Installation, files fstest.MapFS, key string, keys map
 			return nil, nil, fmt.Errorf("%s is missing", rf.Path)
 		}
 	}
-	c, err := checkModule(files, r)
+	c, err := CheckModule(files, r)
 	return r, c, err
 }
 
-// checkModule loads the module in fsys, whose files are those r lists, and checks it is the
+// CheckModule loads the module in fsys, whose files are those r lists, and checks it is the
 // module r describes.
-func checkModule(fsys fs.FS, r *marketplace.Release) (connector.Connector, error) {
+func CheckModule(fsys fs.FS, r *marketplace.Release) (connector.Connector, error) {
 	m, err := contract.Load(fsys, ".")
 	if err != nil {
 		return nil, err
