@@ -9,11 +9,14 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/secrets"
@@ -107,5 +110,81 @@ func TestALocalRunReturnsTheTargetsTextApart(t *testing.T) {
 	}
 	if got := a.RunLocal(context.Background(), task()).GetFailed().GetError().GetMessage(); got != msg+": "+detail {
 		t.Fatalf("combined message %q", got)
+	}
+}
+
+// A refresh token the target rotates during a local run is saved into the connection, so a later
+// run, in this process or another one, sends the new token.
+func TestALocalRunSavesARotatedRefreshToken(t *testing.T) {
+	var grants []string
+	var access atomic.Int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/token" {
+			_ = r.ParseForm()
+			grants = append(grants, r.Form.Get("refresh_token"))
+			n := strconv.FormatInt(access.Add(1), 10)
+			_, _ = w.Write([]byte(`{"access_token":"at` + n + `","refresh_token":"rt` + n + `","expires_in":3600}`))
+			return
+		}
+		if r.Header.Get("Authorization") != "Bearer at"+strconv.FormatInt(access.Load(), 10) {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer srv.Close()
+	d, err := connector.NewDeclarative([]byte(`{"key":"rotating","name":"Rotating","kind":"declarative","language":2,
+		"base_url":"conn.base","auth":[{"type":"oauth2_refresh_token","token_url":"conn.base + '/token'",
+		"client_id":"'example-client'","refresh_token":"conn.refresh_token"}],
+		"actions":{"go":{"requests":[{"name":"x","method":"GET","path":"'/x'"}],"output":"{'ok': r.x.body.ok}"}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := local.Open(filepath.Join(t.TempDir(), "state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	env, err := store.Key()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := local.Connection{ID: "local-r", Name: "r", Connector: "rotating", Config: map[string]any{"base": srv.URL}}
+	if err := local.SetSecret(env, &c, "refresh_token", "rt0"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Save(local.Data{Connections: []local.Connection{c}}); err != nil {
+		t.Fatal(err)
+	}
+	a := New(Config{Registry: connector.NewRegistry(d), Local: env, LocalStore: store})
+	run := func() string {
+		t.Helper()
+		data, err := store.Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		conn, err := data.Connections[0].Proto()
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := a.RunLocal(context.Background(), &agentv2.Task{TaskId: "r", Kind: &agentv2.Task_Invoke{Invoke: &agentv2.Invoke{
+			Connector: "rotating", Action: "go", InputJson: []byte(`{}`), Connection: conn}}})
+		if r.GetSucceeded() == nil {
+			t.Fatalf("run: %v", r)
+		}
+		if data, err = store.Load(); err != nil {
+			t.Fatal(err)
+		}
+		_, saved, err := env.Get(data.Connections[0].Config["refresh_token"].(map[string]any)["secret_ref"].(string))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return saved
+	}
+	if saved := run(); saved != "rt1" {
+		t.Fatalf("saved after the first refresh: %q", saved)
+	}
+	access.Add(1) // the target revokes the access token: the next run refreshes with the saved token
+	if saved := run(); saved != "rt3" || strings.Join(grants, ",") != "rt0,rt1" {
+		t.Fatalf("saved %q after the refreshes %v", saved, grants)
 	}
 }

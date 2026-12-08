@@ -29,6 +29,7 @@ import (
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/history"
 	"github.com/InCentru/incentru/internal/identity"
+	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
@@ -77,6 +78,10 @@ type Config struct {
 	// Local is the envelope for the node's local key (local.Store.Key), which only RunLocal
 	// resolves connection secrets with; nil when the node has none.
 	Local *secrets.Envelope
+	// LocalStore keeps the connections Local opens. A credential a target replaces during a
+	// RunLocal run, such as a rotated refresh token, is saved into its connection there; nil
+	// keeps it in memory only.
+	LocalStore *local.Store
 	// Masking is the node's own masking until the control plane sends its own; nil is the
 	// default (level masked).
 	Masking *agentv2.Masking

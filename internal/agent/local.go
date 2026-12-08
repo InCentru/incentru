@@ -56,7 +56,7 @@ func (a *Agent) RunLocalDetail(ctx context.Context, t *agentv2.Task) (*agentv2.R
 	ctx, cancel := context.WithTimeoutCause(ctx, timeout, errTimeout)
 	defer cancel()
 	lt := &task{assign: &agentv2.Assign{Task: t, Attempt: 1}, local: true}
-	r := a.run(ctx, lt)
+	r := a.run(a.keepRotated(ctx, taskConnection(t)), lt)
 	if r.GetReleased().GetReason() == agentv2.ReleaseReason_RELEASE_REASON_SECRET_UNAVAILABLE {
 		return failed(agentv2.ErrorCode_ERROR_CODE_PERMANENT, "a secret the task needs cannot be opened "+
 			"with this node's local key", 0, true), ""
@@ -80,4 +80,43 @@ func (a *Agent) RunStandalone(ctx context.Context) error {
 		case <-tick.C:
 		}
 	}
+}
+
+// taskConnection returns the connection a local run uses, or nil.
+func taskConnection(t *agentv2.Task) *agentv2.Connection {
+	switch k := t.GetKind().(type) {
+	case *agentv2.Task_Invoke:
+		return k.Invoke.GetConnection()
+	case *agentv2.Task_TestConnection:
+		return k.TestConnection.GetConnection()
+	case *agentv2.Task_Discover:
+		return k.Discover.GetConnection()
+	case *agentv2.Task_Search:
+		return k.Search.GetConnection()
+	}
+	return nil
+}
+
+// keepRotated returns ctx with the way to save a credential the target of c replaced, such as a
+// rotated refresh token, into c as the local store keeps it. Without a store, the connector keeps
+// the new credential in memory only.
+func (a *Agent) keepRotated(ctx context.Context, c *agentv2.Connection) context.Context {
+	store, env, id := a.cfg.LocalStore, a.cfg.Local, c.GetId()
+	if store == nil || env == nil || id == "" {
+		return ctx
+	}
+	return connector.WithRotation(ctx, func(replaced []string, next string) {
+		fields, err := store.ReplaceSecret(env, id, replaced, next)
+		switch {
+		case err != nil:
+			a.log.Warn("the credential the target replaced cannot be saved in the connection; "+
+				"the new one is used while incentru runs", "connection_id", id, "error", err)
+		case len(fields) == 0:
+			a.log.Warn("the connection no longer holds the credential the target replaced; "+
+				"the new one is used while incentru runs", "connection_id", id)
+		default:
+			a.log.Info("saved the credential the target replaced in the connection",
+				"connection_id", id, "fields", fields)
+		}
+	})
 }

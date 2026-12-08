@@ -32,7 +32,9 @@ const (
 	DataFile = "local.json"
 	// KeyFile holds the key local secrets are sealed under. It is kept apart from DataFile, so a
 	// copy of DataFile carries no usable secret.
-	KeyFile     = "local.key"
+	KeyFile = "local.key"
+	// LockFile is held while a running incentru changes DataFile (Store.ReplaceSecret).
+	LockFile    = "local.lock"
 	fileVersion = 1
 )
 
@@ -582,6 +584,46 @@ func SetSecret(env *secrets.Envelope, c *Connection, field, value string) error 
 	}
 	c.Config[field] = map[string]any{"secret_ref": ref}
 	return nil
+}
+
+// ReplaceSecret seals to in place of each secret field of the connection with id that opens to
+// one of from, and returns the fields it changed. A field that holds another value, such as one
+// the owner changed in the meantime, is left as it is. It is for a credential a target replaced
+// while incentru runs; the changes of other incentru processes that do the same wait their turn.
+func (s *Store) ReplaceSecret(env *secrets.Envelope, id string, from []string, to string) ([]string, error) {
+	unlock, err := fileutil.Lock(filepath.Join(s.dir, LockFile))
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+	d, err := s.Load()
+	if err != nil {
+		return nil, err
+	}
+	i := d.FindID(id)
+	if i < 0 {
+		return nil, nil
+	}
+	c := &d.Connections[i]
+	var changed []string
+	for field, v := range c.Config {
+		if !IsSecret(v) {
+			continue
+		}
+		name, value, err := env.Get(v.(map[string]any)["secret_ref"].(string))
+		if err != nil || name != secrets.ConnectionSecretName(id, field) || !slices.Contains(from, value) {
+			continue
+		}
+		if err := SetSecret(env, c, field, to); err != nil {
+			return nil, err
+		}
+		changed = append(changed, field)
+	}
+	if len(changed) == 0 {
+		return nil, nil
+	}
+	slices.Sort(changed)
+	return changed, s.Save(d)
 }
 
 // IsSecret reports whether a config value is a sealed reference.
