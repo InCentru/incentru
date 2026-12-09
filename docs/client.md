@@ -58,6 +58,11 @@ AI tool appears, it carries its mark: the logo, a neutral glyph or its initials 
   system versions its release was tested with (see [Integrations](integrations.md)). When a test
   reports the system's version, it is compared with those. Editing a connection
   uses the same form; a secret that is set changes only with Replace.
+
+  ![The directory form, with "Where do I find this?" open](images/connection-where.png)
+  ![A failed test in plain words, with the details open](images/connection-test-failed.png)
+  ![An address checked as it is typed](images/connection-check-as-you-type.png)
+  ![Signing in instead of pasting a token](images/connection-sign-in.png)
 - **Privacy**: what the AI gets of your data, in four parts.
   - **For every system**: a preset of what the AI may see (Hide everything, Hide people, Hide
     personal details only, Show everything; see [Masking](masking.md#what-your-ai-may-see)).
