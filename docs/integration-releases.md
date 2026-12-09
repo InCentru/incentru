@@ -108,7 +108,7 @@ list or whose hash differs.
   "generated": "2026-01-02T03:04:05Z",
   "integrations": [
     {"key": "keycloak", "name": "Keycloak", "category": "identity", "description": "...", "publisher": "...",
-     "latest": "1.3.0",
+     "logo": "<svg ...>...</svg>", "latest": "1.3.0",
      "releases": [
        {"version": "1.3.0", "url": "https://github.com/.../keycloak-1.3.0.tar.gz",
         "release": {"schema": "incentru-integration-release/1", "...": "..."},
@@ -124,6 +124,9 @@ list or whose hash differs.
   older index served again.
 - A release that should no longer be installed is marked `"withdrawn": {"reason": "...", "date":
   "..."}`. It stays listed, and `latest` names the newest release that is not withdrawn.
+- `logo` is the SVG logo of the newest release, read from its bundle when the index is written.
+  The Client shows it, as an image only, for integrations that are not installed yet. It passes
+  the same logo checks as a module's own logo.
 - A release is never replaced: a fix is a new version.
 
 ## The marketplace site

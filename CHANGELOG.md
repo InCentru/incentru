@@ -4,6 +4,14 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- The Client's **Add a connection** is one gallery of every system your AI can work with, on this
+  computer or in the marketplace, with logos, a sentence on what the AI can do, groups
+  (Directories, Helpdesks, Websites and shops, Chat, Code, Databases) and a search. Each card
+  says whether the system is installed, connected, has an update, or can be installed with one
+  click; an install is checked like `incentru integrations install` and then opens the setup.
+  Systems added from a folder are marked "Not checked". A failed install says in plain words
+  what went wrong, with the cause under "Show details".
+- The marketplace index lists each integration's logo.
 - Adding a system is easier without technical knowledge. Each setting can say where to find it in
   the system ("Where do I find this?"), link to the system's own page that makes a token, and
   comes with the usual value filled in. Settings are checked as you type, and an address typed

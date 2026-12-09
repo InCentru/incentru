@@ -23,8 +23,12 @@ tested against.
 newer release needs a newer incentru, it says so. A running node uses the integration once it
 restarts; AI tools use it the next time they start incentru.
 
-In the Client, **Add a connection** shows the marketplace's integrations under "From the
-marketplace", each with an Install button and a link to its page on the marketplace site.
+In the Client, **Add a connection** shows the marketplace's integrations in the same gallery as
+the systems on this computer. One that is not installed is marked **Available**, with an Install
+button; one with a newer release says **Update available**, with an Update button. Install runs
+every check below and then opens the integration's settings. When an install fails, the card
+says why in plain words, with the cause under "Show details". Removing an integration, or
+installing a new one, reaches AI tools that are open after they restart.
 
 ## What incentru checks
 
@@ -58,8 +62,8 @@ left out, with a message, and never used as unverified. Install it again, or rem
 | marketplace | verified | signed release, at install and at every load |
 | folder (`install --dev`) | not verified | the module check, at install only |
 
-`incentru connector list` and the Client mark a connector installed from a folder as not
-verified. The `connectors` lock applies to integrations as to any connector: an install says so
+`incentru connector list` marks a connector installed from a folder as not verified, and the
+Client marks it "Not checked". The `connectors` lock applies to integrations as to any connector: an install says so
 when the lock leaves the integration out.
 
 ## Versions stay until you change them

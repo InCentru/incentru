@@ -37,8 +37,20 @@ AI tool appears, it carries its mark: the logo, a neutral glyph or its initials 
   counts from the target's description ("entities 3 · fields 12"), never records. The Settings of
   a connection have a "Holds outside content" checkbox, for text that people outside an AI session
   can write (see [Outside content](connections.md#outside-content)).
-- **Add a connection** opens a gallery of the systems this machine can connect, with a search and
-  a filter by category. Picking one shows its settings, built from what its connector declares:
+- **Add a connection** opens a gallery of the systems your AI can work with: the ones on this
+  computer and the ones the marketplace offers, each with its logo and a sentence on what the AI
+  can do there. They are grouped as Directories, Helpdesks, Websites and shops, Chat, Code,
+  Databases and More, with a search over names and descriptions. Each card says where the system
+  stands: **Installed** (with "Set up"), **Connected** and how many connections use it (with "Add
+  another"), **Update available** (with "Update"), or **Available** (with "Install"). Install
+  downloads the integration from the marketplace, checks its signature and files as `incentru
+  integrations install` does, and opens its settings. A system added from a folder on this
+  computer is marked **Not checked**, because incentru has not checked who made it; one that
+  fails its checks says it can't be used, with "Show details", "Remove" and "Install again". A
+  failed install says in plain words what went wrong (no internet, a download that did not pass
+  the checks, a newer incentru needed), with the cause under "Show details". When the marketplace
+  can't be reached, the gallery shows the systems on this computer and says so. Picking a system
+  shows its settings, built from what its connector declares:
   required fields marked, optional ones labelled, help and an example under each, "Where do I
   find this?" with the path through the system's own menus, a link to the system's page that
   makes a token where it has one, the usual values filled in, the rarely needed ones under
