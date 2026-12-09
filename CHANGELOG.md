@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- The Client shows the marks of Claude Desktop, Claude Code, Cursor and Gemini CLI next to their
+  sessions, approvals and setup entries, in the text colour. Other AI tools keep their initials.
+
 ## 0.3.0 — 2026-12-09
 
 Every connector is now a module that describes itself, and integrations for particular systems

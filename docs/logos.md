@@ -48,12 +48,17 @@ connector module ships its own logo; see [the connector contract](connector-cont
 
 ## AI tools
 
-The Client recognises an AI tool by the name it gives when it connects.
+The Client recognises an AI tool by the id or name it gives when it connects, trying the most
+specific pattern first.
 
-| Tool | Mark | Source (Simple Icons slug) | Guidelines |
-|---|---|---|---|
-| LM Studio | brand | `lmstudio` | <https://lmstudio.ai/brand> |
-| Any other tool (Claude, Cursor, VS Code, Codex, Gemini CLI, ...) | initials | — | — |
+| Tool | Matches | Mark | Source (Simple Icons slug) | Guidelines |
+|---|---|---|---|---|
+| Claude Code | `claude code`, `claude-code` | brand | `claudecode` | — |
+| Claude Desktop | `claude` (connects as `claude-ai`) | brand | `claude` | — |
+| Cursor | `cursor` | brand | `cursor` | <https://cursor.com/brand> |
+| Gemini CLI | `gemini` | brand | `googlegemini` | — |
+| LM Studio | `lm studio`, `lm-studio`, `lmstudio` | brand | `lmstudio` | <https://lmstudio.ai/brand> |
+| Any other tool (VS Code, Codex, ...) | — | initials | — | — |
 
 The marks are trademarks of their owners. incentru shows them only to name the systems it works with;
 this implies no endorsement or affiliation.
