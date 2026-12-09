@@ -395,11 +395,19 @@ func connectorInfo(c connector.Connector) client.ConnectorInfo {
 	for _, f := range mod.Connection.Fields {
 		info.Fields = append(info.Fields, client.Field{Name: f.Key, Label: f.Label, Type: cmp.Or(f.Type, "string"),
 			Required: f.Required, Group: cmp.Or(f.Group, "simple"), Help: f.Help, Placeholder: f.Placeholder,
-			Secret: f.Secret || masking.SecretShaped(f.Key), Default: f.Default, Options: f.Options,
+			Where: f.Where, Link: f.Link, Secret: f.Secret || masking.SecretShaped(f.Key), Default: f.Default, Options: f.Options,
 			Pattern: f.Pattern, Min: f.Min, Max: f.Max})
 	}
 	for _, k := range mod.ActionKeys() {
 		info.Actions = append(info.Actions, client.ConnectorAction{Key: k, Title: mod.Actions[k].Title, ReadOnly: mod.Actions[k].ReadOnly})
+	}
+	if s := mod.Connection.SignIn; s != nil {
+		info.SignIn = cmp.Or(s.Label, "Sign in with "+cmp.Or(mod.Name, mod.Key))
+		for _, f := range mod.Connection.Fields {
+			if slices.Contains(slices.Collect(maps.Values(s.Store)), f.Key) {
+				info.SignInFields = append(info.SignInFields, f.Key)
+			}
+		}
 	}
 	return info
 }

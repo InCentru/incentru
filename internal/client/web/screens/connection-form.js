@@ -4,13 +4,38 @@
  */
 
 // The settings form of a connection, built from what its connector declares: the simple fields
-// first, the advanced ones folded away, help and an example under each field, and secrets that
-// are only ever written. Adding and editing a connection use the same form.
+// first, the advanced ones folded away, help, an example and "Where do I find this?" under each
+// field, a link to the system's own page for a value, values checked as they are typed, secrets
+// that are only ever written, and signing in through the system's own page where it offers it.
+// Adding and editing a connection use the same form.
 (function () {
   "use strict";
-  const { el, icon, humanize, parsePlain, showPlain } = window.App;
+  const { el, icon, humanize, parsePlain, showPlain, api } = window.App;
 
   const NUMERIC = new Set(["integer", "number"]);
+  const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
+  const ADDRESS_HINT = "Enter the full address, such as https://www.example.org.";
+
+  // fullAddress puts https:// in front of an address typed without one.
+  function fullAddress(v) {
+    const t = String(v || "").trim();
+    return t && !SCHEME.test(t) ? "https://" + t : t;
+  }
+
+  // addressProblem says what is wrong with a web address, or "" when it is one.
+  function addressProblem(v) {
+    try {
+      const u = new URL(v);
+      if ((u.protocol === "http:" || u.protocol === "https:") && u.hostname) return "";
+    } catch (e) { /* not an address */ }
+    return ADDRESS_HINT;
+  }
+
+  // onThisComputer says whether the Client is open at a loopback address, the only place the
+  // system's sign-in page can send the browser back to.
+  function onThisComputer() {
+    return ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname);
+  }
   const MULTILINE = new Set(["text", "json", "list"]);
   let forms = 0;
 
@@ -25,7 +50,11 @@
     const config = (detail && detail.config) || {};
     const isSet = new Map(((detail && detail.fields) || []).map((f) => [f.name, !!f.set]));
     const listeners = [];
-    const changed = () => listeners.forEach((fn) => fn());
+    const links = [];
+    const changed = () => { links.forEach((fn) => fn()); listeners.forEach((fn) => fn()); };
+    // signIn is the sign-in the person finished in this form: {handle} once they have.
+    const signInFields = new Set((connector && connector.sign_in && connector.sign_in_fields) || []);
+    let signedIn = null;
 
     // The fields: the connector's, or the connection's own list when the connector is unknown,
     // and in edit mode any setting the connector does not declare, as an advanced text field.
@@ -39,6 +68,9 @@
     }
 
     const rows = fields.map((f, i) => (f.secret ? secretRow(f, i) : plainRow(f, i)));
+    rows.forEach(watch);
+    links.forEach((fn) => fn());
+
     const simple = rows.filter((r) => r.f.group !== "advanced");
     const advanced = rows.filter((r) => r.f.group === "advanced");
 
@@ -52,6 +84,10 @@
       node.append(adv);
     }
     if (rows.length === 0) node.append(el("p", { class: "faint t13" }, "This system needs no settings."));
+    if (signInFields.size && !disabled) {
+      const first = rows.find((r) => signInFields.has(r.f.name));
+      if (first) first.node.before(signInPanel());
+    }
 
     // fieldShell lays out one field: its label with Required or optional, the input, the help,
     // the example and room for a problem.
@@ -64,20 +100,86 @@
         control,
       ];
       if (f.help) parts.push(el("span", { class: "fhelp" }, f.help));
+      if (f.where) {
+        parts.push(el("details", { class: "where" }, el("summary", {}, "Where do I find this?"),
+          el("p", { class: "t13" }, f.where)));
+      }
+      if (f.link && f.link.url) parts.push(fieldLink(f.link));
       if (f.placeholder && !f.secret && f.type !== "boolean") {
         parts.push(el("span", { class: "fex" }, "Example: ", el("span", { class: "mono" }, String(f.placeholder))));
       }
-      if (f.default !== undefined && f.default !== null && f.default !== "" && f.type !== "boolean") {
+      if (edit && f.default !== undefined && f.default !== null && f.default !== "" && f.type !== "boolean") {
         parts.push(el("span", { class: "fhelp" }, "Left empty, it is ", el("span", { class: "mono" }, showPlain(f.default)), "."));
       }
       parts.push(err);
       return { node: el("div", { class: "fl" }, ...parts), err };
     }
 
+    // fieldLink is a link to the system's page for a value. Its address may take other fields'
+    // values, and it shows once they are filled in.
+    function fieldLink(link) {
+      const a = el("a", { class: "btn sm quiet fit", target: "_blank", rel: "noopener noreferrer", hidden: true },
+        link.label, el("span", { "aria-hidden": "true" }, " ↗"));
+      links.push(() => {
+        let ok = true;
+        const href = link.url.replace(/\{([^{}]*)\}/g, (_, key) => {
+          const r = rows.find((x) => x.f.name === key && !x.secret);
+          let v = r ? r.value() : undefined;
+          if (v === undefined && r && edit && Object.prototype.hasOwnProperty.call(config, key)) v = config[key];
+          if (v === undefined || v === null || v === "") { ok = false; return ""; }
+          v = String(v);
+          if (r && r.f.type === "url") {
+            v = fullAddress(v).replace(/\/+$/, "");
+            if (addressProblem(v)) ok = false;
+          }
+          return v;
+        });
+        if (ok && addressProblem(href)) ok = false;
+        a.hidden = !ok;
+        if (ok) a.href = href; else a.removeAttribute("href");
+      });
+      return a;
+    }
+
+    // watch checks a field as it is typed: when it loses focus, and while typing once it has
+    // shown a problem. A field not yet filled in is called required only on Test or Save.
+    function watch(r) {
+      let timer = 0;
+      const show = () => {
+        let p = edit && !r.dirty() ? "" : r.problem();
+        if (p === "Required." && r.err.hidden) p = "";
+        mark(r, p);
+      };
+      r.node.addEventListener("focusout", (e) => {
+        if (!e.target.matches || !e.target.matches("input, textarea, select")) return;
+        if (r.f.type === "url" && r.input && r.input.value.trim() !== "") {
+          const full = fullAddress(r.input.value);
+          if (full !== r.input.value) { r.input.value = full; changed(); }
+        }
+        r.touched = true;
+        show();
+      });
+      r.node.addEventListener("input", () => {
+        if (!r.touched && r.err.hidden) return;
+        clearTimeout(timer);
+        timer = setTimeout(show, 300);
+      });
+    }
+
+    function mark(r, p) {
+      r.err.textContent = p;
+      r.err.hidden = !p;
+      if (r.input) {
+        if (p) r.input.setAttribute("aria-invalid", "true"); else r.input.removeAttribute("aria-invalid");
+      }
+    }
+
     function plainRow(f, i) {
       const id = prefix + i;
       const has = Object.prototype.hasOwnProperty.call(config, f.name);
       const cur = has ? config[f.name] : undefined;
+      // A new connection starts with the field's default filled in.
+      const prefill = !edit && !has && f.default !== undefined && f.default !== null && !MULTILINE.has(f.type || "");
       const type = f.type || "";
       let input;
       if (type === "boolean") {
@@ -97,7 +199,7 @@
           class: "in", id, disabled, autocomplete: "off", autocapitalize: "off", spellcheck: false,
           type: NUMERIC.has(type) ? "number" : "text", inputmode: type === "url" ? "url" : null,
           placeholder: f.placeholder ? String(f.placeholder) : "",
-          value: has ? showPlain(cur) : "",
+          value: has ? showPlain(cur) : prefill ? showPlain(f.default) : "",
         });
         if (NUMERIC.has(type)) {
           if (f.min !== undefined && f.min !== null) input.min = String(f.min);
@@ -129,6 +231,7 @@
             return o ? o.value : v;
           }
           if (f.undeclared) return parsePlain(v);
+          if (type === "url") return fullAddress(v);
           return type === "text" ? v : v.trim();
         },
         // problem says what is wrong with the value, or "" when it is fine.
@@ -146,6 +249,10 @@
           if (type === "json") {
             try { JSON.parse(v); } catch (e) { return "This is not valid JSON: " + e.message; }
           }
+          if (type === "url") {
+            const p = addressProblem(fullAddress(v));
+            if (p) return p;
+          }
           if (f.pattern && !MULTILINE.has(type)) {
             try {
               if (!new RegExp("^(?:" + f.pattern + ")$").test(v)) return "This is not in the expected form" + (f.placeholder ? ", such as " + f.placeholder : "") + ".";
@@ -155,6 +262,79 @@
         },
       };
       return r;
+    }
+
+    // signInPanel offers to sign in through the system's own page, in a new tab, instead of
+    // pasting a token. The page sends the browser back to this computer, where incentru takes
+    // the token; the browser only ever holds a reference to it.
+    function signInPanel() {
+      const label = connector.sign_in;
+      const secretRows = rows.filter((r) => r.secret && signInFields.has(r.f.name));
+      const showRows = (on) => secretRows.forEach((r) => { r.node.hidden = !on; });
+      const box = el("div", { class: "signin stack s8" });
+      if (!onThisComputer()) {
+        box.append(el("p", { class: "faint t125" }, label + " works when this page is opened on the computer incentru runs on. " +
+          "Here, paste a token instead."));
+        return box;
+      }
+      const status = el("p", { class: "t13", "aria-live": "polite", hidden: true });
+      const btn = el("button", { type: "button", class: "btn pri fit" }, label);
+      const paste = el("button", { type: "button", class: "btn sm quiet fit" }, "or paste a token instead");
+      paste.addEventListener("click", () => { showRows(true); paste.hidden = true; });
+      const say = (...parts) => { status.replaceChildren(...parts); status.hidden = false; };
+      const failed = (text, detail) => {
+        say(el("span", { class: "ferr" }, text),
+          detail ? el("details", { class: "where" }, el("summary", {}, "Show details"), el("p", { class: "mono t12" }, detail)) : "");
+        btn.disabled = false;
+      };
+      const done = () => {
+        showRows(false);
+        paste.hidden = true;
+        btn.textContent = "Sign in again";
+        btn.className = "btn sm fit";
+        btn.disabled = false;
+        say(el("span", { class: "sealed" }, icon("lock", 14), el("span", {}, "Signed in · stored encrypted on this machine")));
+        changed();
+      };
+      btn.addEventListener("click", async () => {
+        btn.disabled = true;
+        // The tab opens now, while the click lets it; it goes to the sign-in page once
+        // incentru has prepared it.
+        const tab = window.open("about:blank", "_blank");
+        let started;
+        try {
+          started = await api("POST", "/api/sign-in/start", { connector: connector.key, set: currentDraft().set });
+        } catch (e) {
+          if (tab) tab.close();
+          failed("The sign-in could not start. Check the settings above.", e.message);
+          return;
+        }
+        if (!tab) { failed("Your browser blocked the sign-in tab. Allow pop-ups for this page and try again."); return; }
+        say("Finish signing in on the page that opened…");
+        const channel = new BroadcastChannel("incentru-sign-in");
+        channel.onmessage = async (m) => {
+          const d = m.data || {};
+          if (d.state !== started.state) return;
+          channel.close();
+          if (d.error) {
+            failed(d.error === "access_denied" ? "You cancelled the sign-in." : "The sign-in did not finish. Try again.",
+              d.error + (d.description ? ": " + d.description : ""));
+            return;
+          }
+          try {
+            const r = await api("POST", "/api/sign-in/finish", { state: d.state, code: d.code });
+            signedIn = { handle: r.handle };
+            done();
+          } catch (e) {
+            failed("The sign-in did not finish. Try again.", e.message);
+          }
+        };
+        tab.location.href = started.url;
+      });
+      if (!edit) showRows(false);
+      box.append(btn, status, paste);
+      if (edit) paste.hidden = true;
+      return box;
     }
 
     // secretRow is a secret: a password field to write it, or, once one is set, a line that says
@@ -169,7 +349,8 @@
         hasValue: () => set || !!(r.input && r.input.value !== ""),
         dirty: () => !!(r.input && r.input.value !== ""),
         value: () => (r.input && r.input.value !== "" ? r.input.value : undefined),
-        problem: () => (f.required && !set && !(r.input && r.input.value !== "") ? "Required." : ""),
+        problem: () => (f.required && !set && !(signedIn && signInFields.has(f.name)) &&
+          !(r.input && r.input.value !== "") ? "Required." : ""),
       };
       const note = el("span", { class: "note" }, icon("lock", 13), "Stored encrypted on this machine. It can’t be shown again, here or to any AI.");
       const entry = () => {
@@ -198,10 +379,11 @@
       return r;
     }
 
-    return {
+    function currentDraft() { return api_.draft(); }
+    const api_ = {
       node,
       onChange(fn) { listeners.push(fn); },
-      dirty: () => rows.some((r) => r.dirty()),
+      dirty: () => !!signedIn || rows.some((r) => r.dirty()),
       // validate marks each field with a problem and returns the first one's input, or null.
       // Editing checks only the fields that changed, so a setting that was already missing does
       // not block saving another change.
@@ -209,31 +391,30 @@
         let first = null;
         for (const r of rows) {
           const p = edit && !r.dirty() ? "" : r.problem();
-          r.err.textContent = p;
-          r.err.hidden = !p;
-          const target = r.input;
-          if (target) {
-            if (p) target.setAttribute("aria-invalid", "true"); else target.removeAttribute("aria-invalid");
-          }
+          mark(r, p);
           if (p && !first) {
-            first = target || r.node.querySelector("button");
+            first = r.input || r.node.querySelector("button");
             if (adv && r.f.group === "advanced") adv.open = true;
           }
         }
         return first;
       },
-      // draft is {set, secrets, unset}: in new mode every filled field, in edit mode only what
-      // changed, with a cleared setting in unset.
+      // draft is {set, secrets, unset, sign_in}: in new mode every filled field that is not
+      // its default, in edit mode only what changed, with a cleared setting in unset; sign_in
+      // is the sign-in finished in this form.
       draft() {
         const out = { set: {}, secrets: {}, unset: [] };
+        if (signedIn) out.sign_in = signedIn.handle;
         for (const r of rows) {
           const v = r.value();
           if (r.secret) {
-            if (v !== undefined) out.secrets[r.f.name] = v;
+            if (v !== undefined && !(signedIn && signInFields.has(r.f.name))) out.secrets[r.f.name] = v;
             continue;
           }
           if (edit && !r.dirty()) continue;
           if (!edit && r.f.type === "boolean" && v === (r.f.default === true)) continue;
+          if (!edit && v !== undefined && r.f.default !== undefined && r.f.default !== null &&
+            JSON.stringify(v) === JSON.stringify(r.f.default)) continue;
           if (v === undefined) {
             if (edit && r.existing) out.unset.push(r.f.name);
           } else {
@@ -243,6 +424,7 @@
         return out;
       },
     };
+    return api_;
   }
 
   // setupPanel lists the steps to prepare a system for a connection, with its guide.
