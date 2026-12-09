@@ -19,7 +19,9 @@
       },
       {
         "key": "api_token", "label": "API token", "type": "string", "required": true, "group": "simple",
-        "secret": true, "help": "A token of the helpdesk account incentru acts as, from its profile page."
+        "secret": true, "help": "A token of the helpdesk account incentru acts as, from its profile page.",
+        "where": "Signed in as that account: your picture (top right) → Profile → API tokens → New token",
+        "link": {"label": "Create a token in Example Helpdesk", "url": "{base_url}/profile/tokens"}
       },
       {
         "key": "timeout_s", "label": "Timeout (seconds)", "type": "integer", "group": "advanced",
@@ -29,7 +31,10 @@
     "setup": [
       "Create a helpdesk account for incentru with the agent role, which can read tickets and comment on them.",
       "Signed in as that account, create an API token on its profile page."
-    ]
+    ],
+    "problems": {"denied": {"title": "Example Helpdesk did not accept the token.", "fix": "Create a new token under Profile → API tokens; tokens expire after a year."}},
+    "sign_in": {"authorize_url": "{base_url}/oauth/authorize", "token_url": "{base_url}/oauth/token",
+      "client_id": "incentru", "scopes": ["tickets:read", "tickets:write"], "store": {"refresh_token": "api_token"}}
   },
   "capabilities": ["test"],
   "privacy": {

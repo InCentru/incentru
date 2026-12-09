@@ -39,12 +39,19 @@ AI tool appears, it carries its mark: the logo, a neutral glyph or its initials 
   can write (see [Outside content](connections.md#outside-content)).
 - **Add a connection** opens a gallery of the systems this machine can connect, with a search and
   a filter by category. Picking one shows its settings, built from what its connector declares:
-  required fields marked, optional ones labelled, help and an example under each, the rarely
-  needed ones under "Advanced settings", and secrets as password fields that are stored encrypted
-  on this machine. Beside the form are the system's setup steps (the account to create and the
-  rights it needs) and a link to its guide. Test tries the settings before anything is saved; a
-  failure says what went wrong and how to fix it, and a test that works lists what the system
-  describes of itself: the kinds of records and their field names, never values. After saving,
+  required fields marked, optional ones labelled, help and an example under each, "Where do I
+  find this?" with the path through the system's own menus, a link to the system's page that
+  makes a token where it has one, the usual values filled in, the rarely needed ones under
+  "Advanced settings", and secrets as password fields that are stored encrypted on this machine.
+  Each value is checked as you type: an address typed without `https://` gets it, and one that
+  is not a web address says so. Beside the form are the system's setup steps (the account to
+  create and the rights it needs) and a link to its guide. Where the system offers it, "Sign in
+  with …" opens the system's own sign-in page in a new tab instead of asking for a token; the
+  token it gives stays on this machine, encrypted like a typed one (this works when the Client is
+  opened on the computer incentru runs on). Test tries the settings before anything is saved; a
+  failure says in plain words what went wrong and how to fix it ("Nothing answers at this
+  address."), with the system's own message under "Show details", and a test that works lists
+  what the system describes of itself: the kinds of records and their field names, never values. After saving,
   the page links to the connection and to what the AI gets of it in Privacy. The gallery also
   lists the marketplace's integrations not on this machine yet, with an Install button; a
   connector with a newer release on offer shows it, and its page has an "Update to" button and the
