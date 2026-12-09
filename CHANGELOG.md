@@ -4,6 +4,24 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+## 0.3.0 — 2026-12-09
+
+Every connector is now a module that describes itself, and integrations for particular systems
+come from the signed marketplace at https://marketplace.incentru.com. You can write a connector
+as a declarative module or as WebAssembly code, test it against a real system and install it
+without a new release of incentru. The Client opens on Sessions and sets privacy one system at a
+time. Four things work differently from 0.2.0:
+
+- Once an AI session reads free text from a helpdesk, issue tracker, wiki or chat connection,
+  every change in that session waits for your approval in the Client, even with `approve_changes`
+  off.
+- A field that appears more than a day after a connection's first inventory is hidden as personal
+  until you say what it holds.
+- Values shaped like secrets (private keys, signed tokens, access keys, webhook addresses) are
+  left out whatever field holds them.
+- The LDAP connector's plain fields (`ou`, `o`, `departmentNumber`, `employeeType`) are sent as
+  they are on directory connections only.
+
 - **Numbers in required inputs.** An input a declarative action requires can be given as a number
   as well as a non-empty string, so an integer input such as an issue number is no longer refused.
 
