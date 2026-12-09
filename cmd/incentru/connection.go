@@ -596,10 +596,16 @@ func connectionEdit(args []string, add bool, stdout, stderr io.Writer, getenv fu
 		c.OutsideContent = outside.v
 	}
 	data.Connections = append(data.Connections, c)
+	recommended := applyRecommended(&data, c, knownConnectors(directory, nil))
 	if err := store.Save(data); err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
 	fmt.Fprintf(stdout, "added %s\n", c.Name)
+	privacy := privacySummary(localSettings(data.Settings.Masking), c.ID)
+	if recommended {
+		privacy += " (recommended for this kind of system)"
+	}
+	fmt.Fprintf(stdout, "privacy: %s; change it with incentru settings masking --preset <preset>@%s\n", privacy, c.Name)
 	if interactive {
 		log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelError}))
 		if _, err := testConnection(context.Background(), directory, *l.locksFile, getenv, store, data, c, log); err != nil {

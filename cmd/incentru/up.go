@@ -513,10 +513,15 @@ func connections(n int) string {
 	return strconv.Itoa(n) + " connections"
 }
 
-// maskingSummary names the masking level a node's own settings give.
+// maskingSummary says what the AI sees under a node's own settings, and their masking level.
 func maskingSummary(m *local.Masking) string {
+	return privacySummary(localSettings(m), "") + " (" + maskingLevel(m) + ")"
+}
+
+// maskingLevel names the masking level of a node's settings.
+func maskingLevel(m *local.Masking) string {
 	if m == nil {
-		return masking.Masked + " (default)"
+		return masking.Masked + ", default"
 	}
 	return m.Level
 }

@@ -473,6 +473,7 @@ func (o *nodeOps) SaveConnection(ctx context.Context, edit client.ConnectionEdit
 	}
 	if i < 0 {
 		data.Connections = append(data.Connections, c)
+		applyRecommended(&data, c, knownConnectors(o.directory, nil))
 	} else {
 		data.Connections[i] = c
 	}

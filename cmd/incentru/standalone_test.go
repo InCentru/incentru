@@ -42,7 +42,7 @@ func TestLocalConnectionsAreKeptTestedAndRemoved(t *testing.T) {
 	env := standaloneEnv(t)
 	withStdin(t, "secret-prefix:\n")
 	if code, out, errOut := invoke(t, env, "connection", "add", "echo", "--name", "demo",
-		"--set", "greeting=hello", "--secret", "prefix"); code != 0 || out != "added demo\n" {
+		"--set", "greeting=hello", "--secret", "prefix"); code != 0 || !strings.HasPrefix(out, "added demo\nprivacy: Hide people;") {
 		t.Fatalf("add: code %d, %q %q", code, out, errOut)
 	}
 	if code, _, errOut := invoke(t, env, "connection", "set", "demo", "--set", "api_password=x"); code != 1 ||
