@@ -5,9 +5,9 @@ What the InCentru Client, the local dashboard, shows and how it handles real val
 The Client is a local page to set up this machine for any AI tool and to see what AI tools worked
 with, with the real values filled in. Run `incentru` on its own to open it. The first time, it opens on
 a short setup (see First-run setup below); after that it opens on Sessions. Setup is first in the
-nav until the setup is finished or skipped, or every step is done. The screens, in nav order, with Settings and InCentru Cloud at the bottom. Wherever a connection or an
-AI tool appears, it carries its mark: the logo, a neutral glyph or its initials (see
-[Logos](logos.md)).
+nav until the setup is finished or skipped, or every step is done. The screens, in nav order, with
+Settings and InCentru Cloud at the bottom. Wherever a connection or an AI tool appears, it carries
+its mark: the logo, a neutral glyph or its initials (see [Logos](logos.md)).
 
 - **Setup**: the first-run setup, described below.
 - **Sessions**: your AI sessions as chats. The list on the left holds each session, newest first,
@@ -121,7 +121,8 @@ AI tool appears, it carries its mark: the logo, a neutral glyph or its initials 
   updates" button (it reads the latest release's signed manifest, only when clicked; on Linux an
   Update button installs it, elsewhere it shows how to update), running the Client at sign-in, the
   address to open it from another device (see below), run history limits, and the locks: each one
-  in force, who set it, and your own locks. On a machine that joined an organisation, also the
+  in force, who set it, and your own locks; Stop and Remove for the demo while it is kept; "Open
+  the setup again". On a machine that joined an organisation, also the
   system service (installing it needs an administrator, so the Client shows the command).
 - **InCentru Cloud**: InCentru Cloud is not open yet. The screen says what it will add, with links
   to its page and its waitlist.
@@ -147,7 +148,9 @@ Four steps that end with a first request from your AI tool, with no terminal any
    The page shows the AI tool's requests as they arrive, and for the demo what the sample systems
    receive. Finish closes the setup.
 
-"Skip setup" closes it at any step. Settings has "Open the setup again".
+"Skip setup" closes it at any step. Settings has "Open the setup again", and while the demo runs
+or its connections are kept, Stop and Remove for it. The demo starts again with the Client until it
+is stopped.
 
 ![Step 1: your AI tool](images/first-run-tool.png)
 ![Step 2: your first system](images/first-run-system.png)

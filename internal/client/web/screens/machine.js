@@ -319,6 +319,33 @@
     return box;
   }
 
+  // demoPanel stops or removes Example Org's sample systems, while they run or their connections
+  // are kept. The first-run setup starts them.
+  function demoPanel(d) {
+    if (!d || (!d.running && !d.connections)) return null;
+    const act = (method, path, ok) => async (e) => {
+      const b = e.currentTarget;
+      b.disabled = true;
+      try {
+        await api(method, path);
+        toast(ok);
+        window.App.connectionsChanged();
+        window.App.route();
+      } catch (err) {
+        toast(err.message, true);
+        b.disabled = false;
+      }
+    };
+    return el("section", { class: "pnl pad stack s10", "aria-labelledby": "mdemo" },
+      el("h2", { id: "mdemo", class: "h2" }, "Example Org demo"),
+      el("p", { class: "mute t13" }, d.running
+        ? "Example Org's sample directory and helpdesk run on this computer while the Client is open."
+        : "The demo is stopped. Its connections are still listed."),
+      el("div", { class: "hrow" },
+        d.running ? el("button", { type: "button", class: "btn", on: { click: act("POST", "/api/demo/stop", "The demo is stopped") } }, "Stop") : null,
+        el("button", { type: "button", class: "btn", on: { click: act("DELETE", "/api/demo", "The demo is removed") } }, d.running ? "Stop and remove" : "Remove")));
+  }
+
   // setupPanel opens the first-run setup again.
   function setupPanel() {
     const b = el("button", { type: "button", class: "btn" }, "Open the setup again");
@@ -339,15 +366,15 @@
   }
 
   async function render(arg, ctx) {
-    const [m, locks, trial, advice] = await Promise.all([api("GET", "/api/machine"), api("GET", "/api/locks"), api("GET", "/api/locks/trial"),
-      window.App.recommendations()]);
+    const [m, locks, trial, advice, demo] = await Promise.all([api("GET", "/api/machine"), api("GET", "/api/locks"), api("GET", "/api/locks/trial"),
+      window.App.recommendations(), api("GET", "/api/demo").catch(() => null)]);
     ctx.header({ title: "Settings", sub: "incentru " + m.version });
     // A recommendation opens Settings at the panel it is about.
     const at = { locks: "mlocks", update: "mst" }[arg];
     if (at) setTimeout(() => { const h = document.getElementById(at); if (h && ctx.current()) h.scrollIntoView({ block: "start" }); }, 0);
     return el("div", { class: "cols" },
       el("div", { class: "w-wide stack" }, checklistPanel(advice), statusPanel(m), locksPanel(locks, trial)),
-      el("aside", { class: "w-side stack" }, runningPanel(m), addressPanel(m), historyPanel(m), setupPanel()));
+      el("aside", { class: "w-side stack" }, runningPanel(m), addressPanel(m), historyPanel(m), demoPanel(demo), setupPanel()));
   }
 
   window.Screens.settings = { render };

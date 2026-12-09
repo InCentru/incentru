@@ -225,7 +225,7 @@
     const body = () => {
       let rules = keep.classRules.filter((r) => r.connection !== conn);
       let exceptions = keep.exceptions;
-      if (rec && chosen.key === rec.preset) {
+      if (rec && chosen && chosen.key === rec.preset) {
         rules = rules.concat(rec.class_rules.map((r) => ({ class: r.class, rule: r.rule, connection: conn })));
         const fields = new Set(rec.exceptions.map((e) => e.field));
         exceptions = exceptions.filter((e) => e.connection !== conn || !fields.has(e.field))
@@ -260,6 +260,12 @@
       if (typeof out === "string" && /^\[[^\]]*\]$/.test(out)) return el("span", { class: "ph" }, out);
       if (out && typeof out === "object" && typeof out.text === "string") return el("span", { class: "ph" }, out.text);
       if (out && typeof out === "object" && typeof out.untrusted_text === "string") return el("span", { class: "mono" }, out.untrusted_text);
+      // a list the AI gets in part: the first values and how many more there are
+      if (out && typeof out === "object" && Array.isArray(out.rows)) {
+        const items = out.rows.flat().map(show);
+        const more = (out.count || 0) - out.rows.length;
+        return el("span", { class: "mono" }, items.join(", ") + (more > 0 ? " and " + more + " more" : ""));
+      }
       return el("span", { class: "mono" }, show(out));
     };
     async function preview() {
@@ -340,7 +346,7 @@
     if (log) {
       parts.push(el("section", { class: "pnl pad stack s10", "aria-labelledby": "s4c" },
         el("h2", { id: "s4c", class: "h2" }, "What Example Org's systems receive"),
-        el("p", { class: "mute t13" }, "incentru does the work on this computer with the real names. Your AI only sees stand-ins such as [name 1]."), log));
+        el("p", { class: "mute t13" }, "incentru does the work on this computer with the names themselves. Your AI only sees stand-ins such as [name 1]. You can stop the demo under Settings."), log));
     }
 
     // count is how many requests AI tools have made: the sessions' calls, or today's activity

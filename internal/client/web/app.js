@@ -378,7 +378,8 @@
     return { done, count: done.filter(Boolean).length, complete: done.every(Boolean) };
   }
 
-  // rail shows Setup until the first-run setup is closed or every step is done and the number of changes waiting in Approvals.
+  // rail shows Setup until the first-run setup is closed or every step is done, and the number of
+  // changes waiting in Approvals.
   function rail(o) {
     const s = document.querySelector('.ri[data-route="start"]');
     if (s) s.hidden = (o.first_run_closed || setup(o).complete) && location.hash.replace(/^#\/?/, "").split("/")[0] !== "start";
