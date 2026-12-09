@@ -4,7 +4,7 @@
   "language": 1,
   "key": "gitea",
   "name": "Gitea",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "incentru",
   "category": "code",
   "description": "Gitea users, organisation members and teams, and issues: find, create and suspend users, manage teams, open issues.",

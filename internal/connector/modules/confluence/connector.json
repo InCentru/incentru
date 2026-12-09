@@ -4,7 +4,7 @@
   "language": 1,
   "key": "confluence",
   "name": "Confluence",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "incentru",
   "category": "documents",
   "description": "Searches Confluence pages and reads one page as text, on Confluence Cloud or Data Center.",

@@ -6,6 +6,13 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 - The Client shows the marks of Claude Desktop, Claude Code, Cursor and Gemini CLI next to their
   sessions, approvals and setup entries, in the text colour. Other AI tools keep their initials.
+- The bundled integrations move to their latest releases. Most now show the system's own mark
+  (Confluence, GitHub, Jira, Zendesk and others) in the text colour; BambooHR, Entra ID, Freshdesk,
+  Microsoft Teams, ServiceNow, Slack and Snipe-IT keep a monogram.
+- Grafana can delete a user outright (`delete_user`). Creating a user whose email address or login
+  exists fails with a clear conflict error, and removing someone who is not a member of the
+  organisation reports `removed` as false.
+- Nextcloud lists users in a stable order.
 
 ## 0.3.0 — 2026-12-09
 

@@ -4,7 +4,7 @@
   "language": 1,
   "key": "matrix",
   "name": "Matrix",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "incentru",
   "category": "chat",
   "description": "Matrix rooms and Synapse users: send messages, invite or remove people, and create or deactivate users.",

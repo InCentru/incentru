@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -26,7 +27,10 @@ import (
 	"github.com/InCentru/incentru/internal/update"
 )
 
-// moduleFS reads a module directory and sets its version.
+// manifestVersion matches the first "version" member of a manifest: the module's own version.
+var manifestVersion = regexp.MustCompile(`"version": "[^"]*"`)
+
+// Module reads a module directory and sets its version.
 func Module(t *testing.T, dir, version string) fstest.MapFS {
 	t.Helper()
 	fsys := fstest.MapFS{}
@@ -36,7 +40,14 @@ func Module(t *testing.T, dir, version string) fstest.MapFS {
 			t.Fatal(err)
 		}
 		if name == contract.File {
-			b = []byte(strings.Replace(string(b), `"version": "1.0.0"`, `"version": "`+version+`"`, 1))
+			done := false
+			b = manifestVersion.ReplaceAllFunc(b, func(m []byte) []byte {
+				if done {
+					return m
+				}
+				done = true
+				return []byte(`"version": "` + version + `"`)
+			})
 		}
 		fsys[name] = &fstest.MapFile{Data: b}
 	}

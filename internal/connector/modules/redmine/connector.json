@@ -4,7 +4,7 @@
   "language": 1,
   "key": "redmine",
   "name": "Redmine",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "incentru",
   "category": "issues",
   "description": "Redmine issues, users, and project memberships: create and update issues, manage users, and list projects.",

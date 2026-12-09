@@ -4,7 +4,7 @@
   "language": 1,
   "key": "gitlab",
   "name": "GitLab",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "incentru",
   "category": "code",
   "description": "GitLab users, groups and issues: find users, manage group members, open issues and comment on them, block and unblock users.",

@@ -4,7 +4,7 @@
   "language": 1,
   "key": "jira",
   "name": "Jira",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "incentru",
   "category": "issues",
   "description": "Issues in Jira: create, read, search, comment on, assign and move issues through their workflow, and find people.",

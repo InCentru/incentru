@@ -97,11 +97,11 @@
   },
   {
     "key": "confluence",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "confluence",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "Confluence",
       "kind": "declarative",
       "contract": 1,
@@ -111,34 +111,34 @@
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "confluence/v1.0.0",
-        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+        "tag": "confluence/v1.0.1",
+        "commit": "30ab79a77242d39da1467a3dcc578ac71b3e75ca"
       },
       "bundle": {
-        "name": "confluence-1.0.0.tar.gz",
-        "sha256": "e59419b8ad56fd4898b4929c6b627ac4b8f6f49a94a7c7aa8c9c9e12d8f32b2d",
-        "size": 4698
+        "name": "confluence-1.0.1.tar.gz",
+        "sha256": "8da58a2b52b80a3f1f5124de17061e5528d90465dd018a2c5a3106a0d1d29e27",
+        "size": 4965
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
-          "size": 38
+          "sha256": "dde3746ace123ac8344172dcdc569d42db5ca78f5fab6cf862a14c95c0ec0682",
+          "size": 90
         },
         {
           "path": "README.md",
-          "sha256": "3b9bb51bb210d8205764dbd42b615ea822617b4c5f4695c26cb01690b2528759",
+          "sha256": "fa02ccaf09f14949074b0fed9b524f62a7fa6d8edec1634c2a0b36851e2b60cf",
           "size": 2640
         },
         {
           "path": "connector.json",
-          "sha256": "7a524c58bcd491f07ee54a56caf28cf8ecfd3ba0a71aee7ebfeb883047ff296a",
+          "sha256": "d3dcb545ec399e5ae47a224b0cbcd626bde4fd807f669f69aeda39b94d819ca8",
           "size": 9473
         },
         {
           "path": "logo.svg",
-          "sha256": "9e778d348d343d627f3b40dcc7630f7d33d01ed11d23d3c71797fd7a2a4bae8e",
-          "size": 329
+          "sha256": "187b6da14f546648fb3ae94b6eda97e03e0fddda5d06391343e7672efb1144ad",
+          "size": 716
         },
         {
           "path": "tests/get_article.json",
@@ -166,7 +166,7 @@
           "size": 434
         }
       ],
-      "digest": "7a524c58bcd491f07ee54a56caf28cf8ecfd3ba0a71aee7ebfeb883047ff296a",
+      "digest": "d3dcb545ec399e5ae47a224b0cbcd626bde4fd807f669f69aeda39b94d819ca8",
       "compatibility": {
         "system": "Confluence",
         "results": [
@@ -174,25 +174,25 @@
             "api": "REST v1 and v2",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-08",
-            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
           }
         ]
       },
-      "released": "2026-12-08T22:40:54Z"
+      "released": "2026-12-09T18:27:02Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "KljRVigIoHYSbMPppCprZv8IWlgsLNP7+H0NFQgvKnUCWO1CEOrZHvDxfQmyuoobD0tHL4y531wf49iUkJ5WDQ=="
+      "signature": "Dyy/zZdiuxfJmNoaZ7g0jhLR/dskiETUbd2K2Zc8bfoEYYad5VWn5XV7t1eekjmSKySGHAxz1JDX2JX0pCNfAQ=="
     }
   },
   {
     "key": "discord",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "discord",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "name": "Discord",
       "kind": "declarative",
       "contract": 1,
@@ -202,34 +202,34 @@
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "discord/v1.1.0",
-        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+        "tag": "discord/v1.1.1",
+        "commit": "30ab79a77242d39da1467a3dcc578ac71b3e75ca"
       },
       "bundle": {
-        "name": "discord-1.1.0.tar.gz",
-        "sha256": "5dc9d3a7ffde958e932c24c03277f328b1e88e61d1a4b0443040b6fd3b12db9d",
-        "size": 2875
+        "name": "discord-1.1.1.tar.gz",
+        "sha256": "bdf335feafa5e6b963c15e03ec575770ef6f149cbc49502432bb3253a39c8068",
+        "size": 3430
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "49f846afc8b0709ffb6bc1c084e5bb5b4f99cca1fc5958cb7e39d5fe93bcf85e",
-          "size": 179
+          "sha256": "e409bb4abdc08c773c959226d30cb589767b75585e9a3971696e1d08a15b1a98",
+          "size": 228
         },
         {
           "path": "README.md",
-          "sha256": "73f40e69fccb85602e69f8dcde226d9d01f3f98ef4daaf190c53b4f78bd0f1d2",
+          "sha256": "d9b22182679a30c79d6e8ba1b1d96e43e8e447714ebadd9e2d166aa2e65b2c85",
           "size": 1457
         },
         {
           "path": "connector.json",
-          "sha256": "959afcd36df564d4d2dd59f4828ff7f979693ca77c2f5f4595f4c63930a66893",
+          "sha256": "c08f02c319428fb7b2ff36785fc05b3528e02c3da109b77e6ac1bad8b80c4cf0",
           "size": 4160
         },
         {
           "path": "logo.svg",
-          "sha256": "6bd53f56b2d83e1bec836735c49fa3fade8567f8211cad1ac3fc0f4a876365c3",
-          "size": 329
+          "sha256": "44b0cc481b7c00e77201b0baf90b69c1ffadc2b2d3cd803c79a2c34b502927b9",
+          "size": 1362
         },
         {
           "path": "tests/send_message.json",
@@ -252,7 +252,7 @@
           "size": 195
         }
       ],
-      "digest": "959afcd36df564d4d2dd59f4828ff7f979693ca77c2f5f4595f4c63930a66893",
+      "digest": "c08f02c319428fb7b2ff36785fc05b3528e02c3da109b77e6ac1bad8b80c4cf0",
       "compatibility": {
         "system": "Discord",
         "results": [
@@ -260,16 +260,16 @@
             "api": "Webhooks",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-08",
-            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
           }
         ]
       },
-      "released": "2026-12-08T22:40:54Z"
+      "released": "2026-12-09T18:27:02Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "buDmuvUrS9KcgEbXzrMKv8jhbKxNxG75lyDb57IFXLE941fE9Y/LtQ1OVnlQ3QpSQn7wR6Ltqzq6iVJsgaYyAw=="
+      "signature": "+aWnpDv1TVHRhW4qbMct17ab5GZ5jsBnfIZsf/RQMNVsIkJ5NLe/hC9UEre98W1QlFALCFNIvqIipGiJGYmmCA=="
     }
   },
   {
@@ -571,11 +571,11 @@
   },
   {
     "key": "gitea",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "gitea",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "Gitea",
       "kind": "declarative",
       "contract": 1,
@@ -585,37 +585,37 @@
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "gitea/v1.0.0",
-        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+        "tag": "gitea/v1.0.1",
+        "commit": "30ab79a77242d39da1467a3dcc578ac71b3e75ca"
       },
       "bundle": {
-        "name": "gitea-1.0.0.tar.gz",
-        "sha256": "43a9e2032cf8adfbac34cec12cf2ed9223867d684f22a8465a825f90c4922387",
-        "size": 4751
+        "name": "gitea-1.0.1.tar.gz",
+        "sha256": "cfbacdd73b45c0b840c5a017701a8739e6d06d29a219256a63b5c71b768185d9",
+        "size": 5615
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
-          "size": 38
+          "sha256": "fbf98edc807d9dbd305bee672c46fb5b37bf9d130c4a4ea44d967dcbd1010ac1",
+          "size": 85
         },
         {
           "path": "README.md",
-          "sha256": "3fe5f8502ed5b07c28b45a6fd25b5aff80aca1348d1202a39548a019760b6cd0",
+          "sha256": "3b69033515739006cddbfad85368f4afe9dd6707807ba2c04f56bded50fb729f",
           "size": 3404
         },
         {
           "path": "connector.json",
-          "sha256": "6a750e6bda0b5a15ae77a84abec1842ec919b56235056fba5cb0cf9ff2595310",
+          "sha256": "d3f14be7d64cc2c16b65b85b99d693fdbd48336bd14f7904b4d39027253f7165",
           "size": 21477
         },
         {
           "path": "logo.svg",
-          "sha256": "12baf862c2fa7487f9985291e263cc901789c67799be64aeca7b77f24be2ac23",
-          "size": 329
+          "sha256": "d0352dae4ee50957fb32dea1f6551428ebfff0d792c721b3c27f044bb98fcc99",
+          "size": 1798
         }
       ],
-      "digest": "6a750e6bda0b5a15ae77a84abec1842ec919b56235056fba5cb0cf9ff2595310",
+      "digest": "d3f14be7d64cc2c16b65b85b99d693fdbd48336bd14f7904b4d39027253f7165",
       "compatibility": {
         "system": "Gitea",
         "results": [
@@ -623,32 +623,32 @@
             "system_version": "28.4.0",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-08",
-            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
           },
           {
             "system_version": "1.27.3",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-08",
-            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
           }
         ]
       },
-      "released": "2026-12-08T22:40:54Z"
+      "released": "2026-12-09T18:27:02Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "RUgGR+msZamQn0b+nBHBjlO4QoKrMmJ8UC9od7DqlIBdbpA02FhweByxM6LRR6W6Fpjh7ueBzDenhiSBWIxpDg=="
+      "signature": "y7nBpXo5iU29VoPs3dwHL35Mhj/IE9Fodvmb6r9C9PBitYqnuhF1spS5ldu28NGA1Y6cCDUTVIdG5YdCua+DCg=="
     }
   },
   {
     "key": "github",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "github",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "GitHub",
       "kind": "declarative",
       "contract": 1,
@@ -658,34 +658,34 @@
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "github/v1.0.0",
-        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+        "tag": "github/v1.0.1",
+        "commit": "30ab79a77242d39da1467a3dcc578ac71b3e75ca"
       },
       "bundle": {
-        "name": "github-1.0.0.tar.gz",
-        "sha256": "603065829f3cecf4042b34ae5486fab051bf2dd5cefd13929b668d26fbfb4e9b",
-        "size": 5690
+        "name": "github-1.0.1.tar.gz",
+        "sha256": "80cc072fa7357fb59de856d9be0f5a0eee8897d5790388db68f4bd3cccf8172b",
+        "size": 5771
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
-          "size": 38
+          "sha256": "5f0c112af6e59230331d9375726e338df7141779ea1a6eceb90018dcf5166cfa",
+          "size": 112
         },
         {
           "path": "README.md",
-          "sha256": "6adc59612598e8335bd090674fe8a4c4d45403e903a18c9aac44fe194258834b",
+          "sha256": "28088a387cb7cf874e10f52314f6ad5cc4e03e9ca9235d6307b0bfabf76ad3a8",
           "size": 2713
         },
         {
           "path": "connector.json",
-          "sha256": "b67746b6172c2ef574dca8710ba206432a08b35ae873c006a55ebb4e07b0b682",
+          "sha256": "9fdaf6ba5e7f3f2f0235809b64e797b7f69fb947962f5873e7c85fa963f192f8",
           "size": 15498
         },
         {
           "path": "logo.svg",
-          "sha256": "96405d9dff3beebadc0dc6b7e6a991ad4f7f6f278c4327e7d328eca470cf5376",
-          "size": 803
+          "sha256": "74feeec4e3e3c8400bd7bb5eaff410d9b3e50fe996681c364f9e5049e3e0ef0d",
+          "size": 811
         },
         {
           "path": "tests/add_to_team.json",
@@ -701,6 +701,11 @@
           "path": "tests/comment_on_issue_not_found.json",
           "sha256": "4c7599f45098dc034437a5ce8f6e88cf30505a7a0f2739bb8dbf709bca9bae99",
           "size": 569
+        },
+        {
+          "path": "tests/comment_on_issue_number.json",
+          "sha256": "34e889aed22d146d34743810c24d49efb2aefc7a9742376b259c2be4a494bd2b",
+          "size": 783
         },
         {
           "path": "tests/create_issue.json",
@@ -743,7 +748,7 @@
           "size": 346
         }
       ],
-      "digest": "b67746b6172c2ef574dca8710ba206432a08b35ae873c006a55ebb4e07b0b682",
+      "digest": "9fdaf6ba5e7f3f2f0235809b64e797b7f69fb947962f5873e7c85fa963f192f8",
       "compatibility": {
         "system": "GitHub",
         "results": [
@@ -751,25 +756,25 @@
             "api": "REST v3",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-08",
-            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
           }
         ]
       },
-      "released": "2026-12-08T22:40:54Z"
+      "released": "2026-12-09T18:27:02Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "CJMoOOhjFpXMnNQCfwL0px+vN8Mr0PfvqOu8ZyyoNGZnKKUxyWe2ZQNYtXdIFOKf34j3/9OMTIuDXrJrFIUcDA=="
+      "signature": "jl3ehwv2CPj08PX6uWpXJjHZi3ZvRNcE9O9YwJ3WYDp+dZBj1zm+p4KdNz1Jq2opuxdu4E9X4Am+Kp0BDJBWDQ=="
     }
   },
   {
     "key": "gitlab",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "gitlab",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "GitLab",
       "kind": "declarative",
       "contract": 1,
@@ -779,34 +784,34 @@
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "gitlab/v1.0.0",
-        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+        "tag": "gitlab/v1.0.1",
+        "commit": "30ab79a77242d39da1467a3dcc578ac71b3e75ca"
       },
       "bundle": {
-        "name": "gitlab-1.0.0.tar.gz",
-        "sha256": "0f7700f55818af5f57244c56b5c4df215895b5b6b870dd5620a23233086debec",
-        "size": 5410
+        "name": "gitlab-1.0.1.tar.gz",
+        "sha256": "d3bf7398076001495d232e1bf5466659a711aeaa3071ceafd9721ca49c8a2ff1",
+        "size": 5469
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
-          "size": 38
+          "sha256": "5f0c112af6e59230331d9375726e338df7141779ea1a6eceb90018dcf5166cfa",
+          "size": 112
         },
         {
           "path": "README.md",
-          "sha256": "f2d29cbb79009fdf707289ab44aa0a20c660196c87d049ad3a60bc084513e3f3",
-          "size": 2725
+          "sha256": "ffab27bfd1dc8a4bf01816fd3e8e5b66d61f2c2f3fa0f4359b7bb0462c66d787",
+          "size": 2770
         },
         {
           "path": "connector.json",
-          "sha256": "6aae9f68ae4cc6e2a8c566375c70c0db49432f611deb9abccdef6bdd1f9e2976",
+          "sha256": "72f23d33b636e8dce39ae07388941f0d46916a28cecb559bfd4f67d9053d16aa",
           "size": 14651
         },
         {
           "path": "logo.svg",
-          "sha256": "17cedbdb92a88d1abc6d4f79d697d91d9ed8940102cc0b80fc6f58e0291c39f5",
-          "size": 554
+          "sha256": "c62c48fbcd45c693ceb64b8f89ce462e95d71925b7c78750a3b6da990e8f59f5",
+          "size": 562
         },
         {
           "path": "tests/add_issue_comment.json",
@@ -859,33 +864,47 @@
           "size": 306
         }
       ],
-      "digest": "6aae9f68ae4cc6e2a8c566375c70c0db49432f611deb9abccdef6bdd1f9e2976",
+      "digest": "72f23d33b636e8dce39ae07388941f0d46916a28cecb559bfd4f67d9053d16aa",
       "compatibility": {
         "system": "GitLab",
         "results": [
           {
+            "system_version": "19.6.3",
+            "mode": "live",
+            "result": "pass",
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
+          },
+          {
+            "system_version": "19.5.10",
+            "mode": "live",
+            "result": "pass",
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
+          },
+          {
             "api": "REST v4",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-08",
-            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
           }
         ]
       },
-      "released": "2026-12-08T22:40:54Z"
+      "released": "2026-12-09T18:27:02Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "dp8jt0K/UVMfK937gMMsriClxP/ZFi3/eBOPHoxfT+i/yarde9EBNJ4coPdHf1hKcWil8T9nGn7q0V6zJ1g+Ag=="
+      "signature": "fjPv9J3JPWlObCcbNq4ofNptMUUU4aHDcDmdeyXT2vrqmQmO/+3jE+sbzDQG9BW8sKpqsKNuBUFk+wIa9FB/DQ=="
     }
   },
   {
     "key": "google_workspace",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "google_workspace",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "name": "Google Workspace",
       "kind": "declarative",
       "contract": 1,
@@ -895,34 +914,34 @@
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "google_workspace/v1.1.0",
-        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+        "tag": "google_workspace/v1.1.1",
+        "commit": "30ab79a77242d39da1467a3dcc578ac71b3e75ca"
       },
       "bundle": {
-        "name": "google_workspace-1.1.0.tar.gz",
-        "sha256": "85f7aeb569f6427acfa59e96aab63f4058ee043815b58c852a180b5c29ae16d6",
-        "size": 10758
+        "name": "google_workspace-1.1.1.tar.gz",
+        "sha256": "2b9d62ead8ce93dc5abdb038f0ce654ca93f2e86ed1530fe5becdcfe1ed318ce",
+        "size": 10896
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "674d807624163e74f18b908293b79c3bab0e3cf691560bbc978cc83f8f2fd0d7",
-          "size": 192
+          "sha256": "fe881cd212414b8cae5b9bdf35800f59b78ee0766107ad1c1197ab1152280355",
+          "size": 240
         },
         {
           "path": "README.md",
-          "sha256": "da419692a516273836544e1ef2fcd9e3da1ed3f3c79e15a129df0ecb3bb486e0",
+          "sha256": "704f29c80cbb84507ad4f3f5e6706b87fd33fa0a9f01bfc25de12b8b9bea5f04",
           "size": 4207
         },
         {
           "path": "connector.json",
-          "sha256": "ab7a24b8cf05cc886f1ec2439b01490e556510b0e4c3a961c1c5b79c8d6f4331",
+          "sha256": "7838dc42bcf038e2993c51e173959cfa95ae7554941e1bf95b979c5a35f5db4f",
           "size": 29959
         },
         {
           "path": "logo.svg",
-          "sha256": "ee020a1f9ff6bd9f16f7c1b7ad126b332e9b1c5b36cba8d8f29f339cca213c29",
-          "size": 329
+          "sha256": "9a9951c6c3a80fb96c60987761b830c0ca3e864f821fa904e20415d8f3219b04",
+          "size": 446
         },
         {
           "path": "tests/create_user.json",
@@ -1015,7 +1034,7 @@
           "size": 3182
         }
       ],
-      "digest": "ab7a24b8cf05cc886f1ec2439b01490e556510b0e4c3a961c1c5b79c8d6f4331",
+      "digest": "7838dc42bcf038e2993c51e173959cfa95ae7554941e1bf95b979c5a35f5db4f",
       "compatibility": {
         "system": "Google Workspace",
         "results": [
@@ -1023,25 +1042,25 @@
             "api": "Directory v1",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-08",
-            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
           }
         ]
       },
-      "released": "2026-12-08T22:40:54Z"
+      "released": "2026-12-09T18:27:02Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "5zqourshV3U9IvsywEIazDzidwfqRsR41stV87AsJ72G9PJ0qV0WTlKE9J9mrZ46ywZsVzBe6DbeuZMFUhvFBg=="
+      "signature": "kkm5txgVrakTmGdvtm7VRpXA5vBLyymfZNNwLC0vuKK8xOw7pAsUCd93h+MwfY6MXiMYjs46zWAet2IPCogIBA=="
     }
   },
   {
     "key": "grafana",
-    "version": "1.0.0",
+    "version": "1.1.1",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "grafana",
-      "version": "1.0.0",
+      "version": "1.1.1",
       "name": "Grafana",
       "kind": "declarative",
       "contract": 1,
@@ -1051,37 +1070,37 @@
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "grafana/v1.0.0",
-        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+        "tag": "grafana/v1.1.1",
+        "commit": "30ab79a77242d39da1467a3dcc578ac71b3e75ca"
       },
       "bundle": {
-        "name": "grafana-1.0.0.tar.gz",
-        "sha256": "a2e8e82aca0e1913c87fec52725f90e6f652ad83e89ac43c67621be2911b1ad3",
-        "size": 4438
+        "name": "grafana-1.1.1.tar.gz",
+        "sha256": "3af59f81f8ef917e227d3eeafe5332cf39fb5776d1469473a16f3e0d40fccde0",
+        "size": 6541
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
-          "size": 38
+          "sha256": "c0ee853b933c312c4d7a843dc6437a5720025e06db4fae928930d4ca4996fcb1",
+          "size": 359
         },
         {
           "path": "README.md",
-          "sha256": "d516e057b05af6e7644814ac09d49eafdbb333ac846331fac23de9e6983f7df0",
-          "size": 3349
+          "sha256": "a16aac34fccf043556181034f9169f9025629a6ecf901b8f8ef9db8b4119e8a8",
+          "size": 3594
         },
         {
           "path": "connector.json",
-          "sha256": "9846c4ad7356557abe53de90f94644d397565e2548d58d0e72f3d4b24af1b7fe",
-          "size": 17962
+          "sha256": "3da7da3a7b2355c91602517dde7644cf34ac4021116ad4e4d0663f1e3034410d",
+          "size": 19611
         },
         {
           "path": "logo.svg",
-          "sha256": "0c69b281a728eb366d9cc13bca73ec6ba892897fc41527c6ac7ca189eb9497ea",
-          "size": 329
+          "sha256": "ed28e4ef457eedc03e0c73eb6f494017bd747200a14469f0a07fa64f8fbd2944",
+          "size": 3805
         }
       ],
-      "digest": "9846c4ad7356557abe53de90f94644d397565e2548d58d0e72f3d4b24af1b7fe",
+      "digest": "3da7da3a7b2355c91602517dde7644cf34ac4021116ad4e4d0663f1e3034410d",
       "compatibility": {
         "system": "Grafana",
         "results": [
@@ -1089,32 +1108,32 @@
             "system_version": "13.4.0",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-08",
-            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
           },
           {
             "system_version": "12.4.17",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-08",
-            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
           }
         ]
       },
-      "released": "2026-12-08T22:40:54Z"
+      "released": "2026-12-09T18:27:02Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "msmdmqmPXR39bb2XOywOQ4v0RbKtfz3qf3yo8jk1qv4Gy9aLtvuQNCBsM5YlnA2Q9Ik2vOw4TcFEodMkZmO2Aw=="
+      "signature": "t1L+CY2e8cdIjQQKGl2Tm3ng408ndSSwt45QgJODPNymsF/arJutaaQ7RJRB311BrPVdBGEIUpvBJzHA6bw4BA=="
     }
   },
   {
     "key": "jira",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "jira",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "Jira",
       "kind": "declarative",
       "contract": 1,
@@ -1124,34 +1143,34 @@
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "jira/v1.0.0",
-        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+        "tag": "jira/v1.0.1",
+        "commit": "30ab79a77242d39da1467a3dcc578ac71b3e75ca"
       },
       "bundle": {
-        "name": "jira-1.0.0.tar.gz",
-        "sha256": "0e2378032836dee6c127d6ba46bd20e2caddd8b0a82ddccf115240fea3c92721",
-        "size": 5760
+        "name": "jira-1.0.1.tar.gz",
+        "sha256": "dea429dc8c4e5eae98c56eff6ef92eb0ee4ba64d423a8f9734aca6974aa88721",
+        "size": 5814
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
-          "size": 38
+          "sha256": "801cbf70e00e1fa712559e26bacfc8f61dd0463d034bec6f4224b0e10e8ccc1c",
+          "size": 84
         },
         {
           "path": "README.md",
-          "sha256": "9cd48235eff4007b8624daeefa726caae1ba5cb58a285beb4229246f38d800e4",
+          "sha256": "1c2d4a851370c590736e17d33448166885e8ae2d08bbb58989b78838844f0eed",
           "size": 2706
         },
         {
           "path": "connector.json",
-          "sha256": "7347744ddb9f9896cf0002ff998ed0f60617dd7a9f10f2ee496bd3d371ad7ad3",
+          "sha256": "e25cd81c6aba43790fbb96049b656688ad5ea8db12718be607d499f75d5b8314",
           "size": 16326
         },
         {
           "path": "logo.svg",
-          "sha256": "8699883baea551f606e5031d2622cb986eb7d740fe941d83686820c8e02cbddc",
-          "size": 329
+          "sha256": "a232a29ffb9e7b4687378f35ae9852f40278df78b55e632db449f84bfdfb2295",
+          "size": 469
         },
         {
           "path": "tests/add_comment.json",
@@ -1209,7 +1228,7 @@
           "size": 453
         }
       ],
-      "digest": "7347744ddb9f9896cf0002ff998ed0f60617dd7a9f10f2ee496bd3d371ad7ad3",
+      "digest": "e25cd81c6aba43790fbb96049b656688ad5ea8db12718be607d499f75d5b8314",
       "compatibility": {
         "system": "Jira",
         "results": [
@@ -1217,25 +1236,25 @@
             "api": "REST v2",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-08",
-            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
           }
         ]
       },
-      "released": "2026-12-08T22:40:55Z"
+      "released": "2026-12-09T18:27:02Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "D0/E4fLAd4xsnAB8l0IY9jEPjGe2fVBAqKF5JkATHRyKufAWtpt9G+ZL7mi2JQ2F+SlHnrSpxDlBlj4YsmM4DQ=="
+      "signature": "+q+KwE33WcAud/RK/xv0aLx4LDHM+RBGBEdPKsMqh8q52os9GFs4MecNB9EVcdoVsZdAYPHypFv2qv9KAHZ5DA=="
     }
   },
   {
     "key": "keycloak",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "keycloak",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "name": "Keycloak",
       "kind": "declarative",
       "contract": 1,
@@ -1245,34 +1264,34 @@
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "keycloak/v1.0.1",
-        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+        "tag": "keycloak/v1.0.2",
+        "commit": "30ab79a77242d39da1467a3dcc578ac71b3e75ca"
       },
       "bundle": {
-        "name": "keycloak-1.0.1.tar.gz",
-        "sha256": "8f83358a5d273f0f66fbf1745be252daf43f93f99851986a3fba49169e576ac6",
-        "size": 8435
+        "name": "keycloak-1.0.2.tar.gz",
+        "sha256": "3607ebc33d728427581efd40d0ae423eee7a10ee2df990acee937a970224c319",
+        "size": 8633
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "d85bc5edc524f6a504584de96af8b94e13f635b7f0cccb8334191d6b07958793",
-          "size": 38
+          "sha256": "109b467d5e3ef59fad976c9234a83fb362fcda98e049f06074ab81df2af6d462",
+          "size": 88
         },
         {
           "path": "README.md",
-          "sha256": "b489826f379186ee63e6bfd6d8409dfe5e9c1fea8d358b9b59b7d37dbffeae06",
+          "sha256": "7d8c848fd2b273540ba1c5db88d1bdb7279e583b9c1fed7c6e709d62edcc4847",
           "size": 5066
         },
         {
           "path": "connector.json",
-          "sha256": "b4d853fc845fd8ff3dce2e717915cdea2dc270198b38aa1f5b279b78c45e1164",
+          "sha256": "7c34ed9150278bff8119d38ae686342866815bf366864d7b136026a509d5f060",
           "size": 35433
         },
         {
           "path": "logo.svg",
-          "sha256": "fd02b7b27ec01a8fabcc05a52425b06c80d3d14e10b926a588f8338941af87aa",
-          "size": 329
+          "sha256": "25689c18d14bb9d1fb555fd4c25d7995ec413568332656b6f4c35773e4ad69d8",
+          "size": 519
         },
         {
           "path": "tests/get_user_not_found.json",
@@ -1285,7 +1304,7 @@
           "size": 867
         }
       ],
-      "digest": "b4d853fc845fd8ff3dce2e717915cdea2dc270198b38aa1f5b279b78c45e1164",
+      "digest": "7c34ed9150278bff8119d38ae686342866815bf366864d7b136026a509d5f060",
       "compatibility": {
         "system": "Keycloak",
         "results": [
@@ -1293,46 +1312,46 @@
             "system_version": "26.8.2",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-08",
-            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
           },
           {
             "system_version": "25.0.6",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-08",
-            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
           },
           {
             "system_version": "24.0.5",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-08",
-            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
           },
           {
             "api": "Admin REST",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-08",
-            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
           }
         ]
       },
-      "released": "2026-12-08T22:40:55Z"
+      "released": "2026-12-09T18:27:02Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "Czh+CfaAS0vEkXyF8jbNOCyiMLZCWjl8ApKxOvL9D+mLrvFZFIzc5wgOoSMkq4p1EJbhrJ0CDSQZMD3vXQJtDA=="
+      "signature": "ntlnOrIiN/27dChKit7nUsC7N54F2Vp4Xt7/2d0rbK1BnZQ/k11mcytF08N2QfbHFiBLL28iIq9sHntWdKkDCQ=="
     }
   },
   {
     "key": "matrix",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "matrix",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "Matrix",
       "kind": "declarative",
       "contract": 1,
@@ -1342,34 +1361,34 @@
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "matrix/v1.0.0",
-        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+        "tag": "matrix/v1.0.1",
+        "commit": "30ab79a77242d39da1467a3dcc578ac71b3e75ca"
       },
       "bundle": {
-        "name": "matrix-1.0.0.tar.gz",
-        "sha256": "9fcad5e2ad90d18d8e70b4e1a57998c0f5e48bec859c95d70a9647b7c271dd43",
-        "size": 5886
+        "name": "matrix-1.0.1.tar.gz",
+        "sha256": "2081346c0bbd3c2cc4b59e42f35d1a7a8c68705d2e4c151c614927e1b56114ca",
+        "size": 6339
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
-          "size": 38
+          "sha256": "065006be4021f8ced192793a7f29fc9cd2896e6842faa22747c44e474175ece1",
+          "size": 86
         },
         {
           "path": "README.md",
-          "sha256": "87bf55c9ed848642f8414ed491abecad37fdbf8d70e4cbaf72f97807e8610d74",
+          "sha256": "81f8b3ff0135c9b76977b7333fdf071c74411675496c3a434393e2dccf1d5f5e",
           "size": 3336
         },
         {
           "path": "connector.json",
-          "sha256": "4a44d3d00ac68a1efa5674f9f337694cbb29550253c3017f7aecdf7be0e6f8a4",
+          "sha256": "23ff8a80e47bcfe86539577a72b73c7c5a9845cf358e84cdde08c3d7156e18a0",
           "size": 20785
         },
         {
           "path": "logo.svg",
-          "sha256": "5c4be15a66500c2d3740f2504f0367fe19d2e05393e629cff6473f1c7b2accad",
-          "size": 329
+          "sha256": "1c618c0b92635032b073a38b39909ecaf8982ea5abc47f31bf04659dbb65534e",
+          "size": 928
         },
         {
           "path": "tests/add_to_room.json",
@@ -1427,7 +1446,7 @@
           "size": 510
         }
       ],
-      "digest": "4a44d3d00ac68a1efa5674f9f337694cbb29550253c3017f7aecdf7be0e6f8a4",
+      "digest": "23ff8a80e47bcfe86539577a72b73c7c5a9845cf358e84cdde08c3d7156e18a0",
       "compatibility": {
         "system": "Synapse",
         "results": [
@@ -1435,39 +1454,39 @@
             "system_version": "1.167.0",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-08",
-            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
           },
           {
             "system_version": "1.166.0",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-08",
-            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
           },
           {
             "api": "Client-Server v3 and Synapse Admin",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-08",
-            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
           }
         ]
       },
-      "released": "2026-12-08T22:40:55Z"
+      "released": "2026-12-09T18:27:02Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "6Yw6DKsX18ZDtTEzGmvzCqlJnq43Z0c5s4bTjJKH1dsodtxmTPyN49NlQBi3KF296gJryqMSqOZfuJrvTeBFDA=="
+      "signature": "JmLQNSEOd4ceMr8dkx6FLwuL3CHuhiegBO2dLyj80maDbARcpG5HR3Y73Tg3MHWXL1cvhIpDB5rSMA2NGALpBA=="
     }
   },
   {
     "key": "mattermost",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "mattermost",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "Mattermost",
       "kind": "declarative",
       "contract": 1,
@@ -1477,34 +1496,34 @@
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "mattermost/v1.0.0",
-        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+        "tag": "mattermost/v1.0.1",
+        "commit": "30ab79a77242d39da1467a3dcc578ac71b3e75ca"
       },
       "bundle": {
-        "name": "mattermost-1.0.0.tar.gz",
-        "sha256": "932c0fc7cbc6eddb65fd13ca361407512a9265f9f2948c35364ec58ad3afd13d",
-        "size": 5283
+        "name": "mattermost-1.0.1.tar.gz",
+        "sha256": "71cc1a93a0204e1b9e78e87aaf41cfa7e3ba58eee9b9092356c67bbd4ab85e40",
+        "size": 5658
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
-          "size": 38
+          "sha256": "a06d48f6d1529bc58aa6294d2fa02de359e05f7af99cae9f8b60663f85f5aeeb",
+          "size": 90
         },
         {
           "path": "README.md",
-          "sha256": "a390910d00c55da3cb9c2428f1104eb4346a1681780c7c41d5705d29b877fbf7",
-          "size": 2806
+          "sha256": "77eaa2432d4cea9b38876f5c19a9e0fdc1dfe85fdb4dc5b9724cc77bf286cd55",
+          "size": 2858
         },
         {
           "path": "connector.json",
-          "sha256": "affdd49f8a6f735421c464a639906165bc4fe4e7de5286da63ea5beddd7bc185",
+          "sha256": "b25b1f0a1de387acefd2b163e0e08884954a4f6d0e64492e3470d7bb438c2b37",
           "size": 12935
         },
         {
           "path": "logo.svg",
-          "sha256": "31e76e518476f8845d9295f3a318f841222e8b099aaab239296fb29d70741987",
-          "size": 329
+          "sha256": "bf8b006fa72cd887e2e945791c68881aa5715d86e6b0d5d6c72b6281fc9dbfb8",
+          "size": 805
         },
         {
           "path": "tests/activate_user.json",
@@ -1567,24 +1586,38 @@
           "size": 377
         }
       ],
-      "digest": "affdd49f8a6f735421c464a639906165bc4fe4e7de5286da63ea5beddd7bc185",
+      "digest": "b25b1f0a1de387acefd2b163e0e08884954a4f6d0e64492e3470d7bb438c2b37",
       "compatibility": {
         "system": "Mattermost",
         "results": [
           {
+            "system_version": "12.2.0",
+            "mode": "live",
+            "result": "pass",
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
+          },
+          {
+            "system_version": "12.1.1",
+            "mode": "live",
+            "result": "pass",
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
+          },
+          {
             "api": "REST v4",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-08",
-            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
           }
         ]
       },
-      "released": "2026-12-08T22:40:55Z"
+      "released": "2026-12-09T18:27:02Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "0/3FtjQ6I/P6qPONr3uBiLQnSTYcm9bJLq3VSSgcvYk/l8fNVjT3b4p+YAvgVW/R0F5br5W/tzHkYzy8XYnfCg=="
+      "signature": "YlySNTZEoYxI/lx3F169UoAk4r0yNePPeDwTPg762GbilFuv1hf5YPs3KBw+FKHWFEKoWk3kiLnV+nkOimTEAw=="
     }
   },
   {
@@ -1670,11 +1703,11 @@
   },
   {
     "key": "nextcloud",
-    "version": "1.0.0",
+    "version": "1.0.2",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "nextcloud",
-      "version": "1.0.0",
+      "version": "1.0.2",
       "name": "Nextcloud",
       "kind": "declarative",
       "contract": 1,
@@ -1684,34 +1717,34 @@
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "nextcloud/v1.0.0",
-        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+        "tag": "nextcloud/v1.0.2",
+        "commit": "30ab79a77242d39da1467a3dcc578ac71b3e75ca"
       },
       "bundle": {
-        "name": "nextcloud-1.0.0.tar.gz",
-        "sha256": "c700d370ea2734c7e7959a0485f8cd34a212fe329ed5d161114e4de755756fd6",
-        "size": 5644
+        "name": "nextcloud-1.0.2.tar.gz",
+        "sha256": "3265a7c8846ac17516071ddc570f0ac7f8a633bc9cab8e62f24ac2ad8c37730f",
+        "size": 6101
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
-          "size": 38
+          "sha256": "ac3e46989755e8fa372a4ed63c364f7ed49d53637d89cea7a4db0c01e06d1a6a",
+          "size": 183
         },
         {
           "path": "README.md",
-          "sha256": "c3623f9340a456c42ea65ded95660c001d844650e930da4e33a98b1a97583908",
-          "size": 3346
+          "sha256": "d6e9043c28c91ec313a0835bca17fa8fee550aaa821bbdaa063d00e7a708ec55",
+          "size": 3396
         },
         {
           "path": "connector.json",
-          "sha256": "ad158ed129a2bd2e0ca9e64b515380f5a5d7df2c1d962ac73e606a2ebf0da34a",
-          "size": 18571
+          "sha256": "aa4bc8819b7101a28774cd6836ea6c2d7e6da339503c9f170650cba0f62691a8",
+          "size": 18588
         },
         {
           "path": "logo.svg",
-          "sha256": "663a692dfcdfe0485649fe04eafbe9629216c3e719c27980cca5dfa683054e73",
-          "size": 329
+          "sha256": "72b61655536deb36c86ab45d5bacda3edb409b5aaa6a3d4649c919b3930f9889",
+          "size": 844
         },
         {
           "path": "tests/add_to_group.json",
@@ -1754,6 +1787,11 @@
           "size": 1030
         },
         {
+          "path": "tests/find_users_sorted.json",
+          "sha256": "4bce1ccd3302e36e3b4c9c828060b99424ab129068e51320bce58901fd1a6a41",
+          "size": 1492
+        },
+        {
           "path": "tests/get_user.json",
           "sha256": "2ce4f5362d69473a161f982f0850be080d318e8193818fe255f1b628c04ac5b1",
           "size": 646
@@ -1789,33 +1827,47 @@
           "size": 443
         }
       ],
-      "digest": "ad158ed129a2bd2e0ca9e64b515380f5a5d7df2c1d962ac73e606a2ebf0da34a",
+      "digest": "aa4bc8819b7101a28774cd6836ea6c2d7e6da339503c9f170650cba0f62691a8",
       "compatibility": {
         "system": "Nextcloud",
         "results": [
           {
+            "system_version": "35.0.3",
+            "mode": "live",
+            "result": "pass",
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
+          },
+          {
+            "system_version": "34.0.6",
+            "mode": "live",
+            "result": "pass",
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
+          },
+          {
             "api": "OCS Provisioning v2",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-08",
-            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
           }
         ]
       },
-      "released": "2026-12-08T22:40:55Z"
+      "released": "2026-12-09T18:27:02Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "bgOcUhVvLV8PGfAVEBVCVJ92iJtgs9ESr7IdItXtVco0uqQHYCW4Hdm3dws278oa/nDmTv9MFHkBWiK41JCcCw=="
+      "signature": "jLdytZMMWj86xZt0E/gP5957QuFHpG1UzeiS9lQgzDg4QReD1UGYU0JrhtcFha7hAs0GXBK2LRiCBTbNeKPvDQ=="
     }
   },
   {
     "key": "ntfy",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "ntfy",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "ntfy",
       "kind": "declarative",
       "contract": 1,
@@ -1825,37 +1877,37 @@
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "ntfy/v1.0.0",
-        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+        "tag": "ntfy/v1.0.1",
+        "commit": "30ab79a77242d39da1467a3dcc578ac71b3e75ca"
       },
       "bundle": {
-        "name": "ntfy-1.0.0.tar.gz",
-        "sha256": "a8e3958391a531046b0225c76984a90af519d057fea37d4501c1c24529dbb8f4",
-        "size": 2850
+        "name": "ntfy-1.0.1.tar.gz",
+        "sha256": "c7a358cd7202508cd59ba577cdb5833314dd8a3e197d4c2b913f6066ed822c97",
+        "size": 3049
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
-          "size": 38
+          "sha256": "5d0cc374fdeaa96e70e841f8ac46f00e8799c0754eeca8f3a5f5646e3d4769a1",
+          "size": 84
         },
         {
           "path": "README.md",
-          "sha256": "1167144862dadbcdaec3fb9a7147d3e1ec951766a0dfb8f9dcbb48feec96335a",
+          "sha256": "70eec9fb4fddc95a771d1e5d4514760359fd3acb03b14f2eb1d439cc915d560e",
           "size": 2072
         },
         {
           "path": "connector.json",
-          "sha256": "8062346cb3320bd60d1e90c02c0050539127e5ffc462d380c6a1394da27ea6a2",
+          "sha256": "bc1c2ca26a9b6fda1ea0ab58859fffb77a5b77822d44f7233b9432f34c946049",
           "size": 6220
         },
         {
           "path": "logo.svg",
-          "sha256": "fcf9d91d2f4a283b0594395f1c762a58f3ee647bd236841b55d2edba34ab3928",
-          "size": 329
+          "sha256": "f6b3520068e93f9618529d83dcca8231232744c70981a76ad5b178911b81f865",
+          "size": 525
         }
       ],
-      "digest": "8062346cb3320bd60d1e90c02c0050539127e5ffc462d380c6a1394da27ea6a2",
+      "digest": "bc1c2ca26a9b6fda1ea0ab58859fffb77a5b77822d44f7233b9432f34c946049",
       "compatibility": {
         "system": "ntfy",
         "results": [
@@ -1863,32 +1915,32 @@
             "system_version": "2.38.4",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-08",
-            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
           },
           {
             "system_version": "2.37.2",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-08",
-            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
           }
         ]
       },
-      "released": "2026-12-08T22:40:55Z"
+      "released": "2026-12-09T18:27:02Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "INd1ceOwNj/i0RYQj81dmSqz3OeF/2TW2sqaznVZmf4/sFtpuqcyVtzSo7F7LqYG67iPj9KlDW3D6XNqfUiXCQ=="
+      "signature": "W9Q4SufmNxlLrKTjYmbn1EnJvopINOAHg+wWJujnKiJ34mIdEQpKg4q5qQuD6BKN2Hbe/GJNGn3uMmeRd1+xDg=="
     }
   },
   {
     "key": "okta",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "okta",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "Okta",
       "kind": "declarative",
       "contract": 1,
@@ -1898,34 +1950,34 @@
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "okta/v1.0.0",
-        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+        "tag": "okta/v1.0.1",
+        "commit": "30ab79a77242d39da1467a3dcc578ac71b3e75ca"
       },
       "bundle": {
-        "name": "okta-1.0.0.tar.gz",
-        "sha256": "ec1231353674300b4b480a8ebd85f41b08549f6d970f8b62a874a664a79bc034",
-        "size": 7675
+        "name": "okta-1.0.1.tar.gz",
+        "sha256": "3cb515f2c165d16e9fb4292af98930b01614732b511686e8f1abf30c1aa0be2b",
+        "size": 7645
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
-          "size": 38
+          "sha256": "7a405ec91e5f040640a18c92805622a099ee62b91e3f2674c8337df34a4bec43",
+          "size": 84
         },
         {
           "path": "README.md",
-          "sha256": "ffe18bd08c2b79d313b13d40234e6a0dd47221eeea7874cd5105f1d8bce365b4",
+          "sha256": "f207627037d557519b21e5ac31de4ee36d37e4fe9acd2cf5039f29f24755e493",
           "size": 3813
         },
         {
           "path": "connector.json",
-          "sha256": "4f9ee4538b79a00928c359dde2d79296f06f20b0b5c5370fa47f3be051daf732",
+          "sha256": "20d3cbda9d05f39fc8f55d602c2e4934f905e4a5f0bafb485963508e379156aa",
           "size": 24581
         },
         {
           "path": "logo.svg",
-          "sha256": "2b7e6d22c6133b233233c02e9966b6a9688507c37c2f50c7c14070e7ff4f792d",
-          "size": 329
+          "sha256": "4a98fd3b10bd693a648f36e9f8662e185096cb818ea332d3af1a07dfb3f775e0",
+          "size": 230
         },
         {
           "path": "tests/activate_user.json",
@@ -2028,7 +2080,7 @@
           "size": 937
         }
       ],
-      "digest": "4f9ee4538b79a00928c359dde2d79296f06f20b0b5c5370fa47f3be051daf732",
+      "digest": "20d3cbda9d05f39fc8f55d602c2e4934f905e4a5f0bafb485963508e379156aa",
       "compatibility": {
         "system": "Okta",
         "results": [
@@ -2036,25 +2088,25 @@
             "api": "REST v1",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-08",
-            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
           }
         ]
       },
-      "released": "2026-12-08T22:40:55Z"
+      "released": "2026-12-09T18:27:02Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "k8mE/vFHeXs2YohE3fhFF7dM6u2F4H1vhqao3v0NSDDFlGhlvY7l4rM1wa18gojp4OTjZD1TUaN5ReX/1aEABg=="
+      "signature": "1Bqb2NrXlfKfOTRiIMDHD/Erjggvrq8QLF3S3T1BxakXOja4eeU/gdgO1iKtnfuXIvTn0x6fawzbLuhabJUaBQ=="
     }
   },
   {
     "key": "pagerduty",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "pagerduty",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "PagerDuty",
       "kind": "declarative",
       "contract": 1,
@@ -2064,34 +2116,34 @@
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "pagerduty/v1.0.0",
-        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+        "tag": "pagerduty/v1.0.1",
+        "commit": "30ab79a77242d39da1467a3dcc578ac71b3e75ca"
       },
       "bundle": {
-        "name": "pagerduty-1.0.0.tar.gz",
-        "sha256": "adbf72bd45fea7d7db3b0042d4558ff9c3f2c6b3d33a1a70c1f8a8236d5c97ee",
-        "size": 3237
+        "name": "pagerduty-1.0.1.tar.gz",
+        "sha256": "b45601aa807856c999e067c530fec42d2ee5bc15ef01c97f5391bd690c00c600",
+        "size": 3352
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
-          "size": 38
+          "sha256": "954bfd6245380a2d3eb2d9338d1b3e0eb7522230c0e12eb69d68b09daa338858",
+          "size": 89
         },
         {
           "path": "README.md",
-          "sha256": "c61e99a783cc8ab1b9612e27a148ae6ab9378d0d466905df63f48e84d9726176",
+          "sha256": "08542aa1c093b4e8e9d8c683d6e21c37060ef7709bec911c408ee84d2d0bca6d",
           "size": 1860
         },
         {
           "path": "connector.json",
-          "sha256": "299c988f5e45cb62eb00ad6393bb04fa817415a0bae2b5a3d920a80f9109b88c",
+          "sha256": "512eed25ab426e0d5918203ec7ee3aea34dcfbb5c8a92a022c27b01c18e0f6c4",
           "size": 6986
         },
         {
           "path": "logo.svg",
-          "sha256": "63e569ba845a955c0b903d502e48f5c2773458e08cc5cb0f5528b0e405b1da3a",
-          "size": 329
+          "sha256": "d46f34beaf8dfeb545472efe91240579f18931b76f33f07aa161b08c4628e60d",
+          "size": 379
         },
         {
           "path": "tests/acknowledge_alert.json",
@@ -2114,7 +2166,7 @@
           "size": 565
         }
       ],
-      "digest": "299c988f5e45cb62eb00ad6393bb04fa817415a0bae2b5a3d920a80f9109b88c",
+      "digest": "512eed25ab426e0d5918203ec7ee3aea34dcfbb5c8a92a022c27b01c18e0f6c4",
       "compatibility": {
         "system": "PagerDuty",
         "results": [
@@ -2122,25 +2174,25 @@
             "api": "Events v2",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-08",
-            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
           }
         ]
       },
-      "released": "2026-12-08T22:40:55Z"
+      "released": "2026-12-09T18:27:02Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "+gdNRrSSKcl6QIo6Hjvf/1cdlkLzNAYJt+oDl5Q8DAceIYzTNBAVR8wZEeeS+iL18uXEO1WawQtf1QhekMpiCQ=="
+      "signature": "rIwjjt2Qz32a5KKqOgbV8Ksi8zZvgWLCcjrwqHfYnKAFfokSl3aoSYcN6Z2LSAnEDkmtwygBLsXJE3ebNEqyBw=="
     }
   },
   {
     "key": "redmine",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "redmine",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "Redmine",
       "kind": "declarative",
       "contract": 1,
@@ -2150,34 +2202,34 @@
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "redmine/v1.0.0",
-        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+        "tag": "redmine/v1.0.1",
+        "commit": "30ab79a77242d39da1467a3dcc578ac71b3e75ca"
       },
       "bundle": {
-        "name": "redmine-1.0.0.tar.gz",
-        "sha256": "8d3079b609bd83cd90e6bcae92763a4131721a1469aa27d06a0ae97621725cff",
-        "size": 6590
+        "name": "redmine-1.0.1.tar.gz",
+        "sha256": "46719f9b4b4edd777546eca08bf6f9b607ef7c06eeacddea2a943d57d04eaaef",
+        "size": 7177
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
-          "size": 38
+          "sha256": "e9ef4f64a0efe2dc9db9d94a4c729ff14945d3f833139e14da048a7312a9cf74",
+          "size": 87
         },
         {
           "path": "README.md",
-          "sha256": "ef0d0e970172d4f0540d19c493ddc48bd2748615f0a354b03ed2684688ac8b85",
-          "size": 3266
+          "sha256": "1a67a07ce54158a997b707ee0801b971a1446738d5fe28480e659ce4ab321cb2",
+          "size": 3310
         },
         {
           "path": "connector.json",
-          "sha256": "27de00f49ddcc55219d6fa8b7000970b783eb3c5e2402c06efb90c12fa4ccecd",
+          "sha256": "9d0e4f80ce825b8fe2e280c92edf60bdcd66eef5a2e29218146dd0c7300bb63e",
           "size": 21145
         },
         {
           "path": "logo.svg",
-          "sha256": "e390ff75a4d257b1816293f4beec9fc965c4485cb0e46ae77dded7641c80a6b0",
-          "size": 329
+          "sha256": "088423538bfe9faddcb52bc0a72010c74a73616134c365f2729651ff6759a12b",
+          "size": 1532
         },
         {
           "path": "tests/add_project_member.json",
@@ -2240,24 +2292,38 @@
           "size": 785
         }
       ],
-      "digest": "27de00f49ddcc55219d6fa8b7000970b783eb3c5e2402c06efb90c12fa4ccecd",
+      "digest": "9d0e4f80ce825b8fe2e280c92edf60bdcd66eef5a2e29218146dd0c7300bb63e",
       "compatibility": {
         "system": "Redmine",
         "results": [
           {
+            "system_version": "7.0.4",
+            "mode": "live",
+            "result": "pass",
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
+          },
+          {
+            "system_version": "6.1.7",
+            "mode": "live",
+            "result": "pass",
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
+          },
+          {
             "api": "REST",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-08",
-            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
           }
         ]
       },
-      "released": "2026-12-08T22:40:55Z"
+      "released": "2026-12-09T18:27:02Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "A1zw19PPflqMDkZTN9SjexhtQoE7xHXivlpoUEZS9UuAWEL14PYtSYSaGAeD7rM4rTJ1QD9rRtChzRC0DSeGCQ=="
+      "signature": "udNieowj8jIYrfzaZGKShYBoEqQQGAqbi6QUZ6bh7RsDjtCxlpQm2O4I7o6oHxKDBVftKyIZATpODCIXqPkRDQ=="
     }
   },
   {
@@ -2595,11 +2661,11 @@
   },
   {
     "key": "zendesk",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "zendesk",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "name": "Zendesk",
       "kind": "declarative",
       "contract": 1,
@@ -2609,34 +2675,34 @@
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "zendesk/v1.0.0",
-        "commit": "c9b7b6e18ae458172fd5bbf2faff609043fc756b"
+        "tag": "zendesk/v1.0.1",
+        "commit": "30ab79a77242d39da1467a3dcc578ac71b3e75ca"
       },
       "bundle": {
-        "name": "zendesk-1.0.0.tar.gz",
-        "sha256": "baa22f251acf5089d18f48b3bc24bc1ca402bb7ebc0496e572e3ece1eec924b5",
-        "size": 5095
+        "name": "zendesk-1.0.1.tar.gz",
+        "sha256": "d66bdece6140e47a26390195c29c6d1db787955a095866579e3684b5c35d4e35",
+        "size": 5124
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "cc839978ae40cd57c2e68e1d02fd331961f244109378d274f28bb53333b9bb85",
-          "size": 38
+          "sha256": "274ede173de9e5364a495e06ab96d0fc9e7f14642851123b9dd369c097a5042e",
+          "size": 87
         },
         {
           "path": "README.md",
-          "sha256": "da94af5233a64a79db06655bb36c516461845aefc6d5fb9182b60a12a76b605a",
+          "sha256": "538b259fed8899b548f19e18c5eb88cb413737c36ede6c27d5e003e5fcec5bd5",
           "size": 2676
         },
         {
           "path": "connector.json",
-          "sha256": "0d2a97e7afb3442b406aaa41e8735ebb9652d380ef5602c6b435f8316817a3db",
+          "sha256": "1236b0b40d7ff2a900fd45db85ff6790a6fc5aa933528f17b2c26a1e5f87cb27",
           "size": 13775
         },
         {
           "path": "logo.svg",
-          "sha256": "d36ddbef772d76d68be2288635805a9f096eefdbf9c1f44f62346c9a982a2711",
-          "size": 329
+          "sha256": "7acbe76cec3a179fedc93d6d95e6c83129e0f4b66c9cfa5c638b46cfb7fb9a9b",
+          "size": 312
         },
         {
           "path": "tests/create_ticket.json",
@@ -2684,7 +2750,7 @@
           "size": 618
         }
       ],
-      "digest": "0d2a97e7afb3442b406aaa41e8735ebb9652d380ef5602c6b435f8316817a3db",
+      "digest": "1236b0b40d7ff2a900fd45db85ff6790a6fc5aa933528f17b2c26a1e5f87cb27",
       "compatibility": {
         "system": "Zendesk",
         "results": [
@@ -2692,16 +2758,16 @@
             "api": "v2",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-08",
-            "incentru": "v0.2.1-0.20261208145039-9d3dce398cf0"
+            "date": "2026-12-09",
+            "incentru": "v0.2.1-0.20261209092833-6a835eda13f0"
           }
         ]
       },
-      "released": "2026-12-08T22:40:55Z"
+      "released": "2026-12-09T18:27:02Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "5mELOg+svBdqCnVQfoO7r0OC9A8Mt0s5M+8CXhd+fQj0VgYV3uh8rrLC4T13C06WLhOCSdMHO0AyLx/tZ2veBQ=="
+      "signature": "Gc+b5B5EYF0JiKsI2kSrMRU7ck/YIkG7/TV55R1EO0rQVjAVcGKScHZlyzTQt5Ak+rzCuNL8p/aWXNS2uHRrDg=="
     }
   }
 ]
