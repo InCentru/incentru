@@ -299,6 +299,73 @@ func (c *checker) form(m *Module) {
 		if f.Required && f.Default != nil {
 			c.warnf(where, "a required field with a default is never missing; make it optional")
 		}
+		if f.Link != nil {
+			if strings.TrimSpace(f.Link.Label) == "" {
+				c.errorf(where+".link", "the link has no label")
+			}
+			c.linkURL(m, where+".link", f.Link.URL)
+		}
+	}
+	for kind, t := range m.Connection.Problems {
+		where := "connection.problems." + kind
+		if !slices.Contains(contract.ProblemKinds, kind) {
+			c.errorf(where, "%q is not a problem kind: one of %s", kind, strings.Join(contract.ProblemKinds, ", "))
+		}
+		if strings.TrimSpace(t.Title) == "" && strings.TrimSpace(t.Fix) == "" {
+			c.errorf(where, "say what went wrong (title) or how to fix it (fix)")
+		}
+	}
+	if s := m.Connection.SignIn; s != nil {
+		c.signIn(m, s)
+	}
+}
+
+// placeholderRE finds the {key} placeholders of a sign-in or link URL.
+var placeholderRE = regexp.MustCompile(`\{([^{}]*)\}`)
+
+// linkURL checks a URL that may start with or hold {key} placeholders of other fields.
+func (c *checker) linkURL(m *Module, where, raw string) {
+	if raw == "" {
+		c.errorf(where, "the URL is empty")
+		return
+	}
+	for _, p := range placeholderRE.FindAllStringSubmatch(raw, -1) {
+		f, ok := m.Field(p[1])
+		switch {
+		case !ok:
+			c.errorf(where, "{%s} names no field of the connection", p[1])
+		case f.Secret:
+			c.errorf(where, "{%s} is a secret, which never goes in a URL", p[1])
+		}
+	}
+	if !strings.HasPrefix(raw, "https://") && !strings.HasPrefix(raw, "{") {
+		c.errorf(where, "the URL starts with https:// or a {field}")
+	}
+}
+
+func (c *checker) signIn(m *Module, s *contract.SignIn) {
+	const where = "connection.sign_in"
+	c.linkURL(m, where+".authorize_url", s.AuthorizeURL)
+	c.linkURL(m, where+".token_url", s.TokenURL)
+	if strings.TrimSpace(s.ClientID) == "" {
+		c.errorf(where, "say the app's client_id")
+	}
+	for _, p := range placeholderRE.FindAllStringSubmatch(s.ClientID, -1) {
+		if f, ok := m.Field(p[1]); !ok || f.Secret {
+			c.errorf(where+".client_id", "{%s} names no field of the connection that is not secret", p[1])
+		}
+	}
+	if len(s.Store) == 0 {
+		c.errorf(where+".store", "say which field keeps the token (store)")
+	}
+	for from, to := range s.Store {
+		f, ok := m.Field(to)
+		switch {
+		case !ok:
+			c.errorf(where+".store."+from, "%q names no field of the connection", to)
+		case (from == "refresh_token" || from == "access_token") && !f.Secret:
+			c.errorf(where+".store."+from, "a token is kept in a secret field, and %q is not one", to)
+		}
 	}
 }
 

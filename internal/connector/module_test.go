@@ -191,6 +191,28 @@ func TestCheckFindsWhatBreaksTheContract(t *testing.T) {
 		{"select without options", func(m map[string]any) { field(m, 2)["type"] = "select"; delete(field(m, 2), "default") }, "", "lists its options"},
 		{"bad pattern", func(m map[string]any) { field(m, 0)["pattern"] = "(" }, "", "does not compile"},
 		{"default of another type", func(m map[string]any) { field(m, 2)["default"] = "thirty" }, "", "is not a integer"},
+		{"link without label", func(m map[string]any) { field(m, 1)["link"] = map[string]any{"label": "", "url": "https://example.org"} }, "", "link has no label"},
+		{"link not https", func(m map[string]any) { field(m, 1)["link"] = map[string]any{"label": "Create", "url": "http://example.org"} }, "", "https://"},
+		{"link to an unknown field", func(m map[string]any) {
+			field(m, 1)["link"] = map[string]any{"label": "Create", "url": "{site}/tokens"}
+		}, "", "names no field"},
+		{"link holding a secret", func(m map[string]any) {
+			field(m, 0)["link"] = map[string]any{"label": "Open", "url": "{api_token}/x"}
+		}, "", "is a secret"},
+		{"unknown problem kind", func(m map[string]any) {
+			get(m, "connection")["problems"] = map[string]any{"oops": map[string]any{"title": "x"}}
+		}, "", "not a problem kind"},
+		{"empty problem", func(m map[string]any) {
+			get(m, "connection")["problems"] = map[string]any{"denied": map[string]any{}}
+		}, "", "say what went wrong"},
+		{"sign-in without client", func(m map[string]any) {
+			get(m, "connection")["sign_in"] = map[string]any{"authorize_url": "https://example.org/a", "token_url": "https://example.org/t",
+				"client_id": "", "store": map[string]any{"refresh_token": "api_token"}}
+		}, "", "client_id"},
+		{"sign-in token in a plain field", func(m map[string]any) {
+			get(m, "connection")["sign_in"] = map[string]any{"authorize_url": "{base_url}/oauth/authorize", "token_url": "https://example.org/t",
+				"client_id": "incentru", "store": map[string]any{"refresh_token": "base_url"}}
+		}, "", "secret field"},
 		{"no actions", func(m map[string]any) { m["actions"] = map[string]any{} }, "", "no actions"},
 		{"no title", func(m map[string]any) { delete(get(m, "actions", "list_tickets"), "title") }, "", "no title"},
 		{"no output schema", func(m map[string]any) { delete(get(m, "actions", "list_tickets"), "output_schema") }, "", "JSON Schema"},

@@ -153,3 +153,27 @@ func TestParseChecksRecommendedPrivacy(t *testing.T) {
 		}
 	}
 }
+
+func TestParseReadsConnectionGuidance(t *testing.T) {
+	raw := `{"key":"x","kind":"declarative","language":2,"base_url":"conn.site_url","connection":{
+		"fields":[{"key":"site_url","label":"Site address","help":"h","type":"url"},
+			{"key":"token","label":"Token","help":"h","secret":true,"where":"Profile → Tokens",
+			 "link":{"label":"Create one","url":"{site_url}/profile/tokens"}}],
+		"problems":{"denied":{"title":"Example refused the token.","fix":"Create a new one."}},
+		"sign_in":{"authorize_url":"{site_url}/oauth/authorize","token_url":"{site_url}/oauth/token",
+			"client_id":"incentru","scopes":["read"],"store":{"refresh_token":"token"}}}}`
+	m, err := Parse([]byte(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, _ := m.Field("token")
+	if f.Where != "Profile → Tokens" || f.Link == nil || f.Link.URL != "{site_url}/profile/tokens" {
+		t.Fatalf("field: %+v", f)
+	}
+	if m.Connection.Problems["denied"].Fix != "Create a new one." {
+		t.Fatalf("problems: %+v", m.Connection.Problems)
+	}
+	if s := m.Connection.SignIn; s == nil || s.Store["refresh_token"] != "token" || s.Scopes[0] != "read" {
+		t.Fatalf("sign_in: %+v", s)
+	}
+}

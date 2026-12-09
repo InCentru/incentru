@@ -216,6 +216,88 @@
       },
       "additionalProperties": false
     },
+    "SignIn": {
+      "type": "object",
+      "description": "Sign-in through the system's own page (OAuth 2.0 authorization code with PKCE) instead of pasting a token. URLs and client_id may hold {key} placeholders of other fields that are not secret.",
+      "required": [
+        "authorize_url",
+        "token_url",
+        "client_id",
+        "store"
+      ],
+      "properties": {
+        "label": {
+          "type": "string",
+          "description": "The button's text. Empty means \"Sign in with\" and the module's name."
+        },
+        "authorize_url": {
+          "type": "string"
+        },
+        "token_url": {
+          "type": "string"
+        },
+        "client_id": {
+          "type": "string"
+        },
+        "client_secret": {
+          "type": "string",
+          "description": "The secret of an app registered as a public (installed) client, which is not a secret there."
+        },
+        "scopes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "params": {
+          "type": "object",
+          "description": "Further query parameters of the authorization request.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "store": {
+          "type": "object",
+          "description": "Keys of the token response mapped to the connection fields that keep them. Tokens go in secret fields.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "FieldLink": {
+      "description": "A link to the system's own page for the value, such as the page that creates a token. The URL may hold {key} placeholders of other fields that are not secret.",
+      "type": "object",
+      "required": [
+        "label",
+        "url"
+      ],
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ProblemText": {
+      "description": "The plain explanation of one kind of failed test.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "What went wrong, in one sentence."
+        },
+        "fix": {
+          "type": "string",
+          "description": "What to do about it."
+        }
+      },
+      "additionalProperties": false
+    },
     "Field": {
       "type": "object",
       "description": "One field of a connection form.",
@@ -262,6 +344,13 @@
         "placeholder": {
           "type": "string",
           "description": "Placeholder shown in the empty field."
+        },
+        "where": {
+          "type": "string",
+          "description": "Where in the system to find the value: the exact path through its menus."
+        },
+        "link": {
+          "$ref": "#/$defs/FieldLink"
         },
         "secret": {
           "type": "boolean",
@@ -312,6 +401,31 @@
           "items": {
             "type": "string"
           }
+        },
+        "problems": {
+          "type": "object",
+          "description": "Plain explanations of failed connection tests, by problem kind. Each replaces incentru's own text field by field; {name} becomes the system's name.",
+          "propertyNames": {
+            "enum": [
+              "address_unknown",
+              "refused",
+              "timeout",
+              "certificate",
+              "unreachable",
+              "denied",
+              "not_found",
+              "invalid",
+              "rate_limited",
+              "transient",
+              "failed"
+            ]
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/ProblemText"
+          }
+        },
+        "sign_in": {
+          "$ref": "#/$defs/SignIn"
         }
       },
       "additionalProperties": false
