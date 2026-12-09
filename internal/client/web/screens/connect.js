@@ -12,8 +12,14 @@
   const NAME = /^[a-z0-9][a-z0-9_-]{0,62}$/;
   const SHOWN = 10;
 
+  // opt is where the gallery and the setup page link: the Add a connection screen by default, or
+  // the first-run setup, which passes its own base and the page that follows a saved connection.
+  const DEFAULT = { base: "#connect/", next: null };
+  let opt = DEFAULT;
 
-  async function render(arg, ctx) {
+
+  async function render(arg, ctx, opts) {
+    opt = Object.assign({}, DEFAULT, opts || {});
     // The marketplace is optional: what is installed and bundled works without it.
     const [connectors, market] = await Promise.all([
       api("GET", "/api/connectors").then((x) => x || []),
@@ -25,7 +31,7 @@
     if (!c) {
       ctx.header({ title: "Add a connection" });
       return el("div", { class: "stack" }, errorBox("There is no system called " + arg + " on this machine."),
-        el("a", { href: "#connect", class: "ul t13" }, "See all systems"));
+        el("a", { href: opt.base.slice(0, -1), class: "ul t13" }, "See all systems"));
     }
     const conns = (await api("GET", "/api/connections")) || [];
     return setupPage(c, conns.map((x) => x.name), entries.find((x) => x.key === c.key), ctx);
@@ -141,7 +147,7 @@
     const slot = el("div", { class: "stack s6" });
     const lines = [];
     const state = [];
-    const setup = "#connect/" + encodeURIComponent(s.key);
+    const setup = opt.base + encodeURIComponent(s.key);
     const button = (label, onClick) => {
       const b = el("button", { type: "button", class: "btn sm" }, label);
       b.addEventListener("click", () => onClick(b));
@@ -187,7 +193,7 @@
 
   function installed(s) {
     toast(s.name + " is installed and checked. Fill in its settings below.");
-    location.hash = "#connect/" + encodeURIComponent(s.key);
+    location.hash = opt.base + encodeURIComponent(s.key);
   }
 
   function updated(r) {
@@ -227,7 +233,7 @@
 
   function setupPage(c, taken, entry, ctx) {
     ctx.header({ title: "Add a connection", sub: c.name || c.key,
-      actions: [el("a", { class: "btn", href: "#connect" }, "All systems")] });
+      actions: [el("a", { class: "btn", href: opt.base.slice(0, -1) }, "All systems")] });
 
     let name = c.key;
     for (let i = 2; taken.includes(name); i++) name = c.key + "-" + i;
@@ -347,10 +353,11 @@
         el("span", { class: "dhead flex1" }, el("h2", { id: "cn-h", class: "mono" }, name),
           el("span", { class: "faint t125" }, "Saved · " + (c.name || c.key)))),
       res,
-      el("div", { class: "hrow" },
-        el("a", { class: "btn pri", href: "#connections/" + q }, "Open the connection"),
-        el("a", { class: "btn", href: "#privacy/" + q }, "See what the AI gets"),
-        el("a", { class: "btn quiet", href: "#connect" }, "Add another")));
+      opt.next ? el("div", { class: "hrow" }, el("a", { class: "btn pri", href: opt.next(name) }, "Continue")) :
+        el("div", { class: "hrow" },
+          el("a", { class: "btn pri", href: "#connections/" + q }, "Open the connection"),
+          el("a", { class: "btn", href: "#privacy/" + q }, "See what the AI gets"),
+          el("a", { class: "btn quiet", href: "#connect" }, "Add another")));
     try {
       res.replaceChildren(...testRows(await api("POST", "/api/connections/" + q + "/test", {}), canDiscover));
     } catch (e) {

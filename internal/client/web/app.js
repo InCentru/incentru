@@ -378,10 +378,10 @@
     return { done, count: done.filter(Boolean).length, complete: done.every(Boolean) };
   }
 
-  // rail shows Setup while a step is open and the number of changes waiting in Approvals.
+  // rail shows Setup until the first-run setup is closed or every step is done and the number of changes waiting in Approvals.
   function rail(o) {
     const s = document.querySelector('.ri[data-route="start"]');
-    if (s) s.hidden = setup(o).complete && location.hash.replace(/^#\/?/, "").split("/")[0] !== "start";
+    if (s) s.hidden = (o.first_run_closed || setup(o).complete) && location.hash.replace(/^#\/?/, "").split("/")[0] !== "start";
     const n = document.getElementById("pending");
     if (n) {
       n.hidden = !o.approvals_pending;
@@ -415,6 +415,13 @@
   async function start() {
     const ok = await openSession();
     if (ok === false) return;
+    // A Client opened without a page starts on the first-run setup until it is finished or skipped.
+    if (!location.hash.replace(/^#\/?/, "")) {
+      try {
+        const o = await api("GET", "/api/overview");
+        if (!o.first_run_closed && !setup(o).complete) history.replaceState(null, "", location.pathname + "#start");
+      } catch (e) { /* route shows the error */ }
+    }
     window.addEventListener("hashchange", route);
     route();
   }

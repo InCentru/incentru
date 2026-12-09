@@ -4,6 +4,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- The Client opens on a short first-run setup that ends with a working first request: pick your
+  AI tool (the Client finds the ones installed on this computer and adds incentru with one
+  click), connect a first system or try the Example Org demo, choose what your AI may see with a
+  preview, and copy a ready request into your AI tool while the page shows it arriving. It can be
+  skipped and opened again from Settings.
 - The Client's **Add a connection** is one gallery of every system your AI can work with, on this
   computer or in the marketplace, with logos, a sentence on what the AI can do, groups
   (Directories, Helpdesks, Websites and shops, Chat, Code, Databases) and a search. Each card

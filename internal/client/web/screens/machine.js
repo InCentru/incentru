@@ -319,6 +319,25 @@
     return box;
   }
 
+  // setupPanel opens the first-run setup again.
+  function setupPanel() {
+    const b = el("button", { type: "button", class: "btn" }, "Open the setup again");
+    b.addEventListener("click", async () => {
+      b.disabled = true;
+      try {
+        await api("PUT", "/api/first-run", { closed: false });
+        location.hash = "#start";
+      } catch (e) {
+        toast(e.message, true);
+        b.disabled = false;
+      }
+    });
+    return el("section", { class: "pnl pad stack s10", "aria-labelledby": "mfirst" },
+      el("h2", { id: "mfirst", class: "h2" }, "First-run setup"),
+      el("p", { class: "mute t13" }, "The four steps from your AI tool to a first request."),
+      el("div", { class: "hrow" }, b));
+  }
+
   async function render(arg, ctx) {
     const [m, locks, trial, advice] = await Promise.all([api("GET", "/api/machine"), api("GET", "/api/locks"), api("GET", "/api/locks/trial"),
       window.App.recommendations()]);
@@ -328,7 +347,7 @@
     if (at) setTimeout(() => { const h = document.getElementById(at); if (h && ctx.current()) h.scrollIntoView({ block: "start" }); }, 0);
     return el("div", { class: "cols" },
       el("div", { class: "w-wide stack" }, checklistPanel(advice), statusPanel(m), locksPanel(locks, trial)),
-      el("aside", { class: "w-side stack" }, runningPanel(m), addressPanel(m), historyPanel(m)));
+      el("aside", { class: "w-side stack" }, runningPanel(m), addressPanel(m), historyPanel(m), setupPanel()));
   }
 
   window.Screens.settings = { render };

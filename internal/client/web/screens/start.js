@@ -3,164 +3,385 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// Setup: the three setup steps and this machine's state. The rail and Sessions link here while a
-// step is open.
+// Setup: the first-run setup, four steps that end with a first request from an AI tool. Each step
+// has its own address, so the browser's back button and a reload keep the place:
+//   #start/tool                 1. your AI tool
+//   #start/system[/<system>]    2. your first system
+//   #start/privacy/<connection> 3. what your AI may see
+//   #start/request/<connection> 4. your first request
+// Finishing or skipping closes it; Settings opens it again.
 (function () {
   "use strict";
-  const { el, icon, api, codeRow, toast } = window.App;
+  const { el, icon, api, toast, errorBox, aiToolMark, copyButton } = window.App;
 
-  // The questions to ask the AI tool about the demo's invented people.
+  const STEPS = ["Your AI tool", "Your first system", "What your AI may see", "Your first request"];
+  const RULED = ["personal", "identifier", "text", "organisational"];
+
+  // The requests to try with the demo's invented people.
   const QUESTIONS = [
     "Who in Example Org has no manager?",
     "Set Jonas Berg's manager to Omar Haddad, and open a helpdesk ticket for Daniel Mensah's access review.",
     "Find everyone with an open helpdesk ticket but no manager, suggest a manager from the same department and show me the plan; once I approve, set the managers and add a note to each ticket saying who now owns it.",
   ];
 
-  function clockOf(ts) {
-    const d = new Date(ts);
-    return isNaN(d) ? "" : d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  // Ready requests by the kind of system; {c} is the connection's name.
+  const REQUESTS = [
+    [["directory", "identity", "hr"], [
+      "Using {c}, who has no manager?",
+      "Using {c}, list the accounts that haven't signed in for 90 days.",
+      "Using {c}, show me everyone in the Sales group and their managers."]],
+    [["helpdesk", "issues", "assets"], [
+      "Using {c}, which open tickets have waited longest for an answer?",
+      "Using {c}, sort this week's new tickets by topic.",
+      "Using {c}, which open tickets have no one assigned?"]],
+    [["website", "shop"], [
+      "Using {c}, what changed this week?",
+      "Using {c}, list the orders from the last 7 days that are not shipped yet.",
+      "Using {c}, which comments are waiting for approval?"]],
+    [["chat"], [
+      "Using {c}, what was discussed most this week?",
+      "Using {c}, which questions were left without an answer?",
+      "Using {c}, list the channels nobody wrote in for a month."]],
+    [["code"], [
+      "Using {c}, which pull requests are waiting for a review?",
+      "Using {c}, list the open issues marked as bugs.",
+      "Using {c}, what changed on the main branch this week?"]],
+    [["database"], [
+      "Using {c}, which tables are there and what does each hold?",
+      "Using {c}, how many records were added this month?",
+      "Using {c}, show me the ten newest records in the largest table."]],
+    [["mail"], [
+      "Using {c}, which messages from this week still wait for a reply?",
+      "Using {c}, who wrote to us most this month?",
+      "Using {c}, sort the newest messages by topic."]],
+  ];
+  const GENERAL = ["Using {c}, what can you do?", "Using {c}, show me the newest records.", "Using {c}, which records changed this week?"];
+
+  const enc = encodeURIComponent;
+  const go = (hash) => { location.hash = hash; };
+  // The gallery and the connection form draw their own header; inside the setup they don't.
+  const quiet = (ctx) => ({ header: () => {}, current: ctx.current });
+
+  // close finishes or skips the setup and goes to where.
+  async function close(where, btn) {
+    if (btn) btn.disabled = true;
+    try {
+      await api("PUT", "/api/first-run", { closed: true });
+      await window.App.refreshOverview();
+      go(where);
+    } catch (e) {
+      toast(e.message, true);
+      if (btn) btn.disabled = false;
+    }
   }
 
-  // demoPanel is the sample systems: a button to start them, or, while they run, where they are,
-  // what to ask and what each system really receives. It polls every 2 seconds while shown.
-  function demoPanel(ctx) {
-    const box = el("section", { class: "pnl pad stack s10", "aria-labelledby": "try" });
-    let timer = null;
-    let last = "";
-    const act = (method, path, ok) => async (e) => {
-      const b = e.currentTarget;
-      b.disabled = true;
-      try {
-        await api(method, path);
-        if (ok) toast(ok);
-        window.App.connectionsChanged();
-        window.App.route(); // the steps and the connection count change with the demo
-      } catch (err) {
-        toast(err.message, true);
-      } finally {
-        b.disabled = false;
-      }
-    };
-    function draw(d) {
-      const key = JSON.stringify(d);
-      if (key === last) return;
-      last = key;
-      const head = el("h2", { id: "try", class: "h2" }, d.running ? "The demo is running" : "Just looking?");
-      if (!d.running) {
-        box.replaceChildren(head,
-          el("p", { class: "mute t13" }, "Try it with Example Org's sample directory and helpdesk, with invented people. They run on this machine while the Client runs; nothing touches your systems."),
-          d.problem ? window.App.errorBox(d.problem) : null,
-          el("div", { class: "hrow" },
-            el("button", { type: "button", class: "btn pri", on: { click: act("POST", "/api/demo/start", "The demo is running") } }, "Start the demo"),
-            d.connections ? el("button", { type: "button", class: "btn", on: { click: act("DELETE", "/api/demo", "The demo connections are removed") } }, "Remove the demo connections") : null));
-        return;
-      }
-      const lines = d.lines || [];
-      const log = el("div", { class: "term tall", "aria-live": "off" },
-        lines.length ? lines.map((l) => clockOf(l.time) + "  " + l.text).join("\n") : "No requests yet.");
-      box.replaceChildren(head,
-        el("div", {},
-          el("p", { class: "row" }, el("span", { class: "mono grow" }, d.directory_name), el("span", { class: "val" }, "LDAP directory on ", el("span", { class: "mono" }, d.directory_address))),
-          el("p", { class: "row" }, el("span", { class: "mono grow" }, d.api_name), el("span", { class: "val" }, "helpdesk API on ", el("span", { class: "mono" }, d.api_address)))),
-        el("p", { class: "mute t13" }, "Connect your AI tool (", el("a", { href: "#ai-tools", class: "ul" }, "AI tools"), "), then ask it:"),
-        el("div", { class: "stack s6" }, QUESTIONS.map((q) => el("p", { class: "li" }, icon("chevron", 13), el("span", {}, q)))),
-        el("p", { class: "mute t13" }, "The AI sees placeholders such as [name 1], never the people. What each system really receives:"),
-        log,
-        el("div", { class: "hrow" },
-          el("button", { type: "button", class: "btn", on: { click: act("POST", "/api/demo/stop", "The demo is stopped") } }, "Stop"),
-          el("button", { type: "button", class: "btn", on: { click: act("DELETE", "/api/demo", "The demo is removed") } }, "Stop and remove")));
-      log.scrollTop = log.scrollHeight;
-    }
-    async function poll() {
-      if (!ctx.current() || !box.isConnected) { clearInterval(timer); return; }
-      try { draw(await api("GET", "/api/demo")); } catch (e) { /* the next poll tries again */ }
-    }
-    return {
-      box,
-      async load() {
-        draw(await api("GET", "/api/demo"));
-        timer = setInterval(poll, 2000);
-      },
-    };
+  function stepBar(now) {
+    return el("ol", { class: "wiz", "aria-label": "Setup steps" }, STEPS.map((label, i) =>
+      el("li", { class: i === now ? "now" : i < now ? "done" : "", "aria-current": i === now ? "step" : null },
+        i < now ? el("span", { class: "num done" }, icon("check", 13, 2.4)) : el("span", { class: "num" + (i === now ? " now" : "") }, String(i + 1)),
+        el("span", {}, label))));
   }
 
-  const listFmt = (names) => {
-    if (names.length <= 1) return names.join("");
-    return names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
-  };
-
-  function mark(done, n) {
-    return done
-      ? el("span", { class: "num done", "aria-label": "Done" }, icon("check", 13, 2.4))
-      : el("span", { class: "num", "aria-label": "To do" }, String(n));
+  // page is one step: the step bar, its panels, and Back and Continue at the bottom.
+  function page(now, parts, back, next) {
+    return el("div", { class: "stack wiz-page" }, stepBar(now), ...parts,
+      el("div", { class: "hrow wiz-nav" },
+        back ? el("a", { class: "btn quiet", href: back }, "Back") : null,
+        el("span", { class: "flex1" }), next || null));
   }
 
   async function render(arg, ctx) {
-    const [o, conns] = await Promise.all([
-      window.App.refreshOverview(),
-      api("GET", "/api/connections"),
-    ]);
-    const { done, count: doneCount, complete } = window.App.setup(o);
-    const next = done.indexOf(false);
-    ctx.header({
-      title: "Setup", sub: "incentru " + o.version + " on this machine",
-      actions: complete ? [el("a", { class: "btn pri", href: "#sessions" }, "Go to Sessions")] : [],
+    const o = await window.App.refreshOverview();
+    const skip = el("button", { type: "button", class: "btn quiet" }, "Skip setup");
+    skip.addEventListener("click", () => close("#sessions", skip));
+    ctx.header({ title: "Get started", sub: "Four short steps to your first request", actions: o.first_run_closed ? [] : [skip] });
+    const parts = (arg || "").split("/");
+    const rest = parts.slice(1).join("/");
+    switch (parts[0]) {
+      case "system": return systemStep(rest, ctx);
+      case "privacy": return rest ? privacyStep(rest) : systemStep("", ctx);
+      case "request": return rest ? requestStep(rest, ctx) : systemStep("", ctx);
+      default: return toolStep();
+    }
+  }
+
+  // ---- 1. your AI tool
+
+  async function toolStep() {
+    const mcp = await api("GET", "/api/mcp");
+    const tools = (mcp.tools || []).filter((t) => t.id !== "generic");
+    const generic = (mcp.tools || []).find((t) => t.id === "generic");
+    const found = tools.filter((t) => t.installed || t.configured);
+    const others = tools.filter((t) => !t.installed && !t.configured);
+
+    const row = (t) => {
+      const out = el("div", { class: "stack s6", "aria-live": "polite" });
+      const state = el("span", { class: "faint t125" }, t.configured ? "Ready: incentru is added" : t.installed ? "Found on this computer" : "Not found on this computer");
+      const restart = () => el("p", { class: "note" }, icon("chevron", 13), el("span", {}, "Now restart " + t.name + ". " + (t.restart || "")));
+      let action;
+      if (t.can_write) {
+        action = el("button", { type: "button", class: "btn" + (t.configured ? "" : " pri") }, t.configured ? "Set up again" : "Set up " + t.name);
+        action.addEventListener("click", async () => {
+          action.disabled = true;
+          try {
+            await api("POST", "/api/mcp/setup", { id: t.id, rules: false });
+            state.textContent = "Ready: incentru is added";
+            action.className = "btn";
+            action.textContent = "Set up again";
+            out.replaceChildren(el("p", { class: "li" }, icon("check", 13), el("span", {}, "incentru is added to " + t.name + ".")), restart());
+          } catch (e) {
+            out.replaceChildren(errorBox(e.message));
+          } finally {
+            action.disabled = false;
+          }
+        });
+      } else {
+        action = el("span", { class: "faint t125" }, "Add it by hand");
+      }
+      if (!t.can_write) {
+        out.append(el("p", { class: "mute t13" }, t.how), el("div", { class: "hrow" }, el("pre", { class: "detail flex1" }, t.snippet), copyButton(t.snippet, { cls: "sm" })));
+      }
+      return el("div", { class: "trow stack s6" },
+        el("div", { class: "hrow" }, aiToolMark(t.name), el("span", { class: "flex1 stack s4" }, el("span", { class: "w500" }, t.name), state), action), out);
+    };
+
+    const genericRow = generic ? el("div", { class: "trow stack s6" },
+      el("span", { class: "w500" }, "Another AI tool"),
+      el("p", { class: "mute t13" }, "Most AI tools have a place in their settings for tools they can use. Paste this there."),
+      el("div", { class: "hrow" }, el("pre", { class: "detail flex1" }, generic.snippet), copyButton(generic.snippet, { cls: "sm" }))) : null;
+
+    const more = el("details", { class: "stack s10", open: found.length === 0 },
+      el("summary", { class: "w500 t13" }, "Other AI tools"), ...others.map(row), genericRow);
+
+    const panel = el("section", { class: "pnl pad stack s14", "aria-labelledby": "s1" },
+      el("h2", { id: "s1", class: "h2 xl" }, "Which AI tool do you use?"),
+      el("p", { class: "mute max640" }, "incentru lets your AI tool work with your systems without seeing the people in them or your passwords. Pick your tool and incentru adds itself to it."),
+      found.length ? el("div", { class: "stack s10" }, ...found.map(row)) :
+        el("p", { class: "t13" }, "No AI tool was found on this computer. Pick yours below, or install one first."),
+      more);
+
+    return page(0, [panel], null, el("a", { class: "btn pri", href: "#start/system" }, "Continue"));
+  }
+
+  // ---- 2. your first system
+
+  async function systemStep(key, ctx) {
+    const next = (name) => "#start/privacy/" + enc(name);
+    const opts = { base: "#start/system/", next };
+    if (key) {
+      const form = await window.Screens.connect.render(key, quiet(ctx), opts);
+      return page(1, [form], "#start/system", null);
+    }
+    const conns = (await api("GET", "/api/connections").catch(() => [])) || [];
+    const parts = [];
+    if (conns.length) {
+      parts.push(el("section", { class: "pnl pad stack s10", "aria-labelledby": "s2a" },
+        el("h2", { id: "s2a", class: "h2" }, "Use a system you have connected"),
+        el("div", { class: "hrow" }, conns.map((c) => el("a", { class: "btn", href: next(c.name) }, c.name)))));
+    }
+    const tryBtn = el("button", { type: "button", class: "btn pri" }, "Try it with Example Org");
+    const tryOut = el("div", { "aria-live": "polite" });
+    tryBtn.addEventListener("click", async () => {
+      tryBtn.disabled = true;
+      tryBtn.textContent = "Starting…";
+      try {
+        const d = await api("POST", "/api/demo/start");
+        window.App.connectionsChanged();
+        go(next(d.directory_name));
+      } catch (e) {
+        tryOut.replaceChildren(errorBox(e.message));
+        tryBtn.disabled = false;
+        tryBtn.textContent = "Try it with Example Org";
+      }
+    });
+    parts.push(el("section", { class: "pnl pad stack s10", "aria-labelledby": "s2b" },
+      el("h2", { id: "s2b", class: "h2" }, "No system at hand?"),
+      el("p", { class: "mute t13 max640" }, "Try it with Example Org: a sample staff directory and helpdesk with invented people. They run on this computer while the Client is open and touch nothing of yours."),
+      el("div", { class: "hrow" }, tryBtn), tryOut));
+    const gallery = await window.Screens.connect.render(null, quiet(ctx), opts);
+    parts.push(el("section", { class: "stack s14", "aria-labelledby": "s2c" },
+      el("h2", { id: "s2c", class: "h2 xl" }, "Connect your own system"),
+      el("p", { class: "mute max640" }, "Pick the system your AI should work with, such as your website, staff directory or helpdesk. incentru asks only for what it needs to sign in, and keeps it on this computer."),
+      gallery));
+    return page(1, parts, "#start/tool", null);
+  }
+
+  // ---- 3. what your AI may see
+
+  async function privacyStep(conn) {
+    const m = await api("GET", "/api/masking");
+    const presets = (m.presets || []).filter((p) => p.allowed);
+    const sys = (m.connections || []).find((c) => c.name === conn) || {};
+    const rec = sys.recommended || null;
+    const keep = {
+      level: m.level, plain: (m.plain || []).slice(), flows: m.flows || [], classes: m.classes || [],
+      exceptions: (m.exceptions || []).map((e) => ({ field: e.field, rule: e.rule, connection: e.connection || "" })),
+      classRules: (m.class_rules || []).map((r) => ({ class: r.class, rule: r.rule, connection: r.connection || "" })),
+    };
+    let chosen = (rec && presets.find((p) => p.key === rec.preset)) || presets.find((p) => p.key === "hide-people") || presets[0];
+    const suggested = chosen;
+
+    // body is the saved settings with this connection following the chosen preset.
+    const body = () => {
+      let rules = keep.classRules.filter((r) => r.connection !== conn);
+      let exceptions = keep.exceptions;
+      if (rec && chosen.key === rec.preset) {
+        rules = rules.concat(rec.class_rules.map((r) => ({ class: r.class, rule: r.rule, connection: conn })));
+        const fields = new Set(rec.exceptions.map((e) => e.field));
+        exceptions = exceptions.filter((e) => e.connection !== conn || !fields.has(e.field))
+          .concat(rec.exceptions.map((e) => ({ field: e.field, rule: e.rule, connection: conn })));
+      } else if (chosen) {
+        rules = rules.concat(RULED.map((c) => ({ class: c, rule: chosen.rules[c], connection: conn })));
+      }
+      return { level: keep.level, plain: keep.plain, exceptions, flows: keep.flows, classes: keep.classes, class_rules: rules };
+    };
+
+    const choices = el("div", { class: "hrow" });
+    const drawChoices = () => choices.replaceChildren(...presets.map((p) => {
+      const b = el("button", { type: "button", class: "lv", "aria-pressed": String(p === chosen) },
+        el("span", { class: "t" }, p.title, p === suggested ? el("span", { class: "tag" }, "recommended") : null),
+        el("span", { class: "d" }, p.help));
+      b.addEventListener("click", () => { chosen = p; drawChoices(); preview(); });
+      return b;
+    }));
+    drawChoices();
+
+    const cmp = el("div", { class: "cmp", role: "table", "aria-label": "What stays on this computer and what your AI gets" });
+    const previewNote = el("p", { class: "faint t125" });
+    let record = null, seq = 0;
+    try {
+      const s = await api("POST", "/api/connections/" + enc(conn) + "/sample", { action: "" });
+      // the fullest record shows the most of what the AI gets
+      for (const r of (s && s.records) || []) if (!record || Object.keys(r).length > Object.keys(record).length) record = r;
+    } catch (e) { /* the preview uses an invented record */ }
+    const show = (v) => (typeof v === "string" ? v : JSON.stringify(v));
+    const cell = (out) => {
+      if (out === undefined || out === null) return el("span", { class: "faint t125 italic" }, "left out");
+      if (typeof out === "string" && /^\[[^\]]*\]$/.test(out)) return el("span", { class: "ph" }, out);
+      if (out && typeof out === "object" && typeof out.text === "string") return el("span", { class: "ph" }, out.text);
+      if (out && typeof out === "object" && typeof out.untrusted_text === "string") return el("span", { class: "mono" }, out.untrusted_text);
+      return el("span", { class: "mono" }, show(out));
+    };
+    async function preview() {
+      const n = ++seq;
+      try {
+        const p = await api("POST", "/api/masking/preview", Object.assign(body(), { connection: conn }, record ? { record } : {}));
+        if (n !== seq) return;
+        const rows = [
+          el("span", { class: "hd", role: "columnheader" }, "Field"), el("span", { class: "hd", role: "columnheader" }, "Stays on this computer"),
+          el("span", { class: "hd", "aria-hidden": "true" }), el("span", { class: "hd", role: "columnheader" }, "Your AI gets"),
+        ];
+        for (const [field, src] of Object.entries(p.example || {})) {
+          rows.push(el("span", { class: "mono", role: "cell" }, field), el("span", { class: "mono mute", role: "cell" }, show(src)),
+            el("span", { class: "faint", "aria-hidden": "true" }, "→"), el("span", { role: "cell" }, cell((p.masked || {})[field])));
+        }
+        cmp.replaceChildren(...rows);
+        previewNote.textContent = record ? "One record from " + conn + ", read on this computer just now." : "An invented record, as " + conn + " might hold it.";
+      } catch (e) {
+        if (n === seq) cmp.replaceChildren(errorBox(e.message));
+      }
+    }
+    await preview();
+
+    const save = el("button", { type: "button", class: "btn pri" }, "Continue");
+    save.addEventListener("click", async () => {
+      save.disabled = true;
+      try {
+        await api("PUT", "/api/masking", body());
+        await window.App.refreshOverview();
+        go("#start/request/" + enc(conn));
+      } catch (e) {
+        toast(e.message, true);
+        save.disabled = false;
+      }
     });
 
-    const addSystem = () => { location.hash = "#connect"; };
-    const go = (hash) => () => { location.hash = hash; };
-    const btn = (label, i, fn) => el("button", { type: "button", class: "btn" + (next === i ? " pri" : ""), on: { click: fn } }, label);
+    const panel = el("section", { class: "pnl pad stack s14", "aria-labelledby": "s3" },
+      el("h2", { id: "s3", class: "h2 xl" }, "What may your AI see from " + conn + "?"),
+      el("p", { class: "mute max640" }, "incentru hides the rest on this computer before anything reaches your AI. Hidden values are replaced by stand-ins such as [name 1], so your AI can still work with them. You can change this any time under Privacy."),
+      choices,
+      el("div", { class: "stack s6" }, el("h3", { class: "lab" }, "What your AI gets"), previewNote, cmp));
+    return page(2, [panel], "#start/system", save);
+  }
 
-    const names = (conns || []).map((c) => c.name);
-    const step1 = el("li", { class: "step" + (next === 0 ? " now" : "") }, mark(done[0], 1),
-      el("span", { class: "flex1" },
-        el("span", { class: "w500" }, "Add a system"), el("br"),
-        el("span", { class: "mute t13" }, done[0]
-          ? listFmt(names) + (names.length === 1 ? " is connected." : " are connected.")
-          : "Connect a directory, an API or a database that you want an AI to work with.")),
-      done[0] ? btn("See connections", 0, go("#connections")) : btn("Add a system", 0, addSystem));
+  // ---- 4. your first request
 
-    const step2 = el("li", { class: "step" + (next === 1 ? " now" : "") }, mark(done[1], 2),
-      el("span", { class: "flex1" },
-        el("span", { class: "w500" }, "Choose what AI sees"), el("br"),
-        el("span", { class: "mute t13" }, done[1]
-          ? o.masking
-          : "Values are hidden, except plain fields such as status and counts. This is the default.")),
-      btn(done[1] ? "Change" : "Choose", 1, go("#privacy")));
+  async function requestStep(conn, ctx) {
+    const [demo, conns, connectors] = await Promise.all([
+      api("GET", "/api/demo").catch(() => ({})),
+      api("GET", "/api/connections").catch(() => []),
+      api("GET", "/api/connectors").catch(() => []),
+    ]);
+    const isDemo = demo && (demo.directory_name === conn || demo.api_name === conn);
+    let list = QUESTIONS;
+    if (!isDemo) {
+      const c = (conns || []).find((x) => x.name === conn) || {};
+      const k = (connectors || []).find((x) => x.key === c.connector) || {};
+      const hit = REQUESTS.find(([cats]) => cats.includes(k.category));
+      list = (hit ? hit[1] : GENERAL).map((q) => q.replace("{c}", conn));
+    }
 
-    const toolLink = el("a", { href: "#ai-tools", class: "faint t125 ul" }, "The exact setup for your tool");
-    const step3 = el("li", { class: "step" + (next === 2 ? " now" : "") }, mark(done[2], 3),
-      el("span", { class: "flex1 stack s10" },
-        el("span", {},
-          el("span", { class: "w500" }, "Connect your AI tool"), el("br"),
-          el("span", { class: "mute t13" }, "Any tool that speaks MCP can use incentru: Cursor, VS Code, Codex, Gemini CLI, a local model. Point it at this command and it starts incentru when it needs it.")),
-        codeRow("incentru mcp", "max560"), toolLink));
+    const asks = el("div", { class: "stack s10" }, list.map((q) =>
+      el("div", { class: "hrow trow" }, el("span", { class: "flex1" }, q), copyButton(q, { cls: "sm" }))));
 
-    const setup = el("section", { class: "pnl", "aria-labelledby": "setup" },
-      el("div", { class: "intro" },
-        el("h2", { id: "setup", class: "h2 xl" }, "Let any AI work with your systems without seeing their data"),
-        el("p", { class: "mute max640" }, "Your AI asks, incentru does the work on this machine, and the AI gets the shape of the answer with names, emails and ids hidden behind placeholders. Your passwords and keys never leave this machine."),
-        el("p", { class: "faint t125 mt4" }, doneCount + " of 3 done")),
-      el("ol", { class: "steps" }, step1, step2, step3));
+    const finish = el("button", { type: "button", class: "btn" }, "Finish without trying");
+    finish.addEventListener("click", () => close("#sessions", finish));
+    const live = el("div", { class: "stack s10", "aria-live": "polite" },
+      el("p", { class: "li faint" }, icon("flow", 13), el("span", {}, "Waiting for your AI tool… Paste one of the requests above into it.")));
 
-    const rows = [
-      ["Connections", String(o.connections)],
-      ["AI sees", o.masking],
-    ];
-    if (o.masking_floor) rows.push(["Least it hides", o.masking_floor]);
-    rows.push(["Changes", o.approve_changes ? "You approve each one in Approvals" : (o.locks || "Your AI tool decides whether to ask")]);
-    rows.push(["Kept in", el("span", { class: "mono" }, o.state_dir)]);
-    const machine = el("section", { class: "pnl pad stack s6", "aria-labelledby": "mach" },
-      el("h2", { id: "mach", class: "h2" }, "This machine"),
-      el("div", {}, rows.map(([k, v]) => el("p", { class: "row" }, el("span", { class: "mute grow" }, k), el("span", { class: "val" }, v)))));
+    const parts = [el("section", { class: "pnl pad stack s14", "aria-labelledby": "s4" },
+      el("h2", { id: "s4", class: "h2 xl" }, "Ask your AI something"),
+      el("p", { class: "mute max640" }, "Open your AI tool, start a new chat and paste one of these. Your AI asks incentru, and incentru answers with the people and private details hidden."),
+      asks),
+    el("section", { class: "pnl pad stack s10", "aria-labelledby": "s4b" },
+      el("h2", { id: "s4b", class: "h2" }, "Your AI's requests"), live)];
 
-    const demo = demoPanel(ctx);
-    await demo.load();
+    const log = isDemo ? el("div", { class: "term tall", "aria-live": "off" }, "No requests yet.") : null;
+    if (log) {
+      parts.push(el("section", { class: "pnl pad stack s10", "aria-labelledby": "s4c" },
+        el("h2", { id: "s4c", class: "h2" }, "What Example Org's systems receive"),
+        el("p", { class: "mute t13" }, "incentru does the work on this computer with the real names. Your AI only sees stand-ins such as [name 1]."), log));
+    }
 
-    const closes = el("p", { class: "note" }, icon("lock", 13),
-      el("span", {}, "Real values appear here only for you, from what AI tools received as placeholders (Sessions), on this machine."));
+    // count is how many requests AI tools have made: the sessions' calls, or today's activity
+    // when the sessions are not kept.
+    const count = async () => {
+      const s = await api("GET", "/api/sessions").catch(() => null);
+      if (s && !s.locked && (s.sessions || []).length) {
+        const newest = s.sessions.reduce((a, b) => (String(b.last) > String(a.last) ? b : a));
+        return { n: s.sessions.reduce((t, x) => t + (x.calls || 0), 0), newest };
+      }
+      const a = await api("GET", "/api/activity").catch(() => null);
+      return { n: (a && a.today && a.today.requests) || 0, newest: null };
+    };
+    const base = (await count()).n;
+    let arrived = false;
+    const clock = (ts) => { const d = new Date(ts); return isNaN(d) ? "" : d.toLocaleTimeString(); };
+    const timer = setInterval(async () => {
+      if (!ctx.current() || !live.isConnected) { clearInterval(timer); return; }
+      try {
+        if (log) {
+          const d = await api("GET", "/api/demo");
+          const lines = (d && d.lines) || [];
+          log.textContent = lines.length ? lines.map((l) => clock(l.time) + "  " + l.text).join("\n") : "No requests yet.";
+          log.scrollTop = log.scrollHeight;
+        }
+        const c = await count();
+        if (c.n <= base) return;
+        const n = c.n - base;
+        const who = c.newest && c.newest.ai_tool ? c.newest.ai_tool.split(/[-_]/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ") : "Your AI tool";
+        if (!arrived) {
+          arrived = true;
+          finish.textContent = "Finish";
+          finish.className = "btn pri";
+        }
+        live.replaceChildren(
+          el("div", { class: "hrow" }, aiToolMark(who), el("span", { class: "w500 flex1" }, who + " asked incentru " + (n === 1 ? "once" : n + " times") + ". It works.")),
+          c.newest ? el("div", { class: "hrow" }, el("a", { class: "btn", href: "#sessions/" + enc(c.newest.id) }, "See what it asked")) : null);
+      } catch (e) { /* the next poll tries again */ }
+    }, 2000);
 
-    return el("div", { class: "cols" }, el("div", { class: "w-wide stack" }, setup, demo.box), el("aside", { class: "w-side stack" }, machine, closes));
+    return page(3, parts, "#start/privacy/" + enc(conn), finish);
   }
 
   window.Screens.start = { render };

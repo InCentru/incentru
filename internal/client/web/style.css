@@ -484,3 +484,12 @@ ol.setup li + li{margin-top:8px}
 /* The page a system's sign-in comes back to */
 .signed-in{max-width:460px;margin:18vh auto 0;padding:0 16px;display:flex;flex-direction:column;gap:10px}
 .signed-in h1{font-size:20px;font-weight:500}
+
+/* first-run setup */
+.wiz{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 22px}
+.wiz li{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)}
+.wiz li.now{color:var(--fg);font-weight:500}
+.wiz-page{max-width:980px}
+.wiz-nav{padding-top:4px}
+.trow{padding:12px 0;border-top:1px solid var(--line)}
+.trow:first-child{border-top:0}
