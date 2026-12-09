@@ -39,152 +39,152 @@
 <rect x="129" y="109" width="11" height="11" rx="5.5" fill="rgb(35, 39, 46)"/>
 <rect x="148" y="109" width="11" height="11" rx="5.5" fill="rgb(35, 39, 46)"/>
 <rect x="167" y="109" width="11" height="11" rx="5.5" fill="rgb(35, 39, 46)"/>
-<text xml:space="preserve" x="200 212 220 229 238 246 252 256 260 269 278 282 291" y="119.98" font-family="IBM Plex Sans" font-size="15px" font-weight="400" fill="rgb(124, 131, 142)">Monday, 09:20</text>
-<text xml:space="preserve" x="1303 1316 1325 1333 1338 1342 1349 1357 1366 1372 1376 1386 1392 1396 1408 1416 1422 1430 1437 1441 1453 1457 1462" y="119.98" font-family="IBM Plex Sans" font-size="15px" font-weight="400" fill="rgb(124, 131, 142)">What your AI works with</text>
-<text xml:space="preserve" x="135 144 150 153 160 168 175 182 186 194" y="177.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(124, 131, 142)">AI session</text>
+<text xml:space="preserve" x="200 212.17 220.58 229.09 237.8 245.73 252.39 256.47 260 269 278 282.39 291.39" y="119.98" font-family="IBM Plex Sans" font-size="15px" font-weight="400" fill="rgb(124, 131, 142)">Monday, 09:20</text>
+<text xml:space="preserve" x="1306.75 1320.11 1328.63 1336.64 1341.91 1345.44 1352.86 1361.25 1369.77 1375.28 1378.81 1388.44 1394.44 1397.97 1409.42 1417.81 1423.33 1431.08 1438.39 1441.92 1453.44 1457.19 1462.45" y="119.98" font-family="IBM Plex Sans" font-size="15px" font-weight="400" fill="rgb(124, 131, 142)">What your AI works with</text>
+<text xml:space="preserve" x="135 143.97 149.56 152.88 159.69 167.38 174.11 180.92 184.42 192.27" y="177.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(124, 131, 142)">AI session</text>
 <path d="M177 197H521A14 14 0 0 1 535 211V301A4 4 0 0 1 531 305H177A14 14 0 0 1 163 291V211A14 14 0 0 1 177 197Z" fill="rgb(20, 24, 29)"/>
-<text xml:space="preserve" x="179 189 199 208 212 222 231 237 245 255 265 269 279 289 293 299 303 312 321 330 336 340 350 354 363 372 382 387 393 397 405 409 418 428 432 436 446 450 459 465 471 480" y="229.35" font-family="IBM Plex Sans" font-size="17px" font-weight="400" fill="rgb(174, 180, 189)">The person on ticket 6 can’t sign in after</text>
-<text xml:space="preserve" x="179 188 198 207 217 226 230 240 249 253 263 273 283 293 302 310 315 319 331 341 346 356 365 374 378 384 394 403 418 422 431 441 451 455 461 470 480 485 492" y="254.85" font-family="IBM Plex Sans" font-size="17px" font-weight="400" fill="rgb(174, 180, 189)">changing phones. Unlock them and reply.</text>
+<text xml:space="preserve" x="179 188.72 198.38 207.7 211.72 221.58 230.91 237.16 245.42 254.95 264.61 268.61 278.14 287.8 291.8 297.77 302.02 310.58 319.23 328.58 334.55 338.55 348.75 352.77 361.31 370.39 379.88 384.52 390.48 394.5 402.78 407.03 416 425.66 429.67 433.92 443.58 447.59 456.67 462.17 468.08 477.41" y="229.35" font-family="IBM Plex Sans" font-size="17px" font-weight="400" fill="rgb(174, 180, 189)">The person on ticket 6 can’t sign in after</text>
+<text xml:space="preserve" x="179 187.55 197.2 206.28 215.94 224.91 229.16 238.81 247.8 251.8 261.66 271.31 280.84 290.5 299.83 308.02 312.64 316.66 328.19 337.84 342.47 351.98 360.53 369.5 373.5 379.47 389.13 398.47 413.3 417.31 426.39 436.05 445.91 449.92 456.08 465.41 475.27 479.72 487.27" y="254.85" font-family="IBM Plex Sans" font-size="17px" font-weight="400" fill="rgb(174, 180, 189)">changing phones. Unlock them and reply.</text>
 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#3fb950" stroke-width="2.2" x="135" y="322.5"><path d="M5 12l4 4 10-10"></path></svg>
-<text xml:space="preserve" x="158 168 176 184 193 197 202 206 214 222 230 235 239 248 252 256 265 269 274 283 291 295 304 312 316 325 334 342 349" y="335.48" font-family="IBM Plex Sans" font-size="15px" font-weight="400" fill="rgb(124, 131, 142)">Read ticket 6 in the helpdesk</text>
+<text xml:space="preserve" x="158 167.38 175.61 183.61 192.31 195.86 201.13 204.88 212.41 220.06 228.3 233.56 237.11 246.11 249.64 253.39 261.91 265.45 270.72 279.23 287.47 291.02 299.53 307.77 311.84 320.55 329.25 337.48 344.78" y="335.48" font-family="IBM Plex Sans" font-size="15px" font-weight="400" fill="rgb(124, 131, 142)">Read ticket 6 in the helpdesk</text>
 <rect x="135" y="355" width="400" height="86" rx="12" fill="rgb(15, 18, 22)"/>
 <rect x="135.5" y="355.5" width="399" height="85" rx="11.5" fill="none" stroke="rgba(228, 235, 247, 0.08)" stroke-width="1"/>
-<text xml:space="preserve" x="150 159 165 174" y="389.77" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(154, 161, 171)">From</text>
-<rect x="192" y="375" width="80" height="21" rx="6" fill="rgb(23, 27, 33)"/>
-<rect x="192.5" y="375.5" width="79" height="20" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
-<text xml:space="preserve" x="200 208 216 224 232 240 248 256" y="390.4" font-family="IBM Plex Mono" font-size="12.8px" font-weight="400" fill="rgb(184, 190, 199)">[name 1]</text>
-<rect x="150" y="402" width="80" height="22" rx="6" fill="rgb(19, 22, 27)"/>
-<rect x="150.5" y="402.5" width="79" height="21" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.12)" stroke-width="1"/>
-<text xml:space="preserve" x="158 166 174 182 190 198 206 214" y="418.19" font-family="IBM Plex Mono" font-size="13.6px" font-weight="400" fill="rgb(154, 161, 171)">[text 1]</text>
-<text xml:space="preserve" x="230 234 239 243 253 263 267 275 284 293 299 308 316 322 331 337" y="417.77" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(124, 131, 142)"> · 39 characters</text>
+<text xml:space="preserve" x="150 158.61 164.41 173.38" y="389.77" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(154, 161, 171)">From</text>
+<rect x="191.13" y="375" width="77.44" height="21" rx="6" fill="rgb(23, 27, 33)"/>
+<rect x="191.63" y="375.5" width="76.44" height="20" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
+<text xml:space="preserve" x="199.13 206.8 214.47 222.16 229.83 237.52 245.19 252.86" y="390.4" font-family="IBM Plex Mono" font-size="12.8px" font-weight="400" fill="rgb(184, 190, 199)">[name 1]</text>
+<rect x="150" y="402" width="81.25" height="22" rx="6" fill="rgb(19, 22, 27)"/>
+<rect x="150.5" y="402.5" width="80.25" height="21" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.12)" stroke-width="1"/>
+<text xml:space="preserve" x="158 166.14 174.3 182.45 190.61 198.77 206.92 215.08" y="418.19" font-family="IBM Plex Mono" font-size="13.6px" font-weight="400" fill="rgb(154, 161, 171)">[text 1]</text>
+<text xml:space="preserve" x="231.25 235.02 240.23 244.02 253.61 263.2 266.98 275.03 284.13 292.67 298.47 307.02 315.06 320.63 329.41 335.28" y="417.77" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(124, 131, 142)"> · 39 characters</text>
 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#3fb950" stroke-width="2.2" x="135" y="458.5"><path d="M5 12l4 4 10-10"></path></svg>
-<text xml:space="preserve" x="158 167 175 183 189 197 206 214 223 227 232 241 249 253 262 266 272 280 288 293 301 307" y="471.48" font-family="IBM Plex Sans" font-size="15px" font-weight="400" fill="rgb(124, 131, 142)">Searched the directory</text>
+<text xml:space="preserve" x="158 166.7 174.94 182.95 188.38 195.92 204.45 212.69 221.38 224.92 230.19 238.7 246.94 250.48 259.19 262.94 268.36 276.59 284.14 289.34 297.75 303.41" y="471.48" font-family="IBM Plex Sans" font-size="15px" font-weight="400" fill="rgb(124, 131, 142)">Searched the directory</text>
 <rect x="135" y="491" width="400" height="86" rx="12" fill="rgb(15, 18, 22)"/>
 <rect x="135.5" y="491.5" width="399" height="85" rx="11.5" fill="none" stroke="rgba(228, 235, 247, 0.08)" stroke-width="1"/>
-<rect x="150" y="511" width="80" height="21" rx="6" fill="rgb(23, 27, 33)"/>
-<rect x="150.5" y="511.5" width="79" height="20" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
-<text xml:space="preserve" x="158 166 174 182 190 198 206 214" y="526.4" font-family="IBM Plex Mono" font-size="12.8px" font-weight="400" fill="rgb(184, 190, 199)">[name 1]</text>
-<text xml:space="preserve" x="230 234 239 243 247 256 264 272 281 290 294 302 306 315 323 332 336 346 356 361 371" y="525.77" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(124, 131, 142)"> · locked since 09:14</text>
-<rect x="150" y="539" width="88" height="21" rx="6" fill="rgb(23, 27, 33)"/>
-<rect x="150.5" y="539.5" width="87" height="20" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
-<text xml:space="preserve" x="158 166 174 182 190 198 206 214 222" y="554.4" font-family="IBM Plex Mono" font-size="12.8px" font-weight="400" fill="rgb(184, 190, 199)">[email 1]</text>
-<text xml:space="preserve" x="135 142 147 152 157 161 171 181 186 196 205" y="610.35" font-family="IBM Plex Sans" font-size="17px" font-weight="400" fill="rgb(174, 180, 189)">I’ll unlock</text>
-<rect x="218" y="594" width="80" height="22" rx="6" fill="rgb(23, 27, 33)"/>
-<rect x="218.5" y="594.5" width="79" height="21" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
-<text xml:space="preserve" x="226 234 242 250 258 266 274 282" y="610.19" font-family="IBM Plex Mono" font-size="13.6px" font-weight="400" fill="rgb(184, 190, 199)">[name 1]</text>
-<text xml:space="preserve" x="298 302 311 321 331 335 341 350 360 365 373 377 387 397 401 407 411 420 429 438 444 448 458" y="610.35" font-family="IBM Plex Sans" font-size="17px" font-weight="400" fill="rgb(174, 180, 189)"> and reply on ticket 6.</text>
+<rect x="150" y="511" width="77.44" height="21" rx="6" fill="rgb(23, 27, 33)"/>
+<rect x="150.5" y="511.5" width="76.44" height="20" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
+<text xml:space="preserve" x="158 165.67 173.34 181.03 188.7 196.39 204.06 211.73" y="526.4" font-family="IBM Plex Mono" font-size="12.8px" font-weight="400" fill="rgb(184, 190, 199)">[name 1]</text>
+<text xml:space="preserve" x="227.44 231.2 236.42 240.2 244.55 253.52 261.56 269.72 278.5 287.78 291.56 299.34 303.34 312.44 320.39 329.17 332.95 342.55 352.16 356.83 366.42" y="525.77" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(124, 131, 142)"> · locked since 09:14</text>
+<rect x="150" y="539" width="85.11" height="21" rx="6" fill="rgb(23, 27, 33)"/>
+<rect x="150.5" y="539.5" width="84.11" height="20" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
+<text xml:space="preserve" x="158 165.67 173.34 181.03 188.7 196.39 204.06 211.73 219.42" y="554.4" font-family="IBM Plex Mono" font-size="12.8px" font-weight="400" fill="rgb(184, 190, 199)">[email 1]</text>
+<text xml:space="preserve" x="135 141.8 146.44 150.97 155.59 159.61 169.27 178.92 183.55 193.06 201.61" y="610.35" font-family="IBM Plex Sans" font-size="17px" font-weight="400" fill="rgb(174, 180, 189)">I’ll unlock</text>
+<rect x="214.61" y="594" width="81.25" height="22" rx="6" fill="rgb(23, 27, 33)"/>
+<rect x="215.11" y="594.5" width="80.25" height="21" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
+<text xml:space="preserve" x="222.61 230.75 238.91 247.06 255.22 263.38 271.53 279.69" y="610.19" font-family="IBM Plex Mono" font-size="13.6px" font-weight="400" fill="rgb(184, 190, 199)">[name 1]</text>
+<text xml:space="preserve" x="295.86 299.86 308.94 318.59 328.45 332.47 338.63 347.95 357.81 362.27 370.75 374.77 384.28 393.94 397.95 403.92 408.17 416.72 425.39 434.72 440.69 444.7 454.91" y="610.35" font-family="IBM Plex Sans" font-size="17px" font-weight="400" fill="rgb(174, 180, 189)"> and reply on ticket 6.</text>
 <rect x="135" y="668" width="8" height="8" rx="4" fill="rgb(213, 154, 36)"/>
-<text xml:space="preserve" x="151 160 164 172 181 189 198 206 214 221 225 237 245 249 254 258 263 271 277 281 289 298 307 313 321 328 336" y="677.48" font-family="IBM Plex Sans" font-size="15px" font-weight="400" fill="rgb(124, 131, 142)">2 changes wait for approval</text>
-<text xml:space="preserve" x="559 569 577 581 589 597 605 612 619 622 627 630 638 641 649 657 665" y="177.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(124, 131, 142)">Helpdesk · 5 open</text>
+<text xml:space="preserve" x="151 160 163.53 171.08 179.59 187.61 196.13 203.95 212.19 219.5 223.03 234.42 242.44 246.19 251.45 254.98 259.78 268.19 273.69 277.23 285.25 293.94 302.64 308.08 316.36 323.59 331.61" y="677.48" font-family="IBM Plex Sans" font-size="15px" font-weight="400" fill="rgb(124, 131, 142)">2 changes wait for approval</text>
+<text xml:space="preserve" x="559 568.89 576.58 580.39 588.5 596.63 604.31 611.13 618.5 621.81 626.38 629.67 638.08 641.38 649.22 657.34 665.03" y="177.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(124, 131, 142)">Helpdesk · 5 open</text>
 <rect x="559" y="197" width="480" height="92" rx="12" fill="rgb(18, 22, 27)"/>
 <rect x="573.5" y="221.5" width="43" height="43" rx="21.5" fill="none" stroke="rgba(228, 235, 247, 0.28)" stroke-width="1" stroke-dasharray="3 2"/>
-<rect x="631" y="219.5" width="96" height="24" rx="6" fill="rgb(23, 27, 33)"/>
-<rect x="631.5" y="220" width="95" height="23" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
-<text xml:space="preserve" x="639 649 659 669 679 689 699 709" y="237.27" font-family="IBM Plex Mono" font-size="16px" font-weight="400" fill="rgb(184, 190, 199)">[name 1]</text>
-<text xml:space="preserve" x="727 731 736 740 751" y="237.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(124, 131, 142)"> · #6</text>
-<rect x="631" y="249.5" width="80" height="22" rx="6" fill="rgb(19, 22, 27)"/>
-<rect x="631.5" y="250" width="79" height="21" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.12)" stroke-width="1"/>
-<text xml:space="preserve" x="639 647 655 663 671 679 687 695" y="265.69" font-family="IBM Plex Mono" font-size="13.6px" font-weight="400" fill="rgb(154, 161, 171)">[text 1]</text>
-<text xml:space="preserve" x="711 715 720 724 734 744 748 756 765 774 780 789 797 803 812 818" y="265.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(124, 131, 142)"> · 39 characters</text>
-<text xml:space="preserve" x="990 998 1001 1013 1017" y="239.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(124, 131, 142)">2 min</text>
+<rect x="631" y="219.5" width="92.81" height="24" rx="6" fill="rgb(23, 27, 33)"/>
+<rect x="631.5" y="220" width="91.81" height="23" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
+<text xml:space="preserve" x="639 648.59 658.19 667.8 677.39 687 696.59 706.19" y="237.27" font-family="IBM Plex Mono" font-size="16px" font-weight="400" fill="rgb(184, 190, 199)">[name 1]</text>
+<text xml:space="preserve" x="723.81 727.58 732.8 736.58 747.98" y="237.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(124, 131, 142)"> · #6</text>
+<rect x="631" y="249.5" width="81.25" height="22" rx="6" fill="rgb(19, 22, 27)"/>
+<rect x="631.5" y="250" width="80.25" height="21" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.12)" stroke-width="1"/>
+<text xml:space="preserve" x="639 647.14 655.3 663.45 671.61 679.77 687.92 696.08" y="265.69" font-family="IBM Plex Mono" font-size="13.6px" font-weight="400" fill="rgb(154, 161, 171)">[text 1]</text>
+<text xml:space="preserve" x="712.25 716.02 721.23 725.02 734.61 744.2 747.98 756.03 765.13 773.67 779.47 788.02 796.06 801.63 810.41 816.28" y="265.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(124, 131, 142)"> · 39 characters</text>
+<text xml:space="preserve" x="989.61 998 1001.31 1013.53 1017.03" y="239.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(124, 131, 142)">2 min</text>
 <rect x="1017" y="253" width="8" height="8" rx="4" fill="rgb(213, 154, 36)"/>
 <rect x="573.5" y="313.5" width="43" height="43" rx="21.5" fill="none" stroke="rgba(228, 235, 247, 0.28)" stroke-width="1" stroke-dasharray="3 2"/>
-<rect x="631" y="311.5" width="96" height="24" rx="6" fill="rgb(23, 27, 33)"/>
-<rect x="631.5" y="312" width="95" height="23" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
-<text xml:space="preserve" x="639 649 659 669 679 689 699 709" y="329.27" font-family="IBM Plex Mono" font-size="16px" font-weight="400" fill="rgb(184, 190, 199)">[name 5]</text>
-<text xml:space="preserve" x="727 731 736 740 751" y="329.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(124, 131, 142)"> · #4</text>
-<rect x="631" y="341.5" width="80" height="22" rx="6" fill="rgb(19, 22, 27)"/>
-<rect x="631.5" y="342" width="79" height="21" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.12)" stroke-width="1"/>
-<text xml:space="preserve" x="639 647 655 663 671 679 687 695" y="357.69" font-family="IBM Plex Mono" font-size="13.6px" font-weight="400" fill="rgb(154, 161, 171)">[text 2]</text>
-<text xml:space="preserve" x="711 715 720 724 734 744 748 756 765 774 780 789 797 803 812 818" y="357.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(124, 131, 142)"> · 36 characters</text>
-<text xml:space="preserve" x="982 990 998 1001 1013 1017" y="331.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(124, 131, 142)">18 min</text>
+<rect x="631" y="311.5" width="92.81" height="24" rx="6" fill="rgb(23, 27, 33)"/>
+<rect x="631.5" y="312" width="91.81" height="23" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
+<text xml:space="preserve" x="639 648.59 658.19 667.8 677.39 687 696.59 706.19" y="329.27" font-family="IBM Plex Mono" font-size="16px" font-weight="400" fill="rgb(184, 190, 199)">[name 5]</text>
+<text xml:space="preserve" x="723.81 727.58 732.8 736.58 747.98" y="329.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(124, 131, 142)"> · #4</text>
+<rect x="631" y="341.5" width="81.25" height="22" rx="6" fill="rgb(19, 22, 27)"/>
+<rect x="631.5" y="342" width="80.25" height="21" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.12)" stroke-width="1"/>
+<text xml:space="preserve" x="639 647.14 655.3 663.45 671.61 679.77 687.92 696.08" y="357.69" font-family="IBM Plex Mono" font-size="13.6px" font-weight="400" fill="rgb(154, 161, 171)">[text 2]</text>
+<text xml:space="preserve" x="712.25 716.02 721.23 725.02 734.61 744.2 747.98 756.03 765.13 773.67 779.47 788.02 796.06 801.63 810.41 816.28" y="357.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(124, 131, 142)"> · 36 characters</text>
+<text xml:space="preserve" x="981.22 989.61 998.02 1001.31 1013.53 1017.03" y="331.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(124, 131, 142)">18 min</text>
 <rect x="1017" y="345" width="8" height="8" rx="4" fill="rgb(213, 154, 36)"/>
 <rect x="573.5" y="405.5" width="43" height="43" rx="21.5" fill="none" stroke="rgba(228, 235, 247, 0.28)" stroke-width="1" stroke-dasharray="3 2"/>
-<rect x="631" y="403.5" width="96" height="24" rx="6" fill="rgb(23, 27, 33)"/>
-<rect x="631.5" y="404" width="95" height="23" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
-<text xml:space="preserve" x="639 649 659 669 679 689 699 709" y="421.27" font-family="IBM Plex Mono" font-size="16px" font-weight="400" fill="rgb(184, 190, 199)">[name 6]</text>
-<text xml:space="preserve" x="727 731 736 740 751" y="421.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(124, 131, 142)"> · #9</text>
-<rect x="631" y="433.5" width="80" height="22" rx="6" fill="rgb(19, 22, 27)"/>
-<rect x="631.5" y="434" width="79" height="21" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.12)" stroke-width="1"/>
-<text xml:space="preserve" x="639 647 655 663 671 679 687 695" y="449.69" font-family="IBM Plex Mono" font-size="13.6px" font-weight="400" fill="rgb(154, 161, 171)">[text 3]</text>
-<text xml:space="preserve" x="711 715 720 724 734 744 748 756 765 774 780 789 797 803 812 818" y="449.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(124, 131, 142)"> · 41 characters</text>
-<text xml:space="preserve" x="1006 1014 1017" y="423.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(124, 131, 142)">1 h</text>
+<rect x="631" y="403.5" width="92.81" height="24" rx="6" fill="rgb(23, 27, 33)"/>
+<rect x="631.5" y="404" width="91.81" height="23" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
+<text xml:space="preserve" x="639 648.59 658.19 667.8 677.39 687 696.59 706.19" y="421.27" font-family="IBM Plex Mono" font-size="16px" font-weight="400" fill="rgb(184, 190, 199)">[name 6]</text>
+<text xml:space="preserve" x="723.81 727.58 732.8 736.58 747.98" y="421.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(124, 131, 142)"> · #9</text>
+<rect x="631" y="433.5" width="81.25" height="22" rx="6" fill="rgb(19, 22, 27)"/>
+<rect x="631.5" y="434" width="80.25" height="21" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.12)" stroke-width="1"/>
+<text xml:space="preserve" x="639 647.14 655.3 663.45 671.61 679.77 687.92 696.08" y="449.69" font-family="IBM Plex Mono" font-size="13.6px" font-weight="400" fill="rgb(154, 161, 171)">[text 3]</text>
+<text xml:space="preserve" x="712.25 716.02 721.23 725.02 734.61 744.2 747.98 756.03 765.13 773.67 779.47 788.02 796.06 801.63 810.41 816.28" y="449.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(124, 131, 142)"> · 41 characters</text>
+<text xml:space="preserve" x="1005.34 1013.73 1017.05" y="423.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(124, 131, 142)">1 h</text>
 <rect x="1017" y="437" width="8" height="8" rx="4" fill="rgb(58, 63, 72)"/>
 <rect x="573.5" y="497.5" width="43" height="43" rx="21.5" fill="none" stroke="rgba(228, 235, 247, 0.28)" stroke-width="1" stroke-dasharray="3 2"/>
-<rect x="631" y="495.5" width="96" height="24" rx="6" fill="rgb(23, 27, 33)"/>
-<rect x="631.5" y="496" width="95" height="23" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
-<text xml:space="preserve" x="639 649 659 669 679 689 699 709" y="513.27" font-family="IBM Plex Mono" font-size="16px" font-weight="400" fill="rgb(184, 190, 199)">[name 7]</text>
-<text xml:space="preserve" x="727 731 736 740 751 761" y="513.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(124, 131, 142)"> · #11</text>
-<rect x="631" y="525.5" width="80" height="22" rx="6" fill="rgb(19, 22, 27)"/>
-<rect x="631.5" y="526" width="79" height="21" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.12)" stroke-width="1"/>
-<text xml:space="preserve" x="639 647 655 663 671 679 687 695" y="541.69" font-family="IBM Plex Mono" font-size="13.6px" font-weight="400" fill="rgb(154, 161, 171)">[text 4]</text>
-<text xml:space="preserve" x="711 715 720 724 734 744 748 756 765 774 780 789 797 803 812 818" y="541.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(124, 131, 142)"> · 38 characters</text>
-<text xml:space="preserve" x="1006 1014 1017" y="515.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(124, 131, 142)">2 h</text>
+<rect x="631" y="495.5" width="92.81" height="24" rx="6" fill="rgb(23, 27, 33)"/>
+<rect x="631.5" y="496" width="91.81" height="23" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
+<text xml:space="preserve" x="639 648.59 658.19 667.8 677.39 687 696.59 706.19" y="513.27" font-family="IBM Plex Mono" font-size="16px" font-weight="400" fill="rgb(184, 190, 199)">[name 7]</text>
+<text xml:space="preserve" x="723.81 727.58 732.8 736.58 747.98 757.58" y="513.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(124, 131, 142)"> · #11</text>
+<rect x="631" y="525.5" width="81.25" height="22" rx="6" fill="rgb(19, 22, 27)"/>
+<rect x="631.5" y="526" width="80.25" height="21" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.12)" stroke-width="1"/>
+<text xml:space="preserve" x="639 647.14 655.3 663.45 671.61 679.77 687.92 696.08" y="541.69" font-family="IBM Plex Mono" font-size="13.6px" font-weight="400" fill="rgb(154, 161, 171)">[text 4]</text>
+<text xml:space="preserve" x="712.25 716.02 721.23 725.02 734.61 744.2 747.98 756.03 765.13 773.67 779.47 788.02 796.06 801.63 810.41 816.28" y="541.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(124, 131, 142)"> · 38 characters</text>
+<text xml:space="preserve" x="1005.34 1013.73 1017.05" y="515.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(124, 131, 142)">2 h</text>
 <rect x="1017" y="529" width="8" height="8" rx="4" fill="rgb(58, 63, 72)"/>
 <rect x="573.5" y="589.5" width="43" height="43" rx="21.5" fill="none" stroke="rgba(228, 235, 247, 0.28)" stroke-width="1" stroke-dasharray="3 2"/>
-<rect x="631" y="587.5" width="96" height="24" rx="6" fill="rgb(23, 27, 33)"/>
-<rect x="631.5" y="588" width="95" height="23" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
-<text xml:space="preserve" x="639 649 659 669 679 689 699 709" y="605.27" font-family="IBM Plex Mono" font-size="16px" font-weight="400" fill="rgb(184, 190, 199)">[name 9]</text>
-<text xml:space="preserve" x="727 731 736 740 751 761" y="605.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(124, 131, 142)"> · #12</text>
-<rect x="631" y="617.5" width="80" height="22" rx="6" fill="rgb(19, 22, 27)"/>
-<rect x="631.5" y="618" width="79" height="21" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.12)" stroke-width="1"/>
-<text xml:space="preserve" x="639 647 655 663 671 679 687 695" y="633.69" font-family="IBM Plex Mono" font-size="13.6px" font-weight="400" fill="rgb(154, 161, 171)">[text 5]</text>
-<text xml:space="preserve" x="711 715 720 724 734 744 748 756 765 774 780 789 797 803 812 818" y="633.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(124, 131, 142)"> · 35 characters</text>
-<text xml:space="preserve" x="998 1009 1017" y="607.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(124, 131, 142)">Mon</text>
+<rect x="631" y="587.5" width="92.81" height="24" rx="6" fill="rgb(23, 27, 33)"/>
+<rect x="631.5" y="588" width="91.81" height="23" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
+<text xml:space="preserve" x="639 648.59 658.19 667.8 677.39 687 696.59 706.19" y="605.27" font-family="IBM Plex Mono" font-size="16px" font-weight="400" fill="rgb(184, 190, 199)">[name 9]</text>
+<text xml:space="preserve" x="723.81 727.58 732.8 736.58 747.98 757.58" y="605.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(124, 131, 142)"> · #12</text>
+<rect x="631" y="617.5" width="81.25" height="22" rx="6" fill="rgb(19, 22, 27)"/>
+<rect x="631.5" y="618" width="80.25" height="21" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.12)" stroke-width="1"/>
+<text xml:space="preserve" x="639 647.14 655.3 663.45 671.61 679.77 687.92 696.08" y="633.69" font-family="IBM Plex Mono" font-size="13.6px" font-weight="400" fill="rgb(154, 161, 171)">[text 5]</text>
+<text xml:space="preserve" x="712.25 716.02 721.23 725.02 734.61 744.2 747.98 756.03 765.13 773.67 779.47 788.02 796.06 801.63 810.41 816.28" y="633.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(124, 131, 142)"> · 35 characters</text>
+<text xml:space="preserve" x="997.83 1009.19 1017.03" y="607.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(124, 131, 142)">Mon</text>
 <rect x="1017" y="621" width="8" height="8" rx="4" fill="rgb(58, 63, 72)"/>
-<text xml:space="preserve" x="1063 1072 1076 1081 1089 1096 1101 1109 1114 1121 1124 1129 1132 1140 1147 1154 1166 1174 1178 1186 1189 1199 1204" y="177.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(124, 131, 142)">Directory · Example Org</text>
+<text xml:space="preserve" x="1063 1072.39 1075.89 1080.95 1088.64 1095.69 1100.55 1108.38 1113.66 1120.64 1123.95 1128.52 1131.81 1139.98 1147.08 1154.55 1166.78 1174.89 1178.7 1186.39 1189.69 1199.61 1204.42" y="177.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(124, 131, 142)">Directory · Example Org</text>
 <rect x="1063" y="272" width="402" height="1" fill="rgba(228, 235, 247, 0.08)"/>
 <rect x="1075.5" y="215" width="39" height="39" rx="19.5" fill="none" stroke="rgba(228, 235, 247, 0.28)" stroke-width="1" stroke-dasharray="3 2"/>
-<rect x="1127" y="211.5" width="88" height="24" rx="6" fill="rgb(23, 27, 33)"/>
-<rect x="1127.5" y="212" width="87" height="23" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
-<text xml:space="preserve" x="1135 1144 1153 1162 1171 1180 1189 1198" y="229.27" font-family="IBM Plex Mono" font-size="15.2px" font-weight="400" fill="rgb(184, 190, 199)">[name 1]</text>
-<rect x="1127" y="240.5" width="79" height="19" rx="6" fill="rgb(23, 27, 33)"/>
-<rect x="1127.5" y="241" width="78" height="18" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
-<text xml:space="preserve" x="1135 1142 1149 1156 1163 1170 1177 1184 1191" y="254.33" font-family="IBM Plex Mono" font-size="12px" font-weight="400" fill="rgb(124, 131, 142)">[email 1]</text>
-<text xml:space="preserve" x="1403 1411 1419 1427 1435 1443 1448" y="228.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(124, 131, 142)">Support</text>
-<text xml:space="preserve" x="1408 1415 1423 1430 1437 1445" y="251.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(213, 154, 36)">Locked</text>
+<rect x="1127" y="211.5" width="88.91" height="24" rx="6" fill="rgb(23, 27, 33)"/>
+<rect x="1127.5" y="212" width="87.91" height="23" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
+<text xml:space="preserve" x="1135 1144.11 1153.22 1162.33 1171.44 1180.56 1189.67 1198.78" y="229.27" font-family="IBM Plex Mono" font-size="15.2px" font-weight="400" fill="rgb(184, 190, 199)">[name 1]</text>
+<rect x="1127" y="240.5" width="80.81" height="19" rx="6" fill="rgb(23, 27, 33)"/>
+<rect x="1127.5" y="241" width="79.81" height="18" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
+<text xml:space="preserve" x="1135 1142.19 1149.39 1156.59 1163.8 1171 1178.19 1185.39 1192.59" y="254.33" font-family="IBM Plex Mono" font-size="12px" font-weight="400" fill="rgb(124, 131, 142)">[email 1]</text>
+<text xml:space="preserve" x="1402.72 1410.84 1418.8 1426.92 1435.03 1442.88 1448.08" y="228.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(124, 131, 142)">Support</text>
+<text xml:space="preserve" x="1408.3 1415.16 1423 1430.05 1437.19 1444.88" y="251.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(213, 154, 36)">Locked</text>
 <rect x="1063" y="348" width="402" height="1" fill="rgba(228, 235, 247, 0.08)"/>
 <rect x="1075.5" y="291" width="39" height="39" rx="19.5" fill="none" stroke="rgba(228, 235, 247, 0.28)" stroke-width="1" stroke-dasharray="3 2"/>
-<rect x="1127" y="287.5" width="88" height="24" rx="6" fill="rgb(23, 27, 33)"/>
-<rect x="1127.5" y="288" width="87" height="23" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
-<text xml:space="preserve" x="1135 1144 1153 1162 1171 1180 1189 1198" y="305.27" font-family="IBM Plex Mono" font-size="15.2px" font-weight="400" fill="rgb(184, 190, 199)">[name 2]</text>
-<rect x="1127" y="316.5" width="79" height="19" rx="6" fill="rgb(23, 27, 33)"/>
-<rect x="1127.5" y="317" width="78" height="18" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
-<text xml:space="preserve" x="1135 1142 1149 1156 1163 1170 1177 1184 1191" y="330.33" font-family="IBM Plex Mono" font-size="12px" font-weight="400" fill="rgb(124, 131, 142)">[email 2]</text>
-<text xml:space="preserve" x="1378 1386 1394 1401 1405 1413 1421 1429 1434 1438 1446" y="313.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(124, 131, 142)">Engineering</text>
+<rect x="1127" y="287.5" width="88.91" height="24" rx="6" fill="rgb(23, 27, 33)"/>
+<rect x="1127.5" y="288" width="87.91" height="23" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
+<text xml:space="preserve" x="1135 1144.11 1153.22 1162.33 1171.44 1180.56 1189.67 1198.78" y="305.27" font-family="IBM Plex Mono" font-size="15.2px" font-weight="400" fill="rgb(184, 190, 199)">[name 2]</text>
+<rect x="1127" y="316.5" width="80.81" height="19" rx="6" fill="rgb(23, 27, 33)"/>
+<rect x="1127.5" y="317" width="79.81" height="18" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
+<text xml:space="preserve" x="1135 1142.19 1149.39 1156.59 1163.8 1171 1178.19 1185.39 1192.59" y="330.33" font-family="IBM Plex Mono" font-size="12px" font-weight="400" fill="rgb(124, 131, 142)">[email 2]</text>
+<text xml:space="preserve" x="1378.69 1386.84 1394.8 1402.19 1405.69 1413.64 1421.33 1429.02 1434.14 1437.64 1445.59" y="313.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(124, 131, 142)">Engineering</text>
 <rect x="1063" y="424" width="402" height="1" fill="rgba(228, 235, 247, 0.08)"/>
 <rect x="1075.5" y="367" width="39" height="39" rx="19.5" fill="none" stroke="rgba(228, 235, 247, 0.28)" stroke-width="1" stroke-dasharray="3 2"/>
-<rect x="1127" y="363.5" width="88" height="24" rx="6" fill="rgb(23, 27, 33)"/>
-<rect x="1127.5" y="364" width="87" height="23" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
-<text xml:space="preserve" x="1135 1144 1153 1162 1171 1180 1189 1198" y="381.27" font-family="IBM Plex Mono" font-size="15.2px" font-weight="400" fill="rgb(184, 190, 199)">[name 3]</text>
-<rect x="1127" y="392.5" width="79" height="19" rx="6" fill="rgb(23, 27, 33)"/>
-<rect x="1127.5" y="393" width="78" height="18" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
-<text xml:space="preserve" x="1135 1142 1149 1156 1163 1170 1177 1184 1191" y="406.33" font-family="IBM Plex Mono" font-size="12px" font-weight="400" fill="rgb(124, 131, 142)">[email 3]</text>
-<text xml:space="preserve" x="1419 1427 1434 1438 1446" y="380.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(124, 131, 142)">Sales</text>
-<text xml:space="preserve" x="1378 1388 1396 1399 1411 1418 1426 1433 1440 1448" y="403.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(124, 131, 142)">No manager</text>
+<rect x="1127" y="363.5" width="88.91" height="24" rx="6" fill="rgb(23, 27, 33)"/>
+<rect x="1127.5" y="364" width="87.91" height="23" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
+<text xml:space="preserve" x="1135 1144.11 1153.22 1162.33 1171.44 1180.56 1189.67 1198.78" y="381.27" font-family="IBM Plex Mono" font-size="15.2px" font-weight="400" fill="rgb(184, 190, 199)">[name 3]</text>
+<rect x="1127" y="392.5" width="80.81" height="19" rx="6" fill="rgb(23, 27, 33)"/>
+<rect x="1127.5" y="393" width="79.81" height="18" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
+<text xml:space="preserve" x="1135 1142.19 1149.39 1156.59 1163.8 1171 1178.19 1185.39 1192.59" y="406.33" font-family="IBM Plex Mono" font-size="12px" font-weight="400" fill="rgb(124, 131, 142)">[email 3]</text>
+<text xml:space="preserve" x="1419.08 1427.2 1434.69 1438.48 1446.17" y="380.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(124, 131, 142)">Sales</text>
+<text xml:space="preserve" x="1376.69 1386.58 1394.42 1397.72 1409.94 1417.42 1425.38 1432.84 1440.16 1447.84" y="403.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(124, 131, 142)">No manager</text>
 <rect x="1063" y="500" width="402" height="1" fill="rgba(228, 235, 247, 0.08)"/>
 <rect x="1075.5" y="443" width="39" height="39" rx="19.5" fill="none" stroke="rgba(228, 235, 247, 0.28)" stroke-width="1" stroke-dasharray="3 2"/>
-<rect x="1127" y="439.5" width="88" height="24" rx="6" fill="rgb(23, 27, 33)"/>
-<rect x="1127.5" y="440" width="87" height="23" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
-<text xml:space="preserve" x="1135 1144 1153 1162 1171 1180 1189 1198" y="457.27" font-family="IBM Plex Mono" font-size="15.2px" font-weight="400" fill="rgb(184, 190, 199)">[name 6]</text>
-<rect x="1127" y="468.5" width="79" height="19" rx="6" fill="rgb(23, 27, 33)"/>
-<rect x="1127.5" y="469" width="78" height="18" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
-<text xml:space="preserve" x="1135 1142 1149 1156 1163 1170 1177 1184 1191" y="482.33" font-family="IBM Plex Mono" font-size="12px" font-weight="400" fill="rgb(124, 131, 142)">[email 6]</text>
-<text xml:space="preserve" x="1372 1383 1390 1398 1405 1412 1420 1432 1440 1448" y="465.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(124, 131, 142)">Management</text>
+<rect x="1127" y="439.5" width="88.91" height="24" rx="6" fill="rgb(23, 27, 33)"/>
+<rect x="1127.5" y="440" width="87.91" height="23" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
+<text xml:space="preserve" x="1135 1144.11 1153.22 1162.33 1171.44 1180.56 1189.67 1198.78" y="457.27" font-family="IBM Plex Mono" font-size="15.2px" font-weight="400" fill="rgb(184, 190, 199)">[name 6]</text>
+<rect x="1127" y="468.5" width="80.81" height="19" rx="6" fill="rgb(23, 27, 33)"/>
+<rect x="1127.5" y="469" width="79.81" height="18" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
+<text xml:space="preserve" x="1135 1142.19 1149.39 1156.59 1163.8 1171 1178.19 1185.39 1192.59" y="482.33" font-family="IBM Plex Mono" font-size="12px" font-weight="400" fill="rgb(124, 131, 142)">[email 6]</text>
+<text xml:space="preserve" x="1370.95 1382.31 1389.8 1397.73 1405.22 1412.53 1420.22 1432.44 1440.13 1448.08" y="465.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(124, 131, 142)">Management</text>
 <rect x="1063" y="521" width="402" height="190" rx="14" fill="rgb(15, 18, 22)"/>
 <rect x="1063.5" y="521.5" width="401" height="189" rx="13.5" fill="none" stroke="rgba(228, 235, 247, 0.14)" stroke-width="1"/>
 <rect x="1082" y="547" width="9" height="9" rx="4.5" fill="rgb(213, 154, 36)"/>
-<text xml:space="preserve" x="1101 1112 1116 1125 1136 1146 1157 1167 1177 1186 1190 1205 1215 1220 1227 1232 1243 1253 1257 1263 1273 1280 1284 1294 1305 1316 1323 1333 1342 1352" y="558.13" font-family="IBM Plex Sans" font-size="18px" font-weight="600" fill="rgb(174, 180, 189)">2 changes waiting for approval</text>
-<text xml:space="preserve" x="1082 1093 1102 1106 1115 1123" y="590.77" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(124, 131, 142)">Unlock</text>
-<rect x="1135" y="576" width="80" height="21" rx="6" fill="rgb(23, 27, 33)"/>
-<rect x="1135.5" y="576.5" width="79" height="20" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
-<text xml:space="preserve" x="1143 1151 1159 1167 1175 1183 1191 1199" y="591.4" font-family="IBM Plex Mono" font-size="12.8px" font-weight="400" fill="rgb(184, 190, 199)">[name 1]</text>
-<text xml:space="preserve" x="1215 1219 1223 1232 1236 1242 1251 1260 1264 1273 1277 1283 1292 1300 1306 1315 1321" y="590.77" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(124, 131, 142)"> in the directory</text>
-<text xml:space="preserve" x="1082 1092 1101 1110 1114 1122 1126 1135 1144 1148 1154 1158 1166 1174 1183 1189 1193 1203 1207 1211 1220 1224 1230 1239 1248 1252 1261 1270 1274 1283 1292 1301 1309" y="622.77" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(124, 131, 142)">Reply on ticket 6 in the helpdesk</text>
-<text xml:space="preserve" x="1082 1090 1098 1106 1114 1122 1130 1138 1146 1154 1162 1170 1178 1186 1194 1202 1210 1218 1226 1234 1242 1250 1258 1266 1274 1282 1290 1298 1306 1314 1322 1330 1338 1346" y="688.19" font-family="IBM Plex Mono" font-size="14px" font-weight="400" fill="rgb(124, 131, 142)">The AI can’t approve these itself.</text>
+<text xml:space="preserve" x="1101 1111.8 1116.05 1125.28 1135.86 1145.92 1156.5 1166.2 1176.25 1185.23 1189.48 1203.98 1214.05 1219 1225.73 1230.69 1241.27 1251.08 1255.33 1261.55 1271.69 1278.77 1283 1293.06 1303.88 1314.67 1321.66 1331.64 1340.91 1350.97" y="558.13" font-family="IBM Plex Sans" font-size="18px" font-weight="600" fill="rgb(174, 180, 189)">2 changes waiting for approval</text>
+<text xml:space="preserve" x="1082 1092.84 1101.92 1106.28 1115.23 1123.28" y="590.77" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(124, 131, 142)">Unlock</text>
+<rect x="1135.52" y="576" width="77.44" height="21" rx="6" fill="rgb(23, 27, 33)"/>
+<rect x="1136.02" y="576.5" width="76.44" height="20" rx="5.5" fill="none" stroke="rgba(228, 235, 247, 0.16)" stroke-width="1"/>
+<text xml:space="preserve" x="1143.52 1151.19 1158.86 1166.55 1174.22 1181.91 1189.58 1197.25" y="591.4" font-family="IBM Plex Mono" font-size="12.8px" font-weight="400" fill="rgb(184, 190, 199)">[name 1]</text>
+<text xml:space="preserve" x="1212.95 1216.72 1220.72 1229.81 1233.58 1239.2 1248.3 1257.08 1260.84 1270.13 1274.13 1279.92 1288.7 1296.75 1302.31 1311.27 1317.3" y="590.77" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(124, 131, 142)"> in the directory</text>
+<text xml:space="preserve" x="1082 1092 1100.78 1110.06 1114.25 1122.23 1126.02 1134.97 1144.06 1147.83 1153.45 1157.45 1165.5 1173.66 1182.44 1188.06 1191.83 1201.44 1205.2 1209.2 1218.3 1222.08 1227.69 1236.78 1245.56 1249.34 1258.42 1267.2 1271.56 1280.84 1290.13 1298.91 1306.7" y="622.77" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(124, 131, 142)">Reply on ticket 6 in the helpdesk</text>
+<text xml:space="preserve" x="1082 1090.39 1098.8 1107.19 1115.59 1123.98 1132.39 1140.8 1149.19 1157.59 1165.98 1174.39 1182.8 1191.19 1199.59 1207.98 1216.39 1224.8 1233.19 1241.59 1249.98 1258.39 1266.8 1275.19 1283.59 1291.98 1300.39 1308.8 1317.19 1325.59 1333.98 1342.39 1350.8 1359.19" y="688.19" font-family="IBM Plex Mono" font-size="14px" font-weight="400" fill="rgb(124, 131, 142)">The AI can’t approve these itself.</text>
 <rect x="111" y="769" width="1378" height="1" fill="rgba(228, 235, 247, 0.08)"/>
 <svg width="16" height="16" viewBox="0 0 26 26" x="129" y="781.5"><circle cx="13" cy="13" r="11" fill="none" stroke="#ececee" stroke-width="2"></circle><circle cx="13" cy="13" r="4.5" fill="#a3a6ad"></circle></svg>
-<text xml:space="preserve" x="155 159 167 174 182 190 195 200 208 211 219 227 231 239 246 249 257 264 271 278 281 289 297 300 307 314 318 326 334 341 344 348 356 359 364 372 376 383 386 393 397 405" y="794.69" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(124, 131, 142)">incentru holds back 24 values in this view</text>
+<text xml:space="preserve" x="155 158.48 166.44 173.41 181.09 189.05 193.95 199.09 207.05 210.34 218.3 226.14 229.95 238.06 244.89 248.19 256.31 263.78 270.83 278.2 281.52 289.91 298.31 301.61 308.38 315.84 319.66 327.61 335.3 342.11 345.42 348.92 356.88 360.17 365.09 373.05 376.55 383.36 386.66 393.55 397.05 404.67" y="794.69" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(124, 131, 142)">incentru holds back 24 values in this view</text>
 </g>
 <g class="m lens" aria-hidden="true"><circle r="210" cy="34" fill="#000" fill-opacity=".85" filter="url(#soft)"/></g>
 <g clip-path="url(#lens-clip)">
@@ -198,110 +198,110 @@
 <rect x="129" y="109" width="11" height="11" rx="5.5" fill="rgb(54, 60, 70)"/>
 <rect x="148" y="109" width="11" height="11" rx="5.5" fill="rgb(54, 60, 70)"/>
 <rect x="167" y="109" width="11" height="11" rx="5.5" fill="rgb(54, 60, 70)"/>
-<text xml:space="preserve" x="200 212 220 229 238 246 252 256 260 269 278 282 291" y="119.98" font-family="IBM Plex Sans" font-size="15px" font-weight="400" fill="rgb(168, 174, 184)">Monday, 09:20</text>
-<text xml:space="preserve" x="1381 1394 1403 1411 1416 1420 1427 1435 1444 1448 1455 1463" y="119.98" font-family="IBM Plex Sans" font-size="15px" font-weight="400" fill="rgb(168, 174, 184)">What you see</text>
-<text xml:space="preserve" x="135 144 150 153 160 168 175 182 186 194" y="177.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(168, 174, 184)">AI session</text>
+<text xml:space="preserve" x="200 212.17 220.58 229.09 237.8 245.73 252.39 256.47 260 269 278 282.39 291.39" y="119.98" font-family="IBM Plex Sans" font-size="15px" font-weight="400" fill="rgb(168, 174, 184)">Monday, 09:20</text>
+<text xml:space="preserve" x="1380.64 1394 1402.52 1410.53 1415.8 1419.33 1426.75 1435.14 1443.66 1447.2 1454.52 1462.75" y="119.98" font-family="IBM Plex Sans" font-size="15px" font-weight="400" fill="rgb(168, 174, 184)">What you see</text>
+<text xml:space="preserve" x="135 143.97 149.56 152.88 159.69 167.38 174.11 180.92 184.42 192.27" y="177.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(168, 174, 184)">AI session</text>
 <path d="M177 197H521A14 14 0 0 1 535 211V301A4 4 0 0 1 531 305H177A14 14 0 0 1 163 291V211A14 14 0 0 1 177 197Z" fill="rgb(35, 40, 49)"/>
-<text xml:space="preserve" x="179 189 199 208 212 222 231 237 245 255 265 269 279 289 293 299 303 312 321 330 336 340 350 354 363 372 382 387 393 397 405 409 418 428 432 436 446 450 459 465 471 480" y="229.35" font-family="IBM Plex Sans" font-size="17px" font-weight="400" fill="rgb(244, 245, 247)">The person on ticket 6 can’t sign in after</text>
-<text xml:space="preserve" x="179 188 198 207 217 226 230 240 249 253 263 273 283 293 302 310 315 319 331 341 346 356 365 374 378 384 394 403 418 422 431 441 451 455 461 470 480 485 492" y="254.85" font-family="IBM Plex Sans" font-size="17px" font-weight="400" fill="rgb(244, 245, 247)">changing phones. Unlock them and reply.</text>
+<text xml:space="preserve" x="179 188.72 198.38 207.7 211.72 221.58 230.91 237.16 245.42 254.95 264.61 268.61 278.14 287.8 291.8 297.77 302.02 310.58 319.23 328.58 334.55 338.55 348.75 352.77 361.31 370.39 379.88 384.52 390.48 394.5 402.78 407.03 416 425.66 429.67 433.92 443.58 447.59 456.67 462.17 468.08 477.41" y="229.35" font-family="IBM Plex Sans" font-size="17px" font-weight="400" fill="rgb(244, 245, 247)">The person on ticket 6 can’t sign in after</text>
+<text xml:space="preserve" x="179 187.55 197.2 206.28 215.94 224.91 229.16 238.81 247.8 251.8 261.66 271.31 280.84 290.5 299.83 308.02 312.64 316.66 328.19 337.84 342.47 351.98 360.53 369.5 373.5 379.47 389.13 398.47 413.3 417.31 426.39 436.05 445.91 449.92 456.08 465.41 475.27 479.72 487.27" y="254.85" font-family="IBM Plex Sans" font-size="17px" font-weight="400" fill="rgb(244, 245, 247)">changing phones. Unlock them and reply.</text>
 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#3fb950" stroke-width="2.2" x="135" y="322.5"><path d="M5 12l4 4 10-10"></path></svg>
-<text xml:space="preserve" x="158 168 176 184 193 197 202 206 214 222 230 235 239 248 252 256 265 269 274 283 291 295 304 312 316 325 334 342 349" y="335.48" font-family="IBM Plex Sans" font-size="15px" font-weight="400" fill="rgb(168, 174, 184)">Read ticket 6 in the helpdesk</text>
+<text xml:space="preserve" x="158 167.38 175.61 183.61 192.31 195.86 201.13 204.88 212.41 220.06 228.3 233.56 237.11 246.11 249.64 253.39 261.91 265.45 270.72 279.23 287.47 291.02 299.53 307.77 311.84 320.55 329.25 337.48 344.78" y="335.48" font-family="IBM Plex Sans" font-size="15px" font-weight="400" fill="rgb(168, 174, 184)">Read ticket 6 in the helpdesk</text>
 <rect x="135" y="355" width="400" height="86" rx="12" fill="rgb(29, 34, 42)"/>
 <rect x="135.5" y="355.5" width="399" height="85" rx="11.5" fill="none" stroke="rgba(228, 235, 247, 0.12)" stroke-width="1"/>
-<text xml:space="preserve" x="150 159 165 174" y="389.77" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(223, 227, 232)">From</text>
-<text xml:space="preserve" x="192 202 208 212 220 229 233 245 254 258" y="389.77" font-family="IBM Plex Sans" font-size="16px" font-weight="600" fill="rgb(255, 255, 255)">Priya Nair</text>
-<text xml:space="preserve" x="150 158 169 178 184 188 197 201 210 219 231 235 244 253 262 271 280 284 288 297 306 318 322 328 332 340 349 358 362 368 372 380 384 392 401 405 409 418 421" y="417.77" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(223, 227, 232)">“Got a new phone, now I can’t sign in.”</text>
+<text xml:space="preserve" x="150 158.61 164.41 173.38" y="389.77" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(223, 227, 232)">From</text>
+<text xml:space="preserve" x="191.13 201.22 207.5 211.91 220.06 229 232.78 244.28 253.23 257.63" y="389.77" font-family="IBM Plex Sans" font-size="16px" font-weight="600" fill="rgb(255, 255, 255)">Priya Nair</text>
+<text xml:space="preserve" x="150 157.44 168.55 177.52 183.13 186.91 195.45 199.22 208.31 217.02 229.3 233.08 242.36 251.45 260.41 269.5 277.95 282.31 286.09 295.17 304.06 316.34 320.13 326.52 330.3 338.34 346.89 355.81 360.19 365.8 369.58 377.38 381.38 389.81 398.91 402.69 406.69 415.77 419" y="417.77" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(223, 227, 232)">“Got a new phone, now I can’t sign in.”</text>
 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#3fb950" stroke-width="2.2" x="135" y="458.5"><path d="M5 12l4 4 10-10"></path></svg>
-<text xml:space="preserve" x="158 167 175 183 189 197 206 214 223 227 232 241 249 253 262 266 272 280 288 293 301 307" y="471.48" font-family="IBM Plex Sans" font-size="15px" font-weight="400" fill="rgb(168, 174, 184)">Searched the directory</text>
+<text xml:space="preserve" x="158 166.7 174.94 182.95 188.38 195.92 204.45 212.69 221.38 224.92 230.19 238.7 246.94 250.48 259.19 262.94 268.36 276.59 284.14 289.34 297.75 303.41" y="471.48" font-family="IBM Plex Sans" font-size="15px" font-weight="400" fill="rgb(168, 174, 184)">Searched the directory</text>
 <rect x="135" y="491" width="400" height="86" rx="12" fill="rgb(29, 34, 42)"/>
 <rect x="135.5" y="491.5" width="399" height="85" rx="11.5" fill="none" stroke="rgba(228, 235, 247, 0.12)" stroke-width="1"/>
-<text xml:space="preserve" x="150 160 166 170 178 187 191 203 212 216" y="525.77" font-family="IBM Plex Sans" font-size="16px" font-weight="600" fill="rgb(255, 255, 255)">Priya Nair</text>
-<text xml:space="preserve" x="222 226 231 235 239 248 256 264 273 282 286 294 298 307 315 324 328 338 348 353 363" y="525.77" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(168, 174, 184)"> · locked since 09:14</text>
-<text xml:space="preserve" x="150 159 165 169 177 186 190 199 208 212 218 232 241 249 258 272 281 285 294 298 307 313" y="553.77" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(255, 255, 255)">priya.nair@example.org</text>
-<text xml:space="preserve" x="135 142 147 152 157 161 171 181 186 196 205" y="610.35" font-family="IBM Plex Sans" font-size="17px" font-weight="400" fill="rgb(244, 245, 247)">I’ll unlock</text>
-<text xml:space="preserve" x="218 229 236 241 250 260 264 276 286 291" y="610.35" font-family="IBM Plex Sans" font-size="17px" font-weight="600" fill="rgb(255, 255, 255)">Priya Nair</text>
-<text xml:space="preserve" x="298 302 311 321 331 335 341 350 360 365 373 377 387 397 401 407 411 420 429 438 444 448 458" y="610.35" font-family="IBM Plex Sans" font-size="17px" font-weight="400" fill="rgb(244, 245, 247)"> and reply on ticket 6.</text>
+<text xml:space="preserve" x="150 160.09 166.38 170.78 178.94 187.88 191.66 203.16 212.11 216.5" y="525.77" font-family="IBM Plex Sans" font-size="16px" font-weight="600" fill="rgb(255, 255, 255)">Priya Nair</text>
+<text xml:space="preserve" x="222.81 226.58 231.8 235.58 239.92 248.89 256.94 265.09 273.88 283.16 286.94 294.72 298.72 307.81 315.77 324.55 328.33 337.92 347.53 352.2 361.8" y="525.77" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(168, 174, 184)"> · locked since 09:14</text>
+<text xml:space="preserve" x="150 159.27 165.14 169.14 176.91 185.61 189.95 199.05 207.59 211.59 217.47 231.72 240.31 248.42 256.97 270.94 280.22 284.56 293.03 297.22 306.19 311.69" y="553.77" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(255, 255, 255)">priya.nair@example.org</text>
+<text xml:space="preserve" x="135 141.8 146.44 150.97 155.59 159.61 169.27 178.92 183.55 193.06 201.61" y="610.35" font-family="IBM Plex Sans" font-size="17px" font-weight="400" fill="rgb(244, 245, 247)">I’ll unlock</text>
+<text xml:space="preserve" x="214.61 225.33 232.02 236.69 245.36 254.86 258.88 271.09 280.59 285.27" y="610.35" font-family="IBM Plex Sans" font-size="17px" font-weight="600" fill="rgb(255, 255, 255)">Priya Nair</text>
+<text xml:space="preserve" x="291.97 295.97 305.05 314.7 324.56 328.58 334.73 344.06 353.92 358.38 366.86 370.88 380.39 390.05 394.06 400.03 404.28 412.83 421.5 430.83 436.8 440.81 451.02" y="610.35" font-family="IBM Plex Sans" font-size="17px" font-weight="400" fill="rgb(244, 245, 247)"> and reply on ticket 6.</text>
 <rect x="135" y="668" width="8" height="8" rx="4" fill="rgb(213, 154, 36)"/>
-<text xml:space="preserve" x="151 160 164 172 181 189 198 206 214 221 225 237 245 249 254 258 263 271 277 281 289 298 307 313 321 328 336" y="677.48" font-family="IBM Plex Sans" font-size="15px" font-weight="400" fill="rgb(168, 174, 184)">2 changes wait for approval</text>
-<text xml:space="preserve" x="559 569 577 581 589 597 605 612 619 622 627 630 638 641 649 657 665" y="177.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(168, 174, 184)">Helpdesk · 5 open</text>
+<text xml:space="preserve" x="151 160 163.53 171.08 179.59 187.61 196.13 203.95 212.19 219.5 223.03 234.42 242.44 246.19 251.45 254.98 259.78 268.19 273.69 277.23 285.25 293.94 302.64 308.08 316.36 323.59 331.61" y="677.48" font-family="IBM Plex Sans" font-size="15px" font-weight="400" fill="rgb(168, 174, 184)">2 changes wait for approval</text>
+<text xml:space="preserve" x="559 568.89 576.58 580.39 588.5 596.63 604.31 611.13 618.5 621.81 626.38 629.67 638.08 641.38 649.22 657.34 665.03" y="177.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(168, 174, 184)">Helpdesk · 5 open</text>
 <rect x="559" y="197" width="480" height="92" rx="12" fill="rgb(34, 40, 51)"/>
 <rect x="573" y="221" width="44" height="44" rx="22" fill="rgb(44, 50, 60)"/>
-<text xml:space="preserve" x="584.5 594.5" y="248.48" font-family="IBM Plex Sans" font-size="15px" font-weight="600" fill="rgb(255, 255, 255)">PN</text>
-<text xml:space="preserve" x="631 644 652 658 668 679 684 698 709 715" y="237.79" font-family="IBM Plex Sans" font-size="20px" font-weight="600" fill="rgb(255, 255, 255)">Priya Nair</text>
-<text xml:space="preserve" x="723 727 732 736 747" y="237.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(168, 174, 184)"> · #6</text>
-<text xml:space="preserve" x="631 639 650 659 665 669 678 682 691 700 712 716 725 734 743 752 761 765 769 778 787 799 803 809 813 821 830 839 843 849 853 861 865 873 882 886 890 899 902" y="265.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(223, 227, 232)">“Got a new phone, now I can’t sign in.”</text>
-<text xml:space="preserve" x="990 998 1001 1013 1017" y="239.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(168, 174, 184)">2 min</text>
+<text xml:space="preserve" x="584.8 594.41" y="248.48" font-family="IBM Plex Sans" font-size="15px" font-weight="600" fill="rgb(255, 255, 255)">PN</text>
+<text xml:space="preserve" x="631 643.61 651.47 656.97 667.17 678.36 683.08 697.45 708.63 714.13" y="237.79" font-family="IBM Plex Sans" font-size="20px" font-weight="600" fill="rgb(255, 255, 255)">Priya Nair</text>
+<text xml:space="preserve" x="722 725.77 730.98 734.77 746.17" y="237.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(168, 174, 184)"> · #6</text>
+<text xml:space="preserve" x="631 638.44 649.55 658.52 664.13 667.91 676.45 680.22 689.31 698.02 710.3 714.08 723.36 732.45 741.41 750.5 758.95 763.31 767.09 776.17 785.06 797.34 801.13 807.52 811.3 819.34 827.89 836.81 841.19 846.8 850.58 858.38 862.38 870.81 879.91 883.69 887.69 896.77 900" y="265.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(223, 227, 232)">“Got a new phone, now I can’t sign in.”</text>
+<text xml:space="preserve" x="989.61 998 1001.31 1013.53 1017.03" y="239.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(168, 174, 184)">2 min</text>
 <rect x="1017" y="253" width="8" height="8" rx="4" fill="rgb(213, 154, 36)"/>
 <rect x="573" y="313" width="44" height="44" rx="22" fill="rgb(44, 50, 60)"/>
-<text xml:space="preserve" x="584 594" y="340.48" font-family="IBM Plex Sans" font-size="15px" font-weight="600" fill="rgb(255, 255, 255)">DM</text>
-<text xml:space="preserve" x="631 645 656 668 674 685 691 696 712 723 735 745 756" y="329.79" font-family="IBM Plex Sans" font-size="20px" font-weight="600" fill="rgb(255, 255, 255)">Daniel Mensah</text>
-<text xml:space="preserve" x="768 772 777 781 792" y="329.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(168, 174, 184)"> · #4</text>
-<text xml:space="preserve" x="631 639 649 659 670 674 683 689 698 707 715 719 728 736 745 751 759 763 772 781 790 796 800 808 812 821 829 838 842 855 864 873 882 891 898 901" y="357.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(223, 227, 232)">“VPN drops every hour since Monday.”</text>
-<text xml:space="preserve" x="982 990 998 1001 1013 1017" y="331.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(168, 174, 184)">18 min</text>
+<text xml:space="preserve" x="583.7 594.03" y="340.48" font-family="IBM Plex Sans" font-size="15px" font-weight="600" fill="rgb(255, 255, 255)">DM</text>
+<text xml:space="preserve" x="631 644.77 655.95 667.72 673.22 684.38 690.25 694.97 711.31 722.47 734.23 744.22 755.39" y="329.79" font-family="IBM Plex Sans" font-size="20px" font-weight="600" fill="rgb(255, 255, 255)">Daniel Mensah</text>
+<text xml:space="preserve" x="767.17 770.94 776.16 779.94 791.34" y="329.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(168, 174, 184)"> · #4</text>
+<text xml:space="preserve" x="631 638.91 648.66 658.36 669.67 673.44 682.72 688.52 697.47 706.75 714.55 718.33 726.97 734.72 743.5 749.53 757.52 761.3 770.39 779.34 788.44 794.3 798.08 805.88 809.88 818.95 826.91 835.7 839.47 852.47 861.42 870.52 879.8 888.25 895.36 898.59" y="357.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(223, 227, 232)">“VPN drops every hour since Monday.”</text>
+<text xml:space="preserve" x="981.22 989.61 998.02 1001.31 1013.53 1017.03" y="331.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(168, 174, 184)">18 min</text>
 <rect x="1017" y="345" width="8" height="8" rx="4" fill="rgb(213, 154, 36)"/>
 <rect x="573" y="405" width="44" height="44" rx="22" fill="rgb(44, 50, 60)"/>
-<text xml:space="preserve" x="585.5 593.5" y="432.48" font-family="IBM Plex Sans" font-size="15px" font-weight="600" fill="rgb(255, 255, 255)">LH</text>
-<text xml:space="preserve" x="631 641 652 664 675 680 694 705 713 720 738 749 761" y="421.79" font-family="IBM Plex Sans" font-size="20px" font-weight="600" fill="rgb(255, 255, 255)">Lena Hartmann</text>
-<text xml:space="preserve" x="773 777 782 786 797" y="421.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(168, 174, 184)"> · #9</text>
-<text xml:space="preserve" x="631 639 649 658 667 671 682 696 705 711 715 723 732 738 742 751 759 767 776 784 792 796 802 811 815 821 830 839 843 851 860 864 873 881 885 894 900 904 912 921 929" y="449.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(223, 227, 232)">“Can Omar get access to the sales drive?”</text>
-<text xml:space="preserve" x="1006 1014 1017" y="423.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(168, 174, 184)">1 h</text>
+<text xml:space="preserve" x="585.69 593.5" y="432.48" font-family="IBM Plex Sans" font-size="15px" font-weight="600" fill="rgb(255, 255, 255)">LH</text>
+<text xml:space="preserve" x="631 641.22 652.38 664.13 675.31 680.03 694.41 705.59 713.53 721.02 738.77 749.95 761.72" y="421.79" font-family="IBM Plex Sans" font-size="20px" font-weight="600" fill="rgb(255, 255, 255)">Lena Hartmann</text>
+<text xml:space="preserve" x="773.48 777.25 782.47 786.25 797.66" y="421.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(168, 174, 184)"> · #9</text>
+<text xml:space="preserve" x="631 638.44 648.38 656.91 666 669.78 681.11 695.08 703.61 709.48 713.27 721.61 730.41 736.02 739.8 748.34 756.28 764.23 773.03 780.72 788.52 792.28 797.84 806.8 810.58 816.19 825.28 834.06 837.84 845.63 854.17 858.53 867.31 875.11 878.88 888.16 894.03 898.03 905.78 914.56 922.67" y="449.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(223, 227, 232)">“Can Omar get access to the sales drive?”</text>
+<text xml:space="preserve" x="1005.34 1013.73 1017.05" y="423.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(168, 174, 184)">1 h</text>
 <rect x="1017" y="437" width="8" height="8" rx="4" fill="rgb(58, 63, 72)"/>
 <rect x="573" y="497" width="44" height="44" rx="22" fill="rgb(44, 50, 60)"/>
-<text xml:space="preserve" x="586.5 595.5" y="524.48" font-family="IBM Plex Sans" font-size="15px" font-weight="600" fill="rgb(255, 255, 255)">SL</text>
-<text xml:space="preserve" x="631 643 654 660 666 677 682 692 698 710 722 734 744 750 760" y="513.79" font-family="IBM Plex Sans" font-size="20px" font-weight="600" fill="rgb(255, 255, 255)">Sofia Lindqvist</text>
-<text xml:space="preserve" x="767 771 776 780 791 801" y="513.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(168, 174, 184)"> · #11</text>
-<text xml:space="preserve" x="631 639 645 649 657 663 672 678 684 688 701 710 719 728 737 744 748 752 760 769 778 784 793 802 806 815 824 833 837 846 854 862 871 880 889 895 903 911" y="541.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(223, 227, 232)">“I start Monday. Laptop and accounts?”</text>
-<text xml:space="preserve" x="1006 1014 1017" y="515.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(168, 174, 184)">2 h</text>
+<text xml:space="preserve" x="586.5 595.66" y="524.48" font-family="IBM Plex Sans" font-size="15px" font-weight="600" fill="rgb(255, 255, 255)">SL</text>
+<text xml:space="preserve" x="631 643.22 654.36 660.58 666.81 677.98 682.72 693.13 698.63 710.39 722.39 734.39 744.88 750.38 760.19" y="513.79" font-family="IBM Plex Sans" font-size="20px" font-weight="600" fill="rgb(255, 255, 255)">Sofia Lindqvist</text>
+<text xml:space="preserve" x="767.69 771.45 776.67 780.45 791.86 801.45" y="513.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(168, 174, 184)"> · #11</text>
+<text xml:space="preserve" x="631 638.59 645 648.77 656.45 662.06 670.61 676.55 682.16 685.94 698.92 707.89 716.97 726.25 734.72 741.83 746.17 749.95 757.95 766.5 775.69 781.23 790.19 799.47 803.25 811.8 820.88 830.16 833.94 842.48 850.44 858.39 867.34 876.44 885.52 891.14 898.92 907.05" y="541.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(223, 227, 232)">“I start Monday. Laptop and accounts?”</text>
+<text xml:space="preserve" x="1005.34 1013.73 1017.05" y="515.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(168, 174, 184)">2 h</text>
 <rect x="1017" y="529" width="8" height="8" rx="4" fill="rgb(58, 63, 72)"/>
 <rect x="573" y="589" width="44" height="44" rx="22" fill="rgb(44, 50, 60)"/>
-<text xml:space="preserve" x="585.5 595.5" y="616.48" font-family="IBM Plex Sans" font-size="15px" font-weight="600" fill="rgb(255, 255, 255)">AS</text>
-<text xml:space="preserve" x="631 644 662 668 676 687 692 704 715 721 732" y="605.79" font-family="IBM Plex Sans" font-size="20px" font-weight="600" fill="rgb(255, 255, 255)">Amira Saleh</text>
-<text xml:space="preserve" x="744 748 753 757 768 778" y="605.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(168, 174, 184)"> · #12</text>
-<text xml:space="preserve" x="631 639 647 656 664 672 681 690 694 703 712 718 722 731 736 740 749 763 772 776 780 784 796 805 809 813 822 826 835 844 850 859 868 877 880" y="633.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(223, 227, 232)">“Locked out of email while abroad.”</text>
-<text xml:space="preserve" x="998 1009 1017" y="607.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(168, 174, 184)">Mon</text>
+<text xml:space="preserve" x="585.38 595.45" y="616.48" font-family="IBM Plex Sans" font-size="15px" font-weight="600" fill="rgb(255, 255, 255)">AS</text>
+<text xml:space="preserve" x="631 644.44 662.19 667.69 675.33 686.52 691.23 703.45 714.63 720.52 731.67" y="605.79" font-family="IBM Plex Sans" font-size="20px" font-weight="600" fill="rgb(255, 255, 255)">Amira Saleh</text>
+<text xml:space="preserve" x="743.45 747.22 752.44 756.22 767.63 777.22" y="605.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(168, 174, 184)"> · #12</text>
+<text xml:space="preserve" x="631 638.59 646.45 655.41 663.45 671.61 680.41 689.69 693.45 702.42 711.5 717.13 720.89 729.77 734.94 738.72 747.5 761.47 770.02 774.02 778.38 782.14 794.44 803.52 807.52 811.88 820.66 824.44 832.98 842.25 848.05 857.02 865.55 874.83 878.06" y="633.27" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(223, 227, 232)">“Locked out of email while abroad.”</text>
+<text xml:space="preserve" x="997.83 1009.19 1017.03" y="607.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(168, 174, 184)">Mon</text>
 <rect x="1017" y="621" width="8" height="8" rx="4" fill="rgb(58, 63, 72)"/>
-<text xml:space="preserve" x="1063 1072 1076 1081 1089 1096 1101 1109 1114 1121 1124 1129 1132 1140 1147 1154 1166 1174 1178 1186 1189 1199 1204" y="177.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(168, 174, 184)">Directory · Example Org</text>
+<text xml:space="preserve" x="1063 1072.39 1075.89 1080.95 1088.64 1095.69 1100.55 1108.38 1113.66 1120.64 1123.95 1128.52 1131.81 1139.98 1147.08 1154.55 1166.78 1174.89 1178.7 1186.39 1189.69 1199.61 1204.42" y="177.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(168, 174, 184)">Directory · Example Org</text>
 <rect x="1063" y="272" width="402" height="1" fill="rgba(228, 235, 247, 0.12)"/>
 <rect x="1075" y="214.5" width="40" height="40" rx="20" fill="rgb(44, 50, 60)"/>
-<text xml:space="preserve" x="1085.5 1094.5" y="239.69" font-family="IBM Plex Sans" font-size="14px" font-weight="600" fill="rgb(255, 255, 255)">PN</text>
-<text xml:space="preserve" x="1127 1139 1146 1151 1161 1172 1176 1190 1201 1206" y="229.42" font-family="IBM Plex Sans" font-size="19px" font-weight="600" fill="rgb(255, 255, 255)">Priya Nair</text>
-<text xml:space="preserve" x="1127 1136 1142 1146 1153 1161 1165 1174 1182 1186 1192 1205 1213 1221 1229 1242 1251 1255 1263 1267 1275 1281" y="254.48" font-family="IBM Plex Sans" font-size="15px" font-weight="400" fill="rgb(168, 174, 184)">priya.nair@example.org</text>
-<text xml:space="preserve" x="1403 1411 1419 1427 1435 1443 1448" y="228.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(168, 174, 184)">Support</text>
-<text xml:space="preserve" x="1408 1415 1423 1430 1437 1445" y="251.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(213, 154, 36)">Locked</text>
+<text xml:space="preserve" x="1085.47 1094.44" y="239.69" font-family="IBM Plex Sans" font-size="14px" font-weight="600" fill="rgb(255, 255, 255)">PN</text>
+<text xml:space="preserve" x="1127 1138.98 1146.45 1151.67 1161.36 1171.98 1176.47 1190.13 1200.75 1205.97" y="229.42" font-family="IBM Plex Sans" font-size="19px" font-weight="600" fill="rgb(255, 255, 255)">Priya Nair</text>
+<text xml:space="preserve" x="1127 1135.69 1141.2 1144.95 1152.22 1160.38 1164.47 1172.98 1181 1184.75 1190.25 1203.61 1211.67 1219.27 1227.28 1240.38 1249.08 1253.16 1261.09 1265.02 1273.42 1278.58" y="254.48" font-family="IBM Plex Sans" font-size="15px" font-weight="400" fill="rgb(168, 174, 184)">priya.nair@example.org</text>
+<text xml:space="preserve" x="1402.72 1410.84 1418.8 1426.92 1435.03 1442.88 1448.08" y="228.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(168, 174, 184)">Support</text>
+<text xml:space="preserve" x="1408.3 1415.16 1423 1430.05 1437.19 1444.88" y="251.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(213, 154, 36)">Locked</text>
 <rect x="1063" y="348" width="402" height="1" fill="rgba(228, 235, 247, 0.12)"/>
 <rect x="1075" y="290.5" width="40" height="40" rx="20" fill="rgb(44, 50, 60)"/>
-<text xml:space="preserve" x="1086.5 1094.5" y="315.69" font-family="IBM Plex Sans" font-size="14px" font-weight="600" fill="rgb(255, 255, 255)">JB</text>
-<text xml:space="preserve" x="1127 1137 1148 1159 1170 1179 1183 1196 1207 1214" y="305.42" font-family="IBM Plex Sans" font-size="19px" font-weight="600" fill="rgb(255, 255, 255)">Jonas Berg</text>
-<text xml:space="preserve" x="1127 1131 1139 1148 1156 1163 1167 1176 1184 1190 1198 1211 1219 1227 1235 1248 1257 1261 1269 1273 1281 1287" y="330.48" font-family="IBM Plex Sans" font-size="15px" font-weight="400" fill="rgb(168, 174, 184)">jonas.berg@example.org</text>
-<text xml:space="preserve" x="1378 1386 1394 1401 1405 1413 1421 1429 1434 1438 1446" y="313.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(168, 174, 184)">Engineering</text>
+<text xml:space="preserve" x="1086.53 1094.16" y="315.69" font-family="IBM Plex Sans" font-size="14px" font-weight="600" fill="rgb(255, 255, 255)">JB</text>
+<text xml:space="preserve" x="1127 1137.34 1148.05 1159.22 1169.84 1179.31 1183.8 1196.41 1207 1214.14" y="305.42" font-family="IBM Plex Sans" font-size="19px" font-weight="600" fill="rgb(255, 255, 255)">Jonas Berg</text>
+<text xml:space="preserve" x="1127 1130.75 1139.14 1147.66 1155.67 1162.91 1166.98 1175.69 1183.92 1189.08 1196.92 1210.28 1218.34 1225.95 1233.95 1247.05 1255.75 1259.83 1267.77 1271.7 1280.09 1285.27" y="330.48" font-family="IBM Plex Sans" font-size="15px" font-weight="400" fill="rgb(168, 174, 184)">jonas.berg@example.org</text>
+<text xml:space="preserve" x="1378.69 1386.84 1394.8 1402.19 1405.69 1413.64 1421.33 1429.02 1434.14 1437.64 1445.59" y="313.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(168, 174, 184)">Engineering</text>
 <rect x="1063" y="424" width="402" height="1" fill="rgba(228, 235, 247, 0.12)"/>
 <rect x="1075" y="366.5" width="40" height="40" rx="20" fill="rgb(44, 50, 60)"/>
-<text xml:space="preserve" x="1085 1095" y="391.69" font-family="IBM Plex Sans" font-size="14px" font-weight="600" fill="rgb(255, 255, 255)">OH</text>
-<text xml:space="preserve" x="1127 1141 1158 1169 1176 1180 1194 1205 1216 1227 1238" y="381.42" font-family="IBM Plex Sans" font-size="19px" font-weight="600" fill="rgb(255, 255, 255)">Omar Haddad</text>
-<text xml:space="preserve" x="1127 1135 1148 1156 1161 1165 1174 1182 1191 1200 1208 1217 1230 1238 1246 1254 1267 1276 1280 1288 1292 1300 1306" y="406.48" font-family="IBM Plex Sans" font-size="15px" font-weight="400" fill="rgb(168, 174, 184)">omar.haddad@example.org</text>
-<text xml:space="preserve" x="1419 1427 1434 1438 1446" y="380.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(168, 174, 184)">Sales</text>
-<text xml:space="preserve" x="1378 1388 1396 1399 1411 1418 1426 1433 1440 1448" y="403.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(168, 174, 184)">No manager</text>
+<text xml:space="preserve" x="1084.97 1094.92" y="391.69" font-family="IBM Plex Sans" font-size="14px" font-weight="600" fill="rgb(255, 255, 255)">OH</text>
+<text xml:space="preserve" x="1127 1140.52 1157.39 1168.02 1175.48 1179.97 1193.63 1204.25 1215.64 1227.05 1237.67" y="381.42" font-family="IBM Plex Sans" font-size="19px" font-weight="600" fill="rgb(255, 255, 255)">Omar Haddad</text>
+<text xml:space="preserve" x="1127 1135.39 1148.48 1156.5 1160.8 1164.88 1173.41 1181.41 1190.11 1198.81 1206.83 1215.52 1228.89 1236.94 1244.55 1252.56 1265.66 1274.36 1278.44 1286.38 1290.3 1298.7 1303.86" y="406.48" font-family="IBM Plex Sans" font-size="15px" font-weight="400" fill="rgb(168, 174, 184)">omar.haddad@example.org</text>
+<text xml:space="preserve" x="1419.08 1427.2 1434.69 1438.48 1446.17" y="380.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(168, 174, 184)">Sales</text>
+<text xml:space="preserve" x="1376.69 1386.58 1394.42 1397.72 1409.94 1417.42 1425.38 1432.84 1440.16 1447.84" y="403.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(168, 174, 184)">No manager</text>
 <rect x="1063" y="500" width="402" height="1" fill="rgba(228, 235, 247, 0.12)"/>
 <rect x="1075" y="442.5" width="40" height="40" rx="20" fill="rgb(44, 50, 60)"/>
-<text xml:space="preserve" x="1086.5 1093.5" y="467.69" font-family="IBM Plex Sans" font-size="14px" font-weight="600" fill="rgb(255, 255, 255)">LH</text>
-<text xml:space="preserve" x="1127 1137 1148 1159 1170 1174 1188 1199 1206 1213 1230 1241 1252" y="457.42" font-family="IBM Plex Sans" font-size="19px" font-weight="600" fill="rgb(255, 255, 255)">Lena Hartmann</text>
-<text xml:space="preserve" x="1127 1131 1139 1148 1156 1160 1169 1177 1183 1188 1201 1209 1218 1227 1240 1248 1256 1264 1277 1286 1290 1298 1302 1310 1316" y="482.48" font-family="IBM Plex Sans" font-size="15px" font-weight="400" fill="rgb(168, 174, 184)">lena.hartmann@example.org</text>
-<text xml:space="preserve" x="1372 1383 1390 1398 1405 1412 1420 1432 1440 1448" y="465.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(168, 174, 184)">Management</text>
+<text xml:space="preserve" x="1086.31 1093.59" y="467.69" font-family="IBM Plex Sans" font-size="14px" font-weight="600" fill="rgb(255, 255, 255)">LH</text>
+<text xml:space="preserve" x="1127 1136.7 1147.3 1158.47 1169.09 1173.58 1187.23 1197.86 1205.41 1212.52 1229.39 1240 1251.17" y="457.42" font-family="IBM Plex Sans" font-size="19px" font-weight="600" fill="rgb(255, 255, 255)">Lena Hartmann</text>
+<text xml:space="preserve" x="1127 1131.08 1139.31 1147.83 1155.98 1160.06 1168.59 1176.59 1182.16 1187.42 1200.52 1208.53 1217.05 1225.58 1238.94 1247 1254.59 1262.61 1275.7 1284.41 1288.48 1296.42 1300.34 1308.75 1313.91" y="482.48" font-family="IBM Plex Sans" font-size="15px" font-weight="400" fill="rgb(168, 174, 184)">lena.hartmann@example.org</text>
+<text xml:space="preserve" x="1370.95 1382.31 1389.8 1397.73 1405.22 1412.53 1420.22 1432.44 1440.13 1448.08" y="465.19" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(168, 174, 184)">Management</text>
 <rect x="1063" y="521" width="402" height="190" rx="14" fill="rgb(29, 34, 42)"/>
 <rect x="1063.5" y="521.5" width="401" height="189" rx="13.5" fill="none" stroke="rgba(228, 235, 247, 0.24)" stroke-width="1"/>
 <rect x="1082" y="547" width="9" height="9" rx="4.5" fill="rgb(213, 154, 36)"/>
-<text xml:space="preserve" x="1101 1112 1116 1125 1136 1146 1157 1167 1177 1186 1190 1205 1215 1220 1227 1231 1237 1247 1254 1258 1267 1277" y="558.13" font-family="IBM Plex Sans" font-size="18px" font-weight="600" fill="rgb(244, 245, 247)">2 changes wait for you</text>
-<text xml:space="preserve" x="1082 1093 1102 1106 1115 1123" y="590.77" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(168, 174, 184)">Unlock</text>
-<text xml:space="preserve" x="1135 1145 1151 1155 1163 1172 1176 1188 1197 1201" y="590.77" font-family="IBM Plex Sans" font-size="16px" font-weight="600" fill="rgb(255, 255, 255)">Priya Nair</text>
-<text xml:space="preserve" x="1207 1211 1215 1224 1228 1234 1243 1252 1256 1265 1269 1275 1284 1292 1298 1307 1313" y="590.77" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(168, 174, 184)"> in the directory</text>
-<text xml:space="preserve" x="1082 1092 1101 1110 1114 1122 1126 1135 1144 1148 1154 1158 1166 1174 1183 1189 1193 1203 1207 1211 1220 1224 1230 1239 1248 1252 1261 1270 1274 1283 1292 1301 1309" y="622.77" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(168, 174, 184)">Reply on ticket 6 in the helpdesk</text>
-<rect x="1231.5" y="652.5" width="110" height="39" rx="8.5" fill="none" stroke="rgba(228, 235, 247, 0.22)" stroke-width="1"/>
-<text xml:space="preserve" x="1248 1256 1264 1272 1280 1284 1292 1296 1304 1311 1319" y="677.48" font-family="IBM Plex Sans" font-size="15px" font-weight="400" fill="rgb(244, 245, 247)">Look closer</text>
-<rect x="1352" y="652" width="94" height="38" rx="9" fill="rgb(76, 141, 255)"/>
-<text xml:space="preserve" x="1370 1380 1389 1398 1404 1412 1420" y="676.48" font-family="IBM Plex Sans" font-size="15px" font-weight="600" fill="rgb(11, 13, 17)">Approve</text>
+<text xml:space="preserve" x="1101 1111.8 1116.05 1125.28 1135.86 1145.92 1156.5 1166.2 1176.25 1185.23 1189.48 1203.98 1214.05 1219 1225.73 1229.98 1236.2 1246.34 1253.42 1257.66 1266.97 1277.11" y="558.13" font-family="IBM Plex Sans" font-size="18px" font-weight="600" fill="rgb(244, 245, 247)">2 changes wait for you</text>
+<text xml:space="preserve" x="1082 1092.84 1101.92 1106.28 1115.23 1123.28" y="590.77" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(168, 174, 184)">Unlock</text>
+<text xml:space="preserve" x="1135.52 1145.61 1151.89 1156.3 1164.45 1173.39 1177.17 1188.67 1197.63 1202.02" y="590.77" font-family="IBM Plex Sans" font-size="16px" font-weight="600" fill="rgb(255, 255, 255)">Priya Nair</text>
+<text xml:space="preserve" x="1208.33 1212.09 1216.09 1225.19 1228.95 1234.58 1243.67 1252.45 1256.22 1265.5 1269.5 1275.3 1284.08 1292.13 1297.69 1306.64 1312.67" y="590.77" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(168, 174, 184)"> in the directory</text>
+<text xml:space="preserve" x="1082 1092 1100.78 1110.06 1114.25 1122.23 1126.02 1134.97 1144.06 1147.83 1153.45 1157.45 1165.5 1173.66 1182.44 1188.06 1191.83 1201.44 1205.2 1209.2 1218.3 1222.08 1227.69 1236.78 1245.56 1249.34 1258.42 1267.2 1271.56 1280.84 1290.13 1298.91 1306.7" y="622.77" font-family="IBM Plex Sans" font-size="16px" font-weight="400" fill="rgb(168, 174, 184)">Reply on ticket 6 in the helpdesk</text>
+<rect x="1231.47" y="652.5" width="109.69" height="39" rx="8.5" fill="none" stroke="rgba(228, 235, 247, 0.22)" stroke-width="1"/>
+<text xml:space="preserve" x="1247.97 1255.33 1263.72 1272.13 1280.03 1283.58 1291.11 1295.2 1303.59 1310.91 1319.14" y="677.48" font-family="IBM Plex Sans" font-size="15px" font-weight="400" fill="rgb(244, 245, 247)">Look closer</text>
+<rect x="1351.66" y="652" width="94.34" height="38" rx="9" fill="rgb(76, 141, 255)"/>
+<text xml:space="preserve" x="1369.66 1379.73 1388.73 1397.73 1403.55 1411.88 1419.61" y="676.48" font-family="IBM Plex Sans" font-size="15px" font-weight="600" fill="rgb(11, 13, 17)">Approve</text>
 <rect x="111" y="769" width="1378" height="1" fill="rgba(228, 235, 247, 0.12)"/>
 <svg width="16" height="16" viewBox="0 0 26 26" x="129" y="781.5"><circle cx="13" cy="13" r="11" fill="none" stroke="#ececee" stroke-width="2"></circle><circle cx="13" cy="13" r="4.5" fill="#a3a6ad"></circle></svg>
-<text xml:space="preserve" x="155 163 171 174 181 188 192 200 208 215 219 222 229 237 245 256 264 267 275 283 287 294 297 302 310 313 320 328" y="794.69" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(168, 174, 184)">24 values, shown only to you</text>
+<text xml:space="preserve" x="155 163.39 171.8 175.09 181.86 189.33 193.14 201.09 208.78 215.53 219.33 222.64 229.45 237.41 245.19 255.94 263.89 267.19 275.03 282.98 286.64 293.64 296.94 301.8 309.64 312.94 319.86 327.7" y="794.69" font-family="IBM Plex Sans" font-size="14px" font-weight="400" fill="rgb(168, 174, 184)">24 values, shown only to you</text>
 </g>
 </g>
 <g class="m lens" aria-hidden="true">

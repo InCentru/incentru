@@ -36,7 +36,7 @@ const EASE = "cubic-bezier(.65,0,.35,1)";
 // Where the lens rests: centre x, centre y, radius.
 const STOPS = {
   ticket: [760, 300, 210],
-  directory: [1250, 300, 205],
+  directory: [1250, 280, 188],
   approval: [1262, 612, 218],
   chat: [334, 470, 200],
 };

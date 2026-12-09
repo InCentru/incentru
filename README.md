@@ -87,7 +87,7 @@ connections with `incentru demo --remove`.
 <p align="center">
   <picture>
     <source srcset="docs/images/lens-directory.svg" type="image/svg+xml">
-    <img src="docs/images/lens-directory.png" width="880" alt="The same Monday morning. The lens rests on the staff directory: outside it, people listed as [name 1], [name 2] and so on, with [email 1], [email 2]; inside it, Priya Nair, Jonas Berg and Omar Haddad with their email addresses, one marked Locked and one No manager.">
+    <img src="docs/images/lens-directory.png" width="880" alt="The same Monday morning. The lens rests on the staff directory: outside it, people listed as [name 1], [name 2] and so on, with [email 1], [email 2]; inside it, Priya Nair, Jonas Berg and Omar Haddad with their email addresses.">
   </picture>
 </p>
 
