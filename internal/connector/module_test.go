@@ -191,8 +191,12 @@ func TestCheckFindsWhatBreaksTheContract(t *testing.T) {
 		{"select without options", func(m map[string]any) { field(m, 2)["type"] = "select"; delete(field(m, 2), "default") }, "", "lists its options"},
 		{"bad pattern", func(m map[string]any) { field(m, 0)["pattern"] = "(" }, "", "does not compile"},
 		{"default of another type", func(m map[string]any) { field(m, 2)["default"] = "thirty" }, "", "is not a integer"},
-		{"link without label", func(m map[string]any) { field(m, 1)["link"] = map[string]any{"label": "", "url": "https://example.org"} }, "", "link has no label"},
-		{"link not https", func(m map[string]any) { field(m, 1)["link"] = map[string]any{"label": "Create", "url": "http://example.org"} }, "", "https://"},
+		{"link without label", func(m map[string]any) {
+			field(m, 1)["link"] = map[string]any{"label": "", "url": "https://example.org"}
+		}, "", "link has no label"},
+		{"link not https", func(m map[string]any) {
+			field(m, 1)["link"] = map[string]any{"label": "Create", "url": "http://example.org"}
+		}, "", "https://"},
 		{"link to an unknown field", func(m map[string]any) {
 			field(m, 1)["link"] = map[string]any{"label": "Create", "url": "{site}/tokens"}
 		}, "", "names no field"},

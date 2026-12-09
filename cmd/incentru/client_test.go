@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -311,5 +312,23 @@ func TestClientConnectionOutsideContent(t *testing.T) {
 	}
 	if d, _ := ops.Connection(ctx, "desk"); d.OutsideContent || !d.OutsideContentDefault {
 		t.Fatalf("after turning it off %+v", d)
+	}
+}
+
+func TestClientDraftTestExplainsAClosedAddress(t *testing.T) {
+	ops, ctx := testOps(t, nil), context.Background()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := l.Addr().String()
+	l.Close()
+	r, err := ops.TestDraft(ctx, client.ConnectionEdit{Name: "draft", Connector: "http",
+		Set: map[string]any{"base_url": "http://" + addr}})
+	if err != nil || r.Works {
+		t.Fatalf("draft: %+v %v", r, err)
+	}
+	if r.Problem != "refused" || r.Title != "Nothing answers at this address." || r.Hint == "" || r.Message == "" {
+		t.Fatalf("result: %+v", r)
 	}
 }

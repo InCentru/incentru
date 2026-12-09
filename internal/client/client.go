@@ -718,10 +718,12 @@ type ConnectionEdit struct {
 // TestResult is the outcome of a connection's test. It carries counts from the target's
 // description, never records or values.
 type TestResult struct {
-	Works   bool   `json:"works"`
+	Works bool `json:"works"`
+	// Title says in plain words what went wrong, and Hint how to fix it. Message is the
+	// failure as the connector reported it, for whoever wants the detail.
+	Title   string `json:"title,omitempty"`
 	Message string `json:"message,omitempty"`
-	// Problem names what kind of failure it was: unreachable, denied, invalid, not_found,
-	// rate_limited, transient or failed. Hint says how to fix it, in plain words.
+	// Problem names what kind of failure it was: one of contract.ProblemKinds.
 	Problem string    `json:"problem,omitempty"`
 	Hint    string    `json:"hint,omitempty"`
 	Counts  []Count   `json:"counts"`
