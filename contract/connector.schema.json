@@ -394,6 +394,17 @@
               "real"
             ]
           }
+        },
+        "default": {
+          "type": "string",
+          "description": "The rule recommended for new connections: one of rules.",
+          "enum": [
+            "never",
+            "standin",
+            "summary",
+            "record",
+            "real"
+          ]
         }
       },
       "additionalProperties": false,
@@ -402,6 +413,32 @@
         "title",
         "fields",
         "rules"
+      ]
+    },
+    "ClassDefault": {
+      "type": "object",
+      "description": "The rule a module recommends for every field of a class on its connections.",
+      "properties": {
+        "rule": {
+          "type": "string",
+          "description": "never, standin or real; for text also summary or record.",
+          "enum": [
+            "never",
+            "standin",
+            "summary",
+            "record",
+            "real"
+          ]
+        },
+        "why": {
+          "type": "string",
+          "description": "Why this rule suits the system, in one short sentence for the owner."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "rule",
+        "why"
       ]
     },
     "Privacy": {
@@ -446,6 +483,29 @@
           "description": "Choices the module offers the owner on each of its connections, beside the field-by-field ones.",
           "items": {
             "$ref": "#/$defs/PrivacyControl"
+          }
+        },
+        "preset": {
+          "type": "string",
+          "description": "The privacy preset recommended for the module's connections. Empty means hide-people when defaults or a control's default are given.",
+          "enum": [
+            "hide-everything",
+            "hide-people",
+            "hide-personal"
+          ]
+        },
+        "defaults": {
+          "type": "object",
+          "description": "Changes the preset's rule for a class of fields, by class.",
+          "propertyNames": {
+            "enum": [
+              "identifier",
+              "text",
+              "organisational"
+            ]
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/ClassDefault"
           }
         }
       },

@@ -869,12 +869,14 @@ func newConnection(directory, locksFile string, getenv func(string) string, data
 // lockRefusal is a change the owner's locks forbid.
 type lockRefusal struct{ error }
 
-// removeConnection removes the i-th connection and the masking exceptions that name it.
+// removeConnection removes the i-th connection and the masking exceptions and class rules that
+// name it.
 func removeConnection(data *local.Data, i int) local.Connection {
 	c := data.Connections[i]
 	data.Connections = slices.Delete(data.Connections, i, i+1)
 	if m := data.Settings.Masking; m != nil { // its masking exceptions go with it
 		m.Exceptions = slices.DeleteFunc(m.Exceptions, func(e local.Exception) bool { return e.ConnectionID == c.ID })
+		m.ClassRules = slices.DeleteFunc(m.ClassRules, func(r local.ClassRule) bool { return r.ConnectionID == c.ID })
 	}
 	data.DropFlowsTo(c.ID) // and so do the flows that let values go to it
 	return c

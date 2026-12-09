@@ -382,6 +382,17 @@ type Masking struct {
 	PlainFields []string    `json:"plain_fields,omitempty"`
 	// Classes are the owner's choices of what fields hold.
 	Classes []ClassChoice `json:"classes,omitempty"`
+	// ClassRules decide for every field of a class, between the exceptions and the level.
+	ClassRules []ClassRule `json:"class_rules,omitempty"`
+}
+
+// ClassRule is what happens to every field of a class (personal, identifier, text or
+// organisational): never, standin or real, and for text also summary and record. ConnectionID ""
+// applies it on every connection; a rule for one connection takes its place there.
+type ClassRule struct {
+	Class        string `json:"class"`
+	ConnectionID string `json:"connection_id,omitempty"`
+	Rule         string `json:"rule"`
 }
 
 // ClassChoice says what a field holds: credential, personal, identifier, organisational or text.
@@ -663,6 +674,11 @@ func (m *Masking) Proto() *agentv2.Masking {
 	for _, c := range m.Classes {
 		out.Classes = append(out.Classes, &agentv2.MaskingClass{
 			Field: c.Field, ConnectionId: c.ConnectionID, Class: c.Class,
+		})
+	}
+	for _, r := range m.ClassRules {
+		out.ClassRules = append(out.ClassRules, &agentv2.MaskingClassRule{
+			Class: r.Class, ConnectionId: r.ConnectionID, Rule: r.Rule,
 		})
 	}
 	return out
