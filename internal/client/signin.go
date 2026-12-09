@@ -32,7 +32,7 @@ import (
 //     the code with the verifier, and keeps the tokens in memory under a random handle, which
 //     is all the browser gets.
 //  4. Testing or saving the connection with that handle puts the tokens into the connection's
-//     fields, secrets sealed like typed ones. Saving uses the handle up.
+//     fields, secrets sealed like typed ones. A successful save uses the handle up.
 
 const (
 	// signInWait is how long a started sign-in may take to finish.
@@ -280,17 +280,13 @@ func tokenResponse(contentType string, body []byte) (map[string]string, error) {
 	return out, nil
 }
 
-// applySignIn puts the tokens of the finished sign-in edit names into edit, and, when use is
-// set, forgets them.
-func (s *Server) applySignIn(edit *ConnectionEdit, use bool) error {
+// applySignIn puts the tokens of the finished sign-in edit names into edit.
+func (s *Server) applySignIn(edit *ConnectionEdit) error {
 	if edit.SignIn == "" {
 		return nil
 	}
 	s.mu.Lock()
 	t, ok := s.signedIn[edit.SignIn]
-	if use {
-		delete(s.signedIn, edit.SignIn)
-	}
 	s.mu.Unlock()
 	edit.SignIn = ""
 	if !ok || s.now().After(t.expires) {
@@ -307,6 +303,16 @@ func (s *Server) applySignIn(edit *ConnectionEdit, use bool) error {
 		maps.Copy(edit.Set, t.set)
 	}
 	return nil
+}
+
+// forgetSignIn drops the tokens of a finished sign-in once a connection keeps them.
+func (s *Server) forgetSignIn(handle string) {
+	if handle == "" {
+		return
+	}
+	s.mu.Lock()
+	delete(s.signedIn, handle)
+	s.mu.Unlock()
 }
 
 // signInHTTP is the client that exchanges sign-in codes.

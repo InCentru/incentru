@@ -133,10 +133,15 @@ func (s *Server) routes() http.Handler {
 		s.write.Lock()
 		defer s.write.Unlock()
 		answer(w, s, call(func() (ConnectionView, error) {
-			if err := s.applySignIn(&edit, true); err != nil {
+			handle := edit.SignIn
+			if err := s.applySignIn(&edit); err != nil {
 				return ConnectionView{}, err
 			}
-			return s.ops.SaveConnection(r.Context(), edit)
+			v, err := s.ops.SaveConnection(r.Context(), edit)
+			if err == nil {
+				s.forgetSignIn(handle)
+			}
+			return v, err
 		}))
 	})
 	mux.HandleFunc("PUT /api/connections/{name}", func(w http.ResponseWriter, r *http.Request) {
@@ -148,10 +153,15 @@ func (s *Server) routes() http.Handler {
 		s.write.Lock()
 		defer s.write.Unlock()
 		answer(w, s, call(func() (ConnectionView, error) {
-			if err := s.applySignIn(&edit, true); err != nil {
+			handle := edit.SignIn
+			if err := s.applySignIn(&edit); err != nil {
 				return ConnectionView{}, err
 			}
-			return s.ops.SaveConnection(r.Context(), edit)
+			v, err := s.ops.SaveConnection(r.Context(), edit)
+			if err == nil {
+				s.forgetSignIn(handle)
+			}
+			return v, err
 		}))
 	})
 	mux.HandleFunc("POST /api/sign-in/start", func(w http.ResponseWriter, r *http.Request) {
@@ -197,7 +207,7 @@ func (s *Server) routes() http.Handler {
 		}
 		edit.New = true
 		answer(w, s, call(func() (TestResult, error) {
-			if err := s.applySignIn(&edit, false); err != nil {
+			if err := s.applySignIn(&edit); err != nil {
 				return TestResult{}, err
 			}
 			return s.ops.TestDraft(r.Context(), edit)
