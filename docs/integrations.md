@@ -63,8 +63,8 @@ left out, with a message, and never used as unverified. Install it again, or rem
 | folder (`install --dev`) | not verified | the module check, at install only |
 
 `incentru connector list` marks a connector installed from a folder as not verified, and the
-Client marks it "Not checked". The `connectors` lock applies to integrations as to any connector: an install says so
-when the lock leaves the integration out.
+Client marks it "Not checked". The `connectors` lock applies to integrations as to any
+connector: an install says so when the lock leaves the integration out.
 
 ## Versions stay until you change them
 
