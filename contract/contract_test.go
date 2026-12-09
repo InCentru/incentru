@@ -128,3 +128,28 @@ func TestParseRefusesAnUnknownCheckCode(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 }
+
+func TestParseChecksRecommendedPrivacy(t *testing.T) {
+	ok := `{"key":"x","kind":"declarative","language":2,"base_url":"conn.base","privacy":{"preset":"hide-personal",
+		"defaults":{"text":{"rule":"real","why":"Posts are public."}},
+		"controls":[{"key":"pages","title":"Pages","fields":["body"],"rules":["standin","real"],"default":"real"}]}}`
+	m, err := Parse([]byte(ok))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Privacy.Preset != "hide-personal" || m.Privacy.Defaults["text"].Rule != "real" || m.Privacy.Controls[0].Default != "real" {
+		t.Fatalf("privacy: %+v", m.Privacy)
+	}
+	for name, privacy := range map[string]string{
+		"show everything":     `{"preset":"show-everything"}`,
+		"personal default":    `{"defaults":{"personal":{"rule":"real","why":"x"}}}`,
+		"summary on ids":      `{"defaults":{"identifier":{"rule":"summary","why":"x"}}}`,
+		"no why":              `{"defaults":{"text":{"rule":"real"}}}`,
+		"default not offered": `{"controls":[{"key":"p","title":"P","fields":["body"],"rules":["standin"],"default":"real"}]}`,
+	} {
+		raw := `{"key":"x","kind":"declarative","language":2,"base_url":"conn.base","privacy":` + privacy + `}`
+		if _, err := Parse([]byte(raw)); err == nil {
+			t.Errorf("%s: parsed", name)
+		}
+	}
+}

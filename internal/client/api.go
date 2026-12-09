@@ -172,6 +172,15 @@ func (s *Server) routes() http.Handler {
 		}
 		answer(w, s, call(func() (Preview, error) { return s.ops.MaskingPreview(r.Context(), edit) }))
 	})
+	mux.HandleFunc("POST /api/connections/{name}/sample", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Action string `json:"action"`
+		}
+		if !decode(w, r, &req) {
+			return
+		}
+		answer(w, s, call(func() (SampleView, error) { return s.ops.Sample(r.Context(), r.PathValue("name"), req.Action) }))
+	})
 	mux.HandleFunc("GET /api/activity", func(w http.ResponseWriter, r *http.Request) {
 		days := 1
 		if v := r.URL.Query().Get("days"); v != "" {

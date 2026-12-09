@@ -18,6 +18,8 @@ const (
 	ByConnection = "connection"
 	// ByEverySystem: an exception for every connection.
 	ByEverySystem = "every-system"
+	// ByClass: a class rule, for the field's class.
+	ByClass = "class"
 	// ByLevel: the level, for the field's class.
 	ByLevel = "level"
 )
@@ -37,6 +39,9 @@ func (s Settings) RuleChoices(field, conn string) (inForce, by string, allowed [
 		by = ByFloor
 	default:
 		by = ByLevel
+		if r, _ := s.classRule(class, conn); r == inForce {
+			by = ByClass
+		}
 		for _, e := range s.Exceptions {
 			if e.Field != name || e.Rule != inForce {
 				continue

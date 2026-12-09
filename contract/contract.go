@@ -64,7 +64,16 @@ var Kinds = []string{KindBuiltin, KindDeclarative, KindWasm}
 
 // Categories are the values a module's category may take.
 var Categories = []string{"directory", "identity", "database", "helpdesk", "issues", "chat", "code", "mail",
-	"http", "alerts", "monitoring", "assets", "hr", "documents", "ai", "utility"}
+	"http", "alerts", "monitoring", "assets", "hr", "documents", "website", "shop", "ai", "utility"}
+
+// Presets are the keys of incentru's privacy presets, strictest first: what the AI may see.
+// hide-everything sends no values; hide-people hides personal details, identifiers and free text;
+// hide-personal hides personal details and sends free text with the names it holds hidden;
+// show-everything sends values as they are, except credentials.
+var Presets = []string{"hide-everything", "hide-people", "hide-personal", "show-everything"}
+
+// RecommendablePresets are the presets a module may recommend: every one but show-everything.
+var RecommendablePresets = Presets[:3]
 
 // FieldTypes are the types a connection field may have.
 var FieldTypes = []string{"string", "text", "url", "integer", "number", "boolean", "select", "list", "json"}
@@ -247,6 +256,21 @@ type Privacy struct {
 	// Controls are choices the module offers the owner on each of its connections, beside the
 	// field-by-field ones.
 	Controls []PrivacyControl `json:"controls,omitempty"`
+	// Preset is the privacy preset recommended for the module's connections: one of
+	// RecommendablePresets. Empty means hide-people when Defaults or a control's Default are
+	// given, and no recommendation otherwise.
+	Preset string `json:"preset,omitempty"`
+	// Defaults change the preset's rule for a class of fields, by class: identifier, text or
+	// organisational. Personal details and credentials keep the preset's rule.
+	Defaults map[string]ClassDefault `json:"defaults,omitempty"`
+}
+
+// ClassDefault is the rule a module recommends for every field of a class on its connections.
+type ClassDefault struct {
+	// Rule is never, standin or real; for text also summary or record.
+	Rule string `json:"rule"`
+	// Why says in one short sentence, for the owner, why this rule suits the system.
+	Why string `json:"why"`
 }
 
 // Rules are what the model may get of a field's value, from the strictest: nothing, a
@@ -268,6 +292,8 @@ type PrivacyControl struct {
 	Fields []string `json:"fields"`
 	// Rules are the rules offered, in the order shown: some of Rules.
 	Rules []string `json:"rules"`
+	// Default is the rule recommended for new connections: one of Rules. Empty recommends none.
+	Default string `json:"default,omitempty"`
 }
 
 // Recommendation is a next step the Client suggests on a connection of the module when the
@@ -372,6 +398,9 @@ func Parse(raw []byte) (*Module, error) {
 	if err := checkControls(m.Privacy); err != nil {
 		return nil, err
 	}
+	if err := checkRecommended(m.Privacy); err != nil {
+		return nil, err
+	}
 	if err := checkRecommendations(m); err != nil {
 		return nil, err
 	}
@@ -441,6 +470,9 @@ func checkControls(p Privacy) error {
 				return fmt.Errorf("privacy control %q: unknown rule %q: a rule is %s", c.Key, r, strings.Join(Rules, ", "))
 			}
 		}
+		if c.Default != "" && !slices.Contains(c.Rules, c.Default) {
+			return fmt.Errorf("privacy control %q: default %q is not one of its rules", c.Key, c.Default)
+		}
 		for _, f := range c.Fields {
 			if f == "" || f != strings.ToLower(f) {
 				return fmt.Errorf("privacy control %q: field %q: write field names in lower case", c.Key, f)
@@ -448,6 +480,30 @@ func checkControls(p Privacy) error {
 			if p.Classes[f] == ClassCredential {
 				return fmt.Errorf("privacy control %q: field %q is a credential, which is never sent", c.Key, f)
 			}
+		}
+	}
+	return nil
+}
+
+func checkRecommended(p Privacy) error {
+	if p.Preset != "" && !slices.Contains(RecommendablePresets, p.Preset) {
+		return fmt.Errorf("privacy preset %q: a module may recommend %s", p.Preset, strings.Join(RecommendablePresets, ", "))
+	}
+	for class, d := range p.Defaults {
+		var rules []string
+		switch class {
+		case ClassText:
+			rules = Rules
+		case ClassIdentifier, ClassOrganisational:
+			rules = []string{"never", "standin", "real"}
+		default:
+			return fmt.Errorf("privacy default for %q: a module may set defaults for identifier, text and organisational fields", class)
+		}
+		if !slices.Contains(rules, d.Rule) {
+			return fmt.Errorf("privacy default for %q: rule %q: it is one of %s", class, d.Rule, strings.Join(rules, ", "))
+		}
+		if strings.TrimSpace(d.Why) == "" {
+			return fmt.Errorf("privacy default for %q: say why in \"why\"", class)
 		}
 	}
 	return nil

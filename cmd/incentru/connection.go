@@ -596,10 +596,16 @@ func connectionEdit(args []string, add bool, stdout, stderr io.Writer, getenv fu
 		c.OutsideContent = outside.v
 	}
 	data.Connections = append(data.Connections, c)
+	recommended := applyRecommended(&data, c, knownConnectors(directory, nil))
 	if err := store.Save(data); err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
 	fmt.Fprintf(stdout, "added %s\n", c.Name)
+	privacy := privacySummary(localSettings(data.Settings.Masking), c.ID)
+	if recommended {
+		privacy += " (recommended for this kind of system)"
+	}
+	fmt.Fprintf(stdout, "privacy: %s; change it with incentru settings masking --preset <preset>@%s\n", privacy, c.Name)
 	if interactive {
 		log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelError}))
 		if _, err := testConnection(context.Background(), directory, *l.locksFile, getenv, store, data, c, log); err != nil {
@@ -869,12 +875,14 @@ func newConnection(directory, locksFile string, getenv func(string) string, data
 // lockRefusal is a change the owner's locks forbid.
 type lockRefusal struct{ error }
 
-// removeConnection removes the i-th connection and the masking exceptions that name it.
+// removeConnection removes the i-th connection and the masking exceptions and class rules that
+// name it.
 func removeConnection(data *local.Data, i int) local.Connection {
 	c := data.Connections[i]
 	data.Connections = slices.Delete(data.Connections, i, i+1)
 	if m := data.Settings.Masking; m != nil { // its masking exceptions go with it
 		m.Exceptions = slices.DeleteFunc(m.Exceptions, func(e local.Exception) bool { return e.ConnectionID == c.ID })
+		m.ClassRules = slices.DeleteFunc(m.ClassRules, func(r local.ClassRule) bool { return r.ConnectionID == c.ID })
 	}
 	data.DropFlowsTo(c.ID) // and so do the flows that let values go to it
 	return c

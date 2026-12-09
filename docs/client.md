@@ -52,14 +52,18 @@ AI tool appears, it carries its mark: the logo, a neutral glyph or its initials 
   reports the system's version, it is compared with those. Editing a connection
   uses the same form; a secret that is set changes only with Replace.
 - **Privacy**: what the AI gets of your data, in four parts.
-  - **For every system**: the masking level. Settings that apply to every system (made with
+  - **For every system**: a preset of what the AI may see (Hide everything, Hide people, Hide
+    personal details only, Show everything; see [Masking](masking.md#what-your-ai-may-see)).
+    Other settings that apply to every system (made with
     `incentru settings masking`) are listed here: they keep applying, on top of
     each system's own choices, until "Move them into each system" gives each system the same choice
     and removes them. A field listed as identifying nobody becomes organisational only on the
     systems where it is organisational today, so the move never sends a field more openly. A system
-    added after the move starts from the level.
+    added after the move starts from the settings for every system.
   - **Systems**: pick a system by its connector's logo and name; a tag counts the fields that wait
-    for a review. The table lists every field of the system's catalogue: what it holds (credential,
+    for a review. "What the AI may see from" the system offers "Same as every system" or a preset
+    for it alone, what its connector recommends with "Use the recommended settings", and a toggle
+    for each kind of field with the reason under it. "Field by field" opens a table that lists every field of the system's catalogue: what it holds (credential,
     personal, identifier, free text, organisational, or "As found"), why (System schema, Connector,
     You, Its values, Local model or Built in, with "N sources" when more than one speaks), what the
     AI gets (Never, Placeholder, Summary, Names hidden or As written) and an example of it. A choice
@@ -72,8 +76,9 @@ AI tool appears, it carries its mark: the logo, a neutral glyph or its initials 
     add its own controls above the table, such as how ticket text reaches the AI: choosing one sets
     the rule on each of its fields, for that system. The Connections screen links each connection
     here with "Fields and privacy", and `#privacy/<name>` opens a system directly.
-  - **How a person reaches the AI**: a live preview of an invented record, masked as if it came from
-    the chosen system, next to what the AI would get. Under Free text, the record's note is shown
+  - **What your AI gets**: a live preview of a record, masked as if it came from the chosen system,
+    next to what the AI would get. "See it on a real record" reads up to 20 records from the system
+    (kept in the page only); otherwise the record is invented. Under Free text, the record's note is shown
     four ways (Placeholder, Summary, Names hidden, As written), and choosing one sets it for that
     system. Local model sets the model on this machine that writes summaries: saving tries it on an
     invented text and shows that text next to the summary the AI would get.

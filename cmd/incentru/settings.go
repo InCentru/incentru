@@ -26,11 +26,26 @@ const settingsUsage = `Usage: incentru settings [masking|history|reveal|workflow
 With no command, prints this node's own settings. Once the node is enrolled, InCentru Cloud's
 settings take their place while it runs; these stay as they are.
 
-  settings masking [--level L] [--plain a,b] [--exception field=rule[@connection]]...
+  settings masking [--preset P[@connection]] [--class-rule class=rule[@connection]]...
+                   [--recommended connection] [--clear-class-rules]
+                   [--level L] [--plain a,b] [--exception field=rule[@connection]]...
                    [--class field=class[@connection]]... [--articles connection[=rule]]...
                    [--clear-exceptions] [--clear-classes]
-      What the node may hand to a model. The level is layout, masked or real; a rule is never,
-      standin, summary, record or real. summary sends a free text as its placeholder with a short
+      What the node may hand to a model. A preset says it in one word:
+        hide-everything  no values, only field names and how many records there are
+        hide-people      names, contact details, logins, ids and text people wrote are hidden;
+                         plain fields such as status and dates are shown (the default)
+        hide-personal    names and contact details are hidden; logins and ids are shown, and
+                         text people wrote is shown with the names it holds replaced
+        show-everything  everything but passwords and keys is shown
+      --preset P sets it for every system; --preset P@connection for one system, and
+      --preset same@connection makes that system follow every system's again. --recommended
+      gives a connection what its connector recommends for that kind of system.
+      --class-rule sets one kind of field: class is personal, identifier, text or
+      organisational; rule is never, standin or real, and for text also summary or record.
+      A field's own exception beats its class rule, and a class rule beats the level.
+      The level is layout, masked or real, and --level alone removes the class rules for every
+      system; a rule is never, standin, summary, record or real. summary sends a free text as its placeholder with a short
       summary the local model wrote, every personal value in it a placeholder (see local-model).
       record sends a free text with the names its own record holds replaced by their
       placeholders. Neither may be looser than the least masking the owner allows.
@@ -108,7 +123,14 @@ func runSettings(args []string, stdin io.Reader, stdout, stderr io.Writer, geten
 
 func printSettings(w io.Writer, data local.Data, floor string) {
 	m := data.Settings.Masking
-	fmt.Fprintf(w, "masking:        %s\n", maskingSummary(m))
+	s := localSettings(m)
+	fmt.Fprintf(w, "privacy:        %s\n", privacySummary(s, ""))
+	for _, c := range data.Connections {
+		if m != nil && slices.ContainsFunc(m.ClassRules, func(r local.ClassRule) bool { return r.ConnectionID == c.ID }) {
+			fmt.Fprintf(w, "privacy on %s: %s\n", c.Name, privacySummary(s, c.ID))
+		}
+	}
+	fmt.Fprintf(w, "masking:        %s\n", maskingLevel(m))
 	fmt.Fprintf(w, "run history:    %s\n", historyLine(data.Settings.History))
 	fmt.Fprintf(w, "reveals:        %s\n", revealLine(data.Settings))
 	fmt.Fprintf(w, "local model:    %s\n", localModelLine(data.Settings.LocalModel))
@@ -136,12 +158,22 @@ func printSettings(w io.Writer, data local.Data, floor string) {
 			}
 			fmt.Fprintf(w, "class:          %s=%s %s\n", c.Field, c.Class, where)
 		}
+		for _, r := range m.ClassRules {
+			where := "on every connection"
+			if r.ConnectionID != "" {
+				where = "on " + r.ConnectionID
+				if i := data.FindID(r.ConnectionID); i >= 0 {
+					where = "on " + data.Connections[i].Name
+				}
+			}
+			fmt.Fprintf(w, "class rule:     %s=%s %s\n", r.Class, r.Rule, where)
+		}
 	}
 	if floor == "" {
 		fmt.Fprintln(w, "least masking allowed:  none")
 		return
 	}
-	fmt.Fprintf(w, "least masking allowed:  %s (locked by the owner)\n", floor)
+	fmt.Fprintf(w, "least masking allowed:  %s (locked by the owner: nothing looser than %s)\n", floor, presetTitle(floorPreset(floor)))
 }
 
 func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
@@ -159,6 +191,15 @@ func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string
 	l.flags.Var(&classes, "class", "field=class[@connection]: what a field holds (credential, personal, identifier, "+
 		"organisational, text), on one connection or every one (repeatable)")
 	clearClasses := l.flags.Bool("clear-classes", false, "remove the classes chosen so far")
+	var presets multi
+	l.flags.Var(&presets, "preset", "preset[@connection]: what the AI may see (hide-everything, hide-people, hide-personal, "+
+		"show-everything), on every system or one; same@connection follows every system's again (repeatable)")
+	var classRules multi
+	l.flags.Var(&classRules, "class-rule", "class=rule[@connection]: a rule for every field of a class (personal, identifier, "+
+		"text, organisational), on one connection or every one (repeatable)")
+	clearClassRules := l.flags.Bool("clear-class-rules", false, "remove the class rules kept so far")
+	var recommended multi
+	l.flags.Var(&recommended, "recommended", "connection: give it what its connector recommends (repeatable)")
 	positional, code, ok := l.parse(args)
 	if !ok {
 		return code
@@ -169,8 +210,10 @@ func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string
 	given := map[string]bool{}
 	l.flags.Visit(func(f *flag.Flag) { given[f.Name] = true })
 	if !given["level"] && !given["plain"] && !given["exception"] && !given["articles"] && !given["clear-exceptions"] &&
-		!given["class"] && !given["clear-classes"] {
-		return complain(stderr, 2, "give --level, --plain, --exception, --class, --articles, --clear-exceptions or --clear-classes")
+		!given["class"] && !given["clear-classes"] && !given["preset"] && !given["class-rule"] &&
+		!given["clear-class-rules"] && !given["recommended"] {
+		return complain(stderr, 2, "give --preset, --class-rule, --recommended, --level, --plain, --exception, --class, "+
+			"--articles, --clear-exceptions, --clear-classes or --clear-class-rules")
 	}
 	store, data, directory, err := l.open(getenv)
 	if err != nil {
@@ -182,12 +225,45 @@ func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string
 		m = *data.Settings.Masking
 		m.Exceptions = slices.Clone(m.Exceptions)
 		m.Classes = slices.Clone(m.Classes)
+		m.ClassRules = slices.Clone(m.ClassRules)
+	}
+	if *clearClassRules {
+		m.ClassRules = nil
+	}
+	for _, p := range presets {
+		if code, msg := setPreset(&m, data, p); code != 0 {
+			return complain(stderr, code, "%s", msg)
+		}
 	}
 	if given["level"] {
 		if !masking.ValidLevel(*level) {
 			return complain(stderr, 2, "the level must be %s, %s or %s", masking.Layout, masking.Masked, masking.Real)
 		}
 		m.Level = *level
+		if !slices.ContainsFunc(presets, func(p string) bool { return !strings.Contains(p, "@") }) {
+			// The level alone decides for every system again.
+			m.ClassRules = slices.DeleteFunc(m.ClassRules, func(r local.ClassRule) bool { return r.ConnectionID == "" })
+		}
+	}
+	for _, r := range classRules {
+		if code, msg := setClassRule(&m, data, r); code != 0 {
+			return complain(stderr, code, "%s", msg)
+		}
+	}
+	if len(recommended) > 0 {
+		registry := knownConnectors(directory, nil)
+		for _, name := range recommended {
+			i := data.Find(name)
+			if i < 0 {
+				return complain(stderr, 1, "there is no local connection called %q", name)
+			}
+			c := data.Connections[i]
+			with := data
+			with.Settings.Masking = &m
+			if !setRecommended(&with, c, registry.Module(c.Connector)) {
+				return complain(stderr, 1, "the connector %s recommends nothing for %s; choose with --preset <preset>@%s", c.Connector, name, name)
+			}
+		}
 	}
 	if given["plain"] {
 		m.PlainFields = nil
@@ -306,6 +382,78 @@ func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string
 	}
 	printSettings(stdout, data, floor)
 	return 0
+}
+
+// setPreset applies --preset key[@connection] to m. It returns an exit code and a message when
+// the value is wrong.
+func setPreset(m *local.Masking, data local.Data, v string) (int, string) {
+	key, conn, _ := strings.Cut(strings.TrimSpace(v), "@")
+	p, ok := masking.PresetByKey(key)
+	if !ok && !(key == "same" && conn != "") {
+		return 2, fmt.Sprintf("--preset takes one of hide-everything, hide-people, hide-personal or show-everything, not %q", key)
+	}
+	if conn == "" {
+		level, rules := p.EverySystem()
+		m.Level = level
+		m.ClassRules = slices.DeleteFunc(m.ClassRules, func(r local.ClassRule) bool { return r.ConnectionID == "" })
+		for _, r := range rules {
+			m.ClassRules = append(m.ClassRules, local.ClassRule{Class: string(r.Class), Rule: r.Rule})
+		}
+		return 0, ""
+	}
+	i := data.Find(conn)
+	if i < 0 {
+		return 1, fmt.Sprintf("there is no local connection called %q", conn)
+	}
+	id := data.Connections[i].ID
+	m.ClassRules = slices.DeleteFunc(m.ClassRules, func(r local.ClassRule) bool { return r.ConnectionID == id })
+	if ok {
+		for _, r := range p.OnConnection(id) {
+			m.ClassRules = append(m.ClassRules, local.ClassRule{Class: string(r.Class), ConnectionID: id, Rule: r.Rule})
+		}
+	}
+	return 0, ""
+}
+
+// setClassRule applies --class-rule class=rule[@connection] to m.
+func setClassRule(m *local.Masking, data local.Data, v string) (int, string) {
+	class, rest, ok := strings.Cut(v, "=")
+	class = strings.ToLower(strings.TrimSpace(class))
+	rule, conn, _ := strings.Cut(rest, "@")
+	if !ok || class == "" {
+		return 2, fmt.Sprintf("--class-rule takes class=rule[@connection], not %q", v)
+	}
+	allowed := masking.ClassRules(masking.Class(class))
+	if allowed == nil {
+		return 2, fmt.Sprintf("the class in %q must be personal, identifier, text or organisational; passwords and keys are never sent", v)
+	}
+	if !slices.Contains(allowed, rule) {
+		return 2, fmt.Sprintf("the rule in %q must be %s", v, strings.Join(allowed, ", "))
+	}
+	x := local.ClassRule{Class: class, Rule: rule}
+	if conn != "" {
+		i := data.Find(conn)
+		if i < 0 {
+			return 1, fmt.Sprintf("there is no local connection called %q", conn)
+		}
+		x.ConnectionID = data.Connections[i].ID
+	}
+	m.ClassRules = slices.DeleteFunc(m.ClassRules, func(o local.ClassRule) bool {
+		return o.Class == x.Class && o.ConnectionID == x.ConnectionID
+	})
+	m.ClassRules = append(m.ClassRules, x)
+	return 0, ""
+}
+
+// floorPreset is the preset a masking floor stands for.
+func floorPreset(level string) string {
+	switch level {
+	case masking.Layout:
+		return masking.HideEverything
+	case masking.Real:
+		return masking.ShowEverything
+	}
+	return masking.HidePeople
 }
 
 // articleFields are the free-text fields of the help articles that connectors read.

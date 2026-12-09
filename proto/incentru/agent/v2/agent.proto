@@ -642,6 +642,23 @@ message Masking {
   // (its built-in rules, the connector's and the schema the system describes) and the strictest
   // class wins. A field classed `credential` by any source is never sent.
   repeated MaskingClass classes = 4;
+  // What happens to every field of one class. For a field on a connection, the agent decides in
+  // this order: a credential is never sent; else the exceptions that name the field (the strictest
+  // wins); else the class rule for the field's class on that connection; else the class rule for
+  // the class on every connection; else the level. A class rule for one connection takes the place
+  // of the one for every connection, and may be looser than it.
+  repeated MaskingClassRule class_rules = 5;
+}
+
+message MaskingClassRule {
+  // `personal`, `identifier`, `organisational` or `text`. A rule for `credential` or another
+  // class is ignored: a credential is never sent.
+  string class = 1;
+  // The connection the rule applies to; empty applies it on every connection.
+  string connection_id = 2;
+  // `never`, `standin` or `real`; for `text` also `summary` and `record`, which mean what they
+  // mean in an exception. A rule the class does not allow is ignored.
+  string rule = 3;
 }
 
 message MaskingClass {

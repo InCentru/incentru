@@ -134,6 +134,7 @@
   },
   "capabilities": ["test", "discover", "classify"],
   "privacy": {
+    "preset": "hide-people",
     "classes": {
       "body": "text",
       "comment": "text",

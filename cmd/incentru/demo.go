@@ -149,6 +149,7 @@ func startDemo(ctx context.Context, store *local.Store, directory, locksFile str
 			data.Connections[i] = c
 		} else {
 			data.Connections = append(data.Connections, c)
+			applyRecommended(&data, c, known)
 		}
 	}
 	// The directory may send emails and names to the helpdesks, so a ticket can be opened for a

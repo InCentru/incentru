@@ -22,6 +22,68 @@ Masking is on by default at level `masked`; InCentru Cloud can change the settin
 `INCENTRU_MASKING_FLOOR` when it is set. Field names (object keys) are never masked, so data used as a
 key is sent as it is.
 
+## What your AI may see
+
+You choose what the AI may see with a preset. Each one says what happens to four kinds of field:
+
+| Preset | Names, emails, phones, addresses | Logins, ids, account numbers | Text people wrote | Plain fields (status, dates, departments) |
+|---|---|---|---|---|
+| Hide everything | hidden | hidden | hidden | hidden |
+| Hide people (the default) | hidden | hidden | hidden | shown |
+| Hide personal details only | hidden | shown | shown, names replaced | shown |
+| Show everything (I trust this AI) | shown | shown | shown | shown |
+
+"Hidden" means the AI gets a placeholder such as `[name 1]`; "names replaced" means it gets the text
+with the names of the people its record holds replaced by their placeholders. Passwords and keys are
+never sent, whatever you choose.
+
+![The four presets in the Client](images/privacy-presets.png)
+
+**One choice for every system, another for one system.** The preset you choose for every system
+applies to each system that has no choice of its own. In the Client's Privacy screen, pick a system
+and choose a preset for it, or "Same as every system". Below the preset, each kind of field has a
+toggle with a short reason under it, so you can change one kind of field for that system alone,
+such as showing the text of a public website's posts.
+
+![One system's choice, by kind of field](images/privacy-system.png)
+
+**Recommended for the kind of system.** A connector can recommend settings for its kind of system:
+for a website, that posts and pages are shown while the people who wrote them stay hidden. A new
+connection gets them while your settings for every system are the ones incentru starts with (Hide
+people, nothing changed); otherwise it follows your settings for every system, and the Client offers
+"Use the recommended settings". A connector can never recommend Show everything, nor show personal
+details or passwords. The machine's minimum still applies.
+
+**See it on a real record.** "See it on a real record" reads up to 20 records from the system with
+one of its actions that only reads and needs no input, and shows one of them next to what the AI
+would get, as you change the toggles. The records stay in the page: they are not saved or logged.
+Without such an action, or before you read any, the preview uses an invented record.
+
+![A record read from the system, next to what the AI gets](images/privacy-preview.png)
+
+**Field by field.** Under "Field by field", each field of a system has its own choice, which comes
+before the choice for its kind of field. In order, what decides a field on a system: a password or
+key is never sent; else the field's own choice (the strictest, if several); else the choice for its
+kind of field on that system; else the one for every system. The machine's minimum then makes it
+stricter where it has to.
+
+From the command line:
+
+```sh
+incentru settings masking --preset hide-personal              # for every system
+incentru settings masking --preset show-everything@website    # for one system
+incentru settings masking --preset same@website               # follow every system's again
+incentru settings masking --class-rule text=real@website      # one kind of field on one system
+incentru settings masking --recommended website               # what its connector recommends
+incentru settings                                             # shows the preset of each system
+```
+
+The presets are built on the level and the rules below: Hide everything is level `layout`, Hide
+people is level `masked`, Show everything is level `real`, and Hide personal details only is level
+`masked` with the rules `identifier=real` and `text=record` for every kind of field
+(`--class-rule`). `--level` and `--exception` keep working; `--level` on its own removes the class
+rules for every system, so the level alone decides there again.
+
 ## What a field holds
 
 Every field has a class, per connection:
