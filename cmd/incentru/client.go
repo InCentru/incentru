@@ -315,7 +315,7 @@ func (o *nodeOps) Overview(ctx context.Context) (client.Overview, error) {
 	}
 	v := client.Overview{
 		Version: version.Version, StateDir: o.directory, Enrolled: state.Enrolled(),
-		Connections: len(data.Connections), Masking: maskingSummary(data.Settings.Masking),
+		Connections: len(data.Connections), Masking: privacySummary(localSettings(data.Settings.Masking), ""),
 		MaskingFloor: inForce.MaskingFloor, Locks: inForce.Summary(), AgentName: state.Name,
 		ApproveChanges: inForce.ApproveChanges,
 	}
