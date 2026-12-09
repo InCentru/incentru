@@ -193,6 +193,9 @@ type Exception struct {
 type Settings struct {
 	Level      string
 	Exceptions []Exception
+	// ClassRules decide for every field of a class, between the exceptions and the level (see
+	// Rule).
+	ClassRules []ClassRule
 	// Plain holds lower-case field names that identify nobody.
 	Plain map[string]bool
 	// Floor is the operator's lock: a level the settings are never looser than. "" is no floor.
@@ -275,11 +278,19 @@ func From(m *agentv2.Masking, floor string) Settings {
 		cs = append(cs, ClassChoice{Field: c.GetField(), Conn: c.GetConnectionId(), Class: Class(c.GetClass())})
 	}
 	s.Classes = ClassesFrom(cs)
+	for _, r := range m.GetClassRules() {
+		if ValidClassRule(Class(r.GetClass()), r.GetRule()) {
+			s.ClassRules = append(s.ClassRules, ClassRule{Class: Class(r.GetClass()), Conn: r.GetConnectionId(), Rule: r.GetRule()})
+		}
+	}
 	return s
 }
 
 // Rule is what happens to the value of field on connection conn: never, standin, summary, record
-// or real. A credential is never sent, whatever an exception, the level or the floor say.
+// or real. A credential is never sent, whatever an exception, a class rule, the level or the floor
+// say. Otherwise the strictest exception that names the field decides; without one, the class rule
+// for the field's class on conn, then the one on every connection, then the level. The floor then
+// makes the result stricter where it has to.
 func (s Settings) Rule(field, conn string) string {
 	class := s.Class(field, conn).Class
 	if class == Credential {
@@ -302,6 +313,9 @@ func (s Settings) rule(field, conn string, class Class) string {
 	}
 	if found != "" { // the strictest exception that names the field decides, over the level
 		return found
+	}
+	if r, _ := s.classRule(class, conn); r != "" {
+		return r
 	}
 	return ruleAt(s.Level, class)
 }
@@ -338,13 +352,18 @@ func stricter(a, b string) string {
 }
 
 // Clear reports whether values go out as they are: the level is real, the floor allows it and no
-// exception hides a field.
+// exception or class rule hides a field.
 func (s Settings) Clear() bool {
 	if s.Level != Real || (s.Floor != "" && s.Floor != Real) {
 		return false
 	}
 	for _, e := range s.Exceptions {
 		if e.Rule != Real {
+			return false
+		}
+	}
+	for _, r := range s.ClassRules {
+		if r.Rule != Real {
 			return false
 		}
 	}
@@ -363,6 +382,11 @@ func (s Settings) Loosened() []string {
 	for _, e := range s.Exceptions {
 		if ruleOrder[e.Rule] > ruleOrder[ruleAt(s.Floor, s.Class(e.Field, e.Conn).Class)] {
 			out = append(out, fmt.Sprintf("%s=%s", e.Field, e.Rule))
+		}
+	}
+	for _, r := range s.ClassRules {
+		if ruleOrder[r.Rule] > ruleOrder[ruleAt(s.Floor, r.Class)] {
+			out = append(out, fmt.Sprintf("class %s=%s", r.Class, r.Rule))
 		}
 	}
 	return out
