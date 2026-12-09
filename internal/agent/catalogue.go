@@ -115,3 +115,12 @@ func Catalogue(dir string, reg *connector.Registry, id, key string, declared map
 	}
 	return out
 }
+
+// PreviewSchemas gives the classes that the system's schema saved in dir, the connector module
+// and the connection's own settings (declared) set on connection id, which uses connector key,
+// for masking a record the owner looks at. Nothing it masks is noted as a field seen.
+func PreviewSchemas(dir string, reg *connector.Registry, id, key string, declared map[string]connector.FieldClass) masking.Schemas {
+	f := newFieldClasses(reg, dir, slog.New(slog.DiscardHandler))
+	f.declare(id, key, declared)
+	return masking.Unobserved(f)
+}

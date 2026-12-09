@@ -134,6 +134,7 @@
           "base_dn": {"description": "where to search; the connection's base_dn when not given", "type": "string"},
           "filter": {
             "description": "an LDAP filter, such as (&(objectClass=person)(sn=Example)), with values escaped",
+            "default": "(objectClass=*)",
             "type": "string"
           },
           "page_size": {"description": "entries per page read from the directory (default 500)", "type": "integer"},

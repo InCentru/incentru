@@ -33,8 +33,12 @@ type Ops interface {
 	Connection(ctx context.Context, name string) (ConnectionDetail, error)
 	// TestDraft tests a connection that is not saved, and saves nothing.
 	TestDraft(ctx context.Context, edit ConnectionEdit) (TestResult, error)
-	// MaskingPreview masks ExampleRecord with the edit's settings, and saves nothing.
+	// MaskingPreview masks the edit's record, or ExampleRecord when it gives none, with the
+	// edit's settings, and saves nothing.
 	MaskingPreview(ctx context.Context, edit MaskingEdit) (Preview, error)
+	// Sample reads a few records from connection name with one of its read-only actions that need
+	// no input (the first when action is ""), for the privacy preview. Nothing is kept.
+	Sample(ctx context.Context, name, action string) (SampleView, error)
 	// Activity is what AI tools asked of this machine: today's counts, and each request of the
 	// last days (today only when days is 0 or 1), newest first.
 	Activity(ctx context.Context, days int) (ActivityView, error)
@@ -857,6 +861,14 @@ type Exception struct {
 
 // MaskingView is the node's own masking settings and the owner's floor.
 type MaskingView struct {
+	// Preset is the key of the preset the settings for every system follow, "" when they follow
+	// none exactly; Presets lists the presets, strictest first.
+	Preset  string       `json:"preset"`
+	Presets []PresetView `json:"presets"`
+	// ClassRules decide for every field of a class; ClassInfo describes the classes for the
+	// owner, strictest first.
+	ClassRules []ClassRule `json:"class_rules"`
+	ClassInfo  []ClassInfo `json:"class_info"`
 	Level      string      `json:"level"`
 	Plain      []string    `json:"plain"`
 	Exceptions []Exception `json:"exceptions"`
@@ -892,6 +904,70 @@ type PrivacyConnection struct {
 	Logo          string `json:"logo,omitempty"`
 	// Controls are the choices the connector module offers for groups of its fields.
 	Controls []PrivacyControl `json:"controls"`
+	// Category is the connector's kind of system, such as directory or website.
+	Category string `json:"category,omitempty"`
+	// Preset is the preset the connection's settings follow, or the nearest one when Exact is
+	// false; Changed lists the classes that differ from it. Own says the connection has class
+	// rules of its own instead of following the settings for every system.
+	Preset  string   `json:"preset"`
+	Exact   bool     `json:"exact"`
+	Changed []string `json:"changed"`
+	Own     bool     `json:"own"`
+	// Recommended is what the connector recommends for this kind of system, or nil.
+	Recommended *Recommended `json:"recommended,omitempty"`
+}
+
+// Recommended is what a connector recommends for its connections: a preset, the class rules
+// and control exceptions that give it on this connection, and why, by class.
+type Recommended struct {
+	Preset     string            `json:"preset"`
+	Rules      map[string]string `json:"rules"`
+	ClassRules []ClassRule       `json:"class_rules"`
+	Exceptions []Exception       `json:"exceptions"`
+	Why        map[string]string `json:"why"`
+	// InForce says the connection has these settings now.
+	InForce bool `json:"in_force"`
+}
+
+// PresetView is a privacy preset: what the AI may see, by class. Allowed is false when the
+// owner's floor forbids it.
+type PresetView struct {
+	Key     string            `json:"key"`
+	Title   string            `json:"title"`
+	Help    string            `json:"help"`
+	Rules   map[string]string `json:"rules"`
+	Allowed bool              `json:"allowed"`
+}
+
+// ClassRule is a rule for every field of a class, on one connection or (Connection empty) on
+// all.
+type ClassRule struct {
+	Class      string `json:"class"`
+	Rule       string `json:"rule"`
+	Connection string `json:"connection,omitempty"`
+}
+
+// ClassInfo is a class of fields in plain words, with the rules a class rule may give it.
+type ClassInfo struct {
+	Class string   `json:"class"`
+	Title string   `json:"title"`
+	Why   string   `json:"why"`
+	Rules []string `json:"rules"`
+}
+
+// SampleView is a few records read from a connection for the privacy preview. Sources are the
+// actions that can read them; Problem says, in plain words, why none could be read.
+type SampleView struct {
+	Sources []SampleSource   `json:"sources"`
+	Action  string           `json:"action,omitempty"`
+	Records []map[string]any `json:"records"`
+	Problem string           `json:"problem,omitempty"`
+}
+
+// SampleSource is an action that reads records without input.
+type SampleSource struct {
+	Action string `json:"action"`
+	Title  string `json:"title"`
 }
 
 // PrivacyControl is a choice of rule for a group of a connection's fields at once, which sets
@@ -902,6 +978,8 @@ type PrivacyControl struct {
 	Help   string   `json:"help,omitempty"`
 	Fields []string `json:"fields"`
 	Rules  []string `json:"rules"`
+	// Default is the rule the connector recommends, "" for none.
+	Default string `json:"default,omitempty"`
 }
 
 // ClassChoice is the owner's class for a field, on one connection or (Connection empty) on all.
@@ -953,6 +1031,10 @@ type MaskingEdit struct {
 	Exceptions []Exception `json:"exceptions"`
 	// Classes replace the owner's choices of what fields hold.
 	Classes []ClassChoice `json:"classes"`
+	// ClassRules replace the rules for classes of fields.
+	ClassRules []ClassRule `json:"class_rules"`
+	// Record, in a preview, is the record to mask instead of ExampleRecord.
+	Record map[string]any `json:"record,omitempty"`
 	// Flows, when given, replace every flow between connections.
 	Flows *[]Flow `json:"flows,omitempty"`
 	// Connection, in a preview, is the name of the connection the example is masked as coming

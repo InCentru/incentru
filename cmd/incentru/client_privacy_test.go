@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -157,4 +158,69 @@ func TestMovingSettingsIntoEachSystemNeverLoosens(t *testing.T) {
 	if f, _ := findField(after.Fields, "crm", "state"); f.Class != "organisational" || f.Rule != "real" {
 		t.Fatalf("state on crm: %+v", f)
 	}
+}
+
+func TestClientPresets(t *testing.T) {
+	ops := testOps(t, nil)
+	ops.base, ops.demoAddrs = t.Context(), [2]string{"127.0.0.1:0", "127.0.0.1:0"}
+	ctx := context.Background()
+	if _, err := ops.StartDemo(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer ops.demo.stop()
+	v, err := ops.Masking(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Preset != "hide-people" || len(v.Presets) != 4 || len(v.ClassInfo) != 5 {
+		t.Fatalf("view: %q %d presets %d classes", v.Preset, len(v.Presets), len(v.ClassInfo))
+	}
+
+	// A sample of the demo directory's records, read as they are.
+	sample, err := ops.Sample(ctx, demoDirectoryName, "")
+	if err != nil || sample.Problem != "" || len(sample.Records) == 0 || sample.Action != "search" {
+		t.Fatalf("sample: %q %q %d records %v", sample.Action, sample.Problem, len(sample.Records), err)
+	}
+	var record map[string]any
+	for _, r := range sample.Records {
+		if _, ok := r["mail"]; ok {
+			record = r
+			break
+		}
+	}
+	if record == nil {
+		t.Fatalf("no record with an email among %d", len(sample.Records))
+	}
+	name := fmt.Sprint(record["cn"])
+
+	// The preview masks that record with the unsaved settings for the directory.
+	edit := client.MaskingEdit{Level: v.Level, Plain: v.Plain, Classes: v.Classes, Exceptions: v.Exceptions,
+		ClassRules: v.ClassRules, Connection: demoDirectoryName, Record: record}
+	p, err := ops.MaskingPreview(ctx, edit)
+	if err != nil || strings.Contains(fmt.Sprint(p.Masked), name) {
+		t.Fatalf("hide people: %v %v", p.Masked, err)
+	}
+	for _, c := range []string{"personal", "identifier", "text", "organisational"} {
+		edit.ClassRules = append(edit.ClassRules, client.ClassRule{Class: c, Rule: "real", Connection: demoDirectoryName})
+	}
+	if p, err = ops.MaskingPreview(ctx, edit); err != nil || !strings.Contains(fmt.Sprint(p.Masked), name) {
+		t.Fatalf("show everything: %v %v", p.Masked, err)
+	}
+
+	// Saved, the directory shows everything and the rest still hide people.
+	if v, err = ops.SetMasking(ctx, edit); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range v.Connections {
+		want := "hide-people"
+		if c.Name == demoDirectoryName {
+			want = "show-everything"
+		}
+		if c.Preset != want || !c.Exact || c.Own != (c.Name == demoDirectoryName) {
+			t.Errorf("%s: %s %v %v", c.Name, c.Preset, c.Exact, c.Own)
+		}
+	}
+	edit.ClassRules = append(edit.ClassRules, client.ClassRule{Class: "credential", Rule: "real"})
+	_, err = ops.SetMasking(ctx, edit)
+	wantProblem(t, err, http.StatusBadRequest)
 }
