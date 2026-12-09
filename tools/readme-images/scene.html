@@ -1,0 +1,146 @@
+<!doctype html>
+<!-- Copyright 2026 The InCentru owners
+     SPDX-License-Identifier: Apache-2.0
+
+     The scene the README images are drawn from: a Monday morning in IT, with an AI session, a
+     helpdesk and a staff directory. scene.html?mode=ai shows it as the AI tool sees it, with
+     placeholders; scene.html?mode=real shows it as the InCentru Client shows it to you. The people
+     and the company are invented. build.cjs opens both and turns them into SVG. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lens scene</title>
+<style>
+@font-face{font-family:'IBM Plex Sans';font-weight:400;src:url(../../internal/client/web/fonts/ibm-plex-sans-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:500;src:url(../../internal/client/web/fonts/ibm-plex-sans-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:600;src:url(../../internal/client/web/fonts/ibm-plex-sans-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'IBM Plex Mono';font-weight:400;src:url(../../internal/client/web/fonts/ibm-plex-mono-latin-400-normal.woff2) format('woff2')}
+body{margin:0}
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<script>
+const real = new URLSearchParams(location.search).get("mode") === "real";
+const c = real ? {
+  bg: "#11141a", grid: "rgba(228,235,247,.045)", win: "#171b22", line: "rgba(228,235,247,.12)", line2: "rgba(228,235,247,.24)",
+  dot: "#363c46", mute: "#a8aeb8", fg: "#dfe3e8", fg2: "#f4f5f7", bubble: "#232831", card: "#1d222a", sel: "#222833",
+  view: "What you see", foot: "24 values, shown only to you"
+} : {
+  bg: "#07080a", grid: "rgba(228,235,247,.025)", win: "#0b0d11", line: "rgba(228,235,247,.08)", line2: "rgba(228,235,247,.14)",
+  dot: "#23272e", mute: "#7c838e", fg: "#9aa1ab", fg2: "#aeb4bd", bubble: "#14181d", card: "#0f1216", sel: "#12161b",
+  view: "What your AI works with", foot: "incentru holds back 24 values in this view"
+};
+// A placeholder chip (k: names and emails, m: free text), or plain text in the real view.
+const k = real
+  ? { f: "inherit", s: "1em", p: "0", b: "0 solid transparent", bg: "transparent", c: "#ffffff", w: "600" }
+  : { f: "'IBM Plex Mono',monospace", s: ".8em", p: "1px 7px", b: "1px solid rgba(228,235,247,.16)", bg: "#171b21", c: "#b8bec7", w: "400" };
+const m = real
+  ? { f: "inherit", s: "1em", p: "0", b: "0 solid transparent", bg: "transparent", c: "#dfe3e8", w: "400" }
+  : { f: "'IBM Plex Mono',monospace", s: ".85em", p: "1px 7px", b: "1px solid rgba(228,235,247,.12)", bg: "#13161b", c: "#9aa1ab", w: "400" };
+const av = real ? { b: "0 solid transparent", bg: "#2c323c" } : { b: "1.5px dashed rgba(228,235,247,.28)", bg: "transparent" };
+const chip = (t, s, color, weight) =>
+  `<span style="font-family:${t.f};font-size:${t.s};padding:${t.p};border:${t.b};border-radius:6px;background:${t.bg};color:${color || t.c};font-weight:${weight || t.w}">${s}</span>`;
+const P = {
+  1: ["Priya Nair", "PN", "priya.nair@example.org"],
+  2: ["Jonas Berg", "JB", "jonas.berg@example.org"],
+  3: ["Omar Haddad", "OH", "omar.haddad@example.org"],
+  5: ["Daniel Mensah", "DM", "daniel.mensah@example.org"],
+  6: ["Lena Hartmann", "LH", "lena.hartmann@example.org"],
+  7: ["Sofia Lindqvist", "SL", "sofia.lindqvist@example.org"],
+  9: ["Amira Saleh", "AS", "amira.saleh@example.org"]
+};
+const name = (n) => real ? P[n][0] : "[name " + n + "]";
+const email = (n) => real ? P[n][2] : "[email " + n + "]";
+const ini = (n) => real ? P[n][1] : "";
+const text = (n, t) => real ? { tok: "“" + t + "”", rest: "" } : { tok: "[text " + n + "]", rest: " · " + (t.length + 2) + " characters" };
+const check = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#3fb950" stroke-width="2.2" aria-hidden="true"><path d="M5 12l4 4 10-10"></path></svg>`;
+const t1 = text(1, "Got a new phone, now I can’t sign in.");
+
+const tickets = [
+  [1, "#6", "Got a new phone, now I can’t sign in.", "2 min", "#d59a24", true],
+  [5, "#4", "VPN drops every hour since Monday.", "18 min", "#d59a24", false],
+  [6, "#9", "Can Omar get access to the sales drive?", "1 h", "#3a3f48", false],
+  [7, "#11", "I start Monday. Laptop and accounts?", "2 h", "#3a3f48", false],
+  [9, "#12", "Locked out of email while abroad.", "Mon", "#3a3f48", false]
+].map(([n, no, t, time, dot, sel], i) => { const x = text(i + 1, t); return `
+<div style="height:92px;box-sizing:border-box;display:flex;align-items:center;gap:14px;padding:0 14px;border-radius:12px;background:${sel ? c.sel : "transparent"}">
+<span style="width:44px;height:44px;flex:none;box-sizing:border-box;border-radius:50%;border:${av.b};background:${av.bg};color:#ffffff;font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center">${ini(n)}</span>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;white-space:nowrap">
+<span style="font-size:20px;overflow:hidden;text-overflow:ellipsis">${chip(k, name(n))}<span style="font-size:16px;color:${c.mute}"> · ${no}</span></span>
+<span style="font-size:16px;overflow:hidden;text-overflow:ellipsis">${chip(m, x.tok)}<span style="color:${c.mute}">${x.rest}</span></span>
+</div>
+<div style="flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:10px;font-size:14px;color:${c.mute}"><span>${time}</span><span style="width:8px;height:8px;border-radius:50%;background:${dot}"></span></div>
+</div>`; }).join("");
+
+const people = [
+  [1, "Support", "Locked", "#d59a24"],
+  [2, "Engineering", "", c.mute],
+  [3, "Sales", "No manager", c.mute],
+  [6, "Management", "", c.mute]
+].map(([n, dept, flag, fc]) => `
+<div style="height:76px;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:0 12px;border-bottom:1px solid ${c.line}">
+<span style="width:40px;height:40px;flex:none;box-sizing:border-box;border-radius:50%;border:${av.b};background:${av.bg};color:#ffffff;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center">${ini(n)}</span>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;white-space:nowrap">
+<span style="font-size:19px;overflow:hidden;text-overflow:ellipsis">${chip(k, name(n))}</span>
+<span style="font-size:15px;overflow:hidden;text-overflow:ellipsis;color:${c.mute}">${chip(k, email(n), c.mute, "400")}</span>
+</div>
+<div style="flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:5px;font-size:14px;color:${c.mute}"><span>${dept}</span><span style="color:${fc}">${flag}</span></div>
+</div>`).join("");
+
+const actions = real
+  ? `<span style="margin-top:auto;display:flex;gap:10px;justify-content:flex-end"><span style="height:38px;padding:0 16px;border-radius:9px;border:1px solid rgba(228,235,247,.22);display:flex;align-items:center;font-size:15px;color:#f4f5f7">Look closer</span><span style="height:38px;padding:0 18px;border-radius:9px;background:#4c8dff;color:#0b0d11;font-weight:600;display:flex;align-items:center;font-size:15px">Approve</span></span>`
+  : `<span style="margin-top:auto;font-family:'IBM Plex Mono',monospace;font-size:14px;color:${c.mute}">The AI can’t approve these itself.</span>`;
+
+document.getElementById("scene").innerHTML = `
+<div style="width:1600px;height:900px;position:relative;overflow:hidden;font-family:'IBM Plex Sans',system-ui,sans-serif;background:${c.bg};color:${c.fg}">
+<div data-grid="${c.grid}" style="position:absolute;inset:0;background-image:linear-gradient(${c.grid} 1px,transparent 1px),linear-gradient(90deg,${c.grid} 1px,transparent 1px);background-size:64px 64px"></div>
+<div style="position:absolute;left:110px;top:90px;width:1380px;height:720px;box-sizing:border-box;border-radius:18px;border:1px solid ${c.line};background:${c.win};overflow:hidden;display:flex;flex-direction:column">
+<div style="height:48px;flex:none;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 18px;border-bottom:1px solid ${c.line}">
+<span style="width:11px;height:11px;border-radius:50%;background:${c.dot}"></span>
+<span style="width:11px;height:11px;border-radius:50%;background:${c.dot}"></span>
+<span style="width:11px;height:11px;border-radius:50%;background:${c.dot}"></span>
+<span style="margin-left:14px;font-size:15px;color:${c.mute}">Monday, 09:20</span>
+<span style="margin-left:auto;font-size:15px;color:${c.mute}">${c.view}</span>
+</div>
+<div style="flex:1;min-height:0;display:flex;gap:24px;padding:24px">
+<div style="width:400px;flex:none;display:flex;flex-direction:column;gap:14px">
+<span style="height:20px;font-size:14px;color:${c.mute}">AI session</span>
+<div style="height:108px;box-sizing:border-box;margin-left:28px;padding:14px 16px;border-radius:14px 14px 4px 14px;background:${c.bubble};font-size:17px;line-height:1.5;color:${c.fg2}">The person on ticket 6 can’t sign in after changing phones. Unlock them and reply.</div>
+<div style="height:22px;display:flex;align-items:center;gap:8px;font-size:15px;color:${c.mute}">${check}Read ticket 6 in the helpdesk</div>
+<div style="height:86px;box-sizing:border-box;padding:12px 14px;border:1px solid ${c.line};border-radius:12px;background:${c.card};display:flex;flex-direction:column;justify-content:center;gap:8px;font-size:16px;white-space:nowrap;overflow:hidden">
+<span>From ${chip(k, name(1))}</span>
+<span style="overflow:hidden;text-overflow:ellipsis">${chip(m, t1.tok)}<span style="color:${c.mute}">${t1.rest}</span></span>
+</div>
+<div style="height:22px;display:flex;align-items:center;gap:8px;font-size:15px;color:${c.mute}">${check}Searched the directory</div>
+<div style="height:86px;box-sizing:border-box;padding:12px 14px;border:1px solid ${c.line};border-radius:12px;background:${c.card};display:flex;flex-direction:column;justify-content:center;gap:8px;font-size:16px;white-space:nowrap;overflow:hidden">
+<span>${chip(k, name(1))}<span style="color:${c.mute}"> · locked since 09:14</span></span>
+<span>${chip(k, email(1), null, "400")}</span>
+</div>
+<div style="height:56px;font-size:17px;line-height:1.6;color:${c.fg2};overflow:hidden">I’ll unlock ${chip(k, name(1))} and reply on ticket 6.</div>
+<div style="height:22px;display:flex;align-items:center;gap:8px;font-size:15px;color:${c.mute}"><span style="width:8px;height:8px;border-radius:50%;background:#d59a24"></span>2 changes wait for approval</div>
+</div>
+<div style="width:480px;flex:none;display:flex;flex-direction:column;gap:14px">
+<span style="height:20px;font-size:14px;color:${c.mute}">Helpdesk · 5 open</span>
+<div style="display:flex;flex-direction:column">${tickets}</div>
+</div>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:14px">
+<span style="height:20px;font-size:14px;color:${c.mute}">Directory · Example Org</span>
+<div style="display:flex;flex-direction:column">${people}</div>
+<div style="margin-top:6px;height:190px;box-sizing:border-box;padding:18px;border:1px solid ${c.line2};border-radius:14px;background:${c.card};display:flex;flex-direction:column;gap:12px">
+<span style="display:flex;align-items:center;gap:10px;font-size:18px;font-weight:600;color:${c.fg2}"><span style="width:9px;height:9px;border-radius:50%;background:#d59a24"></span>${real ? "2 changes wait for you" : "2 changes waiting for approval"}</span>
+<span style="font-size:16px;color:${c.mute};white-space:nowrap;overflow:hidden">Unlock ${chip(k, name(1))} in the directory</span>
+<span style="font-size:16px;color:${c.mute}">Reply on ticket 6 in the helpdesk</span>
+${actions}
+</div>
+</div>
+</div>
+<div style="height:40px;flex:none;box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:0 18px;border-top:1px solid ${c.line};font-size:14px;color:${c.mute}">
+<svg width="16" height="16" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11" fill="none" stroke="#ececee" stroke-width="2"></circle><circle cx="13" cy="13" r="4.5" fill="#a3a6ad"></circle></svg>
+<span>${c.foot}</span>
+</div>
+</div>
+</div>`;
+</script>
+</body>
+</html>

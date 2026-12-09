@@ -2,8 +2,8 @@
 # Copyright 2026 The InCentru owners
 # SPDX-License-Identifier: Apache-2.0
 #
-# Draws docs/images/demo.gif: an AI session on Example Org's demo helpdesk and directory as the
-# model saw it, above the InCentru Client's chat showing each call with the real values.
+# Draws docs/images/client.png: the InCentru Client showing an AI session on Example Org's demo
+# helpdesk and directory, with the real values.
 #
 # The session is tools/demo/session.json: the request typed into an AI tool, the model's own words,
 # the person's reply and the tool calls the model made, recorded once from a real MCP session. This
@@ -11,8 +11,8 @@
 # the same order, and shows the answers incentru gives now. Placeholders are numbered per session,
 # so the same calls in the same order give the same placeholders.
 #
-# Needs Go, Node, Playwright with Chromium (`npm i playwright && npx playwright install chromium`)
-# and ffmpeg. CHROME may name a Chrome or Chromium to use instead of Playwright's own. Run it from
+# Needs Go, Node, Playwright with Chromium (`npm i playwright && npx playwright install chromium`).
+# CHROME may name a Chrome or Chromium to use instead of Playwright's own. Run it from
 # anywhere: sh tools/demo/record.sh
 set -eu
 
@@ -66,11 +66,6 @@ until grep -q '^InCentru Client: ' "$work/client.log"; do
 done
 link=$(sed -n 's/^InCentru Client: //p' "$work/client.log")
 
-node "$here/shoot.cjs" "$here/session.json" "$work/answers.jsonl" "$link" "$session" "$work/frames"
-
-# One palette for every frame and no dithering, which keeps the text sharp and the file small.
 mkdir -p "$repo/docs/images"
-ffmpeg -v error -y -f concat -safe 0 -i "$work/frames/list.txt" \
-  -filter_complex "split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=none" \
-  -fps_mode vfr -loop 0 "$repo/docs/images/demo.gif"
-echo "wrote docs/images/demo.gif"
+node "$here/shoot.cjs" "$link" "$session" "$repo/docs/images/client.png"
+echo "wrote docs/images/client.png"
