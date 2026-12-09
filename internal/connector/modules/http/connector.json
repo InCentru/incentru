@@ -16,9 +16,10 @@
         "type": "url",
         "required": true,
         "group": "simple",
-        "label": "Base address",
+        "label": "Address of the API",
         "pattern": "^https?://",
-        "help": "The address every path is relative to; requests cannot leave it.",
+        "help": "The web address that all requests start from, for example https://api.example.org/v1. Requests cannot go outside it. The system's developer or API documentation lists it.",
+        "where": "The system's settings or developer pages → API (look for \"API address\", \"endpoint\" or \"base URL\").",
         "placeholder": "https://api.example.org/v1"
       },
       {
@@ -27,28 +28,29 @@
         "group": "simple",
         "secret": true,
         "label": "API key",
-        "help": "The key sent in a header; used when the sign-in method is API key."
+        "help": "The secret key that identifies incentru to the system. Used when the sign-in method is API key.",
+        "where": "The system's settings → API or Developer → API keys → create a key"
       },
       {
         "key": "api_key_header",
         "type": "string",
         "group": "simple",
         "secret": true,
-        "label": "API key header",
-        "help": "The header that carries the API key; X-API-Key when empty.",
+        "label": "Name of the API key header",
+        "help": "The name the system expects the key under (an HTTP header). X-API-Key when empty; only change it if the system's documentation says so.",
         "placeholder": "X-API-Key"
       },
       {
         "key": "auth_type",
         "type": "select",
         "group": "simple",
-        "label": "Sign-in method",
-        "help": "How requests are signed; none when empty.",
+        "label": "How to sign in",
+        "help": "How the system checks who is calling. Choose the method the system's API documentation names. No sign-in when empty.",
         "options": [
-          {"value": "none", "label": "None"},
-          {"value": "bearer", "label": "Bearer token"},
+          {"value": "none", "label": "No sign-in"},
+          {"value": "bearer", "label": "Access token"},
           {"value": "basic", "label": "User name and password"},
-          {"value": "api_key", "label": "API key in a header"}
+          {"value": "api_key", "label": "API key"}
         ]
       },
       {
@@ -57,37 +59,48 @@
         "group": "simple",
         "secret": true,
         "label": "Password",
-        "help": "The password for basic sign-in."
+        "help": "The password for signing in with a user name and password."
       },
       {
         "key": "token",
         "type": "string",
         "group": "simple",
         "secret": true,
-        "label": "Bearer token",
-        "help": "The token sent as a bearer token; used when the sign-in method is bearer."
+        "label": "Access token",
+        "help": "The secret token that identifies incentru to the system (a bearer token). Used when the sign-in method is access token.",
+        "where": "The system's settings → API or Developer → Access tokens → create a token"
       },
       {
         "key": "username",
         "type": "string",
         "group": "simple",
         "label": "User name",
-        "help": "The login for basic sign-in.",
+        "help": "The user name for signing in with a user name and password. Use an account made for this.",
         "placeholder": "ada"
       },
       {
         "key": "verify_tls",
         "type": "boolean",
         "group": "advanced",
-        "label": "Verify TLS certificate",
-        "help": "Check the server certificate; on when not set. Turn off only for a test server."
+        "label": "Check the server certificate",
+        "help": "Checks that the system is really the one at this address. On when not set. Turn off only for a test system."
       }
     ],
     "setup": [
-      "In the target system, create a service account or API client for incentru with the least rights the calls need.",
-      "Issue it a credential: a bearer token, a user name and password, or an API key.",
-      "Give the base address of the API, the sign-in method and the credential in the connection."
-    ]
+      "In the system, create a dedicated account or API client for incentru with only the rights the actions need.",
+      "Create its credential: an access token, a user name and password, or an API key.",
+      "Enter the address of the API, how to sign in, and the credential here."
+    ],
+    "problems": {
+      "denied": {
+        "title": "The system did not accept the sign-in details.",
+        "fix": "Check the API key, token or user name and password, that they have not expired, and that the account is allowed to use the API."
+      },
+      "not_found": {
+        "title": "The system answered, but nothing exists at this address.",
+        "fix": "Check the address of the API: it should be the address the system's API documentation gives, for example https://api.example.org/v1."
+      }
+    }
   },
   "capabilities": ["test", "poll"],
   "privacy": {

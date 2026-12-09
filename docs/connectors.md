@@ -534,22 +534,22 @@ Key `http`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 
 **Setup**
 
-1. In the target system, create a service account or API client for incentru with the least rights the calls need.
-2. Issue it a credential: a bearer token, a user name and password, or an API key.
-3. Give the base address of the API, the sign-in method and the credential in the connection.
+1. In the system, create a dedicated account or API client for incentru with only the rights the actions need.
+2. Create its credential: an access token, a user name and password, or an API key.
+3. Enter the address of the API, how to sign in, and the credential here.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `base_url` (Base address) | url | required | The address every path is relative to; requests cannot leave it. |
-| `api_key` (API key) | string | secret | The key sent in a header; used when the sign-in method is API key. |
-| `api_key_header` (API key header) | string | secret | The header that carries the API key; X-API-Key when empty. |
-| `auth_type` (Sign-in method) | select |  | How requests are signed; none when empty. |
-| `password` (Password) | string | secret | The password for basic sign-in. |
-| `token` (Bearer token) | string | secret | The token sent as a bearer token; used when the sign-in method is bearer. |
-| `username` (User name) | string |  | The login for basic sign-in. |
-| `verify_tls` (Verify TLS certificate) | boolean | advanced | Check the server certificate; on when not set. Turn off only for a test server. |
+| `base_url` (Address of the API) | url | required | The web address that all requests start from, for example https://api.example.org/v1. Requests cannot go outside it. The system's developer or API documentation lists it. |
+| `api_key` (API key) | string | secret | The secret key that identifies incentru to the system. Used when the sign-in method is API key. |
+| `api_key_header` (Name of the API key header) | string | secret | The name the system expects the key under (an HTTP header). X-API-Key when empty; only change it if the system's documentation says so. |
+| `auth_type` (How to sign in) | select |  | How the system checks who is calling. Choose the method the system's API documentation names. No sign-in when empty. |
+| `password` (Password) | string | secret | The password for signing in with a user name and password. |
+| `token` (Access token) | string | secret | The secret token that identifies incentru to the system (a bearer token). Used when the sign-in method is access token. |
+| `username` (User name) | string |  | The user name for signing in with a user name and password. Use an account made for this. |
+| `verify_tls` (Check the server certificate) | boolean | advanced | Checks that the system is really the one at this address. On when not set. Turn off only for a test system. |
 
 **Actions**
 
@@ -675,25 +675,26 @@ Key `ldap`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 
 **Setup**
 
-1. Create a service account for incentru in the directory, and note its distinguished name for the bind DN.
-2. For searching only, give it read access to the entries and attributes the searches need.
-3. To change entries, give it write rights only on the container named by the base DN; changes outside it are refused.
-4. For passwords, enable, disable and unlock, give it the matching rights (reset password, write userAccountControl or lockoutTime).
+1. Ask your IT administrator for the directory address, or find it in your domain settings.
+2. Create a dedicated account for incentru in the directory, and note its full name (bind DN) for the sign-in account.
+3. To search only, give the account read access to the entries it should see.
+4. To change entries, give it write rights only on the folder you enter under Where to search; changes outside it are refused.
+5. To reset passwords or enable, disable and unlock accounts, give it the matching rights (reset password, or write to userAccountControl or lockoutTime).
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `uri` (Directory address) | string | required | The directory server, as ldap://host:389 or ldaps://host:636. The port is 389, or 636 for ldaps, when left out. |
-| `bind_dn` (Bind DN) | string | required | The distinguished name of the account incentru signs in as. |
-| `bind_password` (Bind password) | string | required, secret | The password of the bind account. |
-| `base_dn` (Base DN) | string |  | Where searches start, and the limit for every change: nothing outside it can be written. Searches ask for a base DN when this is empty. |
-| `ca_cert` (CA certificate) | text | advanced | The PEM certificate of the authority that signed the directory server certificate, when it is a private one. |
-| `connect_timeout_s` (Connect timeout (seconds)) | integer | advanced | How long to wait to reach the directory; 10 when empty. |
-| `directory_type` (Directory type) | select |  | Choose Active Directory for password, enable, disable and unlock changes done the Active Directory way. |
-| `start_tls` (Use StartTLS) | boolean | advanced | Switch the connection to TLS after it opens on a plain ldap address. |
-| `tls_validate` (Check the server certificate) | select | advanced | Check the directory server certificate; only choose "Do not check it" for a closed test directory. |
-| `use_ssl` (Use TLS from the start) | boolean | advanced | Open the connection with TLS even on an ldap address (ldaps addresses always do). |
+| `uri` (Directory address) | string | required | The address of your directory server. Use ldaps:// followed by the server name for a protected connection (port 636), or ldap:// for a plain one (port 389). The port is added for you when you leave it out. Your IT administrator can tell you the server name. |
+| `bind_dn` (Sign-in account) | string | required | The full name (bind DN) of the account incentru signs in with, for example cn=incentru,ou=Service Accounts,dc=example,dc=org. Use a dedicated account made for this, not a person's account. |
+| `bind_password` (Password) | string | required, secret | The password of the sign-in account. |
+| `base_dn` (Where to search (base DN)) | string |  | The part of the directory to search, for example dc=example,dc=org for everything. It is also the limit for changes: nothing outside it can be changed. If you leave it empty, each search must say where to look. |
+| `ca_cert` (Certificate of your own authority) | text | advanced | Only needed when the directory uses a certificate from your own organisation rather than a public one. Paste the authority's certificate here (PEM format, it starts with -----BEGIN CERTIFICATE-----). Your IT administrator can give it to you. |
+| `connect_timeout_s` (Connect timeout (seconds)) | integer | advanced | How many seconds to wait for the directory to answer. 10 when empty. |
+| `directory_type` (Type of directory) | select |  | Choose Active Directory if your directory is a Windows domain. Choose Other for any other directory, such as OpenLDAP. |
+| `start_tls` (Upgrade to a protected connection (StartTLS)) | boolean | advanced | Turn on if your address starts with ldap:// and the server supports upgrading to a protected connection. |
+| `tls_validate` (Check the server certificate) | select | advanced | Checks that the directory server is really yours. Only choose "Do not check it" for a closed test directory. |
+| `use_ssl` (Protected connection from the start (TLS)) | boolean | advanced | Turn on to protect the connection from the first moment, even on an ldap:// address. Addresses starting with ldaps:// always do. |
 
 **Actions**
 
@@ -1291,21 +1292,21 @@ Key `smtp`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 
 **Setup**
 
-1. Ask the mail administrator for a relay that accepts mail from this machine, and for its host name and port.
-2. Create a mailbox or relay account for incentru, allowed to send only, with the sender address it should use.
-3. Give the host, the sender address and, if the relay asks for a login, the user name and password in the connection.
-4. Keep the security on starttls or tls whenever a login is used.
+1. Ask your email provider or IT administrator for the mail server address and port.
+2. Create a mailbox or sending account for incentru, allowed to send only, and note the sender address it should use.
+3. Enter the server address, the sender address and, if the server asks for a sign-in, the user name and password here.
+4. Keep the connection protection on STARTTLS or TLS whenever a sign-in is used.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `host` (Mail server) | string | required | The host name of the SMTP relay that accepts the mail. |
-| `from_address` (Sender address) | string | required | The address mail is sent from; a plain address or a name with an address. |
-| `password` (Password) | string | secret | The password for the login. |
-| `port` (Port) | integer | advanced | The relay port; 587 when empty. |
-| `security` (Security) | select | advanced | How the connection is secured; starttls when empty. |
-| `username` (User name) | string |  | The login for the relay; leave empty when the relay needs none. A login needs an encrypted connection. |
+| `host` (Mail server address) | string | required | The address of the server that sends your mail, for example smtp.example.org (an SMTP server). Your email provider or IT administrator can tell you. |
+| `from_address` (Sender address) | string | required | The address the mail is sent from: a plain address, or a name followed by an address in angle brackets. |
+| `password` (Password) | string | secret | The password for signing in to the mail server. Some providers (for example Gmail or Microsoft 365) require an app password instead of your normal password. |
+| `port` (Port) | integer | advanced | The port of the mail server. 587 when empty, the usual one for a protected connection. Some servers use 465 with Protected from the start. |
+| `security` (Connection protection) | select | advanced | How the connection to the mail server is protected. Upgrade to protected (STARTTLS) when empty. |
+| `username` (User name) | string |  | The name used to sign in to the mail server, often the full email address. Leave empty when the server needs no sign-in. Signing in needs a protected connection. |
 
 **Actions**
 
@@ -1372,26 +1373,26 @@ Key `sql`, builtin module, version 1.0.0, published by incentru. Capabilities: t
 **Setup**
 
 1. Create a database user for incentru, with a password.
-2. For reading only, grant it SELECT on the tables it should see, and switch on Read only in the connection.
-3. To change data, also grant INSERT, UPDATE or DELETE on just the tables the actions should change.
-4. Give the host, database and user here; the table actions only work on tables the user can see.
+2. To look at data only, give it permission to read (SELECT) the tables it should see, and turn on Read only in the connection.
+3. To change data, also give it permission to add, change or delete (INSERT, UPDATE, DELETE) in just the tables the actions should change.
+4. Enter the server address, database name and user here; actions only work on tables the user can see.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `host` (Host) | string | required | The name or address of the database server. |
-| `database` (Database) | string | required | The name of the database to use. |
-| `user` (User) | string | required | The database user incentru signs in as. |
-| `ca_cert` (CA certificate) | text | advanced | The PEM certificate of the authority that signed the server certificate, when it is a private one. |
-| `connect_timeout_s` (Connect timeout (seconds)) | integer | advanced | How long to wait to reach the server; 10 when empty, 30 at most. |
-| `dialect` (Database type) | select | advanced | Which database software the server runs; PostgreSQL when empty. |
+| `host` (Server address) | string | required | The name or address of the computer that runs the database, for example db.example.org. Your hosting provider or IT administrator can tell you. |
+| `database` (Database name) | string | required | The name of the database to use. |
+| `user` (User name) | string | required | The database user incentru signs in as. Use a dedicated user made for this. |
+| `ca_cert` (Certificate of your own authority) | text | advanced | Only needed when the server uses a certificate from your own organisation rather than a public one. Paste the authority's certificate here (PEM format, it starts with -----BEGIN CERTIFICATE-----). |
+| `connect_timeout_s` (Connect timeout (seconds)) | integer | advanced | How many seconds to wait for the server to answer. 10 when empty, 30 at most. |
+| `dialect` (Database software) | select | advanced | Which database software the server runs. PostgreSQL when empty. WordPress sites usually use MySQL or MariaDB. |
 | `password` (Password) | string | secret | The password of the database user. |
-| `port` (Port) | integer |  | The server port; 5432 for PostgreSQL, 3306 for MySQL, 1433 for SQL Server when empty. |
-| `read_only` (Read only) | boolean |  | Allow queries only: every action that writes is refused. |
-| `search_path` (Schema search path) | string | advanced | PostgreSQL only: the schemas searched for table names, in order. |
-| `statement_timeout_ms` (Statement timeout (milliseconds)) | integer | advanced | How long one statement may run before it is stopped; 15000 when empty, 20000 at most. |
-| `tls_mode` (TLS mode) | select | advanced | How the connection is protected; TLS without checking the certificate when empty. |
+| `port` (Port) | integer |  | The port of the database server. Leave empty to use the usual one: 5432 for PostgreSQL, 3306 for MySQL or MariaDB, 1433 for SQL Server. |
+| `read_only` (Read only) | boolean |  | Turn on to allow looking at data only. Every action that changes data is refused. |
+| `search_path` (Schema search path) | string | advanced | PostgreSQL only: the groups of tables (schemas) searched for table names, in order. public when empty. |
+| `statement_timeout_ms` (Statement timeout (milliseconds)) | integer | advanced | How many milliseconds one request may run before it is stopped. 15000 (15 seconds) when empty, 20000 at most. |
+| `tls_mode` (Protected connection (TLS)) | select | advanced | How the connection to the server is protected. Protected without checking the certificate when empty. |
 
 **Actions**
 
