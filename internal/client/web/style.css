@@ -460,7 +460,9 @@ details.adv > summary{font-size:13px}
 details.adv > summary::before{content:"+";display:inline-block;width:14px;color:var(--mute)}
 details.adv[open] > summary::before{content:"−"}
 details.adv[open] > summary{margin-bottom:14px}
-details.where > summary{font-size:12.5px;color:var(--mute);cursor:pointer;width:fit-content}
+details.where > summary{font-size:12.5px;font-weight:400;color:var(--mute);width:fit-content;gap:0;text-decoration:underline dotted;text-underline-offset:3px}
+details.where > summary::before{content:"+";display:inline-block;width:12px;text-decoration:none}
+details.where[open] > summary::before{content:"−"}
 details.where > summary:hover{color:var(--fg)}
 details.where[open] > summary{margin-bottom:4px}
 details.where > p{padding:8px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--line);overflow-wrap:anywhere}

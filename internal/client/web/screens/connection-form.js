@@ -25,9 +25,10 @@
 
   // addressProblem says what is wrong with a web address, or "" when it is one.
   function addressProblem(v) {
+    if (/\s/.test(v)) return ADDRESS_HINT;
     try {
       const u = new URL(v);
-      if ((u.protocol === "http:" || u.protocol === "https:") && u.hostname) return "";
+      if ((u.protocol === "http:" || u.protocol === "https:") && /^(\[[0-9a-f:.]+\]|[^%]+)$/i.test(u.hostname)) return "";
     } catch (e) { /* not an address */ }
     return ADDRESS_HINT;
   }
@@ -256,7 +257,7 @@
           }
           if (f.pattern && !MULTILINE.has(type)) {
             try {
-              if (!new RegExp("^(?:" + f.pattern + ")$").test(v)) return "This is not in the expected form" + (f.placeholder ? ", such as " + f.placeholder : "") + ".";
+              if (!new RegExp(f.pattern).test(type === "url" ? fullAddress(v) : v)) return "This is not in the expected form" + (f.placeholder ? ", such as " + f.placeholder : "") + ".";
             } catch (e) { /* a pattern this browser can't read is not checked here */ }
           }
           return "";
