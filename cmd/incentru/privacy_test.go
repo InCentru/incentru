@@ -72,7 +72,8 @@ func TestSettingsPresets(t *testing.T) {
 		t.Fatalf("on demo: %q", out)
 	}
 	code, out, _ = invoke(t, env, "settings", "masking", "--preset", "same@demo", "--level", "layout")
-	if code != 0 || strings.Contains(out, "privacy on demo") || !strings.Contains(out, "masking:        layout\n") {
+	if code != 0 || strings.Contains(out, "privacy on demo") || !strings.Contains(out, "masking:        layout\n") ||
+		!strings.Contains(out, "privacy:        Hide everything\n") || strings.Contains(out, "class rule:") {
 		t.Fatalf("same and level: %q", out)
 	}
 	if code, _, errOut := invoke(t, env, "settings", "masking", "--class-rule", "credential=real"); code != 2 ||

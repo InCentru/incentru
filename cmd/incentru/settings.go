@@ -43,8 +43,9 @@ settings take their place while it runs; these stay as they are.
       gives a connection what its connector recommends for that kind of system.
       --class-rule sets one kind of field: class is personal, identifier, text or
       organisational; rule is never, standin or real, and for text also summary or record.
-      A field's own exception beats its class rule, and a class rule beats the level. The level is layout, masked or real; a rule is never,
-      standin, summary, record or real. summary sends a free text as its placeholder with a short
+      A field's own exception beats its class rule, and a class rule beats the level.
+      The level is layout, masked or real, and --level alone removes the class rules for every
+      system; a rule is never, standin, summary, record or real. summary sends a free text as its placeholder with a short
       summary the local model wrote, every personal value in it a placeholder (see local-model).
       record sends a free text with the names its own record holds replaced by their
       placeholders. Neither may be looser than the least masking the owner allows.
@@ -239,6 +240,10 @@ func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string
 			return complain(stderr, 2, "the level must be %s, %s or %s", masking.Layout, masking.Masked, masking.Real)
 		}
 		m.Level = *level
+		if !slices.ContainsFunc(presets, func(p string) bool { return !strings.Contains(p, "@") }) {
+			// The level alone decides for every system again.
+			m.ClassRules = slices.DeleteFunc(m.ClassRules, func(r local.ClassRule) bool { return r.ConnectionID == "" })
+		}
 	}
 	for _, r := range classRules {
 		if code, msg := setClassRule(&m, data, r); code != 0 {

@@ -81,7 +81,8 @@ incentru settings                                             # shows the preset
 The presets are built on the level and the rules below: Hide everything is level `layout`, Hide
 people is level `masked`, Show everything is level `real`, and Hide personal details only is level
 `masked` with the rules `identifier=real` and `text=record` for every kind of field
-(`--class-rule`). `--level` and `--exception` keep working.
+(`--class-rule`). `--level` and `--exception` keep working; `--level` on its own removes the class
+rules for every system, so the level alone decides there again.
 
 ## What a field holds
 
