@@ -467,9 +467,15 @@
           "type": "string",
           "description": "The kind of error; by default, invalid input.",
           "enum": [
+            "invalid_input",
             "not_found",
             "permission_denied",
-            "invalid_input"
+            "conflict",
+            "rate_limited",
+            "unreachable",
+            "timeout",
+            "transient",
+            "permanent"
           ]
         }
       },

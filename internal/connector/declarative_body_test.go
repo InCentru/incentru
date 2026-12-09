@@ -87,3 +87,16 @@ func TestParseRefusesTwoBodies(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 }
+
+func TestAfterChecksGiveTheirErrorCode(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusPreconditionFailed)
+	}))
+	defer srv.Close()
+	d := lang2(t, srv, "",
+		`{"name":"x","method":"POST","path":"'/users'","ok_status":[412],"after":[{"if":"r.x.status == 412","error":"'The user exists'","code":"conflict"}]}`, "{}")
+	_, err := goAction(d, srv, nil)
+	if e, ok := err.(*Error); !ok || e.Code != agentv2.ErrorCode_ERROR_CODE_CONFLICT || !strings.Contains(e.Detail, "The user exists") {
+		t.Fatalf("err: %#v", err)
+	}
+}

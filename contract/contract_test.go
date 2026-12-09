@@ -116,3 +116,15 @@ func TestParseChecksRecommendations(t *testing.T) {
 		}
 	}
 }
+
+func TestParseRefusesAnUnknownCheckCode(t *testing.T) {
+	ok := `{"key":"x","kind":"declarative","language":1,"base_url":"conn.base","checks":[{"if":"false","code":"transient"}],` +
+		`"actions":{"a":{"requests":[{"path":"'/x'","after":[{"if":"false","code":"conflict"}]}]}}}`
+	if _, err := Parse([]byte(ok)); err != nil {
+		t.Fatalf("known codes: %v", err)
+	}
+	_, err := Parse([]byte(`{"key":"x","kind":"declarative","language":1,"base_url":"conn.base","actions":{"a":{"checks":[{"if":"false","code":"gone"}]}}}`))
+	if err == nil || !strings.Contains(err.Error(), `unknown check code "gone"`) {
+		t.Fatalf("err: %v", err)
+	}
+}

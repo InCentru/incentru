@@ -21,8 +21,21 @@ import (
 type Check struct {
 	If    string `json:"if"`
 	Error string `json:"error"`
-	// Code is "not_found", "permission_denied" or, by default, invalid input.
+	// Code is one of CheckCodes; by default, invalid input.
 	Code string `json:"code"`
+}
+
+// CheckCodes are the error codes a check can give.
+var CheckCodes = []string{"invalid_input", "not_found", "permission_denied", "conflict", "rate_limited",
+	"unreachable", "timeout", "transient", "permanent"}
+
+func checkCodes(checks []Check) error {
+	for _, c := range checks {
+		if c.Code != "" && !slices.Contains(CheckCodes, c.Code) {
+			return fmt.Errorf("unknown check code %q: %s", c.Code, strings.Join(CheckCodes, ", "))
+		}
+	}
+	return nil
 }
 
 // Auth is one way to authenticate.
@@ -302,7 +315,13 @@ func (m *Module) checkLanguage() error {
 			}
 		}
 	}
+	if err := checkCodes(m.Checks); err != nil {
+		return err
+	}
 	for _, op := range m.Operations() {
+		if err := checkCodes(op.Action.Checks); err != nil {
+			return fmt.Errorf("%s: %w", op.Name, err)
+		}
 		for i, r := range op.Action.Requests {
 			if err := checkRequest(r); err != nil {
 				name := r.Name
@@ -317,6 +336,9 @@ func (m *Module) checkLanguage() error {
 }
 
 func checkRequest(r Request) error {
+	if err := checkCodes(r.After); err != nil {
+		return err
+	}
 	bodies := 0
 	for _, set := range []bool{r.JSON != "", r.Form != nil, r.Body != "", r.Multipart != nil} {
 		if set {
