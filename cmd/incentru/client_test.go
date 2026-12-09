@@ -332,3 +332,36 @@ func TestClientDraftTestExplainsAClosedAddress(t *testing.T) {
 		t.Fatalf("result: %+v", r)
 	}
 }
+
+func TestClientSignInSetupTakesTheAddressTyped(t *testing.T) {
+	env := standaloneEnv(t)
+	dir := filepath.Join("..", "..", "internal", "connector", "testdata", "modules", "example_helpdesk")
+	if code, out, errOut := invoke(t, env, "integrations", "install", "--dev", dir); code != 0 {
+		t.Fatalf("install: %d %s%s", code, out, errOut)
+	}
+	getenv := func(k string) string { return env[k] }
+	ops := &nodeOps{directory: stateDir("", getenv), explicitDir: true, getenv: getenv, log: quietLog()}
+	ctx := context.Background()
+	infos, err := ops.Connectors(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(infos, func(c client.ConnectorInfo) bool { return c.Key == "example_helpdesk" })
+	if i < 0 || infos[i].SignIn != "Sign in with Example Helpdesk" || !slices.Equal(infos[i].SignInFields, []string{"api_token"}) {
+		t.Fatalf("connector: %+v", infos[i:])
+	}
+	if f := infos[i].Fields[1]; f.Where == "" || f.Link == nil {
+		t.Fatalf("field: %+v", f)
+	}
+	_, err = ops.SignInSetup(ctx, client.SignInStart{Connector: "example_helpdesk"})
+	wantProblem(t, err, http.StatusBadRequest)
+	s, err := ops.SignInSetup(ctx, client.SignInStart{Connector: "example_helpdesk",
+		Set: map[string]any{"base_url": "https://helpdesk.example.org/"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.AuthorizeURL != "https://helpdesk.example.org/oauth/authorize" || s.TokenURL != "https://helpdesk.example.org/oauth/token" ||
+		s.ClientID != "incentru" || !s.Secret["api_token"] {
+		t.Fatalf("setup: %+v", s)
+	}
+}

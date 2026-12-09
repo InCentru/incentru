@@ -61,7 +61,7 @@ func (o *nodeOps) SignInSetup(ctx context.Context, start client.SignInStart) (cl
 			name := p[1 : len(p)-1]
 			f, ok := mod.Field(name)
 			v, set := defaults[name]
-			if !ok || f.Secret || !set || fmt.Sprint(v) == "" {
+			if !ok || f.Secret || !set || v == nil || fmt.Sprint(v) == "" {
 				if missing == "" {
 					missing = cmp.Or(f.Label, name)
 				}
