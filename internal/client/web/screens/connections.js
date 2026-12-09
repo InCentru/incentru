@@ -96,7 +96,8 @@
     const head = el("div", { class: "hrow" },
       logoMark(c.logo, c.connector, "lg"),
       el("span", { class: "dhead" }, el("h2", { id: "cd", class: "mono" }, c.name),
-        el("span", { class: "faint t125" }, c.connector + (c.created ? " · added " + shortDate(c.created) : ""))),
+        el("span", { class: "faint t125" }, c.connector + (c.created ? " · added " + shortDate(c.created) : "")),
+        c.privacy ? el("a", { href: "#privacy/" + q, class: "t125" }, "What the AI may see: " + c.privacy) : null),
       pill, el("a", { href: "#privacy/" + q, class: "btn" }, "Fields and privacy"), testBtn);
 
     // Settings form

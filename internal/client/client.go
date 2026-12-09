@@ -771,6 +771,8 @@ type ConnectionDetail struct {
 	LastTest *TestResult  `json:"last_test,omitempty"`
 	// Description is what the connection's system offers, sent to AI tools as written.
 	Description string `json:"description"`
+	// Privacy says in a few words what the AI may see from the connection's system.
+	Privacy string `json:"privacy"`
 	// OutsideContent says whether the system holds text people outside an AI session can write
 	// (tickets, comments, articles, mail): once a session reads such text, every change it asks
 	// for waits for approval. OutsideContentDefault is the connector's default.

@@ -311,7 +311,7 @@ func TestRecoverHandsTheKitToTheNodeAndWipesIt(t *testing.T) {
 func TestNewRoutesNeedTheSessionAndJSON(t *testing.T) {
 	h := newHarness(t)
 	for _, r := range [][2]string{{"GET", "/api/connections/x"}, {"GET", "/api/activity"},
-		{"POST", "/api/connections/test"}, {"POST", "/api/masking/preview"},
+		{"POST", "/api/connections/test"}, {"POST", "/api/masking/preview"}, {"POST", "/api/connections/x/sample"},
 		{"GET", "/api/sessions"}, {"DELETE", "/api/sessions"}, {"GET", "/api/sessions/abcdefgh"},
 		{"POST", "/api/sessions/abcdefgh/text"}, {"DELETE", "/api/sessions/abcdefgh"}, {"PUT", "/api/reveal"},
 		{"GET", "/api/approvals"}, {"GET", "/api/approvals/abcdefgh"}, {"POST", "/api/approvals/abcdefgh"}} {
@@ -320,7 +320,8 @@ func TestNewRoutesNeedTheSessionAndJSON(t *testing.T) {
 		}
 	}
 	bearer := "Bearer " + h.session()
-	for _, p := range []string{"/api/connections/test", "/api/masking/preview", "/api/sessions/abcdefgh/text", "/api/approvals/abcdefgh"} {
+	for _, p := range []string{"/api/connections/test", "/api/masking/preview", "/api/connections/x/sample", "/api/sessions/abcdefgh/text",
+		"/api/approvals/abcdefgh"} {
 		if w := h.do("POST", p, "{}", map[string]string{"Authorization": bearer, "Content-Type": "text/plain"}); w.Code != http.StatusUnsupportedMediaType {
 			t.Fatalf("%s as text/plain: %d", p, w.Code)
 		}

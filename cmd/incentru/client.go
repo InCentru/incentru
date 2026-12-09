@@ -805,6 +805,7 @@ func (o *nodeOps) Connection(ctx context.Context, name string) (client.Connectio
 		_, set := c.Config[f]
 		d.Fields = append(d.Fields, client.FieldState{Name: f, Secret: masking.SecretShaped(f) || local.IsSecret(c.Config[f]), Set: set})
 	}
+	d.Privacy = privacySummary(localSettings(data.Settings.Masking), c.ID)
 	if conn, ok := registry.Get(c.Connector); ok {
 		m := conn.Manifest()
 		d.OutsideContentDefault = m.OutsideContent
