@@ -141,7 +141,7 @@
     const canDiscover = (c.capabilities || []).includes("discover");
 
     const idle = () => result.replaceChildren(el("p", { class: "lab" }, "Test"),
-      el("p", { class: "chk faint" }, "Test the settings before you save them. A test reads what the system describes of itself, never its records."));
+      el("p", { class: "chk faint" }, "Test the settings before you save them. The test checks that incentru can reach the system and sign in. It does not read your records."));
     idle();
     form.onChange(() => { if (result.dataset.state === "done") { result.dataset.state = ""; idle(); } });
 
@@ -164,7 +164,7 @@
     };
     const draft = () => {
       const d = form.draft();
-      return { name: nameInput.value.trim(), connector: c.key, set: d.set, secrets: d.secrets };
+      return { name: nameInput.value.trim(), connector: c.key, set: d.set, secrets: d.secrets, sign_in: d.sign_in };
     };
 
     testBtn.addEventListener("click", async () => {
@@ -257,14 +257,19 @@
     }
   }
 
-  // testRows shows a test: whether it works, and how to fix it when it does not; once it works,
+  // testRows shows a test: whether it works, and when it does not, what went wrong and how to
+  // fix it in plain words, with the system's own message behind "Show details"; once it works,
   // what the system describes of itself: names of kinds of records and their fields, never values.
   function testRows(r, canDiscover) {
     const rows = [el("p", { class: "lab" }, "Test")];
     if (!r.works) {
       rows.push(el("p", { class: "chk" }, el("span", { class: "dot bad", "aria-hidden": "true" }),
-        el("span", { class: "flex1" }, "Does not work" + (r.message ? ": " + r.message : ""))));
+        el("span", { class: "flex1 w500" }, r.title || "This does not work yet.")));
       if (r.hint) rows.push(el("p", { class: "fhelp" }, el("span", { class: "w500" }, "How to fix it: "), r.hint));
+      if (r.message) {
+        rows.push(el("details", { class: "where" }, el("summary", {}, "Show details"),
+          el("p", { class: "mono t12" }, r.message)));
+      }
       return rows;
     }
     rows.push(el("p", { class: "chk" }, el("span", { class: "dot ok", "aria-hidden": "true" }), el("span", { class: "flex1" }, "Works")));

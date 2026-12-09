@@ -40,7 +40,6 @@ import (
 	"github.com/InCentru/incentru/internal/localmodel"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
-	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/records"
 	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/roster"
@@ -396,11 +395,19 @@ func connectorInfo(c connector.Connector) client.ConnectorInfo {
 	for _, f := range mod.Connection.Fields {
 		info.Fields = append(info.Fields, client.Field{Name: f.Key, Label: f.Label, Type: cmp.Or(f.Type, "string"),
 			Required: f.Required, Group: cmp.Or(f.Group, "simple"), Help: f.Help, Placeholder: f.Placeholder,
-			Secret: f.Secret || masking.SecretShaped(f.Key), Default: f.Default, Options: f.Options,
+			Where: f.Where, Link: f.Link, Secret: f.Secret || masking.SecretShaped(f.Key), Default: f.Default, Options: f.Options,
 			Pattern: f.Pattern, Min: f.Min, Max: f.Max})
 	}
 	for _, k := range mod.ActionKeys() {
 		info.Actions = append(info.Actions, client.ConnectorAction{Key: k, Title: mod.Actions[k].Title, ReadOnly: mod.Actions[k].ReadOnly})
+	}
+	if s := mod.Connection.SignIn; s != nil {
+		info.SignIn = cmp.Or(s.Label, "Sign in with "+cmp.Or(mod.Name, mod.Key))
+		for _, f := range mod.Connection.Fields {
+			if slices.Contains(slices.Collect(maps.Values(s.Store)), f.Key) {
+				info.SignInFields = append(info.SignInFields, f.Key)
+			}
+		}
 	}
 	return info
 }
@@ -651,8 +658,8 @@ func (o *nodeOps) test(ctx context.Context, store *local.Store, data local.Data,
 	out, err := testConnection(ctx, o.directory, o.locksFile, o.getenv, store, data, c, o.log)
 	var failed testConnectionFailed
 	if errors.As(err, &failed) {
-		problem, hint := testProblem(failed.code)
-		return client.TestResult{Works: false, Message: failed.message, Problem: problem, Hint: hint,
+		problem, title, hint := describeFailure(o.directory, o.locksFile, o.getenv, c.Connector, failed)
+		return client.TestResult{Works: false, Title: title, Message: failed.message, Problem: problem, Hint: hint,
 			Counts: []client.Count{}, Tested: now}, nil
 	}
 	if err != nil {
@@ -675,25 +682,6 @@ func (o *nodeOps) test(ctx context.Context, store *local.Store, data local.Data,
 		}
 	}
 	return res, nil
-}
-
-// testProblem names the kind of failure a test reported and says how to fix it.
-func testProblem(code agentv2.ErrorCode) (problem, hint string) {
-	switch code {
-	case agentv2.ErrorCode_ERROR_CODE_UNREACHABLE, agentv2.ErrorCode_ERROR_CODE_TIMEOUT:
-		return "unreachable", "Check the address and that this machine can reach it: network, firewall or proxy."
-	case agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED:
-		return "denied", "Check the account and its secret, and that the account has the rights in the setup steps."
-	case agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT:
-		return "invalid", "Check the fields: a value is missing or in the wrong form."
-	case agentv2.ErrorCode_ERROR_CODE_NOT_FOUND:
-		return "not_found", "Check that the address points at the system itself, with any path it needs."
-	case agentv2.ErrorCode_ERROR_CODE_RATE_LIMITED:
-		return "rate_limited", "The system asked to slow down. Try again in a minute."
-	case agentv2.ErrorCode_ERROR_CODE_TRANSIENT:
-		return "transient", "The system had a passing problem. Try again."
-	}
-	return "failed", ""
 }
 
 // The most entities, and fields of each, a test reports.

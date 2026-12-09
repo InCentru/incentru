@@ -6,8 +6,10 @@ package main
 import (
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 
+	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/client"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
@@ -31,22 +33,44 @@ func TestDiscoverEntitiesListsNamesOnly(t *testing.T) {
 	}
 }
 
-func TestTestProblemNamesTheFailure(t *testing.T) {
-	for code, want := range map[agentv2.ErrorCode]string{
-		agentv2.ErrorCode_ERROR_CODE_UNREACHABLE:       "unreachable",
-		agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED: "denied",
-		agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT:     "invalid",
-		agentv2.ErrorCode_ERROR_CODE_NOT_FOUND:         "not_found",
-		agentv2.ErrorCode_ERROR_CODE_RATE_LIMITED:      "rate_limited",
-		agentv2.ErrorCode_ERROR_CODE_TRANSIENT:         "transient",
-		agentv2.ErrorCode_ERROR_CODE_PERMANENT:         "failed",
-	} {
-		problem, hint := testProblem(code)
-		if problem != want {
-			t.Errorf("%v: problem %q, want %q", code, problem, want)
+func TestFailedTestsReadInPlainWords(t *testing.T) {
+	cases := []struct {
+		code    agentv2.ErrorCode
+		message string
+		kind    string
+		title   string
+	}{
+		{agentv2.ErrorCode_ERROR_CODE_UNREACHABLE, `Get "https://nosuch.example/": dial tcp: lookup nosuch.example: no such host`, "address_unknown", "could not be found"},
+		{agentv2.ErrorCode_ERROR_CODE_UNREACHABLE, "dial tcp 127.0.0.1:9: connect: connection refused", "refused", "Nothing answers"},
+		{agentv2.ErrorCode_ERROR_CODE_UNREACHABLE, "tls: failed to verify certificate: x509: certificate signed by unknown authority", "certificate", "certificate is not trusted"},
+		{agentv2.ErrorCode_ERROR_CODE_TIMEOUT, "context deadline exceeded", "timeout", "did not answer in time"},
+		{agentv2.ErrorCode_ERROR_CODE_UNREACHABLE, "network is unreachable", "unreachable", "does not answer"},
+		{agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED, "HTTP 401", "denied", "Example Helpdesk refused the token."},
+		{agentv2.ErrorCode_ERROR_CODE_NOT_FOUND, "HTTP 404", "not_found", "but Example Helpdesk was not found"},
+		{agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT, "base_url: required", "invalid", "missing or not in the right form"},
+		{agentv2.ErrorCode_ERROR_CODE_RATE_LIMITED, "HTTP 429", "rate_limited", "Example Helpdesk asked to slow down."},
+		{agentv2.ErrorCode_ERROR_CODE_TRANSIENT, "HTTP 503", "transient", "had a passing problem"},
+		{agentv2.ErrorCode_ERROR_CODE_PERMANENT, "something else", "failed", "The test did not work."},
+	}
+	mod := &contract.Module{Key: "example_helpdesk", Name: "Example Helpdesk", Connection: contract.Connection{
+		Problems: map[string]contract.ProblemText{"denied": {Title: "{name} refused the token."}}}}
+	for _, c := range cases {
+		kind := classifyFailure(c.code, c.message)
+		if kind != c.kind {
+			t.Errorf("%q: kind %q, want %q", c.message, kind, c.kind)
 		}
-		if (hint == "") != (want == "failed") {
-			t.Errorf("%v: hint %q", code, hint)
+		title, fix := problemText(kind, mod)
+		if !strings.Contains(title, c.title) || strings.Contains(title, "{name}") {
+			t.Errorf("%s: title %q, want %q", kind, title, c.title)
 		}
+		if (fix == "") != (kind == "failed") {
+			t.Errorf("%s: fix %q", kind, fix)
+		}
+	}
+	if title, _ := problemText("not_found", nil); title != "This address answers, but the system was not found there." {
+		t.Errorf("without a module: %q", title)
+	}
+	if title, _ := problemText("transient", nil); title != "The system had a passing problem." {
+		t.Errorf("without a module: %q", title)
 	}
 }

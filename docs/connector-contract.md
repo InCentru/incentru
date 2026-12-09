@@ -87,6 +87,8 @@ use.
 | `group` | `simple` (the default) or `advanced`: timeouts, TLS, tuning |
 | `help` | what it is and where to find it in the system |
 | `placeholder` | an example value |
+| `where` | where to find the value in the system, as the path through its menus: "Users → Profile → Application passwords". The form shows it under "Where do I find this?" |
+| `link` | a link to the system's page for the value, such as the one that makes a token: `{"label": "Create one in Example", "url": "{base_url}/profile/tokens"}`. The URL starts with `https://` or a `{key}` of another field that is not secret, which takes that field's value; the link shows once those fields are filled in |
 | `secret` | the value goes to the secret store and is never shown again. A field whose name says it holds a secret (`password`, `token`, `api_key`, a name ending in `pwd`, ...) must be secret |
 | `default` | the value when the connection leaves the field out; a secret has none |
 | `pattern` | a regular expression a string value matches |
@@ -95,6 +97,67 @@ use.
 
 `setup` lists the steps to take in the system before a connection works: which account to create
 and the least rights the actions need.
+
+### Problems
+
+When a connection's test fails, the Client and `incentru connection test` say in plain words what
+went wrong and how to fix it. incentru has an explanation for each kind of failure; `problems`
+replaces its title, its fix or both with words that fit the system. `{name}` becomes the
+module's name.
+
+```json
+"problems": {
+  "denied": {"title": "{name} did not accept the token.",
+             "fix": "Create a new token under Profile → Tokens, and check that the account is an agent."}
+}
+```
+
+| Kind | When |
+|---|---|
+| `address_unknown` | the address's name is not known |
+| `refused` | nothing answers at the address and port |
+| `timeout` | the address does not answer in time |
+| `certificate` | the site's security certificate is not trusted |
+| `unreachable` | the address cannot be reached for another reason |
+| `denied` | the system does not accept the sign-in |
+| `not_found` | the address answers, but not as the system |
+| `invalid` | a setting is missing or in the wrong form |
+| `rate_limited` | the system asks to slow down |
+| `transient` | the system has a passing problem |
+| `failed` | any other failure |
+
+### Signing in
+
+`sign_in` lets a person connect by signing in on the system's own page instead of pasting a token
+(OAuth 2.0 authorization code with PKCE). Register incentru with the system as a public (desktop
+or installed) app that may send the browser back to `http://127.0.0.1` on any port, and to
+`http://localhost` if the system tells them apart.
+
+```json
+"sign_in": {
+  "label": "Sign in with Example",
+  "authorize_url": "{base_url}/oauth/authorize",
+  "token_url": "{base_url}/oauth/token",
+  "client_id": "incentru",
+  "scopes": ["tickets:read", "tickets:write"],
+  "store": {"refresh_token": "api_token"}
+}
+```
+
+| Key | What it is |
+|---|---|
+| `label` | the button's text; "Sign in with" and the module's name when left out |
+| `authorize_url`, `token_url` | the system's sign-in page and token address: `https://`, or starting with a `{key}` of a field that is not secret, for a system each customer runs at their own address |
+| `client_id` | the app's client ID; may hold `{key}` placeholders |
+| `client_secret` | the secret of a public app, for systems that hand one out even to those; it is not a secret there |
+| `scopes` | the rights asked for |
+| `params` | further parameters of the sign-in page's address, such as `{"access_type": "offline"}` |
+| `store` | which keys of the token response go into which fields. A token goes into a secret field |
+
+The token response is read on the machine and the token stored encrypted there, as a typed one
+would be: the browser only holds a reference to it until the connection is saved. The sign-in is
+offered when the Client is opened on the computer incentru runs on; elsewhere the form asks for
+the token.
 
 ## Actions
 
@@ -295,7 +358,10 @@ exits 1 on any error.
 - The logo exists and is safe, as above.
 - The form: unique, well-formed keys; known types and groups; required fields in `simple`; a label
   and help on every field; secret-shaped names marked secret; no default on a secret; options on a
-  select; patterns that compile; defaults that fit their type.
+  select; patterns that compile; defaults that fit their type; a label on each link, and link and
+  sign-in addresses that start with `https://` or a `{key}`, whose placeholders name fields that
+  are not secret; known problem kinds, each with a title or a fix; a sign-in with a client ID and
+  a `store` whose tokens go into secret fields.
 - Actions: at least one; a title and a description on each; `input_schema` and `output_schema`
   are objects of type `object` whose required names are described; every output field has a class;
   classes and kinds are known names; a secret-shaped field is classed credential.

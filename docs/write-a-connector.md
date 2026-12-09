@@ -64,6 +64,21 @@ ask for it:
 `api_token` is secret: incentru keeps it in its secret store, and the model never sees it. The
 check refuses a field whose name says it holds a secret and is not marked so.
 
+Write every label and help for someone who has never seen the system's settings: plain words,
+with the system's own term in brackets where they will meet it. Help them find each value:
+
+- `where` gives the path through the system's menus: `"where": "Profile → API tokens → Add token"`.
+- `link` points at the system's own page for the value, and may take the address the person
+  typed: `"link": {"label": "Create a token in Example Helpdesk", "url": "{base_url}/profile/tokens"}`.
+- `default` fills in the usual value, such as a port.
+- `problems` says what a failed test means in this system: `"problems": {"denied": {"title":
+  "Example Helpdesk did not accept the token.", "fix": "Create a new token; tokens expire after a
+  year."}}`.
+- `sign_in` lets people sign in on the system's page instead of pasting a token, where the system
+  supports it.
+
+[The connector contract](connector-contract.md#connection-form) lists them all.
+
 ## 3. Reaching the system
 
 The declarative language says where requests go and how they sign in. Its expressions are

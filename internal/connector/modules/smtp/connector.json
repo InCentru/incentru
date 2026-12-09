@@ -16,8 +16,9 @@
         "type": "string",
         "required": true,
         "group": "simple",
-        "label": "Mail server",
-        "help": "The host name of the SMTP relay that accepts the mail.",
+        "label": "Mail server address",
+        "help": "The address of the server that sends your mail, for example smtp.example.org (an SMTP server). Your email provider or IT administrator can tell you.",
+        "where": "Your email provider's help pages or account settings → look for \"SMTP\" or \"outgoing mail server\".",
         "placeholder": "smtp.example.org"
       },
       {
@@ -26,7 +27,7 @@
         "required": true,
         "group": "simple",
         "label": "Sender address",
-        "help": "The address mail is sent from; a plain address or a name with an address.",
+        "help": "The address the mail is sent from: a plain address, or a name followed by an address in angle brackets.",
         "placeholder": "Example Org <noreply@example.org>"
       },
       {
@@ -35,7 +36,8 @@
         "group": "simple",
         "secret": true,
         "label": "Password",
-        "help": "The password for the login."
+        "help": "The password for signing in to the mail server. Some providers (for example Gmail or Microsoft 365) require an app password instead of your normal password.",
+        "where": "Your email provider's account settings → Security → App passwords (not all providers have this)."
       },
       {
         "key": "port",
@@ -44,19 +46,19 @@
         "label": "Port",
         "min": 1,
         "max": 65535,
-        "help": "The relay port; 587 when empty.",
+        "help": "The port of the mail server. 587 when empty, the usual one for a protected connection. Some servers use 465 with Protected from the start.",
         "placeholder": "587"
       },
       {
         "key": "security",
         "type": "select",
         "group": "advanced",
-        "label": "Security",
-        "help": "How the connection is secured; starttls when empty.",
+        "label": "Connection protection",
+        "help": "How the connection to the mail server is protected. Upgrade to protected (STARTTLS) when empty.",
         "options": [
-          {"value": "starttls", "label": "STARTTLS"},
-          {"value": "tls", "label": "TLS from the start"},
-          {"value": "none", "label": "None"}
+          {"value": "starttls", "label": "Upgrade to protected (STARTTLS)"},
+          {"value": "tls", "label": "Protected from the start (TLS)"},
+          {"value": "none", "label": "Not protected"}
         ]
       },
       {
@@ -64,16 +66,27 @@
         "type": "string",
         "group": "simple",
         "label": "User name",
-        "help": "The login for the relay; leave empty when the relay needs none. A login needs an encrypted connection.",
+        "help": "The name used to sign in to the mail server, often the full email address. Leave empty when the server needs no sign-in. Signing in needs a protected connection.",
+        "where": "Your email provider's account settings → mailbox or SMTP settings → \"Username\" (often the full email address).",
         "placeholder": "noreply@example.org"
       }
     ],
     "setup": [
-      "Ask the mail administrator for a relay that accepts mail from this machine, and for its host name and port.",
-      "Create a mailbox or relay account for incentru, allowed to send only, with the sender address it should use.",
-      "Give the host, the sender address and, if the relay asks for a login, the user name and password in the connection.",
-      "Keep the security on starttls or tls whenever a login is used."
-    ]
+      "Ask your email provider or IT administrator for the mail server address and port.",
+      "Create a mailbox or sending account for incentru, allowed to send only, and note the sender address it should use.",
+      "Enter the server address, the sender address and, if the server asks for a sign-in, the user name and password here.",
+      "Keep the connection protection on STARTTLS or TLS whenever a sign-in is used."
+    ],
+    "problems": {
+      "denied": {
+        "title": "The mail server did not accept the user name or password.",
+        "fix": "Check the user name and password. Some mail providers only allow apps to sign in with an app password, or need sign-in from apps to be switched on in the account settings."
+      },
+      "invalid": {
+        "title": "The mail server did not accept one of the settings.",
+        "fix": "Check the sender address, and that the port matches the connection protection (587 with STARTTLS, 465 with TLS from the start)."
+      }
+    }
   },
   "capabilities": ["test"],
   "actions": {

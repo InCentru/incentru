@@ -16,35 +16,38 @@
         "type": "string",
         "required": true,
         "group": "simple",
-        "label": "Host",
+        "label": "Server address",
         "placeholder": "db.example.org",
-        "help": "The name or address of the database server."
+        "help": "The name or address of the computer that runs the database, for example db.example.org. Your hosting provider or IT administrator can tell you.",
+        "where": "Your hosting control panel → Databases (look for \"Host\" or \"Server\"). WordPress sites: the DB_HOST line in wp-config.php."
       },
       {
         "key": "database",
         "type": "string",
         "required": true,
         "group": "simple",
-        "label": "Database",
+        "label": "Database name",
         "placeholder": "app",
-        "help": "The name of the database to use."
+        "help": "The name of the database to use.",
+        "where": "Your hosting control panel → Databases (the database name is listed there). WordPress sites: the DB_NAME line in wp-config.php."
       },
       {
         "key": "user",
         "type": "string",
         "required": true,
         "group": "simple",
-        "label": "User",
+        "label": "User name",
         "placeholder": "incentru",
-        "help": "The database user incentru signs in as."
+        "help": "The database user incentru signs in as. Use a dedicated user made for this.",
+        "where": "Your hosting control panel → Databases → Users. WordPress sites: the DB_USER line in wp-config.php."
       },
       {
         "key": "ca_cert",
         "type": "text",
         "group": "advanced",
-        "label": "CA certificate",
+        "label": "Certificate of your own authority",
         "placeholder": "-----BEGIN CERTIFICATE-----",
-        "help": "The PEM certificate of the authority that signed the server certificate, when it is a private one."
+        "help": "Only needed when the server uses a certificate from your own organisation rather than a public one. Paste the authority's certificate here (PEM format, it starts with -----BEGIN CERTIFICATE-----)."
       },
       {
         "key": "connect_timeout_s",
@@ -54,19 +57,19 @@
         "min": 1,
         "max": 30,
         "placeholder": "10",
-        "help": "How long to wait to reach the server; 10 when empty, 30 at most."
+        "help": "How many seconds to wait for the server to answer. 10 when empty, 30 at most."
       },
       {
         "key": "dialect",
         "type": "select",
         "group": "advanced",
-        "label": "Database type",
+        "label": "Database software",
         "options": [
           {"value": "postgresql", "label": "PostgreSQL"},
           {"value": "mysql", "label": "MySQL or MariaDB"},
           {"value": "sqlserver", "label": "SQL Server"}
         ],
-        "help": "Which database software the server runs; PostgreSQL when empty."
+        "help": "Which database software the server runs. PostgreSQL when empty. WordPress sites usually use MySQL or MariaDB."
       },
       {
         "key": "password",
@@ -84,14 +87,14 @@
         "min": 1,
         "max": 65535,
         "placeholder": "5432",
-        "help": "The server port; 5432 for PostgreSQL, 3306 for MySQL, 1433 for SQL Server when empty."
+        "help": "The port of the database server. Leave empty to use the usual one: 5432 for PostgreSQL, 3306 for MySQL or MariaDB, 1433 for SQL Server."
       },
       {
         "key": "read_only",
         "type": "boolean",
         "group": "simple",
         "label": "Read only",
-        "help": "Allow queries only: every action that writes is refused."
+        "help": "Turn on to allow looking at data only. Every action that changes data is refused."
       },
       {
         "key": "search_path",
@@ -99,7 +102,7 @@
         "group": "advanced",
         "label": "Schema search path",
         "placeholder": "public",
-        "help": "PostgreSQL only: the schemas searched for table names, in order."
+        "help": "PostgreSQL only: the groups of tables (schemas) searched for table names, in order. public when empty."
       },
       {
         "key": "statement_timeout_ms",
@@ -109,28 +112,42 @@
         "min": 1,
         "max": 20000,
         "placeholder": "15000",
-        "help": "How long one statement may run before it is stopped; 15000 when empty, 20000 at most."
+        "help": "How many milliseconds one request may run before it is stopped. 15000 (15 seconds) when empty, 20000 at most."
       },
       {
         "key": "tls_mode",
         "type": "select",
         "group": "advanced",
-        "label": "TLS mode",
+        "label": "Protected connection (TLS)",
         "options": [
-          {"value": "disable", "label": "No TLS"},
-          {"value": "require", "label": "TLS, certificate not checked"},
-          {"value": "verify_ca", "label": "TLS, certificate checked"},
-          {"value": "verify_full", "label": "TLS, certificate and name checked"}
+          {"value": "disable", "label": "Not protected"},
+          {"value": "require", "label": "Protected, certificate not checked"},
+          {"value": "verify_ca", "label": "Protected, certificate checked"},
+          {"value": "verify_full", "label": "Protected, certificate and server name checked"}
         ],
-        "help": "How the connection is protected; TLS without checking the certificate when empty."
+        "help": "How the connection to the server is protected. Protected without checking the certificate when empty."
       }
     ],
     "setup": [
       "Create a database user for incentru, with a password.",
-      "For reading only, grant it SELECT on the tables it should see, and switch on Read only in the connection.",
-      "To change data, also grant INSERT, UPDATE or DELETE on just the tables the actions should change.",
-      "Give the host, database and user here; the table actions only work on tables the user can see."
-    ]
+      "To look at data only, give it permission to read (SELECT) the tables it should see, and turn on Read only in the connection.",
+      "To change data, also give it permission to add, change or delete (INSERT, UPDATE, DELETE) in just the tables the actions should change.",
+      "Enter the server address, database name and user here; actions only work on tables the user can see."
+    ],
+    "problems": {
+      "denied": {
+        "title": "The database did not accept the user name or password, or the user may not use this database.",
+        "fix": "Check the user name and password, and that this user is allowed to connect to this database from this machine."
+      },
+      "not_found": {
+        "title": "The server answered, but the database was not found.",
+        "fix": "Check the database name; it must exist on {name}."
+      },
+      "invalid": {
+        "title": "The database did not accept one of the settings.",
+        "fix": "Check the server address, port and database name, and that the database software chosen matches what the server runs."
+      }
+    }
   },
   "capabilities": ["test", "discover", "classify"],
   "privacy": {

@@ -132,7 +132,17 @@ func (s *Server) routes() http.Handler {
 		edit.New = true
 		s.write.Lock()
 		defer s.write.Unlock()
-		answer(w, s, call(func() (ConnectionView, error) { return s.ops.SaveConnection(r.Context(), edit) }))
+		answer(w, s, call(func() (ConnectionView, error) {
+			handle := edit.SignIn
+			if err := s.applySignIn(&edit); err != nil {
+				return ConnectionView{}, err
+			}
+			v, err := s.ops.SaveConnection(r.Context(), edit)
+			if err == nil {
+				s.forgetSignIn(handle)
+			}
+			return v, err
+		}))
 	})
 	mux.HandleFunc("PUT /api/connections/{name}", func(w http.ResponseWriter, r *http.Request) {
 		var edit ConnectionEdit
@@ -142,7 +152,40 @@ func (s *Server) routes() http.Handler {
 		edit.Name, edit.New, edit.Connector = r.PathValue("name"), false, ""
 		s.write.Lock()
 		defer s.write.Unlock()
-		answer(w, s, call(func() (ConnectionView, error) { return s.ops.SaveConnection(r.Context(), edit) }))
+		answer(w, s, call(func() (ConnectionView, error) {
+			handle := edit.SignIn
+			if err := s.applySignIn(&edit); err != nil {
+				return ConnectionView{}, err
+			}
+			v, err := s.ops.SaveConnection(r.Context(), edit)
+			if err == nil {
+				s.forgetSignIn(handle)
+			}
+			return v, err
+		}))
+	})
+	mux.HandleFunc("POST /api/sign-in/start", func(w http.ResponseWriter, r *http.Request) {
+		var start SignInStart
+		if !decode(w, r, &start) {
+			return
+		}
+		answer(w, s, call(func() (SignInStarted, error) {
+			setup, err := s.ops.SignInSetup(r.Context(), start)
+			if err != nil {
+				return SignInStarted{}, err
+			}
+			return s.startSignIn(setup, r.Host)
+		}))
+	})
+	mux.HandleFunc("POST /api/sign-in/finish", func(w http.ResponseWriter, r *http.Request) {
+		var f SignInFinish
+		if !decode(w, r, &f) {
+			return
+		}
+		answer(w, s, call(func() (SignedIn, error) { return s.finishSignIn(r.Context(), f) }))
+	})
+	mux.HandleFunc("GET "+signedInPath, func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFileFS(w, r, web, "web/signed-in.html")
 	})
 	mux.HandleFunc("DELETE /api/connections/{name}", func(w http.ResponseWriter, r *http.Request) {
 		s.write.Lock()
@@ -163,7 +206,12 @@ func (s *Server) routes() http.Handler {
 			return
 		}
 		edit.New = true
-		answer(w, s, call(func() (TestResult, error) { return s.ops.TestDraft(r.Context(), edit) }))
+		answer(w, s, call(func() (TestResult, error) {
+			if err := s.applySignIn(&edit); err != nil {
+				return TestResult{}, err
+			}
+			return s.ops.TestDraft(r.Context(), edit)
+		}))
 	})
 	mux.HandleFunc("POST /api/masking/preview", func(w http.ResponseWriter, r *http.Request) {
 		var edit MaskingEdit

@@ -1139,6 +1139,16 @@ func connectionTest(ctx context.Context, args []string, stdout, stderr io.Writer
 	directory := stateDir(*l.dir, getenv)
 	log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 	out, err := testConnection(ctx, directory, *l.locksFile, getenv, store, data, data.Connections[i], log)
+	var failed testConnectionFailed
+	if errors.As(err, &failed) {
+		_, title, fix := describeFailure(directory, *l.locksFile, getenv, data.Connections[i].Connector, failed)
+		fmt.Fprintln(stderr, "does not work: "+title)
+		if fix != "" {
+			fmt.Fprintln(stderr, fix)
+		}
+		fmt.Fprintln(stderr, "details: "+failed.message)
+		return 1
+	}
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}

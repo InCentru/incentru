@@ -4,6 +4,19 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- Adding a system is easier without technical knowledge. Each setting can say where to find it in
+  the system ("Where do I find this?"), link to the system's own page that makes a token, and
+  comes with the usual value filled in. Settings are checked as you type, and an address typed
+  without `https://` gets it.
+- A failed test says in plain words what went wrong and how to fix it, such as "Nothing answers
+  at this address." or "The sign-in was not accepted.", with the system's own message under "Show
+  details". `incentru connection test` prints the same. Connectors can word these for their
+  system.
+- Connectors can offer "Sign in with …": you sign in on the system's own page instead of pasting a
+  token, and the token is stored encrypted on this machine. It works when the Client is opened on
+  the computer incentru runs on.
+- The forms of the directory (LDAP), database, mail and HTTP connections use plain labels and say
+  where to find each value.
 - Choose what your AI may see with a preset: Hide everything, Hide people (the default), Hide
   personal details only, or Show everything. Choose one for every system and, if you like, another
   for one system, then change single kinds of field with a toggle that says why. `incentru

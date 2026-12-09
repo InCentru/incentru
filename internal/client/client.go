@@ -33,6 +33,9 @@ type Ops interface {
 	Connection(ctx context.Context, name string) (ConnectionDetail, error)
 	// TestDraft tests a connection that is not saved, and saves nothing.
 	TestDraft(ctx context.Context, edit ConnectionEdit) (TestResult, error)
+	// SignInSetup is the sign-in of the connector start names, with its placeholders filled
+	// from the settings in start and, when editing, the connection's own.
+	SignInSetup(ctx context.Context, start SignInStart) (SignInSetup, error)
 	// MaskingPreview masks the edit's record, or ExampleRecord when it gives none, with the
 	// edit's settings, and saves nothing.
 	MaskingPreview(ctx context.Context, edit MaskingEdit) (Preview, error)
@@ -623,6 +626,10 @@ type Field struct {
 	Group       string `json:"group"`
 	Help        string `json:"help,omitempty"`
 	Placeholder string `json:"placeholder,omitempty"`
+	// Where says where in the system to find the value, and Link points at the system's page
+	// for it; the link's URL may hold {key} placeholders of other fields.
+	Where string              `json:"where,omitempty"`
+	Link  *contract.FieldLink `json:"link,omitempty"`
 	// Secret fields go to the secret store; a field whose name says it holds a secret is one.
 	Secret  bool              `json:"secret"`
 	Default any               `json:"default,omitempty"`
@@ -662,8 +669,12 @@ type ConnectorInfo struct {
 	Logo string `json:"logo,omitempty"`
 	// Capabilities are the optional operations the connector has: test, discover, classify,
 	// search, poll.
-	Capabilities []string          `json:"capabilities"`
-	Setup        []string          `json:"setup,omitempty"`
+	Capabilities []string `json:"capabilities"`
+	Setup        []string `json:"setup,omitempty"`
+	// SignIn, when set, is the text of the button that signs in through the system's own page
+	// instead of pasting a token, and SignInFields the fields the sign-in fills.
+	SignIn       string            `json:"sign_in,omitempty"`
+	SignInFields []string          `json:"sign_in_fields,omitempty"`
 	Fields       []Field           `json:"fields"`
 	Actions      []ConnectorAction `json:"actions"`
 	// LogoSVG is the logo itself, served at Logo.
@@ -713,15 +724,20 @@ type ConnectionEdit struct {
 	// OutsideContent, when given, says whether the system holds text people outside an AI
 	// session can write.
 	OutsideContent *bool `json:"outside_content,omitempty"`
+	// SignIn is the handle of a sign-in finished in the Client, whose tokens go into the
+	// connection's fields.
+	SignIn string `json:"sign_in,omitempty"`
 }
 
 // TestResult is the outcome of a connection's test. It carries counts from the target's
 // description, never records or values.
 type TestResult struct {
-	Works   bool   `json:"works"`
+	Works bool `json:"works"`
+	// Title says in plain words what went wrong, and Hint how to fix it. Message is the
+	// failure as the connector reported it, for whoever wants the detail.
+	Title   string `json:"title,omitempty"`
 	Message string `json:"message,omitempty"`
-	// Problem names what kind of failure it was: unreachable, denied, invalid, not_found,
-	// rate_limited, transient or failed. Hint says how to fix it, in plain words.
+	// Problem names what kind of failure it was: one of contract.ProblemKinds.
 	Problem string    `json:"problem,omitempty"`
 	Hint    string    `json:"hint,omitempty"`
 	Counts  []Count   `json:"counts"`

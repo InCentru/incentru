@@ -78,6 +78,13 @@ var RecommendablePresets = Presets[:3]
 // FieldTypes are the types a connection field may have.
 var FieldTypes = []string{"string", "text", "url", "integer", "number", "boolean", "select", "list", "json"}
 
+// ProblemKinds are the kinds of failed connection test a module may explain: the address is
+// not known, nothing answers there, it answers too late, its certificate is not trusted, it
+// cannot be reached for another reason, the sign-in was refused, the system is not found at
+// the address, a setting is wrong, the system asks to slow down, a passing problem, and any
+// other failure.
+var ProblemKinds = []string{"address_unknown", "refused", "timeout", "certificate", "unreachable", "denied", "not_found", "invalid", "rate_limited", "transient", "failed"}
+
 // FieldGroups are the groups a connection field may be in: simple fields show first, advanced
 // ones (timeouts, TLS, tuning) behind a toggle.
 var FieldGroups = []string{"simple", "advanced"}
@@ -210,6 +217,43 @@ type Connection struct {
 	// Setup are the steps to take in the target before a connection works, such as the account
 	// to create and the rights it needs.
 	Setup []string `json:"setup,omitempty"`
+	// Problems explain, in the system's own terms, what a failed connection test means and how to
+	// fix it, by problem kind: one of ProblemKinds. incentru has a plain explanation for every
+	// kind; a module's text replaces it field by field.
+	Problems map[string]ProblemText `json:"problems,omitempty"`
+	// SignIn lets a person connect by signing in to the system in their browser (OAuth 2.0
+	// authorization code with PKCE) instead of pasting a token.
+	SignIn *SignIn `json:"sign_in,omitempty"`
+}
+
+// ProblemText is the plain explanation of one kind of failed test. "{name}" in either text
+// becomes the system's name.
+type ProblemText struct {
+	// Title says what went wrong, in one sentence.
+	Title string `json:"title,omitempty"`
+	// Fix says what to do about it.
+	Fix string `json:"fix,omitempty"`
+}
+
+// SignIn is how a connection signs in through the system's own sign-in page. AuthorizeURL,
+// TokenURL and ClientID may hold "{key}" placeholders that take the value of another (not
+// secret) field, for systems that each customer runs at their own address.
+type SignIn struct {
+	// Label is the button's text, such as "Sign in with Example". Empty means "Sign in with"
+	// and the module's name.
+	Label        string `json:"label,omitempty"`
+	AuthorizeURL string `json:"authorize_url"`
+	TokenURL     string `json:"token_url"`
+	ClientID     string `json:"client_id"`
+	// ClientSecret is the secret of an app registered as a public (installed) client. It is not
+	// a secret in such apps, and may be empty.
+	ClientSecret string   `json:"client_secret,omitempty"`
+	Scopes       []string `json:"scopes,omitempty"`
+	// Params are further query parameters of the authorization request.
+	Params map[string]string `json:"params,omitempty"`
+	// Store maps keys of the token response (refresh_token, access_token, instance_url) to
+	// the connection fields that keep them. A token is kept in a secret field.
+	Store map[string]string `json:"store"`
 }
 
 // Field is one field of a connection form.
@@ -223,6 +267,12 @@ type Field struct {
 	Group       string `json:"group,omitempty"`
 	Help        string `json:"help,omitempty"`
 	Placeholder string `json:"placeholder,omitempty"`
+	// Where says where in the system to find the value, as the exact path through its menus,
+	// for the form's "Where do I find this?".
+	Where string `json:"where,omitempty"`
+	// Link points at the system's own page for the value, such as the page that creates a
+	// token.
+	Link *FieldLink `json:"link,omitempty"`
 	// Secret fields are kept in the secret store and never shown again.
 	Secret  bool `json:"secret,omitempty"`
 	Default any  `json:"default,omitempty"`
@@ -233,6 +283,14 @@ type Field struct {
 	Max *float64 `json:"max,omitempty"`
 	// Options are a select field's choices.
 	Options []Option `json:"options,omitempty"`
+}
+
+// FieldLink is a link from a form field to a page of the system. The URL may hold "{key}"
+// placeholders that take the value of another (not secret) field, such as
+// "{site_url}/wp-admin/profile.php".
+type FieldLink struct {
+	Label string `json:"label"`
+	URL   string `json:"url"`
 }
 
 // Option is one choice of a select field.
