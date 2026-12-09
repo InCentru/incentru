@@ -403,11 +403,16 @@ func (d *Declarative) runOp(ctx context.Context, op *DeclOp, conn, input map[str
 		resps: map[string]any{}, call: map[string]any{"idempotency_key": key}, test: test}
 	r.input = withDefaults(op.Defaults, input)
 	for _, name := range op.Require {
-		s, ok := r.input[name].(string)
-		if !ok || strings.TrimSpace(s) == "" {
-			return nil, invalidf("%q is required and must be a non-empty string", name)
+		switch v := r.input[name].(type) {
+		case float64, int, int64:
+			continue
+		case string:
+			if s := strings.TrimSpace(v); s != "" {
+				r.input[name] = s
+				continue
+			}
 		}
-		r.input[name] = strings.TrimSpace(s)
+		return nil, invalidf("%q is required and must be a non-empty string or a number", name)
 	}
 	for _, checks := range [][]DeclCheck{d.m.Checks, op.Checks} {
 		if err := r.check(checks, false); err != nil {

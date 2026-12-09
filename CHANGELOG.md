@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Numbers in required inputs.** An input a declarative action requires can be given as a number
+  as well as a non-empty string, so an integer input such as an issue number is no longer refused.
+
 - **Typed errors from checks.** A declarative module's check can now give any of the typed error
   codes (`conflict`, `transient`, `rate_limited` and the rest), not only `not_found` and
   `permission_denied`. A module with an unknown check code is refused when it is loaded.
