@@ -115,7 +115,7 @@ func (s *Source) fetchIndex(ctx context.Context) (*marketplace.Index, []byte, []
 	}
 	ix, err := marketplace.VerifyIndex(doc, sig, s.Keys)
 	if err != nil {
-		return nil, nil, nil, fmt.Errorf("the marketplace index from %s: %w", s.URL, err)
+		return nil, nil, nil, mark(ErrNotVerified, fmt.Errorf("the marketplace index from %s: %w", s.URL, err))
 	}
 	return ix, doc, sig, nil
 }
@@ -174,7 +174,7 @@ func (s *Source) Bundle(ctx context.Context, ir *marketplace.IndexRelease, r *ma
 	}
 	fsys, err := marketplace.OpenBundle(b, r)
 	if err != nil {
-		return nil, fmt.Errorf("the bundle of %s %s from %s: %w", r.Key, r.Version, u, err)
+		return nil, mark(ErrNotVerified, fmt.Errorf("the bundle of %s %s from %s: %w", r.Key, r.Version, u, err))
 	}
 	return fsys, nil
 }
@@ -191,18 +191,18 @@ func (s *Source) get(ctx context.Context, u string, limit int64) ([]byte, error)
 	}
 	resp, err := hc.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("the marketplace cannot be reached: %w", err)
+		return nil, mark(ErrUnreachable, fmt.Errorf("the marketplace cannot be reached: %w", err))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s answered %s", u, resp.Status)
+		return nil, mark(ErrUnreachable, fmt.Errorf("%s answered %s", u, resp.Status))
 	}
 	b, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
-		return nil, fmt.Errorf("reading %s: %w", u, err)
+		return nil, mark(ErrUnreachable, fmt.Errorf("reading %s: %w", u, err))
 	}
 	if int64(len(b)) > limit {
-		return nil, fmt.Errorf("%s is larger than %d bytes", u, limit)
+		return nil, mark(ErrNotVerified, fmt.Errorf("%s is larger than %d bytes", u, limit))
 	}
 	return b, nil
 }

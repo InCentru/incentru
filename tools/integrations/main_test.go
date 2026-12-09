@@ -139,7 +139,7 @@ func TestReleaseRoundTrip(t *testing.T) {
 	sig, _ := os.ReadFile("next/index.json.sig")
 	keys, _ := loadKeys("keys.json")
 	ix, err := marketplace.VerifyIndex(doc, sig, keys)
-	if err != nil || ix.Serial != 2 || ix.Integrations[0].Latest != "" || ix.Integrations[0].Releases[0].Withdrawn == nil ||
+	if err != nil || ix.Serial != 2 || ix.Integrations[0].Latest != "" || ix.Integrations[0].Logo != string(logo) || ix.Integrations[0].Releases[0].Withdrawn == nil ||
 		ix.Integrations[0].Releases[0].URL != "https://github.com/example/integrations/releases/download/example_helpdesk/v1.0.0/example_helpdesk-1.0.0.tar.gz" {
 		t.Fatalf("%+v %v", ix, err)
 	}

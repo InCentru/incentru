@@ -56,7 +56,7 @@ func Pick(ix *marketplace.Index, key, version string) (r *marketplace.Release, i
 			return nil, nil, "", fmt.Errorf("%s %s was withdrawn: %s", key, r.Version, ir.Withdrawn.Reason)
 		}
 		if err := Runnable(r); err != nil {
-			return nil, nil, "", fmt.Errorf("%s %s: %w", key, r.Version, err)
+			return nil, nil, "", mark(ErrNeedsNewer, fmt.Errorf("%s %s: %w", key, r.Version, err))
 		}
 		return r, ir, "", nil
 	}
@@ -81,7 +81,7 @@ func Pick(ix *marketplace.Index, key, version string) (r *marketplace.Release, i
 		return r, ir, note, nil
 	}
 	if skipped != "" {
-		return nil, nil, "", fmt.Errorf("every release of %s needs a newer incentru; update incentru to install it", key)
+		return nil, nil, "", mark(ErrNeedsNewer, fmt.Errorf("every release of %s needs a newer incentru; update incentru to install it", key))
 	}
 	return nil, nil, "", fmt.Errorf("every release of %s was withdrawn", key)
 }

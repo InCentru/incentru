@@ -91,12 +91,15 @@ func (s *Server) routes() http.Handler {
 			fail(w, http.StatusNotFound, "no such logo")
 			return
 		}
-		// A logo is shown as an image: it may not run anything or load anything.
-		w.Header().Set("Content-Type", "image/svg+xml")
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
-		w.Header().Set("Cache-Control", "no-cache")
-		_, _ = w.Write(connectors[i].LogoSVG)
+		writeLogo(w, connectors[i].LogoSVG)
+	})
+	mux.HandleFunc("GET /api/integrations/{key}/logo", func(w http.ResponseWriter, r *http.Request) {
+		svg, err := s.ops.IntegrationLogo(r.Context(), r.PathValue("key"))
+		if err != nil {
+			answer(w, s, result{err: err})
+			return
+		}
+		writeLogo(w, svg)
 	})
 	mux.HandleFunc("GET /api/integrations", func(w http.ResponseWriter, r *http.Request) {
 		refresh := r.URL.Query().Get("refresh") == "1"
@@ -707,7 +710,7 @@ func answer(w http.ResponseWriter, s *Server, r result) {
 	}
 	var p *Problem
 	if errors.As(r.err, &p) {
-		fail(w, p.Status, p.Message)
+		failDetail(w, p.Status, p.Message, p.Detail)
 		return
 	}
 	s.log.Warn("a Client request failed", "error", r.err)
@@ -764,7 +767,26 @@ func reply(w http.ResponseWriter, v any) {
 }
 
 func fail(w http.ResponseWriter, status int, message string) {
+	failDetail(w, status, message, "")
+}
+
+// failDetail is fail with the technical cause, when there is one, in "detail".
+func failDetail(w http.ResponseWriter, status int, message, detail string) {
+	body := map[string]string{"error": message}
+	if detail != "" {
+		body["detail"] = detail
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(map[string]string{"error": message})
+	json.NewEncoder(w).Encode(body)
+}
+
+// writeLogo serves an SVG logo. A logo is shown as an image: it may not run anything or load
+// anything.
+func writeLogo(w http.ResponseWriter, svg []byte) {
+	w.Header().Set("Content-Type", "image/svg+xml")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
+	w.Header().Set("Cache-Control", "no-cache")
+	_, _ = w.Write(svg)
 }

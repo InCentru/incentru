@@ -16,7 +16,7 @@ integrations from the marketplace: see [Integrations](integrations.md).
 | [BambooHR](#bamboohr) | `bamboohr` | declarative | hr | Employees in BambooHR: the directory, one employee, and who changed since a date. |
 | [Confluence](#confluence) | `confluence` | declarative | documents | Searches Confluence pages and reads one page as text, on Confluence Cloud or Data Center. |
 | [Discord](#discord) | `discord` | declarative | chat | Posts messages to a Discord channel through its webhook. |
-| [Echo](#echo) | `echo` | builtin | utility | Returns the message it is given, after an optional prefix. Useful to check that a connection and a flow work. |
+| [Echo](#echo) | `echo` | builtin | utility | Your AI can send a message and get it back, to check that a connection and a flow work. |
 | [Entra ID](#entra_id) | `entra_id` | declarative | identity | Microsoft Entra ID users, groups and licences: look up, create, enable, disable, change group members and assign licences. |
 | [Freshdesk](#freshdesk) | `freshdesk` | declarative | helpdesk | Tickets, contacts and knowledge base articles in Freshdesk: search and read them, add notes and replies, update tickets. |
 | [Gitea](#gitea) | `gitea` | declarative | code | Gitea users, organisation members and teams, and issues: find, create and suspend users, manage teams, open issues. |
@@ -24,27 +24,27 @@ integrations from the marketplace: see [Integrations](integrations.md).
 | [GitLab](#gitlab) | `gitlab` | declarative | code | GitLab users, groups and issues: find users, manage group members, open issues and comment on them, block and unblock users. |
 | [Google Workspace](#google_workspace) | `google_workspace` | declarative | directory | Google Workspace users, groups and organisational units: look up, create, suspend, move and change group members. |
 | [Grafana](#grafana) | `grafana` | declarative | monitoring | People and teams in Grafana: find and create users, set roles, disable or remove them, and manage team membership. |
-| [HTTP API](#http) | `http` | builtin | http | Calls any HTTP API under a base address, with the credentials of the connection kept on this machine. |
+| [HTTP API](#http) | `http` | builtin | http | Your AI can call a web service's API, while the sign-in details stay on this computer. |
 | [Jira](#jira) | `jira` | declarative | issues | Issues in Jira: create, read, search, comment on, assign and move issues through their workflow, and find people. |
 | [Keycloak](#keycloak) | `keycloak` | declarative | identity | Keycloak users, groups, realm roles and user federation: find, create, change, disable, set passwords, manage membership. |
-| [LDAP and Active Directory](#ldap) | `ldap` | builtin | directory | Searches and changes entries, groups and passwords in an LDAP directory or Active Directory. |
-| [The model](#llm) | `llm` | declarative | ai | Asks a language model through an OpenAI-compatible API, such as a local server, and lists its models. |
+| [LDAP and Active Directory](#ldap) | `ldap` | builtin | directory | Your AI can look up and change people, groups and passwords in Active Directory or another LDAP directory. |
+| [The model](#llm) | `llm` | declarative | ai | Your AI can ask another language model, such as one running on this computer, and see which models it offers. |
 | [Matrix](#matrix) | `matrix` | declarative | chat | Matrix rooms and Synapse users: send messages, invite or remove people, and create or deactivate users. |
 | [Mattermost](#mattermost) | `mattermost` | declarative | chat | Mattermost chat: post messages, list channels, manage channel members and user accounts. |
 | [Microsoft Teams](#microsoft_teams) | `microsoft_teams` | declarative | chat | Posts messages to a Microsoft Teams channel through a workflow that accepts webhook requests. |
 | [Nextcloud](#nextcloud) | `nextcloud` | declarative | documents | People and groups in Nextcloud: find, create, change, disable and delete accounts, and manage group membership. |
-| [No-op](#noop) | `noop` | builtin | utility | Does nothing and reports success. Useful as a step that stands for a real action. |
+| [No-op](#noop) | `noop` | builtin | utility | A step that does nothing and reports success, to stand in for a real one while you try out a flow. |
 | [ntfy](#ntfy) | `ntfy` | declarative | alerts | Sends push notifications to ntfy topics, on ntfy.sh or your own server. |
 | [Okta](#okta) | `okta` | declarative | identity | Okta accounts and groups: find, create, change, suspend and delete users, reset passwords, and manage group members. |
 | [PagerDuty](#pagerduty) | `pagerduty` | declarative | alerts | Sends alerts to PagerDuty through an Events API v2 integration: trigger, acknowledge and resolve. |
 | [Redmine](#redmine) | `redmine` | declarative | issues | Redmine issues, users, and project memberships: create and update issues, manage users, and list projects. |
-| [SCIM](#scim) | `scim` | declarative | identity | Users and groups of any system with a SCIM 2.0 API: find, create, activate, deactivate and delete users, and manage group members. |
-| [Password generator](#secret) | `secret` | builtin | utility | Generates a random password on this machine and hands back only a sealed reference to it. |
+| [SCIM](#scim) | `scim` | declarative | identity | Your AI can find, add, turn on and off, and remove users, and manage group members, in any system with a SCIM 2.0 API. |
+| [Password generator](#secret) | `secret` | builtin | utility | Your AI can make a new random password on this computer without ever seeing it. |
 | [ServiceNow](#servicenow) | `servicenow` | declarative | helpdesk | ServiceNow incidents and users: create and update incidents, read and query any table, and manage user accounts. |
 | [Slack](#slack) | `slack` | declarative | chat | Slack: send messages, find people by email, and list, create and manage channel members. |
-| [SMTP mail](#smtp) | `smtp` | builtin | mail | Sends email through an SMTP relay, as the sender address of the connection. |
+| [SMTP mail](#smtp) | `smtp` | builtin | mail | Your AI can send email through your mail server, from the address you choose. |
 | [Snipe-IT](#snipe_it) | `snipe_it` | declarative | assets | Assets and people in Snipe-IT: find and list assets, check them in and out, and manage people. |
-| [SQL database](#sql) | `sql` | builtin | database | Reads and writes a PostgreSQL, MySQL or SQL Server database with parameterised statements and table actions. |
+| [SQL database](#sql) | `sql` | builtin | database | Your AI can read and change data in a PostgreSQL, MySQL or SQL Server database. |
 | [Zendesk](#zendesk) | `zendesk` | declarative | helpdesk | Zendesk tickets and users: create, read and update tickets, and find, create and suspend users. |
 
 <a id="bamboohr"></a>
@@ -164,7 +164,7 @@ Key `discord`, declarative module, version 1.1.1, published by incentru. Capabil
 
 ## Echo
 
-Returns the message it is given, after an optional prefix. Useful to check that a connection and a flow work.
+Your AI can send a message and get it back, to check that a connection and a flow work.
 
 Key `echo`, builtin module, version 1.0.0, published by incentru. Capabilities: test, discover, search.
 
@@ -528,7 +528,7 @@ Key `grafana`, declarative module, version 1.1.1, published by incentru. Capabil
 
 ## HTTP API
 
-Calls any HTTP API under a base address, with the credentials of the connection kept on this machine.
+Your AI can call a web service's API, while the sign-in details stay on this computer.
 
 Key `http`, builtin module, version 1.0.0, published by incentru. Capabilities: test, poll.
 
@@ -669,7 +669,7 @@ Key `keycloak`, declarative module, version 1.0.2, published by incentru. Capabi
 
 ## LDAP and Active Directory
 
-Searches and changes entries, groups and passwords in an LDAP directory or Active Directory.
+Your AI can look up and change people, groups and passwords in Active Directory or another LDAP directory.
 
 Key `ldap`, builtin module, version 1.0.0, published by incentru. Capabilities: test, discover, classify, search.
 
@@ -728,7 +728,7 @@ Key `ldap`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 
 ## The model
 
-Asks a language model through an OpenAI-compatible API, such as a local server, and lists its models.
+Your AI can ask another language model, such as one running on this computer, and see which models it offers.
 
 Key `llm`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
 
@@ -938,7 +938,7 @@ Key `nextcloud`, declarative module, version 1.0.2, published by incentru. Capab
 
 ## No-op
 
-Does nothing and reports success. Useful as a step that stands for a real action.
+A step that does nothing and reports success, to stand in for a real one while you try out a flow.
 
 Key `noop`, builtin module, version 1.0.0, published by incentru. Capabilities: none.
 
@@ -1129,7 +1129,7 @@ Key `redmine`, declarative module, version 1.0.1, published by incentru. Capabil
 
 ## SCIM
 
-Users and groups of any system with a SCIM 2.0 API: find, create, activate, deactivate and delete users, and manage group members.
+Your AI can find, add, turn on and off, and remove users, and manage group members, in any system with a SCIM 2.0 API.
 
 Key `scim`, declarative module, version 1.0.0, published by incentru. Capabilities: test, classify.
 
@@ -1174,7 +1174,7 @@ Key `scim`, declarative module, version 1.0.0, published by incentru. Capabiliti
 
 ## Password generator
 
-Generates a random password on this machine and hands back only a sealed reference to it.
+Your AI can make a new random password on this computer without ever seeing it.
 
 Key `secret`, builtin module, version 1.0.0, published by incentru. Capabilities: none.
 
@@ -1286,7 +1286,7 @@ Key `slack`, declarative module, version 1.0.0, published by incentru. Capabilit
 
 ## SMTP mail
 
-Sends email through an SMTP relay, as the sender address of the connection.
+Your AI can send email through your mail server, from the address you choose.
 
 Key `smtp`, builtin module, version 1.0.0, published by incentru. Capabilities: test.
 
@@ -1366,7 +1366,7 @@ Key `snipe_it`, declarative module, version 1.0.0, published by incentru. Capabi
 
 ## SQL database
 
-Reads and writes a PostgreSQL, MySQL or SQL Server database with parameterised statements and table actions.
+Your AI can read and change data in a PostgreSQL, MySQL or SQL Server database.
 
 Key `sql`, builtin module, version 1.0.0, published by incentru. Capabilities: test, discover, classify.
 

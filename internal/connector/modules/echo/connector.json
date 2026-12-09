@@ -6,7 +6,7 @@
   "version": "1.0.0",
   "publisher": "incentru",
   "category": "utility",
-  "description": "Returns the message it is given, after an optional prefix. Useful to check that a connection and a flow work.",
+  "description": "Your AI can send a message and get it back, to check that a connection and a flow work.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#echo",
   "logo": "logo.svg",
   "connection": {

@@ -6,7 +6,7 @@
   "version": "1.0.0",
   "publisher": "incentru",
   "category": "http",
-  "description": "Calls any HTTP API under a base address, with the credentials of the connection kept on this machine.",
+  "description": "Your AI can call a web service's API, while the sign-in details stay on this computer.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#http",
   "logo": "logo.svg",
   "connection": {

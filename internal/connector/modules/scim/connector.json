@@ -7,7 +7,7 @@
   "version": "1.0.0",
   "publisher": "incentru",
   "category": "identity",
-  "description": "Users and groups of any system with a SCIM 2.0 API: find, create, activate, deactivate and delete users, and manage group members.",
+  "description": "Your AI can find, add, turn on and off, and remove users, and manage group members, in any system with a SCIM 2.0 API.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#scim",
   "logo": "logo.svg",
   "connection": {

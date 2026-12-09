@@ -6,7 +6,7 @@
   "version": "1.0.0",
   "publisher": "incentru",
   "category": "mail",
-  "description": "Sends email through an SMTP relay, as the sender address of the connection.",
+  "description": "Your AI can send email through your mail server, from the address you choose.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#smtp",
   "logo": "logo.svg",
   "connection": {

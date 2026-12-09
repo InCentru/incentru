@@ -193,6 +193,15 @@ func (c *checker) logo(fsys fs.FS, m *Module) {
 	}
 }
 
+// CheckLogo accepts a logo as a module may ship it: SVG of at most MaxLogo bytes that runs
+// nothing and loads nothing.
+func CheckLogo(raw []byte) error {
+	if len(raw) > MaxLogo {
+		return fmt.Errorf("the logo is %d bytes; a logo is at most %d", len(raw), MaxLogo)
+	}
+	return checkSVG(raw)
+}
+
 // checkSVG accepts well-formed SVG with a viewBox that runs nothing and loads nothing.
 func checkSVG(raw []byte) error {
 	dec := xml.NewDecoder(bytes.NewReader(raw))
