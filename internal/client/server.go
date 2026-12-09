@@ -64,6 +64,10 @@ type Server struct {
 
 	write sync.Mutex // serialises the handlers that change the node
 
+	signIns     map[string]pendingSignIn  // sign-ins started and not yet finished, by state
+	signedIn    map[string]signedInTokens // tokens of finished sign-ins, by handle
+	tokenClient *http.Client              // exchanges sign-in codes; nil means the default
+
 	hostMu sync.Mutex
 	host   string       // the other address the Client listens on, or ""
 	hostLn net.Listener // its listener
@@ -268,7 +272,10 @@ func (s *Server) guard(next http.Handler) http.Handler {
 			fail(w, http.StatusForbidden, "requests from other sites are refused")
 			return
 		}
-		if f := r.Header.Get("Sec-Fetch-Site"); f != "" && f != "same-origin" && f != "none" {
+		// The system's sign-in page sends the browser back to /signed-in, a static page that
+		// passes what it got to the Client's own tab; that one navigation comes from another site.
+		comingBack := r.Method == http.MethodGet && r.URL.Path == signedInPath
+		if f := r.Header.Get("Sec-Fetch-Site"); f != "" && f != "same-origin" && f != "none" && !comingBack {
 			fail(w, http.StatusForbidden, "requests from other sites are refused")
 			return
 		}

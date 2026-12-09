@@ -1,0 +1,318 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package client
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"io"
+	"maps"
+	"mime"
+	"net"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+)
+
+// Signing in to a system through its own page, instead of pasting a token: OAuth 2.0
+// authorization code with PKCE, for an app registered as a public client.
+//
+//  1. The form asks POST /api/sign-in/start for the system's sign-in page. The Client makes a
+//     single-use state and a PKCE verifier, keeps them, and answers the page's address.
+//  2. The person signs in there, in a new tab. The system sends the browser back to
+//     /signed-in on this computer, a static page that hands the code and state to the form's tab
+//     and closes.
+//  3. The form posts them to POST /api/sign-in/finish. The Client checks the state, exchanges
+//     the code with the verifier, and keeps the tokens in memory under a random handle, which
+//     is all the browser gets.
+//  4. Testing or saving the connection with that handle puts the tokens into the connection's
+//     fields, secrets sealed like typed ones. Saving uses the handle up.
+
+const (
+	// signInWait is how long a started sign-in may take to finish.
+	signInWait = 10 * time.Minute
+	// signInKeep is how long the tokens of a finished sign-in wait for the connection to be
+	// saved.
+	signInKeep = 30 * time.Minute
+	// maxSignIns bounds the sign-ins started and not yet finished.
+	maxSignIns = 8
+	// tokenTimeout bounds the code exchange.
+	tokenTimeout = 15 * time.Second
+	// maxTokenBody is the largest token response read.
+	maxTokenBody = 1 << 16
+	// signedInPath is the page the system's sign-in sends the browser back to.
+	signedInPath = "/signed-in"
+)
+
+// SignInSetup is a connector's sign-in, with its placeholders filled from the connection's
+// settings.
+type SignInSetup struct {
+	AuthorizeURL string
+	TokenURL     string
+	ClientID     string
+	ClientSecret string
+	Scopes       []string
+	Params       map[string]string
+	// Store maps keys of the token response to the fields that keep them, and Secret says
+	// which of those fields are secrets.
+	Store  map[string]string
+	Secret map[string]bool
+}
+
+// SignInStart asks for a connector's sign-in page. Set holds the form's settings so far, which
+// the sign-in's addresses may take; Connection names the connection being edited, if any.
+type SignInStart struct {
+	Connector  string         `json:"connector"`
+	Connection string         `json:"connection,omitempty"`
+	Set        map[string]any `json:"set,omitempty"`
+}
+
+// SignInStarted is the sign-in page to open, and the state that comes back from it.
+type SignInStarted struct {
+	URL   string `json:"url"`
+	State string `json:"state"`
+}
+
+// SignInFinish is what the sign-in page sent back.
+type SignInFinish struct {
+	State string `json:"state"`
+	Code  string `json:"code"`
+}
+
+// SignedIn is a finished sign-in: a reference to tokens the Client keeps.
+type SignedIn struct {
+	Handle string `json:"handle"`
+}
+
+type pendingSignIn struct {
+	setup    SignInSetup
+	verifier string
+	redirect string
+	expires  time.Time
+}
+
+type signedInTokens struct {
+	set     map[string]any
+	secrets map[string]string
+	expires time.Time
+}
+
+// randomToken is n random bytes, base64url without padding.
+func randomToken(n int) string {
+	b := make([]byte, n)
+	_, _ = rand.Read(b)
+	return base64.RawURLEncoding.EncodeToString(b)
+}
+
+// loopback says whether host (with its port) is this computer.
+func loopback(host string) bool {
+	h, _, err := net.SplitHostPort(host)
+	if err != nil {
+		return false
+	}
+	if strings.EqualFold(h, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(h)
+	return ip != nil && ip.IsLoopback()
+}
+
+// startSignIn makes the sign-in page's address for setup, with the browser coming back to
+// host.
+func (s *Server) startSignIn(setup SignInSetup, host string) (SignInStarted, error) {
+	if !loopback(host) {
+		return SignInStarted{}, Problemf(http.StatusBadRequest, "signing in works when the Client is opened on this computer; paste a token instead")
+	}
+	u, err := url.Parse(setup.AuthorizeURL)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+		return SignInStarted{}, Problemf(http.StatusBadRequest, "the sign-in page's address is not complete; check the system's address")
+	}
+	now := s.now()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for k, p := range s.signIns {
+		if now.After(p.expires) {
+			delete(s.signIns, k)
+		}
+	}
+	if len(s.signIns) >= maxSignIns {
+		return SignInStarted{}, Problemf(http.StatusTooManyRequests, "too many sign-ins are open; finish one or wait a few minutes")
+	}
+	state, verifier := randomToken(32), randomToken(32)
+	redirect := "http://" + host + signedInPath
+	sum := sha256.Sum256([]byte(verifier))
+	q := u.Query()
+	for k, v := range setup.Params {
+		q.Set(k, v)
+	}
+	q.Set("response_type", "code")
+	q.Set("client_id", setup.ClientID)
+	q.Set("redirect_uri", redirect)
+	if len(setup.Scopes) > 0 {
+		q.Set("scope", strings.Join(setup.Scopes, " "))
+	}
+	q.Set("state", state)
+	q.Set("code_challenge", base64.RawURLEncoding.EncodeToString(sum[:]))
+	q.Set("code_challenge_method", "S256")
+	u.RawQuery = q.Encode()
+	if s.signIns == nil {
+		s.signIns = map[string]pendingSignIn{}
+	}
+	s.signIns[state] = pendingSignIn{setup: setup, verifier: verifier, redirect: redirect, expires: now.Add(signInWait)}
+	return SignInStarted{URL: u.String(), State: state}, nil
+}
+
+// finishSignIn exchanges the code of the sign-in with state f.State, and keeps the tokens.
+func (s *Server) finishSignIn(ctx context.Context, f SignInFinish) (SignedIn, error) {
+	now := s.now()
+	s.mu.Lock()
+	p, ok := s.signIns[f.State]
+	delete(s.signIns, f.State)
+	s.mu.Unlock()
+	if !ok || f.State == "" || now.After(p.expires) {
+		return SignedIn{}, Problemf(http.StatusBadRequest, "this sign-in is not known or took too long; sign in again")
+	}
+	if f.Code == "" {
+		return SignedIn{}, Problemf(http.StatusBadRequest, "the sign-in page sent no code; sign in again")
+	}
+	form := url.Values{
+		"grant_type":    {"authorization_code"},
+		"code":          {f.Code},
+		"redirect_uri":  {p.redirect},
+		"client_id":     {p.setup.ClientID},
+		"code_verifier": {p.verifier},
+	}
+	if p.setup.ClientSecret != "" {
+		form.Set("client_secret", p.setup.ClientSecret)
+	}
+	ctx, cancel := context.WithTimeout(ctx, tokenTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.setup.TokenURL, strings.NewReader(form.Encode()))
+	if err != nil {
+		return SignedIn{}, Problemf(http.StatusBadGateway, "the sign-in did not finish: %v", err)
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Accept", "application/json")
+	res, err := s.signInHTTP().Do(req)
+	if err != nil {
+		return SignedIn{}, Problemf(http.StatusBadGateway, "the sign-in did not finish: %v", err)
+	}
+	defer res.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(res.Body, maxTokenBody))
+	if err != nil {
+		return SignedIn{}, Problemf(http.StatusBadGateway, "the sign-in did not finish: %v", err)
+	}
+	values, err := tokenResponse(res.Header.Get("Content-Type"), body)
+	if err != nil || res.StatusCode != http.StatusOK || values["error"] != "" {
+		why := values["error"]
+		if d := values["error_description"]; d != "" {
+			why += ": " + d
+		}
+		if why == "" {
+			why = fmt.Sprintf("the system answered %d", res.StatusCode)
+		}
+		return SignedIn{}, Problemf(http.StatusBadGateway, "the sign-in did not finish: %s", why)
+	}
+	if values["access_token"] == "" && values["refresh_token"] == "" {
+		return SignedIn{}, Problemf(http.StatusBadGateway, "the sign-in did not finish: the system gave no token")
+	}
+	t := signedInTokens{set: map[string]any{}, secrets: map[string]string{}, expires: now.Add(signInKeep)}
+	for from, field := range p.setup.Store {
+		v := values[from]
+		if v == "" {
+			continue
+		}
+		if p.setup.Secret[field] {
+			t.secrets[field] = v
+		} else {
+			t.set[field] = v
+		}
+	}
+	if len(t.secrets) == 0 {
+		return SignedIn{}, Problemf(http.StatusBadGateway, "the sign-in did not finish: the system gave no token this connection keeps")
+	}
+	handle := randomToken(32)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for k, x := range s.signedIn {
+		if now.After(x.expires) {
+			delete(s.signedIn, k)
+		}
+	}
+	if s.signedIn == nil {
+		s.signedIn = map[string]signedInTokens{}
+	}
+	s.signedIn[handle] = t
+	return SignedIn{Handle: handle}, nil
+}
+
+// tokenResponse reads a token response, JSON or form-encoded, as strings.
+func tokenResponse(contentType string, body []byte) (map[string]string, error) {
+	out := map[string]string{}
+	if mt, _, _ := mime.ParseMediaType(contentType); mt == "application/x-www-form-urlencoded" || mt == "text/plain" {
+		q, err := url.ParseQuery(string(body))
+		if err != nil {
+			return out, err
+		}
+		for k := range q {
+			out[k] = q.Get(k)
+		}
+		return out, nil
+	}
+	var v map[string]any
+	if err := json.Unmarshal(body, &v); err != nil {
+		return out, err
+	}
+	for k, x := range v {
+		switch x := x.(type) {
+		case string:
+			out[k] = x
+		case float64, bool:
+			out[k] = fmt.Sprint(x)
+		}
+	}
+	return out, nil
+}
+
+// applySignIn puts the tokens of the finished sign-in edit names into edit, and, when use is
+// set, forgets them.
+func (s *Server) applySignIn(edit *ConnectionEdit, use bool) error {
+	if edit.SignIn == "" {
+		return nil
+	}
+	s.mu.Lock()
+	t, ok := s.signedIn[edit.SignIn]
+	if use {
+		delete(s.signedIn, edit.SignIn)
+	}
+	s.mu.Unlock()
+	edit.SignIn = ""
+	if !ok || s.now().After(t.expires) {
+		return Problemf(http.StatusBadRequest, "the sign-in is no longer valid; sign in again")
+	}
+	if edit.Secrets == nil {
+		edit.Secrets = map[string]string{}
+	}
+	maps.Copy(edit.Secrets, t.secrets)
+	if len(t.set) > 0 {
+		if edit.Set == nil {
+			edit.Set = map[string]any{}
+		}
+		maps.Copy(edit.Set, t.set)
+	}
+	return nil
+}
+
+// signInHTTP is the client that exchanges sign-in codes.
+func (s *Server) signInHTTP() *http.Client {
+	if s.tokenClient != nil {
+		return s.tokenClient
+	}
+	return &http.Client{Timeout: tokenTimeout}
+}

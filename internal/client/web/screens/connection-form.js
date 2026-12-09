@@ -14,12 +14,13 @@
 
   const NUMERIC = new Set(["integer", "number"]);
   const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
-  const ADDRESS_HINT = "Enter the full address, such as https://www.example.org.";
+  const ADDRESS_HINT = "Enter the site’s address, such as www.example.org.";
+  const SECURE = "https:";
 
-  // fullAddress puts https:// in front of an address typed without one.
+  // fullAddress puts the secure web scheme in front of an address typed without one.
   function fullAddress(v) {
     const t = String(v || "").trim();
-    return t && !SCHEME.test(t) ? "https://" + t : t;
+    return t && !SCHEME.test(t) ? SECURE + "//" + t : t;
   }
 
   // addressProblem says what is wrong with a web address, or "" when it is one.
@@ -303,7 +304,7 @@
         const tab = window.open("about:blank", "_blank");
         let started;
         try {
-          started = await api("POST", "/api/sign-in/start", { connector: connector.key, set: currentDraft().set });
+          started = await api("POST", "/api/sign-in/start", { connector: connector.key, connection: (detail && detail.name) || "", set: currentDraft().set });
         } catch (e) {
           if (tab) tab.close();
           failed("The sign-in could not start. Check the settings above.", e.message);

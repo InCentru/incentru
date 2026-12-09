@@ -33,6 +33,9 @@ type Ops interface {
 	Connection(ctx context.Context, name string) (ConnectionDetail, error)
 	// TestDraft tests a connection that is not saved, and saves nothing.
 	TestDraft(ctx context.Context, edit ConnectionEdit) (TestResult, error)
+	// SignInSetup is the sign-in of the connector start names, with its placeholders filled
+	// from the settings in start and, when editing, the connection's own.
+	SignInSetup(ctx context.Context, start SignInStart) (SignInSetup, error)
 	// MaskingPreview masks the edit's record, or ExampleRecord when it gives none, with the
 	// edit's settings, and saves nothing.
 	MaskingPreview(ctx context.Context, edit MaskingEdit) (Preview, error)
@@ -721,6 +724,9 @@ type ConnectionEdit struct {
 	// OutsideContent, when given, says whether the system holds text people outside an AI
 	// session can write.
 	OutsideContent *bool `json:"outside_content,omitempty"`
+	// SignIn is the handle of a sign-in finished in the Client, whose tokens go into the
+	// connection's fields.
+	SignIn string `json:"sign_in,omitempty"`
 }
 
 // TestResult is the outcome of a connection's test. It carries counts from the target's
