@@ -466,4 +466,4 @@ ol.setup li + li{margin-top:8px}
 /* recommendations */
 .advice .rl.adv{padding:9px 0}
 .advice .rl.adv .flex1{flex-basis:220px}
-.fdet>summary{cursor:pointer;list-style-position:inside}
+.in.words{font-family:inherit;max-width:420px}

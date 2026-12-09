@@ -4,6 +4,15 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- Choose what your AI may see with a preset: Hide everything, Hide people (the default), Hide
+  personal details only, or Show everything. Choose one for every system and, if you like, another
+  for one system, then change single kinds of field with a toggle that says why. `incentru
+  settings` shows the preset of each system, and `incentru settings masking --preset` sets it.
+- Connectors can recommend privacy settings for their kind of system, such as showing a website's
+  public posts. A new connection gets them while your settings for every system are untouched, and
+  the Client offers them otherwise. Connectors can be listed as websites and shops.
+- The Client's privacy preview can read a few records from a system and show one next to what the
+  AI would get, as you change the settings. The records are not saved.
 - The README images show the InCentru mark next to the note on how many values were held back.
 - The Client shows the marks of Claude Desktop, Claude Code, Cursor and Gemini CLI next to their
   sessions, approvals and setup entries, in the text colour. Other AI tools keep their initials.

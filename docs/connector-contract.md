@@ -158,9 +158,12 @@ builtin module has what its Go code implements, and the check compares the two.
       "title": "Ticket text",
       "help": "How the model reads what people write in tickets.",
       "fields": ["subject", "description"],
-      "rules": ["standin", "summary", "record", "real"]
+      "rules": ["standin", "summary", "record", "real"],
+      "default": "summary"
     }
-  ]
+  ],
+  "preset": "hide-people",
+  "defaults": {"text": {"rule": "record", "why": "Tickets name the people who raised them."}}
 }
 ```
 
@@ -182,6 +185,25 @@ builtin module has what its Go code implements, and the check compares the two.
   check refuses a control without a key, title, fields or rules, an unknown rule, a key used twice,
   and a field that is a credential, has a secret-shaped name or is not an output field of any
   action (or named in `classes`).
+- **`preset`** is the privacy preset recommended for the module's connections: `hide-everything`,
+  `hide-people` or `hide-personal` ([Masking](masking.md#what-your-ai-may-see)). `show-everything`
+  is refused: only the owner chooses it.
+- **`defaults`** change the preset for one kind of field, by class: `identifier`, `text` or
+  `organisational`, each with a `rule` (`never`, `standin` or `real`; for `text` also `summary` or
+  `record`) and a `why`, one short sentence the owner reads under the toggle. Personal details and
+  credentials keep the preset's rule.
+- A control's **`default`** is the rule recommended for it, one of its `rules`.
+
+A new connection gets the recommendation while the owner's settings for every system are untouched;
+otherwise the Client offers it with "Use the recommended settings". Recommended per kind of system
+(`category`):
+
+| Category | Recommended |
+|---|---|
+| directory, identity, hr, database, helpdesk, chat, mail, shop | `hide-people` |
+| issues, code, monitoring, alerts, assets | `hide-personal` |
+| website | `hide-people`, with `defaults` showing the text of public posts and pages (`real`) |
+| documents | `hide-people`, with a control for page and article text defaulting to `record` |
 
 A module's classes and kinds apply **on its own connections only**. A field's class comes from:
 

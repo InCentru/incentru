@@ -311,7 +311,7 @@
     const sampleBox = el("div", { class: "hrow" });
     const shownRecord = () => (sample && sample.system === sel && sample.records.length ? sample.records[recordIdx] : null);
     const recordLabel = (r, i) => {
-      for (const k of ["name", "title", "subject", "displayName", "cn", "email", "mail", "id", "uid"]) {
+      for (const k of ["name", "displayName", "cn", "title", "subject", "email", "mail", "uid", "id", "dn"]) {
         if (typeof r[k] === "string" || typeof r[k] === "number") return String(r[k]);
       }
       return "Record " + (i + 1);
@@ -321,7 +321,9 @@
       try {
         const res = await api("POST", "/api/connections/" + encodeURIComponent(sel) + "/sample", { action: action || "" });
         sample = Object.assign(res, { system: sel });
+        // start on the fullest record: it shows the most of what the AI would get
         recordIdx = 0;
+        sample.records.forEach((r, i) => { if (Object.keys(r).length > Object.keys(sample.records[recordIdx]).length) recordIdx = i; });
       } catch (e) {
         sample = { system: sel, sources: [], records: [], problem: e.message };
       }
@@ -336,13 +338,13 @@
       read.addEventListener("click", () => readSample(mine ? mine.action : "", read));
       const parts = [read];
       if (mine && mine.sources.length > 1) {
-        const src = el("select", { class: "in", "aria-label": "Read records with" }, mine.sources.map((x) => el("option", { value: x.action }, x.title)));
+        const src = el("select", { class: "in pick words", "aria-label": "Read records with" }, mine.sources.map((x) => el("option", { value: x.action }, x.title)));
         src.value = mine.action || "";
         src.addEventListener("change", () => readSample(src.value, read));
         parts.push(src);
       }
       if (mine && mine.records.length) {
-        const pick = el("select", { class: "in", "aria-label": "Record" }, mine.records.map((r, i) => el("option", { value: String(i) }, recordLabel(r, i))));
+        const pick = el("select", { class: "in pick", "aria-label": "Record" }, mine.records.map((r, i) => el("option", { value: String(i) }, recordLabel(r, i))));
         pick.value = String(recordIdx);
         pick.addEventListener("change", () => { recordIdx = Number(pick.value); schedulePreview(); });
         const back = el("button", { type: "button", class: "btn sm quiet" }, "Use the invented example");
@@ -422,7 +424,7 @@
       const [everyKey, everyExact] = presetOf("");
       const rec = sys.recommended;
       const who = sys.connector_name || sys.connector;
-      const select = el("select", { class: "in", "aria-label": "What the AI may see from " + sel },
+      const select = el("select", { class: "in pick words", "aria-label": "What the AI may see from " + sel },
         el("option", { value: "" }, "Same as every system (" + (everyExact ? presetTitle(everyKey) : "your own mix") + ")"),
         PRESETS.map((p) => el("option", { value: p.key, disabled: !p.allowed }, p.title + (rec && rec.preset === p.key ? " · recommended for " + who : ""))),
         own && !exact ? el("option", { value: "mix" }, "Your own mix, closest to " + presetTitle(key)) : null);
@@ -631,7 +633,7 @@
       }
     }
 
-    const fieldDetails = el("details", { class: "fdet" }, el("summary", { class: "h2" }, "Field by field"),
+    const fieldDetails = el("details", { class: "adv" }, el("summary", { class: "h2" }, "Field by field"),
       el("div", { class: "stack s10 mt8" },
         el("p", { class: "faint t125" }, "What the AI gets of each field of this system. A field’s own choice comes before the choice for its kind of field. Of every source of what a field holds, the strictest wins."),
         el("div", { class: "hrow" }, filterSeg, classFilter, search),
