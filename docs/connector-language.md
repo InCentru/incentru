@@ -79,6 +79,18 @@ as every connector, and does not follow redirects.
  "ok_status": [409], "after": [{"if": "r.create.status == 409", "error": "'The ticket exists'"}]}
 ```
 
+### Checks
+
+A check refuses the operation when its `if` holds. The module's `checks` run before anything
+else, an action's `checks` before its first request, and a request's `after` once its response is
+in. `error` is a CEL string, the message given. `code` is the kind of error: `invalid_input` (the
+default), `not_found`, `permission_denied`, `conflict`, `rate_limited`, `unreachable`, `timeout`,
+`transient` or `permanent`.
+
+```json
+{"if": "r.create.status == 412", "error": "'The user exists'", "code": "conflict"}
+```
+
 ### Bodies
 
 A request has at most one body.

@@ -456,11 +456,8 @@ func (r *declRun) check(checks []DeclCheck, after bool) error {
 			return r.d.manifestError(err)
 		}
 		e := invalidf("%s", msg)
-		switch c.Code {
-		case "not_found":
-			e.Code = agentv2.ErrorCode_ERROR_CODE_NOT_FOUND
-		case "permission_denied":
-			e.Code = agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED
+		if code, ok := moduleCodes[c.Code]; ok {
+			e.Code = code
 		}
 		if after {
 			// A check after the request can quote the answer, so its text is the target's.
