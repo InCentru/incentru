@@ -6,7 +6,7 @@
   "version": "1.0.0",
   "publisher": "incentru",
   "category": "directory",
-  "description": "Searches and changes entries, groups and passwords in an LDAP directory or Active Directory.",
+  "description": "Your AI can look up and change people, groups and passwords in Active Directory or another LDAP directory.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#ldap",
   "logo": "logo.svg",
   "connection": {

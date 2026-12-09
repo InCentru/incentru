@@ -34,6 +34,9 @@ type IndexEntry struct {
 	Category    string `json:"category"`
 	Description string `json:"description"`
 	Publisher   string `json:"publisher"`
+	// Logo is the SVG logo of the newest release, as text, when it has one. A client shows it
+	// only as an image.
+	Logo string `json:"logo,omitempty"`
 	// Latest is the newest release that is not withdrawn, or empty when every one is.
 	Latest   string         `json:"latest"`
 	Releases []IndexRelease `json:"releases"`

@@ -143,11 +143,11 @@ func installRelease(dir string, r *marketplace.Release, doc json.RawMessage, sig
 				msgs = append(msgs, p.String())
 			}
 		}
-		return Result{}, fmt.Errorf("%s %s does not pass the module check: %s", r.Key, r.Version, strings.Join(msgs, "; "))
+		return Result{}, mark(ErrNotVerified, fmt.Errorf("%s %s does not pass the module check: %s", r.Key, r.Version, strings.Join(msgs, "; ")))
 	}
 	c, err := CheckModule(fsys, r)
 	if err != nil {
-		return Result{}, fmt.Errorf("%s %s: %w", r.Key, r.Version, err)
+		return Result{}, mark(ErrNotVerified, fmt.Errorf("%s %s: %w", r.Key, r.Version, err))
 	}
 	var compact bytes.Buffer
 	if err := json.Compact(&compact, doc); err != nil {

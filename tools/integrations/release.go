@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"maps"
 	"net/url"
 	"os"
@@ -375,7 +376,11 @@ func writeIndex(stdout io.Writer, a indexArgs) error {
 			}
 			var compact bytes.Buffer
 			_ = json.Compact(&compact, doc)
-			if err := addRelease(&ix, r, compact.Bytes(), s); err != nil {
+			logo, known, err := bundleLogo(a.releases, r)
+			if err != nil {
+				return fmt.Errorf("%s: %w", name, err)
+			}
+			if err := addRelease(&ix, r, compact.Bytes(), s, logo, known); err != nil {
 				return err
 			}
 		}
@@ -436,7 +441,48 @@ func writeIndex(stdout io.Writer, a indexArgs) error {
 	return nil
 }
 
-func addRelease(ix *marketplace.Index, r *marketplace.Release, doc []byte, sig marketplace.Signature) error {
+// bundleLogo reads the logo of release r from its bundle in dir. Known is false when the bundle
+// is not there; a bundle without a logo gives "" and true.
+func bundleLogo(dir string, r *marketplace.Release) (logo string, known bool, err error) {
+	b, err := os.ReadFile(filepath.Join(dir, r.Bundle.Name))
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	fsys, err := marketplace.OpenBundle(b, r)
+	if err != nil {
+		return "", false, err
+	}
+	raw, err := fs.ReadFile(fsys, contract.File)
+	if err != nil {
+		return "", false, err
+	}
+	m, err := contract.Parse(raw)
+	if err != nil {
+		return "", false, err
+	}
+	if m.Logo == "" {
+		return "", true, nil
+	}
+	p, ok := contract.LocalPath(m.Logo)
+	if !ok {
+		return "", false, fmt.Errorf("the logo %q is not a file inside the module", m.Logo)
+	}
+	svg, err := fs.ReadFile(fsys, p)
+	if err != nil {
+		return "", false, err
+	}
+	if err := connector.CheckLogo(svg); err != nil {
+		return "", false, err
+	}
+	return string(svg), true, nil
+}
+
+// addRelease adds release r to the index. Logo is the release's logo, used when r is the
+// newest release and known is set.
+func addRelease(ix *marketplace.Index, r *marketplace.Release, doc []byte, sig marketplace.Signature, logo string, known bool) error {
 	i := slices.IndexFunc(ix.Integrations, func(e marketplace.IndexEntry) bool { return e.Key == r.Key })
 	if i < 0 {
 		ix.Integrations = append(ix.Integrations, marketplace.IndexEntry{Key: r.Key})
@@ -452,6 +498,9 @@ func addRelease(ix *marketplace.Index, r *marketplace.Release, doc []byte, sig m
 	}) < 0
 	if newest {
 		e.Name, e.Category, e.Description, e.Publisher = r.Name, r.Category, r.Description, r.Publisher
+		if known {
+			e.Logo = logo
+		}
 	}
 	link := strings.TrimSuffix(r.Source.Repository, "/") + "/releases/download/" + r.Source.Tag + "/" + r.Bundle.Name
 	e.Releases = append(e.Releases, marketplace.IndexRelease{Version: r.Version, URL: link, Release: doc, Signature: sig})

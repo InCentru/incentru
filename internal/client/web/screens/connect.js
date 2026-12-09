@@ -9,18 +9,9 @@
   "use strict";
   const { el, api, errorBox, plural, logoMark, connectionsChanged, toast } = window.App;
 
-  // The categories in the order the gallery offers them; any other category follows.
-  const ORDER = ["directory", "identity", "database", "helpdesk", "issues", "chat", "code", "mail", "website", "shop", "http"];
-  const CATEGORY = {
-    directory: "Directory", identity: "Identity", database: "Database", helpdesk: "Helpdesk", issues: "Issues",
-    chat: "Chat", code: "Code", mail: "Mail", http: "HTTP", alerts: "Alerts", monitoring: "Monitoring",
-    assets: "Assets", hr: "HR", documents: "Documents", website: "Website", shop: "Shop", ai: "AI", utility: "Utility",
-  };
   const NAME = /^[a-z0-9][a-z0-9_-]{0,62}$/;
   const SHOWN = 10;
 
-  const catLabel = (k) => CATEGORY[k] || (k ? k[0].toUpperCase() + k.slice(1) : "Other");
-  const rank = (k) => (k === "utility" ? 1000 : ORDER.indexOf(k) < 0 ? 100 : ORDER.indexOf(k));
 
   async function render(arg, ctx) {
     // The marketplace is optional: what is installed and bundled works without it.
@@ -28,8 +19,8 @@
       api("GET", "/api/connectors").then((x) => x || []),
       api("GET", "/api/integrations").catch((e) => ({ problem: e.message, entries: [] })),
     ]);
-    const entries = (market && market.entries) || [];
-    if (!arg) return gallery(connectors, market, ctx);
+    const entries = ((market && market.entries) || []).filter((x) => !x.problem);
+    if (!arg) return gallery(connectors, market, (await api("GET", "/api/connections").catch(() => [])) || [], ctx);
     const c = connectors.find((x) => x.key === arg);
     if (!c) {
       ctx.header({ title: "Add a connection" });
@@ -42,84 +33,193 @@
 
   // ---- step 1: the gallery ----
 
-  function gallery(connectors, market, ctx) {
-    ctx.header({ title: "Add a connection", sub: "Pick the system your AI tools should reach",
-      actions: [el("a", { class: "btn", href: "#connections" }, "Back to connections")] });
-    const byName = (a, b) => rank(a.category) - rank(b.category) || (a.name || a.key).localeCompare(b.name || b.key);
-    const list = connectors.slice().sort(byName);
-    const entries = (market && market.entries) || [];
-    const byKey = Object.fromEntries(entries.map((e) => [e.key, e]));
+  // The gallery's groups, in order, and the categories each holds. Any other category goes under
+  // "More".
+  const GROUPS = [
+    { label: "Directories", cats: ["directory", "identity", "hr"] },
+    { label: "Helpdesks", cats: ["helpdesk", "issues", "assets"] },
+    { label: "Websites and shops", cats: ["website", "shop"] },
+    { label: "Chat", cats: ["chat"] },
+    { label: "Code", cats: ["code"] },
+    { label: "Databases", cats: ["database"] },
+  ];
+  const MORE = { label: "More", cats: ["mail", "alerts", "monitoring", "documents", "ai", "http"] };
+  const groupOf = (cat) => GROUPS.find((g) => g.cats.includes(cat)) || MORE;
+  const rank = (cat) => {
+    const i = groupOf(cat).cats.indexOf(cat);
+    return cat === "utility" ? 1000 : i < 0 ? 100 : i;
+  };
+
+  // systems merges what is on this machine, what the marketplace offers and what the
+  // connections use into one list of systems.
+  function systems(connectors, entries, conns) {
+    const offered = new Map(entries.filter((e) => !e.problem).map((e) => [e.key, e]));
+    const broken = new Map(entries.filter((e) => e.problem).map((e) => [e.key, e.problem]));
+    const count = {};
+    for (const c of conns) count[c.connector] = (count[c.connector] || 0) + 1;
+    const out = connectors.map((c) => {
+      const e = offered.get(c.key);
+      return { key: c.key, name: c.name || c.key, category: c.category || "", description: c.description || "",
+        logo: c.logo || (e && e.logo) || "", here: c, entry: e, count: count[c.key] || 0, problem: broken.get(c.key) };
+    });
     const have = new Set(connectors.map((c) => c.key));
-    const offered = entries.filter((e) => !have.has(e.key) && !e.problem).sort(byName);
-    const cats = [...new Set(list.concat(offered).map((c) => c.category || ""))];
-    let cat = "";
+    for (const [key, e] of offered) {
+      if (have.has(key)) continue;
+      out.push({ key, name: e.name || key, category: e.category || "", description: e.description || "",
+        logo: e.logo || "", entry: e, count: 0, problem: broken.get(key) });
+      have.add(key);
+    }
+    for (const [key, problem] of broken) {
+      if (!have.has(key)) out.push({ key, name: key, category: "", description: "", logo: "", count: 0, problem });
+    }
+    return out.sort((a, b) => rank(a.category) - rank(b.category) || a.name.localeCompare(b.name));
+  }
+
+  function gallery(connectors, market, conns, ctx) {
+    ctx.header({ title: "Add a connection", sub: "Pick a system your AI should work with",
+      actions: [el("a", { class: "btn", href: "#connections" }, "Back to connections")] });
+    const list = systems(connectors, (market && market.entries) || [], conns);
+    const more = list.some((s) => groupOf(s.category) === MORE);
+    const groups = GROUPS.concat(more ? [MORE] : []);
+    let group = null;
     const search = el("input", { class: "in", type: "search", placeholder: "Search systems", "aria-label": "Search systems",
       autocomplete: "off", spellcheck: false });
-    const chips = el("div", { class: "chips", role: "group", "aria-label": "Category" });
-    const grid = el("div", { class: "gallery" });
-    const none = el("p", { class: "faint t13", hidden: true }, "No system matches. Try another word or category.");
-    const mgrid = el("div", { class: "gallery" });
-    const mhead = el("h2", { class: "lab" }, "From the marketplace");
+    const chips = el("div", { class: "chips", role: "group", "aria-label": "Kind of system" });
+    const body = el("div", { class: "stack s14" });
 
-    const renderChips = () => chips.replaceChildren(...[""].concat(cats).map((k) => {
-      const b = el("button", { type: "button", class: "chip", "aria-pressed": String(k === cat) }, k ? catLabel(k) : "All");
-      b.addEventListener("click", () => { cat = k; renderChips(); renderGrid(); });
+    const renderChips = () => chips.replaceChildren(...[null].concat(groups).map((g) => {
+      const b = el("button", { type: "button", class: "chip", "aria-pressed": String(g === group) }, g ? g.label : "All");
+      b.addEventListener("click", () => { group = g; renderChips(); renderList(); });
       return b;
     }));
-    const renderGrid = () => {
+    const renderList = () => {
       const q = search.value.trim().toLowerCase();
-      const match = (c) => (!cat || (c.category || "") === cat) &&
-        (!q || [c.name, c.key, c.description, catLabel(c.category)].some((s) => String(s || "").toLowerCase().includes(q)));
+      const match = (s) => !q || [s.name, s.key, s.description, groupOf(s.category).label]
+        .some((x) => String(x || "").toLowerCase().includes(q));
       const shown = list.filter(match);
-      const mshown = offered.filter(match);
-      grid.replaceChildren(...shown.map((c) => card(c, byKey[c.key])));
-      mgrid.replaceChildren(...mshown.map(marketCard));
-      mhead.hidden = mgrid.hidden = mshown.length === 0;
-      none.hidden = shown.length + mshown.length > 0;
+      const section = (g, heading) => {
+        const items = shown.filter((s) => groupOf(s.category) === g);
+        if (q && items.length === 0) return null;
+        return el("section", { class: "stack s10" }, heading ? el("h2", { class: "lab" }, g.label) : null,
+          items.length ? el("div", { class: "gallery" }, ...items.map(card)) :
+            el("p", { class: "faint t13" }, "No systems of this kind yet."));
+      };
+      const parts = group ? [section(group, false)] : groups.map((g) => section(g, true));
+      if (q && parts.every((p) => !p)) parts.push(el("p", { class: "faint t13" }, "No system matches. Try another word."));
+      body.replaceChildren(...parts);
     };
-    search.addEventListener("input", renderGrid);
+    search.addEventListener("input", renderList);
     renderChips();
-    renderGrid();
-    if (list.length === 0 && offered.length === 0) return el("section", { class: "pnl empty" }, el("p", { class: "mute t13" }, "No systems are available to connect."));
-    const unreachable = market && market.problem && !market.serial ?
-      el("p", { class: "faint t125" }, "The marketplace cannot be reached; installed and bundled integrations still work.") : null;
-    return el("div", { class: "stack s14" }, el("div", { class: "stack s10" }, search, chips), grid, none, mhead, mgrid, unreachable);
+    renderList();
+    return el("div", { class: "stack s14" }, ...marketNotes(market), el("div", { class: "stack s10" }, search, chips), body);
   }
 
-  function card(c, entry) {
-    const tags = [el("span", { class: "tag" }, catLabel(c.category))];
-    if (c.verified === false) tags.push(el("span", { class: "tag", title: "Installed from a folder; incentru has not verified it" }, "not verified"));
-    if (entry && entry.withdrawn) tags.push(el("span", { class: "tag", title: entry.withdrawn }, "withdrawn"));
-    else if (entry && entry.update) tags.push(el("span", { class: "tag", title: "A newer release is on offer" }, "update " + entry.update));
-    return el("a", { class: "gcard", href: "#connect/" + encodeURIComponent(c.key) },
-      el("span", { class: "hrow" }, logoMark(c.logo, c.name || c.key), el("span", { class: "flex1 w500" }, c.name || c.key)),
-      el("span", { class: "desc mute t13" }, c.description || ""),
-      el("span", { class: "hrow" }, ...tags));
+  // marketNotes says when the marketplace could not be reached, or is shown as last seen.
+  function marketNotes(market) {
+    if (market && market.problem && !market.serial) {
+      return [el("p", { class: "faint t125" }, "Can't reach the marketplace right now, so only the systems on this computer are shown.")];
+    }
+    if (!market || !market.cached || !market.generated) return [];
+    const again = el("button", { type: "button", class: "linkbtn ul t125" }, "Check again");
+    again.addEventListener("click", async () => {
+      again.disabled = true;
+      try {
+        await api("GET", "/api/integrations?refresh=1");
+      } catch (e) {
+        toast(e.message, true);
+      }
+      window.App.route();
+    });
+    const when = new Date(market.generated);
+    const day = isNaN(when) ? market.generated : when.toLocaleDateString(undefined, { dateStyle: "medium" });
+    return [el("p", { class: "faint t125" }, "Showing the marketplace as it was on " + day + ". ", again)];
   }
 
-  // marketCard is an integration of the marketplace that is not on this machine yet.
-  function marketCard(e) {
-    const btn = el("button", { type: "button", class: "btn" }, "Install");
-    btn.disabled = !e.latest;
-    btn.addEventListener("click", () => install(btn, e.key, ""));
+  // card is one system, with where it stands on this computer and what can be done next.
+  function card(s) {
+    const e = s.entry || {};
+    const slot = el("div", { class: "stack s6" });
+    const lines = [];
+    const state = [];
+    const setup = "#connect/" + encodeURIComponent(s.key);
+    const button = (label, onClick) => {
+      const b = el("button", { type: "button", class: "btn sm" }, label);
+      b.addEventListener("click", () => onClick(b));
+      return b;
+    };
+    if (s.problem) {
+      lines.push(el("p", { class: "t125" }, "Can't be used: it did not pass incentru's checks."),
+        details(s.problem));
+      state.push(button("Remove", (b) => remove(b, s, slot)));
+      if (e.latest) state.push(button("Install again", (b) => install(b, s.key, e.latest, slot, () => installed(s))));
+    } else if (s.here) {
+      state.push(el("span", { class: "t125 w500 flex1" }, s.count ? "Connected · " + s.count : "Installed"),
+        el("a", { class: "ul t125", href: setup }, s.count ? "Add another" : "Set up"));
+      if (s.here.verified === false) {
+        lines.push(el("span", { class: "hrow" }, el("span", { class: "tag" }, "Not checked")),
+          el("p", { class: "faint t125" }, "Added from a folder on this computer. incentru has not checked who made it."));
+      }
+      if (e.withdrawn) lines.push(el("p", { class: "t125" }, "Withdrawn by its publisher: " + e.withdrawn));
+      if (e.update) {
+        lines.push(el("div", { class: "hrow" }, el("span", { class: "t125 flex1" }, "Update available: " + e.update),
+          button("Update", (b) => install(b, s.key, e.update, slot, updated))));
+      }
+    } else if (e.latest) {
+      state.push(el("span", { class: "t125 w500 flex1" }, "Available"),
+        button("Install", (b) => install(b, s.key, "", slot, () => installed(s))));
+    } else {
+      state.push(el("span", { class: "faint t125" }, /newer incentru/.test(e.latest_note || "") ?
+        "Needs a newer incentru" : "Can't be installed right now"));
+    }
+    const name = s.here && !s.problem ? el("a", { class: "flex1 w500 plain", href: setup }, s.name) :
+      el("span", { class: "flex1 w500" }, s.name);
     return el("div", { class: "gcard" },
-      el("span", { class: "hrow" }, logoMark("", e.name || e.key), el("span", { class: "flex1 w500" }, e.name || e.key)),
-      el("span", { class: "desc mute t13" }, e.description || ""),
-      el("span", { class: "hrow" }, el("span", { class: "tag" }, catLabel(e.category)),
-        el("span", { class: "faint t125 flex1" }, e.latest ? "version " + e.latest : (e.latest_note || "")), btn),
-      el("a", { class: "ul t125", href: e.page, target: "_blank", rel: "noopener noreferrer" }, "See it in the marketplace"));
+      el("span", { class: "hrow" }, logoMark(s.logo, s.name), name),
+      el("span", { class: "desc mute t13" }, s.description),
+      ...lines, el("div", { class: "gstate" }, ...state), slot);
   }
 
-  // install installs (or updates to) a marketplace release, then shows the gallery again.
-  async function install(btn, key, version) {
+  // details is the technical cause of a problem, folded away.
+  const details = (text) => el("details", { class: "t125" }, el("summary", {}, "Show details"), el("pre", { class: "detail" }, text));
+
+  // problemBox shows a failed request in plain words, with its cause under "Show details".
+  const problemBox = (err) => el("div", { class: "stack s6" }, errorBox(err.message), err.detail ? details(err.detail) : null);
+
+  function installed(s) {
+    toast(s.name + " is installed and checked. Fill in its settings below.");
+    location.hash = "#connect/" + encodeURIComponent(s.key);
+  }
+
+  function updated(r) {
+    toast(r.message || "Updated.");
+    window.App.route();
+  }
+
+  // install installs (or updates to) a marketplace release. A failure is shown in slot.
+  async function install(btn, key, version, slot, done) {
+    const label = btn.textContent;
     btn.disabled = true;
+    btn.textContent = label === "Update" || label.startsWith("Update to") ? "Updating…" : "Installing…";
+    slot.replaceChildren();
     try {
-      const r = await api("POST", "/api/integrations/install", { key, version });
-      toast(r.message || "Installed.");
+      done(await api("POST", "/api/integrations/install", { key, version }));
+    } catch (e) {
+      btn.disabled = false;
+      btn.textContent = label;
+      slot.replaceChildren(problemBox(e));
+    }
+  }
+
+  async function remove(btn, s, slot) {
+    btn.disabled = true;
+    slot.replaceChildren();
+    try {
+      const r = await api("DELETE", "/api/integrations/" + encodeURIComponent(s.key));
+      toast(r.message || "Removed.");
       window.App.route();
     } catch (e) {
-      toast(e.message, true);
       btn.disabled = false;
+      slot.replaceChildren(problemBox(e));
     }
   }
 
@@ -230,8 +330,9 @@
     }
     if (entry && entry.update) {
       const btn = el("button", { type: "button", class: "btn" }, "Update to " + entry.update);
-      btn.addEventListener("click", () => install(btn, c.key, entry.update));
-      out.push(el("div", { class: "hrow" }, btn, el("span", { class: "faint t125" }, "Nothing changes until you update.")));
+      const slot = el("div", { class: "stack s6" });
+      btn.addEventListener("click", () => install(btn, c.key, entry.update, slot, updated));
+      out.push(el("div", { class: "hrow" }, btn, el("span", { class: "faint t125" }, "Nothing changes until you update.")), slot);
     }
     return out;
   }

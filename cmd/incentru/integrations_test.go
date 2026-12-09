@@ -6,13 +6,16 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/InCentru/incentru/internal/advice"
+	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/integrations/testmarket"
@@ -130,8 +133,12 @@ func TestClientIntegrations(t *testing.T) {
 		t.Fatalf("view: %+v %v", v, err)
 	}
 	res, err := ops.InstallIntegration(ctx, "example_helpdesk", "")
-	if err != nil || res.Version != "1.0.0" || !strings.Contains(res.Message, "verified") {
+	if err != nil || res.Version != "1.0.0" || !strings.HasPrefix(res.Message, "Example Helpdesk is installed and checked.") {
 		t.Fatalf("install: %+v %v", res, err)
+	}
+	if logo, err := ops.IntegrationLogo(ctx, "example_helpdesk"); err != nil || v.Entries[0].Logo != "/api/integrations/example_helpdesk/logo" ||
+		!bytes.Contains(logo, []byte("<svg")) {
+		t.Fatalf("logo: %q %q %v", v.Entries[0].Logo, logo, err)
 	}
 	m.PublishIndex(2, nil, v2, v1)
 	if v, _ := ops.Integrations(ctx, false); !v.Cached || v.Entries[0].Update != "" {
@@ -145,10 +152,9 @@ func TestClientIntegrations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range infos {
-		if c.Key == "example_helpdesk" && (!c.Verified || c.Source != "marketplace" || c.System != "Example Helpdesk") {
-			t.Fatalf("connector info: %+v", c)
-		}
+	i := slices.IndexFunc(infos, func(c client.ConnectorInfo) bool { return c.Key == "example_helpdesk" })
+	if i < 0 || !infos[i].Verified || infos[i].Source != "marketplace" || infos[i].System != "Example Helpdesk" {
+		t.Fatalf("connector info: %+v", infos)
 	}
 	match := testCompatibility(ops.directory, getenv, "example_helpdesk", []byte(`{"ok":true,"system_version":"26.0.9"}`))
 	if line := compatibilityLine(match); !strings.Contains(line, "tested with Example Helpdesk 26.0.4 (pass), the closest") {
@@ -156,6 +162,20 @@ func TestClientIntegrations(t *testing.T) {
 	}
 	if _, err := ops.RemoveIntegration(ctx, "example_helpdesk"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// An install while the marketplace is down says so in plain words, with the cause as its detail.
+func TestClientInstallUnreachable(t *testing.T) {
+	m := testmarket.New(t)
+	m.PublishIndex(1, nil, m.Publish(t, testmarket.Module(t, helpdeskModule, "1.0.0")))
+	m.Down = true
+	getenv := useMarket(t, m)
+	ops := &nodeOps{directory: getenv("INCENTRU_STATE_DIR"), getenv: getenv, log: quietLog()}
+	_, err := ops.InstallIntegration(context.Background(), "example_helpdesk", "")
+	var p *client.Problem
+	if !errors.As(err, &p) || p.Message != installUnreachable || p.Detail == "" {
+		t.Fatalf("install: %#v", err)
 	}
 }
 

@@ -7,7 +7,7 @@
   "version": "1.0.0",
   "publisher": "incentru",
   "category": "ai",
-  "description": "Asks a language model through an OpenAI-compatible API, such as a local server, and lists its models.",
+  "description": "Your AI can ask another language model, such as one running on this computer, and see which models it offers.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#llm",
   "logo": "logo.svg",
   "connection": {

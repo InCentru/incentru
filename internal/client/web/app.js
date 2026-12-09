@@ -215,7 +215,11 @@
       showGate();
       throw new Error("unauthorised");
     }
-    if (!res.ok) throw new Error((data && data.error) || "the request failed (" + res.status + ")");
+    if (!res.ok) {
+      const err = new Error((data && data.error) || "the request failed (" + res.status + ")");
+      if (data && data.detail) err.detail = data.detail;
+      throw err;
+    }
     return data;
   }
 

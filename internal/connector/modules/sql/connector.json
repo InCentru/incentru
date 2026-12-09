@@ -6,7 +6,7 @@
   "version": "1.0.0",
   "publisher": "incentru",
   "category": "database",
-  "description": "Reads and writes a PostgreSQL, MySQL or SQL Server database with parameterised statements and table actions.",
+  "description": "Your AI can read and change data in a PostgreSQL, MySQL or SQL Server database.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#sql",
   "logo": "logo.svg",
   "connection": {

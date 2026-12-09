@@ -173,6 +173,9 @@ type Ops interface {
 	InstallIntegration(ctx context.Context, key, version string) (IntegrationResult, error)
 	// RemoveIntegration removes an installed integration.
 	RemoveIntegration(ctx context.Context, key string) (IntegrationResult, error)
+	// IntegrationLogo returns the SVG logo the marketplace index kept on this machine lists for
+	// an integration, without the network.
+	IntegrationLogo(ctx context.Context, key string) ([]byte, error)
 }
 
 // IntegrationsView is the marketplace as this machine sees it.
@@ -194,6 +197,9 @@ type IntegrationEntry struct {
 	Category    string `json:"category,omitempty"`
 	Description string `json:"description,omitempty"`
 	Publisher   string `json:"publisher,omitempty"`
+	// Logo is where the Client serves the integration's logo from the marketplace index, when
+	// the index lists one.
+	Logo string `json:"logo,omitempty"`
 	// Page is the integration's page on the marketplace site.
 	Page string `json:"page,omitempty"`
 	// Latest is the release an install or update would take, when there is one, and LatestNote
@@ -1109,6 +1115,8 @@ type JoinResult struct {
 type Problem struct {
 	Status  int
 	Message string
+	// Detail is the technical cause behind Message, for a "Show details" view, or "".
+	Detail string
 }
 
 func (p *Problem) Error() string { return p.Message }

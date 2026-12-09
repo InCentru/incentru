@@ -6,7 +6,7 @@
   "version": "1.0.0",
   "publisher": "incentru",
   "category": "utility",
-  "description": "Does nothing and reports success. Useful as a step that stands for a real action.",
+  "description": "A step that does nothing and reports success, to stand in for a real one while you try out a flow.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#noop",
   "logo": "logo.svg",
   "connection": {
