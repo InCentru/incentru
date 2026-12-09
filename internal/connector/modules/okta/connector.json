@@ -4,7 +4,7 @@
   "language": 2,
   "key": "okta",
   "name": "Okta",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "incentru",
   "category": "identity",
   "description": "Okta accounts and groups: find, create, change, suspend and delete users, reset passwords, and manage group members.",

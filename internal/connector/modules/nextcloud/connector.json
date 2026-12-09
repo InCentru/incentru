@@ -4,7 +4,7 @@
   "language": 1,
   "key": "nextcloud",
   "name": "Nextcloud",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "publisher": "incentru",
   "category": "documents",
   "description": "People and groups in Nextcloud: find, create, change, disable and delete accounts, and manage group membership.",
@@ -154,7 +154,7 @@
           "query": {"search": "text(input.query)", "limit": "int(input.limit)", "offset": "int(input.offset)"}
         }
       ],
-      "output": "cel.bind(m, obj(get(r.list.body, 'ocs.data.users')), {'users': m.map(k, cel.bind(u, obj(m[k]), {'user_id': get(u, 'id', k), 'display_name': get(u, 'displayname'), 'email': get(u, 'email'), 'enabled': get(u, 'enabled'), 'groups': get(u, 'groups', [])})), 'next_offset': size(m) >= int(input.limit) ? dyn(int(input.offset) + size(m)) : null, 'count': size(m)})"
+      "output": "cel.bind(m, obj(get(r.list.body, 'ocs.data.users')), {'users': m.map(k, k).sort().map(k, cel.bind(u, obj(m[k]), {'user_id': get(u, 'id', k), 'display_name': get(u, 'displayname'), 'email': get(u, 'email'), 'enabled': get(u, 'enabled'), 'groups': get(u, 'groups', [])})), 'next_offset': size(m) >= int(input.limit) ? dyn(int(input.offset) + size(m)) : null, 'count': size(m)})"
     },
     "create_user": {
       "title": "Create a person",

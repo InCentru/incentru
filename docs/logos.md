@@ -5,46 +5,49 @@ the text colour of the light or dark theme, so the marks stay quiet and follow t
 
 A system gets its brand mark only where its owner's guidelines allow the mark to name the system, in
 one colour. Brand marks come from [Simple Icons](https://simpleicons.org) 16.40.0, whose path data is
-released under CC0. Every other system gets a neutral glyph or its initials in a rounded square. A
-connector module ships its own logo; see [the connector contract](connector-contract.md).
+released under CC0, with two exceptions: the Keycloak mark is used under the Linux Foundation's
+trademark usage terms, and the Redmine mark is adapted from the Redmine logo, Copyright (C) 2009
+Martin Herr, and stays under [CC BY-SA 2.5](https://creativecommons.org/licenses/by-sa/2.5/). Every
+other system gets a neutral glyph or a monogram (its initials in a rounded square). A connector
+module ships its own logo; see [the connector contract](connector-contract.md).
 
 ## Connectors
 
 | Module | Mark | Source (Simple Icons slug) | Guidelines |
 |---|---|---|---|
-| `bamboohr` | initials | — | — |
-| `confluence` | initials | — | — |
-| `discord` | initials | — | — |
+| `bamboohr` | monogram | — | — |
+| `confluence` | brand | `confluence` | <https://www.atlassian.com/company/news/press-kit> |
+| `discord` | brand | `discord` | <https://discord.com/branding> |
 | `echo` | glyph (repeat arrows) | — | — |
-| `entra_id` | initials | — | — |
-| `freshdesk` | initials | — | — |
-| `gitea` | initials | — | — |
+| `entra_id` | monogram | — | — |
+| `freshdesk` | monogram | — | — |
+| `gitea` | brand | `gitea` | — |
 | `github` | brand | `github` | <https://github.com/logos> |
-| `gitlab` | brand | `gitlab` | <https://handbook.gitlab.com/handbook/marketing/brand-and-product-marketing/brand/brand-activation/trademark-guidelines/> |
-| `google_workspace` | initials | — | — |
-| `grafana` | initials | — | — |
+| `gitlab` | brand | `gitlab` | <https://about.gitlab.com/handbook/marketing/corporate-marketing/brand-activation/trademark-guidelines/> |
+| `google_workspace` | brand | `google` | <https://about.google/brand-resource-center/brand-elements/> |
+| `grafana` | brand | `grafana` | — |
 | `http` | glyph (globe) | — | — |
-| `jira` | initials | — | — |
-| `keycloak` | initials | — | — |
+| `jira` | brand | `jira` | <https://atlassian.design/foundations/logos/> |
+| `keycloak` | brand | `keycloak` | <https://www.linuxfoundation.org/legal/trademark-usage> |
 | `ldap` | glyph (tree) | — | — |
 | `llm` | glyph (spark) | — | — |
-| `matrix` | initials | — | — |
-| `mattermost` | initials | — | — |
-| `microsoft_teams` | initials | — | — |
-| `nextcloud` | initials | — | — |
+| `matrix` | brand | `matrix` | — |
+| `mattermost` | brand | `mattermost` | <https://www.mattermost.org/brand-guidelines/> |
+| `microsoft_teams` | monogram | — | — |
+| `nextcloud` | brand | `nextcloud` | <https://nextcloud.com/trademarks/> |
 | `noop` | glyph (dashed circle) | — | — |
-| `ntfy` | initials | — | — |
-| `okta` | initials | — | — |
-| `pagerduty` | initials | — | — |
-| `redmine` | initials | — | — |
+| `ntfy` | brand | `ntfy` | — |
+| `okta` | brand | `okta` | <https://www.okta.com/terms-of-use-for-okta-content/> |
+| `pagerduty` | brand | `pagerduty` | <https://www.pagerduty.com/brand/> |
+| `redmine` | brand | `redmine` | <https://www.redmine.org/projects/redmine/wiki/logo> |
 | `scim` | glyph (two people) | — | — |
 | `secret` | glyph (key) | — | — |
-| `servicenow` | initials | — | — |
-| `slack` | initials | — | — |
+| `servicenow` | monogram | — | — |
+| `slack` | monogram | — | — |
 | `smtp` | glyph (envelope) | — | — |
-| `snipe_it` | initials | — | — |
+| `snipe_it` | monogram | — | — |
 | `sql` | glyph (database) | — | — |
-| `zendesk` | initials | — | — |
+| `zendesk` | brand | `zendesk` | <https://brandland.zendesk.com> |
 
 ## AI tools
 

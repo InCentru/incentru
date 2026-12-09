@@ -4,7 +4,7 @@
   "language": 2,
   "key": "keycloak",
   "name": "Keycloak",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "publisher": "incentru",
   "category": "identity",
   "description": "Keycloak users, groups, realm roles and user federation: find, create, change, disable, set passwords, manage membership.",

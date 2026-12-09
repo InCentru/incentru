@@ -4,7 +4,7 @@
   "language": 1,
   "key": "zendesk",
   "name": "Zendesk",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Zendesk tickets and users: create, read and update tickets, and find, create and suspend users.",

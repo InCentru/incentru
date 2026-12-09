@@ -4,7 +4,7 @@
   "language": 1,
   "key": "ntfy",
   "name": "ntfy",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "incentru",
   "category": "alerts",
   "description": "Sends push notifications to ntfy topics, on ntfy.sh or your own server.",

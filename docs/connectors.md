@@ -91,7 +91,7 @@ Key `bamboohr`, declarative module, version 1.0.0, published by incentru. Capabi
 
 Searches Confluence pages and reads one page as text, on Confluence Cloud or Data Center.
 
-Key `confluence`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `confluence`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -133,7 +133,7 @@ Key `confluence`, declarative module, version 1.0.0, published by incentru. Capa
 
 Posts messages to a Discord channel through its webhook.
 
-Key `discord`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
+Key `discord`, declarative module, version 1.1.1, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -292,7 +292,7 @@ Key `freshdesk`, declarative module, version 1.0.0, published by incentru. Capab
 
 Gitea users, organisation members and teams, and issues: find, create and suspend users, manage teams, open issues.
 
-Key `gitea`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `gitea`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -341,7 +341,7 @@ Key `gitea`, declarative module, version 1.0.0, published by incentru. Capabilit
 
 GitHub organisation members, teams and issues: invite and remove people, manage teams, open and comment on issues.
 
-Key `github`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `github`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -384,7 +384,7 @@ Key `github`, declarative module, version 1.0.0, published by incentru. Capabili
 
 GitLab users, groups and issues: find users, manage group members, open issues and comment on them, block and unblock users.
 
-Key `gitlab`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `gitlab`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -428,7 +428,7 @@ Key `gitlab`, declarative module, version 1.0.0, published by incentru. Capabili
 
 Google Workspace users, groups and organisational units: look up, create, suspend, move and change group members.
 
-Key `google_workspace`, declarative module, version 1.1.0, published by incentru. Capabilities: test, discover, search.
+Key `google_workspace`, declarative module, version 1.1.1, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
@@ -482,7 +482,7 @@ Key `google_workspace`, declarative module, version 1.1.0, published by incentru
 
 People and teams in Grafana: find and create users, set roles, disable or remove them, and manage team membership.
 
-Key `grafana`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `grafana`, declarative module, version 1.1.1, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -508,12 +508,13 @@ Key `grafana`, declarative module, version 1.0.0, published by incentru. Capabil
 |---|---|---|
 | `add_to_team` (Add a person to a team) | changes | Adds a person to a team. Nothing changes if they are already in it. |
 | `create_user` (Create a person) | changes | Creates a user, and sets the role in the organisation when one is given. |
+| `delete_user` (Delete a person) | changes | Deletes a user from Grafana, with their memberships in every organisation and team. |
 | `disable_user` (Disable a person) | changes | Disables a user so they cannot sign in. |
 | `enable_user` (Enable a person) | changes | Enables a disabled user. |
 | `find_user` (Find a person) | reads | Finds the person in the organisation whose login or email is the one given. |
 | `list_teams` (List teams) | reads | Lists the teams in the organisation, a page at a time. |
 | `list_users` (List people) | reads | Lists the people in the organisation, a page at a time. |
-| `remove_from_org` (Remove a person from the organisation) | changes | Removes a person from the organisation. The user keeps their account. |
+| `remove_from_org` (Remove a person from the organisation) | changes | Removes a person from the organisation. Grafana deletes a user who belongs to no other organisation. For someone who is not a member, nothing changes and removed is false. |
 | `remove_from_team` (Remove a person from a team) | changes | Removes a person from a team. Nothing changes if they are not in it. |
 | `set_role` (Set a role) | changes | Sets a person's role in the organisation. |
 
@@ -521,7 +522,7 @@ Key `grafana`, declarative module, version 1.0.0, published by incentru. Capabil
 
 - personal: `email`, `name`, `team`
 - identifier: `id`, `login`, `user_id`
-- organisational: `added`, `found`, `member_count`, `next_page`, `removed`, `role`
+- organisational: `added`, `deleted`, `found`, `member_count`, `next_page`, `removed`, `role`
 
 <a id="http"></a>
 
@@ -568,7 +569,7 @@ Key `http`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 
 Issues in Jira: create, read, search, comment on, assign and move issues through their workflow, and find people.
 
-Key `jira`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `jira`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -613,7 +614,7 @@ Key `jira`, declarative module, version 1.0.0, published by incentru. Capabiliti
 
 Keycloak users, groups, realm roles and user federation: find, create, change, disable, set passwords, manage membership.
 
-Key `keycloak`, declarative module, version 1.0.1, published by incentru. Capabilities: test, discover, classify, search.
+Key `keycloak`, declarative module, version 1.0.2, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
@@ -764,7 +765,7 @@ Key `llm`, declarative module, version 1.0.0, published by incentru. Capabilitie
 
 Matrix rooms and Synapse users: send messages, invite or remove people, and create or deactivate users.
 
-Key `matrix`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `matrix`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -811,7 +812,7 @@ Key `matrix`, declarative module, version 1.0.0, published by incentru. Capabili
 
 Mattermost chat: post messages, list channels, manage channel members and user accounts.
 
-Key `mattermost`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `mattermost`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -888,7 +889,7 @@ Key `microsoft_teams`, declarative module, version 1.1.0, published by incentru.
 
 People and groups in Nextcloud: find, create, change, disable and delete accounts, and manage group membership.
 
-Key `nextcloud`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `nextcloud`, declarative module, version 1.0.2, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -955,7 +956,7 @@ Key `noop`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 
 Sends push notifications to ntfy topics, on ntfy.sh or your own server.
 
-Key `ntfy`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `ntfy`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -992,7 +993,7 @@ Key `ntfy`, declarative module, version 1.0.0, published by incentru. Capabiliti
 
 Okta accounts and groups: find, create, change, suspend and delete users, reset passwords, and manage group members.
 
-Key `okta`, declarative module, version 1.0.0, published by incentru. Capabilities: test, discover, search.
+Key `okta`, declarative module, version 1.0.1, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
@@ -1044,7 +1045,7 @@ Key `okta`, declarative module, version 1.0.0, published by incentru. Capabiliti
 
 Sends alerts to PagerDuty through an Events API v2 integration: trigger, acknowledge and resolve.
 
-Key `pagerduty`, declarative module, version 1.0.0, published by incentru. Capabilities: none.
+Key `pagerduty`, declarative module, version 1.0.1, published by incentru. Capabilities: none.
 
 **Setup**
 
@@ -1080,7 +1081,7 @@ Key `pagerduty`, declarative module, version 1.0.0, published by incentru. Capab
 
 Redmine issues, users, and project memberships: create and update issues, manage users, and list projects.
 
-Key `redmine`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `redmine`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -1414,7 +1415,7 @@ Key `sql`, builtin module, version 1.0.0, published by incentru. Capabilities: t
 
 Zendesk tickets and users: create, read and update tickets, and find, create and suspend users.
 
-Key `zendesk`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `zendesk`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
 
 **Setup**
 

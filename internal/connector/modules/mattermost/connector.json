@@ -4,7 +4,7 @@
   "language": 1,
   "key": "mattermost",
   "name": "Mattermost",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "incentru",
   "category": "chat",
   "description": "Mattermost chat: post messages, list channels, manage channel members and user accounts.",

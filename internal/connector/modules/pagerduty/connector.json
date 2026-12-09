@@ -4,7 +4,7 @@
   "language": 1,
   "key": "pagerduty",
   "name": "PagerDuty",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "incentru",
   "category": "alerts",
   "description": "Sends alerts to PagerDuty through an Events API v2 integration: trigger, acknowledge and resolve.",

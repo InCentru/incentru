@@ -4,7 +4,7 @@
   "language": 1,
   "key": "grafana",
   "name": "Grafana",
-  "version": "1.0.0",
+  "version": "1.1.1",
   "publisher": "incentru",
   "category": "monitoring",
   "description": "People and teams in Grafana: find and create users, set roles, disable or remove them, and manage team membership.",
@@ -210,7 +210,15 @@
           "name": "create",
           "method": "POST",
           "path": "'/admin/users'",
-          "json": "compact({'email': input.email, 'login': input.login, 'name': input.name, 'password': input.password})"
+          "json": "compact({'email': input.email, 'login': input.login, 'name': input.name, 'password': input.password})",
+          "ok_status": [412],
+          "after": [
+            {
+              "if": "r.create.status == 412",
+              "error": "'a user with this email address or login exists'",
+              "code": "conflict"
+            }
+          ]
         },
         {
           "when": "present(input.role)",
@@ -250,7 +258,7 @@
     },
     "remove_from_org": {
       "title": "Remove a person from the organisation",
-      "description": "Removes a person from the organisation. The user keeps their account.",
+      "description": "Removes a person from the organisation. Grafana deletes a user who belongs to no other organisation. For someone who is not a member, nothing changes and removed is false.",
       "input_schema": {
         "type": "object",
         "properties": {"user_id": {"type": "string", "description": "the user id, as find_user gives it"}},
@@ -259,8 +267,42 @@
       "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "removed": {"type": "boolean"}}},
       "classes": {"user_id": "identifier", "removed": "organisational"},
       "require": ["user_id"],
-      "requests": [{"method": "DELETE", "path": "'/org/users/' + seg(input.user_id)"}],
-      "output": "{'user_id': input.user_id, 'removed': true}"
+      "requests": [
+        {
+          "name": "remove",
+          "method": "DELETE",
+          "path": "'/org/users/' + seg(input.user_id)",
+          "ok_status": [500]
+        },
+        {
+          "name": "members",
+          "when": "r.remove.status == 500",
+          "method": "GET",
+          "path": "'/org/users'",
+          "after": [
+            {
+              "if": "objects(r.members.body).exists(u, text(get(u, 'userId')) == input.user_id)",
+              "error": "'Grafana could not remove the person from the organisation'",
+              "code": "transient"
+            }
+          ]
+        }
+      ],
+      "output": "{'user_id': input.user_id, 'removed': r.remove.status < 300}"
+    },
+    "delete_user": {
+      "title": "Delete a person",
+      "description": "Deletes a user from Grafana, with their memberships in every organisation and team.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user_id": {"type": "string", "description": "the user id, as find_user gives it"}},
+        "required": ["user_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "deleted": {"type": "boolean"}}},
+      "classes": {"user_id": "identifier", "deleted": "organisational"},
+      "require": ["user_id"],
+      "requests": [{"method": "DELETE", "path": "'/admin/users/' + seg(input.user_id)"}],
+      "output": "{'user_id': input.user_id, 'deleted': true}"
     },
     "disable_user": {
       "title": "Disable a person",
