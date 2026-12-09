@@ -53,6 +53,21 @@ func (o *nodeOps) DismissRecommendation(ctx context.Context, id string, dismisse
 	return o.Recommendations(ctx)
 }
 
+func (o *nodeOps) SetFirstRun(ctx context.Context, closed bool) (client.Overview, error) {
+	store, data, err := o.open()
+	if err != nil {
+		return client.Overview{}, err
+	}
+	data.Settings.FirstRun = ""
+	if closed {
+		data.Settings.FirstRun = "closed"
+	}
+	if err := store.Save(data); err != nil {
+		return client.Overview{}, err
+	}
+	return o.Overview(ctx)
+}
+
 // adviceState gathers what the recommendations look at, and the rules of the connector modules
 // the connections use.
 func (o *nodeOps) adviceState(data local.Data) (advice.State, []advice.Rule, error) {

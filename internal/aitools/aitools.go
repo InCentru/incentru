@@ -34,6 +34,8 @@ type Env struct {
 	ConfigDir string // os.UserConfigDir
 	AppData   string // %APPDATA% on Windows
 	CodexHome string // $CODEX_HOME, when set
+	// LocalAppData is %LOCALAPPDATA% on Windows.
+	LocalAppData string
 }
 
 type format int
@@ -65,6 +67,15 @@ type Tool struct {
 	// RulesProjectFile is the one it reads in a project's directory.
 	RulesUserFile    func(Env) string
 	RulesProjectFile string
+	// Programs are commands whose presence on this computer means the tool is installed, and
+	// Places are folders or app bundles whose existence means the same.
+	Programs []string
+	Places   func(Env) []string
+	// ServerFile is where a tool with no UserFile keeps its servers for every project; incentru
+	// only reads it.
+	ServerFile func(Env) string
+	// Restart says in plain words how to make the tool see incentru once it is added.
+	Restart string
 
 	format format
 	key    string // the JSON object that holds the servers, or the TOML table prefix
@@ -164,6 +175,12 @@ func Tools() []Tool {
 			UserFile:    home(".cursor", "mcp.json"),
 			ProjectFile: ".cursor/mcp.json",
 			format:      formatJSON, key: "mcpServers", stdio: true,
+			Programs: []string{"cursor"},
+			Places: func(e Env) []string {
+				return byOS(e, []string{filepath.Join(e.Home, ".cursor")},
+					"/Applications/Cursor.app", filepath.Join(e.LocalAppData, "Programs", "cursor"))
+			},
+			Restart: "Quit Cursor and open it again. incentru then shows under Settings, MCP.",
 		},
 		{
 			// https://code.claude.com/docs/en/mcp
@@ -184,6 +201,10 @@ func Tools() []Tool {
 			},
 			// https://code.claude.com/docs/en/memory
 			RulesUserFile: home(".claude", "CLAUDE.md"), RulesProjectFile: "CLAUDE.md",
+			Programs:   []string{"claude"},
+			Places:     func(e Env) []string { return []string{filepath.Join(e.Home, ".claude")} },
+			ServerFile: home(".claude.json"),
+			Restart:    "Start a new Claude Code session; a session that is already open doesn't see incentru.",
 		},
 		{
 			// https://modelcontextprotocol.io/docs/develop/connect-local-servers
@@ -200,6 +221,12 @@ func Tools() []Tool {
 				}
 			},
 			format: formatJSON, key: "mcpServers",
+			Places: func(e Env) []string {
+				t, _ := Find("claude-desktop")
+				return byOS(e, []string{filepath.Dir(t.UserFile(e))},
+					"/Applications/Claude.app", filepath.Join(e.LocalAppData, "AnthropicClaude"))
+			},
+			Restart: "Quit Claude Desktop completely, from the menu bar or the tray and not only its window, then open it again.",
 		},
 		{
 			// https://code.visualstudio.com/docs/agents/reference/mcp-configuration
@@ -208,6 +235,12 @@ func Tools() []Tool {
 			ProjectFile: ".vscode/mcp.json",
 			Unwritable:  "VS Code keeps servers for every project in its user profile; use the command instead",
 			format:      formatJSON, key: "servers", stdio: true,
+			Programs: []string{"code"},
+			Places: func(e Env) []string {
+				return byOS(e, []string{filepath.Join(e.ConfigDir, "Code")}, "/Applications/Visual Studio Code.app", "")
+			},
+			ServerFile: func(e Env) string { return filepath.Join(e.ConfigDir, "Code", "User", "mcp.json") },
+			Restart:    "Reload VS Code (Developer: Reload Window), or quit it and open it again. incentru then shows in the chat's tools.",
 			add: func(s Server, goos string) string {
 				raw, _ := marshal(struct {
 					Name string `json:"name"`
@@ -241,6 +274,14 @@ func Tools() []Tool {
 				return filepath.Join(e.Home, ".codex", "AGENTS.md")
 			},
 			format: formatTOML, key: "mcp_servers",
+			Programs: []string{"codex"},
+			Places: func(e Env) []string {
+				if e.CodexHome != "" {
+					return []string{e.CodexHome}
+				}
+				return []string{filepath.Join(e.Home, ".codex")}
+			},
+			Restart: "Start a new Codex session.",
 			add: func(s Server, goos string) string {
 				return "codex mcp add " + Name + " -- " + commandLine(s, goos)
 			},
@@ -255,6 +296,9 @@ func Tools() []Tool {
 			// https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/gemini-md.md
 			RulesUserFile: home(".gemini", "GEMINI.md"), RulesProjectFile: "GEMINI.md",
 			format: formatJSON, key: "mcpServers",
+			Programs: []string{"gemini"},
+			Places:   func(e Env) []string { return []string{filepath.Join(e.Home, ".gemini")} },
+			Restart:  "Start a new Gemini CLI session.",
 			add: func(s Server, goos string) string {
 				return "gemini mcp add --scope user " + Name + " " + commandLine(s, goos)
 			},
@@ -266,6 +310,11 @@ func Tools() []Tool {
 			How:      "Add this to LM Studio's mcp.json (Program, Install, Edit mcp.json) to use incentru with a model on your own machine.",
 			UserFile: home(".lmstudio", "mcp.json"),
 			format:   formatJSON, key: "mcpServers",
+			Programs: []string{"lms"},
+			Places: func(e Env) []string {
+				return byOS(e, []string{filepath.Join(e.Home, ".lmstudio")}, "/Applications/LM Studio.app", "")
+			},
+			Restart: "Quit LM Studio and open it again, then turn on incentru in the chat's tools.",
 		},
 		{
 			ID: "generic", Name: "Any MCP client",
@@ -276,23 +325,61 @@ func Tools() []Tool {
 	}
 }
 
-// Configured says some AI tool's settings file for every project names the MCP server called
-// server.
+// Configured says some AI tool's settings for every project name the MCP server called server.
 func Configured(e Env, server string) bool {
 	for _, t := range Tools() {
-		if t.UserFile == nil {
-			continue
-		}
-		path := t.UserFile(e)
-		if path == "" {
-			continue
-		}
-		raw, err := os.ReadFile(path)
-		if err == nil && (bytes.Contains(raw, []byte(strconv.Quote(server))) || bytes.Contains(raw, []byte("[mcp_servers."+server+"]"))) {
+		if t.HasServer(e, server) {
 			return true
 		}
 	}
 	return false
+}
+
+// HasServer says the tool's settings for every project name the MCP server called server.
+func (t Tool) HasServer(e Env, server string) bool {
+	file := t.UserFile
+	if file == nil {
+		file = t.ServerFile
+	}
+	if file == nil {
+		return false
+	}
+	path := file(e)
+	if path == "" {
+		return false
+	}
+	raw, err := os.ReadFile(path)
+	return err == nil && (bytes.Contains(raw, []byte(strconv.Quote(server))) || bytes.Contains(raw, []byte("[mcp_servers."+server+"]")))
+}
+
+// Found says the tool looks installed: look finds one of its programs, or exists finds one of
+// its places. A folder left behind by an uninstalled tool also counts.
+func (t Tool) Found(e Env, look func(string) (string, error), exists func(string) bool) bool {
+	for _, p := range t.Programs {
+		if _, err := look(p); err == nil {
+			return true
+		}
+	}
+	if t.Places == nil {
+		return false
+	}
+	for _, p := range t.Places(e) {
+		if p != "" && exists(p) {
+			return true
+		}
+	}
+	return false
+}
+
+// byOS is the places on every system plus the macOS or Windows one, when set.
+func byOS(e Env, all []string, darwin, windows string) []string {
+	switch {
+	case e.GOOS == "darwin" && darwin != "":
+		return append(all, darwin)
+	case e.GOOS == "windows" && windows != "" && e.LocalAppData != "":
+		return append(all, windows)
+	}
+	return all
 }
 
 // Find returns the tool with the given id.

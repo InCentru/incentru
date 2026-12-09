@@ -100,6 +100,19 @@ func TestDismissedRecommendationsAreRemembered(t *testing.T) {
 	}
 }
 
+func TestFirstRunSetupClosesAndOpensAgain(t *testing.T) {
+	ops, ctx := adviceOps(t), context.Background()
+	if v, err := ops.Overview(ctx); err != nil || v.FirstRunClosed {
+		t.Fatalf("new machine: %+v %v", v, err)
+	}
+	if v, err := ops.SetFirstRun(ctx, true); err != nil || !v.FirstRunClosed {
+		t.Fatalf("closed: %+v %v", v, err)
+	}
+	if v, err := ops.SetFirstRun(ctx, false); err != nil || v.FirstRunClosed {
+		t.Fatalf("opened again: %+v %v", v, err)
+	}
+}
+
 func TestRecommendationsShowANewerRelease(t *testing.T) {
 	ops := adviceOps(t)
 	ops.noteUpdate(client.UpdateCheck{Current: "v1.0.0", Latest: "v1.1.0", Newer: true})

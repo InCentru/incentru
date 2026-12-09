@@ -120,6 +120,8 @@ type Ops interface {
 	Recommendations(ctx context.Context) (RecommendationsView, error)
 	// DismissRecommendation dismisses recommendation id, or shows it again.
 	DismissRecommendation(ctx context.Context, id string, dismissed bool) (RecommendationsView, error)
+	// SetFirstRun closes the Client's first-run setup, or opens it again.
+	SetFirstRun(ctx context.Context, closed bool) (Overview, error)
 	// CheckUpdate fetches the latest release's signed manifest and compares it with this build.
 	// It runs only when asked.
 	CheckUpdate(ctx context.Context) (UpdateCheck, error)
@@ -616,6 +618,8 @@ type Overview struct {
 	// AIUsed says an AI tool has made a request through this machine: the activity log holds
 	// something.
 	AIUsed bool `json:"ai_used"`
+	// FirstRunClosed says the owner finished or skipped the first-run setup.
+	FirstRunClosed bool `json:"first_run_closed"`
 	// CloudPage and Waitlist are the public pages about InCentru Cloud, which a machine that has
 	// not joined an organisation links to.
 	CloudPage string `json:"cloud_page"`
@@ -1099,6 +1103,12 @@ type AITool struct {
 	// one it reads in a project's directory.
 	RulesFile    string `json:"rules_file,omitempty"`
 	ProjectRules string `json:"project_rules"`
+	// Installed says the tool looks installed on this computer; Configured says it already
+	// starts incentru.
+	Installed  bool `json:"installed"`
+	Configured bool `json:"configured"`
+	// Restart says in plain words how to make the tool see incentru after it is added.
+	Restart string `json:"restart,omitempty"`
 }
 
 // JoinResult is a node enrolled in an organisation.

@@ -98,6 +98,33 @@ func TestClientMCPConfig(t *testing.T) {
 	}
 }
 
+func TestClientMCPConfigFindsInstalledTools(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	look := lookCommand
+	lookCommand = func(string) (string, error) { return "", os.ErrNotExist }
+	t.Cleanup(func() { lookCommand = look })
+	if err := os.MkdirAll(filepath.Join(home, ".cursor"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".cursor", "mcp.json"), []byte(`{"mcpServers":{"incentru":{}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := testOps(t, nil).MCPConfig(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range c.Tools {
+		if x.ID == "cursor" && (!x.Installed || !x.Configured || x.Restart == "") {
+			t.Errorf("cursor: %+v", x)
+		}
+		if x.ID == "gemini" && (x.Installed || x.Configured) {
+			t.Errorf("gemini: %+v", x)
+		}
+	}
+}
+
 func TestClientJoinRefusesAnEnrolledNode(t *testing.T) {
 	ops := testOps(t, nil)
 	store, err := identity.Open(ops.directory)

@@ -491,6 +491,17 @@ func (s *Server) routes() http.Handler {
 			return s.ops.DismissRecommendation(r.Context(), in.ID, in.Dismissed)
 		}))
 	})
+	mux.HandleFunc("PUT /api/first-run", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Closed bool `json:"closed"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (Overview, error) { return s.ops.SetFirstRun(r.Context(), in.Closed) }))
+	})
 	mux.HandleFunc("GET /api/machine", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (MachineView, error) { return s.ops.Machine(r.Context()) }))
 	})
