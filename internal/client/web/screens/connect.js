@@ -10,11 +10,11 @@
   const { el, api, errorBox, plural, logoMark, connectionsChanged, toast } = window.App;
 
   // The categories in the order the gallery offers them; any other category follows.
-  const ORDER = ["directory", "identity", "database", "helpdesk", "issues", "chat", "code", "mail", "http"];
+  const ORDER = ["directory", "identity", "database", "helpdesk", "issues", "chat", "code", "mail", "website", "shop", "http"];
   const CATEGORY = {
     directory: "Directory", identity: "Identity", database: "Database", helpdesk: "Helpdesk", issues: "Issues",
     chat: "Chat", code: "Code", mail: "Mail", http: "HTTP", alerts: "Alerts", monitoring: "Monitoring",
-    assets: "Assets", hr: "HR", documents: "Documents", ai: "AI", utility: "Utility",
+    assets: "Assets", hr: "HR", documents: "Documents", website: "Website", shop: "Shop", ai: "AI", utility: "Utility",
   };
   const NAME = /^[a-z0-9][a-z0-9_-]{0,62}$/;
   const SHOWN = 10;

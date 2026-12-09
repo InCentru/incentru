@@ -721,6 +721,7 @@ Key `ldap`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 - organisational: `changed`, `deleted`, `departmentnumber`, `employeetype`, `modified`, `moved`, `o`, `ou`, `replayed_memberships`, `tries`
 - `cn` hides behind a `name` placeholder
 - `uid` hides behind a `name` placeholder
+- recommended preset for new connections: `hide-people`
 
 <a id="llm"></a>
 
@@ -1166,6 +1167,7 @@ Key `scim`, declarative module, version 1.0.0, published by incentru. Capabiliti
 - personal: `display_name`, `email`, `family_name`, `given_name`, `name`
 - identifier: `external_id`, `group_id`, `user_id`, `user_name`
 - organisational: `added`, `deleted`, `found`, `removed`
+- recommended preset for new connections: `hide-people`
 
 <a id="secret"></a>
 
@@ -1408,6 +1410,7 @@ Key `sql`, builtin module, version 1.0.0, published by incentru. Capabilities: t
 - identifier: `columns`
 - text: `body`, `comment`, `comments`, `description`, `details`, `message`, `note`, `notes`, `subject`, `summary`, `text`
 - organisational: `affected_rows`, `row_count`, `truncated`
+- recommended preset for new connections: `hide-people`
 
 <a id="zendesk"></a>
 

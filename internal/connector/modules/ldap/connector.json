@@ -107,6 +107,7 @@
   },
   "capabilities": ["test", "discover", "classify", "search"],
   "privacy": {
+    "preset": "hide-people",
     "classes": {
       "comment": "text",
       "departmentnumber": "organisational",
