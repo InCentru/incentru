@@ -114,7 +114,7 @@ type Action struct {
 	// The keys below are the declarative language's: how a declarative module runs the action.
 
 	Defaults map[string]any `json:"defaults,omitempty"`
-	// Require names inputs that must be non-empty strings; they are trimmed.
+	// Require names inputs that must be non-empty strings, which are trimmed, or numbers.
 	Require  []string  `json:"require,omitempty"`
 	Checks   []Check   `json:"checks,omitempty"`
 	Vars     []Var     `json:"vars,omitempty"`

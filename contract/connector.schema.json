@@ -939,7 +939,7 @@
         },
         "require": {
           "type": "array",
-          "description": "Names inputs that must be non-empty strings; they are trimmed.",
+          "description": "Names inputs that must be non-empty strings, which are trimmed, or numbers.",
           "items": {
             "type": "string"
           }

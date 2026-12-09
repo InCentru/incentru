@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
@@ -98,5 +99,30 @@ func TestAfterChecksGiveTheirErrorCode(t *testing.T) {
 	_, err := goAction(d, srv, nil)
 	if e, ok := err.(*Error); !ok || e.Code != agentv2.ErrorCode_ERROR_CODE_CONFLICT || !strings.Contains(e.Detail, "The user exists") {
 		t.Fatalf("err: %#v", err)
+	}
+}
+
+func TestRequireTakesNonEmptyStringsAndNumbers(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `{"path":"`+r.URL.Path+`"}`)
+	}))
+	defer srv.Close()
+	d, err := NewDeclarative([]byte(`{"key":"t","name":"T","kind":"declarative","language":1,"base_url":"conn.base",` +
+		`"actions":{"go":{"require":["n"],"requests":[{"name":"x","path":"'/issues/' + seg(input.n)"}],"output":"{'path': r.x.body.path}"}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.client = func(clientTLS, time.Duration) (*http.Client, error) { return srv.Client(), nil }
+	for _, n := range []any{42.0, " 42 "} {
+		out, err := goAction(d, srv, map[string]any{"n": n})
+		if err != nil || out["path"] != "/issues/42" {
+			t.Errorf("%#v: %v %v", n, out, err)
+		}
+	}
+	for _, n := range []any{nil, " ", true} {
+		_, err := goAction(d, srv, map[string]any{"n": n})
+		if e, ok := err.(*Error); !ok || e.Code != agentv2.ErrorCode_ERROR_CODE_INVALID_INPUT {
+			t.Errorf("%#v: %v", n, err)
+		}
 	}
 }
