@@ -6,7 +6,7 @@ package masking
 import "strings"
 
 // Rules lists the rules, strictest first.
-var Rules = []string{Never, Standin, Summary, Record, Real}
+var Rules = []string{Never, Standin, Hints, Summary, Record, Real}
 
 // What decides the rule in force on a field (RuleChoices).
 const (
@@ -56,6 +56,9 @@ func (s Settings) RuleChoices(field, conn string) (inForce, by string, allowed [
 		}
 	}
 	for _, rule := range Rules {
+		if rule == Hints && (class == FreeText || class == Organisational) {
+			continue // hints is for personal details and identifiers
+		}
 		with := s
 		with.Exceptions = []Exception{{Field: name, Conn: conn, Rule: rule}}
 		for _, e := range s.Exceptions {

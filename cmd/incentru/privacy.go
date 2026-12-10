@@ -136,6 +136,8 @@ func ruleWords(rule string) string {
 		return "left out"
 	case masking.Standin:
 		return "hidden"
+	case masking.Hints:
+		return "hidden, with facts that name nobody"
 	case masking.Summary:
 		return "summarised on this computer"
 	case masking.Record:

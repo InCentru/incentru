@@ -1467,8 +1467,8 @@ func maskingFromEdit(data local.Data, edit client.MaskingEdit) (*local.Masking, 
 			return nil, client.Problemf(http.StatusBadRequest, "An exception needs a field.")
 		}
 		if !masking.ValidRule(e.Rule) {
-			return nil, client.Problemf(http.StatusBadRequest, "The rule for %s must be %s, %s, %s, %s or %s.",
-				field, masking.Never, masking.Standin, masking.Summary, masking.Record, masking.Real)
+			return nil, client.Problemf(http.StatusBadRequest, "The rule for %s must be %s.",
+				field, strings.Join(masking.Rules, ", "))
 		}
 		x := local.Exception{Field: field, Rule: e.Rule}
 		if e.Connection != "" {

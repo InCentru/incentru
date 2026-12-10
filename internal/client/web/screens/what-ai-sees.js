@@ -10,11 +10,12 @@
   "use strict";
   const { el, icon, api, toast, errorBox, trialPanel, logoMark, t, tn, tx, N_ } = window.App;
 
-  const RULES = [["never", N_("Left out")], ["standin", N_("Hidden")], ["summary", N_("Summary")], ["record", N_("Names replaced")], ["real", N_("Shown")]];
-  const RULE_RANK = { never: 0, standin: 1, summary: 2, record: 3, real: 4 };
+  const RULES = [["never", N_("Left out")], ["standin", N_("Hidden")], ["hints", N_("Hidden, with hints")], ["summary", N_("Summary")], ["record", N_("Names replaced")], ["real", N_("Shown")]];
+  const RULE_RANK = { never: 0, standin: 1, hints: 2, summary: 3, record: 4, real: 5 };
   const RULE_HELP = {
     never: N_("Left out of what the AI gets."),
     standin: N_("Replaced by a stand-in such as [name 1]."),
+    hints: N_("Replaced by a placeholder, with facts that name nobody: whether an email is at a public or throwaway mail provider, whether a login looks random."),
     summary: N_("A short summary written on this computer by a local model, names replaced."),
     record: N_("Shown, with the names the record holds replaced by placeholders."),
     real: N_("Shown as it is."),
@@ -23,7 +24,10 @@
   const RULED = ["personal", "identifier", "text", "organisational"];
   const FLOOR_PRESET = { layout: "hide-everything", masked: "hide-people", real: "show-everything" };
   const RULE_LABEL = Object.fromEntries(RULES);
-  const TEXT_RULES = RULES.filter(([rule]) => rule !== "never");
+  const TEXT_RULES = RULES.filter(([rule]) => rule !== "never" && rule !== "hints");
+  // what the hints rule says about a value, in words
+  const DOMAIN_WORDS = { public: N_("public mail: {domain}"), disposable: N_("throwaway mail: {domain}"), own: N_("own domain (.{tld})") };
+  const LOOKS_WORDS = { random: N_("looks random"), word: N_("looks like a word"), "word and number": N_("word and number"), number: N_("only digits") };
   const NOTES = {
     layout: N_("The AI gets the count and the field names. It can still count, compare and plan, then act through incentru."),
     masked: N_("Long lists are sent compact: the count, the field names and the first 20 rows."),
@@ -200,6 +204,14 @@
       if (typeof out === "string" && /^\[[^\]]*\]$/.test(out)) return el("span", { class: "ph" }, out);
       if (out && typeof out === "object" && typeof out.untrusted_text === "string") {
         return el("span", {}, el("span", { class: "mono" }, out.untrusted_text), " ", el("span", { class: "faint t12" }, t("marked as data")));
+      }
+      if (out && typeof out === "object" && typeof out.value === "string" && /^\[[^\]]*\]$/.test(out.value)) {
+        const facts = [
+          DOMAIN_WORDS[out.domain_type] && (out.domain || out.top_level) ? t(DOMAIN_WORDS[out.domain_type], { domain: out.domain, tld: out.top_level }) : null,
+          LOOKS_WORDS[out.looks] ? t(LOOKS_WORDS[out.looks]) : null,
+          typeof out.characters === "number" ? tn(out.characters, "{n} character", "{n} characters") : null,
+        ].filter(Boolean).join(", ");
+        return el("span", {}, el("span", { class: "ph" }, out.value), " ", el("span", { class: "faint t12" }, facts));
       }
       if (out && typeof out === "object" && typeof out.text === "string") {
         const facts = [tn(out.characters, "{n} character", "{n} characters"), out.language].filter(Boolean).join(", ");
@@ -526,7 +538,7 @@
 
     // what the AI may see from the selected system, by kind of field
     const presetBox = el("div", { class: "stack s6" });
-    const SEG = { text: ["standin", "summary", "record", "real"] };
+    const SEG = { text: ["standin", "summary", "record", "real"], personal: ["standin", "hints", "real"], identifier: ["standin", "hints", "real"] };
     function drawPresetBox() {
       const sys = systems.find((c) => c.name === sel);
       if (!sys) { presetBox.replaceChildren(); return; }
@@ -651,6 +663,9 @@
       switch (rule) {
         case "never": return el("span", { class: "faint t125 italic" }, t("left out"));
         case "standin": return el("span", { class: "ph" }, "[" + (isText ? "text" : r.kind || "value") + " 1]");
+        case "hints": return isText ? example(r, "standin", isText)
+          : el("span", {}, el("span", { class: "ph" }, "[" + (r.kind || "value") + " 1]"), " ",
+            el("span", { class: "faint t12" }, r.kind === "email" ? t("public or throwaway mail, looks random") : t("looks random")));
         case "summary": return el("span", { class: "t125" }, lm.set ? t("a summary written on this computer") : t("the placeholder: no local model"));
         case "record": return el("span", { class: "t125" }, t("the text, people as placeholders"));
         default: return el("span", { class: "t125" }, t("the value as it is"));
@@ -717,7 +732,8 @@
       const rule = r.rule || "standin";
       const allowed = r.rules || [rule];
       const ruleSel = el("select", { class: "in", "aria-label": t("What the AI gets of {field} on {system}", { field: r.field, system: conn }) },
-        RULES.filter(([x]) => isText || (x !== "summary" && x !== "record") || x === rule).map(([x, label]) => {
+        RULES.filter(([x]) => x === rule || (isText ? x !== "hints" : x !== "summary" && x !== "record") &&
+          (x !== "hints" || r.class === "personal" || r.class === "identifier")).map(([x, label]) => {
           const o = el("option", { value: x, disabled: !allowed.includes(x) }, t(label));
           if (x === rule) o.selected = true;
           return o;

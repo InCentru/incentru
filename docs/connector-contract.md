@@ -246,12 +246,13 @@ builtin module has what its Go code implements, and the check compares the two.
   shown above the connection's fields in the Client's Privacy screen. `key` is lower-case and
   unique in the module; `title` and `help` are what the owner reads; `fields` are lower-case
   output fields; `rules` are the rules offered, in order, from `never` (left out), `standin` (a
-  placeholder), `summary` (a summary written on the machine), `record` (the text with the people
+  placeholder), `hints` (a placeholder with facts that name nobody, for personal details and
+  identifiers: see [Masking](masking.md#hidden-with-hints)), `summary` (a summary written on the machine), `record` (the text with the people
   the record holds as placeholders) and `real` (as written). A control with `never` among its rules
   can keep an entity's records from the model altogether. Choosing a rule sets it on each field for
   that connection; a credential is still never sent and the machine's minimum still applies. The
   check refuses a control without a key, title, fields or rules, an unknown rule, a key used twice,
-  and a field that is a credential, has a secret-shaped name or is not an output field of any
+  `hints` as its `default` or on a field classed `text` or `organisational`, and a field that is a credential, has a secret-shaped name or is not an output field of any
   action (or named in `classes`).
 - **`preset`** is the privacy preset recommended for the module's connections: `hide-everything`,
   `hide-people` or `hide-personal` ([Masking](masking.md#what-your-ai-may-see)). `show-everything`

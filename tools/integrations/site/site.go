@@ -304,6 +304,7 @@ var classLabels = map[string]string{
 var ruleLabels = map[string]string{
 	masking.Never:   "never leaves this machine",
 	masking.Standin: "replaced by a placeholder",
+	masking.Hints:   "replaced by a placeholder, with facts that name nobody",
 	masking.Real:    "sent as it is",
 }
 

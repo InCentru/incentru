@@ -1122,7 +1122,7 @@
  "The request expired. Nothing was changed.": "Cererea a expirat. Nu s-a modificat nimic.",
  "The request in full": "Cererea completă",
  "The request is too large.": "Cererea este prea mare.",
- "The rule for %s must be %s, %s, %s, %s or %s.": "Regula pentru %s trebuie să fie %s, %s, %s, %s sau %s.",
+ "The rule for %s must be %s.": "Regula pentru %s trebuie să fie %s.",
  "The safety rule refusal record was changed: {problem}.": "Evidența refuzurilor regulilor de siguranță a fost modificată: {problem}.",
  "The safety rules you tried are on": "Regulile de siguranță încercate sunt pornite",
  "The same for every tool and model. Never: passwords, keys, or a way to read them.": "La fel pentru orice instrument și model. Niciodată: parole, chei sau vreo cale de a le citi.",
@@ -1873,5 +1873,15 @@
  "{who} asked incentru {n} times. It works.": "{who} a întrebat incentru de {n} ori. Funcționează.",
  "{who} wants to {what}": "{who} cere: „{what}”",
  "{who} wants to {what} in {system}": "{who} cere: „{what}” în {system}",
- "{who}: {summary}": "{who}: {summary}"
+ "{who}: {summary}": "{who}: {summary}",
+ "Hidden, with hints": "Ascuns, cu indicii",
+ "Replaced by a placeholder, with facts that name nobody: whether an email is at a public or throwaway mail provider, whether a login looks random.": "Înlocuit cu un substitut, cu informații care nu identifică pe nimeni: dacă un e-mail este la un furnizor public sau de unică folosință, dacă un nume de utilizator pare aleatoriu.",
+ "public mail: {domain}": "e-mail public: {domain}",
+ "throwaway mail: {domain}": "e-mail de unică folosință: {domain}",
+ "own domain (.{tld})": "domeniu propriu (.{tld})",
+ "looks random": "pare aleatoriu",
+ "looks like a word": "pare un cuvânt",
+ "word and number": "cuvânt și număr",
+ "only digits": "doar cifre",
+ "public or throwaway mail, looks random": "e-mail public sau de unică folosință, pare aleatoriu"
 }

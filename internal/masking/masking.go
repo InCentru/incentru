@@ -65,6 +65,11 @@ const (
 const (
 	Never   = "never"
 	Standin = "standin"
+	// Hints sends a person's detail or an identifier as its placeholder with facts about it that
+	// name nobody: for an email address whether its provider is public, throwaway or its own, and
+	// for a login whether it looks random (see hinted). Only an owner's choice gives it: no preset
+	// and no level does.
+	Hints = "hints"
 	// Summary sends free text as its placeholder with a summary a model on the machine wrote.
 	Summary = "summary"
 	// Record sends free text with the values its own record holds replaced by their placeholders.
@@ -76,7 +81,7 @@ const (
 const Withheld = "[never sent to the model]"
 
 var levelOrder = map[string]int{Layout: 0, Masked: 1, Real: 2}
-var ruleOrder = map[string]int{Never: 0, Standin: 1, Summary: 2, Record: 3, Real: 4}
+var ruleOrder = map[string]int{Never: 0, Standin: 1, Hints: 2, Summary: 3, Record: 4, Real: 5}
 
 // DefaultPlain are the fields that identify nobody on any connection: sent as they are at the
 // masked level. A field nobody classed is treated as identifying. List items take the list's
@@ -286,8 +291,8 @@ func From(m *agentv2.Masking, floor string) Settings {
 	return s
 }
 
-// Rule is what happens to the value of field on connection conn: never, standin, summary, record
-// or real. A credential is never sent, whatever an exception, a class rule, the level or the floor
+// Rule is what happens to the value of field on connection conn: never, standin, hints, summary,
+// record or real. A credential is never sent, whatever an exception, a class rule, the level or the floor
 // say. Otherwise the strictest exception that names the field decides; without one, the class rule
 // for the field's class on conn, then the one on every connection, then the level. The floor then
 // makes the result stricter where it has to.
@@ -1118,7 +1123,8 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 		}
 		return Withheld
 	}
-	switch s.Rule(field, conn) {
+	rule := s.Rule(field, conn)
+	switch rule {
 	case Real:
 		ft.countShown(v)
 		if _, isText := v.(string); isText && s.isText(field, conn) {
@@ -1131,7 +1137,7 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 		}
 		return nil
 	}
-	// standin, or record or summary on a value no record holds
+	// standin or hints, or record or summary on a value no record holds
 	if ft != nil {
 		ft.Hidden++
 	}
@@ -1146,7 +1152,11 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 	if kind == "value" && class == Identifier {
 		kind = "id"
 	}
-	return t.tokenOf(v, kind, conn)
+	tok := t.tokenOf(v, kind, conn)
+	if text, ok := v.(string); ok && rule == Hints && strings.TrimSpace(text) != "" {
+		return hinted(text, tok)
+	}
+	return tok
 }
 
 func compact(items []any, t *Table, s Settings, conn, field string, rows int) map[string]any {

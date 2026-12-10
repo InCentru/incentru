@@ -341,9 +341,10 @@ type ClassDefault struct {
 }
 
 // Rules are what the model may get of a field's value, from the strictest: nothing, a
-// placeholder, a summary written on the machine, the text with people's names hidden, the value
-// as it is.
-var Rules = []string{"never", "standin", "summary", "record", "real"}
+// placeholder, a placeholder with facts about the value that name nobody (hints, for personal
+// details and identifiers), a summary written on the machine, the text with people's names
+// hidden, the value as it is.
+var Rules = []string{"never", "standin", "hints", "summary", "record", "real"}
 
 // PrivacyControl is one choice the owner makes for a group of the module's fields at once, such
 // as how the text of tickets reaches the model, or whether an entity's records reach it at all
@@ -605,12 +606,19 @@ func checkControls(p Privacy) error {
 		if c.Default != "" && !slices.Contains(c.Rules, c.Default) {
 			return fmt.Errorf("privacy control %q: default %q is not one of its rules", c.Key, c.Default)
 		}
+		if c.Default == "hints" {
+			return fmt.Errorf("privacy control %q: a module may offer hints but not recommend it: leave out the default or choose another", c.Key)
+		}
+		hints := slices.Contains(c.Rules, "hints")
 		for _, f := range c.Fields {
 			if f == "" || f != strings.ToLower(f) {
 				return fmt.Errorf("privacy control %q: field %q: write field names in lower case", c.Key, f)
 			}
 			if p.Classes[f] == ClassCredential {
 				return fmt.Errorf("privacy control %q: field %q is a credential, which is never sent", c.Key, f)
+			}
+			if hints && (p.Classes[f] == ClassText || p.Classes[f] == ClassOrganisational) {
+				return fmt.Errorf("privacy control %q: field %q is %s: hints is for personal details and identifiers", c.Key, f, p.Classes[f])
 			}
 		}
 	}
@@ -625,7 +633,7 @@ func checkRecommended(p Privacy) error {
 		var rules []string
 		switch class {
 		case ClassText:
-			rules = Rules
+			rules = []string{"never", "standin", "summary", "record", "real"}
 		case ClassIdentifier, ClassOrganisational:
 			rules = []string{"never", "standin", "real"}
 		default:

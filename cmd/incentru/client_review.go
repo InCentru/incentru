@@ -82,6 +82,8 @@ func nowWords(rule string) string {
 		return "summary"
 	case masking.Never:
 		return "never"
+	case masking.Hints:
+		return "hints"
 	}
 	return "hidden"
 }

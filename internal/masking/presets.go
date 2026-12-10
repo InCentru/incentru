@@ -22,12 +22,15 @@ type ClassRule struct {
 var RuledClasses = []Class{Personal, Identifier, FreeText, Organisational}
 
 // ClassRules lists the rules a class rule for class c may give, strictest first: never, standin
-// or real, and for free text also summary and record. Nil for a credential or an unknown class.
+// or real; for personal details and identifiers also hints; for free text also summary and record.
+// Nil for a credential or an unknown class.
 func ClassRules(c Class) []string {
 	switch c {
 	case FreeText:
-		return slices.Clone(Rules)
-	case Personal, Identifier, Organisational:
+		return []string{Never, Standin, Summary, Record, Real}
+	case Personal, Identifier:
+		return []string{Never, Standin, Hints, Real}
+	case Organisational:
 		return []string{Never, Standin, Real}
 	}
 	return nil

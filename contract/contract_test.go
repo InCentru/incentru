@@ -6,6 +6,7 @@ package contract
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -175,11 +176,29 @@ func TestParseChecksRecommendedPrivacy(t *testing.T) {
 		"summary on ids":      `{"defaults":{"identifier":{"rule":"summary","why":"x"}}}`,
 		"no why":              `{"defaults":{"text":{"rule":"real"}}}`,
 		"default not offered": `{"controls":[{"key":"p","title":"P","fields":["body"],"rules":["standin"],"default":"real"}]}`,
+		"hints recommended":   `{"controls":[{"key":"p","title":"P","fields":["email"],"rules":["standin","hints"],"default":"hints"}]}`,
+		"hints on text": `{"classes":{"body":"text"},
+			"controls":[{"key":"p","title":"P","fields":["body"],"rules":["standin","hints"]}]}`,
+		"hints as a class default": `{"defaults":{"identifier":{"rule":"hints","why":"x"}}}`,
+		"hints on text defaults":   `{"defaults":{"text":{"rule":"hints","why":"x"}}}`,
 	} {
 		raw := `{"key":"x","kind":"declarative","language":2,"base_url":"conn.base","privacy":` + privacy + `}`
 		if _, err := Parse([]byte(raw)); err == nil {
 			t.Errorf("%s: parsed", name)
 		}
+	}
+}
+
+func TestParseAcceptsAControlOfferingHints(t *testing.T) {
+	raw := `{"key":"x","kind":"declarative","language":2,"base_url":"conn.base","privacy":{
+		"classes":{"username":"identifier"},
+		"controls":[{"key":"signups","title":"Sign-ups","fields":["username","email"],"rules":["standin","hints","real"]}]}}`
+	m, err := Parse([]byte(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := m.Privacy.Controls[0].Rules; !slices.Equal(got, []string{"standin", "hints", "real"}) {
+		t.Fatalf("rules: %v", got)
 	}
 }
 
