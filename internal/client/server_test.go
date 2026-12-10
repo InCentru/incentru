@@ -32,6 +32,15 @@ func (fakeOps) RemoveConnection(context.Context, string) error {
 func (fakeOps) MaskingEachSystem(context.Context) (MaskingView, error) {
 	return MaskingView{Level: "masked", Exceptions: []Exception{{Field: "note", Rule: "never", Connection: "crm"}}}, nil
 }
+func (fakeOps) LocalModelSetup(context.Context) (LocalModelSetupView, error) {
+	return LocalModelSetupView{Apps: []LocalModelApp{{ID: "ollama", Name: "Ollama", Running: true}}}, nil
+}
+func (fakeOps) StartLocalModelSetup(_ context.Context, e LocalModelSetupEdit) (LocalModelSetupView, error) {
+	return LocalModelSetupView{Job: &LocalModelJob{App: e.App, Choice: e.Choice, Phase: "download"}}, nil
+}
+func (fakeOps) CancelLocalModelSetup(context.Context) (LocalModelSetupView, error) {
+	return LocalModelSetupView{Job: &LocalModelJob{Phase: "cancelled"}}, nil
+}
 func (fakeOps) SessionFields(context.Context, string) (SessionFields, error) {
 	return SessionFields{}, nil
 }
@@ -319,6 +328,21 @@ func TestMovingMaskingIntoEachSystemReachesTheNode(t *testing.T) {
 		"Content-Type": "application/json"})
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"connection":"crm"`) {
 		t.Fatalf("each system: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestLocalModelSetupReachesTheNode(t *testing.T) {
+	h := newHarness(t)
+	auth := map[string]string{"Authorization": "Bearer " + h.session(), "Content-Type": "application/json"}
+	for _, c := range []struct{ method, body, want string }{
+		{"GET", "", `"running":true`},
+		{"POST", `{"app":"ollama","choice":"gemma3-1b"}`, `"choice":"gemma3-1b","name":"","phase":"download"`},
+		{"DELETE", "", `"phase":"cancelled"`},
+	} {
+		w := h.do(c.method, "/api/local-model/setup", c.body, auth)
+		if w.Code != 200 || !strings.Contains(w.Body.String(), c.want) {
+			t.Errorf("%s: %d %s", c.method, w.Code, w.Body)
+		}
 	}
 }
 

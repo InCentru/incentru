@@ -317,6 +317,21 @@ func (s *Server) routes() http.Handler {
 		defer s.write.Unlock()
 		answer(w, s, call(func() (LocalModelView, error) { return s.ops.SetLocalModel(r.Context(), edit) }))
 	})
+	mux.HandleFunc("GET /api/local-model/setup", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (LocalModelSetupView, error) { return s.ops.LocalModelSetup(r.Context()) }))
+	})
+	mux.HandleFunc("POST /api/local-model/setup", func(w http.ResponseWriter, r *http.Request) {
+		var edit LocalModelSetupEdit
+		if !decode(w, r, &edit) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (LocalModelSetupView, error) { return s.ops.StartLocalModelSetup(r.Context(), edit) }))
+	})
+	mux.HandleFunc("DELETE /api/local-model/setup", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (LocalModelSetupView, error) { return s.ops.CancelLocalModelSetup(r.Context()) }))
+	})
 	mux.HandleFunc("POST /api/join", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			SetupKey string `json:"setup_key"`

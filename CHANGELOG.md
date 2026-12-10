@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- The Client sets up a model on this computer for summaries: it finds Ollama or LM Studio,
+  suggests a model that suits the computer, downloads and tries it, and turns summaries on. Find it
+  in Privacy → **Summaries written on this computer**.
 - The Client speaks Romanian as well as English. It follows your computer's language, and you can
   choose another one in Settings → **Language**. Names and text that come from your systems stay as
   they are.
