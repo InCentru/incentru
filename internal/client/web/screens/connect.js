@@ -182,7 +182,7 @@
       el("span", { class: "flex1 w500" }, s.name);
     const guide = el("span", { hidden: true });
     window.App.guides().then((all) => {
-      const g = all.find((x) => (x.systems || []).includes(s.key) || (x.categories || []).includes(s.category));
+      const g = all.find((x) => (x.systems || []).includes(s.key));
       if (!g) return;
       const a = el("a", { class: "ul t125", href: g.url, target: "_blank", rel: "noopener noreferrer" }, "Guide");
       a.addEventListener("click", (ev) => ev.stopPropagation());

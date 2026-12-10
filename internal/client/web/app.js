@@ -631,14 +631,14 @@
     return guidesPromise;
   }
 
-  // guideLinks returns a block that fills with links to the guides matching a system, a kind of
-  // system, or a list of keys (all guides when none is given). It stays hidden when nothing matches.
-  function guideLinks({ system, category, only, heading } = {}) {
+  // guideLinks returns a block that fills with links to the guides about a system, or to a list of
+  // guides by key (all guides when neither is given). It stays hidden when nothing matches.
+  function guideLinks({ system, only, heading } = {}) {
     const box = el("div", { class: "stack s6", hidden: true });
     guides().then((all) => {
       const list = all.filter((g) => {
         if (only) return only.includes(g.key);
-        if (system || category) return (system && (g.systems || []).includes(system)) || (category && (g.categories || []).includes(category));
+        if (system) return (g.systems || []).includes(system);
         return true;
       });
       if (!list.length) return;

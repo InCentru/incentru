@@ -13,10 +13,9 @@ type Guide struct {
 	Title   string `json:"title"`
 	Summary string `json:"summary"`
 	URL     string `json:"url"`
-	// Systems lists the connector keys the guide is about; Categories lists gallery categories.
-	// A guide with neither is about incentru as a whole.
-	Systems    []string `json:"systems,omitempty"`
-	Categories []string `json:"categories,omitempty"`
+	// Systems lists the connector keys the guide is about. A guide with none is about incentru
+	// as a whole.
+	Systems []string `json:"systems,omitempty"`
 }
 
 var guides = []Guide{
@@ -35,12 +34,11 @@ var guides = []Guide{
 		Systems: []string{"google_workspace"},
 	},
 	{
-		Key:        "helpdesk-without-customer-names",
-		Title:      "Answer helpdesk tickets without sharing customer names",
-		Summary:    "Your AI drafts replies to tickets while customer names and email addresses stay on your computer.",
-		URL:        guideBase + "helpdesk-without-customer-names.md",
-		Systems:    []string{"zendesk", "freshdesk"},
-		Categories: []string{"helpdesk"},
+		Key:     "helpdesk-without-customer-names",
+		Title:   "Answer helpdesk tickets without sharing customer names",
+		Summary: "Your AI drafts replies to tickets while customer names and email addresses stay on your computer.",
+		URL:     guideBase + "helpdesk-without-customer-names.md",
+		Systems: []string{"zendesk", "freshdesk"},
 	},
 	{
 		Key:     "choose-what-your-ai-sees",

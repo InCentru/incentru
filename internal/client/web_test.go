@@ -54,10 +54,10 @@ func TestPageFilesFitTheContentSecurityPolicy(t *testing.T) {
 	}
 }
 
-// The page speaks in the product's words: no internal vocabulary reaches the person using it.
 // internalWords are words a person using the Client should never have to read.
 var internalWords = regexp.MustCompile(`(?i)control plane|standalone|\bsealed\b|\bunseal|\bagents?\b|masking floor|root-owned|orchestrat`)
 
+// The page speaks in the product's words: no internal vocabulary reaches the person using it.
 func TestPageTextAvoidsInternalWords(t *testing.T) {
 	internal := internalWords
 	// Code that has to name a stored value or a style class, not text a person reads.

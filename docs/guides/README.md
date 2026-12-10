@@ -15,16 +15,17 @@ on your own computer.
 
 ## Before you start
 
-All guides assume InCentru is installed and open in your browser. If it isn't yet:
+All guides assume incentru is installed and open in your browser. If it isn't yet:
 
-1. Download InCentru for your computer from the [install page](../install.md#download) and open
+1. Download incentru for your computer from the [install page](../install.md#download) and open
    the file. No terminal is needed.
-2. InCentru opens in your browser with a short setup. On the first step, **Your AI tool**, click
-   the AI tool you use. InCentru adds itself to it and tells you how to restart the tool.
+2. incentru opens in your browser with a short setup. On the first step, **Your AI tool**, click
+   the AI tool you use. incentru adds itself to it and tells you how to restart the tool.
 3. Come back to the guide you want.
 
-You can stop every AI tool at any moment: open **Settings** and turn on **Pause AI access**. Your
-AI tool then can't read or change anything until you click **Resume**.
+You can stop every AI tool at any moment: open **Settings** and, under **Pause AI access**, click
+**Paused**. Your AI tool then can't read or change anything until you click **Resume** at the top
+of the page.
 
 ## Words used in the guides
 
@@ -32,5 +33,5 @@ AI tool then can't read or change anything until you click **Resume**.
   site.
 - **Your AI tool**: the app you chat with, such as Claude, ChatGPT or Cursor.
 - **Stand-in**: what your AI sees in place of a real value, such as `[name 1]` instead of a
-  person's name. InCentru swaps the real value back in on your computer, so you see the real name
+  person's name. incentru swaps the real value back in on your computer, so you see the real name
   and your system gets it.

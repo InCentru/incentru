@@ -1,6 +1,6 @@
 # Choose what your AI may see
 
-InCentru stands between your AI tool and your systems. Every time your AI reads something, InCentru
+incentru stands between your AI tool and your systems. Every time your AI reads something, incentru
 decides on your computer what the AI gets: the value itself, a stand-in such as `[name 1]`, a short
 summary, or nothing. This guide shows how to choose, how to check, and how to correct it later.
 
@@ -54,10 +54,10 @@ Some systems add their own settings, such as **Ticket text** for a helpdesk (see
 After your AI has worked with a system, open the conversation in **History** and open **What your
 AI saw**. It lists every detail your AI got from each system, and how it got it.
 
-- Under **Worth a look**, InCentru suggests details you may want to treat differently. Click
+- Under **Worth a look**, incentru suggests details you may want to treat differently. Click
   **Always hide this** or **Fine to share**, or **Not now** to leave it.
 - To change any other detail, click **Change** next to it, choose **Always hide this** or
-  **Fine to share**, and then **Only on** that system or **On every system**.
+  **Fine to share**, and then **Only on** that system (the button names it) or **On every system**.
 
 The change is saved in your privacy settings, and your AI gets it from its next session.
 
@@ -67,7 +67,7 @@ The change is saved in your privacy settings, and your AI gets it from its next 
 
 - **Can my AI still do useful work if it sees stand-ins?** Yes. A stand-in is the same throughout
   a conversation, so `[name 1]` is always the same person. When your AI asks to act on `[name 1]`,
-  InCentru puts the real name back on your computer before it reaches your system.
+  incentru puts the real name back on your computer before it reaches your system.
 - **Who sees the real values?** You, at this computer, in **History** and **Approvals**. Your AI
   tool and the company behind its model don't.
 - **Where can I read the details?** [Masking](../masking.md) explains every
