@@ -73,6 +73,12 @@ type Ops interface {
 	// Session is one AI session's calls with the real values filled in. Each call is recorded
 	// in the activity log as a reveal, with the number of values shown.
 	Session(ctx context.Context, id string) (SessionDetail, error)
+	// SessionFields is what one AI session got of each field of each system, with the choice in
+	// force for it and corrections worth a look.
+	SessionFields(ctx context.Context, id string) (SessionFields, error)
+	// CorrectField sets what the AI gets of one field, on one system or on every system, as an
+	// exception in the masking settings.
+	CorrectField(ctx context.Context, c FieldCorrection) (MaskingView, error)
 	// RevealText fills a text from the AI tool in with a session's values, and records that in
 	// the activity log.
 	RevealText(ctx context.Context, id, text string) (RevealedText, error)
@@ -529,6 +535,65 @@ type SessionSummary struct {
 	Calls   int       `json:"calls"`
 	// Connections are the connections the session used, in the order it first used them.
 	Connections []string `json:"connections"`
+}
+
+// SessionFields is what one AI session got of the fields it read, by system.
+type SessionFields struct {
+	Shown       int               `json:"shown"`
+	Hidden      int               `json:"hidden"`
+	LeftOut     int               `json:"left_out"`
+	Systems     []SystemFields    `json:"systems"`
+	Suggestions []FieldSuggestion `json:"suggestions"`
+}
+
+// SystemFields is what a session got of one system's fields.
+type SystemFields struct {
+	Connection string         `json:"connection"`
+	Name       string         `json:"name"`
+	Fields     []SessionField `json:"fields"`
+}
+
+// SessionField is what a session got of one field, what the AI gets of it now, and the
+// corrections open for it.
+type SessionField struct {
+	Field       string `json:"field"`
+	Description string `json:"description,omitempty"`
+	Class       string `json:"class,omitempty"`
+	Shown       int    `json:"shown"`
+	Hidden      int    `json:"hidden"`
+	LeftOut     int    `json:"left_out"`
+	NamesHidden int    `json:"names_hidden"`
+	Summarised  int    `json:"summarised"`
+	// Now is what the AI gets of the field now: shared, hidden, names-hidden, summary or never.
+	Now             string `json:"now"`
+	Hide            Choice `json:"hide"`
+	Share           Choice `json:"share"`
+	HideEverywhere  Choice `json:"hide_everywhere"`
+	ShareEverywhere Choice `json:"share_everywhere"`
+}
+
+// Choice says whether a correction can be made, and why not in plain words when it cannot.
+type Choice struct {
+	OK  bool   `json:"ok"`
+	Why string `json:"why,omitempty"`
+}
+
+// FieldSuggestion is a correction worth a look: Do is hide or share.
+type FieldSuggestion struct {
+	Connection string `json:"connection"`
+	System     string `json:"system"`
+	Field      string `json:"field"`
+	Do         string `json:"do"`
+	Why        string `json:"why"`
+}
+
+// FieldCorrection sets what the AI gets of a field: Do is hide or share. Everywhere sets it for
+// every system and replaces the field's choices for each system; otherwise it is for Connection.
+type FieldCorrection struct {
+	Connection string `json:"connection"`
+	Field      string `json:"field"`
+	Do         string `json:"do"`
+	Everywhere bool   `json:"everywhere"`
 }
 
 // SessionDetail is one AI session with the real values filled in.
