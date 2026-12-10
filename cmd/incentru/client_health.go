@@ -79,7 +79,8 @@ func (o *nodeOps) runHealthChecks(ctx context.Context, force bool) {
 	if fresh && !force {
 		return // another request ran them while this one waited
 	}
-	ctx, cancel := context.WithTimeout(ctx, healthWait)
+	// The checks finish even when the page that asked goes away, so the next one finds them.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), healthWait)
 	defer cancel()
 	var wg sync.WaitGroup
 	if _, data, err := o.open(); err == nil {
@@ -121,8 +122,12 @@ func (o *nodeOps) runHealthChecks(ctx context.Context, force bool) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.health.checked = time.Now()
-	o.health.clock, o.health.clockKnown = clock, clockKnown
-	o.health.update = check
+	if clockKnown {
+		o.health.clock, o.health.clockKnown = clock, true
+	}
+	if check != nil {
+		o.health.update = check
+	}
 }
 
 // healthState gathers what Health shows from this machine and the last checks' results.

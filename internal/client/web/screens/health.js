@@ -27,6 +27,8 @@
       try {
         const v = await api("POST", "/api/health/fix", { action: fix.action, subject: item.subject || "" });
         if (v.message) toast(v.message);
+        // Turning AI access back on also takes away the paused notice at the top of every page.
+        if (fix.action === "resume") { window.App.route(); return; }
         redraw(v);
       } catch (e) {
         out.replaceChildren(errorBox(e.message));
