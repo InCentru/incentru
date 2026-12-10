@@ -203,7 +203,7 @@ var Rules = []Rule{
 	})},
 	{ID: "summary-without-model", Where: []string{Privacy}, Check: func(s State) []Finding {
 		return when(s.SummaryChosen && !s.LocalModelSet, Finding{Message: i18n.T(s.Lang, "Some free text is to be sent as a summary, and no local model is set to write it. Until one is, the AI gets a stand-in."),
-			Action: i18n.T(s.Lang, "Set a local model"), Link: "#privacy"})
+			Action: i18n.T(s.Lang, "Set up summaries"), Link: "#privacy"})
 	}},
 	{ID: "update-available", Where: []string{Settings}, Check: func(s State) []Finding {
 		return when(s.UpdateLatest != "", Finding{Message: i18n.T(s.Lang, "incentru %s is available.", s.UpdateLatest),

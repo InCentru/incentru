@@ -150,8 +150,10 @@ carries its mark: the logo, a neutral glyph or its initials (see [Logos](logos.m
     next to what the AI would get. "See it on a real record" reads up to 20 records from the system
     (kept in the page only); otherwise the record is invented. Under Free text, the record's note is shown
     four ways (Placeholder, Summary, Names hidden, As written), and choosing one sets it for that
-    system. Local model sets the model on this machine that writes summaries: saving tries it on an
-    invented text and shows that text next to the summary the AI would get.
+    system. Under it, "Summaries written on this computer" sets up the model that writes summaries
+    (see [A local model for summaries](masking.md#a-local-model-for-summaries)). "Use another model
+    server" sets any other one: saving tries it on an invented text and shows that text next to the
+    summary the AI would get.
   - **Between systems**: the flows that let one kind of value go from one system to another.
 
   Choices are saved with Save. When an OpenAPI document is read for a connection, all its fields are

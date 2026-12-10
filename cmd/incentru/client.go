@@ -312,6 +312,12 @@ type nodeOps struct {
 
 	chats chats.Cache // the AI tools' chat files read, while the Client runs
 
+	// setup is the local model setup running or last run; modelApps are the apps it looks for,
+	// nil for localmodel.Apps.
+	setupMu   sync.Mutex
+	setup     *setupJob
+	modelApps []localmodel.App
+
 	now func() time.Time // the clock approvals are decided by; nil is the real time
 }
 

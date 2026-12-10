@@ -280,6 +280,19 @@ some scripts look.
 
 ### A local model for summaries
 
+The easiest way is the Client: open **Privacy**, find **Summaries written on this computer**, and
+click **Download and turn on summaries**. The Client looks for [Ollama](https://ollama.com) or LM
+Studio (with its local server on) on this computer and suggests a model that suits its memory:
+Gemma 3 1B (about 0.8 GB), or Gemma 3 4B (about 3.3 GB) on a computer with 12 GB of memory or more.
+"Choose another model" offers both. The app downloads the model, the Client tries it on an invented
+text and then sends free text to your AI as a summary on every system. If this computer's minimum
+does not allow summaries, the model is kept and free text stays hidden. Nothing about the texts
+leaves the computer: the app runs the model on it.
+
+![The Client suggests a model that suits this computer](images/client-local-model-suggestion.png)
+
+![Summaries are on, with the summary of an invented text](images/client-local-model-done.png)
+
 A summary is written by a model you run, on this machine or on your local network: any server with
 an OpenAI-compatible chat completions API, such as a small instruct model on Ollama, the llama.cpp
 server, LM Studio or vLLM. Set it with

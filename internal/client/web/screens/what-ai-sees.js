@@ -241,44 +241,152 @@
         return el("div", { class: "stack s6" }, el("div", { class: "hrow" }, el("span", { class: "mono flex1" }, tf.field), seg), ...rows,
           loose(tf.in_force) ? caution() : null);
       }), el("p", { class: "faint t125" }, t("Names replaced swaps the people this record holds (requester, assignee, the person’s own name) for placeholders; anyone else the text names is sent as written.") + " " +
-        t("Summary: a model on this computer reads the text and the AI gets its short summary with values as placeholders; a summary can be wrong or leave things out.")), modelBox);
+        t("Summary: a model on this computer reads the text and the AI gets its short summary with values as placeholders; a summary can be wrong or leave things out.")));
     };
 
-    // the local model that writes summaries
-    const modelBox = el("div", { class: "pnl pad-l stack s6 mt8" });
-    const drawModel = (tried) => {
+    // the local model that writes summaries: set up with an app on this computer, or any server
+    const modelBox = el("div", { class: "pnl pad-l stack s6 mt8", id: "local-model" });
+    let setup; // GET /api/local-model/setup: undefined until it answers, null when it failed
+    let timer = null;
+    const gb = (bytes) => (bytes / 1e9).toFixed(1);
+    const loadSetup = async () => {
+      try { setup = await api("GET", "/api/local-model/setup"); } catch (e) { setup = null; }
+    };
+    const running = () => setup && setup.job && (setup.job.phase === "download" || setup.job.phase === "test");
+    const watch = () => {
+      if (timer) return;
+      timer = setInterval(async () => {
+        if (!ctx.current() || !modelBox.isConnected) { clearInterval(timer); timer = null; return; }
+        await loadSetup();
+        if (!running()) {
+          clearInterval(timer); timer = null;
+          lm = setup ? setup.model : lm;
+          if (setup && setup.job && setup.job.phase === "done") schedulePreview();
+        }
+        drawModel(null);
+      }, 1000);
+    };
+    const start = async (app, choice, btn) => {
+      btn.disabled = true;
+      try {
+        setup = await api("POST", "/api/local-model/setup", { app, choice });
+        drawModel(null);
+        watch();
+      } catch (e) {
+        toast(e.message, true);
+        btn.disabled = false;
+      }
+    };
+    const manualForm = (tried) => {
       const url = el("input", { class: "in", id: "lm-url", value: lm.url || "", placeholder: t("the server’s base URL, often ending in /v1"), autocomplete: "off", spellcheck: false });
       const model = el("input", { class: "in", id: "lm-model", value: lm.model || "", placeholder: t("the model’s name"), autocomplete: "off", spellcheck: false });
       const key = el("input", { class: "in", id: "lm-key", type: "password", autocomplete: "new-password", placeholder: lm.has_key ? t("Kept") : t("None") });
       const save = el("button", { type: "button", class: "btn" }, t("Try and save"));
-      const off = el("button", { type: "button", class: "btn", hidden: !lm.set }, t("Turn off"));
-      const put = async (edit, btn) => {
-        btn.disabled = true;
+      save.addEventListener("click", async () => {
+        save.disabled = true;
         try {
-          lm = await api("PUT", "/api/local-model", edit);
+          lm = await api("PUT", "/api/local-model", { url: url.value, model: model.value, key: key.value });
+          await loadSetup();
           drawModel(lm.tried ? lm : null);
           schedulePreview();
         } catch (e) {
           toast(e.message, true);
-          btn.disabled = false;
+          save.disabled = false;
         }
-      };
-      save.addEventListener("click", () => put({ url: url.value, model: model.value, key: key.value }, save));
-      off.addEventListener("click", () => put({ off: true }, off));
-      modelBox.replaceChildren(...[
-        el("h3", { class: "h2" }, t("Local model")),
-        el("p", { class: "faint t125" }, lm.set ? t("Summaries are written by {model} at {url}. incentru uses it from its next start.", { model: lm.model, url: lm.url })
-          : t("Any OpenAI-compatible server on this computer or the local network, such as a small model on Ollama or the llama.cpp server. Saving tries it on an invented text first.")),
-        el("div", { class: "fl" }, el("label", { for: "lm-url" }, t("Server URL")), url),
-        el("div", { class: "fl" }, el("label", { for: "lm-model" }, t("Model")), model),
-        el("div", { class: "fl" }, el("label", { for: "lm-key" }, t("API key (optional)")), key),
-        el("div", { class: "hrow" }, save, off),
-        tried ? el("div", { class: "cols" },
-          el("div", { class: "stack s4" }, el("span", { class: "faint t12" }, t("Original text")), el("span", { class: "mute t125" }, tried.sample)),
-          el("div", { class: "stack s4" }, el("span", { class: "faint t12" }, t("Summary the AI gets")), cellFor(tried.tried))) : null,
-        tried ? el("p", { class: "faint t12" }, t("Took {seconds} s.", { seconds: (tried.took_ms / 1000).toFixed(1) })) : null,
-      ].filter(Boolean));
+      });
+      return el("details", { class: "adv", open: !!tried }, el("summary", {}, t("Use another model server")),
+        el("div", { class: "stack s6 mt8" },
+          el("p", { class: "faint t125" }, t("Any OpenAI-compatible server on this computer or the local network, such as a small model on Ollama or the llama.cpp server. Saving tries it on an invented text first.")),
+          el("div", { class: "fl" }, el("label", { for: "lm-url" }, t("Server URL")), url),
+          el("div", { class: "fl" }, el("label", { for: "lm-model" }, t("Model")), model),
+          el("div", { class: "fl" }, el("label", { for: "lm-key" }, t("API key (optional)")), key),
+          el("div", { class: "hrow" }, save)));
     };
+    const triedView = (tried) => tried ? [el("div", { class: "cols" },
+      el("div", { class: "stack s4" }, el("span", { class: "faint t12" }, t("Original text")), el("span", { class: "mute t125" }, tried.sample)),
+      el("div", { class: "stack s4" }, el("span", { class: "faint t12" }, t("Summary the AI gets")), cellFor(tried.tried))),
+      tried.took_ms ? el("p", { class: "faint t12" }, t("Took {seconds} s.", { seconds: (tried.took_ms / 1000).toFixed(1) })) : null] : [];
+    const drawModel = (tried) => {
+      const job = setup && setup.job;
+      const apps = (setup && setup.apps) || [];
+      const app = apps.find((a) => a.running);
+      const choices = (setup && setup.choices) || [];
+      const parts = [el("h3", { class: "h2" }, t("Summaries written on this computer")),
+        el("p", { class: "faint t125" }, t("A small AI model on this computer reads long texts, such as tickets and messages, and gives your AI a short summary without the names in them; the texts never leave this computer."))];
+      if (running()) {
+        const cancel = el("button", { type: "button", class: "btn fit" }, t("Cancel"));
+        cancel.addEventListener("click", async () => {
+          cancel.disabled = true;
+          try { setup = await api("DELETE", "/api/local-model/setup"); } catch (e) { toast(e.message, true); }
+          drawModel(null);
+        });
+        if (job.phase === "download") {
+          parts.push(el("progress", { class: "lm-bar", max: job.total || 1, value: job.done || 0, "aria-label": t("Download") }),
+            el("p", { "aria-live": "polite" }, job.total ? t("Downloading {model}: {done} of {total} GB", { model: job.name, done: gb(job.done), total: gb(job.total) })
+              : t("Starting the download of {model}…", { model: job.name })));
+        } else {
+          parts.push(el("progress", { class: "lm-bar", "aria-label": t("Trying the model") }),
+            el("p", { "aria-live": "polite" }, t("Trying {model} on an invented text… The first time can take a minute.", { model: job.name })));
+        }
+        parts.push(el("div", { class: "hrow" }, cancel));
+      } else if (lm.set) {
+        const off = el("button", { type: "button", class: "btn fit" }, t("Turn off"));
+        off.addEventListener("click", async () => {
+          off.disabled = true;
+          try {
+            lm = await api("PUT", "/api/local-model", { off: true });
+            await loadSetup();
+            drawModel(null);
+            schedulePreview();
+          } catch (e) {
+            toast(e.message, true);
+            off.disabled = false;
+          }
+        });
+        if (setup && setup.summaries) parts.push(el("p", {}, t("Summaries are on. {model} writes them on this computer.", { model: lm.model })));
+        parts.push(el("p", { class: "faint t125" }, t("Summaries are written by {model} at {url}. incentru uses it from its next start.", { model: lm.model, url: lm.url })));
+        if (job && job.phase === "done" && job.note) parts.push(el("p", { role: "note" }, job.note));
+        const shown = tried || (job && job.phase === "done" && job.tried ? job : null);
+        parts.push(...triedView(shown), el("div", { class: "hrow" }, off), manualForm(tried));
+      } else if (!app) {
+        const again = el("button", { type: "button", class: "btn fit" }, t("Check again"));
+        again.addEventListener("click", async () => { again.disabled = true; await loadSetup(); drawModel(null); });
+        const ollama = apps.find((a) => a.id === "ollama");
+        parts.push(el("p", {}, t("To write summaries, this computer needs a free app that runs AI models. Install Ollama, open it, then check again.")),
+          el("div", { class: "hrow" }, ollama && ollama.download ? el("a", { class: "btn pri fit", href: ollama.download, target: "_blank", rel: "noopener" }, t("Get Ollama")) : null, again),
+          el("p", { class: "faint t12" }, t("Using LM Studio? Turn on its local server, then check again.")), manualForm(tried));
+      } else {
+        let picked = (choices.find((c) => c.recommended) || choices[0] || {}).id;
+        const has = (c) => (c.installed || []).includes(app.id);
+        const go = el("button", { type: "button", class: "btn pri fit" });
+        const label = () => {
+          const c = choices.find((x) => x.id === picked);
+          go.textContent = c && has(c) ? t("Turn on summaries") : t("Download and turn on summaries");
+        };
+        label();
+        go.addEventListener("click", () => start(app.id, picked, go));
+        const rec = choices.find((c) => c.recommended) || choices[0];
+        const memory = setup.memory_gb ? Math.round(setup.memory_gb) : 0;
+        if (job && job.phase === "failed") parts.push(el("p", { role: "alert" }, job.problem));
+        parts.push(el("p", {}, rec && has(rec)
+          ? t("{app} is on this computer and already has {model}.", { app: app.name, model: rec.name })
+          : memory ? t("{app} is on this computer. We suggest {model} (about {size} GB to download), which suits this computer’s {memory} GB of memory.", { app: app.name, model: rec.name, size: rec.size_gb, memory })
+          : t("{app} is on this computer. We suggest {model} (about {size} GB to download).", { app: app.name, model: rec.name, size: rec.size_gb })));
+        const radios = choices.map((c) => {
+          const r = el("input", { type: "radio", name: "lm-choice", id: "lm-choice-" + c.id, value: c.id, checked: c.id === picked });
+          r.addEventListener("change", () => { picked = c.id; label(); });
+          return el("label", { class: "hrow", for: "lm-choice-" + c.id }, r,
+            el("span", {}, c.name, " ", el("span", { class: "faint t12" }, has(c) ? t("already on this computer") : t("about {size} GB", { size: c.size_gb }))));
+        });
+        parts.push(el("div", { class: "hrow" }, go),
+          el("details", { class: "adv" }, el("summary", {}, t("Choose another model")),
+            el("div", { class: "stack s4 mt8", role: "radiogroup", "aria-label": t("Model") }, ...radios,
+              el("p", { class: "faint t12" }, t("A bigger model writes better summaries, but more slowly.")))),
+          manualForm(tried));
+      }
+      modelBox.replaceChildren(...parts.filter(Boolean));
+    };
+    loadSetup().then(() => { lm = setup ? setup.model : lm; drawModel(null); if (running()) watch(); });
     drawModel(null);
     const drawPreview = (p) => {
       const parts = [el("div", { class: "tr", role: "row" },
@@ -366,7 +474,7 @@
     drawPreviewSub();
     const previewPanel = el("section", { class: "pnl pad-l stack", "aria-labelledby": "pv" },
       el("div", { class: "hrow base" }, el("h2", { id: "pv", class: "h2" }, t("What your AI gets")), previewSub),
-      sampleBox, cmp, noteP, textBox,
+      sampleBox, cmp, noteP, textBox, modelBox,
       el("p", { class: "faint t125 mt8" }, t("Placeholders stay the same for a whole chat, so the AI can say “disable [name 1]” and incentru puts the person’s actual name back before it acts, on the system the person came from.")));
 
     // each system: its connector's controls and a table of its fields

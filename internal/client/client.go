@@ -64,6 +64,14 @@ type Ops interface {
 	LocalModel(ctx context.Context) (LocalModelView, error)
 	// SetLocalModel tries the model on an invented sample and stores it, or forgets it.
 	SetLocalModel(ctx context.Context, edit LocalModelEdit) (LocalModelView, error)
+	// LocalModelSetup is what setting up a model on this machine would use: the apps found, the
+	// models offered and the setup running or last run.
+	LocalModelSetup(ctx context.Context) (LocalModelSetupView, error)
+	// StartLocalModelSetup downloads a model with an app, tries it and turns summaries on, in the
+	// background.
+	StartLocalModelSetup(ctx context.Context, edit LocalModelSetupEdit) (LocalModelSetupView, error)
+	// CancelLocalModelSetup stops the setup that is running.
+	CancelLocalModelSetup(ctx context.Context) (LocalModelSetupView, error)
 	MCPConfig(ctx context.Context) (MCPConfig, error)
 	Join(ctx context.Context, setupKey, name string) (JoinResult, error)
 	// Recover hands the recovery kit to the running node, which restores the org key from it,
@@ -1416,6 +1424,66 @@ type LocalModelEdit struct {
 	Key      string `json:"key"`
 	TimeoutS int    `json:"timeout_s"`
 	Off      bool   `json:"off"`
+}
+
+// LocalModelSetupView is what setting up a model on this machine would use, and how the setup
+// goes.
+type LocalModelSetupView struct {
+	// MemoryGB is the machine's memory, 0 when unknown.
+	MemoryGB float64 `json:"memory_gb"`
+	// Apps are the programs that run models, and whether each is running.
+	Apps []LocalModelApp `json:"apps"`
+	// Choices are the models offered, smallest first.
+	Choices []LocalModelChoice `json:"choices"`
+	// Job is the setup running or last run while the Client runs; nil when there was none.
+	Job *LocalModelJob `json:"job,omitempty"`
+	// Model is the local model setting.
+	Model LocalModelView `json:"model"`
+	// Summaries is whether free text is summarised by default.
+	Summaries bool `json:"summaries"`
+}
+
+// LocalModelApp is a program that runs models on this machine.
+type LocalModelApp struct {
+	ID      string   `json:"id"`
+	Name    string   `json:"name"`
+	Running bool     `json:"running"`
+	Models  []string `json:"models,omitempty"`
+	// Download is the page the app is downloaded from.
+	Download string `json:"download,omitempty"`
+}
+
+// LocalModelChoice is a model offered for summaries.
+type LocalModelChoice struct {
+	ID          string  `json:"id"`
+	Name        string  `json:"name"`
+	SizeGB      float64 `json:"size_gb"`
+	Recommended bool    `json:"recommended,omitempty"`
+	// Installed lists the ids of the running apps that already have the model.
+	Installed []string `json:"installed,omitempty"`
+}
+
+// LocalModelJob is one setup: its phase is download, test, done, failed or cancelled.
+type LocalModelJob struct {
+	App     string `json:"app"`
+	AppName string `json:"app_name"`
+	Choice  string `json:"choice"`
+	Name    string `json:"name"`
+	Phase   string `json:"phase"`
+	Done    int64  `json:"done"`
+	Total   int64  `json:"total"`
+	// Problem says why the setup failed; Note is what the person should know once it is done.
+	Problem string `json:"problem,omitempty"`
+	Note    string `json:"note,omitempty"`
+	// Sample and Tried are the invented text the model was tried with and what the AI would get.
+	Sample string `json:"sample,omitempty"`
+	Tried  any    `json:"tried,omitempty"`
+}
+
+// LocalModelSetupEdit starts a setup: the app's id and the choice's id.
+type LocalModelSetupEdit struct {
+	App    string `json:"app"`
+	Choice string `json:"choice"`
 }
 
 // WorkflowsEdit sets the control plane and token; an empty Token keeps the stored one.
