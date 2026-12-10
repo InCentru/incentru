@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -88,11 +89,11 @@ func TestDecideOnceThenUseOnce(t *testing.T) {
 		t.Fatalf("use before approval: %v", err)
 	}
 	clk.t = clk.t.Add(time.Minute)
-	d, err := s.Decide(c.ID, true)
+	d, err := s.Decide(c.ID, true, "")
 	if err != nil || d.State != Approved || !d.Expires.Equal(clk.t.Add(Expiry)) {
 		t.Fatalf("decide: %+v %v", d, err)
 	}
-	if _, err := s.Decide(c.ID, false); !errors.Is(err, ErrDecided) {
+	if _, err := s.Decide(c.ID, false, ""); !errors.Is(err, ErrDecided) {
 		t.Fatalf("second decision: %v", err)
 	}
 	if u, err := s.Use(session, c.ID); err != nil || u.State != Used {
@@ -107,7 +108,7 @@ func TestRejected(t *testing.T) {
 	s, _, _ := newStore(t)
 	session := NewID()
 	c, _ := s.Add(sample(session))
-	if d, err := s.Decide(c.ID, false); err != nil || d.State != Rejected {
+	if d, err := s.Decide(c.ID, false, ""); err != nil || d.State != Rejected {
 		t.Fatalf("reject: %+v %v", d, err)
 	}
 	if _, err := s.Use(session, c.ID); !errors.Is(err, ErrNotApproved) {
@@ -120,7 +121,7 @@ func TestExpiry(t *testing.T) {
 	session := NewID()
 	c, _ := s.Add(sample(session))
 	clk.t = clk.t.Add(Expiry)
-	if _, err := s.Decide(c.ID, true); !errors.Is(err, ErrExpired) {
+	if _, err := s.Decide(c.ID, true, ""); !errors.Is(err, ErrExpired) {
 		t.Fatalf("decide after expiry: %v", err)
 	}
 	gone, err := s.Sweep()
@@ -136,7 +137,7 @@ func TestExpiry(t *testing.T) {
 
 	// An approval not used in time expires too.
 	c, _ = s.Add(sample(session))
-	if _, err := s.Decide(c.ID, true); err != nil {
+	if _, err := s.Decide(c.ID, true, ""); err != nil {
 		t.Fatal(err)
 	}
 	clk.t = clk.t.Add(Expiry)
@@ -149,7 +150,7 @@ func TestSweepKeepsRecentDecisions(t *testing.T) {
 	s, clk, _ := newStore(t)
 	session := NewID()
 	c, _ := s.Add(sample(session))
-	if _, err := s.Decide(c.ID, false); err != nil {
+	if _, err := s.Decide(c.ID, false, ""); err != nil {
 		t.Fatal(err)
 	}
 	clk.t = clk.t.Add(time.Hour)
@@ -165,5 +166,31 @@ func TestSweepKeepsRecentDecisions(t *testing.T) {
 	}
 	if list, _ := s.List(); len(list) != 0 {
 		t.Fatalf("old change kept: %+v", list)
+	}
+}
+
+func TestRejectionKeepsReasonAndPreview(t *testing.T) {
+	s, _, _ := newStore(t)
+	session := NewID()
+	in := sample(session)
+	in.Preview = &Preview{Summary: "Unlock an account", Target: "<person_1>", Undo: "yes",
+		Rows: []PreviewRow{{Field: "Account", Before: "locked", After: "unlocked", HasBefore: true}}}
+	c, err := s.Add(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	long := "  " + strings.Repeat("x", MaxReason+20) + "  "
+	if _, err := s.Decide(c.ID, false, long); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Get(session, c.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Reason) != MaxReason || got.State != Rejected {
+		t.Fatalf("reason: %d %q", len(got.Reason), got.State)
+	}
+	if got.Preview == nil || got.Preview.Rows[0].Before != "locked" || got.Preview.Target != "<person_1>" {
+		t.Fatalf("preview: %+v", got.Preview)
 	}
 }

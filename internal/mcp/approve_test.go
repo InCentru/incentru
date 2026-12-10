@@ -106,7 +106,7 @@ func decide(t *testing.T, st *approval.Store, approve bool) func() {
 		}
 		for _, c := range list {
 			if c.State == approval.Pending {
-				if _, err := st.Decide(c.ID, approve); err != nil {
+				if _, err := st.Decide(c.ID, approve, ""); err != nil {
 					t.Fatal(err)
 				}
 				return

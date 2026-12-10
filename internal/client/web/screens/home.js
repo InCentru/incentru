@@ -44,24 +44,12 @@
       const who = c.ai_tool_name || c.ai_tool || "Your AI tool";
       const sentence = who.charAt(0).toUpperCase() + who.slice(1) + " wants to " + what +
         (c.connection ? " in " + c.connection : "") + names;
-      const approve = el("button", { type: "button", class: "btn pri sm" }, "Approve");
-      const reject = el("button", { type: "button", class: "btn sm" }, "Reject");
-      const decide = (choice, btn) => btn.addEventListener("click", async () => {
-        approve.disabled = reject.disabled = true;
-        try {
-          await api("POST", "/api/approvals/" + enc(c.id), { decision: choice });
-          toast(choice === "approve" ? "Approved: your AI tool can go ahead once." : "Rejected: nothing was changed.");
-          redraw();
-        } catch (e) {
-          toast(e.message, true);
-          approve.disabled = reject.disabled = false;
-        }
-      });
-      decide("approve", approve);
-      decide("reject", reject);
+      const buttons = window.Approvals.decideButtons([c.id], redraw, { small: true,
+        extra: el("a", { class: "btn quiet sm", href: "#approvals/" + enc(c.id) }, "Details") });
       return el("div", { class: "rl" },
-        el("span", { class: "flex1 t13" }, sentence),
-        el("span", { class: "hrow" }, approve, reject, el("a", { class: "btn quiet sm", href: "#approvals/" + enc(c.id) }, "Details")));
+        el("span", { class: "flex1 stack s4" }, el("span", { class: "t13" }, c.summary ? who.charAt(0).toUpperCase() + who.slice(1) + ": " + c.summary : sentence),
+          c.first ? el("span", { class: "faint t125" }, c.first) : null),
+        buttons);
     });
     return el("section", { class: "pnl pad stack s6", "aria-labelledby": "home-wait" },
       el("h2", { id: "home-wait", class: "h2" }, "Waiting for you"),

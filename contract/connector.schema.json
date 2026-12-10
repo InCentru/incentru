@@ -29,7 +29,8 @@
       "description": "The declarative language version a declarative module is written in, or the version of the connection-level request keys a wasm module carries.",
       "enum": [
         1,
-        2
+        2,
+        3
       ]
     },
     "host": {
@@ -1186,6 +1187,52 @@
         "output": {
           "type": "string",
           "description": "The output object. A CEL expression."
+        },
+        "undo": {
+          "$ref": "#/$defs/Undo"
+        },
+        "undo_note": {
+          "type": "string",
+          "description": "A plain sentence for people: how to undo the action, or why it cannot be undone. Language 3."
+        },
+        "preview": {
+          "description": "How to show the change to a person before it runs. Language 3; not for read_only actions.",
+          "$ref": "#/$defs/Preview"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Undo": {
+      "description": "Which action undoes this one: the key of another action of the module, or false when nothing does. Language 3; not for read_only actions.",
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "const": false
+        }
+      ]
+    },
+    "Preview": {
+      "type": "object",
+      "description": "How to show a change to a person before it runs: a read-only action to run first, and how to turn what it returns into what the person sees.",
+      "properties": {
+        "read": {
+          "type": "string",
+          "description": "The key of a read_only action of the module to run first."
+        },
+        "input": {
+          "type": "string",
+          "description": "The read's input, over input and conn. A CEL expression for an object. Needs read."
+        },
+        "target": {
+          "type": "string",
+          "description": "What the change touches, such as a person's name, over input, conn and before (the read's output, or null). A CEL expression for a string."
+        },
+        "rows": {
+          "type": "string",
+          "description": "The values the change sets, over input, conn and before: a list of {field, before, after} objects. A CEL expression."
         }
       },
       "additionalProperties": false

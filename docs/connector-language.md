@@ -13,6 +13,7 @@ contract](connector-contract.md) describes the rest of the file.
 |---|---|
 | 1 | The base language. Auth: `header`, `basic`, `oauth2_client_credentials`, `oauth2_password`, `jwt_bearer`, `error`. Requests with `query`, `headers` and `json`; `checks`, `vars` and `output`; the `test`, `discover`, `classify` and `search` operations. |
 | 2 | Language 1, plus pagination, `for_each` loops, the auth types `query`, `oauth2_refresh_token`, `hmac`, `aws_sigv4` and `session`, client certificates (`client_cert`, `client_key`), `form`, raw and `multipart` bodies, XML and text responses, and retries. |
+| 3 | Language 2, plus `preview`, `undo` and `undo_note` on actions: how incentru shows a change to a person before it runs. |
 
 incentru reads every language version it has shipped. A module that uses a language 2 key must say
 `"language": 2`; otherwise it is refused:
@@ -25,7 +26,7 @@ A module written in a newer language than the incentru that reads it is refused 
 it needs:
 
 ```text
-the module is written in declarative language 3, and this incentru reads declarative languages 1 to 2: update incentru to run it (this is incentru 0.4.0)
+the module is written in declarative language 4, and this incentru reads declarative languages 1 to 3: update incentru to run it (this is incentru 0.4.0)
 ```
 
 Write a module in the lowest language that has what it needs, so that older incentru releases can
@@ -47,6 +48,7 @@ run it.
 | `item`, `index` | the item of a `for_each` loop and its position |
 | `req`, `sig` | the request being signed, and its signature, in an `hmac` rule |
 | `session` | `{token}`, in a `session` rule's `value` |
+| `before` | what a `preview`'s read returned, or null, in `preview.target` and `preview.rows` |
 
 Header names in `headers` are lower case. Beside CEL's own functions, expressions can use
 `present`, `text`, `first`, `get`, `obj`, `objects`, `seg` (one path segment, encoded),
@@ -54,6 +56,49 @@ Header names in `headers` are lower case. Beside CEL's own functions, expression
 `toJSON`, `truthy`, `htmlText`, `textPart`, `odataQuote`, `host`, `origin`, `probe` and `asList`
 (a list as it is, a single value as a list of one, null as an empty list). The bundled modules in
 [`internal/connector/modules`](../internal/connector/modules) use them.
+
+## Showing a change before it runs
+
+An action that changes something can say how incentru describes the change to a person before it
+runs, and whether it can be undone. Language 3; all three keys are optional and none is for a
+`read_only` action.
+
+| Key | What it is |
+|---|---|
+| `preview` | `{read, input, target, rows}`, below |
+| `undo` | the key of another action of the module that undoes this one, or `false` when nothing does |
+| `undo_note` | a plain sentence for people: how to undo it, or why it cannot be. Without it, incentru says `Run "<that action's title>" to undo it.` or `This can't be undone.` |
+
+A `preview` has these keys, each optional except that `input` needs `read`:
+
+| Key | What it is |
+|---|---|
+| `read` | the key of a `read_only` action of the module, run first to find what the change replaces |
+| `input` | a CEL object over `input` and `conn`: the read's input |
+| `target` | a CEL string over `input`, `conn` and `before`: what the change touches, such as a person's name |
+| `rows` | a CEL list over `input`, `conn` and `before`: one `{field, before, after}` object for each value the change sets |
+
+`before` is the read's output, or null when there is no read or it failed. The preview is made
+before the connection is used, so `conn` holds only the fields' defaults: do not rely on it.
+
+```json
+"suspend_user": {
+  "title": "Suspend a person",
+  "requests": [{"name": "s", "method": "POST", "path": "'/users/' + seg(input.id) + '/suspend'"}],
+  "output": "{'ok': true}",
+  "preview": {
+    "read": "get_user",
+    "input": "{'id': input.id}",
+    "target": "before.name",
+    "rows": "[{'field': 'Account', 'before': before.suspended ? 'suspended' : 'active', 'after': 'suspended'}]"
+  },
+  "undo": "unsuspend_user"
+}
+```
+
+For a person called Ada Example this shows "Suspend a person: Ada Example, Account: active to
+suspended", and that "Allow a person to sign in again" undoes it. Values in a row are shown as
+text: null is empty and a list is its items joined with commas.
 
 ## Requests
 

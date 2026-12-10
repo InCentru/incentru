@@ -513,3 +513,40 @@ ol.setup li + li{margin-top:8px}
 .rv-menu{padding:0 0 12px 0}
 .rv-saved{color:var(--mute)}
 .rv-sum,.rv-sys > summary .faint{font-weight:400}
+/* Approvals: waiting changes with a checkbox each, the bar for several, the reason panel */
+.apv-list{display:flex;flex-direction:column}
+.apv-row{display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.apv-check{display:flex;align-items:center;justify-content:center;min-width:24px;min-height:24px;padding-top:2px;cursor:pointer}
+.apv-check input,.apv-all input{width:16px;height:16px}
+.apv-main{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0;color:inherit;text-decoration:none}
+.apv-main:hover .apv-what{text-decoration:underline}
+.apv-what{font-size:14px;font-weight:500;overflow-wrap:anywhere}
+.apv-first{overflow-wrap:anywhere}
+.apv-bar{position:sticky;bottom:12px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);box-shadow:var(--shadow)}
+.apv-bar[hidden]{display:none}
+.reject{width:100%;max-width:560px}
+.reject .ta{min-height:72px}
+.tbl.chg td,.tbl.chg th{overflow-wrap:anywhere}
+.reject .ta{font-family:inherit;font-size:14px}
+body.phone .apv-row{padding:12px 0;gap:4px}
+body.phone .apv-check{min-width:36px;min-height:36px;padding-top:0;margin-left:-6px}
+body.phone .apv-done{flex-direction:column;align-items:flex-start;gap:4px}
+body.phone .apv-bar{bottom:8px}
+
+/* The code a phone scans to sign in for approving changes; drawn on white so cameras read it
+   in the dark theme too. */
+.qr{width:240px;height:240px;max-width:100%;image-rendering:pixelated;background:#fff;border-radius:8px}
+
+/* A phone signed in to approve changes only: no menu, one column, buttons large enough to tap. */
+body.phone .rail{display:none}
+body.phone .main{padding:0 14px 24px}
+body.phone .top{min-height:52px;gap:6px 12px}
+body.phone .top-actions{margin-left:0}
+body.phone .toast{bottom:16px}
+body.phone .w-list,body.phone .w-main,body.phone .w-wide,body.phone .w-side{flex:1 1 100%}
+body.phone .pad,body.phone .pad-l{padding:16px 14px}
+body.phone .btn,body.phone .btn.sm{min-height:44px;padding:0 18px;font-size:15px}
+body.phone .pnl > .hrow > .btn{flex:1 1 0}
+body.phone .row{flex-wrap:wrap;min-height:44px;row-gap:4px}
+body.phone .in,body.phone textarea{font-size:16px;min-height:44px}
+body.phone .code .mono{white-space:normal;overflow-wrap:anywhere}

@@ -162,9 +162,10 @@ func Try(ctx context.Context, entries []activity.Entry, now, proposed Rules, loo
 }
 
 // ran reports whether e is an AI tool's call that ran, or was refused: not a change held for
-// approval, nor the Client's record of a decision on one.
+// approval, nor the Client's record of a decision on one, nor a read incentru made to show a
+// change before it was approved.
 func ran(e activity.Entry) bool {
-	if e.Tool == activity.ClientTool {
+	if e.Tool == activity.ClientTool || e.Tool == activity.PreviewTool {
 		return false
 	}
 	return e.Approval == "" || e.Approval == activity.ApprovalApproved

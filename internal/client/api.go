@@ -6,8 +6,10 @@ package client
 import (
 	"context"
 	"embed"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"net/http"
@@ -20,6 +22,7 @@ import (
 	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/secrets"
 	"github.com/InCentru/incentru/internal/statedir"
+	"rsc.io/qr"
 )
 
 //go:embed web
@@ -60,7 +63,7 @@ func (s *Server) routes() http.Handler {
 			fail(w, http.StatusUnauthorized, "this needs the Client's launch key")
 			return
 		}
-		t, err := s.newLink()
+		t, err := s.newLink("")
 		if err != nil {
 			fail(w, http.StatusInternalServerError, err.Error())
 			return
@@ -420,6 +423,7 @@ func (s *Server) routes() http.Handler {
 		}
 		var in struct {
 			Decision string `json:"decision"`
+			Reason   string `json:"reason"`
 		}
 		if !decode(w, r, &in) {
 			return
@@ -431,8 +435,53 @@ func (s *Server) routes() http.Handler {
 		s.write.Lock()
 		defer s.write.Unlock()
 		answer(w, s, call(func() (ApprovalDetail, error) {
-			return s.ops.DecideApproval(r.Context(), id, in.Decision == "approve")
+			return s.ops.DecideApproval(r.Context(), id, in.Decision == "approve", in.Reason)
 		}))
+	})
+	// Several changes at once: each is decided on its own, and the answer says how each went.
+	mux.HandleFunc("POST /api/approvals/decide", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			IDs      []string `json:"ids"`
+			Decision string   `json:"decision"`
+			Reason   string   `json:"reason"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		if in.Decision != "approve" && in.Decision != "reject" {
+			fail(w, http.StatusBadRequest, `the decision is "approve" or "reject"`)
+			return
+		}
+		if len(in.IDs) == 0 || len(in.IDs) > maxDecide {
+			fail(w, http.StatusBadRequest, fmt.Sprintf("choose between 1 and %d changes", maxDecide))
+			return
+		}
+		out := struct {
+			Results []ApprovalDecision `json:"results"`
+		}{Results: []ApprovalDecision{}}
+		s.write.Lock()
+		defer s.write.Unlock()
+		for _, id := range in.IDs {
+			res := ApprovalDecision{ID: id}
+			if !approval.ValidID(id) {
+				res.Error = "there is no such change"
+				out.Results = append(out.Results, res)
+				continue
+			}
+			d, err := s.ops.DecideApproval(r.Context(), id, in.Decision == "approve", in.Reason)
+			var p *Problem
+			switch {
+			case err == nil:
+				res.State = d.State
+			case errors.As(err, &p):
+				res.Error = p.Message
+			default:
+				s.log.Warn("a change could not be decided", "error", err)
+				res.Error = "it could not be decided: " + err.Error()
+			}
+			out.Results = append(out.Results, res)
+		}
+		reply(w, out)
 	})
 	mux.HandleFunc("PUT /api/reveal", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
@@ -600,16 +649,70 @@ func (s *Server) routes() http.Handler {
 		}
 		answer(w, s, call(func() (MachineView, error) { return s.ops.Machine(r.Context()) }))
 	})
+	mux.HandleFunc("PUT /api/machine/notify", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			On bool `json:"on"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		if err := s.ops.SetNotify(r.Context(), in.On); err != nil {
+			answer(w, s, call(func() (MachineView, error) { return MachineView{}, err }))
+			return
+		}
+		answer(w, s, call(func() (MachineView, error) { return s.ops.Machine(r.Context()) }))
+	})
+	// The addresses offered for the other address, and how many devices may approve changes.
+	mux.HandleFunc("GET /api/machine/addresses", func(w http.ResponseWriter, r *http.Request) {
+		reply(w, AddressesView{
+			Addresses:       PrivateAddresses(),
+			Current:         s.Host(),
+			ApprovalDevices: s.countSessions(ScopeApprovals),
+		})
+	})
+	// A link for another device, for every right or, with {"scope":"approvals"}, for approving
+	// changes only. The QR code holds the same link, for a phone's camera.
 	mux.HandleFunc("POST /api/machine/address/link", func(w http.ResponseWriter, r *http.Request) {
-		link, err := s.HostLink()
+		var in struct {
+			Scope string `json:"scope"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil && !errors.Is(err, io.EOF) {
+			fail(w, http.StatusBadRequest, "the request is not valid JSON")
+			return
+		}
+		if in.Scope != "" && in.Scope != ScopeApprovals {
+			fail(w, http.StatusBadRequest, `the scope is "approvals" or none`)
+			return
+		}
+		link, err := s.HostLink(in.Scope)
 		switch {
 		case err != nil:
 			fail(w, http.StatusInternalServerError, err.Error())
 		case link == "":
 			fail(w, http.StatusConflict, "the Client listens on this machine only: set an address first")
 		default:
-			reply(w, map[string]string{"url": link})
+			code, err := qrDataURL(link)
+			if err != nil {
+				fail(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			reply(w, HostLinkView{URL: link, QR: code, Scope: in.Scope})
 		}
+	})
+	// Signs out every device that may only approve changes; the browsers with every right stay.
+	mux.HandleFunc("DELETE /api/machine/address/sessions", func(w http.ResponseWriter, r *http.Request) {
+		scope := r.URL.Query().Get("scope")
+		if scope != ScopeApprovals {
+			fail(w, http.StatusBadRequest, `say which devices to sign out: scope=approvals`)
+			return
+		}
+		reply(w, map[string]int{"signed_out": s.endSessions(scope)})
+	})
+	// What the session that asks may do: "" for everything, "approvals" for approving changes.
+	mux.HandleFunc("GET /api/me", func(w http.ResponseWriter, r *http.Request) {
+		reply(w, MeView{Scope: requestScope(r)})
 	})
 	mux.HandleFunc("GET /api/locks", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (LocksView, error) { return s.ops.Locks(r.Context()) }))
@@ -734,6 +837,9 @@ func sessionID(w http.ResponseWriter, r *http.Request) (string, bool) {
 	return id, true
 }
 
+// maxDecide is how many changes one request decides at most.
+const maxDecide = 50
+
 // approvalID is the route's change id, checked before it reaches a path.
 func approvalID(w http.ResponseWriter, r *http.Request) (string, bool) {
 	id := r.PathValue("id")
@@ -831,6 +937,40 @@ func failDetail(w http.ResponseWriter, status int, message, detail string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	json.NewEncoder(w).Encode(body)
+}
+
+// AddressesView is what GET /api/machine/addresses answers.
+type AddressesView struct {
+	// Addresses are this machine's private IPv4 addresses on the networks it is up on.
+	Addresses []string `json:"addresses"`
+	// Current is the other address the Client listens on, or "".
+	Current string `json:"current"`
+	// ApprovalDevices is how many devices are signed in to approve changes only.
+	ApprovalDevices int `json:"approval_devices"`
+}
+
+// HostLinkView is a one-time link for another device.
+type HostLinkView struct {
+	URL string `json:"url"`
+	// QR is a PNG image of a QR code holding URL, as a data: URL.
+	QR string `json:"qr"`
+	// Scope is the scope of the session the link opens; "" is every right.
+	Scope string `json:"scope"`
+}
+
+// MeView is what GET /api/me answers: what the session that asks may do.
+type MeView struct {
+	Scope string `json:"scope"`
+}
+
+// qrDataURL draws text as a QR code: a PNG image, as a data: URL.
+func qrDataURL(text string) (string, error) {
+	code, err := qr.Encode(text, qr.M)
+	if err != nil {
+		return "", err
+	}
+	code.Scale = 6
+	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(code.PNG()), nil
 }
 
 // writeLogo serves an SVG logo. A logo is shown as an image: it may not run anything or load

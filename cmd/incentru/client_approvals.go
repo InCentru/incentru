@@ -61,9 +61,74 @@ func (o *nodeOps) recordActivity(e activity.Entry) {
 }
 
 func approvalSummary(c approval.Change) client.ApprovalSummary {
-	return client.ApprovalSummary{ID: c.ID, AITool: c.AITool, Tool: c.Tool, Connection: c.Connection,
+	s := client.ApprovalSummary{ID: c.ID, AITool: c.AITool, Tool: c.Tool, Connection: c.Connection,
 		Action: c.Action, Requested: c.Requested, Expires: c.Expires, Decided: c.Decided, State: c.State,
 		AIToolName: aitools.DisplayName(c.AITool)}
+	if p := c.Preview; p != nil {
+		s.Summary, s.Undo = p.Summary, p.Undo
+		if len(p.Rows) > 0 {
+			s.First = firstRow(p.Rows[0])
+		}
+	}
+	return s
+}
+
+// firstRow is a preview row on one line: "Account: locked → unlocked".
+func firstRow(r approval.PreviewRow) string {
+	if r.HasBefore {
+		return r.Field + ": " + orNothing(r.Before) + " → " + orNothing(r.After)
+	}
+	return r.Field + ": " + orNothing(r.After)
+}
+
+func orNothing(s string) string {
+	if strings.TrimSpace(s) == "" {
+		return "nothing"
+	}
+	return s
+}
+
+// filledPreview is p with values filled in: rows in full, and the summary and target with a
+// directory name (uid=ada,ou=people,…) shortened to its first value. It returns how many
+// placeholders it filled.
+func filledPreview(p *approval.Preview, values map[string]any) (*approval.Preview, int) {
+	if p == nil {
+		return nil, 0
+	}
+	short := map[string]any{}
+	for k, v := range values {
+		short[k] = v
+		if s, ok := v.(string); ok {
+			short[k] = shortName(s)
+		}
+	}
+	out := *p
+	total := 0
+	fill := func(s string, vals map[string]any) string {
+		if len(masking.Tokens(s)) == 0 {
+			return masking.ShowInvisible(s)
+		}
+		f, n, _ := reveal.Fill(s, vals)
+		total += n
+		return masking.ShowInvisible(f)
+	}
+	out.Summary, out.Target = fill(p.Summary, short), fill(p.Target, short)
+	out.Rows = make([]approval.PreviewRow, len(p.Rows))
+	for i, r := range p.Rows {
+		r.Before, r.After = fill(r.Before, values), fill(r.After, values)
+		out.Rows[i] = r
+	}
+	return &out, total
+}
+
+// shortName is a directory name (uid=ada,ou=people,…) shortened to its first value, and any
+// other value as it is.
+func shortName(name string) string {
+	name = strings.TrimSpace(name)
+	if k, rest, ok := strings.Cut(name, "="); ok && !strings.ContainsAny(k, " ,") && strings.Contains(rest, ",") {
+		name, _, _ = strings.Cut(rest, ",")
+	}
+	return name
 }
 
 // approvalDetail is c with its values filled in, unless the owner keeps no values.
@@ -77,6 +142,20 @@ func approvalDetail(c approval.Change, inForce locks.Locks) client.ApprovalDetai
 		d.Input, _, _ = reveal.Fill(c.Input, nil)
 	}
 	d.Input = masking.ShowInvisible(d.Input)
+	values := c.Values
+	if !d.ValuesKept {
+		values = nil
+	}
+	var n int
+	d.Preview, n = filledPreview(c.Preview, values)
+	d.Filled += n
+	if d.Preview != nil {
+		d.Summary = d.Preview.Summary
+		if len(d.Preview.Rows) > 0 {
+			d.First = firstRow(d.Preview.Rows[0])
+		}
+	}
+	d.Reason = c.Reason
 	d.ReadMore = c.ReadMore
 	for _, r := range c.Read {
 		d.Read = append(d.Read, client.ApprovalRead{Connection: r.Connection, Tool: r.Tool,
@@ -122,13 +201,38 @@ func (o *nodeOps) ApprovalsNamed(ctx context.Context) (client.ApprovalsView, err
 		s := approvalSummary(c)
 		if c.State == approval.Pending && !inForce.NoReveal {
 			s.Names = changeNames(c)
-			if len(s.Names) > 0 {
-				o.recordReveal("approval", c.Connection, len(s.Names))
+			shown := len(s.Names)
+			if p, n := filledPreview(c.Preview, c.Values); p != nil {
+				s.Summary = p.Summary
+				if len(p.Rows) > 0 {
+					s.First = firstRow(p.Rows[0])
+				}
+				shown += n
+			}
+			// The list is read again every few seconds: the values a change shows are recorded
+			// the first time this Client shows them.
+			if shown > 0 && o.firstListed(c.ID) {
+				o.recordReveal("approval", c.Connection, shown)
 			}
 		}
 		v.Changes = append(v.Changes, s)
 	}
 	return v, nil
+}
+
+// firstListed reports whether change id is listed with its values for the first time by this
+// Client.
+func (o *nodeOps) firstListed(id string) bool {
+	o.listedMu.Lock()
+	defer o.listedMu.Unlock()
+	if o.listed == nil {
+		o.listed = map[string]bool{}
+	}
+	if o.listed[id] {
+		return false
+	}
+	o.listed[id] = true
+	return true
 }
 
 // changeNames are the first distinct real values change c names, in the order its input names
@@ -140,10 +244,7 @@ func changeNames(c approval.Change) []string {
 		if !ok {
 			continue
 		}
-		name := strings.TrimSpace(fmt.Sprint(v))
-		if k, rest, ok := strings.Cut(name, "="); ok && !strings.ContainsAny(k, " ,") && strings.Contains(rest, ",") {
-			name, _, _ = strings.Cut(rest, ",")
-		}
+		name := shortName(fmt.Sprint(v))
 		// A bare number (a count, an id) says nothing on its own, so it is left out.
 		if strings.Trim(name, "0123456789.-") == "" || slices.Contains(out, name) {
 			continue
@@ -205,7 +306,7 @@ func (o *nodeOps) approvalCall(id string) (string, int) {
 	return "", 0
 }
 
-func (o *nodeOps) DecideApproval(ctx context.Context, id string, approve bool) (client.ApprovalDetail, error) {
+func (o *nodeOps) DecideApproval(ctx context.Context, id string, approve bool, reason string) (client.ApprovalDetail, error) {
 	st, inForce, err := o.approvals()
 	if err != nil {
 		return client.ApprovalDetail{}, err
@@ -213,7 +314,7 @@ func (o *nodeOps) DecideApproval(ctx context.Context, id string, approve bool) (
 	if st == nil {
 		return client.ApprovalDetail{}, errNoChange
 	}
-	c, err := st.Decide(id, approve)
+	c, err := st.Decide(id, approve, reason)
 	switch {
 	case errors.Is(err, approval.ErrNotFound):
 		return client.ApprovalDetail{}, errNoChange

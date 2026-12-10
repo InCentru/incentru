@@ -1,0 +1,62 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 3,
+  "key": "example_directory",
+  "name": "Example Directory",
+  "version": "1.0.0",
+  "publisher": "Example Org",
+  "category": "directory",
+  "description": "People in the Example Org directory: look one up, suspend or remove them.",
+  "base_url": "conn.base_url",
+  "connection": {
+    "fields": [
+      {"key": "base_url", "label": "Directory address", "type": "url", "required": true, "group": "simple",
+       "help": "The address you open the directory at."}
+    ]
+  },
+  "actions": {
+    "get_user": {
+      "title": "Get a person",
+      "description": "Reads a person's account.",
+      "read_only": true,
+      "input_schema": {"type": "object", "properties": {"id": {"type": "string", "description": "The person's id."}}, "required": ["id"]},
+      "require": ["id"],
+      "requests": [{"name": "u", "method": "GET", "path": "'/users/' + seg(input.id)"}],
+      "output": "{'name': r.u.body.name, 'suspended': r.u.body.suspended}"
+    },
+    "suspend_user": {
+      "title": "Suspend a person",
+      "description": "Stops a person from signing in.",
+      "input_schema": {"type": "object", "properties": {"id": {"type": "string", "description": "The person's id."}}, "required": ["id"]},
+      "require": ["id"],
+      "requests": [{"name": "s", "method": "POST", "path": "'/users/' + seg(input.id) + '/suspend'"}],
+      "output": "{'ok': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'id': input.id}",
+        "target": "before.name",
+        "rows": "[{'field': 'Account', 'before': before.suspended ? 'suspended' : 'active', 'after': 'suspended'}]"
+      },
+      "undo": "unsuspend_user"
+    },
+    "unsuspend_user": {
+      "title": "Allow a person to sign in again",
+      "description": "Lets a suspended person sign in.",
+      "input_schema": {"type": "object", "properties": {"id": {"type": "string", "description": "The person's id."}}, "required": ["id"]},
+      "require": ["id"],
+      "requests": [{"name": "s", "method": "POST", "path": "'/users/' + seg(input.id) + '/unsuspend'"}],
+      "output": "{'ok': true}"
+    },
+    "delete_user": {
+      "title": "Delete a person",
+      "description": "Removes a person's account.",
+      "input_schema": {"type": "object", "properties": {"id": {"type": "string", "description": "The person's id."}}, "required": ["id"]},
+      "require": ["id"],
+      "requests": [{"name": "d", "method": "DELETE", "path": "'/users/' + seg(input.id)"}],
+      "output": "{'ok': true}",
+      "undo": false,
+      "undo_note": "The account is removed for good."
+    }
+  }
+}

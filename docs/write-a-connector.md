@@ -154,7 +154,8 @@ An action has two halves: what people and AI tools read (`title`, `description`,
 `read_only` marks an action that only reads; the others change the system, so they are skipped in
 a dry run and wait for approval where the owner asks for it. An action's `input_schema` is what an
 AI tool is told the action takes: describe every value, and make its `required` the action's
-`require`.
+`require`. An action that changes something can also say how to show the change before it runs
+and how to undo it: see [Showing a change before it runs](connector-language.md#showing-a-change-before-it-runs).
 
 ## 5. What the fields hold
 

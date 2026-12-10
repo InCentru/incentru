@@ -4,6 +4,7 @@
 package contract
 
 import (
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -15,6 +16,8 @@ func TestParseReadsEveryLanguageVersion(t *testing.T) {
 		`{"key":"x","kind":"declarative","language":1,"base_url":"conn.base"}`,
 		`{"$schema":"https://example.org/connector.schema.json","key":"x","kind":"declarative","language":2,"base_url":"conn.base",
 			"retry":{},"actions":{"a":{"requests":[{"path":"'/x'","paginate":{"type":"page","items":"resp.body"}}]}}}`,
+		`{"key":"x","kind":"declarative","language":3,"base_url":"conn.base","actions":{
+			"r":{"read_only":true},"a":{"undo":"b","undo_note":"Run b.","preview":{"read":"r","input":"{}"}},"b":{},"c":{"undo":false}}}`,
 	} {
 		if _, err := Parse([]byte(raw)); err != nil {
 			t.Errorf("%s: %v", raw, err)
@@ -23,12 +26,12 @@ func TestParseReadsEveryLanguageVersion(t *testing.T) {
 }
 
 func TestParseRefusesANewerLanguageWithAVersionError(t *testing.T) {
-	_, err := Parse([]byte(`{"key":"x","kind":"declarative","language":3,"base_url":"conn.base","stream":{"a":1}}`))
+	_, err := Parse([]byte(`{"key":"x","kind":"declarative","language":4,"base_url":"conn.base","stream":{"a":1}}`))
 	var ve *VersionError
-	if !errors.As(err, &ve) || ve.Version != 3 || ve.Min != MinLanguage || ve.Max != LanguageVersion {
+	if !errors.As(err, &ve) || ve.Version != 4 || ve.Min != MinLanguage || ve.Max != LanguageVersion {
 		t.Fatalf("err: %v", err)
 	}
-	if want := "the module is written in declarative language 3, and this incentru reads declarative languages 1 to 2: update incentru to run it"; err.Error() != want {
+	if want := "the module is written in declarative language 4, and this incentru reads declarative languages 1 to 3: update incentru to run it"; err.Error() != want {
 		t.Fatalf("message: %q", err.Error())
 	}
 	if _, err := Parse([]byte(`{"contract":2,"key":"x","new":true}`)); !errors.As(err, &ve) {
@@ -200,5 +203,40 @@ func TestParseReadsConnectionGuidance(t *testing.T) {
 	}
 	if s := m.Connection.SignIn; s == nil || s.Store["refresh_token"] != "token" || s.Scopes[0] != "read" {
 		t.Fatalf("sign_in: %+v", s)
+	}
+}
+
+func TestUndoKeepsItsJSONForm(t *testing.T) {
+	m, err := Parse([]byte(`{"key":"x","kind":"declarative","language":3,"base_url":"conn.base",
+		"actions":{"a":{"undo":"b"},"b":{"undo":false},"c":{}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Actions["a"].Undo != (Undo{Action: "b"}) || m.Actions["b"].Undo != (Undo{Never: true}) || !m.Actions["c"].Undo.IsZero() {
+		t.Fatalf("undo: %+v", m.Actions)
+	}
+	out, err := json.Marshal(m.Actions)
+	if err != nil || !strings.Contains(string(out), `"a":{"undo":"b"}`) || !strings.Contains(string(out), `"b":{"undo":false}`) ||
+		strings.Contains(string(out), `"c":{"undo"`) {
+		t.Fatalf("%s %v", out, err)
+	}
+}
+
+func TestParseRefusesBadUndoAndPreviewKeys(t *testing.T) {
+	for want, actions := range map[string]string{
+		`preview needs "language": 3`:   `"language":2,"actions":{"a":{"preview":{}}}`,
+		`undo needs "language": 3`:      `"language":1,"actions":{"a":{"undo":false}}`,
+		`undo_note needs "language": 3`: `"actions":{"a":{"undo_note":"x"}}`,
+		`undo names the action itself`:  `"language":3,"actions":{"a":{"undo":"a"}}`,
+		`not an action of the module`:   `"language":3,"actions":{"a":{"undo":"zz"}}`,
+		`which is not read_only`:        `"language":3,"actions":{"a":{"preview":{"read":"b"}},"b":{}}`,
+		`preview input needs a read`:    `"language":3,"actions":{"a":{"preview":{"input":"{}"}}}`,
+		`not read_only ones`:            `"language":3,"actions":{"a":{"read_only":true,"undo":false}}`,
+		`undo is the key`:               `"language":3,"actions":{"a":{"undo":true}}`,
+	} {
+		_, err := Parse([]byte(`{"key":"x","kind":"declarative","base_url":"conn.base",` + actions + `}`))
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", actions, err)
+		}
 	}
 }

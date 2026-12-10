@@ -1,0 +1,114 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package connector
+
+import (
+	"fmt"
+	"strings"
+)
+
+var _ Previewer = (*Declarative)(nil)
+
+// PreviewPlan is the plan for showing action's change before it runs, from the action's
+// "preview", "undo" and "undo_note" keys. It is nil when the action has none of them.
+//
+// A preview is made without a connection's values: its expressions see conn with only the
+// fields' defaults, so they should not rely on it.
+func (d *Declarative) PreviewPlan(action string, input map[string]any) *PreviewPlan {
+	op := d.m.Actions[action]
+	if op == nil || (op.Preview == nil && op.Undo.IsZero() && op.UndoNote == "") {
+		return nil
+	}
+	in := withDefaults(op.Defaults, input)
+	conn := d.m.ConnectionDefaults()
+	plan := &PreviewPlan{}
+	switch {
+	case op.Undo.Action != "":
+		plan.Undo = UndoYes
+		plan.UndoHow = "Run " + `"` + d.actionName(op.Undo.Action) + `"` + " to undo it."
+	case op.Undo.Never:
+		plan.Undo = UndoNo
+		plan.UndoHow = "This can't be undone."
+	}
+	if op.UndoNote != "" {
+		plan.UndoHow = op.UndoNote
+	}
+	p := op.Preview
+	if p == nil {
+		return plan
+	}
+	if p.Read != "" {
+		read := map[string]any{}
+		if p.Input != "" {
+			v, err := evaluate(p.Input, map[string]any{"input": in, "conn": conn})
+			obj, ok := v.(map[string]any)
+			if err != nil || !ok {
+				return plan
+			}
+			read = obj
+		}
+		plan.Read, plan.ReadInput = p.Read, read
+	}
+	plan.Build = func(before map[string]any) (string, []PreviewRow, error) {
+		act := map[string]any{"input": in, "conn": conn, "before": nil}
+		if before != nil {
+			act["before"] = before
+		}
+		var target string
+		var rows []PreviewRow
+		if p.Target != "" {
+			v, err := evaluate(p.Target, act)
+			if err != nil {
+				return "", nil, err
+			}
+			target = previewText(v)
+		}
+		if p.Rows != "" {
+			v, err := evaluate(p.Rows, act)
+			if err != nil {
+				return "", nil, err
+			}
+			items, ok := v.([]any)
+			if !ok {
+				return "", nil, fmt.Errorf("preview rows is not a list")
+			}
+			for _, it := range items {
+				m, ok := it.(map[string]any)
+				if !ok {
+					return "", nil, fmt.Errorf("a preview row is not an object")
+				}
+				row := PreviewRow{Field: previewText(m["field"]), Before: previewText(m["before"]), After: previewText(m["after"])}
+				_, has := m["before"]
+				row.HasBefore = before != nil && has
+				rows = append(rows, row)
+			}
+		}
+		return target, rows, nil
+	}
+	return plan
+}
+
+// actionName is an action's title, or its key when it has none.
+func (d *Declarative) actionName(key string) string {
+	if a := d.m.Actions[key]; a != nil && a.Title != "" {
+		return a.Title
+	}
+	return key
+}
+
+// previewText turns a value into text for a person: nothing for null, a list's items joined
+// with commas.
+func previewText(v any) string {
+	switch x := v.(type) {
+	case nil:
+		return ""
+	case []any:
+		parts := make([]string, len(x))
+		for i, it := range x {
+			parts[i] = previewText(it)
+		}
+		return strings.Join(parts, ", ")
+	}
+	return scalarText(v)
+}
