@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Draws docs/images/client.png: the InCentru Client showing an AI session on Example Org's demo
-# helpdesk and directory, with the real values.
+# helpdesk and directory, with the real values; and session-review.png and
+# session-review-change.png: what the AI saw in that session, field by field.
 #
 # The session is tools/demo/session.json: the request typed into an AI tool, the model's own words,
 # the person's reply and the tool calls the model made, recorded once from a real MCP session. This
@@ -67,5 +68,6 @@ done
 link=$(sed -n 's/^InCentru Client: //p' "$work/client.log")
 
 mkdir -p "$repo/docs/images"
-node "$here/shoot.cjs" "$link" "$session" "$repo/docs/images/client.png"
-echo "wrote docs/images/client.png"
+node "$here/shoot.cjs" "$link" "$session" "$repo/docs/images/client.png" \
+  "$repo/docs/images/session-review.png" "$repo/docs/images/session-review-change.png"
+echo "wrote docs/images/client.png, session-review.png and session-review-change.png"

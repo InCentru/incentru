@@ -257,6 +257,15 @@ func (s *Server) routes() http.Handler {
 		defer s.write.Unlock()
 		answer(w, s, call(func() (MaskingView, error) { return s.ops.SetMasking(r.Context(), edit) }))
 	})
+	mux.HandleFunc("POST /api/masking/field", func(w http.ResponseWriter, r *http.Request) {
+		var c FieldCorrection
+		if !decode(w, r, &c) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (MaskingView, error) { return s.ops.CorrectField(r.Context(), c) }))
+	})
 	mux.HandleFunc("POST /api/masking/each-system", func(w http.ResponseWriter, r *http.Request) {
 		s.write.Lock()
 		defer s.write.Unlock()
@@ -350,6 +359,13 @@ func (s *Server) routes() http.Handler {
 			return
 		}
 		answer(w, s, call(func() (SessionDetail, error) { return s.ops.Session(r.Context(), id) }))
+	})
+	mux.HandleFunc("GET /api/sessions/{id}/fields", func(w http.ResponseWriter, r *http.Request) {
+		id, ok := sessionID(w, r)
+		if !ok {
+			return
+		}
+		answer(w, s, call(func() (SessionFields, error) { return s.ops.SessionFields(r.Context(), id) }))
 	})
 	mux.HandleFunc("GET /api/sessions/{id}/chat", func(w http.ResponseWriter, r *http.Request) {
 		id, ok := sessionID(w, r)

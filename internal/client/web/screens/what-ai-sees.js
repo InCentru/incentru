@@ -410,7 +410,7 @@
       }));
       drawPresetBox();
       drawControls();
-      fieldDetails.open = fieldDetails.open || reviewCount(sel) > 0;
+      fieldDetails.open = fieldDetails.open || reviewCount(sel) > 0 || sel === arg;
     }
 
     // what the AI may see from the selected system, by kind of field

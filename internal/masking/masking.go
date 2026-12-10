@@ -1060,11 +1060,17 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 			value, ok := secretIn(x[k], s, k, conn)
 			if !ok {
 				out[k] = Withheld
+				if ft := s.tally(k); ft != nil {
+					ft.LeftOut++
+				}
 				continue
 			}
 			switch s.Rule(k, conn) {
 			case Never:
 				out[k] = Withheld
+				if ft := s.tally(k); ft != nil {
+					ft.LeftOut++
+				}
 				continue
 			case Record:
 				if !s.isText(k, conn) {
@@ -1072,6 +1078,9 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 				}
 				if masked, ok := hideInText(value, record, s.report); ok {
 					out[k] = markWritten(masked, s)
+					if ft := s.tally(k); ft != nil {
+						ft.NamesHidden++
+					}
 					continue
 				}
 			case Summary:
@@ -1080,6 +1089,9 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 				}
 				if masked, ok := summariseText(value, t, s, conn, record); ok {
 					out[k] = masked
+					if ft := s.tally(k); ft != nil {
+						ft.Summarised++
+					}
 					continue
 				}
 			}
@@ -1099,21 +1111,35 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 		return v
 	}
 	v, ok := secretIn(v, s, field, conn)
+	ft := s.tally(field)
 	if !ok {
+		if ft != nil {
+			ft.LeftOut++
+		}
 		return Withheld
 	}
 	switch s.Rule(field, conn) {
 	case Real:
+		ft.countShown(v)
 		if _, isText := v.(string); isText && s.isText(field, conn) {
 			return s.written(plain{v, conn})
 		}
 		return plain{v, conn}
 	case Never:
+		if ft != nil {
+			ft.LeftOut++
+		}
 		return nil
 	}
 	// standin, or record or summary on a value no record holds
+	if ft != nil {
+		ft.Hidden++
+	}
 	class := s.Class(field, conn).Class
 	if text, ok := v.(string); ok && class == FreeText {
+		if ft != nil && strings.TrimSpace(text) != "" {
+			ft.HeldWhole++
+		}
 		return heldBack(text, t, conn)
 	}
 	kind := s.kindOf(field, conn)

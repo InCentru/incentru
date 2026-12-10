@@ -29,6 +29,12 @@ func (fakeOps) RemoveConnection(context.Context, string) error {
 func (fakeOps) MaskingEachSystem(context.Context) (MaskingView, error) {
 	return MaskingView{Level: "masked", Exceptions: []Exception{{Field: "note", Rule: "never", Connection: "crm"}}}, nil
 }
+func (fakeOps) SessionFields(context.Context, string) (SessionFields, error) {
+	return SessionFields{}, nil
+}
+func (fakeOps) CorrectField(context.Context, FieldCorrection) (MaskingView, error) {
+	return MaskingView{Level: "masked"}, nil
+}
 func (fakeOps) SaveConnection(_ context.Context, e ConnectionEdit) (ConnectionView, error) {
 	return ConnectionView{Name: e.Name, Connector: e.Connector}, nil
 }

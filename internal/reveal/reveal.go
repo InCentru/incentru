@@ -104,6 +104,26 @@ type Line struct {
 	// Values holds the real values behind the placeholders in Input, Output and Detail, and no
 	// others.
 	Values map[string]any `json:"values,omitempty"`
+	// Fields counts, by field name, what the AI tool got of the values the call read: names and
+	// counts only, at most MaxFields of them.
+	Fields []FieldCount `json:"fields,omitempty"`
+}
+
+// MaxFields is the most fields a line counts.
+const MaxFields = 200
+
+// FieldCount is what the AI tool got of one field's values in one call.
+type FieldCount struct {
+	Field       string `json:"field"`
+	Shown       int    `json:"shown,omitempty"`
+	Hidden      int    `json:"hidden,omitempty"`
+	LeftOut     int    `json:"left_out,omitempty"`
+	NamesHidden int    `json:"names_hidden,omitempty"`
+	Summarised  int    `json:"summarised,omitempty"`
+	HeldWhole   int    `json:"held_whole,omitempty"`
+	// Looks counts the values shown as read that look personal, by kind (email, phone, iban,
+	// national_id).
+	Looks map[string]int `json:"looks,omitempty"`
 }
 
 // Session is one AI session: an `incentru mcp` process.
