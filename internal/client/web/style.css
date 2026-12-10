@@ -497,3 +497,16 @@ ol.setup li + li{margin-top:8px}
 .paused{display:flex;align-items:center;gap:12px;margin:0 0 16px;padding:10px 14px;border:1px solid var(--warn);border-radius:10px;background:var(--card);font-size:13.5px}
 .paused[hidden]{display:none}
 .paused .grow{flex:1}
+
+/* What your AI saw, at the top of a session */
+.rv > summary{align-items:flex-start}
+.rv-look{border:1px solid var(--line2);border-radius:10px;padding:10px 14px}
+.rv-look .rl:first-of-type{border-top:0}
+.rv-sys{border-top:1px solid var(--line);padding-top:10px}
+.rv-sys > summary{flex-wrap:wrap;gap:4px 10px}
+.rv-sys > summary::before{content:"+";display:inline-block;width:14px;color:var(--mute)}
+.rv-sys[open] > summary::before{content:"−"}
+.rv-got{flex:0 1 260px}
+.rv-menu{padding:0 0 12px 0}
+.rv-saved{color:var(--mute)}
+.rv-sum,.rv-sys > summary .faint{font-weight:400}

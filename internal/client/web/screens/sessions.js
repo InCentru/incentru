@@ -405,7 +405,8 @@
         notices.push(note("No chat from " + c.source.name + " matches this session for certain, so your messages are left out.", "faint"));
       }
     }
-    col.append(...notices, ...(matched ? fromChat(c, d, mark) : fromLines(d, mark)));
+    const review = await window.SessionReview.panel(id);
+    col.append(...(review ? [review] : []), ...notices, ...(matched ? fromChat(c, d, mark) : fromLines(d, mark)));
     if (!d.lines.length && !matched) col.append(note("Nothing in this session yet."));
     stream.append(col);
 

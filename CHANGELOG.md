@@ -4,6 +4,12 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- Each session in the Client opens with "What your AI saw": how many details the AI got from each
+  system, how many were hidden and how many were never sent, field by field. It suggests fields
+  worth a look, such as shared values that look like email addresses, and every field has
+  "Always hide this" and "Fine to share", for one system or for every system. A choice is saved in
+  the privacy settings and applies from the AI's next session.
+
 - A Windows setup (`incentru_setup_windows_amd64.exe`, `_arm64.exe`) installs InCentru for your
   user with no administrator and no terminal, adds a Start menu entry and an icon near the clock
   with Open InCentru, Pause AI access, Check for updates and Quit InCentru, and can start InCentru

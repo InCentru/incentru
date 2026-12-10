@@ -67,6 +67,10 @@ key is never sent; else the field's own choice (the strictest, if several); else
 kind of field on that system; else the one for every system. The machine's minimum then makes it
 stricter where it has to.
 
+A field's own choice can also be made from a session in the Client: [What your AI saw](client.md#what-your-ai-saw)
+shows what the AI got of each field in that session and offers "Always hide this" and "Fine to
+share" for one system or for every system.
+
 From the command line:
 
 ```sh

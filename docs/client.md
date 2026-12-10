@@ -295,6 +295,46 @@ and written to `reveal/<session id>/` in the state directory (files 0600, direct
 The Client shows values only from what AI tools received as placeholders; it does not read
 connections' data itself.
 
+### What your AI saw
+
+At the top of each session, "What your AI saw" says how many details the AI got from each system,
+how many were hidden and how many were never sent, field by field. For each call, `incentru mcp`
+counts what it did with each field's values (shared, hidden behind a stand-in such as `[name 1]`,
+shared with the names in it hidden, summarised, or never sent) and keeps those counts with the call,
+sealed like the rest of the line. Only field names and counts are kept, never values. A value
+nested inside a field counts under that field. In a long list, only the rows the AI got count.
+
+![What the AI saw in one session, by system](images/session-review.png)
+
+**Worth a look.** Up to five corrections are suggested, never for a field you already chose, one
+your organisation's minimum decides, or a password or key:
+
+- **Always hide this**, when values the AI got as they were looked like personal details, judged on
+  the whole value: email addresses, phone numbers, bank account numbers (IBAN) or national identity
+  numbers. For example: "9 of the values your AI saw looked like email addresses."
+- **Fine to share**, for a field of free text the AI got only as a stand-in in a session where it
+  made changes. Shared, the text reaches the AI with the names of its record hidden.
+- **Fine to share**, for a hidden field that holds a plain detail such as a status or a date.
+
+Fields that hold personal details, identifiers, passwords or keys are never suggested for sharing.
+"Not now" sets a suggestion aside until the page is reloaded.
+
+**Change.** Every field has a Change button with two choices, then where they apply:
+
+- **Always hide this** gives the field a stand-in.
+- **Fine to share** sends the field as it is, or, for free text, with the names of its record
+  hidden.
+- **Only on** a system sets the field's own choice for that system. It cannot loosen a choice made
+  for every system; change that one for every system instead.
+- **On every system** sets the field's choice for every system and replaces its choices on each one.
+
+A choice is saved as the field's own choice in the privacy settings, where it appears under
+Privacy, Field by field (see [Masking](masking.md)). The machine's minimum still applies, and
+passwords and keys are never shared. An AI session reads the settings when it starts, so a change
+applies from the AI's next session.
+
+![Changing what the AI gets of one field](images/session-review-change.png)
+
 `incentru mcp` keeps a log of what AI tools ask, `activity.log` in the state directory: the tool's
 name, the connection and action, whether it was a change, and how many values were hidden. It holds
 names and counts only, never inputs, results or values, and moves to `activity.log.1` at 1 MiB. The
