@@ -257,7 +257,7 @@ func changeNames(c approval.Change) []string {
 	return out
 }
 
-var errNoChange = client.Problemf(http.StatusNotFound, "there is no such change: it may have expired")
+var errNoChange = client.Problemf(http.StatusNotFound, "There is no such change. It may have expired.")
 
 func (o *nodeOps) Approval(ctx context.Context, id string) (client.ApprovalDetail, error) {
 	st, inForce, err := o.approvals()
@@ -319,10 +319,10 @@ func (o *nodeOps) DecideApproval(ctx context.Context, id string, approve bool, r
 	case errors.Is(err, approval.ErrNotFound):
 		return client.ApprovalDetail{}, errNoChange
 	case errors.Is(err, approval.ErrDecided):
-		return client.ApprovalDetail{}, client.Problemf(http.StatusConflict, "this change was already decided")
+		return client.ApprovalDetail{}, client.Problemf(http.StatusConflict, "This change was already decided.")
 	case errors.Is(err, approval.ErrExpired):
 		return client.ApprovalDetail{}, client.Problemf(http.StatusGone,
-			"this change expired before it was decided: ask your AI tool to try it again")
+			"This change expired before it was decided. Ask your AI tool to try it again.")
 	case err != nil:
 		return client.ApprovalDetail{}, err
 	}

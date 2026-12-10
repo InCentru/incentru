@@ -20,6 +20,7 @@ import (
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/desktop"
 	"github.com/InCentru/incentru/internal/health"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/statedir"
 	"github.com/InCentru/incentru/internal/update"
@@ -65,6 +66,7 @@ func (o *nodeOps) Health(ctx context.Context, local client.HealthLocal, force bo
 	if err != nil {
 		return health.View{}, err
 	}
+	s.Lang = i18n.From(ctx)
 	return health.Evaluate(s), nil
 }
 
@@ -136,7 +138,7 @@ func (o *nodeOps) healthState(local client.HealthLocal) (health.State, error) {
 	if err != nil {
 		return health.State{}, err
 	}
-	_, running := nodeContact(o.directory, enrolled(o.directory))
+	_, running := nodeContact("", o.directory, enrolled(o.directory))
 	s := health.State{
 		Version: version.Version, NodeRunning: running, Paused: statedir.Paused(o.directory),
 		PhoneProblem: local.PhoneSet && !local.PhoneOn,
@@ -216,12 +218,12 @@ func (o *nodeOps) FixHealth(ctx context.Context, local client.HealthLocal, actio
 	case health.ActionSetUpAI, health.ActionUpdateAITool:
 		t, ok := aitools.Find(subject)
 		if !ok || t.UserFile == nil {
-			return health.View{}, client.Problemf(http.StatusBadRequest, "that AI tool can't be set up from here")
+			return health.View{}, client.Problemf(http.StatusBadRequest, "That AI tool can't be set up from here.")
 		}
 		if _, err := o.SetUpTool(ctx, client.ToolSetup{ID: subject}); err != nil {
 			return health.View{}, err
 		}
-		message = strings.TrimSpace(t.Name + " is connected to incentru. " + t.Restart)
+		message = strings.TrimSpace(i18n.Tc(ctx, "%s is connected to incentru.", t.Name) + " " + i18n.Tc(ctx, t.Restart))
 	case health.ActionTestSystem:
 		tctx, cancel := context.WithTimeout(ctx, healthTestWait)
 		defer cancel()
@@ -229,18 +231,18 @@ func (o *nodeOps) FixHealth(ctx context.Context, local client.HealthLocal, actio
 		if err != nil {
 			return health.View{}, err
 		}
-		message = subject + " answers."
+		message = i18n.Tc(ctx, "%s answers.", subject)
 		if !r.Works {
-			message = subject + " still doesn't answer as expected."
+			message = i18n.Tc(ctx, "%s still doesn't answer as expected.", subject)
 		}
 	case health.ActionClock:
 		if err := openClockSettings(); err != nil {
 			return health.View{}, client.Problemf(http.StatusConflict,
 				"incentru couldn't open the clock settings. Open your computer's Date & Time settings and turn on setting the time automatically.")
 		}
-		message = "Turn on setting the time automatically, then check again."
+		message = i18n.Tc(ctx, "Turn on setting the time automatically, then check again.")
 	default:
-		return health.View{}, client.Problemf(http.StatusBadRequest, "that can't be fixed from here")
+		return health.View{}, client.Problemf(http.StatusBadRequest, "That can't be fixed from here.")
 	}
 	v, err := o.Health(ctx, local, false)
 	v.Message = message

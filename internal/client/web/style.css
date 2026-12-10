@@ -3,10 +3,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-@font-face{font-family:"IBM Plex Sans";font-weight:400;font-style:normal;font-display:swap;src:url("/fonts/ibm-plex-sans-latin-400-normal.woff2") format("woff2")}
-@font-face{font-family:"IBM Plex Sans";font-weight:500;font-style:normal;font-display:swap;src:url("/fonts/ibm-plex-sans-latin-500-normal.woff2") format("woff2")}
-@font-face{font-family:"IBM Plex Sans";font-weight:600;font-style:normal;font-display:swap;src:url("/fonts/ibm-plex-sans-latin-600-normal.woff2") format("woff2")}
-@font-face{font-family:"IBM Plex Mono";font-weight:400;font-style:normal;font-display:swap;src:url("/fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2")}
+@font-face{font-family:"IBM Plex Sans";font-weight:400;font-style:normal;font-display:swap;src:url("/fonts/ibm-plex-sans-latin-400-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"IBM Plex Sans";font-weight:400;font-style:normal;font-display:swap;src:url("/fonts/ibm-plex-sans-latin-ext-400-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"IBM Plex Sans";font-weight:500;font-style:normal;font-display:swap;src:url("/fonts/ibm-plex-sans-latin-500-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"IBM Plex Sans";font-weight:500;font-style:normal;font-display:swap;src:url("/fonts/ibm-plex-sans-latin-ext-500-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"IBM Plex Sans";font-weight:600;font-style:normal;font-display:swap;src:url("/fonts/ibm-plex-sans-latin-600-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"IBM Plex Sans";font-weight:600;font-style:normal;font-display:swap;src:url("/fonts/ibm-plex-sans-latin-ext-600-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"IBM Plex Mono";font-weight:400;font-style:normal;font-display:swap;src:url("/fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"IBM Plex Mono";font-weight:400;font-style:normal;font-display:swap;src:url("/fonts/ibm-plex-mono-latin-ext-400-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 
 :root{--back:#07080a;--bg:#0e1014;--card:#15181d;--raise:#1c2027;--inset:#0a0c0f;--line:rgba(228,235,247,.08);--line2:rgba(228,235,247,.16);--fg:#e8eaee;--mute:#a0a6b1;--faint:#8d939e;--paper:#eef0f3;--on-paper:#0e1014;--signal:#4c8dff;--ok:#3fb950;--warn:#d59a24;--bad:#f0524a;--shadow:0 24px 60px -20px rgba(0,0,0,.8);--scrim:rgba(5,6,8,.62);color-scheme:dark}
 @media (prefers-color-scheme: light){
@@ -35,6 +39,7 @@ ul,ol{padding:0;list-style:none}
 .ri .count{position:absolute;top:3px;left:calc(50% + 4px);min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--fg);color:var(--bg);font-size:10px;font-weight:600;line-height:16px;text-align:center}
 .ri:hover{background:var(--raise);color:var(--fg)}
 .ri[aria-current="page"]{background:var(--raise);color:var(--fg)}
+.ri .lbl{max-width:100%;overflow-wrap:anywhere;hyphens:auto}
 .ri[aria-current="page"] svg{color:var(--signal)}
 .spacer{flex:1}
 .sep{width:32px;height:1px;background:var(--line);margin:6px 0}
@@ -50,6 +55,11 @@ ul,ol{padding:0;list-style:none}
 .gate .err{margin-top:12px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:min(560px,calc(100vw - 32px));padding:10px 16px;border-radius:10px;border:1px solid var(--line2);background:var(--card);color:var(--fg);box-shadow:var(--shadow);font-size:13px;z-index:20}
 .toast.bad{border-color:var(--bad)}
+.tr{display:contents}
+.skip{position:absolute;left:8px;top:-60px;z-index:30;padding:8px 14px;border-radius:8px;background:var(--paper);color:var(--on-paper);font-size:13px;font-weight:500}
+.skip:focus{top:8px}
+#title:focus,.view:focus{outline:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 
 /* layout helpers */
 .cols{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
@@ -185,17 +195,17 @@ ul,ol{padding:0;list-style:none}
 .lv .t{font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px}
 .lv .d{font-size:12.5px;color:var(--mute)}
 .cmp{display:grid;grid-template-columns:150px minmax(0,1fr) 24px minmax(0,1fr);align-items:center;column-gap:12px}
-.cmp > span{padding:9px 0;border-top:1px solid var(--line);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cmp > .hd{border-top:0;font-size:12px;color:var(--faint)}
+.cmp > .tr > span{padding:9px 0;border-top:1px solid var(--line);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmp > .tr > .hd{border-top:0;font-size:12px;color:var(--faint)}
 .fcls{display:grid;grid-template-columns:minmax(0,1fr) 140px minmax(0,1.4fr) 150px minmax(0,1fr);align-items:center;column-gap:12px}
-.fcls > span.wrap,.fcls > span.stack{white-space:normal}
-.fcls > .span-all{grid-column:1/-1}
-.fcls > span.hrow{white-space:normal}
+.fcls > .tr > span.wrap,.fcls > .tr > span.stack{white-space:normal}
+.fcls > .tr > .span-all{grid-column:1/-1}
+.fcls > .tr > span.hrow{white-space:normal}
 .fcls .lock{display:inline-flex;align-items:center;gap:6px}
 .sysb{display:inline-flex;align-items:center;gap:8px}
 .sysb[aria-pressed="true"]{border-color:var(--signal);box-shadow:0 0 0 1px var(--signal) inset}
-.fcls > span{padding:7px 0;border-top:1px solid var(--line);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fcls > .hd{border-top:0;font-size:12px;color:var(--faint)}
+.fcls > .tr > span{padding:7px 0;border-top:1px solid var(--line);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fcls > .tr > .hd{border-top:0;font-size:12px;color:var(--faint)}
 .fcls select{width:100%}
 .in.pick{width:auto;min-width:160px}
 .ph{display:inline-flex;align-items:center;min-height:22px;padding:0 7px;border-radius:6px;background:var(--raise);font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:12px;color:var(--signal)}
@@ -402,11 +412,11 @@ ol.md-list{list-style:decimal}
   .intro{padding:20px 18px 8px}
   .cmp{grid-template-columns:minmax(0,.8fr) minmax(0,1fr) 16px minmax(0,1fr);column-gap:6px}
   .fcls{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:6px}
-  .fcls > .hd{display:none}
-  .fcls > span:nth-child(5n+3){grid-column:1/-1}
-  .fcls > span:nth-child(5n+1){border-top:1px solid var(--line2)}
-  .fcls > span:nth-child(5n+2){border-top:1px solid var(--line2)}
-  .fcls > span:nth-child(5n+3),.fcls > span:nth-child(5n+4),.fcls > span:nth-child(5n+5){border-top:0}
+  .fcls > .tr > .hd{display:none}
+  .fcls > .tr > span:nth-child(5n+3){grid-column:1/-1}
+  .fcls > .tr > span:nth-child(5n+1){border-top:1px solid var(--line2)}
+  .fcls > .tr > span:nth-child(5n+2){border-top:1px solid var(--line2)}
+  .fcls > .tr > span:nth-child(5n+3),.fcls > .tr > span:nth-child(5n+4),.fcls > .tr > span:nth-child(5n+5){border-top:0}
   .sys,.tools{grid-template-columns:repeat(2,minmax(0,1fr))}
   .fgrid{grid-template-columns:minmax(0,1fr)}
   .cstep{padding:16px}

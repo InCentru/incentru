@@ -20,6 +20,8 @@ import (
 
 type fakeOps struct{ Ops }
 
+func (fakeOps) Language(context.Context) string { return "" }
+
 func (fakeOps) Overview(context.Context) (Overview, error) { return Overview{Version: "test"}, nil }
 func (fakeOps) ApplyUpdate(context.Context) (UpdateResult, error) {
 	return UpdateResult{Version: "9.9.9", Restarting: true}, nil

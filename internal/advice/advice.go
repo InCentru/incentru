@@ -7,7 +7,6 @@
 package advice
 
 import (
-	"fmt"
 	"net"
 	"net/netip"
 	"net/url"
@@ -15,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/i18n"
 )
 
 // Places where the Client shows a recommendation, besides the checklist in Settings, which
@@ -43,6 +43,8 @@ type State struct {
 	UpdateLatest string
 	// Withdrawn are the installed integrations whose installed version was withdrawn.
 	Withdrawn []Withdrawn
+	// Lang is the language the messages are written in; English when empty.
+	Lang string
 }
 
 // Withdrawn is an installed integration whose installed version was withdrawn.
@@ -141,96 +143,89 @@ func when(ok bool, f Finding) []Finding {
 // Rules are the built-in recommendations, the most important first.
 var Rules = []Rule{
 	{ID: "no-connection", Where: []string{Sessions}, Check: func(s State) []Finding {
-		return when(len(s.Connections) == 0, Finding{Message: "Add a system your AI tool can work with.",
-			Action: "Add a system", Link: "#connect"})
+		return when(len(s.Connections) == 0, Finding{Message: i18n.T(s.Lang, "Add a system your AI tool can work with."),
+			Action: i18n.T(s.Lang, "Add a system"), Link: "#connect"})
 	}},
-	{ID: "connection-failing", Check: each(func(_ State, c Conn) *Finding {
+	{ID: "connection-failing", Check: each(func(s State, c Conn) *Finding {
 		if !c.Tested || c.Works {
 			return nil
 		}
-		return &Finding{Message: c.Name + " failed its last test. Check its settings and test it again.",
-			Action: "Open the system", Link: ConnectionLink(c.Name)}
+		return &Finding{Message: i18n.T(s.Lang, "%s failed its last test. Check its settings and test it again.", c.Name),
+			Action: i18n.T(s.Lang, "Open the system"), Link: ConnectionLink(c.Name)}
 	})},
 	{ID: "no-ai-tool", Where: []string{Sessions}, Check: func(s State) []Finding {
-		return when(!s.AIUsed && !s.AIToolConfigured, Finding{Message: "Connect an AI tool to incentru so it can use your systems.",
-			Action: "Set up an AI tool", Link: "#ai-tools"})
+		return when(!s.AIUsed && !s.AIToolConfigured, Finding{Message: i18n.T(s.Lang, "Connect an AI tool to incentru so it can use your systems."),
+			Action: i18n.T(s.Lang, "Set up an AI tool"), Link: "#ai-tools"})
 	}},
-	{ID: "not-discovered", Check: each(func(_ State, c Conn) *Finding {
+	{ID: "not-discovered", Check: each(func(s State, c Conn) *Finding {
 		if c.Discovered || c.Tested { // a test that worked asked the system to describe itself
 			return nil
 		}
-		return &Finding{Message: "incentru does not know the fields of " + c.Name + " yet. Test it to read them, so you can choose what the AI sees.",
-			Action: "Open the system", Link: ConnectionLink(c.Name)}
+		return &Finding{Message: i18n.T(s.Lang, "incentru does not know the fields of %s yet. Test it to read them, so you can choose what the AI sees.", c.Name),
+			Action: i18n.T(s.Lang, "Open the system"), Link: ConnectionLink(c.Name)}
 	})},
-	{ID: "fields-to-review", Where: []string{Privacy}, Check: each(func(_ State, c Conn) *Finding {
+	{ID: "fields-to-review", Where: []string{Privacy}, Check: each(func(s State, c Conn) *Finding {
 		if c.ToReview == 0 {
 			return nil
 		}
-		return &Finding{Message: fmt.Sprintf("%s has %s nobody has reviewed. They stay hidden from the AI until you choose.", c.Name, count(c.ToReview, "new field")),
-			Action: "Review fields", Link: privacyLink(c.Name)}
+		return &Finding{Message: i18n.N(s.Lang, c.ToReview, "%s has %d new field nobody has reviewed. It stays hidden from the AI until you choose.",
+			"%s has %d new fields nobody has reviewed. They stay hidden from the AI until you choose.", c.Name, c.ToReview),
+			Action: i18n.T(s.Lang, "Review fields"), Link: privacyLink(c.Name)}
 	})},
 	{ID: "approve-changes-off", Where: []string{Settings}, Check: func(s State) []Finding {
-		return when(!s.ApproveChanges, Finding{Message: "Changes an AI tool asks for run without a person approving them. Turn on Approve every change to check each one first.",
-			Action: "Open safety rules", Link: "#settings/locks"})
+		return when(!s.ApproveChanges, Finding{Message: i18n.T(s.Lang, "Changes an AI tool asks for run without a person approving them. Turn on Approve every change to check each one first."),
+			Action: i18n.T(s.Lang, "Open safety rules"), Link: "#settings/locks"})
 	}},
 	{ID: "read-only-admin", Where: []string{Settings}, Check: each(func(s State, c Conn) *Finding {
 		if s.ReadOnly || !AdminAccount(Account(c.Config)) {
 			return nil
 		}
-		return &Finding{Message: c.Name + " signs in with an administrator account, and the AI can make changes. Turn on Reads only, or use an account with fewer rights.",
-			Action: "Open safety rules", Link: "#settings/locks"}
+		return &Finding{Message: i18n.T(s.Lang, "%s signs in with an administrator account, and the AI can make changes. Turn on Reads only, or use an account with fewer rights.", c.Name),
+			Action: i18n.T(s.Lang, "Open safety rules"), Link: "#settings/locks"}
 	})},
-	{ID: "free-text-as-written", Where: []string{Privacy}, Check: each(func(_ State, c Conn) *Finding {
+	{ID: "free-text-as-written", Where: []string{Privacy}, Check: each(func(s State, c Conn) *Finding {
 		if len(c.AsWritten) == 0 {
 			return nil
 		}
-		names := c.AsWritten
-		more := ""
-		if len(names) > 3 {
-			names, more = names[:3], fmt.Sprintf(" and %d more", len(c.AsWritten)-3)
+		names := strings.Join(c.AsWritten, ", ")
+		if len(c.AsWritten) > 3 {
+			names = i18n.T(s.Lang, "%s and %d more", strings.Join(c.AsWritten[:3], ", "), len(c.AsWritten)-3)
 		}
-		return &Finding{Message: fmt.Sprintf("The AI gets free text from %s as written (%s%s), names and all. Choose a summary or hide the names.", c.Name, strings.Join(names, ", "), more),
-			Action: "Choose for free text", Link: privacyLink(c.Name)}
+		return &Finding{Message: i18n.T(s.Lang, "The AI gets free text from %s as written (%s), names and all. Choose a summary or hide the names.", c.Name, names),
+			Action: i18n.T(s.Lang, "Choose for free text"), Link: privacyLink(c.Name)}
 	})},
 	{ID: "egress-unlimited", Where: []string{Settings}, Check: each(func(s State, c Conn) *Finding {
 		if s.EgressLimited || !Public(Host(c.Config)) {
 			return nil
 		}
-		return &Finding{Message: c.Name + " reaches a system on the internet, and actions may connect anywhere. Turn on Only these places and list the hosts they may reach.",
-			Action: "Open safety rules", Link: "#settings/locks"}
+		return &Finding{Message: i18n.T(s.Lang, "%s reaches a system on the internet, and actions may connect anywhere. Turn on Only these places and list the addresses they may reach.", c.Name),
+			Action: i18n.T(s.Lang, "Open safety rules"), Link: "#settings/locks"}
 	})},
 	{ID: "summary-without-model", Where: []string{Privacy}, Check: func(s State) []Finding {
-		return when(s.SummaryChosen && !s.LocalModelSet, Finding{Message: "Some free text is to be sent as a summary, and no local model is set to write it. Until one is, the AI gets a stand-in.",
-			Action: "Set a local model", Link: "#privacy"})
+		return when(s.SummaryChosen && !s.LocalModelSet, Finding{Message: i18n.T(s.Lang, "Some free text is to be sent as a summary, and no local model is set to write it. Until one is, the AI gets a stand-in."),
+			Action: i18n.T(s.Lang, "Set a local model"), Link: "#privacy"})
 	}},
 	{ID: "update-available", Where: []string{Settings}, Check: func(s State) []Finding {
-		return when(s.UpdateLatest != "", Finding{Message: "incentru " + s.UpdateLatest + " is available.",
-			Action: "See the update", Link: "#settings/update"})
+		return when(s.UpdateLatest != "", Finding{Message: i18n.T(s.Lang, "incentru %s is available.", s.UpdateLatest),
+			Action: i18n.T(s.Lang, "See the update"), Link: "#settings/update"})
 	}},
 	{ID: "integration-withdrawn", Where: []string{Settings}, Check: func(s State) []Finding {
 		var msgs []string
 		for _, w := range s.Withdrawn {
-			msgs = append(msgs, w.Name+" "+w.Version+" was withdrawn: "+strings.TrimSuffix(w.Reason, ".")+".")
+			msgs = append(msgs, i18n.T(s.Lang, "%s %s was withdrawn: %s.", w.Name, w.Version, strings.TrimSuffix(w.Reason, ".")))
 		}
-		return when(len(msgs) > 0, Finding{Message: strings.Join(msgs, " "), Action: "Update or remove it", Link: "#connect"})
+		return when(len(msgs) > 0, Finding{Message: strings.Join(msgs, " "), Action: i18n.T(s.Lang, "Update or remove it"), Link: "#connect"})
 	}},
-}
-
-func count(n int, what string) string {
-	if n == 1 {
-		return "1 " + what
-	}
-	return fmt.Sprintf("%d %ss", n, what)
 }
 
 // ModuleRule makes a connector module's recommendation a rule: it finds each connection of
 // connector whose setting r.Field is in the state r.When names.
 func ModuleRule(connector string, r contract.Recommendation) Rule {
-	action := r.Action
-	if action == "" {
-		action = "Open the system"
-	}
-	return Rule{ID: "module:" + connector + ":" + r.Key, Check: each(func(_ State, c Conn) *Finding {
+	return Rule{ID: "module:" + connector + ":" + r.Key, Check: each(func(s State, c Conn) *Finding {
+		action := r.Action
+		if action == "" {
+			action = i18n.T(s.Lang, "Open the system")
+		}
 		if c.Connector != connector {
 			return nil
 		}

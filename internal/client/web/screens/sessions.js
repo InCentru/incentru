@@ -9,20 +9,19 @@
 // entry in the activity log, so nothing here refreshes or opens a session by itself.
 (function () {
   "use strict";
-  const { el, api, toast, copyButton, plural, ago, shortDate, errorBox, aiToolMark, connectionMark } = window.App;
+  const { el, api, toast, copyButton, ago, shortDate, errorBox, aiToolMark, connectionMark } = window.App;
 
-  const KEEP = [[0, "Off"], [1, "1 hour"], [24, "1 day"], [168, "1 week"]];
+  const KEEP = [[0, N_("Off")], [1, N_("1 hour")], [24, N_("1 day")], [168, N_("1 week")]];
 
   function keepLabel(h) {
     const k = KEEP.find(([v]) => v === h);
-    return k ? k[1].toLowerCase() : plural(h, "hour");
+    return k ? t(k[1]).toLowerCase() : tn(h, "{n} hour", "{n} hours");
   }
 
   function lockedPanel() {
     return el("section", { class: "pnl pad-l max640 stack" },
-      el("h2", { class: "h2" }, "Reveals are switched off"),
-      el("p", { class: "mute t13" }, "The owner of this computer switched reveals off. AI tools still work on stand-ins; " +
-        "nothing they received is kept here, and the Client shows no real values."));
+      el("h2", { class: "h2" }, t("Showing your real details is switched off")),
+      el("p", { class: "mute t13" }, t("The owner of this computer switched this off. AI tools still work with stand-ins; nothing they received is kept here, and the Client doesn't show your real details.")));
   }
 
   // connNames lists connection names, each after its mark.
@@ -42,8 +41,8 @@
     const today = new Date();
     const y = new Date(today);
     y.setDate(today.getDate() - 1);
-    if (d.toDateString() === today.toDateString()) return "Today";
-    if (d.toDateString() === y.toDateString()) return "Yesterday";
+    if (d.toDateString() === today.toDateString()) return t("Today");
+    if (d.toDateString() === y.toDateString()) return t("Yesterday");
     return d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
   }
 
@@ -57,14 +56,14 @@
   // ---- settings, at the foot of the list
 
   function keepControl(v, onChange) {
-    const seg = el("span", { class: "seg", role: "group", "aria-label": "Keep AI sessions for" },
+    const seg = el("span", { class: "seg", role: "group", "aria-label": t("Keep AI sessions for") },
       KEEP.map(([h, label]) => {
-        const b = el("button", { type: "button", "aria-pressed": String(v.keep_hours === h) }, label);
+        const b = el("button", { type: "button", "aria-pressed": String(v.keep_hours === h) }, t(label));
         b.addEventListener("click", () => onChange(h));
         return b;
       }));
-    return el("div", { class: "stack s6" }, el("span", { class: "gl" }, "Keep sessions for"), seg,
-      KEEP.some(([h]) => h === v.keep_hours) ? null : el("span", { class: "faint t125" }, "now " + keepLabel(v.keep_hours)));
+    return el("div", { class: "stack s6" }, el("span", { class: "gl" }, t("Keep sessions for")), seg,
+      KEEP.some(([h]) => h === v.keep_hours) ? null : el("span", { class: "faint t125" }, t("now {time}", { time: keepLabel(v.keep_hours) })));
   }
 
   // chatsControl lets the Client read an AI tool's own chat files, one tool at a time.
@@ -73,45 +72,45 @@
       const box = el("input", { type: "checkbox", checked: !!src.on });
       box.addEventListener("change", () => onChange(src, box.checked));
       return el("label", { class: "chk-row t13" }, box,
-        el("span", { class: "stack s2" }, el("span", {}, src.name), el("span", { class: "faint t12" }, "reads " + src.where)));
+        el("span", { class: "stack s2" }, el("span", {}, src.name), el("span", { class: "faint t12" }, t("reads {where}", { where: src.where }))));
     });
     if (!rows.length) return null;
-    return el("div", { class: "stack s6" }, el("span", { class: "gl" }, "Show your messages too, from"), rows);
+    return el("div", { class: "stack s6", role: "group", "aria-label": t("Show your messages too, from") },
+      el("span", { class: "gl" }, t("Show your messages too, from")), rows);
   }
 
   function settings(v, redraw) {
     const setKeep = async (h) => {
-      if (h === 0 && v.sessions.length && !confirm("Switch reveals off? What is kept is deleted, and AI tools get no links to the Client.")) return;
+      if (h === 0 && v.sessions.length && !confirm(t("Stop keeping AI sessions? What is kept is deleted, and AI tools get no links to the Client."))) return;
       try {
         const nv = await api("PUT", "/api/reveal", { keep_hours: h });
-        toast(h === 0 ? "Reveals are off." : "AI sessions are kept for " + keepLabel(h) + ".");
+        toast(h === 0 ? t("AI sessions are no longer kept.") : t("AI sessions are kept for {time}.", { time: keepLabel(h) }));
         redraw(nv);
       } catch (e) { toast(e.message, true); }
     };
     const setChats = async (src, on) => {
       try {
         const nv = await api("PUT", "/api/reveal/chats", { source: src.key, on });
-        toast(on ? "Sessions of " + src.name + " show your messages too." : "The Client no longer reads the chats of " + src.name + ".");
+        toast(on ? t("Sessions of {tool} show your messages too.", { tool: src.name }) : t("The Client no longer reads the chats of {tool}.", { tool: src.name }));
         redraw(nv);
       } catch (e) { toast(e.message, true); }
     };
-    const clear = el("button", { type: "button", class: "btn sm danger", disabled: !v.sessions.length }, "Delete all sessions");
+    const clear = el("button", { type: "button", class: "btn sm danger", disabled: !v.sessions.length }, t("Delete all sessions"));
     clear.addEventListener("click", async () => {
-      if (!confirm("Delete every kept AI session from this computer?")) return;
+      if (!confirm(t("Delete every kept AI session from this computer?"))) return;
       try {
         await api("DELETE", "/api/sessions");
-        toast("Every kept AI session is deleted.");
+        toast(t("Every kept AI session is deleted."));
         location.hash = "#sessions";
         window.App.route();
       } catch (e) { toast(e.message, true); }
     });
     return el("details", { class: "cs-settings", open: v.keep_hours === 0 },
-      el("summary", {}, "Settings"),
+      el("summary", {}, t("Settings")),
       el("div", { class: "stack s14 cs-settings-body" },
         keepControl(v, setKeep),
         v.keep_hours > 0 ? chatsControl(v, setChats) : null,
-        el("p", { class: "faint t12" }, "Kept encrypted under this computer's local key and deleted when the time runs out. " +
-          "Opening a session records in the activity log that you saw its values (how many, never which)."),
+        el("p", { class: "faint t12" }, t("Kept encrypted on this computer and deleted when the time runs out. Opening a session records in the activity log that you saw its details (how many, never which).")),
         el("div", {}, clear)));
   }
 
@@ -120,15 +119,15 @@
   // names maps an AI tool's key, as sessions record it, to the name people know it by.
   const names = {};
   function toolName(key) {
-    if (!key) return "AI tool";
+    if (!key) return t("AI tool");
     if (names[key]) return names[key];
     return key.split(/[-_]/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
   }
 
   function sidebar(v, openId, redraw) {
     for (const c of v.chats || []) names[c.key] = c.name;
-    const search = el("input", { type: "search", class: "in cs-search", placeholder: "Search sessions", "aria-label": "Search sessions" });
-    const list = el("nav", { class: "cs-list", "aria-label": "AI sessions" });
+    const search = el("input", { type: "search", class: "in cs-search", placeholder: t("Search sessions"), "aria-label": t("Search sessions") });
+    const list = el("nav", { class: "cs-list", "aria-label": t("AI sessions") });
     const draw = () => {
       const q = search.value.trim().toLowerCase();
       const shown = v.sessions.filter((s) => !q || [s.ai_tool, toolName(s.ai_tool), ...(s.connections || [])].join(" ").toLowerCase().includes(q));
@@ -142,13 +141,13 @@
           el("span", { class: "cs-item-main" },
             el("span", { class: "cs-item-top" }, el("span", { class: "cs-name" }, toolName(s.ai_tool)),
               el("span", { class: "cs-time" }, listTime(s.last))),
-            el("span", { class: "cs-prev" }, (s.connections || []).length ? connNames(s.connections) : "No system used",
-              " · ", plural(s.calls, "call")))));
+            el("span", { class: "cs-prev" }, (s.connections || []).length ? connNames(s.connections) : t("No system used"),
+              " · ", tn(s.calls, "{n} call", "{n} calls")))));
       }
       if (!out.length) {
         out.push(el("p", { class: "faint t13 cs-empty" }, v.keep_hours === 0
-          ? "Reveals are off: nothing AI tools receive is kept. Turn them on under Settings."
-          : q ? "No session matches." : "No AI session yet. When an AI tool works through incentru, its session shows up here."));
+          ? t("Keeping AI sessions is off: nothing AI tools receive is kept. Turn it on under Settings.")
+          : q ? t("No session matches.") : t("No AI session yet. When an AI tool works through incentru, its session shows up here.")));
       }
       list.replaceChildren(...out);
     };
@@ -206,7 +205,7 @@
     const pending = l.approval === "requested" && (!l.decision || l.decision === "pending");
     const bad = l.refused || !l.ok || l.decision === "rejected";
     const state = pending ? "warn" : bad ? "bad" : l.change && !l.dry_run ? "ok" : l.change ? "info" : "";
-    const kind = l.change ? (l.dry_run ? "Checked change" : "Change") : "Read";
+    const kind = l.change ? (l.dry_run ? t("Checked change") : t("Change")) : t("Read");
     const open = marked || pending || bad || l.change;
     return el("details", { class: "call" + (marked ? " marked" : "") + (pending ? " attn" : ""), id: "call-" + l.n, open },
       el("summary", {},
@@ -223,9 +222,9 @@
   // decide approves or rejects a held change, here in the chat.
   function decide(l) {
     const why = l.read_outside && l.read_outside.length
-      ? el("span", { class: "t125 faint" }, "Waits because this conversation read text from outside: ",
+      ? el("span", { class: "t125 faint" }, t("Waits because this conversation read text from outside:"), " ",
         ...l.read_outside.flatMap((n, i) => {
-          const a = el("a", { href: "#" }, "call " + n);
+          const a = el("a", { href: "#" }, t("call {n}", { n }));
           a.addEventListener("click", (e) => {
             e.preventDefault();
             const node = document.getElementById("call-" + n);
@@ -235,9 +234,9 @@
         }))
       : null;
     const buttons = window.Approvals.decideButtons([l.approval_id], () => window.App.route(), {
-      extra: el("a", { class: "btn quiet", href: "#approvals/" + encodeURIComponent(l.approval_id) }, "Before and after") });
+      extra: el("a", { class: "btn quiet", href: "#approvals/" + encodeURIComponent(l.approval_id) }, t("Before and after")) });
     return el("div", { class: "decide" },
-      el("span", { class: "t13 flex1" }, "Your AI tool makes this change once you approve it, the next time it asks.",
+      el("span", { class: "t13 flex1" }, t("Your AI tool makes this change once you approve it, the next time it asks."),
         why ? el("br") : null, why),
       buttons);
   }
@@ -285,7 +284,7 @@
           items.push([m.time, note("")]);
         }
         if (!tools.includes(m.name)) tools.push(m.name);
-        items[items.length - 1][1].firstChild.textContent = who + " used " + tools.join(", ");
+        items[items.length - 1][1].firstChild.textContent = t("{tool} used {names}", { tool: who, names: tools.join(", ") });
         continue;
       }
       tools = null;
@@ -294,11 +293,12 @@
       } else if (m.kind === "assistant") {
         items.push([m.time, msgAI(who, m.time, md(only(s, m.values), m.text))]);
       } else if (m.kind === "call" && !m.n) {
-        items.push([m.time, note(who + " called incentru's " + m.name + (m.failed ? ": it did not run." : ", outside this session."))]);
+        items.push([m.time, note(m.failed ? t("{tool} used incentru's {name}: it did not run.", { tool: who, name: m.name })
+          : t("{tool} used incentru's {name}, outside this session.", { tool: who, name: m.name }))]);
       } else if (m.kind === "call" && byN.has(m.n)) {
         const l = byN.get(m.n);
         const node = l.kind === "shown" ? shown(s, l, who, m.n === mark) : call(s, l, m.n === mark);
-        if (m.outside) items.push([m.time, note("Not in this chat: a call of the same session, such as one a helper session made.")]);
+        if (m.outside) items.push([m.time, note(t("Not in this chat: a call of the same session, such as one a helper session made."))]);
         items.push([m.time, node]);
       }
     }
@@ -312,13 +312,12 @@
   }
   function offNotice(c) {
     const src = c.source;
-    const on = el("button", { type: "button", class: "btn sm pri" }, "Show my messages");
-    const later = el("button", { type: "button", class: "btn sm quiet" }, "Not now");
+    const on = el("button", { type: "button", class: "btn sm pri" }, t("Show my messages"));
+    const later = el("button", { type: "button", class: "btn sm quiet" }, t("Not now"));
     const box = el("div", { class: "cs-banner" },
       el("div", { class: "stack s4 flex1" },
-        el("span", { class: "w500 t13" }, "See your own messages here too"),
-        el("span", { class: "mute t125" }, "incentru can read the chats " + src.name + " keeps on this computer (" + src.where + "). " +
-          "They are only read, here: never changed, never sent anywhere.")),
+        el("span", { class: "w500 t13" }, t("See your own messages here too")),
+        el("span", { class: "mute t125" }, t("incentru can read the chats {tool} keeps on this computer ({where}). They are only read, here: never changed, never sent anywhere.", { tool: src.name, where: src.where }))),
       el("div", { class: "hrow" }, later, on));
     on.addEventListener("click", async () => {
       on.disabled = true;
@@ -336,21 +335,21 @@
 
   // composer reads a text pasted from the AI tool with this session's real values, as a message.
   function composer(id, stream, who) {
-    const area = el("textarea", { class: "cs-input", rows: 1, spellcheck: false, "aria-label": "Text from the AI tool",
-      placeholder: "Paste text from " + who + " to read it with the real values" });
-    const send = el("button", { type: "button", class: "btn pri cs-send" }, "Fill in");
+    const area = el("textarea", { class: "cs-input", rows: 1, spellcheck: false, "aria-label": t("Text from the AI tool"),
+      placeholder: t("Paste text from {tool} to see it with your real details filled in", { tool: who }) });
+    const send = el("button", { type: "button", class: "btn pri cs-send" }, t("Fill in"));
     const go = async () => {
       if (!area.value.trim()) return;
       send.disabled = true;
       try {
         const r = await api("POST", "/api/sessions/" + encodeURIComponent(id) + "/text", { text: area.value });
         const body = window.Markdown.render(r.text);
-        stream.append(el("div", { class: "msg msg-paste" },
+        stream.append(el("div", { class: "msg msg-paste", role: "status" },
           el("div", { class: "msg-col" },
-            el("div", { class: "msg-who" }, el("span", { class: "w500" }, "Pasted text"),
-              el("span", { class: "faint" }, plural(r.filled, "value") + " filled in"), copyButton(r.text, { cls: "sm quiet", node: body })),
+            el("div", { class: "msg-who" }, el("span", { class: "w500" }, t("Pasted text")),
+              el("span", { class: "faint" }, tn(r.filled, "{n} detail filled in", "{n} details filled in")), copyButton(r.text, { cls: "sm quiet", node: body })),
             el("div", { class: "bubble paste" }, body),
-            r.unknown && r.unknown.length ? el("div", { class: "faint t12" }, "Not from this session, left as they are: " + r.unknown.join(", ")) : null)));
+            r.unknown && r.unknown.length ? el("div", { class: "faint t12" }, t("Not from this session, left as they are: {list}", { list: r.unknown.join(", ") })) : null)));
         area.value = "";
         stream.scrollTop = stream.scrollHeight;
       } catch (e) {
@@ -363,11 +362,11 @@
     });
     return el("div", { class: "cs-composer" },
       el("div", { class: "cs-compose-box" }, area, send),
-      el("div", { class: "faint t12 cs-compose-note" }, "The AI tool writes with placeholders. Ctrl+Enter fills them in, here only."));
+      el("div", { class: "faint t12 cs-compose-note" }, t("The AI tool writes with placeholders. Ctrl+Enter fills them in, here only.")));
   }
 
   async function openChat(pane, id, mark) {
-    pane.replaceChildren(el("div", { class: "cs-blank" }, el("p", { class: "faint" }, "Opening…")));
+    pane.replaceChildren(el("div", { class: "cs-blank" }, el("p", { class: "faint", role: "status" }, t("Opening…"))));
     let d;
     try {
       d = await api("GET", "/api/sessions/" + encodeURIComponent(id));
@@ -383,36 +382,36 @@
     const col = el("div", { class: "cs-col" });
     const notices = [];
     if (matched) {
-      notices.push(note("Your chat with " + who + ", read from " + c.files.join(" and ") + " on this computer. Read here only; never changed or sent anywhere.", "faint"));
+      notices.push(note(t("Your chat with {tool}, read from {files} on this computer. Read here only; never changed or sent anywhere.", { tool: who, files: c.files.join(", ") }), "faint"));
     } else {
-      notices.push(note("This shows what " + who + " showed you and did through incentru. Your own messages are not part of it.", "faint"));
+      notices.push(note(t("This shows what {tool} showed you and did through incentru. Your own messages are not part of it.", { tool: who }), "faint"));
       if (c && c.status === "off" && !dismissed(c.source.key)) notices.push(offNotice(c));
       if (c && (c.status === "none" || c.status === "ambiguous")) {
-        notices.push(note("No chat from " + c.source.name + " matches this session for certain, so your messages are left out.", "faint"));
+        notices.push(note(t("No chat from {tool} matches this session for certain, so your messages are left out.", { tool: c.source.name }), "faint"));
       }
     }
     const review = await window.SessionReview.panel(id);
     col.append(...(review ? [review] : []), ...notices, ...(matched ? fromChat(c, d, mark) : fromLines(d, mark)));
-    if (!d.lines.length && !matched) col.append(note("Nothing in this session yet."));
+    if (!d.lines.length && !matched) col.append(note(t("Nothing in this session yet.")));
     stream.append(col);
 
-    const refresh = el("button", { type: "button", class: "btn sm quiet" }, "Refresh");
+    const refresh = el("button", { type: "button", class: "btn sm quiet" }, t("Refresh"));
     refresh.addEventListener("click", () => window.App.route());
-    const del = el("button", { type: "button", class: "btn sm quiet danger" }, "Delete");
+    const del = el("button", { type: "button", class: "btn sm quiet danger" }, t("Delete"));
     del.addEventListener("click", async () => {
-      if (!confirm("Delete this AI session from this computer?")) return;
+      if (!confirm(t("Delete this AI session from this computer?"))) return;
       try {
         await api("DELETE", "/api/sessions/" + encodeURIComponent(id));
-        toast("The session is deleted.");
+        toast(t("The session is deleted."));
         location.hash = "#sessions";
       } catch (e) { toast(e.message, true); }
     });
     const head = el("header", { class: "cs-head" },
-      el("a", { class: "btn sm quiet cs-back", href: "#sessions", "aria-label": "All sessions" }, "‹"),
+      el("a", { class: "btn sm quiet cs-back", href: "#sessions", "aria-label": t("All sessions") }, "‹"),
       aiToolMark(who, "av"),
       el("div", { class: "stack s2 flex1 cs-head-main" },
         el("span", { class: "w500" }, who),
-        el("span", { class: "faint t12" }, "Started " + ago(d.started) + " · " + plural(d.calls, "call") + " · " + plural(d.values, "real value"),
+        el("span", { class: "faint t12" }, t("Started {when} · {calls} · {values}", { when: ago(d.started), calls: tn(d.calls, "{n} call", "{n} calls"), values: tn(d.values, "{n} real detail", "{n} real details") }),
           (d.connections || []).length ? [" · ", ...connNames(d.connections)] : null)),
       window.Timeline.phToggle(stream), refresh, del);
     pane.replaceChildren(head, stream, composer(id, col, who));
@@ -428,12 +427,12 @@
     let v = await api("GET", "/api/sessions");
     const st = window.App.setup(window.App.overview());
     ctx.header({
-      title: "History", sub: "Your AI conversations with the real names filled in. Only you see them, on this computer.",
+      title: t("History"), sub: t("Your AI conversations with the real names filled in. Only you see them, on this computer."),
       actions: [window.App.historySwitch("sessions")],
     });
     if (v.locked) return lockedPanel();
     const root = el("div", { class: "cs" + (id ? " open" : "") });
-    const pane = el("section", { class: "cs-pane", "aria-label": "Chat" });
+    const pane = el("section", { class: "cs-pane", "aria-label": t("Chat") });
     const redraw = (nv) => {
       v = nv;
       root.replaceChildren(sidebar(v, id, redraw), pane);
@@ -445,12 +444,11 @@
       const latest = v.sessions[0];
       pane.append(el("div", { class: "cs-blank" },
         el("div", { class: "stack s10 cs-blank-in" },
-          el("h2", { class: "h2 lg" }, latest ? "Pick a session" : "No session yet"),
-          el("p", { class: "mute t13" }, "Each AI session is a chat: what your AI tool showed you and did through incentru, with the real values " +
-            "where it only had stand-ins."),
-          latest ? el("div", {}, el("a", { class: "btn pri", href: "#sessions/" + latest.id }, "Open the latest"))
+          el("h2", { class: "h2 lg" }, latest ? t("Pick a session") : t("No session yet")),
+          el("p", { class: "mute t13" }, t("Each AI session is a chat: what your AI tool showed you and did through incentru, with your real details where it only had stand-ins.")),
+          latest ? el("div", {}, el("a", { class: "btn pri", href: "#sessions/" + latest.id }, t("Open the latest")))
             : st.complete ? null
-              : el("div", {}, el("a", { class: "btn pri", href: "#start" }, "Finish setup")),
+              : el("div", {}, el("a", { class: "btn pri", href: "#start" }, t("Finish setup"))),
           latest ? null : window.App.guideLinks(),
           latest ? null : window.App.advice(() => true, 3))));
     }

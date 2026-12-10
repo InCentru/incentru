@@ -13,6 +13,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/locktrial"
 )
@@ -79,10 +80,10 @@ func (o *nodeOps) tryLocks(ctx context.Context, mine locks.Locks, flows *[]clien
 		}), nil
 }
 
-func trialTitles() map[string]string {
-	t := map[string]string{locktrial.Flow: "Flows between connections"}
+func trialTitles(ctx context.Context) map[string]string {
+	t := map[string]string{locktrial.Flow: i18n.Tc(ctx, "Flows between systems")}
 	for _, info := range lockInfos {
-		t[info.name] = info.title
+		t[info.name] = i18n.Tc(ctx, info.title)
 	}
 	return t
 }
@@ -107,13 +108,13 @@ func (o *nodeOps) TryLocks(ctx context.Context, try client.TryRequest) (client.T
 	if err != nil {
 		return client.TrialView{}, err
 	}
-	return client.TrialView{Titles: trialTitles(), Result: r}, nil
+	return client.TrialView{Titles: trialTitles(ctx), Result: r}, nil
 }
 
 func (o *nodeOps) LockTrial(ctx context.Context) (client.TrialView, error) {
 	t, err := locks.LoadTrial(o.directory)
 	if err != nil || t == nil {
-		return client.TrialView{Titles: trialTitles(), Result: locktrial.Result{
+		return client.TrialView{Titles: trialTitles(ctx), Result: locktrial.Result{
 			Refused: []locktrial.Call{}, LetThrough: []locktrial.Call{}, ByLock: map[string]int{}, NotJudged: []locktrial.Gap{}}}, err
 	}
 	src, err := o.lockSources()
@@ -125,7 +126,7 @@ func (o *nodeOps) LockTrial(ctx context.Context) (client.TrialView, error) {
 		return client.TrialView{}, err
 	}
 	trying := userLocksView(t.Locks)
-	return client.TrialView{Running: true, Since: t.Since, Trying: &trying, Titles: trialTitles(), Result: r}, nil
+	return client.TrialView{Running: true, Since: t.Since, Trying: &trying, Titles: trialTitles(ctx), Result: r}, nil
 }
 
 func (o *nodeOps) StartLockTrial(ctx context.Context, mine client.UserLocks) (client.TrialView, error) {
@@ -134,7 +135,7 @@ func (o *nodeOps) StartLockTrial(ctx context.Context, mine client.UserLocks) (cl
 		return client.TrialView{}, err
 	}
 	if l.Empty() {
-		return client.TrialView{}, client.Problemf(http.StatusBadRequest, "choose at least one lock to try")
+		return client.TrialView{}, client.Problemf(http.StatusBadRequest, "Choose at least one safety rule to try.")
 	}
 	if err := os.MkdirAll(o.directory, 0o700); err != nil {
 		return client.TrialView{}, err
@@ -151,7 +152,7 @@ func (o *nodeOps) EndLockTrial(ctx context.Context, turnOn bool) (client.LocksVi
 		return client.LocksView{}, err
 	}
 	if t == nil {
-		return client.LocksView{}, client.Problemf(http.StatusNotFound, "no locks are being tried")
+		return client.LocksView{}, client.Problemf(http.StatusNotFound, "No safety rules are being tried.")
 	}
 	if turnOn {
 		mine, err := locks.LoadUser(o.directory)

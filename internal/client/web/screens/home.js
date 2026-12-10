@@ -7,7 +7,7 @@
 // can paste into their AI tool for each system they have connected.
 (function () {
   "use strict";
-  const { el, api, toast, copy, logoMark, errorBox } = window.App;
+  const { el, api, toast, copy, logoMark, errorBox, t, tn } = window.App;
   const enc = encodeURIComponent;
 
   const fill = (text, system) => String(text).split("{system}").join(system);
@@ -18,7 +18,7 @@
   function status(o, ctx) {
     const s = window.App.setup(o);
     const finish = !o.first_run_closed && !s.complete
-      ? el("a", { class: "faint t125", href: "#start" }, "Finish setup (" + s.count + " of 3 done)") : null;
+      ? el("a", { class: "faint t125", href: "#start" }, t("Finish setup ({count} of 3 done)", { count: s.count })) : null;
     const slot = el("div", {}, window.Health.loading());
     api("GET", "/api/health").then((v) => {
       if (ctx.current()) slot.replaceChildren(window.Health.card(v, { help: true, extra: finish }));
@@ -33,44 +33,46 @@
     const pending = (v.changes || []).filter((c) => c.state === "pending");
     if (!pending.length) return null;
     const rows = pending.map((c) => {
-      const what = lowerFirst(actionTitle(c)) || "make a change";
+      const what = lowerFirst(actionTitle(c)) || t("make a change");
       const names = (c.names || []).length ? ": " + c.names.join(", ") : "";
-      const who = c.ai_tool_name || c.ai_tool || "Your AI tool";
-      const sentence = who.charAt(0).toUpperCase() + who.slice(1) + " wants to " + what +
-        (c.connection ? " in " + c.connection : "") + names;
+      const who = c.ai_tool_name || c.ai_tool || t("Your AI tool");
+      const whoCap = who.charAt(0).toUpperCase() + who.slice(1);
+      const sentence = (c.connection
+        ? t("{who} wants to {what} in {system}", { who: whoCap, what, system: c.connection })
+        : t("{who} wants to {what}", { who: whoCap, what })) + names;
       const buttons = window.Approvals.decideButtons([c.id], redraw, { small: true,
-        extra: el("a", { class: "btn quiet sm", href: "#approvals/" + enc(c.id) }, "Details") });
+        extra: el("a", { class: "btn quiet sm", href: "#approvals/" + enc(c.id) }, t("Details")) });
       return el("div", { class: "rl" },
-        el("span", { class: "flex1 stack s4" }, el("span", { class: "t13" }, c.summary ? who.charAt(0).toUpperCase() + who.slice(1) + ": " + c.summary : sentence),
+        el("span", { class: "flex1 stack s4" }, el("span", { class: "t13" }, c.summary ? t("{who}: {summary}", { who: whoCap, summary: c.summary }) : sentence),
           c.first ? el("span", { class: "faint t125" }, c.first) : null),
         buttons);
     });
     return el("section", { class: "pnl pad stack s6", "aria-labelledby": "home-wait" },
-      el("h2", { id: "home-wait", class: "h2" }, "Waiting for you"),
-      el("p", { class: "mute t13" }, "Nothing changes until you approve it."),
+      el("h2", { id: "home-wait", class: "h2" }, t("Waiting for you")),
+      el("p", { class: "mute t13" }, t("Nothing changes until you approve it.")),
       rows);
   }
 
   // asks is one panel per connected system with the requests the person can copy.
   function asks(conns, byKey, o, approvalsOn) {
-    const tool = o.ai_tool || "your AI tool";
+    const tool = o.ai_tool || t("your AI tool");
     const panels = conns.map((c) => {
       const info = byKey.get(c.connector) || {};
       const tasks = (info.tasks && info.tasks.length) ? info.tasks
-        : [{ key: "any", title: "Ask what it can do", request: "What can you do in {system}?" }];
-      const rows = tasks.map((t) => {
-        const text = fill(t.request, c.name);
+        : [{ key: "any", title: t("Ask what it can do"), request: t("What can you do in {system}?") }];
+      const rows = tasks.map((task) => {
+        const text = fill(task.request, c.name);
         const node = el("span", { class: "mute t13 home-req" }, text);
-        const btn = el("button", { type: "button", class: "btn sm" }, "Copy");
+        const btn = el("button", { type: "button", class: "btn sm" }, t("Copy"));
         btn.addEventListener("click", async () => {
           await copy(text, btn, node);
-          toast("Copied. Paste it into " + tool + ".");
+          toast(t("Copied. Paste it into {tool}.", { tool }));
         });
         return el("div", { class: "rl home-task" },
           el("span", { class: "flex1 stack s2" },
-            el("span", { class: "t13" }, el("strong", {}, t.title)),
+            el("span", { class: "t13" }, el("strong", {}, task.title)),
             node,
-            t.changes && approvalsOn ? el("span", { class: "faint t125" }, "Changes something: you approve it first.") : null),
+            task.changes && approvalsOn ? el("span", { class: "faint t125" }, t("Changes something: you approve it first.")) : null),
           btn);
       });
       return el("section", { class: "pnl pad stack s6", "aria-label": c.name },
@@ -78,17 +80,17 @@
         rows);
     });
     return el("section", { class: "stack s10", "aria-labelledby": "home-ask" },
-      el("h2", { id: "home-ask", class: "h2" }, "Things you can ask"),
-      el("p", { class: "mute t13" }, "Copy a request and paste it into " + tool + ". Change the names to your own."),
+      el("h2", { id: "home-ask", class: "h2" }, t("Things you can ask")),
+      el("p", { class: "mute t13" }, t("Copy a request and paste it into {tool}. Change the names to your own.", { tool })),
       panels);
   }
 
   // firstSystem invites a person with no system yet to connect one or to try the demo.
   function firstSystem(demo) {
     const out = el("div", { "aria-live": "polite" });
-    const parts = [el("a", { class: "btn pri", href: "#connect" }, "Connect a system")];
+    const parts = [el("a", { class: "btn pri", href: "#connect" }, t("Connect a system"))];
     if (demo && !demo.connections) {
-      const tryBtn = el("button", { type: "button", class: "btn" }, "Try it with Example Org");
+      const tryBtn = el("button", { type: "button", class: "btn" }, t("Try it with Example Org"));
       tryBtn.addEventListener("click", async () => {
         tryBtn.disabled = true;
         try {
@@ -103,14 +105,14 @@
       parts.push(tryBtn);
     }
     return el("section", { class: "pnl pad stack s10", "aria-labelledby": "home-first" },
-      el("h2", { id: "home-first", class: "h2" }, "Connect your first system"),
-      el("p", { class: "mute t13 max640" }, "Pick the system your AI should work with, such as your website, staff directory or helpdesk. Or try it first with Example Org: a sample staff directory and helpdesk with invented people."),
+      el("h2", { id: "home-first", class: "h2" }, t("Connect your first system")),
+      el("p", { class: "mute t13 max640" }, t("Pick the system your AI should work with, such as your website, staff directory or helpdesk. Or try it first with Example Org: a sample staff directory and helpdesk with invented people.")),
       el("div", { class: "hrow" }, parts), out,
-      window.App.guideLinks({ heading: "Not sure where to start? Follow a guide:" }));
+      window.App.guideLinks({ heading: t("Not sure where to start? Follow a guide:") }));
   }
 
   async function render(_arg, ctx) {
-    ctx.header({ title: "Home" });
+    ctx.header({ title: t("Home") });
     const o = window.App.overview() || {};
     const [conns, connectors, approvals, demo] = await Promise.all([
       api("GET", "/api/connections").catch(() => []),

@@ -7,7 +7,7 @@
 // beside them, test it, save it, and see what it found.
 (function () {
   "use strict";
-  const { el, api, errorBox, plural, logoMark, connectionsChanged, toast } = window.App;
+  const { el, api, errorBox, logoMark, connectionsChanged, toast, t, tn, tx, N_ } = window.App;
 
   const NAME = /^[a-z0-9][a-z0-9_-]{0,62}$/;
   const SHOWN = 10;
@@ -29,9 +29,9 @@
     if (!arg) return gallery(connectors, market, (await api("GET", "/api/connections").catch(() => [])) || [], ctx);
     const c = connectors.find((x) => x.key === arg);
     if (!c) {
-      ctx.header({ title: "Add a system" });
-      return el("div", { class: "stack" }, errorBox("There is no system called " + arg + " on this computer."),
-        el("a", { href: opt.base.slice(0, -1), class: "ul t13" }, "See all systems"));
+      ctx.header({ title: t("Add a system") });
+      return el("div", { class: "stack" }, errorBox(t("There is no system called {name} on this computer.", { name: arg })),
+        el("a", { href: opt.base.slice(0, -1), class: "ul t13" }, t("See all systems")));
     }
     const conns = (await api("GET", "/api/connections")) || [];
     return setupPage(c, conns.map((x) => x.name), entries.find((x) => x.key === c.key), ctx);
@@ -42,14 +42,14 @@
   // The gallery's groups, in order, and the categories each holds. Any other category goes under
   // "More".
   const GROUPS = [
-    { label: "Directories", cats: ["directory", "identity", "hr"] },
-    { label: "Helpdesks", cats: ["helpdesk", "issues", "assets"] },
-    { label: "Websites and shops", cats: ["website", "shop"] },
-    { label: "Chat", cats: ["chat"] },
-    { label: "Code", cats: ["code"] },
-    { label: "Databases", cats: ["database"] },
+    { label: N_("Directories"), cats: ["directory", "identity", "hr"] },
+    { label: N_("Helpdesks"), cats: ["helpdesk", "issues", "assets"] },
+    { label: N_("Websites and shops"), cats: ["website", "shop"] },
+    { label: N_("Chat"), cats: ["chat"] },
+    { label: N_("Code"), cats: ["code"] },
+    { label: N_("Databases"), cats: ["database"] },
   ];
-  const MORE = { label: "More", cats: ["mail", "alerts", "monitoring", "documents", "ai", "http"] };
+  const MORE = { label: N_("More"), cats: ["mail", "alerts", "monitoring", "documents", "ai", "http"] };
   const groupOf = (cat) => GROUPS.find((g) => g.cats.includes(cat)) || MORE;
   const rank = (cat) => {
     const i = groupOf(cat).cats.indexOf(cat);
@@ -82,36 +82,36 @@
   }
 
   function gallery(connectors, market, conns, ctx) {
-    ctx.header({ title: "Add a system", sub: "Pick a system your AI should work with",
-      actions: [el("a", { class: "btn", href: "#connections" }, "Back to systems")] });
+    ctx.header({ title: t("Add a system"), sub: t("Pick a system your AI should work with"),
+      actions: [el("a", { class: "btn", href: "#connections" }, t("Back to systems"))] });
     const list = systems(connectors, (market && market.entries) || [], conns);
     const more = list.some((s) => groupOf(s.category) === MORE);
     const groups = GROUPS.concat(more ? [MORE] : []);
     let group = null;
-    const search = el("input", { class: "in", type: "search", placeholder: "Search systems", "aria-label": "Search systems",
+    const search = el("input", { class: "in", type: "search", placeholder: t("Search systems"), "aria-label": t("Search systems"),
       autocomplete: "off", spellcheck: false });
-    const chips = el("div", { class: "chips", role: "group", "aria-label": "Kind of system" });
+    const chips = el("div", { class: "chips", role: "group", "aria-label": t("Kind of system") });
     const body = el("div", { class: "stack s14" });
 
     const renderChips = () => chips.replaceChildren(...[null].concat(groups).map((g) => {
-      const b = el("button", { type: "button", class: "chip", "aria-pressed": String(g === group) }, g ? g.label : "All");
+      const b = el("button", { type: "button", class: "chip", "aria-pressed": String(g === group) }, g ? t(g.label) : t("All"));
       b.addEventListener("click", () => { group = g; renderChips(); renderList(); });
       return b;
     }));
     const renderList = () => {
       const q = search.value.trim().toLowerCase();
-      const match = (s) => !q || [s.name, s.key, s.description, groupOf(s.category).label]
+      const match = (s) => !q || [s.name, s.key, s.description, t(groupOf(s.category).label)]
         .some((x) => String(x || "").toLowerCase().includes(q));
       const shown = list.filter(match);
       const section = (g, heading) => {
         const items = shown.filter((s) => groupOf(s.category) === g);
         if (q && items.length === 0) return null;
-        return el("section", { class: "stack s10" }, heading ? el("h2", { class: "lab" }, g.label) : null,
+        return el("section", { class: "stack s10" }, heading ? el("h2", { class: "lab" }, t(g.label)) : null,
           items.length ? el("div", { class: "gallery" }, ...items.map(card)) :
-            el("p", { class: "faint t13" }, "No systems of this kind yet."));
+            el("p", { class: "faint t13" }, t("No systems of this kind yet.")));
       };
       const parts = group ? [section(group, false)] : groups.map((g) => section(g, true));
-      if (q && parts.every((p) => !p)) parts.push(el("p", { class: "faint t13" }, "No system matches. Try another word."));
+      if (q && parts.every((p) => !p)) parts.push(el("p", { class: "faint t13" }, t("No system matches. Try another word.")));
       body.replaceChildren(...parts);
     };
     search.addEventListener("input", renderList);
@@ -124,10 +124,10 @@
   // marketNotes says when the marketplace could not be reached, or is shown as last seen.
   function marketNotes(market) {
     if (market && market.problem && !market.serial) {
-      return [el("p", { class: "faint t125" }, "Can't reach the marketplace right now, so only the systems on this computer are shown.")];
+      return [el("p", { class: "faint t125" }, t("Can't reach the marketplace right now, so only the systems on this computer are shown."))];
     }
     if (!market || !market.cached || !market.generated) return [];
-    const again = el("button", { type: "button", class: "linkbtn ul t125" }, "Check again");
+    const again = el("button", { type: "button", class: "linkbtn ul t125" }, t("Check again"));
     again.addEventListener("click", async () => {
       again.disabled = true;
       try {
@@ -139,7 +139,7 @@
     });
     const when = new Date(market.generated);
     const day = isNaN(when) ? market.generated : when.toLocaleDateString(undefined, { dateStyle: "medium" });
-    return [el("p", { class: "faint t125" }, "Showing the marketplace as it was on " + day + ". ", again)];
+    return [el("p", { class: "faint t125" }, ...tx("Showing the marketplace as it was on {day}. {again}", { day, again }))];
   }
 
   // card is one system, with where it stands on this computer and what can be done next.
@@ -155,28 +155,28 @@
       return b;
     };
     if (s.problem) {
-      lines.push(el("p", { class: "t125" }, "Can't be used: it did not pass incentru's checks."),
+      lines.push(el("p", { class: "t125" }, t("Can't be used: it did not pass incentru's checks.")),
         details(s.problem));
-      state.push(button("Remove", (b) => remove(b, s, slot)));
-      if (e.latest) state.push(button("Install again", (b) => install(b, s.key, e.latest, slot, () => installed(s))));
+      state.push(button(t("Remove"), (b) => remove(b, s, slot)));
+      if (e.latest) state.push(button(t("Install again"), (b) => install(b, s.key, e.latest, slot, () => installed(s))));
     } else if (s.here) {
-      state.push(el("span", { class: "t125 w500 flex1" }, s.count ? "Connected · " + s.count : "Installed"),
-        el("a", { class: "ul t125", href: setup }, s.count ? "Add another" : "Set up"));
+      state.push(el("span", { class: "t125 w500 flex1" }, s.count ? t("Connected · {n}", { n: s.count }) : t("Installed")),
+        el("a", { class: "ul t125", href: setup }, s.count ? t("Add another") : t("Set up")));
       if (s.here.verified === false) {
-        lines.push(el("span", { class: "hrow" }, el("span", { class: "tag" }, "Not checked")),
-          el("p", { class: "faint t125" }, "Added from a folder on this computer. incentru has not checked who made it."));
+        lines.push(el("span", { class: "hrow" }, el("span", { class: "tag" }, t("Not checked"))),
+          el("p", { class: "faint t125" }, t("Added from a folder on this computer. incentru has not checked who made it.")));
       }
-      if (e.withdrawn) lines.push(el("p", { class: "t125" }, "Withdrawn by its publisher: " + e.withdrawn));
+      if (e.withdrawn) lines.push(el("p", { class: "t125" }, t("Withdrawn by its publisher: {reason}", { reason: e.withdrawn })));
       if (e.update) {
-        lines.push(el("div", { class: "hrow" }, el("span", { class: "t125 flex1" }, "Update available: " + e.update),
-          button("Update", (b) => install(b, s.key, e.update, slot, updated))));
+        lines.push(el("div", { class: "hrow" }, el("span", { class: "t125 flex1" }, t("Update available: {version}", { version: e.update })),
+          button(t("Update"), (b) => install(b, s.key, e.update, slot, updated))));
       }
     } else if (e.latest) {
-      state.push(el("span", { class: "t125 w500 flex1" }, "Available"),
-        button("Install", (b) => install(b, s.key, "", slot, () => installed(s))));
+      state.push(el("span", { class: "t125 w500 flex1" }, t("Available")),
+        button(t("Install"), (b) => install(b, s.key, "", slot, () => installed(s))));
     } else {
       state.push(el("span", { class: "faint t125" }, /newer incentru/.test(e.latest_note || "") ?
-        "Needs a newer incentru" : "Can't be installed right now"));
+        t("Needs a newer incentru") : t("Can't be installed right now")));
     }
     const name = s.here && !s.problem ? el("a", { class: "flex1 w500 plain", href: setup }, s.name) :
       el("span", { class: "flex1 w500" }, s.name);
@@ -184,7 +184,7 @@
     window.App.guides().then((all) => {
       const g = all.find((x) => (x.systems || []).includes(s.key));
       if (!g) return;
-      const a = el("a", { class: "ul t125", href: g.url, target: "_blank", rel: "noopener noreferrer" }, "Guide");
+      const a = el("a", { class: "ul t125", href: g.url, target: "_blank", rel: "noopener noreferrer" }, t("Guide"));
       a.addEventListener("click", (ev) => ev.stopPropagation());
       guide.append(a);
       guide.hidden = false;
@@ -196,18 +196,18 @@
   }
 
   // details is the technical cause of a problem, folded away.
-  const details = (text) => el("details", { class: "t125" }, el("summary", {}, "Show details"), el("pre", { class: "detail" }, text));
+  const details = (text) => el("details", { class: "t125" }, el("summary", {}, t("Show details")), el("pre", { class: "detail" }, text));
 
   // problemBox shows a failed request in plain words, with its cause under "Show details".
   const problemBox = (err) => el("div", { class: "stack s6" }, errorBox(err.message), err.detail ? details(err.detail) : null);
 
   function installed(s) {
-    toast(s.name + " is installed and checked. Fill in its settings below.");
+    toast(t("{name} is installed and checked. Fill in its settings below.", { name: s.name }));
     location.hash = opt.base + encodeURIComponent(s.key);
   }
 
   function updated(r) {
-    toast(r.message || "Updated.");
+    toast(r.message || t("Updated."));
     window.App.route();
   }
 
@@ -215,7 +215,7 @@
   async function install(btn, key, version, slot, done) {
     const label = btn.textContent;
     btn.disabled = true;
-    btn.textContent = label === "Update" || label.startsWith("Update to") ? "Updating…" : "Installing…";
+    btn.textContent = done === updated ? t("Updating…") : t("Installing…");
     slot.replaceChildren();
     try {
       done(await api("POST", "/api/integrations/install", { key, version }));
@@ -231,7 +231,7 @@
     slot.replaceChildren();
     try {
       const r = await api("DELETE", "/api/integrations/" + encodeURIComponent(s.key));
-      toast(r.message || "Removed.");
+      toast(r.message || t("Removed."));
       window.App.route();
     } catch (e) {
       btn.disabled = false;
@@ -242,8 +242,8 @@
   // ---- steps 2 and 3: set it up, test it, save it ----
 
   function setupPage(c, taken, entry, ctx) {
-    ctx.header({ title: "Add a system", sub: c.name || c.key,
-      actions: [el("a", { class: "btn", href: opt.base.slice(0, -1) }, "All systems")] });
+    ctx.header({ title: t("Add a system"), sub: c.name || c.key,
+      actions: [el("a", { class: "btn", href: opt.base.slice(0, -1) }, t("All systems"))] });
 
     let name = c.key;
     for (let i = 2; taken.includes(name); i++) name = c.key + "-" + i;
@@ -251,21 +251,21 @@
       spellcheck: false, "aria-describedby": "cn-name-err" });
     const nameErr = el("span", { class: "ferr", id: "cn-name-err", hidden: true });
     const form = window.ConnectionForm.build({ connector: c, mode: "new" });
-    const result = el("div", { class: "testbox", "aria-live": "polite" });
-    const testBtn = el("button", { type: "button", class: "btn" }, "Test");
-    const saveBtn = el("button", { type: "button", class: "btn pri" }, "Save system");
+    const result = el("div", { class: "testbox", role: "status" });
+    const testBtn = el("button", { type: "button", class: "btn" }, t("Test"));
+    const saveBtn = el("button", { type: "button", class: "btn pri" }, t("Save system"));
     const canDiscover = (c.capabilities || []).includes("discover");
 
-    const idle = () => result.replaceChildren(el("p", { class: "lab" }, "Test"),
-      el("p", { class: "chk faint" }, "Test the settings before you save them. The test checks that incentru can reach the system and sign in. It does not read your records."));
+    const idle = () => result.replaceChildren(el("p", { class: "lab" }, t("Test")),
+      el("p", { class: "chk faint" }, t("Test the settings before you save them. The test checks that incentru can reach the system and sign in. It does not read your records.")));
     idle();
     form.onChange(() => { if (result.dataset.state === "done") { result.dataset.state = ""; idle(); } });
 
     const nameProblem = () => {
       const v = nameInput.value.trim();
-      if (!v) return "Required.";
-      if (!NAME.test(v)) return "Use lower-case letters, digits, - and _, starting with a letter or digit.";
-      if (taken.includes(v)) return "A system is already called " + v + ".";
+      if (!v) return t("Required.");
+      if (!NAME.test(v)) return t("Use lower-case letters, digits, - and _, starting with a letter or digit.");
+      if (taken.includes(v)) return t("A system is already called {name}.", { name: v });
       return "";
     };
     const check = () => {
@@ -286,12 +286,12 @@
     testBtn.addEventListener("click", async () => {
       if (!check()) return;
       testBtn.disabled = true;
-      result.replaceChildren(el("p", { class: "lab" }, "Test"), el("p", { class: "chk faint" }, "Testing…"));
+      result.replaceChildren(el("p", { class: "lab" }, t("Test")), el("p", { class: "chk faint" }, t("Testing…")));
       try {
         result.replaceChildren(...testRows(await api("POST", "/api/connections/test", draft()), canDiscover));
         result.dataset.state = "done";
       } catch (e) {
-        result.replaceChildren(el("p", { class: "lab" }, "Test"), errorBox(e.message));
+        result.replaceChildren(el("p", { class: "lab" }, t("Test")), errorBox(e.message));
       }
       testBtn.disabled = false;
     });
@@ -304,7 +304,7 @@
       try {
         conn = await api("POST", "/api/connections", draft());
       } catch (e) {
-        result.replaceChildren(el("p", { class: "lab" }, "Save"), errorBox(e.message));
+        result.replaceChildren(el("p", { class: "lab" }, t("Save")), errorBox(e.message));
         saveBtn.disabled = false;
         return;
       }
@@ -316,19 +316,19 @@
     left.append(
       el("div", { class: "hrow" }, logoMark(c.logo, c.name || c.key, "lg"),
         el("span", { class: "dhead flex1" }, el("h2", { id: "cn-h" }, c.name || c.key),
-          el("span", { class: "faint t125" }, [c.publisher, c.version ? "version " + c.version : "", c.verified === false ? "not verified" : ""].filter(Boolean).join(" · ")))),
+          el("span", { class: "faint t125" }, [c.publisher, c.version ? t("version {version}", { version: c.version }) : "", c.verified === false ? t("not verified") : ""].filter(Boolean).join(" · ")))),
       c.description ? el("p", { class: "mute t13" }, c.description) : null,
       el("div", { class: "fl" },
-        el("span", { class: "flab" }, el("label", { for: "cn-name" }, "Name the AI will use"), el("span", { class: "req" }, "Required")),
+        el("span", { class: "flab" }, el("label", { for: "cn-name" }, t("Name the AI will use")), el("span", { class: "req" }, t("Required"))),
         nameInput,
-        el("span", { class: "fhelp" }, "AI tools pick this system by its name. Lower-case letters, digits, - and _."),
+        el("span", { class: "fhelp" }, t("AI tools pick this system by its name. Lower-case letters, digits, - and _.")),
         nameErr),
       form.node,
       result,
       el("div", { class: "hrow" }, testBtn, saveBtn,
-        el("span", { class: "faint t125" }, "Same as ", el("span", { class: "mono t12" }, "incentru connection add " + c.key))));
+        el("span", { class: "faint t125" }, ...tx("Same as {command}", { command: el("span", { class: "mono t12" }, "incentru connection add " + c.key) }))));
 
-    const right = el("aside", { class: "pnl pad-l w-b stack s14", "aria-label": "Setup steps" },
+    const right = el("aside", { class: "pnl pad-l w-b stack s14", "aria-label": t("Setup steps") },
       ...releasePanel(c, entry), window.ConnectionForm.setupPanel(c));
     return el("div", { class: "cols" }, left, right);
   }
@@ -338,17 +338,16 @@
   function releasePanel(c, entry) {
     const out = [];
     if (c.tested && c.tested.length) {
-      out.push(el("p", { class: "t13 mute" }, "Tested with " + (c.system ? c.system + " " : "") + c.tested.join(", ") +
-        " (release " + c.version + ")"));
+      out.push(el("p", { class: "t13 mute" }, t("Tested with {what} (release {version})", { what: (c.system ? c.system + " " : "") + c.tested.join(", "), version: c.version })));
     }
     if (entry && entry.withdrawn) {
-      out.push(errorBox("Release " + entry.installed + " was withdrawn: " + entry.withdrawn));
+      out.push(errorBox(t("Release {version} was withdrawn: {reason}", { version: entry.installed, reason: entry.withdrawn })));
     }
     if (entry && entry.update) {
-      const btn = el("button", { type: "button", class: "btn" }, "Update to " + entry.update);
+      const btn = el("button", { type: "button", class: "btn" }, t("Update to {version}", { version: entry.update }));
       const slot = el("div", { class: "stack s6" });
       btn.addEventListener("click", () => install(btn, c.key, entry.update, slot, updated));
-      out.push(el("div", { class: "hrow" }, btn, el("span", { class: "faint t125" }, "Nothing changes until you update.")), slot);
+      out.push(el("div", { class: "hrow" }, btn, el("span", { class: "faint t125" }, t("Nothing changes until you update."))), slot);
     }
     return out;
   }
@@ -356,22 +355,22 @@
   // saved replaces the form with the saved connection: its first test and where to go next.
   async function saved(box, c, name, canDiscover) {
     const q = encodeURIComponent(name);
-    const res = el("div", { class: "testbox", "aria-live": "polite" }, el("p", { class: "lab" }, "Test"),
-      el("p", { class: "chk faint" }, "Testing…"));
+    const res = el("div", { class: "testbox", role: "status" }, el("p", { class: "lab" }, t("Test")),
+      el("p", { class: "chk faint" }, t("Testing…")));
     box.replaceChildren(
       el("div", { class: "hrow" }, logoMark(c.logo, c.name || c.key, "lg"),
         el("span", { class: "dhead flex1" }, el("h2", { id: "cn-h", class: "mono" }, name),
-          el("span", { class: "faint t125" }, "Saved · " + (c.name || c.key)))),
+          el("span", { class: "faint t125" }, t("Saved · {name}", { name: c.name || c.key })))),
       res,
-      opt.next ? el("div", { class: "hrow" }, el("a", { class: "btn pri", href: opt.next(name) }, "Continue")) :
+      opt.next ? el("div", { class: "hrow" }, el("a", { class: "btn pri", href: opt.next(name) }, t("Continue"))) :
         el("div", { class: "hrow" },
-          el("a", { class: "btn pri", href: "#connections/" + q }, "Open the system"),
-          el("a", { class: "btn", href: "#privacy/" + q }, "See what the AI gets"),
-          el("a", { class: "btn quiet", href: "#connect" }, "Add another")));
+          el("a", { class: "btn pri", href: "#connections/" + q }, t("Open the system")),
+          el("a", { class: "btn", href: "#privacy/" + q }, t("See what the AI gets")),
+          el("a", { class: "btn quiet", href: "#connect" }, t("Add another"))));
     try {
       res.replaceChildren(...testRows(await api("POST", "/api/connections/" + q + "/test", {}), canDiscover));
     } catch (e) {
-      res.replaceChildren(el("p", { class: "lab" }, "Test"), errorBox(e.message));
+      res.replaceChildren(el("p", { class: "lab" }, t("Test")), errorBox(e.message));
     }
   }
 
@@ -379,43 +378,44 @@
   // fix it in plain words, with the system's own message behind "Show details"; once it works,
   // what the system describes of itself: names of kinds of records and their fields, never values.
   function testRows(r, canDiscover) {
-    const rows = [el("p", { class: "lab" }, "Test")];
+    const rows = [el("p", { class: "lab" }, t("Test"))];
     if (!r.works) {
       rows.push(el("p", { class: "chk" }, el("span", { class: "dot bad", "aria-hidden": "true" }),
-        el("span", { class: "flex1 w500" }, r.title || "This does not work yet.")));
-      if (r.hint) rows.push(el("p", { class: "fhelp" }, el("span", { class: "w500" }, "How to fix it: "), r.hint));
+        el("span", { class: "flex1 w500" }, r.title || t("This does not work yet."))));
+      if (r.hint) rows.push(el("p", { class: "fhelp" }, el("span", { class: "w500" }, t("How to fix it:")), " ", r.hint));
       if (r.message) {
-        rows.push(el("details", { class: "where" }, el("summary", {}, "Show details"),
+        rows.push(el("details", { class: "where" }, el("summary", {}, t("Show details")),
           el("p", { class: "mono t12" }, r.message)));
       }
       return rows;
     }
-    rows.push(el("p", { class: "chk" }, el("span", { class: "dot ok", "aria-hidden": "true" }), el("span", { class: "flex1" }, "Works")));
+    rows.push(el("p", { class: "chk" }, el("span", { class: "dot ok", "aria-hidden": "true" }), el("span", { class: "flex1" }, t("Works"))));
     const m = r.compatibility;
     if (m && m.all && m.all.length) {
       const sys = (m.system ? m.system + " " : "") + m.version;
       rows.push(el("p", { class: "chk mute t13" }, m.how === "none" ?
-        sys + ": not among the versions release " + m.release + " was tested with (" + m.all.join(", ") + ")" :
-        sys + ": tested with " + m.tested + " (" + m.result + ")" + (m.how === "exact" ? "" : ", the closest version")));
+        t("{system}: not among the versions release {release} was tested with ({versions})", { system: sys, release: m.release, versions: m.all.join(", ") }) :
+        m.how === "exact" ? t("{system}: tested with {tested} ({result})", { system: sys, tested: m.tested, result: m.result }) :
+          t("{system}: tested with {tested} ({result}), the closest version", { system: sys, tested: m.tested, result: m.result })));
     } else if (r.system_version) {
-      rows.push(el("p", { class: "chk mute t13" }, "System version " + r.system_version));
+      rows.push(el("p", { class: "chk mute t13" }, t("System version {version}", { version: r.system_version })));
     }
     const counts = (r.counts || []).filter((x) => x.n > 0).map((x) => x.label.replace(/_/g, " ") + " " + x.n).join(" · ");
-    if (counts) rows.push(el("p", { class: "chk mute t13" }, "Can see " + counts));
+    if (counts) rows.push(el("p", { class: "chk mute t13" }, t("Can see {counts}", { counts })));
     const found = r.found || [];
     if (found.length) {
       rows.push(el("details", { class: "adv" },
-        el("summary", {}, "What it found", el("span", { class: "faint t125" }, " · " + plural(found.length, "kind") + " of record")),
+        el("summary", {}, t("What it found"), el("span", { class: "faint t125" }, " · " + tn(found.length, "{n} kind of record", "{n} kinds of record"))),
         el("div", { class: "stack s6" }, found.map((e) => {
           const more = e.fields.length - SHOWN;
           return el("p", { class: "t13" }, el("span", { class: "mono w500" }, e.name), " ",
-            el("span", { class: "mute" }, e.fields.slice(0, SHOWN).join(", ") + (more > 0 ? " and " + more + " more" : "")));
+            el("span", { class: "mute" }, more > 0 ? t("{fields} and {n} more", { fields: e.fields.slice(0, SHOWN).join(", "), n: more }) : e.fields.join(", ")));
         }))));
     } else if (!canDiscover) {
-      rows.push(el("p", { class: "faint t125" }, "This system does not describe its data; the AI gets what its actions return."));
+      rows.push(el("p", { class: "faint t125" }, t("This system does not describe its data; the AI gets what its actions return.")));
     }
-    rows.push(el("p", { class: "faint t125" }, "What the AI gets of each field, and what stays hidden, is set in ",
-      el("a", { class: "ul", href: "#privacy" }, "Privacy"), "."));
+    rows.push(el("p", { class: "faint t125" }, ...tx("What the AI gets of each field, and what stays hidden, is set in {link}.",
+      { link: el("a", { class: "ul", href: "#privacy" }, t("Privacy")) })));
     return rows;
   }
 

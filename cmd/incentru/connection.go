@@ -25,6 +25,7 @@ import (
 	"github.com/InCentru/incentru/internal/agent"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
@@ -1090,7 +1091,7 @@ func connectionCatalogue(ctx context.Context, args []string, stdout, stderr io.W
 	if *asJSON {
 		out := make([]client.FieldClass, 0, len(rows))
 		for _, row := range rows {
-			fc := fieldRow("", row)
+			fc := fieldRow(i18n.English, "", row)
 			out = append(out, fc)
 		}
 		raw, err := json.MarshalIndent(out, "", "  ")
@@ -1141,7 +1142,7 @@ func connectionTest(ctx context.Context, args []string, stdout, stderr io.Writer
 	out, err := testConnection(ctx, directory, *l.locksFile, getenv, store, data, data.Connections[i], log)
 	var failed testConnectionFailed
 	if errors.As(err, &failed) {
-		_, title, fix := describeFailure(directory, *l.locksFile, getenv, data.Connections[i].Connector, failed)
+		_, title, fix := describeFailure("", directory, *l.locksFile, getenv, data.Connections[i].Connector, failed)
 		fmt.Fprintln(stderr, "does not work: "+title)
 		if fix != "" {
 			fmt.Fprintln(stderr, fix)

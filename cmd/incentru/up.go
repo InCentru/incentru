@@ -23,6 +23,7 @@ import (
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/control"
 	"github.com/InCentru/incentru/internal/history"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/identity"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
@@ -467,8 +468,8 @@ func runStatus(args []string, stdout, stderr io.Writer, getenv func(string) stri
 	if l, err := locks.Load(filepath.Join(directory, locks.InForceFile), false); err == nil {
 		fmt.Fprintf(stdout, "locks:          %s\n", l.Summary())
 	}
-	fmt.Fprintf(stdout, "administrators: %s\n", adminsSummary(directory))
-	fmt.Fprintf(stdout, "update:         %s\n", updateSummary(directory, getenv))
+	fmt.Fprintf(stdout, "administrators: %s\n", adminsSummary(i18n.English, directory))
+	fmt.Fprintf(stdout, "update:         %s\n", updateSummary(i18n.English, directory, getenv))
 	if info, err := os.Stat(filepath.Join(directory, agent.HealthFile)); err == nil {
 		fmt.Fprintf(stdout, "last contact:   %s ago\n", time.Since(info.ModTime()).Round(time.Second))
 	} else {
@@ -560,41 +561,42 @@ func validEndpoint(endpoint string) error {
 
 // adminsSummary says which administrators' keys the node trusts, with the code its owner compares
 // with an administrator's.
-func adminsSummary(directory string) string {
+func adminsSummary(lang, directory string) string {
 	f, err := roster.Load(directory)
 	switch {
 	case err != nil:
 		return err.Error()
 	case f.Pin == "":
-		return "not pinned (this node encrypts for no member device; pin it with incentru trust <fingerprint>)"
+		return i18n.T(lang, "not pinned (this node encrypts for no member device; pin it with incentru trust <fingerprint>)")
 	case f.Head == nil:
-		return fmt.Sprintf("pinned to %s, not received yet", f.Pin)
+		return i18n.T(lang, "pinned to %s, not received yet", f.Pin)
 	}
-	return fmt.Sprintf("code %s, version %d (fingerprint %s)", roster.Code(f.Head.Fingerprint()), f.Head.Seq, f.Head.Fingerprint())
+	return i18n.T(lang, "code %s, version %d (fingerprint %s)", roster.Code(f.Head.Fingerprint()), f.Head.Seq, f.Head.Fingerprint())
 }
 
 // updateSummary says which build runs and what the last update did.
-func updateSummary(directory string, getenv func(string) string) string {
+func updateSummary(lang, directory string, getenv func(string) string) string {
 	if !update.Enabled(getenv) {
-		return "self-update is off on this machine"
+		return i18n.T(lang, "self-update is off on this machine")
 	}
 	st, err := update.Open(directory).Load()
 	if err != nil {
 		return err.Error()
 	}
-	line := "the installed build " + version.Version + " runs"
+	installed := i18n.T(lang, "the installed build %s runs", version.Version)
+	line := installed
 	switch base := getenv(update.BaseEnv); {
 	case base != "" && st.Current == version.Version:
-		line = fmt.Sprintf("release %s runs from the state directory (installed program %s)", st.Current, base)
+		line = i18n.T(lang, "release %s runs from the state directory (installed program %s)", st.Current, base)
 	case update.Newer(st.Current, version.Version):
-		line = fmt.Sprintf("release %s runs (installed build %s)", st.Current, version.Version)
+		line = i18n.T(lang, "release %s runs (installed build %s)", st.Current, version.Version)
 	}
-	if line != "the installed build "+version.Version+" runs" && !st.Confirmed {
-		line += ", not confirmed yet"
+	if line != installed && !st.Confirmed {
+		line = i18n.T(lang, "%s, not confirmed yet", line)
 	}
 	if r := st.Report; r != nil {
 		outcome := strings.ToLower(strings.TrimPrefix(r.Outcome.String(), "OUTCOME_"))
-		line += fmt.Sprintf("; last update %s → %s %s %s ago", r.From, r.To, strings.ReplaceAll(outcome, "_", " "),
+		line = i18n.T(lang, "%s; last update %s → %s %s %s ago", line, r.From, r.To, strings.ReplaceAll(outcome, "_", " "),
 			time.Since(time.UnixMilli(int64(r.AtUnixMs))).Round(time.Second))
 		if r.Message != "" {
 			line += ": " + r.Message

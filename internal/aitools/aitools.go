@@ -17,6 +17,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/InCentru/incentru/internal/i18n"
 )
 
 // Name is the MCP server name every tool is given.
@@ -172,7 +174,7 @@ func Tools() []Tool {
 		{
 			// https://cursor.com/docs/context/mcp (its docs list type "stdio" as required)
 			ID: "cursor", Name: "Cursor",
-			How:         "Add this to .cursor/mcp.json in your project, or to ~/.cursor/mcp.json for every project.",
+			How:         i18n.T(i18n.English, "Add this to .cursor/mcp.json in your project, or to ~/.cursor/mcp.json for every project."),
 			UserFile:    home(".cursor", "mcp.json"),
 			ProjectFile: ".cursor/mcp.json",
 			format:      formatJSON, key: "mcpServers", stdio: true,
@@ -181,14 +183,14 @@ func Tools() []Tool {
 				return byOS(e, []string{filepath.Join(e.Home, ".cursor")},
 					"/Applications/Cursor.app", filepath.Join(e.LocalAppData, "Programs", "cursor"))
 			},
-			Restart: "Quit Cursor and open it again. incentru then shows under Settings, MCP.",
+			Restart: i18n.T(i18n.English, "Quit Cursor and open it again. incentru then shows under Settings, MCP."),
 		},
 		{
 			// https://code.claude.com/docs/en/mcp
 			ID: "claude-code", Name: "Claude Code",
-			How:         "Run this once in a terminal, or add the JSON to .mcp.json in your project.",
+			How:         i18n.T(i18n.English, "Run this once in a terminal, or add the JSON to .mcp.json in your project."),
 			ProjectFile: ".mcp.json",
-			Unwritable:  "Claude Code keeps servers for every project in ~/.claude.json, which incentru doesn't edit",
+			Unwritable:  i18n.T(i18n.English, "Claude Code keeps servers for every project in ~/.claude.json, which incentru doesn't edit"),
 			// https://code.claude.com/docs/en/permissions
 			AllowUserFile:    home(".claude", "settings.json"),
 			AllowProjectFile: ".claude/settings.json",
@@ -205,12 +207,12 @@ func Tools() []Tool {
 			Programs:   []string{"claude"},
 			Places:     func(e Env) []string { return []string{filepath.Join(e.Home, ".claude")} },
 			ServerFile: home(".claude.json"),
-			Restart:    "Start a new Claude Code session; a session that is already open doesn't see incentru.",
+			Restart:    i18n.T(i18n.English, "Start a new Claude Code session; a session that is already open doesn't see incentru."),
 		},
 		{
 			// https://modelcontextprotocol.io/docs/develop/connect-local-servers
 			ID: "claude-desktop", Name: "Claude Desktop",
-			How: "Add this to claude_desktop_config.json, then restart the app.",
+			How: i18n.T(i18n.English, "Add this to claude_desktop_config.json, then restart the app."),
 			UserFile: func(e Env) string {
 				switch e.GOOS {
 				case "darwin":
@@ -227,21 +229,21 @@ func Tools() []Tool {
 				return byOS(e, []string{filepath.Dir(t.UserFile(e))},
 					"/Applications/Claude.app", filepath.Join(e.LocalAppData, "AnthropicClaude"))
 			},
-			Restart: "Quit Claude Desktop completely, from the menu bar or the tray and not only its window, then open it again.",
+			Restart: i18n.T(i18n.English, "Quit Claude Desktop completely, from the menu bar or the tray and not only its window, then open it again."),
 		},
 		{
 			// https://code.visualstudio.com/docs/agents/reference/mcp-configuration
 			ID: "vscode", Name: "VS Code",
-			How:         "Add this to .vscode/mcp.json in your project, or run the command to add it for every project.",
+			How:         i18n.T(i18n.English, "Add this to .vscode/mcp.json in your project, or run the command to add it for every project."),
 			ProjectFile: ".vscode/mcp.json",
-			Unwritable:  "VS Code keeps servers for every project in its user profile; use the command instead",
+			Unwritable:  i18n.T(i18n.English, "VS Code keeps servers for every project in its user profile; use the command instead"),
 			format:      formatJSON, key: "servers", stdio: true,
 			Programs: []string{"code"},
 			Places: func(e Env) []string {
 				return byOS(e, []string{filepath.Join(e.ConfigDir, "Code")}, "/Applications/Visual Studio Code.app", "")
 			},
 			ServerFile: func(e Env) string { return filepath.Join(e.ConfigDir, "Code", "User", "mcp.json") },
-			Restart:    "Reload VS Code (Developer: Reload Window), or quit it and open it again. incentru then shows in the chat's tools.",
+			Restart:    i18n.T(i18n.English, "Reload VS Code (Developer: Reload Window), or quit it and open it again. incentru then shows in the chat's tools."),
 			add: func(s Server, goos string) string {
 				raw, _ := marshal(struct {
 					Name string `json:"name"`
@@ -260,7 +262,7 @@ func Tools() []Tool {
 		{
 			// https://developers.openai.com/codex/mcp; $CODEX_HOME moves ~/.codex
 			ID: "codex", Name: "Codex CLI",
-			How: "Add this to ~/.codex/config.toml, or run the command.",
+			How: i18n.T(i18n.English, "Add this to ~/.codex/config.toml, or run the command."),
 			UserFile: func(e Env) string {
 				if e.CodexHome != "" {
 					return filepath.Join(e.CodexHome, "config.toml")
@@ -282,7 +284,7 @@ func Tools() []Tool {
 				}
 				return []string{filepath.Join(e.Home, ".codex")}
 			},
-			Restart: "Start a new Codex session.",
+			Restart: i18n.T(i18n.English, "Start a new Codex session."),
 			add: func(s Server, goos string) string {
 				return "codex mcp add " + Name + " -- " + commandLine(s, goos)
 			},
@@ -291,7 +293,7 @@ func Tools() []Tool {
 			// https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md (add defaults
 			// to project scope, so the command names user scope)
 			ID: "gemini", Name: "Gemini CLI",
-			How:         "Add this to ~/.gemini/settings.json, or to .gemini/settings.json in your project, or run the command.",
+			How:         i18n.T(i18n.English, "Add this to ~/.gemini/settings.json, or to .gemini/settings.json in your project, or run the command."),
 			UserFile:    home(".gemini", "settings.json"),
 			ProjectFile: ".gemini/settings.json",
 			// https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/gemini-md.md
@@ -299,7 +301,7 @@ func Tools() []Tool {
 			format: formatJSON, key: "mcpServers",
 			Programs: []string{"gemini"},
 			Places:   func(e Env) []string { return []string{filepath.Join(e.Home, ".gemini")} },
-			Restart:  "Start a new Gemini CLI session.",
+			Restart:  i18n.T(i18n.English, "Start a new Gemini CLI session."),
 			add: func(s Server, goos string) string {
 				return "gemini mcp add --scope user " + Name + " " + commandLine(s, goos)
 			},
@@ -308,19 +310,19 @@ func Tools() []Tool {
 			// https://lmstudio.ai/docs/app/mcp opens the file from the app (Program, Install, Edit
 			// mcp.json); it lives at ~/.lmstudio/mcp.json
 			ID: "lm-studio", Name: "LM Studio",
-			How:      "Add this to LM Studio's mcp.json (Program, Install, Edit mcp.json) to use incentru with a model on your own machine.",
+			How:      i18n.T(i18n.English, "Add this to LM Studio's mcp.json (Program, Install, Edit mcp.json) to use incentru with a model on your own machine."),
 			UserFile: home(".lmstudio", "mcp.json"),
 			format:   formatJSON, key: "mcpServers",
 			Programs: []string{"lms"},
 			Places: func(e Env) []string {
 				return byOS(e, []string{filepath.Join(e.Home, ".lmstudio")}, "/Applications/LM Studio.app", "")
 			},
-			Restart: "Quit LM Studio and open it again, then turn on incentru in the chat's tools.",
+			Restart: i18n.T(i18n.English, "Quit LM Studio and open it again, then turn on incentru in the chat's tools."),
 		},
 		{
 			ID: "generic", Name: "Any MCP client",
-			How:        "Any tool that speaks MCP over standard input and output can start incentru, including chat apps that run a local model. Most take this JSON; others ask for the command and its arguments.",
-			Unwritable: "there is no file to write for an unnamed tool; paste this into its MCP settings",
+			How:        i18n.T(i18n.English, "Any tool that speaks MCP over standard input and output can start incentru, including chat apps that run a local model. Most take this JSON; others ask for the command and its arguments."),
+			Unwritable: i18n.T(i18n.English, "there is no file to write for an unnamed tool; paste this into its MCP settings"),
 			format:     formatPlain, key: "mcpServers",
 		},
 	}

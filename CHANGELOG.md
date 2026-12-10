@@ -4,6 +4,14 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- The Client speaks Romanian as well as English. It follows your computer's language, and you can
+  choose another one in Settings → **Language**. Names and text that come from your systems stay as
+  they are.
+- The Client works with the keyboard and screen readers: a link to skip to the main content, focus
+  that moves to the page title when you open another page, labels on every button and field, and
+  messages that are read out when something goes wrong. It also stops its animations when your
+  computer asks for less motion.
+- Clearer words across the Client, written for people who have never used a terminal.
 - A guide for running a WooCommerce shop with your AI: make a key, connect the shop, find stuck
   orders and low stock, and approve refunds and other changes, while customers stay hidden.
 - Modules written in declarative language 3 can use every auth type (`basic`, `header` and the

@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/locks"
 )
 
@@ -42,34 +43,34 @@ func list(l *[]string) string {
 }
 
 var lockInfos = []lockInfo{
-	{locks.ReadOnly, "Reads only", "AI tools can read your systems but never change them. Dry runs still work.",
+	{locks.ReadOnly, i18n.T(i18n.English, "Reads only"), i18n.T(i18n.English, "AI tools can read your systems but never change them. Dry runs still work."),
 		func(l locks.Locks) string { return on(l.ReadOnly) }, true},
-	{locks.ApproveChanges, "Approve every change", "Every change an AI tool asks for waits until you approve it in this Client. Reads and dry runs run at once.",
+	{locks.ApproveChanges, i18n.T(i18n.English, "Approve every change"), i18n.T(i18n.English, "Every change an AI tool asks for waits until you approve it in this Client. Reads and dry runs run at once."),
 		func(l locks.Locks) string { return on(l.ApproveChanges) }, true},
-	{locks.Connectors, "Only these connectors", "incentru runs only the connectors listed.",
+	{locks.Connectors, i18n.T(i18n.English, "Only these integrations"), i18n.T(i18n.English, "incentru runs only the integrations listed."),
 		func(l locks.Locks) string { return list(l.Connectors) }, true},
-	{locks.PublicEgressOnly, "Public addresses only", "Actions reach public internet addresses only, never this machine's network.",
+	{locks.PublicEgressOnly, i18n.T(i18n.English, "Public addresses only"), i18n.T(i18n.English, "Actions reach public internet addresses only, never this machine's network."),
 		func(l locks.Locks) string { return on(l.Egress.PublicOnly) }, true},
-	{locks.EgressAllow, "Only these places", "Actions reach only these host names, *.suffix names, IPs and CIDRs.",
+	{locks.EgressAllow, i18n.T(i18n.English, "Only these places"), i18n.T(i18n.English, "Actions reach only these host names, *.suffix names, IPs and CIDRs."),
 		func(l locks.Locks) string {
 			if l.Egress.Allow == nil {
 				return ""
 			}
 			return list(&l.Egress.Allow)
 		}, true},
-	{locks.NoSecretExposure, "Secrets never shown", "What a connection returns is always masked, even where it could hold a secret.",
+	{locks.NoSecretExposure, i18n.T(i18n.English, "Secrets never shown"), i18n.T(i18n.English, "What a system returns is always hidden from the AI, even where it could hold a secret."),
 		func(l locks.Locks) string { return on(l.NoSecretExposure) }, true},
-	{locks.OrgKey, "Organisation key", "hold: this machine keeps the organisation's key but never passes it to another; never: it never holds it.",
+	{locks.OrgKey, i18n.T(i18n.English, "Organisation key"), i18n.T(i18n.English, "This computer either keeps the organisation's key and never passes it to another computer, or never holds it."),
 		func(l locks.Locks) string { return l.OrgKey }, true},
-	{locks.RunData, "Encrypted runs only", "sealed_only: workflow steps run here only when their data goes to the organisation encrypted, never in clear.",
+	{locks.RunData, i18n.T(i18n.English, "Encrypted runs only"), i18n.T(i18n.English, "Workflow steps run here only when their data goes to the organisation encrypted, never as plain text."),
 		func(l locks.Locks) string { return l.RunData }, true},
-	{locks.ApproveUpdates, "No automatic updates", "This machine refuses every update its organisation offers.",
+	{locks.ApproveUpdates, i18n.T(i18n.English, "No automatic updates"), i18n.T(i18n.English, "This machine refuses every update its organisation offers."),
 		func(l locks.Locks) string { return on(l.ApproveUpdates) }, true},
-	{locks.MaskingFloor, "Least that is hidden", "Masking is never looser than this, whatever Privacy says.",
+	{locks.MaskingFloor, i18n.T(i18n.English, "Least that is hidden"), i18n.T(i18n.English, "What the AI can see is never wider than this, whatever Privacy says."),
 		func(l locks.Locks) string { return l.MaskingFloor }, false},
-	{locks.NoReveal, "No real values in the Client", "Nothing is kept for AI sessions, and the Client shows no real values.",
+	{locks.NoReveal, i18n.T(i18n.English, "No real values in the Client"), i18n.T(i18n.English, "Nothing is kept for AI sessions, and the Client shows no real values."),
 		func(l locks.Locks) string { return on(l.NoReveal) }, false},
-	{locks.PinnedVersion, "Pinned version", "incentru runs only this version and never updates to another.",
+	{locks.PinnedVersion, i18n.T(i18n.English, "Pinned version"), i18n.T(i18n.English, "incentru runs only this version and never updates to another."),
 		func(l locks.Locks) string { return l.PinnedVersion }, false},
 }
 
@@ -100,26 +101,27 @@ func (o *nodeOps) Locks(ctx context.Context) (client.LocksView, error) {
 	}
 	slices.Sort(v.Connectors)
 	for _, info := range lockInfos {
-		lv := client.LockView{Name: info.name, Title: info.title, Effect: info.effect, Value: info.value(inForce),
+		lv := client.LockView{Name: info.name, Title: i18n.Tc(ctx, info.title), Effect: i18n.Tc(ctx, info.effect), Value: info.value(inForce),
 			Sources: []string{}, Editable: info.user}
 		var fixed []string
 		if info.value(machine) != "" {
-			lv.Sources = append(lv.Sources, "this machine")
-			fixed = append(fixed, "set on this machine in "+path+"; only its administrator can change it")
+			lv.Sources = append(lv.Sources, i18n.Tc(ctx, "this computer"))
+			fixed = append(fixed, i18n.Tc(ctx, "set on this computer in %s; only its administrator can change it", path))
 		}
 		if info.value(env) != "" {
-			lv.Sources = append(lv.Sources, "the environment")
-			fixed = append(fixed, "set by an INCENTRU_ environment variable of the process that runs incentru")
+			lv.Sources = append(lv.Sources, i18n.Tc(ctx, "the environment"))
+			fixed = append(fixed, i18n.Tc(ctx, "set by an INCENTRU_ environment variable of the program that runs incentru"))
 		}
 		if info.value(key) != "" {
-			lv.Sources = append(lv.Sources, "the setup key")
-			fixed = append(fixed, "added by the setup key this machine joined its organisation with")
+			lv.Sources = append(lv.Sources, i18n.Tc(ctx, "the setup key"))
+			fixed = append(fixed, i18n.Tc(ctx, "added by the setup key this computer joined its organisation with"))
 		}
 		if info.value(mine) != "" {
-			lv.Sources = append(lv.Sources, "you")
+			lv.Sources = append(lv.Sources, i18n.Tc(ctx, "you"))
 		}
 		if len(fixed) > 0 {
-			lv.Fixed = strings.ToUpper(fixed[0][:1]) + strings.Join(fixed, "; ")[1:] + "."
+			text := []rune(strings.Join(fixed, "; "))
+			lv.Fixed = strings.ToUpper(string(text[:1])) + string(text[1:]) + "."
 		}
 		v.Locks = append(v.Locks, lv)
 	}

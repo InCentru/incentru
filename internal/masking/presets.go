@@ -3,7 +3,11 @@
 
 package masking
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/InCentru/incentru/internal/i18n"
+)
 
 // ClassRule decides for every field of one class instead of the level. Conn "" applies it on
 // every connection; a rule for one connection takes the place of that one.
@@ -57,23 +61,23 @@ const RecommendedPreset = HidePeople
 // Presets lists the presets, strictest first.
 var Presets = []Preset{
 	{
-		Key: HideEverything, Title: "Hide everything",
-		Help:  "Your AI sees field names and how many records there are, no values. It can still count, compare and plan.",
+		Key: HideEverything, Title: i18n.T(i18n.English, "Hide everything"),
+		Help:  i18n.T(i18n.English, "Your AI sees field names and how many records there are, no values. It can still count, compare and plan."),
 		Rules: map[Class]string{Personal: Standin, Identifier: Standin, FreeText: Standin, Organisational: Standin},
 	},
 	{
-		Key: HidePeople, Title: "Hide people",
-		Help:  "Names, emails, phone numbers, addresses, logins and text people wrote are replaced by placeholders such as [name 1]. Plain fields such as status, dates and departments are shown.",
+		Key: HidePeople, Title: i18n.T(i18n.English, "Hide people"),
+		Help:  i18n.T(i18n.English, "Names, emails, phone numbers, addresses, logins and text people wrote are replaced by placeholders such as [name 1]. Plain fields such as status, dates and departments are shown."),
 		Rules: map[Class]string{Personal: Standin, Identifier: Standin, FreeText: Standin, Organisational: Real},
 	},
 	{
-		Key: HidePersonal, Title: "Hide personal details only",
-		Help:  "Names, emails, phone numbers and addresses are replaced by placeholders. Logins and ids are shown, and text people wrote is shown with the names it holds replaced.",
+		Key: HidePersonal, Title: i18n.T(i18n.English, "Hide personal details only"),
+		Help:  i18n.T(i18n.English, "Names, emails, phone numbers and addresses are replaced by placeholders. Logins and ids are shown, and text people wrote is shown with the names it holds replaced."),
 		Rules: map[Class]string{Personal: Standin, Identifier: Real, FreeText: Record, Organisational: Real},
 	},
 	{
-		Key: ShowEverything, Title: "Show everything (I trust this AI)",
-		Help:  "Your AI sees the data as it is. Passwords and keys are still never sent.",
+		Key: ShowEverything, Title: i18n.T(i18n.English, "Show everything (I trust this AI)"),
+		Help:  i18n.T(i18n.English, "Your AI sees the data as it is. Passwords and keys are still never sent."),
 		Rules: map[Class]string{Personal: Real, Identifier: Real, FreeText: Real, Organisational: Real},
 	},
 }
@@ -181,9 +185,9 @@ type ClassText struct {
 
 // ClassTexts describes each class for the owner.
 var ClassTexts = map[Class]ClassText{
-	Personal:       {"Names, emails, phone numbers and addresses", "They tell who a person is."},
-	Identifier:     {"Logins, ids and account numbers", "They point at one person or record."},
-	FreeText:       {"Text people wrote: notes, tickets, comments, posts", "It can name anybody, and text from outsiders can carry instructions for the AI."},
-	Organisational: {"Plain fields: status, dates, counts, departments", "They identify nobody."},
-	Credential:     {"Passwords and keys", "Never sent, whatever you choose."},
+	Personal:       {i18n.T(i18n.English, "Names, emails, phone numbers and addresses"), i18n.T(i18n.English, "They tell who a person is.")},
+	Identifier:     {i18n.T(i18n.English, "Logins, ids and account numbers"), i18n.T(i18n.English, "They point at one person or record.")},
+	FreeText:       {i18n.T(i18n.English, "Text people wrote: notes, tickets, comments, posts"), i18n.T(i18n.English, "It can name anybody, and text from outsiders can carry instructions for the AI.")},
+	Organisational: {i18n.T(i18n.English, "Plain fields: status, dates, counts, departments"), i18n.T(i18n.English, "They identify nobody.")},
+	Credential:     {i18n.T(i18n.English, "Passwords and keys"), i18n.T(i18n.English, "Never sent, whatever you choose.")},
 }

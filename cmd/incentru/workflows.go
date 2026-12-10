@@ -14,6 +14,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/identity"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/orgapi"
@@ -192,7 +193,7 @@ func describe(ctx context.Context, c *orgapi.Client, view *client.WorkflowsView)
 	me, err := c.Me(ctx)
 	if err != nil {
 		if orgapi.Status(err) == http.StatusUnauthorized {
-			view.Problem = "InCentru Cloud did not accept this token"
+			view.Problem = i18n.Tc(ctx, "InCentru Cloud did not accept this token.")
 		} else {
 			view.Problem = err.Error()
 		}
@@ -200,7 +201,7 @@ func describe(ctx context.Context, c *orgapi.Client, view *client.WorkflowsView)
 	}
 	view.Username = me.Username
 	if !me.May("run:start", "workflow:read") {
-		view.Problem = "this token's user may not start workflows"
+		view.Problem = i18n.Tc(ctx, "The person this token belongs to may not start workflows.")
 	}
 	return nil
 }
@@ -217,7 +218,7 @@ func (o *nodeOps) SetWorkflows(ctx context.Context, edit client.WorkflowsEdit) (
 	}
 	base := workflowsURL(o.directory, w)
 	if base == "" {
-		return client.WorkflowsView{}, client.Problemf(http.StatusBadRequest, "give InCentru Cloud's address: this node is not enrolled")
+		return client.WorkflowsView{}, client.Problemf(http.StatusBadRequest, "Give InCentru Cloud's address: this computer is not connected yet.")
 	}
 	if _, _, err := nodeLocks(o.directory, o.locksFile, o.getenv); err != nil {
 		return client.WorkflowsView{}, err
@@ -226,7 +227,7 @@ func (o *nodeOps) SetWorkflows(ctx context.Context, edit client.WorkflowsEdit) (
 	if token == "" {
 		old := data.Settings.Workflows
 		if !keptToken(o.directory, old, base) {
-			return client.WorkflowsView{}, client.Problemf(http.StatusBadRequest, "give an API token (create one on the console's Tokens page); a new address needs its token again")
+			return client.WorkflowsView{}, client.Problemf(http.StatusBadRequest, "Give an API token (create one on the Tokens page of the console). A new address needs its token again.")
 		}
 		if token, err = openToken(store, old); err != nil {
 			return client.WorkflowsView{}, client.Problemf(http.StatusBadRequest, "%v", err)
@@ -240,7 +241,7 @@ func (o *nodeOps) SetWorkflows(ctx context.Context, edit client.WorkflowsEdit) (
 	cctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	if err := describe(cctx, c, &view); err != nil {
-		return client.WorkflowsView{}, client.Problemf(http.StatusBadRequest, "%s", view.Problem)
+		return client.WorkflowsView{}, &client.Problem{Status: http.StatusBadRequest, Message: view.Problem}
 	}
 	if err := saveWorkflows(o.directory, store, w.URL, token); err != nil {
 		return client.WorkflowsView{}, client.Problemf(http.StatusBadRequest, "%v", err)

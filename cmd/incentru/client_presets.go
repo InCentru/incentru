@@ -14,6 +14,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
@@ -26,7 +27,7 @@ const (
 )
 
 // presetView fills in the presets, the class rules and the classes of the Client's view.
-func presetView(v *client.MaskingView, data local.Data, floor string) {
+func presetView(ctx context.Context, v *client.MaskingView, data local.Data, floor string) {
 	s := localSettings(data.Settings.Masking)
 	if key, exact, _ := s.PresetOn(""); exact {
 		v.Preset = key
@@ -35,7 +36,7 @@ func presetView(v *client.MaskingView, data local.Data, floor string) {
 	for _, p := range masking.Presets {
 		level, rules := p.EverySystem()
 		allowed := len(masking.Settings{Level: level, ClassRules: rules, Floor: floor}.Loosened()) == 0
-		pv := client.PresetView{Key: p.Key, Title: p.Title, Help: p.Help, Rules: map[string]string{}, Allowed: allowed}
+		pv := client.PresetView{Key: p.Key, Title: i18n.Tc(ctx, p.Title), Help: i18n.Tc(ctx, p.Help), Rules: map[string]string{}, Allowed: allowed}
 		for c, r := range p.Rules {
 			pv.Rules[string(c)] = r
 		}
@@ -54,7 +55,7 @@ func presetView(v *client.MaskingView, data local.Data, floor string) {
 		if rules == nil {
 			rules = []string{masking.Never}
 		}
-		v.ClassInfo = append(v.ClassInfo, client.ClassInfo{Class: string(c), Title: t.Title, Why: t.Why, Rules: rules})
+		v.ClassInfo = append(v.ClassInfo, client.ClassInfo{Class: string(c), Title: i18n.Tc(ctx, t.Title), Why: i18n.Tc(ctx, t.Why), Rules: rules})
 	}
 }
 
@@ -67,7 +68,7 @@ func connName(data local.Data, id string) string {
 }
 
 // recommendedView is what mod recommends for connection c, as the Client shows it, or nil.
-func recommendedView(data local.Data, c local.Connection, mod *connector.Module) *client.Recommended {
+func recommendedView(ctx context.Context, data local.Data, c local.Connection, mod *connector.Module) *client.Recommended {
 	rules, exc, ok := recommendedPrivacy(mod, c.ID)
 	if !ok {
 		return nil
@@ -88,7 +89,7 @@ func recommendedView(data local.Data, c local.Connection, mod *connector.Module)
 		rec.Rules[r.Class] = r.Rule
 	}
 	for class, d := range mod.Privacy.Defaults {
-		rec.Why[class] = d.Why
+		rec.Why[class] = i18n.Tc(ctx, d.Why)
 	}
 	var want, have []local.ClassRule
 	for _, r := range with.Settings.Masking.ClassRules {
@@ -237,7 +238,7 @@ func (o *nodeOps) Sample(ctx context.Context, name, action string) (client.Sampl
 	}
 	i := data.Find(name)
 	if i < 0 {
-		return client.SampleView{}, client.Problemf(http.StatusNotFound, "there is no connection called %q", name)
+		return client.SampleView{}, client.Problemf(http.StatusNotFound, "There is no system called %q.", name)
 	}
 	c := data.Connections[i]
 	_, registry, err := nodeLocks(o.directory, o.locksFile, o.getenv)
@@ -250,14 +251,14 @@ func (o *nodeOps) Sample(ctx context.Context, name, action string) (client.Sampl
 		v.Sources = []client.SampleSource{}
 	}
 	if len(v.Sources) == 0 {
-		v.Problem = "This system has no way to read records without being told what to look for, so the preview shows an invented record."
+		v.Problem = i18n.Tc(ctx, "This system has no way to read records without being told what to look for, so the preview shows an invented record.")
 		return v, nil
 	}
 	if action == "" {
 		action = v.Sources[0].Action
 	}
 	if !slices.ContainsFunc(v.Sources, func(s client.SampleSource) bool { return s.Action == action }) {
-		return client.SampleView{}, client.Problemf(http.StatusBadRequest, "records cannot be read with %q", action)
+		return client.SampleView{}, client.Problemf(http.StatusBadRequest, "Records can't be read with %q.", action)
 	}
 	v.Action = action
 	input, err := json.Marshal(sampleInput(mod.InputSchema(action)))
@@ -273,20 +274,20 @@ func (o *nodeOps) Sample(ctx context.Context, name, action string) (client.Sampl
 		})
 	switch {
 	case err != nil:
-		v.Problem = "The records could not be read: " + err.Error()
+		v.Problem = i18n.Tc(ctx, "The records could not be read: %s", err.Error())
 	case r.GetFailed() != nil:
-		v.Problem = "The system did not give any records"
+		v.Problem = i18n.Tc(ctx, "The system did not give any records.")
 		if msg := r.GetFailed().GetError().GetMessage(); msg != "" {
-			v.Problem += ": " + msg
+			v.Problem = i18n.Tc(ctx, "The system did not give any records: %s", msg)
 		}
 	default:
 		var out any
 		if err := json.Unmarshal(r.GetSucceeded().GetOutputJson(), &out); err != nil {
-			v.Problem = "The system's answer could not be read."
+			v.Problem = i18n.Tc(ctx, "The system's answer could not be read.")
 			break
 		}
 		if v.Records = sampleRecords(out); len(v.Records) == 0 {
-			v.Problem = "The system has no records to show yet."
+			v.Problem = i18n.Tc(ctx, "The system has no records to show yet.")
 		}
 	}
 	return v, nil

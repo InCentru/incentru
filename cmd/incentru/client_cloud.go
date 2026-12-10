@@ -18,6 +18,7 @@ import (
 	"github.com/InCentru/incentru/internal/background"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/control"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/identity"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
@@ -44,7 +45,7 @@ func (o *nodeOps) Preflight(ctx context.Context, setupKey, address string) (clie
 		options.Pin = key.CAPin
 	}
 	if target == "" {
-		return client.PreflightReport{}, client.Problemf(http.StatusBadRequest, "give the setup key, or InCentru Cloud's address")
+		return client.PreflightReport{}, client.Problemf(http.StatusBadRequest, "Give the setup key, or InCentru Cloud's address.")
 	}
 	r := preflight.Check(ctx, target, options)
 	return client.PreflightReport{OK: r.OK(), Target: r.Target, Text: r.String()}, nil
@@ -56,7 +57,7 @@ func (o *nodeOps) Trust(ctx context.Context, fingerprint string) (string, error)
 		return "", client.Problemf(http.StatusBadRequest, "%v", err)
 	}
 	if !enrolled(o.directory) {
-		return "", client.Problemf(http.StatusConflict, "this node is not enrolled with InCentru Cloud")
+		return "", client.Problemf(http.StatusConflict, "This computer is not connected to InCentru Cloud.")
 	}
 	code, err := control.Trust(filepath.Join(o.directory, control.SocketFile), fp)
 	if err != nil {
@@ -84,19 +85,19 @@ func nodeAnswers(dir string) bool {
 func (o *nodeOps) Node(ctx context.Context) (client.NodeView, error) {
 	sys := userService(io.Discard)
 	v := client.NodeView{On: background.Node.Installed(sys)}
-	v.Status, v.Running = nodeContact(o.directory, enrolled(o.directory))
+	v.Status, v.Running = nodeContact(i18n.From(ctx), o.directory, enrolled(o.directory))
 	switch {
 	case o.systemDir():
-		v.Problem = "The system service runs the node on this machine; an administrator starts and stops it."
+		v.Problem = i18n.Tc(ctx, "A system service keeps incentru running here. An administrator starts and stops it.")
 		v.Command = "sudo systemctl restart incentru"
 	case o.explicitDir:
-		v.Problem = "The background node serves the default state directory; this Client serves " + o.directory + "."
+		v.Problem = i18n.Tc(ctx, "The background incentru serves the default folder; this Client serves %s.", o.directory)
 		v.Command = "incentru up --state-dir " + o.directory
 	case os.Geteuid() == 0:
-		v.Problem = "This Client runs as root; install the system service instead."
+		v.Problem = i18n.Tc(ctx, "This Client runs as the administrator. Install the system service instead.")
 		v.Command = "sudo incentru service install"
 	case !enrolled(o.directory):
-		v.Problem = "Join an organisation first."
+		v.Problem = i18n.Tc(ctx, "Join an organisation first.")
 	}
 	return v, nil
 }
@@ -107,7 +108,7 @@ func (o *nodeOps) SetNode(ctx context.Context, on bool) (client.NodeView, error)
 		return v, err
 	}
 	if v.Problem != "" {
-		return v, client.Problemf(http.StatusConflict, "%s", v.Problem)
+		return v, &client.Problem{Status: http.StatusConflict, Message: v.Problem}
 	}
 	sys := userService(io.Discard)
 	if on {
@@ -118,7 +119,7 @@ func (o *nodeOps) SetNode(ctx context.Context, on bool) (client.NodeView, error)
 		if _, err := background.Node.Install(sys, exe); err != nil {
 			if errors.Is(err, background.ErrUnsupported) {
 				return v, client.Problemf(http.StatusConflict,
-					"this system has no per-user service manager: run `incentru up` in a terminal to keep the node connected")
+					"This computer has no way to keep incentru running in the background. Run `incentru up` in a terminal to keep it connected.")
 			}
 			return v, err
 		}
@@ -145,18 +146,18 @@ func (o *nodeOps) Leave(ctx context.Context, confirm string) (client.Overview, e
 		return client.Overview{}, err
 	}
 	if !state.Enrolled() {
-		return client.Overview{}, client.Problemf(http.StatusConflict, "this machine is not in an organisation")
+		return client.Overview{}, client.Problemf(http.StatusConflict, "This computer is not in an organisation.")
 	}
 	name := state.Name
 	if name == "" {
 		name = state.AgentID
 	}
 	if strings.TrimSpace(confirm) != name {
-		return client.Overview{}, client.Problemf(http.StatusBadRequest, "type the node's name, %s, to leave", name)
+		return client.Overview{}, client.Problemf(http.StatusBadRequest, "Type this computer's name, %s, to leave.", name)
 	}
 	if o.systemDir() {
 		return client.Overview{}, client.Problemf(http.StatusConflict,
-			"the system service holds this node: an administrator removes it with `sudo incentru service uninstall --purge`")
+			"A system service keeps incentru running here. An administrator removes it with `sudo incentru service uninstall --purge`.")
 	}
 	// The background node serves the default state directory only, so a Client on another
 	// directory leaves it alone.
@@ -171,7 +172,7 @@ func (o *nodeOps) Leave(ctx context.Context, confirm string) (client.Overview, e
 	}
 	if nodeAnswers(o.directory) {
 		return client.Overview{}, client.Problemf(http.StatusConflict,
-			"incentru up is running for this machine: stop it first, then leave")
+			"incentru is running for this computer. Stop it first, then leave.")
 	}
 	// A person's API token for the organisation does not outlast the membership: it goes first,
 	// so a leave that fails later can be tried again with the token already gone.

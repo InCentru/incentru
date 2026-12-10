@@ -18,6 +18,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/InCentru/incentru/internal/i18n"
+
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/health"
 	"github.com/InCentru/incentru/internal/reveal"
@@ -55,7 +57,7 @@ func (s *Server) routes() http.Handler {
 		}
 		session, ok := s.exchange(in.Token)
 		if !ok {
-			fail(w, http.StatusForbidden, "this link was used already or has expired: run `incentru` for a new one")
+			fail(w, http.StatusForbidden, "This link was used already or has expired. Run `incentru` for a new one.")
 			return
 		}
 		reply(w, map[string]string{"session": session})
@@ -64,7 +66,7 @@ func (s *Server) routes() http.Handler {
 	// for the browser, or stop this Client.
 	mux.HandleFunc("POST /api/link", func(w http.ResponseWriter, r *http.Request) {
 		if !s.launcher(r) {
-			fail(w, http.StatusUnauthorized, "this needs the Client's launch key")
+			fail(w, http.StatusUnauthorized, "This needs the link that opens the Client.")
 			return
 		}
 		t, err := s.newLink("")
@@ -76,7 +78,7 @@ func (s *Server) routes() http.Handler {
 	})
 	mux.HandleFunc("POST /api/stop", func(w http.ResponseWriter, r *http.Request) {
 		if !s.launcher(r) {
-			fail(w, http.StatusUnauthorized, "this needs the Client's launch key")
+			fail(w, http.StatusUnauthorized, "This needs the link that opens the Client.")
 			return
 		}
 		reply(w, map[string]bool{"stopping": true})
@@ -99,7 +101,7 @@ func (s *Server) routes() http.Handler {
 		}
 		i := slices.IndexFunc(connectors, func(c ConnectorInfo) bool { return c.Key == r.PathValue("key") })
 		if i < 0 || len(connectors[i].LogoSVG) == 0 {
-			fail(w, http.StatusNotFound, "no such logo")
+			fail(w, http.StatusNotFound, "There is no such logo.")
 			return
 		}
 		writeLogo(w, connectors[i].LogoSVG)
@@ -248,7 +250,7 @@ func (s *Server) routes() http.Handler {
 		if v := r.URL.Query().Get("days"); v != "" {
 			n, err := strconv.Atoi(v)
 			if err != nil || n < 1 || n > 90 {
-				fail(w, http.StatusBadRequest, "days must be between 1 and 90")
+				fail(w, http.StatusBadRequest, "Days must be between 1 and 90.")
 				return
 			}
 			days = n
@@ -481,7 +483,7 @@ func (s *Server) routes() http.Handler {
 			case err == nil:
 				res.State = d.State
 			case errors.As(err, &p):
-				res.Error = p.Message
+				res.Error = p.In(i18n.From(r.Context()))
 			default:
 				s.log.Warn("a change could not be decided", "error", err)
 				res.Error = "it could not be decided: " + err.Error()
@@ -614,7 +616,7 @@ func (s *Server) routes() http.Handler {
 		}
 		answer(w, s, call(func() (PauseState, error) {
 			if s.stateDir == "" {
-				return PauseState{}, Problemf(http.StatusConflict, "this Client keeps no state, so it cannot pause AI access")
+				return PauseState{}, Problemf(http.StatusConflict, "This Client keeps nothing on this computer, so it can't pause AI access.")
 			}
 			if err := statedir.SetPaused(s.stateDir, in.Paused); err != nil {
 				return PauseState{}, err
@@ -686,7 +688,7 @@ func (s *Server) routes() http.Handler {
 			Scope string `json:"scope"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&in); err != nil && !errors.Is(err, io.EOF) {
-			fail(w, http.StatusBadRequest, "the request is not valid JSON")
+			fail(w, http.StatusBadRequest, "The request could not be read.")
 			return
 		}
 		if in.Scope != "" && in.Scope != ScopeApprovals {
@@ -698,7 +700,7 @@ func (s *Server) routes() http.Handler {
 		case err != nil:
 			fail(w, http.StatusInternalServerError, err.Error())
 		case link == "":
-			fail(w, http.StatusConflict, "the Client listens on this machine only: set an address first")
+			fail(w, http.StatusConflict, "The Client listens on this computer only. Set an address first.")
 		default:
 			code, err := qrDataURL(link)
 			if err != nil {
@@ -739,23 +741,23 @@ func (s *Server) routes() http.Handler {
 			switch in.Action {
 			case health.ActionResume:
 				if s.stateDir == "" {
-					return health.View{}, Problemf(http.StatusConflict, "this Client keeps no state, so AI access can't be paused or resumed here")
+					return health.View{}, Problemf(http.StatusConflict, "This Client keeps nothing on this computer, so AI access can't be paused or resumed here.")
 				}
 				if err := statedir.SetPaused(s.stateDir, false); err != nil {
 					return health.View{}, err
 				}
 				v, err := s.ops.Health(r.Context(), s.healthLocal(), false)
-				v.Message = "AI access is on again."
+				v.Message = i18n.Tc(r.Context(), "AI access is on again.")
 				return v, err
 			case health.ActionRetryPhone:
 				host, broken := s.HostProblem()
 				if broken {
 					if err := s.SetHost(host); err != nil {
-						return health.View{}, Problemf(http.StatusConflict, "phone access is still off: another program on this computer is using the address it needs")
+						return health.View{}, Problemf(http.StatusConflict, "Phone access is still off: another program on this computer is using the address it needs.")
 					}
 				}
 				v, err := s.ops.Health(r.Context(), s.healthLocal(), false)
-				v.Message = "Phone access is on again."
+				v.Message = i18n.Tc(r.Context(), "Phone access is on again.")
 				return v, err
 			default:
 				return s.ops.FixHealth(r.Context(), s.healthLocal(), in.Action, in.Subject)
@@ -831,7 +833,39 @@ func (s *Server) routes() http.Handler {
 	})
 	// What the session that asks may do: "" for everything, "approvals" for approving changes.
 	mux.HandleFunc("GET /api/me", func(w http.ResponseWriter, r *http.Request) {
-		reply(w, MeView{Scope: requestScope(r)})
+		reply(w, MeView{Scope: requestScope(r), Language: s.ops.Language(r.Context())})
+	})
+	// A language's translations, for the page to load before it shows anything. They are the
+	// same for everyone, so they need no session.
+	mux.HandleFunc("GET /i18n/{file}", func(w http.ResponseWriter, r *http.Request) {
+		lang, ok := strings.CutSuffix(r.PathValue("file"), ".json")
+		b, found := i18n.Catalog(lang)
+		if !ok || !found {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Write(b)
+	})
+	// The language the Client speaks: "" follows the computer, or one of i18n.Supported.
+	mux.HandleFunc("PUT /api/settings/language", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Language string `json:"language"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		if in.Language != "" && !i18n.IsSupported(in.Language) {
+			fail(w, http.StatusBadRequest, "The Client can't show that language yet.")
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		if err := s.ops.SetLanguage(r.Context(), in.Language); err != nil {
+			answer(w, s, call(func() (MeView, error) { return MeView{}, err }))
+			return
+		}
+		reply(w, MeView{Scope: requestScope(r), Language: in.Language})
 	})
 	mux.HandleFunc("GET /api/locks", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (LocksView, error) { return s.ops.Locks(r.Context()) }))
@@ -950,7 +984,7 @@ func (s *Server) routes() http.Handler {
 func sessionID(w http.ResponseWriter, r *http.Request) (string, bool) {
 	id := r.PathValue("id")
 	if !reveal.ValidID(id) {
-		fail(w, http.StatusNotFound, "there is no such AI session")
+		fail(w, http.StatusNotFound, "There is no such AI session.")
 		return "", false
 	}
 	return id, true
@@ -963,7 +997,7 @@ const maxDecide = 50
 func approvalID(w http.ResponseWriter, r *http.Request) (string, bool) {
 	id := r.PathValue("id")
 	if !approval.ValidID(id) {
-		fail(w, http.StatusNotFound, "there is no such change")
+		fail(w, http.StatusNotFound, "There is no such change.")
 		return "", false
 	}
 	return id, true
@@ -987,11 +1021,11 @@ func answer(w http.ResponseWriter, s *Server, r result) {
 	}
 	var p *Problem
 	if errors.As(r.err, &p) {
-		failDetail(w, p.Status, p.Message, p.Detail)
+		failDetail(w, p.Status, p.In(writerLang(w)), p.Detail)
 		return
 	}
 	s.log.Warn("a Client request failed", "error", r.err)
-	fail(w, http.StatusInternalServerError, "the request failed: "+r.err.Error())
+	failDetail(w, http.StatusInternalServerError, "Something went wrong. Try again.", r.err.Error())
 }
 
 // decode reads a JSON body into v, answering a bad one itself.
@@ -1000,10 +1034,10 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 	if err := dec.Decode(v); err != nil {
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
-			fail(w, http.StatusRequestEntityTooLarge, "the request is too large")
+			fail(w, http.StatusRequestEntityTooLarge, "The request is too large.")
 			return false
 		}
-		fail(w, http.StatusBadRequest, "the request is not valid JSON")
+		fail(w, http.StatusBadRequest, "The request could not be read.")
 		return false
 	}
 	return true
@@ -1017,10 +1051,10 @@ func readKit(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 	n, err := io.ReadFull(r.Body, body)
 	switch {
 	case err == nil:
-		fail(w, http.StatusRequestEntityTooLarge, "that is too long for a recovery kit")
+		fail(w, http.StatusRequestEntityTooLarge, "That is too long for a recovery kit.")
 		return nil, false
 	case !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF):
-		fail(w, http.StatusBadRequest, "the request could not be read")
+		fail(w, http.StatusBadRequest, "The request could not be read.")
 		return nil, false
 	}
 	var in struct {
@@ -1028,11 +1062,11 @@ func readKit(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 	}
 	if err := json.Unmarshal(body[:n], &in); err != nil {
 		secrets.Wipe(in.Kit)
-		fail(w, http.StatusBadRequest, "the request is not valid JSON")
+		fail(w, http.StatusBadRequest, "The request could not be read.")
 		return nil, false
 	}
 	if len(in.Kit) == 0 {
-		fail(w, http.StatusBadRequest, "type the recovery kit")
+		fail(w, http.StatusBadRequest, "Type the recovery kit.")
 		return nil, false
 	}
 	return in.Kit, true
@@ -1055,7 +1089,7 @@ func fail(w http.ResponseWriter, status int, message string) {
 
 // failDetail is fail with the technical cause, when there is one, in "detail".
 func failDetail(w http.ResponseWriter, status int, message, detail string) {
-	body := map[string]string{"error": message}
+	body := map[string]string{"error": i18n.T(writerLang(w), message)}
 	if detail != "" {
 		body["detail"] = detail
 	}
@@ -1086,6 +1120,8 @@ type HostLinkView struct {
 // MeView is what GET /api/me answers: what the session that asks may do.
 type MeView struct {
 	Scope string `json:"scope"`
+	// Language is the language chosen in Settings, or "" to follow the computer.
+	Language string `json:"language"`
 }
 
 // qrDataURL draws text as a QR code: a PNG image, as a data: URL.

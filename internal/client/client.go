@@ -12,8 +12,10 @@ package client
 import (
 	"context"
 	"fmt"
-	"github.com/InCentru/incentru/contract"
 	"time"
+
+	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/i18n"
 
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/advice"
@@ -187,6 +189,10 @@ type Ops interface {
 	SetClientHost(ctx context.Context, host string) error
 	// SetNotify turns the desktop notification for a waiting change on or off.
 	SetNotify(ctx context.Context, on bool) error
+	// Language is the language chosen in Settings, or "" to follow the computer.
+	Language(ctx context.Context) string
+	// SetLanguage saves the language the Client speaks; "" follows the computer.
+	SetLanguage(ctx context.Context, lang string) error
 	// Integrations lists the marketplace's integrations and what is installed. Refresh fetches
 	// the marketplace index; without it, the index kept on this machine is used when there is
 	// one.
@@ -1353,17 +1359,29 @@ type JoinResult struct {
 // Problem is a failure to show the user as it is, with its HTTP status: 400 for bad input, 403
 // for what the owner's locks forbid, 404 for no such connection, 409 for a conflict.
 type Problem struct {
-	Status  int
+	Status int
+	// Message is the problem in English.
 	Message string
 	// Detail is the technical cause behind Message, for a "Show details" view, or "".
 	Detail string
+	// format and args make Message, kept to write it in another language.
+	format string
+	args   []any
 }
 
 func (p *Problem) Error() string { return p.Message }
 
+// In is the problem's message in lang.
+func (p *Problem) In(lang string) string {
+	if p.format == "" {
+		return i18n.T(lang, p.Message)
+	}
+	return i18n.T(lang, p.format, p.args...)
+}
+
 // Problemf makes a Problem.
 func Problemf(status int, format string, a ...any) *Problem {
-	return &Problem{Status: status, Message: fmt.Sprintf(format, a...)}
+	return &Problem{Status: status, Message: fmt.Sprintf(format, a...), format: format, args: a}
 }
 
 // WorkflowsView is the control plane and person the MCP workflow tools act as.

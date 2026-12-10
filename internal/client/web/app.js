@@ -13,10 +13,11 @@
   // session, to go to once the one-time link is used.
   const AFTER = "incentru.after";
   const SVGNS = "http://www.w3.org/2000/svg";
+  // Page titles, in English; translated where they are shown.
   const TITLES = {
-    home: "Home", sessions: "History", approvals: "Approvals", connections: "Systems", privacy: "Privacy",
-    "ai-tools": "AI tools", activity: "History", settings: "Settings", cloud: "InCentru Cloud", start: "Setup",
-    connect: "Add a system", health: "Health", data: "Your data",
+    home: N_("Home"), sessions: N_("History"), approvals: N_("Approvals"), connections: N_("Systems"), privacy: N_("Privacy"),
+    "ai-tools": N_("AI tools"), activity: N_("History"), settings: N_("Settings"), cloud: "InCentru Cloud", start: N_("Setup"),
+    connect: N_("Add a system"), health: N_("Health"), data: N_("Your data"),
   };
   // Screens that moved keep working under their earlier addresses.
   const MOVED = { "what-ai-sees": "privacy", machine: "settings" };
@@ -27,6 +28,106 @@
   };
 
   const Screens = {};
+
+  // ---- language ----
+
+  // The Client's text is written in English, and the English text is the key to its translation
+  // in /i18n/<lang>.json. A text may hold {name} placeholders, filled from vars. Never build a
+  // sentence from pieces: each whole sentence is one text, so a translation can order its words.
+  const LANGS = { en: "English", ro: "Română" };
+  const LANG_KEY = "incentru.language";
+  let LANG = "en", CATALOG = {}, PLURAL = new Intl.PluralRules("en");
+
+  function fill(s, vars) {
+    return vars ? s.replace(/\{(\w+)\}/g, (m, k) => (Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m)) : s;
+  }
+  // t translates a text.
+  function t(key, vars) {
+    const e = CATALOG[key];
+    return fill(typeof e === "string" ? e : (e && e.other) || key, vars);
+  }
+  // tn translates a text about n things: one is the English for one thing, other for any other
+  // number; {n} is filled with n.
+  function tn(n, one, other, vars) {
+    const e = CATALOG[other];
+    let s = n === 1 ? one : other;
+    if (typeof e === "string") s = e;
+    else if (e) s = e[PLURAL.select(n)] || e.other || s;
+    return fill(s, Object.assign({ n }, vars));
+  }
+  // tx is t for a sentence with elements in it: it returns text and the nodes from vars, in the
+  // translation's order, to pass to el.
+  function tx(key, vars) {
+    const e = CATALOG[key];
+    const s = typeof e === "string" ? e : (e && e.other) || key;
+    return s.split(/(\{\w+\})/).filter(Boolean).map((part) => {
+      const m = /^\{(\w+)\}$/.exec(part);
+      return m && vars && Object.prototype.hasOwnProperty.call(vars, m[1]) ? vars[m[1]] : part;
+    });
+  }
+  // N_ marks a text to translate where it is shown, for texts defined before a language loads.
+  function N_(key) { return key; }
+
+  // systemLanguage is the first language of the browser's that the Client speaks.
+  function systemLanguage() {
+    for (const l of navigator.languages || [navigator.language || "en"]) {
+      const base = String(l).toLowerCase().split("-")[0];
+      if (LANGS[base]) return base;
+    }
+    return "en";
+  }
+  // savedLanguage is the choice from Settings, kept in this browser too so the page shown before
+  // signing in uses it: "" follows the computer.
+  function savedLanguage() {
+    try { return localStorage.getItem(LANG_KEY) || ""; } catch (e) { return ""; }
+  }
+  function keepLanguage(choice) {
+    try { if (choice) localStorage.setItem(LANG_KEY, choice); else localStorage.removeItem(LANG_KEY); } catch (e) { /* storage unavailable */ }
+  }
+
+  // useLanguage loads a language's translations and shows the page's fixed text in it.
+  async function useLanguage(choice) {
+    const lang = LANGS[choice] ? choice : systemLanguage();
+    if (lang !== LANG) {
+      let cat = {};
+      if (lang !== "en") {
+        try {
+          const res = await fetch("/i18n/" + lang + ".json");
+          if (res.ok) cat = await res.json();
+        } catch (e) { /* stays in English */ }
+      }
+      LANG = lang;
+      CATALOG = cat;
+      PLURAL = new Intl.PluralRules(lang);
+    }
+    document.documentElement.lang = LANG;
+    for (const n of document.querySelectorAll("[data-t]")) n.textContent = t(n.dataset.t);
+    for (const n of document.querySelectorAll("[data-t-label]")) n.setAttribute("aria-label", t(n.dataset.tLabel));
+  }
+
+  // languageSetting is the Settings row to choose the Client's language.
+  function languageSetting(current) {
+    const id = "language-choice";
+    const sel = el("select", { id, class: "in" },
+      el("option", { value: "" }, t("Same as this computer ({language})", { language: LANGS[systemLanguage()] })),
+      Object.entries(LANGS).map(([k, name]) => el("option", { value: k, lang: k }, name)));
+    sel.value = current || "";
+    sel.addEventListener("change", async () => {
+      sel.disabled = true;
+      try {
+        await api("PUT", "/api/settings/language", { language: sel.value });
+        keepLanguage(sel.value);
+        location.reload();
+      } catch (e) {
+        sel.disabled = false;
+        toast(e.message, true);
+      }
+    });
+    return el("div", { class: "stack s6" },
+      el("label", { for: id }, el("strong", { class: "t13" }, t("Language"))),
+      el("span", { class: "mute t125" }, t("The Client follows your computer's language unless you choose one here. Names and text that come from your systems stay as they are.")),
+      sel);
+  }
   let overview = null;
   let routeId = 0;
 
@@ -84,7 +185,6 @@
 
   // ---- small helpers ----
 
-  const plural = (n, one, many) => n + " " + (n === 1 ? one : many || one + "s");
   const humanize = (s) => { const t = String(s).replace(/[_-]+/g, " ").trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
 
   function initials(key) {
@@ -95,28 +195,30 @@
 
   function shortDate(ts) {
     const d = new Date(ts);
-    return isNaN(d) ? "" : d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+    return isNaN(d) ? "" : d.toLocaleDateString(LANG, { day: "numeric", month: "short" });
   }
-  function clock(d) { return d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }); }
+  function clock(d) { return d.toLocaleTimeString(LANG, { hour: "2-digit", minute: "2-digit" }); }
   function ago(ts) {
     const d = new Date(ts);
     if (isNaN(d) || d.getFullYear() < 2000) return "";
     const mins = Math.round((Date.now() - d.getTime()) / 60000);
-    if (mins < 1) return "just now";
-    if (mins < 60) return mins + " min ago";
+    if (mins < 1) return t("just now");
+    if (mins < 60) return new Intl.RelativeTimeFormat(LANG, { style: "short" }).format(-mins, "minute");
     if (d.toDateString() === new Date().toDateString()) return clock(d);
     return shortDate(ts) + ", " + clock(d);
   }
 
   const errorBox = (msg) => el("div", { class: "err", role: "alert" }, msg);
 
+  // toast shows a short message; a bad one is read out at once by screen readers.
   function toast(msg, bad) {
-    const t = document.getElementById("toast");
-    t.textContent = msg;
-    t.className = bad ? "toast bad" : "toast";
-    t.hidden = false;
+    const box = document.getElementById("toast");
+    box.textContent = msg;
+    box.className = bad ? "toast bad" : "toast";
+    box.setAttribute("role", bad ? "alert" : "status");
+    box.hidden = false;
     clearTimeout(toast.timer);
-    toast.timer = setTimeout(() => { t.hidden = true; }, 5000);
+    toast.timer = setTimeout(() => { box.hidden = true; }, bad ? 10000 : 5000);
   }
 
   // copy puts text on the clipboard. If the browser refuses, the fallback node's text is selected
@@ -125,7 +227,7 @@
     const label = btn.textContent;
     try {
       await navigator.clipboard.writeText(text);
-      btn.textContent = "Copied";
+      btn.textContent = t("Copied");
       setTimeout(() => { btn.textContent = label; }, 1500);
     } catch (e) {
       if (fallbackNode) {
@@ -135,23 +237,23 @@
         sel.removeAllRanges();
         sel.addRange(range);
       }
-      toast("Copying was blocked. The text is selected: press Ctrl+C.", true);
+      toast(t("Copying was blocked. The text is selected: press Ctrl+C."), true);
     }
   }
 
   function copyButton(text, opts) {
     const o = opts || {};
-    const btn = el("button", { type: "button", class: "btn" + (o.cls ? " " + o.cls : "") }, "Copy");
+    const btn = el("button", { type: "button", class: "btn" + (o.cls ? " " + o.cls : "") }, t("Copy"));
     btn.addEventListener("click", () => copy(text, btn, o.node));
     return btn;
   }
 
   // codeRow is one line of text with a Copy button.
   function codeRow(text, cls) {
-    const t = el("span", { class: "mono" }, text);
-    const btn = el("button", { type: "button", class: "btn sm" }, "Copy");
-    btn.addEventListener("click", () => copy(text, btn, t));
-    return el("span", { class: "code" + (cls ? " " + cls : "") }, t, btn);
+    const code = el("span", { class: "mono" }, text);
+    const btn = el("button", { type: "button", class: "btn sm" }, t("Copy"));
+    btn.addEventListener("click", () => copy(text, btn, code));
+    return el("span", { class: "code" + (cls ? " " + cls : "") }, code, btn);
   }
 
   // Plain values: JSON numbers, booleans, arrays and objects are sent parsed; the rest as text.
@@ -195,11 +297,11 @@
     const gate = document.getElementById("gate");
     gate.hidden = false;
     if (phone() || wasPhone()) {
-      gate.replaceChildren("This phone is signed out. On your computer, open Settings and show a new code for your phone.");
+      gate.replaceChildren(t("This phone is signed out. On your computer, open Settings and show a new code for your phone."));
     } else if (elsewhere()) {
-      gate.replaceChildren("To open the Client on this device, make a new link or code in Settings on the computer that runs incentru. Each one works once.");
+      gate.replaceChildren(t("To open the Client on this device, make a new link or code in Settings on the computer that runs incentru. Each one works once."));
     } else {
-      gate.replaceChildren("Run ", el("span", { class: "mono" }, "incentru"), " to open the Client; each link works once.");
+      gate.replaceChildren(...tx("Open InCentru from your computer's menu, or run {command}, to open the Client. Each link works once.", { command: el("span", { class: "mono" }, "incentru") }));
     }
     if (extra) gate.append(errorBox(extra));
   }
@@ -226,6 +328,11 @@
   async function loadScope() {
     const me = await api("GET", "/api/me");
     window.incentruScope = (me && me.scope) || "";
+    const choice = (me && me.language) || "";
+    if (choice !== savedLanguage()) {
+      keepLanguage(choice);
+      await useLanguage(choice);
+    }
     try {
       if (phone()) localStorage.setItem(PHONE, "1"); else localStorage.removeItem(PHONE);
     } catch (e) { /* storage unavailable */ }
@@ -246,16 +353,16 @@
   async function apiText(path) {
     let res;
     try {
-      res = await fetch(path, { headers: { Authorization: "Bearer " + getSession() } });
+      res = await fetch(path, { headers: { Authorization: "Bearer " + getSession(), "Accept-Language": LANG } });
     } catch (e) {
-      throw new Error("Can't reach incentru. Is it still running? " + e.message);
+      throw new Error(t("Can't reach incentru. Is it still running?") + " " + e.message);
     }
-    if (!res.ok) throw new Error("Something went wrong. Try again.");
+    if (!res.ok) throw new Error(t("Something went wrong. Try again."));
     return res.text();
   }
 
   async function api(method, path, body) {
-    const headers = { Authorization: "Bearer " + getSession() };
+    const headers = { Authorization: "Bearer " + getSession(), "Accept-Language": LANG };
     const init = { method, headers };
     if (method !== "GET") {
       headers["Content-Type"] = "application/json";
@@ -265,7 +372,7 @@
     try {
       res = await fetch(path, init);
     } catch (e) {
-      throw new Error("Can't reach incentru. Is it still running? " + e.message);
+      throw new Error(t("Can't reach incentru. Is it still running?") + " " + e.message);
     }
     let data = null;
     try { data = await res.json(); } catch (e) { /* not JSON */ }
@@ -275,7 +382,7 @@
       throw new Error("unauthorised");
     }
     if (!res.ok) {
-      const err = new Error((data && data.error) || "Something went wrong. Try again.");
+      const err = new Error((data && data.error) || t("Something went wrong. Try again."));
       if (data && data.detail) err.detail = data.detail;
       throw err;
     }
@@ -384,22 +491,22 @@
     history.replaceState(null, "", location.pathname + (page ? "#" + page[1] : ""));
     try {
       const res = await fetch("/api/session", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST", headers: { "Content-Type": "application/json", "Accept-Language": LANG },
         body: JSON.stringify({ token }),
       });
       let data = null;
       try { data = await res.json(); } catch (e) { /* not JSON */ }
       if (!res.ok || !data || !data.session) {
         setSession(null);
-        showGate(elsewhere() && res.status === 403 ? "This link or code was used already or has expired."
-          : (data && data.error) || "This link can't be used. Open a new one from incentru.");
+        showGate(elsewhere() && res.status === 403 ? t("This link or code was used already or has expired.")
+          : (data && data.error) || t("This link can't be used. Open a new one from incentru."));
         return false;
       }
       setSession(data.session);
       const after = takeAfter();
       if (after) history.replaceState(null, "", location.pathname + after);
     } catch (e) {
-      showGate("Can't reach incentru. Is it still running? " + e.message);
+      showGate(t("Can't reach incentru. Is it still running?") + " " + e.message);
       return false;
     }
     return true;
@@ -411,7 +518,7 @@
     document.getElementById("title").textContent = h.title || "";
     document.getElementById("sub").textContent = h.sub || "";
     document.getElementById("actions").replaceChildren(...(h.actions || []));
-    baseTitle = (h.title ? h.title + " · " : "") + "incentru Client";
+    baseTitle = (h.title ? h.title + " · " : "") + t("incentru Client");
     drawTitle();
   }
 
@@ -456,6 +563,10 @@
     if (n) {
       n.hidden = !o.approvals_pending;
       n.textContent = o.approvals_pending > 99 ? "99+" : String(o.approvals_pending || "");
+      const home = n.closest("a");
+      const label = t("Home");
+      home.setAttribute("aria-label", o.approvals_pending
+        ? label + ", " + tn(o.approvals_pending, "{n} change waits for approval", "{n} changes wait for approval") : label);
     }
   }
 
@@ -465,19 +576,19 @@
     if (!b) return;
     b.hidden = !paused;
     if (!paused) { b.replaceChildren(); return; }
-    const resume = el("button", { type: "button", class: "btn sm" }, "Resume");
+    const resume = el("button", { type: "button", class: "btn sm" }, t("Resume"));
     resume.addEventListener("click", async () => {
       resume.disabled = true;
       try { await setPaused(false); } catch (e) { toast(e.message); resume.disabled = false; }
     });
     b.replaceChildren(el("span", { class: "grow" },
-      el("strong", {}, "AI access is paused."), " Your AI tool can't use your systems."), resume);
+      el("strong", {}, t("AI access is paused.")), " ", t("Your AI tool can't use your systems.")), resume);
   }
 
   // setPaused pauses or resumes AI access and redraws the page.
   async function setPaused(paused) {
     await api("PUT", "/api/pause", { paused });
-    toast(paused ? "AI access is paused." : "AI access is on again.");
+    toast(paused ? t("AI access is paused.") : t("AI access is on again."));
     route();
   }
 
@@ -493,8 +604,13 @@
       else a.removeAttribute("aria-current");
     }
     const view = document.getElementById("view");
-    setHeader({ title: TITLES[name] });
-    view.replaceChildren(el("p", { class: "faint" }, "Loading…"));
+    const moved = lastRoute !== null && lastRoute !== location.hash;
+    lastRoute = location.hash;
+    setHeader({ title: t(TITLES[name]) });
+    view.setAttribute("aria-busy", "true");
+    view.replaceChildren(el("p", { class: "faint", role: "status" }, t("Loading…")));
+    // After moving to another page, a keyboard or screen reader user starts at its title.
+    if (moved) document.getElementById("title").focus({ preventScroll: true });
     const ctx = { header: (h) => { if (id === routeId) setHeader(h); }, current: () => id === routeId };
     try {
       // A phone may not read the overview; the screens get an empty one.
@@ -504,10 +620,19 @@
       if (id === routeId) view.replaceChildren(out);
     } catch (e) {
       if (id === routeId && getSession()) view.replaceChildren(errorBox(e.message));
+    } finally {
+      if (id === routeId) view.removeAttribute("aria-busy");
     }
   }
+  let lastRoute = null;
 
   async function start() {
+    await useLanguage(savedLanguage());
+    // The skip link moves focus without changing the address, which picks the page.
+    document.querySelector(".skip").addEventListener("click", (e) => {
+      e.preventDefault();
+      document.getElementById("view").focus();
+    });
     const ok = await openSession();
     if (ok === false) return;
     if (getSession()) {
@@ -532,7 +657,7 @@
   // historySwitch moves between the two views of History: the AI conversations and every request.
   function historySwitch(current) {
     const link = (route, label) => el("a", { href: "#" + route, "aria-current": route === current ? "page" : false }, label);
-    return el("nav", { class: "seg", "aria-label": "History" }, link("sessions", "Conversations"), link("activity", "Every request"));
+    return el("nav", { class: "seg", "aria-label": t("History") }, link("sessions", t("Conversations")), link("activity", t("Every request")));
   }
 
   // ---- recommendations ----
@@ -554,7 +679,7 @@
 
   // adviceRow shows one recommendation: what to do, a button to the fix and Dismiss.
   function adviceRow(r, onDismiss) {
-    const dismiss = el("button", { type: "button", class: "btn quiet sm" }, "Dismiss");
+    const dismiss = el("button", { type: "button", class: "btn quiet sm" }, t("Dismiss"));
     const row = el("div", { class: "rl adv" },
       el("span", { class: "flex1 t13" }, r.message),
       el("span", { class: "hrow" }, el("a", { class: "btn sm", href: r.link }, r.action), dismiss));
@@ -575,8 +700,8 @@
   // hidden until they arrive, and stays hidden when there are none.
   function advice(keep, max) {
     const list = el("div", {});
-    const box = el("section", { class: "pnl pad stack s6 advice", hidden: true, "aria-label": "Recommended next steps" },
-      el("span", { class: "faint t125" }, "Recommended"), list);
+    const box = el("section", { class: "pnl pad stack s6 advice", hidden: true, "aria-label": t("Recommended next steps") },
+      el("span", { class: "faint t125" }, t("Recommended")), list);
     recommendations().then((items) => {
       const shown = items.filter((r) => !r.dismissed && keep(r)).slice(0, max || items.length);
       list.replaceChildren(...shown.map((r) => adviceRow(r, (row) => {
@@ -603,21 +728,21 @@
       el("span", { class: "faint t125" }, c.why));
     const out = [];
     if (!v.calls) {
-      out.push(el("p", { class: "mute t13" }, "No AI calls are recorded in this time, so there is nothing to try against."));
+      out.push(el("p", { class: "mute t13" }, t("Your AI tool made no requests in this time, so there is nothing to try this on.")));
     } else {
-      const refused = v.refused_n === 0 ? "none would have been refused." : v.refused_n + " would have been refused:";
-      out.push(el("p", { class: "t13" }, "Checked " + plural(v.calls, "call") + " from " + shortDate(v.oldest) + " on; " + refused));
+      out.push(el("p", { class: "t13" }, tn(v.calls, "Checked {n} request since {date}.", "Checked {n} requests since {date}.", { date: shortDate(v.oldest) }),
+        " ", v.refused_n === 0 ? t("None would have been stopped.") : tn(v.refused_n, "{n} would have been stopped:", "{n} would have been stopped:")));
     }
     const by = Object.entries(v.by_lock || {});
     if (by.length > 1) out.push(el("div", { class: "hrow" }, by.map(([k, n]) => el("span", { class: "tag" }, title(k) + ": " + n))));
     out.push(...(v.refused || []).map(callRow));
-    if (v.refused_n > (v.refused || []).length) out.push(el("p", { class: "faint t125" }, "and " + (v.refused_n - v.refused.length) + " more"));
+    if (v.refused_n > (v.refused || []).length) out.push(el("p", { class: "faint t125" }, tn(v.refused_n - v.refused.length, "and {n} more", "and {n} more")));
     if (v.let_through_n) {
-      out.push(el("p", { class: "t13" }, plural(v.let_through_n, "refused call") + " would have run:"));
+      out.push(el("p", { class: "t13" }, tn(v.let_through_n, "{n} request that was stopped would have run:", "{n} requests that were stopped would have run:")));
       out.push(...v.let_through.map(callRow));
     }
     for (const g of v.not_judged || []) {
-      out.push(el("p", { class: "faint t125" }, title(g.lock) + " was not judged on " + plural(g.n, "call") + ": " + g.reason + "."));
+      out.push(el("p", { class: "faint t125" }, tn(g.n, "{rule} could not be checked on {n} request: {reason}.", "{rule} could not be checked on {n} requests: {reason}.", { rule: title(g.lock), reason: g.reason })));
     }
     return el("div", { class: "stack s6" }, ...out);
   }
@@ -643,7 +768,7 @@
       });
       if (!list.length) return;
       box.replaceChildren(
-        ...(heading === "" ? [] : [el("strong", { class: "t13" }, heading || "Step-by-step guides")]),
+        ...(heading === "" ? [] : [el("strong", { class: "t13" }, heading || t("Step-by-step guides"))]),
         ...list.map((g) => el("div", {}, el("a", { class: "ul t13", href: g.url, target: "_blank", rel: "noopener noreferrer" }, g.title))));
       box.hidden = false;
     });
@@ -651,10 +776,15 @@
   }
 
   window.Screens = Screens;
+  window.t = t;
+  window.tn = tn;
+  window.tx = tx;
+  window.N_ = N_;
   window.App = {
     guides, guideLinks,
     trialPanel, advice, adviceRow, shownOn, recommendations, dismissAdvice,
-    el, icon, api, toast, logoMark, connectionMark, connectionsChanged, aiToolMark, historySwitch, copy, copyButton, codeRow, errorBox, plural, humanize, initials,
+    t, tn, tx, N_, lang: () => LANG, languageSetting,
+    el, icon, api, toast, logoMark, connectionMark, connectionsChanged, aiToolMark, historySwitch, copy, copyButton, codeRow, errorBox, humanize, initials,
     shortDate, ago, parsePlain, showPlain, route, setHeader,
     refreshOverview, overview: () => overview, setup, setPaused, apiText,
   };

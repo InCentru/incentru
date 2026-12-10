@@ -165,12 +165,12 @@ carries its mark: the logo, a neutral glyph or its initials (see [Logos](logos.m
   `GEMINI.md`). Today's activity per tool.
 - **Activity**: every request AI tools made in the last day, week or month (tool, connection,
   action, whether it changed something, how many values were hidden; never the values), and what
-  the locks refused.
+  what the safety rules refused.
 - **Settings**: the version, how incentru runs here, whether `incentru up` runs, a "Check for
   updates" button (it reads the latest release's signed manifest, only when clicked; on Linux,
   macOS and Windows an Update button installs it; elsewhere it shows how to update), running the Client at sign-in, the
-  approving changes from a phone and the address to open it from another device (see below), a link to [Your data](#your-data), and the locks: each one
-  in force, who set it, and your own locks; Stop and Remove for the demo while it is kept; "Open
+  approving changes from a phone and the address to open it from another device (see below), a link to [Your data](#your-data), and the safety rules (locks): each one
+  in force, who set it, and your own; Stop and Remove for the demo while it is kept; "Open
   the setup again". On a machine that joined an organisation, also the
   system service (installing it needs an administrator, so the Client shows the command).
 - **InCentru Cloud** (from Settings): InCentru Cloud is not open yet. The screen says what it will add, with links
@@ -178,6 +178,27 @@ carries its mark: the logo, a neutral glyph or its initials (see [Logos](logos.m
 
 It is not InCentru Cloud and runs no actions. Nothing else starts it (`up`, the service and the Helm
 chart never do).
+
+## Language
+
+The Client shows its text in your computer's language when it speaks it: English and Romanian
+today. To choose another one, open Settings and pick it under **Language**; the choice is kept on
+this computer, and desktop notifications use it too.
+
+Some text stays as it comes: the names of your systems, what an integration calls its fields and
+tasks, and messages that a system or your AI tool writes. To add a language, see
+[Translating the Client](translate.md).
+
+## Accessibility
+
+- Everything works with the keyboard. Press Tab from the top of a page to find **Skip to the main
+  content**; when you open another page, focus moves to its title.
+- Buttons, fields and icons have names that screen readers read out, and problems are announced
+  when they happen.
+- Text and controls keep enough contrast in the light and the dark theme.
+- When your computer asks for less motion, the Client stops its animations.
+
+If something in the Client is hard to use with a keyboard or a screen reader, please open an issue.
 
 ## Guides
 
@@ -208,11 +229,11 @@ a Resume button.
 and how long it stays. Everything is in the state directory the page names.
 
 - **Your systems and settings**: the connections, with their passwords encrypted under the
-  computer's local key, the privacy choices and your own locks. Kept until you remove them.
+  computer's local key, the privacy choices and your own safety rules. Kept until you remove them.
 - **AI sessions**: what the AI tool saw, so its answers can be read with the names and values filled in. Choose how
   long they are kept (not at all, an hour, a day, a week or 30 days) or delete them now.
 - **Changes to approve**: each waits 10 minutes; decided ones are kept for a day.
-- **Activity record** and **Refused by your locks**: they keep the latest 2 MB each (the current
+- **Activity record** and **Refused by your safety rules**: they keep the latest 2 MB each (the current
   file and one older file of 1 MB). Their entries are chained, so they can't be shortened or edited
   here; **Save a copy** downloads the record as it is kept, older entries first, which
   `incentru activity check` can still check.
@@ -334,10 +355,10 @@ button that opens the fix. It recommends:
 | no AI tool has used incentru and none has it in its settings | AI tools |
 | incentru does not know a connection's fields yet: nothing read its schema or results, and it was not tested | the connection |
 | a connection has new fields nobody reviewed | Privacy, at that connection |
-| Approve every change is off | the locks in Settings |
-| Reads only is off and a connection signs in with an administrator account (`admin`, `root`, `Administrator`, `cn=admin,...`) | the locks in Settings |
+| Approve every change is off | Safety rules in Settings |
+| Reads only is off and a connection signs in with an administrator account (`admin`, `root`, `Administrator`, `cn=admin,...`) | Safety rules in Settings |
 | a free-text field of a connection reaches the AI as written | Privacy, at that connection |
-| a connection reaches a host on the internet and Only these places is off | the locks in Settings |
+| a connection reaches a host on the internet and Only these places is off | Safety rules in Settings |
 | some free text is to be sent as a summary and no local model is set | Privacy |
 | the last "Check for updates" found a newer release (not on a node that joined an organisation) | Settings |
 

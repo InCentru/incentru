@@ -14,20 +14,21 @@ import (
 
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/marketplace"
 	"github.com/InCentru/incentru/internal/update"
 )
 
 // integrationsNote says what picks up a change of integrations.
-const integrationsNote = "AI tools that are open see the change after they restart."
+var integrationsNote = i18n.T(i18n.English, "AI tools that are open see the change after they restart.")
 
 // The install failures, in words for someone who has never seen the error behind them.
-const (
-	installUnreachable = "The marketplace can't be reached. Check this computer's internet connection and try again."
-	installNotVerified = "This download did not pass incentru's safety checks, so nothing was installed. Try again later; if it keeps happening, report it."
-	installNeedsNewer  = "This integration needs a newer incentru. Update incentru on the This machine page first."
-	installFailed      = "This integration could not be installed, so nothing was changed."
+var (
+	installUnreachable = i18n.T(i18n.English, "The marketplace can't be reached. Check this computer's internet connection and try again.")
+	installNotVerified = i18n.T(i18n.English, "This download did not pass incentru's safety checks, so nothing was installed. Try again later; if it keeps happening, report it.")
+	installNeedsNewer  = i18n.T(i18n.English, "This integration needs a newer incentru. Update incentru on the Computer page first.")
+	installFailed      = i18n.T(i18n.English, "This integration could not be installed, so nothing was changed.")
 )
 
 func (o *nodeOps) Integrations(ctx context.Context, refresh bool) (client.IntegrationsView, error) {
@@ -130,7 +131,7 @@ func integrationEntry(ix *marketplace.Index, e *marketplace.IndexEntry, installe
 
 func (o *nodeOps) InstallIntegration(ctx context.Context, key, version string) (client.IntegrationResult, error) {
 	if !integrations.ValidKey(key) {
-		return client.IntegrationResult{}, client.Problemf(http.StatusBadRequest, "%q is not an integration key", key)
+		return client.IntegrationResult{}, client.Problemf(http.StatusBadRequest, "%q is not a known integration.", key)
 	}
 	res, err := integrations.Install(ctx, marketSource(o.directory, o.getenv), integrations.Dir(o.directory), key, version)
 	if err != nil {
@@ -143,12 +144,12 @@ func (o *nodeOps) InstallIntegration(ctx context.Context, key, version string) (
 		case errors.Is(err, integrations.ErrNeedsNewer):
 			msg = installNeedsNewer
 		}
-		return client.IntegrationResult{}, &client.Problem{Status: http.StatusConflict, Message: msg, Detail: err.Error()}
+		return client.IntegrationResult{}, &client.Problem{Status: http.StatusConflict, Message: i18n.Tc(ctx, msg), Detail: err.Error()}
 	}
 	name := firstNonEmpty(res.Name, key)
-	msg := fmt.Sprintf("%s is installed and checked. %s", name, integrationsNote)
+	msg := i18n.Tc(ctx, "%s is installed and checked.", name) + " " + i18n.Tc(ctx, integrationsNote)
 	if res.Unchanged {
-		msg = fmt.Sprintf("%s %s is already installed.", name, res.Version)
+		msg = i18n.Tc(ctx, "%s %s is already installed.", name, res.Version)
 	}
 	if res.Note != "" {
 		msg += " " + sentence(res.Note)
@@ -165,14 +166,14 @@ func (o *nodeOps) IntegrationLogo(_ context.Context, key string) ([]byte, error)
 			}
 		}
 	}
-	return nil, client.Problemf(http.StatusNotFound, "no such logo")
+	return nil, client.Problemf(http.StatusNotFound, "There is no such logo.")
 }
 
 func (o *nodeOps) RemoveIntegration(ctx context.Context, key string) (client.IntegrationResult, error) {
 	dir := integrations.Dir(o.directory)
 	in, ok := integrations.Read(dir, key)
 	if !ok {
-		return client.IntegrationResult{}, client.Problemf(http.StatusNotFound, "%s is not installed", key)
+		return client.IntegrationResult{}, client.Problemf(http.StatusNotFound, "%s is not installed.", key)
 	}
 	b, ships := connector.Builtin().Get(key)
 	if !ships {
@@ -188,7 +189,7 @@ func (o *nodeOps) RemoveIntegration(ctx context.Context, key string) (client.Int
 		}
 		if len(using) > 0 {
 			return client.IntegrationResult{}, client.Problemf(http.StatusConflict,
-				"%s is still used by the connections %s. Remove those connections first.", key, strings.Join(using, ", "))
+				"%s is still used by the systems %s. Remove those systems first.", key, strings.Join(using, ", "))
 		}
 	}
 	name := key
@@ -201,11 +202,11 @@ func (o *nodeOps) RemoveIntegration(ctx context.Context, key string) (client.Int
 		return client.IntegrationResult{}, err
 	}
 	res := client.IntegrationResult{Result: integrations.Result{Key: key, Previous: in.Version}}
-	res.Message = fmt.Sprintf("%s is removed. %s", name, integrationsNote)
+	res.Message = i18n.Tc(ctx, "%s is removed.", name) + " " + i18n.Tc(ctx, integrationsNote)
 	if ships && in.Source == connector.SourceMarketplace {
 		res.Replaces = b.Manifest().Version
-		res.Message = fmt.Sprintf("%s %s is removed, and the version that comes with incentru (%s) is used again. %s",
-			name, in.Version, b.Manifest().Version, integrationsNote)
+		res.Message = i18n.Tc(ctx, "%s %s is removed, and the version that comes with incentru (%s) is used again.",
+			name, in.Version, b.Manifest().Version) + " " + i18n.Tc(ctx, integrationsNote)
 	}
 	return res, nil
 }
