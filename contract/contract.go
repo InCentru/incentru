@@ -24,8 +24,10 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 // Version is the version of the module contract this package reads. Keys may be added within a
@@ -165,6 +167,9 @@ type Module struct {
 	// Recommendations are next steps the Client suggests on a connection of this connector,
 	// each when one of its settings has a given state.
 	Recommendations []Recommendation `json:"recommendations,omitempty"`
+	// Tasks are ready requests the Client offers on a connection of this connector, for the
+	// person to paste into their AI tool.
+	Tasks []Task `json:"tasks,omitempty"`
 
 	// The keys below are the declarative language's, for a declarative module only.
 
@@ -372,6 +377,30 @@ type Recommendation struct {
 	Value string `json:"value,omitempty"`
 }
 
+// Task is a ready request: something a person commonly wants done in the system, written as
+// they would ask their AI tool for it.
+type Task struct {
+	// Key names the task, lower-case and unique in the module.
+	Key string `json:"key"`
+	// Title says what the person wants, in a few words, such as "Unlock an account".
+	Title string `json:"title"`
+	// Request is the text the person pastes into their AI tool. {system} stands for the
+	// connection's name.
+	Request string `json:"request"`
+	// Actions are the keys of the actions the request uses.
+	Actions []string `json:"actions,omitempty"`
+}
+
+// Limits on Module.Tasks.
+const (
+	MaxTasks        = 8
+	MaxTaskTitle    = 60
+	MaxTaskRequest  = 400
+	TaskPlaceholder = "{system}"
+)
+
+var taskKey = regexp.MustCompile(`^[a-z0-9_]+$`)
+
 // RecommendWhen are the states Recommendation.When may name.
 var RecommendWhen = []string{"empty", "set", "equals"}
 
@@ -462,6 +491,9 @@ func Parse(raw []byte) (*Module, error) {
 	if err := checkRecommendations(m); err != nil {
 		return nil, err
 	}
+	if err := checkTasks(m); err != nil {
+		return nil, err
+	}
 	for key, a := range m.Actions {
 		if a == nil {
 			return nil, fmt.Errorf("action %q is empty", key)
@@ -502,6 +534,41 @@ func checkRecommendations(m Module) error {
 		}
 		if m.Connection.Fields[i].Secret && r.When == "equals" {
 			return fmt.Errorf("recommendation %q: %q is a secret, so check only whether it is empty or set", r.Key, r.Field)
+		}
+	}
+	return nil
+}
+
+func checkTasks(m Module) error {
+	if len(m.Tasks) > MaxTasks {
+		return fmt.Errorf("the module has %d tasks, and at most %d are allowed", len(m.Tasks), MaxTasks)
+	}
+	seen := map[string]bool{}
+	for i, t := range m.Tasks {
+		switch {
+		case t.Key == "":
+			return fmt.Errorf("task %d has no key", i+1)
+		case !taskKey.MatchString(t.Key):
+			return fmt.Errorf("task %q: a key is lower-case letters, digits and _", t.Key)
+		case seen[t.Key]:
+			return fmt.Errorf("task %q is there twice", t.Key)
+		case t.Title == "":
+			return fmt.Errorf("task %q has no title", t.Key)
+		case utf8.RuneCountInString(t.Title) > MaxTaskTitle:
+			return fmt.Errorf("task %q: the title is longer than %d characters", t.Key, MaxTaskTitle)
+		case t.Request == "":
+			return fmt.Errorf("task %q has no request", t.Key)
+		case utf8.RuneCountInString(t.Request) > MaxTaskRequest:
+			return fmt.Errorf("task %q: the request is longer than %d characters", t.Key, MaxTaskRequest)
+		}
+		seen[t.Key] = true
+		if rest := strings.ReplaceAll(t.Request, TaskPlaceholder, ""); strings.ContainsAny(rest, "{}") {
+			return fmt.Errorf("task %q: the only placeholder a request may use is %s", t.Key, TaskPlaceholder)
+		}
+		for _, a := range t.Actions {
+			if _, ok := m.Actions[a]; !ok {
+				return fmt.Errorf("task %q: the module has no action %q", t.Key, a)
+			}
 		}
 	}
 	return nil

@@ -117,6 +117,31 @@ func TestParseChecksRecommendations(t *testing.T) {
 	}
 }
 
+func TestParseChecksTasks(t *testing.T) {
+	const acts = `"actions":{"search":{},"unlock":{}}`
+	ok := `{"key":"x",` + acts + `,"tasks":[{"key":"unlock","title":"Unlock an account","request":"In {system}, unlock the account of Jane Doe.","actions":["search","unlock"]}]}`
+	m, err := Parse([]byte(ok))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Tasks) != 1 || m.Tasks[0].Title != "Unlock an account" {
+		t.Fatalf("tasks: %+v", m.Tasks)
+	}
+	for want, task := range map[string]string{
+		"is there twice":     `{"key":"a","title":"t","request":"r"},{"key":"a","title":"t","request":"r"}`,
+		"has no action":      `{"key":"a","title":"t","request":"r","actions":["delete"]}`,
+		"only placeholder":   `{"key":"a","title":"t","request":"In {system}, find {user}."}`,
+		"longer than 60":     `{"key":"a","title":"` + strings.Repeat("x", 61) + `","request":"r"}`,
+		"lower-case letters": `{"key":"Unlock","title":"t","request":"r"}`,
+		"has no request":     `{"key":"a","title":"t"}`,
+	} {
+		_, err := Parse([]byte(`{"key":"x",` + acts + `,"tasks":[` + task + `]}`))
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", want, err)
+		}
+	}
+}
+
 func TestParseRefusesAnUnknownCheckCode(t *testing.T) {
 	ok := `{"key":"x","kind":"declarative","language":1,"base_url":"conn.base","checks":[{"if":"false","code":"transient"}],` +
 		`"actions":{"a":{"requests":[{"path":"'/x'","after":[{"if":"false","code":"conflict"}]}]}}}`

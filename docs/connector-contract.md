@@ -344,6 +344,33 @@ opens the connection.
 A secret setting may be checked only for `empty` or `set`: its value never reaches a
 recommendation.
 
+## Tasks
+
+`tasks` are ready requests: things people commonly want done in the system, written the way they
+would ask their AI tool. The Client lists them on Home for each connection of the module, with a
+button that copies the request so the person can paste it into their AI tool.
+
+```json
+"tasks": [
+  {"key": "unlock", "title": "Unlock an account",
+   "request": "In {system}, unlock the account of Jane Doe and tell me when it's done.",
+   "actions": ["search", "unlock"]},
+  {"key": "inactive", "title": "Find accounts nobody uses",
+   "request": "In {system}, list the accounts that haven't signed in for 90 days.",
+   "actions": ["search"]}
+]
+```
+
+| Key | What it is |
+|---|---|
+| `key` | names the task: lower-case letters, digits and `_`, unique in the module |
+| `title` | what the person wants, in a few words; at most 60 characters |
+| `request` | the text that is copied; at most 400 characters. `{system}` is replaced by the connection's name, and no other `{...}` is allowed |
+| `actions` | the keys of the actions the request uses. When one of them changes something, the Client says the change waits for approval |
+
+A module has at most 8 tasks. Write them for someone who has never used the system's admin
+screens, and use invented names in examples.
+
 ## What the check checks
 
 `incentru connector check <dir>` reads the module, and runs its fixtures in `tests/*.json` against a
