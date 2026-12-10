@@ -4,6 +4,13 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- Home shows how incentru is doing, in plain words: whether it runs, which AI tools are connected,
+  whether each system answers, and whether an update is out. Problems incentru can solve itself
+  have a button: connect an AI tool or fix its out-of-date settings, check a system again, turn AI
+  access back on, open the clock settings, or update. "Get help" makes a file with no passwords,
+  names or data from your systems to attach to a report.
+- When another program uses the Client's usual port, the Client opens on a free one instead of
+  stopping; AI tools and `incentru` still find it.
 - Each change waiting for your approval says in plain words what it does ("Unlock Priya Nair’s
   account in Example Directory"), shows every field it sets with its value now and after, what it
   touches, and whether it can be undone. For a directory, incentru reads the values now from the

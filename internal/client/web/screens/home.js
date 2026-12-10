@@ -7,31 +7,25 @@
 // can paste into their AI tool for each system they have connected.
 (function () {
   "use strict";
-  const { el, api, toast, copy, logoMark, plural, errorBox } = window.App;
+  const { el, api, toast, copy, logoMark, errorBox } = window.App;
   const enc = encodeURIComponent;
 
   const fill = (text, system) => String(text).split("{system}").join(system);
   const lowerFirst = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 
-  // statusLine is one sentence saying whether the person can start, and what is missing if not.
-  function statusLine(o, systems) {
-    if (o.paused) return null;
-    let text;
-    let link = null;
-    if (!systems) {
-      text = "Almost ready: connect a system.";
-      link = el("a", { class: "btn sm", href: "#connect" }, "Connect a system");
-    } else if (!o.ai_used) {
-      text = "Almost ready: connect your AI tool.";
-      link = el("a", { class: "btn sm", href: "#ai-tools" }, "Connect an AI tool");
-    } else {
-      text = "Ready: " + (o.ai_tool || "your AI tool") + " connected, " + plural(systems, "system") + " connected.";
-    }
+  // status is the health card: how incentru is doing, with a button for each problem it can fix.
+  // It fills in once the checks answer, so the rest of Home doesn't wait for them.
+  function status(o, ctx) {
     const s = window.App.setup(o);
     const finish = !o.first_run_closed && !s.complete
       ? el("a", { class: "faint t125", href: "#start" }, "Finish setup (" + s.count + " of 3 done)") : null;
-    return el("section", { class: "pnl pad hrow home-status", role: "status" },
-      el("span", { class: "flex1" }, el("strong", {}, text)), link, finish);
+    const slot = el("div", {}, window.Health.loading());
+    api("GET", "/api/health").then((v) => {
+      if (ctx.current()) slot.replaceChildren(window.Health.card(v, { help: true, extra: finish }));
+    }).catch((e) => {
+      if (ctx.current()) slot.replaceChildren(errorBox(e.message));
+    });
+    return slot;
   }
 
   // waiting lists the changes waiting for the person, each written out as one sentence.
@@ -132,7 +126,7 @@
     };
     const approvalsOn = approvals.on || o.approve_changes;
     return el("div", { class: "stack s14 home" },
-      statusLine(o, (conns || []).length),
+      status(o, ctx),
       waiting(approvals, actionTitle, () => window.App.route()),
       (conns || []).length ? asks(conns, byKey, o, approvalsOn) : firstSystem(demo),
       window.App.advice(() => true, 3));

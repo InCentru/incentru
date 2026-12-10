@@ -57,31 +57,34 @@
   // into it and the page reloads once it answers with the new version.
   function applyButton(latest, result) {
     const btn = el("button", { type: "button", class: "btn" }, "Update to " + latest);
-    btn.addEventListener("click", () => busy(btn, async () => {
-      result.replaceChildren(el("p", { class: "faint t13" }, "Downloading and checking " + latest + "…"));
-      let r;
-      try {
-        r = await api("POST", "/api/machine/update");
-      } catch (e) {
-        result.replaceChildren(errorBox(e.message));
-        return;
-      }
-      const note = r.note ? el("p", { class: "mute t13" }, r.note) : null;
-      if (!r.restarting) {
-        result.replaceChildren(el("p", { class: "t13" }, "InCentru " + r.version + " is installed."), note);
-        return;
-      }
-      result.replaceChildren(el("p", { class: "t13" }, "Restarting InCentru…"), note);
-      for (let i = 0; i < 60; i++) {
-        await new Promise((done) => setTimeout(done, 1000));
-        try {
-          const m = await api("GET", "/api/machine");
-          if (m.version === r.version) { location.reload(); return; }
-        } catch (e) { /* the Client is restarting */ }
-      }
-      result.replaceChildren(errorBox("InCentru did not restart. Open it again from your apps."));
-    }));
+    btn.addEventListener("click", () => busy(btn, () => installUpdate(latest, result)));
     return el("div", { class: "hrow" }, btn);
+  }
+
+  // installUpdate downloads and installs latest, showing how it goes in result.
+  async function installUpdate(latest, result) {
+    result.replaceChildren(el("p", { class: "faint t13" }, "Downloading and checking " + latest + "…"));
+    let r;
+    try {
+      r = await api("POST", "/api/machine/update");
+    } catch (e) {
+      result.replaceChildren(errorBox(e.message));
+      return;
+    }
+    const note = r.note ? el("p", { class: "mute t13" }, r.note) : null;
+    if (!r.restarting) {
+      result.replaceChildren(el("p", { class: "t13" }, "InCentru " + r.version + " is installed."), note);
+      return;
+    }
+    result.replaceChildren(el("p", { class: "t13" }, "Restarting InCentru…"), note);
+    for (let i = 0; i < 60; i++) {
+      await new Promise((done) => setTimeout(done, 1000));
+      try {
+        const m = await api("GET", "/api/machine");
+        if (m.version === r.version) { location.reload(); return; }
+      } catch (e) { /* the Client is restarting */ }
+    }
+    result.replaceChildren(errorBox("InCentru did not restart. Open it again from your apps."));
   }
 
   // pausePanel turns AI access off and on again: while it is paused, AI tools can call nothing.
@@ -452,6 +455,7 @@
   function morePanel() {
     return el("nav", { class: "pnl pad hrow", "aria-label": "More settings" },
       el("a", { class: "btn", href: "#ai-tools" }, "AI tools"),
+      el("a", { class: "btn", href: "#health" }, "Health and help"),
       el("a", { class: "btn", href: "#cloud" }, "InCentru Cloud"));
   }
 
@@ -471,4 +475,5 @@
   }
 
   window.Screens.settings = { render };
+  window.Settings = { installUpdate };
 })();

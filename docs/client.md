@@ -195,6 +195,36 @@ Turn it on with the **Pause AI access** switch in Settings, the tray menu on Win
 `incentru pause`; `incentru resume` ends it. While it lasts, every Client page shows a notice with
 a Resume button.
 
+## Health and help
+
+Home opens with **How incentru is doing**: four rows, each with a tick when all is well and an
+exclamation mark when something needs you.
+
+- **incentru**: it runs, and which version. It also says when AI access is paused, when this
+  computer's clock is more than five minutes off (sign-ins and secure connections fail then), when
+  phone access is off because another program uses its address, and when another program used
+  incentru's usual port so the Client opened on another one.
+- **AI tools**: which tools are connected, and which have used incentru. It spots a tool that isn't
+  connected yet and a tool whose settings point to an older copy of incentru.
+- **Your systems**: whether each system answers. It tells a system it can't reach (switched off, or
+  another network) from one that no longer accepts the password or token.
+- **Updates**: whether a newer version is out.
+
+Problems incentru can solve itself have a button: **Fix it** or **Connect** writes the AI tool's
+settings, **Try again** checks a system again, **Turn AI access back on**, **Open clock settings**
+and **Update now**. Others link to the page where you fix them, such as **Sign in again** on the
+system's page.
+
+The checks that reach your systems and the internet run when you open Home and at most every ten
+minutes after that, and when you click **Check again**. Without internet access, the clock and
+update rows say nothing is wrong rather than guess.
+
+**Get help**, on Home and in Settings under **Health and help**, makes a short text file to attach
+to a report: incentru's version, this computer's system, how incentru runs, the AI tools by kind and
+whether they are set up, each system as `system 1`, `system 2` with its connector and whether it
+answers, and which Health rows need attention. It holds no passwords, tokens, addresses, names,
+paths or data from your systems. **Show what's in it** shows the file before you download it.
+
 ## Updates from Settings
 
 **Check for updates** reads the latest release's signed manifest. On Linux, macOS and Windows

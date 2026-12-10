@@ -550,3 +550,19 @@ body.phone .pnl > .hrow > .btn{flex:1 1 0}
 body.phone .row{flex-wrap:wrap;min-height:44px;row-gap:4px}
 body.phone .in,body.phone textarea{font-size:16px;min-height:44px}
 body.phone .code .mono{white-space:normal;overflow-wrap:anywhere}
+
+/* health */
+.hl-page{max-width:760px}
+.hl-areas{display:flex;flex-direction:column}
+.hl-area{padding:12px 0;border-top:1px solid var(--line)}
+.hl-head{display:flex;align-items:flex-start;gap:12px}
+.hl-mark{flex:none;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;border:1px solid var(--line2);color:var(--mute);font-size:12px;font-weight:600}
+.hl-mark.bad{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+.hl-item{margin:10px 0 0 34px;padding:10px 12px;border-radius:10px;background:var(--inset);border:1px solid var(--line)}
+.hl-item.bad{border-color:var(--line2)}
+.hl-text{flex:1 1 260px;min-width:0}
+.hl-out:empty{display:none}
+.hl-out{margin-top:8px}
+.hl-file{max-height:320px;overflow:auto;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--inset);font-family:"IBM Plex Mono",ui-monospace,monospace}
+.hl .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:560px){.hl-item{margin-left:0}}

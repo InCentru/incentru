@@ -73,6 +73,9 @@ type Server struct {
 	hostMu sync.Mutex
 	host   string       // the other address the Client listens on, or ""
 	hostLn net.Listener // its listener
+	// wantHost is the other address the Client was given; it differs from host while the
+	// Client could not listen there.
+	wantHost string
 }
 
 // Start listens on 127.0.0.1 and makes the one-time link. Serve then serves it.
@@ -117,6 +120,9 @@ func Start(cfg Config) (*Server, error) {
 	}
 	if cfg.Host != "" {
 		if err := s.SetHost(cfg.Host); err != nil {
+			s.hostMu.Lock()
+			s.wantHost = cfg.Host
+			s.hostMu.Unlock()
 			cfg.Log.Warn("the Client listens on 127.0.0.1 only", "address", cfg.Host, "error", err)
 		}
 	}
@@ -210,7 +216,7 @@ func (s *Server) SetHost(host string) error {
 	}
 	s.hostMu.Lock()
 	old := s.hostLn
-	s.host, s.hostLn = host, ln
+	s.host, s.hostLn, s.wantHost = host, ln, host
 	s.hostMu.Unlock()
 	if old != nil {
 		old.Close()
@@ -230,6 +236,14 @@ func (s *Server) Host() string {
 	s.hostMu.Lock()
 	defer s.hostMu.Unlock()
 	return s.host
+}
+
+// HostProblem says the Client was given an other address but could not listen on it, and
+// which address that is.
+func (s *Server) HostProblem() (string, bool) {
+	s.hostMu.Lock()
+	defer s.hostMu.Unlock()
+	return s.wantHost, s.wantHost != "" && s.host != s.wantHost
 }
 
 // HostLink makes a one-time link to the Client at its other address, for a browser on another

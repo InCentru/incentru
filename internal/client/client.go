@@ -18,6 +18,7 @@ import (
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/advice"
 	"github.com/InCentru/incentru/internal/approval"
+	"github.com/InCentru/incentru/internal/health"
 	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/locktrial"
 )
@@ -133,6 +134,13 @@ type Ops interface {
 	DismissRecommendation(ctx context.Context, id string, dismissed bool) (RecommendationsView, error)
 	// SetFirstRun closes the Client's first-run setup, or opens it again.
 	SetFirstRun(ctx context.Context, closed bool) (Overview, error)
+	// Health says how incentru is doing. It reruns the checks that need the network (each
+	// system, the update, the clock) when force is set or they are old, within a few seconds.
+	Health(ctx context.Context, local HealthLocal, force bool) (health.View, error)
+	// FixHealth carries out a Health fix action on subject and returns Health afterwards.
+	FixHealth(ctx context.Context, local HealthLocal, action, subject string) (health.View, error)
+	// Diagnostics is a plain text file for a bug report, with no secrets or personal data.
+	Diagnostics(ctx context.Context, local HealthLocal) ([]byte, error)
 	// CheckUpdate fetches the latest release's signed manifest and compares it with this build.
 	// It runs only when asked.
 	CheckUpdate(ctx context.Context) (UpdateCheck, error)
@@ -687,6 +695,13 @@ type RevealedText struct {
 	Text    string   `json:"text"`
 	Filled  int      `json:"filled"`
 	Unknown []string `json:"unknown"`
+}
+
+// HealthLocal is what the Client's server knows for Health: its port and other address.
+type HealthLocal struct {
+	Port int
+	// PhoneSet says an other address is saved, and PhoneOn that the Client listens there.
+	PhoneSet, PhoneOn bool
 }
 
 // Overview is the node at a glance.
