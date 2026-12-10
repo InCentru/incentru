@@ -319,6 +319,7 @@ func (o *nodeOps) Overview(ctx context.Context) (client.Overview, error) {
 		ApproveChanges: inForce.ApproveChanges,
 	}
 	v.MaskingChosen = data.Settings.Masking != nil
+	v.FirstRunClosed = data.Settings.FirstRun == "closed"
 	v.CloudPage, v.Waitlist = cloudPage, cloudWaitlist
 	ap, err := o.Approvals(ctx)
 	if err != nil {
@@ -1485,13 +1486,20 @@ func (o *nodeOps) MCPConfig(ctx context.Context) (client.MCPConfig, error) {
 		}
 		v := client.AITool{ID: t.ID, Name: t.Name, How: t.How, File: file,
 			Snippet: t.Snippet(srv), Command: t.AddCommand(srv, runtime.GOOS),
-			CanWrite: t.UserFile != nil || t.AddArgs(srv) != nil, ProjectFile: t.ProjectFile, ProjectRules: t.RulesFile()}
+			CanWrite: t.UserFile != nil || t.AddArgs(srv) != nil, ProjectFile: t.ProjectFile, ProjectRules: t.RulesFile(),
+			Installed: t.Found(env, lookCommand, pathExists), Configured: t.HasServer(env, aitools.Name), Restart: t.Restart}
 		if t.RulesUserFile != nil {
 			v.RulesFile = t.RulesUserFile(env)
 		}
 		cfg.Tools = append(cfg.Tools, v)
 	}
 	return cfg, nil
+}
+
+// pathExists says the file or folder at path exists.
+func pathExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }
 
 func (o *nodeOps) OpenAPISummary(ctx context.Context, document []byte) (string, []client.FieldClass, error) {

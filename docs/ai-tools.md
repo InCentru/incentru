@@ -26,6 +26,10 @@ it prints the snippet to paste instead. A file that is the tool's own user store
 `--command` sets the binary's path (default: its absolute path), and `--state-dir` and `--locks-file`
 are passed on to the server.
 
+Without a terminal, the Client's first-run setup does the same: it finds the tools installed on
+this computer (by their program or their folder, so a folder left behind by an uninstalled tool
+also counts), adds incentru to one with a click, and says how to restart it.
+
 `incentru instructions` prints a short guide for an AI tool's rules file: use incentru's MCP server,
 call `connections` and `discover` first, pass placeholders such as `[name 2]` back unchanged, use
 `dry_run` before a change, and respect the locks. `incentru instructions --write` puts it in

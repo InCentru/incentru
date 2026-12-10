@@ -60,6 +60,9 @@ func (fakeOps) Recommendations(context.Context) (RecommendationsView, error) {
 func (fakeOps) DismissRecommendation(_ context.Context, id string, dismissed bool) (RecommendationsView, error) {
 	return RecommendationsView{Items: []Recommendation{{ID: id, Rule: id, Dismissed: dismissed}}}, nil
 }
+func (fakeOps) SetFirstRun(_ context.Context, closed bool) (Overview, error) {
+	return Overview{Version: "test", FirstRunClosed: closed}, nil
+}
 
 type harness struct {
 	t    *testing.T
@@ -275,6 +278,14 @@ func TestRecommendationsReachTheNode(t *testing.T) {
 	w := h.do("PUT", "/api/recommendations/dismiss", `{"id":"no-ai-tool","dismissed":true}`, auth)
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"dismissed":true`) {
 		t.Fatalf("dismiss: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestClosingTheFirstRunSetupReachesTheNode(t *testing.T) {
+	h := newHarness(t)
+	w := h.do("PUT", "/api/first-run", `{"closed":true}`, map[string]string{"Authorization": "Bearer " + h.session()})
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"first_run_closed":true`) {
+		t.Fatalf("close: %d %s", w.Code, w.Body)
 	}
 }
 

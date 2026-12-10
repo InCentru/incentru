@@ -38,7 +38,7 @@ func aitoolsEnv(getenv func(string) string) aitools.Env {
 	home, _ := os.UserHomeDir()
 	config, _ := os.UserConfigDir()
 	return aitools.Env{GOOS: runtime.GOOS, Home: home, ConfigDir: config, AppData: getenv("APPDATA"),
-		CodexHome: getenv("CODEX_HOME")}
+		CodexHome: getenv("CODEX_HOME"), LocalAppData: getenv("LOCALAPPDATA")}
 }
 
 func toolIDs() string {

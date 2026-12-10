@@ -200,3 +200,30 @@ func TestConfigured(t *testing.T) {
 		t.Fatal("codex not configured")
 	}
 }
+
+func TestFoundAndHasServer(t *testing.T) {
+	e := Env{GOOS: "linux", Home: t.TempDir()}
+	none := func(string) (string, error) { return "", os.ErrNotExist }
+	exists := func(p string) bool { _, err := os.Stat(p); return err == nil }
+	cursor, _ := Find("cursor")
+	if cursor.Found(e, none, exists) {
+		t.Fatal("cursor found in an empty home")
+	}
+	if err := os.Mkdir(filepath.Join(e.Home, ".cursor"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if !cursor.Found(e, none, exists) {
+		t.Fatal("cursor not found by its folder")
+	}
+	codex, _ := Find("codex")
+	if !codex.Found(e, func(p string) (string, error) { return "/usr/bin/" + p, nil }, exists) {
+		t.Fatal("codex not found by its program")
+	}
+	claude, _ := Find("claude-code")
+	if err := os.WriteFile(filepath.Join(e.Home, ".claude.json"), []byte(`{"mcpServers":{"incentru":{}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !claude.HasServer(e, Name) || !Configured(e, Name) {
+		t.Fatal("claude code's servers not read")
+	}
+}

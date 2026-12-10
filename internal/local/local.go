@@ -235,6 +235,8 @@ type Settings struct {
 	ClientHost string `json:"client_host,omitempty"`
 	// Dismissed are the Client's recommendations the owner dismissed, by id.
 	Dismissed []string `json:"dismissed,omitempty"`
+	// FirstRun is "closed" once the owner finished or skipped the Client's first-run setup.
+	FirstRun string `json:"first_run,omitempty"`
 }
 
 // LocalModel is an OpenAI-compatible server and the model on it that writes the summaries of

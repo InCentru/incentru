@@ -3,16 +3,13 @@
 What the InCentru Client, the local dashboard, shows and how it handles real values.
 
 The Client is a local page to set up this machine for any AI tool and to see what AI tools worked
-with, with the real values filled in. Run `incentru` on its own to open it. It opens on Sessions.
-Setup, a checklist, is reachable from Sessions and first in the nav until every step is done. The
-screens, in nav order, with Settings and InCentru Cloud at the bottom. Wherever a connection or an
-AI tool appears, it carries its mark: the logo, a neutral glyph or its initials (see
-[Logos](logos.md)).
+with, with the real values filled in. Run `incentru` on its own to open it. The first time, it opens on
+a short setup (see First-run setup below); after that it opens on Sessions. Setup is first in the
+nav until the setup is finished or skipped, or every step is done. The screens, in nav order, with
+Settings and InCentru Cloud at the bottom. Wherever a connection or an AI tool appears, it carries
+its mark: the logo, a neutral glyph or its initials (see [Logos](logos.md)).
 
-- **Setup**: in the nav only while a step is open. Three steps (add a system, choose what AI sees,
-  connect your AI tool), this machine's state, and the demo: Start the demo runs the sample
-  systems while the Client runs (and again when it starts), shows the questions to ask and what
-  each system really receives; Stop and Remove take it away.
+- **Setup**: the first-run setup, described below.
 - **Sessions**: your AI sessions as chats. The list on the left holds each session, newest first,
   with a search; the chat on the right shows each call in plain words, with the real values behind
   the placeholders the AI tool received, shown only to the person at this machine (see Reveals
@@ -124,13 +121,41 @@ AI tool appears, it carries its mark: the logo, a neutral glyph or its initials 
   updates" button (it reads the latest release's signed manifest, only when clicked; on Linux an
   Update button installs it, elsewhere it shows how to update), running the Client at sign-in, the
   address to open it from another device (see below), run history limits, and the locks: each one
-  in force, who set it, and your own locks. On a machine that joined an organisation, also the
+  in force, who set it, and your own locks; Stop and Remove for the demo while it is kept; "Open
+  the setup again". On a machine that joined an organisation, also the
   system service (installing it needs an administrator, so the Client shows the command).
 - **InCentru Cloud**: InCentru Cloud is not open yet. The screen says what it will add, with links
   to its page and its waitlist.
 
 It is not InCentru Cloud and runs no actions. Nothing else starts it (`up`, the service and the Helm
 chart never do).
+
+## First-run setup
+
+Four steps that end with a first request from your AI tool, with no terminal anywhere:
+
+1. **Your AI tool.** The Client lists the AI tools it finds on this computer (Claude Desktop,
+   Claude Code, Cursor, VS Code, Codex, Gemini CLI, LM Studio) first. One click adds incentru to a
+   tool, as `incentru setup <id> --write` does, and says how to restart the tool so it sees
+   incentru. Other tools are under "Other AI tools", with the text to paste for any other tool.
+2. **Your first system.** Pick a connection you already have, connect a system from the gallery
+   with its guided setup, or choose "Try it with Example Org" to start the demo's sample directory
+   and helpdesk with invented people.
+3. **What your AI may see.** The privacy presets for that system, with the one recommended for it
+   chosen, and a preview of one of its records: what stays on this computer and what the AI gets.
+   Continue saves the choice.
+4. **Your first request.** Three ready requests for that kind of system, to copy into the AI tool.
+   The page shows the AI tool's requests as they arrive, and for the demo what the sample systems
+   receive. Finish closes the setup.
+
+"Skip setup" closes it at any step. Settings has "Open the setup again", and while the demo runs
+or its connections are kept, Stop and Remove for it. The demo starts again with the Client until it
+is stopped.
+
+![Step 1: your AI tool](images/first-run-tool.png)
+![Step 2: your first system](images/first-run-system.png)
+![Step 3: what your AI may see](images/first-run-privacy.png)
+![Step 4: your first request](images/first-run-request.png)
 
 ## Recommendations
 
