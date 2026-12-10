@@ -8,6 +8,7 @@ import (
 	"embed"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"net/http"
@@ -420,6 +421,7 @@ func (s *Server) routes() http.Handler {
 		}
 		var in struct {
 			Decision string `json:"decision"`
+			Reason   string `json:"reason"`
 		}
 		if !decode(w, r, &in) {
 			return
@@ -431,8 +433,53 @@ func (s *Server) routes() http.Handler {
 		s.write.Lock()
 		defer s.write.Unlock()
 		answer(w, s, call(func() (ApprovalDetail, error) {
-			return s.ops.DecideApproval(r.Context(), id, in.Decision == "approve")
+			return s.ops.DecideApproval(r.Context(), id, in.Decision == "approve", in.Reason)
 		}))
+	})
+	// Several changes at once: each is decided on its own, and the answer says how each went.
+	mux.HandleFunc("POST /api/approvals/decide", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			IDs      []string `json:"ids"`
+			Decision string   `json:"decision"`
+			Reason   string   `json:"reason"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		if in.Decision != "approve" && in.Decision != "reject" {
+			fail(w, http.StatusBadRequest, `the decision is "approve" or "reject"`)
+			return
+		}
+		if len(in.IDs) == 0 || len(in.IDs) > maxDecide {
+			fail(w, http.StatusBadRequest, fmt.Sprintf("choose between 1 and %d changes", maxDecide))
+			return
+		}
+		out := struct {
+			Results []ApprovalDecision `json:"results"`
+		}{Results: []ApprovalDecision{}}
+		s.write.Lock()
+		defer s.write.Unlock()
+		for _, id := range in.IDs {
+			res := ApprovalDecision{ID: id}
+			if !approval.ValidID(id) {
+				res.Error = "there is no such change"
+				out.Results = append(out.Results, res)
+				continue
+			}
+			d, err := s.ops.DecideApproval(r.Context(), id, in.Decision == "approve", in.Reason)
+			var p *Problem
+			switch {
+			case err == nil:
+				res.State = d.State
+			case errors.As(err, &p):
+				res.Error = p.Message
+			default:
+				s.log.Warn("a change could not be decided", "error", err)
+				res.Error = "it could not be decided: " + err.Error()
+			}
+			out.Results = append(out.Results, res)
+		}
+		reply(w, out)
 	})
 	mux.HandleFunc("PUT /api/reveal", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
@@ -733,6 +780,9 @@ func sessionID(w http.ResponseWriter, r *http.Request) (string, bool) {
 	}
 	return id, true
 }
+
+// maxDecide is how many changes one request decides at most.
+const maxDecide = 50
 
 // approvalID is the route's change id, checked before it reaches a path.
 func approvalID(w http.ResponseWriter, r *http.Request) (string, bool) {

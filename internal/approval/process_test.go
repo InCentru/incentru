@@ -103,7 +103,7 @@ func helper(role string) error {
 	case "decide":
 		for _, c := range ids {
 			approve := rand.IntN(2) == 0
-			_, err := s.Decide(c[1], approve)
+			_, err := s.Decide(c[1], approve, "")
 			report(op{Op: "decide", Session: c[0], ID: c[1], Approve: approve}, err)
 		}
 	case "use":
@@ -324,7 +324,7 @@ func TestStoreAcrossProcesses(t *testing.T) {
 		s, _ := New(dir, env, parent.now)
 		added, ids := seed(t, s, n)
 		for _, c := range added {
-			if _, err := s.Decide(c.ID, true); err != nil {
+			if _, err := s.Decide(c.ID, true, ""); err != nil {
 				t.Fatal(err)
 			}
 		}

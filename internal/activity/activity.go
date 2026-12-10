@@ -81,6 +81,10 @@ type Entry struct {
 // ClientTool is the Tool of the entries the Client itself records.
 const ClientTool = "incentru Client"
 
+// PreviewTool is the Tool of the reads incentru makes to show a person the values a change
+// replaces, before they approve it.
+const PreviewTool = "incentru"
+
 // The values of Entry.Approval.
 const (
 	ApprovalRequested = "requested"
@@ -298,7 +302,7 @@ func LastTool(dir string) string {
 	sc.Buffer(make([]byte, 0, 4096), 64<<10)
 	for sc.Scan() {
 		var e Entry
-		if json.Unmarshal(sc.Bytes(), &e) == nil && e.Tool != "" && e.Tool != ClientTool && e.Tool != "unknown" && e.Reveal == "" {
+		if json.Unmarshal(sc.Bytes(), &e) == nil && e.Tool != "" && e.Tool != ClientTool && e.Tool != PreviewTool && e.Tool != "unknown" && e.Reveal == "" {
 			last = e.Tool
 		}
 	}

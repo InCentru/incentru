@@ -174,6 +174,10 @@ the token.
 }
 ```
 
+A declarative module's actions can also carry `preview`, `undo` and `undo_note`, which say how to
+show a change before it runs and how to undo it; see [Showing a change before it
+runs](connector-language.md#showing-a-change-before-it-runs).
+
 | Key | What it is |
 |---|---|
 | `title`, `description` | what the action does, for people and AI tools |

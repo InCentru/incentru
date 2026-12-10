@@ -194,6 +194,9 @@ func expressions(m *Module) []string {
 		}
 		checks(op.Checks)
 		add(op.Output)
+		if p := op.Preview; p != nil {
+			add(p.Input, p.Target, p.Rows)
+		}
 		for _, v := range op.Vars {
 			add(v.Expr)
 		}
@@ -993,6 +996,7 @@ func env() (*cel.Env, error) {
 			cel.Variable("token", cel.MapType(cel.StringType, dyn)),
 			cel.Variable("page", cel.MapType(cel.StringType, dyn)),
 			cel.Variable("item", dyn),
+			cel.Variable("before", dyn),
 			cel.Variable("index", cel.IntType),
 			cel.Variable("req", cel.MapType(cel.StringType, dyn)),
 			cel.Variable("sig", cel.MapType(cel.StringType, dyn)),

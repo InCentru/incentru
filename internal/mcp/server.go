@@ -1136,7 +1136,9 @@ func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, 
 	approvalID := ""
 	if s.mustHold() && !t.readOnly && !dryRun {
 		var answer map[string]any
-		if answer, approvalID = s.hold(t.name, t.conn.Name, t.action.Key, input, raw); answer != nil {
+		filled, _ := revealed.(map[string]any)
+		preview := func() *approval.Preview { return s.preview(ctx, t, filled) }
+		if answer, approvalID = s.hold(t.name, t.conn.Name, t.action.Key, input, raw, preview); answer != nil {
 			return answer, nil
 		}
 	}

@@ -4,6 +4,7 @@
 package contract
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -121,6 +122,72 @@ type Action struct {
 	Requests []Request `json:"requests,omitempty"`
 	// Output is a CEL expression for the output object.
 	Output string `json:"output,omitempty"`
+
+	// Undo says which action undoes this one, or that nothing does. UndoNote is a plain sentence
+	// for people on how to undo it, or why it cannot be. Preview says how to show the change to a
+	// person before it runs. All three are language 3, and only for actions that change something.
+	Undo     Undo     `json:"undo,omitzero"`
+	UndoNote string   `json:"undo_note,omitempty"`
+	Preview  *Preview `json:"preview,omitempty"`
+}
+
+// Undo is an action's "undo" key: the key of another action of the module that undoes it (a
+// JSON string), or false when it cannot be undone.
+type Undo struct {
+	// Action is the key of the action that undoes this one.
+	Action string
+	// Never is set when the action cannot be undone.
+	Never bool
+}
+
+// IsZero says the key is not there.
+func (u Undo) IsZero() bool { return u.Action == "" && !u.Never }
+
+// UnmarshalJSON reads a string or false.
+func (u *Undo) UnmarshalJSON(b []byte) error {
+	var v any
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err
+	}
+	switch v := v.(type) {
+	case string:
+		if v == "" {
+			return errors.New("undo names an action: give its key, or false")
+		}
+		*u = Undo{Action: v}
+	case bool:
+		if v {
+			return errors.New("undo is the key of the action that undoes this one, or false")
+		}
+		*u = Undo{Never: true}
+	default:
+		return errors.New("undo is the key of the action that undoes this one, or false")
+	}
+	return nil
+}
+
+// MarshalJSON writes the key the way it was read.
+func (u Undo) MarshalJSON() ([]byte, error) {
+	if u.Never {
+		return []byte("false"), nil
+	}
+	return json.Marshal(u.Action)
+}
+
+// Preview says how to show a change to a person before it runs: which read-only action to run
+// first, and how to turn what it returns into what the person sees. The expressions are CEL.
+type Preview struct {
+	// Read is the key of a read-only action of the module to run first.
+	Read string `json:"read,omitempty"`
+	// Input is a CEL object over input and conn: the read's input. It needs Read.
+	Input string `json:"input,omitempty"`
+	// Target is a CEL string over input, conn and before: what the change touches, such as a
+	// person's name. before is the read's output object, or null when there is no read or it
+	// failed.
+	Target string `json:"target,omitempty"`
+	// Rows is a CEL list over input, conn and before: one {field, before, after} object for each
+	// value the change sets.
+	Rows string `json:"rows,omitempty"`
 }
 
 // Var is a named CEL value.
@@ -266,14 +333,30 @@ func (m *Module) LanguageNeeded() (int, string) {
 			return 2, "auth type " + strconv.Quote(a.Type)
 		}
 	}
+	need, feature := 1, ""
 	for _, op := range m.Operations() {
 		for _, r := range op.Action.Requests {
-			if f := requestFeature(r); f != "" {
-				return 2, f
+			if f := requestFeature(r); f != "" && need < 2 {
+				need, feature = 2, f
 			}
 		}
+		if f := actionFeature(op.Action); f != "" {
+			return 3, f
+		}
 	}
-	return 1, ""
+	return need, feature
+}
+
+func actionFeature(a *Action) string {
+	switch {
+	case a.Preview != nil:
+		return "preview"
+	case !a.Undo.IsZero():
+		return "undo"
+	case a.UndoNote != "":
+		return "undo_note"
+	}
+	return ""
 }
 
 func requestFeature(r Request) string {
@@ -316,6 +399,9 @@ func (m *Module) checkLanguage() error {
 		}
 	}
 	if err := checkCodes(m.Checks); err != nil {
+		return err
+	}
+	if err := m.checkPreviews(); err != nil {
 		return err
 	}
 	for _, op := range m.Operations() {
@@ -386,6 +472,44 @@ func checkRequest(r Request) error {
 		}
 		if p.Start != nil && *p.Start < 0 {
 			return errors.New("paginate: start cannot be negative")
+		}
+	}
+	return nil
+}
+
+// checkPreviews refuses undo and preview keys that name actions the module does not have, or
+// that sit on an action that only reads.
+func (m *Module) checkPreviews() error {
+	for _, k := range m.ActionKeys() {
+		a := m.Actions[k]
+		if a == nil {
+			continue
+		}
+		if (a.Preview != nil || !a.Undo.IsZero() || a.UndoNote != "") && a.ReadOnly {
+			return fmt.Errorf("action %q: preview, undo and undo_note are for actions that change something, not read_only ones", k)
+		}
+		if u := a.Undo.Action; u != "" {
+			switch target := m.Actions[u]; {
+			case u == k:
+				return fmt.Errorf("action %q: undo names the action itself", k)
+			case target == nil:
+				return fmt.Errorf("action %q: undo names %q, which is not an action of the module", k, u)
+			}
+		}
+		p := a.Preview
+		if p == nil {
+			continue
+		}
+		if p.Read == "" && p.Input != "" {
+			return fmt.Errorf("action %q: preview input needs a read", k)
+		}
+		if p.Read != "" {
+			switch r := m.Actions[p.Read]; {
+			case r == nil:
+				return fmt.Errorf("action %q: preview read names %q, which is not an action of the module", k, p.Read)
+			case !r.ReadOnly:
+				return fmt.Errorf("action %q: preview read names %q, which is not read_only", k, p.Read)
+			}
 		}
 	}
 	return nil

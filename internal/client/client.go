@@ -17,6 +17,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/advice"
+	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/locktrial"
 )
@@ -103,7 +104,8 @@ type Ops interface {
 	// activity log as a reveal, with the number of values shown.
 	Approval(ctx context.Context, id string) (ApprovalDetail, error)
 	// DecideApproval approves or rejects a pending change, and records that in the activity log.
-	DecideApproval(ctx context.Context, id string, approve bool) (ApprovalDetail, error)
+	// A rejection keeps reason, which the AI tool reads.
+	DecideApproval(ctx context.Context, id string, approve bool, reason string) (ApprovalDetail, error)
 
 	// Demo is the sample systems: whether they run, where, and the last requests they received.
 	Demo(ctx context.Context) (DemoView, error)
@@ -441,6 +443,13 @@ type ApprovalSummary struct {
 	// Names are up to three of the real values the change names, in the order it names them,
 	// for a pending change listed by ApprovalsNamed.
 	Names []string `json:"names,omitempty"`
+	// Summary says what the change does in one sentence, and First is its first field now and
+	// after ("Account: locked → unlocked"), both with the real values for a pending change listed
+	// by ApprovalsNamed, and with placeholders otherwise.
+	Summary string `json:"summary,omitempty"`
+	First   string `json:"first,omitempty"`
+	// Undo is "yes", "no" or "" (unknown).
+	Undo string `json:"undo,omitempty"`
 }
 
 // ApprovalDetail is one change with the real values filled in. ValuesKept is false when the
@@ -462,6 +471,18 @@ type ApprovalDetail struct {
 	// is why the change waits; ReadMore counts the earlier reads left out.
 	Read     []ApprovalRead `json:"read,omitempty"`
 	ReadMore int            `json:"read_more,omitempty"`
+	// Preview is what the change does, with the real values filled in like Input; nil for a
+	// change kept without one.
+	Preview *approval.Preview `json:"preview,omitempty"`
+	// Reason is what the person wrote when they rejected the change.
+	Reason string `json:"reason,omitempty"`
+}
+
+// ApprovalDecision is what deciding one change of several came to: its state, or Error in words.
+type ApprovalDecision struct {
+	ID    string `json:"id"`
+	State string `json:"state,omitempty"`
+	Error string `json:"error,omitempty"`
 }
 
 // ApprovalRead is one call that read text people outside the AI session can write.

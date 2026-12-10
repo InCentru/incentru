@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/InCentru/incentru/internal/activity"
@@ -58,7 +59,10 @@ func (s *server) callHash(tool, conn, action string, filled []byte) string {
 //
 // With the lock off, the gate holds a change because the session read text from a connection
 // holding outside content; the change then lists those reads.
-func (s *server) hold(tool, conn, action string, input any, filled []byte) (map[string]any, string) {
+//
+// preview, when not nil, describes a change the gate is about to keep, for the person who
+// decides; it runs only then, not for a call already waiting.
+func (s *server) hold(tool, conn, action string, input any, filled []byte, preview func() *approval.Preview) (map[string]any, string) {
 	st := s.cfg.Approvals
 	reads, readsMore := s.sessionReads()
 	why := "on this machine every change waits until the user approves it in the incentru Client"
@@ -90,8 +94,11 @@ func (s *server) hold(tool, conn, action string, input any, filled []byte) (map[
 				}
 			case approval.Rejected:
 				delete(s.heldCalls, key)
-				return s.approvalAnswer(activity.ApprovalRejected, id,
-					"Not run: the user rejected this change in the incentru Client. Do not try it again unless they ask."), ""
+				text := "Not run: the user rejected this change in the incentru Client. Do not try it again unless they ask."
+				if c.Reason != "" {
+					text += " Their reason: " + cut(s.table.HideKnown(c.Reason), maxComment, "…")
+				}
+				return s.approvalAnswer(activity.ApprovalRejected, id, text), ""
 			case approval.Approved:
 				if !c.Expired(time.Now()) {
 					return nil, id
@@ -107,8 +114,11 @@ func (s *server) hold(tool, conn, action string, input any, filled []byte) (map[
 	if !s.holds() {
 		c.Read, c.ReadMore = reads, readsMore
 	}
+	if preview != nil {
+		c.Preview = preview()
+	}
 	if !s.cfg.Locks.NoReveal {
-		c.Values = s.table.Subset(masking.Tokens(text))
+		c.Values = s.table.Subset(masking.Tokens(text + previewText(c.Preview)))
 	}
 	c, err := st.Add(c)
 	if err != nil {
@@ -185,4 +195,16 @@ func (s *server) sweepApprovals() {
 func ExpiredEntry(c approval.Change) activity.Entry {
 	return activity.Entry{Time: time.Now(), Tool: c.AITool, Connection: c.Connection, Action: c.Action,
 		Change: true, Approval: activity.ApprovalExpired, ApprovalID: c.ID}
+}
+
+// previewText is every text of p that can hold a placeholder, for the values a change keeps.
+func previewText(p *approval.Preview) string {
+	if p == nil {
+		return ""
+	}
+	parts := []string{p.Summary, p.Target}
+	for _, r := range p.Rows {
+		parts = append(parts, r.Before, r.After)
+	}
+	return " " + strings.Join(parts, " ")
 }

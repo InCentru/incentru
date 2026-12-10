@@ -63,14 +63,14 @@ func TestClientListsShowsAndDecidesAChange(t *testing.T) {
 	if err != nil || d.Filled != 2 || !d.ValuesKept || !strings.Contains(d.Input, "uid=bo,dc=example,dc=org") {
 		t.Fatalf("detail: %+v %v", d, err)
 	}
-	d, err = ops.DecideApproval(ctx, c.ID, true)
+	d, err = ops.DecideApproval(ctx, c.ID, true, "")
 	if err != nil || d.State != approval.Approved {
 		t.Fatalf("approve: %+v %v", d, err)
 	}
 	if o, err := ops.Overview(ctx); err != nil || o.ApprovalsPending != 0 || !o.AIUsed {
 		t.Fatalf("overview after: %+v %v", o, err)
 	}
-	_, err = ops.DecideApproval(ctx, c.ID, false)
+	_, err = ops.DecideApproval(ctx, c.ID, false, "")
 	wantProblem(t, err, http.StatusConflict)
 	_, err = ops.Approval(ctx, "abcdefgh")
 	wantProblem(t, err, http.StatusNotFound)
@@ -181,7 +181,7 @@ func TestClientSessionShowsTheDecisionOnAHeldCall(t *testing.T) {
 		Approval: activity.ApprovalRequested, ApprovalID: c.ID}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.Decide(c.ID, false); err != nil {
+	if _, err := st.Decide(c.ID, false, ""); err != nil {
 		t.Fatal(err)
 	}
 	d, err := ops.Session(ctx, w.ID())

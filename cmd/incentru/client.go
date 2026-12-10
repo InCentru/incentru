@@ -276,6 +276,10 @@ type nodeOps struct {
 	getenv               func(string) string
 	log                  *slog.Logger
 
+	// listed holds the changes the approvals list has shown with their values.
+	listedMu sync.Mutex
+	listed   map[string]bool
+
 	mu    sync.Mutex
 	tests map[string]client.TestResult // each connection's last test, while the Client runs
 	// newer is the newer release the owner's last look for one found, while the Client runs.

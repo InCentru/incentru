@@ -107,7 +107,39 @@ type Change struct {
 	// ReadMore counts the earlier reads left out of the list.
 	Read     []Read `json:"read,omitempty"`
 	ReadMore int    `json:"read_more,omitempty"`
+	// Preview shows what the change does, in placeholders like Input.
+	Preview *Preview `json:"preview,omitempty"`
+	// Reason is what the person wrote when they rejected the change, for the AI tool to read.
+	Reason string `json:"reason,omitempty"`
 }
+
+// Preview is what a change does, in words for the person who decides: what it touches, each
+// field's value now and after, and whether it can be undone. Values the target holds are
+// placeholders, filled in from the change's Values like its Input.
+type Preview struct {
+	// Summary is one sentence, such as "Unlock Priya Nair's account in Example Directory".
+	Summary string `json:"summary,omitempty"`
+	// Target names what the change touches, such as a person's name; empty when unknown.
+	Target string       `json:"target,omitempty"`
+	Rows   []PreviewRow `json:"rows,omitempty"`
+	// ReadAt is when the values now were read, and ReadFailed says they could not be read.
+	ReadAt     time.Time `json:"read_at,omitzero"`
+	ReadFailed bool      `json:"read_failed,omitempty"`
+	// Undo is "yes", "no" or "" (unknown); UndoHow says how, or why not, in a sentence.
+	Undo    string `json:"undo,omitempty"`
+	UndoHow string `json:"undo_how,omitempty"`
+}
+
+// PreviewRow is one field a change sets, with its value now (when read) and after.
+type PreviewRow struct {
+	Field     string `json:"field"`
+	Before    string `json:"before,omitempty"`
+	After     string `json:"after,omitempty"`
+	HasBefore bool   `json:"has_before,omitempty"`
+}
+
+// MaxReason caps the reason a rejection keeps, in characters.
+const MaxReason = 500
 
 // Read is one call of a session that read text from a connection holding outside content.
 type Read struct {
@@ -303,8 +335,9 @@ func (s *Store) Find(id string) (Change, error) {
 	return s.find(id)
 }
 
-// Decide approves or rejects the pending change id. An approval may then be used for Expiry.
-func (s *Store) Decide(id string, approve bool) (Change, error) {
+// Decide approves or rejects the pending change id. An approval may then be used for Expiry. A
+// rejection keeps reason, trimmed and cut to MaxReason characters, for the AI tool to read.
+func (s *Store) Decide(id string, approve bool, reason string) (Change, error) {
 	unlock, err := s.lock()
 	if err != nil {
 		return Change{}, err
@@ -322,6 +355,9 @@ func (s *Store) Decide(id string, approve bool) (Change, error) {
 		return c, ErrExpired
 	}
 	c.Decided, c.State = now, Rejected
+	if !approve {
+		c.Reason = cutReason(reason)
+	}
 	if approve {
 		c.State, c.Expires = Approved, now.Add(Expiry)
 	}
@@ -430,4 +466,13 @@ func (s *Store) Sweep() ([]Change, error) {
 		}
 	}
 	return expired, err
+}
+
+// cutReason trims reason and cuts it to MaxReason characters.
+func cutReason(reason string) string {
+	r := []rune(strings.TrimSpace(reason))
+	if len(r) > MaxReason {
+		r = r[:MaxReason]
+	}
+	return strings.TrimSpace(string(r))
 }

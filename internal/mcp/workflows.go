@@ -206,7 +206,7 @@ func (s *server) runWorkflow(ctx context.Context, c *orgapi.Client, args map[str
 		}
 		defer secrets.Wipe(bound)
 		var answer map[string]any
-		if answer, approvalID = s.hold(toolRunWorkflow, "", w.Name, shown, bound); answer != nil {
+		if answer, approvalID = s.hold(toolRunWorkflow, "", w.Name, shown, bound, nil); answer != nil {
 			return answer, nil
 		}
 		if approvalID != "" && !s.useApproval(s.callHash(toolRunWorkflow, "", w.Name, bound), approvalID) {
