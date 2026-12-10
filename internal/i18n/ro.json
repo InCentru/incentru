@@ -24,6 +24,31 @@
   "few": "Sisteme cu probleme: %d din %d.",
   "other": "Sisteme cu probleme: %d din %d."
  },
+ "%d of %d values looked like a password, key or token": {
+  "one": "arată ca o parolă, o cheie sau un token: %d din %d valori",
+  "few": "arată ca o parolă, o cheie sau un token: %d din %d valori",
+  "other": "arată ca o parolă, o cheie sau un token: %d din %d de valori"
+ },
+ "%d of %d values looked like bank account numbers (IBAN)": {
+  "one": "arată ca numere de cont bancar (IBAN): %d din %d valori",
+  "few": "arată ca numere de cont bancar (IBAN): %d din %d valori",
+  "other": "arată ca numere de cont bancar (IBAN): %d din %d de valori"
+ },
+ "%d of %d values looked like email addresses": {
+  "one": "arată ca adrese de email: %d din %d valori",
+  "few": "arată ca adrese de email: %d din %d valori",
+  "other": "arată ca adrese de email: %d din %d de valori"
+ },
+ "%d of %d values looked like national identity numbers": {
+  "one": "arată ca coduri numerice personale: %d din %d valori",
+  "few": "arată ca coduri numerice personale: %d din %d valori",
+  "other": "arată ca coduri numerice personale: %d din %d de valori"
+ },
+ "%d of %d values looked like phone numbers": {
+  "one": "arată ca numere de telefon: %d din %d valori",
+  "few": "arată ca numere de telefon: %d din %d valori",
+  "other": "arată ca numere de telefon: %d din %d de valori"
+ },
  "%d of the values your AI saw looked like %s.": "%d dintre valorile văzute de AI păreau să fie %s.",
  "%q is not a kind of field that %q can be.": "%q nu este un tip pe care îl poate avea câmpul %q.",
  "%q is not a known integration.": "%q nu este o integrare cunoscută.",
@@ -87,6 +112,11 @@
  },
  "1 day": "1 zi",
  "1 hour": "1 oră",
+ "1 value looked like a bank account number (IBAN)": "valoarea citită arăta ca un număr de cont bancar (IBAN)",
+ "1 value looked like a national identity number": "valoarea citită arăta ca un cod numeric personal",
+ "1 value looked like a password, key or token": "valoarea citită arăta ca o parolă, o cheie sau un token",
+ "1 value looked like a phone number": "valoarea citită arăta ca un număr de telefon",
+ "1 value looked like an email address": "valoarea citită arăta ca o adresă de email",
  "1 week": "1 săptămână",
  "30 days": "30 de zile",
  "32 letters and digits": "32 de litere și cifre",
@@ -204,6 +234,7 @@
  },
  "Another AI tool": "Alt instrument AI",
  "Another program uses incentru's usual port (%d), so incentru opened on port %d. Everything still works.": "Alt program folosește portul obișnuit al incentru (%d), așa că incentru s-a deschis pe portul %d. Totul funcționează în continuare.",
+ "Answer helpdesk tickets without sharing customer names": "Răspunde la tichetele de asistență fără să dezvălui numele clienților",
  "Answer, as the AI tool got it": "Răspunsul, așa cum l-a primit instrumentul AI",
  "Answer, with the actual values": "Răspunsul, cu valorile reale",
  "Any OpenAI-compatible server on this computer or the local network, such as a small model on Ollama or the llama.cpp server. Saving tries it on an invented text first.": "Orice server compatibil OpenAI de pe acest computer sau din rețeaua locală, de exemplu un model mic în Ollama sau serverul llama.cpp. La salvare, mai întâi este încercat pe un text inventat.",
@@ -249,6 +280,13 @@
  "Bring it": "Adu-l",
  "Bring it in": "Adu-l înăuntru",
  "Bring your setup in": "Adu-ți configurarea încoace",
+ "Choose what your AI may see": "Alege ce poate vedea AI-ul tău",
+ "Find spam accounts, change roles and reset passwords by asking your AI, without it seeing anyone's email address.": "Găsește conturile spam, schimbă roluri și resetează parole cerându-i AI-ului tău, fără ca el să vadă adresa de email a cuiva.",
+ "Find stuck orders, see what is running low and refund part of an order by asking your AI, without it seeing who your customers are.": "Găsește comenzile blocate, vezi ce se termină din stoc și rambursează o parte dintr-o comandă cerându-i AI-ului tău, fără ca el să vadă cine sunt clienții tăi.",
+ "Let your AI bring back a suspended account or set a new password, and approve the change before it happens.": "Lasă AI-ul tău să reactiveze un cont suspendat sau să seteze o parolă nouă și aprobă modificarea înainte să se facă.",
+ "Manage your WordPress users with your AI, safely": "Gestionează în siguranță utilizatorii WordPress cu AI-ul tău",
+ "Pick how much your AI sees for each system, check it before it reaches the AI, and fix it from any session.": "Alege cât vede AI-ul tău din fiecare sistem, verifică înainte să ajungă la AI și corectează din orice sesiune.",
+ "Run your WooCommerce shop with your AI": "Administrează magazinul WooCommerce cu AI-ul tău",
  "Systems you bring can be used by your organisation’s workflows. Their passwords travel scrambled and InCentru never sees them. The rest stay on this computer only.": "Sistemele aduse pot fi folosite de fluxurile organizației tale. Parolele lor călătoresc codificate, iar InCentru nu le vede niciodată. Restul rămân doar pe acest computer.",
  "Brought into the organisation as {name}": "Adus în organizație sub numele {name}",
  "Built in": "Inclus",
@@ -1208,6 +1246,7 @@
  "Type this computer's name, %s, to leave.": "Scrie numele acestui computer, %s, ca să pleci.",
  "Type {name} to confirm": "Scrie {name} pentru confirmare",
  "Unit": "Unitate",
+ "Unlock a Google Workspace account": "Deblochează un cont Google Workspace",
  "Unsaved changes": "Modificări nesalvate",
  "Until it is pinned, this computer can't share private data with any member's device. The fingerprint is in the console under Organisation → Security → Member approvals. A pin only moves forward.": "Până nu e fixată, acest computer nu poate partaja date private cu dispozitivul niciunui membru. Amprenta se află în consolă, la Organizație → Securitate → Aprobări membri. O fixare se poate doar actualiza, nu anula.",
  "Update": "Actualizează",
@@ -1336,6 +1375,7 @@
  "You will be told when a change waits": "Vei fi anunțat când o modificare așteaptă",
  "You will not be told when a change waits": "Nu vei fi anunțat când o modificare așteaptă",
  "Your AI conversations with the real names filled in. Only you see them, on this computer.": "Conversațiile tale cu AI, cu numele reale completate. Doar tu le vezi, pe acest computer.",
+ "Your AI drafts replies to tickets while customer names and email addresses stay on your computer.": "AI-ul tău scrie răspunsuri la tichete, iar numele și adresele de email ale clienților rămân pe computerul tău.",
  "Your AI gets": "AI-ul tău primește",
  "Your AI made changes without being able to read this text. Shared, the names in it stay hidden.": "AI-ul tău a făcut modificări fără să poată citi acest text. Dat mai departe, numele din el rămân ascunse.",
  "Your AI saw {details} from {systems}.": "AI-ul tău a văzut {details} din {systems}.",
@@ -1368,6 +1408,11 @@
  "Your settings for every system are your own mix, closest to “{preset}”. Choose one above to start from it again.": "Setările tale pentru toate sistemele sunt un amestec propriu, cel mai apropiat de „{preset}”. Alege una de mai sus ca să pornești din nou de la ea.",
  "Your systems": "Sistemele tale",
  "Your systems and settings": "Sistemele și setările tale",
+ "a few values repeat across %d results": {
+  "one": "câteva valori se repetă în %d rezultat",
+  "few": "câteva valori se repetă în %d rezultate",
+  "other": "câteva valori se repetă în %d de rezultate"
+ },
  "a summary written on this computer": "un rezumat scris pe acest computer",
  "a system": "un sistem",
  "a {thing}": "un/o {thing}",
@@ -1386,6 +1431,11 @@
  "approved and done": "aprobată și făcută",
  "approved in InCentru Cloud": "aprobat în InCentru Cloud",
  "as read at {time}": "așa cum era la {time}",
+ "at most %d different values in %s values read": {
+  "one": "cel mult %d valoare diferită (valori citite: %s)",
+  "few": "cel mult %d valori diferite (valori citite: %s)",
+  "other": "cel mult %d de valori diferite (valori citite: %s)"
+ },
  "bank account numbers (IBAN)": "conturi bancare (IBAN)",
  "call {n}": "apelul {n}",
  "change": "modificare",
@@ -1396,6 +1446,11 @@
  "code %s, version %d (fingerprint %s)": "cod %s, versiunea %d (amprentă %s)",
  "connect your AI tool": "conectează-ți instrumentul AI",
  "email addresses": "adrese de e-mail",
+ "every record had its own value in %d results": {
+  "one": "fiecare înregistrare a avut propria valoare în %d rezultat",
+  "few": "fiecare înregistrare a avut propria valoare în %d rezultate",
+  "other": "fiecare înregistrare a avut propria valoare în %d de rezultate"
+ },
  "expired": "expirată",
  "failed": "eșuat",
  "find a field": "caută un câmp",
@@ -1486,6 +1541,12 @@
  "the connector says so": "așa spune integrarea",
  "the environment": "mediul",
  "the installed build %s runs": "rulează versiunea instalată %s",
+ "the local model reads its name and description": "modelul local i-a citit numele și descrierea",
+ "the local model reads its name and description as a credential": "după nume și descriere, modelul local îl consideră date de acces secrete",
+ "the local model reads its name and description as an identifier": "după nume și descriere, modelul local îl consideră un identificator",
+ "the local model reads its name and description as an organisational detail": "după nume și descriere, modelul local îl consideră un detaliu organizațional",
+ "the local model reads its name and description as free text": "după nume și descriere, modelul local îl consideră text liber",
+ "the local model reads its name and description as personal data": "după nume și descriere, modelul local îl consideră date personale",
  "the model’s name": "numele modelului",
  "the placeholder: no local model": "substituentul: nu există model local",
  "the server’s base URL, often ending in /v1": "adresa de bază a serverului, deseori terminată în /v1",

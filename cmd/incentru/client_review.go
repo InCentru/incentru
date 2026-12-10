@@ -52,7 +52,7 @@ func (o *nodeOps) fieldInfos(data local.Data, floor string, want map[string]bool
 		if err != nil {
 			continue
 		}
-		for _, row := range agent.Catalogue(o.directory, registry, c.ID, c.Connector, connectionSchema(c), s) {
+		for _, row := range agent.Catalogue(i18n.English, o.directory, registry, c.ID, c.Connector, connectionSchema(c), s) {
 			out[c.ID][strings.ToLower(row.Field)] = fieldInfo{class: string(row.Class.Class),
 				description: row.Description, rule: row.Rule, by: row.RuleBy, allowed: row.Rules}
 		}

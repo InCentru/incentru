@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+
+	"github.com/InCentru/incentru/internal/i18n"
 )
 
 // Value profiling reads the values of a result on this machine, as it is masked, and keeps only
@@ -208,11 +210,16 @@ var detectorClass = map[string]struct {
 
 // Signal is what the profile says the field holds: a class with its reason (Source SourceValues),
 // the kind of placeholder its values get, and a looser class it suggests but never applies. A
-// zero Classed means the values say nothing.
+// zero Classed means the values say nothing. The reason is in English; SignalIn gives it in
+// another language.
 func (p FieldProfile) Signal() (c Classed, kind string, suggest Class) {
+	return p.SignalIn(i18n.English)
+}
+
+// SignalIn is Signal with its reason written in lang.
+func (p FieldProfile) SignalIn(lang string) (c Classed, kind string, suggest Class) {
 	if n := p.Found[DetectSecret]; n > 0 {
-		return Classed{Class: Credential, Source: SourceValues,
-			Why: fmt.Sprintf("%s looked like a password, key or token", countOf(n, p.NonEmpty))}, "", ""
+		return Classed{Class: Credential, Source: SourceValues, Why: looked(lang, DetectSecret, n, p.NonEmpty)}, "", ""
 	}
 	best, bestN := "", 0
 	for _, d := range []string{DetectEmail, DetectPhone, DetectNationalID, DetectIBAN} {
@@ -222,13 +229,12 @@ func (p FieldProfile) Signal() (c Classed, kind string, suggest Class) {
 	}
 	if bestN > 0 && bestN*2 >= p.NonEmpty {
 		dc := detectorClass[best]
-		return Classed{Class: Personal, Source: SourceValues, Kind: dc.kind,
-			Why: fmt.Sprintf("%s looked like %s", countOf(bestN, p.NonEmpty), dc.what)}, dc.kind, ""
+		return Classed{Class: Personal, Source: SourceValues, Kind: dc.kind, Why: looked(lang, best, bestN, p.NonEmpty)}, dc.kind, ""
 	}
 	if p.Unique > 0 && p.Few == 0 {
 		// no kind: a field's name, such as a login's, names its placeholder better
 		return Classed{Class: Identifier, Source: SourceValues,
-			Why: fmt.Sprintf("every record had its own value in %s", plural(p.Unique, "result"))}, "", ""
+			Why: i18n.N(lang, p.Unique, "every record had its own value in %d result", "every record had its own value in %d results", p.Unique)}, "", ""
 	}
 	if p.Few >= 2 && p.Unique == 0 {
 		return Classed{}, "", Organisational
@@ -236,39 +242,70 @@ func (p FieldProfile) Signal() (c Classed, kind string, suggest Class) {
 	return Classed{}, "", ""
 }
 
+// looked says, in lang, that n of the field's of values looked like what detector finds. Each
+// detector has its own whole sentences, so that a translation can word each one.
+func looked(lang, detector string, n, of int) string {
+	if of <= 1 { // then n is 1
+		switch detector {
+		case DetectSecret:
+			return i18n.T(lang, "1 value looked like a password, key or token")
+		case DetectEmail:
+			return i18n.T(lang, "1 value looked like an email address")
+		case DetectPhone:
+			return i18n.T(lang, "1 value looked like a phone number")
+		case DetectNationalID:
+			return i18n.T(lang, "1 value looked like a national identity number")
+		case DetectIBAN:
+			return i18n.T(lang, "1 value looked like a bank account number (IBAN)")
+		}
+		return ""
+	}
+	// the number of values (of) decides the plural form; it is at least 2
+	switch detector {
+	case DetectSecret:
+		return i18n.N(lang, of, "%d of %d values looked like a password, key or token", "%d of %d values looked like a password, key or token", n, of)
+	case DetectEmail:
+		return i18n.N(lang, of, "%d of %d values looked like email addresses", "%d of %d values looked like email addresses", n, of)
+	case DetectPhone:
+		return i18n.N(lang, of, "%d of %d values looked like phone numbers", "%d of %d values looked like phone numbers", n, of)
+	case DetectNationalID:
+		return i18n.N(lang, of, "%d of %d values looked like national identity numbers", "%d of %d values looked like national identity numbers", n, of)
+	case DetectIBAN:
+		return i18n.N(lang, of, "%d of %d values looked like bank account numbers (IBAN)", "%d of %d values looked like bank account numbers (IBAN)", n, of)
+	}
+	return ""
+}
+
 // SuggestWhy says why the profile suggests the field identifies nobody, for the owner to judge;
-// "" when it suggests nothing.
+// "" when it suggests nothing. It is in English; SuggestWhyIn gives it in another language.
 func (p FieldProfile) SuggestWhy() string {
+	return p.SuggestWhyIn(i18n.English)
+}
+
+// SuggestWhyIn is SuggestWhy written in lang.
+func (p FieldProfile) SuggestWhyIn(lang string) string {
 	if _, _, suggest := p.Signal(); suggest != Organisational {
 		return ""
 	}
 	if p.Distinct == 0 {
-		return fmt.Sprintf("a few values repeat across %s", plural(p.Few, "result"))
+		return i18n.N(lang, p.Few, "a few values repeat across %d result", "a few values repeat across %d results", p.Few)
 	}
-	return fmt.Sprintf("at most %s in %s read", plural(p.Distinct, "different value"), thousands(p.Values)+" values")
+	return i18n.N(lang, p.Distinct, "at most %d different value in %s values read", "at most %d different values in %s values read",
+		p.Distinct, thousands(lang, p.Values))
 }
 
-// thousands writes n with a comma between each group of three digits.
-func thousands(n int) string {
+// thousands writes n with a separator between each group of three digits: a comma in English,
+// a dot in Romanian.
+func thousands(lang string, n int) string {
+	sep := ","
+	if lang == "ro" {
+		sep = "."
+	}
 	s := fmt.Sprint(n)
 	for i := len(s) - 3; i > 0 && s[i-1] != '-'; i -= 3 {
-		s = s[:i] + "," + s[i:]
+		s = s[:i] + sep + s[i:]
 	}
 	return s
-}
-
-func countOf(n, of int) string {
-	if of <= 1 {
-		return plural(n, "value")
-	}
-	return fmt.Sprintf("%d of %d values", n, of)
-}
-
-func plural(n int, word string) string {
-	if n == 1 {
-		return "1 " + word
-	}
-	return fmt.Sprintf("%d %ss", n, word)
 }
 
 // ProfileResult profiles the values of a result, by lower-case field name. It reads at most a

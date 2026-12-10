@@ -1181,7 +1181,7 @@ func (o *nodeOps) MaskingPreview(ctx context.Context, edit client.MaskingEdit) (
 func fieldRows(lang, directory string, data local.Data, s masking.Settings, registry *connector.Registry) []client.FieldClass {
 	out := []client.FieldClass{}
 	for _, c := range data.Connections {
-		for _, row := range agent.Catalogue(directory, registry, c.ID, c.Connector, connectionSchema(c), s) {
+		for _, row := range agent.Catalogue(lang, directory, registry, c.ID, c.Connector, connectionSchema(c), s) {
 			out = append(out, fieldRow(lang, c.Name, row))
 		}
 	}
@@ -1369,7 +1369,7 @@ func (o *nodeOps) MaskingEachSystem(ctx context.Context) (client.MaskingView, er
 		classes := map[string]map[string]masking.Class{}
 		for _, c := range data.Connections {
 			classes[c.ID] = map[string]masking.Class{}
-			for _, row := range agent.Catalogue(o.directory, registry, c.ID, c.Connector, connectionSchema(c), s) {
+			for _, row := range agent.Catalogue(i18n.English, o.directory, registry, c.ID, c.Connector, connectionSchema(c), s) {
 				classes[c.ID][row.Field] = row.Class.Class
 			}
 		}
