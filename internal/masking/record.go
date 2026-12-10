@@ -52,7 +52,7 @@ var personKinds = map[string]bool{"email": true, "phone": true, "name": true, "i
 
 // recordNames are the values one record holds, for hiding them in that record's free text: the
 // record is the object that holds the text field, with the objects and lists under it, never the
-// objects around it. A value whose rule is standin is replaced by the placeholder it gets as a
+// objects around it. A value whose rule is standin or hints is replaced by the placeholder it gets as a
 // field; one whose rule is never by Withheld; one sent as it is stays. For a name or an email the
 // parts of the value count too (the words of "Ada Example", the words before the @ of an email),
 // as whole words, so "Ada" in the text is the person, not the start of "Adam" or "Canada". A part
@@ -129,7 +129,7 @@ func (n *recordNames) walk(v any, field string, never bool, s Settings) {
 	switch {
 	case never || rule == Never:
 		n.add(text, candidate{withheld: true, rank: 0})
-	case rule == Standin || rule == Summary || rule == Record: // on a value that is not free text, a placeholder
+	case rule == Standin || rule == Hints || rule == Summary || rule == Record: // on a value that is not free text, a placeholder
 		kind := s.kindOf(field, n.conn)
 		n.add(text, candidate{value: v, kind: kind, number: number, rank: 1})
 		switch kind {
