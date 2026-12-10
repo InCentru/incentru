@@ -354,7 +354,14 @@
     document.getElementById("title").textContent = h.title || "";
     document.getElementById("sub").textContent = h.sub || "";
     document.getElementById("actions").replaceChildren(...(h.actions || []));
-    document.title = (h.title ? h.title + " · " : "") + "incentru Client";
+    baseTitle = (h.title ? h.title + " · " : "") + "incentru Client";
+    drawTitle();
+  }
+
+  // drawTitle puts the number of changes that wait for approval before the page title.
+  let baseTitle = "incentru Client", waiting = 0;
+  function drawTitle() {
+    document.title = (waiting ? "(" + waiting + ") " : "") + baseTitle;
   }
 
   async function refreshOverview() {
@@ -386,6 +393,8 @@
   // rail shows the number of changes waiting for approval on Home.
   function rail(o) {
     drawPaused(!!o.paused);
+    waiting = o.approvals_pending || 0;
+    drawTitle();
     const n = document.getElementById("pending");
     if (n) {
       n.hidden = !o.approvals_pending;
