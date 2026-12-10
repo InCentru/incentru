@@ -59,8 +59,8 @@ carries its mark: the logo, a neutral glyph or its initials (see [Logos](logos.m
   ![A change with its values now and after](images/approvals-detail.png)
 
   **Reject…** asks why. The reason is optional and goes to the AI tool with its answer ("Not run:
-  the user rejected this change … Their reason: …"), so it can try something else. Names the AI
-  only knows by stand-ins are swapped back to stand-ins before it reads the reason. A rejected
+  the user rejected this change … Their reason: …"), so it can try something else. If the reason
+  names someone the AI only knows by a stand-in, the AI reads the stand-in, not the name. A rejected
   change shows the reason you gave.
 
   ![Rejecting a change with a reason](images/approvals-reject.png)

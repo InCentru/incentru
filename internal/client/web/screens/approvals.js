@@ -88,7 +88,7 @@
     const box = el("div", { class: "reject stack s6" },
       el("label", { class: "gl" }, "Tell your AI tool why (optional)"),
       area,
-      el("p", { class: "faint t125" }, "Your AI tool reads this. Names it only knows by stand-ins are swapped back to stand-ins first."),
+      el("p", { class: "faint t125" }, "Your AI tool reads this. If you name someone it only knows by a stand-in, it reads the stand-in, not the name."),
       el("div", { class: "hrow" }, go, cancel));
     setTimeout(() => area.focus(), 0);
     return box;
@@ -177,7 +177,7 @@
             el("span", { class: "faint t125" }, c.ai_tool ? [aiToolMark(c.ai_tool, "xs"), " "] : null,
               who(c) + " · asked " + ago(c.requested) + " · " + left(c.expires))));
       };
-      const decidedRow = (c) => el("a", { class: "row", href: "#approvals/" + c.id },
+      const decidedRow = (c) => el("a", { class: "row apv-done", href: "#approvals/" + c.id },
         el("span", { class: "grow t13" }, sentence(c)),
         el("span", { class: "faint t125" }, who(c) + ", " + ago(c.requested)),
         el("span", { class: "tag" }, STATES[c.state] || c.state));
