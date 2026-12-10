@@ -11,9 +11,10 @@ This guide works with Zendesk and Freshdesk. To try it first with invented custo
 ## What you need
 
 - A Zendesk or Freshdesk account with an agent or administrator login.
-- An **API token** (Zendesk) or **API key** (Freshdesk):
-  - Zendesk: in the Admin Center, go to **Apps and integrations**, then **Zendesk API**, and add
-    an API token.
+- An **OAuth client** (Zendesk) or **API key** (Freshdesk):
+  - Zendesk: in the Admin Center, go to **Apps and integrations**, then **APIs**, then **OAuth
+    clients**, and click **Add OAuth client**. Set **Client kind** to **Confidential** and leave
+    **Scopes** empty. After you save, copy the **Secret**: Zendesk shows it only once.
   - Freshdesk: click your profile picture, then **Profile settings**. Your API key is on the right.
 - incentru, open in your browser, with your AI tool added (see [Before you start](README.md#before-you-start)).
 
@@ -23,10 +24,10 @@ This guide works with Zendesk and Freshdesk. To try it first with invented custo
 2. Click **Helpdesks** above the list, then click **Install** (if it shows) and **Set up** on
    Zendesk or Freshdesk.
 3. Fill in the form:
-   - Zendesk: **Account address**, the **Email address** you sign in with, and the **API token**.
+   - Zendesk: **Account address**, the OAuth client's **Identifier** and its **Secret**.
    - Freshdesk: **Helpdesk address** and the **API key**.
 
-   incentru stores the token or key encrypted on this computer. It is never shown again, here or
+   incentru stores the secret or key encrypted on this computer. It is never shown again, here or
    to any AI.
 4. Click **Test**. When the test passes, click **Save system**.
 
@@ -78,7 +79,7 @@ Click **Details**: the reply is shown as your customer will get it, with their r
 | Customer names, emails, phone numbers | `[name 1]`, `[email 1]`, `[phone 1]` | the real ones |
 | What the customer wrote | the text, names replaced | the text as written |
 | Ticket status, priority, dates | shown | shown |
-| Your API token | never | never shown again |
+| Your OAuth client secret | never | never shown again |
 
 A stand-in is the same throughout a conversation: `[name 1]` is always the same customer, so your
 AI can still tell who wrote what.
@@ -86,7 +87,7 @@ AI can still tell who wrote what.
 ## How to stop it
 
 - To stop every AI tool at once, open **Settings** and, under **Pause AI access**, click **Paused**.
-- To stop incentru using your helpdesk, delete the API token in Zendesk, or reset the API key in
+- To stop incentru using your helpdesk, delete the OAuth client in Zendesk, or reset the API key in
   Freshdesk.
 
 ## If something goes wrong
@@ -94,7 +95,7 @@ AI can still tell who wrote what.
 - **Your AI says it can only see `[text 1]`.** Ticket text is still **Hidden**. Do step 2 again.
 - **A name slipped through in what your AI saw.** Open the conversation in **History**, open
   **What your AI saw**, click **Change** next to the field and choose **Always hide this**. See [Choose what your AI may see](choose-what-your-ai-sees.md#fix-it-from-a-conversation).
-- **The test says it can't sign in.** For Zendesk, check that the email is the one you sign in
-  with and that API tokens are turned on in the Admin Center.
+- **The test says it can't sign in.** For Zendesk, check that the account address is the one in
+  your Zendesk web address and that the Identifier and Secret are those of the OAuth client.
 - **Your AI says it doesn't know incentru.** Restart your AI tool, then open **Health** in
   incentru: it says what is missing, with a button that fixes it.
