@@ -26,6 +26,32 @@ type AIChangeRequest struct {
 	Change       any                   `json:"change"`
 	Sealed       map[string]SealedBlob `json:"sealed"`
 	ValuesSealed bool                  `json:"values_sealed"`
+	// Preview shows the approver what the change does. With ValuesSealed, its summary, target and
+	// row values are markers whose blobs are in PreviewSealed, or empty.
+	Preview       *AIChangePreview      `json:"preview,omitempty"`
+	PreviewSealed map[string]SealedBlob `json:"preview_sealed,omitempty"`
+}
+
+// AIChangePreview is a change's preview as InCentru Cloud receives it. Each value is a string, a
+// {"$sealed": "<id>"} marker, or nil.
+type AIChangePreview struct {
+	Summary any                  `json:"summary"`
+	Target  any                  `json:"target"`
+	Rows    []AIChangePreviewRow `json:"rows"`
+	// ReadAt is when the values before were read, in RFC 3339; nil when they were not.
+	ReadAt     *string `json:"read_at"`
+	ReadFailed bool    `json:"read_failed"`
+	// Undo is "yes", "no" or "" (unknown); UndoHow says how, or why not, in a sentence.
+	Undo    string `json:"undo"`
+	UndoHow string `json:"undo_how"`
+}
+
+// AIChangePreviewRow is one field a change sets, with its value before (when read) and after.
+type AIChangePreviewRow struct {
+	Field     any  `json:"field"`
+	Before    any  `json:"before"`
+	After     any  `json:"after"`
+	HasBefore bool `json:"has_before"`
 }
 
 // AIChangeConnection is the connection a change goes to.

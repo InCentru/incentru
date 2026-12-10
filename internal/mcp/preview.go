@@ -21,12 +21,11 @@ import (
 // change waits for approval with only what it sets.
 const previewTimeout = 5 * time.Second
 
-// preview describes the change tool t makes with input, the input with its placeholders filled
-// in, for the person who approves it. When the change's plan reads the values it replaces, the
-// read runs here, on the same connection; its output never goes to the AI tool. The preview
-// keeps values the AI tool knows by a placeholder as that placeholder. When the owner keeps no
-// values (no_reveal), nothing is read.
-func (s *server) preview(ctx context.Context, t tool, input map[string]any) *approval.Preview {
+// preview describes the change tool t makes with input for the person who approves it. When read
+// is set and the change's plan reads the values it replaces, the read runs here, on the same
+// connection; its output never goes to the AI tool. The preview shows each value as hide makes
+// it; hide may be nil.
+func (s *server) preview(ctx context.Context, t tool, input map[string]any, read bool, hide func(string) string) *approval.Preview {
 	title := ""
 	if m := connector.ModuleOf(t.c); m != nil {
 		if a := m.Actions[t.action.Key]; a != nil {
@@ -35,7 +34,7 @@ func (s *server) preview(ctx context.Context, t tool, input map[string]any) *app
 	}
 	plan := preview.For(preview.Change{Connector: t.c, Connection: t.conn.Name, Action: t.action.Key,
 		Title: title, Input: input})
-	if s.cfg.Locks.NoReveal {
+	if !read {
 		plan.Read = ""
 	}
 	var before map[string]any
@@ -43,7 +42,7 @@ func (s *server) preview(ctx context.Context, t tool, input map[string]any) *app
 	if plan.Read != "" {
 		before, failed = s.readBefore(ctx, t, plan.Read, plan.ReadInput)
 	}
-	return plan.Make(before, failed, time.Now(), s.table.HideKnown)
+	return plan.Make(before, failed, time.Now(), hide)
 }
 
 // readBefore runs the read-only action of t's connection with input and returns its output. It
