@@ -194,8 +194,52 @@
     document.getElementById("app").hidden = true;
     const gate = document.getElementById("gate");
     gate.hidden = false;
-    gate.replaceChildren("Run ", el("span", { class: "mono" }, "incentru"), " to open the Client; each link works once.");
+    if (phone() || wasPhone()) {
+      gate.replaceChildren("This phone is signed out. On your computer, open Settings and show a new code for your phone.");
+    } else if (elsewhere()) {
+      gate.replaceChildren("To open the Client on this device, make a new link or code in Settings on the computer that runs incentru. Each one works once.");
+    } else {
+      gate.replaceChildren("Run ", el("span", { class: "mono" }, "incentru"), " to open the Client; each link works once.");
+    }
     if (extra) gate.append(errorBox(extra));
+  }
+
+  // ---- what this browser may do ----
+
+  // A device signed in with a code from "Approve from your phone" may only see and decide the
+  // changes waiting for approval: it gets a page with no menu and only the approvals. The
+  // server enforces the same limit on every request. window.incentruScope holds the scope for
+  // the screens: "" for everything, "approvals" for such a device.
+  // PHONE remembers that this browser was such a device, so the page it shows once signed out
+  // says where to get a new code.
+  const PHONE = "incentru.phone";
+  window.incentruScope = "";
+  const phone = () => window.incentruScope === "approvals";
+  function wasPhone() {
+    try { return localStorage.getItem(PHONE) === "1"; } catch (e) { return false; }
+  }
+  // elsewhere reports whether this page was opened from another device, at the Client's other
+  // address.
+  const elsewhere = () => location.hostname !== "127.0.0.1" && location.hostname !== "localhost";
+
+  // loadScope asks the server what this browser's session may do.
+  async function loadScope() {
+    const me = await api("GET", "/api/me");
+    window.incentruScope = (me && me.scope) || "";
+    try {
+      if (phone()) localStorage.setItem(PHONE, "1"); else localStorage.removeItem(PHONE);
+    } catch (e) { /* storage unavailable */ }
+    document.body.classList.toggle("phone", phone());
+    const nav = document.querySelector(".rail");
+    if (nav) nav.hidden = phone();
+  }
+
+  // phoneRoute keeps a device that may only approve changes on the approvals: the list and one
+  // change. It reports whether the address had to change.
+  function phoneRoute() {
+    if (/^#approvals(\/[a-z2-7]{8})?$/.test(location.hash)) return false;
+    history.replaceState(null, "", location.pathname + "#approvals");
+    return true;
   }
 
   async function api(method, path, body) {
@@ -335,7 +379,8 @@
       try { data = await res.json(); } catch (e) { /* not JSON */ }
       if (!res.ok || !data || !data.session) {
         setSession(null);
-        showGate((data && data.error) || "This link can't be used. Open a new one from incentru.");
+        showGate(elsewhere() && res.status === 403 ? "This link or code was used already or has expired."
+          : (data && data.error) || "This link can't be used. Open a new one from incentru.");
         return false;
       }
       setSession(data.session);
@@ -417,6 +462,7 @@
 
   async function route() {
     if (!getSession()) { showGate(); return; }
+    if (phone() && phoneRoute()) { route(); return; }
     document.getElementById("gate").hidden = true;
     document.getElementById("app").hidden = false;
     const { name, arg } = parseHash();
@@ -430,7 +476,9 @@
     view.replaceChildren(el("p", { class: "faint" }, "Loading…"));
     const ctx = { header: (h) => { if (id === routeId) setHeader(h); }, current: () => id === routeId };
     try {
-      await refreshOverview();
+      // A phone may not read the overview; the screens get an empty one.
+      if (phone()) overview = overview || {};
+      else await refreshOverview();
       const out = await Screens[name].render(arg, ctx);
       if (id === routeId) view.replaceChildren(out);
     } catch (e) {
@@ -441,8 +489,16 @@
   async function start() {
     const ok = await openSession();
     if (ok === false) return;
+    if (getSession()) {
+      try {
+        await loadScope();
+      } catch (e) {
+        if (getSession()) showGate(e.message);
+        return;
+      }
+    }
     // A Client opened without a page starts on the first-run setup until it is finished or skipped.
-    if (!location.hash.replace(/^#\/?/, "")) {
+    if (!phone() && !location.hash.replace(/^#\/?/, "")) {
       try {
         const o = await api("GET", "/api/overview");
         if (!o.first_run_closed && !setup(o).complete) history.replaceState(null, "", location.pathname + "#start");
