@@ -318,8 +318,10 @@ still come back in the part `incentru` writes.
   not cover tasks InCentru Cloud sends to a node started with `incentru up`, which have their own
   approvals. An AI tool with a shell running as the same user can do what that user can, including
   opening the Client; run it as another user or on another machine. Without the `approve_changes`
-  lock, incentru does not enforce a prompt, except in a session that read outside content (see
-  above): the AI tool decides whether to ask.
+  lock, the AI tool decides whether to ask, except in a session that read outside content (see
+  above) and for an action its module marks `always_approve` (a change that cannot be taken back,
+  such as a refund): such a change waits for approval whatever the locks say. Like the lock,
+  `always_approve` holds changes asked for through `incentru mcp`, not tasks InCentru Cloud sends.
 - **Changes the organisation approves.** When the organisation requires an approver for changes AI tools
   make, `incentru mcp` on an enrolled node sends each change (except on connections the organisation
   exempts) to InCentru Cloud with the person's API token and runs it only after an approver approves it

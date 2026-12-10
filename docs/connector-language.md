@@ -13,7 +13,7 @@ contract](connector-contract.md) describes the rest of the file.
 |---|---|
 | 1 | The base language. Auth: `header`, `basic`, `oauth2_client_credentials`, `oauth2_password`, `jwt_bearer`, `error`. Requests with `query`, `headers` and `json`; `checks`, `vars` and `output`; the `test`, `discover`, `classify` and `search` operations. |
 | 2 | Language 1, plus pagination, `for_each` loops, the auth types `query`, `oauth2_refresh_token`, `hmac`, `aws_sigv4` and `session`, client certificates (`client_cert`, `client_key`), `form`, raw and `multipart` bodies, XML and text responses, and retries. |
-| 3 | Language 2, plus `preview`, `undo` and `undo_note` on actions: how incentru shows a change to a person before it runs. |
+| 3 | Language 2, plus `preview`, `undo` and `undo_note` on actions: how incentru shows a change to a person before it runs; and `always_approve`, for a change that always waits for a person's approval. |
 
 incentru reads every language version it has shipped. A module that uses a language 2 key must say
 `"language": 2`; otherwise it is refused:
@@ -56,6 +56,22 @@ Header names in `headers` are lower case. Beside CEL's own functions, expression
 `toJSON`, `truthy`, `htmlText`, `textPart`, `odataQuote`, `host`, `origin`, `probe` and `asList`
 (a list as it is, a single value as a list of one, null as an empty list). The bundled modules in
 [`internal/connector/modules`](../internal/connector/modules) use them.
+
+## Changes that always wait for approval
+
+An action that changes something can carry `"always_approve": true`: every call an AI tool makes of
+it waits until the user approves it in the Client, whatever the owner's locks say, even with
+`approve_changes` off. Use it for changes that cannot be taken back, such as a payment or a refund.
+Dry runs still run at once. Language 3; not for a `read_only` action. The key belongs to the
+connector contract, so a wasm module's action can carry it too.
+
+```json
+"refund_order": {
+  "title": "Refund an order",
+  "always_approve": true,
+  ...
+}
+```
 
 ## Showing a change before it runs
 

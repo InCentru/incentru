@@ -222,17 +222,31 @@ func TestUndoKeepsItsJSONForm(t *testing.T) {
 	}
 }
 
+func TestParseReadsAlwaysApprove(t *testing.T) {
+	for _, raw := range []string{
+		`{"key":"x","kind":"declarative","language":3,"base_url":"conn.base","actions":{"a":{"always_approve":true}}}`,
+		`{"key":"x","kind":"wasm","actions":{"a":{"always_approve":true}}}`,
+	} {
+		m, err := Parse([]byte(raw))
+		if err != nil || !m.Actions["a"].AlwaysApprove {
+			t.Errorf("%s: %v", raw, err)
+		}
+	}
+}
+
 func TestParseRefusesBadUndoAndPreviewKeys(t *testing.T) {
 	for want, actions := range map[string]string{
-		`preview needs "language": 3`:   `"language":2,"actions":{"a":{"preview":{}}}`,
-		`undo needs "language": 3`:      `"language":1,"actions":{"a":{"undo":false}}`,
-		`undo_note needs "language": 3`: `"actions":{"a":{"undo_note":"x"}}`,
-		`undo names the action itself`:  `"language":3,"actions":{"a":{"undo":"a"}}`,
-		`not an action of the module`:   `"language":3,"actions":{"a":{"undo":"zz"}}`,
-		`which is not read_only`:        `"language":3,"actions":{"a":{"preview":{"read":"b"}},"b":{}}`,
-		`preview input needs a read`:    `"language":3,"actions":{"a":{"preview":{"input":"{}"}}}`,
-		`not read_only ones`:            `"language":3,"actions":{"a":{"read_only":true,"undo":false}}`,
-		`undo is the key`:               `"language":3,"actions":{"a":{"undo":true}}`,
+		`preview needs "language": 3`:                         `"language":2,"actions":{"a":{"preview":{}}}`,
+		`undo needs "language": 3`:                            `"language":1,"actions":{"a":{"undo":false}}`,
+		`undo_note needs "language": 3`:                       `"actions":{"a":{"undo_note":"x"}}`,
+		`undo names the action itself`:                        `"language":3,"actions":{"a":{"undo":"a"}}`,
+		`not an action of the module`:                         `"language":3,"actions":{"a":{"undo":"zz"}}`,
+		`which is not read_only`:                              `"language":3,"actions":{"a":{"preview":{"read":"b"}},"b":{}}`,
+		`preview input needs a read`:                          `"language":3,"actions":{"a":{"preview":{"input":"{}"}}}`,
+		`not read_only ones`:                                  `"language":3,"actions":{"a":{"read_only":true,"undo":false}}`,
+		`undo is the key`:                                     `"language":3,"actions":{"a":{"undo":true}}`,
+		`always_approve needs "language": 3`:                  `"language":2,"actions":{"a":{"always_approve":true}}`,
+		`always_approve is for actions that change something`: `"language":3,"actions":{"a":{"read_only":true,"always_approve":true}}`,
 	} {
 		_, err := Parse([]byte(`{"key":"x","kind":"declarative","base_url":"conn.base",` + actions + `}`))
 		if err == nil || !strings.Contains(err.Error(), want) {

@@ -429,7 +429,7 @@ func connectorInfo(c connector.Connector) client.ConnectorInfo {
 				Required: slices.Contains(m.Required, f), Secret: masking.SecretShaped(f)})
 		}
 		for _, a := range m.Actions {
-			info.Actions = append(info.Actions, client.ConnectorAction{Key: a.Key, ReadOnly: a.ReadOnly})
+			info.Actions = append(info.Actions, client.ConnectorAction{Key: a.Key, ReadOnly: a.ReadOnly, AlwaysApprove: a.AlwaysApprove})
 		}
 		return info
 	}
@@ -447,7 +447,8 @@ func connectorInfo(c connector.Connector) client.ConnectorInfo {
 			Pattern: f.Pattern, Min: f.Min, Max: f.Max})
 	}
 	for _, k := range mod.ActionKeys() {
-		info.Actions = append(info.Actions, client.ConnectorAction{Key: k, Title: mod.Actions[k].Title, ReadOnly: mod.Actions[k].ReadOnly})
+		info.Actions = append(info.Actions, client.ConnectorAction{Key: k, Title: mod.Actions[k].Title, ReadOnly: mod.Actions[k].ReadOnly,
+			AlwaysApprove: mod.Actions[k].AlwaysApprove})
 	}
 	for _, t := range mod.Tasks {
 		task := client.Task{Key: t.Key, Title: t.Title, Request: t.Request}
@@ -871,7 +872,8 @@ func (o *nodeOps) Connection(ctx context.Context, name string) (client.Connectio
 				d.Actions = append(d.Actions, client.ActionView{Key: a.Key + " (GET, HEAD)", Kind: "read"},
 					client.ActionView{Key: a.Key + " (POST, PUT, PATCH, DELETE)", Kind: "change", Locked: inForce.ReadOnly})
 			default:
-				d.Actions = append(d.Actions, client.ActionView{Key: a.Key, Kind: "change", Locked: inForce.ReadOnly})
+				d.Actions = append(d.Actions, client.ActionView{Key: a.Key, Kind: "change", Locked: inForce.ReadOnly,
+					AlwaysApprove: a.AlwaysApprove})
 			}
 		}
 	}

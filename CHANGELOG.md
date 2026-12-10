@@ -4,6 +4,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- An integration can mark a change that cannot be taken back, such as a refund, as one that always
+  waits for your approval in the Client, even when your safety rules let other changes run without
+  asking. The Client shows these changes as "you approve each one here", and AI tools see it in the
+  tool's description. Module authors set `"always_approve": true` on the action (declarative
+  language 3).
 - Plain words in the Client's Cloud page and error messages: systems instead of connections, and
   fewer technical terms. Messages that name a missing system now say "no system called …".
 - The Client sets up a model on this computer for summaries: it finds Ollama or LM Studio,

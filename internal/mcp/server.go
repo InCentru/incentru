@@ -470,6 +470,7 @@ func toolName(conn, action string, taken map[string]bool) string {
 // half's tool).
 func actionTool(name, half, peer string, conn *local.Connection, c connector.Connector, a connector.Action, localHold, orgHold bool) tool {
 	readOnly := a.ReadOnly || half == halfRead
+	localHold = localHold || (a.AlwaysApprove && !readOnly)
 	var input map[string]any
 	if is, ok := c.(connector.InputSchemer); ok {
 		input = is.InputSchema(a.Key, readOnly)
@@ -821,7 +822,9 @@ func (s *server) listConnections() (any, error) {
 	type action struct {
 		Key      string `json:"key"`
 		ReadOnly bool   `json:"read_only"`
-		Tool     string `json:"tool"`
+		// AlwaysApprove says each call waits for the user's approval, whatever the locks say.
+		AlwaysApprove bool   `json:"always_approve,omitempty"`
+		Tool          string `json:"tool"`
 	}
 	type entry struct {
 		Name      string `json:"name"`
@@ -851,7 +854,8 @@ func (s *server) listConnections() (any, error) {
 			byName[e.Name] = e
 			out = append(out, e)
 		}
-		e.Actions = append(e.Actions, action{Key: t.action.Key, ReadOnly: t.readOnly, Tool: t.name})
+		e.Actions = append(e.Actions, action{Key: t.action.Key, ReadOnly: t.readOnly,
+			AlwaysApprove: t.action.AlwaysApprove && !t.readOnly, Tool: t.name})
 	}
 	conns, err := s.usable() // connections whose every action the locks leave out
 	if err != nil {
@@ -1134,7 +1138,7 @@ func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, 
 	// The user's approval is used up only once the organisation's lets the change run. Nothing was
 	// sent on a held call, so no value was carried.
 	approvalID := ""
-	if s.mustHold() && !t.readOnly && !dryRun {
+	if (s.mustHold() || t.action.AlwaysApprove) && !t.readOnly && !dryRun {
 		var answer map[string]any
 		filled, _ := revealed.(map[string]any)
 		preview := func() *approval.Preview { return s.preview(ctx, t, filled) }

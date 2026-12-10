@@ -144,6 +144,11 @@ type Action struct {
 	Undo     Undo     `json:"undo,omitzero"`
 	UndoNote string   `json:"undo_note,omitempty"`
 	Preview  *Preview `json:"preview,omitempty"`
+	// AlwaysApprove says every change the action makes waits for a person's approval before it
+	// runs, whatever the owner's locks say: for changes that cannot be taken back, such as a
+	// payment or a refund. Any kind of module may set it; a declarative one needs language 3.
+	// Only for actions that change something.
+	AlwaysApprove bool `json:"always_approve,omitempty"`
 }
 
 // Undo is an action's "undo" key: the key of another action of the module that undoes it (a
@@ -358,6 +363,9 @@ func (m *Module) LanguageNeeded() (int, string) {
 		if f := actionFeature(op.Action); f != "" {
 			return 3, f
 		}
+		if op.Action.AlwaysApprove && m.TheKind() == KindDeclarative {
+			return 3, "always_approve"
+		}
 	}
 	return need, feature
 }
@@ -502,6 +510,9 @@ func (m *Module) checkPreviews() error {
 		}
 		if (a.Preview != nil || !a.Undo.IsZero() || a.UndoNote != "") && a.ReadOnly {
 			return fmt.Errorf("action %q: preview, undo and undo_note are for actions that change something, not read_only ones", k)
+		}
+		if a.AlwaysApprove && a.ReadOnly {
+			return fmt.Errorf("action %q: always_approve is for actions that change something, not read_only ones", k)
 		}
 		if u := a.Undo.Action; u != "" {
 			switch target := m.Actions[u]; {

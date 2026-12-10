@@ -673,6 +673,9 @@ func (c *checker) builtin(m *Module) {
 		if ma := m.Actions[a.Key]; ma != nil && ma.ReadOnly != a.ReadOnly {
 			c.errorf("actions."+a.Key, "read_only is %v, and the connector's action is %v", ma.ReadOnly, a.ReadOnly)
 		}
+		if ma := m.Actions[a.Key]; ma != nil && ma.AlwaysApprove != a.AlwaysApprove {
+			c.errorf("actions."+a.Key, "always_approve is %v, and the connector's action is %v", ma.AlwaysApprove, a.AlwaysApprove)
+		}
 	}
 	for _, k := range m.ActionKeys() {
 		if !have[k] {

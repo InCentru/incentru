@@ -72,7 +72,9 @@ opens the change in its AI session's chat, where the person approves or rejects 
 same tool again with exactly the same input, and it runs once; a different input, a second call or a
 call after the AI tool restarts (a new `incentru mcp` session) needs a new approval. A rejected change
 answers that it was rejected. A change waits 10 minutes for a decision, an approval 10 minutes to be
-used. Reads and dry runs run at once.
+used. Reads and dry runs run at once. An integration can mark an action whose changes cannot be taken
+back, such as a refund, as one that always waits for approval: its changes wait like this even with
+`approve_changes` off, and the `connections` tool lists the action with `"always_approve": true`.
 
 ### Changes your organisation approves
 
