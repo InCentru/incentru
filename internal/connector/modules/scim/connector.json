@@ -63,6 +63,11 @@
     ]
   },
   "capabilities": ["test", "classify"],
+  "tasks": [
+    {"key": "find_user", "title": "Look up a person", "request": "In {system}, find Jane Doe and tell me which groups they are in.", "actions": ["find_user", "get_user", "find_group"]},
+    {"key": "leaver", "title": "Deactivate someone who left", "request": "In {system}, deactivate the account of John Smith, who has left Example Org.", "actions": ["find_user", "deactivate_user"]},
+    {"key": "add_to_group", "title": "Add someone to a group", "request": "In {system}, add Jane Doe to the Support group.", "actions": ["find_user", "find_group", "add_to_group"]}
+  ],
   "actions": {
     "find_user": {
       "title": "Find a user",

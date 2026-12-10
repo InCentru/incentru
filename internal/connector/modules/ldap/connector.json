@@ -139,6 +139,12 @@
     },
     "kinds": {"cn": "name", "uid": "name"}
   },
+  "tasks": [
+    {"key": "unlock", "title": "Unlock an account", "request": "In {system}, unlock the account of Jane Doe and tell me when it's done.", "actions": ["search", "unlock"]},
+    {"key": "inactive", "title": "Find accounts nobody uses", "request": "In {system}, list the accounts that haven't signed in for 90 days, with when each last signed in.", "actions": ["search"]},
+    {"key": "group_members", "title": "See who is in a group", "request": "In {system}, who is in the Finance group?", "actions": ["search"]},
+    {"key": "leaver", "title": "Disable the account of someone who left", "request": "In {system}, disable the account of John Smith, who has left Example Org, and remove them from their groups.", "actions": ["search", "disable", "group_remove_member"]}
+  ],
   "actions": {
     "search": {
       "title": "Search entries",

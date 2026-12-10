@@ -89,6 +89,9 @@
     }
   },
   "capabilities": ["test"],
+  "tasks": [
+    {"key": "update", "title": "Send a short update", "request": "Using {system}, email a short update to team@example.org saying the maintenance is finished.", "actions": ["send"]}
+  ],
   "actions": {
     "send": {
       "title": "Send an email",
