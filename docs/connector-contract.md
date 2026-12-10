@@ -48,7 +48,7 @@ versions it reads.
 | `name` | yes | the system's name as people know it, such as `Example Helpdesk` |
 | `version` | yes | the module's own semantic version, such as `1.2.0` |
 | `publisher` | yes | who publishes the module |
-| `category` | yes | one of `directory`, `identity`, `database`, `helpdesk`, `issues`, `chat`, `code`, `mail`, `http`, `alerts`, `monitoring`, `assets`, `hr`, `documents`, `ai`, `utility` |
+| `category` | yes | one of `directory`, `identity`, `database`, `helpdesk`, `issues`, `chat`, `code`, `mail`, `http`, `alerts`, `monitoring`, `assets`, `hr`, `documents`, `ai`, `utility`, `website`, `shop` |
 | `description` | yes | one line, at most 140 characters |
 | `docs` | no | an https link to the module's documentation |
 | `logo` | yes | the path of an SVG file inside the module's directory |
