@@ -28,3 +28,8 @@ rm -f tmp-*.png paused-*.png
 # The Windows tray embeds its two icons and carries the main one in its resources.
 cp incentru.ico incentru-paused.ico ../../cmd/incentru-tray/icons/
 (cd ../../cmd/incentru-tray && go generate)
+
+# The picture beside the first and last pages of the Windows setup.
+rsvg-convert -w 112 -h 112 incentru.svg -o tmp-112.png
+convert -size 164x314 xc:'#07080a' tmp-112.png -gravity center -composite -type TrueColor BMP3:../windows/sidebar.bmp
+rm -f tmp-112.png

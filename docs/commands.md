@@ -16,6 +16,10 @@ the InCentru Client in the browser, and starts it in the background when it is n
 | `integrations search\|install\|update\|list\|remove` | Search the marketplace, install a signed integration (`<key>[@<version>]`, a downloaded `<file>.tar.gz`, or `--dev <dir>` for a module you are writing), see the updates on offer and install them (`update <key>`, `--all`), list what is installed and remove one. incentru checks a marketplace integration's signature and files when it installs it and every time it loads it; one from a folder is not verified. `INCENTRU_INTEGRATIONS_URL` points at a mirror of the index. See [Integrations](integrations.md). |
 | `connector schema` | Print the JSON Schema of `connector.json`, for editors. See [The declarative language](connector-language.md#editor-support). |
 | `client` | Open the InCentru Client, a local dashboard on 127.0.0.1. See [The InCentru Client](client.md). |
+| `client --stop` | Stop the running Client. |
+| `app [--no-open] [--page <page>]` | Open the Client the way the desktop icon does: start it, in the background at every sign-in unless turned off in Settings, and open it in the browser. `--no-open` only starts it; `--page` opens a page, such as `settings/update`. See [Starting at sign-in](client.md#starting-at-sign-in). |
+| `pause` | Pause AI access: AI tools can call no action and get a message that InCentru is paused. See [Pause AI access](client.md#pause-ai-access). |
+| `resume` | End the pause. |
 | `mcp` | Serve this node's connections to AI tools over MCP, on stdin and stdout. See [AI tools](ai-tools.md). |
 | `setup [tool]` | List AI tools, or print (`--write`: add) the MCP configuration for one. See [AI tools](ai-tools.md). |
 | `instructions` | Print a short guide for an AI tool's rules file (`--write`: put it in the file). See [AI tools](ai-tools.md). |

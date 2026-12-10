@@ -12,3 +12,4 @@ To regenerate them after changing the SVG, run `./build.sh`. It needs `rsvg-conv
 
 `build.sh` also copies the Windows icons into `cmd/incentru-tray/icons/` and regenerates the
 tray's Windows resources (`go generate`).
+- `packaging/windows/sidebar.bmp` (the Windows setup's side picture, 164x314) is made from `incentru.svg` too: see `build.sh`.

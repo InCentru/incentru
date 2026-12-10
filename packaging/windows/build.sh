@@ -38,6 +38,6 @@ case $out in
 esac
 makensis -V2 -NOCD \
 	-DVERSION="${version#v}" -DVIVERSION="$vi" -DARCH="$arch" \
-	-DDIST="$stage" -DOUTFILE="$out" -DICON="$root/packaging/icons/incentru.ico" \
+	-DDIST="$stage" -DOUTFILE="$out" -DICON="$root/packaging/icons/incentru.ico" -DSIDEBAR="$here/sidebar.bmp" \
 	"$here/incentru.nsi"
 "$here/sign.sh" "$out"

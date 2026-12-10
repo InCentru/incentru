@@ -10,6 +10,7 @@
 ;   DIST       the folder holding incentru.exe, incentru-tray.exe, LICENSE and NOTICE
 ;   OUTFILE    the setup program to write
 ;   ICON       the InCentru icon, packaging/icons/incentru.ico
+;   SIDEBAR    the picture beside the first and last pages, packaging/windows/sidebar.bmp
 ; /S installs silently with the default choices.
 
 Unicode true
@@ -44,6 +45,8 @@ VIAddVersionKey "LegalCopyright" "Licensed under the Apache License 2.0"
 !define MUI_ICON "${ICON}"
 !define MUI_UNICON "${ICON}"
 !define MUI_ABORTWARNING
+!define MUI_WELCOMEFINISHPAGE_BITMAP "${SIDEBAR}"
+!define MUI_UNWELCOMEFINISHPAGE_BITMAP "${SIDEBAR}"
 
 !define MUI_WELCOMEPAGE_TITLE "Install InCentru"
 !define MUI_WELCOMEPAGE_TEXT "InCentru lets your AI tool work on your systems, such as your website or your helpdesk, without seeing their data or your passwords.$\r$\n$\r$\nIt installs for you only and doesn't need an administrator.$\r$\n$\r$\nClick Next to continue."

@@ -87,8 +87,8 @@
   function pausePanel() {
     const paused = !!(window.App.overview() || {}).paused;
     const seg = el("span", { class: "seg", role: "group", "aria-label": "Pause AI access" },
-      el("button", { type: "button", "aria-pressed": String(paused), on: { click: (e) => busy(e.currentTarget, () => window.App.setPaused(true)) } }, "Paused"),
-      el("button", { type: "button", "aria-pressed": String(!paused), on: { click: (e) => busy(e.currentTarget, () => window.App.setPaused(false)) } }, "On"));
+      el("button", { type: "button", "aria-pressed": String(!paused), on: { click: (e) => busy(e.currentTarget, () => window.App.setPaused(false)) } }, "On"),
+      el("button", { type: "button", "aria-pressed": String(paused), on: { click: (e) => busy(e.currentTarget, () => window.App.setPaused(true)) } }, "Paused"));
     return el("section", { class: "pnl pad stack s10", "aria-labelledby": "mpause" },
       el("h2", { id: "mpause", class: "h2" }, "Pause AI access"),
       el("div", { class: "hrow" }, el("span", { class: "grow t13" }, "AI access"), seg),
