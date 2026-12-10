@@ -26,6 +26,7 @@ import (
 	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
+	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/secrets"
 	"github.com/InCentru/incentru/internal/setupfile"
 	"github.com/InCentru/incentru/internal/statedir"
@@ -274,9 +275,10 @@ func applySetup(ctx context.Context, dir string, p setupPayload, preview bool, i
 			d.Settings.LocalModel = &m
 		}
 	} else if m := p.Settings.Masking; m != nil && len(added) > 0 {
-		// Only the choices made for the added connections; the settings for every system stay.
+		// Only the choices made for the added connections; the settings for every system stay, and
+		// a computer without any keeps the default level.
 		if d.Settings.Masking == nil {
-			d.Settings.Masking = &local.Masking{Level: m.Level}
+			d.Settings.Masking = &local.Masking{Level: masking.Masked}
 		}
 		dm := d.Settings.Masking
 		for _, e := range m.Exceptions {
