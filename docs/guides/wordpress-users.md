@@ -38,8 +38,6 @@ security plugin may turn them off. Ask whoever runs your hosting.
      computer. It is never shown again, here or to any AI.
 4. Click **Test**. When the test passes, click **Save system**.
 
-![Setting up a WordPress website in InCentru](../images/guide-wordpress-setup.png)
-
 ## 3. Choose what your AI may see
 
 InCentru then shows **What your AI may see**. Keep the recommended choice, **Hide people**: your

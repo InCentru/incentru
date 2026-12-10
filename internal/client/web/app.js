@@ -643,7 +643,7 @@
       });
       if (!list.length) return;
       box.replaceChildren(
-        heading === "" ? null : el("strong", { class: "t13" }, heading || "Step-by-step guides"),
+        ...(heading === "" ? [] : [el("strong", { class: "t13" }, heading || "Step-by-step guides")]),
         ...list.map((g) => el("div", {}, el("a", { class: "ul t13", href: g.url, target: "_blank", rel: "noopener noreferrer" }, g.title))));
       box.hidden = false;
     });

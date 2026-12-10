@@ -484,7 +484,7 @@
       const cred = CLASS_INFO.find((i) => i.class === "credential") || { title: "Passwords and keys", why: "Never sent, whatever you choose." };
       presetBox.replaceChildren(
         el("h3", { class: "h2" }, "What the AI may see from " + sel),
-        el("div", { class: "hrow" }, select), recLine, ...rows,
+        el("div", { class: "hrow" }, select), ...(recLine ? [recLine] : []), ...rows,
         el("div", { class: "rl" }, el("span", { class: "who stack s4" }, el("span", {}, cred.title), el("span", { class: "faint t12" }, cred.why)),
           el("span", { class: "lock" }, icon("lock", 13), "Never sent")));
     }

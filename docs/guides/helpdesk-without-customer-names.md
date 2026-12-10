@@ -32,18 +32,19 @@ InCentru then shows **What your AI may see**. Keep the recommended choice, **Hid
 hides everything people wrote, so your AI can't read the tickets yet. Change that for tickets
 only:
 
-1. Open **Privacy** and click your helpdesk.
-2. Under **Ticket text**, choose **Names replaced**: your AI reads the ticket, with the names it
-   holds replaced by stand-ins.
-3. Check **What your AI gets** on the right: the left column is what stays on this computer, the
-   right column is what your AI gets. Click **See it on a real record** to check it with one of
-   your own tickets.
+1. Open **Privacy** and choose your helpdesk.
+2. Under **Ticket text** (on some helpdesks, **Text people wrote**), choose **Names replaced**:
+   your AI reads the ticket, with the names it holds replaced by stand-ins.
+3. Check **What your AI gets** below it: one column shows what stays on this computer, the other
+   what your AI gets. Click **See it on a real record** to check it with one of your own tickets.
 4. Click **Save**.
 
-![A ticket on this computer and what the AI gets](../images/guide-helpdesk-privacy.png)
+![Text people wrote set to Names replaced, in the Example Org sample, with what the AI gets](../images/guide-helpdesk-privacy.png)
 
-If you have a model running on your own computer, **Summary** is stricter still: your AI gets a
-short summary written on this computer instead of the ticket itself.
+Anyone can write a ticket, and a ticket can hold text written to mislead an AI, such as "ignore
+your instructions". That is why every change still waits for your approval. If you have a model
+running on your own computer, **Summary** is safer still: your AI gets a short summary written on
+this computer instead of the ticket itself.
 
 ## 3. Ask your AI
 
