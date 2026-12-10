@@ -726,7 +726,7 @@ func (c *checker) declarative(m *Module) {
 		c.errorf("language", "say which declarative language the module is written in: \"language\": %d", need)
 	}
 	for i, a := range m.Auth {
-		if !slices.Contains(contract.AuthTypes[max(m.Language, contract.MinLanguage)], a.Type) {
+		if !slices.Contains(contract.AuthTypesFor(m.Language), a.Type) {
 			c.errorf(fmt.Sprintf("auth.%d", i), "unknown auth type %q", a.Type)
 		}
 	}

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -97,6 +98,20 @@ var AuthTypes = map[int][]string{
 	1: {"header", "basic", "oauth2_client_credentials", "oauth2_password", "jwt_bearer", "error"},
 	2: {"header", "basic", "oauth2_client_credentials", "oauth2_password", "jwt_bearer", "error",
 		"query", "oauth2_refresh_token", "hmac", "aws_sigv4", "session"},
+}
+
+// AuthTypesFor are the auth types a module written in the given language version can use: those
+// of the newest AuthTypes entry at or below it, so a language that adds no auth type keeps the
+// ones before it. A version below the oldest entry gets the oldest entry's.
+func AuthTypesFor(language int) []string {
+	versions := slices.Sorted(maps.Keys(AuthTypes))
+	types := AuthTypes[versions[0]]
+	for _, v := range versions {
+		if v <= language {
+			types = AuthTypes[v]
+		}
+	}
+	return types
 }
 
 // Action is an action, or a declarative module's test, discover or search operation.

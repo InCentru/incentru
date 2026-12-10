@@ -4,6 +4,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- Modules written in declarative language 3 can use every auth type (`basic`, `header` and the
+  rest). `incentru connector check` refused them all as unknown.
 - Step-by-step guides for everyday tasks, written for people who have never used a terminal:
   manage WordPress users with your AI, unlock a Google Workspace account, answer helpdesk tickets
   without sharing customer names, and choose what your AI may see. The Client links them from its

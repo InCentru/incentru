@@ -149,6 +149,22 @@ func TestTheExampleModuleMeetsTheContract(t *testing.T) {
 	}
 }
 
+func TestEveryLanguageKeepsTheAuthTypesBeforeIt(t *testing.T) {
+	for _, language := range []float64{1, 2, 3} {
+		for _, auth := range []map[string]any{
+			{"type": "basic", "username": "'admin'", "password": "conn.api_token"},
+			{"type": "header", "header": "Authorization", "value": "'Bearer ' + conn.api_token"},
+		} {
+			m, logo := exampleModule(t)
+			m["language"] = language
+			m["auth"] = []any{auth}
+			if got := checkMap(t, m, logo); Failed(got) {
+				t.Errorf("language %v, auth %v: %v", language, auth["type"], got)
+			}
+		}
+	}
+}
+
 func TestCheckFindsWhatBreaksTheContract(t *testing.T) {
 	get := func(m map[string]any, path ...string) map[string]any {
 		for _, p := range path {
