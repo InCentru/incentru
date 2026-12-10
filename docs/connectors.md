@@ -13,62 +13,63 @@ integrations from the marketplace: see [Integrations](integrations.md).
 
 | Connector | Key | Kind | Category | What it does |
 |---|---|---|---|---|
-| [BambooHR](#bamboohr) | `bamboohr` | declarative | hr | Employees in BambooHR: the directory, one employee, and who changed since a date. |
-| [Confluence](#confluence) | `confluence` | declarative | documents | Searches Confluence pages and reads one page as text, on Confluence Cloud or Data Center. |
-| [Discord](#discord) | `discord` | declarative | chat | Posts messages to a Discord channel through its webhook. |
+| [BambooHR](#bamboohr) | `bamboohr` | declarative | hr | Look up employees and see who joined, left or changed since a date. |
+| [Confluence](#confluence) | `confluence` | declarative | documents | Search your Confluence pages and read any page as plain text. |
+| [Discord](#discord) | `discord` | declarative | chat | Post messages to a Discord channel. |
 | [Echo](#echo) | `echo` | builtin | utility | Your AI can send a message and get it back, to check that a connection and a flow work. |
-| [Entra ID](#entra_id) | `entra_id` | declarative | identity | Microsoft Entra ID users, groups and licences: look up, create, enable, disable, change group members and assign licences. |
-| [Freshdesk](#freshdesk) | `freshdesk` | declarative | helpdesk | Tickets, contacts and knowledge base articles in Freshdesk: search and read them, add notes and replies, update tickets. |
-| [Gitea](#gitea) | `gitea` | declarative | code | Gitea users, organisation members and teams, and issues: find, create and suspend users, manage teams, open issues. |
-| [GitHub](#github) | `github` | declarative | code | GitHub organisation members, teams and issues: invite and remove people, manage teams, open and comment on issues. |
-| [GitLab](#gitlab) | `gitlab` | declarative | code | GitLab users, groups and issues: find users, manage group members, open issues and comment on them, block and unblock users. |
-| [Google Workspace](#google_workspace) | `google_workspace` | declarative | directory | Google Workspace users, groups and organisational units: look up, create, suspend, move and change group members. |
-| [Grafana](#grafana) | `grafana` | declarative | monitoring | People and teams in Grafana: find and create users, set roles, disable or remove them, and manage team membership. |
+| [Entra ID](#entra_id) | `entra_id` | declarative | identity | Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences. |
+| [Freshdesk](#freshdesk) | `freshdesk` | declarative | helpdesk | Find and read Freshdesk tickets, contacts and help articles, reply to customers and update tickets. |
+| [Gitea](#gitea) | `gitea` | declarative | code | Find, add and suspend Gitea users, manage teams and organisation members, and open issues. |
+| [GitHub](#github) | `github` | declarative | code | Invite and remove people in your GitHub organisation, manage teams, and open and comment on issues. |
+| [GitLab](#gitlab) | `gitlab` | declarative | code | Find GitLab users, block or unblock them, manage group members, and open and comment on issues. |
+| [Google Workspace](#google_workspace) | `google_workspace` | declarative | directory | Find, add and suspend people in Google Workspace, move them between organisational units and change their groups. |
+| [Grafana](#grafana) | `grafana` | declarative | monitoring | Find and add people in Grafana, set their roles, turn off or remove accounts, and manage teams. |
 | [HTTP API](#http) | `http` | builtin | http | Your AI can call a web service's API, while the sign-in details stay on this computer. |
-| [Jira](#jira) | `jira` | declarative | issues | Issues in Jira: create, read, search, comment on, assign and move issues through their workflow, and find people. |
-| [Keycloak](#keycloak) | `keycloak` | declarative | identity | Keycloak users, groups, realm roles and user federation: find, create, change, disable, set passwords, manage membership. |
+| [Jira](#jira) | `jira` | declarative | issues | Create, find and read Jira issues, comment on them, assign them and move them along. |
+| [Keycloak](#keycloak) | `keycloak` | declarative | identity | Find, add, change and turn off Keycloak users, set passwords, and manage their groups and roles. |
 | [LDAP and Active Directory](#ldap) | `ldap` | builtin | directory | Your AI can look up and change people, groups and passwords in Active Directory or another LDAP directory. |
 | [The model](#llm) | `llm` | declarative | ai | Your AI can ask another language model, such as one running on this computer, and see which models it offers. |
-| [Matrix](#matrix) | `matrix` | declarative | chat | Matrix rooms and Synapse users: send messages, invite or remove people, and create or deactivate users. |
-| [Mattermost](#mattermost) | `mattermost` | declarative | chat | Mattermost chat: post messages, list channels, manage channel members and user accounts. |
-| [Microsoft Teams](#microsoft_teams) | `microsoft_teams` | declarative | chat | Posts messages to a Microsoft Teams channel through a workflow that accepts webhook requests. |
-| [Nextcloud](#nextcloud) | `nextcloud` | declarative | documents | People and groups in Nextcloud: find, create, change, disable and delete accounts, and manage group membership. |
+| [Matrix](#matrix) | `matrix` | declarative | chat | Send messages to Matrix rooms, invite or remove people, and add or deactivate users on a Synapse server. |
+| [Mattermost](#mattermost) | `mattermost` | declarative | chat | Post messages in Mattermost, see channels, add or remove channel members, and manage user accounts. |
+| [Microsoft Teams](#microsoft_teams) | `microsoft_teams` | declarative | chat | Post messages to a Microsoft Teams channel. |
+| [Nextcloud](#nextcloud) | `nextcloud` | declarative | documents | Find, add, change, turn off and delete Nextcloud accounts, and manage who is in which group. |
 | [No-op](#noop) | `noop` | builtin | utility | A step that does nothing and reports success, to stand in for a real one while you try out a flow. |
-| [ntfy](#ntfy) | `ntfy` | declarative | alerts | Sends push notifications to ntfy topics, on ntfy.sh or your own server. |
-| [Okta](#okta) | `okta` | declarative | identity | Okta accounts and groups: find, create, change, suspend and delete users, reset passwords, and manage group members. |
-| [PagerDuty](#pagerduty) | `pagerduty` | declarative | alerts | Sends alerts to PagerDuty through an Events API v2 integration: trigger, acknowledge and resolve. |
-| [Redmine](#redmine) | `redmine` | declarative | issues | Redmine issues, users, and project memberships: create and update issues, manage users, and list projects. |
+| [ntfy](#ntfy) | `ntfy` | declarative | alerts | Send push notifications to phones and computers through ntfy. |
+| [Okta](#okta) | `okta` | declarative | identity | Find, add, change, suspend and delete people in Okta, reset passwords, and manage group members. |
+| [PagerDuty](#pagerduty) | `pagerduty` | declarative | alerts | Raise PagerDuty alerts for the people on call, then acknowledge or resolve them. |
+| [Redmine](#redmine) | `redmine` | declarative | issues | Create and update Redmine issues, manage users and who is in each project, and list projects. |
 | [SCIM](#scim) | `scim` | declarative | identity | Your AI can find, add, turn on and off, and remove users, and manage group members, in any system with a SCIM 2.0 API. |
 | [Password generator](#secret) | `secret` | builtin | utility | Your AI can make a new random password on this computer without ever seeing it. |
-| [ServiceNow](#servicenow) | `servicenow` | declarative | helpdesk | ServiceNow incidents and users: create and update incidents, read and query any table, and manage user accounts. |
-| [Slack](#slack) | `slack` | declarative | chat | Slack: send messages, find people by email, and list, create and manage channel members. |
+| [ServiceNow](#servicenow) | `servicenow` | declarative | helpdesk | Open and update ServiceNow incidents, look up records in any table, and manage user accounts. |
+| [Slack](#slack) | `slack` | declarative | chat | Send Slack messages, find people by email, and create channels and change who is in them. |
 | [SMTP mail](#smtp) | `smtp` | builtin | mail | Your AI can send email through your mail server, from the address you choose. |
-| [Snipe-IT](#snipe_it) | `snipe_it` | declarative | assets | Assets and people in Snipe-IT: find and list assets, check them in and out, and manage people. |
+| [Snipe-IT](#snipe_it) | `snipe_it` | declarative | assets | Find assets in Snipe-IT, check them out to people and back in, and manage people. |
 | [SQL database](#sql) | `sql` | builtin | database | Your AI can read and change data in a PostgreSQL, MySQL or SQL Server database. |
-| [Zendesk](#zendesk) | `zendesk` | declarative | helpdesk | Zendesk tickets and users: create, read and update tickets, and find, create and suspend users. |
+| [Zendesk](#zendesk) | `zendesk` | declarative | helpdesk | Create, read and update Zendesk tickets, and find, add and suspend users. |
 
 <a id="bamboohr"></a>
 
 ## BambooHR
 
-Employees in BambooHR: the directory, one employee, and who changed since a date.
+Look up employees and see who joined, left or changed since a date.
 
-Key `bamboohr`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `bamboohr`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Create a BambooHR user for incentru, or use an existing one, with an access level that can see the employee fields the actions read.
-2. Signed in as that user, open the account menu, choose API Keys and add a key.
-3. Give the company domain and the key in the connection.
+1. Sign in to BambooHR as the user incentru should act as, or make a user for it first.
+2. Check that user's access level can see the employee fields the actions read. A key can see only what its user can see.
+3. Click your name in the lower left corner, choose API Keys and add a new key. Copy it.
+4. Paste your company domain and the key here.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `company_domain` (Company domain) | string | required | The name in your BambooHR address: example for example.bamboohr.com. |
-| `api_key` (API key) | string | required, secret | An API key of the BambooHR user incentru acts as, made under the account menu, API Keys. |
-| `base_url` (API address) | url | advanced | Only when BambooHR gives your company another API address; https://api.bamboohr.com when empty. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
+| `company_domain` (Company domain) | string | required | The first part of your BambooHR address, before .bamboohr.com. |
+| `api_key` (API key) | string | required, secret | A key that lets incentru act as one BambooHR user, with the same access that user has. |
+| `base_url` (API address) | url | advanced | Only when BambooHR gives your company another API address. Leave as it is otherwise. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
 **Actions**
 
@@ -84,32 +85,33 @@ Key `bamboohr`, declarative module, version 1.0.0, published by incentru. Capabi
 - personal: `display_name`, `employment_status`, `first_name`, `hire_date`, `job_title`, `last_name`, `location`, `mobile_phone`, `preferred_name`, `supervisor_email`, `supervisor`, `termination_date`, `work_email`
 - identifier: `employee_id`, `employee_number`, `supervisor_id`
 - organisational: `action`, `found`, `last_changed`, `latest`
+- recommended preset for new connections: `hide-people`
 
 <a id="confluence"></a>
 
 ## Confluence
 
-Searches Confluence pages and reads one page as text, on Confluence Cloud or Data Center.
+Search your Confluence pages and read any page as plain text.
 
-Key `confluence`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
+Key `confluence`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Create an account for incentru that can view the spaces whose pages it should read.
-2. On Confluence Cloud, make an API token for that account and give its email and the token.
-3. On Data Center, make a personal access token for the account and give it as the personal access token.
-4. Give the site address, including /wiki on Confluence Cloud.
+1. Use an account for incentru that can view the spaces whose pages it should read.
+2. On Confluence Cloud, open https://id.atlassian.com/manage-profile/security/api-tokens, click Create API token, type incentru as the name and click Create. Copy the token and paste it here with the account email.
+3. On Confluence Data Center, open your profile picture → Settings → Personal Access Tokens, click Create token, type incentru as the name and click Create. Copy the token and paste it as the personal access token.
+4. Give the address of your site. On Confluence Cloud it ends in /wiki, like https://example.atlassian.net/wiki.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `base_url` (Site address) | url | required | The address of the Confluence site. On Confluence Cloud it ends in /wiki. |
-| `email` (Email) | string |  | The email address of the Atlassian account the API token belongs to. Confluence Cloud only. |
-| `api_token` (API token) | string | secret | An API token of that account, made in the Atlassian account security settings. Confluence Cloud only. |
-| `token` (Personal access token) | string | secret | A personal access token, made in the profile settings. Confluence Data Center only; when set, the email and API token are not used. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
-| `verify_tls` (Check the TLS certificate) | boolean | advanced | Turn off only for a test system with a self-signed certificate; on when empty. |
+| `base_url` (Site address) | url | required | The address of your Confluence site. On Confluence Cloud it is the address you open it at plus /wiki. |
+| `email` (Account email) | string |  | The email address of the Atlassian account the API token belongs to. For Confluence Cloud only. |
+| `api_token` (API token) | string | secret | An API token of that account. For Confluence Cloud only. You can revoke it at any time on the same page. |
+| `token` (Personal access token) | string | secret | A personal access token of the account incentru acts as. For Confluence Data Center only; when you give one, the email and API token are not used. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
+| `verify_tls` (Check the TLS certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (CA certificate) | text | advanced | The PEM certificate of the authority that signed the server certificate, when it is not a public one. |
 
 **Actions**
@@ -125,28 +127,29 @@ Key `confluence`, declarative module, version 1.0.1, published by incentru. Capa
 - text: `article_text`, `article_title`, `article_url`
 - organisational: `more_parts`, `part`
 - holds text people outside an AI session can write
-- privacy control **Page text** (`pages`): sets `article_title`, `article_text`, `article_url` to one of standin, summary, record, real
+- privacy control **Page text** (`pages`): sets `article_title`, `article_text`, `article_url` to one of standin, summary, record, real; recommended: record
+- recommended preset for new connections: `hide-people`
 
 <a id="discord"></a>
 
 ## Discord
 
-Posts messages to a Discord channel through its webhook.
+Post messages to a Discord channel.
 
-Key `discord`, declarative module, version 1.1.1, published by incentru. Capabilities: test.
+Key `discord`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Open the settings of the channel that should receive the messages and choose Integrations, then Webhooks.
-2. Create a webhook, name it and copy its address.
-3. Give the address in the connection. It lets incentru post to that one channel and nothing else.
+1. In Discord, open Server Settings → Integrations → Webhooks. You need the Manage Webhooks permission.
+2. Click New Webhook, give it a name and choose the channel it should post to.
+3. Click Copy Webhook URL and paste the address here.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `webhook_url` (Webhook address) | url | required | The address of a channel webhook, made in the channel settings under Integrations, Webhooks. Anyone who has it can post to the channel. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
+| `webhook_url` (Webhook address) | url | required | The address of a Discord webhook for one channel. Anyone who has it can post to that channel, so keep it private. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
 **Actions**
 
@@ -159,6 +162,7 @@ Key `discord`, declarative module, version 1.1.1, published by incentru. Capabil
 - identifier: `channel_id`, `message_id`
 - organisational: `sent`
 - holds text people outside an AI session can write
+- recommended preset for new connections: `hide-people`
 
 <a id="echo"></a>
 
@@ -189,27 +193,29 @@ Key `echo`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 
 ## Entra ID
 
-Microsoft Entra ID users, groups and licences: look up, create, enable, disable, change group members and assign licences.
+Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.
 
-Key `entra_id`, declarative module, version 1.0.0, published by incentru. Capabilities: test, discover, classify, search.
+Key `entra_id`, declarative module, version 1.1.0, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
-1. In the Entra admin center, register an application for incentru and note its tenant ID and application ID.
-2. Under Certificates and secrets, add a client secret and copy its value.
-3. Under API permissions, add Microsoft Graph application permissions: User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences.
-4. Grant admin consent for those permissions. Resetting passwords or disabling administrators needs a directory role for the application too.
+1. Sign in to the Microsoft Entra admin center as an administrator who can register applications.
+2. Open Entra ID → App registrations → New registration, name it incentru, and click Register. Copy the Application (client) ID and the Directory (tenant) ID from the Overview page.
+3. Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.
+4. Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences.
+5. Click Grant admin consent for your organisation. Resetting passwords or disabling administrators also needs a directory role for the app, such as User Administrator.
+6. Paste the tenant ID, the client ID and the secret value here.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `tenant_id` (Tenant ID) | string |  | The directory (tenant) ID, shown on the app registration's overview page. |
-| `client_id` (Application (client) ID) | string |  | The application ID of the app registration incentru signs in as. |
-| `client_secret` (Client secret) | string | secret | A client secret of the app registration, made under Certificates and secrets. Copy its value, not its ID. |
-| `authority_host` (Sign-in address) | url | advanced | Only for a national or sovereign cloud; the public cloud's sign-in address when empty. |
-| `graph_base` (Graph API address) | url | advanced | Only for a national or sovereign cloud; the public cloud's Microsoft Graph v1.0 address when empty. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
+| `tenant_id` (Directory (tenant) ID) | string |  | The ID of your Microsoft Entra directory. It is shown on the overview page of the app you registered. |
+| `client_id` (Application (client) ID) | string |  | The ID of the app you registered for incentru to sign in as. |
+| `client_secret` (Client secret) | string | secret | A secret made for that app. Copy its Value, not its Secret ID. The value is shown only once, and the secret expires on the date you chose. |
+| `authority_host` (Sign-in address) | url | advanced | Only for a national or sovereign cloud. Leave as it is for the public cloud. |
+| `graph_base` (Microsoft Graph address) | url | advanced | Only for a national or sovereign cloud. Leave as it is for the public cloud. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
 **Actions**
 
@@ -237,29 +243,30 @@ Key `entra_id`, declarative module, version 1.0.0, published by incentru. Capabi
 - personal: `displayname`, `group`, `groups`, `jobtitle`, `mail`, `user`, `userprincipalname`, `users`
 - identifier: `group_id`, `id`, `sku_id`, `skuid`, `skupartnumber`, `skus`, `user_id`
 - organisational: `accountenabled`, `assigned`, `changed`, `consumed`, `deleted`, `removed`
+- recommended preset for new connections: `hide-people`
 
 <a id="freshdesk"></a>
 
 ## Freshdesk
 
-Tickets, contacts and knowledge base articles in Freshdesk: search and read them, add notes and replies, update tickets.
+Find and read Freshdesk tickets, contacts and help articles, reply to customers and update tickets.
 
-Key `freshdesk`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `freshdesk`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Create a Freshdesk agent for incentru, or use an existing one.
-2. Give the agent a role that can view tickets, contacts and solution articles, and that can add notes and replies and edit tickets if those actions are used.
-3. Signed in as that agent, open profile settings and copy the API key.
-4. Give the helpdesk address and the key in the connection.
+1. Sign in to Freshdesk as the agent incentru should act as, or make an agent for it first.
+2. Check the agent's role can view tickets, contacts and solution articles, and can add notes and replies and edit tickets if you use those actions.
+3. Click your profile picture in the top right, choose Profile Settings and copy the API Key from the right-hand pane.
+4. Paste your helpdesk address and the key here.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `base_url` (Helpdesk address) | url | required | The address of your Freshdesk helpdesk, as you open it in a browser. |
-| `api_key` (API key) | string | required, secret | The API key of the agent incentru acts as: profile settings, then View API key. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
+| `base_url` (Helpdesk address) | url | required | The address you open your Freshdesk helpdesk at. |
+| `api_key` (API key) | string | required, secret | The key that lets incentru act as one Freshdesk agent. Take it from that agent's own profile. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
 **Actions**
 
@@ -283,33 +290,34 @@ Key `freshdesk`, declarative module, version 1.0.0, published by incentru. Capab
 - text: `article_text`, `article_title`, `article_url`, `body`, `description`, `subject`, `tags`
 - organisational: `due_by`, `found`, `incoming`, `more_conversations`, `more_parts`, `next_page`, `part`, `priority`, `private`, `sent`, `source`, `status`
 - holds text people outside an AI session can write
-- privacy control **Help articles** (`articles`): sets `article_title`, `article_text`, `article_url` to one of standin, summary, record, real
-- privacy control **Ticket text** (`ticket_text`): sets `subject`, `description`, `body` to one of standin, summary, record, real
+- privacy control **Help articles** (`articles`): sets `article_title`, `article_text`, `article_url` to one of standin, summary, record, real; recommended: record
+- privacy control **Ticket text** (`ticket_text`): sets `subject`, `description`, `body` to one of standin, summary, record, real; recommended: summary
+- recommended preset for new connections: `hide-people`
 
 <a id="gitea"></a>
 
 ## Gitea
 
-Gitea users, organisation members and teams, and issues: find, create and suspend users, manage teams, open issues.
+Find, add and suspend Gitea users, manage teams and organisation members, and open issues.
 
-Key `gitea`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
+Key `gitea`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Create a Gitea user for incentru. Make it a site administrator if it should create, suspend or delete users; otherwise an owner of the organisation is enough for teams.
-2. Signed in as that user, open Settings, Applications and generate a token.
-3. Give the token the scopes for what the actions do: users and organisations for management, issues for opening issues.
-4. Give the server address and the token in the connection.
+1. Sign in to Gitea as the user incentru acts as: an account made for incentru. Make it a site administrator if it should create, suspend or delete users; otherwise an owner of the organisation is enough for teams.
+2. Open your avatar → Settings → Applications.
+3. Under Manage Access Tokens, type incentru as the token name and choose the permissions: user and organization for managing users and organisations, issue for opening issues. Choose Read and Write for each; for managing users also choose admin.
+4. Click Generate Token and copy it: Gitea shows it only once. Paste it here with the address of your server.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `base_url` (Server address) | url | required | The address of your Gitea server, without /api/v1. |
-| `token` (Access token) | string | required, secret | An access token of the Gitea user incentru acts as, made under Settings, Applications. |
-| `organisation` (Default organisation) | string |  | The organisation used by the team and member actions when none is given. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
-| `verify_tls` (Verify the TLS certificate) | boolean | advanced | Check the server certificate. Leave on unless the server uses a self-signed certificate; on when empty. |
+| `base_url` (Server address) | url | required | The address of your Gitea server, as you open it in your browser. Leave out /api/v1. |
+| `token` (Access token) | string | required, secret | An access token of the Gitea user incentru acts as. You can delete it at any time on the same page. |
+| `organisation` (Default organisation) | string |  | The organisation the team and member actions use when none is named. It is the name in the organisation's address on your server. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
+| `verify_tls` (Verify the TLS certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (CA certificate) | text | advanced | A PEM certificate authority to trust, when the server certificate is signed by a private authority. |
 
 **Actions**
@@ -334,29 +342,32 @@ Key `gitea`, declarative module, version 1.0.1, published by incentru. Capabilit
 - identifier: `id`, `next_page`, `number`, `team`, `url`, `username`
 - organisational: `added`, `deleted`, `found`, `is_admin`, `permission`, `removed`, `suspended`
 - holds text people outside an AI session can write
+- recommended preset for new connections: `hide-personal`
 
 <a id="github"></a>
 
 ## GitHub
 
-GitHub organisation members, teams and issues: invite and remove people, manage teams, open and comment on issues.
+Invite and remove people in your GitHub organisation, manage teams, and open and comment on issues.
 
-Key `github`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
+Key `github`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Use an account that is an owner of the organisation, or create a machine account and make it one.
-2. Create a personal access token for that account with the admin:org scope to manage members and teams, and repo (or issues access) to open and comment on issues.
-3. Give the token and the organisation name in the connection. If the organisation enforces SAML single sign-on, authorise the token for it.
+1. Sign in to GitHub with an account that is an owner of the organisation, or make a separate account for incentru and ask an owner to make it one.
+2. Open your profile picture → Settings → Developer settings → Personal access tokens → Tokens (classic) and click Generate new token (classic).
+3. Type incentru as the note and tick admin:org (to manage members and teams) and repo (to open and comment on issues).
+4. Click Generate token and copy it: GitHub shows it only once. Paste it here with the organisation name.
+5. If the organisation uses SAML single sign-on, open the token in your list of tokens and click Configure SSO, then Authorize next to the organisation.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `token` (Access token) | string | required, secret | A personal access token of the account incentru acts as, made under Settings, Developer settings. |
-| `organisation` (Organisation) | string | required | The name of the organisation, as in its address. |
-| `base_url` (API address) | url | advanced | Only for GitHub Enterprise Server: its API address. https://api.github.com when empty. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
+| `token` (Access token (classic)) | string | required, secret | A personal access token made for the account incentru acts as. It lets incentru manage the organisation's members and teams and work with issues. You can delete it at any time on the same page. |
+| `organisation` (Organisation) | string | required | The name of your organisation, as it appears in its address: github.com/<name>. |
+| `base_url` (API address) | url | advanced | Only for GitHub Enterprise Server: the address of its API. Leave as it is for github.com. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
 **Actions**
 
@@ -377,29 +388,32 @@ Key `github`, declarative module, version 1.0.1, published by incentru. Capabili
 - identifier: `comment_id`, `id`, `login`, `next_page`, `number`, `slug`, `team_slug`, `url`, `username`
 - organisational: `invited`, `privacy`, `removed`, `role`
 - holds text people outside an AI session can write
+- recommended preset for new connections: `hide-personal`
 
 <a id="gitlab"></a>
 
 ## GitLab
 
-GitLab users, groups and issues: find users, manage group members, open issues and comment on them, block and unblock users.
+Find GitLab users, block or unblock them, manage group members, and open and comment on issues.
 
-Key `gitlab`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
+Key `gitlab`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. In GitLab, create a user for incentru, or use a service account.
-2. Create an access token for it with the api scope. Blocking users and changing group members need an administrator or an owner of the group.
-3. Give the GitLab address and the token in the connection.
+1. Sign in to GitLab as the user incentru acts as: an account made for incentru, or a service account.
+2. Open your avatar → Edit profile → Access → Personal access tokens, then Generate token → Legacy token.
+3. Type incentru as the name, tick the api scope and click Generate token.
+4. Copy the token: GitLab shows it only once. Paste it here with the address of your GitLab server.
+5. Blocking users and changing group members need an account that is an administrator or an owner of the group.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `base_url` (GitLab address) | url | required | The address of your GitLab server, such as https://gitlab.example.org. |
-| `access_token` (Access token) | string | required, secret | A personal or group access token, made under the user menu, Preferences, Access tokens, with the api scope. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
-| `verify_tls` (Verify the TLS certificate) | boolean | advanced | Turn off only for a test server with a self-signed certificate; on when empty. |
+| `base_url` (GitLab address) | url | required | The address of your GitLab server, as you open it in your browser. |
+| `access_token` (Access token) | string | required, secret | A personal access token for the account incentru acts as, with the api scope. You can revoke it at any time on the same page. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
+| `verify_tls` (Verify the TLS certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (CA certificate) | text | advanced | A PEM certificate authority to trust, for a server whose certificate is signed by a private authority. |
 
 **Actions**
@@ -421,34 +435,36 @@ Key `gitlab`, declarative module, version 1.0.1, published by incentru. Capabili
 - identifier: `group_id`, `id`, `issue_iid`, `next_page`, `note_id`, `url`, `user_id`, `username`
 - organisational: `access_level`, `added`, `blocked`, `found`, `removed`
 - holds text people outside an AI session can write
+- recommended preset for new connections: `hide-personal`
 
 <a id="google_workspace"></a>
 
 ## Google Workspace
 
-Google Workspace users, groups and organisational units: look up, create, suspend, move and change group members.
+Find, add and suspend people in Google Workspace, move them between organisational units and change their groups.
 
-Key `google_workspace`, declarative module, version 1.1.1, published by incentru. Capabilities: test, discover, search.
+Key `google_workspace`, declarative module, version 1.2.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
-1. In a Google Cloud project, create a service account and download a JSON key for it.
-2. Turn on the Admin SDK API for that project and enable domain-wide delegation on the service account.
-3. In the Admin console, under API controls, authorise the service account's client ID for the user, group, group member and organisational unit scopes of the Directory API.
-4. Choose an administrator account for incentru to act as; it needs the user and group management privileges for the actions you use.
-5. Give the key and the administrator's email in the connection.
+1. In the Google Cloud console, choose or create a project, then open IAM & Admin → Service Accounts → Create service account.
+2. Open the service account, go to Keys → Add key → Create new key → JSON, and save the file. Turn on the Admin SDK API for the project.
+3. On the service account, find its client ID (under Show advanced settings, Domain-wide delegation) and note it.
+4. Sign in to the Google Admin console as a super administrator. Open Security → Access and data control → API controls → Manage Domain Wide Delegation → Add new. Paste the client ID and the Directory API scopes for users, groups, group members and organisational units.
+5. Choose an administrator account for incentru to act as. It needs the user and group management privileges for the actions you use.
+6. Paste the key and the administrator's email address here.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `service_account_json` (Service account key) | text | secret | The JSON key file of a service account that has domain-wide delegation, pasted whole. |
-| `subject` (Administrator to act as) | string |  | The email of the Google Workspace administrator the service account acts for. |
-| `customer_id` (Customer ID) | string |  | The ID of your Google Workspace account, shown in the Admin console under Account settings. "my_customer" when empty. |
-| `domain` (Domain) | string |  | Limits user and group lists to one domain of the account. All domains when empty. |
-| `base_url` (API address) | url | advanced | Only to reach the Directory API through a proxy or a test server; https://admin.googleapis.com/admin/directory/v1 when empty. |
-| `auth_url` (Token address) | url | advanced | Only for a key that names no token address (token_uri), to get tokens through a proxy or a test server; https://oauth2.googleapis.com/token when empty. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
+| `service_account_json` (Service account key) | text | secret | The JSON key file of a service account that has domain-wide delegation. Open the file and paste all of it. |
+| `subject` (Administrator to act as) | string |  | The email address of the Google Workspace administrator the service account acts for. |
+| `customer_id` (Customer ID) | string |  | The ID of your Google Workspace account. Leave it as my_customer to use the account of the administrator above. |
+| `domain` (Domain) | string |  | Limits user and group lists to one domain of the account. Empty means all domains. |
+| `base_url` (Directory address) | url | advanced | Only to reach the Google Workspace directory through a proxy or a test server. Leave as it is otherwise. |
+| `auth_url` (Token address) | url | advanced | Only for a key that names no token address (token_uri), to get tokens through a proxy or a test server. Leave as it is otherwise. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
 **Actions**
 
@@ -475,31 +491,34 @@ Key `google_workspace`, declarative module, version 1.1.1, published by incentru
 - personal: `email`, `familyname`, `fullname`, `givenname`, `group`, `groups`, `lastlogintime`, `name`, `primaryemail`, `user`, `users`
 - identifier: `group_key`, `id`, `member_key`, `org_unit_path`, `org_units`, `orgunitpath`, `user_key`
 - organisational: `changed`, `deleted`, `directmemberscount`, `isadmin`, `moved`, `suspended`
+- recommended preset for new connections: `hide-people`
 
 <a id="grafana"></a>
 
 ## Grafana
 
-People and teams in Grafana: find and create users, set roles, disable or remove them, and manage team membership.
+Find and add people in Grafana, set their roles, turn off or remove accounts, and manage teams.
 
-Key `grafana`, declarative module, version 1.1.1, published by incentru. Capabilities: test.
+Key `grafana`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. In Grafana create a service account for incentru with the Admin role in the organisation, and add a token to it.
-2. Creating, disabling and enabling users uses the server admin API, which a service account token cannot reach: for those actions use the username and password of a server admin instead.
-3. Give the server address and the token, or the admin username and password, in the connection.
+1. Sign in to Grafana as an administrator.
+2. Open Administration → Users and access → Service accounts and click Add service account. Type incentru as the display name, choose the role Admin and click Create.
+3. Click Add service account token, then Generate token, and copy the token: Grafana shows it only once.
+4. Creating, disabling and enabling users needs a Grafana server administrator, which a service account token cannot be. For those actions enter the username and password of a server administrator instead.
+5. Paste the token (or the administrator's username and password) here with your server's address.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `base_url` (Server address) | url | required | The address of your Grafana server, without /api. |
-| `token` (Service account token) | string | secret | A token of a Grafana service account with the Admin role, made under Administration, Users and access, Service accounts. Used when set. |
-| `username` (Admin username) | string |  | Only when no token is given: the username of a Grafana server admin. |
-| `password` (Admin password) | string | secret | Only when no token is given: the password of that admin. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
-| `verify_tls` (Verify TLS certificate) | boolean | advanced | Turn off only for a test server with a self-signed certificate; on when empty. |
+| `base_url` (Server address) | url | required | The address you open Grafana at in your browser, without /api. |
+| `token` (Service account token) | string | secret | A token of a Grafana service account with the Admin role. incentru uses it when it is set. |
+| `username` (Admin username) | string |  | Only when no token is given: the username of a Grafana server administrator. |
+| `password` (Admin password) | string | secret | Only when no token is given: the password of that server administrator. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
+| `verify_tls` (Verify TLS certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (CA certificate) | text | advanced | A PEM certificate authority to trust, for a server whose certificate a private authority signed. Empty uses the system authorities. |
 
 **Actions**
@@ -523,6 +542,7 @@ Key `grafana`, declarative module, version 1.1.1, published by incentru. Capabil
 - personal: `email`, `name`, `team`
 - identifier: `id`, `login`, `user_id`
 - organisational: `added`, `deleted`, `found`, `member_count`, `next_page`, `removed`, `role`
+- recommended preset for new connections: `hide-personal`
 
 <a id="http"></a>
 
@@ -567,25 +587,25 @@ Key `http`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 
 ## Jira
 
-Issues in Jira: create, read, search, comment on, assign and move issues through their workflow, and find people.
+Create, find and read Jira issues, comment on them, assign them and move them along.
 
-Key `jira`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
+Key `jira`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Create an Atlassian account for incentru, or use an existing one.
-2. Give it access to the projects the actions use, with permission to browse, create and edit issues, add comments, assign and transition issues.
-3. Signed in as that account, create an API token in the Atlassian account settings.
-4. Give the site address, the account email and the token in the connection.
+1. Use an Atlassian account for incentru, or create one, and give it access to the projects incentru should work with, with permission to browse, create and edit issues, add comments, assign and transition issues.
+2. Signed in as that account, open https://id.atlassian.com/manage-profile/security/api-tokens (Security → Create and manage API tokens).
+3. Click Create API token, type incentru as the name, choose when it expires and click Create.
+4. Copy the token: Atlassian shows it only once. Paste it here with the account email and the address of your Jira site.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `base_url` (Site address) | url | required | The address of your Jira site. |
-| `email` (Account email) | string |  | The email address of the Jira account incentru acts as. |
-| `api_token` (API token) | string | secret | An API token of that account, made in the Atlassian account settings under Security, API tokens. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
+| `base_url` (Site address) | url | required | The address you open your Jira site at. |
+| `email` (Account email) | string |  | The email address of the Atlassian account incentru acts as. |
+| `api_token` (API token) | string | secret | An API token of that account. It is used instead of a password. You can revoke it at any time on the same page. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
 **Actions**
 
@@ -607,35 +627,38 @@ Key `jira`, declarative module, version 1.0.1, published by incentru. Capabiliti
 - text: `labels`, `summary`
 - organisational: `assigned`, `found`, `issue_type`, `priority`, `to`, `transitioned`
 - holds text people outside an AI session can write
+- recommended preset for new connections: `hide-personal`
 
 <a id="keycloak"></a>
 
 ## Keycloak
 
-Keycloak users, groups, realm roles and user federation: find, create, change, disable, set passwords, manage membership.
+Find, add, change and turn off Keycloak users, set passwords, and manage their groups and roles.
 
-Key `keycloak`, declarative module, version 1.0.2, published by incentru. Capabilities: test, discover, classify, search.
+Key `keycloak`, declarative module, version 1.1.0, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
-1. Preferred: in the realm, create a client for incentru with Client authentication and Service accounts roles turned on.
-2. Under the client's Service account roles, add the realm-management roles manage-users and view-users; add query-groups and view-realm if the actions need to list groups and roles.
-3. Copy the client ID and the secret from the Credentials tab into the connection. Alternatively use an admin user and password.
+1. Sign in to the Keycloak admin console. Choose either a client with a secret (preferred) or an admin user; fill in one of the two, not both.
+2. For a client: open Clients in the realm you want to manage and create a client for incentru. Turn on Client authentication and Service accounts roles.
+3. Open the client's Service accounts roles tab and assign the realm-management roles manage-users and view-users. Also add query-groups and view-realm if the actions need to list groups and roles.
+4. Open the client's Credentials tab and copy the Client Secret.
+5. Paste the server address, the realm name, the client ID and the client secret here. If you use an admin user instead, give its username and password and leave the client secret empty.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `server_url` (Server address) | url |  | The address people open Keycloak at, without the /admin path. Add the context path if Keycloak runs under one. |
-| `realm` (Realm) | string |  | The realm whose users and groups the actions manage: its name in the realm list. |
-| `auth_realm` (Sign-in realm) | string | advanced | The realm the account or client signs in to, when it is not the managed realm (often master); the managed realm when empty. |
-| `client_id` (Client ID) | string |  | The client used to sign in: the service account client when there is a client secret, otherwise a public client such as admin-cli. admin-cli when empty. |
-| `client_secret` (Client secret) | string | secret | The secret of a client with service accounts enabled, from the client Credentials tab. Use it instead of a username and password. |
-| `username` (Admin username) | string |  | A user that may manage the realm, when signing in as a user instead of with a client secret. |
-| `password` (Admin password) | string | secret | The password of that user. |
-| `verify_tls` (Check the TLS certificate) | boolean | advanced | Turn off only for a test system with a self-signed certificate; on when empty. |
+| `server_url` (Server address) | url |  | The address you open Keycloak at, without /admin. Add the context path if Keycloak runs under one. |
+| `realm` (Realm) | string |  | The realm whose users and groups incentru manages. Use its name as the realm list in the admin console shows it. |
+| `auth_realm` (Sign-in realm) | string | advanced | The realm the client or admin user signs in to, when that is not the realm you manage (often master). Leave empty to use the realm above. |
+| `client_id` (Client ID) | string |  | The client incentru signs in with. Use the client you made for incentru when you give a client secret; otherwise a public client such as admin-cli. Empty means admin-cli. |
+| `client_secret` (Client secret) | string | secret | The secret of a client that has service accounts turned on. Use it instead of an admin username and password. |
+| `username` (Admin username) | string |  | A user who may manage the realm. Only fill this in, with the password, if you are not using a client and its secret. |
+| `password` (Admin password) | string | secret | The password of that admin user. Only needed together with the admin username. |
+| `verify_tls` (Check the TLS certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (CA certificate) | text | advanced | The PEM certificate of the authority that signed the server certificate, when it is not a public one. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
 **Actions**
 
@@ -664,6 +687,7 @@ Key `keycloak`, declarative module, version 1.0.2, published by incentru. Capabi
 - personal: `email`, `federations`, `firstname`, `group`, `groups`, `lastname`, `name`, `result`, `role_name`, `roles`, `user`, `users`
 - identifier: `federation_id`, `group_id`, `id`, `path`, `providerid`, `user_id`, `username`
 - organisational: `action`, `assigned`, `changed`, `deleted`, `removed`
+- recommended preset for new connections: `hide-people`
 
 <a id="ldap"></a>
 
@@ -765,26 +789,26 @@ Key `llm`, declarative module, version 1.0.0, published by incentru. Capabilitie
 
 ## Matrix
 
-Matrix rooms and Synapse users: send messages, invite or remove people, and create or deactivate users.
+Send messages to Matrix rooms, invite or remove people, and add or deactivate users on a Synapse server.
 
-Key `matrix`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
+Key `matrix`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Create a Matrix user for incentru. Make it a Synapse server administrator if it should manage users or add people to rooms.
-2. Sign in as that user and copy its access token.
+1. Create a Matrix user for incentru. Make it a server administrator (Synapse) if it should manage users or add people to rooms.
+2. Sign in as that user in a Matrix client such as Element, open Settings → Help & About, scroll to the bottom, expand Access Token and copy it. Do not sign out of that session afterwards.
 3. Invite the user to the rooms it should send messages to or manage.
-4. Give the homeserver address, the token and the server name in the connection.
+4. Paste the homeserver address, the token and the server name here.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `base_url` (Homeserver address) | url | required | The address of your Matrix homeserver. |
-| `access_token` (Access token) | string | required, secret | The access token of the Matrix user incentru acts as. In a Matrix client it is under Settings, Help and About, Advanced. |
-| `server_name` (Server name) | string |  | The part after the colon in your Matrix IDs; lets actions take a short user name such as ada instead of @ada:example.org. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
-| `verify_tls` (Verify the TLS certificate) | boolean | advanced | Check the server certificate. Leave on unless the server uses a self-signed certificate; on when empty. |
+| `base_url` (Homeserver address) | url | required | The address of your Matrix homeserver, as clients connect to it. |
+| `access_token` (Access token) | string | required, secret | The access token of the Matrix user incentru acts as. Keep it secret: it works like that user's password. |
+| `server_name` (Server name) | string |  | The part after the colon in your Matrix IDs. It lets actions accept a short user name such as ada instead of @ada:example.org. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
+| `verify_tls` (Verify the TLS certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (CA certificate) | text | advanced | A PEM certificate authority to trust, when the server certificate is signed by a private authority. |
 
 **Actions**
@@ -807,29 +831,33 @@ Key `matrix`, declarative module, version 1.0.1, published by incentru. Capabili
 - identifier: `event_id`, `members`, `next_from`, `room_id`, `user_id`
 - organisational: `added`, `admin`, `deactivated`, `found`, `invited`, `removed`, `sent`
 - holds text people outside an AI session can write
+- recommended preset for new connections: `hide-people`
 
 <a id="mattermost"></a>
 
 ## Mattermost
 
-Mattermost chat: post messages, list channels, manage channel members and user accounts.
+Post messages in Mattermost, see channels, add or remove channel members, and manage user accounts.
 
-Key `mattermost`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
+Key `mattermost`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Create a bot account for incentru under Integrations, Bot Accounts, or use a user.
-2. For the user actions give it the system role that manages users; for posting and channel members, make it a member of those channels or give it a role that may manage them.
-3. Create a personal access token for it and give the token and the server address.
+1. Ask a Mattermost system administrator to open System Console → Integrations → Integration Management and turn on personal access tokens. To use a bot account, they also open System Console → Integrations → Bot Accounts and turn on Enable Bot Account Creation.
+2. Choose the account incentru acts as: a bot account (Product menu → Integrations → Bot Accounts → Add Bot Account), or a user you made for incentru.
+3. For actions on users, give the account the System Admin role. For posting and reading channels, add it to those channels, or give it the post:channels or post:all role.
+4. If you use a user rather than a bot, a system administrator opens System Console → User Management → Users, picks the user, chooses Manage Roles and ticks Allow this account to generate personal access tokens.
+5. Create the token: signed in as that user, open Profile → Security → Personal Access Tokens → Create Token, type incentru as the description and click Save. A bot account shows its token when you create it.
+6. Copy the token straight away, because Mattermost shows it only once. Paste it here with your server's address.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `base_url` (Server address) | url | required | The address people open Mattermost at, without /api. |
-| `access_token` (Access token) | string | required, secret | A personal access token of a user or bot, made under the profile or in the integrations settings. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
-| `verify_tls` (Check the TLS certificate) | boolean | advanced | Turn off only for a test system with a self-signed certificate; on when empty. |
+| `base_url` (Server address) | url | required | The address you open Mattermost at in your browser, without anything after the host name. |
+| `access_token` (Personal access token) | string | required, secret | A token Mattermost makes for a user or a bot account. incentru acts as that account, with its rights. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
+| `verify_tls` (Check the TLS certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (CA certificate) | text | advanced | The PEM certificate of the authority that signed the server certificate, when it is not a public one. |
 
 **Actions**
@@ -852,27 +880,29 @@ Key `mattermost`, declarative module, version 1.0.1, published by incentru. Capa
 - text: `purpose`
 - organisational: `added`, `deactivated`, `found`, `next_page`, `posted`, `removed`
 - holds text people outside an AI session can write
+- recommended preset for new connections: `hide-people`
 
 <a id="microsoft_teams"></a>
 
 ## Microsoft Teams
 
-Posts messages to a Microsoft Teams channel through a workflow that accepts webhook requests.
+Post messages to a Microsoft Teams channel.
 
-Key `microsoft_teams`, declarative module, version 1.1.0, published by incentru. Capabilities: none.
+Key `microsoft_teams`, declarative module, version 1.2.0, published by incentru. Capabilities: none.
 
 **Setup**
 
-1. In Teams, open the channel that should receive the messages and add a workflow that posts a card when a webhook request arrives.
-2. Copy the address of the workflow trigger once it is saved.
-3. Give the address in the connection. It lets incentru post to that one channel and nothing else.
+1. In Teams, open the Workflows app.
+2. Choose the template Send webhook alerts to a channel.
+3. Choose the team and channel that should receive the messages and click Save.
+4. Copy the webhook address shown on the workflow's page and paste it here.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `webhook_url` (Workflow address) | url | required | The address of a Teams workflow that starts on a webhook request and posts to a channel. Anyone who has it can post to the channel. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
+| `webhook_url` (Workflow address) | url | required | The address of a Teams workflow that posts to one channel when it receives a webhook request. Anyone who has it can post to that channel, so keep it private. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
 **Actions**
 
@@ -884,30 +914,32 @@ Key `microsoft_teams`, declarative module, version 1.1.0, published by incentru.
 
 - organisational: `sent`
 - holds text people outside an AI session can write
+- recommended preset for new connections: `hide-people`
 
 <a id="nextcloud"></a>
 
 ## Nextcloud
 
-People and groups in Nextcloud: find, create, change, disable and delete accounts, and manage group membership.
+Find, add, change, turn off and delete Nextcloud accounts, and manage who is in which group.
 
-Key `nextcloud`, declarative module, version 1.0.2, published by incentru. Capabilities: test.
+Key `nextcloud`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
 1. Create a Nextcloud account for incentru and add it to the admin group, or make it a subadmin of the groups it should manage.
-2. Signed in as that account, open Personal settings, Security, and create an app password.
-3. Give the server address, the username and the app password in the connection.
+2. Sign in as that account, click the profile picture at the top right and open Personal settings → Security.
+3. At the bottom of the list of devices and sessions, type incentru as the app name and click Create new app password.
+4. Copy the password straight away, because Nextcloud shows it only once. Paste it here with the username and your server's address.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `base_url` (Server address) | url | required | The address of your Nextcloud server. |
-| `username` (Admin username) | string |  | The username of an administrator account, or of a subadmin for the groups it manages. |
-| `password` (App password) | string | secret | An app password for that account, made under Personal settings, Security, Devices and sessions. The account password also works. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
-| `verify_tls` (Verify TLS certificate) | boolean | advanced | Turn off only for a test server with a self-signed certificate; on when empty. |
+| `base_url` (Server address) | url | required | The address you open Nextcloud at in your browser, without anything after the host name. |
+| `username` (Username) | string |  | The username of an administrator account, or of a subadmin for the groups it manages. incentru acts as this account. |
+| `password` (App password) | string | secret | A password Nextcloud makes for incentru, separate from the account password. You can remove it later under the same Security page. The account password also works, but does not if two-factor sign-in is on. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
+| `verify_tls` (Verify TLS certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (CA certificate) | text | advanced | A PEM certificate authority to trust, for a server whose certificate a private authority signed. Empty uses the system authorities. |
 
 **Actions**
@@ -933,6 +965,7 @@ Key `nextcloud`, declarative module, version 1.0.2, published by incentru. Capab
 - identifier: `group_id`, `groups`, `members`, `user_id`
 - organisational: `added`, `deleted`, `found`, `next_offset`, `removed`
 - holds text people outside an AI session can write
+- recommended preset for new connections: `hide-people`
 
 <a id="noop"></a>
 
@@ -956,26 +989,28 @@ Key `noop`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 
 ## ntfy
 
-Sends push notifications to ntfy topics, on ntfy.sh or your own server.
+Send push notifications to phones and computers through ntfy.
 
-Key `ntfy`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
+Key `ntfy`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. For a protected topic, create a ntfy user for incentru, or an access token for an existing one.
-2. Give that user write access to the topics incentru should publish to, and no read access.
-3. Give the server address and the token, or the username and password, in the connection. Open topics need neither.
+1. Open topics need no sign-in: leave the token, username and password empty.
+2. For a protected topic, use a ntfy user for incentru. On your own server, an administrator adds users with the ntfy user command.
+3. Give that user write-only access to the topics incentru should publish to.
+4. Sign in to the ntfy web app as that user, open Account, and under Access tokens click Create access token. Copy it, because ntfy shows it only once.
+5. Paste the token here, or enter the username and password instead. Leave the server address as it is for ntfy.sh.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `base_url` (Server address) | url |  | The address of your ntfy server; https://ntfy.sh when empty. |
-| `token` (Access token) | string | secret | An access token of the ntfy user to publish as. Use it, or a username and password, when the topic is protected. |
+| `base_url` (Server address) | url |  | The address of your ntfy server. Leave as it is to use the public ntfy.sh; only change it for your own server. |
+| `token` (Access token) | string | secret | A token of the ntfy user to publish as. Use it, or a username and password, when the topic is protected. Leave empty for open topics. |
 | `username` (Username) | string |  | The ntfy user to publish as, with the password. Leave both empty for open topics or when you use a token. |
-| `password` (Password) | string | secret | The password of that user. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
-| `verify_tls` (Check the TLS certificate) | boolean | advanced | Leave on. Turn off only for a test server with a self-signed certificate; on when empty. |
+| `password` (Password) | string | secret | The password of that ntfy user. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
+| `verify_tls` (Check the TLS certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (CA certificate) | text | advanced | A PEM certificate of the authority that signed the server certificate, when it is not a public one. |
 
 **Actions**
@@ -988,32 +1023,33 @@ Key `ntfy`, declarative module, version 1.0.1, published by incentru. Capabiliti
 
 - identifier: `message_id`, `topic`
 - organisational: `sent`
+- recommended preset for new connections: `hide-personal`
 
 <a id="okta"></a>
 
 ## Okta
 
-Okta accounts and groups: find, create, change, suspend and delete users, reset passwords, and manage group members.
+Find, add, change, suspend and delete people in Okta, reset passwords, and manage group members.
 
-Key `okta`, declarative module, version 1.0.1, published by incentru. Capabilities: test, discover, search.
+Key `okta`, declarative module, version 1.1.0, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
-1. In the Okta admin console, create an API token under Security, API, Tokens, or an API services app with a client secret.
-2. Use an administrator role that can manage users and groups, such as a group administrator for the groups concerned.
-3. For an app, grant the scopes okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage.
-4. Give the Okta address and either the token or the client ID and secret in the connection.
+1. Sign in to the Okta Admin Console as an administrator.
+2. Either make an API token: Security → API → Tokens → Create token. The token acts with the rights of the administrator who made it, so that administrator needs a role that can manage users and groups, such as a group administrator for the groups concerned.
+3. Or make an app: Applications → Applications → Create App Integration → API Services. Under Admin Roles give it a role that can manage users and groups, then open the Okta API Scopes tab and grant okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage.
+4. Paste your Okta address and either the token or the app's client ID and client secret here.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `org_url` (Okta address) | url | required | The address of your Okta organisation, such as https://example.okta.com. |
-| `api_token` (API token) | string | secret | An API token created in the Okta admin console under Security, API, Tokens. Use this or the app credentials below. |
-| `client_id` (Client ID) | string |  | The client ID of an API services app in Okta. Use with the client secret instead of an API token. |
+| `org_url` (Okta address) | url | required | The address of your Okta organisation, such as https://example.okta.com. Use the address without -admin in it. |
+| `api_token` (API token) | string | secret | A token made in the Okta Admin Console. It acts with the rights of the administrator who made it. Use it, or the app client ID and secret below. |
+| `client_id` (Client ID) | string |  | The client ID of an API Services app in Okta. Use it with the client secret instead of an API token. |
 | `client_secret` (Client secret) | string | secret | The client secret of the same app. |
-| `scopes` (Scopes) | string | advanced | The scopes requested for the app, separated by spaces; okta.users.manage okta.groups.manage okta.users.read okta.groups.read when empty. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
+| `scopes` (Scopes) | string | advanced | The permissions requested for the app, separated by spaces. Leave as it is unless you granted the app different Okta API scopes. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
 **Actions**
 
@@ -1040,28 +1076,30 @@ Key `okta`, declarative module, version 1.0.1, published by incentru. Capabiliti
 - identifier: `group_id`, `id`, `login`, `next_after`, `user_id`
 - text: `group`, `groups`
 - organisational: `activated`, `changed`, `created`, `deactivated`, `deleted`, `suspended`
+- recommended preset for new connections: `hide-people`
 
 <a id="pagerduty"></a>
 
 ## PagerDuty
 
-Sends alerts to PagerDuty through an Events API v2 integration: trigger, acknowledge and resolve.
+Raise PagerDuty alerts for the people on call, then acknowledge or resolve them.
 
-Key `pagerduty`, declarative module, version 1.0.1, published by incentru. Capabilities: none.
+Key `pagerduty`, declarative module, version 1.1.0, published by incentru. Capabilities: none.
 
 **Setup**
 
-1. In PagerDuty, open the service that should receive the alerts, or create one.
-2. On its Integrations tab add an integration of type Events API v2.
-3. Copy its integration key into the connection. That key is all the actions need.
+1. Sign in to PagerDuty and open Services → Service Directory.
+2. Open the service that should receive the alerts, or create one.
+3. On its Integrations tab click Add another integration, choose Events API V2 and click Add.
+4. Click the new integration, copy its Integration Key and paste it here.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `routing_key` (Integration key) | string | required, secret | The integration key of an Events API v2 integration on a service, shown on the service's Integrations tab. |
-| `base_url` (Events address) | url | advanced | Only when PagerDuty gives your account another events address; https://events.pagerduty.com when empty. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
+| `routing_key` (Integration key) | string | required, secret | The key of an Events API V2 integration on one PagerDuty service. It lets incentru send alerts to that service only. |
+| `base_url` (Events address) | url | advanced | Only when PagerDuty gives your account another events address. Leave as it is otherwise. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
 **Actions**
 
@@ -1076,30 +1114,32 @@ Key `pagerduty`, declarative module, version 1.0.1, published by incentru. Capab
 - identifier: `dedup_key`
 - organisational: `acknowledged`, `resolved`, `triggered`
 - holds text people outside an AI session can write
+- recommended preset for new connections: `hide-personal`
 
 <a id="redmine"></a>
 
 ## Redmine
 
-Redmine issues, users, and project memberships: create and update issues, manage users, and list projects.
+Create and update Redmine issues, manage users and who is in each project, and list projects.
 
-Key `redmine`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
+Key `redmine`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Under Administration, Settings, API, switch on the REST web service.
-2. Create a Redmine user for incentru. Make it an administrator if it should manage users; otherwise a member of the projects it works in is enough.
-3. Signed in as that user, open My account and show the API access key.
-4. Give the server address and the key in the connection.
+1. Sign in to Redmine as an administrator and open Administration → Settings → API. Tick Enable REST web service and click Save.
+2. Create a Redmine user for incentru under Administration → Users. Make it an administrator if incentru should manage users; otherwise add it as a member of the projects it works in.
+3. Sign in as that user and open My account.
+4. In the right-hand column, under API access key, click Show and copy the key.
+5. Paste the key here with your server's address.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `base_url` (Server address) | url | required | The address of your Redmine server, without a path. |
-| `api_key` (API key) | string | required, secret | The REST API key of the Redmine user incentru acts as, shown on that user's My account page. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
-| `verify_tls` (Verify the TLS certificate) | boolean | advanced | Check the server certificate. Leave on unless the server uses a self-signed certificate; on when empty. |
+| `base_url` (Server address) | url | required | The address of your Redmine server, without a path after the host name. |
+| `api_key` (API access key) | string | required, secret | The key Redmine gives each user for programs that act as that user. incentru uses it to work with Redmine as that user. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
+| `verify_tls` (Verify the TLS certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (CA certificate) | text | advanced | A PEM certificate authority to trust, when the server certificate is signed by a private authority. |
 
 **Actions**
@@ -1124,6 +1164,7 @@ Key `redmine`, declarative module, version 1.0.1, published by incentru. Capabil
 - text: `description`, `subject`
 - organisational: `added`, `done_ratio`, `found`, `priority`, `removed`, `role`, `status`, `tracker`
 - holds text people outside an AI session can write
+- recommended preset for new connections: `hide-personal`
 
 <a id="scim"></a>
 
@@ -1198,27 +1239,28 @@ Key `secret`, builtin module, version 1.0.0, published by incentru. Capabilities
 
 ## ServiceNow
 
-ServiceNow incidents and users: create and update incidents, read and query any table, and manage user accounts.
+Open and update ServiceNow incidents, look up records in any table, and manage user accounts.
 
-Key `servicenow`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `servicenow`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. In ServiceNow, create a user for incentru, an integration account that signs in only through the API.
-2. Give it the roles to read the tables you query, to create and update incidents (itil), and to change users (user_admin) if you use the user actions.
-3. Give the instance address, the user name and the password in the connection.
-4. To use OAuth instead of basic sign-in, register an OAuth application under System OAuth and add its client ID and secret.
+1. Sign in to ServiceNow as an administrator.
+2. Open All → User Administration → Users and click New. Make a user for incentru with a user name and a password, and click Submit.
+3. Give that user the roles it needs: access to read the tables you query (the test reads the User table), itil to create and update incidents, and user_admin to change users if you use the user actions.
+4. Paste your instance address, the user name and the password here.
+5. To sign in with OAuth instead, open All → System OAuth → Application Registry, click New, choose Create an OAuth API endpoint for external clients, give it a name and click Submit. Paste its client ID and client secret here as well.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `base_url` (Instance address) | url | required | The address of your ServiceNow instance, such as https://example.service-now.com. |
-| `username` (Username) | string |  | The user name of the integration account incentru signs in as. |
-| `password` (Password) | string | secret | The password of that account. |
-| `client_id` (OAuth client ID) | string |  | Only when you sign in with OAuth: the client ID of an OAuth application registered in the instance, under System OAuth, Application Registry. |
+| `base_url` (Instance address) | url | required | The address of your ServiceNow instance, as you open it in a browser. |
+| `username` (User name) | string |  | The user name of the account incentru signs in as. Use a separate account made for this, not a person's own. |
+| `password` (Password) | string | secret | The password of that account. Leave empty if you sign in with OAuth. |
+| `client_id` (OAuth client ID) | string |  | Only to sign in with OAuth: the client ID of the OAuth application you registered in your instance. |
 | `client_secret` (OAuth client secret) | string | secret | The client secret of the same OAuth application. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
 **Actions**
 
@@ -1239,29 +1281,32 @@ Key `servicenow`, declarative module, version 1.0.0, published by incentru. Capa
 - text: `close_notes`, `comments`, `description`, `short_description`, `work_notes`
 - organisational: `found`
 - holds text people outside an AI session can write
+- recommended preset for new connections: `hide-people`
+- recommended for text fields: summary (Anyone can raise a ticket and tickets often name other people, so your AI gets a short summary written by a model you run, not the text.)
 
 <a id="slack"></a>
 
 ## Slack
 
-Slack: send messages, find people by email, and list, create and manage channel members.
+Send Slack messages, find people by email, and create channels and change who is in them.
 
-Key `slack`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `slack`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Create a Slack app for your workspace and add a bot user to it.
-2. Under OAuth and Permissions, add the bot scopes the actions need: chat:write to send messages, users:read.email to find people, channels:read (and groups:read for private channels) to list channels, and channels:manage (groups:write for private channels) to create channels and change members.
-3. Install the app to the workspace and copy the bot user OAuth token.
-4. Invite the bot to the channels it should post in or manage.
+1. Open your Slack apps and create an app for your workspace (Create New App → From scratch).
+2. Open OAuth & Permissions → Scopes → Bot Token Scopes → Add an OAuth Scope. Add chat:write to send messages, users:read.email to find people, channels:read (and groups:read for private channels) to list channels, and channels:manage (groups:write for private channels) to create channels and change members.
+3. Click Install to Workspace (Reinstall after any change to the scopes) and allow it.
+4. Copy the Bot User OAuth Token from OAuth & Permissions and paste it here.
+5. In Slack, invite the bot to the channels it should post in or manage.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `bot_token` (Bot token) | string | required, secret | The bot user OAuth token of your Slack app; it starts with xoxb-. Find it under OAuth and Permissions. |
-| `base_url` (API address) | url | advanced | Only when Slack gives your workspace another API address; https://slack.com/api when empty. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
+| `bot_token` (Bot User OAuth Token) | string | required, secret | The token Slack gives your app's bot when you install the app. It starts with xoxb-. |
+| `base_url` (API address) | url | advanced | Only when Slack gives your workspace another address for its API. Leave as it is otherwise. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
 **Actions**
 
@@ -1281,6 +1326,7 @@ Key `slack`, declarative module, version 1.0.0, published by incentru. Capabilit
 - identifier: `channel_id`, `channel`, `id`, `ts`, `user_id`
 - organisational: `changed`, `deleted`, `found`, `is_archived`, `is_private`, `num_members`, `sent`
 - holds text people outside an AI session can write
+- recommended preset for new connections: `hide-people`
 
 <a id="smtp"></a>
 
@@ -1323,24 +1369,25 @@ Key `smtp`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 
 ## Snipe-IT
 
-Assets and people in Snipe-IT: find and list assets, check them in and out, and manage people.
+Find assets in Snipe-IT, check them out to people and back in, and manage people.
 
-Key `snipe_it`, declarative module, version 1.0.0, published by incentru. Capabilities: test.
+Key `snipe_it`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Create a Snipe-IT user for incentru with permission to view and check out assets, and to create and edit users if those actions are used.
-2. Signed in as that user, open the account menu, choose Manage API Keys and create a personal token.
-3. Give the server address and the token in the connection.
+1. Sign in to Snipe-IT as an administrator and create a user for incentru under Admin → People. Give it permission to view and check out assets, and to create and edit users if incentru should do that.
+2. Sign in as that user, click the name at the top right and choose Manage API Keys.
+3. Click Create New Token, type incentru as the name and click Create.
+4. Copy the token straight away, because Snipe-IT shows it only once. Paste it here with your server's address.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `base_url` (Server address) | url | required | The address of your Snipe-IT server, without /api. |
-| `api_key` (API key) | string | required, secret | A personal API token of the Snipe-IT user incentru acts as, made under the account menu, Manage API Keys. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
-| `verify_tls` (Verify TLS certificate) | boolean | advanced | Turn off only for a test server with a self-signed certificate; on when empty. |
+| `base_url` (Server address) | url | required | The address of your Snipe-IT server, without anything after the host name. |
+| `api_key` (API token) | string | required, secret | A personal token Snipe-IT makes for a user. incentru uses it to work with Snipe-IT as that user. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
+| `verify_tls` (Verify TLS certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
 | `ca_cert` (CA certificate) | text | advanced | A PEM certificate authority to trust, for a server whose certificate a private authority signed. Empty uses the system authorities. |
 
 **Actions**
@@ -1361,6 +1408,7 @@ Key `snipe_it`, declarative module, version 1.0.0, published by incentru. Capabi
 - personal: `assigned_to`, `email`, `name`
 - identifier: `asset_id`, `asset_tag`, `assigned_to_id`, `serial`, `user_id`, `username`
 - organisational: `assets_count`, `assigned_type`, `can_sign_in`, `checked_in`, `checked_out`, `found`, `model`, `next_offset`, `was_checked_out`
+- recommended preset for new connections: `hide-personal`
 
 <a id="sql"></a>
 
@@ -1417,25 +1465,26 @@ Key `sql`, builtin module, version 1.0.0, published by incentru. Capabilities: t
 
 ## Zendesk
 
-Zendesk tickets and users: create, read and update tickets, and find, create and suspend users.
+Create, read and update Zendesk tickets, and find, add and suspend users.
 
-Key `zendesk`, declarative module, version 1.0.1, published by incentru. Capabilities: test.
+Key `zendesk`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Create an agent in Zendesk for incentru. Make it an administrator if it should create or suspend users; an agent is enough for tickets.
-2. In the Admin Center, open Apps and integrations, APIs, Zendesk API and switch on token access.
-3. Add an API token and copy it; it is shown once.
-4. Give the account address, the agent's email address and the token in the connection.
+1. Sign in to Zendesk as an administrator and open the Admin Center.
+2. Make a user for incentru. It needs to be an administrator if it should create or suspend users; an agent is enough for tickets.
+3. Open Apps and integrations → APIs → API configuration, tick Allow API token access and click Save.
+4. Open Apps and integrations → APIs → API tokens, click Add API token, give it a description and click Save. Copy the token: it is shown only once.
+5. Paste your account address, the user's email address and the token here.
 
 **Connection fields**
 
 | Field | Type | | What it is |
 |---|---|---|---|
-| `base_url` (Account address) | url | required | The address of your Zendesk account, without a path. |
-| `email` (Email address) | string |  | The email address of the Zendesk user incentru acts as. |
-| `api_token` (API token) | string | secret | An API token made in the Admin Center, under Apps and integrations, APIs, Zendesk API. |
-| `timeout_s` (Timeout (seconds)) | integer | advanced | How long a request may take before it fails; 30 when empty. |
+| `base_url` (Account address) | url | required | The address of your Zendesk account, with no path after it. |
+| `email` (Email address) | string |  | The email address that user signs in to Zendesk with. Tickets and changes are made as this user. |
+| `api_token` (API token) | string | secret | A token Zendesk makes for incentru, used with the email address in place of a password. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
 
 **Actions**
 
@@ -1456,4 +1505,5 @@ Key `zendesk`, declarative module, version 1.0.1, published by incentru. Capabil
 - text: `description`, `subject`, `tags`
 - organisational: `found`, `priority`, `role`, `suspended`
 - holds text people outside an AI session can write
-- privacy control **Ticket text** (`ticket_text`): sets `subject`, `description` to one of standin, summary, record, real
+- privacy control **Ticket text** (`ticket_text`): sets `subject`, `description` to one of standin, summary, record, real; recommended: summary
+- recommended preset for new connections: `hide-people`

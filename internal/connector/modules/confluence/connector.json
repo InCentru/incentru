@@ -4,10 +4,10 @@
   "language": 1,
   "key": "confluence",
   "name": "Confluence",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "publisher": "incentru",
   "category": "documents",
-  "description": "Searches Confluence pages and reads one page as text, on Confluence Cloud or Data Center.",
+  "description": "Search your Confluence pages and read any page as plain text.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#confluence",
   "logo": "logo.svg",
   "connection": {
@@ -18,17 +18,17 @@
         "type": "url",
         "required": true,
         "group": "simple",
-        "help": "The address of the Confluence site. On Confluence Cloud it ends in /wiki.",
-        "placeholder": "https://example.atlassian.net/wiki",
-        "pattern": "^https?://"
+        "pattern": "^https?://",
+        "help": "The address of your Confluence site. On Confluence Cloud it is the address you open it at plus /wiki.",
+        "placeholder": "https://example.atlassian.net/wiki"
       },
       {
         "key": "email",
-        "label": "Email",
+        "label": "Account email",
         "type": "string",
         "group": "simple",
-        "help": "The email address of the Atlassian account the API token belongs to. Confluence Cloud only.",
-        "placeholder": "incentru@example.org"
+        "help": "The email address of the Atlassian account the API token belongs to. For Confluence Cloud only.",
+        "placeholder": "ada@example.org"
       },
       {
         "key": "api_token",
@@ -36,7 +36,12 @@
         "type": "string",
         "group": "simple",
         "secret": true,
-        "help": "An API token of that account, made in the Atlassian account security settings. Confluence Cloud only."
+        "help": "An API token of that account. For Confluence Cloud only. You can revoke it at any time on the same page.",
+        "where": "Your Atlassian account → Security → Create and manage API tokens → Create API token: type incentru as the name, choose when it expires and click Create.",
+        "link": {
+          "label": "Open API tokens in Atlassian",
+          "url": "https://id.atlassian.com/manage-profile/security/api-tokens"
+        }
       },
       {
         "key": "token",
@@ -44,15 +49,16 @@
         "type": "string",
         "group": "simple",
         "secret": true,
-        "help": "A personal access token, made in the profile settings. Confluence Data Center only; when set, the email and API token are not used."
+        "help": "A personal access token of the account incentru acts as. For Confluence Data Center only; when you give one, the email and API token are not used.",
+        "where": "Your profile picture → Settings → Personal Access Tokens → Create token: type incentru as the name and click Create."
       },
       {
         "key": "timeout_s",
         "label": "Timeout (seconds)",
         "type": "integer",
         "group": "advanced",
-        "help": "How long a request may take before it fails; 30 when empty.",
-        "placeholder": "30",
+        "default": 30,
+        "help": "How long to wait for an answer before giving up, in seconds.",
         "min": 1,
         "max": 300
       },
@@ -61,7 +67,8 @@
         "label": "Check the TLS certificate",
         "type": "boolean",
         "group": "advanced",
-        "help": "Turn off only for a test system with a self-signed certificate; on when empty."
+        "default": true,
+        "help": "Leave on. Turn off only for a test system that uses a certificate it made itself."
       },
       {
         "key": "ca_cert",
@@ -73,11 +80,25 @@
       }
     ],
     "setup": [
-      "Create an account for incentru that can view the spaces whose pages it should read.",
-      "On Confluence Cloud, make an API token for that account and give its email and the token.",
-      "On Data Center, make a personal access token for the account and give it as the personal access token.",
-      "Give the site address, including /wiki on Confluence Cloud."
-    ]
+      "Use an account for incentru that can view the spaces whose pages it should read.",
+      "On Confluence Cloud, open https://id.atlassian.com/manage-profile/security/api-tokens, click Create API token, type incentru as the name and click Create. Copy the token and paste it here with the account email.",
+      "On Confluence Data Center, open your profile picture → Settings → Personal Access Tokens, click Create token, type incentru as the name and click Create. Copy the token and paste it as the personal access token.",
+      "Give the address of your site. On Confluence Cloud it ends in /wiki, like https://example.atlassian.net/wiki."
+    ],
+    "problems": {
+      "denied": {
+        "title": "Confluence did not accept the credentials, or the account lacks the rights.",
+        "fix": "On Confluence Cloud, check the email is the one of the account that made the API token and that the token has not expired or been revoked. On Data Center, check the personal access token under Settings → Personal Access Tokens. Make a new one if needed. The account must also be able to view the spaces incentru reads."
+      },
+      "not_found": {
+        "title": "This address does not answer as a Confluence site.",
+        "fix": "On Confluence Cloud the address must end in /wiki, like https://example.atlassian.net/wiki. On Data Center use the address you open Confluence at, including any context path such as /confluence."
+      },
+      "invalid": {
+        "title": "A setting is missing or not in the right form.",
+        "fix": "Give the site address, and either the account email and API token (Cloud) or a personal access token (Data Center)."
+      }
+    }
   },
   "capabilities": ["test"],
   "privacy": {
@@ -91,11 +112,13 @@
       {
         "key": "pages",
         "title": "Page text",
-        "help": "How the model reads the pages it finds.",
+        "help": "How your AI reads your pages and articles. Your team writes them, so your AI reads them with names hidden unless you choose otherwise.",
         "fields": ["article_title", "article_text", "article_url"],
-        "rules": ["standin", "summary", "record", "real"]
+        "rules": ["standin", "summary", "record", "real"],
+        "default": "record"
       }
-    ]
+    ],
+    "preset": "hide-people"
   },
   "actions": {
     "search_articles": {
@@ -229,5 +252,25 @@
   "test": {
     "requests": [{"name": "me", "method": "GET", "path": "'/rest/api/user/current'"}],
     "output": "{'ok': true, 'name': first([get(r.me.body, 'displayName'), get(r.me.body, 'publicName')])}"
-  }
+  },
+  "tasks": [
+    {
+      "key": "find_answer",
+      "title": "Find an answer in the docs",
+      "request": "Search {system} for how we request time off and explain the steps in plain words, with a link to the page you used.",
+      "actions": [
+        "search_articles",
+        "get_article"
+      ]
+    },
+    {
+      "key": "summarise_page",
+      "title": "Summarise a page",
+      "request": "In {system}, find the onboarding checklist page and summarise it in five short points.",
+      "actions": [
+        "search_articles",
+        "get_article"
+      ]
+    }
+  ]
 }

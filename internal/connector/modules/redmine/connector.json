@@ -4,10 +4,10 @@
   "language": 1,
   "key": "redmine",
   "name": "Redmine",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "publisher": "incentru",
   "category": "issues",
-  "description": "Redmine issues, users, and project memberships: create and update issues, manage users, and list projects.",
+  "description": "Create and update Redmine issues, manage users and who is in each project, and list projects.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#redmine",
   "logo": "logo.svg",
   "connection": {
@@ -18,34 +18,41 @@
         "type": "url",
         "required": true,
         "group": "simple",
-        "help": "The address of your Redmine server, without a path.",
+        "help": "The address of your Redmine server, without a path after the host name.",
         "placeholder": "https://redmine.example.org"
       },
       {
         "key": "api_key",
-        "label": "API key",
+        "label": "API access key",
         "type": "string",
         "required": true,
         "group": "simple",
         "secret": true,
-        "help": "The REST API key of the Redmine user incentru acts as, shown on that user's My account page."
+        "help": "The key Redmine gives each user for programs that act as that user. incentru uses it to work with Redmine as that user.",
+        "placeholder": "Paste the key here",
+        "where": "My account (top right) → API access key, in the right-hand column: click Show.",
+        "link": {
+          "label": "Open My account in Redmine",
+          "url": "{base_url}/my/account"
+        }
       },
       {
         "key": "timeout_s",
         "label": "Timeout (seconds)",
         "type": "integer",
         "group": "advanced",
+        "default": 30,
         "min": 1,
         "max": 300,
-        "help": "How long a request may take before it fails; 30 when empty.",
-        "placeholder": "30"
+        "help": "How long to wait for an answer before giving up, in seconds."
       },
       {
         "key": "verify_tls",
         "label": "Verify the TLS certificate",
         "type": "boolean",
         "group": "advanced",
-        "help": "Check the server certificate. Leave on unless the server uses a self-signed certificate; on when empty."
+        "default": true,
+        "help": "Leave on. Turn off only for a test system that uses a certificate it made itself."
       },
       {
         "key": "ca_cert",
@@ -57,14 +64,25 @@
       }
     ],
     "setup": [
-      "Under Administration, Settings, API, switch on the REST web service.",
-      "Create a Redmine user for incentru. Make it an administrator if it should manage users; otherwise a member of the projects it works in is enough.",
-      "Signed in as that user, open My account and show the API access key.",
-      "Give the server address and the key in the connection."
-    ]
+      "Sign in to Redmine as an administrator and open Administration → Settings → API. Tick Enable REST web service and click Save.",
+      "Create a Redmine user for incentru under Administration → Users. Make it an administrator if incentru should manage users; otherwise add it as a member of the projects it works in.",
+      "Sign in as that user and open My account.",
+      "In the right-hand column, under API access key, click Show and copy the key.",
+      "Paste the key here with your server's address."
+    ],
+    "problems": {
+      "denied": {
+        "title": "Redmine did not accept the key, or the user may not do this.",
+        "fix": "Open My account as the user incentru acts as, click Show under API access key and paste the key again. If the key is right, check under Administration → Settings → API that Enable REST web service is ticked. For managing users the account must be an administrator; otherwise it must be a member of the project."
+      },
+      "not_found": {
+        "title": "This address doesn't answer as a Redmine server.",
+        "fix": "Use the address you open Redmine at, such as https://redmine.example.org. If Redmine lives in a sub-folder, include it in the address."
+      }
+    }
   },
   "capabilities": ["test"],
-  "privacy": {"classes": {"description": "text", "subject": "text"}, "outside_content": true},
+  "privacy": {"classes": {"description": "text", "subject": "text"}, "outside_content": true, "preset": "hide-personal"},
   "actions": {
     "create_issue": {
       "title": "Create an issue",
@@ -466,5 +484,42 @@
   "test": {
     "requests": [{"name": "me", "method": "GET", "path": "'/users/current.json'"}],
     "output": "{'ok': true, 'login': get(r.me.body, 'user.login'), 'admin': get(r.me.body, 'user.admin', false)}"
-  }
+  },
+  "tasks": [
+    {
+      "key": "project_list",
+      "title": "List the projects",
+      "request": "In {system}, list the projects with a one-line description of each.",
+      "actions": [
+        "list_projects"
+      ]
+    },
+    {
+      "key": "new_issue",
+      "title": "Report a problem",
+      "request": "In {system}, create an issue in the Website project saying the contact form doesn't send, with high priority.",
+      "actions": [
+        "list_projects",
+        "create_issue"
+      ]
+    },
+    {
+      "key": "offboard",
+      "title": "Lock someone who left",
+      "request": "In {system}, lock the account of sam@example.org, who has left.",
+      "actions": [
+        "find_user",
+        "lock_user"
+      ]
+    },
+    {
+      "key": "unlock",
+      "title": "Let a locked person back in",
+      "request": "In {system}, unlock the account of jordan@example.org.",
+      "actions": [
+        "find_user",
+        "unlock_user"
+      ]
+    }
+  ]
 }

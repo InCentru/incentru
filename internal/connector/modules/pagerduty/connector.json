@@ -4,51 +4,61 @@
   "language": 1,
   "key": "pagerduty",
   "name": "PagerDuty",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "publisher": "incentru",
   "category": "alerts",
-  "description": "Sends alerts to PagerDuty through an Events API v2 integration: trigger, acknowledge and resolve.",
+  "description": "Raise PagerDuty alerts for the people on call, then acknowledge or resolve them.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#pagerduty",
   "logo": "logo.svg",
   "connection": {
     "fields": [
       {
-        "key": "routing_key", "secret": true,
+        "key": "routing_key",
         "label": "Integration key",
         "type": "string",
         "required": true,
         "group": "simple",
-        "help": "The integration key of an Events API v2 integration on a service, shown on the service's Integrations tab.",
-        "placeholder": "e93facc04764012d7bfb002500d5d1a6"
+        "secret": true,
+        "help": "The key of an Events API V2 integration on one PagerDuty service. It lets incentru send alerts to that service only.",
+        "placeholder": "0123456789abcdef0123456789abcdef",
+        "where": "Services → Service Directory → your service → Integrations → Add another integration → Events API V2 → Add; then click the new integration to see its Integration Key."
       },
       {
         "key": "base_url",
         "label": "Events address",
         "type": "url",
         "group": "advanced",
-        "help": "Only when PagerDuty gives your account another events address; https://events.pagerduty.com when empty.",
-        "placeholder": "https://events.pagerduty.com",
-        "pattern": "^https://"
+        "default": "https://events.pagerduty.com",
+        "pattern": "^https://",
+        "help": "Only when PagerDuty gives your account another events address. Leave as it is otherwise.",
+        "placeholder": "https://events.pagerduty.com"
       },
       {
         "key": "timeout_s",
         "label": "Timeout (seconds)",
         "type": "integer",
         "group": "advanced",
-        "help": "How long a request may take before it fails; 30 when empty.",
-        "placeholder": "30",
+        "default": 30,
+        "help": "How long to wait for an answer before giving up, in seconds.",
         "min": 1,
         "max": 300
       }
     ],
     "setup": [
-      "In PagerDuty, open the service that should receive the alerts, or create one.",
-      "On its Integrations tab add an integration of type Events API v2.",
-      "Copy its integration key into the connection. That key is all the actions need."
-    ]
+      "Sign in to PagerDuty and open Services → Service Directory.",
+      "Open the service that should receive the alerts, or create one.",
+      "On its Integrations tab click Add another integration, choose Events API V2 and click Add.",
+      "Click the new integration, copy its Integration Key and paste it here."
+    ],
+    "problems": {
+      "invalid": {
+        "title": "This is not a PagerDuty integration key.",
+        "fix": "Copy the Integration Key of an Events API V2 integration, not an API access key or a Slack or email address. Find it under Services → Service Directory → your service → Integrations."
+      }
+    }
   },
   "capabilities": [],
-  "privacy": {"outside_content": true},
+  "privacy": {"outside_content": true, "preset": "hide-personal"},
   "actions": {
     "trigger_alert": {
       "title": "Trigger an alert",
@@ -163,5 +173,23 @@
   "base_url": "trimRight(text(first([conn.base_url, 'https://events.pagerduty.com'])), '/') + '/v2'",
   "timeout_s": "first([conn.timeout_s, 30])",
   "auth": [],
-  "error_message": "cel.bind(m, get(body, 'message'), cel.bind(e, get(body, 'errors'), type(m) == string ? (type(e) == list && size(e) > 0 ? m + ': ' + joinPresent(e, '; ') : m) : ''))"
+  "error_message": "cel.bind(m, get(body, 'message'), cel.bind(e, get(body, 'errors'), type(m) == string ? (type(e) == list && size(e) > 0 ? m + ': ' + joinPresent(e, '; ') : m) : ''))",
+  "tasks": [
+    {
+      "key": "raise_alert",
+      "title": "Raise an alert",
+      "request": "In {system}, open an alert saying the example.org website is down, with the dedup key website-down.",
+      "actions": [
+        "trigger_alert"
+      ]
+    },
+    {
+      "key": "resolve_alert",
+      "title": "Close an alert",
+      "request": "In {system}, resolve the alert with the dedup key website-down; the website is back.",
+      "actions": [
+        "resolve_alert"
+      ]
+    }
+  ]
 }

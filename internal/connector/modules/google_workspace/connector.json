@@ -4,28 +4,34 @@
   "language": 1,
   "key": "google_workspace",
   "name": "Google Workspace",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "publisher": "incentru",
   "category": "directory",
-  "description": "Google Workspace users, groups and organisational units: look up, create, suspend, move and change group members.",
+  "description": "Find, add and suspend people in Google Workspace, move them between organisational units and change their groups.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#google_workspace",
   "logo": "logo.svg",
   "connection": {
     "fields": [
       {
-        "key": "service_account_json", "secret": true,
+        "key": "service_account_json",
         "label": "Service account key",
         "type": "text",
         "group": "simple",
-        "help": "The JSON key file of a service account that has domain-wide delegation, pasted whole.",
-        "placeholder": "{\"type\": \"service_account\", ...}"
+        "secret": true,
+        "help": "The JSON key file of a service account that has domain-wide delegation. Open the file and paste all of it.",
+        "placeholder": "{\"type\": \"service_account\", ...}",
+        "where": "Google Cloud console → IAM & Admin → Service Accounts → your service account → Keys → Add key → Create new key → JSON → Create",
+        "link": {
+          "label": "Open service accounts in Google Cloud",
+          "url": "https://console.cloud.google.com/iam-admin/serviceaccounts"
+        }
       },
       {
         "key": "subject",
         "label": "Administrator to act as",
         "type": "string",
         "group": "simple",
-        "help": "The email of the Google Workspace administrator the service account acts for.",
+        "help": "The email address of the Google Workspace administrator the service account acts for.",
         "placeholder": "admin@example.org"
       },
       {
@@ -33,23 +39,26 @@
         "label": "Customer ID",
         "type": "string",
         "group": "simple",
-        "help": "The ID of your Google Workspace account, shown in the Admin console under Account settings. \"my_customer\" when empty.",
-        "placeholder": "C01234567"
+        "default": "my_customer",
+        "help": "The ID of your Google Workspace account. Leave it as my_customer to use the account of the administrator above.",
+        "placeholder": "C01234567",
+        "where": "Admin console → Account → Account settings → Profile → Customer ID"
       },
       {
         "key": "domain",
         "label": "Domain",
         "type": "string",
         "group": "simple",
-        "help": "Limits user and group lists to one domain of the account. All domains when empty.",
+        "help": "Limits user and group lists to one domain of the account. Empty means all domains.",
         "placeholder": "example.org"
       },
       {
         "key": "base_url",
-        "label": "API address",
+        "label": "Directory address",
         "type": "url",
         "group": "advanced",
-        "help": "Only to reach the Directory API through a proxy or a test server; https://admin.googleapis.com/admin/directory/v1 when empty.",
+        "default": "https://admin.googleapis.com/admin/directory/v1",
+        "help": "Only to reach the Google Workspace directory through a proxy or a test server. Leave as it is otherwise.",
         "placeholder": "https://admin.googleapis.com/admin/directory/v1"
       },
       {
@@ -57,7 +66,8 @@
         "label": "Token address",
         "type": "url",
         "group": "advanced",
-        "help": "Only for a key that names no token address (token_uri), to get tokens through a proxy or a test server; https://oauth2.googleapis.com/token when empty.",
+        "default": "https://oauth2.googleapis.com/token",
+        "help": "Only for a key that names no token address (token_uri), to get tokens through a proxy or a test server. Leave as it is otherwise.",
         "placeholder": "https://oauth2.googleapis.com/token"
       },
       {
@@ -65,21 +75,37 @@
         "label": "Timeout (seconds)",
         "type": "integer",
         "group": "advanced",
+        "default": 30,
         "min": 1,
         "max": 300,
-        "help": "How long a request may take before it fails; 30 when empty.",
-        "placeholder": "30"
+        "help": "How long to wait for an answer before giving up, in seconds."
       }
     ],
     "setup": [
-      "In a Google Cloud project, create a service account and download a JSON key for it.",
-      "Turn on the Admin SDK API for that project and enable domain-wide delegation on the service account.",
-      "In the Admin console, under API controls, authorise the service account's client ID for the user, group, group member and organisational unit scopes of the Directory API.",
-      "Choose an administrator account for incentru to act as; it needs the user and group management privileges for the actions you use.",
-      "Give the key and the administrator's email in the connection."
-    ]
+      "In the Google Cloud console, choose or create a project, then open IAM & Admin → Service Accounts → Create service account.",
+      "Open the service account, go to Keys → Add key → Create new key → JSON, and save the file. Turn on the Admin SDK API for the project.",
+      "On the service account, find its client ID (under Show advanced settings, Domain-wide delegation) and note it.",
+      "Sign in to the Google Admin console as a super administrator. Open Security → Access and data control → API controls → Manage Domain Wide Delegation → Add new. Paste the client ID and the Directory API scopes for users, groups, group members and organisational units.",
+      "Choose an administrator account for incentru to act as. It needs the user and group management privileges for the actions you use.",
+      "Paste the key and the administrator's email address here."
+    ],
+    "problems": {
+      "denied": {
+        "title": "Google did not accept the key, or the administrator may not do this.",
+        "fix": "Check that Manage Domain Wide Delegation (Admin console → Security → Access and data control → API controls) lists the service account's client ID with the Directory API scopes; changes can take a few minutes to apply. Check that the administrator to act as has the user and group management privileges, and that the Admin SDK API is turned on in the Cloud project."
+      },
+      "not_found": {
+        "title": "Google could not find the administrator, customer ID or domain.",
+        "fix": "Check the administrator's email address (Admin console → Directory → Users), the Customer ID (Account → Account settings → Profile), and the domain. Leave the customer ID as my_customer if unsure."
+      },
+      "invalid": {
+        "title": "A setting is missing or the key is not complete.",
+        "fix": "Paste the whole JSON key file, including the opening and closing braces, and give the administrator's email address."
+      }
+    }
   },
   "capabilities": ["test", "discover", "search"],
+  "privacy": {"preset": "hide-people"},
   "actions": {
     "list_users": {
       "title": "List users",
@@ -622,5 +648,44 @@
       }
     ],
     "output": "cel.bind(all, uniqueBy(objects(get(r, 'email.body.users', [])) + objects(get(r, 'given.body.users', [])) + objects(get(r, 'family.body.users', [])), 'primaryEmail'), cel.bind(items, all.slice(0, math.least(size(all), int(input.limit))).map(u, cel.bind(full, get(u, 'name.fullName'), {'dn': u.primaryEmail, 'label': truthy(full) && full != u.primaryEmail ? text(full) + ' <' + u.primaryEmail + '>' : u.primaryEmail})), {'items': items, 'has_more': size(items) >= int(input.limit)}))"
-  }
+  },
+  "tasks": [
+    {
+      "key": "never_signed_in",
+      "title": "Find accounts nobody uses",
+      "request": "In {system}, list the users who have never signed in or haven't signed in for 90 days. Don't change anything yet.",
+      "actions": [
+        "list_users"
+      ]
+    },
+    {
+      "key": "new_password",
+      "title": "Set a new password for someone",
+      "request": "In {system}, give jordan@example.org a new temporary password and tell me what it is.",
+      "actions": [
+        "get_user",
+        "set_password"
+      ]
+    },
+    {
+      "key": "offboard",
+      "title": "Suspend someone who left",
+      "request": "In {system}, suspend sam@example.org, who has left, and remove them from their groups.",
+      "actions": [
+        "get_user",
+        "suspend_user",
+        "list_groups",
+        "group_remove_member"
+      ]
+    },
+    {
+      "key": "org_unit_people",
+      "title": "List the people in a department",
+      "request": "In {system}, list the users in the Sales organisational unit with their email and when they last signed in.",
+      "actions": [
+        "list_org_units",
+        "list_users"
+      ]
+    }
+  ]
 }

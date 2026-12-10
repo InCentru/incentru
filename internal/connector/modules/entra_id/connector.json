@@ -4,29 +4,31 @@
   "language": 1,
   "key": "entra_id",
   "name": "Entra ID",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "incentru",
   "category": "identity",
-  "description": "Microsoft Entra ID users, groups and licences: look up, create, enable, disable, change group members and assign licences.",
+  "description": "Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#entra_id",
   "logo": "logo.svg",
   "connection": {
     "fields": [
       {
         "key": "tenant_id",
-        "label": "Tenant ID",
+        "label": "Directory (tenant) ID",
         "type": "string",
         "group": "simple",
-        "help": "The directory (tenant) ID, shown on the app registration's overview page.",
-        "placeholder": "00000000-0000-0000-0000-000000000000"
+        "help": "The ID of your Microsoft Entra directory. It is shown on the overview page of the app you registered.",
+        "placeholder": "00000000-0000-0000-0000-000000000000",
+        "where": "Microsoft Entra admin center → Entra ID → App registrations → your app → Overview → Directory (tenant) ID"
       },
       {
         "key": "client_id",
         "label": "Application (client) ID",
         "type": "string",
         "group": "simple",
-        "help": "The application ID of the app registration incentru signs in as.",
-        "placeholder": "00000000-0000-0000-0000-000000000000"
+        "help": "The ID of the app you registered for incentru to sign in as.",
+        "placeholder": "00000000-0000-0000-0000-000000000000",
+        "where": "Microsoft Entra admin center → Entra ID → App registrations → your app → Overview → Application (client) ID"
       },
       {
         "key": "client_secret",
@@ -34,24 +36,27 @@
         "type": "string",
         "group": "simple",
         "secret": true,
-        "help": "A client secret of the app registration, made under Certificates and secrets. Copy its value, not its ID."
+        "help": "A secret made for that app. Copy its Value, not its Secret ID. The value is shown only once, and the secret expires on the date you chose.",
+        "where": "App registrations → your app → Certificates & secrets → Client secrets → New client secret: add a description, choose when it expires, click Add, then copy the Value."
       },
       {
         "key": "authority_host",
         "label": "Sign-in address",
         "type": "url",
         "group": "advanced",
+        "default": "https://login.microsoftonline.com",
         "pattern": "^https://",
-        "help": "Only for a national or sovereign cloud; the public cloud's sign-in address when empty.",
+        "help": "Only for a national or sovereign cloud. Leave as it is for the public cloud.",
         "placeholder": "https://login.microsoftonline.com"
       },
       {
         "key": "graph_base",
-        "label": "Graph API address",
+        "label": "Microsoft Graph address",
         "type": "url",
         "group": "advanced",
+        "default": "https://graph.microsoft.com/v1.0",
         "pattern": "^https://",
-        "help": "Only for a national or sovereign cloud; the public cloud's Microsoft Graph v1.0 address when empty.",
+        "help": "Only for a national or sovereign cloud. Leave as it is for the public cloud.",
         "placeholder": "https://graph.microsoft.com/v1.0"
       },
       {
@@ -59,20 +64,37 @@
         "label": "Timeout (seconds)",
         "type": "integer",
         "group": "advanced",
+        "default": 30,
         "min": 1,
         "max": 300,
-        "help": "How long a request may take before it fails; 30 when empty.",
-        "placeholder": "30"
+        "help": "How long to wait for an answer before giving up, in seconds."
       }
     ],
     "setup": [
-      "In the Entra admin center, register an application for incentru and note its tenant ID and application ID.",
-      "Under Certificates and secrets, add a client secret and copy its value.",
-      "Under API permissions, add Microsoft Graph application permissions: User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences.",
-      "Grant admin consent for those permissions. Resetting passwords or disabling administrators needs a directory role for the application too."
-    ]
+      "Sign in to the Microsoft Entra admin center as an administrator who can register applications.",
+      "Open Entra ID → App registrations → New registration, name it incentru, and click Register. Copy the Application (client) ID and the Directory (tenant) ID from the Overview page.",
+      "Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.",
+      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences.",
+      "Click Grant admin consent for your organisation. Resetting passwords or disabling administrators also needs a directory role for the app, such as User Administrator.",
+      "Paste the tenant ID, the client ID and the secret value here."
+    ],
+    "problems": {
+      "denied": {
+        "title": "Microsoft did not accept the sign-in, or the app is not allowed to do this.",
+        "fix": "Check that the client secret has not expired, and that you pasted its Value and not its Secret ID (App registrations → your app → Certificates & secrets). Then open API permissions and click Grant admin consent for your organisation; every permission should show Granted."
+      },
+      "not_found": {
+        "title": "Microsoft does not know this directory or app.",
+        "fix": "Check the Directory (tenant) ID and the Application (client) ID on the Overview page of the app registration."
+      },
+      "invalid": {
+        "title": "A setting is missing.",
+        "fix": "Give the Directory (tenant) ID, the Application (client) ID and the client secret. The two IDs look like 00000000-0000-0000-0000-000000000000."
+      }
+    }
   },
   "capabilities": ["test", "discover", "classify", "search"],
+  "privacy": {"preset": "hide-people"},
   "actions": {
     "list_users": {
       "title": "List users",
@@ -574,5 +596,45 @@
       }
     ],
     "output": "cel.bind(items, 'users' in r ? objects(get(r.users.body, 'value', [])).filter(u, present(get(u, 'id'))).map(u, cel.bind(name, text(first([get(u, 'displayName'), get(u, 'userPrincipalName'), text(u.id)])), cel.bind(upn, first([get(u, 'userPrincipalName'), get(u, 'mail')]), {'dn': text(u.id), 'label': upn != null ? name + ' <' + text(upn) + '>' : name}))) : [], {'items': items, 'has_more': size(items) >= int(input.limit)})"
-  }
+  },
+  "tasks": [
+    {
+      "key": "disabled_accounts",
+      "title": "Find accounts that are turned off",
+      "request": "In {system}, list the accounts that can't sign in, with their job title. Don't change anything yet.",
+      "actions": [
+        "list_users"
+      ]
+    },
+    {
+      "key": "unused_licences",
+      "title": "Check unused licences",
+      "request": "In {system}, show each licence plan we pay for, how many are in use and how many are free.",
+      "actions": [
+        "list_licenses"
+      ]
+    },
+    {
+      "key": "new_password",
+      "title": "Set a new password for someone",
+      "request": "In {system}, give Jordan Example a new temporary password that they must change when they next sign in, and tell me what it is.",
+      "actions": [
+        "list_users",
+        "set_password"
+      ]
+    },
+    {
+      "key": "offboard",
+      "title": "Turn off the account of someone who left",
+      "request": "In {system}, stop Sam Example from signing in, remove them from their groups and take back their licences.",
+      "actions": [
+        "list_users",
+        "get_user",
+        "disable_user",
+        "list_groups",
+        "group_remove_member",
+        "remove_license"
+      ]
+    }
+  ]
 }

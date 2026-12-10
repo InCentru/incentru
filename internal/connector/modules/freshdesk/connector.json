@@ -4,10 +4,10 @@
   "language": 1,
   "key": "freshdesk",
   "name": "Freshdesk",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "incentru",
   "category": "helpdesk",
-  "description": "Tickets, contacts and knowledge base articles in Freshdesk: search and read them, add notes and replies, update tickets.",
+  "description": "Find and read Freshdesk tickets, contacts and help articles, reply to customers and update tickets.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#freshdesk",
   "logo": "logo.svg",
   "connection": {
@@ -18,9 +18,9 @@
         "type": "url",
         "required": true,
         "group": "simple",
-        "help": "The address of your Freshdesk helpdesk, as you open it in a browser.",
-        "placeholder": "https://example.freshdesk.com",
-        "pattern": "^https://"
+        "pattern": "^https://",
+        "help": "The address you open your Freshdesk helpdesk at.",
+        "placeholder": "https://example.freshdesk.com"
       },
       {
         "key": "api_key",
@@ -29,25 +29,40 @@
         "required": true,
         "group": "simple",
         "secret": true,
-        "help": "The API key of the agent incentru acts as: profile settings, then View API key."
+        "help": "The key that lets incentru act as one Freshdesk agent. Take it from that agent's own profile.",
+        "where": "Your profile picture (top right) → Profile Settings → API Key, in the right-hand pane."
       },
       {
         "key": "timeout_s",
         "label": "Timeout (seconds)",
         "type": "integer",
         "group": "advanced",
-        "help": "How long a request may take before it fails; 30 when empty.",
-        "placeholder": "30",
+        "default": 30,
+        "help": "How long to wait for an answer before giving up, in seconds.",
         "min": 1,
         "max": 600
       }
     ],
     "setup": [
-      "Create a Freshdesk agent for incentru, or use an existing one.",
-      "Give the agent a role that can view tickets, contacts and solution articles, and that can add notes and replies and edit tickets if those actions are used.",
-      "Signed in as that agent, open profile settings and copy the API key.",
-      "Give the helpdesk address and the key in the connection."
-    ]
+      "Sign in to Freshdesk as the agent incentru should act as, or make an agent for it first.",
+      "Check the agent's role can view tickets, contacts and solution articles, and can add notes and replies and edit tickets if you use those actions.",
+      "Click your profile picture in the top right, choose Profile Settings and copy the API Key from the right-hand pane.",
+      "Paste your helpdesk address and the key here."
+    ],
+    "problems": {
+      "denied": {
+        "title": "Freshdesk did not accept the API key, or the agent may not do this.",
+        "fix": "Copy the key again from Profile Settings while signed in as that agent; a key stops working if the agent is deactivated. If the key is right, give the agent's role more rights. The Sprout plan has no API key."
+      },
+      "not_found": {
+        "title": "This address does not answer as a Freshdesk helpdesk.",
+        "fix": "Check the helpdesk address: it is https:// followed by your subdomain and .freshdesk.com."
+      },
+      "invalid": {
+        "title": "The helpdesk address is not valid.",
+        "fix": "Give the address starting with https://, such as https://example.freshdesk.com."
+      }
+    }
   },
   "capabilities": ["test"],
   "privacy": {
@@ -64,18 +79,21 @@
       {
         "key": "articles",
         "title": "Help articles",
-        "help": "How the model reads your knowledge-base articles.",
+        "help": "How your AI reads your knowledge-base articles. Your team writes them for customers, so your AI reads them with names hidden unless you choose otherwise.",
         "fields": ["article_title", "article_text", "article_url"],
-        "rules": ["standin", "summary", "record", "real"]
+        "rules": ["standin", "summary", "record", "real"],
+        "default": "record"
       },
       {
         "key": "ticket_text",
         "title": "Ticket text",
-        "help": "How the model reads what people write in tickets.",
+        "help": "How your AI reads what people write in tickets. Anyone can write one and they often name other people, so your AI gets a short summary written by a model you run, not the text, unless you choose otherwise.",
         "fields": ["subject", "description", "body"],
-        "rules": ["standin", "summary", "record", "real"]
+        "rules": ["standin", "summary", "record", "real"],
+        "default": "summary"
       }
-    ]
+    ],
+    "preset": "hide-people"
   },
   "actions": {
     "list_tickets": {
@@ -781,5 +799,45 @@
       {"name": "account", "method": "GET", "path": "'/account'", "optional": true}
     ],
     "output": "{'ok': true, 'name': get(r.me.body, 'contact.name'), 'agent_type': get(r.me.body, 'type'), 'account': 'account' in r && r.account.status < 300.0 ? get(r.account.body, 'account_name') : null}"
-  }
+  },
+  "tasks": [
+    {
+      "key": "answer_open",
+      "title": "Answer open tickets",
+      "request": "In {system}, go through the open tickets, draft a reply to each from our knowledge base and show me the drafts before sending anything.",
+      "actions": [
+        "list_tickets",
+        "get_ticket",
+        "search_articles",
+        "get_article"
+      ]
+    },
+    {
+      "key": "todays_summary",
+      "title": "Summarise today's tickets",
+      "request": "In {system}, summarise the tickets that came in today: what people asked about and which ones look urgent.",
+      "actions": [
+        "list_tickets",
+        "get_ticket"
+      ]
+    },
+    {
+      "key": "unassigned",
+      "title": "Find tickets nobody has picked up",
+      "request": "In {system}, list the open tickets that have no agent yet, oldest first.",
+      "actions": [
+        "search_tickets"
+      ]
+    },
+    {
+      "key": "customer_history",
+      "title": "Check a customer's history",
+      "request": "In {system}, find the contact jordan@example.org and summarise their tickets from the last three months.",
+      "actions": [
+        "find_contacts",
+        "list_tickets",
+        "get_ticket"
+      ]
+    }
+  ]
 }

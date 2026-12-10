@@ -4,10 +4,10 @@
   "language": 1,
   "key": "grafana",
   "name": "Grafana",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "publisher": "incentru",
   "category": "monitoring",
-  "description": "People and teams in Grafana: find and create users, set roles, disable or remove them, and manage team membership.",
+  "description": "Find and add people in Grafana, set their roles, turn off or remove accounts, and manage teams.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#grafana",
   "logo": "logo.svg",
   "connection": {
@@ -18,9 +18,9 @@
         "type": "url",
         "required": true,
         "group": "simple",
-        "help": "The address of your Grafana server, without /api.",
-        "placeholder": "https://grafana.example.org",
-        "pattern": "^https?://"
+        "pattern": "^https?://",
+        "help": "The address you open Grafana at in your browser, without /api.",
+        "placeholder": "https://grafana.example.org"
       },
       {
         "key": "token",
@@ -28,14 +28,20 @@
         "type": "string",
         "group": "simple",
         "secret": true,
-        "help": "A token of a Grafana service account with the Admin role, made under Administration, Users and access, Service accounts. Used when set."
+        "help": "A token of a Grafana service account with the Admin role. incentru uses it when it is set.",
+        "placeholder": "glsa_example",
+        "where": "Administration → Users and access → Service accounts → Add service account (role Admin) → Add service account token → Generate token.",
+        "link": {
+          "label": "Open service accounts in Grafana",
+          "url": "{base_url}/org/serviceaccounts"
+        }
       },
       {
         "key": "username",
         "label": "Admin username",
         "type": "string",
         "group": "simple",
-        "help": "Only when no token is given: the username of a Grafana server admin.",
+        "help": "Only when no token is given: the username of a Grafana server administrator.",
         "placeholder": "admin"
       },
       {
@@ -44,24 +50,25 @@
         "type": "string",
         "group": "simple",
         "secret": true,
-        "help": "Only when no token is given: the password of that admin."
+        "help": "Only when no token is given: the password of that server administrator."
       },
       {
         "key": "timeout_s",
         "label": "Timeout (seconds)",
         "type": "integer",
         "group": "advanced",
-        "help": "How long a request may take before it fails; 30 when empty.",
-        "placeholder": "30",
+        "default": 30,
         "min": 1,
-        "max": 300
+        "max": 300,
+        "help": "How long to wait for an answer before giving up, in seconds."
       },
       {
         "key": "verify_tls",
         "label": "Verify TLS certificate",
         "type": "boolean",
         "group": "advanced",
-        "help": "Turn off only for a test server with a self-signed certificate; on when empty."
+        "default": true,
+        "help": "Leave on. Turn off only for a test system that uses a certificate it made itself."
       },
       {
         "key": "ca_cert",
@@ -72,12 +79,25 @@
       }
     ],
     "setup": [
-      "In Grafana create a service account for incentru with the Admin role in the organisation, and add a token to it.",
-      "Creating, disabling and enabling users uses the server admin API, which a service account token cannot reach: for those actions use the username and password of a server admin instead.",
-      "Give the server address and the token, or the admin username and password, in the connection."
-    ]
+      "Sign in to Grafana as an administrator.",
+      "Open Administration → Users and access → Service accounts and click Add service account. Type incentru as the display name, choose the role Admin and click Create.",
+      "Click Add service account token, then Generate token, and copy the token: Grafana shows it only once.",
+      "Creating, disabling and enabling users needs a Grafana server administrator, which a service account token cannot be. For those actions enter the username and password of a server administrator instead.",
+      "Paste the token (or the administrator's username and password) here with your server's address."
+    ],
+    "problems": {
+      "denied": {
+        "title": "Grafana did not accept the token or password, or the account may not do this.",
+        "fix": "Make a new token under Administration → Users and access → Service accounts, and check that the service account has the Admin role and has not been disabled. If you use a username and password, check they belong to a Grafana server administrator."
+      },
+      "not_found": {
+        "title": "This address doesn't answer as a Grafana server.",
+        "fix": "Use the address you open Grafana at, such as https://grafana.example.org, without /api. If Grafana lives in a sub-folder, include it in the address."
+      }
+    }
   },
   "capabilities": ["test"],
+  "privacy": {"preset": "hide-personal"},
   "actions": {
     "find_user": {
       "title": "Find a person",
@@ -488,5 +508,33 @@
   "test": {
     "requests": [{"name": "org", "method": "GET", "path": "'/org'"}],
     "output": "{'ok': true, 'organisation': get(r.org.body, 'name')}"
-  }
+  },
+  "tasks": [
+    {
+      "key": "who_has_access",
+      "title": "See who has access",
+      "request": "In {system}, list the people in the organisation with their role, and point out who is an Admin.",
+      "actions": [
+        "list_users"
+      ]
+    },
+    {
+      "key": "make_editor",
+      "title": "Let someone edit dashboards",
+      "request": "In {system}, give jordan@example.org the Editor role.",
+      "actions": [
+        "find_user",
+        "set_role"
+      ]
+    },
+    {
+      "key": "offboard",
+      "title": "Turn off someone who left",
+      "request": "In {system}, disable the account of sam@example.org, who has left.",
+      "actions": [
+        "find_user",
+        "disable_user"
+      ]
+    }
+  ]
 }

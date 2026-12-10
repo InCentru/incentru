@@ -4,10 +4,10 @@
   "language": 1,
   "key": "mattermost",
   "name": "Mattermost",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "publisher": "incentru",
   "category": "chat",
-  "description": "Mattermost chat: post messages, list channels, manage channel members and user accounts.",
+  "description": "Post messages in Mattermost, see channels, add or remove channel members, and manage user accounts.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#mattermost",
   "logo": "logo.svg",
   "connection": {
@@ -18,35 +18,38 @@
         "type": "url",
         "required": true,
         "group": "simple",
-        "help": "The address people open Mattermost at, without /api.",
-        "placeholder": "https://chat.example.org",
-        "pattern": "^https?://"
+        "pattern": "^https?://",
+        "help": "The address you open Mattermost at in your browser, without anything after the host name.",
+        "placeholder": "https://chat.example.org"
       },
       {
         "key": "access_token",
-        "label": "Access token",
+        "label": "Personal access token",
         "type": "string",
         "required": true,
         "group": "simple",
         "secret": true,
-        "help": "A personal access token of a user or bot, made under the profile or in the integrations settings."
+        "help": "A token Mattermost makes for a user or a bot account. incentru acts as that account, with its rights.",
+        "placeholder": "Paste the token here",
+        "where": "Profile picture → Profile → Security → Personal Access Tokens → Create Token: type incentru as the description and click Save. For a bot account, use Product menu → Integrations → Bot Accounts → Add Bot Account instead."
       },
       {
         "key": "timeout_s",
         "label": "Timeout (seconds)",
         "type": "integer",
         "group": "advanced",
-        "help": "How long a request may take before it fails; 30 when empty.",
-        "placeholder": "30",
+        "default": 30,
         "min": 1,
-        "max": 300
+        "max": 300,
+        "help": "How long to wait for an answer before giving up, in seconds."
       },
       {
         "key": "verify_tls",
         "label": "Check the TLS certificate",
         "type": "boolean",
         "group": "advanced",
-        "help": "Turn off only for a test system with a self-signed certificate; on when empty."
+        "default": true,
+        "help": "Leave on. Turn off only for a test system that uses a certificate it made itself."
       },
       {
         "key": "ca_cert",
@@ -58,13 +61,26 @@
       }
     ],
     "setup": [
-      "Create a bot account for incentru under Integrations, Bot Accounts, or use a user.",
-      "For the user actions give it the system role that manages users; for posting and channel members, make it a member of those channels or give it a role that may manage them.",
-      "Create a personal access token for it and give the token and the server address."
-    ]
+      "Ask a Mattermost system administrator to open System Console → Integrations → Integration Management and turn on personal access tokens. To use a bot account, they also open System Console → Integrations → Bot Accounts and turn on Enable Bot Account Creation.",
+      "Choose the account incentru acts as: a bot account (Product menu → Integrations → Bot Accounts → Add Bot Account), or a user you made for incentru.",
+      "For actions on users, give the account the System Admin role. For posting and reading channels, add it to those channels, or give it the post:channels or post:all role.",
+      "If you use a user rather than a bot, a system administrator opens System Console → User Management → Users, picks the user, chooses Manage Roles and ticks Allow this account to generate personal access tokens.",
+      "Create the token: signed in as that user, open Profile → Security → Personal Access Tokens → Create Token, type incentru as the description and click Save. A bot account shows its token when you create it.",
+      "Copy the token straight away, because Mattermost shows it only once. Paste it here with your server's address."
+    ],
+    "problems": {
+      "denied": {
+        "title": "Mattermost did not accept the token, or the account may not do this.",
+        "fix": "Make a new token under Profile → Security → Personal Access Tokens and paste it here. If you made it just now, check that a system administrator turned on personal access tokens in System Console → Integrations → Integration Management, and that the account is active. For user actions the account needs the System Admin role; for posting it must be a member of the channel."
+      },
+      "not_found": {
+        "title": "This address doesn't answer as a Mattermost server.",
+        "fix": "Use the address you open Mattermost at in your browser, such as https://chat.example.org, without /api or a team name after it."
+      }
+    }
   },
   "capabilities": ["test"],
-  "privacy": {"outside_content": true},
+  "privacy": {"outside_content": true, "preset": "hide-people"},
   "actions": {
     "post_message": {
       "title": "Post a message",
@@ -308,5 +324,35 @@
   "test": {
     "requests": [{"name": "me", "method": "GET", "path": "'/users/me'"}],
     "output": "{'ok': true, 'username': get(r.me.body, 'username')}"
-  }
+  },
+  "tasks": [
+    {
+      "key": "post_message",
+      "title": "Post an announcement",
+      "request": "In {system}, post a message to the town-square channel saying the office is closed on Friday.",
+      "actions": [
+        "list_channels",
+        "post_message"
+      ]
+    },
+    {
+      "key": "add_to_channel",
+      "title": "Add someone to a channel",
+      "request": "In {system}, add jordan@example.org to the support channel.",
+      "actions": [
+        "find_user_by_email",
+        "list_channels",
+        "add_to_channel"
+      ]
+    },
+    {
+      "key": "offboard",
+      "title": "Deactivate someone who left",
+      "request": "In {system}, deactivate the account of sam@example.org, who has left. Keep their posts.",
+      "actions": [
+        "find_user_by_email",
+        "deactivate_user"
+      ]
+    }
+  ]
 }

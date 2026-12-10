@@ -4,10 +4,10 @@
   "language": 1,
   "key": "gitlab",
   "name": "GitLab",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "publisher": "incentru",
   "category": "code",
-  "description": "GitLab users, groups and issues: find users, manage group members, open issues and comment on them, block and unblock users.",
+  "description": "Find GitLab users, block or unblock them, manage group members, and open and comment on issues.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#gitlab",
   "logo": "logo.svg",
   "connection": {
@@ -19,7 +19,7 @@
         "required": true,
         "group": "simple",
         "pattern": "^https?://",
-        "help": "The address of your GitLab server, such as https://gitlab.example.org.",
+        "help": "The address of your GitLab server, as you open it in your browser.",
         "placeholder": "https://gitlab.example.org"
       },
       {
@@ -27,26 +27,32 @@
         "label": "Access token",
         "type": "string",
         "required": true,
-        "secret": true,
         "group": "simple",
-        "help": "A personal or group access token, made under the user menu, Preferences, Access tokens, with the api scope."
+        "secret": true,
+        "help": "A personal access token for the account incentru acts as, with the api scope. You can revoke it at any time on the same page.",
+        "where": "Your avatar → Edit profile → Access → Personal access tokens → Generate token → Legacy token: type incentru as the name, tick api and click Generate token.",
+        "link": {
+          "label": "Open access tokens in GitLab",
+          "url": "{base_url}/-/user_settings/personal_access_tokens"
+        }
       },
       {
         "key": "timeout_s",
         "label": "Timeout (seconds)",
         "type": "integer",
         "group": "advanced",
+        "default": 30,
         "min": 1,
         "max": 300,
-        "help": "How long a request may take before it fails; 30 when empty.",
-        "placeholder": "30"
+        "help": "How long to wait for an answer before giving up, in seconds."
       },
       {
         "key": "verify_tls",
         "label": "Verify the TLS certificate",
         "type": "boolean",
         "group": "advanced",
-        "help": "Turn off only for a test server with a self-signed certificate; on when empty."
+        "default": true,
+        "help": "Leave on. Turn off only for a test system that uses a certificate it made itself."
       },
       {
         "key": "ca_cert",
@@ -57,13 +63,29 @@
       }
     ],
     "setup": [
-      "In GitLab, create a user for incentru, or use a service account.",
-      "Create an access token for it with the api scope. Blocking users and changing group members need an administrator or an owner of the group.",
-      "Give the GitLab address and the token in the connection."
-    ]
+      "Sign in to GitLab as the user incentru acts as: an account made for incentru, or a service account.",
+      "Open your avatar → Edit profile → Access → Personal access tokens, then Generate token → Legacy token.",
+      "Type incentru as the name, tick the api scope and click Generate token.",
+      "Copy the token: GitLab shows it only once. Paste it here with the address of your GitLab server.",
+      "Blocking users and changing group members need an account that is an administrator or an owner of the group."
+    ],
+    "problems": {
+      "denied": {
+        "title": "GitLab did not accept the token, or the account lacks the rights.",
+        "fix": "Check that the token has not expired or been revoked under Edit profile → Access → Personal access tokens, and that it has the api scope. Blocking users and changing group members also need an administrator or an owner of the group."
+      },
+      "not_found": {
+        "title": "This address does not answer as a GitLab server.",
+        "fix": "Check the address of your GitLab server: it is the one you open in your browser, without anything after the host name."
+      },
+      "invalid": {
+        "title": "A setting is missing.",
+        "fix": "Give the address of your GitLab server and an access token."
+      }
+    }
   },
   "capabilities": ["test"],
-  "privacy": {"outside_content": true},
+  "privacy": {"outside_content": true, "preset": "hide-personal"},
   "actions": {
     "find_user": {
       "title": "Find a user",
@@ -348,5 +370,33 @@
   "test": {
     "requests": [{"name": "me", "method": "GET", "path": "'/user'"}],
     "output": "{'ok': true, 'username': get(r.me.body, 'username')}"
-  }
+  },
+  "tasks": [
+    {
+      "key": "group_members",
+      "title": "See who has access to a group",
+      "request": "In {system}, list the members of the example-org group with their access level.",
+      "actions": [
+        "list_group_members"
+      ]
+    },
+    {
+      "key": "add_developer",
+      "title": "Add someone to a group",
+      "request": "In {system}, add the user jordan to the example-org group as a Developer.",
+      "actions": [
+        "find_user",
+        "add_to_group"
+      ]
+    },
+    {
+      "key": "offboard",
+      "title": "Block someone who left",
+      "request": "In {system}, block the user sam, who has left, so they can no longer sign in.",
+      "actions": [
+        "find_user",
+        "block_user"
+      ]
+    }
+  ]
 }

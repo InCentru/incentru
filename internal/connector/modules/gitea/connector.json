@@ -4,10 +4,10 @@
   "language": 1,
   "key": "gitea",
   "name": "Gitea",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "publisher": "incentru",
   "category": "code",
-  "description": "Gitea users, organisation members and teams, and issues: find, create and suspend users, manage teams, open issues.",
+  "description": "Find, add and suspend Gitea users, manage teams and organisation members, and open issues.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#gitea",
   "logo": "logo.svg",
   "connection": {
@@ -18,7 +18,7 @@
         "type": "url",
         "required": true,
         "group": "simple",
-        "help": "The address of your Gitea server, without /api/v1.",
+        "help": "The address of your Gitea server, as you open it in your browser. Leave out /api/v1.",
         "placeholder": "https://git.example.org"
       },
       {
@@ -28,14 +28,19 @@
         "required": true,
         "group": "simple",
         "secret": true,
-        "help": "An access token of the Gitea user incentru acts as, made under Settings, Applications."
+        "help": "An access token of the Gitea user incentru acts as. You can delete it at any time on the same page.",
+        "where": "Your avatar → Settings → Applications → Manage Access Tokens → Generate New Token: type incentru as the name, choose the permissions and click Generate Token.",
+        "link": {
+          "label": "Open Applications in Gitea",
+          "url": "{base_url}/user/settings/applications"
+        }
       },
       {
         "key": "organisation",
         "label": "Default organisation",
         "type": "string",
         "group": "simple",
-        "help": "The organisation used by the team and member actions when none is given.",
+        "help": "The organisation the team and member actions use when none is named. It is the name in the organisation's address on your server.",
         "placeholder": "example-org"
       },
       {
@@ -43,17 +48,18 @@
         "label": "Timeout (seconds)",
         "type": "integer",
         "group": "advanced",
+        "default": 30,
         "min": 1,
         "max": 300,
-        "help": "How long a request may take before it fails; 30 when empty.",
-        "placeholder": "30"
+        "help": "How long to wait for an answer before giving up, in seconds."
       },
       {
         "key": "verify_tls",
         "label": "Verify the TLS certificate",
         "type": "boolean",
         "group": "advanced",
-        "help": "Check the server certificate. Leave on unless the server uses a self-signed certificate; on when empty."
+        "default": true,
+        "help": "Leave on. Turn off only for a test system that uses a certificate it made itself."
       },
       {
         "key": "ca_cert",
@@ -65,14 +71,28 @@
       }
     ],
     "setup": [
-      "Create a Gitea user for incentru. Make it a site administrator if it should create, suspend or delete users; otherwise an owner of the organisation is enough for teams.",
-      "Signed in as that user, open Settings, Applications and generate a token.",
-      "Give the token the scopes for what the actions do: users and organisations for management, issues for opening issues.",
-      "Give the server address and the token in the connection."
-    ]
+      "Sign in to Gitea as the user incentru acts as: an account made for incentru. Make it a site administrator if it should create, suspend or delete users; otherwise an owner of the organisation is enough for teams.",
+      "Open your avatar → Settings → Applications.",
+      "Under Manage Access Tokens, type incentru as the token name and choose the permissions: user and organization for managing users and organisations, issue for opening issues. Choose Read and Write for each; for managing users also choose admin.",
+      "Click Generate Token and copy it: Gitea shows it only once. Paste it here with the address of your server."
+    ],
+    "problems": {
+      "denied": {
+        "title": "Gitea did not accept the token, or it lacks a permission.",
+        "fix": "Check that the token has not been deleted under Settings → Applications, and make a new one if needed. Check it has the permissions for what you ask of it (user, organization, issue, and admin for managing users); a user who is not a site administrator cannot create, suspend or delete users."
+      },
+      "not_found": {
+        "title": "This address does not answer as a Gitea server.",
+        "fix": "Check the address of your Gitea server: use the one you open in your browser, without /api/v1."
+      },
+      "invalid": {
+        "title": "A setting is missing.",
+        "fix": "Give the address of your Gitea server and an access token."
+      }
+    }
   },
   "capabilities": ["test"],
-  "privacy": {"outside_content": true},
+  "privacy": {"outside_content": true, "preset": "hide-personal"},
   "actions": {
     "find_user": {
       "title": "Find a user",
@@ -512,5 +532,35 @@
   "test": {
     "requests": [{"name": "me", "method": "GET", "path": "'/user'"}],
     "output": "{'ok': true, 'username': get(r.me.body, 'login'), 'is_admin': get(r.me.body, 'is_admin', false)}"
-  }
+  },
+  "tasks": [
+    {
+      "key": "team_members",
+      "title": "See who is in each team",
+      "request": "In {system}, list the teams of the Example Org organisation and who is in each one.",
+      "actions": [
+        "list_teams",
+        "list_org_members"
+      ]
+    },
+    {
+      "key": "add_to_team",
+      "title": "Add someone to a team",
+      "request": "In {system}, add the user jordan to the Developers team of the Example Org organisation.",
+      "actions": [
+        "find_user",
+        "list_teams",
+        "add_to_team"
+      ]
+    },
+    {
+      "key": "offboard",
+      "title": "Suspend someone who left",
+      "request": "In {system}, suspend the account of the user sam, who has left. Don't delete anything.",
+      "actions": [
+        "find_user",
+        "suspend_user"
+      ]
+    }
+  ]
 }

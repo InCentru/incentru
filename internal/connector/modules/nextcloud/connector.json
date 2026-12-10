@@ -4,10 +4,10 @@
   "language": 1,
   "key": "nextcloud",
   "name": "Nextcloud",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "publisher": "incentru",
   "category": "documents",
-  "description": "People and groups in Nextcloud: find, create, change, disable and delete accounts, and manage group membership.",
+  "description": "Find, add, change, turn off and delete Nextcloud accounts, and manage who is in which group.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#nextcloud",
   "logo": "logo.svg",
   "connection": {
@@ -18,16 +18,16 @@
         "type": "url",
         "required": true,
         "group": "simple",
-        "help": "The address of your Nextcloud server.",
-        "placeholder": "https://files.example.org",
-        "pattern": "^https?://"
+        "pattern": "^https?://",
+        "help": "The address you open Nextcloud at in your browser, without anything after the host name.",
+        "placeholder": "https://files.example.org"
       },
       {
         "key": "username",
-        "label": "Admin username",
+        "label": "Username",
         "type": "string",
         "group": "simple",
-        "help": "The username of an administrator account, or of a subadmin for the groups it manages.",
+        "help": "The username of an administrator account, or of a subadmin for the groups it manages. incentru acts as this account.",
         "placeholder": "incentru"
       },
       {
@@ -36,24 +36,31 @@
         "type": "string",
         "group": "simple",
         "secret": true,
-        "help": "An app password for that account, made under Personal settings, Security, Devices and sessions. The account password also works."
+        "help": "A password Nextcloud makes for incentru, separate from the account password. You can remove it later under the same Security page. The account password also works, but does not if two-factor sign-in is on.",
+        "placeholder": "xxxxx-xxxxx-xxxxx-xxxxx-xxxxx",
+        "where": "Profile picture (top right) → Personal settings → Security: at the bottom, type incentru as the app name and click Create new app password.",
+        "link": {
+          "label": "Make one in Nextcloud",
+          "url": "{base_url}/index.php/settings/user/security"
+        }
       },
       {
         "key": "timeout_s",
         "label": "Timeout (seconds)",
         "type": "integer",
         "group": "advanced",
-        "help": "How long a request may take before it fails; 30 when empty.",
-        "placeholder": "30",
+        "default": 30,
         "min": 1,
-        "max": 300
+        "max": 300,
+        "help": "How long to wait for an answer before giving up, in seconds."
       },
       {
         "key": "verify_tls",
         "label": "Verify TLS certificate",
         "type": "boolean",
         "group": "advanced",
-        "help": "Turn off only for a test server with a self-signed certificate; on when empty."
+        "default": true,
+        "help": "Leave on. Turn off only for a test system that uses a certificate it made itself."
       },
       {
         "key": "ca_cert",
@@ -65,12 +72,23 @@
     ],
     "setup": [
       "Create a Nextcloud account for incentru and add it to the admin group, or make it a subadmin of the groups it should manage.",
-      "Signed in as that account, open Personal settings, Security, and create an app password.",
-      "Give the server address, the username and the app password in the connection."
-    ]
+      "Sign in as that account, click the profile picture at the top right and open Personal settings → Security.",
+      "At the bottom of the list of devices and sessions, type incentru as the app name and click Create new app password.",
+      "Copy the password straight away, because Nextcloud shows it only once. Paste it here with the username and your server's address."
+    ],
+    "problems": {
+      "denied": {
+        "title": "Nextcloud did not accept the username and password, or the account may not do this.",
+        "fix": "Make a new app password under Personal settings → Security and paste it here with the account's username. For managing users or groups the account must be an administrator, or a subadmin of those groups."
+      },
+      "not_found": {
+        "title": "This address doesn't answer as a Nextcloud server.",
+        "fix": "Use the address you open Nextcloud at, such as https://files.example.org. If Nextcloud lives in a sub-folder, include it in the address."
+      }
+    }
   },
   "capabilities": ["test"],
-  "privacy": {"outside_content": true},
+  "privacy": {"outside_content": true, "preset": "hide-people"},
   "actions": {
     "get_user": {
       "title": "Get a person",
@@ -429,5 +447,34 @@
   "test": {
     "requests": [{"name": "me", "method": "GET", "path": "'/user'"}],
     "output": "{'ok': true, 'username': get(r.me.body, 'ocs.data.id'), 'groups': get(r.me.body, 'ocs.data.groups', [])}"
-  }
+  },
+  "tasks": [
+    {
+      "key": "group_members",
+      "title": "See who is in a group",
+      "request": "In {system}, list the members of the Sales group.",
+      "actions": [
+        "list_groups",
+        "list_group_members"
+      ]
+    },
+    {
+      "key": "new_account",
+      "title": "Create an account",
+      "request": "In {system}, create an account for Jordan Example with the email jordan@example.org and add it to the Sales group. Let Nextcloud email them a link to set a password.",
+      "actions": [
+        "create_user",
+        "add_to_group"
+      ]
+    },
+    {
+      "key": "offboard",
+      "title": "Turn off someone who left",
+      "request": "In {system}, disable the account of Sam Example, who has left. Keep their files.",
+      "actions": [
+        "find_users",
+        "disable_user"
+      ]
+    }
+  ]
 }
