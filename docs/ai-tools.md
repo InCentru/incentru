@@ -29,6 +29,9 @@ are passed on to the server.
 Without a terminal, the Client's first-run setup does the same: it finds the tools installed on
 this computer (by their program or their folder, so a folder left behind by an uninstalled tool
 also counts), adds incentru to one with a click, and says how to restart it.
+Later, Health on the Client's Home page notices when a tool's settings point to an older copy of
+incentru, for example after it moved, and **Fix it** writes them again. Tools that add incentru with
+their own command (Claude Code, VS Code) link to the AI tools page instead.
 
 `incentru instructions` prints a short guide for an AI tool's rules file: use incentru's MCP server,
 call `connections` and `discover` first, pass placeholders such as `[name 2]` back unchanged, use

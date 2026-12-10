@@ -687,3 +687,112 @@ func DisplayName(client string) string {
 	}
 	return client
 }
+
+// EntryState says what a tool's settings for every project hold for incentru.
+type EntryState int
+
+const (
+	// EntryNone means the settings file is missing or has no incentru entry.
+	EntryNone EntryState = iota
+	// EntryFound means the file has an incentru entry, returned with it.
+	EntryFound
+	// EntryUnreadable means the file exists but its incentru entry couldn't be read.
+	EntryUnreadable
+)
+
+// Entry reads the incentru entry from the tool's settings for every project: UserFile, or
+// ServerFile for a tool that adds servers with its own command.
+func (t Tool) Entry(e Env) (Server, EntryState) {
+	file := t.UserFile
+	if file == nil {
+		file = t.ServerFile
+	}
+	if file == nil || t.format == formatPlain {
+		return Server{}, EntryNone
+	}
+	path := file(e)
+	if path == "" {
+		return Server{}, EntryNone
+	}
+	raw, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return Server{}, EntryNone
+	}
+	if err != nil {
+		return Server{}, EntryUnreadable
+	}
+	if t.format == formatTOML {
+		return tomlEntry(t, raw)
+	}
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return Server{}, EntryNone
+	}
+	var top map[string]json.RawMessage
+	if json.Unmarshal(raw, &top) != nil || top == nil {
+		if bytes.Contains(raw, []byte(strconv.Quote(Name))) {
+			return Server{}, EntryUnreadable
+		}
+		return Server{}, EntryNone
+	}
+	var servers map[string]json.RawMessage
+	if json.Unmarshal(top[t.key], &servers) != nil {
+		return Server{}, EntryUnreadable
+	}
+	old, ok := servers[Name]
+	if !ok {
+		return Server{}, EntryNone
+	}
+	var got entry
+	if json.Unmarshal(old, &got) != nil || got.Command == "" {
+		return Server{}, EntryUnreadable
+	}
+	return Server{Command: got.Command, Args: got.Args}, EntryFound
+}
+
+// tomlEntry reads command and args from the server's table in a TOML file. It understands
+// the lines tomlBlock writes: basic strings and a one-line array of them.
+func tomlEntry(t Tool, raw []byte) (Server, EntryState) {
+	header := "[" + t.key + "." + Name + "]"
+	var s Server
+	in, found := false, false
+	for _, l := range strings.Split(string(raw), "\n") {
+		l = strings.TrimSpace(l)
+		if strings.HasPrefix(l, "[") {
+			in = l == header
+			found = found || in
+			continue
+		}
+		if !in {
+			continue
+		}
+		key, val, ok := strings.Cut(l, "=")
+		if !ok {
+			continue
+		}
+		val = strings.TrimSpace(val)
+		switch strings.TrimSpace(key) {
+		case "command":
+			c, err := strconv.Unquote(val)
+			if err != nil {
+				return Server{}, EntryUnreadable
+			}
+			s.Command = c
+		case "args":
+			if !strings.HasPrefix(val, "[") || !strings.HasSuffix(val, "]") {
+				return Server{}, EntryUnreadable
+			}
+			var list []string
+			if json.Unmarshal([]byte(val), &list) != nil {
+				return Server{}, EntryUnreadable
+			}
+			s.Args = list
+		}
+	}
+	switch {
+	case !found:
+		return Server{}, EntryNone
+	case s.Command == "":
+		return Server{}, EntryUnreadable
+	}
+	return s, EntryFound
+}

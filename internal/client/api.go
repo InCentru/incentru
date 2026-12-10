@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/internal/approval"
+	"github.com/InCentru/incentru/internal/health"
 	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/secrets"
 	"github.com/InCentru/incentru/internal/statedir"
@@ -710,6 +711,61 @@ func (s *Server) routes() http.Handler {
 		}
 		reply(w, map[string]int{"signed_out": s.endSessions(scope)})
 	})
+	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (health.View, error) { return s.ops.Health(r.Context(), s.healthLocal(), false) }))
+	})
+	mux.HandleFunc("POST /api/health/check", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (health.View, error) { return s.ops.Health(r.Context(), s.healthLocal(), true) }))
+	})
+	// Turning AI access back on and listening on the other address again are the server's
+	// own; every other fix is the node's.
+	mux.HandleFunc("POST /api/health/fix", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Action  string `json:"action"`
+			Subject string `json:"subject"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (health.View, error) {
+			switch in.Action {
+			case health.ActionResume:
+				if s.stateDir == "" {
+					return health.View{}, Problemf(http.StatusConflict, "this Client keeps no state, so AI access can't be paused or resumed here")
+				}
+				if err := statedir.SetPaused(s.stateDir, false); err != nil {
+					return health.View{}, err
+				}
+				v, err := s.ops.Health(r.Context(), s.healthLocal(), false)
+				v.Message = "AI access is on again."
+				return v, err
+			case health.ActionRetryPhone:
+				host, broken := s.HostProblem()
+				if broken {
+					if err := s.SetHost(host); err != nil {
+						return health.View{}, Problemf(http.StatusConflict, "phone access is still off: another program on this computer is using the address it needs")
+					}
+				}
+				v, err := s.ops.Health(r.Context(), s.healthLocal(), false)
+				v.Message = "Phone access is on again."
+				return v, err
+			default:
+				return s.ops.FixHealth(r.Context(), s.healthLocal(), in.Action, in.Subject)
+			}
+		}))
+	})
+	mux.HandleFunc("GET /api/health/diagnostics", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.ops.Diagnostics(r.Context(), s.healthLocal())
+		if err != nil {
+			answer(w, s, call(func() (struct{}, error) { return struct{}{}, err }))
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Content-Disposition", `attachment; filename="incentru-diagnostics-`+s.now().Format("20060102")+`.txt"`)
+		w.Write(out)
+	})
 	// What the session that asks may do: "" for everything, "approvals" for approving changes.
 	mux.HandleFunc("GET /api/me", func(w http.ResponseWriter, r *http.Request) {
 		reply(w, MeView{Scope: requestScope(r)})
@@ -917,6 +973,12 @@ func readKit(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 		return nil, false
 	}
 	return in.Kit, true
+}
+
+// healthLocal is what Health needs to know about this server.
+func (s *Server) healthLocal() HealthLocal {
+	want, broken := s.HostProblem()
+	return HealthLocal{Port: s.port, PhoneSet: want != "", PhoneOn: want != "" && !broken}
 }
 
 func reply(w http.ResponseWriter, v any) {

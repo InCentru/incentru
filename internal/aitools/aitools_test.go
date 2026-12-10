@@ -227,3 +227,37 @@ func TestFoundAndHasServer(t *testing.T) {
 		t.Fatal("claude code's servers not read")
 	}
 }
+
+func TestEntry(t *testing.T) {
+	home := t.TempDir()
+	env := Env{GOOS: "linux", Home: home, ConfigDir: filepath.Join(home, ".config")}
+	s := Server{Command: `/opt/incentru "x"/incentru`, Args: []string{"mcp", "--state-dir", `C:\x`}}
+	cursor, _ := Find("cursor")
+	codex, _ := Find("codex")
+	if _, st := cursor.Entry(env); st != EntryNone {
+		t.Fatalf("missing file: %v", st)
+	}
+	for _, tool := range []Tool{cursor, codex} {
+		path := tool.UserFile(env)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		out, _, err := tool.Merge(nil, s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, out, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		got, st := tool.Entry(env)
+		if st != EntryFound || got.Command != s.Command || strings.Join(got.Args, "|") != strings.Join(s.Args, "|") {
+			t.Fatalf("%s: got %v %+v", tool.ID, st, got)
+		}
+	}
+	if err := os.WriteFile(cursor.UserFile(env), []byte("// note\n{\"mcpServers\": {\"incentru\": {}}}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, st := cursor.Entry(env); st != EntryUnreadable {
+		t.Fatalf("file with comments: %v", st)
+	}
+}

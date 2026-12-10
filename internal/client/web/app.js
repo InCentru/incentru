@@ -16,14 +16,14 @@
   const TITLES = {
     home: "Home", sessions: "History", approvals: "Approvals", connections: "Systems", privacy: "Privacy",
     "ai-tools": "AI tools", activity: "History", settings: "Settings", cloud: "InCentru Cloud", start: "Setup",
-    connect: "Add a system",
+    connect: "Add a system", health: "Health",
   };
   // Screens that moved keep working under their earlier addresses.
   const MOVED = { "what-ai-sees": "privacy", machine: "settings" };
   // Screens reached from another screen keep its place in the rail lit.
   const RAIL = {
     start: "home", approvals: "home", connect: "connections", activity: "sessions",
-    "ai-tools": "settings", cloud: "settings",
+    "ai-tools": "settings", cloud: "settings", health: "settings",
   };
 
   const Screens = {};
@@ -240,6 +240,18 @@
     if (/^#approvals(\/[a-z2-7]{8})?$/.test(location.hash)) return false;
     history.replaceState(null, "", location.pathname + "#approvals");
     return true;
+  }
+
+  // apiText reads a plain text answer, such as a file to download.
+  async function apiText(path) {
+    let res;
+    try {
+      res = await fetch(path, { headers: { Authorization: "Bearer " + getSession() } });
+    } catch (e) {
+      throw new Error("Can't reach incentru. Is it still running? " + e.message);
+    }
+    if (!res.ok) throw new Error("Something went wrong. Try again.");
+    return res.text();
   }
 
   async function api(method, path, body) {
@@ -615,7 +627,7 @@
     trialPanel, advice, adviceRow, shownOn, recommendations, dismissAdvice,
     el, icon, api, toast, logoMark, connectionMark, connectionsChanged, aiToolMark, historySwitch, copy, copyButton, codeRow, errorBox, plural, humanize, initials,
     shortDate, ago, parsePlain, showPlain, route, setHeader,
-    refreshOverview, overview: () => overview, setup, setPaused,
+    refreshOverview, overview: () => overview, setup, setPaused, apiText,
   };
 
   document.addEventListener("DOMContentLoaded", start);

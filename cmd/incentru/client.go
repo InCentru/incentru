@@ -129,6 +129,15 @@ func runClient(ctx context.Context, args []string, stdout, stderr io.Writer, get
 			return complain(stderr, 1, "the state directory cannot be made: %v", err)
 		}
 		s, err := client.Start(client.Config{Ops: ops, Port: *port, Log: log, StateDir: dir, Host: savedClientHost(dir)})
+		if errors.Is(err, syscall.EADDRINUSE) && !portGiven {
+			// No Client answers on the usual port (one was asked above), so another program holds
+			// it: open on a free port. AI sessions and `incentru` find it through client.json.
+			s, err = client.Start(client.Config{Ops: ops, Port: 0, Log: log, StateDir: dir, Host: savedClientHost(dir)})
+			if err == nil {
+				ops.movedPort = s.Port()
+				log.Warn("another program uses the Client's usual port", "port", *port, "opened on", s.Port())
+			}
+		}
 		if errors.Is(err, syscall.EADDRINUSE) {
 			return complain(stderr, 1, "port %d is in use: another Client may be running; use --port", *port)
 		}
@@ -286,6 +295,10 @@ type nodeOps struct {
 	tests map[string]client.TestResult // each connection's last test, while the Client runs
 	// newer is the newer release the owner's last look for one found, while the Client runs.
 	newer string
+	// health holds the results of Health's network checks.
+	health healthChecks
+	// movedPort is the port the Client opened on because another program held the usual one.
+	movedPort int
 
 	inBackground bool            // this Client runs for the service manager
 	base         context.Context // the Client's own; what it starts runs until it is done
