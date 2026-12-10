@@ -158,7 +158,8 @@
       el("p", { class: "mute max640" }, "incentru lets your AI tool work with your systems without seeing the people in them or your passwords. Pick your tool and incentru adds itself to it."),
       found.length ? el("div", { class: "stack s10" }, ...found.map(row)) :
         el("p", { class: "t13" }, "No AI tool was found on this computer. Pick yours below, or install one first."),
-      more);
+      more,
+      el("p", { class: "faint t125" }, "Moving from another computer? ", el("a", { class: "ul", href: "#data/import" }, "Bring your setup in"), "."));
 
     return page(0, [panel], null, el("a", { class: "btn pri", href: "#start/system" }, "Continue"));
   }

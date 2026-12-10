@@ -169,7 +169,7 @@ carries its mark: the logo, a neutral glyph or its initials (see [Logos](logos.m
 - **Settings**: the version, how incentru runs here, whether `incentru up` runs, a "Check for
   updates" button (it reads the latest release's signed manifest, only when clicked; on Linux,
   macOS and Windows an Update button installs it; elsewhere it shows how to update), running the Client at sign-in, the
-  approving changes from a phone and the address to open it from another device (see below), run history limits, and the locks: each one
+  approving changes from a phone and the address to open it from another device (see below), a link to [Your data](#your-data), and the locks: each one
   in force, who set it, and your own locks; Stop and Remove for the demo while it is kept; "Open
   the setup again". On a machine that joined an organisation, also the
   system service (installing it needs an administrator, so the Client shows the command).
@@ -194,6 +194,53 @@ While AI access is paused, AI tools can run no action: they get a message that I
 Turn it on with the **Pause AI access** switch in Settings, the tray menu on Windows, or
 `incentru pause`; `incentru resume` ends it. While it lasts, every Client page shows a notice with
 a Resume button.
+
+## Your data
+
+**Settings → Your data** shows what incentru keeps on this computer, how much room each part takes
+and how long it stays. Everything is in the state directory the page names.
+
+- **Your systems and settings**: the connections, with their passwords encrypted under the
+  computer's local key, the privacy choices and your own locks. Kept until you remove them.
+- **AI sessions**: what the AI tool saw, so its answers can be read with the names and values filled in. Choose how
+  long they are kept (not at all, an hour, a day, a week or 30 days) or delete them now.
+- **Changes to approve**: each waits 10 minutes; decided ones are kept for a day.
+- **Activity record** and **Refused by your locks**: they keep the latest 2 MB each (the current
+  file and one older file of 1 MB). Their entries are chained, so they can't be shortened or edited
+  here; **Save a copy** downloads the record as it is kept, older entries first, which
+  `incentru activity check` can still check.
+- **Run history**, on a computer in an InCentru Cloud organisation: how many days and megabytes.
+- **Downloads**: updates and the marketplace's list.
+
+### Move to another computer
+
+**Save your setup** writes `incentru-setup-<date>.incentru`, encrypted with a passphrase of at least
+12 characters that you choose. It holds the connections with their passwords, the privacy
+choices, the local model and its key, your own locks and the list of integrations the connections
+use. It doesn't hold AI sessions, the activity record, approvals, run history or an organisation's
+membership. Without the passphrase no one can open the file, not even you.
+
+On the other computer, **Bring a setup in** (also linked from the first step of the setup) opens
+the file with its passphrase and shows what will change before anything does:
+
+- Systems already there, by name, stay as they are; the others are added.
+- The settings and your own locks come along only when the computer has no systems yet.
+- Integrations the added systems use are installed from the marketplace. One installed from a
+  folder is listed to add again by hand.
+- The passwords are encrypted again with the new computer's own key; keys never move.
+
+The same works from a terminal with `incentru data export <file>` and `incentru data import <file>`
+(`--preview` only shows what would change).
+
+### Delete everything
+
+**Delete everything** removes everything incentru keeps on this computer, the activity record
+included, after you tick "I understand this can't be undone". Your AI tools stay set up to use
+incentru, and the open Client stays open. AI access is paused while the files go; an AI tool
+that calls right after starts a new activity record. On a computer in an organisation, leave the
+organisation first: it keeps track of the activity record, so a deleted record would look like a
+changed one. When the system service holds the state directory, only an administrator can delete
+it. From a terminal: `incentru data delete --yes`.
 
 ## Health and help
 

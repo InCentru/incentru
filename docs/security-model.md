@@ -62,6 +62,13 @@ The state directory (`/var/lib/incentru`, or `~/.config/incentru` for a user) ho
 - `history/`, when enrolled: the run's data encrypted under the org key, which is held in memory only.
 - `client.json`: the Client's port and its launch key (0600).
 
+A setup file saved with `incentru data export` or **Your data → Save your setup** leaves the state
+directory on purpose. Its content is encrypted with AES-256-GCM under a key made from the
+passphrase with Argon2id (3 passes, 64 MiB, 4 lanes, a random 16-byte salt); the readable header is
+bound to the ciphertext. The connections' secrets and the local model's key are in plain text only
+inside that encryption; importing seals them again under the new computer's `local.key`, which
+never leaves the computer it was made on.
+
 The encryption protects copies of single files. Whoever controls the account that runs `incentru`, or
 root, holds `local.key` beside what it encrypts, and so holds every secret and every revealed value. A
 copied `history/` without the org key reveals nothing.

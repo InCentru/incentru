@@ -24,6 +24,10 @@ the InCentru Client in the browser, and starts it in the background when it is n
 | `setup [tool]` | List AI tools, or print (`--write`: add) the MCP configuration for one. See [AI tools](ai-tools.md). |
 | `instructions` | Print a short guide for an AI tool's rules file (`--write`: put it in the file). See [AI tools](ai-tools.md). |
 | `settings [masking\|history\|reveal\|workflows]` | Show or change this node's own settings, such as masking, how long reveals are kept and the organisation's workflows. See [Connections](connections.md#on-its-own-without-incentru-cloud), [The InCentru Client](client.md) and [AI tools](ai-tools.md#the-organisations-workflows). |
+| `data [show]` | Show what incentru keeps on this computer, how much room each part takes and how long it stays. See [Your data](client.md#your-data). |
+| `data export <file>` | Save the connections with their passwords, your settings and own locks to a file encrypted with a passphrase (asked twice, or `--passphrase-file`). |
+| `data import <file>` | Bring a setup file in: systems already here stay as they are, settings come only to a computer with no systems yet. `--preview` only shows what would change. |
+| `data delete --yes` | Delete everything incentru keeps on this computer, the activity record included. Refused while the computer is in an organisation. |
 | `activity check` | Check that the activity log and the lock refusal record were not changed, and print their heads. `activity verify` is the same. See [Checking the records](client.md#checking-the-records). |
 | `activity export` | Write the activity log for a SIEM, as JSON lines or CEF, to a file or a syslog server (TLS, TCP or UDP); `--follow` keeps sending new entries. See [Sending the activity log to a SIEM](siem.md). |
 | `locks try` | Show which recorded AI calls a lock or a flow would have refused, or keep trying locks from now on (`--from-now`). See [Trying a lock first](locks.md#trying-a-lock-first). |

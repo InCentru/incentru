@@ -16,14 +16,14 @@
   const TITLES = {
     home: "Home", sessions: "History", approvals: "Approvals", connections: "Systems", privacy: "Privacy",
     "ai-tools": "AI tools", activity: "History", settings: "Settings", cloud: "InCentru Cloud", start: "Setup",
-    connect: "Add a system", health: "Health",
+    connect: "Add a system", health: "Health", data: "Your data",
   };
   // Screens that moved keep working under their earlier addresses.
   const MOVED = { "what-ai-sees": "privacy", machine: "settings" };
   // Screens reached from another screen keep its place in the rail lit.
   const RAIL = {
     start: "home", approvals: "home", connect: "connections", activity: "sessions",
-    "ai-tools": "settings", cloud: "settings", health: "settings",
+    "ai-tools": "settings", cloud: "settings", health: "settings", data: "settings",
   };
 
   const Screens = {};
