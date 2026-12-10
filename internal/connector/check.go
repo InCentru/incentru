@@ -651,9 +651,9 @@ func (c *checker) notDeclarative(m *Module) {
 			c.errorf("actions."+k, "a %s module's action has no declarative keys (%s)", m.Kind, strings.Join(keys, ", "))
 		}
 	}
-	// Translations need the language that carries them; no other language is named here.
+	// A module that is not declarative names a language only to carry translations.
 	if m.Language != 0 && !(m.Language == contract.TranslationsLanguage && len(m.Translations) > 0) {
-		c.errorf("language", "only a declarative module names a language")
+		c.errorf("language", "a %s module names a language only with translations, and then %d", m.Kind, contract.TranslationsLanguage)
 	}
 }
 

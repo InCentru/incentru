@@ -391,7 +391,7 @@
   },
   "translations": {
     "ro": {
-      "Your AI can find, add, turn on and off, and remove users, and manage group members, in any system with a SCIM 2.0 API.": "AI-ul tău poate găsi, adăuga, activa și dezactiva și șterge utilizatori, și poate gestiona membrii grupurilor, în orice sistem cu API SCIM 2.0.",
+      "Your AI can find, add, turn on and off, and remove users, and manage group members, in any system with a SCIM 2.0 API.": "AI-ul tău poate găsi, adăuga, activa, dezactiva și șterge utilizatori și poate gestiona membrii grupurilor în orice sistem cu API SCIM 2.0.",
       "SCIM address": "Adresa SCIM",
       "The address of the SCIM API, as the system gives it, usually ending in /scim/v2.": "Adresa API-ului SCIM, așa cum o dă sistemul, de obicei terminată în /scim/v2.",
       "https://example.org/scim/v2": "https://example.org/scim/v2",
@@ -403,7 +403,7 @@
       "Verify the TLS certificate": "Verifică certificatul TLS",
       "Turn off only for a test system with a self-signed certificate; on when empty.": "Oprește-l doar pentru un sistem de test cu certificat autosemnat; dacă e gol, e pornit.",
       "CA certificate": "Certificat CA",
-      "A PEM certificate authority to trust, for a system whose certificate is signed by a private authority.": "O autoritate de certificare PEM în care să ai încredere, pentru un sistem al cărui certificat e semnat de o autoritate privată.",
+      "A PEM certificate authority to trust, for a system whose certificate is signed by a private authority.": "Certificatul PEM al unei autorități de certificare în care să ai încredere, pentru un sistem al cărui certificat e semnat de o autoritate privată.",
       "In the system that offers SCIM, enable SCIM provisioning and create a bearer token for it.": "În sistemul care oferă SCIM, activează provizionarea SCIM și creează un bearer token pentru ea.",
       "Use a token that can read, create and change users and groups, and delete users if you use delete_user.": "Folosește un token care poate citi, crea și modifica utilizatori și grupuri, și poate șterge utilizatori dacă folosești delete_user.",
       "Give the SCIM address and the token in the connection.": "Dă în conexiune adresa SCIM și tokenul.",
