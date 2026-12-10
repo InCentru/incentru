@@ -24,3 +24,7 @@ convert paused-16.png paused-24.png paused-32.png paused-48.png paused-256.png i
 png2icns incentru.icns tmp-16.png tmp-32.png tmp-128.png tmp-256.png tmp-512.png
 
 rm -f tmp-*.png paused-*.png
+
+# The Windows tray embeds its two icons and carries the main one in its resources.
+cp incentru.ico incentru-paused.ico ../../cmd/incentru-tray/icons/
+(cd ../../cmd/incentru-tray && go generate)

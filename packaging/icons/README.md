@@ -9,3 +9,6 @@ The InCentru mark in the formats the desktop apps need.
 
 To regenerate them after changing the SVG, run `./build.sh`. It needs `rsvg-convert`
 (`librsvg2-bin`), `convert` (`imagemagick`) and `png2icns` (`icnsutils`).
+
+`build.sh` also copies the Windows icons into `cmd/incentru-tray/icons/` and regenerates the
+tray's Windows resources (`go generate`).
