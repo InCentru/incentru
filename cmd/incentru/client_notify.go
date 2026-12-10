@@ -6,11 +6,13 @@ package main
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/desktop"
+	"github.com/InCentru/incentru/internal/preview"
 )
 
 // notifyEvery is how often the Client looks for changes that newly wait for approval.
@@ -77,7 +79,7 @@ func notificationText(fresh []client.ApprovalSummary, port int) (title, body, li
 	if who == "" {
 		who = "An AI tool"
 	}
-	what := c.Action
+	what := strings.ToLower(preview.Humanize(c.Action))
 	if what == "" {
 		what = "make a change"
 	}
