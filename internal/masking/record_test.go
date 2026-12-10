@@ -294,3 +294,16 @@ func TestPartPlaceholders(t *testing.T) {
 		t.Errorf("stopped = %#v", stopped)
 	}
 }
+
+func TestNamesHiddenReplacesValuesSentWithHints(t *testing.T) {
+	s := textSettings(Masked, Exception{"email", "", Hints}, Exception{"name", "", Hints}, Exception{"notes", "", Record})
+	got := Mask(person(), NewTable(), s, "1", "", 0).(map[string]any)
+	want := "[name 1] called from [phone 1]. [name 1 part 1] says hi; mail [email 1]. " +
+		"Canada office in Finance. " + Withheld
+	if got["notes"] != want {
+		t.Errorf("notes =\n%q, want\n%q", got["notes"], want)
+	}
+	if e, _ := got["email"].(map[string]any); e["value"] != "[email 1]" {
+		t.Errorf("email = %#v, want its placeholder [email 1] with hints", got["email"])
+	}
+}

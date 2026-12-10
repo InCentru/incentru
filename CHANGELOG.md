@@ -4,6 +4,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- You can choose "Hidden, with hints" for personal details and logins: the AI still gets the
+  placeholder, with facts that name nobody, such as whether an email is at a public or throwaway
+  mail provider or whether a login looks random. It helps the AI spot spam sign-ups. No preset
+  chooses it for you. See [Masking](docs/masking.md#hidden-with-hints).
+
 - The helpdesk guide sets Zendesk up with an OAuth client (identifier and secret) instead of an API
   token.
 

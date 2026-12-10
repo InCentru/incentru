@@ -42,10 +42,13 @@ settings take their place while it runs; these stay as they are.
       --preset same@connection makes that system follow every system's again. --recommended
       gives a connection what its connector recommends for that kind of system.
       --class-rule sets one kind of field: class is personal, identifier, text or
-      organisational; rule is never, standin or real, and for text also summary or record.
+      organisational; rule is never, standin or real, for personal and identifier also hints,
+      and for text also summary or record. hints sends the placeholder with facts that name
+      nobody, such as whether an email's provider is public or throwaway or whether a login looks
+      random; no preset gives it.
       A field's own exception beats its class rule, and a class rule beats the level.
       The level is layout, masked or real, and --level alone removes the class rules for every
-      system; a rule is never, standin, summary, record or real. summary sends a free text as its placeholder with a short
+      system; a rule is never, standin, hints, summary, record or real. summary sends a free text as its placeholder with a short
       summary the local model wrote, every personal value in it a placeholder (see local-model).
       record sends a free text with the names its own record holds replaced by their
       placeholders. Neither may be looser than the least masking the owner allows.
@@ -181,7 +184,7 @@ func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string
 	level := l.flags.String("level", "", "layout, masked or real")
 	plain := l.flags.String("plain", "", "field names that identify nobody, comma-separated; replaces the list (\"\" clears it)")
 	var exceptions multi
-	l.flags.Var(&exceptions, "exception", "field=rule[@connection]: a rule (never, standin, summary, record, real) for one field, "+
+	l.flags.Var(&exceptions, "exception", "field=rule[@connection]: a rule (never, standin, hints, summary, record, real) for one field, "+
 		"on one connection or every one (repeatable)")
 	var articles multi
 	l.flags.Var(&articles, "articles", "connection[=rule]: send the help articles read through a connection with rule record "+
@@ -313,8 +316,7 @@ func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string
 			return complain(stderr, 2, "--exception takes field=rule[@connection], not %q", e)
 		}
 		if !masking.ValidRule(rule) {
-			return complain(stderr, 2, "the rule in %q must be %s, %s, %s, %s or %s", e, masking.Never, masking.Standin,
-				masking.Summary, masking.Record, masking.Real)
+			return complain(stderr, 2, "the rule in %q must be %s", e, strings.Join(masking.Rules, ", "))
 		}
 		x := local.Exception{Field: field, Rule: rule}
 		if conn != "" {

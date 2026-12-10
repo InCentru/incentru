@@ -88,6 +88,40 @@ people is level `masked`, Show everything is level `real`, and Hide personal det
 (`--class-rule`). `--level` and `--exception` keep working; `--level` on its own removes the class
 rules for every system, so the level alone decides there again.
 
+### Hidden, with hints
+
+Some questions need a fact about a hidden value without the value itself: are these new accounts
+spam sign-ups? For personal details and logins you can choose **Hidden, with hints** (`hints`),
+for one kind of field or one field. The AI still gets the placeholder, now with a few facts that
+name nobody:
+
+```json
+{"value": "[email 3]", "domain_type": "disposable", "domain": "mailinator.com", "looks": "random"}
+{"value": "[email 4]", "domain_type": "own", "top_level": "ro", "looks": "word"}
+{"value": "[name 2]", "looks": "random", "characters": 8}
+```
+
+- For an email address: whether its domain is a public mail provider (`public`, such as
+  `gmail.com`), a throwaway one (`disposable`) or someone's own (`own`). The domain is sent only for
+  a public or throwaway provider; for an own domain only its last part, such as `ro`. A throwaway
+  provider's subdomain is sent as the provider's domain. The list of throwaway providers comes from
+  [disposable-email-domains](https://github.com/disposable-email-domains/disposable-email-domains)
+  and ships with incentru.
+- `looks` is the shape of a login or of the part before the `@`: `random` (letters and digits no
+  person would pick, such as `xk7qzp92`), `word and number` (`maria1987`), `number` (digits only) or
+  `word` (anything else, names from every language included).
+- For any other string, its length in `characters`. Numbers, and text people wrote, get what
+  Hidden gives them.
+
+Pass the placeholder in an input as usual: incentru fills in the value. No preset and no connector
+recommends hints; only you choose it. It is looser than Hidden, so a machine whose minimum is
+`masked` does not allow it.
+
+```sh
+incentru settings masking --class-rule personal=hints@website   # emails and names on one system
+incentru settings masking --exception user_login=hints@website   # one field
+```
+
 ## What a field holds
 
 Every field has a class, per connection:

@@ -8,3 +8,6 @@ The Redmine mark (internal/connector/modules/redmine/logo.svg) is adapted from t
 Copyright (C) 2009 Martin Herr, licensed under CC BY-SA 2.5
 (https://creativecommons.org/licenses/by-sa/2.5/).
 Other systems' marks are trademarks of their owners.
+The disposable email domain list (internal/masking/disposable_domains.txt) comes from
+disposable-email-domains (https://github.com/disposable-email-domains/disposable-email-domains),
+CC0-1.0.

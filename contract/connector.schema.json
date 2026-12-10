@@ -557,12 +557,13 @@
         },
         "rules": {
           "type": "array",
-          "description": "The rules offered, in the order shown.",
+          "description": "The rules offered, in the order shown. hints (the placeholder with facts that name nobody) is for personal details and identifiers, and is never a default.",
           "items": {
             "type": "string",
             "enum": [
               "never",
               "standin",
+              "hints",
               "summary",
               "record",
               "real"

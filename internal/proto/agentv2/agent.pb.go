@@ -1062,6 +1062,10 @@ type Hello struct {
 	// Agents declaring the capability "text-summary" apply the masking rule `summary`
 	// (MaskingException.rule). An agent without it ignores an exception with that rule.
 	//
+	// Agents declaring the capability "masking-hints" apply the masking rule `hints`
+	// (MaskingException.rule, MaskingClassRule.rule). An agent without it ignores an exception or a
+	// class rule with that rule.
+	//
 	// Agents declaring the capability "ai-changes" apply AgentConfig.ai_changes.
 	AdminKeys     *AdminKeysStatus `protobuf:"bytes,10,opt,name=admin_keys,json=adminKeys,proto3" json:"admin_keys,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -3525,8 +3529,8 @@ func (x *AiChanges) GetExemptConnections() []string {
 }
 
 // Placeholder masking: how the agent hides values before it hands data to a model. A value is
-// left out (`never`), replaced by a placeholder such as `[name 2]` (`standin`) or sent as it is
-// (`real`). The level decides that for every field: `layout` hides every value, `masked` hides
+// left out (`never`), replaced by a placeholder such as `[name 2]` (`standin`), replaced by a
+// placeholder with facts about it that name nobody (`hints`) or sent as it is (`real`). The level decides that for every field: `layout` hides every value, `masked` hides
 // every value except those of plain fields, `real` hides nothing. A secret-shaped field is always
 // left out, whatever the level or an exception says.
 type Masking struct {
@@ -3623,8 +3627,9 @@ type MaskingClassRule struct {
 	Class string `protobuf:"bytes,1,opt,name=class,proto3" json:"class,omitempty"`
 	// The connection the rule applies to; empty applies it on every connection.
 	ConnectionId string `protobuf:"bytes,2,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
-	// `never`, `standin` or `real`; for `text` also `summary` and `record`, which mean what they
-	// mean in an exception. A rule the class does not allow is ignored.
+	// `never`, `standin` or `real`; for `personal` and `identifier` also `hints`; for `text` also
+	// `summary` and `record`. They mean what they mean in an exception. A rule the class does not
+	// allow is ignored.
 	Rule          string `protobuf:"bytes,3,opt,name=rule,proto3" json:"rule,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3751,8 +3756,12 @@ type MaskingException struct {
 	Field string `protobuf:"bytes,1,opt,name=field,proto3" json:"field,omitempty"`
 	// The connection the exception applies to; empty applies it on every connection.
 	ConnectionId string `protobuf:"bytes,2,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
-	// `never`, `standin`, `summary`, `record` or `real`. An exception with another rule is
-	// ignored. `record` sends a free-text field with the values its own record holds replaced by
+	// `never`, `standin`, `hints`, `summary`, `record` or `real`. An exception with another rule is
+	// ignored. `hints` sends a string as its placeholder in an object with facts that name nobody:
+	// `{"value": "[email 1]", "domain_type": "public", "domain": "<provider>", "looks": "random"}`
+	// for an email address (`domain_type` is `public`, `disposable` or `own`; an own domain is
+	// never sent, only its `top_level`), `{"value": "[name 1]", "looks": ..., "characters": n}`
+	// for any other string; a free-text field gets what `standin` gives it. `record` sends a free-text field with the values its own record holds replaced by
 	// their placeholders. `summary` sends a free-text field as its placeholder with a summary a
 	// model on the machine wrote, every personal value in it a placeholder, or the placeholder
 	// alone when the machine has no such model; only agents declaring the capability

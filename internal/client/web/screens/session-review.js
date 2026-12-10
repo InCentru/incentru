@@ -13,6 +13,7 @@
   const NOW = {
     shared: N_("Shared"),
     hidden: N_("Hidden"),
+    hints: N_("Hidden, with hints"),
     "names-hidden": N_("Shared with names hidden"),
     summary: N_("A short summary"),
     never: N_("Never sent"),
