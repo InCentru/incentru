@@ -387,8 +387,11 @@ func (s *Server) guard(next http.Handler) http.Handler {
 					return
 				}
 				limit := int64(maxBody)
-				if r.URL.Path == "/api/openapi/summary" {
+				switch r.URL.Path {
+				case "/api/openapi/summary":
 					limit = maxOpenAPIBody // an API's whole description
+				case "/api/data/import":
+					limit = maxImportBody // a whole setup file
 				}
 				r.Body = http.MaxBytesReader(w, r.Body, limit)
 			}

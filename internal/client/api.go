@@ -35,6 +35,9 @@ const maxKitBody = 1 << 10
 // maxOpenAPIBody is the largest body POST /api/openapi/summary reads.
 const maxOpenAPIBody = 1 << 20
 
+// maxImportBody is the largest body POST /api/data/import reads: a whole setup file.
+const maxImportBody = 4 << 20
+
 // joinTimeout bounds joining an organisation, retries included.
 const joinTimeout = 60 * time.Second
 
@@ -764,6 +767,63 @@ func (s *Server) routes() http.Handler {
 		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Header().Set("Content-Disposition", `attachment; filename="incentru-diagnostics-`+s.now().Format("20060102")+`.txt"`)
+		w.Write(out)
+	})
+	mux.HandleFunc("GET /api/data", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (DataView, error) { return s.ops.Data(r.Context()) }))
+	})
+	mux.HandleFunc("POST /api/data/export", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Passphrase string `json:"passphrase"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		answer(w, s, call(func() (SetupFile, error) { return s.ops.ExportSetup(r.Context(), in.Passphrase) }))
+	})
+	mux.HandleFunc("POST /api/data/import", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			File       string `json:"file"`
+			Passphrase string `json:"passphrase"`
+			Preview    bool   `json:"preview"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		if !in.Preview {
+			s.write.Lock()
+			defer s.write.Unlock()
+		}
+		answer(w, s, call(func() (ImportResult, error) {
+			return s.ops.ImportSetup(r.Context(), in.File, in.Passphrase, in.Preview)
+		}))
+	})
+	mux.HandleFunc("POST /api/data/delete", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Confirm bool `json:"confirm"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (Overview, error) {
+			v, err := s.ops.DeleteEverything(r.Context(), in.Confirm)
+			if err == nil {
+				// Phones signed in to approve changes go with the rest.
+				s.endSessions(ScopeApprovals)
+			}
+			return v, err
+		}))
+	})
+	mux.HandleFunc("GET /api/data/activity", func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.ops.ActivityCopy(r.Context())
+		if err != nil {
+			answer(w, s, call(func() (struct{}, error) { return struct{}{}, err }))
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Content-Disposition", `attachment; filename="incentru-activity-`+s.now().Format("20060102")+`.log"`)
 		w.Write(out)
 	})
 	// What the session that asks may do: "" for everything, "approvals" for approving changes.

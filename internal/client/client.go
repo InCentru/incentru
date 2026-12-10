@@ -199,6 +199,105 @@ type Ops interface {
 	// IntegrationLogo returns the SVG logo the marketplace index kept on this machine lists for
 	// an integration, without the network.
 	IntegrationLogo(ctx context.Context, key string) ([]byte, error)
+
+	// Data is what incentru keeps on this computer, part by part, and for how long.
+	Data(ctx context.Context) (DataView, error)
+	// ExportSetup is this computer's setup encrypted with passphrase, to bring to another
+	// computer: the connections with their secrets, the person's settings and own locks.
+	ExportSetup(ctx context.Context, passphrase string) (SetupFile, error)
+	// ImportSetup opens a setup file with passphrase and brings it in; with preview it changes
+	// nothing and says what it would do.
+	ImportSetup(ctx context.Context, file, passphrase string, preview bool) (ImportResult, error)
+	// DeleteEverything removes what incentru keeps on this computer, the activity record
+	// included; confirm must be set. It is refused while the computer is in an organisation.
+	DeleteEverything(ctx context.Context, confirm bool) (Overview, error)
+	// ActivityCopy is the activity record as it is kept, for the person to save.
+	ActivityCopy(ctx context.Context) ([]byte, error)
+}
+
+// DataView is what incentru keeps on this computer. Sizes are in bytes.
+type DataView struct {
+	// StateDir is the folder it is kept in.
+	StateDir string `json:"state_dir"`
+	Total    int64  `json:"total"`
+	// Systems are the connections, with their secrets, and the settings.
+	Systems DataPart `json:"systems"`
+	// Sessions are the AI sessions kept to read with the real values.
+	Sessions DataSessions `json:"sessions"`
+	// Approvals are the changes waiting for approval and those decided in the last day.
+	Approvals DataApprovals `json:"approvals"`
+	// Activity is the record of what AI tools asked; Refusals the record of what locks refused.
+	Activity DataActivity `json:"activity"`
+	Refusals DataPart     `json:"refusals"`
+	// History is the organisation's run history; Shown is false when there is none to speak of.
+	History DataHistory `json:"history"`
+	// Downloads are releases and the marketplace's list, kept to save downloading them again.
+	Downloads DataPart `json:"downloads"`
+	Other     DataPart `json:"other"`
+	// Enrolled says the computer is in an InCentru Cloud organisation, which keeps the
+	// activity record from being deleted; SystemService that the administrator's service holds
+	// the data.
+	Enrolled      bool `json:"enrolled"`
+	SystemService bool `json:"system_service"`
+}
+
+// DataPart is one part of what is kept.
+type DataPart struct {
+	Size  int64 `json:"size"`
+	Count int   `json:"count"`
+}
+
+// DataSessions is how much of the AI sessions is kept, and for how many hours.
+type DataSessions struct {
+	DataPart
+	KeepHours    int `json:"keep_hours"`
+	MaxKeepHours int `json:"max_keep_hours"`
+}
+
+// DataApprovals is the changes kept for approval, and how long one waits.
+type DataApprovals struct {
+	DataPart
+	Pending       int `json:"pending"`
+	ExpiryMinutes int `json:"expiry_minutes"`
+}
+
+// DataActivity is the activity record: its entries, the oldest one's time, and the most it keeps.
+type DataActivity struct {
+	DataPart
+	Since   *time.Time `json:"since,omitempty"`
+	MaxSize int64      `json:"max_size"`
+}
+
+// DataHistory is the run history and its limits.
+type DataHistory struct {
+	DataPart
+	Shown    bool  `json:"shown"`
+	KeepDays int   `json:"keep_days"`
+	MaxMB    int64 `json:"max_mb"`
+}
+
+// SetupFile is a setup file to save: its name and its text.
+type SetupFile struct {
+	Name string `json:"name"`
+	Text string `json:"text"`
+}
+
+// ImportResult is what bringing a setup file in did, or would do.
+type ImportResult struct {
+	// Created is when the file was made.
+	Created time.Time `json:"created"`
+	// SystemsAdded are the connections brought in; SystemsKept those already here by ID or
+	// name, left as they are.
+	SystemsAdded []string `json:"systems_added"`
+	SystemsKept  []string `json:"systems_kept"`
+	// Settings says the file's settings were taken (only on a computer with no connections),
+	// SafetyRules that its own locks were.
+	Settings    bool `json:"settings"`
+	SafetyRules bool `json:"safety_rules"`
+	// IntegrationsAdded were installed from the marketplace; IntegrationsMissing could not be
+	// and are added again from the marketplace by hand.
+	IntegrationsAdded   []string `json:"integrations_added"`
+	IntegrationsMissing []string `json:"integrations_missing"`
 }
 
 // IntegrationsView is the marketplace as this machine sees it.
