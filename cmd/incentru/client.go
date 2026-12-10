@@ -420,6 +420,15 @@ func connectorInfo(c connector.Connector) client.ConnectorInfo {
 	for _, k := range mod.ActionKeys() {
 		info.Actions = append(info.Actions, client.ConnectorAction{Key: k, Title: mod.Actions[k].Title, ReadOnly: mod.Actions[k].ReadOnly})
 	}
+	for _, t := range mod.Tasks {
+		task := client.Task{Key: t.Key, Title: t.Title, Request: t.Request}
+		for _, a := range t.Actions {
+			if act := mod.Actions[a]; act != nil && !act.ReadOnly {
+				task.Changes = true
+			}
+		}
+		info.Tasks = append(info.Tasks, task)
+	}
 	if s := mod.Connection.SignIn; s != nil {
 		info.SignIn = cmp.Or(s.Label, "Sign in with "+cmp.Or(mod.Name, mod.Key))
 		for _, f := range mod.Connection.Fields {

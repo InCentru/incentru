@@ -37,6 +37,13 @@ func TestClientConnectorsDescribeTheirModules(t *testing.T) {
 	if !a.ReadOnly || a.Title == "" {
 		t.Fatalf("search: %+v", a)
 	}
+	tasks := map[string]client.Task{}
+	for _, t := range ldap.Tasks {
+		tasks[t.Key] = t
+	}
+	if u := tasks["unlock"]; u.Title != "Unlock an account" || !u.Changes || tasks["inactive"].Changes {
+		t.Fatalf("tasks: %+v", ldap.Tasks)
+	}
 	for _, c := range list {
 		if c.Logo == "" || c.Name == "" || c.Capabilities == nil {
 			t.Errorf("%s: logo %q, name %q, capabilities %v", c.Key, c.Logo, c.Name, c.Capabilities)

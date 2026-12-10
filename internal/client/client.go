@@ -754,8 +754,20 @@ type ConnectorInfo struct {
 	SignInFields []string          `json:"sign_in_fields,omitempty"`
 	Fields       []Field           `json:"fields"`
 	Actions      []ConnectorAction `json:"actions"`
+	// Tasks are the ready requests the connector offers, for the person to paste into their AI
+	// tool.
+	Tasks []Task `json:"tasks,omitempty"`
 	// LogoSVG is the logo itself, served at Logo.
 	LogoSVG []byte `json:"-"`
+}
+
+// Task is a ready request. {system} in Request stands for the connection's name. Changes is
+// true when the request uses an action that changes something in the system.
+type Task struct {
+	Key     string `json:"key"`
+	Title   string `json:"title"`
+	Request string `json:"request"`
+	Changes bool   `json:"changes,omitempty"`
 }
 
 // ConnectionView is a local connection; a secret field's value is "(secret)".
