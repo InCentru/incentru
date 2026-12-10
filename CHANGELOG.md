@@ -4,6 +4,19 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- Each change waiting for your approval says in plain words what it does ("Unlock Priya Nair’s
+  account in Example Directory"), shows every field it sets with its value now and after, what it
+  touches, and whether it can be undone. For a directory, incentru reads the values now from the
+  system just before the change waits; that read never goes to the AI.
+- Approve or reject several waiting changes at once. When you reject a change you can say why: your
+  AI tool reads the reason, with names it only knows by stand-ins kept as stand-ins.
+- A desktop notification tells you when a change waits, and the browser tab shows how many. Turn
+  it off in Settings.
+- Approve from your phone: Settings shows a code a phone on the same network scans to approve or
+  reject changes, and nothing else. It works once, for 10 minutes, and the phone stays signed in
+  for 7 days without use; "Sign them all out" ends that.
+- Integrations can describe their changes before they run, with `preview`, `undo` and `undo_note`
+  on an action (declarative language 3).
 - The Client opens on Home: what you can ask your AI to do in each system, ready to copy;
   changes waiting for you, written out with the real names, with Approve and Reject; and one line
   saying whether everything is ready. Fewer pages: Home, Systems, Privacy, History and Settings.

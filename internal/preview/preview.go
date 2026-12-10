@@ -36,6 +36,7 @@ type Change struct {
 type Plan struct {
 	*connector.PreviewPlan
 	summary func(target string) string
+	input   map[string]any
 }
 
 // For is the plan for change c. It is never nil.
@@ -58,7 +59,7 @@ func For(c Change) *Plan {
 	}
 	if p, ok := c.Connector.(connector.Previewer); ok {
 		if plan := p.PreviewPlan(c.Action, c.Input); plan != nil {
-			return &Plan{PreviewPlan: plan, summary: generic}
+			return &Plan{PreviewPlan: plan, summary: generic, input: c.Input}
 		}
 	}
 	key := ""
@@ -109,6 +110,10 @@ func (p *Plan) Make(before map[string]any, failed bool, now time.Time, hide func
 			t, r, _ = p.Build(nil)
 		}
 		target, rows = t, r
+		if err != nil && len(rows) == 0 {
+			// Without the values now the plan has nothing to show: list what the change sends.
+			_, rows, _ = afterOnly(p.input, "", "").Build(nil)
+		}
 	}
 	out.Target = hide(cut(target))
 	for _, r := range rows {

@@ -33,14 +33,49 @@ carries its mark: the logo, a neutral glyph or its initials (see [Logos](logos.m
   For Claude Code, Codex CLI, Gemini CLI, VS Code and Cursor, a session can also be shown as the
   whole chat: your messages and the AI's replies with the real values (see Chats below).
   The Approvals screen shows a held change the same way: one row per field.
-- **Approvals** (from Home): the nav shows on Home how many changes wait. With the `approve_changes` lock on (it is,
-  until you turn it off), the changes AI tools asked for and are waiting. A change an AI session asked for opens in that session's chat,
-  with Approve and Reject on the change; others show here with the real values filled in
-  (placeholders only under `no_reveal`), with Approve and Reject. A change waits 10 minutes for a decision. Opening one is recorded as a reveal
-  (how many values, never which). A change held because the AI session read outside content shows
-  "Waits because this AI session read outside content" with each read: connection, tool, input and
-  time (the latest 10, with a count of earlier ones). In the session's chat, the change says which
-  of the session's calls read such text, with links to them. Invisible characters in a held
+- **Approvals** (from Home): the nav shows on Home how many changes wait, and so does the page's
+  title in the browser tab, "(2) Home". With the `approve_changes` lock on (it is, until you turn
+  it off), the changes AI tools asked for wait here. Each is written out in one sentence with its
+  first field now and after ("Unlock Priya Nair’s account in Example Directory — Account: locked →
+  unlocked"), which AI tool asked and how long it has left. Tick several, or Select all, to approve
+  or reject them at once. A change waits 10 minutes for a decision.
+
+  ![The Approvals list with two changes selected](images/approvals-list.png)
+
+  Opening a change shows **What changes**: each field, its value now and its value after. To show
+  the value now, incentru reads it from the system just before the change waits (for a directory:
+  the entry's account state, the attributes a change sets, or whether someone is in a group),
+  with the time it read it. The read is recorded in History under "incentru" and its result never
+  goes to the AI. When it can't read the values, it says so and shows only the new ones. An
+  integration describes its own changes with `preview` (see
+  [the declarative language](connector-language.md#showing-a-change-before-it-runs)); for others,
+  such as a web request, the screen lists what the change sends. Below the table: what the change
+  touches, and whether it can be undone ("Can be undone: set the old values back", "Can’t be
+  undone: a deleted entry can’t be brought back", or "incentru can’t tell"). Names and details are
+  shown as they are, unless the owner keeps none (`no_reveal`), and opening a change is recorded
+  as a reveal (how many values, never which). "See the conversation" opens the AI session that
+  asked, when it is kept; its chat also has Approve and Reject on the change.
+
+  ![A change with its values now and after](images/approvals-detail.png)
+
+  **Reject…** asks why. The reason is optional and goes to the AI tool with its answer ("Not run:
+  the user rejected this change … Their reason: …"), so it can try something else. Names the AI
+  only knows by stand-ins are swapped back to stand-ins before it reads the reason. A rejected
+  change shows the reason you gave.
+
+  ![Rejecting a change with a reason](images/approvals-reject.png)
+
+  When a change starts waiting, the computer shows a notification, "A change waits for your
+  approval", saying which AI tool asks for what kind of change in which system (never names or
+  values, since a notification can show on a locked screen). Clicking it opens the change. Several
+  at once give one notification. Turn it off in Settings, Notifications, "Tell me when a change
+  waits"; it is greyed out on a computer that can't show notifications (on Linux, one without a
+  desktop session).
+
+  A change held because the AI session read outside content shows "Waits because this conversation
+  read text from outside" with each system and time (the latest 10, with a count of earlier ones).
+  In the session's chat, the change says which of the session's calls read such text, with links
+  to them. Invisible characters in a held
   change's input, and in values filled in in a chat, are shown written out, as ⟨U+202E⟩.
 - **Systems**: each connection's last test, its settings, its encrypted secrets (shown as set, never
   as a value), and what an AI can do with it: reads, and changes. With `approve_changes` on, the
@@ -411,6 +446,9 @@ changes waiting for you, and nothing else:
    under it. The code works once, for 10 minutes.
 3. The phone opens a page with only the changes waiting for you and each change's detail, with
    Approve and Reject. It checks for new changes every few seconds; it cannot show notifications.
+
+![Approve from your phone, in Settings](images/approvals-settings-phone.png)
+![The approvals page on a phone](images/approvals-phone.png)
 
 The phone can only see and decide changes waiting for approval. It cannot open your conversations,
 your systems, Settings or anything else in the Client, and the Client refuses every other request
