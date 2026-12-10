@@ -60,8 +60,11 @@ has none.
 - What is translated is the text a person reads in the Client: `description`; each connection
   field's `label`, `help`, `where`, `placeholder`, `link` label and option labels; the `setup`
   steps; the `problems` titles and fixes; the `sign_in` label; the privacy controls' `title` and
-  `help`; the recommendations' `message` and `action`; the tasks' `title` and `request`; and each
-  action's `title` and `undo_note`.
+  `help`; the recommendations' `message` and `action`; the tasks' `title` and `request`; each
+  action's `title` and `undo_note`; and the words a preview's rows show as written: the quoted
+  texts a row's `field`, `before` or `after` can be (`'Account'`, `'active'` and `'suspended'`
+  in the example under [Showing a change before it runs](#showing-a-change-before-it-runs)).
+  Values a row takes from the input or the system are shown as they are.
 - What is not translated: `name`, which is the system's name as people know it, and what the AI
   model reads: each action's `description` and its input and output schemas.
 - A translation of a text the module no longer has is ignored, so a module keeps loading when its

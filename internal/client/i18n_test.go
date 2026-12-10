@@ -33,6 +33,7 @@ var (
 	goPlural = regexp.MustCompile(`\bi18n\.Nc?\([^",]+,[^",]+,\s*` + lit + `\s*,\s*` + lit)
 	goProb   = regexp.MustCompile(`\bProblemf\([^",]+,\s*` + lit)
 	goFail   = regexp.MustCompile(`\bfail(?:Detail)?\(w,\s*[^",]+,\s*` + lit)
+	goMsg    = regexp.MustCompile(`\bi18n\.F\(\s*` + lit)
 
 	jsHole = regexp.MustCompile(`\{\w+\}`)
 	goVerb = regexp.MustCompile(`%(?:\[\d+\])?[-+# 0]*\d*(?:\.\d+)?[a-zA-Z]`)
@@ -79,7 +80,7 @@ func textKeys(t *testing.T) map[string]string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, dir := range []string{"../../cmd/incentru", ".", "../health", "../advice", "../masking", "../aitools", "../agent"} {
+	for _, dir := range []string{"../../cmd/incentru", ".", "../health", "../advice", "../masking", "../aitools", "../agent", "../preview", "../connector"} {
 		files, _ := filepath.Glob(filepath.Join(dir, "*.go"))
 		for _, f := range files {
 			if strings.HasSuffix(f, "_test.go") {
@@ -90,7 +91,7 @@ func textKeys(t *testing.T) map[string]string {
 				t.Fatal(err)
 			}
 			src := string(b)
-			for _, re := range []*regexp.Regexp{goOne, goProb, goFail} {
+			for _, re := range []*regexp.Regexp{goOne, goProb, goFail, goMsg} {
 				for _, m := range re.FindAllStringSubmatch(src, -1) {
 					if k := unquote(t, m[1]); strings.TrimSpace(goVerb.ReplaceAllString(k, "")) != "" {
 						keys[k] = f

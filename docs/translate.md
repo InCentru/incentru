@@ -53,5 +53,5 @@ file is a good place to see which words the Client uses.
 
 ## Integrations
 
-An integration carries its own translations, in its `connector.json`. See
-[Translations](connector-language.md#translations).
+An integration carries its own translations, in its `connector.json`, including the words its
+previews show. See [Translations](connector-language.md#translations).

@@ -6,6 +6,8 @@ package connector
 import (
 	"fmt"
 	"strings"
+
+	"github.com/InCentru/incentru/internal/i18n"
 )
 
 var _ Previewer = (*Declarative)(nil)
@@ -26,13 +28,13 @@ func (d *Declarative) PreviewPlan(action string, input map[string]any) *PreviewP
 	switch {
 	case op.Undo.Action != "":
 		plan.Undo = UndoYes
-		plan.UndoHow = "Run " + `"` + d.actionName(op.Undo.Action) + `"` + " to undo it."
+		plan.SetUndo(i18n.F("Run \"%s\" to undo it.", d.actionName(op.Undo.Action)))
 	case op.Undo.Never:
 		plan.Undo = UndoNo
-		plan.UndoHow = "This can't be undone."
+		plan.SetUndo(i18n.F("This can't be undone."))
 	}
 	if op.UndoNote != "" {
-		plan.UndoHow = op.UndoNote
+		plan.SetUndo(i18n.M(op.UndoNote))
 	}
 	p := op.Preview
 	if p == nil {
@@ -78,9 +80,13 @@ func (d *Declarative) PreviewPlan(action string, input map[string]any) *PreviewP
 				if !ok {
 					return "", nil, fmt.Errorf("a preview row is not an object")
 				}
-				row := PreviewRow{Field: previewText(m["field"]), Before: previewText(m["before"]), After: previewText(m["after"])}
-				_, has := m["before"]
-				row.HasBefore = before != nil && has
+				// A row's texts may be words of the module, which its translations can translate.
+				row := Row(i18n.M(previewText(m["field"])), i18n.M(previewText(m["after"])))
+				if _, has := m["before"]; has && before != nil {
+					row = row.WithBefore(i18n.M(previewText(m["before"])))
+				} else {
+					row.Before = previewText(m["before"])
+				}
 				rows = append(rows, row)
 			}
 		}
@@ -89,12 +95,12 @@ func (d *Declarative) PreviewPlan(action string, input map[string]any) *PreviewP
 	return plan
 }
 
-// actionName is an action's title, or its key when it has none.
-func (d *Declarative) actionName(key string) string {
+// actionName is an action's title, a text of the module, or its key when it has none.
+func (d *Declarative) actionName(key string) i18n.Msg {
 	if a := d.m.Actions[key]; a != nil && a.Title != "" {
-		return a.Title
+		return i18n.M(a.Title)
 	}
-	return key
+	return i18n.V(key)
 }
 
 // previewText turns a value into text for a person: nothing for null, a list's items joined

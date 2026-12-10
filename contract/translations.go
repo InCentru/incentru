@@ -9,6 +9,12 @@ import (
 	"maps"
 	"regexp"
 	"slices"
+
+	"cel.dev/cel-go/common"
+	"cel.dev/cel-go/common/ast"
+	"cel.dev/cel-go/common/operators"
+	"cel.dev/cel-go/common/types"
+	"cel.dev/cel-go/parser"
 )
 
 // TranslationsLanguage is the declarative language version a module with translations needs.
@@ -62,7 +68,47 @@ func (m *Module) Texts() []string {
 	}
 	for _, op := range m.Operations() {
 		add(op.Action.Title, op.Action.UndoNote)
+		if op.Action.Preview != nil {
+			add(previewWords(op.Action.Preview.Rows)...)
+		}
 	}
+	return out
+}
+
+// previewWords are the words a preview's rows can show as written: the string literals a row's
+// field, before or after can be, directly, as an item of a list, or as a branch of a ?: choice.
+// Values read from the input or the system are not among them.
+func previewWords(rows string) []string {
+	a, errs := parser.Parse(common.NewTextSource(rows))
+	if a == nil || (errs != nil && len(errs.GetErrors()) > 0) {
+		return nil
+	}
+	var out []string
+	var shown func(e ast.Expr)
+	shown = func(e ast.Expr) {
+		switch e.Kind() {
+		case ast.LiteralKind:
+			if s, ok := e.AsLiteral().(types.String); ok {
+				out = append(out, string(s))
+			}
+		case ast.ListKind:
+			for _, el := range e.AsList().Elements() {
+				shown(el)
+			}
+		case ast.CallKind:
+			if c := e.AsCall(); c.FunctionName() == operators.Conditional && len(c.Args()) == 3 {
+				shown(c.Args()[1])
+				shown(c.Args()[2])
+			}
+		}
+	}
+	ast.PreOrderVisit(a.Expr(), ast.NewExprVisitor(func(e ast.Expr) {
+		if e.Kind() == ast.MapKind {
+			for _, entry := range e.AsMap().Entries() {
+				shown(entry.AsMapEntry().Value())
+			}
+		}
+	}))
 	return out
 }
 

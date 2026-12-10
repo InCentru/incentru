@@ -80,3 +80,14 @@ func TestTextsAreWhatAPersonReads(t *testing.T) {
 		t.Errorf("Texts has the action's description, which the model reads")
 	}
 }
+
+func TestTextsHaveTheWordsAPreviewShows(t *testing.T) {
+	got := previewWords(`[{'field': 'Account', 'before': before.suspended ? 'suspended' : 'active', 'after': 'suspended'},
+		{'field': 'Groups', 'after': [input.group, 'Staff'], 'before': input.op == 'replace' ? input.name : null}]`)
+	if !slices.Equal(got, []string{"Account", "suspended", "active", "suspended", "Groups", "Staff"}) {
+		t.Fatalf("previewWords: %q", got)
+	}
+	if previewWords("[{'field': ") != nil {
+		t.Fatal("an expression that does not parse has words")
+	}
+}

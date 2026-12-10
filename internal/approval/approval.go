@@ -35,6 +35,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/InCentru/incentru/internal/i18n"
+
 	"github.com/InCentru/incentru/internal/fileutil"
 	"github.com/InCentru/incentru/internal/secrets"
 )
@@ -128,6 +130,10 @@ type Preview struct {
 	// Undo is "yes", "no" or "" (unknown); UndoHow says how, or why not, in a sentence.
 	Undo    string `json:"undo,omitempty"`
 	UndoHow string `json:"undo_how,omitempty"`
+	// SummaryMsg and UndoMsg are Summary and UndoHow in a form other languages can be made from,
+	// when there is one. They show the same text, with the same placeholders.
+	SummaryMsg *i18n.Msg `json:"summary_msg,omitempty"`
+	UndoMsg    *i18n.Msg `json:"undo_msg,omitempty"`
 }
 
 // PreviewRow is one field a change sets, with its value now (when read) and after.
@@ -136,6 +142,11 @@ type PreviewRow struct {
 	Before    string `json:"before,omitempty"`
 	After     string `json:"after,omitempty"`
 	HasBefore bool   `json:"has_before,omitempty"`
+	// FieldMsg, BeforeMsg and AfterMsg are Field, Before and After in a form other languages can
+	// be made from, when there is one.
+	FieldMsg  *i18n.Msg `json:"field_msg,omitempty"`
+	BeforeMsg *i18n.Msg `json:"before_msg,omitempty"`
+	AfterMsg  *i18n.Msg `json:"after_msg,omitempty"`
 }
 
 // MaxReason caps the reason a rejection keeps, in characters.
