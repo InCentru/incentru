@@ -4,6 +4,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- The Client's approval screen shows an action's `undo_note` when the action does not say whether it
+  can be undone, instead of "incentru can’t tell whether this can be undone."
 - An integration can mark a change that cannot be taken back, such as a refund, as one that always
   waits for your approval in the Client, even when your safety rules let other changes run without
   asking. The Client shows these changes as "you approve each one here", and AI tools see it in the

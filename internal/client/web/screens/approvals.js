@@ -260,7 +260,7 @@
     switch (p.undo) {
       case "yes": return el("p", { class: "t13" }, el("strong", {}, t("Can be undone."), " "), p.undo_how || "");
       case "no": return el("p", { class: "t13 bad-text" }, el("strong", {}, t("Can’t be undone."), " "), p.undo_how || "");
-      default: return el("p", { class: "t13 mute" }, t("incentru can’t tell whether this can be undone."));
+      default: return el("p", { class: "t13 mute" }, p.undo_how || t("incentru can’t tell whether this can be undone."));
     }
   }
 
