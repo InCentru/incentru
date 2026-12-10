@@ -24,7 +24,7 @@ func TestConnectorCheck(t *testing.T) {
 		t.Fatalf("broken: %d %q", code, out)
 	}
 	code, out, _ = invoke(t, nil, "connector", "check", modulesDir+"newer_language")
-	if code != 1 || !strings.Contains(out, "written in declarative language 99, and this incentru reads declarative languages 1 to 3: update incentru to run it (this is incentru ") {
+	if code != 1 || !strings.Contains(out, "written in declarative language 99, and this incentru reads declarative languages 1 to 4: update incentru to run it (this is incentru ") {
 		t.Fatalf("newer language: %d %q", code, out)
 	}
 	code, out, _ = invoke(t, nil, "connector", "check", modulesDir+"language_too_low")

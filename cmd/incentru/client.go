@@ -25,6 +25,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/agent"
 	"github.com/InCentru/incentru/internal/aitools"
@@ -404,7 +405,7 @@ func (o *nodeOps) Connectors(ctx context.Context) ([]client.ConnectorInfo, error
 		if !ok {
 			continue
 		}
-		info := connectorInfo(c)
+		info := connectorInfo(c, i18n.From(ctx))
 		info.Verified = registry.Verified(d.GetKey())
 		info.Source = registry.Source(d.GetKey())
 		if info.Source != connector.SourceDev {
@@ -417,8 +418,9 @@ func (o *nodeOps) Connectors(ctx context.Context) ([]client.ConnectorInfo, error
 	return out, nil
 }
 
-// connectorInfo describes connector c for the Client, from its module.
-func connectorInfo(c connector.Connector) client.ConnectorInfo {
+// connectorInfo describes connector c for the Client, from its module, with the module's texts
+// in the language lang where the module translates them.
+func connectorInfo(c connector.Connector, lang string) client.ConnectorInfo {
 	m := c.Manifest()
 	info := client.ConnectorInfo{Key: m.Key, Version: m.Version, Capabilities: []string{}, Fields: []client.Field{},
 		Actions: []client.ConnectorAction{}}
@@ -433,26 +435,38 @@ func connectorInfo(c connector.Connector) client.ConnectorInfo {
 		}
 		return info
 	}
-	info.Name, info.Description, info.Category = mod.Name, mod.Description, mod.Category
-	info.Publisher, info.Kind, info.Docs, info.Setup = mod.Publisher, mod.TheKind(), mod.Docs, mod.Connection.Setup
+	t := func(text string) string { return mod.T(lang, text) }
+	info.Name, info.Description, info.Category = mod.Name, t(mod.Description), mod.Category
+	info.Publisher, info.Kind, info.Docs = mod.Publisher, mod.TheKind(), mod.Docs
+	for _, step := range mod.Connection.Setup {
+		info.Setup = append(info.Setup, t(step))
+	}
 	info.Capabilities = append(info.Capabilities, connector.Capabilities(c)...)
 	if logo := mod.LogoSVG(); len(logo) > 0 {
 		info.LogoSVG = logo
 		info.Logo = "/api/connectors/" + url.PathEscape(m.Key) + "/logo.svg"
 	}
 	for _, f := range mod.Connection.Fields {
-		info.Fields = append(info.Fields, client.Field{Name: f.Key, Label: f.Label, Type: cmp.Or(f.Type, "string"),
-			Required: f.Required, Group: cmp.Or(f.Group, "simple"), Help: f.Help, Placeholder: f.Placeholder,
-			Where: f.Where, Link: f.Link, Secret: f.Secret || masking.SecretShaped(f.Key), Default: f.Default, Options: f.Options,
+		link := f.Link
+		if link != nil {
+			link = &contract.FieldLink{Label: t(link.Label), URL: link.URL}
+		}
+		var options []contract.Option
+		for _, o := range f.Options {
+			options = append(options, contract.Option{Value: o.Value, Label: t(o.Label)})
+		}
+		info.Fields = append(info.Fields, client.Field{Name: f.Key, Label: t(f.Label), Type: cmp.Or(f.Type, "string"),
+			Required: f.Required, Group: cmp.Or(f.Group, "simple"), Help: t(f.Help), Placeholder: t(f.Placeholder),
+			Where: t(f.Where), Link: link, Secret: f.Secret || masking.SecretShaped(f.Key), Default: f.Default, Options: options,
 			Pattern: f.Pattern, Min: f.Min, Max: f.Max})
 	}
 	for _, k := range mod.ActionKeys() {
-		info.Actions = append(info.Actions, client.ConnectorAction{Key: k, Title: mod.Actions[k].Title, ReadOnly: mod.Actions[k].ReadOnly,
+		info.Actions = append(info.Actions, client.ConnectorAction{Key: k, Title: t(mod.Actions[k].Title), ReadOnly: mod.Actions[k].ReadOnly,
 			AlwaysApprove: mod.Actions[k].AlwaysApprove})
 	}
-	for _, t := range mod.Tasks {
-		task := client.Task{Key: t.Key, Title: t.Title, Request: t.Request}
-		for _, a := range t.Actions {
+	for _, mt := range mod.Tasks {
+		task := client.Task{Key: mt.Key, Title: t(mt.Title), Request: t(mt.Request)}
+		for _, a := range mt.Actions {
 			if act := mod.Actions[a]; act != nil && !act.ReadOnly {
 				task.Changes = true
 			}
@@ -460,7 +474,7 @@ func connectorInfo(c connector.Connector) client.ConnectorInfo {
 		info.Tasks = append(info.Tasks, task)
 	}
 	if s := mod.Connection.SignIn; s != nil {
-		info.SignIn = cmp.Or(s.Label, "Sign in with "+cmp.Or(mod.Name, mod.Key))
+		info.SignIn = cmp.Or(t(s.Label), "Sign in with "+cmp.Or(mod.Name, mod.Key))
 		for _, f := range mod.Connection.Fields {
 			if slices.Contains(slices.Collect(maps.Values(s.Store)), f.Key) {
 				info.SignInFields = append(info.SignInFields, f.Key)
@@ -1291,7 +1305,7 @@ func privacyConnections(ctx context.Context, data local.Data, registry *connecto
 			pc.Category = mod.Category
 			pc.Logo = connectorLogo(registry, c.Connector)
 			for _, ctl := range mod.Privacy.Controls {
-				pc.Controls = append(pc.Controls, client.PrivacyControl{Key: ctl.Key, Title: ctl.Title, Help: ctl.Help,
+				pc.Controls = append(pc.Controls, client.PrivacyControl{Key: ctl.Key, Title: mod.T(i18n.From(ctx), ctl.Title), Help: mod.T(i18n.From(ctx), ctl.Help),
 					Fields: slices.Clone(ctl.Fields), Rules: slices.Clone(ctl.Rules), Default: ctl.Default})
 			}
 			pc.Recommended = recommendedView(ctx, data, c, mod)

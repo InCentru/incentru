@@ -37,7 +37,7 @@ const Version = 1
 // LanguageVersion is the newest version of the declarative language this package reads, and
 // MinLanguage the oldest. Every version in between is read too.
 const (
-	LanguageVersion = 3
+	LanguageVersion = 4
 	MinLanguage     = 1
 )
 
@@ -170,6 +170,10 @@ type Module struct {
 	// Tasks are ready requests the Client offers on a connection of this connector, for the
 	// person to paste into their AI tool.
 	Tasks []Task `json:"tasks,omitempty"`
+	// Translations are the module's texts in other languages: by language code (such as "ro"),
+	// each text a person reads (Texts) in English to its translation. The Client shows the one
+	// for its language, and the English text where there is none.
+	Translations map[string]map[string]string `json:"translations,omitempty"`
 
 	// The keys below are the declarative language's, for a declarative module only.
 
@@ -463,6 +467,9 @@ func Parse(raw []byte) (*Module, error) {
 	if m.Language != 0 && (m.Language < MinLanguage || m.Language > LanguageVersion) {
 		return nil, fmt.Errorf("the module is written in declarative language %d, and this incentru reads languages %d to %d",
 			m.Language, MinLanguage, LanguageVersion)
+	}
+	if err := checkTranslations(m); err != nil {
+		return nil, err
 	}
 	if need, feature := m.LanguageNeeded(); need > max(m.Language, MinLanguage) {
 		return nil, fmt.Errorf("%s needs \"language\": %d", feature, need)

@@ -218,11 +218,12 @@ var Rules = []Rule{
 	}},
 }
 
-// ModuleRule makes a connector module's recommendation a rule: it finds each connection of
-// connector whose setting r.Field is in the state r.When names.
-func ModuleRule(connector string, r contract.Recommendation) Rule {
+// ModuleRule makes recommendation r of connector module mod a rule: it finds each connection of
+// connector whose setting r.Field is in the state r.When names. The finding is in the module's
+// translation for the state's language where it has one.
+func ModuleRule(connector string, mod *contract.Module, r contract.Recommendation) Rule {
 	return Rule{ID: "module:" + connector + ":" + r.Key, Check: each(func(s State, c Conn) *Finding {
-		action := r.Action
+		action := mod.T(s.Lang, r.Action)
 		if action == "" {
 			action = i18n.T(s.Lang, "Open the system")
 		}
@@ -242,7 +243,7 @@ func ModuleRule(connector string, r contract.Recommendation) Rule {
 		if !hit {
 			return nil
 		}
-		return &Finding{Message: c.Name + ": " + r.Message, Action: action, Link: ConnectionLink(c.Name)}
+		return &Finding{Message: c.Name + ": " + mod.T(s.Lang, r.Message), Action: action, Link: ConnectionLink(c.Name)}
 	})}
 }
 

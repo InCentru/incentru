@@ -376,6 +376,11 @@ button that copies the request so the person can paste it into their AI tool.
 A module has at most 8 tasks. Write them for someone who has never used the system's admin
 screens, and use invented names in examples.
 
+## Translations
+
+`translations` carries the module's text in other languages, and the Client shows it in the
+language it is in. See [Translations](connector-language.md#translations) for the format.
+
 ## What the check checks
 
 `incentru connector check <dir>` reads the module, and runs its fixtures in `tests/*.json` against a

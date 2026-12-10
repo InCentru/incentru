@@ -130,10 +130,10 @@ func TestModuleRules(t *testing.T) {
 	s.Connections = append(s.Connections, Conn{Name: "desk", Connector: "helpdesk", Tested: true, Works: true, Discovered: true,
 		Config: map[string]string{"region": "legacy"}, Set: map[string]bool{"region": true, "token": true}})
 	rules := []Rule{
-		ModuleRule("helpdesk", contract.Recommendation{Key: "region", Message: "Move to a current region.", Field: "region", When: "equals", Value: "legacy"}),
-		ModuleRule("helpdesk", contract.Recommendation{Key: "sandbox", Message: "Set a sandbox.", Field: "sandbox", When: "empty"}),
-		ModuleRule("helpdesk", contract.Recommendation{Key: "token", Message: "Use OAuth instead of a token.", Field: "token", When: "set", Action: "Edit"}),
-		ModuleRule("helpdesk", contract.Recommendation{Key: "other", Message: "x", Field: "region", When: "equals", Value: "eu"}),
+		ModuleRule("helpdesk", nil, contract.Recommendation{Key: "region", Message: "Move to a current region.", Field: "region", When: "equals", Value: "legacy"}),
+		ModuleRule("helpdesk", nil, contract.Recommendation{Key: "sandbox", Message: "Set a sandbox.", Field: "sandbox", When: "empty"}),
+		ModuleRule("helpdesk", nil, contract.Recommendation{Key: "token", Message: "Use OAuth instead of a token.", Field: "token", When: "set", Action: "Edit"}),
+		ModuleRule("helpdesk", nil, contract.Recommendation{Key: "other", Message: "x", Field: "region", When: "equals", Value: "eu"}),
 	}
 	got := Evaluate(s, rules, nil)
 	want := []string{"module:helpdesk:region:desk", "module:helpdesk:sandbox:desk", "module:helpdesk:token:desk"}
@@ -141,6 +141,18 @@ func TestModuleRules(t *testing.T) {
 		t.Fatalf("got %v", ids(got))
 	}
 	if got[0].Message != "desk: Move to a current region." || got[0].Link != "#connections/desk" || got[0].Action != "Open the system" || got[2].Action != "Edit" {
+		t.Fatalf("got %+v", got)
+	}
+}
+
+func TestModuleRuleUsesTheModulesTranslation(t *testing.T) {
+	s := settled()
+	s.Lang = "ro"
+	s.Connections = append(s.Connections, Conn{Name: "desk", Connector: "helpdesk", Tested: true, Works: true, Discovered: true,
+		Set: map[string]bool{"token": true}})
+	mod := &contract.Module{Translations: map[string]map[string]string{"ro": {"Use OAuth.": "Folosește OAuth.", "Edit": "Editează"}}}
+	got := Evaluate(s, []Rule{ModuleRule("helpdesk", mod, contract.Recommendation{Key: "token", Message: "Use OAuth.", Field: "token", When: "set", Action: "Edit"})}, nil)
+	if len(got) != 1 || got[0].Message != "desk: Folosește OAuth." || got[0].Action != "Editează" {
 		t.Fatalf("got %+v", got)
 	}
 }

@@ -67,6 +67,10 @@ func TestFailedTestsReadInPlainWords(t *testing.T) {
 			t.Errorf("%s: fix %q", kind, fix)
 		}
 	}
+	mod.Translations = map[string]map[string]string{"ro": {"{name} refused the token.": "{name} a refuzat tokenul."}}
+	if title, _ := problemText("ro", "denied", mod); title != "Example Helpdesk a refuzat tokenul." {
+		t.Errorf("in Romanian: %q", title)
+	}
 	if title, _ := problemText("", "not_found", nil); title != "This address answers, but the system was not found there." {
 		t.Errorf("without a module: %q", title)
 	}

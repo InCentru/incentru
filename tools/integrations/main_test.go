@@ -45,6 +45,14 @@ func tool(t *testing.T, env map[string]string, args ...string) (string, error) {
 func TestReleaseRoundTrip(t *testing.T) {
 	src := "../../internal/connector/testdata/modules/example_helpdesk/"
 	connectorJSON, _ := os.ReadFile(src + "connector.json")
+	// The module carries a translation of its description, which the index shows.
+	var module map[string]any
+	if err := json.Unmarshal(connectorJSON, &module); err != nil {
+		t.Fatal(err)
+	}
+	module["language"] = 4
+	module["translations"] = map[string]any{"ro": map[string]any{module["description"].(string): "Descriere în română."}}
+	connectorJSON, _ = json.Marshal(module)
 	logo, _ := os.ReadFile(src + "logo.svg")
 	repo := t.TempDir()
 	t.Chdir(repo)
@@ -139,7 +147,8 @@ func TestReleaseRoundTrip(t *testing.T) {
 	sig, _ := os.ReadFile("next/index.json.sig")
 	keys, _ := loadKeys("keys.json")
 	ix, err := marketplace.VerifyIndex(doc, sig, keys)
-	if err != nil || ix.Serial != 2 || ix.Integrations[0].Latest != "" || ix.Integrations[0].Logo != string(logo) || ix.Integrations[0].Releases[0].Withdrawn == nil ||
+	if err != nil || ix.Serial != 2 || ix.Integrations[0].Latest != "" || ix.Integrations[0].Logo != string(logo) ||
+		ix.Integrations[0].Descriptions["ro"] != "Descriere în română." || ix.Integrations[0].Releases[0].Withdrawn == nil ||
 		ix.Integrations[0].Releases[0].URL != "https://github.com/example/integrations/releases/download/example_helpdesk/v1.0.0/example_helpdesk-1.0.0.tar.gz" {
 		t.Fatalf("%+v %v", ix, err)
 	}

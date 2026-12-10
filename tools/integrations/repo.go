@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -283,6 +284,27 @@ func lint(stdout io.Writer, base string, names []string) error {
 	return nil
 }
 
+// translationProblems are the gaps in module m's translations: in each language it has, a
+// translation of a text the module does not have, and a text with no translation.
+func translationProblems(m *contract.Module) []string {
+	var out []string
+	texts := m.Texts()
+	for _, lang := range slices.Sorted(maps.Keys(m.Translations)) {
+		catalog := m.Translations[lang]
+		for _, key := range slices.Sorted(maps.Keys(catalog)) {
+			if !slices.Contains(texts, key) {
+				out = append(out, fmt.Sprintf("translations %s: %q is not a text of the module", lang, key))
+			}
+		}
+		for _, text := range texts {
+			if catalog[text] == "" {
+				out = append(out, fmt.Sprintf("translations %s: no translation for %q", lang, text))
+			}
+		}
+	}
+	return out
+}
+
 func lintOne(k, base string, files, tags []string) []string {
 	dir := filepath.Join(integrationsDir, k)
 	var problems []string
@@ -297,6 +319,9 @@ func lintOne(k, base string, files, tags []string) []string {
 	}
 	if _, err := readCompat(dir); err != nil {
 		add("%v", err)
+	}
+	for _, p := range translationProblems(m) {
+		add("%s", p)
 	}
 	changelog, _ := os.ReadFile(filepath.Join(dir, "CHANGELOG.md"))
 	if !regexp.MustCompile(`(?m)^## ` + regexp.QuoteMeta(m.Version) + `\s*$`).Match(changelog) {

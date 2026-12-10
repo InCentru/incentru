@@ -376,11 +376,11 @@ func writeIndex(stdout io.Writer, a indexArgs) error {
 			}
 			var compact bytes.Buffer
 			_ = json.Compact(&compact, doc)
-			logo, known, err := bundleLogo(a.releases, r)
+			info, known, err := readBundleInfo(a.releases, r)
 			if err != nil {
 				return fmt.Errorf("%s: %w", name, err)
 			}
-			if err := addRelease(&ix, r, compact.Bytes(), s, logo, known); err != nil {
+			if err := addRelease(&ix, r, compact.Bytes(), s, info, known); err != nil {
 				return err
 			}
 		}
@@ -441,48 +441,65 @@ func writeIndex(stdout io.Writer, a indexArgs) error {
 	return nil
 }
 
-// bundleLogo reads the logo of release r from its bundle in dir. Known is false when the bundle
-// is not there; a bundle without a logo gives "" and true.
-func bundleLogo(dir string, r *marketplace.Release) (logo string, known bool, err error) {
+// bundleInfo is what the index shows of a release that only its bundle holds.
+type bundleInfo struct {
+	// Logo is the SVG logo, or "" when the module has none.
+	Logo string
+	// Descriptions are the module's description in other languages, by language code.
+	Descriptions map[string]string
+}
+
+// readBundleInfo reads the logo and the translated descriptions of release r from its bundle in
+// dir. Known is false when the bundle is not there.
+func readBundleInfo(dir string, r *marketplace.Release) (info bundleInfo, known bool, err error) {
 	b, err := os.ReadFile(filepath.Join(dir, r.Bundle.Name))
 	if errors.Is(err, fs.ErrNotExist) {
-		return "", false, nil
+		return info, false, nil
 	}
 	if err != nil {
-		return "", false, err
+		return info, false, err
 	}
 	fsys, err := marketplace.OpenBundle(b, r)
 	if err != nil {
-		return "", false, err
+		return info, false, err
 	}
 	raw, err := fs.ReadFile(fsys, contract.File)
 	if err != nil {
-		return "", false, err
+		return info, false, err
 	}
 	m, err := contract.Parse(raw)
 	if err != nil {
-		return "", false, err
+		return info, false, err
+	}
+	for lang, catalog := range m.Translations {
+		if s := catalog[m.Description]; s != "" && m.Description != "" {
+			if info.Descriptions == nil {
+				info.Descriptions = map[string]string{}
+			}
+			info.Descriptions[lang] = s
+		}
 	}
 	if m.Logo == "" {
-		return "", true, nil
+		return info, true, nil
 	}
 	p, ok := contract.LocalPath(m.Logo)
 	if !ok {
-		return "", false, fmt.Errorf("the logo %q is not a file inside the module", m.Logo)
+		return info, false, fmt.Errorf("the logo %q is not a file inside the module", m.Logo)
 	}
 	svg, err := fs.ReadFile(fsys, p)
 	if err != nil {
-		return "", false, err
+		return info, false, err
 	}
 	if err := connector.CheckLogo(svg); err != nil {
-		return "", false, err
+		return info, false, err
 	}
-	return string(svg), true, nil
+	info.Logo = string(svg)
+	return info, true, nil
 }
 
-// addRelease adds release r to the index. Logo is the release's logo, used when r is the
-// newest release and known is set.
-func addRelease(ix *marketplace.Index, r *marketplace.Release, doc []byte, sig marketplace.Signature, logo string, known bool) error {
+// addRelease adds release r to the index. Info is what the release's bundle holds, used when r
+// is the newest release and known is set.
+func addRelease(ix *marketplace.Index, r *marketplace.Release, doc []byte, sig marketplace.Signature, info bundleInfo, known bool) error {
 	i := slices.IndexFunc(ix.Integrations, func(e marketplace.IndexEntry) bool { return e.Key == r.Key })
 	if i < 0 {
 		ix.Integrations = append(ix.Integrations, marketplace.IndexEntry{Key: r.Key})
@@ -499,7 +516,7 @@ func addRelease(ix *marketplace.Index, r *marketplace.Release, doc []byte, sig m
 	if newest {
 		e.Name, e.Category, e.Description, e.Publisher = r.Name, r.Category, r.Description, r.Publisher
 		if known {
-			e.Logo = logo
+			e.Logo, e.Descriptions = info.Logo, info.Descriptions
 		}
 	}
 	link := strings.TrimSuffix(r.Source.Repository, "/") + "/releases/download/" + r.Source.Tag + "/" + r.Bundle.Name

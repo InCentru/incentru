@@ -30,7 +30,8 @@
       "enum": [
         1,
         2,
-        3
+        3,
+        4
       ]
     },
     "host": {
@@ -111,6 +112,20 @@
       "maxItems": 8,
       "items": {
         "$ref": "#/$defs/Task"
+      }
+    },
+    "translations": {
+      "type": "object",
+      "description": "The module's texts in other languages: by language code, each text a person reads in English to its translation. Needs language 4.",
+      "propertyNames": {
+        "pattern": "^[a-z]{2,3}$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
     "actions": {

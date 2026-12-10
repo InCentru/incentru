@@ -18,6 +18,7 @@ func TestParseReadsEveryLanguageVersion(t *testing.T) {
 			"retry":{},"actions":{"a":{"requests":[{"path":"'/x'","paginate":{"type":"page","items":"resp.body"}}]}}}`,
 		`{"key":"x","kind":"declarative","language":3,"base_url":"conn.base","actions":{
 			"r":{"read_only":true},"a":{"undo":"b","undo_note":"Run b.","preview":{"read":"r","input":"{}"}},"b":{},"c":{"undo":false}}}`,
+		`{"key":"x","kind":"declarative","language":4,"base_url":"conn.base","translations":{"ro":{"a":"b"}}}`,
 	} {
 		if _, err := Parse([]byte(raw)); err != nil {
 			t.Errorf("%s: %v", raw, err)
@@ -26,12 +27,12 @@ func TestParseReadsEveryLanguageVersion(t *testing.T) {
 }
 
 func TestParseRefusesANewerLanguageWithAVersionError(t *testing.T) {
-	_, err := Parse([]byte(`{"key":"x","kind":"declarative","language":4,"base_url":"conn.base","stream":{"a":1}}`))
+	_, err := Parse([]byte(`{"key":"x","kind":"declarative","language":5,"base_url":"conn.base","stream":{"a":1}}`))
 	var ve *VersionError
-	if !errors.As(err, &ve) || ve.Version != 4 || ve.Min != MinLanguage || ve.Max != LanguageVersion {
+	if !errors.As(err, &ve) || ve.Version != 5 || ve.Min != MinLanguage || ve.Max != LanguageVersion {
 		t.Fatalf("err: %v", err)
 	}
-	if want := "the module is written in declarative language 4, and this incentru reads declarative languages 1 to 3: update incentru to run it"; err.Error() != want {
+	if want := "the module is written in declarative language 5, and this incentru reads declarative languages 1 to 4: update incentru to run it"; err.Error() != want {
 		t.Fatalf("message: %q", err.Error())
 	}
 	if _, err := Parse([]byte(`{"contract":2,"key":"x","new":true}`)); !errors.As(err, &ve) {

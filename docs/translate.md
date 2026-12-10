@@ -50,3 +50,8 @@ file is a good place to see which words the Client uses.
   its words in its own order.
 - In Go, text the Client shows goes through `client.Problemf`, or `i18n.Tc(ctx, …)` with the
   request's context.
+
+## Integrations
+
+An integration carries its own translations, in its `connector.json`. See
+[Translations](connector-language.md#translations).
