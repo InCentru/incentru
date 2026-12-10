@@ -530,3 +530,21 @@ ol.setup li + li{margin-top:8px}
 body.phone .apv-row{padding:14px 0}
 body.phone .apv-check{min-width:44px;min-height:44px;padding-top:0}
 body.phone .apv-bar{bottom:8px}
+
+/* The code a phone scans to sign in for approving changes; drawn on white so cameras read it
+   in the dark theme too. */
+.qr{width:240px;height:240px;max-width:100%;image-rendering:pixelated;background:#fff;border-radius:8px}
+
+/* A phone signed in to approve changes only: no menu, one column, buttons large enough to tap. */
+body.phone .rail{display:none}
+body.phone .main{padding:0 14px 24px}
+body.phone .top{min-height:52px;gap:6px 12px}
+body.phone .top-actions{margin-left:0}
+body.phone .toast{bottom:16px}
+body.phone .w-list,body.phone .w-main,body.phone .w-wide,body.phone .w-side{flex:1 1 100%}
+body.phone .pad,body.phone .pad-l{padding:16px 14px}
+body.phone .btn,body.phone .btn.sm{min-height:44px;padding:0 18px;font-size:15px}
+body.phone .pnl > .hrow > .btn{flex:1 1 0}
+body.phone .row{flex-wrap:wrap;min-height:44px;row-gap:4px}
+body.phone .in,body.phone textarea{font-size:16px;min-height:44px}
+body.phone .code .mono{white-space:normal;overflow-wrap:anywhere}

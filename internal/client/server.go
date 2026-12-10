@@ -4,6 +4,7 @@
 package client
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/base64"
@@ -12,6 +13,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -58,9 +60,9 @@ type Server struct {
 	stopOnce sync.Once
 
 	mu       sync.Mutex
-	first    string               // the one-time token made at start
-	links    map[string]time.Time // one-time tokens not yet used, and when each expires
-	sessions map[string]*session  // by the SHA-256 of the session token
+	first    string              // the one-time token made at start
+	links    map[string]link     // one-time tokens not yet used
+	sessions map[string]*session // by the SHA-256 of the session token
 
 	write sync.Mutex // serialises the handlers that change the node
 
@@ -96,10 +98,10 @@ func Start(cfg Config) (*Server, error) {
 	s := &Server{
 		ops: cfg.Ops, log: cfg.Log, now: cfg.Now, ln: ln, port: ln.Addr().(*net.TCPAddr).Port,
 		key: key, stateDir: cfg.StateDir, stop: make(chan struct{}),
-		links: map[string]time.Time{}, sessions: map[string]*session{},
+		links: map[string]link{}, sessions: map[string]*session{},
 	}
 	s.loadSessions()
-	if s.first, err = s.newLink(); err != nil {
+	if s.first, err = s.newLink(""); err != nil {
 		ln.Close()
 		return nil, err
 	}
@@ -134,6 +136,63 @@ func CheckHost(host string) error {
 		return errors.New("the Client always listens on 127.0.0.1")
 	}
 	return nil
+}
+
+// sharedSpace is 100.64.0.0/10, the shared address space of RFC 6598, which carrier networks
+// and private overlay networks hand out.
+var sharedSpace = net.IPNet{IP: net.IPv4(100, 64, 0, 0).To4(), Mask: net.CIDRMask(10, 32)}
+
+// virtualBridges are the name prefixes of the network interfaces that container and virtual
+// machine software makes on Linux: other devices on the network cannot reach their addresses.
+var virtualBridges = []string{"docker", "br-", "veth", "virbr", "cni", "podman", "lxcbr", "lxdbr"}
+
+// PrivateAddresses are this machine's private IPv4 addresses (RFC 1918 and 100.64.0.0/10) on
+// the network interfaces that are up and running, sorted: the addresses a device on the same
+// network can reach it at. Container and virtual machine bridges are left out.
+func PrivateAddresses() []string {
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		return []string{}
+	}
+	var addrs []net.Addr
+	for _, i := range ifaces {
+		if i.Flags&net.FlagUp == 0 || i.Flags&net.FlagRunning == 0 || i.Flags&net.FlagLoopback != 0 ||
+			slices.ContainsFunc(virtualBridges, func(p string) bool { return strings.HasPrefix(i.Name, p) }) {
+			continue
+		}
+		a, err := i.Addrs()
+		if err == nil {
+			addrs = append(addrs, a...)
+		}
+	}
+	return privateIPv4(addrs)
+}
+
+// privateIPv4 keeps the private IPv4 addresses among addrs, once each and sorted.
+func privateIPv4(addrs []net.Addr) []string {
+	seen := map[string]bool{}
+	out := []string{}
+	for _, a := range addrs {
+		var ip net.IP
+		switch v := a.(type) {
+		case *net.IPNet:
+			ip = v.IP
+		case *net.IPAddr:
+			ip = v.IP
+		}
+		ip4 := ip.To4()
+		if ip4 == nil || !(ip4.IsPrivate() || sharedSpace.Contains(ip4)) {
+			continue
+		}
+		if s := ip4.String(); !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	slices.SortFunc(out, func(a, b string) int {
+		return bytes.Compare(net.ParseIP(a).To4(), net.ParseIP(b).To4())
+	})
+	return out
 }
 
 // SetHost makes the Client listen on host as well as on 127.0.0.1, on the same port, in place
@@ -174,13 +233,13 @@ func (s *Server) Host() string {
 }
 
 // HostLink makes a one-time link to the Client at its other address, for a browser on another
-// device; "" when there is no other address.
-func (s *Server) HostLink() (string, error) {
+// device, opening a session of scope; "" when there is no other address.
+func (s *Server) HostLink(scope string) (string, error) {
 	host := s.Host()
 	if host == "" {
 		return "", nil
 	}
-	t, err := s.newLink()
+	t, err := s.newLink(scope)
 	if err != nil {
 		return "", err
 	}
@@ -237,6 +296,15 @@ func (s *Server) Serve(ctx context.Context) error {
 // launch key instead.
 var keyless = map[string]bool{"/api/session": true, "/api/link": true, "/api/stop": true}
 
+// scopeKey holds, in a request's context, the scope of the session that made it.
+type scopeKey struct{}
+
+// requestScope is the scope of the session that made r; "" is every right.
+func requestScope(r *http.Request) string {
+	v, _ := r.Context().Value(scopeKey{}).(string)
+	return v
+}
+
 // guard applies the Client's protections to every request: the Host must be this listener (no
 // DNS rebinding), nothing cross-origin is allowed, and /api needs the session.
 func (s *Server) guard(next http.Handler) http.Handler {
@@ -285,9 +353,18 @@ func (s *Server) guard(next http.Handler) http.Handler {
 		}
 		if r.URL.Path == "/api" || strings.HasPrefix(r.URL.Path, "/api/") {
 			h.Set("Cache-Control", "no-store")
-			if !(r.Method == http.MethodPost && keyless[r.URL.Path]) && !s.authorised(r) {
-				fail(w, http.StatusUnauthorized, "run `incentru` to open the Client; each link works once")
-				return
+			if !(r.Method == http.MethodPost && keyless[r.URL.Path]) {
+				scope, ok := s.authorised(r)
+				if !ok {
+					fail(w, http.StatusUnauthorized, "run `incentru` to open the Client; each link works once")
+					return
+				}
+				// A limited session reaches only the routes its scope lists.
+				if !allows(scope, r.Method, r.URL.Path) {
+					fail(w, http.StatusForbidden, "This device can only approve changes.")
+					return
+				}
+				r = r.WithContext(context.WithValue(r.Context(), scopeKey{}, scope))
 			}
 			if r.Method != http.MethodGet && r.Method != http.MethodHead {
 				mt, _, _ := strings.Cut(r.Header.Get("Content-Type"), ";")

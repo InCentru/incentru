@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -21,6 +22,72 @@ import (
 
 // SessionIdle is how long a browser stays signed in to the Client without using it.
 const SessionIdle = 30 * 24 * time.Hour
+
+// ApprovalsIdle is how long a device that may only approve changes stays signed in without
+// using it.
+const ApprovalsIdle = 7 * 24 * time.Hour
+
+// ScopeApprovals is the scope of a link or session that may only see and decide the changes
+// waiting for approval. The empty scope may do everything the Client offers.
+const ScopeApprovals = "approvals"
+
+// scopeRoutes are the API requests each limited scope may make, as "METHOD /path", where
+// "{id}" stands for one path segment. Anything not listed is refused, and a scope with no
+// entry here may make no API request at all.
+var scopeRoutes = map[string][]string{
+	ScopeApprovals: {
+		"GET /api/me",
+		"GET /api/approvals",
+		"GET /api/approvals/{id}",
+		"POST /api/approvals/{id}",
+		"POST /api/approvals/decide",
+	},
+}
+
+// allows reports whether a session of scope may make the API request method p.
+func allows(scope, method, p string) bool {
+	if scope == "" {
+		return true
+	}
+	if p != path.Clean(p) {
+		return false
+	}
+	got := strings.Split(strings.TrimPrefix(p, "/"), "/")
+	for _, route := range scopeRoutes[scope] {
+		m, pattern, _ := strings.Cut(route, " ")
+		if m == method && segmentsMatch(strings.Split(strings.TrimPrefix(pattern, "/"), "/"), got) {
+			return true
+		}
+	}
+	return false
+}
+
+// segmentsMatch reports whether a path's segments fit a pattern's, "{id}" fitting any one
+// segment but "", "." and "..".
+func segmentsMatch(want, got []string) bool {
+	if len(want) != len(got) {
+		return false
+	}
+	for i, w := range want {
+		g := got[i]
+		if w == "{id}" {
+			if g == "" || g == "." || g == ".." {
+				return false
+			}
+		} else if w != g {
+			return false
+		}
+	}
+	return true
+}
+
+// idleLimit is how long a session of scope stays signed in without being used.
+func idleLimit(scope string) time.Duration {
+	if scope == "" {
+		return SessionIdle
+	}
+	return ApprovalsIdle
+}
 
 const (
 	maxLinks     = 8  // one-time links waiting to be opened
@@ -35,7 +102,16 @@ type session struct {
 	Hash    string    `json:"hash"`
 	Created time.Time `json:"created"`
 	Used    time.Time `json:"used"`
-	saved   time.Time // the Used last written down
+	// Scope limits what the session may do; empty is everything.
+	Scope string    `json:"scope,omitempty"`
+	saved time.Time // the Used last written down
+}
+
+// link is a one-time token waiting to be opened: when it expires, and the scope of the
+// session it opens.
+type link struct {
+	until time.Time
+	scope string
 }
 
 func hash(t string) string {
@@ -43,9 +119,9 @@ func hash(t string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// newLink makes a one-time token that works for LinkLifetime. Expired ones go first; past
-// maxLinks the one closest to expiring goes too.
-func (s *Server) newLink() (string, error) {
+// newLink makes a one-time token for a session of scope that works for LinkLifetime. Expired
+// ones go first; past maxLinks the one closest to expiring goes too.
+func (s *Server) newLink(scope string) (string, error) {
 	t, err := token()
 	if err != nil {
 		return "", err
@@ -53,26 +129,26 @@ func (s *Server) newLink() (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
-	for k, until := range s.links {
-		if now.After(until) {
+	for k, l := range s.links {
+		if now.After(l.until) {
 			delete(s.links, k)
 		}
 	}
 	for len(s.links) >= maxLinks {
 		var oldest string
-		for k, until := range s.links {
-			if oldest == "" || until.Before(s.links[oldest]) {
+		for k, l := range s.links {
+			if oldest == "" || l.until.Before(s.links[oldest].until) {
 				oldest = k
 			}
 		}
 		delete(s.links, oldest)
 	}
-	s.links[t] = now.Add(LinkLifetime)
+	s.links[t] = link{until: now.Add(LinkLifetime), scope: scope}
 	return t, nil
 }
 
-// exchange trades a one-time token for a session token. Each link works once and only for
-// LinkLifetime.
+// exchange trades a one-time token for a session token with the link's scope. Each link works
+// once and only for LinkLifetime.
 func (s *Server) exchange(t string) (string, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -86,9 +162,9 @@ func (s *Server) exchange(t string) (string, bool) {
 	if t == "" || found == "" {
 		return "", false
 	}
-	until := s.links[found]
+	l := s.links[found]
 	delete(s.links, found) // voided whatever follows
-	if now.After(until) {
+	if now.After(l.until) {
 		return "", false
 	}
 	tok, err := token()
@@ -105,34 +181,70 @@ func (s *Server) exchange(t string) (string, bool) {
 		delete(s.sessions, oldest.Hash)
 	}
 	h := hash(tok)
-	s.sessions[h] = &session{Hash: h, Created: now, Used: now, saved: now}
+	s.sessions[h] = &session{Hash: h, Created: now, Used: now, Scope: l.scope, saved: now}
 	s.saveSessions()
 	return tok, true
 }
 
-func (s *Server) authorised(r *http.Request) bool {
+// authorised reports whether r carries a session, and that session's scope.
+func (s *Server) authorised(r *http.Request) (string, bool) {
 	t, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if !ok || t == "" {
-		return false
+		return "", false
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	v := s.sessions[hash(t)]
 	if v == nil {
-		return false
+		return "", false
 	}
 	now := s.now()
-	if now.Sub(v.Used) > SessionIdle {
+	if now.Sub(v.Used) > idleLimit(v.Scope) {
 		delete(s.sessions, v.Hash)
 		s.saveSessions()
-		return false
+		return "", false
 	}
 	v.Used = now
 	if now.Sub(v.saved) >= usedEvery {
 		v.saved = now
 		s.saveSessions()
 	}
-	return true
+	return v.Scope, true
+}
+
+// countSessions is the number of signed-in sessions of scope.
+func (s *Server) countSessions(scope string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.now()
+	n := 0
+	for _, v := range s.sessions {
+		if v.Scope == scope && now.Sub(v.Used) <= idleLimit(v.Scope) {
+			n++
+		}
+	}
+	return n
+}
+
+// endSessions signs out every session of a limited scope and says how many there were.
+// Sessions with every right are never ended here.
+func (s *Server) endSessions(scope string) int {
+	if scope == "" {
+		return 0
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for k, v := range s.sessions {
+		if v.Scope == scope {
+			delete(s.sessions, k)
+			n++
+		}
+	}
+	if n > 0 {
+		s.saveSessions()
+	}
+	return n
 }
 
 // launcher reports whether r carries the launch key.
@@ -162,7 +274,7 @@ func (s *Server) loadSessions() {
 	}
 	now := s.now()
 	for _, e := range v.Sessions {
-		if e == nil || len(e.Hash) != sha256.Size*2 || now.Sub(e.Used) > SessionIdle {
+		if e == nil || len(e.Hash) != sha256.Size*2 || now.Sub(e.Used) > idleLimit(e.Scope) {
 			continue
 		}
 		e.saved = e.Used

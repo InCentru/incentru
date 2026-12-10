@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// Settings: the version and how incentru runs here, updates, the background Client, the
-// address it may also be opened at, run history, and the locks with who set each one.
+// Settings: the version and how incentru runs here, updates, the background Client, approving
+// changes from a phone, the address it may also be opened at, run history, and the locks with
+// who set each one.
 (function () {
   "use strict";
   const { el, api, toast, codeRow, errorBox, plural, shortDate, trialPanel } = window.App;
@@ -126,21 +127,77 @@
         codeRow(m.service_command)] : null);
   }
 
+  // saveAddress sets the other address and redraws Settings, whose panels both show it.
+  async function saveAddress(host) {
+    const r = await api("PUT", "/api/machine/address", { host });
+    toast(r.client_host ? "The Client also listens on " + r.client_host : "The Client listens on this computer only");
+    window.App.route();
+  }
+
+  // phonePanel lets a phone on the same network approve or reject changes: it signs in with a
+  // code shown here and can then see only the changes waiting for approval. addrs is the
+  // answer of GET /api/machine/addresses, still on its way.
+  function phonePanel(m, addrs) {
+    const pick = el("select", { class: "in", "aria-label": "Address of this computer on your network" });
+    const save = el("button", { type: "button", class: "btn" }, "Save");
+    const show = el("button", { type: "button", class: "btn pri" }, "Show a code for your phone");
+    const code = el("div", { class: "stack s6" });
+    const count = el("span", { class: "val" }, "…");
+    const signOut = el("button", { type: "button", class: "btn sm danger", disabled: true }, "Sign them all out");
+    const drawCount = (n) => {
+      count.textContent = String(n);
+      signOut.disabled = !n;
+    };
+    const none = el("p", { class: "faint t125", hidden: true },
+      "This computer has no address on a home or office network right now. If it has one this list misses, type it under Open from another device.");
+    const choose = el("div", { class: "hrow" }, pick, save);
+    addrs.then((a) => {
+      const list = (a && a.addresses) || [];
+      const options = m.client_host && !list.includes(m.client_host) ? [m.client_host, ...list] : list;
+      pick.replaceChildren(...options.map((ip) => el("option", { value: ip, selected: ip === m.client_host }, ip)));
+      choose.hidden = !options.length;
+      none.hidden = !!options.length;
+      drawCount((a && a.approval_devices) || 0);
+    });
+    save.addEventListener("click", () => busy(save, () => saveAddress(pick.value)));
+    show.hidden = !m.client_host;
+    show.addEventListener("click", () => busy(show, async () => {
+      const r = await api("POST", "/api/machine/address/link", { scope: "approvals" });
+      code.replaceChildren(
+        el("img", { class: "qr", src: r.qr, alt: "A code to scan with your phone's camera", width: 240, height: 240 }),
+        el("p", { class: "t13" }, "Scan it with your phone's camera. It works once, for 10 minutes."),
+        el("p", { class: "faint t125" }, "Or open this link on the phone:"),
+        codeRow(r.url));
+    }));
+    signOut.addEventListener("click", () => busy(signOut, async () => {
+      const r = await api("DELETE", "/api/machine/address/sessions?scope=approvals");
+      toast(r.signed_out ? plural(r.signed_out, "phone") + " signed out" : "No phone was signed in");
+      drawCount(0);
+    }));
+    return el("section", { class: "pnl pad stack s10", "aria-labelledby": "mphone" },
+      el("h2", { id: "mphone", class: "h2" }, "Approve from your phone"),
+      el("p", { class: "mute t13" }, "Approve or reject changes from your phone, on the same network as this computer. The phone sees only the changes waiting for you, nothing else."),
+      choose, none,
+      m.client_host ? null : el("p", { class: "faint t125" }, "Choose the address this computer has on your network, then save."),
+      show, code,
+      el("p", { class: "row" }, el("span", { class: "mute grow" }, "Phones that can approve"), count),
+      el("div", { class: "hrow" }, signOut),
+      el("p", { class: "faint t125" }, "Anyone on this network who can see its traffic could see what you approve. Use it on your home or office network, not on public Wi-Fi."));
+  }
+
   // addressPanel lets the Client listen on one more address of this computer, so a browser on
-  // another device on that network can open it with a one-time link.
-  function addressPanel(m) {
+  // another device on that network can open it with a one-time link. The addresses this
+  // computer has are offered as suggestions; any other can be typed.
+  function addressPanel(m, addrs) {
+    const options = el("datalist", { id: "maddr-list" });
     const input = el("input", { class: "in", type: "text", value: m.client_host || "", placeholder: "192.168.1.20",
-      "aria-label": "Address of this computer", spellcheck: false, autocomplete: "off" });
+      "aria-label": "Address of this computer", spellcheck: false, autocomplete: "off", list: "maddr-list" });
+    addrs.then((a) => options.replaceChildren(...((a && a.addresses) || []).map((ip) => el("option", { value: ip }))));
     const save = el("button", { type: "button", class: "btn" }, "Save");
     const out = el("div", { class: "stack s6" });
     const linkBtn = el("button", { type: "button", class: "btn" }, "Make a link for another device");
     const drawLink = (host) => { linkBtn.hidden = !host; };
-    save.addEventListener("click", () => busy(save, async () => {
-      const r = await api("PUT", "/api/machine/address", { host: input.value.trim() });
-      out.replaceChildren();
-      drawLink(r.client_host);
-      toast(r.client_host ? "The Client also listens on " + r.client_host : "The Client listens on this computer only");
-    }));
+    save.addEventListener("click", () => busy(save, () => saveAddress(input.value.trim())));
     linkBtn.addEventListener("click", () => busy(linkBtn, async () => {
       const r = await api("POST", "/api/machine/address/link");
       out.replaceChildren(
@@ -151,8 +208,9 @@
     return el("section", { class: "pnl pad stack s10", "aria-labelledby": "maddr" },
       el("h2", { id: "maddr", class: "h2" }, "Open from another device"),
       el("p", { class: "mute t13" }, "The Client listens on this computer only. To open it from another device, give an address this computer has on a network you trust. Leave it empty to keep it here."),
-      el("div", { class: "hrow" }, input, save),
-      el("p", { class: "faint t125" }, "Anyone on that network with a link can see your real values, and the connection is not encrypted. Each link works once."),
+      el("div", { class: "hrow" }, input, options, save),
+      el("p", { class: "faint t125" }, "Anyone on that network with a link can see your real values, and the connection is not encrypted. Each link works once. ",
+        "A link made here opens everything; a code from Approve from your phone opens only the changes waiting for you."),
       linkBtn, out);
   }
 
@@ -402,13 +460,14 @@
       window.App.recommendations(), api("GET", "/api/demo").catch(() => null)]);
     ctx.header({ title: "Settings", sub: "incentru " + m.version });
     // A recommendation opens Settings at the panel it is about.
-    const at = { locks: "mlocks", update: "mst" }[arg];
+    const at = { locks: "mlocks", update: "mst", phone: "mphone" }[arg];
     if (at) setTimeout(() => { const h = document.getElementById(at); if (h && ctx.current()) h.scrollIntoView({ block: "start" }); }, 0);
     // "Check for updates" in the desktop menus opens this page and checks at once.
     if (arg === "update") setTimeout(() => { const c = document.getElementById("mcheck"); if (c && ctx.current()) c.click(); }, 0);
+    const addrs = api("GET", "/api/machine/addresses").catch(() => null);
     return el("div", { class: "cols" },
       el("div", { class: "w-wide stack" }, morePanel(), checklistPanel(advice), statusPanel(m), locksPanel(locks, trial)),
-      el("aside", { class: "w-side stack" }, pausePanel(), runningPanel(m), addressPanel(m), notifyPanel(m), historyPanel(m), demoPanel(demo), setupPanel()));
+      el("aside", { class: "w-side stack" }, pausePanel(), runningPanel(m), phonePanel(m, addrs), addressPanel(m, addrs), notifyPanel(m), historyPanel(m), demoPanel(demo), setupPanel()));
   }
 
   window.Screens.settings = { render };

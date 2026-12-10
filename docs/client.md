@@ -134,7 +134,7 @@ carries its mark: the logo, a neutral glyph or its initials (see [Logos](logos.m
 - **Settings**: the version, how incentru runs here, whether `incentru up` runs, a "Check for
   updates" button (it reads the latest release's signed manifest, only when clicked; on Linux,
   macOS and Windows an Update button installs it; elsewhere it shows how to update), running the Client at sign-in, the
-  address to open it from another device (see below), run history limits, and the locks: each one
+  approving changes from a phone and the address to open it from another device (see below), run history limits, and the locks: each one
   in force, who set it, and your own locks; Stop and Remove for the demo while it is kept; "Open
   the setup again". On a machine that joined an organisation, also the
   system service (installing it needs an administrator, so the Client shows the command).
@@ -399,6 +399,26 @@ port, at once and after every restart; leave the address empty to stop. "Make a 
 device" gives a one-time link for that address, which works once within 10 minutes. Anyone on that
 network who gets a link sees what the Client shows, and the connection is not encrypted, so use a
 network you trust, or forward the port over SSH as below.
+
+### Approve from your phone
+
+On Settings, Approve from your phone lets a phone on the same network approve or reject the
+changes waiting for you, and nothing else:
+
+1. Pick the address this computer has on your network (the list shows its private addresses; type
+   any other under Open from another device) and save.
+2. Click "Show a code for your phone" and scan the code with the phone's camera, or open the link
+   under it. The code works once, for 10 minutes.
+3. The phone opens a page with only the changes waiting for you and each change's detail, with
+   Approve and Reject. It checks for new changes every few seconds; it cannot show notifications.
+
+The phone can only see and decide changes waiting for approval. It cannot open your conversations,
+your systems, Settings or anything else in the Client, and the Client refuses every other request
+from it. It stays signed in for 7 days without use. Settings shows how many phones can approve;
+"Sign them all out" signs every one of them out and leaves the browsers on your computer signed in.
+
+The connection is not encrypted: anyone on the network who can see its traffic could see what you
+approve. Use it on your home or office network, not on public Wi-Fi.
 
 Secrets typed into it are encrypted on the node as `connection add` encrypts them, and never shown again.
 On a remote machine, forward the port over SSH and open the link locally:
