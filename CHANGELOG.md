@@ -4,6 +4,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- A guide for running a WooCommerce shop with your AI: make a key, connect the shop, find stuck
+  orders and low stock, and approve refunds and other changes, while customers stay hidden.
 - Modules written in declarative language 3 can use every auth type (`basic`, `header` and the
   rest). `incentru connector check` refused them all as unknown.
 - Step-by-step guides for everyday tasks, written for people who have never used a terminal:
