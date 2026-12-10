@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- The connectors that come with incentru (LDAP and Active Directory, SCIM, SQL database, SMTP mail,
+  HTTP API, the model, echo, no-op, password generator) show in Romanian when the Client is in
+  Romanian.
 - The Client shows a change waiting for approval in its language: the sentence that says what the
   change does, each field and what it becomes, and how to undo it. Values from your systems are
   shown as they are. Changes asked for before this release show their text as it was written.

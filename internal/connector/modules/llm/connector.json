@@ -1,7 +1,7 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 1,
+  "language": 4,
   "key": "llm",
   "name": "The model",
   "version": "1.0.0",
@@ -174,5 +174,31 @@
   "test": {
     "requests": [{"name": "models", "method": "GET", "path": "'/models'"}],
     "output": "{'ok': true, 'models': size(objects(get(r.models.body, 'data', [])))}"
+  },
+  "translations": {
+    "ro": {
+      "Your AI can ask another language model, such as one running on this computer, and see which models it offers.": "AI-ul tău poate întreba un alt model de limbaj, de exemplu unul care rulează pe acest computer, și poate vedea ce modele oferă.",
+      "API address": "Adresa API",
+      "The address of an OpenAI-compatible API, up to and including its version path.": "Adresa unui API compatibil OpenAI, inclusiv calea versiunii.",
+      "http://localhost:11434/v1": "http://localhost:11434/v1",
+      "API key": "Cheie API",
+      "The key the service gives you. Leave empty for a local server that needs none.": "Cheia pe care ți-o dă serviciul. Lasă-o goală pentru un server local care nu are nevoie de ea.",
+      "Model": "Model",
+      "The model to ask when a request names none.": "Modelul întrebat când o cerere nu numește niciunul.",
+      "example-model": "example-model",
+      "Timeout (seconds)": "Timp limită (secunde)",
+      "How long a request may take before it fails; 120 when empty.": "Cât poate dura o cerere înainte să eșueze; 120 dacă e gol.",
+      "120": "120",
+      "Check the TLS certificate": "Verifică certificatul TLS",
+      "Leave on. Turn off only for a test server with a self-signed certificate; on when empty.": "Lasă-l pornit. Oprește-l doar pentru un server de test cu certificat autosemnat; dacă e gol, e pornit.",
+      "CA certificate": "Certificat CA",
+      "A PEM certificate of the authority that signed the server certificate, when it is not a public one.": "Un certificat PEM al autorității care a semnat certificatul serverului, când acesta nu este public.",
+      "-----BEGIN CERTIFICATE-----": "-----BEGIN CERTIFICATE-----",
+      "Run or choose an OpenAI-compatible service: a local model server, or a hosted one.": "Pornește sau alege un serviciu compatibil OpenAI: un server local de modele sau unul găzduit.",
+      "For a hosted service, create an API key limited to chat requests and listing models.": "Pentru un serviciu găzduit, creează o cheie API limitată la cereri de chat și la listarea modelelor.",
+      "Give the API address, the key if there is one, and the name of the model to use.": "Dă adresa API, cheia dacă există una și numele modelului de folosit.",
+      "Ask the model": "Întreabă modelul",
+      "List models": "Listează modelele"
+    }
   }
 }

@@ -1,5 +1,6 @@
 {
   "contract": 1,
+  "language": 4,
   "kind": "builtin",
   "key": "echo",
   "name": "Echo",
@@ -38,6 +39,17 @@
       },
       "output_schema": {"type": "object", "properties": {"message": {"type": "string"}}},
       "classes": {}
+    }
+  },
+  "translations": {
+    "ro": {
+      "Your AI can send a message and get it back, to check that a connection and a flow work.": "AI-ul tău poate trimite un mesaj și îl primește înapoi, ca să verifice că o conexiune și un flux funcționează.",
+      "Prefix": "Prefix",
+      "Text put in front of every message the connector returns; nothing when empty.": "Text pus în fața fiecărui mesaj returnat de conector; nimic dacă e gol.",
+      "echo: ": "echo: ",
+      "Nothing to set up: the connector reaches no other system.": "Nu e nimic de configurat: conectorul nu accesează niciun alt sistem.",
+      "Give a prefix if the answers should show which connection produced them.": "Dă un prefix dacă vrei ca răspunsurile să arate ce conexiune le-a produs.",
+      "Echo a message": "Returnează un mesaj"
     }
   }
 }
