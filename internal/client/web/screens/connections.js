@@ -45,7 +45,8 @@
     if (list.length === 0) {
       return el("section", { class: "pnl empty stack s10" },
         el("h2", { class: "h2" }, "No systems yet"),
-        el("p", { class: "mute t13" }, "Add the first system your AI tools can reach. Its password is encrypted on this computer."));
+        el("p", { class: "mute t13" }, "Add the first system your AI tools can reach. Its password is encrypted on this computer."),
+        window.App.guideLinks());
     }
 
     const selected = list.find((c) => c.name === arg) || list[0];

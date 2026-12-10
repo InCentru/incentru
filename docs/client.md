@@ -179,6 +179,13 @@ carries its mark: the logo, a neutral glyph or its initials (see [Logos](logos.m
 It is not InCentru Cloud and runs no actions. Nothing else starts it (`up`, the service and the Helm
 chart never do).
 
+## Guides
+
+Step-by-step [guides](guides/README.md) for everyday tasks open from the Client: Home while no
+system is connected, the empty Systems and History pages, the top of the systems gallery, a small
+**Guide** link on the systems they cover and on those systems' setup, the Privacy page while no
+system is connected, and **Get help** in Health. They open on the web in a new tab.
+
 ## The Windows tray
 
 When InCentru is installed with the Windows setup, an icon near the clock keeps it within reach.

@@ -622,8 +622,37 @@
     return el("div", { class: "stack s6" }, ...out);
   }
 
+  // guides returns the step-by-step guides, fetched once; an empty list if they can't be read.
+  let guidesPromise = null;
+  function guides() {
+    if (!guidesPromise) {
+      guidesPromise = api("GET", "/api/guides").then((l) => (Array.isArray(l) ? l : []), () => []);
+    }
+    return guidesPromise;
+  }
+
+  // guideLinks returns a block that fills with links to the guides matching a system, a kind of
+  // system, or a list of keys (all guides when none is given). It stays hidden when nothing matches.
+  function guideLinks({ system, category, only, heading } = {}) {
+    const box = el("div", { class: "stack s6", hidden: true });
+    guides().then((all) => {
+      const list = all.filter((g) => {
+        if (only) return only.includes(g.key);
+        if (system || category) return (system && (g.systems || []).includes(system)) || (category && (g.categories || []).includes(category));
+        return true;
+      });
+      if (!list.length) return;
+      box.replaceChildren(
+        heading === "" ? null : el("strong", { class: "t13" }, heading || "Step-by-step guides"),
+        ...list.map((g) => el("div", {}, el("a", { class: "ul t13", href: g.url, target: "_blank", rel: "noopener noreferrer" }, g.title))));
+      box.hidden = false;
+    });
+    return box;
+  }
+
   window.Screens = Screens;
   window.App = {
+    guides, guideLinks,
     trialPanel, advice, adviceRow, shownOn, recommendations, dismissAdvice,
     el, icon, api, toast, logoMark, connectionMark, connectionsChanged, aiToolMark, historySwitch, copy, copyButton, codeRow, errorBox, plural, humanize, initials,
     shortDate, ago, parsePlain, showPlain, route, setHeader,

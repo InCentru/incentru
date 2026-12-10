@@ -55,8 +55,11 @@ func TestPageFilesFitTheContentSecurityPolicy(t *testing.T) {
 }
 
 // The page speaks in the product's words: no internal vocabulary reaches the person using it.
+// internalWords are words a person using the Client should never have to read.
+var internalWords = regexp.MustCompile(`(?i)control plane|standalone|\bsealed\b|\bunseal|\bagents?\b|masking floor|root-owned|orchestrat`)
+
 func TestPageTextAvoidsInternalWords(t *testing.T) {
-	internal := regexp.MustCompile(`(?i)control plane|standalone|\bsealed\b|\bunseal|\bagents?\b|masking floor|root-owned|orchestrat`)
+	internal := internalWords
 	// Code that has to name a stored value or a style class, not text a person reads.
 	code := regexp.MustCompile(`sealed_only|sealed\(\)|class: "sealed"|const sealed\b|sealedOnly|agent_id|agent_name`)
 	err := fs.WalkDir(web, "web", func(name string, d fs.DirEntry, err error) error {

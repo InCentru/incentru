@@ -644,7 +644,8 @@
       el("p", { class: "faint t125" }, "Choose what the AI may see from each system. Passwords and keys are never sent, and neither are values shaped like keys, tokens or webhook addresses, whatever field holds them."),
       pickBox, presetBox, controlBox, fieldDetails);
     const noSystems = el("section", { class: "pnl pad-l stack s6" }, el("h2", { class: "h2" }, "Systems"),
-      el("p", { class: "faint t125" }, "Add a system to choose what the AI gets of its fields."));
+      el("p", { class: "faint t125" }, "Add a system to choose what the AI gets of its fields."),
+      window.App.guideLinks({ only: ["choose-what-your-ai-sees"] }));
 
     // flows between systems
     const kindSeg = (label, chosen, onToggle) => el("span", { class: "seg", role: "group", "aria-label": label },

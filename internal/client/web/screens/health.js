@@ -125,6 +125,7 @@
     return el("section", { class: "pnl pad stack s10", id: "hl-help", "aria-labelledby": "hl-help-title" },
       el("h2", { id: "hl-help-title", class: "h2" }, "Get help"),
       el("p", { class: "mute t13 max640" }, "If something still doesn't work, download a short file about this computer's incentru and attach it to a report. It has no passwords, tokens, addresses, names or data from your systems."),
+      window.App.guideLinks({ heading: "Guides" }),
       shown,
       el("div", { class: "hrow" }, dl,
         el("a", { class: "btn quiet", href: report, target: "_blank", rel: "noopener" }, "Write a report")),
