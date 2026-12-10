@@ -1,10 +1,13 @@
 # Every `uses:` is pinned to a full commit SHA; the trailing comment records the version.
 #
-# A tag v* builds the release: binaries, archives, deb and rpm packages, checksums, the multi-arch
-# image (pushed to ghcr.io) and the Homebrew cask, and creates a draft GitHub release with the
-# files; publishing the draft makes it public. The checksums file and the image are signed keyless
-# with cosign: the signature names this workflow, and Sigstore's public transparency log records
-# it. The self-update manifest is signed with the release key, whose public half is in
+# A tag v* builds the release: binaries, archives, deb and rpm packages, the Windows setups, the
+# macOS disk image, checksums, the multi-arch image (pushed to ghcr.io) and the Homebrew cask, and
+# creates a draft GitHub release with the files; publishing the draft makes it public. The
+# checksums file and the image are signed keyless with cosign: the signature names this workflow,
+# and Sigstore's public transparency log records it. The Windows programs and the macOS app are
+# signed with the publisher's certificates when the `release` environment holds them
+# (WINDOWS_SIGN_PFX, APPLE_DEVELOPER_ID_P12 and the others named in packaging/), and ship unsigned
+# otherwise. The self-update manifest is signed with the release key, whose public half is in
 # internal/update/release_keys.json. The key is a secret of the GitHub environment `release`, which
 # only tags matching v* can use.
 name: Release
@@ -48,6 +51,8 @@ jobs:
           v="${GITHUB_REF_NAME#v}"
           awk -v v="$v" '/^## / { if (found) exit; found = (index($0, "## " v " ") == 1 || $0 == "## " v) ; next } found' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           if [ ! -s "$RUNNER_TEMP/notes.md" ]; then echo "Release ${GITHUB_REF_NAME}." > "$RUNNER_TEMP/notes.md"; fi
+      - name: Install NSIS and osslsigncode for the Windows setups
+        run: sudo apt-get update && sudo apt-get install -y nsis osslsigncode
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de  # v7.3.0
         with:
           version: "~> v2"
@@ -55,6 +60,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+          WINDOWS_SIGN_PFX: ${{ secrets.WINDOWS_SIGN_PFX }}
+          WINDOWS_SIGN_PASSWORD: ${{ secrets.WINDOWS_SIGN_PASSWORD }}
       # Go finds a module in a subdirectory by a tag with the directory's path in front.
       - name: Tag the Go SDK
         run: |
@@ -74,3 +81,68 @@ jobs:
           go run ./tools/release sign -dir "$stage" -version "${GITHUB_REF_NAME#v}" -commit "$GITHUB_SHA"
           go run ./tools/release verify -dir "$stage" -keys internal/update/release_keys.json
           gh release upload "$GITHUB_REF_NAME" "$stage/manifest.json" "$stage/manifest.sig" --clobber
+      # The Windows setups: incentru.exe and the tray in one per-user installer per architecture.
+      - name: Build the Windows setups
+        env:
+          WINDOWS_SIGN_PFX: ${{ secrets.WINDOWS_SIGN_PFX }}
+          WINDOWS_SIGN_PASSWORD: ${{ secrets.WINDOWS_SIGN_PASSWORD }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for arch in amd64 arm64; do
+            dir="$RUNNER_TEMP/windows-$arch"; mkdir -p "$dir"
+            for id in incentru incentru-tray; do
+              path=$(jq -r --arg id "$id" --arg a "$arch" '[.[] | select(.type == "Binary" and .goos == "windows" and .goarch == $a and .extra.ID == $id)][0].path' dist/artifacts.json)
+              cp "$path" "$dir/$id.exe"
+            done
+            packaging/windows/build.sh "${GITHUB_REF_NAME#v}" "$arch" "$dir" "dist/incentru_setup_windows_$arch.exe"
+          done
+          gh release upload "$GITHUB_REF_NAME" dist/incentru_setup_windows_amd64.exe dist/incentru_setup_windows_arm64.exe --clobber
+
+  # The macOS app, for both Apple silicon and Intel, in a disk image.
+  macos:
+    needs: release
+    runs-on: macos-latest
+    environment: release   # holds the Apple signing and notarization secrets, when there are any
+    permissions:
+      contents: write   # upload to the draft release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Build, sign and upload the disk image
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APPLE_DEVELOPER_ID_P12: ${{ secrets.APPLE_DEVELOPER_ID_P12 }}
+          APPLE_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_P12_PASSWORD }}
+          APPLE_NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER: ${{ secrets.APPLE_NOTARY_ISSUER }}
+        run: |
+          work="$RUNNER_TEMP/macos"; mkdir -p "$work"
+          gh release download "$GITHUB_REF_NAME" -D "$work" -p incentru_darwin_amd64 -p incentru_darwin_arm64
+          lipo -create -output "$work/incentru" "$work/incentru_darwin_amd64" "$work/incentru_darwin_arm64"
+          packaging/macos/build-app.sh "${GITHUB_REF_NAME#v}" "$work/incentru" "$work"
+          packaging/macos/build-dmg.sh "$work" "$work/incentru_macos.dmg"
+          gh release upload "$GITHUB_REF_NAME" "$work/incentru_macos.dmg" --clobber
+
+  # The checksums of every release file, signed keyless. It runs when the macOS job fails too, so
+  # the release always has signed checksums; the disk image is then missing from them.
+  checksums:
+    needs: [release, macos]
+    if: always() && needs.release.result == 'success'
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write   # upload to the draft release
+      id-token: write   # keyless signing
+    steps:
+      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532  # v4.1.3
+      - name: Write, sign and upload checksums.txt
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          work="$RUNNER_TEMP/files"; mkdir -p "$work"; cd "$work"
+          gh release download "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY"
+          rm -f checksums.txt checksums.txt.sigstore.json
+          sha256sum -- * > "$RUNNER_TEMP/checksums.txt"
+          cd "$RUNNER_TEMP"
+          cosign sign-blob --bundle checksums.txt.sigstore.json checksums.txt --yes
+          gh release upload "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" checksums.txt checksums.txt.sigstore.json --clobber
