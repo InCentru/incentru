@@ -91,7 +91,9 @@ func checkTranslations(m Module) error {
 		case lang == "en":
 			return errors.New("translations: the module's own text is English, so there is no \"en\" catalog")
 		}
-		for key, val := range m.Translations[lang] {
+		catalog := m.Translations[lang]
+		for _, key := range slices.Sorted(maps.Keys(catalog)) {
+			val := catalog[key]
 			switch {
 			case key == "":
 				return fmt.Errorf("translations %s: a text is empty", lang)

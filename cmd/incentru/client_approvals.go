@@ -135,7 +135,7 @@ func shortName(name string) string {
 // translateUndo puts the undo note of detail d, a change on connection, in the request's
 // language when the connection's module translates it. The rest of the preview stays as it was
 // written when the change was asked for.
-func (o *nodeOps) translateUndo(ctx context.Context, d *client.ApprovalDetail, connection string) {
+func (o *nodeOps) translateUndo(ctx context.Context, d *client.ApprovalDetail, connection string, inForce locks.Locks) {
 	lang := i18n.From(ctx)
 	if d.Preview == nil || d.Preview.UndoHow == "" || lang == i18n.English {
 		return
@@ -148,7 +148,7 @@ func (o *nodeOps) translateUndo(ctx context.Context, d *client.ApprovalDetail, c
 	if i < 0 {
 		return
 	}
-	_, registry, err := nodeLocks(o.directory, o.locksFile, o.getenv)
+	registry, err := nodeRegistry(o.directory, inForce, nil)
 	if err != nil {
 		return
 	}
@@ -299,7 +299,7 @@ func (o *nodeOps) Approval(ctx context.Context, id string) (client.ApprovalDetai
 		return client.ApprovalDetail{}, err
 	}
 	d := approvalDetail(c, inForce)
-	o.translateUndo(ctx, &d, c.Connection)
+	o.translateUndo(ctx, &d, c.Connection, inForce)
 	d.Session, d.N = o.approvalCall(id)
 	if d.Filled > 0 {
 		o.recordReveal("approval", c.Connection, d.Filled)
@@ -358,6 +358,6 @@ func (o *nodeOps) DecideApproval(ctx context.Context, id string, approve bool, r
 	o.recordActivity(activity.Entry{Time: time.Now(), Tool: activity.ClientTool, Connection: c.Connection, Action: c.Action,
 		Change: true, OK: true, Approval: state, ApprovalID: c.ID})
 	d := approvalDetail(c, inForce)
-	o.translateUndo(ctx, &d, c.Connection)
+	o.translateUndo(ctx, &d, c.Connection, inForce)
 	return d, nil
 }
