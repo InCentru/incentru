@@ -41,7 +41,8 @@
     const rows = pending.map((c) => {
       const what = lowerFirst(actionTitle(c)) || "make a change";
       const names = (c.names || []).length ? ": " + c.names.join(", ") : "";
-      const sentence = (c.ai_tool_name || c.ai_tool || "Your AI tool") + " wants to " + what +
+      const who = c.ai_tool_name || c.ai_tool || "Your AI tool";
+      const sentence = who.charAt(0).toUpperCase() + who.slice(1) + " wants to " + what +
         (c.connection ? " in " + c.connection : "") + names;
       const approve = el("button", { type: "button", class: "btn pri sm" }, "Approve");
       const reject = el("button", { type: "button", class: "btn sm" }, "Reject");

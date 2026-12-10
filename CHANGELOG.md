@@ -4,6 +4,13 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- The Client opens on Home: what you can ask your AI to do in each system, ready to copy;
+  changes waiting for you, written out with the real names, with Approve and Reject; and one line
+  saying whether everything is ready. Fewer pages: Home, Systems, Privacy, History and Settings.
+  Every earlier address still opens.
+- Integrations can bring ready requests (`tasks` in connector.json), shown on Home. The directory,
+  SCIM, SQL, email and HTTP integrations bring their own.
+
 - Each session in the Client opens with "What your AI saw": how many details the AI got from each
   system, how many were hidden and how many were never sent, field by field. It suggests fields
   worth a look, such as shared values that look like email addresses, and every field has

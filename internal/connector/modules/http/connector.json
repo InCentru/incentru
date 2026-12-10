@@ -119,7 +119,7 @@
     }
   },
   "tasks": [
-    {"key": "explore", "title": "See what the system can do", "request": "What can you find out or do in {system}? Look around and give me a short summary.", "actions": ["request"]}
+    {"key": "explore", "title": "See what the system can do", "request": "What can you find out or do in {system}? Look around and give me a short summary."}
   ],
   "actions": {
     "request": {

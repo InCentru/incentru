@@ -4,7 +4,8 @@
 #
 # Draws docs/images/client.png: the InCentru Client showing an AI session on Example Org's demo
 # helpdesk and directory, with the real values; and session-review.png and
-# session-review-change.png: what the AI saw in that session, field by field.
+# session-review-change.png: what the AI saw in that session, field by field; and home.png and
+# home-approval.png: the Client's Home after the session, and with its changes waiting for approval.
 #
 # The session is tools/demo/session.json: the request typed into an AI tool, the model's own words,
 # the person's reply and the tool calls the model made, recorded once from a real MCP session. This
@@ -68,6 +69,12 @@ done
 link=$(sed -n 's/^InCentru Client: //p' "$work/client.log")
 
 mkdir -p "$repo/docs/images"
-node "$here/shoot.cjs" "$link" "$session" "$repo/docs/images/client.png" \
+# For home-approval.png the session is replayed once more with every change waiting for approval.
+cat >"$work/hold.sh" <<HOLD
+echo '{"approve_changes":true}' >"$work/state/user-locks.json"
+"$work/incentru" mcp <"$work/requests.jsonl" >"$work/answers2.jsonl"
+HOLD
+HOME_SHOT="$repo/docs/images/home.png" HOME_APPROVAL="$repo/docs/images/home-approval.png" HOLD="sh $work/hold.sh" \
+  node "$here/shoot.cjs" "$link" "$session" "$repo/docs/images/client.png" \
   "$repo/docs/images/session-review.png" "$repo/docs/images/session-review-change.png"
-echo "wrote docs/images/client.png, session-review.png and session-review-change.png"
+echo "wrote docs/images/client.png, session-review.png, session-review-change.png, home.png and home-approval.png"
