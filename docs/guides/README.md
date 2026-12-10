@@ -10,6 +10,8 @@ on your own computer.
   account or set a new password, and approve the change before it happens.
 - [Answer helpdesk tickets without sharing customer names](helpdesk-without-customer-names.md):
   your AI drafts replies while customer names and email addresses stay on your computer.
+- [Run your WooCommerce shop with your AI](woocommerce-shop.md): find stuck orders, see what is
+  running low and refund part of an order, without your AI seeing who your customers are.
 - [Choose what your AI may see](choose-what-your-ai-sees.md): pick how much your AI sees for each
   system, check it before it reaches the AI, and fix it from any conversation.
 

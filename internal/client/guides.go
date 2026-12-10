@@ -41,6 +41,13 @@ var guides = []Guide{
 		Systems: []string{"zendesk", "freshdesk"},
 	},
 	{
+		Key:     "woocommerce-shop",
+		Title:   "Run your WooCommerce shop with your AI",
+		Summary: "Find stuck orders, see what is running low and refund part of an order by asking your AI, without it seeing who your customers are.",
+		URL:     guideBase + "woocommerce-shop.md",
+		Systems: []string{"woocommerce"},
+	},
+	{
 		Key:     "choose-what-your-ai-sees",
 		Title:   "Choose what your AI may see",
 		Summary: "Pick how much your AI sees for each system, check it before it reaches the AI, and fix it from any session.",
