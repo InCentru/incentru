@@ -600,6 +600,21 @@ func (s *Server) routes() http.Handler {
 		}
 		answer(w, s, call(func() (MachineView, error) { return s.ops.Machine(r.Context()) }))
 	})
+	mux.HandleFunc("PUT /api/machine/notify", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			On bool `json:"on"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		if err := s.ops.SetNotify(r.Context(), in.On); err != nil {
+			answer(w, s, call(func() (MachineView, error) { return MachineView{}, err }))
+			return
+		}
+		answer(w, s, call(func() (MachineView, error) { return s.ops.Machine(r.Context()) }))
+	})
 	mux.HandleFunc("POST /api/machine/address/link", func(w http.ResponseWriter, r *http.Request) {
 		link, err := s.HostLink()
 		switch {

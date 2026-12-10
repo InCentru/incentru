@@ -156,6 +156,19 @@
       linkBtn, out);
   }
 
+  // notifyPanel switches the desktop notification for a change that waits for approval.
+  function notifyPanel(m) {
+    const box = el("input", { type: "checkbox", id: "mnotify", checked: !!m.notify, disabled: !m.notify_available });
+    box.addEventListener("change", () => busy(box, async () => {
+      await api("PUT", "/api/machine/notify", { on: box.checked });
+      toast(box.checked ? "You will be told when a change waits" : "You will not be told when a change waits");
+    }));
+    return el("section", { class: "pnl pad stack s10", "aria-labelledby": "mnote" },
+      el("h2", { id: "mnote", class: "h2" }, "Notifications"),
+      el("label", { class: "hrow", for: "mnotify" }, box, el("span", { class: "grow t13" }, "Tell me when a change waits")),
+      m.notify_available ? null : el("p", { class: "faint t125" }, "This computer can\u2019t show notifications."));
+  }
+
   function historyPanel(m) {
     const days = el("input", { class: "in", type: "number", min: 0, value: String(m.history_keep_days), "aria-label": "Days of run history" });
     const mb = el("input", { class: "in", type: "number", min: 1, value: String(m.history_max_mb), "aria-label": "Most megabytes of run history" });
@@ -395,7 +408,7 @@
     if (arg === "update") setTimeout(() => { const c = document.getElementById("mcheck"); if (c && ctx.current()) c.click(); }, 0);
     return el("div", { class: "cols" },
       el("div", { class: "w-wide stack" }, morePanel(), checklistPanel(advice), statusPanel(m), locksPanel(locks, trial)),
-      el("aside", { class: "w-side stack" }, pausePanel(), runningPanel(m), addressPanel(m), historyPanel(m), demoPanel(demo), setupPanel()));
+      el("aside", { class: "w-side stack" }, pausePanel(), runningPanel(m), addressPanel(m), notifyPanel(m), historyPanel(m), demoPanel(demo), setupPanel()));
   }
 
   window.Screens.settings = { render };

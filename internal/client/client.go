@@ -175,6 +175,8 @@ type Ops interface {
 	EndLockTrial(ctx context.Context, turnOn bool) (LocksView, error)
 	// SetClientHost saves the other address the Client listens on, for its next start.
 	SetClientHost(ctx context.Context, host string) error
+	// SetNotify turns the desktop notification for a waiting change on or off.
+	SetNotify(ctx context.Context, on bool) error
 	// Integrations lists the marketplace's integrations and what is installed. Refresh fetches
 	// the marketplace index; without it, the index kept on this machine is used when there is
 	// one.
@@ -351,6 +353,10 @@ type MachineView struct {
 	RevealKeepHours     int    `json:"reveal_keep_hours"`
 	// ClientHost is the other address the Client listens on, saved for its next start too.
 	ClientHost string `json:"client_host"`
+	// Notify says the Client tells the owner with a desktop notification when a change waits for
+	// approval; NotifyAvailable says whether this computer can show one.
+	Notify          bool `json:"notify"`
+	NotifyAvailable bool `json:"notify_available"`
 }
 
 // UpdateCheck is the latest release, and how to install it here.
