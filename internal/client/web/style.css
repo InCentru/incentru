@@ -493,3 +493,7 @@ ol.setup li + li{margin-top:8px}
 .wiz-nav{padding-top:4px}
 .trow{padding:12px 0;border-top:1px solid var(--line)}
 .trow:first-child{border-top:0}
+/* The notice on every page while AI access is paused. */
+.paused{display:flex;align-items:center;gap:12px;margin:0 0 16px;padding:10px 14px;border:1px solid var(--warn);border-radius:10px;background:var(--card);font-size:13.5px}
+.paused[hidden]{display:none}
+.paused .grow{flex:1}

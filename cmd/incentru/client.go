@@ -44,6 +44,7 @@ import (
 	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/roster"
 	"github.com/InCentru/incentru/internal/secrets"
+	"github.com/InCentru/incentru/internal/statedir"
 	"github.com/InCentru/incentru/internal/update"
 	"github.com/InCentru/incentru/internal/version"
 )
@@ -56,6 +57,7 @@ func runClient(ctx context.Context, args []string, stdout, stderr io.Writer, get
 	bg := l.flags.Bool("background", false, "run for a service manager: no browser, no link printed")
 	install := l.flags.Bool("install", false, "run the Client in the background for this user, from now on and at every sign-in")
 	uninstall := l.flags.Bool("uninstall", false, "stop the background Client, remove it and sign every browser out")
+	stop := l.flags.Bool("stop", false, "stop the Client running for the state directory")
 	positional, code, ok := l.parse(args)
 	if !ok {
 		return code
@@ -70,6 +72,17 @@ func runClient(ctx context.Context, args []string, stdout, stderr io.Writer, get
 	l.flags.Visit(func(f *flag.Flag) { portGiven = portGiven || f.Name == "port" })
 	explicitDir := *l.dir != "" || getenv("INCENTRU_STATE_DIR") != ""
 	dir := stateDir(*l.dir, getenv)
+	if *stop {
+		if *install || *uninstall || *bg || portGiven {
+			return complain(stderr, 2, "--stop takes no other options but --state-dir")
+		}
+		if err := stopClient(ctx, dir); err != nil {
+			fmt.Fprintln(stdout, "No Client is running.")
+			return 0
+		}
+		fmt.Fprintln(stdout, "The Client is stopping.")
+		return 0
+	}
 	switch {
 	case *install && *uninstall:
 		return complain(stderr, 2, "give --install or --uninstall, not both")
@@ -150,6 +163,10 @@ func runClient(ctx context.Context, args []string, stdout, stderr io.Writer, get
 		return 0
 	}()
 	if restart.Load() {
+		if runtime.GOOS == "windows" {
+			// The new build is in place of this one; the tray that runs the Client starts it.
+			return trayRestart
+		}
 		return restartClient(stderr, getenv)
 	}
 	return code
@@ -320,6 +337,7 @@ func (o *nodeOps) Overview(ctx context.Context) (client.Overview, error) {
 	}
 	v.MaskingChosen = data.Settings.Masking != nil
 	v.FirstRunClosed = data.Settings.FirstRun == "closed"
+	v.Paused = statedir.Paused(o.directory)
 	v.CloudPage, v.Waitlist = cloudPage, cloudWaitlist
 	ap, err := o.Approvals(ctx)
 	if err != nil {

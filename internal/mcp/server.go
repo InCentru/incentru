@@ -89,7 +89,14 @@ type Config struct {
 	// change sent for approval. Nil, or control.ErrNotRunning or control.ErrNoOrgKey, sends the
 	// change with placeholders instead.
 	Seal func(map[string][]byte) (map[string]*agentv2.SealedData, error)
+	// Paused, when set, is asked on every tools/call; while it is true every call is answered
+	// with PausedMessage and runs nothing.
+	Paused func() bool
 }
+
+// PausedMessage answers every tool call while the owner has paused AI access on this machine.
+const PausedMessage = "InCentru is paused on this computer, so your AI tool can't use your systems right now. " +
+	"To continue, choose Resume in InCentru."
 
 // DefaultRows is Config.Rows when it is not set.
 const DefaultRows = 20
@@ -546,6 +553,9 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 	}
 	if err := json.Unmarshal(params, &p); err != nil || p.Name == "" {
 		return nil, invalid("tools/call needs a tool name")
+	}
+	if s.cfg.Paused != nil && s.cfg.Paused() {
+		return textResult(PausedMessage, true), nil
 	}
 	args := map[string]any{}
 	if len(p.Arguments) > 0 && string(p.Arguments) != "null" {

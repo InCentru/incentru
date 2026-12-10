@@ -46,7 +46,7 @@ nfpms:
     package_name: incentru
     ids: [incentru]
     formats: [deb, rpm]
-    file_name_template: "{{ .PackageName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    file_name_template: "{{ .PackageName }}_{{ .Os }}_{{ .Arch }}"
     vendor: InCentru
     homepage: https://github.com/InCentru/incentru
     maintainer: InCentru <noreply@incentru.invalid>
@@ -60,6 +60,12 @@ nfpms:
         dst: /etc/incentru/incentru.env
         type: config|noreplace
         file_info: { mode: 0600 }
+      - src: packaging/linux/incentru.desktop
+        dst: /usr/share/applications/incentru.desktop
+      - src: packaging/icons/incentru.svg
+        dst: /usr/share/icons/hicolor/scalable/apps/incentru.svg
+      - src: packaging/icons/incentru-256.png
+        dst: /usr/share/icons/hicolor/256x256/apps/incentru.png
     scripts:
       postinstall: packaging/postinstall.sh
       preremove: packaging/preremove.sh

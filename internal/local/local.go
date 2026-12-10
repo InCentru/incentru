@@ -237,6 +237,9 @@ type Settings struct {
 	Dismissed []string `json:"dismissed,omitempty"`
 	// FirstRun is "closed" once the owner finished or skipped the Client's first-run setup.
 	FirstRun string `json:"first_run,omitempty"`
+	// BackgroundOff is true once the owner turned the background Client off in the Client, so
+	// opening InCentru from the desktop does not turn it on again.
+	BackgroundOff bool `json:"background_off,omitempty"`
 }
 
 // LocalModel is an OpenAI-compatible server and the model on it that writes the summaries of

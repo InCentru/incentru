@@ -19,6 +19,7 @@ import (
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/secrets"
+	"github.com/InCentru/incentru/internal/statedir"
 )
 
 //go:embed web
@@ -524,6 +525,25 @@ func (s *Server) routes() http.Handler {
 		s.write.Lock()
 		defer s.write.Unlock()
 		answer(w, s, call(func() (MachineView, error) { return s.ops.SetHistory(r.Context(), in.KeepDays, in.MaxMB) }))
+	})
+	// Pausing AI access keeps AI tools from calling any action until the owner resumes it; the
+	// marker is a file in the state directory, which `incentru mcp` checks on every call.
+	mux.HandleFunc("PUT /api/pause", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Paused bool `json:"paused"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		answer(w, s, call(func() (PauseState, error) {
+			if s.stateDir == "" {
+				return PauseState{}, Problemf(http.StatusConflict, "this Client keeps no state, so it cannot pause AI access")
+			}
+			if err := statedir.SetPaused(s.stateDir, in.Paused); err != nil {
+				return PauseState{}, err
+			}
+			return PauseState{Paused: statedir.Paused(s.stateDir)}, nil
+		}))
 	})
 	mux.HandleFunc("PUT /api/machine/background", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {

@@ -41,14 +41,27 @@ type Launch struct {
 // Enabled reports whether this machine lets the agent update itself: on Linux, unless
 // INCENTRU_SELF_UPDATE is false.
 func Enabled(getenv func(string) string) bool {
-	if runtime.GOOS != "linux" {
-		return false
-	}
+	return runtime.GOOS == "linux" && !TurnedOff(getenv)
+}
+
+// StandaloneEnabled reports whether incentru on a machine that is not enrolled may run a
+// release it staged itself, when its owner asks for one: on Linux and macOS, unless
+// INCENTRU_SELF_UPDATE is false.
+func StandaloneEnabled(getenv func(string) string) bool {
+	return standaloneEnabled(runtime.GOOS, getenv)
+}
+
+func standaloneEnabled(goos string, getenv func(string) string) bool {
+	return (goos == "linux" || goos == "darwin") && !TurnedOff(getenv)
+}
+
+// TurnedOff reports whether INCENTRU_SELF_UPDATE turns self-update off.
+func TurnedOff(getenv func(string) string) bool {
 	switch strings.ToLower(strings.TrimSpace(getenv("INCENTRU_SELF_UPDATE"))) {
 	case "false", "0", "no", "off":
-		return false
+		return true
 	}
-	return true
+	return false
 }
 
 // Decide returns the staged build the base should run instead of itself, or "" to run itself.

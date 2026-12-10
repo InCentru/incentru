@@ -28,6 +28,7 @@ import (
 	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/roster"
 	"github.com/InCentru/incentru/internal/secrets"
+	"github.com/InCentru/incentru/internal/statedir"
 	"github.com/InCentru/incentru/internal/update"
 )
 
@@ -99,6 +100,7 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 		},
 		Trust:       func() (roster.File, error) { return roster.Load(directory) },
 		Initialized: func() { confirmStandalone(directory, log) },
+		Paused:      func() bool { return statedir.Paused(directory) },
 		Activity: func(e activity.Entry) {
 			if err := recorder.Record(e); err != nil {
 				log.Warn("the activity log cannot be written", "error", err)

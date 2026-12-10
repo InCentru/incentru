@@ -30,13 +30,13 @@
       rows.push(row("Administrators", m.admins));
     }
     const result = el("div", { class: "stack s6" });
-    const check = el("button", { type: "button", class: "btn" }, "Check for updates");
+    const check = el("button", { type: "button", class: "btn", id: "mcheck" }, "Check for updates");
     check.addEventListener("click", () => busy(check, async () => {
       result.replaceChildren(el("p", { class: "faint t13" }, "Checking…"));
       try {
         const u = await api("POST", "/api/machine/check-update");
         result.replaceChildren(
-          el("p", { class: "t13" }, u.newer ? "incentru " + u.latest + " is out (this is " + u.current + ")." : "incentru " + u.current + " is the latest release."),
+          el("p", { class: "t13" }, u.newer ? "InCentru " + u.latest + " is available (you have " + u.current + ")." : "You have the latest version, " + u.current + "."),
           u.newer ? el("p", { class: "mute t13" }, u.how) : null,
           u.can_apply ? applyButton(u.latest, result) : null,
           u.command ? codeRow(u.command) : null);
@@ -48,7 +48,7 @@
       el("h2", { id: "mst", class: "h2" }, "incentru on this machine"),
       el("div", {}, rows),
       el("p", { class: "faint t125" }, "Updates: ", m.update),
-      el("div", { class: "hrow" }, check, el("span", { class: "faint t125" }, "Only when you click: incentru reads the latest release’s signed list.")),
+      el("div", { class: "hrow" }, check, el("span", { class: "faint t125" }, "Only when you click: InCentru asks which version is the latest.")),
       result);
   }
 
@@ -57,7 +57,7 @@
   function applyButton(latest, result) {
     const btn = el("button", { type: "button", class: "btn" }, "Update to " + latest);
     btn.addEventListener("click", () => busy(btn, async () => {
-      result.replaceChildren(el("p", { class: "faint t13" }, "Installing " + latest + "…"));
+      result.replaceChildren(el("p", { class: "faint t13" }, "Downloading and checking " + latest + "…"));
       let r;
       try {
         r = await api("POST", "/api/machine/update");
@@ -67,10 +67,10 @@
       }
       const note = r.note ? el("p", { class: "mute t13" }, r.note) : null;
       if (!r.restarting) {
-        result.replaceChildren(el("p", { class: "t13" }, "incentru " + r.version + " is installed."), note);
+        result.replaceChildren(el("p", { class: "t13" }, "InCentru " + r.version + " is installed."), note);
         return;
       }
-      result.replaceChildren(el("p", { class: "t13" }, "Restarting the Client…"), note);
+      result.replaceChildren(el("p", { class: "t13" }, "Restarting InCentru…"), note);
       for (let i = 0; i < 60; i++) {
         await new Promise((done) => setTimeout(done, 1000));
         try {
@@ -78,9 +78,21 @@
           if (m.version === r.version) { location.reload(); return; }
         } catch (e) { /* the Client is restarting */ }
       }
-      result.replaceChildren(errorBox("The Client did not come back; run incentru to open it."));
+      result.replaceChildren(errorBox("InCentru did not restart. Open it again from your apps."));
     }));
     return el("div", { class: "hrow" }, btn);
+  }
+
+  // pausePanel turns AI access off and on again: while it is paused, AI tools can call nothing.
+  function pausePanel() {
+    const paused = !!(window.App.overview() || {}).paused;
+    const seg = el("span", { class: "seg", role: "group", "aria-label": "Pause AI access" },
+      el("button", { type: "button", "aria-pressed": String(paused), on: { click: (e) => busy(e.currentTarget, () => window.App.setPaused(true)) } }, "Paused"),
+      el("button", { type: "button", "aria-pressed": String(!paused), on: { click: (e) => busy(e.currentTarget, () => window.App.setPaused(false)) } }, "On"));
+    return el("section", { class: "pnl pad stack s10", "aria-labelledby": "mpause" },
+      el("h2", { id: "mpause", class: "h2" }, "Pause AI access"),
+      el("div", { class: "hrow" }, el("span", { class: "grow t13" }, "AI access"), seg),
+      el("p", { class: "faint t125" }, "While AI access is paused, your AI tool can't use any of your systems. Nothing else changes, and you can resume at any time."));
   }
 
   function runningPanel(m) {
@@ -372,9 +384,11 @@
     // A recommendation opens Settings at the panel it is about.
     const at = { locks: "mlocks", update: "mst" }[arg];
     if (at) setTimeout(() => { const h = document.getElementById(at); if (h && ctx.current()) h.scrollIntoView({ block: "start" }); }, 0);
+    // "Check for updates" in the desktop menus opens this page and checks at once.
+    if (arg === "update") setTimeout(() => { const c = document.getElementById("mcheck"); if (c && ctx.current()) c.click(); }, 0);
     return el("div", { class: "cols" },
       el("div", { class: "w-wide stack" }, checklistPanel(advice), statusPanel(m), locksPanel(locks, trial)),
-      el("aside", { class: "w-side stack" }, runningPanel(m), addressPanel(m), historyPanel(m), demoPanel(demo), setupPanel()));
+      el("aside", { class: "w-side stack" }, pausePanel(), runningPanel(m), addressPanel(m), historyPanel(m), demoPanel(demo), setupPanel()));
   }
 
   window.Screens.settings = { render };

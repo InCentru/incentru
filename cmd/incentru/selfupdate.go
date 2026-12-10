@@ -11,6 +11,8 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
@@ -68,10 +70,9 @@ func applyRefusal(directory, locksFile string, getenv func(string) string, v str
 	switch {
 	case enrolled(directory):
 		return "this node installs updates from its organisation, as the organisation's update settings say"
-	case runtime.GOOS != "linux":
-		return "incentru installs updates itself on Linux only"
-	case !update.Enabled(getenv):
-		return "self-update is off on this machine (INCENTRU_SELF_UPDATE is false)"
+	}
+	if why := platformRefusal(runtime.GOOS, getenv); why != "" {
+		return why
 	}
 	l, err := mergedLocks(locksFile, directory, getenv)
 	if err != nil {
@@ -86,6 +87,61 @@ func applyRefusal(directory, locksFile string, getenv func(string) string, v str
 		return fmt.Sprintf("version %s failed on this machine and was rolled back", v)
 	}
 	return ""
+}
+
+// trayEnv is set by the Windows tray for the Client it runs, which it starts again when the
+// Client exits with trayRestart.
+const (
+	trayEnv     = "INCENTRU_TRAY"
+	trayRestart = 75
+)
+
+// platformRefusal says why incentru cannot install an update itself on goos, or "".
+func platformRefusal(goos string, getenv func(string) string) string {
+	if update.TurnedOff(getenv) {
+		return "self-update is off on this computer (INCENTRU_SELF_UPDATE is false)"
+	}
+	switch goos {
+	case "linux", "darwin":
+		return ""
+	case "windows":
+		if getenv(trayEnv) != "1" {
+			return "InCentru updates itself when it runs from its icon in the taskbar"
+		}
+		base, err := update.Base(getenv)
+		if err != nil {
+			return err.Error()
+		}
+		if !writableDir(filepath.Dir(base)) {
+			return "InCentru's folder cannot be changed by your user"
+		}
+		return ""
+	}
+	return "incentru installs updates itself on Linux, macOS and Windows only"
+}
+
+// writableDir reports whether this user can create files in dir.
+func writableDir(dir string) bool {
+	f, err := os.CreateTemp(dir, ".write-check-*")
+	if err != nil {
+		return false
+	}
+	f.Close()
+	os.Remove(f.Name())
+	return true
+}
+
+// swapInstalled puts the staged build of version v in place of the installed program, where the
+// installed program is replaced rather than a staged build run (Windows).
+func swapInstalled(directory, v string, getenv func(string) string) error {
+	base, err := update.Base(getenv)
+	if err != nil {
+		return err
+	}
+	if err := update.Swap(base, update.Open(directory).Binary(v)); err != nil {
+		return fmt.Errorf("the new version cannot be put in place: %w", err)
+	}
+	return nil
 }
 
 // stageLatest downloads the latest release, checks it against its signed manifest and stages it
@@ -144,7 +200,7 @@ func standaloneStaged(locksFile, directory string, getenv func(string) string, l
 	if enrolled(directory) {
 		return // a node runs a staged release only once `up` has confirmed it
 	}
-	launchStaged(locksFile, directory, getenv, log)
+	launchStaged(locksFile, directory, update.StandaloneEnabled(getenv), getenv, log)
 }
 
 // confirmStandalone marks the running build good on a machine that is not enrolled, once it has

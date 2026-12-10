@@ -463,3 +463,16 @@ func TestInitializedIsCalledOnce(t *testing.T) {
 		t.Fatalf("Initialized called %d times", n)
 	}
 }
+
+func TestAPausedMachineRunsNoCall(t *testing.T) {
+	p := &people{}
+	cfg := config(p, locks.Locks{})
+	cfg.Paused = func() bool { return true }
+	got := session(t, cfg, initialize,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_crm__find","arguments":{"input":{}}}}`)
+	res := got[2]["result"].(map[string]any)
+	text := res["content"].([]any)[0].(map[string]any)["text"].(string)
+	if res["isError"] != true || text != PausedMessage || p.last != nil {
+		t.Fatalf("result %v, connector called with %v", res, p.last)
+	}
+}

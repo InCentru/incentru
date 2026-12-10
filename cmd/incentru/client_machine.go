@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/InCentru/incentru/internal/agent"
@@ -26,6 +27,9 @@ import (
 
 // releaseURL is where the latest release's files are, as the install script has it.
 const releaseURL = "https://github.com/InCentru/incentru/releases/latest/download"
+
+// downloadPage is where the installers are.
+const downloadPage = "incentru.com/download"
 
 // installCommand installs or updates incentru on Linux and macOS.
 const installCommand = "curl -fsSL https://get.incentru.com | sh"
@@ -135,22 +139,25 @@ func (o *nodeOps) CheckUpdate(ctx context.Context) (client.UpdateCheck, error) {
 	c := client.UpdateCheck{Current: version.Version, Latest: m.Version, Newer: update.Newer(m.Version, version.Version)}
 	switch {
 	case !c.Newer:
-		c.How = "This is the latest release."
+		c.How = "This is the latest version."
 	case enrolled(o.directory):
 		c.How = "This node installs updates from its organisation by itself, as the organisation's update settings say."
-	case runtime.GOOS == "windows":
-		c.How = "Download incentru_windows_" + runtime.GOARCH + ".exe from the releases page and put it in place of incentru.exe."
 	default:
 		why := applyRefusal(o.directory, o.locksFile, o.getenv, m.Version)
 		if _, ok := m.Entry(runtime.GOOS, runtime.GOARCH); why == "" && ok {
 			c.CanApply = true
-			c.How = "Update installs the signed release for your user, in the state directory, and restarts the Client. " +
-				"The installed program stays as it is; the install script, `brew upgrade incentru` or a new package still replace it."
+			c.How = "Update downloads the new version, checks that it's genuine and restarts InCentru. " +
+				"Your systems and settings stay as they are."
 			break
 		}
-		c.How = "Install it again the way you installed it: with the install script, `brew upgrade incentru`, or the new package from the releases page."
-		if runtime.GOOS == "linux" && why != "" {
-			c.How = "This machine does not install it itself: " + why + "."
+		if runtime.GOOS == "windows" {
+			c.How = "Install the new version with the setup from " + downloadPage + ". Your systems and settings stay as they are."
+			break
+		}
+		c.How = "Install the new version the way you installed InCentru: from " + downloadPage +
+			", with `brew upgrade incentru`, or with the command below."
+		if why != "" && !strings.HasPrefix(why, "version ") {
+			c.How = "InCentru can't update itself here: " + why + ". " + c.How
 		}
 		c.Command = installCommand
 	}
@@ -177,14 +184,18 @@ func (o *nodeOps) ApplyUpdate(context.Context) (client.UpdateResult, error) {
 	if v == "" {
 		return client.UpdateResult{Version: version.Version}, nil
 	}
-	r := client.UpdateResult{Version: v, Note: "AI tools use " + v + " from the next time they start incentru; " +
-		"restart an AI tool that is open to use it now."}
+	if runtime.GOOS == "windows" {
+		if err := swapInstalled(o.directory, v, o.getenv); err != nil {
+			return client.UpdateResult{}, err
+		}
+	}
+	r := client.UpdateResult{Version: v, Note: "Restart your AI tool to use the new version."}
 	if o.restart != nil {
 		// Restart once this answer has reached the page.
 		time.AfterFunc(500*time.Millisecond, o.restart)
 		r.Restarting = true
 	} else {
-		r.Note = "The Client uses " + v + " from its next start. " + r.Note
+		r.Note = "InCentru uses the new version the next time it starts. " + r.Note
 	}
 	return r, nil
 }
@@ -258,6 +269,9 @@ func (o *nodeOps) SetClientHost(ctx context.Context, host string) error {
 func (o *nodeOps) SetBackground(ctx context.Context, on bool) (client.BackgroundResult, error) {
 	if p := o.backgroundProblem(); p != "" {
 		return client.BackgroundResult{}, client.Problemf(http.StatusConflict, "%s", p)
+	}
+	if err := saveBackgroundOff(o.directory, !on); err != nil {
+		return client.BackgroundResult{}, err
 	}
 	sys := userService(io.Discard)
 	installed := background.Installed(sys)
