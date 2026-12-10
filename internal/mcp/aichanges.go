@@ -8,12 +8,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/InCentru/incentru/internal/activity"
+	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/control"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/orgapi"
@@ -40,6 +42,14 @@ const (
 	maxChange = 32 << 10
 	maxSealed = 256 << 10
 	maxBlobs  = 200
+
+	// What it takes of a change's preview: rows, sealed values and their size, the length of a
+	// clear value and of the sentence on undoing the change.
+	maxPreviewRows   = 40
+	maxPreviewBlobs  = 128
+	maxPreviewSealed = 128 << 10
+	maxPreviewText   = 200
+	maxPreviewUndo   = 300
 
 	// orgTimeout bounds each request to InCentru Cloud about a change, and outcomeTimeout the
 	// report of how it ran.
@@ -113,17 +123,17 @@ func (s *server) orgGate() func(conn *local.Connection) (held bool, blocked stri
 	}
 }
 
-// orgHold is the organisation's gate for a change: t with input, as the AI tool sent it, and
-// filled, the same input encoded with the placeholders filled in. It returns the answer to give
+// orgHold is the organisation's gate for a change: t with input, as the AI tool sent it, filled,
+// the same input with the placeholders filled in, and raw, filled encoded. It returns the answer to give
 // instead of running the change, or nil and the id of the request whose approval the run used ("" when
 // InCentru Cloud did not require one). Every answer is an error that holds no value and no
 // placeholder; on every failure the change is refused.
-func (s *server) orgHold(ctx context.Context, t tool, input any, filled []byte) (map[string]any, string) {
+func (s *server) orgHold(ctx context.Context, t tool, input any, filled map[string]any, raw []byte) (map[string]any, string) {
 	c, err := s.org()
 	if err != nil || c == nil {
 		return refuse(orgNoAsk), ""
 	}
-	key := s.callHash(t.name, t.conn.Name, t.action.Key, filled)
+	key := s.callHash(t.name, t.conn.Name, t.action.Key, raw)
 	s.orgMu.Lock()
 	known, ok := s.orgCalls[key]
 	s.orgMu.Unlock()
@@ -175,14 +185,13 @@ func (s *server) orgHold(ctx context.Context, t tool, input any, filled []byte) 
 		}
 	}
 
-	change, sealed, valuesSealed, refusal := s.sealChange(input, filled)
-	if refusal != nil {
-		return refusal, ""
-	}
 	req := orgapi.AIChangeRequest{AgentID: s.cfg.NodeID, AITool: aiTool(s.client), Tool: t.name,
 		Connection: orgapi.AIChangeConnection{LocalID: t.conn.ID, Name: t.conn.Name, ConnectorKey: t.conn.Connector},
 		Action:     orgapi.AIChangeAction{Key: t.action.Key, Label: t.title},
-		CallHash:   key, Change: change, Sealed: sealed, ValuesSealed: valuesSealed}
+		CallHash:   key}
+	if refusal := s.sealChange(ctx, t, &req, input, filled, raw); refusal != nil {
+		return refusal, ""
+	}
 	rctx, cancel := context.WithTimeout(ctx, orgTimeout)
 	a, err := c.RequestAIChange(rctx, req)
 	cancel()
@@ -270,60 +279,146 @@ func refuse(text string) map[string]any {
 	return r
 }
 
-// sealChange is the change InCentru Cloud receives for an approver. Where the running node holds
-// the org key and the owner's no_reveal lock is off, it is the filled-in input with each string
-// and number sealed under the org key as run data, so that an approver's device opens it through a
-// node that holds the key; keys, booleans and nulls stay clear. Otherwise it is the input as the
-// AI tool sent it, with placeholders, and valuesSealed is false. refusal is the answer when the
-// change cannot be sent.
-func (s *server) sealChange(input any, filled []byte) (change any, sealed map[string]orgapi.SealedBlob, valuesSealed bool, refusal map[string]any) {
-	sealed = map[string]orgapi.SealedBlob{}
+// sealChange puts in req the change InCentru Cloud receives for an approver, with its preview.
+// Where the running node holds the org key and the owner's no_reveal lock is off, the change is
+// raw, the filled-in input, with each string and number sealed under the org key as run data, so
+// that an approver's device opens it through a node that holds the key; keys, booleans and nulls
+// stay clear. Its preview is made from filled, with the values the change replaces read from the
+// connection, and each of its texts sealed the same way. Otherwise the change is input as the AI
+// tool sent it, with placeholders, and so is its preview, made without a read. It returns the
+// answer to give when the change cannot be sent. A preview that cannot be sent is left out: the
+// change is never refused because of it.
+func (s *server) sealChange(ctx context.Context, t tool, req *orgapi.AIChangeRequest, input any, filled map[string]any, raw []byte) (refusal map[string]any) {
+	req.Sealed = map[string]orgapi.SealedBlob{}
 	if s.cfg.Seal != nil && !s.cfg.Locks.NoReveal {
-		v, err := valuespkg.Decode(filled)
+		v, err := valuespkg.Decode(raw)
 		if err != nil {
-			return nil, nil, false, refuse(orgNoSeal)
+			return refuse(orgNoSeal)
 		}
-		plain := map[string][]byte{}
+		plain, pplain := map[string][]byte{}, map[string][]byte{}
 		defer func() {
-			for _, p := range plain {
-				secrets.Wipe(p)
+			for _, m := range []map[string][]byte{plain, pplain} {
+				for _, p := range m {
+					secrets.Wipe(p)
+				}
 			}
 		}()
 		marked := markLeaves(v, plain)
 		if len(plain) > maxBlobs || size(marked) > maxChange {
-			return nil, nil, false, refuse(orgTooLarge)
+			return refuse(orgTooLarge)
 		}
-		blobs := map[string]*agentv2.SealedData{}
-		if len(plain) > 0 {
-			blobs, err = s.cfg.Seal(plain)
+		preview := orgPreview(s.preview(ctx, t, filled, true, nil), func(text string) any {
+			if text == "" {
+				return ""
+			}
+			id := rundata.NewID()
+			pplain[id], _ = json.Marshal(text)
+			return rundata.MarkerOf(id)
+		})
+		if preview != nil && (len(pplain) > maxPreviewBlobs || size(preview) > maxPreviewSealed) {
+			preview = nil
+		}
+		all := plain
+		if preview != nil && len(pplain) > 0 {
+			all = maps.Clone(plain)
+			maps.Copy(all, pplain)
+		}
+		blobs, err := s.sealValues(all)
+		if err != nil && preview != nil && !errors.Is(err, control.ErrNotRunning) && !errors.Is(err, control.ErrNoOrgKey) {
+			s.cfg.Log.Warn("the preview of a change could not be sealed; the change goes without it", "error", err)
+			preview = nil
+			blobs, err = s.sealValues(plain)
 		}
 		switch {
 		case errors.Is(err, control.ErrNotRunning) || errors.Is(err, control.ErrNoOrgKey):
 			s.cfg.Log.Info("a change goes to InCentru Cloud with placeholders: the running node cannot seal its values", "reason", err)
 		case err != nil:
 			s.cfg.Log.Warn("the values of a change could not be sealed", "error", err)
-			return nil, nil, false, refuse(orgNoSeal)
+			return refuse(orgNoSeal)
 		default:
 			for id := range plain {
 				b := blobs[id]
 				if b == nil || len(b.GetCiphertext()) == 0 {
-					return nil, nil, false, refuse(orgNoSeal)
+					return refuse(orgNoSeal)
 				}
-				sealed[id] = orgapi.SealedBlob{KeyID: b.GetKeyId(), Salt: b.GetSalt(), Ciphertext: b.GetCiphertext()}
+				req.Sealed[id] = orgapi.SealedBlob{KeyID: b.GetKeyId(), Salt: b.GetSalt(), Ciphertext: b.GetCiphertext()}
 			}
-			if size(sealed) > maxSealed {
-				return nil, nil, false, refuse(orgTooLarge)
+			if size(req.Sealed) > maxSealed {
+				return refuse(orgTooLarge)
 			}
-			return marked, sealed, true, nil
+			req.Change, req.ValuesSealed = marked, true
+			if preview != nil {
+				req.Preview, req.PreviewSealed = preview, sealedPreview(pplain, blobs)
+				if req.PreviewSealed == nil {
+					req.Preview = nil
+				}
+			}
+			return nil
 		}
 	}
 	if input == nil {
 		input = map[string]any{}
 	}
 	if size(input) > maxChange {
-		return nil, nil, false, refuse(orgTooLarge)
+		return refuse(orgTooLarge)
 	}
-	return input, sealed, false, nil
+	req.Change = input
+	in, _ := input.(map[string]any)
+	req.Preview = orgPreview(s.preview(ctx, t, in, false, nil), func(text string) any {
+		return cut(text, maxPreviewText-len("…"), "…")
+	})
+	if req.Preview != nil && size(req.Preview) > maxPreviewSealed {
+		req.Preview = nil
+	}
+	return nil
+}
+
+// sealValues seals plain under the org key; with nothing to seal it asks the running node nothing.
+func (s *server) sealValues(plain map[string][]byte) (map[string]*agentv2.SealedData, error) {
+	if len(plain) == 0 {
+		return map[string]*agentv2.SealedData{}, nil
+	}
+	return s.cfg.Seal(plain)
+}
+
+// sealedPreview is the blobs of a preview's sealed texts, plain, as InCentru Cloud takes them; nil
+// when one is missing or they are too large.
+func sealedPreview(plain map[string][]byte, blobs map[string]*agentv2.SealedData) map[string]orgapi.SealedBlob {
+	out := make(map[string]orgapi.SealedBlob, len(plain))
+	for id := range plain {
+		b := blobs[id]
+		if b == nil || len(b.GetCiphertext()) == 0 {
+			return nil
+		}
+		out[id] = orgapi.SealedBlob{KeyID: b.GetKeyId(), Salt: b.GetSalt(), Ciphertext: b.GetCiphertext()}
+	}
+	if size(out) > maxPreviewSealed {
+		return nil
+	}
+	return out
+}
+
+// orgPreview is p as InCentru Cloud receives it, with each text of what the change touches and
+// sets as text makes it; nil when p is nil or has more rows than InCentru Cloud takes.
+func orgPreview(p *approval.Preview, text func(string) any) *orgapi.AIChangePreview {
+	if p == nil || len(p.Rows) > maxPreviewRows {
+		return nil
+	}
+	out := &orgapi.AIChangePreview{Summary: text(p.Summary), Target: text(p.Target),
+		Rows: make([]orgapi.AIChangePreviewRow, 0, len(p.Rows)), ReadFailed: p.ReadFailed,
+		Undo: p.Undo, UndoHow: cut(p.UndoHow, maxPreviewUndo-len("…"), "…")}
+	if !p.ReadAt.IsZero() {
+		at := p.ReadAt.UTC().Format(time.RFC3339)
+		out.ReadAt = &at
+	}
+	for _, r := range p.Rows {
+		row := orgapi.AIChangePreviewRow{Field: text(r.Field), After: text(r.After), HasBefore: r.HasBefore}
+		if r.HasBefore {
+			row.Before = text(r.Before)
+		}
+		out.Rows = append(out.Rows, row)
+	}
+	return out
 }
 
 // markLeaves returns v with each string and number replaced by a run-data marker, and puts the

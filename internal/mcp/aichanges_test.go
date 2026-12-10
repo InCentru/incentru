@@ -18,6 +18,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/approval"
+	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/control"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/orgapi"
@@ -538,5 +539,170 @@ func TestOrgRuleWording(t *testing.T) {
 		if tool["name"] == "crm__remove" && !strings.Contains(tool["description"].(string), "approver approves it in InCentru Cloud") {
 			t.Fatalf("description: %s", tool["description"])
 		}
+	}
+}
+
+// orgRequest is the part of a request to InCentru Cloud the preview tests read.
+type orgRequest struct {
+	Change        map[string]any               `json:"change"`
+	Sealed        map[string]map[string]string `json:"sealed"`
+	ValuesSealed  bool                         `json:"values_sealed"`
+	Preview       map[string]any               `json:"preview"`
+	PreviewSealed map[string]map[string]string `json:"preview_sealed"`
+}
+
+func lastRequest(t *testing.T, cp *fakeApprovals) orgRequest {
+	t.Helper()
+	if len(cp.posts) == 0 {
+		t.Fatal("nothing was sent")
+	}
+	var req orgRequest
+	if err := json.Unmarshal([]byte(cp.posts[len(cp.posts)-1]), &req); err != nil {
+		t.Fatal(err)
+	}
+	return req
+}
+
+// openMarker returns the plaintext behind marker v, whose blob is in blobs.
+func openMarker(t *testing.T, key *rundata.Key, blobs map[string]map[string]string, v any) string {
+	t.Helper()
+	m, ok := v.(map[string]any)
+	id, _ := m[rundata.Marker].(string)
+	if !ok || len(m) != 1 || !regexp.MustCompile(`^[0-9a-f]{32}$`).MatchString(id) {
+		t.Fatalf("not a marker: %v", v)
+	}
+	b, ok := blobs[id]
+	if !ok {
+		t.Fatalf("no blob for %s", id)
+	}
+	salt, _ := base64.StdEncoding.DecodeString(b["salt"])
+	ct, _ := base64.StdEncoding.DecodeString(b["ciphertext"])
+	plain, err := rundata.Open(key, &agentv2.SealedData{KeyId: b["key_id"], Salt: salt, Ciphertext: ct})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(plain)
+}
+
+func TestOrgRuleSendsTheChangesPreviewSealed(t *testing.T) {
+	p := &people{}
+	ran := 0
+	cfg, cp, _, key, _ := orgHolding(t, p, &ran, locks.Locks{})
+	cfg.Registry = connector.NewRegistry(previewing{p})
+	session(t, cfg, initialize, call(2, "read_crm__find", find), call(3, "crm__remove", removeAnn))
+	if ran != 2 {
+		t.Fatalf("%d tasks ran; want the find and the preview's read", ran)
+	}
+	body := cp.posts[0]
+	for _, clear := range []string{"ann@example.com", "laptop", `"Ann`, "Ann in", `"Note"`, `"removed"`, "[email 1]"} {
+		if strings.Contains(body, clear) {
+			t.Fatalf("%q went out in clear: %s", clear, body)
+		}
+	}
+	req := lastRequest(t, cp)
+	pv := req.Preview
+	row := pv["rows"].([]any)[0].(map[string]any)
+	if !req.ValuesSealed || pv["undo"] != "no" || pv["undo_how"] != "A removed person can't be brought back." ||
+		pv["read_at"] == nil || pv["read_failed"] != false || row["has_before"] != true {
+		t.Fatalf("preview %v", pv)
+	}
+	open := func(v any) string { return openMarker(t, key, req.PreviewSealed, v) }
+	if open(pv["summary"]) != `"Remove: Ann in crm"` || open(pv["target"]) != `"Ann"` || open(row["field"]) != `"Note"` ||
+		open(row["before"]) != `"Ann asked for a new laptop."` || open(row["after"]) != `"removed"` {
+		t.Fatalf("sealed preview %v", pv)
+	}
+	if len(req.PreviewSealed) != 5 || len(req.Sealed) != 1 {
+		t.Fatalf("blobs: %d preview, %d change", len(req.PreviewSealed), len(req.Sealed))
+	}
+	for id := range req.PreviewSealed {
+		if _, ok := req.Sealed[id]; ok {
+			t.Fatalf("blob %s is both the change's and the preview's", id)
+		}
+	}
+}
+
+func TestOrgRuleSendsThePreviewWithPlaceholdersWithoutARead(t *testing.T) {
+	p := &people{}
+	ran := 0
+	cfg, cp, _, _, _ := orgHolding(t, p, &ran, locks.Locks{NoReveal: true})
+	cfg.Registry = connector.NewRegistry(previewing{p})
+	session(t, cfg, initialize, call(2, "read_crm__find", find), call(3, "crm__remove", removeAnn))
+	if ran != 1 {
+		t.Fatalf("%d tasks ran; the preview read", ran)
+	}
+	req := lastRequest(t, cp)
+	pv := req.Preview
+	row := pv["rows"].([]any)[0].(map[string]any)
+	if req.ValuesSealed || len(req.PreviewSealed) != 0 || pv["summary"] != "Remove: Ann in crm" || pv["target"] != "Ann" ||
+		row["field"] != "Note" || row["after"] != "removed" || row["before"] != nil || row["has_before"] != false ||
+		pv["read_at"] != nil || pv["read_failed"] != false {
+		t.Fatalf("preview %v", pv)
+	}
+	// A connector without a preview plan of its own lists what the change sends, as sent.
+	cfg, cp, _, _, _ = orgHolding(t, p, &ran, locks.Locks{NoReveal: true})
+	session(t, cfg, initialize, call(2, "read_crm__find", find), call(3, "crm__remove", removeAnn))
+	row = lastRequest(t, cp).Preview["rows"].([]any)[0].(map[string]any)
+	if row["field"] != "Email" || row["after"] != "[email 1]" || strings.Contains(cp.posts[0], "ann@example.com") {
+		t.Fatalf("body %s", cp.posts[0])
+	}
+}
+
+func TestOrgRuleAsksWithoutAPreviewThatCannotBeSealed(t *testing.T) {
+	for name, broken := range map[string]func(map[string][]byte, map[string]*agentv2.SealedData) error{
+		// The sealing fails once the preview's values are in it.
+		"error": func(values map[string][]byte, _ map[string]*agentv2.SealedData) error {
+			if len(values) > 1 {
+				return errors.New("broken")
+			}
+			return nil
+		},
+		// A value of the preview comes back without its blob.
+		"missing blob": func(values map[string][]byte, out map[string]*agentv2.SealedData) error {
+			for id, v := range values {
+				if string(v) == `"removed"` {
+					delete(out, id)
+				}
+			}
+			return nil
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := &people{}
+			ran := 0
+			cfg, cp, _, key, _ := orgHolding(t, p, &ran, locks.Locks{})
+			cfg.Registry = connector.NewRegistry(previewing{p})
+			seal := cfg.Seal
+			cfg.Seal = func(values map[string][]byte) (map[string]*agentv2.SealedData, error) {
+				out, err := seal(values)
+				if err == nil {
+					err = broken(values, out)
+				}
+				return out, err
+			}
+			got := session(t, cfg, initialize, call(2, "read_crm__find", find), call(3, "crm__remove", removeAnn))
+			if text, isErr := resultText(t, got[3]); !isErr || !strings.Contains(text, "needs an approver") {
+				t.Fatalf("answer: %s", text)
+			}
+			req := lastRequest(t, cp)
+			if req.Preview != nil || req.PreviewSealed != nil || !req.ValuesSealed || len(req.Sealed) != 1 ||
+				openMarker(t, key, req.Sealed, req.Change["email"]) != `"ann@example.com"` {
+				t.Fatalf("body %s", cp.posts[0])
+			}
+		})
+	}
+}
+
+func TestOrgPreviewLimits(t *testing.T) {
+	text := func(s string) any { return s }
+	if orgPreview(&approval.Preview{Rows: make([]approval.PreviewRow, maxPreviewRows+1)}, text) != nil {
+		t.Fatal("a preview with too many rows was kept")
+	}
+	p := orgPreview(&approval.Preview{UndoHow: strings.Repeat("x", 400)}, text)
+	if p == nil || len([]rune(p.UndoHow)) > maxPreviewUndo || p.Rows == nil {
+		t.Fatalf("preview %+v", p)
+	}
+	huge := map[string]*agentv2.SealedData{"a": {KeyId: "k", Ciphertext: make([]byte, maxPreviewSealed)}}
+	if sealedPreview(map[string][]byte{"a": nil}, huge) != nil {
+		t.Fatal("sealed preview values over the limit were kept")
 	}
 }

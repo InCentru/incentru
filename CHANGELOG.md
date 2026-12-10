@@ -4,6 +4,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- When your organisation needs an approver for changes made by AI tools, the request sent to
+  InCentru Cloud carries a preview of the change: what it touches, each field's value before and
+  after, and whether it can be undone. Its values are encrypted under the organisation's key like
+  the change's own; where they cannot be, the preview shows the AI tool's placeholders and nothing
+  is read for it. A preview that cannot be sent is left out, and the change still asks.
 - The Client's approval screen shows an action's `undo_note` when the action does not say whether it
   can be undone, instead of "incentru can’t tell whether this can be undone."
 - An integration can mark a change that cannot be taken back, such as a refund, as one that always

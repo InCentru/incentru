@@ -1138,10 +1138,12 @@ func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, 
 	// The user's approval is used up only once the organisation's lets the change run. Nothing was
 	// sent on a held call, so no value was carried.
 	approvalID := ""
+	filled, _ := revealed.(map[string]any)
 	if (s.mustHold() || t.action.AlwaysApprove) && !t.readOnly && !dryRun {
 		var answer map[string]any
-		filled, _ := revealed.(map[string]any)
-		preview := func() *approval.Preview { return s.preview(ctx, t, filled) }
+		// The user sees values the AI tool knows by a placeholder as that placeholder. When the
+		// owner keeps no values (no_reveal), nothing is read.
+		preview := func() *approval.Preview { return s.preview(ctx, t, filled, !s.cfg.Locks.NoReveal, s.table.HideKnown) }
 		if answer, approvalID = s.hold(t.name, t.conn.Name, t.action.Key, input, raw, preview); answer != nil {
 			return answer, nil
 		}
@@ -1149,7 +1151,7 @@ func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, 
 	orgID := ""
 	if t.orgHeld && !t.readOnly && !dryRun {
 		var answer map[string]any
-		if answer, orgID = s.orgHold(ctx, t, input, raw); answer != nil {
+		if answer, orgID = s.orgHold(ctx, t, input, filled, raw); answer != nil {
 			return answer, nil
 		}
 	}
