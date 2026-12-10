@@ -279,12 +279,12 @@
       const save = el("button", { type: "button", class: "btn" }, t("Save"));
       const remove = w.set ? el("button", { type: "button", class: "btn quiet" }, t("Remove")) : null;
       save.addEventListener("click", async () => {
-        const t = token.value.trim();
+        const secret = token.value.trim();
         token.value = "";
         save.disabled = true;
         out.replaceChildren();
         try {
-          draw(await api("PUT", "/api/workflows", { url: url.value.trim(), token: t }));
+          draw(await api("PUT", "/api/workflows", { url: url.value.trim(), token: secret }));
           toast(t("The AI tool can run the organisation’s workflows"));
         } catch (e) {
           save.disabled = false;

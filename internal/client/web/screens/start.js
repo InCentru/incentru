@@ -274,13 +274,13 @@
       try {
         const p = await api("POST", "/api/masking/preview", Object.assign(body(), { connection: conn }, record ? { record } : {}));
         if (n !== seq) return;
-        const rows = [
+        const rows = [el("div", { class: "tr", role: "row" },
           el("span", { class: "hd", role: "columnheader" }, t("Field")), el("span", { class: "hd", role: "columnheader" }, t("Stays on this computer")),
-          el("span", { class: "hd", "aria-hidden": "true" }), el("span", { class: "hd", role: "columnheader" }, t("Your AI gets")),
-        ];
+          el("span", { class: "hd", "aria-hidden": "true" }), el("span", { class: "hd", role: "columnheader" }, t("Your AI gets")))];
         for (const [field, src] of Object.entries(p.example || {})) {
-          rows.push(el("span", { class: "mono", role: "cell" }, field), el("span", { class: "mono mute", role: "cell" }, show(src)),
-            el("span", { class: "faint", "aria-hidden": "true" }, "→"), el("span", { role: "cell" }, cell((p.masked || {})[field])));
+          rows.push(el("div", { class: "tr", role: "row" },
+            el("span", { class: "mono", role: "cell" }, field), el("span", { class: "mono mute", role: "cell" }, show(src)),
+            el("span", { class: "faint", "aria-hidden": "true" }, "→"), el("span", { role: "cell" }, cell((p.masked || {})[field]))));
         }
         cmp.replaceChildren(...rows);
         previewNote.textContent = record ? t("One record from {system}, read on this computer just now.", { system: conn }) : t("An invented record, as {system} might hold it.", { system: conn });

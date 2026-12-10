@@ -92,7 +92,7 @@
         t("Each request your AI tool made, never the values.") + " " + entries +
         t("It keeps the latest {size} and can't be shortened or edited, so you can always check what happened.", { size: size(v.activity.max_size) }),
         v.activity, copy),
-      part(t("Refused by your locks"), t("What your locks stopped, kept the same way as the activity record."), v.refusals),
+      part(t("Refused by your safety rules"), t("What your safety rules stopped, kept the same way as the activity record."), v.refusals),
     ];
     if (v.history.shown) {
       const days = el("input", { class: "in dt-num", type: "number", min: 0, value: String(v.history.keep_days), "aria-label": t("Days of run history") });
@@ -140,7 +140,7 @@
     }));
     return el("div", { class: "stack s10", id: "dsave" },
       el("h3", { class: "w500 t13" }, t("Save your setup to a file")),
-      el("p", { class: "mute t13 max640" }, t("The file holds your systems with their passwords, your privacy choices, your locks and the integrations you use. It doesn’t hold AI sessions, the activity record or approvals. Choose a passphrase to lock it.")),
+      el("p", { class: "mute t13 max640" }, t("The file holds your systems with their passwords, your privacy choices, your safety rules and the integrations you use. It doesn’t hold AI sessions, the activity record or approvals. Choose a passphrase to lock it.")),
       p.nodes,
       el("p", { class: "faint t125" }, t("Keep this passphrase: without it no one can open the file, not even you.")),
       el("div", { class: "hrow" }, go), out);
@@ -153,7 +153,7 @@
       el("p", { class: "mute t13" }, t("Saved {date}.", { date: shortDate(r.created) })),
       list(done ? t("Added") : t("To add"), r.systems_added),
       list(t("Already here, left as they are"), r.systems_kept),
-      r.settings ? el("p", { class: "t13" }, done ? t("Your privacy choices, locks and other settings were brought in too.") : t("Your privacy choices, locks and other settings come too, as this computer has no systems yet.")) : null,
+      r.settings ? el("p", { class: "t13" }, done ? t("Your privacy choices, safety rules and other settings were brought in too.") : t("Your privacy choices, safety rules and other settings come too, as this computer has no systems yet.")) : null,
       list(done ? t("Installed from the marketplace") : t("To install from the marketplace"), r.integrations_added),
       r.integrations_missing && r.integrations_missing.length ? el("p", { class: "t13" },
         ...tx("Add {names} again from {link}.", { names: r.integrations_missing.join(", "), link: el("a", { class: "ul", href: "#connect" }, t("Systems")) })) : null,
@@ -204,7 +204,7 @@
   function deletePanel(v) {
     const parts = [
       el("h2", { id: "ddel-h", class: "h2 bad-text" }, t("Delete everything")),
-      el("p", { class: "mute t13 max640" }, t("This deletes your systems and their passwords, your settings and locks, AI sessions, approvals, the activity record and everything else incentru keeps here. Your AI tools stay set up to use incentru, and this page stays open.")),
+      el("p", { class: "mute t13 max640" }, t("This deletes your systems and their passwords, your settings and safety rules, AI sessions, approvals, the activity record and everything else incentru keeps here. Your AI tools stay set up to use incentru, and this page stays open.")),
     ];
     if (v.enrolled) {
       parts.push(el("p", { class: "t13 max640" }, ...tx("This computer is in an InCentru Cloud organisation, which keeps track of the activity record. {link}, then come back here.", { link: el("a", { class: "ul", href: "#cloud" }, t("Leave the organisation first")) })));

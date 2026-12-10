@@ -250,10 +250,10 @@
 
   // codeRow is one line of text with a Copy button.
   function codeRow(text, cls) {
-    const t = el("span", { class: "mono" }, text);
+    const code = el("span", { class: "mono" }, text);
     const btn = el("button", { type: "button", class: "btn sm" }, t("Copy"));
-    btn.addEventListener("click", () => copy(text, btn, t));
-    return el("span", { class: "code" + (cls ? " " + cls : "") }, t, btn);
+    btn.addEventListener("click", () => copy(text, btn, code));
+    return el("span", { class: "code" + (cls ? " " + cls : "") }, code, btn);
   }
 
   // Plain values: JSON numbers, booleans, arrays and objects are sent parsed; the rest as text.

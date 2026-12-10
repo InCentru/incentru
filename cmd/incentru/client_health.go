@@ -223,7 +223,7 @@ func (o *nodeOps) FixHealth(ctx context.Context, local client.HealthLocal, actio
 		if _, err := o.SetUpTool(ctx, client.ToolSetup{ID: subject}); err != nil {
 			return health.View{}, err
 		}
-		message = strings.TrimSpace(i18n.Tc(ctx, "%s is connected to incentru.", t.Name) + " " + t.Restart)
+		message = strings.TrimSpace(i18n.Tc(ctx, "%s is connected to incentru.", t.Name) + " " + i18n.Tc(ctx, t.Restart))
 	case health.ActionTestSystem:
 		tctx, cancel := context.WithTimeout(ctx, healthTestWait)
 		defer cancel()
