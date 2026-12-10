@@ -295,7 +295,7 @@
         btn.textContent = "Sign in again";
         btn.className = "btn sm fit";
         btn.disabled = false;
-        say(el("span", { class: "sealed" }, icon("lock", 14), el("span", {}, "Signed in · stored encrypted on this machine")));
+        say(el("span", { class: "sealed" }, icon("lock", 14), el("span", {}, "Signed in · stored encrypted on this computer")));
         changed();
       };
       btn.addEventListener("click", async () => {
@@ -354,7 +354,7 @@
         problem: () => (f.required && !set && !(signedIn && signInFields.has(f.name)) &&
           !(r.input && r.input.value !== "") ? "Required." : ""),
       };
-      const note = el("span", { class: "note" }, icon("lock", 13), "Stored encrypted on this machine. It can’t be shown again, here or to any AI.");
+      const note = el("span", { class: "note" }, icon("lock", 13), "Stored encrypted on this computer. It can’t be shown again, here or to any AI.");
       const entry = () => {
         const input = el("input", {
           class: "in", id, type: "password", autocomplete: "new-password", disabled,
@@ -374,7 +374,7 @@
         const replace = el("button", { type: "button", class: "btn sm", disabled }, "Replace");
         replace.addEventListener("click", () => { entry(); r.input.focus(); changed(); });
         holder.replaceChildren(
-          el("span", { class: "sealed" }, icon("lock", 14), el("span", {}, "Set · encrypted on this machine"), replace),
+          el("span", { class: "sealed" }, icon("lock", 14), el("span", {}, "Set · encrypted on this computer"), replace),
           el("span", { class: "faint t12" }, "It can’t be shown again, here or to any AI."));
       };
       if (set) shown(); else entry();

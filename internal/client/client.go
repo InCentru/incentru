@@ -96,6 +96,9 @@ type Ops interface {
 	// Approvals lists the changes AI tools asked for that wait for the user's approval, and those
 	// decided in the last day, without their values.
 	Approvals(ctx context.Context) (ApprovalsView, error)
+	// ApprovalsNamed is Approvals with the real values each pending change names, unless the
+	// owner keeps no values. Showing them is recorded in the activity log as a reveal.
+	ApprovalsNamed(ctx context.Context) (ApprovalsView, error)
 	// Approval is one change with the real values filled in. Opening it is recorded in the
 	// activity log as a reveal, with the number of values shown.
 	Approval(ctx context.Context, id string) (ApprovalDetail, error)
@@ -430,9 +433,14 @@ type ApprovalSummary struct {
 	Connection string    `json:"connection,omitempty"`
 	Action     string    `json:"action,omitempty"`
 	Requested  time.Time `json:"requested"`
+	// AIToolName is AITool as people know it.
+	AIToolName string    `json:"ai_tool_name,omitempty"`
 	Expires    time.Time `json:"expires"`
 	Decided    time.Time `json:"decided,omitzero"`
 	State      string    `json:"state"`
+	// Names are up to three of the real values the change names, in the order it names them,
+	// for a pending change listed by ApprovalsNamed.
+	Names []string `json:"names,omitempty"`
 }
 
 // ApprovalDetail is one change with the real values filled in. ValuesKept is false when the
@@ -683,6 +691,8 @@ type Overview struct {
 	// AIUsed says an AI tool has made a request through this machine: the activity log holds
 	// something.
 	AIUsed bool `json:"ai_used"`
+	// AITool is the name of the AI tool that made the most recent request, as people know it.
+	AITool string `json:"ai_tool,omitempty"`
 	// FirstRunClosed says the owner finished or skipped the first-run setup.
 	FirstRunClosed bool `json:"first_run_closed"`
 	// Paused says the owner paused AI access: AI tools can call no action until it is resumed.
@@ -754,8 +764,20 @@ type ConnectorInfo struct {
 	SignInFields []string          `json:"sign_in_fields,omitempty"`
 	Fields       []Field           `json:"fields"`
 	Actions      []ConnectorAction `json:"actions"`
+	// Tasks are the ready requests the connector offers, for the person to paste into their AI
+	// tool.
+	Tasks []Task `json:"tasks,omitempty"`
 	// LogoSVG is the logo itself, served at Logo.
 	LogoSVG []byte `json:"-"`
+}
+
+// Task is a ready request. {system} in Request stands for the connection's name. Changes is
+// true when the request uses an action that changes something in the system.
+type Task struct {
+	Key     string `json:"key"`
+	Title   string `json:"title"`
+	Request string `json:"request"`
+	Changes bool   `json:"changes,omitempty"`
 }
 
 // ConnectionView is a local connection; a secret field's value is "(secret)".

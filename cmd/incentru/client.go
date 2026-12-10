@@ -350,6 +350,9 @@ func (o *nodeOps) Overview(ctx context.Context) (client.Overview, error) {
 	}
 	if fi, err := os.Stat(filepath.Join(o.directory, activity.File)); err == nil && fi.Size() > 0 {
 		v.AIUsed = true
+		if t := activity.LastTool(o.directory); t != "" {
+			v.AITool = aitools.DisplayName(t)
+		}
 	}
 	if v.Enrolled {
 		v.OrgID, v.AgentID, v.ControlPlane = state.OrgID, state.AgentID, state.URL
@@ -419,6 +422,15 @@ func connectorInfo(c connector.Connector) client.ConnectorInfo {
 	}
 	for _, k := range mod.ActionKeys() {
 		info.Actions = append(info.Actions, client.ConnectorAction{Key: k, Title: mod.Actions[k].Title, ReadOnly: mod.Actions[k].ReadOnly})
+	}
+	for _, t := range mod.Tasks {
+		task := client.Task{Key: t.Key, Title: t.Title, Request: t.Request}
+		for _, a := range t.Actions {
+			if act := mod.Actions[a]; act != nil && !act.ReadOnly {
+				task.Changes = true
+			}
+		}
+		info.Tasks = append(info.Tasks, task)
 	}
 	if s := mod.Connection.SignIn; s != nil {
 		info.SignIn = cmp.Or(s.Label, "Sign in with "+cmp.Or(mod.Name, mod.Key))

@@ -5,7 +5,7 @@
 
 // AI sessions, laid out like a chat app: the sessions on the left as chats, the open one on the
 // right as its conversation, with the real values filled in where the AI tool had placeholders.
-// Only the person at this machine sees them; the AI tool never does. Opening a session is one
+// Only the person at this computer sees them; the AI tool never does. Opening a session is one
 // entry in the activity log, so nothing here refreshes or opens a session by itself.
 (function () {
   "use strict";
@@ -21,7 +21,7 @@
   function lockedPanel() {
     return el("section", { class: "pnl pad-l max640 stack" },
       el("h2", { class: "h2" }, "Reveals are switched off"),
-      el("p", { class: "mute t13" }, "The owner of this machine switched reveals off. AI tools still work on placeholders; " +
+      el("p", { class: "mute t13" }, "The owner of this computer switched reveals off. AI tools still work on stand-ins; " +
         "nothing they received is kept here, and the Client shows no real values."));
   }
 
@@ -97,7 +97,7 @@
     };
     const clear = el("button", { type: "button", class: "btn sm danger", disabled: !v.sessions.length }, "Delete all sessions");
     clear.addEventListener("click", async () => {
-      if (!confirm("Delete every kept AI session from this machine?")) return;
+      if (!confirm("Delete every kept AI session from this computer?")) return;
       try {
         await api("DELETE", "/api/sessions");
         toast("Every kept AI session is deleted.");
@@ -110,7 +110,7 @@
       el("div", { class: "stack s14 cs-settings-body" },
         keepControl(v, setKeep),
         v.keep_hours > 0 ? chatsControl(v, setChats) : null,
-        el("p", { class: "faint t12" }, "Kept encrypted under this machine's local key and deleted when the time runs out. " +
+        el("p", { class: "faint t12" }, "Kept encrypted under this computer's local key and deleted when the time runs out. " +
           "Opening a session records in the activity log that you saw its values (how many, never which)."),
         el("div", {}, clear)));
   }
@@ -142,7 +142,7 @@
           el("span", { class: "cs-item-main" },
             el("span", { class: "cs-item-top" }, el("span", { class: "cs-name" }, toolName(s.ai_tool)),
               el("span", { class: "cs-time" }, listTime(s.last))),
-            el("span", { class: "cs-prev" }, (s.connections || []).length ? connNames(s.connections) : "No connection used",
+            el("span", { class: "cs-prev" }, (s.connections || []).length ? connNames(s.connections) : "No system used",
               " · ", plural(s.calls, "call")))));
       }
       if (!out.length) {
@@ -331,7 +331,7 @@
     const box = el("div", { class: "cs-banner" },
       el("div", { class: "stack s4 flex1" },
         el("span", { class: "w500 t13" }, "See your own messages here too"),
-        el("span", { class: "mute t125" }, "incentru can read the chats " + src.name + " keeps on this machine (" + src.where + "). " +
+        el("span", { class: "mute t125" }, "incentru can read the chats " + src.name + " keeps on this computer (" + src.where + "). " +
           "They are only read, here: never changed, never sent anywhere.")),
       el("div", { class: "hrow" }, later, on));
     on.addEventListener("click", async () => {
@@ -397,7 +397,7 @@
     const col = el("div", { class: "cs-col" });
     const notices = [];
     if (matched) {
-      notices.push(note("Your chat with " + who + ", read from " + c.files.join(" and ") + " on this machine. Read here only; never changed or sent anywhere.", "faint"));
+      notices.push(note("Your chat with " + who + ", read from " + c.files.join(" and ") + " on this computer. Read here only; never changed or sent anywhere.", "faint"));
     } else {
       notices.push(note("This shows what " + who + " showed you and did through incentru. Your own messages are not part of it.", "faint"));
       if (c && c.status === "off" && !dismissed(c.source.key)) notices.push(offNotice(c));
@@ -414,7 +414,7 @@
     refresh.addEventListener("click", () => window.App.route());
     const del = el("button", { type: "button", class: "btn sm quiet danger" }, "Delete");
     del.addEventListener("click", async () => {
-      if (!confirm("Delete this AI session from this machine?")) return;
+      if (!confirm("Delete this AI session from this computer?")) return;
       try {
         await api("DELETE", "/api/sessions/" + encodeURIComponent(id));
         toast("The session is deleted.");
@@ -441,10 +441,9 @@
     const [id, n] = arg ? String(arg).split("/") : [null, null];
     let v = await api("GET", "/api/sessions");
     const st = window.App.setup(window.App.overview());
-    const finish = st.complete ? null : el("a", { class: "btn", href: "#start" }, "Finish setup (" + st.count + " of 3)");
     ctx.header({
-      title: "Sessions", sub: "Your AI chats with the real values filled in. Only you see them, on this machine.",
-      actions: finish ? [finish] : [],
+      title: "History", sub: "Your AI conversations with the real names filled in. Only you see them, on this computer.",
+      actions: [window.App.historySwitch("sessions")],
     });
     if (v.locked) return lockedPanel();
     const root = el("div", { class: "cs" + (id ? " open" : "") });
@@ -462,7 +461,7 @@
         el("div", { class: "stack s10 cs-blank-in" },
           el("h2", { class: "h2 lg" }, latest ? "Pick a session" : "No session yet"),
           el("p", { class: "mute t13" }, "Each AI session is a chat: what your AI tool showed you and did through incentru, with the real values " +
-            "where it only had placeholders."),
+            "where it only had stand-ins."),
           latest ? el("div", {}, el("a", { class: "btn pri", href: "#sessions/" + latest.id }, "Open the latest"))
             : st.complete ? null
               : el("div", {}, el("a", { class: "btn pri", href: "#start" }, "Finish setup")),

@@ -93,7 +93,7 @@
   async function render(arg, ctx) {
     const o = await window.App.refreshOverview();
     const skip = el("button", { type: "button", class: "btn quiet" }, "Skip setup");
-    skip.addEventListener("click", () => close("#sessions", skip));
+    skip.addEventListener("click", () => close("#home", skip));
     ctx.header({ title: "Get started", sub: "Four short steps to your first request", actions: o.first_run_closed ? [] : [skip] });
     const parts = (arg || "").split("/");
     const rest = parts.slice(1).join("/");
@@ -331,7 +331,7 @@
       el("div", { class: "hrow trow" }, el("span", { class: "flex1" }, q), copyButton(q, { cls: "sm" }))));
 
     const finish = el("button", { type: "button", class: "btn" }, "Finish without trying");
-    finish.addEventListener("click", () => close("#sessions", finish));
+    finish.addEventListener("click", () => close("#home", finish));
     const live = el("div", { class: "stack s10", "aria-live": "polite" },
       el("p", { class: "li faint" }, icon("flow", 13), el("span", {}, "Waiting for your AI tool… Paste one of the requests above into it.")));
 

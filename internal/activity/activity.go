@@ -12,6 +12,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -276,4 +277,30 @@ func Describe(line []byte) string {
 		}
 	}
 	return strings.Join(parts, ", ")
+}
+
+// LastTool is the Tool of the most recent entry in dir's log that an AI tool made, or "" when
+// there is none. It reads only the end of the log.
+func LastTool(dir string) string {
+	f, err := os.Open(filepath.Join(dir, File))
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	const tail = 64 << 10
+	if fi, err := f.Stat(); err == nil && fi.Size() > tail {
+		if _, err := f.Seek(fi.Size()-tail, io.SeekStart); err != nil {
+			return ""
+		}
+	}
+	last := ""
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 0, 4096), 64<<10)
+	for sc.Scan() {
+		var e Entry
+		if json.Unmarshal(sc.Bytes(), &e) == nil && e.Tool != "" && e.Tool != ClientTool && e.Tool != "unknown" && e.Reveal == "" {
+			last = e.Tool
+		}
+	}
+	return last
 }

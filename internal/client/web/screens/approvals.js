@@ -37,7 +37,7 @@
 
   function offNote(v) {
     if (v.on) return null;
-    return el("p", { class: "faint t13" }, "Approve every change is off on this machine: AI tools run changes without waiting here, " +
+    return el("p", { class: "faint t13" }, "Approve every change is off on this computer: AI tools run changes without waiting here, " +
       "and their AI tool decides whether to ask you, except in a session that read text from a connection marked as " +
       "holding outside content. Turn it on under Settings.");
   }
@@ -60,7 +60,7 @@
         rest.length ? el("p", { class: "gl" }, "Decided in the last day") : null,
         rest.length ? el("div", {}, rest.map(row)) : null,
         el("p", { class: "faint t125" }, "A change waits 10 minutes for you, and an approval 10 minutes for the AI tool to run it. ",
-          "Kept encrypted under this machine's local key.")));
+          "Kept encrypted under this computer's local key.")));
     };
     draw(await api("GET", "/api/approvals"));
     ctx.header({ title: "Approvals", sub: "Changes AI tools asked for. Each runs only once you approve it, and only once." });
@@ -162,7 +162,7 @@
       const done = outcome(d);
       const note = d.values_kept
         ? "Shown with the real values (" + plural(d.filled, "value") + "). Only you see them; the AI tool never does."
-        : "The owner of this machine keeps no real values, so this change is shown with placeholders.";
+        : "The owner of this computer keeps no real values, so this change is shown with stand-ins.";
       wrap.replaceChildren(
         el("div", { class: "w-main stack" },
           el("section", { class: "pnl pad stack s14" },

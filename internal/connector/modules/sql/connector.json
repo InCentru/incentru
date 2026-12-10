@@ -166,6 +166,10 @@
       "text": "text"
     }
   },
+  "tasks": [
+    {"key": "describe", "title": "See what's in the database", "request": "Describe what's in {system}: the tables, what each one holds and how many rows it has.", "actions": ["query"]},
+    {"key": "question", "title": "Answer a question from the data", "request": "Using {system}, how many orders were placed last month, and which five customers ordered the most?", "actions": ["query"]}
+  ],
   "actions": {
     "query": {
       "title": "Run a query",

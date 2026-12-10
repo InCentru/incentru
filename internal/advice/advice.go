@@ -141,26 +141,26 @@ func when(ok bool, f Finding) []Finding {
 // Rules are the built-in recommendations, the most important first.
 var Rules = []Rule{
 	{ID: "no-connection", Where: []string{Sessions}, Check: func(s State) []Finding {
-		return when(len(s.Connections) == 0, Finding{Message: "Add a connection to a system so an AI tool can work with it.",
-			Action: "Add a connection", Link: "#connect"})
+		return when(len(s.Connections) == 0, Finding{Message: "Add a system your AI tool can work with.",
+			Action: "Add a system", Link: "#connect"})
 	}},
 	{ID: "connection-failing", Check: each(func(_ State, c Conn) *Finding {
 		if !c.Tested || c.Works {
 			return nil
 		}
 		return &Finding{Message: c.Name + " failed its last test. Check its settings and test it again.",
-			Action: "Open the connection", Link: ConnectionLink(c.Name)}
+			Action: "Open the system", Link: ConnectionLink(c.Name)}
 	})},
 	{ID: "no-ai-tool", Where: []string{Sessions}, Check: func(s State) []Finding {
-		return when(!s.AIUsed && !s.AIToolConfigured, Finding{Message: "Connect an AI tool to incentru so it can use your connections.",
+		return when(!s.AIUsed && !s.AIToolConfigured, Finding{Message: "Connect an AI tool to incentru so it can use your systems.",
 			Action: "Set up an AI tool", Link: "#ai-tools"})
 	}},
 	{ID: "not-discovered", Check: each(func(_ State, c Conn) *Finding {
 		if c.Discovered || c.Tested { // a test that worked asked the system to describe itself
 			return nil
 		}
-		return &Finding{Message: "incentru does not know the fields of " + c.Name + " yet. Test the connection to read them, so you can choose what the AI sees.",
-			Action: "Open the connection", Link: ConnectionLink(c.Name)}
+		return &Finding{Message: "incentru does not know the fields of " + c.Name + " yet. Test it to read them, so you can choose what the AI sees.",
+			Action: "Open the system", Link: ConnectionLink(c.Name)}
 	})},
 	{ID: "fields-to-review", Where: []string{Privacy}, Check: each(func(_ State, c Conn) *Finding {
 		if c.ToReview == 0 {
@@ -171,14 +171,14 @@ var Rules = []Rule{
 	})},
 	{ID: "approve-changes-off", Where: []string{Settings}, Check: func(s State) []Finding {
 		return when(!s.ApproveChanges, Finding{Message: "Changes an AI tool asks for run without a person approving them. Turn on Approve every change to check each one first.",
-			Action: "Open locks", Link: "#settings/locks"})
+			Action: "Open safety rules", Link: "#settings/locks"})
 	}},
 	{ID: "read-only-admin", Where: []string{Settings}, Check: each(func(s State, c Conn) *Finding {
 		if s.ReadOnly || !AdminAccount(Account(c.Config)) {
 			return nil
 		}
 		return &Finding{Message: c.Name + " signs in with an administrator account, and the AI can make changes. Turn on Reads only, or use an account with fewer rights.",
-			Action: "Open locks", Link: "#settings/locks"}
+			Action: "Open safety rules", Link: "#settings/locks"}
 	})},
 	{ID: "free-text-as-written", Where: []string{Privacy}, Check: each(func(_ State, c Conn) *Finding {
 		if len(c.AsWritten) == 0 {
@@ -197,10 +197,10 @@ var Rules = []Rule{
 			return nil
 		}
 		return &Finding{Message: c.Name + " reaches a system on the internet, and actions may connect anywhere. Turn on Only these places and list the hosts they may reach.",
-			Action: "Open locks", Link: "#settings/locks"}
+			Action: "Open safety rules", Link: "#settings/locks"}
 	})},
 	{ID: "summary-without-model", Where: []string{Privacy}, Check: func(s State) []Finding {
-		return when(s.SummaryChosen && !s.LocalModelSet, Finding{Message: "Some free text is to be sent as a summary, and no local model is set to write it. Until one is, the AI gets a placeholder.",
+		return when(s.SummaryChosen && !s.LocalModelSet, Finding{Message: "Some free text is to be sent as a summary, and no local model is set to write it. Until one is, the AI gets a stand-in.",
 			Action: "Set a local model", Link: "#privacy"})
 	}},
 	{ID: "update-available", Where: []string{Settings}, Check: func(s State) []Finding {
@@ -228,7 +228,7 @@ func count(n int, what string) string {
 func ModuleRule(connector string, r contract.Recommendation) Rule {
 	action := r.Action
 	if action == "" {
-		action = "Open the connection"
+		action = "Open the system"
 	}
 	return Rule{ID: "module:" + connector + ":" + r.Key, Check: each(func(_ State, c Conn) *Finding {
 		if c.Connector != connector {

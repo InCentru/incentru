@@ -104,6 +104,14 @@
         "$ref": "#/$defs/Recommendation"
       }
     },
+    "tasks": {
+      "type": "array",
+      "description": "Ready requests the Client offers on a connection of this connector, for the person to paste into their AI tool.",
+      "maxItems": 8,
+      "items": {
+        "$ref": "#/$defs/Task"
+      }
+    },
     "actions": {
       "type": "object",
       "description": "What the connector does, by key.",
@@ -428,6 +436,42 @@
           "$ref": "#/$defs/SignIn"
         }
       },
+      "additionalProperties": false
+    },
+    "Task": {
+      "type": "object",
+      "description": "A ready request: something a person commonly wants done in the system, written as they would ask their AI tool for it.",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "Names the task, lower-case and unique in the module.",
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "What the person wants, in a few words, such as \"Unlock an account\".",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "request": {
+          "type": "string",
+          "description": "The text the person pastes into their AI tool. {system} stands for the connection's name.",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "actions": {
+          "type": "array",
+          "description": "The keys of the actions the request uses.",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "key",
+        "title",
+        "request"
+      ],
       "additionalProperties": false
     },
     "Recommendation": {

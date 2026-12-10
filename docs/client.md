@@ -4,12 +4,26 @@ What the InCentru Client, the local dashboard, shows and how it handles real val
 
 The Client is a local page to set up this machine for any AI tool and to see what AI tools worked
 with, with the real values filled in. Run `incentru` on its own to open it. The first time, it opens on
-a short setup (see First-run setup below); after that it opens on Sessions. Setup is first in the
-nav until the setup is finished or skipped, or every step is done. The screens, in nav order, with
-Settings and InCentru Cloud at the bottom. Wherever a connection or an AI tool appears, it carries
-its mark: the logo, a neutral glyph or its initials (see [Logos](logos.md)).
+a short setup (see First-run setup below); after that it opens on Home. The nav has five pages:
+Home, Systems, Privacy, History and Settings. Setup, Approvals, AI tools and InCentru Cloud open
+from them, and every earlier address still works. Wherever a system or an AI tool appears, it
+carries its mark: the logo, a neutral glyph or its initials (see [Logos](logos.md)).
 
+- **Home**: one line saying whether everything is ready ("Ready: Cursor connected, 2
+  systems connected."), or what is missing, with the button that fixes it; a link to finish the
+  setup while it is not done. Below it, **Waiting for you**: each change waiting for approval
+  written as one sentence with the real names ("VS Code wants to unlock an account in
+  Example Directory: Jane Doe"), with Approve, Reject and Details. The names come from the values
+  the change uses (at most three); showing them is recorded as a reveal, and under `no_reveal`
+  no names are shown. Then **Things you can ask**: for each connected system, the ready requests
+  its integration brings (see [Tasks](connector-contract.md#tasks)), each with a Copy button to
+  paste it into your AI tool; a request that changes something says you approve it first when
+  every change waits for approval. A system whose integration brings none gets "What can you do
+  in <system>?". With no system yet, Home offers to connect one or to try the Example Org demo.
+  The nav shows on Home how many changes wait.
 - **Setup**: the first-run setup, described below.
+- **History** has two views: **Conversations** (the Sessions screen) and **Every request** (the
+  Activity screen).
 - **Sessions**: your AI sessions as chats. The list on the left holds each session, newest first,
   with a search; the chat on the right shows each call in plain words, with the real values behind
   the placeholders the AI tool received, shown only to the person at this machine (see Reveals
@@ -19,7 +33,7 @@ its mark: the logo, a neutral glyph or its initials (see [Logos](logos.md)).
   For Claude Code, Codex CLI, Gemini CLI, VS Code and Cursor, a session can also be shown as the
   whole chat: your messages and the AI's replies with the real values (see Chats below).
   The Approvals screen shows a held change the same way: one row per field.
-- **Approvals**: the nav shows how many changes wait. With the `approve_changes` lock on (it is,
+- **Approvals** (from Home): the nav shows on Home how many changes wait. With the `approve_changes` lock on (it is,
   until you turn it off), the changes AI tools asked for and are waiting. A change an AI session asked for opens in that session's chat,
   with Approve and Reject on the change; others show here with the real values filled in
   (placeholders only under `no_reveal`), with Approve and Reject. A change waits 10 minutes for a decision. Opening one is recorded as a reveal
@@ -28,13 +42,13 @@ its mark: the logo, a neutral glyph or its initials (see [Logos](logos.md)).
   time (the latest 10, with a count of earlier ones). In the session's chat, the change says which
   of the session's calls read such text, with links to them. Invisible characters in a held
   change's input, and in values filled in in a chat, are shown written out, as ⟨U+202E⟩.
-- **Connections**: each connection's last test, its settings, its encrypted secrets (shown as set, never
+- **Systems**: each connection's last test, its settings, its encrypted secrets (shown as set, never
   as a value), and what an AI can do with it: reads, and changes. With `approve_changes` on, the
   changes say "you approve each one here"; with it off, "your AI tool decides whether to ask". Testing reports
   counts from the target's description ("entities 3 · fields 12"), never records. The Settings of
   a connection have a "Holds outside content" checkbox, for text that people outside an AI session
   can write (see [Outside content](connections.md#outside-content)).
-- **Add a connection** opens a gallery of the systems your AI can work with: the ones on this
+- **Add a system** opens a gallery of the systems your AI can work with: the ones on this
   computer and the ones the marketplace offers, each with its logo and a sentence on what the AI
   can do there. They are grouped as Directories, Helpdesks, Websites and shops, Chat, Code,
   Databases and More, with a search over names and descriptions. Each card says where the system
@@ -95,7 +109,7 @@ its mark: the logo, a neutral glyph or its initials (see [Logos](logos.md)).
     "Keep hidden" (personal on this system); a suggestion says why, such as "Looks organisational:
     at most 4 different values in 1,200 values read", with one button to take it. A connector can
     add its own controls above the table, such as how ticket text reaches the AI: choosing one sets
-    the rule on each of its fields, for that system. The Connections screen links each connection
+    the rule on each of its fields, for that system. The Systems screen links each connection
     here with "Fields and privacy", and `#privacy/<name>` opens a system directly.
   - **What your AI gets**: a live preview of a record, masked as if it came from the chosen system,
     next to what the AI would get. "See it on a real record" reads up to 20 records from the system
@@ -108,7 +122,7 @@ its mark: the logo, a neutral glyph or its initials (see [Logos](logos.md)).
   Choices are saved with Save. When an OpenAPI document is read for a connection, all its fields are
   kept with the connection, not only its credentials. See
   [Masking](masking.md#what-a-field-holds).
-- **AI tools**: the MCP configuration for each tool, side by side, and an "Add to <tool>" button that
+- **AI tools** (from Settings): the MCP configuration for each tool, side by side, and an "Add to <tool>" button that
   does what `incentru setup <tool> --write` does, for every project or for one project folder, or
   runs the tool's own add command (`claude mcp add`, `code --add-mcp`). It can also put the
   `incentru instructions` guide in the tool's rules file (`~/.claude/CLAUDE.md`,
@@ -124,7 +138,7 @@ its mark: the logo, a neutral glyph or its initials (see [Logos](logos.md)).
   in force, who set it, and your own locks; Stop and Remove for the demo while it is kept; "Open
   the setup again". On a machine that joined an organisation, also the
   system service (installing it needs an administrator, so the Client shows the command).
-- **InCentru Cloud**: InCentru Cloud is not open yet. The screen says what it will add, with links
+- **InCentru Cloud** (from Settings): InCentru Cloud is not open yet. The screen says what it will add, with links
   to its page and its waitlist.
 
 It is not InCentru Cloud and runs no actions. Nothing else starts it (`up`, the service and the Helm

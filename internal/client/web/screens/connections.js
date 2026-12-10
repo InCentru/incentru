@@ -22,7 +22,7 @@
   const importText = (c) => ({
     imported: "Brought into the organisation as " + c.imported_as,
     pending: "Waiting to be sent to the organisation",
-    declined: "Kept on this machine only",
+    declined: "Kept on this computer only",
     refused: "The organisation refused it: " + c.import_problem,
   })[c.import] || "";
 
@@ -35,7 +35,7 @@
 
     const addBtn = el("button", { type: "button", class: "btn pri" }, window.App.icon("plus", 15), "Add a connection");
     addBtn.addEventListener("click", () => { location.hash = "#connect"; });
-    ctx.header({ title: "Connections", sub: "The systems your AI tools can reach through incentru", actions: [addBtn] });
+    ctx.header({ title: "Systems", sub: "The systems your AI tools can reach through incentru", actions: [addBtn] });
 
     if (arg === "new") {
       history.replaceState(null, "", "#connect");
@@ -44,12 +44,12 @@
 
     if (list.length === 0) {
       return el("section", { class: "pnl empty stack s10" },
-        el("h2", { class: "h2" }, "No connections yet"),
-        el("p", { class: "mute t13" }, "Add the first system your AI tools can reach. Its password is encrypted on this machine."));
+        el("h2", { class: "h2" }, "No systems yet"),
+        el("p", { class: "mute t13" }, "Add the first system your AI tools can reach. Its password is encrypted on this computer."));
     }
 
     const selected = list.find((c) => c.name === arg) || list[0];
-    const side = el("aside", { class: "pnl pad-s w-list", "aria-label": "Connections on this machine" },
+    const side = el("aside", { class: "pnl pad-s w-list", "aria-label": "Systems on this computer" },
       list.map((c) => {
         const d = details.get(c.name);
         const st = status(d && d.last_test);
@@ -149,9 +149,9 @@
       el("span", { class: "hrow" }, outside, el("label", { for: "coutside" }, "Holds outside content")),
       el("span", { class: "faint t12" }, "Text in this system can be written by people outside this AI session " +
         "(tickets, issues, comments, articles, mail). Once a session reads such text, every change it asks for " +
-        "waits for your approval here." + (c.outside_content_default ? " On by default for this connector." : ""))));
+        "waits for your approval here." + (c.outside_content_default ? " On by default for this kind of system." : ""))));
     if (managed) {
-      form.append(el("p", { class: "faint t125" }, "The organisation manages this connection, so it can’t be changed here."));
+      form.append(el("p", { class: "faint t125" }, "The organisation manages this system, so it can’t be changed here."));
     } else {
       form.append(el("div", { class: "hrow mt4" }, saveBtn, state));
     }
@@ -196,15 +196,15 @@
     }
     if (actions.length === 0) doBox.append(el("p", { class: "faint t13" }, "This system offers no actions."));
     if (actions.some((a) => a.locked)) {
-      doBox.append(el("p", { class: "faint t125" }, "Locked means a setting on this machine or in the organisation turns it off."));
+      doBox.append(el("p", { class: "faint t125" }, "Locked means a setting on this computer or in the organisation turns it off."));
     }
     doBox.append(el("p", { class: "faint t125" }, "An AI can check a change without making it. To turn changes off entirely, switch on Reads only in ",
-      el("a", { href: "#settings", class: "ul" }, "your locks"), "."));
+      el("a", { href: "#settings", class: "ul" }, "your safety rules"), "."));
 
     const note = importText(c);
-    const remove = el("button", { type: "button", class: "btn quiet danger" }, "Remove connection");
+    const remove = el("button", { type: "button", class: "btn quiet danger" }, "Remove system");
     remove.addEventListener("click", async () => {
-      if (!window.confirm("Remove the connection " + c.name + "?")) return;
+      if (!window.confirm("Remove the system " + c.name + "?")) return;
       try {
         await api("DELETE", "/api/connections/" + q);
         connectionsChanged();
@@ -220,7 +220,7 @@
       window.App.advice(window.App.shownOn("connection", c.name)),
       el("div", { class: "cols tight" }, el("div", { class: "w-a stack" }, form), el("div", { class: "w-b stack" }, doBox)),
       el("div", { class: "hrow btm foot" },
-        el("span", { class: "faint t125 flex1" }, "Removing it deletes its settings and its encrypted secrets from this machine."), remove),
+        el("span", { class: "faint t125 flex1" }, "Removing it deletes its settings and its encrypted secrets from this computer."), remove),
       el("p", { class: "faint t125" }, "Same as ", el("span", { class: "mono t12" }, "incentru connection test " + c.name))].filter(Boolean));
   }
 

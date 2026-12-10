@@ -14,7 +14,7 @@
   const RULE_RANK = { never: 0, standin: 1, summary: 2, record: 3, real: 4 };
   const RULE_HELP = {
     never: "Left out of what the AI gets.",
-    standin: "Replaced by a placeholder such as [name 1].",
+    standin: "Replaced by a stand-in such as [name 1].",
     summary: "A short summary written on this computer by a local model, names replaced.",
     record: "Shown, with the names the record holds replaced by placeholders.",
     real: "Shown as it is.",
@@ -142,7 +142,7 @@
 
     const notes = [mixNote];
     if (m.floor) notes.push(el("p", { class: "faint t125" }, "This computer allows nothing looser than “" + presetTitle(FLOOR_PRESET[m.floor]) + "”: looser choices are turned off."));
-    if (m.enrolled) notes.push(el("p", { class: "faint t125" }, "InCentru Cloud's settings take the place of these while the node runs."));
+    if (m.enrolled) notes.push(el("p", { class: "faint t125" }, "InCentru Cloud's settings take the place of these while incentru is running."));
 
     // settings that apply to every system, such as the ones `incentru settings masking` sets: shown
     // until the owner moves them onto each system
@@ -186,7 +186,7 @@
       el("h2", { id: "lvl", class: "h2" }, "For every system"), levelBox, ...notes, everyBox);
 
     // preview
-    const cmp = el("div", { class: "cmp", role: "table", "aria-label": "Field, value on this machine, value the AI gets" });
+    const cmp = el("div", { class: "cmp", role: "table", "aria-label": "Field, value on this computer, value the AI gets" });
     const noteP = el("p", { class: "faint t125 mt4" });
     let previewTimer = null, previewSeq = 0;
     const text = (v) => (typeof v === "string" ? v : JSON.stringify(v));
@@ -227,8 +227,8 @@
             return b;
           }));
         const choice = (rule) => {
-          if (t.choices[rule] === null) return el("span", { class: "faint t125" }, "Turned off by this machine’s minimum or a setting for every system");
-          if (rule === "summary" && !lm.set) return el("span", { role: "note" }, cellFor(t.choices[rule]), el("span", { class: "faint t12" }, " No local model on this machine: Summary sends the placeholder."));
+          if (t.choices[rule] === null) return el("span", { class: "faint t125" }, "Turned off by this computer’s minimum or a setting for every system");
+          if (rule === "summary" && !lm.set) return el("span", { role: "note" }, cellFor(t.choices[rule]), el("span", { class: "faint t12" }, " No local model on this computer: Summary sends the placeholder."));
           return el("span", { role: "note" }, cellFor(t.choices[rule]));
         };
         const rows = TEXT_RULES.map(([rule, label]) => el("div", { class: "rl" },
@@ -237,7 +237,7 @@
         return el("div", { class: "stack s6" }, el("div", { class: "hrow" }, el("span", { class: "mono flex1" }, t.field), seg), ...rows,
           loose(t.in_force) ? caution() : null);
       }), el("p", { class: "faint t125" }, "Names hidden replaces the people this record holds (requester, assignee, the person’s own name) with their placeholders; anyone else the text names is sent as written. " +
-        "Summary: a model on this machine reads the text and the AI gets its short summary with values as placeholders; a summary can be wrong or leave things out."), modelBox);
+        "Summary: a model on this computer reads the text and the AI gets its short summary with values as placeholders; a summary can be wrong or leave things out."), modelBox);
     };
 
     // the local model that writes summaries
@@ -264,7 +264,7 @@
       modelBox.replaceChildren(...[
         el("h3", { class: "h2" }, "Local model"),
         el("p", { class: "faint t125" }, lm.set ? "Summaries are written by " + lm.model + " at " + lm.url + ". incentru up and incentru mcp use it from their next start."
-          : "Any OpenAI-compatible server on this machine or the local network, such as a small model on Ollama or the llama.cpp server. Saving tries it on an invented text first."),
+          : "Any OpenAI-compatible server on this computer or the local network, such as a small model on Ollama or the llama.cpp server. Saving tries it on an invented text first."),
         el("div", { class: "fl" }, el("label", { for: "lm-url" }, "Server URL"), url),
         el("div", { class: "fl" }, el("label", { for: "lm-model" }, "Model"), model),
         el("div", { class: "fl" }, el("label", { for: "lm-key" }, "API key (optional)"), key),
@@ -538,7 +538,7 @@
       switch (rule) {
         case "never": return el("span", { class: "faint t125 italic" }, "left out");
         case "standin": return el("span", { class: "ph" }, "[" + (isText ? "text" : r.kind || "value") + " 1]");
-        case "summary": return el("span", { class: "t125" }, lm.set ? "a summary written on this machine" : "the placeholder: no local model");
+        case "summary": return el("span", { class: "t125" }, lm.set ? "a summary written on this computer" : "the placeholder: no local model");
         case "record": return el("span", { class: "t125" }, "the text, people as placeholders");
         default: return el("span", { class: "t125" }, "the value as it is");
       }
@@ -644,7 +644,7 @@
       el("p", { class: "faint t125" }, "Choose what the AI may see from each system. Passwords and keys are never sent, and neither are values shaped like keys, tokens or webhook addresses, whatever field holds them."),
       pickBox, presetBox, controlBox, fieldDetails);
     const noSystems = el("section", { class: "pnl pad-l stack s6" }, el("h2", { class: "h2" }, "Systems"),
-      el("p", { class: "faint t125" }, "Add a connection to choose what the AI gets of its fields."));
+      el("p", { class: "faint t125" }, "Add a system to choose what the AI gets of its fields."));
 
     // flows between systems
     const kindSeg = (label, chosen, onToggle) => el("span", { class: "seg", role: "group", "aria-label": label },
@@ -704,7 +704,7 @@
     });
 
     const flowNotes = [el("p", { class: "faint t125" }, "A placeholder is filled in only on the system its value came from. Allow a flow to let one kind of value go from one system to another.")];
-    if (m.enrolled) flowNotes.push(el("p", { class: "faint t125" }, "Flows still apply to AI tools connected to this machine."));
+    if (m.enrolled) flowNotes.push(el("p", { class: "faint t125" }, "Flows still apply to AI tools connected to this computer."));
     const flowTry = el("button", { type: "button", class: "btn sm" }, "Try these flows");
     const flowTrial = el("div");
     flowTry.addEventListener("click", async () => {

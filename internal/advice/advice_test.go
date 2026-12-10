@@ -140,7 +140,7 @@ func TestModuleRules(t *testing.T) {
 	if !slices.Equal(ids(got), want) {
 		t.Fatalf("got %v", ids(got))
 	}
-	if got[0].Message != "desk: Move to a current region." || got[0].Link != "#connections/desk" || got[0].Action != "Open the connection" || got[2].Action != "Edit" {
+	if got[0].Message != "desk: Move to a current region." || got[0].Link != "#connections/desk" || got[0].Action != "Open the system" || got[2].Action != "Edit" {
 		t.Fatalf("got %+v", got)
 	}
 }

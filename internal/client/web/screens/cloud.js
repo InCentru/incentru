@@ -67,25 +67,25 @@
 
   function choiceStep(num, o, body) {
     return step(num, el("p", { class: "w500" }, "Choose which connections to bring"),
-      el("p", { class: "mute t13" }, "Brought connections can be used by your organisation’s workflows. Their passwords travel encrypted and InCentru never sees them. The rest stay on this machine only."),
+      el("p", { class: "mute t13" }, "Brought connections can be used by your organisation’s workflows. Their passwords travel encrypted and InCentru never sees them. The rest stay on this computer only."),
       body);
   }
 
   async function joinPanel(o) {
     const head = el("div", { class: "pad-xl" },
       el("h2", { id: "join", class: "h2 lg" }, "Join your organisation"),
-      el("p", { class: "mute t13 mt4" }, "This machine becomes one of your organisation’s nodes. Everything here keeps working."));
+      el("p", { class: "mute t13 mt4" }, "This computer becomes one of your organisation’s nodes. Everything here keeps working."));
     const key = el("input", { class: "in", id: "key", type: "password", autocomplete: "off", spellcheck: false, autocapitalize: "off", placeholder: "Paste the setup key" });
     const name = el("input", { class: "in", id: "nm", autocomplete: "off", placeholder: "my-machine" });
     const out = el("div", { class: "stack" });
     const joinBtn = el("button", { type: "button", class: "btn pri" }, "Join");
-    const checkBtn = el("button", { type: "button", class: "btn" }, "Check this machine can reach it");
+    const checkBtn = el("button", { type: "button", class: "btn" }, "Check this computer can reach it");
     checkBtn.addEventListener("click", async () => {
       checkBtn.disabled = true;
       out.replaceChildren(el("p", { class: "faint t13" }, "Checking…"));
       try {
         const r = await api("POST", "/api/preflight", { setup_key: key.value.trim() });
-        out.replaceChildren(el("p", { class: "t13" }, r.ok ? "This machine can reach " + r.target + "." : "This machine cannot reach " + r.target + " as it should:"),
+        out.replaceChildren(el("p", { class: "t13" }, r.ok ? "This computer can reach " + r.target + "." : "This computer cannot reach " + r.target + " as it should:"),
           el("pre", { class: "term" }, r.text));
       } catch (e) {
         out.replaceChildren(errorBox(e.message));
@@ -97,11 +97,11 @@
     const first = step(nowMark(1),
       el("div", { class: "fgrid" },
         el("div", { class: "fl" }, el("label", { for: "key" }, "Setup key"), key),
-        el("div", { class: "fl" }, el("label", { for: "nm" }, "Name for this machine"), name),
+        el("div", { class: "fl" }, el("label", { for: "nm" }, "Name for this computer"), name),
         el("p", { class: "faint t13 full" }, "The key works once and comes from an administrator you trust.")));
     const second = choiceStep(todoMark(2), o, el("p", { class: "faint t125" }, "Your connections appear here once you have joined."));
     const foot = el("div", { class: "foot" },
-      el("span", { class: "faint t125 flex1" }, "AI masking then follows the organisation’s settings, never looser than this machine’s minimum."), checkBtn, joinBtn);
+      el("span", { class: "faint t125 flex1" }, "AI masking then follows the organisation’s settings, never looser than this computer’s minimum."), checkBtn, joinBtn);
     pane.append(head, first, second, out, foot);
 
     joinBtn.addEventListener("click", async () => {
@@ -129,7 +129,7 @@
     const pane = el("section", { class: "pnl w-wide", "aria-labelledby": "join" },
       el("div", { class: "pad-xl" },
         el("h2", { id: "join", class: "h2 lg" }, "Your organisation"),
-        el("p", { class: "mute t13 mt4" }, "This machine is one of your organisation’s nodes. Everything here keeps working.")));
+        el("p", { class: "mute t13 mt4" }, "This computer is one of your organisation’s nodes. Everything here keeps working.")));
     const j = lastJoin;
     lastJoin = null;
     const info = [step(doneMark(), facts([
@@ -165,7 +165,7 @@
         }, label)));
       box.replaceChildren(
         el("div", { class: "hrow" }, el("span", { class: "grow" }, el("span", { class: "w500" }, "Stay connected"), el("br"),
-          el("span", { class: "mute t13" }, "Runs incentru up in the background for you, at every sign-in, so the organisation reaches this machine.")), seg),
+          el("span", { class: "mute t13" }, "Runs incentru up in the background for you, at every sign-in, so the organisation reaches this computer.")), seg),
         el("p", { class: "faint t125" }, n.status),
         n.problem ? el("p", { class: "faint t125" }, n.problem) : null,
         n.command ? codeRow(n.command) : null);
@@ -209,7 +209,7 @@
       go.disabled = true;
       try {
         await api("POST", "/api/leave", { confirm: typed.value.trim() });
-        toast("This machine has left the organisation.");
+        toast("This computer has left the organisation.");
         window.App.route();
       } catch (e) {
         out.replaceChildren(errorBox(e.message));
@@ -219,8 +219,8 @@
     return el("details", { class: "pnl pad" },
       el("summary", {}, icon("chevron", 13, 2), "Leave the organisation"),
       el("div", { class: "stack s10 mt8" },
-        el("p", { class: "mute t13" }, "Stops the node and deletes what joining wrote on this machine: its identity, the administrators’ keys, the organisation’s locks and masking, and the encrypted run history. Your connections and settings stay, on this machine only."),
-        el("p", { class: "mute t13" }, "The organisation still lists this machine until an administrator removes it. If no other machine holds the organisation’s key, keep its recovery kit: without it the key is lost."),
+        el("p", { class: "mute t13" }, "Stops the node and deletes what joining wrote on this computer: its identity, the administrators’ keys, the organisation’s locks and masking, and the encrypted run history. Your connections and settings stay, on this computer only."),
+        el("p", { class: "mute t13" }, "The organisation still lists this computer until an administrator removes it. If no other machine holds the organisation’s key, keep its recovery kit: without it the key is lost."),
         el("div", { class: "fl" }, el("label", { for: "lv" }, "Type " + name + " to confirm"), typed),
         el("div", {}, go), out));
   }
@@ -303,9 +303,9 @@
       });
       const state = w.set
         ? (w.username ? el("p", { class: "t13" }, "Runs start as " + w.username + ".") : null)
-        : el("p", { class: "mute t13" }, "Not set: the AI tool sees this machine’s connections only.");
+        : el("p", { class: "mute t13" }, "Not set: the AI tool sees this computer’s connections only.");
       box.replaceChildren(
-        el("p", { class: "mute t13" }, "Lets the AI tool list and run the organisation’s workflows as you. Where the organisation encrypts run inputs, they are encrypted to its intake node before they leave this machine, and results are opened here, by the running node, and masked like any other answer."),
+        el("p", { class: "mute t13" }, "Lets the AI tool list and run the organisation’s workflows as you. Where the organisation encrypts run inputs, they are encrypted to its intake node before they leave this computer, and results are opened here, by the running node, and masked like any other answer."),
         state,
         w.problem || problem ? el("p", { class: "bad-text t12" }, w.problem || problem) : null,
         el("div", { class: "fl" }, el("label", { for: "wfu" }, "InCentru Cloud"), url),
@@ -326,7 +326,7 @@
     return el("section", { class: "pnl pad-xl stack soon", "aria-labelledby": "soon" },
       el("span", { class: "tag" }, "Not open yet"),
       el("h2", { id: "soon", class: "h2 lg" }, "InCentru Cloud is on its way"),
-      el("p", { class: "mute" }, "incentru already works on its own, on this machine. InCentru Cloud will add what a team needs on top of it:"),
+      el("p", { class: "mute" }, "incentru already works on its own, on this computer. InCentru Cloud will add what a team needs on top of it:"),
       el("p", { class: "li" }, icon("flow", 15, 1.7), el("span", {}, "Workflows that run on a schedule or a form, without spending AI tokens")),
       el("p", { class: "li" }, icon("page", 15, 1.7), el("span", {}, "Pages your colleagues can use, with approvals")),
       el("p", { class: "li" }, icon("stack", 15, 1.7), el("span", {}, "Many machines, one team, one audit log")),

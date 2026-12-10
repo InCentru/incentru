@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -659,4 +660,30 @@ func MergeGuide(existing []byte) (out []byte, changed bool) {
 		text += "\n\n"
 	}
 	return []byte(text + block), true
+}
+
+// clientNames maps the names AI tools send when they connect (MCP clientInfo) to the names
+// people know them by, most specific pattern first.
+var clientNames = []struct {
+	match *regexp.Regexp
+	name  string
+}{
+	{regexp.MustCompile(`(?i)claude.?code`), "Claude Code"},
+	{regexp.MustCompile(`(?i)^claude`), "Claude Desktop"},
+	{regexp.MustCompile(`(?i)cursor`), "Cursor"},
+	{regexp.MustCompile(`(?i)visual studio code|vscode`), "VS Code"},
+	{regexp.MustCompile(`(?i)codex`), "Codex"},
+	{regexp.MustCompile(`(?i)gemini`), "Gemini CLI"},
+	{regexp.MustCompile(`(?i)lm.?studio`), "LM Studio"},
+}
+
+// DisplayName is the name people know an AI tool by, from the name it sends when it connects.
+// An unknown tool keeps the name it sent.
+func DisplayName(client string) string {
+	for _, c := range clientNames {
+		if c.match.MatchString(client) {
+			return c.name
+		}
+	}
+	return client
 }
