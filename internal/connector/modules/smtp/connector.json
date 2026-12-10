@@ -1,5 +1,6 @@
 {
   "contract": 1,
+  "language": 4,
   "kind": "builtin",
   "key": "smtp",
   "name": "SMTP mail",
@@ -120,6 +121,44 @@
         "properties": {"sent": {"type": "boolean"}, "recipients": {"type": "array", "items": {"type": "string"}}}
       },
       "classes": {"sent": "organisational", "recipients": "personal"}
+    }
+  },
+  "translations": {
+    "ro": {
+      "Your AI can send email through your mail server, from the address you choose.": "AI-ul tău poate trimite email prin serverul tău de email, de la adresa pe care o alegi.",
+      "Mail server address": "Adresa serverului de email",
+      "The address of the server that sends your mail, for example smtp.example.org (an SMTP server). Your email provider or IT administrator can tell you.": "Adresa serverului care îți trimite emailurile, de exemplu smtp.example.org (un server SMTP). Furnizorul tău de email sau administratorul IT îți poate spune.",
+      "Your email provider's help pages or account settings → look for \"SMTP\" or \"outgoing mail server\".": "Paginile de ajutor ale furnizorului de email sau setările contului → caută „SMTP” sau „outgoing mail server”.",
+      "smtp.example.org": "smtp.example.org",
+      "Sender address": "Adresa expeditorului",
+      "The address the mail is sent from: a plain address, or a name followed by an address in angle brackets.": "Adresa de la care se trimite emailul: o adresă simplă sau un nume urmat de o adresă între paranteze unghiulare.",
+      "Example Org <noreply@example.org>": "Example Org <noreply@example.org>",
+      "Password": "Parolă",
+      "The password for signing in to the mail server. Some providers (for example Gmail or Microsoft 365) require an app password instead of your normal password.": "Parola pentru autentificarea la serverul de email. Unii furnizori (de exemplu Gmail sau Microsoft 365) cer o parolă de aplicație în loc de parola ta obișnuită.",
+      "Your email provider's account settings → Security → App passwords (not all providers have this).": "Setările contului la furnizorul de email → Security → App passwords (nu toți furnizorii au asta).",
+      "Port": "Port",
+      "The port of the mail server. 587 when empty, the usual one for a protected connection. Some servers use 465 with Protected from the start.": "Portul serverului de email. Dacă e gol, 587, cel obișnuit pentru o conexiune protejată. Unele servere folosesc 465 cu Protejat de la început.",
+      "587": "587",
+      "Connection protection": "Protecția conexiunii",
+      "How the connection to the mail server is protected. Upgrade to protected (STARTTLS) when empty.": "Cum este protejată conexiunea la serverul de email. Dacă e gol, se trece la conexiune protejată (STARTTLS).",
+      "Upgrade to protected (STARTTLS)": "Treci la protejat (STARTTLS)",
+      "Protected from the start (TLS)": "Protejat de la început (TLS)",
+      "Not protected": "Neprotejat",
+      "User name": "Nume de utilizator",
+      "The name used to sign in to the mail server, often the full email address. Leave empty when the server needs no sign-in. Signing in needs a protected connection.": "Numele folosit pentru autentificarea la serverul de email, adesea adresa de email completă. Lasă gol dacă serverul nu cere autentificare. Autentificarea cere o conexiune protejată.",
+      "Your email provider's account settings → mailbox or SMTP settings → \"Username\" (often the full email address).": "Setările contului la furnizorul de email → setările căsuței sau SMTP → „Username” (adesea adresa de email completă).",
+      "noreply@example.org": "noreply@example.org",
+      "Ask your email provider or IT administrator for the mail server address and port.": "Cere adresa și portul serverului de email de la furnizorul tău de email sau de la administratorul IT.",
+      "Create a mailbox or sending account for incentru, allowed to send only, and note the sender address it should use.": "Creează o căsuță de email sau un cont de trimitere pentru incentru, cu drept doar de trimitere, și notează adresa expeditorului pe care trebuie să o folosească.",
+      "Enter the server address, the sender address and, if the server asks for a sign-in, the user name and password here.": "Introdu aici adresa serverului, adresa expeditorului și, dacă serverul cere autentificare, numele de utilizator și parola.",
+      "Keep the connection protection on STARTTLS or TLS whenever a sign-in is used.": "Ține protecția conexiunii pe STARTTLS sau TLS de fiecare dată când se folosește autentificarea.",
+      "The mail server did not accept the user name or password.": "Serverul de email nu a acceptat numele de utilizator sau parola.",
+      "Check the user name and password. Some mail providers only allow apps to sign in with an app password, or need sign-in from apps to be switched on in the account settings.": "Verifică numele de utilizator și parola. Unii furnizori de email permit aplicațiilor să se autentifice doar cu o parolă de aplicație sau cer ca autentificarea din aplicații să fie pornită în setările contului.",
+      "The mail server did not accept one of the settings.": "Serverul de email nu a acceptat una dintre setări.",
+      "Check the sender address, and that the port matches the connection protection (587 with STARTTLS, 465 with TLS from the start).": "Verifică adresa expeditorului și dacă portul se potrivește cu protecția conexiunii (587 cu STARTTLS, 465 cu TLS de la început).",
+      "Send a short update": "Trimite un update scurt",
+      "Using {system}, email a short update to team@example.org saying the maintenance is finished.": "Folosind {system}, trimite un email scurt la team@example.org în care spui că mentenanța s-a terminat.",
+      "Send an email": "Trimite un email"
     }
   }
 }

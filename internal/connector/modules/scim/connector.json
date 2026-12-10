@@ -1,7 +1,7 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 1,
+  "language": 4,
   "key": "scim",
   "name": "SCIM",
   "version": "1.0.0",
@@ -388,5 +388,40 @@
   },
   "privacy": {
     "preset": "hide-people"
+  },
+  "translations": {
+    "ro": {
+      "Your AI can find, add, turn on and off, and remove users, and manage group members, in any system with a SCIM 2.0 API.": "AI-ul tău poate găsi, adăuga, activa și dezactiva și șterge utilizatori, și poate gestiona membrii grupurilor, în orice sistem cu API SCIM 2.0.",
+      "SCIM address": "Adresa SCIM",
+      "The address of the SCIM API, as the system gives it, usually ending in /scim/v2.": "Adresa API-ului SCIM, așa cum o dă sistemul, de obicei terminată în /scim/v2.",
+      "https://example.org/scim/v2": "https://example.org/scim/v2",
+      "Bearer token": "Bearer token",
+      "The token the system issues for SCIM provisioning, often under its provisioning or API settings.": "Tokenul pe care îl emite sistemul pentru provizionarea SCIM, adesea în setările de provizionare sau de API.",
+      "Timeout (seconds)": "Timp limită (secunde)",
+      "How long a request may take before it fails; 30 when empty.": "Cât poate dura o cerere înainte să eșueze; 30 dacă e gol.",
+      "30": "30",
+      "Verify the TLS certificate": "Verifică certificatul TLS",
+      "Turn off only for a test system with a self-signed certificate; on when empty.": "Oprește-l doar pentru un sistem de test cu certificat autosemnat; dacă e gol, e pornit.",
+      "CA certificate": "Certificat CA",
+      "A PEM certificate authority to trust, for a system whose certificate is signed by a private authority.": "O autoritate de certificare PEM în care să ai încredere, pentru un sistem al cărui certificat e semnat de o autoritate privată.",
+      "In the system that offers SCIM, enable SCIM provisioning and create a bearer token for it.": "În sistemul care oferă SCIM, activează provizionarea SCIM și creează un bearer token pentru ea.",
+      "Use a token that can read, create and change users and groups, and delete users if you use delete_user.": "Folosește un token care poate citi, crea și modifica utilizatori și grupuri, și poate șterge utilizatori dacă folosești delete_user.",
+      "Give the SCIM address and the token in the connection.": "Dă în conexiune adresa SCIM și tokenul.",
+      "Look up a person": "Caută o persoană",
+      "In {system}, find Jane Doe and tell me which groups they are in.": "În {system}, găsește-o pe Jane Doe și spune-mi în ce grupuri este.",
+      "Deactivate someone who left": "Dezactivează pe cineva care a plecat",
+      "In {system}, deactivate the account of John Smith, who has left Example Org.": "În {system}, dezactivează contul lui John Smith, care a plecat de la Example Org.",
+      "Add someone to a group": "Adaugă pe cineva într-un grup",
+      "In {system}, add Jane Doe to the Support group.": "În {system}, adaug-o pe Jane Doe în grupul Support.",
+      "Activate a user": "Activează un utilizator",
+      "Add to a group": "Adaugă într-un grup",
+      "Create a user": "Creează un utilizator",
+      "Deactivate a user": "Dezactivează un utilizator",
+      "Delete a user": "Șterge un utilizator",
+      "Find a group": "Găsește un grup",
+      "Find a user": "Găsește un utilizator",
+      "Get a user": "Obține un utilizator",
+      "Remove from a group": "Scoate dintr-un grup"
+    }
   }
 }

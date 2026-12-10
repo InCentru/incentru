@@ -1,5 +1,6 @@
 {
   "contract": 1,
+  "language": 4,
   "kind": "builtin",
   "key": "noop",
   "name": "No-op",
@@ -21,6 +22,13 @@
       "input_schema": {"type": "object", "properties": {}},
       "output_schema": {"type": "object", "properties": {"ok": {"type": "boolean"}}},
       "classes": {}
+    }
+  },
+  "translations": {
+    "ro": {
+      "A step that does nothing and reports success, to stand in for a real one while you try out a flow.": "Un pas care nu face nimic și raportează succes, ca să țină locul unuia real cât încerci un flux.",
+      "Nothing to set up: the connector has no connection settings and reaches no other system.": "Nu e nimic de configurat: conectorul nu are setări de conexiune și nu accesează niciun alt sistem.",
+      "Do nothing": "Nu face nimic"
     }
   }
 }

@@ -1,5 +1,6 @@
 {
   "contract": 1,
+  "language": 4,
   "kind": "builtin",
   "key": "http",
   "name": "HTTP API",
@@ -163,6 +164,45 @@
         }
       },
       "classes": {"headers": "credential", "json": "personal"}
+    }
+  },
+  "translations": {
+    "ro": {
+      "Your AI can call a web service's API, while the sign-in details stay on this computer.": "AI-ul tău poate apela API-ul unui serviciu web, în timp ce datele de autentificare rămân pe acest computer.",
+      "Address of the API": "Adresa API-ului",
+      "The web address that all requests start from, for example https://api.example.org/v1. Requests cannot go outside it. The system's developer or API documentation lists it.": "Adresa web de la care pornesc toate cererile, de exemplu https://api.example.org/v1. Cererile nu pot ieși din ea. O găsești în documentația pentru dezvoltatori sau API a sistemului.",
+      "The system's settings or developer pages → API (look for \"API address\", \"endpoint\" or \"base URL\").": "Setările sistemului sau paginile pentru dezvoltatori → API (caută „API address”, „endpoint” sau „base URL”).",
+      "https://api.example.org/v1": "https://api.example.org/v1",
+      "API key": "Cheie API",
+      "The secret key that identifies incentru to the system. Used when the sign-in method is API key.": "Cheia secretă care identifică incentru în sistem. Se folosește când metoda de autentificare este cheia API.",
+      "The system's settings → API or Developer → API keys → create a key": "Setările sistemului → API sau Developer → API keys → creează o cheie",
+      "Name of the API key header": "Numele antetului cheii API",
+      "The name the system expects the key under (an HTTP header). X-API-Key when empty; only change it if the system's documentation says so.": "Numele sub care sistemul așteaptă cheia (un antet HTTP). Dacă e gol, se folosește X-API-Key; schimbă-l doar dacă documentația sistemului spune așa.",
+      "X-API-Key": "X-API-Key",
+      "How to sign in": "Cum te autentifici",
+      "How the system checks who is calling. Choose the method the system's API documentation names. No sign-in when empty.": "Cum verifică sistemul cine face apelul. Alege metoda pe care o indică documentația API a sistemului. Dacă e gol, nu există autentificare.",
+      "No sign-in": "Fără autentificare",
+      "Access token": "Token de acces",
+      "User name and password": "Nume de utilizator și parolă",
+      "Password": "Parolă",
+      "The password for signing in with a user name and password.": "Parola pentru autentificarea cu nume de utilizator și parolă.",
+      "The secret token that identifies incentru to the system (a bearer token). Used when the sign-in method is access token.": "Tokenul secret care identifică incentru în sistem (un bearer token). Se folosește când metoda de autentificare este tokenul de acces.",
+      "The system's settings → API or Developer → Access tokens → create a token": "Setările sistemului → API sau Developer → Access tokens → creează un token",
+      "User name": "Nume de utilizator",
+      "The user name for signing in with a user name and password. Use an account made for this.": "Numele de utilizator pentru autentificarea cu nume de utilizator și parolă. Folosește un cont făcut special pentru asta.",
+      "ada": "ada",
+      "Check the server certificate": "Verifică certificatul serverului",
+      "Checks that the system is really the one at this address. On when not set. Turn off only for a test system.": "Verifică dacă sistemul de la această adresă este chiar cel pe care îl vrei. Dacă nu e setat, e pornit. Oprește-l doar pentru un sistem de test.",
+      "In the system, create a dedicated account or API client for incentru with only the rights the actions need.": "În sistem, creează un cont dedicat sau un client API pentru incentru, doar cu drepturile de care au nevoie acțiunile.",
+      "Create its credential: an access token, a user name and password, or an API key.": "Creează-i datele de acces: un token de acces, un nume de utilizator și o parolă, sau o cheie API.",
+      "Enter the address of the API, how to sign in, and the credential here.": "Introdu aici adresa API-ului, metoda de autentificare și datele de acces.",
+      "The system did not accept the sign-in details.": "Sistemul nu a acceptat datele de autentificare.",
+      "Check the API key, token or user name and password, that they have not expired, and that the account is allowed to use the API.": "Verifică cheia API, tokenul sau numele de utilizator și parola, că nu au expirat și că ai voie să folosești API-ul cu acest cont.",
+      "The system answered, but nothing exists at this address.": "Sistemul a răspuns, dar la această adresă nu există nimic.",
+      "Check the address of the API: it should be the address the system's API documentation gives, for example https://api.example.org/v1.": "Verifică adresa API-ului: ar trebui să fie cea din documentația API a sistemului, de exemplu https://api.example.org/v1.",
+      "See what the system can do": "Vezi ce poate face sistemul",
+      "What can you find out or do in {system}? Look around and give me a short summary.": "Ce poți afla sau face în {system}? Uită-te în jur și dă-mi un rezumat scurt.",
+      "Send an HTTP request": "Trimite o cerere HTTP"
     }
   }
 }
