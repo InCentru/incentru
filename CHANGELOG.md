@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- The helpdesk guide sets Zendesk up with an OAuth client (identifier and secret) instead of an API
+  token.
+
 - The bundled integrations are updated to their newest releases: setup fields say where to find each
   value and link to the right page, connection problems come with a fix, privacy starts from a
   recommended preset, and each integration offers ready-made requests on Home.
