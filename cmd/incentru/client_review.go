@@ -307,8 +307,13 @@ func (o *nodeOps) CorrectField(ctx context.Context, c client.FieldCorrection) (c
 		fi = infoFor(o.fieldInfos(data, floor, map[string]bool{id: true}), s, id, field)
 	} else {
 		fi = fieldInfo{class: string(s.Class(field, "").Class)}
+		all := map[string]bool{}
 		for _, conn := range data.Connections {
-			if cl := infoFor(o.fieldInfos(data, floor, map[string]bool{conn.ID: true}), s, conn.ID, field).class; cl == string(masking.Credential) {
+			all[conn.ID] = true
+		}
+		infos := o.fieldInfos(data, floor, all)
+		for _, conn := range data.Connections {
+			if cl := infoFor(infos, s, conn.ID, field).class; cl == string(masking.Credential) {
 				fi.class = cl
 			}
 		}
