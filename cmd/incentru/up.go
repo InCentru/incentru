@@ -30,11 +30,12 @@ import (
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/roster"
 	"github.com/InCentru/incentru/internal/secrets"
+	"github.com/InCentru/incentru/internal/statedir"
 	"github.com/InCentru/incentru/internal/update"
 	"github.com/InCentru/incentru/internal/version"
 )
 
-const defaultStateDir = "/var/lib/incentru"
+const defaultStateDir = statedir.System
 
 const stateDirHelp = "incentru's state directory (or set INCENTRU_STATE_DIR; default " + defaultStateDir +
 	" as root or where it exists, otherwise incentru in the user's config directory)"
@@ -44,24 +45,7 @@ const stateDirHelp = "incentru's state directory (or set INCENTRU_STATE_DIR; def
 const healthWindow = 60 * time.Second
 
 func stateDir(fromFlag string, getenv func(string) string) string {
-	if fromFlag != "" {
-		return fromFlag
-	}
-	if d := getenv("INCENTRU_STATE_DIR"); d != "" {
-		return d
-	}
-	if os.Geteuid() == 0 {
-		return defaultStateDir
-	}
-	if _, err := os.Stat(defaultStateDir); err == nil {
-		return defaultStateDir
-	}
-	// A user who is not root, on Linux without the service or on another system: the state is
-	// kept in the user's own config directory (created owner-only when first used).
-	if d, err := os.UserConfigDir(); err == nil {
-		return filepath.Join(d, "incentru")
-	}
-	return defaultStateDir
+	return statedir.Find(fromFlag, getenv)
 }
 
 func agentInfo() *agentv2.AgentInfo {
@@ -106,7 +90,7 @@ func runUp(ctx context.Context, args []string, stderr io.Writer, getenv func(str
 	// A newer release this node staged runs in place of this build; this returns only
 	// when this build is the one to run. The owner's pinned version is checked after it, on the
 	// build that actually runs.
-	launchStaged(*locksFile, directory, getenv, log)
+	launchStaged(*locksFile, directory, update.Enabled(getenv), getenv, log)
 	// The owner's locks are checked before anything else, enrolment included: a lock this build
 	// cannot apply must stop the agent, never be dropped.
 	inForce, err := ownerLocks(*locksFile, directory, getenv)
@@ -277,7 +261,8 @@ func confirmAfter(ctx context.Context, u *update.Updater, d time.Duration) {
 // launchStaged execs the release this node staged when it should run instead of this build. It
 // returns when this build is the one to run, including when the staged one cannot start, which
 // it then marks bad.
-func launchStaged(locksFile, directory string, getenv func(string) string, log *slog.Logger) {
+// enabled says whether this machine runs staged releases at all.
+func launchStaged(locksFile, directory string, enabled bool, getenv func(string) string, log *slog.Logger) {
 	l, err := mergedLocks(locksFile, directory, getenv)
 	if err != nil {
 		return // ownerLocks reports it next
@@ -287,7 +272,7 @@ func launchStaged(locksFile, directory string, getenv func(string) string, log *
 		return
 	}
 	path, err := update.Decide(update.Launch{StateDir: directory, Self: self, Version: version.Version,
-		Pin: l.PinnedVersion, Enabled: update.Enabled(getenv)})
+		Pin: l.PinnedVersion, Enabled: enabled})
 	if err != nil {
 		log.Warn("the staged release cannot be chosen; running the installed build", "problem", err)
 		return

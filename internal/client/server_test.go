@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/InCentru/incentru/internal/statedir"
 )
 
 type fakeOps struct{ Ops }
@@ -361,5 +363,20 @@ func TestPageFilesGetTheHeadersAndTheHostCheck(t *testing.T) {
 		if w := h.do("GET", p, "", map[string]string{"Host": "evil.example:" + port}); w.Code != http.StatusMisdirectedRequest {
 			t.Fatalf("%s with a foreign host: %d", p, w.Code)
 		}
+	}
+}
+
+func TestPausingAIAccessWritesTheMarker(t *testing.T) {
+	h := newHarness(t)
+	dir := t.TempDir()
+	h.s.stateDir = dir
+	auth := map[string]string{"Authorization": "Bearer " + h.session()}
+	w := h.do("PUT", "/api/pause", `{"paused":true}`, auth)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"paused":true`) || !statedir.Paused(dir) {
+		t.Fatalf("pause: %d %s", w.Code, w.Body)
+	}
+	w = h.do("PUT", "/api/pause", `{"paused":false}`, auth)
+	if w.Code != 200 || statedir.Paused(dir) {
+		t.Fatalf("resume: %d %s", w.Code, w.Body)
 	}
 }

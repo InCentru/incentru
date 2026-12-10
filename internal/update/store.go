@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -21,13 +22,15 @@ import (
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
 
+// binaryName is a staged build's file name: Windows runs programs by their .exe name.
+var binaryName = map[bool]string{false: "incentru", true: "incentru.exe"}[runtime.GOOS == "windows"]
+
 // Dir is the releases directory under the state directory.
 const Dir = "releases"
 
 const (
-	stateFile  = "state.json"
-	binaryName = "incentru"
-	tmpPrefix  = ".tmp-"
+	stateFile = "state.json"
+	tmpPrefix = ".tmp-"
 	// MaxAttempts is how many times a staged build may start without being confirmed
 	// before the machine goes back to the build before it.
 	MaxAttempts = 3

@@ -2,7 +2,8 @@
 #
 # Installs a published release from every channel on clean machines and checks that the installed
 # incentru reports the expected version: the install script on Linux distributions and macOS, the
-# deb and rpm packages, Homebrew, the container image on amd64 and arm64, and the Windows binary.
+# deb and rpm packages (and their apps-menu entry), Homebrew, the macOS disk image, the container
+# image on amd64 and arm64, the Windows setup (run silently) and the Windows binary.
 # It also checks the cosign signatures of checksums.txt and the image.
 name: Install check
 
@@ -62,14 +63,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { image: "debian:12", install: "apt-get update -qq && apt-get install -y -qq curl ca-certificates && curl -fsSLO \"$RELEASE/incentru_${V}_linux_amd64.deb\" && apt-get install -y ./incentru_${V}_linux_amd64.deb" }
-          - { image: "fedora:41", install: "curl -fsSLO \"$RELEASE/incentru_${V}_linux_amd64.rpm\" && dnf install -y ./incentru_${V}_linux_amd64.rpm" }
+          - { image: "debian:12", install: "apt-get update -qq && apt-get install -y -qq curl ca-certificates && curl -fsSLO \"$RELEASE/incentru_linux_amd64.deb\" && apt-get install -y ./incentru_linux_amd64.deb" }
+          - { image: "fedora:41", install: "curl -fsSLO \"$RELEASE/incentru_linux_amd64.rpm\" && dnf install -y ./incentru_linux_amd64.rpm" }
     container: ${{ matrix.image }}
     steps:
       - run: ${{ matrix.install }}
       - run: |
           /usr/bin/incentru version | grep -F "incentru $V "
           test -f /usr/lib/systemd/system/incentru.service
+          test -f /usr/share/applications/incentru.desktop
 
   image-and-signatures:
     runs-on: ubuntu-latest
@@ -106,6 +108,12 @@ jobs:
           brew update
           brew install incentru/tap/incentru
           "$(brew --prefix)/bin/incentru" version | grep -F "incentru $V "
+      - name: Disk image
+        run: |
+          curl -fsSLO "$RELEASE/incentru_macos.dmg"
+          hdiutil attach -nobrowse -mountpoint /tmp/incentru-dmg incentru_macos.dmg
+          /tmp/incentru-dmg/InCentru.app/Contents/MacOS/incentru version | grep -F "incentru $V "
+          hdiutil detach /tmp/incentru-dmg
 
   windows:
     runs-on: windows-latest
@@ -121,3 +129,12 @@ jobs:
           if ($got -ne $want) { throw "checksum mismatch: $got, want $want" }
           $out = & ".\$name" version
           if ($out -notlike "incentru $env:V *") { throw "unexpected version: $out" }
+      - name: The setup installs silently and starts at sign-in
+        shell: pwsh
+        run: |
+          $name = "incentru_setup_windows_amd64.exe"
+          Invoke-WebRequest "$env:RELEASE/$name" -OutFile $name
+          Start-Process -Wait -FilePath .\incentru_setup_windows_amd64.exe -ArgumentList '/S'
+          $out = & "$env:LOCALAPPDATA\Programs\InCentru\incentru.exe" version
+          if ($out -notlike "incentru $env:V *") { throw "unexpected version: $out" }
+          Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name incentru-client

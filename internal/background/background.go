@@ -165,6 +165,9 @@ func RunEntry(binary string) string { return Client.RunEntry(binary) }
 
 // RunEntry is the command Windows runs at sign-in.
 func (v Service) RunEntry(binary string) string {
+	if tray, ok := TrayBeside(binary); ok && v.Windows {
+		return `"` + tray + `"`
+	}
 	return `"` + binary + `" ` + strings.Join(v.Args, " ")
 }
 
@@ -291,4 +294,18 @@ func remove(path string) error {
 		return err
 	}
 	return nil
+}
+
+// TrayName is the file name of the Windows tray program, which runs the Client and shows the
+// InCentru icon in the taskbar.
+const TrayName = "incentru-tray.exe"
+
+// TrayBeside returns the tray program installed beside binary, if there is one. Where it is, it
+// runs the Client at sign-in in place of `incentru client --background`.
+func TrayBeside(binary string) (string, bool) {
+	tray := filepath.Join(filepath.Dir(binary), TrayName)
+	if !exists(tray) {
+		return "", false
+	}
+	return tray, true
 }

@@ -320,7 +320,9 @@
     const m = /(?:^#|&)t=([^&]*)/.exec(location.hash);
     if (!m) return;
     const token = decodeURIComponent(m[1]);
-    history.replaceState(null, "", location.pathname);
+    // A link may name the page to open, as the desktop shortcut's "Check for updates" does.
+    const page = /&page=([a-z/]+)(?:&|$)/.exec(location.hash);
+    history.replaceState(null, "", location.pathname + (page ? "#" + page[1] : ""));
     try {
       const res = await fetch("/api/session", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -383,11 +385,34 @@
   function rail(o) {
     const s = document.querySelector('.ri[data-route="start"]');
     if (s) s.hidden = (o.first_run_closed || setup(o).complete) && location.hash.replace(/^#\/?/, "").split("/")[0] !== "start";
+    drawPaused(!!o.paused);
     const n = document.getElementById("pending");
     if (n) {
       n.hidden = !o.approvals_pending;
       n.textContent = o.approvals_pending > 99 ? "99+" : String(o.approvals_pending || "");
     }
+  }
+
+  // drawPaused shows, on every page, that AI access is paused, with the way to resume it.
+  function drawPaused(paused) {
+    const b = document.getElementById("paused");
+    if (!b) return;
+    b.hidden = !paused;
+    if (!paused) { b.replaceChildren(); return; }
+    const resume = el("button", { type: "button", class: "btn sm" }, "Resume");
+    resume.addEventListener("click", async () => {
+      resume.disabled = true;
+      try { await setPaused(false); } catch (e) { toast(e.message); resume.disabled = false; }
+    });
+    b.replaceChildren(el("span", { class: "grow" },
+      el("strong", {}, "AI access is paused."), " Your AI tool can't use your systems."), resume);
+  }
+
+  // setPaused pauses or resumes AI access and redraws the page.
+  async function setPaused(paused) {
+    await api("PUT", "/api/pause", { paused });
+    toast(paused ? "AI access is paused." : "AI access is on again.");
+    route();
   }
 
   async function route() {
@@ -519,7 +544,7 @@
     trialPanel, advice, adviceRow, shownOn, recommendations, dismissAdvice,
     el, icon, api, toast, logoMark, connectionMark, connectionsChanged, aiToolMark, copy, copyButton, codeRow, errorBox, plural, humanize, initials,
     shortDate, ago, parsePlain, showPlain, route, setHeader,
-    refreshOverview, overview: () => overview, setup,
+    refreshOverview, overview: () => overview, setup, setPaused,
   };
 
   document.addEventListener("DOMContentLoaded", start);

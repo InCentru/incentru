@@ -28,6 +28,10 @@ Run on its own, incentru opens the InCentru Client in the browser, starting it i
 when it is not running.
 
 Commands:
+  app         Open the Client the way the desktop shortcut does: start it, in the background at
+              every sign-in, with no terminal needed
+  pause       Pause AI access: AI tools can't use your systems on this machine until you resume
+  resume      Let AI tools use your systems again after a pause
   demo        Start Example Org's sample directory and helpdesk API on this machine and add them as
               connections: a first run with no account and no real systems
   up          Enrol with a setup key if needed, then run; with no key and no enrolment, run
@@ -63,7 +67,7 @@ Run "incentru <command> -h" for a command's options.
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	args := os.Args[1:]
+	args := appArgs(os.Args[1:])
 	command := ""
 	if len(args) > 0 {
 		command = args[0]
@@ -89,7 +93,7 @@ func main() {
 // runsStaged holds the commands that run a staged release on a machine that is not enrolled.
 // The others run the installed build: `version` names the build that answers it, and the
 // commands for nodes and services follow `incentru up`.
-var runsStaged = map[string]bool{"": true, "demo": true, "status": true, "client": true, "connection": true,
+var runsStaged = map[string]bool{"": true, "app": true, "demo": true, "status": true, "client": true, "connection": true,
 	"mcp": true, "setup": true, "instructions": true, "settings": true, "activity": true, "locks": true, "update": true}
 
 // flagValue is the value given to the flag name in args (as -name v, --name v or --name=v), or "".
@@ -123,6 +127,12 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		return 0
 	case "preflight":
 		return runPreflight(ctx, args[1:], stdout, stderr, getenv)
+	case "app":
+		return runApp(ctx, args[1:], stdout, stderr, getenv)
+	case "pause":
+		return runPause(args[1:], true, stdout, stderr, getenv)
+	case "resume":
+		return runPause(args[1:], false, stdout, stderr, getenv)
 	case "demo":
 		return runDemo(ctx, args[1:], stdout, stderr, getenv)
 	case "up":

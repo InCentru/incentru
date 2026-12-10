@@ -49,8 +49,13 @@ local. It's a single program, and it needs no account.
 Example Org is a made-up company with a staff directory and a helpdesk that incentru runs on your
 computer, so you can try everything without touching your own systems.
 
-1. Install incentru. The script checks the download against the signed release before it installs
-   it. Other ways to install are in [More](#more).
+1. Install incentru. No terminal needed:
+   - Windows: [`incentru_setup_windows_amd64.exe`](https://github.com/InCentru/incentru/releases/latest/download/incentru_setup_windows_amd64.exe), then run it.
+   - macOS: [`incentru_macos.dmg`](https://github.com/InCentru/incentru/releases/latest/download/incentru_macos.dmg), then drag InCentru to Applications.
+   - Linux: [`incentru_linux_amd64.deb`](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.deb) or [`.rpm`](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.rpm), then open InCentru from your apps.
+
+   Or in a terminal, where the script checks the download against the signed release before it
+   installs it. Other ways to install are in [More](#more).
 
    ```sh
    curl -fsSL https://get.incentru.com | sh
@@ -176,7 +181,7 @@ them, and every request, change and refusal goes into a record that shows if any
 ## More
 
 - **Install.** A one-line script, Homebrew (`brew install incentru/tap/incentru`), deb and rpm
-  packages, a Windows binary, the container image `ghcr.io/incentru/incentru`, or `go install`.
+  packages, a Windows setup, a macOS disk image, the container image `ghcr.io/incentru/incentru`, or `go install`.
   One program, no account. See [Install](docs/install.md), which also shows how to verify a release.
 - **Write your own integration.** Describe an API in one file, or write it in any language that
   compiles to WebAssembly, starting from the

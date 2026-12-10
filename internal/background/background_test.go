@@ -6,6 +6,7 @@ package background
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -153,5 +154,20 @@ func TestNodeService(t *testing.T) {
 	win := System{GOOS: "windows", Run: func(string, ...string) error { return nil }}
 	if _, err := Node.Install(win, `C:\incentru.exe`); err != ErrUnsupported {
 		t.Fatalf("windows: %v", err)
+	}
+}
+
+func TestRunEntryStartsTheTrayBesideTheBinary(t *testing.T) {
+	dir := t.TempDir()
+	binary := filepath.Join(dir, "incentru.exe")
+	if got := RunEntry(binary); !strings.HasSuffix(got, "client --background") {
+		t.Fatalf("without a tray: %q", got)
+	}
+	tray := filepath.Join(dir, TrayName)
+	if err := os.WriteFile(tray, nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := RunEntry(binary), `"`+tray+`"`; got != want {
+		t.Fatalf("with a tray: %q, want %q", got, want)
 	}
 }

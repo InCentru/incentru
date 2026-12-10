@@ -620,6 +620,8 @@ type Overview struct {
 	AIUsed bool `json:"ai_used"`
 	// FirstRunClosed says the owner finished or skipped the first-run setup.
 	FirstRunClosed bool `json:"first_run_closed"`
+	// Paused says the owner paused AI access: AI tools can call no action until it is resumed.
+	Paused bool `json:"paused"`
 	// CloudPage and Waitlist are the public pages about InCentru Cloud, which a machine that has
 	// not joined an organisation links to.
 	CloudPage string `json:"cloud_page"`
@@ -1182,4 +1184,9 @@ type Recommendation = advice.Item
 // RecommendationsView lists the recommendations, the most important first.
 type RecommendationsView struct {
 	Items []Recommendation `json:"items"`
+}
+
+// PauseState says whether AI access is paused on this machine.
+type PauseState struct {
+	Paused bool `json:"paused"`
 }

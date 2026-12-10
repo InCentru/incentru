@@ -4,6 +4,22 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- A Windows setup (`incentru_setup_windows_amd64.exe`, `_arm64.exe`) installs InCentru for your
+  user with no administrator and no terminal, adds a Start menu entry and an icon near the clock
+  with Open InCentru, Pause AI access, Check for updates and Quit InCentru, and can start InCentru
+  when you sign in.
+- A macOS app in a disk image (`incentru_macos.dmg`): drag InCentru to Applications and open it.
+  It starts the Client in the background at every sign-in.
+- The Linux deb and rpm packages add InCentru to the apps menu.
+- Pause AI access: a switch in the Client's Settings, in the Windows tray menu, and
+  `incentru pause` and `incentru resume`. While paused, AI tools can run no action and are told
+  InCentru is paused; every Client page shows a notice with a Resume button.
+- Updates from the Client's Settings work on macOS and on Windows (when InCentru runs from its
+  tray) as well as on Linux.
+- The package and setup file names no longer carry the version, so a link to the latest release
+  always works. The release's `checksums.txt` also covers the setups and the disk image.
+- `incentru app` opens the Client the way the desktop icon does, and `incentru client --stop`
+  stops the running Client. The "run at sign-in" switch in Settings remembers being turned off.
 - The Client opens on a short first-run setup that ends with a working first request: pick your
   AI tool (the Client finds the ones installed on this computer and adds incentru with one
   click), connect a first system or try the Example Org demo, choose what your AI may see with a

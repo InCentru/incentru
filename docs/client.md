@@ -118,8 +118,8 @@ its mark: the logo, a neutral glyph or its initials (see [Logos](logos.md)).
   action, whether it changed something, how many values were hidden; never the values), and what
   the locks refused.
 - **Settings**: the version, how incentru runs here, whether `incentru up` runs, a "Check for
-  updates" button (it reads the latest release's signed manifest, only when clicked; on Linux an
-  Update button installs it, elsewhere it shows how to update), running the Client at sign-in, the
+  updates" button (it reads the latest release's signed manifest, only when clicked; on Linux,
+  macOS and Windows an Update button installs it; elsewhere it shows how to update), running the Client at sign-in, the
   address to open it from another device (see below), run history limits, and the locks: each one
   in force, who set it, and your own locks; Stop and Remove for the demo while it is kept; "Open
   the setup again". On a machine that joined an organisation, also the
@@ -129,6 +129,36 @@ its mark: the logo, a neutral glyph or its initials (see [Logos](logos.md)).
 
 It is not InCentru Cloud and runs no actions. Nothing else starts it (`up`, the service and the Helm
 chart never do).
+
+## The Windows tray
+
+When InCentru is installed with the Windows setup, an icon near the clock keeps it within reach.
+Click it to open the Client. Its menu has:
+- **Open InCentru**: opens the Client in the browser.
+- **Pause AI access**: a checkbox; see below.
+- **Check for updates**: opens Settings at the update.
+- **Quit InCentru**: stops the Client and removes the icon.
+
+## Pause AI access
+
+While AI access is paused, AI tools can run no action: they get a message that InCentru is paused.
+Turn it on with the **Pause AI access** switch in Settings, the tray menu on Windows, or
+`incentru pause`; `incentru resume` ends it. While it lasts, every Client page shows a notice with
+a Resume button.
+
+## Updates from Settings
+
+**Check for updates** reads the latest release's signed manifest. On Linux, macOS and Windows
+(when InCentru runs from its tray) **Update to <version>** downloads the new version, checks that
+it is genuine and restarts InCentru. On a machine that joined an organisation, updates come from
+the organisation instead.
+
+## Starting at sign-in
+
+The Windows setup has the option **Start InCentru when I sign in**, on by default. On macOS and
+Linux, opening InCentru from the apps starts the Client in the background at every sign-in. Turn it
+off with the **run at sign-in** switch in Settings; InCentru remembers that, and opening it from
+the desktop does not turn it on again. `incentru app` does what the desktop icon does.
 
 ## First-run setup
 

@@ -275,6 +275,36 @@ jobs:
             echo "::endgroup::"
           done
 
+  # The installers: the Windows setup builds with NSIS from the Windows programs, the macOS app
+  # has a valid Info.plist, the Linux desktop entry is valid, and the release configuration checks.
+  installers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e  # v7.0.0
+        with:
+          go-version-file: go.mod
+      - run: sudo apt-get update && sudo apt-get install -y nsis desktop-file-utils
+      - name: Windows setup
+        run: |
+          dir="$RUNNER_TEMP/windows"; mkdir -p "$dir"
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -o "$dir/incentru.exe" ./cmd/incentru
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags=-H=windowsgui -o "$dir/incentru-tray.exe" ./cmd/incentru-tray
+          packaging/windows/build.sh 0.0.0-ci amd64 "$dir" "$RUNNER_TEMP/incentru_setup_windows_amd64.exe"
+          test -s "$RUNNER_TEMP/incentru_setup_windows_amd64.exe"
+      - name: macOS app
+        run: |
+          dir="$RUNNER_TEMP/macos"; mkdir -p "$dir"
+          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -o "$dir/incentru" ./cmd/incentru
+          packaging/macos/build-app.sh 0.0.0-ci "$dir/incentru" "$dir"
+          python3 -c 'import plistlib, sys; p = plistlib.load(open(sys.argv[1], "rb")); assert p["CFBundleExecutable"] == "incentru", p' \
+            "$dir/InCentru.app/Contents/Info.plist"
+      - run: desktop-file-validate packaging/linux/incentru.desktop
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de  # v7.3.0
+        with:
+          version: "~> v2"
+          args: check
+
   # The Helm chart: helm lint and helm template with each value set in deploy/helm/ci, the
   # rendered manifests validated against the Kubernetes schemas, and incomplete values refused.
   chart:

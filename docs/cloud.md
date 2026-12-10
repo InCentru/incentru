@@ -15,7 +15,7 @@ after that the node identifies itself with its own certificate, kept in its stat
 
 ```sh
 # the deb or rpm package
-sudo apt install ./incentru_<version>_linux_amd64.deb     # or: sudo dnf install ./…rpm
+sudo apt install ./incentru_linux_amd64.deb     # or: sudo dnf install ./…rpm
 sudo sh -c 'echo INCENTRU_SETUP_KEY=inc_... >> /etc/incentru/incentru.env'
 sudo systemctl enable --now incentru
 

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=InCentru
+Comment=Let your AI tool work on your systems without seeing their data
+Exec=incentru app
+Icon=incentru
+Terminal=false
+Categories=Utility;
+StartupNotify=false
