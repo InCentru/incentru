@@ -88,7 +88,7 @@ func TestProfileCardinality(t *testing.T) {
 	if why := (FieldProfile{Few: 2}).SuggestWhy(); why != "a few values repeat across 2 results" {
 		t.Fatalf("saved without counts: %q", why)
 	}
-	if got := thousands(1200); got != "1,200" {
+	if got := thousands("en", 1200); got != "1,200" {
 		t.Fatalf("thousands: %s", got)
 	}
 	// words with spaces, numbers and dates do not count towards the spread
@@ -121,5 +121,16 @@ func TestProfileMaxKeepsTheLarger(t *testing.T) {
 	m := a.Max(b)
 	if m.Values != 5 || m.Found[DetectEmail] != 3 || m.Found[DetectPhone] != 1 || a.Found[DetectPhone] != 0 {
 		t.Fatalf("%+v (a %+v)", m, a)
+	}
+}
+
+func TestSignalReasonInRomanian(t *testing.T) {
+	p := FieldProfile{NonEmpty: 25, Found: map[string]int{DetectEmail: 20}}
+	c, _, _ := p.SignalIn("ro")
+	if c.Why != "arată ca adrese de email: 20 din 25 de valori" {
+		t.Fatalf("reason: %q", c.Why)
+	}
+	if c, _, _ := p.Signal(); c.Why != "20 of 25 values looked like email addresses" {
+		t.Fatalf("English reason: %q", c.Why)
 	}
 }

@@ -88,7 +88,7 @@ func (s *Server) routes() http.Handler {
 		answer(w, s, call(func() (Overview, error) { return s.ops.Overview(r.Context()) }))
 	})
 	mux.HandleFunc("GET /api/guides", func(w http.ResponseWriter, r *http.Request) {
-		reply(w, guides)
+		reply(w, guides(r.Context()))
 	})
 	mux.HandleFunc("GET /api/connectors", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() ([]ConnectorInfo, error) { return s.ops.Connectors(r.Context()) }))

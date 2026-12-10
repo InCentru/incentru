@@ -115,6 +115,9 @@ type fieldClasses struct {
 	now   func() time.Time
 	model FieldModel // nil when there is no local model
 
+	// lang is the language the reasons Evidence gives are written in; "" is English.
+	lang string
+
 	mu        sync.Mutex
 	conns     map[string]LearnedClasses
 	declared  map[string]map[string]connector.FieldClass // fields a connection's settings list
@@ -378,9 +381,9 @@ func (f *fieldClasses) Evidence(conn string) map[string]masking.Found {
 	for name, cf := range c.Fields {
 		_, inModule := known[name]
 		_, inSettings := declared[name]
-		found := evidenceOf(cf, c.Baseline, !inModule && !inSettings)
+		found := evidenceOf(f.lang, cf, c.Baseline, !inModule && !inSettings)
 		if mc, ok := c.Model[name]; ok && masking.ValidClass(mc.Class) {
-			found.Model = masking.Classed{Class: masking.Class(mc.Class), Source: masking.SourceModel, Why: mc.Why}
+			found.Model = masking.Classed{Class: masking.Class(mc.Class), Source: masking.SourceModel, Why: modelWhy(f.lang, mc.Class)}
 		}
 		out[name] = found
 	}
@@ -390,10 +393,14 @@ func (f *fieldClasses) Evidence(conn string) map[string]masking.Found {
 // evidenceOf is what a catalogue field's values say it holds. A field that may be new (one its
 // connector's module and its connection's settings do not list) is new when it was first seen a
 // day after the baseline.
-func evidenceOf(cf CatalogueField, baseline time.Time, mayBeNew bool) masking.Found {
+// Its reasons are written in lang; "" is English.
+func evidenceOf(lang string, cf CatalogueField, baseline time.Time, mayBeNew bool) masking.Found {
+	if lang == "" {
+		lang = i18n.English
+	}
 	var found masking.Found
-	found.Values, found.Kind, found.Suggest = cf.Profile.Signal()
-	found.SuggestWhy = cf.Profile.SuggestWhy()
+	found.Values, found.Kind, found.Suggest = cf.Profile.SignalIn(lang)
+	found.SuggestWhy = cf.Profile.SuggestWhyIn(lang)
 	// An email address is never written otherwise: a field named like one whose values are not
 	// is no email field. Phone numbers are often stored as bare digits, so their kind stays.
 	if cf.Profile.NonEmpty >= 5 && cf.Profile.Found[masking.DetectEmail] == 0 {
@@ -471,8 +478,7 @@ func (f *fieldClasses) ask(ctx context.Context, id string) {
 			delete(c.Model, name)
 			continue
 		}
-		c.Model[name] = connector.FieldClass{Class: class,
-			Why: "the local model reads its name and description as " + class}
+		c.Model[name] = connector.FieldClass{Class: class, Why: modelWhy(i18n.English, class)}
 	}
 	f.conns[id] = c
 	f.save(id, true)
@@ -543,4 +549,25 @@ func ConnectionClasses(reg *connector.Registry, key string, schemas ...map[strin
 // API document marks as passwords, and the connector it uses.
 func (a *Agent) DeclareFieldClasses(id, key string, classes map[string]connector.FieldClass) {
 	a.classes.declare(id, key, classes)
+}
+
+// modelWhy says, in lang, that the local model reads a field as class; "" is English. Each class
+// has its own whole sentence, so that a translation can word each one.
+func modelWhy(lang, class string) string {
+	if lang == "" {
+		lang = i18n.English
+	}
+	switch masking.Class(class) {
+	case masking.Credential:
+		return i18n.T(lang, "the local model reads its name and description as a credential")
+	case masking.Personal:
+		return i18n.T(lang, "the local model reads its name and description as personal data")
+	case masking.Identifier:
+		return i18n.T(lang, "the local model reads its name and description as an identifier")
+	case masking.FreeText:
+		return i18n.T(lang, "the local model reads its name and description as free text")
+	case masking.Organisational:
+		return i18n.T(lang, "the local model reads its name and description as an organisational detail")
+	}
+	return i18n.T(lang, "the local model reads its name and description")
 }

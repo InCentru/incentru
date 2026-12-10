@@ -42,9 +42,10 @@ type CatalogueRow struct {
 // Catalogue lists the fields of connection id, which uses connector key: the ones its system's
 // schema, its connector module and its own settings (declared) describe, the ones its results
 // carried, as saved in dir, and the ones s's lists and the owner's choices name. Each comes with
-// the class s gives it on the connection.
-func Catalogue(dir string, reg *connector.Registry, id, key string, declared map[string]connector.FieldClass, s masking.Settings) []CatalogueRow {
+// the class s gives it on the connection. The reasons the rows give are written in lang.
+func Catalogue(lang, dir string, reg *connector.Registry, id, key string, declared map[string]connector.FieldClass, s masking.Settings) []CatalogueRow {
 	f := newFieldClasses(reg, dir, slog.New(slog.DiscardHandler))
+	f.lang = lang
 	f.declare(id, key, declared)
 	c := f.conns[id]
 	module := f.moduleFields(key)

@@ -1087,7 +1087,7 @@ func connectionCatalogue(ctx context.Context, args []string, stdout, stderr io.W
 		return complain(stderr, 1, "%v", err)
 	}
 	settings := masking.From(data.Settings.Masking.Proto(), inForce.MaskingFloor)
-	rows := agent.Catalogue(directory, registry, c.ID, c.Connector, connectionSchema(c), settings)
+	rows := agent.Catalogue(i18n.English, directory, registry, c.ID, c.Connector, connectionSchema(c), settings)
 	if *asJSON {
 		out := make([]client.FieldClass, 0, len(rows))
 		for _, row := range rows {

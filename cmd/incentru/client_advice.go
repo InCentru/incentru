@@ -109,7 +109,7 @@ func (o *nodeOps) adviceState(data local.Data) (advice.State, []advice.Rule, err
 		}
 		l := learned[c.ID]
 		ac.Discovered = ac.Discovered || len(l.Schema) > 0 || len(l.Fields) > 0 || len(c.Classes) > 0
-		for _, row := range agent.Catalogue(o.directory, registry, c.ID, c.Connector, connectionSchema(c), ms) {
+		for _, row := range agent.Catalogue(i18n.English, o.directory, registry, c.ID, c.Connector, connectionSchema(c), ms) {
 			if slices.Contains(row.From, agent.FromSchema) || slices.Contains(row.From, agent.FromResults) {
 				ac.Discovered = true
 			}

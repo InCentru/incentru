@@ -4,11 +4,14 @@
 package client
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/InCentru/incentru/internal/i18n"
 )
 
 func TestGuidesRouteListsGuidesThatExist(t *testing.T) {
@@ -34,5 +37,12 @@ func TestGuidesRouteListsGuidesThatExist(t *testing.T) {
 				t.Errorf("%s shows %q", g.Key, m)
 			}
 		}
+	}
+}
+
+func TestGuidesAreWrittenInTheRequestLanguage(t *testing.T) {
+	got := guides(i18n.WithLang(context.Background(), "ro"))
+	if got[0].Title == guides(context.Background())[0].Title {
+		t.Fatalf("the guide's title was not translated: %q", got[0].Title)
 	}
 }

@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- The Client shows its guides' titles and summaries in its language, and the reasons it gives for
+  a field's class too: what the field's values looked like and what the local model read from its
+  name and description.
 - Integrations can carry translations of their text, such as their description, form, ready
   requests and action titles. The Client shows them in its language and falls back to English.
   The marketplace index carries each integration's translated description, so the gallery shows
