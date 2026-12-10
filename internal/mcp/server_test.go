@@ -30,11 +30,13 @@ import (
 type people struct {
 	last map[string]any
 	note string
+	// always marks remove as a change that always waits for approval.
+	always bool
 }
 
-func (*people) Manifest() connector.Manifest {
+func (p *people) Manifest() connector.Manifest {
 	return connector.Manifest{Key: "people", Version: "1.0.0", Actions: []connector.Action{
-		{Key: "find", ReadOnly: true}, {Key: "remove"}}}
+		{Key: "find", ReadOnly: true}, {Key: "remove", AlwaysApprove: p.always}}}
 }
 
 func (p *people) Invoke(_ context.Context, call connector.Call) (map[string]any, error) {

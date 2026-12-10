@@ -186,16 +186,19 @@
         el("div", {}, reads.map((a) => el("p", { class: "row" }, el("span", { class: "grow" }, humanize(a.key)),
           el("span", { class: "faint t125" }, a.locked ? t("turned off") : t("reads"))))));
     }
+    const held = !!(window.App.overview() || {}).approve_changes;
     if (changes.length) {
-      const held = !!(window.App.overview() || {}).approve_changes;
       doBox.append(el("p", { class: "gl" }, held ? t("Changes you approve") : t("Changes")),
         el("div", {}, changes.map((a) => el("p", { class: "row" }, el("span", { class: "grow" }, humanize(a.key)),
           a.locked
             ? el("span", { class: "faint t125" }, t("locked"))
             : el("span", { class: "ask" }, el("span", { class: "dot warn", "aria-hidden": "true" }),
-              held ? t("you approve each one here") : t("your AI tool decides whether to ask"))))));
+              held || a.always_approve ? t("you approve each one here") : t("your AI tool decides whether to ask"))))));
     }
     if (actions.length === 0) doBox.append(el("p", { class: "faint t13" }, t("This system offers no actions.")));
+    if (!held && changes.some((a) => a.always_approve && !a.locked)) {
+      doBox.append(el("p", { class: "faint t125" }, t("The integration of this system asks for your approval of some changes every time, whatever your safety rules say.")));
+    }
     if (actions.some((a) => a.locked)) {
       doBox.append(el("p", { class: "faint t125" }, t("Locked means a setting on this computer or in the organisation turns it off.")));
     }

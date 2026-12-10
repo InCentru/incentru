@@ -50,7 +50,9 @@ A user can also add locks for themselves, in the Client (Settings, Your own lock
 `approve_changes` is on: every change an AI tool asks for waits for their approval. Turning it off in
 the Client is kept as their choice. With `approve_changes` off, a session that read free text from a
 connection holding outside content still holds its changes for approval (see
-[Outside content](connections.md#outside-content)).
+[Outside content](connections.md#outside-content)), and so does an action its integration marks as
+always waiting for approval, such as a refund (see
+[Changes that always wait for approval](connector-language.md#changes-that-always-wait-for-approval)).
 
 ### Trying a lock first
 

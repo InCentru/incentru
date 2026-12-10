@@ -1198,6 +1198,10 @@
         "preview": {
           "description": "How to show the change to a person before it runs. Language 3; not for read_only actions.",
           "$ref": "#/$defs/Preview"
+        },
+        "always_approve": {
+          "type": "boolean",
+          "description": "Every change the action makes waits for a person's approval before it runs, whatever the owner's locks say: for changes that cannot be taken back, such as a payment or a refund. Language 3 in a declarative module; not for read_only actions."
         }
       },
       "additionalProperties": false

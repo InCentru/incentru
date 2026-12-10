@@ -883,9 +883,10 @@ type Field struct {
 
 // ConnectorAction is one action of a connector.
 type ConnectorAction struct {
-	Key      string `json:"key"`
-	Title    string `json:"title,omitempty"`
-	ReadOnly bool   `json:"read_only"`
+	Key           string `json:"key"`
+	Title         string `json:"title,omitempty"`
+	ReadOnly      bool   `json:"read_only"`
+	AlwaysApprove bool   `json:"always_approve,omitempty"`
 }
 
 // ConnectorInfo is a connector this node may use, from its module.
@@ -1026,11 +1027,13 @@ type FieldState struct {
 }
 
 // ActionView is an action a connection offers: a read, or a change that asks first. Locked says
-// the owner's read-only lock keeps a change out.
+// the owner's read-only lock keeps a change out. AlwaysApprove says the integration makes every
+// such change wait for the user's approval, whatever the locks say.
 type ActionView struct {
-	Key    string `json:"key"`
-	Kind   string `json:"kind"`
-	Locked bool   `json:"locked,omitempty"`
+	Key           string `json:"key"`
+	Kind          string `json:"kind"`
+	Locked        bool   `json:"locked,omitempty"`
+	AlwaysApprove bool   `json:"always_approve,omitempty"`
 }
 
 // ConnectionDetail is one connection in full.

@@ -24,7 +24,8 @@ type Module = contract.Module
 func ManifestOf(m *Module) Manifest {
 	man := Manifest{Key: m.Key, Version: m.Version, OutsideContent: m.Privacy.OutsideContent}
 	for _, k := range m.ActionKeys() {
-		man.Actions = append(man.Actions, Action{Key: k, ReadOnly: m.Actions[k].ReadOnly})
+		man.Actions = append(man.Actions, Action{Key: k, ReadOnly: m.Actions[k].ReadOnly,
+			AlwaysApprove: m.Actions[k].AlwaysApprove})
 	}
 	for _, f := range m.Connection.Fields {
 		man.Fields = append(man.Fields, f.Key)

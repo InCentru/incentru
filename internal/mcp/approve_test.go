@@ -333,3 +333,57 @@ func TestApproveChangesHoldsAWorkflowRun(t *testing.T) {
 		t.Fatalf("%d runs started", f.posts)
 	}
 }
+
+func TestAlwaysApproveHoldsAChangeWithTheLockOff(t *testing.T) {
+	p := &people{always: true}
+	ran := 0
+	cfg, st, _ := holding(t, p, &ran)
+	cfg.Locks = locks.Locks{}
+	got := stepSession(t, cfg, initialize,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
+		call(3, "connections", `{}`),
+		call(4, "read_crm__find", find),
+		call(5, "crm__remove", `{"input":{"email":"bob@example.com"},"dry_run":true}`),
+		call(6, "crm__remove", removeBob),
+		decide(t, st, true),
+		call(7, "crm__remove", removeBob))
+
+	for _, tl := range got[2]["result"].(map[string]any)["tools"].([]any) {
+		if tl := tl.(map[string]any); tl["name"] == "crm__remove" &&
+			!strings.Contains(tl["description"].(string), "it runs only once the user approves it in the incentru Client") {
+			t.Fatalf("description %s", tl["description"])
+		}
+	}
+	if text, _ := resultText(t, got[3]); !strings.Contains(text, `"key":"remove","read_only":false,"always_approve":true`) ||
+		strings.Count(text, "always_approve") != 1 {
+		t.Fatalf("connections: %s", text)
+	}
+	for _, id := range []float64{4, 5} {
+		if text, isErr := resultText(t, got[id]); isErr {
+			t.Fatalf("call %v: %s", id, text)
+		}
+	}
+	if text, isErr := resultText(t, got[6]); !isErr || !strings.Contains(text, "Not run yet: the integration marks this change "+
+		"as one that always waits until the user approves it in the incentru Client") {
+		t.Fatalf("held answer: %s", text)
+	}
+	if text, isErr := resultText(t, got[7]); isErr {
+		t.Fatalf("approved run: %s", text)
+	}
+	if p.last["email"] != "bob@example.com" || ran != 3 {
+		t.Fatalf("%d tasks ran, the last with %v", ran, p.last)
+	}
+	if list, _ := st.List(); len(list) != 1 || list[0].State != approval.Used || len(list[0].Read) != 0 {
+		t.Fatalf("kept changes %+v", list)
+	}
+}
+
+func TestAlwaysApproveWithTheLockOnSaysTheLock(t *testing.T) {
+	p := &people{always: true}
+	ran := 0
+	cfg, _, _ := holding(t, p, &ran)
+	got := stepSession(t, cfg, initialize, call(2, "crm__remove", removeBob))
+	if text, isErr := resultText(t, got[2]); !isErr || !strings.Contains(text, "on this machine every change waits") || ran != 0 {
+		t.Fatalf("held answer: %s (%d ran)", text, ran)
+	}
+}

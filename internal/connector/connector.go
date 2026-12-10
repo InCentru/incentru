@@ -92,6 +92,9 @@ type Action struct {
 	Key string `json:"key"`
 	// ReadOnly actions run during a dry run; others are skipped.
 	ReadOnly bool `json:"read_only"`
+	// AlwaysApprove says an AI tool's call of the action waits for a person's approval before it
+	// runs, whatever the owner's locks say.
+	AlwaysApprove bool `json:"always_approve,omitempty"`
 }
 
 // Manifest is what a connector declares about itself.

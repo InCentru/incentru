@@ -58,7 +58,8 @@ func (s *server) callHash(tool, conn, action string, filled []byte) string {
 // answer holds no value and no placeholder.
 //
 // With the lock off, the gate holds a change because the session read text from a connection
-// holding outside content; the change then lists those reads.
+// holding outside content, and the change then lists those reads; or because the integration
+// marks the action as one that always waits for approval (always_approve).
 //
 // preview, when not nil, describes a change the gate is about to keep, for the person who
 // decides; it runs only then, not for a call already waiting.
@@ -66,10 +67,15 @@ func (s *server) hold(tool, conn, action string, input any, filled []byte, previ
 	st := s.cfg.Approvals
 	reads, readsMore := s.sessionReads()
 	why := "on this machine every change waits until the user approves it in the incentru Client"
-	if !s.holds() {
+	switch {
+	case s.holds():
+	case len(reads) > 0:
 		why = "this session read text from " + readConnections(reads) + " that people outside this " +
 			"conversation can write, so on this machine every change in it waits until the user approves " +
 			"it in the incentru Client"
+	default:
+		why = "the integration marks this change as one that always waits until the user approves it in " +
+			"the incentru Client"
 	}
 	if st == nil {
 		r := textResult("Not run: "+why+", but this machine cannot keep changes for approval here, so "+

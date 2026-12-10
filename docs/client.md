@@ -79,7 +79,9 @@ carries its mark: the logo, a neutral glyph or its initials (see [Logos](logos.m
   change's input, and in values filled in in a chat, are shown written out, as ⟨U+202E⟩.
 - **Systems**: each connection's last test, its settings, its encrypted secrets (shown as set, never
   as a value), and what an AI can do with it: reads, and changes. With `approve_changes` on, the
-  changes say "you approve each one here"; with it off, "your AI tool decides whether to ask". Testing reports
+  changes say "you approve each one here"; with it off, "your AI tool decides whether to ask", except
+  for a change the integration always holds for approval (such as a refund), which still says "you
+  approve each one here". Testing reports
   counts from the target's description ("entities 3 · fields 12"), never records. The Settings of
   a connection have a "Holds outside content" checkbox, for text that people outside an AI session
   can write (see [Outside content](connections.md#outside-content)).

@@ -182,6 +182,7 @@ runs](connector-language.md#showing-a-change-before-it-runs).
 |---|---|
 | `title`, `description` | what the action does, for people and AI tools |
 | `read_only` | the action only reads. Actions that change the target wait for approval where the owner asks for it, and are skipped in a dry run |
+| `always_approve` | every change the action makes waits for the user's approval in the Client, whatever the owner's locks say: for changes that cannot be taken back. Not for a `read_only` action; a declarative module needs language 3 (see [Changes that always wait for approval](connector-language.md#changes-that-always-wait-for-approval)) |
 | `input_schema` | a JSON Schema object describing the input; AI tools get it as the tool's input. Every name in `required` is described in `properties` |
 | `output_schema` | a JSON Schema object describing the output |
 | `classes` | what the output's fields hold, by lower-case name (see [Privacy](#privacy)) |
