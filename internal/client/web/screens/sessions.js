@@ -222,10 +222,8 @@
 
   // decide approves or rejects a held change, here in the chat.
   function decide(l) {
-    const approve = el("button", { type: "button", class: "btn pri" }, "Approve");
-    const reject = el("button", { type: "button", class: "btn" }, "Reject");
     const why = l.read_outside && l.read_outside.length
-      ? el("span", { class: "t125 faint" }, "Waits because this session read text from outside: ",
+      ? el("span", { class: "t125 faint" }, "Waits because this conversation read text from outside: ",
         ...l.read_outside.flatMap((n, i) => {
           const a = el("a", { href: "#" }, "call " + n);
           a.addEventListener("click", (e) => {
@@ -236,24 +234,12 @@
           return [i ? ", " : "", a];
         }))
       : null;
-    const box = el("div", { class: "decide" },
-      el("span", { class: "t13 flex1" }, "Your AI tool runs this change once you approve it, the next time it asks.",
+    const buttons = window.Approvals.decideButtons([l.approval_id], () => window.App.route(), {
+      extra: el("a", { class: "btn quiet", href: "#approvals/" + encodeURIComponent(l.approval_id) }, "Before and after") });
+    return el("div", { class: "decide" },
+      el("span", { class: "t13 flex1" }, "Your AI tool makes this change once you approve it, the next time it asks.",
         why ? el("br") : null, why),
-      reject, approve);
-    const go = (choice, btn) => btn.addEventListener("click", async () => {
-      approve.disabled = reject.disabled = true;
-      try {
-        await api("POST", "/api/approvals/" + encodeURIComponent(l.approval_id), { decision: choice });
-        toast(choice === "approve" ? "Approved. Tell your AI tool to go ahead: it can run this change once." : "Rejected. Nothing was changed.");
-        window.App.route();
-      } catch (e) {
-        toast(e.message, true);
-        approve.disabled = reject.disabled = false;
-      }
-    });
-    go("approve", approve);
-    go("reject", reject);
-    return box;
+      buttons);
   }
 
   // shown is a text the AI tool asked incentru to show you.
