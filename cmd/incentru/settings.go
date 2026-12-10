@@ -255,7 +255,7 @@ func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string
 		for _, name := range recommended {
 			i := data.Find(name)
 			if i < 0 {
-				return complain(stderr, 1, "there is no local connection called %q", name)
+				return complain(stderr, 1, "there is no system called %q", name)
 			}
 			c := data.Connections[i]
 			with := data
@@ -293,7 +293,7 @@ func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string
 		if conn != "" {
 			i := data.Find(conn)
 			if i < 0 {
-				return complain(stderr, 1, "there is no local connection called %q", conn)
+				return complain(stderr, 1, "there is no system called %q", conn)
 			}
 			x.ConnectionID = data.Connections[i].ID
 		}
@@ -320,7 +320,7 @@ func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string
 		if conn != "" {
 			i := data.Find(conn)
 			if i < 0 {
-				return complain(stderr, 1, "there is no local connection called %q", conn)
+				return complain(stderr, 1, "there is no system called %q", conn)
 			}
 			x.ConnectionID = data.Connections[i].ID
 		}
@@ -351,7 +351,7 @@ func settingsMasking(args []string, stdout, stderr io.Writer, getenv func(string
 		}
 		i := data.Find(conn)
 		if i < 0 {
-			return complain(stderr, 1, "there is no local connection called %q", conn)
+			return complain(stderr, 1, "there is no system called %q", conn)
 		}
 		id := data.Connections[i].ID
 		m.Exceptions = slices.DeleteFunc(m.Exceptions, func(x local.Exception) bool {
@@ -403,7 +403,7 @@ func setPreset(m *local.Masking, data local.Data, v string) (int, string) {
 	}
 	i := data.Find(conn)
 	if i < 0 {
-		return 1, fmt.Sprintf("there is no local connection called %q", conn)
+		return 1, fmt.Sprintf("there is no system called %q", conn)
 	}
 	id := data.Connections[i].ID
 	m.ClassRules = slices.DeleteFunc(m.ClassRules, func(r local.ClassRule) bool { return r.ConnectionID == id })
@@ -434,7 +434,7 @@ func setClassRule(m *local.Masking, data local.Data, v string) (int, string) {
 	if conn != "" {
 		i := data.Find(conn)
 		if i < 0 {
-			return 1, fmt.Sprintf("there is no local connection called %q", conn)
+			return 1, fmt.Sprintf("there is no system called %q", conn)
 		}
 		x.ConnectionID = data.Connections[i].ID
 	}

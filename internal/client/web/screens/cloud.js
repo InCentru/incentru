@@ -66,8 +66,8 @@
   }
 
   function choiceStep(num, o, body) {
-    return step(num, el("p", { class: "w500" }, t("Choose which connections to bring")),
-      el("p", { class: "mute t13" }, t("Brought connections can be used by your organisation’s workflows. Their passwords travel encrypted and InCentru never sees them. The rest stay on this computer only.")),
+    return step(num, el("p", { class: "w500" }, t("Choose which systems to bring")),
+      el("p", { class: "mute t13" }, t("Systems you bring can be used by your organisation’s workflows. Their passwords travel scrambled and InCentru never sees them. The rest stay on this computer only.")),
       body);
   }
 
@@ -99,7 +99,7 @@
         el("div", { class: "fl" }, el("label", { for: "key" }, t("Setup key")), key),
         el("div", { class: "fl" }, el("label", { for: "nm" }, t("Name for this computer")), name),
         el("p", { class: "faint t13 full" }, t("The key works once and comes from an administrator you trust."))));
-    const second = choiceStep(todoMark(2), o, el("p", { class: "faint t125" }, t("Your connections appear here once you have joined.")));
+    const second = choiceStep(todoMark(2), o, el("p", { class: "faint t125" }, t("Your systems appear here once you have joined.")));
     const foot = el("div", { class: "foot" },
       el("span", { class: "faint t125 flex1" }, t("What the AI can't see then follows the organisation’s settings, never looser than this computer’s minimum.")), checkBtn, joinBtn);
     pane.append(head, first, second, out, foot);
@@ -165,7 +165,7 @@
         }, label)));
       box.replaceChildren(
         el("div", { class: "hrow" }, el("span", { class: "grow" }, el("span", { class: "w500" }, t("Stay connected")), el("br"),
-          el("span", { class: "mute t13" }, t("Runs incentru up in the background for you, at every sign-in, so the organisation reaches this computer."))), seg),
+          el("span", { class: "mute t13" }, t("Keeps incentru running in the background after every sign-in, so your organisation can reach this computer."))), seg),
         el("p", { class: "faint t125" }, n.status),
         n.problem ? el("p", { class: "faint t125" }, n.problem) : null,
         n.command ? codeRow(n.command) : null);
@@ -194,7 +194,7 @@
       el("div", { class: "stack s10 mt8" },
         el("p", { class: "mute t13" }, t("Until it is pinned, this computer can't share private data with any member's device. The fingerprint is in the console under Organisation → Security → Member approvals. A pin only moves forward.")),
         el("div", { class: "fl" }, el("label", { for: "fp" }, t("Fingerprint")), fp,
-          el("span", { class: "faint t12" }, t("incentru up must be running."))),
+          el("span", { class: "faint t12" }, t("incentru must be running in the background."))),
         el("div", {}, pin), out));
   }
 
@@ -260,7 +260,7 @@
       el("div", { class: "stack s10 mt8" },
         el("p", { class: "mute t13" }, t("Only when every computer that held the key is gone. Type the recovery kit here; it never goes to disk or to InCentru.")),
         el("div", { class: "fl" }, el("label", { for: "kit" }, t("Recovery kit")), kit,
-          el("span", { class: "faint t12" }, t("incentru up must be running."))),
+          el("span", { class: "faint t12" }, t("incentru must be running in the background."))),
         el("div", {}, restore), out));
   }
 
@@ -303,14 +303,14 @@
       });
       const state = w.set
         ? (w.username ? el("p", { class: "t13" }, t("Runs start as {name}.", { name: w.username })) : null)
-        : el("p", { class: "mute t13" }, t("Not set: the AI tool sees this computer’s connections only."));
+        : el("p", { class: "mute t13" }, t("Not set: the AI tool sees only the systems on this computer."));
       box.replaceChildren(
         el("p", { class: "mute t13" }, t("Lets the AI tool list and run the organisation’s workflows as you. Where the organisation encrypts what a run needs, it is encrypted before it leaves this computer, and results are opened here and hidden from the AI like any other answer.")),
         state,
         w.problem || problem ? el("p", { class: "bad-text t12" }, w.problem || problem) : null,
         el("div", { class: "fl" }, el("label", { for: "wfu" }, t("InCentru Cloud")), url),
         el("div", { class: "fl" }, el("label", { for: "wft" }, t("API key")), token,
-          el("span", { class: "faint t12" }, t("Create one on the console’s Tokens page."))),
+          el("span", { class: "faint t12" }, t("Create one on the console’s API tokens page."))),
         el("div", { class: "hrow" }, save, remove), out);
     };
     box.replaceChildren(el("p", { class: "faint t12", role: "status" }, t("Checking with InCentru Cloud…")));

@@ -499,7 +499,7 @@ func connectionEdit(args []string, add bool, stdout, stderr io.Writer, getenv fu
 		}
 		i := data.Find(positional[0])
 		if i < 0 {
-			return complain(stderr, 1, "there is no local connection called %q", positional[0])
+			return complain(stderr, 1, "there is no system called %q", positional[0])
 		}
 		if fields.empty() && len(allowFlows)+len(removeFlows) == 0 && !described && !outside.set {
 			return complain(stderr, 2, "give the fields to change (--set, --json, --secret, --secret-file, --unset), "+
@@ -677,7 +677,7 @@ func changeFlows(data *local.Data, from string, allow, remove []string) error {
 		target, list, _ := strings.Cut(v, ":")
 		j := data.Find(strings.TrimSpace(target))
 		if j < 0 {
-			return "", nil, fmt.Errorf("--%s: there is no local connection called %q", flag, target)
+			return "", nil, fmt.Errorf("--%s: there is no system called %q", flag, target)
 		}
 		var kinds []string
 		for k := range strings.SplitSeq(list, ",") {
@@ -916,7 +916,7 @@ func oneConnection(command string, args []string, stderr io.Writer, getenv func(
 		return l, nil, data, -1, complain(stderr, 1, "%v", err), false
 	}
 	if i = data.Find(positional[0]); i < 0 {
-		return l, nil, data, -1, complain(stderr, 1, "there is no local connection called %q", positional[0]), false
+		return l, nil, data, -1, complain(stderr, 1, "there is no system called %q", positional[0]), false
 	}
 	return l, store, data, i, 0, true
 }
@@ -1073,7 +1073,7 @@ func connectionCatalogue(ctx context.Context, args []string, stdout, stderr io.W
 	}
 	i := data.Find(positional[0])
 	if i < 0 {
-		return complain(stderr, 1, "there is no local connection called %q", positional[0])
+		return complain(stderr, 1, "there is no system called %q", positional[0])
 	}
 	c := data.Connections[i]
 	if *refresh {
