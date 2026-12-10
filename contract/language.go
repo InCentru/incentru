@@ -343,6 +343,8 @@ type NamedAction struct {
 // that needs it ("" when language 1 is enough).
 func (m *Module) LanguageNeeded() (int, string) {
 	switch {
+	case len(m.Translations) > 0:
+		return TranslationsLanguage, "translations"
 	case m.Retry != nil:
 		return 2, "retry"
 	case m.ClientCert != "" || m.ClientKey != "":

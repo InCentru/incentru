@@ -16,6 +16,7 @@ import (
 	"github.com/InCentru/incentru/internal/aitools"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/mcp"
@@ -129,6 +130,29 @@ func shortName(name string) string {
 		name, _, _ = strings.Cut(rest, ",")
 	}
 	return name
+}
+
+// translateUndo puts the undo note of detail d, a change on connection, in the request's
+// language when the connection's module translates it. The rest of the preview stays as it was
+// written when the change was asked for.
+func (o *nodeOps) translateUndo(ctx context.Context, d *client.ApprovalDetail, connection string) {
+	lang := i18n.From(ctx)
+	if d.Preview == nil || d.Preview.UndoHow == "" || lang == i18n.English {
+		return
+	}
+	_, data, err := o.open()
+	if err != nil {
+		return
+	}
+	i := data.Find(connection)
+	if i < 0 {
+		return
+	}
+	_, registry, err := nodeLocks(o.directory, o.locksFile, o.getenv)
+	if err != nil {
+		return
+	}
+	d.Preview.UndoHow = registry.Module(data.Connections[i].Connector).T(lang, d.Preview.UndoHow)
 }
 
 // approvalDetail is c with its values filled in, unless the owner keeps no values.
@@ -275,6 +299,7 @@ func (o *nodeOps) Approval(ctx context.Context, id string) (client.ApprovalDetai
 		return client.ApprovalDetail{}, err
 	}
 	d := approvalDetail(c, inForce)
+	o.translateUndo(ctx, &d, c.Connection)
 	d.Session, d.N = o.approvalCall(id)
 	if d.Filled > 0 {
 		o.recordReveal("approval", c.Connection, d.Filled)
@@ -332,5 +357,7 @@ func (o *nodeOps) DecideApproval(ctx context.Context, id string, approve bool, r
 	}
 	o.recordActivity(activity.Entry{Time: time.Now(), Tool: activity.ClientTool, Connection: c.Connection, Action: c.Action,
 		Change: true, OK: true, Approval: state, ApprovalID: c.ID})
-	return approvalDetail(c, inForce), nil
+	d := approvalDetail(c, inForce)
+	o.translateUndo(ctx, &d, c.Connection)
+	return d, nil
 }

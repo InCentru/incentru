@@ -140,7 +140,7 @@ func (o *nodeOps) adviceState(data local.Data) (advice.State, []advice.Rule, err
 		if mod := registry.Module(c.Connector); mod != nil && !seen[c.Connector] {
 			seen[c.Connector] = true
 			for _, r := range mod.Recommendations {
-				extra = append(extra, advice.ModuleRule(c.Connector, r))
+				extra = append(extra, advice.ModuleRule(c.Connector, mod, r))
 			}
 		}
 	}

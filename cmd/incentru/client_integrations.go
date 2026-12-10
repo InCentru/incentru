@@ -4,6 +4,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -56,7 +57,7 @@ func (o *nodeOps) Integrations(ctx context.Context, refresh bool) (client.Integr
 		for i := range ix.Integrations {
 			e := &ix.Integrations[i]
 			seen[e.Key] = true
-			v.Entries = append(v.Entries, integrationEntry(ix, e, installed, bundled))
+			v.Entries = append(v.Entries, integrationEntry(ix, e, installed, bundled, i18n.From(ctx)))
 		}
 	}
 	for key, in := range installed {
@@ -65,7 +66,7 @@ func (o *nodeOps) Integrations(ctx context.Context, refresh bool) (client.Integr
 		}
 		m := connector.ModuleOf(in.Connector)
 		v.Entries = append(v.Entries, client.IntegrationEntry{Key: key, Name: m.Name, Category: m.Category,
-			Description: m.Description, Publisher: m.Publisher, Installed: in.Version, Source: in.Source})
+			Description: m.T(i18n.From(ctx), m.Description), Publisher: m.Publisher, Installed: in.Version, Source: in.Source})
 	}
 	for _, err := range errs {
 		var le *integrations.LoadError
@@ -86,8 +87,8 @@ func firstNonEmpty(a, b string) string {
 	return b
 }
 
-func integrationEntry(ix *marketplace.Index, e *marketplace.IndexEntry, installed map[string]integrations.Installed, bundled *connector.Registry) client.IntegrationEntry {
-	out := client.IntegrationEntry{Key: e.Key, Name: e.Name, Category: e.Category, Description: e.Description, Publisher: e.Publisher,
+func integrationEntry(ix *marketplace.Index, e *marketplace.IndexEntry, installed map[string]integrations.Installed, bundled *connector.Registry, lang string) client.IntegrationEntry {
+	out := client.IntegrationEntry{Key: e.Key, Name: e.Name, Category: e.Category, Description: cmp.Or(e.Descriptions[lang], e.Description), Publisher: e.Publisher,
 		Page: "https://marketplace.incentru.com/" + url.PathEscape(e.Key) + "/"}
 	if e.Logo != "" && connector.CheckLogo([]byte(e.Logo)) == nil {
 		out.Logo = "/api/integrations/" + url.PathEscape(e.Key) + "/logo"

@@ -14,6 +14,7 @@ contract](connector-contract.md) describes the rest of the file.
 | 1 | The base language. Auth: `header`, `basic`, `oauth2_client_credentials`, `oauth2_password`, `jwt_bearer`, `error`. Requests with `query`, `headers` and `json`; `checks`, `vars` and `output`; the `test`, `discover`, `classify` and `search` operations. |
 | 2 | Language 1, plus pagination, `for_each` loops, the auth types `query`, `oauth2_refresh_token`, `hmac`, `aws_sigv4` and `session`, client certificates (`client_cert`, `client_key`), `form`, raw and `multipart` bodies, XML and text responses, and retries. |
 | 3 | Language 2, plus `preview`, `undo` and `undo_note` on actions: how incentru shows a change to a person before it runs; and `always_approve`, for a change that always waits for a person's approval. |
+| 4 | Language 3, plus [`translations`](#translations): the module's text in other languages. |
 
 incentru reads every language version it has shipped. A module that uses a language 2 key must say
 `"language": 2`; otherwise it is refused:
@@ -26,11 +27,46 @@ A module written in a newer language than the incentru that reads it is refused 
 it needs:
 
 ```text
-the module is written in declarative language 4, and this incentru reads declarative languages 1 to 3: update incentru to run it (this is incentru 0.4.0)
+the module is written in declarative language 5, and this incentru reads declarative languages 1 to 4: update incentru to run it (this is incentru 0.4.0)
 ```
 
 Write a module in the lowest language that has what it needs, so that older incentru releases can
 run it.
+
+## Translations
+
+A module's text is written in English. `translations` carries it in other languages: one catalog
+per language code, each mapping an English text of the module to the same text in that language.
+The Client shows the translation for the language it is in, and the English text where a catalog
+has none.
+
+```json
+"language": 4,
+"translations": {
+  "ro": {
+    "Manage the people in your Example Org directory.": "Gestionează oamenii din directorul Example Org.",
+    "Access token": "Token de acces",
+    "In {system}, list the people who joined this month.": "În {system}, listează oamenii care s-au alăturat luna aceasta."
+  }
+}
+```
+
+- A module with translations says `"language": 4`; older incentru releases refuse it with the
+  version it needs. Built-in and declarative modules can carry translations; a wasm module cannot.
+- A language code is two or three lower-case letters, such as `ro` or `de`. There is no `en`
+  catalog: the module's own text is the English.
+- A translation is never empty, and it keeps the `{…}` placeholders of its English text, such as
+  `{system}` and `{name}`, in any order.
+- What is translated is the text a person reads in the Client: `description`; each connection
+  field's `label`, `help`, `where`, `placeholder`, `link` label and option labels; the `setup`
+  steps; the `problems` titles and fixes; the `sign_in` label; the privacy controls' `title` and
+  `help`; the recommendations' `message` and `action`; the tasks' `title` and `request`; and each
+  action's `title` and `undo_note`.
+- What is not translated: `name`, which is the system's name as people know it, and what the AI
+  model reads: each action's `description` and its input and output schemas.
+- A translation of a text the module no longer has is ignored, so a module keeps loading when its
+  English changes. `integrations lint` reports such translations, and every text a catalog does
+  not translate yet, so a catalog stays complete.
 
 ## What expressions read
 

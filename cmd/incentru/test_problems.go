@@ -92,7 +92,7 @@ func problemText(lang, kind string, mod *connector.Module) (title, fix string) {
 	name := ""
 	if mod != nil {
 		if own, ok := mod.Connection.Problems[kind]; ok {
-			t.Title, t.Fix = cmp.Or(own.Title, t.Title), cmp.Or(own.Fix, t.Fix)
+			t.Title, t.Fix = cmp.Or(mod.T(lang, own.Title), t.Title), cmp.Or(mod.T(lang, own.Fix), t.Fix)
 		}
 		name = cmp.Or(mod.Name, mod.Key)
 	}

@@ -34,6 +34,9 @@ type IndexEntry struct {
 	Category    string `json:"category"`
 	Description string `json:"description"`
 	Publisher   string `json:"publisher"`
+	// Descriptions are the description in other languages, by language code, from the
+	// translations of the newest release.
+	Descriptions map[string]string `json:"descriptions,omitempty"`
 	// Logo is the SVG logo of the newest release, as text, when it has one. A client shows it
 	// only as an image.
 	Logo string `json:"logo,omitempty"`

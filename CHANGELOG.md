@@ -4,6 +4,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- Integrations can carry translations of their text, such as their description, form, ready
+  requests and action titles. The Client shows them in its language and falls back to English.
+  The marketplace index carries each integration's translated description, so the gallery shows
+  it before the integration is installed. `integrations lint` reports texts a translation misses
+  and translations of texts the integration no longer has.
 - When your organisation needs an approver for changes made by AI tools, the request sent to
   InCentru Cloud carries a preview of the change: what it touches, each field's value before and
   after, and whether it can be undone. Its values are encrypted under the organisation's key like
