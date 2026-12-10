@@ -35,6 +35,7 @@ import (
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/control"
 	"github.com/InCentru/incentru/internal/desktop"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/identity"
 	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/local"
@@ -553,14 +554,14 @@ func (o *nodeOps) buildConnection(store *local.Store, data local.Data, ic import
 	i := data.Find(edit.Name)
 	if edit.New {
 		if i >= 0 {
-			return local.Connection{}, -1, client.Problemf(http.StatusConflict, "a local connection called %q exists already", edit.Name)
+			return local.Connection{}, -1, client.Problemf(http.StatusConflict, "A system called %q exists already.", edit.Name)
 		}
 		if c, err = newConnection(o.directory, o.locksFile, o.getenv, data, edit.Connector, edit.Name, now); err != nil {
 			return local.Connection{}, -1, problem(err)
 		}
 	} else {
 		if i < 0 {
-			return local.Connection{}, -1, client.Problemf(http.StatusNotFound, "there is no local connection called %q", edit.Name)
+			return local.Connection{}, -1, client.Problemf(http.StatusNotFound, "There is no system called %q.", edit.Name)
 		}
 		c = data.Connections[i]
 		if err := ic.refuseImported(c); err != nil {
@@ -583,7 +584,7 @@ func (o *nodeOps) buildConnection(store *local.Store, data local.Data, ic import
 		for _, fc := range *edit.Classes {
 			field := strings.ToLower(strings.TrimSpace(fc.Field))
 			if field == "" || (fc.Class != "" && !masking.ValidClass(fc.Class)) {
-				return local.Connection{}, -1, client.Problemf(http.StatusBadRequest, "%q is not a class for the field %q", fc.Class, fc.Field)
+				return local.Connection{}, -1, client.Problemf(http.StatusBadRequest, "%q is not a kind of field that %q can be.", fc.Class, fc.Field)
 			}
 			if c.Classes == nil {
 				c.Classes = map[string]local.FieldClass{}
@@ -656,7 +657,7 @@ func (o *nodeOps) RemoveConnection(ctx context.Context, name string) error {
 	}
 	i := data.Find(name)
 	if i < 0 {
-		return client.Problemf(http.StatusNotFound, "there is no local connection called %q", name)
+		return client.Problemf(http.StatusNotFound, "There is no system called %q.", name)
 	}
 	removeConnection(&data, i)
 	return store.Save(data)
@@ -669,7 +670,7 @@ func (o *nodeOps) TestConnection(ctx context.Context, name string) (client.TestR
 	}
 	i := data.Find(name)
 	if i < 0 {
-		return client.TestResult{}, client.Problemf(http.StatusNotFound, "there is no local connection called %q", name)
+		return client.TestResult{}, client.Problemf(http.StatusNotFound, "There is no system called %q.", name)
 	}
 	r, err := o.test(ctx, store, data, data.Connections[i])
 	if err != nil {
@@ -708,7 +709,7 @@ func (o *nodeOps) test(ctx context.Context, store *local.Store, data local.Data,
 	out, err := testConnection(ctx, o.directory, o.locksFile, o.getenv, store, data, c, o.log)
 	var failed testConnectionFailed
 	if errors.As(err, &failed) {
-		problem, title, hint := describeFailure(o.directory, o.locksFile, o.getenv, c.Connector, failed)
+		problem, title, hint := describeFailure(i18n.From(ctx), o.directory, o.locksFile, o.getenv, c.Connector, failed)
 		return client.TestResult{Works: false, Title: title, Message: failed.message, Problem: problem, Hint: hint,
 			Counts: []client.Count{}, Tested: now}, nil
 	}
@@ -820,7 +821,7 @@ func (o *nodeOps) Connection(ctx context.Context, name string) (client.Connectio
 	}
 	i := data.Find(name)
 	if i < 0 {
-		return client.ConnectionDetail{}, client.Problemf(http.StatusNotFound, "there is no local connection called %q", name)
+		return client.ConnectionDetail{}, client.Problemf(http.StatusNotFound, "There is no system called %q.", name)
 	}
 	ic, err := loadImportContext(o.directory)
 	if err != nil {
@@ -927,7 +928,7 @@ func (o *nodeOps) Activity(ctx context.Context, days int) (client.ActivityView, 
 
 // errRevealLocked is what the Sessions screen answers on a machine whose owner switched
 // reveals off.
-var errRevealLocked = client.Problemf(http.StatusForbidden, "the owner of this machine switched reveals off")
+var errRevealLocked = client.Problemf(http.StatusForbidden, "The owner of this computer switched off showing the real text.")
 
 // revealState is what the Sessions screen works from: the keep time, and the local key when
 // there is one. No key means no session was ever kept.
@@ -996,11 +997,11 @@ func (o *nodeOps) openSession(id string) (reveal.Session, error) {
 		return reveal.Session{}, err
 	}
 	if env == nil || keep <= 0 {
-		return reveal.Session{}, client.Problemf(http.StatusNotFound, "there is no such AI session")
+		return reveal.Session{}, client.Problemf(http.StatusNotFound, "There is no such AI session.")
 	}
 	s, err := reveal.Open(o.directory, id, env, keep, nil)
 	if errors.Is(err, reveal.ErrNoSession) {
-		return reveal.Session{}, client.Problemf(http.StatusNotFound, "there is no such AI session: it may have expired or been cleared")
+		return reveal.Session{}, client.Problemf(http.StatusNotFound, "There is no such AI session. It may have expired or been cleared.")
 	}
 	return s, err
 }
@@ -1064,7 +1065,7 @@ func (o *nodeOps) Session(ctx context.Context, id string) (client.SessionDetail,
 
 func (o *nodeOps) RevealText(ctx context.Context, id, text string) (client.RevealedText, error) {
 	if strings.TrimSpace(text) == "" {
-		return client.RevealedText{}, client.Problemf(http.StatusBadRequest, "paste a text from the AI tool")
+		return client.RevealedText{}, client.Problemf(http.StatusBadRequest, "Paste a text from the AI tool.")
 	}
 	s, err := o.openSession(id)
 	if err != nil {
@@ -1086,14 +1087,14 @@ func (o *nodeOps) RevealText(ctx context.Context, id, text string) (client.Revea
 
 func (o *nodeOps) ClearSessions(ctx context.Context, id string) error {
 	if id != "" && !reveal.ValidID(id) {
-		return client.Problemf(http.StatusNotFound, "there is no such AI session")
+		return client.Problemf(http.StatusNotFound, "There is no such AI session.")
 	}
 	return reveal.Clear(o.directory, id)
 }
 
 func (o *nodeOps) SetReveal(ctx context.Context, keepHours int) (client.SessionsView, error) {
 	if keepHours < 0 || keepHours > local.MaxRevealKeepHours {
-		return client.SessionsView{}, client.Problemf(http.StatusBadRequest, "keep AI sessions between 0 and %d hours", local.MaxRevealKeepHours)
+		return client.SessionsView{}, client.Problemf(http.StatusBadRequest, "Keep AI sessions between 0 and %d hours.", local.MaxRevealKeepHours)
 	}
 	if _, _, _, err := o.revealState(); err != nil {
 		return client.SessionsView{}, err
@@ -1136,7 +1137,7 @@ func (o *nodeOps) MaskingPreview(ctx context.Context, edit client.MaskingEdit) (
 	if edit.Connection != "" {
 		i := data.Find(edit.Connection)
 		if i < 0 {
-			return client.Preview{}, client.Problemf(http.StatusBadRequest, "there is no connection called %q", edit.Connection)
+			return client.Preview{}, client.Problemf(http.StatusBadRequest, "There is no system called %q.", edit.Connection)
 		}
 		conn = data.Connections[i].ID
 	}
@@ -1150,28 +1151,28 @@ func (o *nodeOps) MaskingPreview(ctx context.Context, edit client.MaskingEdit) (
 	}
 	masked, _ := masking.Mask(example, masking.NewTable(), settings, conn, "", 1).(map[string]any)
 	return client.Preview{Example: example, Masked: masked, Texts: textChoices(example, settings, conn),
-		Fields: fieldRows(o.directory, data, settings, registry)}, nil
+		Fields: fieldRows(i18n.From(ctx), o.directory, data, settings, registry)}, nil
 }
 
 // fieldRows lists, for each local connection, every field of its catalogue (agent.Catalogue)
 // with the class s gives it, where that came from and the evidence for it.
-func fieldRows(directory string, data local.Data, s masking.Settings, registry *connector.Registry) []client.FieldClass {
+func fieldRows(lang, directory string, data local.Data, s masking.Settings, registry *connector.Registry) []client.FieldClass {
 	out := []client.FieldClass{}
 	for _, c := range data.Connections {
 		for _, row := range agent.Catalogue(directory, registry, c.ID, c.Connector, connectionSchema(c), s) {
-			out = append(out, fieldRow(c.Name, row))
+			out = append(out, fieldRow(lang, c.Name, row))
 		}
 	}
 	return out
 }
 
 // fieldRow is a catalogue row as the Client shows it.
-func fieldRow(conn string, row agent.CatalogueRow) client.FieldClass {
+func fieldRow(lang, conn string, row agent.CatalogueRow) client.FieldClass {
 	fc := client.FieldClass{Connection: conn, Field: row.Field, Class: string(row.Class.Class), Source: row.Class.Source,
-		Why: row.Class.Why, Kind: row.Kind, Type: row.Type, Description: row.Description, New: row.New,
+		Why: i18n.T(lang, row.Class.Why), Kind: row.Kind, Type: row.Type, Description: row.Description, New: row.New,
 		Suggest: string(row.Suggest), SuggestWhy: row.SuggestWhy, Rule: row.Rule, RuleBy: row.RuleBy, Rules: row.Rules}
 	for _, e := range row.Evidence {
-		fc.Evidence = append(fc.Evidence, client.Signal{Source: e.Source, Class: string(e.Class), Why: e.Why})
+		fc.Evidence = append(fc.Evidence, client.Signal{Source: e.Source, Class: string(e.Class), Why: i18n.T(lang, e.Why)})
 	}
 	return fc
 }
@@ -1206,7 +1207,7 @@ func textChoices(example map[string]any, s masking.Settings, conn string) []clie
 	return out
 }
 
-func (o *nodeOps) maskingView(data local.Data, floor string) client.MaskingView {
+func (o *nodeOps) maskingView(ctx context.Context, data local.Data, floor string) client.MaskingView {
 	v := client.MaskingView{Level: masking.Masked, Plain: []string{}, Exceptions: []client.Exception{},
 		Floor: floor, Enrolled: enrolled(o.directory), Flows: []client.Flow{}, Kinds: masking.Kinds,
 		Classes: []client.ClassChoice{}, Fields: []client.FieldClass{}, Connections: []client.PrivacyConnection{}}
@@ -1218,10 +1219,10 @@ func (o *nodeOps) maskingView(data local.Data, floor string) client.MaskingView 
 		if data.Settings.Masking != nil {
 			s = masking.From(data.Settings.Masking.Proto(), floor)
 		}
-		v.Fields = fieldRows(o.directory, data, s, registry)
-		v.Connections = privacyConnections(data, registry, s)
+		v.Fields = fieldRows(i18n.From(ctx), o.directory, data, s, registry)
+		v.Connections = privacyConnections(ctx, data, registry, s)
 	}
-	presetView(&v, data, floor)
+	presetView(ctx, &v, data, floor)
 	for f := range freeTextFields(o.directory, o.locksFile, o.getenv) {
 		v.Text = append(v.Text, f)
 	}
@@ -1266,7 +1267,7 @@ func connectorLogo(registry *connector.Registry, key string) string {
 
 // privacyConnections lists the local connections with their connector's name, logo and privacy
 // controls.
-func privacyConnections(data local.Data, registry *connector.Registry, s masking.Settings) []client.PrivacyConnection {
+func privacyConnections(ctx context.Context, data local.Data, registry *connector.Registry, s masking.Settings) []client.PrivacyConnection {
 	out := []client.PrivacyConnection{}
 	for _, c := range data.Connections {
 		pc := client.PrivacyConnection{Name: c.Name, Connector: c.Connector, Controls: []client.PrivacyControl{}}
@@ -1285,7 +1286,7 @@ func privacyConnections(data local.Data, registry *connector.Registry, s masking
 				pc.Controls = append(pc.Controls, client.PrivacyControl{Key: ctl.Key, Title: ctl.Title, Help: ctl.Help,
 					Fields: slices.Clone(ctl.Fields), Rules: slices.Clone(ctl.Rules), Default: ctl.Default})
 			}
-			pc.Recommended = recommendedView(data, c, mod)
+			pc.Recommended = recommendedView(ctx, data, c, mod)
 		}
 		out = append(out, pc)
 	}
@@ -1301,7 +1302,7 @@ func (o *nodeOps) Masking(ctx context.Context) (client.MaskingView, error) {
 	if err != nil {
 		return client.MaskingView{}, err
 	}
-	return o.maskingView(data, inForce.MaskingFloor), nil
+	return o.maskingView(ctx, data, inForce.MaskingFloor), nil
 }
 
 func (o *nodeOps) SetMasking(ctx context.Context, edit client.MaskingEdit) (client.MaskingView, error) {
@@ -1326,7 +1327,7 @@ func (o *nodeOps) SetMasking(ctx context.Context, edit client.MaskingEdit) (clie
 	if err := store.Save(data); err != nil {
 		return client.MaskingView{}, err
 	}
-	return o.maskingView(data, floor), nil
+	return o.maskingView(ctx, data, floor), nil
 }
 
 func (o *nodeOps) MaskingEachSystem(ctx context.Context) (client.MaskingView, error) {
@@ -1339,7 +1340,7 @@ func (o *nodeOps) MaskingEachSystem(ctx context.Context) (client.MaskingView, er
 		return client.MaskingView{}, err
 	}
 	if len(data.Connections) == 0 {
-		return client.MaskingView{}, client.Problemf(http.StatusConflict, "there are no connections to move the settings onto")
+		return client.MaskingView{}, client.Problemf(http.StatusConflict, "There are no systems to move the settings onto.")
 	}
 	if data.Settings.Masking != nil {
 		s := masking.From(data.Settings.Masking.Proto(), inForce.MaskingFloor)
@@ -1359,7 +1360,7 @@ func (o *nodeOps) MaskingEachSystem(ctx context.Context) (client.MaskingView, er
 			return client.MaskingView{}, err
 		}
 	}
-	return o.maskingView(data, inForce.MaskingFloor), nil
+	return o.maskingView(ctx, data, inForce.MaskingFloor), nil
 }
 
 // eachSystem moves data's masking settings for every connection onto each connection: a class
@@ -1429,7 +1430,7 @@ func eachSystem(data local.Data, classOf func(field, conn string) masking.Class)
 // maskingFromEdit checks the Client's masking edit and makes the settings it asks for.
 func maskingFromEdit(data local.Data, edit client.MaskingEdit) (*local.Masking, error) {
 	if !masking.ValidLevel(edit.Level) {
-		return nil, client.Problemf(http.StatusBadRequest, "the level must be %s, %s or %s",
+		return nil, client.Problemf(http.StatusBadRequest, "The level must be %s, %s or %s.",
 			masking.Layout, masking.Masked, masking.Real)
 	}
 	m := &local.Masking{Level: edit.Level}
@@ -1441,17 +1442,17 @@ func maskingFromEdit(data local.Data, edit client.MaskingEdit) (*local.Masking, 
 	for _, e := range edit.Exceptions {
 		field := strings.ToLower(strings.TrimSpace(e.Field))
 		if field == "" {
-			return nil, client.Problemf(http.StatusBadRequest, "an exception needs a field")
+			return nil, client.Problemf(http.StatusBadRequest, "An exception needs a field.")
 		}
 		if !masking.ValidRule(e.Rule) {
-			return nil, client.Problemf(http.StatusBadRequest, "the rule for %s must be %s, %s, %s, %s or %s",
+			return nil, client.Problemf(http.StatusBadRequest, "The rule for %s must be %s, %s, %s, %s or %s.",
 				field, masking.Never, masking.Standin, masking.Summary, masking.Record, masking.Real)
 		}
 		x := local.Exception{Field: field, Rule: e.Rule}
 		if e.Connection != "" {
 			i := data.Find(e.Connection)
 			if i < 0 {
-				return nil, client.Problemf(http.StatusBadRequest, "there is no local connection called %q", e.Connection)
+				return nil, client.Problemf(http.StatusBadRequest, "There is no system called %q.", e.Connection)
 			}
 			x.ConnectionID = data.Connections[i].ID
 		}
@@ -1460,16 +1461,16 @@ func maskingFromEdit(data local.Data, edit client.MaskingEdit) (*local.Masking, 
 	for _, c := range edit.Classes {
 		field := strings.ToLower(strings.TrimSpace(c.Field))
 		if field == "" {
-			return nil, client.Problemf(http.StatusBadRequest, "a class needs a field")
+			return nil, client.Problemf(http.StatusBadRequest, "A kind needs a field.")
 		}
 		if !masking.ValidClass(c.Class) {
-			return nil, client.Problemf(http.StatusBadRequest, "the class for %s must be credential, personal, identifier, organisational or text", field)
+			return nil, client.Problemf(http.StatusBadRequest, "The kind for %s must be credential, personal, identifier, organisational or text.", field)
 		}
 		x := local.ClassChoice{Field: field, Class: c.Class}
 		if c.Connection != "" {
 			i := data.Find(c.Connection)
 			if i < 0 {
-				return nil, client.Problemf(http.StatusBadRequest, "there is no local connection called %q", c.Connection)
+				return nil, client.Problemf(http.StatusBadRequest, "There is no system called %q.", c.Connection)
 			}
 			x.ConnectionID = data.Connections[i].ID
 		}
@@ -1480,13 +1481,13 @@ func maskingFromEdit(data local.Data, edit client.MaskingEdit) (*local.Masking, 
 	}
 	for _, r := range edit.ClassRules {
 		if !masking.ValidClassRule(masking.Class(r.Class), r.Rule) {
-			return nil, client.Problemf(http.StatusBadRequest, "%s cannot be set to %q", classWords(r.Class), r.Rule)
+			return nil, client.Problemf(http.StatusBadRequest, "%s cannot be set to %q.", classWords(r.Class), r.Rule)
 		}
 		x := local.ClassRule{Class: r.Class, Rule: r.Rule}
 		if r.Connection != "" {
 			i := data.Find(r.Connection)
 			if i < 0 {
-				return nil, client.Problemf(http.StatusBadRequest, "there is no local connection called %q", r.Connection)
+				return nil, client.Problemf(http.StatusBadRequest, "There is no system called %q.", r.Connection)
 			}
 			x.ConnectionID = data.Connections[i].ID
 		}
@@ -1512,7 +1513,7 @@ func flowsFromEdit(data local.Data, flows []client.Flow) (local.Data, error) {
 			if from >= 0 {
 				name = f.To
 			}
-			return data, client.Problemf(http.StatusBadRequest, "there is no local connection called %q", name)
+			return data, client.Problemf(http.StatusBadRequest, "There is no system called %q.", name)
 		}
 		if err := data.AllowFlow(data.Connections[from].ID, data.Connections[to].ID, f.Kinds); err != nil {
 			return data, client.Problemf(http.StatusBadRequest, "%v", err)
@@ -1533,10 +1534,10 @@ func (o *nodeOps) MCPConfig(ctx context.Context) (client.MCPConfig, error) {
 		if t.UserFile != nil {
 			file = t.UserFile(env)
 		}
-		v := client.AITool{ID: t.ID, Name: t.Name, How: t.How, File: file,
+		v := client.AITool{ID: t.ID, Name: t.Name, How: i18n.Tc(ctx, t.How), File: file,
 			Snippet: t.Snippet(srv), Command: t.AddCommand(srv, runtime.GOOS),
 			CanWrite: t.UserFile != nil || t.AddArgs(srv) != nil, ProjectFile: t.ProjectFile, ProjectRules: t.RulesFile(),
-			Installed: t.Found(env, lookCommand, pathExists), Configured: t.HasServer(env, aitools.Name), Restart: t.Restart}
+			Installed: t.Found(env, lookCommand, pathExists), Configured: t.HasServer(env, aitools.Name), Restart: i18n.Tc(ctx, t.Restart)}
 		if t.RulesUserFile != nil {
 			v.RulesFile = t.RulesUserFile(env)
 		}
@@ -1554,7 +1555,7 @@ func pathExists(path string) bool {
 func (o *nodeOps) OpenAPISummary(ctx context.Context, document []byte) (string, []client.FieldClass, error) {
 	text, err := describeOpenAPI(document)
 	if err != nil {
-		return "", nil, client.Problemf(http.StatusBadRequest, "the document %v", err)
+		return "", nil, client.Problemf(http.StatusBadRequest, "The document %v", err)
 	}
 	fields := []client.FieldClass{}
 	found := openAPIFields(document)
@@ -1570,7 +1571,7 @@ func (o *nodeOps) OpenAPISummary(ctx context.Context, document []byte) (string, 
 // recover` does, and shows the node's answer as it is. The caller wipes kit.
 func (o *nodeOps) Recover(ctx context.Context, kit []byte) (string, error) {
 	if !enrolled(o.directory) {
-		return "", client.Problemf(http.StatusConflict, "this node is not enrolled with InCentru Cloud, so it holds no org key")
+		return "", client.Problemf(http.StatusConflict, "This computer is not connected to InCentru Cloud, so it holds no organisation key.")
 	}
 	keyID, err := control.Recover(filepath.Join(o.directory, control.SocketFile), kit)
 	if err != nil {
@@ -1582,7 +1583,7 @@ func (o *nodeOps) Recover(ctx context.Context, kit []byte) (string, error) {
 func (o *nodeOps) Join(ctx context.Context, setupKey, name string) (client.JoinResult, error) {
 	setupKey = strings.TrimSpace(setupKey)
 	if setupKey == "" {
-		return client.JoinResult{}, client.Problemf(http.StatusBadRequest, "give the setup key")
+		return client.JoinResult{}, client.Problemf(http.StatusBadRequest, "Give the setup key.")
 	}
 	inForce, err := ownerLocks(o.locksFile, o.directory, o.getenv)
 	if err != nil {
@@ -1597,17 +1598,17 @@ func (o *nodeOps) Join(ctx context.Context, setupKey, name string) (client.JoinR
 		return client.JoinResult{}, err
 	}
 	if state.Enrolled() {
-		return client.JoinResult{}, client.Problemf(http.StatusConflict, "this node is in an organisation already")
+		return client.JoinResult{}, client.Problemf(http.StatusConflict, "This computer is in an organisation already.")
 	}
 	state, _, err = enrolNode(ctx, enrolInput{
 		directory: o.directory, keyText: setupKey, name: strings.TrimSpace(name), getenv: o.getenv,
 		store: store, state: state, info: agentInfo(), inForce: inForce, log: o.log,
 	})
 	if err != nil {
-		return client.JoinResult{}, client.Problemf(http.StatusBadRequest, "the node could not join: %v", err)
+		return client.JoinResult{}, client.Problemf(http.StatusBadRequest, "This computer could not join: %v", err)
 	}
 	r := client.JoinResult{AgentID: state.AgentID, OrgID: state.OrgID, ControlPlane: state.URL,
-		Next: "Keep this machine connected: switch on Stay connected below, or run `incentru up`."}
+		Next: i18n.Tc(ctx, "Keep this computer connected: switch on Stay connected below, or run `incentru up`.")}
 	if f, err := roster.Load(o.directory); err == nil && f.Pin != "" {
 		r.AdminsCode = roster.Code(f.Pin)
 	}

@@ -48,6 +48,8 @@ lists.
   results.
 - Every network connection goes through incentru's guarded dialer, so that the operator's local egress
   policy applies to it.
+- Text the Client shows is translated: wrap it as [Translating the Client](docs/translate.md)
+  describes, and add its translations.
 
 ## Connectors
 

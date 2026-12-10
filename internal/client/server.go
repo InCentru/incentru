@@ -18,6 +18,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/InCentru/incentru/internal/i18n"
 )
 
 // LinkLifetime is how long the one-time link works when nobody opens it.
@@ -310,6 +312,22 @@ func (s *Server) Serve(ctx context.Context) error {
 // launch key instead.
 var keyless = map[string]bool{"/api/session": true, "/api/link": true, "/api/stop": true}
 
+// langWriter carries the language of the request it answers, so errors are written in it.
+type langWriter struct {
+	http.ResponseWriter
+	lang string
+}
+
+func (w *langWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+// writerLang is the language an answer is written in.
+func writerLang(w http.ResponseWriter) string {
+	if lw, ok := w.(*langWriter); ok {
+		return lw.lang
+	}
+	return i18n.English
+}
+
 // scopeKey holds, in a request's context, the scope of the session that made it.
 type scopeKey struct{}
 
@@ -351,26 +369,33 @@ func (s *Server) guard(next http.Handler) http.Handler {
 		h.Set("Cross-Origin-Opener-Policy", "same-origin")
 		h.Set("Cross-Origin-Resource-Policy", "same-origin")
 		if o := strings.ToLower(r.Header.Get("Origin")); o != "" && !origins[o] && (at == "" || o != "http://"+at) {
-			fail(w, http.StatusForbidden, "requests from other sites are refused")
+			fail(w, http.StatusForbidden, "Requests from other websites are refused.")
 			return
 		}
 		// The system's sign-in page sends the browser back to /signed-in, a static page that
 		// passes what it got to the Client's own tab; that one navigation comes from another site.
 		comingBack := r.Method == http.MethodGet && r.URL.Path == signedInPath
 		if f := r.Header.Get("Sec-Fetch-Site"); f != "" && f != "same-origin" && f != "none" && !comingBack {
-			fail(w, http.StatusForbidden, "requests from other sites are refused")
+			fail(w, http.StatusForbidden, "Requests from other websites are refused.")
 			return
 		}
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusMethodNotAllowed)
 			return
 		}
+		// The page sends the language it shows in Accept-Language; answers use the same one.
+		lang := i18n.Pick(r.Header.Get("Accept-Language"))
+		if lang == "" {
+			lang = i18n.English
+		}
+		r = r.WithContext(i18n.WithLang(r.Context(), lang))
+		w = &langWriter{ResponseWriter: w, lang: lang}
 		if r.URL.Path == "/api" || strings.HasPrefix(r.URL.Path, "/api/") {
 			h.Set("Cache-Control", "no-store")
 			if !(r.Method == http.MethodPost && keyless[r.URL.Path]) {
 				scope, ok := s.authorised(r)
 				if !ok {
-					fail(w, http.StatusUnauthorized, "run `incentru` to open the Client; each link works once")
+					fail(w, http.StatusUnauthorized, "Run `incentru` to open the Client. Each link works once.")
 					return
 				}
 				// A limited session reaches only the routes its scope lists.

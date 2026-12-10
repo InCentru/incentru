@@ -50,15 +50,15 @@ func latestRelease(ctx context.Context, getenv func(string) string) (*latest, er
 	}
 	manifest, err := fetchSmall(ctx, base+"/"+update.ManifestFile)
 	if err != nil {
-		return nil, client.Problemf(http.StatusBadGateway, "the latest release cannot be read: %v", err)
+		return nil, client.Problemf(http.StatusBadGateway, "The latest release can't be read: %v", err)
 	}
 	sig, err := fetchSmall(ctx, base+"/"+update.SignatureFile)
 	if err != nil {
-		return nil, client.Problemf(http.StatusBadGateway, "the latest release cannot be read: %v", err)
+		return nil, client.Problemf(http.StatusBadGateway, "The latest release can't be read: %v", err)
 	}
 	m, err := update.Verify(manifest, sig, updateKeys())
 	if err != nil {
-		return nil, client.Problemf(http.StatusBadGateway, "the latest release is not trusted: %v", err)
+		return nil, client.Problemf(http.StatusBadGateway, "The latest release can't be trusted: %v", err)
 	}
 	return &latest{manifest: manifest, sig: sig, m: m, base: base}, nil
 }
@@ -161,7 +161,7 @@ func stageLatest(ctx context.Context, directory, locksFile string, getenv func(s
 	}
 	entry, ok := rel.m.Entry(runtime.GOOS, runtime.GOARCH)
 	if !ok {
-		return "", client.Problemf(http.StatusConflict, "version %s has no build for %s/%s", v, runtime.GOOS, runtime.GOARCH)
+		return "", client.Problemf(http.StatusConflict, "Version %s has no build for %s/%s.", v, runtime.GOOS, runtime.GOARCH)
 	}
 	l, _ := mergedLocks(locksFile, directory, getenv) // applyRefusal read them
 	l.ApproveUpdates = false
@@ -187,11 +187,11 @@ func stageLatest(ctx context.Context, directory, locksFile string, getenv func(s
 	case out.Restart:
 		return v, nil
 	case out.Refused != nil:
-		return "", client.Problemf(http.StatusConflict, "the %s lock refuses the update to %s", out.Refused.Lock, v)
+		return "", client.Problemf(http.StatusConflict, "The %s rule refuses the update to %s.", out.Refused.Lock, v)
 	case out.Report != nil:
 		return "", client.Problemf(http.StatusBadGateway, "%s", out.Report.GetMessage())
 	}
-	return "", client.Problemf(http.StatusConflict, "version %s cannot be installed now", v)
+	return "", client.Problemf(http.StatusConflict, "Version %s can't be installed now.", v)
 }
 
 // standaloneStaged runs the staged release in place of this process on a machine that is not

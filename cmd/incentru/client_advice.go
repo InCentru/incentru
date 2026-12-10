@@ -17,6 +17,7 @@ import (
 	"github.com/InCentru/incentru/internal/agent"
 	"github.com/InCentru/incentru/internal/aitools"
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
@@ -31,12 +32,13 @@ func (o *nodeOps) Recommendations(ctx context.Context) (client.RecommendationsVi
 	if err != nil {
 		return client.RecommendationsView{}, err
 	}
+	s.Lang = i18n.From(ctx)
 	return client.RecommendationsView{Items: advice.Evaluate(s, extra, data.Settings.Dismissed)}, nil
 }
 
 func (o *nodeOps) DismissRecommendation(ctx context.Context, id string, dismissed bool) (client.RecommendationsView, error) {
 	if len(id) > 300 {
-		return client.RecommendationsView{}, client.Problemf(http.StatusBadRequest, "that is not a recommendation")
+		return client.RecommendationsView{}, client.Problemf(http.StatusBadRequest, "That is not a recommendation.")
 	}
 	store, data, err := o.open()
 	if err != nil {

@@ -179,6 +179,27 @@ carries its mark: the logo, a neutral glyph or its initials (see [Logos](logos.m
 It is not InCentru Cloud and runs no actions. Nothing else starts it (`up`, the service and the Helm
 chart never do).
 
+## Language
+
+The Client shows its text in your computer's language when it speaks it: English and Romanian
+today. To choose another one, open Settings and pick it under **Language**; the choice is kept on
+this computer, and desktop notifications use it too.
+
+Some text stays as it comes: the names of your systems, what an integration calls its fields and
+tasks, and messages that a system or your AI tool writes. To add a language, see
+[Translating the Client](translate.md).
+
+## Accessibility
+
+- Everything works with the keyboard. Press Tab from the top of a page to find **Skip to the main
+  content**; when you open another page, focus moves to its title.
+- Buttons, fields and icons have names that screen readers read out, and problems are announced
+  when they happen.
+- Text and controls keep enough contrast in the light and the dark theme.
+- When your computer asks for less motion, the Client stops its animations.
+
+If something in the Client is hard to use with a keyboard or a screen reader, please open an issue.
+
 ## Guides
 
 Step-by-step [guides](guides/README.md) for everyday tasks open from the Client: Home while no

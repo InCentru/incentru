@@ -35,7 +35,7 @@ func TestClientUserLocksOnlyAdd(t *testing.T) {
 		t.Fatal(err)
 	}
 	ro := lockView(t, v, "read_only")
-	if ro.Value != "on" || !slices.Equal(ro.Sources, []string{"this machine"}) || ro.Fixed == "" {
+	if ro.Value != "on" || !slices.Equal(ro.Sources, []string{"this computer"}) || ro.Fixed == "" {
 		t.Fatalf("read_only: %+v", ro)
 	}
 	if au := lockView(t, v, "approve_updates"); au.Value != "on" || !slices.Equal(au.Sources, []string{"you"}) || au.Fixed != "" {

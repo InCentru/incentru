@@ -7,7 +7,7 @@
 // a button for each problem incentru can fix itself, and a file to attach to a bug report.
 (function () {
   "use strict";
-  const { el, api, toast, ago, errorBox } = window.App;
+  const { el, api, toast, ago, errorBox, t, tn } = window.App;
 
   // fixButton carries out one fix: a link to another screen, or an action incentru runs.
   function fixButton(fix, item, quiet, redraw, out) {
@@ -23,7 +23,7 @@
       }
       btn.disabled = true;
       const label = btn.textContent;
-      btn.textContent = "Working…";
+      btn.textContent = t("Working…");
       try {
         const v = await api("POST", "/api/health/fix", { action: fix.action, subject: item.subject || "" });
         if (v.message) toast(v.message);
@@ -54,7 +54,7 @@
     return el("div", { class: "hl-area" },
       el("div", { class: "hl-head" }, mark,
         el("span", { class: "stack s2 flex1" },
-          el("strong", {}, a.title, el("span", { class: "sr" }, a.ok ? ": fine" : ": needs attention")),
+          el("strong", {}, a.title, el("span", { class: "sr" }, a.ok ? t(": fine") : t(": needs attention"))),
           el("span", { class: "mute t13" }, a.summary))),
       (a.items || []).map((it) => itemRow(it, redraw)));
   }
@@ -65,25 +65,25 @@
     let checking = false;
     function draw(v) {
       const problems = (v.areas || []).reduce((n, a) => n + (a.items || []).filter((i) => i.problem).length, 0);
-      const again = el("button", { type: "button", class: "btn quiet sm" }, "Check again");
+      const again = el("button", { type: "button", class: "btn quiet sm" }, t("Check again"));
       again.addEventListener("click", async () => {
         if (checking) return;
         checking = true;
         again.disabled = true;
-        again.textContent = "Checking…";
-        try { draw(await api("POST", "/api/health/check")); } catch (e) { toast(e.message, true); again.disabled = false; again.textContent = "Check again"; }
+        again.textContent = t("Checking…");
+        try { draw(await api("POST", "/api/health/check")); } catch (e) { toast(e.message, true); again.disabled = false; again.textContent = t("Check again"); }
         checking = false;
       });
       const when = ago(v.checked);
       box.replaceChildren(...[
         el("div", { class: "hrow" },
-          el("h2", { id: "hl-title", class: "h2 flex1" }, "How incentru is doing"),
-          el("span", { class: "faint t125", role: "status" }, problems ? (problems === 1 ? "1 thing needs you" : problems + " things need you") : "All good")),
+          el("h2", { id: "hl-title", class: "h2 flex1" }, t("How incentru is doing")),
+          el("span", { class: "faint t125", role: "status" }, problems ? tn(problems, "{n} thing needs you", "{n} things need you") : t("All good"))),
         el("div", { class: "hl-areas" }, (v.areas || []).map((a) => areaRow(a, draw))),
         el("div", { class: "hrow faint t125" },
-          when ? el("span", {}, "Checked " + when) : el("span", {}, "Not checked yet"),
+          when ? el("span", {}, t("Checked {when}", { when })) : el("span", {}, t("Not checked yet")),
           again,
-          opts && opts.help ? el("a", { class: "btn quiet sm", href: "#health/help" }, "Get help") : null),
+          opts && opts.help ? el("a", { class: "btn quiet sm", href: "#health/help" }, t("Get help")) : null),
         opts && opts.extra ? opts.extra : null].filter(Boolean));
     }
     draw(view);
@@ -93,20 +93,20 @@
   // loading is the card's place while the first check runs.
   function loading() {
     return el("section", { class: "pnl pad stack s6 hl" },
-      el("h2", { class: "h2" }, "How incentru is doing"),
-      el("p", { class: "faint t13" }, "Checking your AI tools and systems…"));
+      el("h2", { class: "h2" }, t("How incentru is doing")),
+      el("p", { class: "faint t13" }, t("Checking your AI tools and systems…")));
   }
 
   // help offers the diagnostics file: what it holds, to read before downloading it.
   function help(report) {
     const pre = el("pre", { class: "detail hl-file" });
-    const shown = el("details", {}, el("summary", { class: "t13" }, "Show what's in it"), pre);
+    const shown = el("details", {}, el("summary", { class: "t13" }, t("Show what's in it")), pre);
     shown.addEventListener("toggle", async () => {
       if (!shown.open || pre.textContent) return;
-      pre.textContent = "Loading…";
+      pre.textContent = t("Loading…");
       try { pre.textContent = await window.App.apiText("/api/health/diagnostics"); } catch (e) { pre.textContent = e.message; }
     });
-    const dl = el("button", { type: "button", class: "btn" }, "Download the file");
+    const dl = el("button", { type: "button", class: "btn" }, t("Download the file"));
     dl.addEventListener("click", async () => {
       dl.disabled = true;
       try {
@@ -123,17 +123,17 @@
       dl.disabled = false;
     });
     return el("section", { class: "pnl pad stack s10", id: "hl-help", "aria-labelledby": "hl-help-title" },
-      el("h2", { id: "hl-help-title", class: "h2" }, "Get help"),
-      window.App.guideLinks({ heading: "Guides" }),
-      el("p", { class: "mute t13 max640" }, "If something still doesn't work, download a short file about this computer's incentru and attach it to a report. It has no passwords, tokens, addresses, names or data from your systems."),
+      el("h2", { id: "hl-help-title", class: "h2" }, t("Get help")),
+      window.App.guideLinks({ heading: t("Guides") }),
+      el("p", { class: "mute t13 max640" }, t("If something still doesn't work, download a short file about incentru on this computer and attach it to a report. It has no passwords, access keys, addresses, names or data from your systems.")),
       shown,
       el("div", { class: "hrow" }, dl,
-        el("a", { class: "btn quiet", href: report, target: "_blank", rel: "noopener" }, "Write a report")),
-      el("p", { class: "faint t125" }, "The report opens on GitHub, where the people who make incentru read it. Attach the file there."));
+        el("a", { class: "btn quiet", href: report, target: "_blank", rel: "noopener" }, t("Write a report"))),
+      el("p", { class: "faint t125" }, t("The report opens on GitHub, where the people who make incentru read it. Attach the file there.")));
   }
 
   async function render(arg, ctx) {
-    ctx.header({ title: "Health" });
+    ctx.header({ title: t("Health") });
     const v = await api("GET", "/api/health");
     if (arg === "help") setTimeout(() => { const h = document.getElementById("hl-help"); if (h && ctx.current()) h.scrollIntoView({ block: "start" }); }, 0);
     return el("div", { class: "stack s14 hl-page" }, card(v), help(v.report));

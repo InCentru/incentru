@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/masking"
 )
 
@@ -509,7 +510,7 @@ func ConnectionClasses(reg *connector.Registry, key string, schemas ...map[strin
 				if masking.ValidClass(class) {
 					name := strings.ToLower(field)
 					out[name] = masking.Stricter(out[name], masking.Classed{
-						Class: masking.Class(class), Source: masking.SourceConnector, Why: "the connector says so"})
+						Class: masking.Class(class), Source: masking.SourceConnector, Why: i18n.T(i18n.English, "the connector says so")})
 				}
 			}
 			for field, fc := range connector.ModuleFields(connector.ModuleOf(c)) {

@@ -14,7 +14,7 @@
   function showInvisible(text) {
     return text.replace(INVISIBLE, (c) => "⟨U+" + c.codePointAt(0).toString(16).toUpperCase().padStart(4, "0") + "⟩");
   }
-  const { el, plural, humanize, copyButton } = window.App;
+  const { el, humanize, copyButton, t, tn, tx, N_ } = window.App;
 
   const TOKEN = /\[(?:email|phone|name|group|id|value|text) \d+(?: part \d+)?\]/g;
   const MAX_ROWS = 25;
@@ -22,19 +22,24 @@
 
   // Friendly names for common directory attributes; anything else goes through humanize.
   const LABELS = {
-    cn: "Name", displayname: "Name", sn: "Surname", givenname: "First name", mail: "Email",
-    departmentnumber: "Department", department: "Department", title: "Title", telephonenumber: "Phone",
-    mobile: "Mobile", manager: "Manager", uid: "User name", samaccountname: "User name",
-    userprincipalname: "Sign-in name", member: "Members", memberof: "Groups", ou: "Unit",
-    o: "Organisation", l: "City", description: "Description", employeeid: "Employee ID",
-    employeetype: "Employee type", objectclass: "Kind", dn: "Entry",
+    cn: N_("Name"), displayname: N_("Name"), sn: N_("Surname"), givenname: N_("First name"), mail: N_("Email"),
+    departmentnumber: N_("Department"), department: N_("Department"), title: N_("Title"), telephonenumber: N_("Phone"),
+    mobile: N_("Mobile"), manager: N_("Manager"), uid: N_("User name"), samaccountname: N_("User name"),
+    userprincipalname: N_("Sign-in name"), member: N_("Members"), memberof: N_("Groups"), ou: N_("Unit"),
+    o: N_("Organisation"), l: N_("City"), description: N_("Description"), employeeid: N_("Employee ID"),
+    employeetype: N_("Employee type"), objectclass: N_("Kind"), dn: N_("Entry"),
   };
-  const label = (k) => LABELS[String(k).toLowerCase()] || humanize(k);
+  const label = (k) => (LABELS[String(k).toLowerCase()] ? t(LABELS[String(k).toLowerCase()]) : humanize(k));
   const lower = (k) => label(k).toLowerCase().replace(/\bid\b/, "ID");
 
-  const STATUS = { 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found", 405: "Method Not Allowed",
-    409: "Conflict", 410: "Gone", 422: "Unprocessable Content", 429: "Too Many Requests", 500: "Internal Server Error",
-    502: "Bad Gateway", 503: "Service Unavailable", 504: "Gateway Timeout" };
+  // what a system's refusal to do something means, in plain words, by the number it answered with
+  function failureLine(system, status) {
+    if (status === 401 || status === 403) return t("{system} did not allow this.", { system });
+    if (status === 404 || status === 410) return t("{system} could not find it.", { system });
+    if (status === 429) return t("{system} said there were too many requests. Try again in a little while.", { system });
+    if (status >= 500) return t("{system} had a problem on its side.", { system });
+    return t("{system} could not do this.", { system });
+  }
 
   const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
   const isScalar = (v) => v === null || typeof v !== "object";
@@ -53,9 +58,9 @@
   }
 
   function parse(text) {
-    const t = String(text || "").trim();
-    if (!t || (t[0] !== "{" && t[0] !== "[")) return undefined;
-    try { return JSON.parse(t); } catch (e) { return undefined; }
+    const str = String(text || "").trim();
+    if (!str || (str[0] !== "{" && str[0] !== "[")) return undefined;
+    try { return JSON.parse(str); } catch (e) { return undefined; }
   }
 
   function pretty(text) {
@@ -164,7 +169,7 @@
   }
 
   function held(s, v) {
-    return el("span", { class: "held", title: "Held back from the AI tool: it saw " + v.text + " and that the text has " + plural(v.characters, "character") + "." },
+    return el("span", { class: "held", title: tn(v.characters, "Held back from the AI tool: it saw {text} and that the text has {n} character.", "Held back from the AI tool: it saw {text} and that the text has {n} characters.", { text: v.text }) },
       rich(s, v.text));
   }
 
@@ -172,23 +177,23 @@
   function val(s, v) {
     if (v === null || v === undefined || v === "") return el("span", { class: "faint" }, "—");
     if (typeof v === "string") return ISO.test(v) ? when(v) : rich(s, v);
-    if (typeof v === "boolean") return v ? "yes" : "no";
+    if (typeof v === "boolean") return v ? t("yes") : t("no");
     if (typeof v === "number") return String(v);
     if (isHeld(v)) return held(s, v);
     if (Array.isArray(v)) {
-      if (!v.length) return el("span", { class: "faint" }, "none");
+      if (!v.length) return el("span", { class: "faint" }, t("none"));
       if (v.every(isScalar) || v.every((x) => isScalar(x) || isHeld(x))) {
         const out = [];
         v.forEach((x, i) => { if (i) out.push(", "); out.push(val(s, x)); });
         return out;
       }
-      return plural(v.length, "item");
+      return tn(v.length, "{n} item", "{n} items");
     }
     const keys = Object.keys(v);
     const out = [];
     keys.slice(0, 4).forEach((k, i) => {
       if (i) out.push("; ");
-      out.push(label(k) + ": ", isObj(v[k]) && !isHeld(v[k]) ? plural(Object.keys(v[k]).length, "field") : val(s, v[k]));
+      out.push(...tx("{field}: {value}", { field: label(k), value: isObj(v[k]) && !isHeld(v[k]) ? tn(Object.keys(v[k]).length, "{n} field", "{n} fields") : val(s, v[k]) }));
     });
     if (keys.length > 4) out.push("; …");
     return out;
@@ -198,13 +203,13 @@
   function block(s, v, depth) {
     const d = depth || 0;
     if (Array.isArray(v)) {
-      if (!v.length) return el("p", { class: "faint t13" }, "Nothing.");
+      if (!v.length) return el("p", { class: "faint t13" }, t("Nothing."));
       if (v.every((x) => isObj(x) && !isHeld(x))) return table(s, v);
       return el("ul", { class: "tl-ul" }, v.map((x) => el("li", {}, isObj(x) && !isHeld(x) && d < 2 ? block(s, x, d + 1) : val(s, x))));
     }
     if (isObj(v) && !isHeld(v)) {
       const keys = Object.keys(v);
-      if (!keys.length) return el("p", { class: "faint t13" }, "Nothing.");
+      if (!keys.length) return el("p", { class: "faint t13" }, t("Nothing."));
       return el("dl", { class: "kv" }, keys.map((k) => {
         const x = v[k];
         const nested = (isObj(x) && !isHeld(x)) || (Array.isArray(x) && x.some((y) => isObj(y) && !isHeld(y)));
@@ -229,17 +234,17 @@
     const wrap = el("div", { class: "stack s6" });
     const draw = (all) => {
       const list = all ? rows : rows.slice(0, MAX_ROWS);
-      const t = el("table", { class: "tbl" },
+      const tbl = el("table", { class: "tbl" },
         el("thead", {}, el("tr", {}, cols.map((c) => el("th", { scope: "col" }, label(c))))),
         el("tbody", {}, list.map((r) => el("tr", {}, cols.map((c) => el("td", {}, val(s, r[c])))))));
       const foot = [];
-      if (more > 0) foot.push(el("span", { class: "faint t125" }, "+ " + plural(more, "more field") + ", under Details"));
+      if (more > 0) foot.push(el("span", { class: "faint t125" }, tn(more, "+ {n} more field, under Details", "+ {n} more fields, under Details")));
       if (!all && rows.length > MAX_ROWS) {
-        const b = el("button", { type: "button", class: "btn sm" }, "Show all " + rows.length);
+        const b = el("button", { type: "button", class: "btn sm" }, t("Show all {n}", { n: rows.length }));
         b.addEventListener("click", () => draw(true));
         foot.push(b);
       }
-      wrap.replaceChildren(el("div", { class: "tbl-wrap" }, t));
+      wrap.replaceChildren(el("div", { class: "tbl-wrap" }, tbl));
       if (foot.length) wrap.append(el("div", { class: "hrow" }, foot));
     };
     draw(false);
@@ -275,36 +280,41 @@
     return n;
   }
 
+  // both joins two descriptions with a word, in the order the reader's language wants.
+  const joinAnd = (parts) => parts.reduce((a, b) => t("{a} and {b}", { a, b }));
+  const joinOr = (parts) => parts.reduce((a, b) => t("{a} or {b}", { a, b }));
+
   function describe(s, n) {
     if (n.op === "&") {
       const parts = n.kids.filter((k) => k.attr === undefined || k.attr.toLowerCase() !== "objectclass").map((k) => describe(s, k));
-      return parts.join(" and ");
+      return parts.length ? joinAnd(parts) : "";
     }
-    if (n.op === "|") return "(" + n.kids.map((k) => describe(s, k)).join(" or ") + ")";
+    if (n.op === "|") return "(" + joinOr(n.kids.map((k) => describe(s, k))) + ")";
     if (n.op === "!") {
       const k = n.kids[0];
-      if (k && k.cmp === "=" && k.value === "*") return "no " + lower(k.attr);
-      return "not " + describe(s, k);
+      if (k && k.cmp === "=" && k.value === "*") return t("no {what}", { what: lower(k.attr) });
+      return t("not {what}", { what: describe(s, k) });
     }
     const what = lower(n.attr);
     const v = s.fill(n.value);
-    if (n.cmp === ">=") return what + " at least “" + v + "”";
-    if (n.cmp === "<=") return what + " at most “" + v + "”";
-    if (n.cmp === "~=") return what + " like “" + v + "”";
-    if (v === "*") return "a " + what;
+    if (n.cmp === ">=") return t("{what} at least “{value}”", { what, value: v });
+    if (n.cmp === "<=") return t("{what} at most “{value}”", { what, value: v });
+    if (n.cmp === "~=") return t("{what} like “{value}”", { what, value: v });
+    if (v === "*") return t("a {what}", { what });
     const start = v.startsWith("*"), end = v.endsWith("*");
     const core = v.replace(/^\*|\*$/g, "");
-    if (start && end) return what + " containing “" + core + "”";
-    if (end) return what + " starting with “" + core + "”";
-    if (start) return what + " ending with “" + core + "”";
-    return what + " “" + v + "”";
+    if (start && end) return t("{what} containing “{value}”", { what, value: core });
+    if (end) return t("{what} starting with “{value}”", { what, value: core });
+    if (start) return t("{what} ending with “{value}”", { what, value: core });
+    return t("{what} “{value}”", { what, value: v });
   }
 
-  function filterNoun(filter) {
+  // filterKind says what a directory search looks for: a person, a group or any entry.
+  function filterKind(filter) {
     const f = String(filter || "");
-    if (/objectclass=(inetorgperson|person|user|organizationalperson)\)/i.test(f)) return ["person", "people"];
-    if (/objectclass=(group|groupofnames|groupofuniquenames|posixgroup)\)/i.test(f)) return ["group", "groups"];
-    return ["entry", "entries"];
+    if (/objectclass=(inetorgperson|person|user|organizationalperson)\)/i.test(f)) return "person";
+    if (/objectclass=(group|groupofnames|groupofuniquenames|posixgroup)\)/i.test(f)) return "group";
+    return "entry";
   }
 
   function lookedFor(s, filter) {
@@ -313,7 +323,7 @@
       const tree = parseFilter(String(filter));
       if (tree.attr && tree.attr.toLowerCase() === "objectclass") return null;
       const d = describe(s, tree);
-      return d ? el("p", { class: "faint t125" }, "Looked for: " + d.replace(/^\((.*)\)$/, "$1")) : null;
+      return d ? el("p", { class: "faint t125" }, t("Looked for: {what}", { what: d.replace(/^\((.*)\)$/, "$1") })) : null;
     } catch (e) { return null; }
   }
 
@@ -331,7 +341,7 @@
   // resource reads an HTTP path: the kind of record, and the record's id when the path ends in one.
   function resource(s, path) {
     const segs = s.fill(String(path || "").split("?")[0]).split("/").filter(Boolean);
-    if (!segs.length) return { noun: "record", nouns: "records" };
+    if (!segs.length) return { noun: t("record"), nouns: t("records") };
     const last = segs[segs.length - 1];
     const raw = String(path).split("?")[0].split("/").filter(Boolean).pop() || "";
     const isId = /^\d[\w.-]*$|^[0-9a-f-]{8,}$/i.test(last) || /^\[(?:id|value|name|email) \d+\]$/.test(raw);
@@ -345,8 +355,8 @@
 
   function queryWords(s, q) {
     if (!isObj(q)) return "";
-    const parts = Object.keys(q).map((k) => lower(k) + " is " + s.fill(Array.isArray(q[k]) ? q[k].join(" or ") : q[k]));
-    return parts.length ? " where " + parts.join(" and ") : "";
+    const parts = Object.keys(q).map((k) => t("{field} is {value}", { field: lower(k), value: s.fill(Array.isArray(q[k]) ? joinOr(q[k]) : q[k]) }));
+    return parts.length ? joinAnd(parts) : "";
   }
 
   // mainList finds the list a JSON answer is about, and what its items are called.
@@ -360,10 +370,13 @@
 
   function directoryRead(s, l, input, out) {
     const rows = Array.isArray(out.rows) ? out.rows : (out.entries || []).map((e) => Object.assign({ dn: e.dn }, flatAttrs(e.attributes)));
-    const [one, many] = filterNoun(input && input.filter);
+    const kind = filterKind(input && input.filter);
     const n = typeof out.count === "number" ? out.count : rows.length;
-    const head = n === 0 ? "Found no " + many + " in " + l.connection
-      : "Found " + n + " " + (n === 1 ? one : many) + " in " + l.connection;
+    const system = l.connection;
+    let head;
+    if (kind === "person") head = n === 0 ? t("Found no people in {system}", { system }) : tn(n, "Found {n} person in {system}", "Found {n} people in {system}", { system });
+    else if (kind === "group") head = n === 0 ? t("Found no groups in {system}", { system }) : tn(n, "Found {n} group in {system}", "Found {n} groups in {system}", { system });
+    else head = n === 0 ? t("Found no entries in {system}", { system }) : tn(n, "Found {n} entry in {system}", "Found {n} entries in {system}", { system });
     const body = [rows.length ? table(s, rows) : null, lookedFor(s, input && input.filter)];
     return { head, body };
   }
@@ -383,21 +396,22 @@
         const n = ml.list.length;
         const nouns = ml.nouns || res.nouns;
         const word = n === 1 ? singular(nouns) : nouns;
-        const head = "Read " + n + " " + word + queryWords(s, input.query);
+        const where = queryWords(s, input.query);
+        const head = where ? t("Read {n} {things} where {conditions}", { n, things: word, conditions: where }) : t("Read {n} {things}", { n, things: word });
         const rest = Object.assign({}, ml.rest || {});
         delete rest[ml.key];
         return { head, body: [block(s, ml.list), Object.keys(rest).length ? block(s, rest) : null] };
       }
       if (isObj(json)) {
         const id = json.id !== undefined ? s.fill(json.id) : res.id;
-        return { head: "Read " + res.noun + (id !== undefined ? " " + id : ""), body: [block(s, json)] };
+        return { head: t("Read {thing}", { thing: res.noun + (id !== undefined ? " " + id : "") }), body: [block(s, json)] };
       }
-      return { head: "Read " + res.nouns, body: [block(s, json)] };
+      return { head: t("Read {thing}", { thing: res.nouns }), body: [block(s, json)] };
     }
     if (out.body !== undefined && out.body !== "") {
-      return { head: "Read " + (res.id ? res.noun + " " + res.id : res.nouns), body: [el("p", { class: "tl-text" }, val(s, out.body))] };
+      return { head: t("Read {thing}", { thing: res.id ? res.noun + " " + res.id : res.nouns }), body: [el("p", { class: "tl-text" }, val(s, out.body))] };
     }
-    return { head: "Read " + res.nouns, body: [el("p", { class: "faint t13" }, "The answer had no content.")] };
+    return { head: t("Read {thing}", { thing: res.nouns }), body: [el("p", { class: "faint t13" }, t("The answer had no content."))] };
   }
 
   // A change: what it targets, and one row per field with the value before and after.
@@ -414,9 +428,9 @@
         const kept = isObj(out) && isObj(out.before) ? Object.keys(out.before).find((k) => k.toLowerCase() === String(attr).toLowerCase()) : undefined;
         if (kept !== undefined) before = { value: out.before[kept] };
         else if (dn) before = s.before(l.connection, s.fill(dn).toLowerCase(), attr, l.n);
-        rows.push({ field: label(attr), op: { replace: "set to", add: "add", delete: (values || []).length ? "remove" : "remove all" }[op] || op, before, after: values });
+        rows.push({ field: label(attr), op: { replace: t("set to"), add: t("add"), delete: (values || []).length ? t("remove") : t("remove all") }[op] || op, before, after: values });
       }
-      const verb = rows.length === 1 ? target + "’s " + rows[0].field.toLowerCase() : plural(rows.length, "field") + " of " + target;
+      const verb = rows.length === 1 ? t("{target}’s {field}", { target, field: rows[0].field.toLowerCase() }) : tn(rows.length, "{n} field of {target}", "{n} fields of {target}", { target });
       return { verb: "change", what: verb, rows };
     }
     if (action === "add") {
@@ -428,7 +442,7 @@
     const other = Object.assign({}, input);
     delete other.dn;
     for (const [k, v] of Object.entries(other)) rows.push({ field: label(k), before: null, after: v });
-    return { verb: "do", what: humanize(action).toLowerCase() + " for " + target, rows };
+    return { verb: "do", what: t("{action} for {target}", { action: humanize(action).toLowerCase(), target }), rows };
   }
 
   function httpChange(s, l, input) {
@@ -443,68 +457,71 @@
         rows.push({ field: label(k), before, after: v });
       }
     } else if (body !== undefined && body !== "") {
-      rows.push({ field: "Content", before: null, after: body });
+      rows.push({ field: t("Content"), before: null, after: body });
     }
     const verb = { PATCH: "change", PUT: "replace", POST: "create", DELETE: "delete" }[method] || "send";
     let what = target;
-    if (method === "PATCH" && rows.length === 1) what = target + "’s " + rows[0].field.toLowerCase();
-    else if (method === "PATCH" && rows.length > 1) what = plural(rows.length, "field") + " of " + target;
-    else if (method === "POST") what = "a " + res.noun;
+    if (method === "PATCH" && rows.length === 1) what = t("{target}’s {field}", { target, field: rows[0].field.toLowerCase() });
+    else if (method === "PATCH" && rows.length > 1) what = tn(rows.length, "{n} field of {target}", "{n} fields of {target}", { target });
+    else if (method === "POST") what = t("a {thing}", { thing: res.noun });
     return { verb, what, rows };
   }
 
-  const VERBS = {
-    change: ["Changed", "Change", "change"], replace: ["Replaced", "Replace", "replace"], create: ["Created", "Create", "create"],
-    add: ["Added", "Add", "add"], delete: ["Deleted", "Delete", "delete"], send: ["Sent", "Send", "send"], do: ["Did", "Do", "do"],
+  // The sentence for each kind of change in each state; {what} is the thing changed.
+  const HEADS = {
+    change: { done: N_("Changed {what}"), now: N_("Change {what}"), asked: N_("Asked to change {what}"), checked: N_("Checked: change {what}"), refused: N_("Refused: change {what}"), failed: N_("Could not change {what}") },
+    replace: { done: N_("Replaced {what}"), now: N_("Replace {what}"), asked: N_("Asked to replace {what}"), checked: N_("Checked: replace {what}"), refused: N_("Refused: replace {what}"), failed: N_("Could not replace {what}") },
+    create: { done: N_("Created {what}"), now: N_("Create {what}"), asked: N_("Asked to create {what}"), checked: N_("Checked: create {what}"), refused: N_("Refused: create {what}"), failed: N_("Could not create {what}") },
+    add: { done: N_("Added {what}"), now: N_("Add {what}"), asked: N_("Asked to add {what}"), checked: N_("Checked: add {what}"), refused: N_("Refused: add {what}"), failed: N_("Could not add {what}") },
+    delete: { done: N_("Deleted {what}"), now: N_("Delete {what}"), asked: N_("Asked to delete {what}"), checked: N_("Checked: delete {what}"), refused: N_("Refused: delete {what}"), failed: N_("Could not delete {what}") },
+    send: { done: N_("Sent {what}"), now: N_("Send {what}"), asked: N_("Asked to send {what}"), checked: N_("Checked: send {what}"), refused: N_("Refused: send {what}"), failed: N_("Could not send {what}") },
+    do: { done: N_("Did {what}"), now: N_("Do {what}"), asked: N_("Asked to do {what}"), checked: N_("Checked: do {what}"), refused: N_("Refused: do {what}"), failed: N_("Could not do {what}") },
   };
 
   function changeHead(c, l) {
-    const v = VERBS[c.verb] || VERBS.do;
-    if (l.dry_run) return "Checked: " + v[1].toLowerCase() + " " + c.what;
-    if (l.approval === "requested") return "Asked to " + v[2] + " " + c.what;
-    if (l.refused) return "Refused: " + v[1].toLowerCase() + " " + c.what;
-    if (!l.ok) return "Could not " + v[2] + " " + c.what;
-    return v[0] + " " + c.what;
+    const h = HEADS[c.verb] || HEADS.do;
+    const key = l.dry_run ? h.checked : l.approval === "requested" ? h.asked : l.refused ? h.refused : !l.ok ? h.failed : h.done;
+    return t(key, { what: c.what });
   }
 
   function changeTable(s, l, rows) {
     if (!rows.length) return null;
     const hasBefore = rows.some((r) => r.before !== null && r.before !== undefined);
     return el("div", { class: "tbl-wrap" }, el("table", { class: "tbl chg" },
-      el("thead", {}, el("tr", {}, el("th", { scope: "col" }, "Field"), hasBefore ? el("th", { scope: "col" }, "Before") : null, el("th", { scope: "col" }, "After"))),
+      el("thead", {}, el("tr", {}, el("th", { scope: "col" }, t("Field")), hasBefore ? el("th", { scope: "col" }, t("Before")) : null, el("th", { scope: "col" }, t("After")))),
       el("tbody", {}, rows.map((r) => {
         let before = null;
         if (hasBefore) {
           before = el("td", { class: "was" }, r.before ? val(s, r.before.value) : el("span", { class: "faint" }, "—"),
-            r.before && r.before.time ? el("span", { class: "faint t12 asof" }, "as read at " + clock(r.before.time)) : null);
+            r.before && r.before.time ? el("span", { class: "faint t12 asof" }, t("as read at {time}", { time: clock(r.before.time) })) : null);
         }
-        const after = el("td", { class: "now" }, r.op && r.op !== "set to" ? el("span", { class: "mute" }, r.op + " ") : null, val(s, r.after));
+        const after = el("td", { class: "now" }, r.op && r.op !== t("set to") ? el("span", { class: "mute" }, r.op + " ") : null, val(s, r.after));
         return el("tr", {}, el("th", { scope: "row" }, r.field), before, after);
       }))));
   }
 
   function changeStatus(l, problems) {
-    const at = l.decided_at ? " at " + clock(l.decided_at) : "";
+    const time = l.decided_at ? clock(l.decided_at) : "";
     let text, cls = "";
     if (l.dry_run) {
-      text = problems && problems.length ? "Checked, not run. The check found:" : "Checked, not run.";
+      text = problems && problems.length ? t("Checked, not run. The check found:") : t("Checked, not run.");
     } else if (l.approval === "requested") {
       switch (l.decision) {
-        case "approved": text = "You approved this" + at + ". The AI tool can now run it once."; cls = "ok-text"; break;
-        case "used": text = "You approved this" + at + ", and the AI tool ran it."; cls = "ok-text"; break;
-        case "rejected": text = "You rejected this" + at + ". Nothing was changed."; cls = "bad-text"; break;
-        case "expired": text = "The request expired. Nothing was changed."; break;
-        default: text = "Waiting for your approval.";
+        case "approved": text = time ? t("You approved this at {time}. The AI tool can now run it once.", { time }) : t("You approved this. The AI tool can now run it once."); cls = "ok-text"; break;
+        case "used": text = time ? t("You approved this at {time}, and the AI tool ran it.", { time }) : t("You approved this, and the AI tool ran it."); cls = "ok-text"; break;
+        case "rejected": text = time ? t("You rejected this at {time}. Nothing was changed.", { time }) : t("You rejected this. Nothing was changed."); cls = "bad-text"; break;
+        case "expired": text = t("The request expired. Nothing was changed."); break;
+        default: text = t("Waiting for your approval.");
       }
     } else if (l.refused) {
-      text = "Refused. Nothing was changed."; cls = "bad-text";
+      text = t("Refused. Nothing was changed."); cls = "bad-text";
     } else if (!l.ok) {
       return null;
     } else {
-      text = l.approval === "approved" ? "Done, after your approval." : "Done."; cls = "ok-text";
+      text = l.approval === "approved" ? t("Done, after your approval.") : t("Done."); cls = "ok-text";
     }
     const parts = [el("span", { class: cls }, text)];
-    return el("div", { class: "stack s4" }, el("p", { class: "t13 tl-status" }, parts),
+    return el("div", { class: "stack s4" }, el("p", { class: "t13 tl-status", role: "status" }, parts),
       problems && problems.length ? el("ul", { class: "tl-ul t13" }, problems.map((p) => el("li", {}, p))) : null);
   }
 
@@ -516,7 +533,8 @@
     if (isHTTP) c = httpChange(s, l, input);
     else if (isLDAP) c = ldapChange(s, l, input, out);
     if (!c) {
-      const what = humanize(l.action || l.tool || "change").toLowerCase() + (l.connection ? " on " + l.connection : "");
+      const action = humanize(l.action || l.tool || t("change")).toLowerCase();
+      const what = l.connection ? t("{action} on {system}", { action, system: l.connection }) : action;
       c = { verb: "do", what, rows: isObj(input) ? Object.entries(input).map(([k, v]) => ({ field: label(k), before: null, after: v })) : [] };
     }
     return c;
@@ -525,10 +543,10 @@
   // ---- errors
 
   function errorBody(s, l, out) {
-    const who = l.connection || "The system";
+    const who = l.connection || t("The system");
     let line = null, msg = null;
     if (isObj(out) && typeof out.status === "number" && out.status >= 400) {
-      line = who + " answered " + out.status + (STATUS[out.status] ? " " + STATUS[out.status] : "");
+      line = failureLine(who, out.status);
       const j = isObj(out.json) ? out.json : {};
       const m = j.message || j.error || j.title || j.detail || (typeof out.body === "string" ? out.body : null);
       if (m) msg = isObj(m) || Array.isArray(m) ? block(s, m) : val(s, m);
@@ -539,7 +557,7 @@
     if (!line && l.output_ai && out === undefined) parts.push(el("p", { class: "tl-text" }, rich(s, l.output_ai)));
     else if (!line && isObj(out)) parts.push(block(s, out));
     if (l.detail_ai) {
-      parts.push(el("p", { class: "faint t125" }, "The system’s own message, which the AI tool did not get:"),
+      parts.push(el("p", { class: "faint t125" }, t("The system’s own message, which the AI tool did not get:")),
         el("p", { class: "tl-text" }, rich(s, l.detail_ai)));
     }
     return el("div", { class: "tl-err stack s6" }, parts);
@@ -547,15 +565,23 @@
 
   // ---- entries
 
-  function headFor(l) {
-    switch (l.tool) {
-      case "connections": return "Looked up the systems";
-      case "test_connection": return "Tested " + (l.connection || "a connection");
-      case "discover": return "Looked at what " + (l.connection || "a connection") + " holds";
-      case "search": return "Searched " + (l.connection || "a connection");
-      case "run_workflow": return "Ran a workflow";
-    }
-    return humanize(l.action || l.tool || "call") + (l.connection ? " on " + l.connection : "");
+  // headFor is the title of a call: how="done", "failed" or "refused".
+  function headFor(l, how) {
+    const system = l.connection || t("a system");
+    const h = how || "done";
+    const named = {
+      connections: { done: N_("Looked up the systems"), failed: N_("Could not look up the systems"), refused: N_("Refused: look up the systems") },
+      test_connection: { done: N_("Tested {system}"), failed: N_("Could not test {system}"), refused: N_("Refused: test {system}") },
+      discover: { done: N_("Looked at what {system} holds"), failed: N_("Could not look at what {system} holds"), refused: N_("Refused: look at what {system} holds") },
+      search: { done: N_("Searched {system}"), failed: N_("Could not search {system}"), refused: N_("Refused: search {system}") },
+      run_workflow: { done: N_("Ran a series of steps"), failed: N_("Could not run a series of steps"), refused: N_("Refused: run a series of steps") },
+    }[l.tool];
+    if (named) return t(named[h], { system });
+    const action = humanize(l.action || l.tool || t("request"));
+    if (h === "done") return l.connection ? t("{action} on {system}", { action, system: l.connection }) : action;
+    const low = action.toLowerCase();
+    if (h === "failed") return l.connection ? t("Could not {action} on {system}", { action: low, system: l.connection }) : t("Could not {action}", { action: low });
+    return l.connection ? t("Refused: {action} on {system}", { action: low, system: l.connection }) : t("Refused: {action}", { action: low });
   }
 
   function connectionsBody(s, out) {
@@ -566,29 +592,29 @@
       const reads = acts.filter((a) => a.read_only).map((a) => a.key);
       const changes = acts.filter((a) => !a.read_only).map((a) => a.key);
       return el("li", {}, el("span", { class: "w500" }, c.name), c.connector ? el("span", { class: "mute" }, " (" + c.connector + ")") : null,
-        reads.length ? el("span", { class: "mute" }, " · reads: " + reads.join(", ")) : null,
-        changes.length ? el("span", { class: "mute" }, " · changes: " + changes.join(", ")) : null);
+        reads.length ? el("span", { class: "mute" }, " · " + t("reads: {list}", { list: reads.join(", ") })) : null,
+        changes.length ? el("span", { class: "mute" }, " · " + t("changes: {list}", { list: changes.join(", ") })) : null);
     }));
   }
 
   function summaryPair(s, p) {
     const sum = p.summary || {};
     return el("div", { class: "cols" },
-      el("div", { class: "stack s4 flex1" }, el("span", { class: "gl" }, "Original text"), el("p", { class: "tl-text" }, p.original)),
-      el("div", { class: "stack s4 flex1" }, el("span", { class: "gl" }, "Summary the AI got"),
+      el("div", { class: "stack s4 flex1" }, el("span", { class: "gl" }, t("Original text")), el("p", { class: "tl-text" }, p.original)),
+      el("div", { class: "stack s4 flex1" }, el("span", { class: "gl" }, t("Summary the AI got")),
         sum.intent ? el("p", { class: "tl-text" }, rich(s, sum.intent)) : null,
         (sum.facts || []).length ? el("ul", { class: "tl-ul" }, sum.facts.map((f) => el("li", {}, rich(s, f)))) : null,
-        (sum.concerns || []).length ? el("p", { class: "faint t125" }, "About: " + sum.concerns.join(", ")) : null));
+        (sum.concerns || []).length ? el("p", { class: "faint t125" }, t("About: {list}", { list: sum.concerns.join(", ") })) : null));
   }
 
   // what the AI tool saw instead of the values, in a few words
   function sawLine(l) {
     const toks = tokens([l.input_ai, l.output_ai, l.detail_ai].join("\n"));
-    const texts = toks.filter((t) => t.startsWith("[text ")).length;
+    const texts = toks.filter((k) => k.startsWith("[text ")).length;
     const vals = toks.length - texts;
     const parts = [];
-    if (vals) parts.push("The AI saw " + plural(vals, "value") + " as placeholders");
-    if (texts) parts.push(plural(texts, "free text") + " held back");
+    if (vals) parts.push(tn(vals, "The AI saw {n} value as a placeholder", "The AI saw {n} values as placeholders"));
+    if (texts) parts.push(tn(texts, "{n} free text held back", "{n} free texts held back"));
     return parts.length ? el("span", { class: "faint t125 grow" }, parts.join(" · ")) : el("span", { class: "grow" });
   }
 
@@ -598,17 +624,17 @@
   }
 
   function details(l) {
-    const d = el("details", { class: "tl-det" }, el("summary", {}, "Details"));
+    const d = el("details", { class: "tl-det" }, el("summary", {}, t("Details")));
     let filled = false;
     d.addEventListener("toggle", () => {
       if (!d.open || filled) return;
       filled = true;
       const parts = [];
-      if (l.input_ai) parts.push(pre("Request, as the AI tool sent it", pretty(l.input_ai)));
-      if (l.output_ai) parts.push(pre("Answer, as the AI tool got it", pretty(l.output_ai)));
-      if (l.input) parts.push(pre("Request, with the real values", l.input));
-      if (l.output) parts.push(pre("Answer, with the real values", l.output));
-      if (l.detail) parts.push(pre("The system’s own message (not sent to the AI tool)", l.detail));
+      if (l.input_ai) parts.push(pre(t("Request, as the AI tool sent it"), pretty(l.input_ai)));
+      if (l.output_ai) parts.push(pre(t("Answer, as the AI tool got it"), pretty(l.output_ai)));
+      if (l.input) parts.push(pre(t("Request, with the actual values"), l.input));
+      if (l.output) parts.push(pre(t("Answer, with the actual values"), l.output));
+      if (l.detail) parts.push(pre(t("The system’s own message (not sent to the AI tool)"), l.detail));
       d.append(el("div", { class: "stack s10 tl-det-body" }, parts));
     });
     return d;
@@ -626,20 +652,17 @@
       if (!l.ok && !l.refused && l.approval !== "requested") body.push(errorBody(s, l, out));
       if (l.refused && l.output_ai) body.push(el("p", { class: "t13 mute" }, rich(s, l.output_ai)));
       body.push(changeStatus(l, would && out.problems));
-      if (l.ok && !l.dry_run && isObj(out) && isObj(out.json) && typeof out.status === "number") {
-        body.push(el("p", { class: "faint t125" }, conn + " answered " + out.status + (STATUS[out.status] ? " " + STATUS[out.status] : (out.status < 300 ? " OK" : ""))));
-      }
       return { head: changeHead(c, l), body };
     }
-    if (l.refused) return { head: "Refused: " + headFor(l).toLowerCase(), body: [el("p", { class: "t13" }, rich(s, l.output_ai || ""))] };
+    if (l.refused) return { head: headFor(l, "refused"), body: [el("p", { class: "t13" }, rich(s, l.output_ai || ""))] };
     const failed = !l.ok || (isObj(out) && typeof out.status === "number" && out.status >= 400);
     if (failed) {
-      let what = headFor(l).charAt(0).toLowerCase() + headFor(l).slice(1);
+      let head = headFor(l, "failed");
       if (isObj(input) && input.path !== undefined) {
         const r = resource(s, input.path);
-        what = "read " + (r.id !== undefined ? r.noun + " " + r.id : r.nouns);
+        head = t("Could not read {thing}", { thing: r.id !== undefined ? r.noun + " " + r.id : r.nouns });
       }
-      return { head: "Could not " + what, body: [errorBody(s, l, out)] };
+      return { head, body: [errorBody(s, l, out)] };
     }
     if (l.tool === "connections") return { head: headFor(l), body: [connectionsBody(s, out) || block(s, out)] };
     if (isObj(out) && (Array.isArray(out.rows) || (Array.isArray(out.entries) && out.entries.every((e) => isObj(e) && e.dn !== undefined)))) {
@@ -651,14 +674,15 @@
     if (out === undefined) return { head: headFor(l), body: [l.output_ai ? el("p", { class: "tl-text" }, rich(s, l.output_ai)) : null] };
     const ml = mainList(out);
     if (ml && ml.list.length && ml.list.every(isObj)) {
-      return { head: headFor(l) + ": " + plural(ml.list.length, singular(ml.nouns), ml.nouns), body: [block(s, out)] };
+      const things = ml.list.length === 1 ? singular(ml.nouns) : ml.nouns;
+      return { head: t("{head}: {n} {things}", { head: headFor(l), n: ml.list.length, things }), body: [block(s, out)] };
     }
     return { head: headFor(l), body: [block(s, out)] };
   }
 
   function said(s, l, marked) {
     return el("section", { class: "tl-say" + (marked ? " marked" : ""), id: "call-" + l.n },
-      el("div", { class: "hrow" }, el("span", { class: "faint t125 grow" }, "The AI tool wrote"), el("span", { class: "faint t125" }, clock(l.time))),
+      el("div", { class: "hrow" }, el("span", { class: "faint t125 grow" }, t("The AI tool wrote")), el("span", { class: "faint t125" }, clock(l.time))),
       l.title ? el("h3", { class: "tl-h" }, l.title) : null,
       el("p", { class: "tl-text" }, rich(s, l.output_ai || "")),
       el("div", { class: "hrow" }, sawLine(l)));
@@ -667,7 +691,7 @@
   function entry(s, l, marked) {
     if (l.kind === "shown") return said(s, l, marked);
     const { head, body } = callBody(s, l);
-    const kind = l.change ? (l.dry_run ? "Checked change" : "Change") : "Read";
+    const kind = l.change ? (l.dry_run ? t("Checked change") : t("Change")) : t("Read");
     return el("section", { class: "tl-card" + (marked ? " marked" : ""), id: "call-" + l.n },
       el("div", { class: "tl-top" },
         el("h3", { class: "tl-h" }, head),
@@ -694,7 +718,7 @@
       apply();
     });
     apply();
-    return el("label", { class: "hrow t13 tl-toggle" }, box, "Show what the AI saw");
+    return el("label", { class: "hrow t13 tl-toggle" }, box, t("Show what the AI saw"));
   }
 
   // render returns the entries of a session's lines, oldest first.
@@ -710,10 +734,10 @@
       input_ai: c.input_ai, values: c.values || {} };
     const s = new Session([l]);
     const ch = change(s, l, parse(l.input_ai), undefined);
-    const v = VERBS[ch.verb] || VERBS.do;
+    const h = HEADS[ch.verb] || HEADS.do;
     return el("div", { class: "stack s10" },
-      el("h3", { class: "tl-h" }, v[1] + " " + ch.what),
-      changeTable(s, l, ch.rows) || el("p", { class: "faint t13" }, "No fields."),
+      el("h3", { class: "tl-h" }, t(h.now, { what: ch.what })),
+      changeTable(s, l, ch.rows) || el("p", { class: "faint t13" }, t("No fields.")),
       el("div", { class: "hrow" }, sawLine(l)));
   }
 

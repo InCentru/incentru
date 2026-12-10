@@ -117,7 +117,7 @@ func (o *nodeOps) startDemo(ctx context.Context) error {
 		cancel()
 		if errors.Is(err, syscall.EADDRINUSE) {
 			return client.Problemf(http.StatusConflict,
-				"the demo's ports are in use: another demo may be running (stop `incentru demo` first)")
+				"The demo's ports are in use. Another demo may be running: stop `incentru demo` first.")
 		}
 		if p := problem(err); p != err {
 			return p

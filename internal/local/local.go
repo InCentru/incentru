@@ -236,6 +236,9 @@ type Settings struct {
 	// NotifyOff is true once the owner turned off the desktop notification for a change that
 	// waits for approval; notifications are on until then.
 	NotifyOff bool `json:"notify_off,omitempty"`
+	// Language is the language the Client speaks, chosen in its Settings; "" follows the
+	// computer's.
+	Language string `json:"language,omitempty"`
 	// Dismissed are the Client's recommendations the owner dismissed, by id.
 	Dismissed []string `json:"dismissed,omitempty"`
 	// FirstRun is "closed" once the owner finished or skipped the Client's first-run setup.

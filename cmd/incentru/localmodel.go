@@ -199,7 +199,7 @@ func (o *nodeOps) SetLocalModel(ctx context.Context, edit client.LocalModelEdit)
 		return client.LocalModelView{}, store.Save(data)
 	}
 	if strings.TrimSpace(edit.URL) == "" || strings.TrimSpace(edit.Model) == "" {
-		return client.LocalModelView{}, client.Problemf(http.StatusBadRequest, "give the server's URL and the model's name")
+		return client.LocalModelView{}, client.Problemf(http.StatusBadRequest, "Give the server's address and the model's name.")
 	}
 	out, took, err := saveLocalModel(store, edit.URL, edit.Model, edit.Key, edit.TimeoutS, true)
 	if err != nil {

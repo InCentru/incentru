@@ -6,13 +6,13 @@ package main
 import (
 	"cmp"
 	"context"
-	"fmt"
 	"net/http"
 	"slices"
 	"strings"
 
 	"github.com/InCentru/incentru/internal/agent"
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/reveal"
@@ -22,10 +22,10 @@ import (
 const maxSuggestions = 5
 
 // Plain-word reasons a correction cannot be made.
-const (
-	whyCredential  = "Passwords and keys are never shared."
-	whyFloor       = "Your organisation keeps this hidden."
-	whyEverySystem = "This is hidden on every system. Change it for every system instead."
+var (
+	whyCredential  = i18n.T(i18n.English, "Passwords and keys are never shared.")
+	whyFloor       = i18n.T(i18n.English, "Your organisation keeps this hidden.")
+	whyEverySystem = i18n.T(i18n.English, "This is hidden on every system. Change it for every system instead.")
 )
 
 // fieldInfo is what the settings say of a field on a connection.
@@ -95,13 +95,13 @@ func shareRule(class string) string {
 }
 
 // choices says which corrections are open for a field on one connection and on every one.
-func choices(fi fieldInfo) (hide, share, hideAll, shareAll client.Choice) {
+func choices(lang string, fi fieldInfo) (hide, share, hideAll, shareAll client.Choice) {
 	blocked := ""
 	switch fi.by {
 	case masking.ByCredential:
-		blocked = whyCredential
+		blocked = i18n.T(lang, whyCredential)
 	case masking.ByFloor:
-		blocked = whyFloor
+		blocked = i18n.T(lang, whyFloor)
 	}
 	one := func(rule string) client.Choice {
 		if slices.Contains(fi.allowed, rule) {
@@ -111,15 +111,15 @@ func choices(fi fieldInfo) (hide, share, hideAll, shareAll client.Choice) {
 		case blocked != "":
 			return client.Choice{Why: blocked}
 		case fi.by == masking.ByEverySystem:
-			return client.Choice{Why: whyEverySystem}
+			return client.Choice{Why: i18n.T(lang, whyEverySystem)}
 		}
-		return client.Choice{Why: whyFloor}
+		return client.Choice{Why: i18n.T(lang, whyFloor)}
 	}
 	all := client.Choice{OK: blocked == "", Why: blocked}
 	hide, share = one(masking.Standin), one(shareRule(fi.class))
 	hideAll, shareAll = all, all
 	if fi.class == string(masking.Credential) {
-		share, shareAll = client.Choice{Why: whyCredential}, client.Choice{Why: whyCredential}
+		share, shareAll = client.Choice{Why: i18n.T(lang, whyCredential)}, client.Choice{Why: i18n.T(lang, whyCredential)}
 	}
 	return hide, share, hideAll, shareAll
 }
@@ -138,11 +138,11 @@ func (o *nodeOps) SessionFields(ctx context.Context, id string) (client.SessionF
 		return client.SessionFields{}, err
 	}
 	floor := inForce.MaskingFloor
-	return o.sessionFields(sess, data, floor), nil
+	return o.sessionFields(i18n.From(ctx), sess, data, floor), nil
 }
 
 // sessionFields sums the field counts of a session's lines by connection and field.
-func (o *nodeOps) sessionFields(sess reveal.Session, data local.Data, floor string) client.SessionFields {
+func (o *nodeOps) sessionFields(lang string, sess reveal.Session, data local.Data, floor string) client.SessionFields {
 	type key struct{ conn, field string }
 	sums := map[key]*reveal.FieldCount{}
 	changed := false
@@ -206,7 +206,7 @@ func (o *nodeOps) sessionFields(sess reveal.Session, data local.Data, floor stri
 		f := client.SessionField{Field: k.field, Description: fi.description, Class: fi.class,
 			Shown: sum.Shown, Hidden: sum.Hidden, LeftOut: sum.LeftOut, NamesHidden: sum.NamesHidden,
 			Summarised: sum.Summarised, Now: nowWords(fi.rule)}
-		f.Hide, f.Share, f.HideEverywhere, f.ShareEverywhere = choices(fi)
+		f.Hide, f.Share, f.HideEverywhere, f.ShareEverywhere = choices(lang, fi)
 		sys.Fields = append(sys.Fields, f)
 		out.Shown += sum.Shown + sum.NamesHidden + sum.Summarised
 		out.Hidden += sum.Hidden
@@ -219,7 +219,7 @@ func (o *nodeOps) sessionFields(sess reveal.Session, data local.Data, floor stri
 		sug := client.FieldSuggestion{Connection: k.conn, System: k.conn, Field: k.field}
 		if what, n := looksPersonal(sum.Looks); n > 0 && sum.Shown > 0 && f.Hide.OK && fi.rule == masking.Real {
 			sug.Do = "hide"
-			sug.Why = fmt.Sprintf("%d of the values your AI saw looked like %s.", n, what)
+			sug.Why = i18n.T(lang, "%d of the values your AI saw looked like %s.", n, looksWords(lang, what))
 			hideSug = append(hideSug, sug)
 			continue
 		}
@@ -227,13 +227,13 @@ func (o *nodeOps) sessionFields(sess reveal.Session, data local.Data, floor stri
 		case string(masking.FreeText):
 			if sum.HeldWhole > 0 && changed && f.Share.OK {
 				sug.Do = "share"
-				sug.Why = "Your AI made changes without being able to read this text. Shared, the names in it stay hidden."
+				sug.Why = i18n.T(lang, "Your AI made changes without being able to read this text. Shared, the names in it stay hidden.")
 				textSug = append(textSug, sug)
 			}
 		case string(masking.Organisational):
 			if sum.Hidden > 0 && f.Share.OK {
 				sug.Do = "share"
-				sug.Why = "This looks like a plain detail, such as a status or a date. Hidden, it does not help the AI tell records apart."
+				sug.Why = i18n.T(lang, "This looks like a plain detail, such as a status or a date. Hidden, it does not help the AI tell records apart.")
 				plainSug = append(plainSug, sug)
 			}
 		}
@@ -276,10 +276,10 @@ func looksPersonal(looks map[string]int) (what string, n int) {
 func (o *nodeOps) CorrectField(ctx context.Context, c client.FieldCorrection) (client.MaskingView, error) {
 	field := strings.ToLower(strings.TrimSpace(c.Field))
 	if field == "" {
-		return client.MaskingView{}, client.Problemf(http.StatusBadRequest, "say which field to change")
+		return client.MaskingView{}, client.Problemf(http.StatusBadRequest, "Say which field to change.")
 	}
 	if c.Do != "hide" && c.Do != "share" {
-		return client.MaskingView{}, client.Problemf(http.StatusBadRequest, "choose to hide the field or to share it")
+		return client.MaskingView{}, client.Problemf(http.StatusBadRequest, "Choose to hide the field or to share it.")
 	}
 	store, data, err := o.open()
 	if err != nil {
@@ -294,7 +294,7 @@ func (o *nodeOps) CorrectField(ctx context.Context, c client.FieldCorrection) (c
 	if !c.Everywhere {
 		i := data.Find(c.Connection)
 		if i < 0 {
-			return client.MaskingView{}, client.Problemf(http.StatusNotFound, "there is no system called %q", c.Connection)
+			return client.MaskingView{}, client.Problemf(http.StatusNotFound, "There is no system called %q.", c.Connection)
 		}
 		id = data.Connections[i].ID
 	}
@@ -321,17 +321,17 @@ func (o *nodeOps) CorrectField(ctx context.Context, c client.FieldCorrection) (c
 	rule := masking.Standin
 	if c.Do == "share" {
 		if fi.class == string(masking.Credential) {
-			return client.MaskingView{}, client.Problemf(http.StatusConflict, whyCredential)
+			return client.MaskingView{}, &client.Problem{Status: http.StatusConflict, Message: i18n.Tc(ctx, whyCredential)}
 		}
 		rule = shareRule(fi.class)
 	}
 	if id != "" && !slices.Contains(fi.allowed, rule) {
-		hide, share, _, _ := choices(fi)
+		hide, share, _, _ := choices(i18n.From(ctx), fi)
 		why := hide.Why
 		if c.Do == "share" {
 			why = share.Why
 		}
-		return client.MaskingView{}, client.Problemf(http.StatusConflict, "%s", why)
+		return client.MaskingView{}, &client.Problem{Status: http.StatusConflict, Message: why}
 	}
 	m := &local.Masking{Level: masking.Masked}
 	if data.Settings.Masking != nil {
@@ -350,5 +350,20 @@ func (o *nodeOps) CorrectField(ctx context.Context, c client.FieldCorrection) (c
 	if err := store.Save(data); err != nil {
 		return client.MaskingView{}, err
 	}
-	return o.maskingView(data, floor), nil
+	return o.maskingView(ctx, data, floor), nil
+}
+
+// looksWords is what, a kind of personal value, in lang.
+func looksWords(lang, what string) string {
+	switch what {
+	case "email addresses":
+		return i18n.T(lang, "email addresses")
+	case "phone numbers":
+		return i18n.T(lang, "phone numbers")
+	case "national identity numbers":
+		return i18n.T(lang, "national identity numbers")
+	case "bank account numbers (IBAN)":
+		return i18n.T(lang, "bank account numbers (IBAN)")
+	}
+	return what
 }

@@ -127,11 +127,11 @@ func loopback(host string) bool {
 // host.
 func (s *Server) startSignIn(setup SignInSetup, host string) (SignInStarted, error) {
 	if !loopback(host) {
-		return SignInStarted{}, Problemf(http.StatusBadRequest, "signing in works when the Client is opened on this computer; paste a token instead")
+		return SignInStarted{}, Problemf(http.StatusBadRequest, "Signing in works when the Client is opened on this computer. Paste a key or password instead.")
 	}
 	u, err := url.Parse(setup.AuthorizeURL)
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
-		return SignInStarted{}, Problemf(http.StatusBadRequest, "the sign-in page's address is not complete; check the system's address")
+		return SignInStarted{}, Problemf(http.StatusBadRequest, "The sign-in page's address is not complete. Check the system's address.")
 	}
 	now := s.now()
 	s.mu.Lock()
@@ -142,7 +142,7 @@ func (s *Server) startSignIn(setup SignInSetup, host string) (SignInStarted, err
 		}
 	}
 	if len(s.signIns) >= maxSignIns {
-		return SignInStarted{}, Problemf(http.StatusTooManyRequests, "too many sign-ins are open; finish one or wait a few minutes")
+		return SignInStarted{}, Problemf(http.StatusTooManyRequests, "Too many sign-ins are open. Finish one or wait a few minutes.")
 	}
 	state, verifier := randomToken(32), randomToken(32)
 	redirect := "http://" + host + signedInPath
@@ -176,10 +176,10 @@ func (s *Server) finishSignIn(ctx context.Context, f SignInFinish) (SignedIn, er
 	delete(s.signIns, f.State)
 	s.mu.Unlock()
 	if !ok || f.State == "" || now.After(p.expires) {
-		return SignedIn{}, Problemf(http.StatusBadRequest, "this sign-in is not known or took too long; sign in again")
+		return SignedIn{}, Problemf(http.StatusBadRequest, "This sign-in is not known or took too long. Sign in again.")
 	}
 	if f.Code == "" {
-		return SignedIn{}, Problemf(http.StatusBadRequest, "the sign-in page sent no code; sign in again")
+		return SignedIn{}, Problemf(http.StatusBadRequest, "The sign-in page sent no code. Sign in again.")
 	}
 	form := url.Values{
 		"grant_type":    {"authorization_code"},
@@ -195,18 +195,18 @@ func (s *Server) finishSignIn(ctx context.Context, f SignInFinish) (SignedIn, er
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.setup.TokenURL, strings.NewReader(form.Encode()))
 	if err != nil {
-		return SignedIn{}, Problemf(http.StatusBadGateway, "the sign-in did not finish: %v", err)
+		return SignedIn{}, Problemf(http.StatusBadGateway, "The sign-in did not finish: %v", err)
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
 	res, err := s.signInHTTP().Do(req)
 	if err != nil {
-		return SignedIn{}, Problemf(http.StatusBadGateway, "the sign-in did not finish: %v", err)
+		return SignedIn{}, Problemf(http.StatusBadGateway, "The sign-in did not finish: %v", err)
 	}
 	defer res.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(res.Body, maxTokenBody))
 	if err != nil {
-		return SignedIn{}, Problemf(http.StatusBadGateway, "the sign-in did not finish: %v", err)
+		return SignedIn{}, Problemf(http.StatusBadGateway, "The sign-in did not finish: %v", err)
 	}
 	values, err := tokenResponse(res.Header.Get("Content-Type"), body)
 	if err != nil || res.StatusCode != http.StatusOK || values["error"] != "" {
@@ -217,10 +217,10 @@ func (s *Server) finishSignIn(ctx context.Context, f SignInFinish) (SignedIn, er
 		if why == "" {
 			why = fmt.Sprintf("the system answered %d", res.StatusCode)
 		}
-		return SignedIn{}, Problemf(http.StatusBadGateway, "the sign-in did not finish: %s", why)
+		return SignedIn{}, Problemf(http.StatusBadGateway, "The sign-in did not finish: %s", why)
 	}
 	if values["access_token"] == "" && values["refresh_token"] == "" {
-		return SignedIn{}, Problemf(http.StatusBadGateway, "the sign-in did not finish: the system gave no token")
+		return SignedIn{}, Problemf(http.StatusBadGateway, "The sign-in did not finish: the system gave no key.")
 	}
 	t := signedInTokens{set: map[string]any{}, secrets: map[string]string{}, expires: now.Add(signInKeep)}
 	for from, field := range p.setup.Store {
@@ -235,7 +235,7 @@ func (s *Server) finishSignIn(ctx context.Context, f SignInFinish) (SignedIn, er
 		}
 	}
 	if len(t.secrets) == 0 {
-		return SignedIn{}, Problemf(http.StatusBadGateway, "the sign-in did not finish: the system gave no token this connection keeps")
+		return SignedIn{}, Problemf(http.StatusBadGateway, "The sign-in did not finish: the system gave no key that this system keeps.")
 	}
 	handle := randomToken(32)
 	s.mu.Lock()
@@ -290,7 +290,7 @@ func (s *Server) applySignIn(edit *ConnectionEdit) error {
 	s.mu.Unlock()
 	edit.SignIn = ""
 	if !ok || s.now().After(t.expires) {
-		return Problemf(http.StatusBadRequest, "the sign-in is no longer valid; sign in again")
+		return Problemf(http.StatusBadRequest, "The sign-in is no longer valid. Sign in again.")
 	}
 	if edit.Secrets == nil {
 		edit.Secrets = map[string]string{}

@@ -9,6 +9,7 @@ import (
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/i18n"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
 
@@ -58,35 +59,36 @@ func classifyFailure(code agentv2.ErrorCode, message string) string {
 // problemTexts are the plain explanations of each kind of failed test. "{name}" becomes the
 // system's name.
 var problemTexts = map[string]contract.ProblemText{
-	"address_unknown": {Title: "This address could not be found.",
-		Fix: "Check the spelling of the address, such as https://www.example.org."},
-	"refused": {Title: "Nothing answers at this address.",
-		Fix: "Check the address and port, and that the system is running."},
-	"timeout": {Title: "The address did not answer in time. Is the site online?",
-		Fix: "Open the address in your browser. If it opens there, a firewall or proxy is in the way of this computer."},
-	"certificate": {Title: "The site's security certificate is not trusted.",
-		Fix: "If the system uses its own certificate, add it under Advanced settings."},
-	"unreachable": {Title: "This address does not answer. Is the site online?",
-		Fix: "Open the address in your browser. If it opens there, a firewall or proxy is in the way of this computer."},
-	"denied": {Title: "The sign-in was not accepted.",
-		Fix: "Check the user name and password or token, and that the account has the rights in the setup steps."},
-	"not_found": {Title: "This address answers, but {name} was not found there.",
-		Fix: "Use the system's own address, with any path it needs."},
-	"invalid": {Title: "A setting is missing or not in the right form.",
-		Fix: "Check the settings above against the help under each one."},
-	"rate_limited": {Title: "{name} asked to slow down.", Fix: "Try again in a minute."},
-	"transient":    {Title: "{name} had a passing problem.", Fix: "Try again."},
-	"failed":       {Title: "The test did not work."},
+	"address_unknown": {Title: i18n.T(i18n.English, "This address could not be found."),
+		Fix: i18n.T(i18n.English, "Check the spelling of the address, such as https://www.example.org.")},
+	"refused": {Title: i18n.T(i18n.English, "Nothing answers at this address."),
+		Fix: i18n.T(i18n.English, "Check the address and port, and that the system is running.")},
+	"timeout": {Title: i18n.T(i18n.English, "The address did not answer in time. Is the site online?"),
+		Fix: i18n.T(i18n.English, "Open the address in your browser. If it opens there, a firewall or proxy is in the way of this computer.")},
+	"certificate": {Title: i18n.T(i18n.English, "The site's security certificate is not trusted."),
+		Fix: i18n.T(i18n.English, "If the system uses its own certificate, add it under Advanced settings.")},
+	"unreachable": {Title: i18n.T(i18n.English, "This address does not answer. Is the site online?"),
+		Fix: i18n.T(i18n.English, "Open the address in your browser. If it opens there, a firewall or proxy is in the way of this computer.")},
+	"denied": {Title: i18n.T(i18n.English, "The sign-in was not accepted."),
+		Fix: i18n.T(i18n.English, "Check the user name and password or token, and that the account has the rights in the setup steps.")},
+	"not_found": {Title: i18n.T(i18n.English, "This address answers, but {name} was not found there."),
+		Fix: i18n.T(i18n.English, "Use the system's own address, with any path it needs.")},
+	"invalid": {Title: i18n.T(i18n.English, "A setting is missing or not in the right form."),
+		Fix: i18n.T(i18n.English, "Check the settings above against the help under each one.")},
+	"rate_limited": {Title: i18n.T(i18n.English, "{name} asked to slow down."), Fix: i18n.T(i18n.English, "Try again in a minute.")},
+	"transient":    {Title: i18n.T(i18n.English, "{name} had a passing problem."), Fix: i18n.T(i18n.English, "Try again.")},
+	"failed":       {Title: i18n.T(i18n.English, "The test did not work.")},
 }
 
 // problemText is the plain explanation of a failed test of kind on a connection of module mod
 // (nil when the connector has none): the module's own text where it has one, incentru's
 // otherwise.
-func problemText(kind string, mod *connector.Module) (title, fix string) {
+func problemText(lang, kind string, mod *connector.Module) (title, fix string) {
 	t, ok := problemTexts[kind]
 	if !ok {
 		t = problemTexts["failed"]
 	}
+	t.Title, t.Fix = i18n.T(lang, t.Title), i18n.T(lang, t.Fix)
 	name := ""
 	if mod != nil {
 		if own, ok := mod.Connection.Problems[kind]; ok {
@@ -98,17 +100,16 @@ func problemText(kind string, mod *connector.Module) (title, fix string) {
 		if name != "" {
 			return strings.ReplaceAll(s, "{name}", name)
 		}
-		s = strings.ReplaceAll(s, "{name}", "the system")
-		if strings.HasPrefix(s, "the system") {
-			s = "The" + strings.TrimPrefix(s, "the")
+		if strings.HasPrefix(s, "{name}") {
+			s = strings.Replace(s, "{name}", i18n.T(lang, "The system"), 1)
 		}
-		return s
+		return strings.ReplaceAll(s, "{name}", i18n.T(lang, "the system"))
 	}
 	return fill(t.Title), fill(t.Fix)
 }
 
 // describeFailure explains failed, a test of a connection of connector key, in plain words.
-func describeFailure(directory, locksFile string, getenv func(string) string, key string,
+func describeFailure(lang, directory, locksFile string, getenv func(string) string, key string,
 	failed testConnectionFailed) (kind, title, fix string) {
 	var mod *connector.Module
 	if _, registry, err := nodeLocks(directory, locksFile, getenv); err == nil {
@@ -117,6 +118,6 @@ func describeFailure(directory, locksFile string, getenv func(string) string, ke
 		}
 	}
 	kind = classifyFailure(failed.code, failed.message)
-	title, fix = problemText(kind, mod)
+	title, fix = problemText(lang, kind, mod)
 	return kind, title, fix
 }

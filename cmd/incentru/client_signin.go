@@ -35,7 +35,7 @@ func (o *nodeOps) SignInSetup(ctx context.Context, start client.SignInStart) (cl
 		}
 		i := data.Find(start.Connection)
 		if i < 0 {
-			return client.SignInSetup{}, client.Problemf(http.StatusNotFound, "there is no local connection called %q", start.Connection)
+			return client.SignInSetup{}, client.Problemf(http.StatusNotFound, "There is no system called %q.", start.Connection)
 		}
 		key = data.Connections[i].Connector
 		for k, v := range data.Connections[i].Config {
@@ -46,11 +46,11 @@ func (o *nodeOps) SignInSetup(ctx context.Context, start client.SignInStart) (cl
 	}
 	c, ok := registry.Get(key)
 	if !ok {
-		return client.SignInSetup{}, client.Problemf(http.StatusNotFound, "there is no connector %q on this node", key)
+		return client.SignInSetup{}, client.Problemf(http.StatusNotFound, "There is no integration called %q on this computer.", key)
 	}
 	mod := connector.ModuleOf(c)
 	if mod == nil || mod.Connection.SignIn == nil {
-		return client.SignInSetup{}, client.Problemf(http.StatusBadRequest, "%s offers no sign-in; paste a token instead", key)
+		return client.SignInSetup{}, client.Problemf(http.StatusBadRequest, "%s offers no sign-in. Paste a key or password instead.", key)
 	}
 	defaults := mod.ConnectionDefaults()
 	maps.Copy(defaults, values)
@@ -80,7 +80,7 @@ func (o *nodeOps) SignInSetup(ctx context.Context, start client.SignInStart) (cl
 	out := client.SignInSetup{AuthorizeURL: fill(s.AuthorizeURL), TokenURL: fill(s.TokenURL), ClientID: fill(s.ClientID),
 		ClientSecret: s.ClientSecret, Scopes: s.Scopes, Params: s.Params, Store: s.Store, Secret: map[string]bool{}}
 	if missing != "" {
-		return client.SignInSetup{}, client.Problemf(http.StatusBadRequest, "fill in %s first", missing)
+		return client.SignInSetup{}, client.Problemf(http.StatusBadRequest, "Fill in %s first.", missing)
 	}
 	for _, field := range s.Store {
 		if f, ok := mod.Field(field); ok && f.Secret {

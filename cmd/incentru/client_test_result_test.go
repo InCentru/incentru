@@ -59,7 +59,7 @@ func TestFailedTestsReadInPlainWords(t *testing.T) {
 		if kind != c.kind {
 			t.Errorf("%q: kind %q, want %q", c.message, kind, c.kind)
 		}
-		title, fix := problemText(kind, mod)
+		title, fix := problemText("", kind, mod)
 		if !strings.Contains(title, c.title) || strings.Contains(title, "{name}") {
 			t.Errorf("%s: title %q, want %q", kind, title, c.title)
 		}
@@ -67,10 +67,10 @@ func TestFailedTestsReadInPlainWords(t *testing.T) {
 			t.Errorf("%s: fix %q", kind, fix)
 		}
 	}
-	if title, _ := problemText("not_found", nil); title != "This address answers, but the system was not found there." {
+	if title, _ := problemText("", "not_found", nil); title != "This address answers, but the system was not found there." {
 		t.Errorf("without a module: %q", title)
 	}
-	if title, _ := problemText("transient", nil); title != "The system had a passing problem." {
+	if title, _ := problemText("", "transient", nil); title != "The system had a passing problem." {
 		t.Errorf("without a module: %q", title)
 	}
 }

@@ -1,0 +1,264 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package client
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/InCentru/incentru/internal/i18n"
+)
+
+// A string literal, in JavaScript or Go double quotes.
+const lit = `("(?:[^"\\]|\\.)*")`
+
+var (
+	jsOne    = regexp.MustCompile(`\b(?:t|tx|N_)\(\s*` + lit)
+	jsPlural = regexp.MustCompile(`\btn\([^"]*?,\s*` + lit + `\s*,\s*` + lit)
+	htmlKey  = regexp.MustCompile(`data-t(?:-label)?="([^"]*)"`)
+	goOne    = regexp.MustCompile(`\bi18n\.Tc?\([^",]+,\s*` + lit)
+	goPlural = regexp.MustCompile(`\bi18n\.Nc?\([^",]+,[^",]+,\s*` + lit + `\s*,\s*` + lit)
+	goProb   = regexp.MustCompile(`\bProblemf\([^",]+,\s*` + lit)
+	goFail   = regexp.MustCompile(`\bfail(?:Detail)?\(w,\s*[^",]+,\s*` + lit)
+
+	jsHole = regexp.MustCompile(`\{\w+\}`)
+	goVerb = regexp.MustCompile(`%(?:\[\d+\])?[-+# 0]*\d*(?:\.\d+)?[a-zA-Z]`)
+)
+
+func unquote(t *testing.T, s string) string {
+	t.Helper()
+	v, err := strconv.Unquote(strings.ReplaceAll(s, `\'`, `'`))
+	if err != nil {
+		t.Fatalf("can't read the literal %s: %v", s, err)
+	}
+	return v
+}
+
+// textKeys are the texts the Client shows that a translation must cover, by the file that uses
+// each one.
+func textKeys(t *testing.T) map[string]string {
+	t.Helper()
+	keys := map[string]string{}
+	err := fs.WalkDir(web, "web", func(name string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := fs.ReadFile(web, name)
+		if err != nil {
+			return err
+		}
+		src := string(b)
+		switch filepath.Ext(name) {
+		case ".js":
+			for _, m := range jsOne.FindAllStringSubmatch(src, -1) {
+				keys[unquote(t, m[1])] = name
+			}
+			for _, m := range jsPlural.FindAllStringSubmatch(src, -1) {
+				keys[unquote(t, m[2])] = name
+			}
+		case ".html":
+			for _, m := range htmlKey.FindAllStringSubmatch(src, -1) {
+				keys[m[1]] = name
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"../../cmd/incentru", ".", "../health", "../advice", "../masking", "../aitools", "../agent"} {
+		files, _ := filepath.Glob(filepath.Join(dir, "*.go"))
+		for _, f := range files {
+			if strings.HasSuffix(f, "_test.go") {
+				continue
+			}
+			b, err := os.ReadFile(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			src := string(b)
+			for _, re := range []*regexp.Regexp{goOne, goProb, goFail} {
+				for _, m := range re.FindAllStringSubmatch(src, -1) {
+					if k := unquote(t, m[1]); strings.TrimSpace(goVerb.ReplaceAllString(k, "")) != "" {
+						keys[k] = f
+					}
+				}
+			}
+			for _, m := range goPlural.FindAllStringSubmatch(src, -1) {
+				keys[unquote(t, m[2])] = f
+			}
+		}
+	}
+	return keys
+}
+
+// holes are a text's placeholders, sorted: {name}s and fmt verbs.
+func holes(s string) []string {
+	h := jsHole.FindAllString(s, -1)
+	for _, v := range goVerb.FindAllString(s, -1) {
+		h = append(h, "%"+v[len(v)-1:])
+	}
+	slices.Sort(h)
+	return h
+}
+
+func TestEveryTextHasRomanian(t *testing.T) {
+	b, ok := i18n.Catalog("ro")
+	if !ok {
+		t.Fatal("no Romanian catalog")
+	}
+	var cat map[string]json.RawMessage
+	if err := json.Unmarshal(b, &cat); err != nil {
+		t.Fatalf("ro.json: %v", err)
+	}
+	keys := textKeys(t)
+	for k, where := range keys {
+		if _, ok := cat[k]; !ok {
+			t.Errorf("%s: no Romanian for %q", where, k)
+		}
+	}
+	cedilla := regexp.MustCompile(`[şţŞŢ]`)
+	for k, raw := range cat {
+		if _, ok := keys[k]; !ok {
+			t.Errorf("ro.json: %q is not used any more", k)
+			continue
+		}
+		var forms map[string]string
+		if err := json.Unmarshal(raw, &forms); err != nil {
+			var s string
+			if err := json.Unmarshal(raw, &s); err != nil {
+				t.Errorf("ro.json: %q is neither a text nor plural forms", k)
+				continue
+			}
+			forms = map[string]string{"other": s}
+		} else {
+			for _, f := range []string{"one", "few", "other"} {
+				if forms[f] == "" {
+					t.Errorf("ro.json: %q has no %q form", k, f)
+				}
+			}
+		}
+		for f, v := range forms {
+			if !slices.Equal(holes(v), holes(k)) && !(f == "one" && slices.Equal(holes(v), slices.DeleteFunc(holes(k), func(h string) bool { return h == "{n}" }))) {
+				t.Errorf("ro.json: %q (%s) has placeholders %v, the English has %v", k, f, holes(v), holes(k))
+			}
+			if cedilla.MatchString(v) {
+				t.Errorf("ro.json: %q uses ş or ţ with a cedilla; Romanian writes ș and ț", k)
+			}
+			if internalWords.MatchString(v) {
+				t.Errorf("ro.json: %q: %q uses a word the Client avoids", k, v)
+			}
+		}
+	}
+}
+
+// bareText finds a JavaScript string that reads like a sentence for a person: a capital, a
+// word, and more words after it.
+var bareText = regexp.MustCompile(`"[A-Z][a-z']+[ ,][^"]*[a-z.?!:…]"`)
+
+// notShown are sentence-like strings in the page code that a person never reads as Client text.
+var notShown = []string{`"Bearer "`, `"Content-Type"`, `"Accept-Language"`}
+
+func TestPageHasNoBareText(t *testing.T) {
+	err := fs.WalkDir(web, "web", func(name string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || filepath.Ext(name) != ".js" {
+			return err
+		}
+		b, err := fs.ReadFile(web, name)
+		if err != nil {
+			return err
+		}
+		for i, line := range strings.Split(string(b), "\n") {
+			s := strings.TrimSpace(line)
+			if strings.HasPrefix(s, "//") || strings.HasPrefix(s, "*") || strings.HasPrefix(s, "/*") {
+				continue
+			}
+			s = jsPlural.ReplaceAllString(s, "")
+			s = jsOne.ReplaceAllString(s, "")
+			for _, m := range bareText.FindAllString(s, -1) {
+				if !slices.Contains(notShown, m) {
+					t.Errorf("%s:%d: %s is not translated: wrap it in t()", name, i+1, m)
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func languageHarness(t *testing.T) *harness {
+	h := &harness{t: t, now: time.Now()}
+	s, err := Start(Config{Ops: &languageOps{}, Now: func() time.Time { return h.now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.ln.Close() })
+	h.s, h.host = s, fmt.Sprintf("127.0.0.1:%d", s.port)
+	return h
+}
+
+func TestLanguageSetting(t *testing.T) {
+	h := languageHarness(t)
+	auth := bearer(h.session())
+	if w := h.do("PUT", "/api/settings/language", `{"language":"ro"}`, auth); w.Code != http.StatusOK {
+		t.Fatalf("saving Romanian: %d %s", w.Code, w.Body)
+	}
+	var me MeView
+	json.Unmarshal(h.do("GET", "/api/me", "", auth).Body.Bytes(), &me)
+	if me.Language != "ro" {
+		t.Fatalf("the language read back is %q", me.Language)
+	}
+	auth["Accept-Language"] = "ro"
+	w := h.do("PUT", "/api/settings/language", `{"language":"xx"}`, auth)
+	if w.Code != http.StatusBadRequest || strings.Contains(w.Body.String(), "can't show") {
+		t.Fatalf("an unknown language, asked in Romanian: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestErrorsAreWrittenInTheRequestLanguage(t *testing.T) {
+	rec := httptest.NewRecorder()
+	failDetail(&langWriter{ResponseWriter: rec, lang: "ro"}, http.StatusBadRequest, "Something went wrong. Try again.", "")
+	if !strings.Contains(rec.Body.String(), "Încearcă din nou") {
+		t.Fatalf("the error was not translated: %s", rec.Body.String())
+	}
+	p := Problemf(http.StatusBadRequest, "Something went wrong. Try again.")
+	if p.In("ro") == p.Message || p.In("en") != p.Message {
+		t.Fatalf("Problem.In: %q / %q", p.In("ro"), p.In("en"))
+	}
+}
+
+func TestCatalogNeedsNoSession(t *testing.T) {
+	h := languageHarness(t)
+	if w := h.do("GET", "/i18n/ro.json", "", nil); w.Code != http.StatusOK || !json.Valid(w.Body.Bytes()) {
+		t.Fatalf("GET /i18n/ro.json: %d", w.Code)
+	}
+	if w := h.do("GET", "/i18n/xx.json", "", nil); w.Code != http.StatusNotFound {
+		t.Fatalf("an unknown language: %d", w.Code)
+	}
+}
+
+type languageOps struct {
+	fakeOps
+	lang string
+}
+
+func (o *languageOps) Language(context.Context) string { return o.lang }
+func (o *languageOps) SetLanguage(_ context.Context, l string) error {
+	o.lang = l
+	return nil
+}

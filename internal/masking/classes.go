@@ -6,6 +6,8 @@ package masking
 import (
 	"slices"
 	"strings"
+
+	"github.com/InCentru/incentru/internal/i18n"
 )
 
 // Class is what a field holds. It decides how the level treats the field's value: a credential
@@ -188,27 +190,27 @@ func (s Settings) signals(field, conn string) []Classed {
 		if ch.Field != name || (ch.Conn != "" && ch.Conn != conn) {
 			continue
 		}
-		why := "chosen for every connection"
+		why := i18n.T(i18n.English, "chosen for every connection")
 		if ch.Conn != "" {
-			why = "chosen for this connection"
+			why = i18n.T(i18n.English, "chosen for this connection")
 		}
 		chosen = true
 		head = append(head, Classed{Class: ch.Class, Source: SourceYou, Why: why})
 	}
 	found := s.evidence(conn)[name]
 	if secretKey.MatchString(name) {
-		tail = append(tail, Classed{Class: Credential, Source: SourceBuiltIn, Why: "its name says it holds a secret"})
+		tail = append(tail, Classed{Class: Credential, Source: SourceBuiltIn, Why: i18n.T(i18n.English, "its name says it holds a secret")})
 	}
 	if s.Plain[name] {
 		switch {
 		case !builtInPlain[name]:
-			tail = append(tail, Classed{Class: Organisational, Source: SourceYou, Why: "listed as identifying nobody"})
+			tail = append(tail, Classed{Class: Organisational, Source: SourceYou, Why: i18n.T(i18n.English, "listed as identifying nobody")})
 		case !found.New || chosen:
-			tail = append(tail, Classed{Class: Organisational, Source: SourceBuiltIn, Why: "it is on the list of fields that identify nobody"})
+			tail = append(tail, Classed{Class: Organisational, Source: SourceBuiltIn, Why: i18n.T(i18n.English, "it is on the list of fields that identify nobody")})
 		}
 	}
 	if s.Text[name] && (!found.New || chosen) {
-		tail = append(tail, Classed{Class: FreeText, Source: SourceBuiltIn, Why: "it is on the list of fields that hold free text"})
+		tail = append(tail, Classed{Class: FreeText, Source: SourceBuiltIn, Why: i18n.T(i18n.English, "it is on the list of fields that hold free text")})
 	}
 	if found.New && !chosen && len(head)+len(tail) == 0 {
 		tail = append(tail, Classed{Class: Personal, Source: SourceBuiltIn, Why: NewFieldWhy})
@@ -233,7 +235,7 @@ func (s Settings) signals(field, conn string) []Classed {
 
 // NewFieldWhy is the reason given for a field first seen after the connection's first inventory
 // that nothing else classes.
-const NewFieldWhy = "new since the first inventory: hidden until you review it"
+var NewFieldWhy = i18n.T(i18n.English, "new since the first inventory: hidden until you review it")
 
 // evidence returns what the values and a local model say about conn's fields: the ones forConn
 // read, or Schemas'.

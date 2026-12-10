@@ -132,7 +132,7 @@ func (o *nodeOps) SessionChat(ctx context.Context, id string) (client.SessionCha
 
 func (o *nodeOps) SetChats(ctx context.Context, source string, on bool) (client.SessionsView, error) {
 	if chats.SourceByKey(source) == nil {
-		return client.SessionsView{}, client.Problemf(http.StatusBadRequest, "incentru cannot read the chats of %q", source)
+		return client.SessionsView{}, client.Problemf(http.StatusBadRequest, "incentru can't read the chats of %q.", source)
 	}
 	if _, _, _, err := o.revealState(); err != nil {
 		return client.SessionsView{}, err

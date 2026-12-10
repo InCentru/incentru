@@ -17,6 +17,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/InCentru/incentru/internal/i18n"
+
 	"github.com/InCentru/incentru/internal/agent"
 	"github.com/InCentru/incentru/internal/background"
 	"github.com/InCentru/incentru/internal/client"
@@ -60,26 +62,26 @@ var (
 )
 
 // nodeContact says in plain words whether `incentru up` runs on dir, from its heartbeat.
-func nodeContact(dir string, enrolled bool) (string, bool) {
+func nodeContact(lang, dir string, enrolled bool) (string, bool) {
 	path := filepath.Join(dir, agent.HealthFile)
 	info, err := os.Stat(path)
 	if err != nil {
 		if enrolled {
-			return "Not running: the node has not reached InCentru Cloud yet", false
+			return i18n.T(lang, "Not running: incentru has not reached InCentru Cloud yet."), false
 		}
-		return "Not running (AI tools start incentru when they need it)", false
+		return i18n.T(lang, "Not running. Your AI tools start incentru when they need it."), false
 	}
 	age := time.Since(info.ModTime())
 	fresh := age <= healthWindow
 	switch {
 	case fresh && isStandaloneBeat(path):
-		return "Running on its own", true
+		return i18n.T(lang, "Running on its own."), true
 	case fresh:
-		return "Connected to InCentru Cloud", true
+		return i18n.T(lang, "Connected to InCentru Cloud."), true
 	case enrolled:
-		return fmt.Sprintf("Not connected: last heard from InCentru Cloud %s ago", age.Round(time.Second)), false
+		return i18n.T(lang, "Not connected: last heard from InCentru Cloud %s ago.", age.Round(time.Second)), false
 	}
-	return fmt.Sprintf("Not running: last ran %s ago", age.Round(time.Second)), false
+	return i18n.T(lang, "Not running: last ran %s ago.", age.Round(time.Second)), false
 }
 
 func (o *nodeOps) Machine(ctx context.Context) (client.MachineView, error) {
@@ -94,7 +96,7 @@ func (o *nodeOps) Machine(ctx context.Context) (client.MachineView, error) {
 	v := client.MachineView{
 		Version: version.Version, Platform: runtime.GOOS + "/" + runtime.GOARCH, StateDir: o.directory,
 		Enrolled: ov.Enrolled, AgentName: ov.AgentName, AgentID: ov.AgentID, OrgID: ov.OrgID,
-		Update: updateSummary(o.directory, o.getenv), RevealKeepHours: local.RevealKeepHours(data.Settings),
+		Update: updateSummary(i18n.From(ctx), o.directory, o.getenv), RevealKeepHours: local.RevealKeepHours(data.Settings),
 		ClientHost: data.Settings.ClientHost,
 		Notify:     !data.Settings.NotifyOff, NotifyAvailable: desktop.Available(),
 	}
@@ -107,12 +109,12 @@ func (o *nodeOps) Machine(ctx context.Context) (client.MachineView, error) {
 		if _, until, err := state.Validity(); err == nil {
 			v.CertificateUntil = &until
 		}
-		v.Admins = adminsSummary(o.directory)
+		v.Admins = adminsSummary(i18n.From(ctx), o.directory)
 	}
-	v.Node, v.NodeRunning = nodeContact(o.directory, v.Enrolled)
+	v.Node, v.NodeRunning = nodeContact(i18n.From(ctx), o.directory, v.Enrolled)
 	v.HistoryKeepDays, v.HistoryMaxMB = historyLimits(data.Settings.History)
 	v.Background = background.Installed(userService(io.Discard))
-	v.BackgroundProblem = o.backgroundProblem()
+	v.BackgroundProblem = o.backgroundProblem(i18n.From(ctx))
 	v.SystemService, v.SystemServiceActive = systemService()
 	v.ServiceCommand = "sudo incentru service install --setup-key '<setup key>'"
 	if v.SystemService {
@@ -122,12 +124,12 @@ func (o *nodeOps) Machine(ctx context.Context) (client.MachineView, error) {
 }
 
 // backgroundProblem says why the background Client cannot be switched from this Client, or "".
-func (o *nodeOps) backgroundProblem() string {
+func (o *nodeOps) backgroundProblem(lang string) string {
 	switch {
 	case o.explicitDir:
-		return "The background Client serves the default state directory; this Client serves " + o.directory + "."
+		return i18n.T(lang, "The background Client serves the default folder; this Client serves %s.", o.directory)
 	case os.Geteuid() == 0:
-		return "This Client runs as root; the background Client runs as your own user."
+		return i18n.T(lang, "This Client runs as the administrator; the background Client runs as your own user.")
 	}
 	return ""
 }
@@ -141,25 +143,23 @@ func (o *nodeOps) CheckUpdate(ctx context.Context) (client.UpdateCheck, error) {
 	c := client.UpdateCheck{Current: version.Version, Latest: m.Version, Newer: update.Newer(m.Version, version.Version)}
 	switch {
 	case !c.Newer:
-		c.How = "This is the latest version."
+		c.How = i18n.Tc(ctx, "This is the latest version.")
 	case enrolled(o.directory):
-		c.How = "This node installs updates from its organisation by itself, as the organisation's update settings say."
+		c.How = i18n.Tc(ctx, "Your organisation installs updates here by itself, as its update settings say.")
 	default:
 		why := applyRefusal(o.directory, o.locksFile, o.getenv, m.Version)
 		if _, ok := m.Entry(runtime.GOOS, runtime.GOARCH); why == "" && ok {
 			c.CanApply = true
-			c.How = "Update downloads the new version, checks that it's genuine and restarts InCentru. " +
-				"Your systems and settings stay as they are."
+			c.How = i18n.Tc(ctx, "Update downloads the new version, checks that it's genuine and restarts InCentru. Your systems and settings stay as they are.")
 			break
 		}
 		if runtime.GOOS == "windows" {
-			c.How = "Install the new version with the setup from " + downloadPage + ". Your systems and settings stay as they are."
+			c.How = i18n.Tc(ctx, "Install the new version with the setup from %s. Your systems and settings stay as they are.", downloadPage)
 			break
 		}
-		c.How = "Install the new version the way you installed InCentru: from " + downloadPage +
-			", with `brew upgrade incentru`, or with the command below."
+		c.How = i18n.Tc(ctx, "Install the new version the way you installed InCentru: from %s, with `brew upgrade incentru`, or with the command below.", downloadPage)
 		if why != "" && !strings.HasPrefix(why, "version ") {
-			c.How = "InCentru can't update itself here: " + why + ". " + c.How
+			c.How = i18n.Tc(ctx, "InCentru can't update itself here: %s.", why) + " " + c.How
 		}
 		c.Command = installCommand
 	}
@@ -167,9 +167,9 @@ func (o *nodeOps) CheckUpdate(ctx context.Context) (client.UpdateCheck, error) {
 	return c, nil
 }
 
-func (o *nodeOps) ApplyUpdate(context.Context) (client.UpdateResult, error) {
+func (o *nodeOps) ApplyUpdate(reqCtx context.Context) (client.UpdateResult, error) {
 	if !o.updating.TryLock() {
-		return client.UpdateResult{}, client.Problemf(http.StatusConflict, "an update is already being installed")
+		return client.UpdateResult{}, client.Problemf(http.StatusConflict, "An update is already being installed.")
 	}
 	defer o.updating.Unlock()
 	// The download carries on when the page that asked for it closes.
@@ -191,13 +191,13 @@ func (o *nodeOps) ApplyUpdate(context.Context) (client.UpdateResult, error) {
 			return client.UpdateResult{}, err
 		}
 	}
-	r := client.UpdateResult{Version: v, Note: "Restart your AI tool to use the new version."}
+	r := client.UpdateResult{Version: v, Note: i18n.Tc(reqCtx, "Restart your AI tool to use the new version.")}
 	if o.restart != nil {
 		// Restart once this answer has reached the page.
 		time.AfterFunc(500*time.Millisecond, o.restart)
 		r.Restarting = true
 	} else {
-		r.Note = "InCentru uses the new version the next time it starts. " + r.Note
+		r.Note = i18n.Tc(reqCtx, "InCentru uses the new version the next time it starts.") + " " + r.Note
 	}
 	return r, nil
 }
@@ -278,9 +278,37 @@ func (o *nodeOps) SetNotify(ctx context.Context, on bool) error {
 	return store.Save(data)
 }
 
+// Language is the language chosen in the Client's Settings, or "".
+func (o *nodeOps) Language(ctx context.Context) string {
+	_, data, err := o.open()
+	if err != nil {
+		return ""
+	}
+	return data.Settings.Language
+}
+
+// SetLanguage saves the language the Client speaks; "" follows the computer.
+func (o *nodeOps) SetLanguage(ctx context.Context, lang string) error {
+	store, data, err := o.open()
+	if err != nil {
+		return err
+	}
+	data.Settings.Language = lang
+	return store.Save(data)
+}
+
+// lang is the language for text the Client shows outside a page, such as a desktop
+// notification: the one chosen in Settings, else the computer's.
+func (o *nodeOps) lang() string {
+	if l := o.Language(context.Background()); l != "" {
+		return l
+	}
+	return i18n.System()
+}
+
 func (o *nodeOps) SetBackground(ctx context.Context, on bool) (client.BackgroundResult, error) {
-	if p := o.backgroundProblem(); p != "" {
-		return client.BackgroundResult{}, client.Problemf(http.StatusConflict, "%s", p)
+	if p := o.backgroundProblem(i18n.From(ctx)); p != "" {
+		return client.BackgroundResult{}, &client.Problem{Status: http.StatusConflict, Message: p}
 	}
 	if err := saveBackgroundOff(o.directory, !on); err != nil {
 		return client.BackgroundResult{}, err
@@ -289,7 +317,7 @@ func (o *nodeOps) SetBackground(ctx context.Context, on bool) (client.Background
 	installed := background.Installed(sys)
 	switch {
 	case on && installed:
-		return client.BackgroundResult{Background: true, Message: "The Client runs in the background already."}, nil
+		return client.BackgroundResult{Background: true, Message: i18n.Tc(ctx, "The Client runs in the background already.")}, nil
 	case on:
 		// The helper stops this Client and starts the service manager's in its place, on the same
 		// port, so the page carries on.
@@ -297,19 +325,19 @@ func (o *nodeOps) SetBackground(ctx context.Context, on bool) (client.Background
 			return client.BackgroundResult{}, err
 		}
 		return client.BackgroundResult{Background: true, Closing: true,
-			Message: "The Client now runs in the background, at every sign-in. This page reconnects in a few seconds."}, nil
+			Message: i18n.Tc(ctx, "The Client now runs in the background, at every sign-in. This page reconnects in a few seconds.")}, nil
 	case !installed:
-		return client.BackgroundResult{Message: "The Client does not run in the background."}, nil
+		return client.BackgroundResult{Message: i18n.Tc(ctx, "The Client does not run in the background.")}, nil
 	case o.inBackground:
 		// Removing the service stops this Client, so a helper does it once this answer is sent.
 		if err := spawnHelper(o.directory, "client", "--uninstall"); err != nil {
 			return client.BackgroundResult{}, err
 		}
 		return client.BackgroundResult{Closing: true,
-			Message: "The Client no longer runs in the background, and this page closes. Run incentru to open it again."}, nil
+			Message: i18n.Tc(ctx, "The Client no longer runs in the background, and this page closes. Run incentru to open it again.")}, nil
 	}
 	if err := background.Uninstall(sys); err != nil && !errors.Is(err, background.ErrUnsupported) {
 		return client.BackgroundResult{}, err
 	}
-	return client.BackgroundResult{Message: "The Client no longer runs in the background; it stops when you close it."}, nil
+	return client.BackgroundResult{Message: i18n.Tc(ctx, "The Client no longer runs in the background; it stops when you close it.")}, nil
 }

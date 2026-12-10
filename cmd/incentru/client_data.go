@@ -147,7 +147,7 @@ func (o *nodeOps) ImportSetup(ctx context.Context, file, passphrase string, prev
 
 func (o *nodeOps) DeleteEverything(ctx context.Context, confirm bool) (client.Overview, error) {
 	if !confirm {
-		return client.Overview{}, client.Problemf(http.StatusBadRequest, "confirm that everything on this computer is to be deleted")
+		return client.Overview{}, client.Problemf(http.StatusBadRequest, "Confirm that everything on this computer is to be deleted.")
 	}
 	if err := deleteRefusal(o.directory, o.systemDir()); err != nil {
 		return client.Overview{}, client.Problemf(http.StatusConflict, "%v", err)

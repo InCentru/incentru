@@ -10,11 +10,11 @@
 // Adding and editing a connection use the same form.
 (function () {
   "use strict";
-  const { el, icon, humanize, parsePlain, showPlain, api } = window.App;
+  const { el, icon, humanize, parsePlain, showPlain, api, t, tx, N_ } = window.App;
 
   const NUMERIC = new Set(["integer", "number"]);
   const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
-  const ADDRESS_HINT = "Enter the site’s address, such as www.example.org.";
+  const ADDRESS_HINT = N_("Enter the site’s address, such as www.example.org.");
   const SECURE = "https:";
 
   // fullAddress puts the secure web scheme in front of an address typed without one.
@@ -25,12 +25,12 @@
 
   // addressProblem says what is wrong with a web address, or "" when it is one.
   function addressProblem(v) {
-    if (/\s/.test(v)) return ADDRESS_HINT;
+    if (/\s/.test(v)) return t(ADDRESS_HINT);
     try {
       const u = new URL(v);
       if ((u.protocol === "http:" || u.protocol === "https:") && /^(\[[0-9a-f:.]+\]|[^%]+)$/i.test(u.hostname)) return "";
     } catch (e) { /* not an address */ }
-    return ADDRESS_HINT;
+    return t(ADDRESS_HINT);
   }
 
   // onThisComputer says whether the Client is open at a loopback address, the only place the
@@ -80,12 +80,12 @@
     let adv = null;
     if (advanced.length) {
       adv = el("details", { class: "adv" },
-        el("summary", {}, "Advanced settings", el("span", { class: "faint t125" }, " · " + advanced.length)),
+        el("summary", {}, t("Advanced settings"), el("span", { class: "faint t125" }, " · " + advanced.length)),
         el("div", { class: "stack s14" }, advanced.map((r) => r.node)));
       if (edit && advanced.some((r) => r.hasValue())) adv.open = true;
       node.append(adv);
     }
-    if (rows.length === 0) node.append(el("p", { class: "faint t13" }, "This system needs no settings."));
+    if (rows.length === 0) node.append(el("p", { class: "faint t13" }, t("This system needs no settings.")));
     if (signInFields.size && !disabled) {
       const first = rows.find((r) => signInFields.has(r.f.name));
       if (first) first.node.before(signInPanel());
@@ -98,20 +98,20 @@
       const label = f.label || humanize(f.name);
       const parts = [
         el("span", { class: "flab" }, el("label", { for: id }, label),
-          f.required ? el("span", { class: "req" }, "Required") : el("span", { class: "opt" }, "optional")),
+          f.required ? el("span", { class: "req" }, t("Required")) : el("span", { class: "opt" }, t("optional"))),
         control,
       ];
       if (f.help) parts.push(el("span", { class: "fhelp" }, f.help));
       if (f.where) {
-        parts.push(el("details", { class: "where" }, el("summary", {}, "Where do I find this?"),
+        parts.push(el("details", { class: "where" }, el("summary", {}, t("Where do I find this?")),
           el("p", { class: "t13" }, f.where)));
       }
       if (f.link && f.link.url) parts.push(fieldLink(f.link));
       if (f.placeholder && !f.secret && f.type !== "boolean") {
-        parts.push(el("span", { class: "fex" }, "Example: ", el("span", { class: "mono" }, String(f.placeholder))));
+        parts.push(el("span", { class: "fex" }, ...tx("Example: {value}", { value: el("span", { class: "mono" }, String(f.placeholder)) })));
       }
       if (edit && f.default !== undefined && f.default !== null && f.default !== "" && f.type !== "boolean") {
-        parts.push(el("span", { class: "fhelp" }, "Left empty, it is ", el("span", { class: "mono" }, showPlain(f.default)), "."));
+        parts.push(el("span", { class: "fhelp" }, ...tx("Left empty, it is {value}.", { value: el("span", { class: "mono" }, showPlain(f.default)) })));
       }
       parts.push(err);
       return { node: el("div", { class: "fl" }, ...parts), err };
@@ -149,7 +149,7 @@
       let timer = 0;
       const show = () => {
         let p = edit && !r.dirty() ? "" : r.problem();
-        if (p === "Required." && r.err.hidden) p = "";
+        if (p === t("Required.") && r.err.hidden) p = "";
         mark(r, p);
       };
       r.node.addEventListener("focusout", (e) => {
@@ -189,13 +189,13 @@
         input.checked = has ? cur === true : f.default === true;
       } else if (type === "select") {
         input = el("select", { class: "in", id, disabled },
-          el("option", { value: "" }, f.default !== undefined && f.default !== null ? "Default (" + showPlain(f.default) + ")" : "Choose…"),
+          el("option", { value: "" }, f.default !== undefined && f.default !== null ? t("Default ({value})", { value: showPlain(f.default) }) : t("Choose…")),
           (f.options || []).map((o) => el("option", { value: String(o.value) }, o.label || String(o.value))));
         input.value = has ? String(cur) : "";
       } else if (MULTILINE.has(type)) {
         let text = "";
         if (has) text = type === "list" && Array.isArray(cur) ? cur.join("\n") : type === "json" ? JSON.stringify(cur, null, 2) : showPlain(cur);
-        input = el("textarea", { class: "in ta", id, disabled, spellcheck: false, placeholder: type === "list" ? "One per line" : (f.placeholder || "") }, text);
+        input = el("textarea", { class: "in ta", id, disabled, spellcheck: false, placeholder: type === "list" ? t("One per line") : (f.placeholder || "") }, text);
       } else {
         input = el("input", {
           class: "in", id, disabled, autocomplete: "off", autocapitalize: "off", spellcheck: false,
@@ -210,7 +210,7 @@
         }
       }
       const shell = fieldShell(f, id, type === "boolean"
-        ? el("span", { class: "hrow" }, input, el("span", { class: "t13" }, f.default === true ? "On unless turned off" : "Off unless turned on"))
+        ? el("span", { class: "hrow" }, input, el("span", { class: "t13" }, f.default === true ? t("On unless turned off") : t("Off unless turned on")))
         : input);
       input.setAttribute("aria-describedby", id + "-err");
       const text = () => (type === "boolean" ? String(input.checked) : input.value);
@@ -240,16 +240,16 @@
         problem() {
           if (type === "boolean") return "";
           const v = input.value.trim();
-          if (v === "") return f.required ? "Required." : "";
+          if (v === "") return f.required ? t("Required.") : "";
           if (NUMERIC.has(type)) {
             const n = Number(v);
-            if (!Number.isFinite(n)) return "Enter a number.";
-            if (type === "integer" && !Number.isInteger(n)) return "Enter a whole number.";
-            if (f.min !== undefined && f.min !== null && n < f.min) return "At least " + f.min + ".";
-            if (f.max !== undefined && f.max !== null && n > f.max) return "At most " + f.max + ".";
+            if (!Number.isFinite(n)) return t("Enter a number.");
+            if (type === "integer" && !Number.isInteger(n)) return t("Enter a whole number.");
+            if (f.min !== undefined && f.min !== null && n < f.min) return t("At least {min}.", { min: f.min });
+            if (f.max !== undefined && f.max !== null && n > f.max) return t("At most {max}.", { max: f.max });
           }
           if (type === "json") {
-            try { JSON.parse(v); } catch (e) { return "This is not valid JSON: " + e.message; }
+            try { JSON.parse(v); } catch (e) { return t("This is not valid JSON: {reason}", { reason: e.message }); }
           }
           if (type === "url") {
             const p = addressProblem(fullAddress(v));
@@ -257,7 +257,7 @@
           }
           if (f.pattern && !MULTILINE.has(type)) {
             try {
-              if (!new RegExp(f.pattern).test(type === "url" ? fullAddress(v) : v)) return "This is not in the expected form" + (f.placeholder ? ", such as " + f.placeholder : "") + ".";
+              if (!new RegExp(f.pattern).test(type === "url" ? fullAddress(v) : v)) return f.placeholder ? t("This is not in the expected form, such as {example}.", { example: f.placeholder }) : t("This is not in the expected form.");
             } catch (e) { /* a pattern this browser can't read is not checked here */ }
           }
           return "";
@@ -275,27 +275,26 @@
       const showRows = (on) => secretRows.forEach((r) => { r.node.hidden = !on; });
       const box = el("div", { class: "signin stack s8" });
       if (!onThisComputer()) {
-        box.append(el("p", { class: "faint t125" }, label + " works when this page is opened on the computer incentru runs on. " +
-          "Here, paste a token instead."));
+        box.append(el("p", { class: "faint t125" }, t("{label} works when this page is opened on the computer incentru runs on. Here, paste an access key instead.", { label })));
         return box;
       }
-      const status = el("p", { class: "t13", "aria-live": "polite", hidden: true });
+      const status = el("p", { class: "t13", role: "status", hidden: true });
       const btn = el("button", { type: "button", class: "btn pri fit" }, label);
-      const paste = el("button", { type: "button", class: "btn sm quiet fit" }, "or paste a token instead");
+      const paste = el("button", { type: "button", class: "btn sm quiet fit" }, t("or paste an access key instead"));
       paste.addEventListener("click", () => { showRows(true); paste.hidden = true; });
       const say = (...parts) => { status.replaceChildren(...parts); status.hidden = false; };
       const failed = (text, detail) => {
         say(el("span", { class: "ferr" }, text),
-          detail ? el("details", { class: "where" }, el("summary", {}, "Show details"), el("p", { class: "mono t12" }, detail)) : "");
+          detail ? el("details", { class: "where" }, el("summary", {}, t("Show details")), el("p", { class: "mono t12" }, detail)) : "");
         btn.disabled = false;
       };
       const done = () => {
         showRows(false);
         paste.hidden = true;
-        btn.textContent = "Sign in again";
+        btn.textContent = t("Sign in again");
         btn.className = "btn sm fit";
         btn.disabled = false;
-        say(el("span", { class: "sealed" }, icon("lock", 14), el("span", {}, "Signed in · stored encrypted on this computer")));
+        say(el("span", { class: "sealed" }, icon("lock", 14), el("span", {}, t("Signed in · stored encrypted on this computer"))));
         changed();
       };
       btn.addEventListener("click", async () => {
@@ -308,18 +307,18 @@
           started = await api("POST", "/api/sign-in/start", { connector: connector.key, connection: (detail && detail.name) || "", set: currentDraft().set });
         } catch (e) {
           if (tab) tab.close();
-          failed("The sign-in could not start. Check the settings above.", e.message);
+          failed(t("The sign-in could not start. Check the settings above."), e.message);
           return;
         }
-        if (!tab) { failed("Your browser blocked the sign-in tab. Allow pop-ups for this page and try again."); return; }
-        say("Finish signing in on the page that opened…");
+        if (!tab) { failed(t("Your browser blocked the sign-in tab. Allow pop-ups for this page and try again.")); return; }
+        say(t("Finish signing in on the page that opened…"));
         const channel = new BroadcastChannel("incentru-sign-in");
         channel.onmessage = async (m) => {
           const d = m.data || {};
           if (d.state !== started.state) return;
           channel.close();
           if (d.error) {
-            failed(d.error === "access_denied" ? "You cancelled the sign-in." : "The sign-in did not finish. Try again.",
+            failed(d.error === "access_denied" ? t("You cancelled the sign-in.") : t("The sign-in did not finish. Try again."),
               d.error + (d.description ? ": " + d.description : ""));
             return;
           }
@@ -328,7 +327,7 @@
             signedIn = { handle: r.handle };
             done();
           } catch (e) {
-            failed("The sign-in did not finish. Try again.", e.message);
+            failed(t("The sign-in did not finish. Try again."), e.message);
           }
         };
         tab.location.href = started.url;
@@ -352,30 +351,30 @@
         dirty: () => !!(r.input && r.input.value !== ""),
         value: () => (r.input && r.input.value !== "" ? r.input.value : undefined),
         problem: () => (f.required && !set && !(signedIn && signInFields.has(f.name)) &&
-          !(r.input && r.input.value !== "") ? "Required." : ""),
+          !(r.input && r.input.value !== "") ? t("Required.") : ""),
       };
-      const note = el("span", { class: "note" }, icon("lock", 13), "Stored encrypted on this computer. It can’t be shown again, here or to any AI.");
+      const note = el("span", { class: "note" }, icon("lock", 13), t("Stored encrypted on this computer. It can’t be shown again, here or to any AI."));
       const entry = () => {
         const input = el("input", {
           class: "in", id, type: "password", autocomplete: "new-password", disabled,
-          placeholder: set ? "New value" : "", "aria-describedby": id + "-err",
+          placeholder: set ? t("New value") : "", "aria-describedby": id + "-err",
         });
         input.addEventListener("input", changed);
         r.input = input;
         const parts = [input];
         if (set) {
-          const keep = el("button", { type: "button", class: "btn sm quiet" }, "Keep the current one");
+          const keep = el("button", { type: "button", class: "btn sm quiet" }, t("Keep the current one"));
           keep.addEventListener("click", () => { r.input = null; shown(); changed(); });
           parts.push(el("span", { class: "hrow" }, keep));
         }
         holder.replaceChildren(...parts, note);
       };
       const shown = () => {
-        const replace = el("button", { type: "button", class: "btn sm", disabled }, "Replace");
+        const replace = el("button", { type: "button", class: "btn sm", disabled }, t("Replace"));
         replace.addEventListener("click", () => { entry(); r.input.focus(); changed(); });
         holder.replaceChildren(
-          el("span", { class: "sealed" }, icon("lock", 14), el("span", {}, "Set · encrypted on this computer"), replace),
-          el("span", { class: "faint t12" }, "It can’t be shown again, here or to any AI."));
+          el("span", { class: "sealed" }, icon("lock", 14), el("span", {}, t("Set · encrypted on this computer")), replace),
+          el("span", { class: "faint t12" }, t("It can’t be shown again, here or to any AI.")));
       };
       if (set) shown(); else entry();
       return r;
@@ -434,15 +433,14 @@
     const o = opts || {};
     const steps = (connector && connector.setup) || [];
     const parts = [];
-    if (o.title !== false) parts.push(el("h3", {}, "Setting up " + ((connector && connector.name) || "this system")));
+    if (o.title !== false) parts.push(el("h3", {}, connector && connector.name ? t("Setting up {name}", { name: connector.name }) : t("Setting up this system")));
     if (steps.length) {
       parts.push(el("ol", { class: "setup" }, steps.map((s) => el("li", {}, s))));
     } else {
-      parts.push(el("p", { class: "mute t13" }, "Have the system’s address at hand, and an account for incentru with the rights it should use. " +
-        "Give it only the rights the AI needs."));
+      parts.push(el("p", { class: "mute t13" }, t("Have the system’s address at hand, and an account for incentru with the rights it should use. Give it only the rights the AI needs.")));
     }
     if (connector && connector.docs) {
-      parts.push(el("a", { class: "ul t13", href: connector.docs, target: "_blank", rel: "noopener noreferrer" }, "Read the guide"));
+      parts.push(el("a", { class: "ul t13", href: connector.docs, target: "_blank", rel: "noopener noreferrer" }, t("Read the guide")));
     }
     if (connector && connector.key) parts.push(window.App.guideLinks({ system: connector.key, heading: "" }));
     return el("div", { class: "stack s10" }, ...parts);

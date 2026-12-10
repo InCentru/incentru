@@ -12,6 +12,7 @@ import (
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/desktop"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/preview"
 )
 
@@ -58,7 +59,7 @@ func (o *nodeOps) notifyNew(ctx context.Context, seen map[string]bool, quiet boo
 	if _, data, err := o.open(); err != nil || data.Settings.NotifyOff {
 		return
 	}
-	title, body, link := notificationText(fresh, port())
+	title, body, link := notificationText(fresh, port(), o.lang())
 	if err := notify(title, body, link); err != nil {
 		o.log.Warn("the desktop notification could not be shown", "error", err)
 	}
@@ -66,26 +67,38 @@ func (o *nodeOps) notifyNew(ctx context.Context, seen map[string]bool, quiet boo
 
 // notificationText is the notification for the new changes: one change says who asks for what
 // and where, several only say how many.
-func notificationText(fresh []client.ApprovalSummary, port int) (title, body, link string) {
+func notificationText(fresh []client.ApprovalSummary, port int, lang string) (title, body, link string) {
 	if len(fresh) > 1 {
-		return fmt.Sprintf("%d changes wait for your approval", len(fresh)), "Open InCentru to look at them.",
-			fmt.Sprintf("http://127.0.0.1:%d/#approvals", port)
+		return i18n.N(lang, len(fresh), "%d change waits for your approval", "%d changes wait for your approval", len(fresh)),
+			i18n.T(lang, "Open InCentru to look at them."), fmt.Sprintf("http://127.0.0.1:%d/#approvals", port)
 	}
 	c := fresh[0]
 	who := c.AIToolName
 	if who == "" {
 		who = c.AITool
 	}
-	if who == "" {
-		who = "An AI tool"
-	}
 	what := strings.ToLower(preview.Humanize(c.Action))
-	if what == "" {
-		what = "make a change"
+	switch {
+	case who == "" && what == "" && c.Connection == "":
+		body = i18n.T(lang, "An AI tool asks to make a change")
+	case who == "" && what == "":
+		body = i18n.T(lang, "An AI tool asks to make a change in %s", c.Connection)
+	case who == "":
+		if c.Connection == "" {
+			body = i18n.T(lang, "An AI tool asks to %s", what)
+		} else {
+			body = i18n.T(lang, "An AI tool asks to %s in %s", what, c.Connection)
+		}
+	case what == "":
+		if c.Connection == "" {
+			body = i18n.T(lang, "%s asks to make a change", who)
+		} else {
+			body = i18n.T(lang, "%s asks to make a change in %s", who, c.Connection)
+		}
+	case c.Connection == "":
+		body = i18n.T(lang, "%s asks to %s", who, what)
+	default:
+		body = i18n.T(lang, "%s asks to %s in %s", who, what, c.Connection)
 	}
-	body = who + " asks to " + what
-	if c.Connection != "" {
-		body += " in " + c.Connection
-	}
-	return "A change waits for your approval", desktop.Clean(body) + ".", client.ApprovalLink(port, c.ID)
+	return i18n.T(lang, "A change waits for your approval"), desktop.Clean(body) + ".", client.ApprovalLink(port, c.ID)
 }
