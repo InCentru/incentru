@@ -71,6 +71,14 @@ func TestMaskedAnswersCarryAClientLink(t *testing.T) {
 	if l := s.Lines[2]; l.Tool != "connections" || !l.OK || len(l.Values) != 0 {
 		t.Fatalf("a call without placeholders was kept as %+v", l)
 	}
+	if len(s.Lines[0].Fields) == 0 {
+		t.Fatalf("the read line counts no field: %+v", s.Lines[0])
+	}
+	for _, f := range s.Lines[0].Fields {
+		if f.Shown+f.Hidden+f.LeftOut == 0 {
+			t.Fatalf("field %+v counts nothing", f)
+		}
+	}
 	if s.Lines[1].Values["[email 1]"] != "ann@example.com" || !s.Lines[1].DryRun || !s.Lines[1].Change {
 		t.Fatalf("change line %+v", s.Lines[1])
 	}

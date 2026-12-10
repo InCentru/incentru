@@ -64,6 +64,8 @@ type Report struct {
 	Summaries int
 	// Removed is how many invisible characters were removed from values sent as written.
 	Removed int
+	// Fields counts, by field name, what was sent of each field's values.
+	Fields map[string]*FieldTally
 }
 
 // UntrustedKey is the key of the object a free text sent as written comes in when

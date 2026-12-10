@@ -40,7 +40,8 @@ func TestRoundTripKeepsOnlyTheLinesValues(t *testing.T) {
 	}
 	values := map[string]any{"[name 1]": "Jonas Berg", "[name 2]": "Omar Haddad", "[email 1]": "unused@example.org"}
 	n, err := w.Add(Line{Kind: KindCall, AITool: "Example AI", Tool: "read_people",
-		Input: `{"filter":"(cn=[name 1])"}`, Output: `{"manager":"[name 2]"}`, Values: values, OK: true})
+		Input: `{"filter":"(cn=[name 1])"}`, Output: `{"manager":"[name 2]"}`, Values: values, OK: true,
+		Fields: []FieldCount{{Field: "manager", Hidden: 1}}})
 	if err != nil || n != 1 {
 		t.Fatalf("Add = %d, %v", n, err)
 	}
@@ -54,6 +55,9 @@ func TestRoundTripKeepsOnlyTheLinesValues(t *testing.T) {
 	}
 	if s.Calls != 2 || s.AITool != "Example AI" || len(s.Lines[0].Values) != 2 || len(s.Lines[1].Values) != 1 {
 		t.Fatalf("session = %+v", s)
+	}
+	if f := s.Lines[0].Fields; len(f) != 1 || f[0].Field != "manager" || f[0].Hidden != 1 {
+		t.Fatalf("fields = %+v", f)
 	}
 	out, filled, unknown := Fill(s.Lines[0].Output, s.Lines[0].Values)
 	if !strings.Contains(out, "Omar Haddad") || filled != 1 || len(unknown) != 0 {

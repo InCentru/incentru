@@ -697,6 +697,9 @@ func (s *server) keep(t tool, e activity.Entry, args map[string]any, m map[strin
 		line.Approval, _ = m[approvalKey].(string)
 		line.ApprovalID, _ = m[approvalIDKey].(string)
 		line.ReadOutside, _ = m[outsideKey].([]int)
+		if read, ok := m[readKey].(readInfo); ok {
+			line.Fields = fieldCounts(read.rep)
+		}
 	}
 	n, err := s.cfg.Reveal.Add(line)
 	if err != nil {
@@ -1225,11 +1228,29 @@ func (s *server) run(ctx context.Context, conn *local.Connection, t *agentv2.Tas
 	return withRead(res)
 }
 
+// fieldCounts is what rep counts of each field, by name, at most reveal.MaxFields of them.
+func fieldCounts(rep masking.Report) []reveal.FieldCount {
+	names := make([]string, 0, len(rep.Fields))
+	for name := range rep.Fields {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	if len(names) > reveal.MaxFields {
+		names = names[:reveal.MaxFields]
+	}
+	out := make([]reveal.FieldCount, 0, len(names))
+	for _, name := range names {
+		ft := rep.Fields[name]
+		out = append(out, reveal.FieldCount{Field: name, Shown: ft.Shown, Hidden: ft.Hidden,
+			LeftOut: ft.LeftOut, NamesHidden: ft.NamesHidden, Summarised: ft.Summarised,
+			HeldWhole: ft.HeldWhole, Looks: ft.Looks})
+	}
+	return out
+}
+
 // addReport adds what r counts to sum.
 func addReport(sum *masking.Report, r masking.Report) {
-	sum.Written += r.Written
-	sum.Summaries += r.Summaries
-	sum.Removed += r.Removed
+	sum.Add(r)
 }
 
 // maskDetail is what the AI tool reads of the target's own text about a failure: a JSON object or
