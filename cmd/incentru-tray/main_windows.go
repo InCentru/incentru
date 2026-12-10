@@ -57,10 +57,10 @@ type tray struct {
 	incentru string // incentru.exe beside the tray
 	stateDir string
 
-	mu      sync.Mutex
-	child   *exec.Cmd
-	quiting bool
-	sup     supervisor
+	mu       sync.Mutex
+	child    *exec.Cmd
+	quitting bool
+	sup      supervisor
 
 	pause *systray.MenuItem
 }
@@ -151,7 +151,7 @@ func (t *tray) ready(open bool) {
 func (t *tray) start() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.child != nil || t.quiting {
+	if t.child != nil || t.quitting {
 		return
 	}
 	cmd := t.command("client", "--background")
@@ -177,10 +177,10 @@ func (t *tray) wait(cmd *exec.Cmd) {
 	}
 	t.mu.Lock()
 	t.child = nil
-	quiting := t.quiting
+	quitting := t.quitting
 	n := t.sup.exited(code, time.Now())
 	t.mu.Unlock()
-	if quiting {
+	if quitting {
 		return
 	}
 	if code != 0 && code != restartCode {
@@ -239,7 +239,7 @@ func (t *tray) tooltip() string {
 // quit stops the Client and then the tray.
 func (t *tray) quit() {
 	t.mu.Lock()
-	t.quiting = true
+	t.quitting = true
 	child := t.child
 	t.mu.Unlock()
 	if child != nil {

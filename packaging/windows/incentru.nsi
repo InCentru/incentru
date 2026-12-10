@@ -146,8 +146,10 @@ Section "InCentru"
   ${EndIf}
 
   ; The user's PATH, so `incentru` works in a terminal and AI tools find it. PowerShell edits it
-  ; without the length limit of NSIS strings and tells open programs about the change.
-  nsExec::Exec `powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$d='$INSTDIR'; $$p=[Environment]::GetEnvironmentVariable('Path','User'); if (-not $$p) { $$p='' }; if (-not (($$p -split ';') -contains $$d)) { [Environment]::SetEnvironmentVariable('Path', (($$p.TrimEnd(';'), $$d) -join ';').TrimStart(';'), 'User') }"`
+  ; without the length limit of NSIS strings and tells open programs about the change. The folder
+  ; reaches it in an environment variable, so no character in it needs quoting.
+  System::Call 'Kernel32::SetEnvironmentVariable(t "INCENTRU_INSTDIR", t "$INSTDIR") i'
+  nsExec::Exec `powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$d=$$env:INCENTRU_INSTDIR; $$p=[Environment]::GetEnvironmentVariable('Path','User'); if (-not $$p) { $$p='' }; if (-not (($$p -split ';') -contains $$d)) { [Environment]::SetEnvironmentVariable('Path', (($$p.TrimEnd(';'), $$d) -join ';').TrimStart(';'), 'User') }"`
   Pop $0
 
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "${PRODUCT}"
@@ -180,7 +182,8 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\InCentru.lnk"
   Delete "$DESKTOP\InCentru.lnk"
   DeleteRegValue HKCU "${RUN_KEY}" "${RUN_VALUE}"
-  nsExec::Exec `powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$d='$INSTDIR'; $$p=[Environment]::GetEnvironmentVariable('Path','User'); if ($$p) { [Environment]::SetEnvironmentVariable('Path', ((($$p -split ';') | Where-Object { $$_ -and $$_ -ne $$d }) -join ';'), 'User') }"`
+  System::Call 'Kernel32::SetEnvironmentVariable(t "INCENTRU_INSTDIR", t "$INSTDIR") i'
+  nsExec::Exec `powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$d=$$env:INCENTRU_INSTDIR; $$p=[Environment]::GetEnvironmentVariable('Path','User'); if ($$p) { [Environment]::SetEnvironmentVariable('Path', ((($$p -split ';') | Where-Object { $$_ -and $$_ -ne $$d }) -join ';'), 'User') }"`
   Pop $0
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
 SectionEnd

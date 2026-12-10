@@ -35,7 +35,7 @@ func TestAppSetsTheClientUpAndOpensIt(t *testing.T) {
 	if *setups != 1 {
 		t.Fatalf("background set up %d times, want once", *setups)
 	}
-	if !strings.Contains(*opened, "#t=") || !strings.HasSuffix(*opened, "&page=settings%2Fupdate") {
+	if !strings.Contains(*opened, "#t=") || !strings.HasSuffix(*opened, "&page=settings/update") {
 		t.Fatalf("opened %q", *opened)
 	}
 }

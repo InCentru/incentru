@@ -7,7 +7,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"net/url"
 	"os"
 	"os/exec"
 	"regexp"
@@ -68,7 +67,7 @@ func runApp(ctx context.Context, args []string, stdout, stderr io.Writer, getenv
 		return 0
 	}
 	if *page != "" {
-		link += "&page=" + url.QueryEscape(*page)
+		link += "&page=" + *page // pageName allows nothing that needs escaping
 	}
 	if err := openLink(link, getenv); err != nil {
 		showLink(stdout, link, true, getenv)
@@ -132,9 +131,10 @@ func showDialog(message string) {
 	_ = exec.Command("osascript", "-e", script).Run()
 }
 
-// appArgs is the command line main runs: `app` for the macOS app opened from Finder.
+// appArgs is the command line main runs: `app` for the macOS app opened from Finder. The
+// installed program decides, so a staged build the app runs in its place opens the Client too.
 func appArgs(args []string) []string {
-	exe, err := os.Executable()
+	exe, err := update.Base(os.Getenv)
 	if err == nil && appStart(args, exe) {
 		return []string{"app"}
 	}
