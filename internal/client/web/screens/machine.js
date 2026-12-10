@@ -4,8 +4,8 @@
  */
 
 // Settings: the version and how incentru runs here, updates, the background Client, approving
-// changes from a phone, the address it may also be opened at, run history, and the locks with
-// who set each one.
+// changes from a phone, the address it may also be opened at, notifications, and the locks with
+// who set each one. What is kept here and for how long is on the "Your data" page.
 (function () {
   "use strict";
   const { el, api, toast, codeRow, errorBox, plural, shortDate, trialPanel } = window.App;
@@ -230,25 +230,6 @@
       m.notify_available ? null : el("p", { class: "faint t125" }, "This computer can\u2019t show notifications."));
   }
 
-  function historyPanel(m) {
-    const days = el("input", { class: "in", type: "number", min: 0, value: String(m.history_keep_days), "aria-label": "Days of run history" });
-    const mb = el("input", { class: "in", type: "number", min: 1, value: String(m.history_max_mb), "aria-label": "Most megabytes of run history" });
-    const save = el("button", { type: "button", class: "btn" }, "Save");
-    save.addEventListener("click", () => busy(save, async () => {
-      await api("PUT", "/api/settings/history", { keep_days: Number(days.value), max_mb: Number(mb.value) });
-      toast("Run history settings saved");
-    }));
-    return el("section", { class: "pnl pad stack s10", "aria-labelledby": "mhist" },
-      el("h2", { id: "mhist", class: "h2" }, "Kept on this computer"),
-      el("p", { class: "mute t13" }, "Run history: what each task did, encrypted in the state directory. 0 days keeps none."),
-      el("div", { class: "fgrid" },
-        el("label", { class: "stack s6" }, el("span", { class: "faint t125" }, "Days"), days),
-        el("label", { class: "stack s6" }, el("span", { class: "faint t125" }, "At most, in MB"), mb)),
-      el("div", { class: "hrow" }, save),
-      el("p", { class: "row" }, el("span", { class: "mute grow" }, "AI sessions with the real values"),
-        el("a", { href: "#sessions", class: "ul t13" }, m.reveal_keep_hours > 0 ? "kept " + plural(m.reveal_keep_hours, "hour") : "not kept")));
-  }
-
   // trialBlock is the running trial: what it tries, since when, and what it would have refused.
   function trialBlock(t, mine, drawRows, redraw) {
     if (!t.running) return null;
@@ -456,6 +437,7 @@
     return el("nav", { class: "pnl pad hrow", "aria-label": "More settings" },
       el("a", { class: "btn", href: "#ai-tools" }, "AI tools"),
       el("a", { class: "btn", href: "#health" }, "Health and help"),
+      el("a", { class: "btn", href: "#data" }, "Your data"),
       el("a", { class: "btn", href: "#cloud" }, "InCentru Cloud"));
   }
 
@@ -471,7 +453,7 @@
     const addrs = api("GET", "/api/machine/addresses").catch(() => null);
     return el("div", { class: "cols" },
       el("div", { class: "w-wide stack" }, morePanel(), checklistPanel(advice), statusPanel(m), locksPanel(locks, trial)),
-      el("aside", { class: "w-side stack" }, pausePanel(), runningPanel(m), phonePanel(m, addrs), addressPanel(m, addrs), notifyPanel(m), historyPanel(m), demoPanel(demo), setupPanel()));
+      el("aside", { class: "w-side stack" }, pausePanel(), runningPanel(m), phonePanel(m, addrs), addressPanel(m, addrs), notifyPanel(m), demoPanel(demo), setupPanel()));
   }
 
   window.Screens.settings = { render };

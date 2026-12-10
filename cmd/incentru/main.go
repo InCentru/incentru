@@ -53,6 +53,8 @@ Commands:
   trust       Pin this node to the administrators' keys, by the fingerprint the console shows
   admit       Admit this enrolled node to the org key, with a setup key an administrator made
   activity    Check that this machine's activity record and lock refusal record were not changed
+  data        Show what incentru keeps here; save your setup to an encrypted file, bring one in,
+              or delete everything
   locks       Try locks against past AI calls before turning them on
   update      Install the latest signed release for your user, in the state directory; --check
               only says whether one is out
@@ -165,6 +167,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		return runTrust(args[1:], stdout, stderr, getenv)
 	case "admit":
 		return runAdmit(args[1:], stdout, stderr, getenv)
+	case "data":
+		return runData(ctx, args[1:], stdout, stderr, getenv)
 	case "activity":
 		return runActivity(ctx, args[1:], stdout, stderr, getenv)
 	case "locks":

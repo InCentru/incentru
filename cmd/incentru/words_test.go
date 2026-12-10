@@ -15,7 +15,7 @@ import (
 func TestHelpAvoidsInternalWords(t *testing.T) {
 	internal := regexp.MustCompile(`(?i)control plane|standalone|\bsealed\b|\bunseal|\bagents?\b|masking floor|root-owned|orchestrat`)
 	commands := []string{"", "demo", "up", "update", "health", "status", "preflight", "service", "client",
-		"connection", "settings", "setup", "admit", "trust", "recover", "mcp", "activity", "workflows"}
+		"connection", "settings", "setup", "admit", "trust", "recover", "mcp", "activity", "workflows", "data"}
 	for _, c := range commands {
 		args := []string{"-h"}
 		if c != "" {

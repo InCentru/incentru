@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -67,6 +68,9 @@ func (fakeOps) Recommendations(context.Context) (RecommendationsView, error) {
 }
 func (fakeOps) DismissRecommendation(_ context.Context, id string, dismissed bool) (RecommendationsView, error) {
 	return RecommendationsView{Items: []Recommendation{{ID: id, Rule: id, Dismissed: dismissed}}}, nil
+}
+func (fakeOps) ImportSetup(_ context.Context, file, _ string, preview bool) (ImportResult, error) {
+	return ImportResult{SystemsAdded: []string{strconv.Itoa(len(file))}}, nil
 }
 func (fakeOps) SetFirstRun(_ context.Context, closed bool) (Overview, error) {
 	return Overview{Version: "test", FirstRunClosed: closed}, nil
@@ -222,6 +226,16 @@ func TestBodiesAreJSONAndSmall(t *testing.T) {
 	w = h.do("POST", "/api/connections", `{"name":"a","connector":"http"}`, map[string]string{"Authorization": bearer})
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"name":"a"`) {
 		t.Fatalf("save: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestSetupFileFitsTheImportBody(t *testing.T) {
+	h := newHarness(t)
+	file := strings.Repeat("a", 2*maxBody)
+	w := h.do("POST", "/api/data/import", `{"file":"`+file+`","passphrase":"x","preview":true}`,
+		map[string]string{"Authorization": "Bearer " + h.session()})
+	if w.Code != 200 || !strings.Contains(w.Body.String(), strconv.Itoa(len(file))) {
+		t.Fatalf("import: %d %s", w.Code, w.Body)
 	}
 }
 

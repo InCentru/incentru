@@ -1,0 +1,596 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log/slog"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/InCentru/incentru/internal/activity"
+	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/fileutil"
+	"github.com/InCentru/incentru/internal/integrations"
+	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/locks"
+	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/secrets"
+	"github.com/InCentru/incentru/internal/setupfile"
+	"github.com/InCentru/incentru/internal/statedir"
+)
+
+// setupVersion is the version of setupPayload this incentru writes and reads.
+const setupVersion = 1
+
+// setupPayload is what a setup file holds once opened: the connections with their secrets, the
+// settings that belong to the person rather than to this computer, their own locks, and the
+// integrations the connections use. Run data (AI sessions, records, approvals, history) and an
+// organisation's membership stay on the computer they belong to.
+type setupPayload struct {
+	Version     int                `json:"version"`
+	Connections []local.Connection `json:"connections"`
+	// Secrets are the connections' secret values, by connection ID and field.
+	Secrets       map[string]map[string]string `json:"secrets,omitempty"`
+	Settings      local.Settings               `json:"settings"`
+	LocalModelKey string                       `json:"local_model_key,omitempty"`
+	UserLocks     *locks.Locks                 `json:"user_locks,omitempty"`
+	Integrations  []setupIntegration           `json:"integrations,omitempty"`
+}
+
+// setupIntegration is an installed integration a connection in the file uses.
+type setupIntegration struct {
+	Key     string `json:"key"`
+	Version string `json:"version,omitempty"`
+	// Dev marks one installed from a folder, which the marketplace cannot install again.
+	Dev bool `json:"dev,omitempty"`
+}
+
+// setupFileName is the name a setup file saved at now is given.
+func setupFileName(now time.Time) string {
+	return "incentru-setup-" + now.Format("2006-01-02") + ".incentru"
+}
+
+// collectSetup reads what a setup file carries from the state directory dir. The secrets are
+// opened with this computer's local key and put in the payload in plain.
+func collectSetup(dir string) (setupPayload, error) {
+	store, err := local.Open(dir)
+	if err != nil {
+		return setupPayload{}, err
+	}
+	d, err := store.Load()
+	if err != nil {
+		return setupPayload{}, err
+	}
+	var env *secrets.Envelope
+	if store.HasKey() {
+		if env, err = store.Key(); err != nil {
+			return setupPayload{}, err
+		}
+	}
+	p := setupPayload{Version: setupVersion, Connections: []local.Connection{}}
+	used := map[string]bool{}
+	for _, c := range d.Connections {
+		c.Config = maps.Clone(c.Config)
+		c.Import = nil // a choice made for one organisation
+		for field, v := range c.Config {
+			if !local.IsSecret(v) {
+				continue
+			}
+			if env == nil {
+				return setupPayload{}, fmt.Errorf("the secrets of %s cannot be opened: this computer has no local key", c.Name)
+			}
+			name, value, err := env.Get(v.(map[string]any)["secret_ref"].(string))
+			if err != nil || name != secrets.ConnectionSecretName(c.ID, field) {
+				return setupPayload{}, fmt.Errorf("a secret of %s cannot be opened", c.Name)
+			}
+			if p.Secrets == nil {
+				p.Secrets = map[string]map[string]string{}
+			}
+			if p.Secrets[c.ID] == nil {
+				p.Secrets[c.ID] = map[string]string{}
+			}
+			p.Secrets[c.ID][field] = value
+			delete(c.Config, field)
+		}
+		p.Connections = append(p.Connections, c)
+		used[c.Connector] = true
+	}
+	s := d.Settings
+	p.Settings = local.Settings{Masking: s.Masking, History: s.History, Reveal: s.Reveal, NotifyOff: s.NotifyOff}
+	if s.LocalModel != nil {
+		m := *s.LocalModel
+		key, err := m.Key(env)
+		if err != nil {
+			return setupPayload{}, fmt.Errorf("the local model's API key cannot be opened: %w", err)
+		}
+		p.LocalModelKey, m.KeyRef = key, ""
+		p.Settings.LocalModel = &m
+	}
+	if _, err := os.Stat(filepath.Join(dir, locks.UserFile)); err == nil {
+		l, err := locks.LoadUser(dir)
+		if err != nil {
+			return setupPayload{}, err
+		}
+		p.UserLocks = &l
+	}
+	for _, key := range slices.Sorted(maps.Keys(used)) {
+		if in, ok := integrations.Read(integrations.Dir(dir), key); ok {
+			p.Integrations = append(p.Integrations, setupIntegration{Key: key, Version: in.Version,
+				Dev: in.Source == connector.SourceDev})
+		}
+	}
+	return p, nil
+}
+
+// exportSetup is the setup of dir encrypted with passphrase, as a setup file's bytes.
+func exportSetup(dir string, passphrase []byte, now time.Time) ([]byte, error) {
+	if len([]rune(string(passphrase))) < setupfile.MinPassphrase {
+		return nil, setupfile.ErrShortPassphrase
+	}
+	p, err := collectSetup(dir)
+	if err != nil {
+		return nil, err
+	}
+	plain, err := json.Marshal(p)
+	if err != nil {
+		return nil, err
+	}
+	defer secrets.Wipe(plain)
+	return setupfile.Encrypt(plain, passphrase, now)
+}
+
+// openSetup opens a setup file with passphrase.
+func openSetup(file, passphrase []byte) (setupPayload, time.Time, error) {
+	plain, created, err := setupfile.Decrypt(file, passphrase)
+	if err != nil {
+		return setupPayload{}, time.Time{}, err
+	}
+	defer secrets.Wipe(plain)
+	var p setupPayload
+	if err := json.Unmarshal(plain, &p); err != nil {
+		return setupPayload{}, time.Time{}, setupfile.ErrNotSetupFile
+	}
+	if p.Version > setupVersion {
+		return setupPayload{}, time.Time{}, setupfile.ErrNewer
+	}
+	return p, created, nil
+}
+
+// installFunc installs a marketplace integration at a version, the newest when version is "".
+type installFunc func(ctx context.Context, key, version string) error
+
+// applySetup brings the setup p into the state directory dir. A connection whose ID or name is
+// already here is left as it is; the others are added with their own IDs, so the masking choices
+// made for them still apply, and their secrets are sealed with this computer's local key. The
+// settings and the person's own locks are taken only on a computer that had no connections yet.
+// Integrations the added connections use are installed from the marketplace when missing. With
+// preview, nothing is written or installed and the result says what an import would do.
+func applySetup(ctx context.Context, dir string, p setupPayload, preview bool, install installFunc) (client.ImportResult, error) {
+	store, err := local.Open(dir)
+	if err != nil {
+		return client.ImportResult{}, err
+	}
+	d, err := store.Load()
+	if err != nil {
+		return client.ImportResult{}, err
+	}
+	res := client.ImportResult{SystemsAdded: []string{}, SystemsKept: []string{}, IntegrationsAdded: []string{},
+		IntegrationsMissing: []string{}}
+	var add []local.Connection
+	for _, c := range p.Connections {
+		if d.FindID(c.ID) >= 0 || d.Find(c.Name) >= 0 || local.ValidName(c.Name) != nil {
+			res.SystemsKept = append(res.SystemsKept, c.Name)
+			continue
+		}
+		add = append(add, c)
+		res.SystemsAdded = append(res.SystemsAdded, c.Name)
+	}
+	fresh := len(d.Connections) == 0
+	res.Settings = fresh
+	res.SafetyRules = fresh && p.UserLocks != nil
+
+	// Integrations first: they reach the marketplace, which may take a while.
+	needed := map[string]bool{}
+	for _, c := range add {
+		needed[c.Connector] = true
+	}
+	for _, in := range p.Integrations {
+		if !needed[in.Key] {
+			continue
+		}
+		if _, ok := integrations.Read(integrations.Dir(dir), in.Key); ok {
+			continue
+		}
+		switch {
+		case in.Dev || install == nil:
+			res.IntegrationsMissing = append(res.IntegrationsMissing, in.Key)
+		case preview:
+			res.IntegrationsAdded = append(res.IntegrationsAdded, in.Key)
+		case install(ctx, in.Key, in.Version) == nil || install(ctx, in.Key, "") == nil:
+			res.IntegrationsAdded = append(res.IntegrationsAdded, in.Key)
+		default:
+			res.IntegrationsMissing = append(res.IntegrationsMissing, in.Key)
+		}
+	}
+	if preview {
+		return res, nil
+	}
+
+	unlock, err := fileutil.Lock(filepath.Join(dir, local.LockFile))
+	if err != nil {
+		return client.ImportResult{}, err
+	}
+	defer unlock()
+	if d, err = store.Load(); err != nil { // as it is now that the lock is held
+		return client.ImportResult{}, err
+	}
+	env, err := store.Key()
+	if err != nil {
+		return client.ImportResult{}, err
+	}
+	added := map[string]bool{}
+	now := time.Now().UTC()
+	for _, c := range add {
+		if d.FindID(c.ID) >= 0 || d.Find(c.Name) >= 0 {
+			continue
+		}
+		c.Config = maps.Clone(c.Config)
+		if c.Config == nil {
+			c.Config = map[string]any{}
+		}
+		for _, field := range slices.Sorted(maps.Keys(p.Secrets[c.ID])) {
+			if err := local.SetSecret(env, &c, field, p.Secrets[c.ID][field]); err != nil {
+				return client.ImportResult{}, err
+			}
+		}
+		c.Updated = now
+		d.Connections = append(d.Connections, c)
+		added[c.ID] = true
+	}
+	if fresh {
+		s := p.Settings
+		d.Settings.Masking, d.Settings.History, d.Settings.Reveal, d.Settings.NotifyOff = s.Masking, s.History, s.Reveal, s.NotifyOff
+		d.Settings.LocalModel = nil
+		if s.LocalModel != nil {
+			m := *s.LocalModel
+			m.KeyRef = ""
+			if p.LocalModelKey != "" {
+				if err := local.SetLocalModelKey(env, &m, p.LocalModelKey); err != nil {
+					return client.ImportResult{}, err
+				}
+			}
+			d.Settings.LocalModel = &m
+		}
+	} else if m := p.Settings.Masking; m != nil && len(added) > 0 {
+		// Only the choices made for the added connections; the settings for every system stay, and
+		// a computer without any keeps the default level.
+		if d.Settings.Masking == nil {
+			d.Settings.Masking = &local.Masking{Level: masking.Masked}
+		}
+		dm := d.Settings.Masking
+		for _, e := range m.Exceptions {
+			if added[e.ConnectionID] {
+				dm.Exceptions = append(dm.Exceptions, e)
+			}
+		}
+		for _, c := range m.Classes {
+			if added[c.ConnectionID] {
+				dm.Classes = append(dm.Classes, c)
+			}
+		}
+		for _, r := range m.ClassRules {
+			if added[r.ConnectionID] {
+				dm.ClassRules = append(dm.ClassRules, r)
+			}
+		}
+	}
+	d.Settings.FirstRun = "closed"
+	if err := store.Save(d); err != nil {
+		return client.ImportResult{}, err
+	}
+	if res.SafetyRules {
+		if err := locks.SaveUser(dir, *p.UserLocks); err != nil {
+			return client.ImportResult{}, err
+		}
+	}
+	return res, nil
+}
+
+// importSetup opens a setup file with passphrase and applies it to dir, as applySetup does.
+func importSetup(ctx context.Context, dir string, file, passphrase []byte, preview bool, install installFunc) (client.ImportResult, error) {
+	p, created, err := openSetup(file, passphrase)
+	if err != nil {
+		return client.ImportResult{}, err
+	}
+	defer wipeSetup(&p)
+	res, err := applySetup(ctx, dir, p, preview, install)
+	res.Created = created
+	return res, err
+}
+
+// wipeSetup drops the secrets the payload holds, so they are not kept longer than needed.
+func wipeSetup(p *setupPayload) {
+	clear(p.Secrets)
+	p.LocalModelKey = ""
+}
+
+// keptFiles are what deleting everything leaves in the state directory: the Client that is open
+// and the devices signed in to it, which it needs to go on showing the page.
+var keptFiles = []string{"client.json", "client-sessions.json"}
+
+// openLogs are the logs a running Client or tray icon holds open; they are emptied, not removed.
+var openLogs = []string{"client.log", "tray.log"}
+
+// errFilesInUse is a deletion some files resisted, as on Windows while a program has them open.
+var errFilesInUse = errors.New("some files are in use: close your AI tools and try again")
+
+// deleteRefusal says why everything on this computer cannot be deleted, or is nil when it can.
+// An organisation holds the activity record's heads, so the record may only go once the computer
+// has left it; and a system service's state belongs to the administrator.
+func deleteRefusal(dir string, system bool) error {
+	if enrolled(dir) {
+		return errors.New("this computer is in an InCentru Cloud organisation: leave the organisation first, then delete")
+	}
+	if system {
+		return errors.New("the system service holds this computer's data: an administrator removes it with `sudo incentru service uninstall --purge`")
+	}
+	return nil
+}
+
+// deleteEverything removes what incentru keeps in the state directory dir, the activity record
+// included, except the open Client's own files. AI access is paused while it runs. The AI tools'
+// own settings, outside dir, stay as they are.
+func deleteEverything(dir string) error {
+	if err := statedir.SetPaused(dir, true); err != nil {
+		return err
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	var failed bool
+	for _, e := range entries {
+		name := e.Name()
+		switch {
+		case name == statedir.PausedFile || slices.Contains(keptFiles, name):
+		case slices.Contains(openLogs, name):
+			if os.Truncate(filepath.Join(dir, name), 0) != nil {
+				failed = true
+			}
+		default:
+			if os.RemoveAll(filepath.Join(dir, name)) != nil {
+				failed = true
+			}
+		}
+	}
+	if err := statedir.SetPaused(dir, false); err != nil {
+		return err
+	}
+	if failed {
+		return errFilesInUse
+	}
+	return nil
+}
+
+// activityCopy is the activity record as it is kept, the older file first, so that a copy can
+// still be checked line by line.
+func activityCopy(dir string) ([]byte, error) {
+	var out []byte
+	for _, name := range []string{activity.File + ".1", activity.File} {
+		b, err := os.ReadFile(filepath.Join(dir, name))
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, b...)
+	}
+	return out, nil
+}
+
+const dataUsage = `Usage:
+  incentru data [show] [--state-dir DIR]
+      Show what incentru keeps on this computer, and for how long.
+  incentru data export FILE [--passphrase-file F] [--state-dir DIR]
+      Save this computer's setup (systems with their passwords, settings, your own locks) to
+      FILE, encrypted with a passphrase you choose, to bring to another computer.
+  incentru data import FILE [--preview] [--passphrase-file F] [--state-dir DIR]
+      Bring a setup file in. Systems already here stay as they are. --preview only says what
+      would change.
+  incentru data delete --yes [--state-dir DIR]
+      Delete everything incentru keeps on this computer, the activity record included. Your AI
+      tools' own settings stay. Not possible while the computer is in an organisation.
+
+Without --passphrase-file the passphrase is typed without echo, or read as one line of standard
+input. It has at least 12 characters; without it no one can open the file.
+`
+
+func runData(ctx context.Context, args []string, stdout, stderr io.Writer, getenv func(string) string) int {
+	sub := "show"
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		sub, args = args[0], args[1:]
+	}
+	if sub == "help" {
+		fmt.Fprint(stdout, dataUsage)
+		return 0
+	}
+	flags := flag.NewFlagSet("data "+sub, flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	dir := flags.String("state-dir", "", stateDirHelp)
+	passFile := flags.String("passphrase-file", "", "read the passphrase from this file instead of asking")
+	preview := flags.Bool("preview", false, "only say what an import would change")
+	yes := flags.Bool("yes", false, "confirm deleting everything")
+	flags.Usage = func() {
+		fmt.Fprint(stderr, dataUsage)
+		flags.PrintDefaults()
+	}
+	// The file may come before or after the flags.
+	var file string
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		file, args = args[0], args[1:]
+	}
+	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if file == "" && flags.NArg() > 0 {
+		file = flags.Arg(0)
+	}
+	directory := stateDir(*dir, getenv)
+	fail := func(err error) int {
+		fmt.Fprintf(stderr, "incentru data %s: %v\n", sub, err)
+		return 1
+	}
+	switch sub {
+	case "show":
+		o := &nodeOps{directory: directory, getenv: getenv, log: slog.New(slog.DiscardHandler)}
+		v, err := o.Data(ctx)
+		if err != nil {
+			return fail(err)
+		}
+		printData(stdout, v)
+		return 0
+	case "export", "import":
+		if file == "" {
+			flags.Usage()
+			return 2
+		}
+		pass, err := readPassphrase(stderr, *passFile, sub == "export")
+		defer secrets.Wipe(pass)
+		if err != nil {
+			return fail(err)
+		}
+		if sub == "export" {
+			out, err := exportSetup(directory, pass, time.Now())
+			if err != nil {
+				return fail(err)
+			}
+			if err := os.WriteFile(file, out, 0o600); err != nil {
+				return fail(err)
+			}
+			fmt.Fprintf(stdout, "Saved your setup to %s. Keep the passphrase: without it no one can open the file, not even you.\n", file)
+			return 0
+		}
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			return fail(err)
+		}
+		install := func(ctx context.Context, key, version string) error {
+			_, err := integrations.Install(ctx, marketSource(directory, getenv), integrations.Dir(directory), key, version)
+			return err
+		}
+		res, err := importSetup(ctx, directory, raw, pass, *preview, install)
+		if err != nil {
+			return fail(err)
+		}
+		printImport(stdout, res, *preview)
+		return 0
+	case "delete":
+		if !*yes {
+			fmt.Fprintln(stderr, "incentru data delete: this deletes everything incentru keeps on this computer and can't be undone; add --yes to go ahead")
+			return 2
+		}
+		installed, _ := systemService()
+		if err := deleteRefusal(directory, installed || filepath.Clean(directory) == defaultStateDir); err != nil {
+			return fail(err)
+		}
+		if err := deleteEverything(directory); err != nil {
+			return fail(err)
+		}
+		fmt.Fprintln(stdout, "Deleted everything incentru kept on this computer. Your AI tools' own settings are unchanged.")
+		return 0
+	}
+	fmt.Fprint(stderr, dataUsage)
+	return 2
+}
+
+// readPassphrase reads a passphrase from file, or asks for it (twice when twice is set).
+func readPassphrase(stderr io.Writer, file string, twice bool) ([]byte, error) {
+	if file != "" {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			return nil, err
+		}
+		return bytes.TrimRight(raw, "\r\n"), nil
+	}
+	pass, err := readSecretLine(stderr, "Passphrase (input is hidden): ", "passphrase", 1024)
+	if err != nil || !twice {
+		return pass, err
+	}
+	again, err := readSecretLine(stderr, "The same passphrase again: ", "passphrase", 1024)
+	defer secrets.Wipe(again)
+	if err != nil {
+		return pass, err
+	}
+	if !bytes.Equal(pass, again) {
+		return pass, errors.New("the two passphrases are not the same")
+	}
+	return pass, nil
+}
+
+func printData(w io.Writer, v client.DataView) {
+	fmt.Fprintf(w, "incentru keeps %s in %s:\n", humanSize(v.Total), v.StateDir)
+	fmt.Fprintf(w, "  Your systems and settings  %s, %d systems\n", humanSize(v.Systems.Size), v.Systems.Count)
+	keep := "not kept"
+	if v.Sessions.KeepHours > 0 {
+		keep = fmt.Sprintf("kept %d hours", v.Sessions.KeepHours)
+	}
+	fmt.Fprintf(w, "  AI sessions                %s, %d sessions, %s\n", humanSize(v.Sessions.Size), v.Sessions.Count, keep)
+	fmt.Fprintf(w, "  Changes to approve         %s, %d waiting\n", humanSize(v.Approvals.Size), v.Approvals.Pending)
+	fmt.Fprintf(w, "  Activity record            %s, %d entries, at most %s\n", humanSize(v.Activity.Size), v.Activity.Count, humanSize(v.Activity.MaxSize))
+	fmt.Fprintf(w, "  Refused by locks           %s\n", humanSize(v.Refusals.Size))
+	if v.History.Shown {
+		fmt.Fprintf(w, "  Run history                %s, kept %d days, at most %d MB\n", humanSize(v.History.Size), v.History.KeepDays, v.History.MaxMB)
+	}
+	fmt.Fprintf(w, "  Downloads                  %s\n", humanSize(v.Downloads.Size))
+	fmt.Fprintf(w, "  Other                      %s\n", humanSize(v.Other.Size))
+}
+
+func printImport(w io.Writer, r client.ImportResult, preview bool) {
+	verb := map[bool]string{true: "Would add", false: "Added"}[preview]
+	if len(r.SystemsAdded) > 0 {
+		fmt.Fprintf(w, "%s: %s\n", verb, strings.Join(r.SystemsAdded, ", "))
+	}
+	if len(r.SystemsKept) > 0 {
+		fmt.Fprintf(w, "Already here, left as they are: %s\n", strings.Join(r.SystemsKept, ", "))
+	}
+	if r.Settings {
+		fmt.Fprintln(w, map[bool]string{true: "Would take the file's settings.", false: "Took the file's settings."}[preview])
+	}
+	if len(r.IntegrationsAdded) > 0 {
+		fmt.Fprintf(w, "%s from the marketplace: %s\n", map[bool]string{true: "Would install", false: "Installed"}[preview],
+			strings.Join(r.IntegrationsAdded, ", "))
+	}
+	for _, k := range r.IntegrationsMissing {
+		fmt.Fprintf(w, "Add %s again with `incentru integrations install`.\n", k)
+	}
+}
+
+// humanSize is n bytes in the unit a person reads easily.
+func humanSize(n int64) string {
+	switch {
+	case n >= 1<<30:
+		return fmt.Sprintf("%.1f GB", float64(n)/(1<<30))
+	case n >= 1<<20:
+		return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
+	case n >= 1<<10:
+		return fmt.Sprintf("%d KB", n>>10)
+	}
+	return fmt.Sprintf("%d bytes", n)
+}

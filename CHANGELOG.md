@@ -4,6 +4,17 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- Settings → **Your data** shows what incentru keeps on this computer, how much room it takes and
+  how long it stays, with choices for how long AI sessions and run history are kept, and a button
+  to save a copy of the activity record.
+- Move to another computer: save your systems, their passwords, your settings and your own locks
+  to a file locked with a passphrase, and bring it in on the new computer. Systems already there
+  stay as they are, and the integrations the systems use are installed again from the marketplace.
+  `incentru data export` and `incentru data import` do the same from a terminal.
+- **Delete everything** removes all incentru keeps on this computer, the activity record included,
+  after a clear confirmation; `incentru data delete --yes` does the same. A computer in an InCentru
+  Cloud organisation leaves it first.
+
 - Home shows how incentru is doing, in plain words: whether it runs, which AI tools are connected,
   whether each system answers, and whether an update is out. Problems incentru can solve itself
   have a button: connect an AI tool or fix its out-of-date settings, check a system again, turn AI
