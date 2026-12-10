@@ -167,6 +167,10 @@ func saveLocalModel(store *local.Store, url, model, key string, timeoutS int, ke
 	if err != nil {
 		return out, took, fmt.Errorf("the model was not saved: %w", err)
 	}
+	// The try can take minutes: save onto the settings as they are now, not as they were before it.
+	if data, err = store.Load(); err != nil {
+		return out, took, err
+	}
 	data.Settings.LocalModel = m
 	return out, took, store.Save(data)
 }

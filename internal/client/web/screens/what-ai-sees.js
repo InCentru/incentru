@@ -328,7 +328,7 @@
           parts.push(el("progress", { class: "lm-bar", "aria-label": t("Trying the model") }),
             el("p", { "aria-live": "polite" }, t("Trying {model} on an invented text… The first time can take a minute.", { model: job.name })));
         }
-        parts.push(el("div", { class: "hrow" }, cancel));
+        if (job.phase === "download") parts.push(el("div", { class: "hrow" }, cancel));
       } else if (lm.set) {
         const off = el("button", { type: "button", class: "btn fit" }, t("Turn off"));
         off.addEventListener("click", async () => {

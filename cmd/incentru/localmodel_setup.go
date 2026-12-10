@@ -140,7 +140,8 @@ func (o *nodeOps) StartLocalModelSetup(ctx context.Context, edit client.LocalMod
 // CancelLocalModelSetup stops the setup that runs, for the Client.
 func (o *nodeOps) CancelLocalModelSetup(ctx context.Context) (client.LocalModelSetupView, error) {
 	o.setupMu.Lock()
-	if j := o.setup; j.running() {
+	// Only the download can be stopped: once the model is being tried, it is saved when it works.
+	if j := o.setup; j != nil && j.phase == "download" {
 		j.cancel()
 		j.phase = "cancelled"
 	}
