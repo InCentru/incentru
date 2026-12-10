@@ -6,7 +6,10 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/InCentru/incentru/internal/activity"
@@ -97,6 +100,57 @@ func (o *nodeOps) Approvals(ctx context.Context) (client.ApprovalsView, error) {
 		v.Changes = append(v.Changes, approvalSummary(c))
 	}
 	return v, nil
+}
+
+// maxNames is how many real values ApprovalsNamed shows for one change.
+const maxNames = 3
+
+func (o *nodeOps) ApprovalsNamed(ctx context.Context) (client.ApprovalsView, error) {
+	st, inForce, err := o.approvals()
+	if err != nil || st == nil {
+		v, _ := o.Approvals(ctx)
+		return v, err
+	}
+	list, err := st.List()
+	if err != nil {
+		return client.ApprovalsView{}, err
+	}
+	v := client.ApprovalsView{On: inForce.ApproveChanges, Changes: []client.ApprovalSummary{}}
+	for _, c := range list {
+		s := approvalSummary(c)
+		if c.State == approval.Pending && !inForce.NoReveal {
+			s.Names = changeNames(c)
+			if len(s.Names) > 0 {
+				o.recordReveal("approval", c.Connection, len(s.Names))
+			}
+		}
+		v.Changes = append(v.Changes, s)
+	}
+	return v, nil
+}
+
+// changeNames are the first distinct real values change c names, in the order its input names
+// them. A directory name (uid=ada,ou=people,…) is shortened to its first value.
+func changeNames(c approval.Change) []string {
+	var out []string
+	for _, tok := range masking.Tokens(c.Input) {
+		v, ok := c.Values[tok]
+		if !ok {
+			continue
+		}
+		name := strings.TrimSpace(fmt.Sprint(v))
+		if k, rest, ok := strings.Cut(name, "="); ok && !strings.ContainsAny(k, " ,") && strings.Contains(rest, ",") {
+			name, _, _ = strings.Cut(rest, ",")
+		}
+		if name == "" || slices.Contains(out, name) {
+			continue
+		}
+		out = append(out, name)
+		if len(out) == maxNames {
+			break
+		}
+	}
+	return out
 }
 
 var errNoChange = client.Problemf(http.StatusNotFound, "there is no such change: it may have expired")

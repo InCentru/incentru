@@ -399,7 +399,12 @@ func (s *Server) routes() http.Handler {
 		}))
 	})
 	mux.HandleFunc("GET /api/approvals", func(w http.ResponseWriter, r *http.Request) {
-		answer(w, s, call(func() (ApprovalsView, error) { return s.ops.Approvals(r.Context()) }))
+		answer(w, s, call(func() (ApprovalsView, error) {
+			if r.URL.Query().Get("names") == "1" {
+				return s.ops.ApprovalsNamed(r.Context())
+			}
+			return s.ops.Approvals(r.Context())
+		}))
 	})
 	mux.HandleFunc("GET /api/approvals/{id}", func(w http.ResponseWriter, r *http.Request) {
 		id, ok := approvalID(w, r)

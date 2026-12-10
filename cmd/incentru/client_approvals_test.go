@@ -105,6 +105,53 @@ func TestClientShowsNoValuesUnderNoReveal(t *testing.T) {
 	}
 }
 
+// Home lists a pending change with the real values it names, and showing them is a reveal.
+func TestClientNamesWhatAPendingChangeIsAbout(t *testing.T) {
+	ops, ctx := testOps(t, map[string]string{"INCENTRU_APPROVE_CHANGES": "true"}), context.Background()
+	heldChange(t, ops)
+	v, err := ops.ApprovalsNamed(ctx)
+	if err != nil || len(v.Changes) != 1 || strings.Join(v.Changes[0].Names, "|") != "ada|bo" {
+		t.Fatalf("named: %+v %v", v, err)
+	}
+	entries, err := activity.Read(ops.directory, time.Time{})
+	if err != nil || len(entries) != 1 || entries[0].Reveal != "approval" || entries[0].Revealed != 2 {
+		t.Fatalf("activity: %+v %v", entries, err)
+	}
+	if v, err := ops.Approvals(ctx); err != nil || len(v.Changes[0].Names) != 0 {
+		t.Fatalf("plain list: %+v %v", v, err)
+	}
+}
+
+func TestClientNamesNothingUnderNoReveal(t *testing.T) {
+	lockFile := filepath.Join(t.TempDir(), "locks.json")
+	if err := os.WriteFile(lockFile, []byte(`{"approve_changes":true,"no_reveal":true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ops, ctx := testOps(t, map[string]string{"INCENTRU_LOCKS_FILE": lockFile}), context.Background()
+	heldChange(t, ops)
+	v, err := ops.ApprovalsNamed(ctx)
+	if err != nil || len(v.Changes) != 1 || len(v.Changes[0].Names) != 0 {
+		t.Fatalf("named: %+v %v", v, err)
+	}
+}
+
+// The overview names the AI tool that made the last request, as people know it.
+func TestClientOverviewNamesTheAITool(t *testing.T) {
+	ops, ctx := testOps(t, nil), context.Background()
+	if err := os.MkdirAll(ops.directory, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	rec := &activity.Recorder{Dir: ops.directory}
+	for _, tool := range []string{"cursor-vscode", "claude-ai", activity.ClientTool} {
+		if err := rec.Record(activity.Entry{Time: time.Now(), Tool: tool, OK: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if o, err := ops.Overview(ctx); err != nil || !o.AIUsed || o.AITool != "Claude Desktop" {
+		t.Fatalf("overview: %+v %v", o, err)
+	}
+}
+
 func TestClientSessionShowsTheDecisionOnAHeldCall(t *testing.T) {
 	ops, ctx := testOps(t, map[string]string{"INCENTRU_APPROVE_CHANGES": "true"}), context.Background()
 	store, err := local.Open(ops.directory)

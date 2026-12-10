@@ -350,6 +350,9 @@ func (o *nodeOps) Overview(ctx context.Context) (client.Overview, error) {
 	}
 	if fi, err := os.Stat(filepath.Join(o.directory, activity.File)); err == nil && fi.Size() > 0 {
 		v.AIUsed = true
+		if t := activity.LastTool(o.directory); t != "" {
+			v.AITool = aitools.DisplayName(t)
+		}
 	}
 	if v.Enrolled {
 		v.OrgID, v.AgentID, v.ControlPlane = state.OrgID, state.AgentID, state.URL
