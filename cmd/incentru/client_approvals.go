@@ -144,7 +144,8 @@ func changeNames(c approval.Change) []string {
 		if k, rest, ok := strings.Cut(name, "="); ok && !strings.ContainsAny(k, " ,") && strings.Contains(rest, ",") {
 			name, _, _ = strings.Cut(rest, ",")
 		}
-		if name == "" || slices.Contains(out, name) {
+		// A bare number (a count, an id) says nothing on its own, so it is left out.
+		if strings.Trim(name, "0123456789.-") == "" || slices.Contains(out, name) {
 			continue
 		}
 		out = append(out, name)

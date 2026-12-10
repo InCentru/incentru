@@ -9,10 +9,10 @@ Home, Systems, Privacy, History and Settings. Setup, Approvals, AI tools and InC
 from them, and every earlier address still works. Wherever a system or an AI tool appears, it
 carries its mark: the logo, a neutral glyph or its initials (see [Logos](logos.md)).
 
-- **Home**: one line saying whether everything is ready ("Ready: Claude Desktop connected, 2
+- **Home**: one line saying whether everything is ready ("Ready: Cursor connected, 2
   systems connected."), or what is missing, with the button that fixes it; a link to finish the
   setup while it is not done. Below it, **Waiting for you**: each change waiting for approval
-  written as one sentence with the real names ("Claude Desktop wants to unlock an account in
+  written as one sentence with the real names ("VS Code wants to unlock an account in
   Example Directory: Jane Doe"), with Approve, Reject and Details. The names come from the values
   the change uses (at most three); showing them is recorded as a reveal, and under `no_reveal`
   no names are shown. Then **Things you can ask**: for each connected system, the ready requests
