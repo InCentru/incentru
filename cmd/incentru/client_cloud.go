@@ -119,7 +119,7 @@ func (o *nodeOps) SetNode(ctx context.Context, on bool) (client.NodeView, error)
 		if _, err := background.Node.Install(sys, exe); err != nil {
 			if errors.Is(err, background.ErrUnsupported) {
 				return v, client.Problemf(http.StatusConflict,
-					"This computer has no way to keep incentru running in the background. Run `incentru up` in a terminal to keep it connected.")
+					"This computer can't keep incentru running in the background. Open a terminal and run `incentru up` to stay connected.")
 			}
 			return v, err
 		}
@@ -172,7 +172,7 @@ func (o *nodeOps) Leave(ctx context.Context, confirm string) (client.Overview, e
 	}
 	if nodeAnswers(o.directory) {
 		return client.Overview{}, client.Problemf(http.StatusConflict,
-			"incentru is running for this computer. Stop it first, then leave.")
+			"incentru is still running on this computer. Stop it first, then leave.")
 	}
 	// A person's API token for the organisation does not outlast the membership: it goes first,
 	// so a leave that fails later can be tried again with the token already gone.

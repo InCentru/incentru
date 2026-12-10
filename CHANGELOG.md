@@ -4,6 +4,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- Plain words in the Client's Cloud page and error messages: systems instead of connections, and
+  fewer technical terms. Messages that name a missing system now say "no system called …".
 - The Client sets up a model on this computer for summaries: it finds Ollama or LM Studio,
   suggests a model that suits the computer, downloads and tries it, and turns summaries on. Find it
   in Privacy → **Summaries written on this computer**.

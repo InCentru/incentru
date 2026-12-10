@@ -138,7 +138,7 @@ func TestArticlesSettingSendsOneConnectionsHelpArticles(t *testing.T) {
 		strings.Contains(out, "on kb") || !strings.Contains(out, "article_text=real on other") || errOut != "" {
 		t.Fatalf("held back again: code %d, %q %q", code, out, errOut)
 	}
-	if code, _, errOut = invoke(t, env, "settings", "masking", "--articles", "nope"); code != 1 || !strings.Contains(errOut, `no local connection called "nope"`) {
+	if code, _, errOut = invoke(t, env, "settings", "masking", "--articles", "nope"); code != 1 || !strings.Contains(errOut, `no system called "nope"`) {
 		t.Fatalf("unknown connection: code %d, %q", code, errOut)
 	}
 	if code, _, errOut = invoke(t, env, "settings", "masking", "--articles", "kb=never"); code != 2 || !strings.Contains(errOut, "must be record, real or standin") {

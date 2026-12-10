@@ -105,7 +105,7 @@ func chooseImports(directory, locksFile string, getenv func(string) string, data
 	for _, ch := range choices {
 		i := data.Find(ch.Name)
 		if i < 0 {
-			return notFoundError{fmt.Errorf("there is no local connection called %q", ch.Name)}
+			return notFoundError{fmt.Errorf("there is no system called %q", ch.Name)}
 		}
 		if s, out := ic.status(data.Connections[i]); s == local.ImportImported {
 			return conflictError{fmt.Errorf("%s is imported already, as %s", ch.Name, out.Name)}
