@@ -96,14 +96,14 @@
         el("h2", { id: "atoday", class: "h2" }, "Today"),
         el("div", { class: "hrow" }, fig(t.requests, "requests"), fig(t.changes, "changes"), fig(t.hidden, "values hidden"), fig(t.reveals, "shown to you"))),
       el("section", { class: "pnl pad stack s10", "aria-labelledby": "aref" },
-        el("h2", { id: "aref", class: "h2" }, "Refused by a lock"),
+        el("h2", { id: "aref", class: "h2" }, "Refused by a safety rule"),
         refusals.length
           ? el("div", {}, refusals.map((r) => el("div", { class: "rl" },
             el("span", { class: "faint t125 mono" }, ago(r.time)),
             el("span", { class: "who t13" }, r.what),
             el("span", { class: "tag" }, humanize(r.lock)))))
           : el("p", { class: "faint t13" }, "Nothing was refused in this time."),
-        el("a", { href: "#settings", class: "ul t125" }, "See the locks")));
+        el("a", { href: "#settings", class: "ul t125" }, "See the safety rules")));
     return el("div", { class: "cols stretch" }, main, side);
   }
 

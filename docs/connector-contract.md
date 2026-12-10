@@ -336,7 +336,7 @@ opens the connection.
 |---|---|
 | `key` | names the recommendation, lower case and unique in the module |
 | `message` | what the owner reads: one short sentence, what to do and why; the Client puts the connection's name before it |
-| `action` | the button's label; `Open the connection` when left out |
+| `action` | the button's label; `Open the system` when left out |
 | `field` | the key of a setting in `connection.fields` |
 | `when` | `empty` (the setting has no value), `set` (it has one) or `equals` (it is `value`) |
 | `value` | the value, for `equals` |

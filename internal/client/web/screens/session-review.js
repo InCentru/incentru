@@ -169,7 +169,7 @@
         el("div", { class: "stack s14 mt8" },
           look,
           v.systems.map(system),
-          el("p", { class: "faint t12" }, "Hidden details reach your AI as stand-ins, such as [name 1], which only this machine can fill in. " +
+          el("p", { class: "faint t12" }, "Hidden details reach your AI as stand-ins, such as [name 1], which only this computer can fill in. " +
             "A change applies from your AI’s next session; sessions already running keep what they had.")));
     }
     draw();

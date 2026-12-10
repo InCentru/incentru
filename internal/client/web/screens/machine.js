@@ -45,7 +45,7 @@
       }
     }));
     return el("section", { class: "pnl pad stack s10", "aria-labelledby": "mst" },
-      el("h2", { id: "mst", class: "h2" }, "incentru on this machine"),
+      el("h2", { id: "mst", class: "h2" }, "incentru on this computer"),
       el("div", {}, rows),
       el("p", { class: "faint t125" }, "Updates: ", m.update),
       el("div", { class: "hrow" }, check, el("span", { class: "faint t125" }, "Only when you click: InCentru asks which version is the latest.")),
@@ -118,7 +118,7 @@
       el("div", { class: "hrow" }, el("span", { class: "grow t13" }, "Run the Client at sign-in, so links from AI sessions open"), seg),
       m.background_problem ? el("p", { class: "faint t125" }, m.background_problem) : null,
       msg,
-      // The system service runs a node of InCentru Cloud, so it shows once this machine joined
+      // The system service runs a node of InCentru Cloud, so it shows once this computer joined
       // an organisation or has the service.
       m.enrolled || m.system_service ? [
         el("p", { class: "row" }, el("span", { class: "mute grow" }, "System service for a node"), el("span", { class: "val" }, service)),
@@ -126,11 +126,11 @@
         codeRow(m.service_command)] : null);
   }
 
-  // addressPanel lets the Client listen on one more address of this machine, so a browser on
+  // addressPanel lets the Client listen on one more address of this computer, so a browser on
   // another device on that network can open it with a one-time link.
   function addressPanel(m) {
     const input = el("input", { class: "in", type: "text", value: m.client_host || "", placeholder: "192.168.1.20",
-      "aria-label": "Address of this machine", spellcheck: false, autocomplete: "off" });
+      "aria-label": "Address of this computer", spellcheck: false, autocomplete: "off" });
     const save = el("button", { type: "button", class: "btn" }, "Save");
     const out = el("div", { class: "stack s6" });
     const linkBtn = el("button", { type: "button", class: "btn" }, "Make a link for another device");
@@ -139,7 +139,7 @@
       const r = await api("PUT", "/api/machine/address", { host: input.value.trim() });
       out.replaceChildren();
       drawLink(r.client_host);
-      toast(r.client_host ? "The Client also listens on " + r.client_host : "The Client listens on this machine only");
+      toast(r.client_host ? "The Client also listens on " + r.client_host : "The Client listens on this computer only");
     }));
     linkBtn.addEventListener("click", () => busy(linkBtn, async () => {
       const r = await api("POST", "/api/machine/address/link");
@@ -150,7 +150,7 @@
     drawLink(m.client_host);
     return el("section", { class: "pnl pad stack s10", "aria-labelledby": "maddr" },
       el("h2", { id: "maddr", class: "h2" }, "Open from another device"),
-      el("p", { class: "mute t13" }, "The Client listens on this machine only. To open it from another device, give an address this machine has on a network you trust. Leave it empty to keep it here."),
+      el("p", { class: "mute t13" }, "The Client listens on this computer only. To open it from another device, give an address this computer has on a network you trust. Leave it empty to keep it here."),
       el("div", { class: "hrow" }, input, save),
       el("p", { class: "faint t125" }, "Anyone on that network with a link can see your real values, and the connection is not encrypted. Each link works once."),
       linkBtn, out);
@@ -165,7 +165,7 @@
       toast("Run history settings saved");
     }));
     return el("section", { class: "pnl pad stack s10", "aria-labelledby": "mhist" },
-      el("h2", { id: "mhist", class: "h2" }, "Kept on this machine"),
+      el("h2", { id: "mhist", class: "h2" }, "Kept on this computer"),
       el("p", { class: "mute t13" }, "Run history: what each task did, encrypted in the state directory. 0 days keeps none."),
       el("div", { class: "fgrid" },
         el("label", { class: "stack s6" }, el("span", { class: "faint t125" }, "Days"), days),
@@ -187,13 +187,13 @@
     const turnOn = el("button", { type: "button", class: "btn sm pri" }, "Turn on");
     turnOn.addEventListener("click", () => busy(turnOn, async () => {
       drawRows(await api("POST", "/api/locks/trial/turn-on"));
-      toast("The locks you tried are on");
+      toast("The safety rules you tried are on");
       redraw();
     }));
     const stop = el("button", { type: "button", class: "btn sm quiet" }, "Stop trying");
     stop.addEventListener("click", () => busy(stop, async () => {
       await api("DELETE", "/api/locks/trial");
-      toast("Stopped trying the locks");
+      toast("Stopped trying the safety rules");
       redraw();
     }));
     return el("div", { class: "stack s6" },
@@ -225,13 +225,13 @@
       box("No automatic updates", "approve_updates"), box("Public addresses only", "public_egress_only")];
     const sealedOnly = el("input", { type: "checkbox", checked: mine.run_data === "sealed_only" });
     const orgKey = el("select", { class: "in", "aria-label": "Organisation key" },
-      [["", "May pass it to other machines"], ["hold", "hold: keep it, never pass it on"], ["never", "never: never hold it"]]
+      [["", "May pass it to other computers"], ["hold", "hold: keep it, never pass it on"], ["never", "never: never hold it"]]
         .map(([val, label]) => el("option", { value: val, selected: (mine.org_key || "") === val }, label)));
     const limitConn = el("input", { type: "checkbox", checked: !!mine.connectors });
     const conns = (v.connectors || []).map((k) => ({ k, c: el("input", { type: "checkbox", checked: !mine.connectors || mine.connectors.includes(k) }) }));
     const limitHosts = el("input", { type: "checkbox", checked: !!mine.egress_allow });
     const hosts = el("input", { class: "in", type: "text", value: (mine.egress_allow || []).join(", "), placeholder: "api.example.org, *.example.org, 10.20.0.0/16", "aria-label": "Places actions may reach", spellcheck: false });
-    const save = el("button", { type: "button", class: "btn pri" }, "Save my locks");
+    const save = el("button", { type: "button", class: "btn pri" }, "Save my safety rules");
     const tryBtn = el("button", { type: "button", class: "btn" }, "Try first");
     const out = el("div", {});
     const formBody = () => {
@@ -257,7 +257,7 @@
           try {
             await api("PUT", "/api/locks/trial", body);
             out.replaceChildren();
-            toast("Trying these locks from now on; nothing is refused because of them");
+            toast("Trying these safety rules from now on; nothing is refused because of them");
             await drawTrial();
           } catch (e) {
             out.replaceChildren(errorBox(e.message));
@@ -274,7 +274,7 @@
         const nv = await api("PUT", "/api/locks", body);
         drawRows(nv);
         out.replaceChildren();
-        toast("Your locks are saved");
+        toast("Your safety rules are saved");
       } catch (e) {
         out.replaceChildren(errorBox(e.message));
       }
@@ -285,8 +285,8 @@
       el("p", { class: "mute t13" }, "Locks fix what incentru may do here, whatever an AI tool or the organisation asks. When a lock is set in more than one place, the strictest wins."),
       rows,
       el("div", { class: "sec" },
-        el("h3", {}, "Your own locks"),
-        el("p", { class: "mute t13" }, "These only add to the locks above: a lock set on this machine or by the setup key stays whatever you choose here. They are kept in ",
+        el("h3", {}, "Your own safety rules"),
+        el("p", { class: "mute t13" }, "These only add to the locks above: a lock set on this computer or by the setup key stays whatever you choose here. They are kept in ",
           el("span", { class: "mono t12" }, v.user_file), "."),
         trialBox,
         el("div", {}, flags.map((f) => f.node)),
@@ -297,7 +297,7 @@
         el("label", { class: "chk" }, limitHosts, el("span", {}, "Let actions reach only these places")),
         hosts,
         el("div", { class: "hrow" }, save, tryBtn),
-        el("p", { class: "faint t125" }, "Try first shows which recorded AI calls these locks would have refused, without saving them."),
+        el("p", { class: "faint t125" }, "Try first shows which recorded AI calls these safety rules would have refused, without saving them."),
         out));
   }
 
@@ -352,7 +352,7 @@
       el("h2", { id: "mdemo", class: "h2" }, "Example Org demo"),
       el("p", { class: "mute t13" }, d.running
         ? "Example Org's sample directory and helpdesk run on this computer while the Client is open."
-        : "The demo is stopped. Its connections are still listed."),
+        : "The demo is stopped. Its systems are still listed."),
       el("div", { class: "hrow" },
         d.running ? el("button", { type: "button", class: "btn", on: { click: act("POST", "/api/demo/stop", "The demo is stopped") } }, "Stop") : null,
         el("button", { type: "button", class: "btn", on: { click: act("DELETE", "/api/demo", "The demo is removed") } }, d.running ? "Stop and remove" : "Remove")));

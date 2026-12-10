@@ -209,7 +209,7 @@
     try {
       res = await fetch(path, init);
     } catch (e) {
-      throw new Error("could not reach the client: " + e.message);
+      throw new Error("Can't reach incentru. Is it still running? " + e.message);
     }
     let data = null;
     try { data = await res.json(); } catch (e) { /* not JSON */ }
@@ -219,7 +219,7 @@
       throw new Error("unauthorised");
     }
     if (!res.ok) {
-      const err = new Error((data && data.error) || "the request failed (" + res.status + ")");
+      const err = new Error((data && data.error) || "Something went wrong. Try again.");
       if (data && data.detail) err.detail = data.detail;
       throw err;
     }
@@ -335,14 +335,14 @@
       try { data = await res.json(); } catch (e) { /* not JSON */ }
       if (!res.ok || !data || !data.session) {
         setSession(null);
-        showGate((data && data.error) || "the link could not be used (" + res.status + ")");
+        showGate((data && data.error) || "This link can't be used. Open a new one from incentru.");
         return false;
       }
       setSession(data.session);
       const after = takeAfter();
       if (after) history.replaceState(null, "", location.pathname + after);
     } catch (e) {
-      showGate("could not reach the client: " + e.message);
+      showGate("Can't reach incentru. Is it still running? " + e.message);
       return false;
     }
     return true;
@@ -376,7 +376,7 @@
     return { name, arg };
   }
 
-  // setup is where this machine stands with the three setup steps: a connection, the masking
+  // setup is where this computer stands with the three setup steps: a connection, the masking
   // chosen, and an AI tool that has made a request.
   function setup(o) {
     const done = [o.connections > 0, !!o.masking_chosen, !!o.ai_used];

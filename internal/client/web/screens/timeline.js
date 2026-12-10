@@ -549,7 +549,7 @@
 
   function headFor(l) {
     switch (l.tool) {
-      case "connections": return "Looked up the connections";
+      case "connections": return "Looked up the systems";
       case "test_connection": return "Tested " + (l.connection || "a connection");
       case "discover": return "Looked at what " + (l.connection || "a connection") + " holds";
       case "search": return "Searched " + (l.connection || "a connection");

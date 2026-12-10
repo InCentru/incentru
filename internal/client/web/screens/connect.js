@@ -29,8 +29,8 @@
     if (!arg) return gallery(connectors, market, (await api("GET", "/api/connections").catch(() => [])) || [], ctx);
     const c = connectors.find((x) => x.key === arg);
     if (!c) {
-      ctx.header({ title: "Add a connection" });
-      return el("div", { class: "stack" }, errorBox("There is no system called " + arg + " on this machine."),
+      ctx.header({ title: "Add a system" });
+      return el("div", { class: "stack" }, errorBox("There is no system called " + arg + " on this computer."),
         el("a", { href: opt.base.slice(0, -1), class: "ul t13" }, "See all systems"));
     }
     const conns = (await api("GET", "/api/connections")) || [];
@@ -56,7 +56,7 @@
     return cat === "utility" ? 1000 : i < 0 ? 100 : i;
   };
 
-  // systems merges what is on this machine, what the marketplace offers and what the
+  // systems merges what is on this computer, what the marketplace offers and what the
   // connections use into one list of systems.
   function systems(connectors, entries, conns) {
     const offered = new Map(entries.filter((e) => !e.problem).map((e) => [e.key, e]));
@@ -82,8 +82,8 @@
   }
 
   function gallery(connectors, market, conns, ctx) {
-    ctx.header({ title: "Add a connection", sub: "Pick a system your AI should work with",
-      actions: [el("a", { class: "btn", href: "#connections" }, "Back to connections")] });
+    ctx.header({ title: "Add a system", sub: "Pick a system your AI should work with",
+      actions: [el("a", { class: "btn", href: "#connections" }, "Back to systems")] });
     const list = systems(connectors, (market && market.entries) || [], conns);
     const more = list.some((s) => groupOf(s.category) === MORE);
     const groups = GROUPS.concat(more ? [MORE] : []);
@@ -232,7 +232,7 @@
   // ---- steps 2 and 3: set it up, test it, save it ----
 
   function setupPage(c, taken, entry, ctx) {
-    ctx.header({ title: "Add a connection", sub: c.name || c.key,
+    ctx.header({ title: "Add a system", sub: c.name || c.key,
       actions: [el("a", { class: "btn", href: opt.base.slice(0, -1) }, "All systems")] });
 
     let name = c.key;
@@ -243,7 +243,7 @@
     const form = window.ConnectionForm.build({ connector: c, mode: "new" });
     const result = el("div", { class: "testbox", "aria-live": "polite" });
     const testBtn = el("button", { type: "button", class: "btn" }, "Test");
-    const saveBtn = el("button", { type: "button", class: "btn pri" }, "Save connection");
+    const saveBtn = el("button", { type: "button", class: "btn pri" }, "Save system");
     const canDiscover = (c.capabilities || []).includes("discover");
 
     const idle = () => result.replaceChildren(el("p", { class: "lab" }, "Test"),
@@ -255,7 +255,7 @@
       const v = nameInput.value.trim();
       if (!v) return "Required.";
       if (!NAME.test(v)) return "Use lower-case letters, digits, - and _, starting with a letter or digit.";
-      if (taken.includes(v)) return "A connection is already called " + v + ".";
+      if (taken.includes(v)) return "A system is already called " + v + ".";
       return "";
     };
     const check = () => {
@@ -311,7 +311,7 @@
       el("div", { class: "fl" },
         el("span", { class: "flab" }, el("label", { for: "cn-name" }, "Name the AI will use"), el("span", { class: "req" }, "Required")),
         nameInput,
-        el("span", { class: "fhelp" }, "AI tools pick this connection by its name. Lower-case letters, digits, - and _."),
+        el("span", { class: "fhelp" }, "AI tools pick this system by its name. Lower-case letters, digits, - and _."),
         nameErr),
       form.node,
       result,
@@ -355,7 +355,7 @@
       res,
       opt.next ? el("div", { class: "hrow" }, el("a", { class: "btn pri", href: opt.next(name) }, "Continue")) :
         el("div", { class: "hrow" },
-          el("a", { class: "btn pri", href: "#connections/" + q }, "Open the connection"),
+          el("a", { class: "btn pri", href: "#connections/" + q }, "Open the system"),
           el("a", { class: "btn", href: "#privacy/" + q }, "See what the AI gets"),
           el("a", { class: "btn quiet", href: "#connect" }, "Add another")));
     try {
