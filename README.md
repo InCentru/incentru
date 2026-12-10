@@ -180,6 +180,9 @@ them, and every request, change and refusal goes into a record that shows if any
 
 ## More
 
+- **Guides.** Step-by-step guides for everyday tasks, with no terminal: manage WordPress users,
+  unlock a Google Workspace account, answer helpdesk tickets without sharing customer names, and
+  choose what your AI may see. See [Guides](docs/guides/README.md).
 - **Install.** A one-line script, Homebrew (`brew install incentru/tap/incentru`), deb and rpm
   packages, a Windows setup, a macOS disk image, the container image `ghcr.io/incentru/incentru`, or `go install`.
   One program, no account. See [Install](docs/install.md), which also shows how to verify a release.

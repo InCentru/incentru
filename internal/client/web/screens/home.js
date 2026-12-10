@@ -105,7 +105,8 @@
     return el("section", { class: "pnl pad stack s10", "aria-labelledby": "home-first" },
       el("h2", { id: "home-first", class: "h2" }, "Connect your first system"),
       el("p", { class: "mute t13 max640" }, "Pick the system your AI should work with, such as your website, staff directory or helpdesk. Or try it first with Example Org: a sample staff directory and helpdesk with invented people."),
-      el("div", { class: "hrow" }, parts), out);
+      el("div", { class: "hrow" }, parts), out,
+      window.App.guideLinks({ heading: "Not sure where to start? Follow a guide:" }));
   }
 
   async function render(_arg, ctx) {

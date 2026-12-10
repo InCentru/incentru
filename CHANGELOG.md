@@ -4,6 +4,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- Step-by-step guides for everyday tasks, written for people who have never used a terminal:
+  manage WordPress users with your AI, unlock a Google Workspace account, answer helpdesk tickets
+  without sharing customer names, and choose what your AI may see. The Client links them from its
+  empty screens, the systems gallery, the setup of a system they cover, and Health.
 - Settings → **Your data** shows what incentru keeps on this computer, how much room it takes and
   how long it stays, with choices for how long AI sessions and run history are kept, and a button
   to save a copy of the activity record.

@@ -124,6 +124,7 @@
     });
     return el("section", { class: "pnl pad stack s10", id: "hl-help", "aria-labelledby": "hl-help-title" },
       el("h2", { id: "hl-help-title", class: "h2" }, "Get help"),
+      window.App.guideLinks({ heading: "Guides" }),
       el("p", { class: "mute t13 max640" }, "If something still doesn't work, download a short file about this computer's incentru and attach it to a report. It has no passwords, tokens, addresses, names or data from your systems."),
       shown,
       el("div", { class: "hrow" }, dl,

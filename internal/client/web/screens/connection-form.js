@@ -444,6 +444,7 @@
     if (connector && connector.docs) {
       parts.push(el("a", { class: "ul t13", href: connector.docs, target: "_blank", rel: "noopener noreferrer" }, "Read the guide"));
     }
+    if (connector && connector.key) parts.push(window.App.guideLinks({ system: connector.key, heading: "" }));
     return el("div", { class: "stack s10" }, ...parts);
   }
 

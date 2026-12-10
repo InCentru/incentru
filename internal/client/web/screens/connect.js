@@ -117,7 +117,8 @@
     search.addEventListener("input", renderList);
     renderChips();
     renderList();
-    return el("div", { class: "stack s14" }, ...marketNotes(market), el("div", { class: "stack s10" }, search, chips), body);
+    return el("div", { class: "stack s14" }, ...marketNotes(market), window.App.guideLinks(),
+      el("div", { class: "stack s10" }, search, chips), body);
   }
 
   // marketNotes says when the marketplace could not be reached, or is shown as last seen.
@@ -179,10 +180,19 @@
     }
     const name = s.here && !s.problem ? el("a", { class: "flex1 w500 plain", href: setup }, s.name) :
       el("span", { class: "flex1 w500" }, s.name);
+    const guide = el("span", { hidden: true });
+    window.App.guides().then((all) => {
+      const g = all.find((x) => (x.systems || []).includes(s.key));
+      if (!g) return;
+      const a = el("a", { class: "ul t125", href: g.url, target: "_blank", rel: "noopener noreferrer" }, "Guide");
+      a.addEventListener("click", (ev) => ev.stopPropagation());
+      guide.append(a);
+      guide.hidden = false;
+    });
     return el("div", { class: "gcard" },
       el("span", { class: "hrow" }, logoMark(s.logo, s.name), name),
       el("span", { class: "desc mute t13" }, s.description),
-      ...lines, el("div", { class: "gstate" }, ...state), slot);
+      guide, ...lines, el("div", { class: "gstate" }, ...state), slot);
   }
 
   // details is the technical cause of a problem, folded away.
