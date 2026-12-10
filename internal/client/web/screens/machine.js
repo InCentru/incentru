@@ -377,6 +377,13 @@
       el("div", { class: "hrow" }, b));
   }
 
+  // morePanel links to the settings that have a page of their own.
+  function morePanel() {
+    return el("nav", { class: "pnl pad hrow", "aria-label": "More settings" },
+      el("a", { class: "btn", href: "#ai-tools" }, "AI tools"),
+      el("a", { class: "btn", href: "#cloud" }, "InCentru Cloud"));
+  }
+
   async function render(arg, ctx) {
     const [m, locks, trial, advice, demo] = await Promise.all([api("GET", "/api/machine"), api("GET", "/api/locks"), api("GET", "/api/locks/trial"),
       window.App.recommendations(), api("GET", "/api/demo").catch(() => null)]);
@@ -387,7 +394,7 @@
     // "Check for updates" in the desktop menus opens this page and checks at once.
     if (arg === "update") setTimeout(() => { const c = document.getElementById("mcheck"); if (c && ctx.current()) c.click(); }, 0);
     return el("div", { class: "cols" },
-      el("div", { class: "w-wide stack" }, checklistPanel(advice), statusPanel(m), locksPanel(locks, trial)),
+      el("div", { class: "w-wide stack" }, morePanel(), checklistPanel(advice), statusPanel(m), locksPanel(locks, trial)),
       el("aside", { class: "w-side stack" }, pausePanel(), runningPanel(m), addressPanel(m), historyPanel(m), demoPanel(demo), setupPanel()));
   }
 

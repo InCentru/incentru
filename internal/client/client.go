@@ -433,6 +433,8 @@ type ApprovalSummary struct {
 	Connection string    `json:"connection,omitempty"`
 	Action     string    `json:"action,omitempty"`
 	Requested  time.Time `json:"requested"`
+	// AIToolName is AITool as people know it.
+	AIToolName string    `json:"ai_tool_name,omitempty"`
 	Expires    time.Time `json:"expires"`
 	Decided    time.Time `json:"decided,omitzero"`
 	State      string    `json:"state"`

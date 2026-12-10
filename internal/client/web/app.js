@@ -14,14 +14,17 @@
   const AFTER = "incentru.after";
   const SVGNS = "http://www.w3.org/2000/svg";
   const TITLES = {
-    sessions: "Sessions", approvals: "Approvals", connections: "Connections", privacy: "Privacy",
-    "ai-tools": "AI tools", activity: "Activity", settings: "Settings", cloud: "InCentru Cloud", start: "Setup",
-    connect: "Add a connection",
+    home: "Home", sessions: "History", approvals: "Approvals", connections: "Systems", privacy: "Privacy",
+    "ai-tools": "AI tools", activity: "History", settings: "Settings", cloud: "InCentru Cloud", start: "Setup",
+    connect: "Add a system",
   };
   // Screens that moved keep working under their earlier addresses.
   const MOVED = { "what-ai-sees": "privacy", machine: "settings" };
   // Screens reached from another screen keep its place in the rail lit.
-  const RAIL = { connect: "connections" };
+  const RAIL = {
+    start: "home", approvals: "home", connect: "connections", activity: "sessions",
+    "ai-tools": "settings", cloud: "settings",
+  };
 
   const Screens = {};
   let overview = null;
@@ -366,7 +369,7 @@
     const h = location.hash.replace(/^#\/?/, "");
     const parts = h.split("/");
     const first = Object.prototype.hasOwnProperty.call(MOVED, parts[0]) ? MOVED[parts[0]] : parts[0];
-    const name = Object.prototype.hasOwnProperty.call(TITLES, first) ? first : "sessions";
+    const name = Object.prototype.hasOwnProperty.call(TITLES, first) ? first : "home";
     const known = name === first;
     if (name !== parts[0]) history.replaceState(null, "", location.pathname + "#" + (known ? [name, ...parts.slice(1)].join("/") : name));
     const arg = known && parts.length > 1 && parts[1] ? decodeURIComponent(parts.slice(1).join("/")) : null;
@@ -380,11 +383,8 @@
     return { done, count: done.filter(Boolean).length, complete: done.every(Boolean) };
   }
 
-  // rail shows Setup until the first-run setup is closed or every step is done, and the number of
-  // changes waiting in Approvals.
+  // rail shows the number of changes waiting for approval on Home.
   function rail(o) {
-    const s = document.querySelector('.ri[data-route="start"]');
-    if (s) s.hidden = (o.first_run_closed || setup(o).complete) && location.hash.replace(/^#\/?/, "").split("/")[0] !== "start";
     drawPaused(!!o.paused);
     const n = document.getElementById("pending");
     if (n) {
@@ -450,6 +450,12 @@
     }
     window.addEventListener("hashchange", route);
     route();
+  }
+
+  // historySwitch moves between the two views of History: the AI conversations and every request.
+  function historySwitch(current) {
+    const link = (route, label) => el("a", { href: "#" + route, "aria-current": route === current ? "page" : false }, label);
+    return el("nav", { class: "seg", "aria-label": "History" }, link("sessions", "Conversations"), link("activity", "Every request"));
   }
 
   // ---- recommendations ----
@@ -542,7 +548,7 @@
   window.Screens = Screens;
   window.App = {
     trialPanel, advice, adviceRow, shownOn, recommendations, dismissAdvice,
-    el, icon, api, toast, logoMark, connectionMark, connectionsChanged, aiToolMark, copy, copyButton, codeRow, errorBox, plural, humanize, initials,
+    el, icon, api, toast, logoMark, connectionMark, connectionsChanged, aiToolMark, historySwitch, copy, copyButton, codeRow, errorBox, plural, humanize, initials,
     shortDate, ago, parsePlain, showPlain, route, setHeader,
     refreshOverview, overview: () => overview, setup, setPaused,
   };

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/internal/activity"
+	"github.com/InCentru/incentru/internal/aitools"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/locks"
@@ -61,7 +62,8 @@ func (o *nodeOps) recordActivity(e activity.Entry) {
 
 func approvalSummary(c approval.Change) client.ApprovalSummary {
 	return client.ApprovalSummary{ID: c.ID, AITool: c.AITool, Tool: c.Tool, Connection: c.Connection,
-		Action: c.Action, Requested: c.Requested, Expires: c.Expires, Decided: c.Decided, State: c.State}
+		Action: c.Action, Requested: c.Requested, Expires: c.Expires, Decided: c.Decided, State: c.State,
+		AIToolName: aitools.DisplayName(c.AITool)}
 }
 
 // approvalDetail is c with its values filled in, unless the owner keeps no values.

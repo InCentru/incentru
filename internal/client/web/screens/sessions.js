@@ -441,10 +441,9 @@
     const [id, n] = arg ? String(arg).split("/") : [null, null];
     let v = await api("GET", "/api/sessions");
     const st = window.App.setup(window.App.overview());
-    const finish = st.complete ? null : el("a", { class: "btn", href: "#start" }, "Finish setup (" + st.count + " of 3)");
     ctx.header({
-      title: "Sessions", sub: "Your AI chats with the real values filled in. Only you see them, on this machine.",
-      actions: finish ? [finish] : [],
+      title: "History", sub: "Your AI conversations with the real names filled in. Only you see them, on this computer.",
+      actions: [window.App.historySwitch("sessions")],
     });
     if (v.locked) return lockedPanel();
     const root = el("div", { class: "cs" + (id ? " open" : "") });

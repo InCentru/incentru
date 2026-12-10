@@ -203,6 +203,9 @@ ul,ol{padding:0;list-style:none}
 .seg button{min-height:28px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:var(--mute);font-family:inherit;font-size:12.5px;cursor:pointer}
 .seg button[aria-pressed="true"]{background:var(--raise);color:var(--fg);font-weight:500}
 .seg button[disabled]{opacity:.5;cursor:default}
+.seg a{display:inline-flex;align-items:center;min-height:28px;padding:0 10px;border-radius:7px;color:var(--mute);font-size:12.5px;text-decoration:none}
+.seg a[aria-current="page"]{background:var(--raise);color:var(--fg);font-weight:500}
+.home-req{overflow-wrap:anywhere}
 .rl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:11px 0;border-top:1px solid var(--line);font-size:13.5px}
 .rl:first-child{border-top:0}
 .rl .who{flex:1 1 140px;min-width:0}
