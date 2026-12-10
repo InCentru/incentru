@@ -4,10 +4,10 @@
   "language": 1,
   "key": "matrix",
   "name": "Matrix",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "publisher": "incentru",
   "category": "chat",
-  "description": "Matrix rooms and Synapse users: send messages, invite or remove people, and create or deactivate users.",
+  "description": "Send messages to Matrix rooms, invite or remove people, and add or deactivate users on a Synapse server.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#matrix",
   "logo": "logo.svg",
   "connection": {
@@ -18,7 +18,7 @@
         "type": "url",
         "required": true,
         "group": "simple",
-        "help": "The address of your Matrix homeserver.",
+        "help": "The address of your Matrix homeserver, as clients connect to it.",
         "placeholder": "https://matrix.example.org"
       },
       {
@@ -28,14 +28,15 @@
         "required": true,
         "group": "simple",
         "secret": true,
-        "help": "The access token of the Matrix user incentru acts as. In a Matrix client it is under Settings, Help and About, Advanced."
+        "help": "The access token of the Matrix user incentru acts as. Keep it secret: it works like that user's password.",
+        "where": "Settings → Help & About → Access Token: scroll to the bottom of the page and expand it. In Element, open Settings from your profile picture. Do not sign out of that session afterwards, or the token stops working."
       },
       {
         "key": "server_name",
         "label": "Server name",
         "type": "string",
         "group": "simple",
-        "help": "The part after the colon in your Matrix IDs; lets actions take a short user name such as ada instead of @ada:example.org.",
+        "help": "The part after the colon in your Matrix IDs. It lets actions accept a short user name such as ada instead of @ada:example.org.",
         "placeholder": "example.org"
       },
       {
@@ -43,17 +44,18 @@
         "label": "Timeout (seconds)",
         "type": "integer",
         "group": "advanced",
+        "default": 30,
         "min": 1,
         "max": 300,
-        "help": "How long a request may take before it fails; 30 when empty.",
-        "placeholder": "30"
+        "help": "How long to wait for an answer before giving up, in seconds."
       },
       {
         "key": "verify_tls",
         "label": "Verify the TLS certificate",
         "type": "boolean",
         "group": "advanced",
-        "help": "Check the server certificate. Leave on unless the server uses a self-signed certificate; on when empty."
+        "default": true,
+        "help": "Leave on. Turn off only for a test system that uses a certificate it made itself."
       },
       {
         "key": "ca_cert",
@@ -65,14 +67,28 @@
       }
     ],
     "setup": [
-      "Create a Matrix user for incentru. Make it a Synapse server administrator if it should manage users or add people to rooms.",
-      "Sign in as that user and copy its access token.",
+      "Create a Matrix user for incentru. Make it a server administrator (Synapse) if it should manage users or add people to rooms.",
+      "Sign in as that user in a Matrix client such as Element, open Settings → Help & About, scroll to the bottom, expand Access Token and copy it. Do not sign out of that session afterwards.",
       "Invite the user to the rooms it should send messages to or manage.",
-      "Give the homeserver address, the token and the server name in the connection."
-    ]
+      "Paste the homeserver address, the token and the server name here."
+    ],
+    "problems": {
+      "denied": {
+        "title": "The homeserver did not accept the token, or the account is not a server administrator.",
+        "fix": "Copy the access token again from Settings → Help & About while signed in as the right user; signing out of that session makes it stop working. To manage users or add people to rooms the account must be a Synapse server administrator, which is set on the server rather than in the client."
+      },
+      "not_found": {
+        "title": "This address does not answer as a Matrix homeserver.",
+        "fix": "Check the homeserver address, the one your Matrix client connects to, which can differ from the domain in people's IDs."
+      },
+      "invalid": {
+        "title": "A setting is missing.",
+        "fix": "Give the homeserver address and the access token."
+      }
+    }
   },
   "capabilities": ["test"],
-  "privacy": {"outside_content": true},
+  "privacy": {"outside_content": true, "preset": "hide-people"},
   "actions": {
     "send_message": {
       "title": "Send a message",
@@ -525,5 +541,32 @@
       }
     ],
     "output": "{'ok': true, 'user_id': get(r.me.body, 'user_id'), 'server_admin': 'admin' in r && r.admin.status == 200.0 && get(r.admin.body, 'admin') == true}"
-  }
+  },
+  "tasks": [
+    {
+      "key": "post_message",
+      "title": "Post an announcement",
+      "request": "In {system}, send a message to the room #general:example.org saying the office is closed on Friday.",
+      "actions": [
+        "send_message"
+      ]
+    },
+    {
+      "key": "room_members",
+      "title": "See who is in a room",
+      "request": "In {system}, list who is in the room #support:example.org.",
+      "actions": [
+        "list_room_members"
+      ]
+    },
+    {
+      "key": "offboard",
+      "title": "Deactivate someone who left",
+      "request": "In {system}, deactivate the user @sam:example.org, who has left.",
+      "actions": [
+        "get_user",
+        "deactivate_user"
+      ]
+    }
+  ]
 }

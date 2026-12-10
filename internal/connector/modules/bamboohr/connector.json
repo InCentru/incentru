@@ -4,10 +4,10 @@
   "language": 1,
   "key": "bamboohr",
   "name": "BambooHR",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "incentru",
   "category": "hr",
-  "description": "Employees in BambooHR: the directory, one employee, and who changed since a date.",
+  "description": "Look up employees and see who joined, left or changed since a date.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#bamboohr",
   "logo": "logo.svg",
   "connection": {
@@ -18,8 +18,9 @@
         "type": "string",
         "required": true,
         "group": "simple",
-        "help": "The name in your BambooHR address: example for example.bamboohr.com.",
-        "placeholder": "example"
+        "help": "The first part of your BambooHR address, before .bamboohr.com.",
+        "placeholder": "example",
+        "where": "The address you sign in to BambooHR at: https://<company domain>.bamboohr.com"
       },
       {
         "key": "api_key",
@@ -28,15 +29,17 @@
         "required": true,
         "group": "simple",
         "secret": true,
-        "help": "An API key of the BambooHR user incentru acts as, made under the account menu, API Keys."
+        "help": "A key that lets incentru act as one BambooHR user, with the same access that user has.",
+        "where": "Your name (lower left) → API Keys → Add New Key: give it a name and click Generate Key."
       },
       {
         "key": "base_url",
         "label": "API address",
         "type": "url",
         "group": "advanced",
+        "default": "https://api.bamboohr.com",
         "pattern": "^https://",
-        "help": "Only when BambooHR gives your company another API address; https://api.bamboohr.com when empty.",
+        "help": "Only when BambooHR gives your company another API address. Leave as it is otherwise.",
         "placeholder": "https://api.bamboohr.com"
       },
       {
@@ -44,19 +47,35 @@
         "label": "Timeout (seconds)",
         "type": "integer",
         "group": "advanced",
+        "default": 30,
         "min": 1,
         "max": 300,
-        "help": "How long a request may take before it fails; 30 when empty.",
-        "placeholder": "30"
+        "help": "How long to wait for an answer before giving up, in seconds."
       }
     ],
     "setup": [
-      "Create a BambooHR user for incentru, or use an existing one, with an access level that can see the employee fields the actions read.",
-      "Signed in as that user, open the account menu, choose API Keys and add a key.",
-      "Give the company domain and the key in the connection."
-    ]
+      "Sign in to BambooHR as the user incentru should act as, or make a user for it first.",
+      "Check that user's access level can see the employee fields the actions read. A key can see only what its user can see.",
+      "Click your name in the lower left corner, choose API Keys and add a new key. Copy it.",
+      "Paste your company domain and the key here."
+    ],
+    "problems": {
+      "denied": {
+        "title": "BambooHR did not accept the API key, or the user may not do this.",
+        "fix": "Make a new key under your name → API Keys while signed in as that user. If the key is right, the user's access level may be too low: ask a BambooHR administrator to widen it. BambooHR also blocks API access for a while after repeated wrong keys; wait a little and try again."
+      },
+      "not_found": {
+        "title": "This company domain does not answer as a BambooHR account.",
+        "fix": "Check the company domain: it is the part before .bamboohr.com in the address you sign in at."
+      },
+      "invalid": {
+        "title": "The company domain is not valid.",
+        "fix": "Give only the first part of your BambooHR address, such as example, not the whole address."
+      }
+    }
   },
   "capabilities": ["test"],
+  "privacy": {"preset": "hide-people"},
   "actions": {
     "list_employees": {
       "title": "List employees",
@@ -258,5 +277,33 @@
   "test": {
     "requests": [{"name": "fields", "method": "GET", "path": "'/meta/fields'"}],
     "output": "{'ok': true, 'fields': size(objects(r.fields.body))}"
-  }
+  },
+  "tasks": [
+    {
+      "key": "joiners_leavers",
+      "title": "See who joined or left this month",
+      "request": "In {system}, tell me who joined the company, changed jobs or left since the start of this month.",
+      "actions": [
+        "changed_employees",
+        "get_employee"
+      ]
+    },
+    {
+      "key": "department_list",
+      "title": "List the people in a department",
+      "request": "In {system}, list everyone in the Sales department with their job title and who they report to.",
+      "actions": [
+        "list_employees"
+      ]
+    },
+    {
+      "key": "look_up_colleague",
+      "title": "Look up a colleague",
+      "request": "In {system}, find the employee with the email jordan@example.org and tell me their job title, department and manager.",
+      "actions": [
+        "find_employee_by_email",
+        "get_employee"
+      ]
+    }
+  ]
 }

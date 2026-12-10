@@ -4,10 +4,10 @@
   "language": 1,
   "key": "servicenow",
   "name": "ServiceNow",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "incentru",
   "category": "helpdesk",
-  "description": "ServiceNow incidents and users: create and update incidents, read and query any table, and manage user accounts.",
+  "description": "Open and update ServiceNow incidents, look up records in any table, and manage user accounts.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#servicenow",
   "logo": "logo.svg",
   "connection": {
@@ -19,57 +19,74 @@
         "required": true,
         "group": "simple",
         "pattern": "^https://",
-        "help": "The address of your ServiceNow instance, such as https://example.service-now.com.",
+        "help": "The address of your ServiceNow instance, as you open it in a browser.",
         "placeholder": "https://example.service-now.com"
       },
       {
         "key": "username",
-        "label": "Username",
+        "label": "User name",
         "type": "string",
         "group": "simple",
-        "help": "The user name of the integration account incentru signs in as.",
+        "help": "The user name of the account incentru signs in as. Use a separate account made for this, not a person's own.",
         "placeholder": "incentru.integration"
       },
       {
         "key": "password",
         "label": "Password",
         "type": "string",
-        "secret": true,
         "group": "simple",
-        "help": "The password of that account."
+        "secret": true,
+        "help": "The password of that account. Leave empty if you sign in with OAuth."
       },
       {
         "key": "client_id",
         "label": "OAuth client ID",
         "type": "string",
         "group": "simple",
-        "help": "Only when you sign in with OAuth: the client ID of an OAuth application registered in the instance, under System OAuth, Application Registry."
+        "help": "Only to sign in with OAuth: the client ID of the OAuth application you registered in your instance.",
+        "where": "All → System OAuth → Application Registry → New → Create an OAuth API endpoint for external clients: the Client ID is shown on the form after you submit it."
       },
       {
         "key": "client_secret",
         "label": "OAuth client secret",
         "type": "string",
-        "secret": true,
         "group": "simple",
-        "help": "The client secret of the same OAuth application."
+        "secret": true,
+        "help": "The client secret of the same OAuth application.",
+        "where": "All → System OAuth → Application Registry → open your application → Client Secret"
       },
       {
         "key": "timeout_s",
         "label": "Timeout (seconds)",
         "type": "integer",
         "group": "advanced",
+        "default": 30,
         "min": 1,
         "max": 300,
-        "help": "How long a request may take before it fails; 30 when empty.",
-        "placeholder": "30"
+        "help": "How long to wait for an answer before giving up, in seconds."
       }
     ],
     "setup": [
-      "In ServiceNow, create a user for incentru, an integration account that signs in only through the API.",
-      "Give it the roles to read the tables you query, to create and update incidents (itil), and to change users (user_admin) if you use the user actions.",
-      "Give the instance address, the user name and the password in the connection.",
-      "To use OAuth instead of basic sign-in, register an OAuth application under System OAuth and add its client ID and secret."
-    ]
+      "Sign in to ServiceNow as an administrator.",
+      "Open All → User Administration → Users and click New. Make a user for incentru with a user name and a password, and click Submit.",
+      "Give that user the roles it needs: access to read the tables you query (the test reads the User table), itil to create and update incidents, and user_admin to change users if you use the user actions.",
+      "Paste your instance address, the user name and the password here.",
+      "To sign in with OAuth instead, open All → System OAuth → Application Registry, click New, choose Create an OAuth API endpoint for external clients, give it a name and click Submit. Paste its client ID and client secret here as well."
+    ],
+    "problems": {
+      "denied": {
+        "title": "ServiceNow did not accept the sign-in, or the account may not read the User table.",
+        "fix": "Check the user name and password, and that the user is not locked out or inactive under All → User Administration → Users. If you use OAuth, check the application under All → System OAuth → Application Registry is active and the client ID and secret match. If the sign-in is right, give the user the roles it needs under Roles on its record."
+      },
+      "not_found": {
+        "title": "This address does not answer as a ServiceNow instance.",
+        "fix": "Check the instance address: it is the one you open ServiceNow at, such as https://example.service-now.com. A hibernating developer instance must be woken first."
+      },
+      "invalid": {
+        "title": "The instance address is not valid.",
+        "fix": "Give the address starting with https://, with nothing after the host name."
+      }
+    }
   },
   "capabilities": ["test"],
   "privacy": {
@@ -80,7 +97,14 @@
       "short_description": "text",
       "work_notes": "text"
     },
-    "outside_content": true
+    "outside_content": true,
+    "defaults": {
+      "text": {
+        "rule": "summary",
+        "why": "Anyone can raise a ticket and tickets often name other people, so your AI gets a short summary written by a model you run, not the text."
+      }
+    },
+    "preset": "hide-people"
   },
   "actions": {
     "create_incident": {
@@ -426,5 +450,42 @@
       }
     ],
     "output": "{'ok': true}"
-  }
+  },
+  "tasks": [
+    {
+      "key": "open_incidents",
+      "title": "Summarise open incidents",
+      "request": "In {system}, summarise the open incidents with the highest priority and say which have nobody assigned.",
+      "actions": [
+        "query_table",
+        "get_record"
+      ]
+    },
+    {
+      "key": "todays_incidents",
+      "title": "Summarise today's incidents",
+      "request": "In {system}, summarise the incidents opened today and what they are about.",
+      "actions": [
+        "query_table"
+      ]
+    },
+    {
+      "key": "new_incident",
+      "title": "Report a problem",
+      "request": "In {system}, open an incident saying the printer on the second floor doesn't print, reported by jordan@example.org.",
+      "actions": [
+        "find_user",
+        "create_incident"
+      ]
+    },
+    {
+      "key": "offboard",
+      "title": "Deactivate someone who left",
+      "request": "In {system}, deactivate the account of sam@example.org, who has left.",
+      "actions": [
+        "find_user",
+        "deactivate_user"
+      ]
+    }
+  ]
 }

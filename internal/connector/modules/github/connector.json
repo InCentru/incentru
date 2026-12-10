@@ -4,22 +4,27 @@
   "language": 1,
   "key": "github",
   "name": "GitHub",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "publisher": "incentru",
   "category": "code",
-  "description": "GitHub organisation members, teams and issues: invite and remove people, manage teams, open and comment on issues.",
+  "description": "Invite and remove people in your GitHub organisation, manage teams, and open and comment on issues.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#github",
   "logo": "logo.svg",
   "connection": {
     "fields": [
       {
         "key": "token",
-        "label": "Access token",
+        "label": "Access token (classic)",
         "type": "string",
         "required": true,
         "group": "simple",
         "secret": true,
-        "help": "A personal access token of the account incentru acts as, made under Settings, Developer settings."
+        "help": "A personal access token made for the account incentru acts as. It lets incentru manage the organisation's members and teams and work with issues. You can delete it at any time on the same page.",
+        "where": "Your profile picture → Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token → Generate new token (classic): type incentru as the note, tick admin:org and repo, then click Generate token.",
+        "link": {
+          "label": "Make one in GitHub",
+          "url": "https://github.com/settings/tokens/new?scopes=admin:org,repo&description=incentru"
+        }
       },
       {
         "key": "organisation",
@@ -27,7 +32,7 @@
         "type": "string",
         "required": true,
         "group": "simple",
-        "help": "The name of the organisation, as in its address.",
+        "help": "The name of your organisation, as it appears in its address: github.com/<name>.",
         "placeholder": "example-org"
       },
       {
@@ -35,8 +40,9 @@
         "label": "API address",
         "type": "url",
         "group": "advanced",
+        "default": "https://api.github.com",
         "pattern": "^https?://",
-        "help": "Only for GitHub Enterprise Server: its API address. https://api.github.com when empty.",
+        "help": "Only for GitHub Enterprise Server: the address of its API. Leave as it is for github.com.",
         "placeholder": "https://github.example.org/api/v3"
       },
       {
@@ -44,20 +50,36 @@
         "label": "Timeout (seconds)",
         "type": "integer",
         "group": "advanced",
+        "default": 30,
         "min": 1,
         "max": 300,
-        "help": "How long a request may take before it fails; 30 when empty.",
-        "placeholder": "30"
+        "help": "How long to wait for an answer before giving up, in seconds."
       }
     ],
     "setup": [
-      "Use an account that is an owner of the organisation, or create a machine account and make it one.",
-      "Create a personal access token for that account with the admin:org scope to manage members and teams, and repo (or issues access) to open and comment on issues.",
-      "Give the token and the organisation name in the connection. If the organisation enforces SAML single sign-on, authorise the token for it."
-    ]
+      "Sign in to GitHub with an account that is an owner of the organisation, or make a separate account for incentru and ask an owner to make it one.",
+      "Open your profile picture → Settings → Developer settings → Personal access tokens → Tokens (classic) and click Generate new token (classic).",
+      "Type incentru as the note and tick admin:org (to manage members and teams) and repo (to open and comment on issues).",
+      "Click Generate token and copy it: GitHub shows it only once. Paste it here with the organisation name.",
+      "If the organisation uses SAML single sign-on, open the token in your list of tokens and click Configure SSO, then Authorize next to the organisation."
+    ],
+    "problems": {
+      "denied": {
+        "title": "GitHub did not accept the token, or it lacks a permission.",
+        "fix": "Check that the token has not expired or been deleted under Settings → Developer settings → Personal access tokens, and that it has the admin:org and repo scopes. The account must be an owner of the organisation. If the organisation uses SAML single sign-on, authorise the token for it with Configure SSO."
+      },
+      "not_found": {
+        "title": "GitHub cannot find this organisation.",
+        "fix": "Check the organisation name: it is the part after github.com/ in its address. A token that cannot see the organisation gives the same answer; if you use GitHub Enterprise Server, also check the API address."
+      },
+      "invalid": {
+        "title": "A setting is missing.",
+        "fix": "Give an access token and the name of your organisation."
+      }
+    }
   },
   "capabilities": ["test"],
-  "privacy": {"outside_content": true},
+  "privacy": {"outside_content": true, "preset": "hide-personal"},
   "actions": {
     "list_members": {
       "title": "List members",
@@ -376,5 +398,35 @@
       }
     ],
     "output": "{'ok': true, 'organisation': text(conn.organisation)}"
-  }
+  },
+  "tasks": [
+    {
+      "key": "members_teams",
+      "title": "See who has access",
+      "request": "In {system}, list the organisation's members and the teams each one is in.",
+      "actions": [
+        "list_members",
+        "list_teams"
+      ]
+    },
+    {
+      "key": "invite",
+      "title": "Invite someone",
+      "request": "In {system}, invite jordan@example.org to the organisation and add them to the developers team.",
+      "actions": [
+        "invite_member",
+        "list_teams",
+        "add_to_team"
+      ]
+    },
+    {
+      "key": "offboard",
+      "title": "Remove someone who left",
+      "request": "In {system}, remove the user sam-example from the organisation.",
+      "actions": [
+        "list_members",
+        "remove_member"
+      ]
+    }
+  ]
 }

@@ -4,10 +4,10 @@
   "language": 1,
   "key": "zendesk",
   "name": "Zendesk",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "publisher": "incentru",
   "category": "helpdesk",
-  "description": "Zendesk tickets and users: create, read and update tickets, and find, create and suspend users.",
+  "description": "Create, read and update Zendesk tickets, and find, add and suspend users.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#zendesk",
   "logo": "logo.svg",
   "connection": {
@@ -19,7 +19,7 @@
         "required": true,
         "group": "simple",
         "pattern": "^https://",
-        "help": "The address of your Zendesk account, without a path.",
+        "help": "The address of your Zendesk account, with no path after it.",
         "placeholder": "https://example.zendesk.com"
       },
       {
@@ -27,8 +27,8 @@
         "label": "Email address",
         "type": "string",
         "group": "simple",
-        "help": "The email address of the Zendesk user incentru acts as.",
-        "placeholder": "incentru@example.org"
+        "help": "The email address that user signs in to Zendesk with. Tickets and changes are made as this user.",
+        "placeholder": "ada@example.org"
       },
       {
         "key": "api_token",
@@ -36,25 +36,41 @@
         "type": "string",
         "group": "simple",
         "secret": true,
-        "help": "An API token made in the Admin Center, under Apps and integrations, APIs, Zendesk API."
+        "help": "A token Zendesk makes for incentru, used with the email address in place of a password.",
+        "where": "Admin Center → Apps and integrations → APIs → API tokens → Add API token: give it a description and click Save."
       },
       {
         "key": "timeout_s",
         "label": "Timeout (seconds)",
         "type": "integer",
         "group": "advanced",
+        "default": 30,
         "min": 1,
         "max": 300,
-        "help": "How long a request may take before it fails; 30 when empty.",
-        "placeholder": "30"
+        "help": "How long to wait for an answer before giving up, in seconds."
       }
     ],
     "setup": [
-      "Create an agent in Zendesk for incentru. Make it an administrator if it should create or suspend users; an agent is enough for tickets.",
-      "In the Admin Center, open Apps and integrations, APIs, Zendesk API and switch on token access.",
-      "Add an API token and copy it; it is shown once.",
-      "Give the account address, the agent's email address and the token in the connection."
-    ]
+      "Sign in to Zendesk as an administrator and open the Admin Center.",
+      "Make a user for incentru. It needs to be an administrator if it should create or suspend users; an agent is enough for tickets.",
+      "Open Apps and integrations → APIs → API configuration, tick Allow API token access and click Save.",
+      "Open Apps and integrations → APIs → API tokens, click Add API token, give it a description and click Save. Copy the token: it is shown only once.",
+      "Paste your account address, the user's email address and the token here."
+    ],
+    "problems": {
+      "denied": {
+        "title": "Zendesk did not accept the email address and token, or the user may not do this.",
+        "fix": "Check the email address, and that API token access is on under Admin Center → Apps and integrations → APIs → API configuration. Make a new token under API tokens if it was deactivated or deleted. If those are right, the user needs more rights: make it an administrator in the Admin Center."
+      },
+      "not_found": {
+        "title": "This address does not answer as a Zendesk account.",
+        "fix": "Check the account address: it is https:// followed by your subdomain and .zendesk.com, with no path."
+      },
+      "invalid": {
+        "title": "The account address is not valid.",
+        "fix": "Give the address starting with https://, such as https://example.zendesk.com."
+      }
+    }
   },
   "capabilities": ["test"],
   "privacy": {
@@ -67,11 +83,13 @@
       {
         "key": "ticket_text",
         "title": "Ticket text",
-        "help": "How the model reads what people write in tickets.",
+        "help": "How your AI reads what people write in tickets. Anyone can write one and they often name other people, so your AI gets a short summary written by a model you run, not the text, unless you choose otherwise.",
         "fields": ["subject", "description"],
-        "rules": ["standin", "summary", "record", "real"]
+        "rules": ["standin", "summary", "record", "real"],
+        "default": "summary"
       }
-    ]
+    ],
+    "preset": "hide-people"
   },
   "actions": {
     "create_ticket": {
@@ -312,5 +330,42 @@
   "test": {
     "requests": [{"name": "me", "method": "GET", "path": "'/users/me'"}],
     "output": "{'ok': true, 'name': get(r.me.body, 'user.name'), 'role': get(r.me.body, 'user.role')}"
-  }
+  },
+  "tasks": [
+    {
+      "key": "ticket_summary",
+      "title": "Summarise a ticket",
+      "request": "In {system}, read ticket 1234 and tell me what the customer needs and what we have said so far.",
+      "actions": [
+        "get_ticket"
+      ]
+    },
+    {
+      "key": "reply_ticket",
+      "title": "Answer a ticket",
+      "request": "In {system}, draft a reply to ticket 1234 and show it to me. Once I agree, add it to the ticket and set it to pending.",
+      "actions": [
+        "get_ticket",
+        "update_ticket"
+      ]
+    },
+    {
+      "key": "new_ticket",
+      "title": "Log a request",
+      "request": "In {system}, create a ticket for jordan@example.org saying they can't sign in to the customer portal, with high priority.",
+      "actions": [
+        "find_user",
+        "create_ticket"
+      ]
+    },
+    {
+      "key": "suspend_spam",
+      "title": "Stop a spam sender",
+      "request": "In {system}, find the user spam@example.com and suspend them so their tickets stop coming in.",
+      "actions": [
+        "find_user",
+        "suspend_user"
+      ]
+    }
+  ]
 }

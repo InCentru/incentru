@@ -4,10 +4,10 @@
   "language": 2,
   "key": "okta",
   "name": "Okta",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "publisher": "incentru",
   "category": "identity",
-  "description": "Okta accounts and groups: find, create, change, suspend and delete users, reset passwords, and manage group members.",
+  "description": "Find, add, change, suspend and delete people in Okta, reset passwords, and manage group members.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#okta",
   "logo": "logo.svg",
   "connection": {
@@ -19,38 +19,42 @@
         "required": true,
         "group": "simple",
         "pattern": "^https://",
-        "help": "The address of your Okta organisation, such as https://example.okta.com.",
+        "help": "The address of your Okta organisation, such as https://example.okta.com. Use the address without -admin in it.",
         "placeholder": "https://example.okta.com"
       },
       {
         "key": "api_token",
         "label": "API token",
         "type": "string",
-        "secret": true,
         "group": "simple",
-        "help": "An API token created in the Okta admin console under Security, API, Tokens. Use this or the app credentials below."
+        "secret": true,
+        "help": "A token made in the Okta Admin Console. It acts with the rights of the administrator who made it. Use it, or the app client ID and secret below.",
+        "where": "Admin Console → Security → API → Tokens → Create token: give it a name, click Create token and copy the value, which is shown only once."
       },
       {
         "key": "client_id",
         "label": "Client ID",
         "type": "string",
         "group": "simple",
-        "help": "The client ID of an API services app in Okta. Use with the client secret instead of an API token."
+        "help": "The client ID of an API Services app in Okta. Use it with the client secret instead of an API token.",
+        "where": "Applications → Applications → your app → General → Client Credentials"
       },
       {
         "key": "client_secret",
         "label": "Client secret",
         "type": "string",
-        "secret": true,
         "group": "simple",
-        "help": "The client secret of the same app."
+        "secret": true,
+        "help": "The client secret of the same app.",
+        "where": "Applications → Applications → your app → General → Client Credentials"
       },
       {
         "key": "scopes",
         "label": "Scopes",
         "type": "string",
         "group": "advanced",
-        "help": "The scopes requested for the app, separated by spaces; okta.users.manage okta.groups.manage okta.users.read okta.groups.read when empty.",
+        "default": "okta.users.manage okta.groups.manage okta.users.read okta.groups.read",
+        "help": "The permissions requested for the app, separated by spaces. Leave as it is unless you granted the app different Okta API scopes.",
         "placeholder": "okta.users.manage okta.groups.manage okta.users.read okta.groups.read"
       },
       {
@@ -58,20 +62,35 @@
         "label": "Timeout (seconds)",
         "type": "integer",
         "group": "advanced",
+        "default": 30,
         "min": 1,
         "max": 300,
-        "help": "How long a request may take before it fails; 30 when empty.",
-        "placeholder": "30"
+        "help": "How long to wait for an answer before giving up, in seconds."
       }
     ],
     "setup": [
-      "In the Okta admin console, create an API token under Security, API, Tokens, or an API services app with a client secret.",
-      "Use an administrator role that can manage users and groups, such as a group administrator for the groups concerned.",
-      "For an app, grant the scopes okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage.",
-      "Give the Okta address and either the token or the client ID and secret in the connection."
-    ]
+      "Sign in to the Okta Admin Console as an administrator.",
+      "Either make an API token: Security → API → Tokens → Create token. The token acts with the rights of the administrator who made it, so that administrator needs a role that can manage users and groups, such as a group administrator for the groups concerned.",
+      "Or make an app: Applications → Applications → Create App Integration → API Services. Under Admin Roles give it a role that can manage users and groups, then open the Okta API Scopes tab and grant okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage.",
+      "Paste your Okta address and either the token or the app's client ID and client secret here."
+    ],
+    "problems": {
+      "denied": {
+        "title": "Okta did not accept the token or the app, or it may not do this.",
+        "fix": "For a token: make a new one under Security → API → Tokens, and check that the administrator who made it has a role that can manage users and groups. For an app: check the client ID and secret, and that the Okta API Scopes tab lists okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage as granted. Only a super administrator can grant scopes."
+      },
+      "not_found": {
+        "title": "This address does not answer as an Okta organisation.",
+        "fix": "Check the Okta address. It looks like https://example.okta.com, without -admin and without a path."
+      },
+      "invalid": {
+        "title": "A setting is missing.",
+        "fix": "Give your Okta address and either an API token or a client ID with its client secret."
+      }
+    }
   },
   "capabilities": ["test", "discover", "search"],
+  "privacy": {"preset": "hide-people"},
   "actions": {
     "list_users": {
       "title": "List users",
@@ -518,5 +537,44 @@
       }
     ],
     "output": "cel.bind(items, 'users' in r ? objects(r.users.body).filter(u, present(get(u, 'id'))).map(u, cel.bind(p, obj(get(u, 'profile')), cel.bind(name, text(first([joinPresent([get(p, 'firstName'), get(p, 'lastName')], ' '), get(p, 'login'), text(u.id)])), cel.bind(email, first([get(p, 'email'), get(p, 'login')]), {'dn': text(u.id), 'label': email != null ? name + ' <' + text(email) + '>' : name})))) : [], {'items': items, 'has_more': size(items) >= int(input.limit)})"
-  }
+  },
+  "tasks": [
+    {
+      "key": "not_activated",
+      "title": "Find accounts never activated",
+      "request": "In {system}, list the users whose account was never activated or is still waiting for them to set it up. Don't change anything yet.",
+      "actions": [
+        "list_users"
+      ]
+    },
+    {
+      "key": "new_password",
+      "title": "Set a new password for someone",
+      "request": "In {system}, give jordan@example.org a new temporary password and tell me what it is.",
+      "actions": [
+        "list_users",
+        "set_password"
+      ]
+    },
+    {
+      "key": "unlock",
+      "title": "Let a suspended person back in",
+      "request": "In {system}, unsuspend jordan@example.org so they can sign in again.",
+      "actions": [
+        "list_users",
+        "unsuspend_user"
+      ]
+    },
+    {
+      "key": "offboard",
+      "title": "Deactivate someone who left",
+      "request": "In {system}, deactivate sam@example.org, who has left, and remove them from their groups.",
+      "actions": [
+        "list_users",
+        "list_groups",
+        "group_remove_member",
+        "deactivate_user"
+      ]
+    }
+  ]
 }
