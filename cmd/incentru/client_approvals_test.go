@@ -14,12 +14,23 @@ import (
 
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/approval"
+	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/preview"
 	"github.com/InCentru/incentru/internal/reveal"
 )
 
 // heldChange keeps one pending change in ops' state directory, as `incentru mcp` does.
 func heldChange(t *testing.T, ops *nodeOps) approval.Change {
+	t.Helper()
+	return keepChange(t, ops, approval.Change{Session: approval.NewID(), AITool: "Example AI", Tool: "directory__modify",
+		Connection: "directory", Action: "modify", Input: `{"dn":"[id 1]","manager":"[id 2]"}`,
+		Values: map[string]any{"[id 1]": "uid=ada,dc=example,dc=org", "[id 2]": "uid=bo,dc=example,dc=org"}})
+}
+
+// keepChange keeps change c, pending, in ops' state directory.
+func keepChange(t *testing.T, ops *nodeOps, c approval.Change) approval.Change {
 	t.Helper()
 	store, err := local.Open(ops.directory)
 	if err != nil {
@@ -33,9 +44,7 @@ func heldChange(t *testing.T, ops *nodeOps) approval.Change {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := st.Add(approval.Change{Session: approval.NewID(), AITool: "Example AI", Tool: "directory__modify",
-		Connection: "directory", Action: "modify", Input: `{"dn":"[id 1]","manager":"[id 2]"}`,
-		Values: map[string]any{"[id 1]": "uid=ada,dc=example,dc=org", "[id 2]": "uid=bo,dc=example,dc=org"}})
+	c, err = st.Add(c)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,5 +201,48 @@ func TestClientSessionShowsTheDecisionOnAHeldCall(t *testing.T) {
 	if l.Decision != approval.Rejected || l.DecidedAt.IsZero() || l.InputAI != input ||
 		l.Values["[id 1]"] != "uid=ada,dc=example,dc=org" || !strings.Contains(l.Input, "uid=ada") {
 		t.Fatalf("line %+v", l)
+	}
+}
+
+// The Client shows a change's preview in the language of the request, with the values it fills
+// in, and as it was written in English.
+func TestClientShowsAPreviewInTheRequestLanguage(t *testing.T) {
+	ops := testOps(t, map[string]string{"INCENTRU_APPROVE_CHANGES": "true"})
+	p := preview.For(preview.Change{Connector: connector.LDAP{}, Connection: "Example Directory", Action: "unlock",
+		Input: map[string]any{"dn": "[id 1]"}}).Make(map[string]any{"entries": []any{map[string]any{
+		"attributes": map[string]any{"lockoutTime": []any{"1"}}}}}, false, time.Now(), nil)
+	c := keepChange(t, ops, approval.Change{Session: approval.NewID(), AITool: "Example AI", Tool: "directory__unlock",
+		Connection: "directory", Action: "unlock", Input: `{"dn":"[id 1]"}`, Preview: p,
+		Values: map[string]any{"[id 1]": "uid=ada,dc=example,dc=org"}})
+
+	ro, err := ops.Approval(i18n.WithLang(context.Background(), "ro"), c.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ro.Summary != "Deblochează contul lui ada în Example Directory" || ro.First != "Cont: blocat → deblocat" ||
+		ro.Preview.UndoHow != "Oprește contul dacă nu trebuie folosit." || ro.Preview.SummaryMsg != nil || ro.Preview.Rows[0].FieldMsg != nil {
+		t.Fatalf("Romanian: %q %q %+v", ro.Summary, ro.First, ro.Preview)
+	}
+	if v, _ := ops.Approvals(i18n.WithLang(context.Background(), "ro")); v.Changes[0].Summary != "Deblochează contul lui [id 1] în Example Directory" {
+		t.Fatalf("list: %q", v.Changes[0].Summary)
+	}
+	en, _ := ops.Approval(context.Background(), c.ID)
+	if en.Summary != "Unlock ada’s account in Example Directory" || en.First != "Account: locked → unlocked" ||
+		en.Preview.UndoHow != "Turn the account off if it should not be used." {
+		t.Fatalf("English: %q %q %+v", en.Summary, en.First, en.Preview)
+	}
+}
+
+// A preview kept without other forms shows its texts as written, its undo note translated by the
+// connection's module.
+func TestPreviewWithoutOtherFormsKeepsItsText(t *testing.T) {
+	p := &approval.Preview{Summary: "Suspend: Ada", UndoHow: "The account is removed for good.",
+		Rows: []approval.PreviewRow{{Field: "Account", After: "suspended"}}}
+	module := func(s string) string {
+		return map[string]string{"The account is removed for good.": "Contul este șters definitiv."}[s]
+	}
+	got := translatePreview(p, "ro", module)
+	if got.Summary != p.Summary || got.Rows[0] != p.Rows[0] || got.UndoHow != "Contul este șters definitiv." {
+		t.Fatalf("%+v", got)
 	}
 }

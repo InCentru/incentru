@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/InCentru/incentru/internal/i18n"
+
 	"github.com/go-ldap/ldap/v3"
 
 	"github.com/InCentru/incentru/internal/connector"
@@ -102,56 +104,56 @@ func strs(v any) []string {
 	return out
 }
 
-func list(vals []string) string {
+func list(vals []string) i18n.Msg {
 	if len(vals) == 0 {
-		return "nothing"
+		return i18n.F("nothing")
 	}
-	return strings.Join(vals, ", ")
+	return i18n.V(strings.Join(vals, ", "))
 }
 
 // accountRow is the account's state now and after, for unlock, enable and disable.
-func accountRow(before map[string]any, now func(map[string][]string) (string, bool), after string) []connector.PreviewRow {
-	row := connector.PreviewRow{Field: "Account", After: after}
+func accountRow(before map[string]any, now func(map[string][]string) (i18n.Msg, bool), after i18n.Msg) []connector.PreviewRow {
+	row := connector.Row(i18n.F("Account"), after)
 	if attrs := entryAttrs(before); attrs != nil {
 		if s, ok := now(attrs); ok {
-			row.Before, row.HasBefore = s, true
+			row = row.WithBefore(s)
 		}
 	}
 	return []connector.PreviewRow{row}
 }
 
-func locked(attrs map[string][]string) (string, bool) {
+func locked(attrs map[string][]string) (i18n.Msg, bool) {
 	if v := attrs["lockouttime"]; len(v) > 0 && v[0] != "0" {
-		return "locked", true
+		return i18n.F("locked"), true
 	}
 	if len(attrs["pwdaccountlockedtime"]) > 0 {
-		return "locked", true
+		return i18n.F("locked"), true
 	}
-	return "not locked", true
+	return i18n.F("not locked"), true
 }
 
-func turnedOff(attrs map[string][]string) (string, bool) {
+func turnedOff(attrs map[string][]string) (i18n.Msg, bool) {
 	if v := attrs["useraccountcontrol"]; len(v) > 0 {
 		n, err := strconv.Atoi(v[0])
 		if err != nil {
-			return "", false
+			return i18n.Msg{}, false
 		}
 		if n&2 != 0 {
-			return "turned off", true
+			return i18n.F("turned off"), true
 		}
-		return "turned on", true
+		return i18n.F("turned on"), true
 	}
 	if v := attrs["pwdaccountlockedtime"]; len(v) > 0 && v[0] == ppolicyLocked {
-		return "turned off", true
+		return i18n.F("turned off"), true
 	}
 	if v := attrs["nsaccountlock"]; len(v) > 0 && strings.EqualFold(v[0], "true") {
-		return "turned off", true
+		return i18n.F("turned off"), true
 	}
-	return "turned on", true
+	return i18n.F("turned on"), true
 }
 
 // ldapPlan is the plan for an LDAP change, and the summary it gives with the entry's name.
-func ldapPlan(action string, in map[string]any) (*connector.PreviewPlan, func(string) string) {
+func ldapPlan(action string, in map[string]any) (*connector.PreviewPlan, func(i18n.Msg) i18n.Msg) {
 	dn := str(in["dn"])
 	named := func(build func(attrs map[string][]string, before map[string]any) []connector.PreviewRow, dn string) func(map[string]any) (string, []connector.PreviewRow, error) {
 		return func(before map[string]any) (string, []connector.PreviewRow, error) {
@@ -162,23 +164,24 @@ func ldapPlan(action string, in map[string]any) (*connector.PreviewPlan, func(st
 	switch action {
 	case "unlock":
 		read, input := readEntry(dn, []string{"lockoutTime", "pwdAccountLockedTime"})
-		return &connector.PreviewPlan{Read: read, ReadInput: input, Undo: connector.UndoYes,
-				UndoHow: "Turn the account off if it should not be used.",
+		return withUndo(&connector.PreviewPlan{Read: read, ReadInput: input, Undo: connector.UndoYes,
 				Build: named(func(_ map[string][]string, before map[string]any) []connector.PreviewRow {
-					return accountRow(before, locked, "unlocked")
-				}, dn)},
-			func(t string) string { return "Unlock " + t + "’s account" }
+					return accountRow(before, locked, i18n.F("unlocked"))
+				}, dn)}, i18n.F("Turn the account off if it should not be used.")),
+			func(t i18n.Msg) i18n.Msg { return i18n.F("Unlock %s’s account", t) }
 	case "enable", "disable":
-		after, verb, back := "turned on", "Turn on ", "Turn the account off again."
+		after, back := i18n.F("turned on"), i18n.F("Turn the account off again.")
+		verb := func(t i18n.Msg) i18n.Msg { return i18n.F("Turn on %s’s account", t) }
 		if action == "disable" {
-			after, verb, back = "turned off", "Turn off ", "Turn the account on again."
+			after, back = i18n.F("turned off"), i18n.F("Turn the account on again.")
+			verb = func(t i18n.Msg) i18n.Msg { return i18n.F("Turn off %s’s account", t) }
 		}
 		read, input := readEntry(dn, []string{"userAccountControl", "pwdAccountLockedTime", "nsAccountLock"})
-		return &connector.PreviewPlan{Read: read, ReadInput: input, Undo: connector.UndoYes, UndoHow: back,
+		return withUndo(&connector.PreviewPlan{Read: read, ReadInput: input, Undo: connector.UndoYes,
 				Build: named(func(_ map[string][]string, before map[string]any) []connector.PreviewRow {
 					return accountRow(before, turnedOff, after)
-				}, dn)},
-			func(t string) string { return verb + t + "’s account" }
+				}, dn)}, back),
+			verb
 	case "modify":
 		changes, _ := in["changes"].(map[string]any)
 		names := sortedKeys(changes)
@@ -189,8 +192,7 @@ func ldapPlan(action string, in map[string]any) (*connector.PreviewPlan, func(st
 			}
 		}
 		read, input := readEntry(dn, readable)
-		return &connector.PreviewPlan{Read: read, ReadInput: input, Undo: connector.UndoYes,
-				UndoHow: "Set the old values back.",
+		return withUndo(&connector.PreviewPlan{Read: read, ReadInput: input, Undo: connector.UndoYes,
 				Build: named(func(attrs map[string][]string, _ map[string]any) []connector.PreviewRow {
 					var rows []connector.PreviewRow
 					for _, n := range names {
@@ -198,28 +200,30 @@ func ldapPlan(action string, in map[string]any) (*connector.PreviewPlan, func(st
 						rows = append(rows, modifyRow(n, spec, attrs))
 					}
 					return rows
-				}, dn)},
-			func(t string) string { return "Change " + t }
+				}, dn)}, i18n.F("Set the old values back.")),
+			func(t i18n.Msg) i18n.Msg { return i18n.F("Change %s", t) }
 	case "group_add_member", "group_remove_member":
 		group, member := str(in["group_dn"]), str(in["member_dn"])
-		after, verb := "yes", func(t string) string { return "Add " + t + " to " + firstValue(group) }
+		after, back := i18n.F("yes"), i18n.F("Remove them from the group again.")
+		verb := func(t i18n.Msg) i18n.Msg { return i18n.F("Add %s to %s", t, i18n.V(firstValue(group))) }
 		if action == "group_remove_member" {
-			after, verb = "no", func(t string) string { return "Remove " + t + " from " + firstValue(group) }
+			after, back = i18n.F("no"), i18n.F("Add them to the group again.")
+			verb = func(t i18n.Msg) i18n.Msg { return i18n.F("Remove %s from %s", t, i18n.V(firstValue(group))) }
 		}
 		input := map[string]any{"base_dn": group, "scope": "base",
 			"filter": "(member=" + ldap.EscapeFilter(member) + ")", "attributes": []any{"cn"}, "size_limit": 1}
-		return &connector.PreviewPlan{Read: "search", ReadInput: input, Undo: connector.UndoYes,
-				UndoHow: map[bool]string{true: "Remove them from the group again.", false: "Add them to the group again."}[after == "yes"],
+		return withUndo(&connector.PreviewPlan{Read: "search", ReadInput: input, Undo: connector.UndoYes,
 				Build: func(before map[string]any) (string, []connector.PreviewRow, error) {
-					row := connector.PreviewRow{Field: "Member of " + firstValue(group), After: after}
+					row := connector.Row(i18n.F("Member of %s", i18n.V(firstValue(group))), after)
 					if before != nil {
-						row.Before, row.HasBefore = "no", true
+						now := i18n.F("no")
 						if entryAttrs(before) != nil {
-							row.Before = "yes"
+							now = i18n.F("yes")
 						}
+						row = row.WithBefore(now)
 					}
 					return firstValue(member), []connector.PreviewRow{row}, nil
-				}},
+				}}, back),
 			verb
 	case "move":
 		parent := str(in["new_parent_dn"])
@@ -227,73 +231,73 @@ func ldapPlan(action string, in map[string]any) (*connector.PreviewPlan, func(st
 		if i := len(rdnOfDN(dn)); i < len(dn) {
 			old = strings.TrimPrefix(dn[i:], ",")
 		}
-		return &connector.PreviewPlan{Undo: connector.UndoYes, UndoHow: "Move it back.",
+		return withUndo(&connector.PreviewPlan{Undo: connector.UndoYes,
 				Build: func(map[string]any) (string, []connector.PreviewRow, error) {
-					return firstValue(dn), []connector.PreviewRow{{Field: "Place", Before: old, After: parent, HasBefore: old != ""}}, nil
-				}},
-			func(t string) string { return "Move " + t }
+					row := connector.Row(i18n.F("Place"), i18n.V(parent))
+					if old != "" {
+						row = row.WithBefore(i18n.V(old))
+					}
+					return firstValue(dn), []connector.PreviewRow{row}, nil
+				}}, i18n.F("Move it back.")),
+			func(t i18n.Msg) i18n.Msg { return i18n.F("Move %s", t) }
 	case "add":
 		attrs, _ := in["attributes"].(map[string]any)
-		return &connector.PreviewPlan{Undo: connector.UndoYes, UndoHow: "Delete the new entry.",
+		return withUndo(&connector.PreviewPlan{Undo: connector.UndoYes,
 				Build: func(map[string]any) (string, []connector.PreviewRow, error) {
 					var rows []connector.PreviewRow
 					if oc := strs(in["object_class"]); len(oc) > 0 {
-						rows = append(rows, connector.PreviewRow{Field: "objectClass", After: list(oc)})
+						rows = append(rows, connector.Row(i18n.V("objectClass"), list(oc)))
 					}
 					for _, k := range sortedKeys(attrs) {
 						v := list(strs(attrs[k]))
 						if isCredential(k) {
-							v = "a new value"
+							v = i18n.F("a new value")
 						}
-						rows = append(rows, connector.PreviewRow{Field: k, After: v})
+						rows = append(rows, connector.Row(i18n.V(k), v))
 					}
 					return firstValue(dn), rows, nil
-				}},
-			func(t string) string { return "Create " + t }
+				}}, i18n.F("Delete the new entry.")),
+			func(t i18n.Msg) i18n.Msg { return i18n.F("Create %s", t) }
 	case "delete":
 		read, input := readEntry(dn, nil)
-		return &connector.PreviewPlan{Read: read, ReadInput: input, Undo: connector.UndoNo,
-				UndoHow: "A deleted entry can’t be brought back.",
+		return withUndo(&connector.PreviewPlan{Read: read, ReadInput: input, Undo: connector.UndoNo,
 				Build: named(func(map[string][]string, map[string]any) []connector.PreviewRow {
-					return []connector.PreviewRow{{Field: "Entry", Before: "exists", After: "deleted", HasBefore: true}}
-				}, dn)},
-			func(t string) string { return "Delete " + t }
+					return []connector.PreviewRow{connector.Row(i18n.F("Entry"), i18n.F("deleted")).WithBefore(i18n.F("exists"))}
+				}, dn)}, i18n.F("A deleted entry can’t be brought back.")),
+			func(t i18n.Msg) i18n.Msg { return i18n.F("Delete %s", t) }
 	case "set_password":
 		read, input := readEntry(dn, nil)
-		return &connector.PreviewPlan{Read: read, ReadInput: input, Undo: connector.UndoNo,
-				UndoHow: "The old password can’t be set back.",
+		return withUndo(&connector.PreviewPlan{Read: read, ReadInput: input, Undo: connector.UndoNo,
 				Build: named(func(map[string][]string, map[string]any) []connector.PreviewRow {
-					return []connector.PreviewRow{{Field: "Password", After: "a new password"}}
-				}, dn)},
-			func(t string) string { return "Set a new password for " + t }
+					return []connector.PreviewRow{connector.Row(i18n.F("Password"), i18n.F("a new password"))}
+				}, dn)}, i18n.F("The old password can’t be set back.")),
+			func(t i18n.Msg) i18n.Msg { return i18n.F("Set a new password for %s", t) }
 	}
 	return nil, nil
 }
 
 // modifyRow is one attribute a modify changes, with its values now when they were read.
 func modifyRow(name string, spec map[string]any, attrs map[string][]string) connector.PreviewRow {
-	row := connector.PreviewRow{Field: name}
 	if isCredential(name) {
-		row.After = "a new value"
-		return row
+		return connector.Row(i18n.V(name), i18n.F("a new value"))
 	}
 	vals := strs(spec["values"])
 	now, read := attrs[strings.ToLower(name)]
 	if attrs != nil {
 		read = true
-		row.Before, row.HasBefore = list(now), true
 	}
+	var after i18n.Msg
 	switch str(spec["op"]) {
 	case "add":
 		if read {
-			row.After = list(append(slices.Clone(now), vals...))
+			after = list(append(slices.Clone(now), vals...))
 		} else {
-			row.After = "adds " + list(vals)
+			after = i18n.F("adds %s", list(vals))
 		}
 	case "delete":
 		switch {
 		case len(vals) == 0:
-			row.After = "nothing"
+			after = i18n.F("nothing")
 		case read:
 			var left []string
 			for _, v := range now {
@@ -301,12 +305,16 @@ func modifyRow(name string, spec map[string]any, attrs map[string][]string) conn
 					left = append(left, v)
 				}
 			}
-			row.After = list(left)
+			after = list(left)
 		default:
-			row.After = "removes " + list(vals)
+			after = i18n.F("removes %s", list(vals))
 		}
 	default:
-		row.After = list(vals)
+		after = list(vals)
+	}
+	row := connector.Row(i18n.V(name), after)
+	if attrs != nil {
+		row = row.WithBefore(list(now))
 	}
 	return row
 }
@@ -322,4 +330,10 @@ func rdnOfDN(dn string) string {
 		}
 	}
 	return dn
+}
+
+// withUndo is p with how as the way to undo its change.
+func withUndo(p *connector.PreviewPlan, how i18n.Msg) *connector.PreviewPlan {
+	p.SetUndo(how)
+	return p
 }

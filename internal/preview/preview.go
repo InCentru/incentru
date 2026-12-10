@@ -16,6 +16,8 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/InCentru/incentru/internal/i18n"
+
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/connector"
 )
@@ -35,27 +37,28 @@ type Change struct {
 // Plan is how to describe one change.
 type Plan struct {
 	*connector.PreviewPlan
-	summary func(target string) string
+	summary func(target i18n.Msg) i18n.Msg
 	input   map[string]any
 }
 
 // For is the plan for change c. It is never nil.
 func For(c Change) *Plan {
-	title := c.Title
-	if title == "" {
-		title = Humanize(c.Action)
+	// An action's title is a text of its module, which the module's translations may translate.
+	title := i18n.M(c.Title)
+	if c.Title == "" {
+		title = i18n.V(Humanize(c.Action))
 	}
-	in := func(s string) string {
+	in := func(s i18n.Msg) i18n.Msg {
 		if c.Connection == "" {
 			return s
 		}
-		return s + " in " + c.Connection
+		return i18n.F("%s in %s", s, i18n.V(c.Connection))
 	}
-	generic := func(target string) string {
-		if target == "" {
+	generic := func(target i18n.Msg) i18n.Msg {
+		if target.English() == "" {
 			return in(title)
 		}
-		return in(title + ": " + target)
+		return in(i18n.F("%s: %s", title, target))
 	}
 	if p, ok := c.Connector.(connector.Previewer); ok {
 		if plan := p.PreviewPlan(c.Action, c.Input); plan != nil {
@@ -69,9 +72,9 @@ func For(c Change) *Plan {
 	switch key {
 	case "ldap":
 		if plan, sum := ldapPlan(c.Action, c.Input); plan != nil {
-			return &Plan{PreviewPlan: plan, summary: func(target string) string {
-				if target == "" {
-					target = "an entry"
+			return &Plan{PreviewPlan: plan, summary: func(target i18n.Msg) i18n.Msg {
+				if target.English() == "" {
+					target = i18n.F("an entry")
 				}
 				return in(sum(target))
 			}}
@@ -90,7 +93,7 @@ func (p *Plan) Make(before map[string]any, failed bool, now time.Time, hide func
 	if hide == nil {
 		hide = func(s string) string { return s }
 	}
-	out := &approval.Preview{Undo: p.Undo, UndoHow: p.UndoHow}
+	out := &approval.Preview{Undo: p.Undo, UndoHow: p.UndoHow, UndoMsg: kept(p.UndoMsg, nil, p.UndoHow)}
 	if p.Read != "" {
 		out.ReadFailed = failed
 		if !failed && before != nil {
@@ -116,15 +119,38 @@ func (p *Plan) Make(before map[string]any, failed bool, now time.Time, hide func
 		}
 	}
 	out.Target = hide(cut(target))
+	shown := func(s string) string { return hide(cut(s)) }
 	for _, r := range rows {
-		out.Rows = append(out.Rows, approval.PreviewRow{Field: cut(r.Field), Before: hide(cut(r.Before)),
-			After: hide(cut(r.After)), HasBefore: r.HasBefore})
+		row := approval.PreviewRow{Field: cut(r.Field), Before: shown(r.Before), After: shown(r.After), HasBefore: r.HasBefore}
+		row.FieldMsg = kept(r.FieldMsg, cut, row.Field)
+		row.BeforeMsg = kept(r.BeforeMsg, shown, row.Before)
+		row.AfterMsg = kept(r.AfterMsg, shown, row.After)
+		out.Rows = append(out.Rows, row)
 		if len(out.Rows) == maxRows {
 			break
 		}
 	}
-	out.Summary = p.summary(out.Target)
+	sum := p.summary(i18n.V(out.Target))
+	out.Summary = sum.English()
+	out.SummaryMsg = kept(&sum, nil, out.Summary)
 	return out
+}
+
+// kept is m with f applied to the texts in it that may hold data, so that it shows text, the
+// value the preview keeps. It is nil when m is nil, is only that text, or shows anything else:
+// a preview's other languages never hold a value its own text does not.
+func kept(m *i18n.Msg, f func(string) string, text string) *i18n.Msg {
+	if m == nil || m.Plain() {
+		return nil
+	}
+	x := *m
+	if f != nil {
+		x = x.Map(f)
+	}
+	if x.English() != text {
+		return nil
+	}
+	return &x
 }
 
 // maxRows caps the rows of one preview.
@@ -139,6 +165,18 @@ func cut(s string) string {
 		return string(r)
 	}
 	return strings.TrimSpace(string(r[:maxText-1])) + "…"
+}
+
+// words is Words(v), with its own words (yes, no, nothing) kept so they can be translated.
+func words(v any) i18n.Msg {
+	switch w := Words(v); {
+	case w == "nothing" && v != "nothing":
+		return i18n.F("nothing")
+	case w == "yes" && v == true, w == "no" && v == false:
+		return i18n.F(w)
+	default:
+		return i18n.V(w)
+	}
 }
 
 // Words is v in words for a person: yes or no for a boolean, "nothing" for null or an empty
@@ -226,7 +264,7 @@ func afterOnly(input map[string]any, undo, how string) *connector.PreviewPlan {
 	return &connector.PreviewPlan{Undo: undo, UndoHow: how, Build: func(map[string]any) (string, []connector.PreviewRow, error) {
 		var rows []connector.PreviewRow
 		for _, k := range sortedKeys(input) {
-			rows = append(rows, connector.PreviewRow{Field: Humanize(k), After: Words(input[k])})
+			rows = append(rows, connector.Row(i18n.V(Humanize(k)), words(input[k])))
 		}
 		return "", rows, nil
 	}}
@@ -237,24 +275,25 @@ func afterOnly(input map[string]any, undo, how string) *connector.PreviewPlan {
 func httpPlan(input map[string]any) *connector.PreviewPlan {
 	method := strings.ToUpper(strings.TrimSpace(fmt.Sprint(input["method"])))
 	path, _ := input["path"].(string)
-	undo, how := connector.UndoUnknown, ""
-	if method == "DELETE" {
-		undo, how = connector.UndoNo, "What a delete removes can't be brought back."
-	}
-	return &connector.PreviewPlan{Undo: undo, UndoHow: how, Build: func(map[string]any) (string, []connector.PreviewRow, error) {
-		rows := []connector.PreviewRow{{Field: "Request", After: strings.TrimSpace(method + " " + path)}}
+	plan := &connector.PreviewPlan{Undo: connector.UndoUnknown, Build: func(map[string]any) (string, []connector.PreviewRow, error) {
+		rows := []connector.PreviewRow{connector.Row(i18n.F("Request"), i18n.V(strings.TrimSpace(method+" "+path)))}
 		switch body := input["json"].(type) {
 		case map[string]any:
 			for _, k := range sortedKeys(body) {
-				rows = append(rows, connector.PreviewRow{Field: Humanize(k), After: Words(body[k])})
+				rows = append(rows, connector.Row(i18n.V(Humanize(k)), words(body[k])))
 			}
 		case nil:
 			if s, ok := input["body"].(string); ok && s != "" {
-				rows = append(rows, connector.PreviewRow{Field: "Body", After: s})
+				rows = append(rows, connector.Row(i18n.F("Body"), i18n.V(s)))
 			}
 		default:
-			rows = append(rows, connector.PreviewRow{Field: "Body", After: Words(body)})
+			rows = append(rows, connector.Row(i18n.F("Body"), words(body)))
 		}
 		return path, rows, nil
 	}}
+	if method == "DELETE" {
+		plan.Undo = connector.UndoNo
+		plan.SetUndo(i18n.F("What a delete removes can't be brought back."))
+	}
+	return plan
 }

@@ -3,6 +3,8 @@
 
 package connector
 
+import "github.com/InCentru/incentru/internal/i18n"
+
 // The undo values a PreviewPlan gives.
 const (
 	UndoYes     = "yes"
@@ -17,6 +19,20 @@ type PreviewRow struct {
 	After  string `json:"after,omitempty"`
 	// HasBefore says Before was read from the target (an empty Before then means "nothing").
 	HasBefore bool `json:"has_before,omitempty"`
+	// FieldMsg, BeforeMsg and AfterMsg are Field, Before and After in a form other languages can
+	// be made from, or nil.
+	FieldMsg, BeforeMsg, AfterMsg *i18n.Msg `json:"-"`
+}
+
+// Row is a row for field with value after, kept in both forms.
+func Row(field, after i18n.Msg) PreviewRow {
+	return PreviewRow{Field: field.English(), After: after.English(), FieldMsg: &field, AfterMsg: &after}
+}
+
+// WithBefore is r with before as the value read now.
+func (r PreviewRow) WithBefore(before i18n.Msg) PreviewRow {
+	r.Before, r.BeforeMsg, r.HasBefore = before.English(), &before, true
+	return r
 }
 
 // PreviewPlan says how to show a change to a person before it runs.
@@ -33,6 +49,13 @@ type PreviewPlan struct {
 	// why it cannot be.
 	Undo    string
 	UndoHow string
+	// UndoMsg is UndoHow in a form other languages can be made from, or nil.
+	UndoMsg *i18n.Msg
+}
+
+// SetUndo sets how to undo the change, in both forms.
+func (p *PreviewPlan) SetUndo(how i18n.Msg) {
+	p.UndoHow, p.UndoMsg = how.English(), &how
 }
 
 // Previewer is a connector that describes its own changes before they run.

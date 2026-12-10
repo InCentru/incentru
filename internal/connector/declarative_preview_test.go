@@ -8,6 +8,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/InCentru/incentru/internal/i18n"
 )
 
 func previewDeclarative(t *testing.T) *Declarative {
@@ -32,10 +34,20 @@ func TestPreviewPlanOfAChangeWithARead(t *testing.T) {
 	if plan.Undo != UndoYes || plan.UndoHow != `Run "Allow a person to sign in again" to undo it.` {
 		t.Fatalf("undo: %q %q", plan.Undo, plan.UndoHow)
 	}
+	if undo := i18n.F("Run \"%s\" to undo it.", i18n.M("Allow a person to sign in again")); !reflect.DeepEqual(plan.UndoMsg, &undo) {
+		t.Fatalf("undo text: %+v", plan.UndoMsg)
+	}
 	target, rows, err := plan.Build(map[string]any{"name": "Ada Example", "suspended": false})
-	if err != nil || target != "Ada Example" ||
-		!reflect.DeepEqual(rows, []PreviewRow{{Field: "Account", Before: "active", After: "suspended", HasBefore: true}}) {
+	if err != nil || target != "Ada Example" || len(rows) != 1 {
 		t.Fatalf("build: %q %+v %v", target, rows, err)
+	}
+	r := rows[0]
+	if r.Field != "Account" || r.Before != "active" || r.After != "suspended" || !r.HasBefore {
+		t.Fatalf("row: %+v", r)
+	}
+	// The row's words are the module's, so its translations can translate them.
+	if !reflect.DeepEqual([]*i18n.Msg{r.FieldMsg, r.BeforeMsg, r.AfterMsg}, []*i18n.Msg{ptr(i18n.M("Account")), ptr(i18n.M("active")), ptr(i18n.M("suspended"))}) {
+		t.Fatalf("row texts: %+v %+v %+v", r.FieldMsg, r.BeforeMsg, r.AfterMsg)
 	}
 	if _, _, err := plan.Build(nil); err == nil {
 		t.Fatal("a preview without what it reads should fail to build here")
@@ -81,3 +93,5 @@ func TestPreviewKeysNeedLanguage3AndAReadOnlyRead(t *testing.T) {
 		t.Fatalf("read: %v", err)
 	}
 }
+
+func ptr[T any](v T) *T { return &v }

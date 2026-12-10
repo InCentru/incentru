@@ -4,6 +4,11 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- The Client shows a change waiting for approval in its language: the sentence that says what the
+  change does, each field and what it becomes, and how to undo it. Values from your systems are
+  shown as they are. Changes asked for before this release show their text as it was written.
+- Integrations can translate the words their previews show, such as a row's field name and the
+  states it moves between. `integrations lint` asks for them like the integration's other texts.
 - The Client shows its guides' titles and summaries in its language, and the reasons it gives for
   a field's class too: what the field's values looked like and what the local model read from its
   name and description.

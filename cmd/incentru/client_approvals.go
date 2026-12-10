@@ -16,7 +16,9 @@ import (
 	"github.com/InCentru/incentru/internal/aitools"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/mcp"
@@ -61,32 +63,33 @@ func (o *nodeOps) recordActivity(e activity.Entry) {
 	}
 }
 
-func approvalSummary(c approval.Change) client.ApprovalSummary {
+// approvalSummary is c for the list of changes. Its preview is in language lang already (see
+// previewIn).
+func approvalSummary(c approval.Change, lang string) client.ApprovalSummary {
 	s := client.ApprovalSummary{ID: c.ID, AITool: c.AITool, Tool: c.Tool, Connection: c.Connection,
 		Action: c.Action, Requested: c.Requested, Expires: c.Expires, Decided: c.Decided, State: c.State,
 		AIToolName: aitools.DisplayName(c.AITool)}
 	if p := c.Preview; p != nil {
 		s.Summary, s.Undo = p.Summary, p.Undo
 		if len(p.Rows) > 0 {
-			s.First = firstRow(p.Rows[0])
+			s.First = firstRow(p.Rows[0], lang)
 		}
 	}
 	return s
 }
 
-// firstRow is a preview row on one line: "Account: locked → unlocked".
-func firstRow(r approval.PreviewRow) string {
+// firstRow is a preview row on one line, in language lang: "Account: locked → unlocked".
+func firstRow(r approval.PreviewRow, lang string) string {
+	orNothing := func(s string) string {
+		if strings.TrimSpace(s) == "" {
+			return i18n.T(lang, "nothing")
+		}
+		return s
+	}
 	if r.HasBefore {
 		return r.Field + ": " + orNothing(r.Before) + " → " + orNothing(r.After)
 	}
 	return r.Field + ": " + orNothing(r.After)
-}
-
-func orNothing(s string) string {
-	if strings.TrimSpace(s) == "" {
-		return "nothing"
-	}
-	return s
 }
 
 // filledPreview is p with values filled in: rows in full, and the summary and target with a
@@ -132,32 +135,78 @@ func shortName(name string) string {
 	return name
 }
 
-// translateUndo puts the undo note of detail d, a change on connection, in the request's
-// language when the connection's module translates it. The rest of the preview stays as it was
-// written when the change was asked for.
-func (o *nodeOps) translateUndo(ctx context.Context, d *client.ApprovalDetail, connection string, inForce locks.Locks) {
+// previewIn puts a change's preview in the request's language: its sentence, rows and undo note
+// from the forms the preview keeps them in, with the words of the connection's module translated
+// by the module. Each connection's module is looked up once.
+func (o *nodeOps) previewIn(ctx context.Context, inForce locks.Locks) func(approval.Change) approval.Change {
 	lang := i18n.From(ctx)
-	if d.Preview == nil || d.Preview.UndoHow == "" || lang == i18n.English {
-		return
+	var (
+		registry *connector.Registry
+		data     local.Data
+		opened   bool
+		modules  = map[string]func(string) string{}
+	)
+	module := func(connection string) func(string) string {
+		if lang == i18n.English {
+			return nil
+		}
+		if f, ok := modules[connection]; ok {
+			return f
+		}
+		if !opened {
+			opened = true
+			if _, d, err := o.open(); err == nil {
+				data = d
+				registry, _ = nodeRegistry(o.directory, inForce, nil)
+			}
+		}
+		var f func(string) string
+		if i := data.Find(connection); i >= 0 && registry != nil {
+			m := registry.Module(data.Connections[i].Connector)
+			f = func(s string) string { return m.T(lang, s) }
+		}
+		modules[connection] = f
+		return f
 	}
-	_, data, err := o.open()
-	if err != nil {
-		return
+	return func(c approval.Change) approval.Change {
+		c.Preview = translatePreview(c.Preview, lang, module(c.Connection))
+		return c
 	}
-	i := data.Find(connection)
-	if i < 0 {
-		return
-	}
-	registry, err := nodeRegistry(o.directory, inForce, nil)
-	if err != nil {
-		return
-	}
-	d.Preview.UndoHow = registry.Module(data.Connections[i].Connector).T(lang, d.Preview.UndoHow)
 }
 
-// approvalDetail is c with its values filled in, unless the owner keeps no values.
-func approvalDetail(c approval.Change, inForce locks.Locks) client.ApprovalDetail {
-	d := client.ApprovalDetail{ApprovalSummary: approvalSummary(c), Input: c.Input, InputAI: c.Input,
+// translatePreview is a copy of p in language lang, module translating the words of the
+// connection's module (nil keeps them). A text without another form stays as it is, except an
+// undo note, which may be the module's own words.
+func translatePreview(p *approval.Preview, lang string, module func(string) string) *approval.Preview {
+	if p == nil {
+		return nil
+	}
+	in := func(m *i18n.Msg, s string) string {
+		if m == nil {
+			return s
+		}
+		return m.In(lang, module)
+	}
+	out := *p
+	out.Summary = in(p.SummaryMsg, p.Summary)
+	out.UndoHow = in(p.UndoMsg, p.UndoHow)
+	if p.UndoMsg == nil && p.UndoHow != "" && module != nil {
+		out.UndoHow = module(p.UndoHow)
+	}
+	out.Rows = make([]approval.PreviewRow, len(p.Rows))
+	for i, r := range p.Rows {
+		r.Field, r.Before, r.After = in(r.FieldMsg, r.Field), in(r.BeforeMsg, r.Before), in(r.AfterMsg, r.After)
+		r.FieldMsg, r.BeforeMsg, r.AfterMsg = nil, nil, nil
+		out.Rows[i] = r
+	}
+	out.SummaryMsg, out.UndoMsg = nil, nil
+	return &out
+}
+
+// approvalDetail is c with its values filled in, unless the owner keeps no values. Its preview is
+// in language lang already (see previewIn).
+func approvalDetail(c approval.Change, inForce locks.Locks, lang string) client.ApprovalDetail {
+	d := client.ApprovalDetail{ApprovalSummary: approvalSummary(c, lang), Input: c.Input, InputAI: c.Input,
 		ValuesKept: !inForce.NoReveal}
 	if d.ValuesKept {
 		d.Values = c.Values
@@ -176,7 +225,7 @@ func approvalDetail(c approval.Change, inForce locks.Locks) client.ApprovalDetai
 	if d.Preview != nil {
 		d.Summary = d.Preview.Summary
 		if len(d.Preview.Rows) > 0 {
-			d.First = firstRow(d.Preview.Rows[0])
+			d.First = firstRow(d.Preview.Rows[0], lang)
 		}
 	}
 	d.Reason = c.Reason
@@ -201,8 +250,9 @@ func (o *nodeOps) Approvals(ctx context.Context) (client.ApprovalsView, error) {
 	if err != nil {
 		return client.ApprovalsView{}, err
 	}
+	in, lang := o.previewIn(ctx, inForce), i18n.From(ctx)
 	for _, c := range list {
-		v.Changes = append(v.Changes, approvalSummary(c))
+		v.Changes = append(v.Changes, approvalSummary(in(c), lang))
 	}
 	return v, nil
 }
@@ -221,15 +271,17 @@ func (o *nodeOps) ApprovalsNamed(ctx context.Context) (client.ApprovalsView, err
 		return client.ApprovalsView{}, err
 	}
 	v := client.ApprovalsView{On: inForce.ApproveChanges, Changes: []client.ApprovalSummary{}}
+	in, lang := o.previewIn(ctx, inForce), i18n.From(ctx)
 	for _, c := range list {
-		s := approvalSummary(c)
+		c = in(c)
+		s := approvalSummary(c, lang)
 		if c.State == approval.Pending && !inForce.NoReveal {
 			s.Names = changeNames(c)
 			shown := len(s.Names)
 			if p, n := filledPreview(c.Preview, c.Values); p != nil {
 				s.Summary = p.Summary
 				if len(p.Rows) > 0 {
-					s.First = firstRow(p.Rows[0])
+					s.First = firstRow(p.Rows[0], lang)
 				}
 				shown += n
 			}
@@ -298,8 +350,7 @@ func (o *nodeOps) Approval(ctx context.Context, id string) (client.ApprovalDetai
 	if err != nil {
 		return client.ApprovalDetail{}, err
 	}
-	d := approvalDetail(c, inForce)
-	o.translateUndo(ctx, &d, c.Connection, inForce)
+	d := approvalDetail(o.previewIn(ctx, inForce)(c), inForce, i18n.From(ctx))
 	d.Session, d.N = o.approvalCall(id)
 	if d.Filled > 0 {
 		o.recordReveal("approval", c.Connection, d.Filled)
@@ -357,7 +408,6 @@ func (o *nodeOps) DecideApproval(ctx context.Context, id string, approve bool, r
 	}
 	o.recordActivity(activity.Entry{Time: time.Now(), Tool: activity.ClientTool, Connection: c.Connection, Action: c.Action,
 		Change: true, OK: true, Approval: state, ApprovalID: c.ID})
-	d := approvalDetail(c, inForce)
-	o.translateUndo(ctx, &d, c.Connection, inForce)
+	d := approvalDetail(o.previewIn(ctx, inForce)(c), inForce, i18n.From(ctx))
 	return d, nil
 }
