@@ -1,0 +1,37 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package connector
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/InCentru/incentru/contract"
+)
+
+func TestCheckTasksFindsBrokenSteps(t *testing.T) {
+	m, err := contract.Parse([]byte(`{"key":"x","language":6,"actions":{
+		"disable":{"input_schema":{"type":"object","properties":{"id":{"type":"string"},"owner":{"type":"string","x-kind":"person","x-field":"email"}},"required":["id"]}}},
+		"tasks":[{"key":"a","title":"A","steps":[
+			{"key":"s","title":"S","action":"disable","input":{"owner":"input.who.email +"}}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, p := range CheckTasks(m) {
+		got = append(got, p.String())
+	}
+	all := strings.Join(got, "\n")
+	for _, want := range []string{"does not compile", `gives the action "disable" no "id"`} {
+		if !strings.Contains(all, want) {
+			t.Errorf("want %q in:\n%s", want, all)
+		}
+	}
+	if v, err := EvalTask("steps.find.out.id + '-' + input.who.email", map[string]any{
+		"steps": map[string]any{"find": map[string]any{"out": map[string]any{"id": "7"}}},
+		"input": map[string]any{"who": map[string]any{"email": "jonas@example.org"}},
+	}); err != nil || v != "7-jonas@example.org" {
+		t.Fatalf("eval: %v %v", v, err)
+	}
+}

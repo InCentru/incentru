@@ -1006,6 +1006,8 @@ func env() (*cel.Env, error) {
 			cel.Variable("row", dyn),
 			cel.Variable("out", dyn),
 			cel.Variable("group", cel.MapType(cel.StringType, dyn)),
+			// steps is a task's: each earlier step's {ok, ran, out}.
+			cel.Variable("steps", cel.MapType(cel.StringType, dyn)),
 			cel.Function("asList", cel.Overload("aslist_dyn", []*cel.Type{dyn}, cel.ListType(dyn),
 				cel.UnaryBinding(func(v ref.Val) ref.Val {
 					switch x := native(v).(type) {
