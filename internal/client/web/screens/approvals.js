@@ -267,6 +267,7 @@
   // previewBlock is what the change does: the fields it sets, what it touches, and whether it
   // can be undone.
   function previewBlock(d) {
+    if (d.steps && d.steps.length) return null; // a task's changes are its steps
     const p = d.preview;
     if (!p) return window.Timeline.changeCard(d);
     const touches = [p.target, d.connection ? (p.target ? t("in {system}", { system: d.connection }) : d.connection) : ""].filter(Boolean).join(" ");
