@@ -104,7 +104,9 @@ func (r *Refresher) Run(ctx context.Context) {
 
 // Refresh refreshes the connection called name now, or every connection when name is "". It
 // returns ErrBusy when a refresh is running already.
-func (r *Refresher) Refresh(ctx context.Context, name string) error { return r.refresh(ctx, name, false) }
+func (r *Refresher) Refresh(ctx context.Context, name string) error {
+	return r.refresh(ctx, name, false)
+}
 
 func (r *Refresher) refresh(ctx context.Context, name string, dueOnly bool) error {
 	unlock, err := r.Store.TryLock()

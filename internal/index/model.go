@@ -19,8 +19,8 @@ type Account struct {
 	Emails []string `json:"emails,omitempty"`
 	Login  string   `json:"login,omitempty"`
 	// Off is true when the system says the account is turned off.
-	Off   bool     `json:"off,omitempty"`
-	Admin bool     `json:"admin,omitempty"`
+	Off    bool     `json:"off,omitempty"`
+	Admin  bool     `json:"admin,omitempty"`
 	Groups []string `json:"groups,omitempty"`
 	Roles  []string `json:"roles,omitempty"`
 	// TwoStep is whether the account signs in with a second step, nil when the system does not say.

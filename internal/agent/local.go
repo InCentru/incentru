@@ -5,6 +5,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/InCentru/incentru/internal/connector"
@@ -64,7 +65,27 @@ func (a *Agent) RunLocalDetail(ctx context.Context, t *agentv2.Task) (*agentv2.R
 	if r.GetCancelled() != nil || r.GetReleased() != nil {
 		return failed(agentv2.ErrorCode_ERROR_CODE_TRANSIENT, "the task was stopped", 0, false), ""
 	}
+	if inv := t.GetInvoke(); inv != nil && a.cfg.Changed != nil && r.GetSucceeded() != nil && !t.GetDryRun() &&
+		!a.readOnly(inv) {
+		a.cfg.Changed(inv.GetConnection(), inv.GetAction(), inv.GetInputJson())
+	}
 	return r, lt.detail
+}
+
+// readOnly reports whether the invoke only reads, as its connector says.
+func (a *Agent) readOnly(inv *agentv2.Invoke) bool {
+	c, ok := a.cfg.Registry.Get(inv.GetConnector())
+	if !ok {
+		return false
+	}
+	var in map[string]any
+	_ = json.Unmarshal(inv.GetInputJson(), &in)
+	for _, act := range c.Manifest().Actions {
+		if act.Key == inv.GetAction() {
+			return connector.IsReadOnly(c, act, in)
+		}
+	}
+	return false
 }
 
 // RunStandalone keeps a node that has no control plane alive until ctx ends: it writes the
