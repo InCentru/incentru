@@ -297,7 +297,8 @@ func (s *server) planResult(p *tasks.Plan) map[string]any {
 		ci := slices.IndexFunc(conns, func(c local.Connection) bool { return c.Name == sys.Conn })
 		m := map[string]any{"connection": sys.Conn}
 		if sys.LeftOut != nil {
-			m["left_out"] = s.table.HideKnown(sys.LeftOut.English())
+			// The reason names the person or record: the AI tool gets it without the name.
+			m["left_out"] = "not run here: a person or record the task needs is not in this system"
 		}
 		var steps []map[string]any
 		for _, st := range sys.Steps {
@@ -348,10 +349,11 @@ func (s *server) runResult(r *tasks.Run) map[string]any {
 		for _, st := range sys.Steps {
 			for _, it := range st.Items {
 				item := map[string]any{"id": it.ID, "title": st.Title, "state": it.State}
-				if it.Note != nil {
-					item["message"] = it.Note.English()
-				}
 				if i >= 0 {
+					if it.Note != nil {
+						shown, _, _ := s.maskDetail(&conns[i], it.Note.English())
+						item["message"] = shown
+					}
 					if it.Message != "" {
 						shown, _, _ := s.maskDetail(&conns[i], it.Message)
 						item["message"] = shown

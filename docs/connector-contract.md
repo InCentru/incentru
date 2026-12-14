@@ -19,7 +19,7 @@ actions depends on its `kind`:
 | `declarative` | incentru itself, from `connector.json` alone: no code | `language`: the declarative language version |
 | `wasm` | a WebAssembly module, `connector.wasm` in the module's directory, run in a sandbox | `host`: the host API version |
 
-This version of incentru reads contract 1, declarative languages 1 to 5, and host API 1, and runs
+This version of incentru reads contract 1, declarative languages 1 to 6, and host API 1, and runs
 all three kinds. [WebAssembly connectors](wasm-connectors.md) describes the sandbox and the host
 API.
 
@@ -31,7 +31,7 @@ modules bumps `contract`. `language` and `host` version the declarative language
 WebAssembly host API the same way. incentru refuses a module whose versions it does not read, and
 says which ones it reads.
 
-The declarative language has versions 1 to 5, described in
+The declarative language has versions 1 to 6, described in
 [The declarative language](connector-language.md#language-versions). incentru reads every version
 it has shipped, and refuses a module written in a newer one with a version error that names the
 versions it reads.
@@ -352,18 +352,48 @@ recommendation.
 
 ## Tasks
 
-`tasks` are ready requests: things people commonly want done in the system, written the way they
-would ask their AI tool. The Client lists them on Home for each connection of the module, with a
-button that copies the request so the person can paste it into their AI tool.
+`tasks` are jobs people commonly want done in the system. A task is one of two things, or both:
+
+- a **request**: text the person copies into their AI tool. A task with only a request is a
+  suggestion; incentru does not run it.
+- **steps**: actions incentru runs itself, one after the other, after showing the person every
+  change and getting their OK. The person fills in the task's inputs first. Tasks with steps are
+  run from the Client, from `incentru tasks`, or by an AI tool through `run_task`, always under the
+  owner's locks and approvals (see [Tasks](tasks.md)).
+
+A task needs a request, steps or both. Tasks with `inputs`, `steps`, `recipe`, `description` or
+`family` need `"language": 6`.
 
 ```json
 "tasks": [
   {"key": "unlock", "title": "Unlock an account",
-   "request": "In {system}, unlock the account of Jane Doe and tell me when it's done.",
+   "request": "In {system}, unlock the account of Mei Chen and tell me when it's done.",
    "actions": ["search", "unlock"]},
-  {"key": "inactive", "title": "Find accounts nobody uses",
-   "request": "In {system}, list the accounts that haven't signed in for 90 days.",
-   "actions": ["search"]}
+  {"key": "close_ticket_for_leaver", "title": "Close a leaver's open tickets",
+   "description": "Find the tickets a person asked for and close them with a note.",
+   "family": "helpdesk",
+   "inputs": [
+     {"key": "person", "label": "Who is leaving", "type": "person", "required": true},
+     {"key": "note", "label": "Note for the tickets", "type": "long_text",
+      "default": "Closed because the requester has left Example Org."}
+   ],
+   "steps": [
+     {"key": "find", "title": "Find their open tickets", "action": "list_tickets",
+      "input": {"requester": "input.person.email", "status": "'open'"},
+      "show": {"label": "Open tickets", "rows": "out.tickets",
+               "columns": [{"label": "Ticket", "value": "item.id"},
+                           {"label": "Subject", "value": "item.subject"}]}},
+     {"key": "close", "title": "Close each ticket", "action": "close_ticket",
+      "when": "input.person.found && steps.find.ok",
+      "each": "steps.find.out.tickets",
+      "input": {"ticket_id": "item.id", "comment": "input.note"},
+      "expect": "out.status == 'closed'",
+      "undo": {"action": "reopen_ticket", "input": {"ticket_id": "input.ticket_id"}}},
+     {"key": "check", "title": "Check nothing is left open", "action": "list_tickets",
+      "wait_days": 1, "optional": true, "off": true,
+      "input": {"requester": "input.person.email", "status": "'open'"},
+      "show": {"label": "Still open", "value": "size(out.tickets)"}}
+   ]}
 ]
 ```
 
@@ -371,11 +401,102 @@ button that copies the request so the person can paste it into their AI tool.
 |---|---|
 | `key` | names the task: lower-case letters, digits and `_`, unique in the module |
 | `title` | what the person wants, in a few words; at most 60 characters |
-| `request` | the text that is copied; at most 400 characters. `{system}` is replaced by the connection's name, and no other `{...}` is allowed |
+| `description` | one sentence on what the task does; at most 140 characters |
+| `family` | where the Client groups it: `website`, `shop`, `people`, `files`, `helpdesk`, `messages`, `devices` or `reports` |
+| `recipe` | the key of a ready-made task this one joins (see [Recipes](#recipes)) |
+| `request` | the text that is copied; at most 400 characters. `{system}` is replaced by the connection's name, and no other `{...}` is allowed. Optional when the task has steps |
 | `actions` | the keys of the actions the request uses. When one of them changes something, the Client says the change waits for approval |
+| `inputs` | what the person fills in; at most 8 |
+| `steps` | what incentru runs; at most 16 |
 
-A module has at most 8 tasks. Write them for someone who has never used the system's admin
-screens, and use invented names in examples.
+A module has at most 24 tasks.
+
+### Inputs
+
+Each input has a `key` (lower-case letters, digits and `_`), a `label` and optional `help`, `required`
+and `default`. `type` is one of:
+
+| Type | What the person gives |
+|---|---|
+| `text`, `long_text` | words |
+| `number`, `yes_no`, `date`, `datetime` | a number, a yes or no, a day, a day and time |
+| `list` | several values |
+| `choice` | one of `options` (required for this type) |
+| `period` | `{from, to}`, with the options `this_month`, `last_month`, `last_7_days` and `last_30_days` |
+| `password` | a secret. It is never written down, so a task that asks for one runs at once and cannot be scheduled |
+| an index kind, such as `person`, `order`, `page`, `file`, `device` | a person or thing picked from the list incentru keeps ([Find people and things](find.md)) |
+
+### Steps
+
+A step runs one action of the module. Its keys:
+
+| Key | What it is |
+|---|---|
+| `key` | names the step: lower-case letters, digits and `_`, unique in the task |
+| `title` | what the step does, at most 60 characters |
+| `action` | the action it runs |
+| `input` | the action's input: each key is a [CEL](connector-language.md) expression |
+| `when` | a CEL expression that must be true for the step to run |
+| `each` | a CEL list (at most 200 items); the step runs once per item, with `item` bound |
+| `optional`, `off` | the person may turn the step off; with `off` it starts turned off |
+| `expect` | a CEL expression over `out`; when false the step counts as failed, which makes it a check |
+| `after_failure` | the step runs even when an earlier step failed |
+| `wait_days` | wait 1 to 90 days after the step before it before running |
+| `undo` | `{action, input}` that takes the step back; `input` can read `input` (as the step sent it), `out` and `before` |
+| `show` | for a step that only reads: `{label, value}`, or `{label, rows, columns: [{label, value}]}` for a table |
+
+Expressions read:
+
+| Name | What it is |
+|---|---|
+| `input` | the task's inputs, bound for this connection. A `person` becomes `{found, name, email, login, id, groups}` of their account in this system; a thing becomes `{found, id, title, state, url, system, kind}`. Other inputs are their values |
+| `steps.<key>` | an earlier step: `{ok, ran, out}`. For a step with `each`, `out` is a list. Naming a step that does not come earlier is an error |
+| `conn` | the connection's settings, without secrets |
+| `item` | the current item of `each` |
+| `out` | the step's own output, in `expect` and `undo` |
+
+A step that is not `undo`-able in the task can still be taken back: when its action declares
+`"undo": "<key>"`, that action undoes it, with the input the step sent. An `undo` must name an action
+that changes something, and a step whose action says `"undo": false` has none.
+
+Before anything changes, incentru runs the reads that come before the first change, and shows a
+preview of every step's change. A step that depends on an earlier one is shown as "worked out when
+it runs".
+
+### Recipes
+
+A recipe is a ready-made task that incentru ships, with its own title, inputs and place in the
+Client: `update_website` (Update the website safely), `refund_order` (Refund an order),
+`someone_leaving` (Someone is leaving), `announcement` (Send an announcement) and `report` (Make a
+report). A module joins one with `recipe`, and contributes the steps that do that job in its system.
+Incentru puts the steps of every connection that joined into one task, and asks the recipe's inputs
+once. A joining task takes the recipe's inputs and declares none of its own.
+
+```json
+{"key": "turn_off_account", "title": "Turn off their account", "recipe": "someone_leaving",
+ "steps": [
+   {"key": "disable", "title": "Turn off the account", "action": "disable_user",
+    "when": "input.person.found", "input": {"id": "input.person.id"}},
+   {"key": "groups", "title": "Remove them from each group", "action": "remove_from_group",
+    "optional": true, "when": "input.person.found",
+    "each": "input.person.groups",
+    "input": {"group": "item", "id": "input.person.id"}}
+ ]}
+```
+
+A task that joins `report` may only have steps that read: every step shows its result with `show`,
+and the results appear at once.
+
+### Writing the words
+
+The titles, labels, help and descriptions are read by people who have never opened the system's
+admin screens. Use plain words and the system's own names for things, write a title as what the
+person wants ("Unlock an account"), and a label as what to fill in ("Who is leaving"). Use invented
+names in examples. `translations` can carry each of these texts in other languages.
+
+An action's input-schema properties may also carry `title` (the form's label), `x-kind` (the value is
+picked from the index, for example `person`) and `x-field` (which of the picked thing's values is
+sent: `id`, `email` or `login`; `email` for people, `id` for other kinds).
 
 ## Translations
 
@@ -410,6 +531,14 @@ exits 1 on any error.
   are objects of type `object` whose required names are described; every output field has a class;
   classes and kinds are known names; a secret-shaped field is classed credential.
 - Capabilities: known names, and exactly the ones the connector has.
+- Tasks: a request, steps or both; unique keys; known actions; a title, and a description and
+  family that are within their limits; a known recipe, and a joining task with no inputs of its
+  own; known input types, with options on a choice; at most 8 inputs and 16 steps; `wait_days`
+  from 1 to 90; an expression that names `steps.x` only for an earlier step; an `undo` that names
+  an action that changes something, and none on a step whose action says `undo: false`; `show`
+  only on a step that reads; a task that joins `report` with no step that changes something. Every
+  step expression compiles, and a required input of the step's action that the step does not map
+  and that has no default is an error.
 - Builtin: a connector of that key is compiled into incentru, with the same actions, and the module
   has no declarative keys.
 - Declarative: every expression compiles; every `conn.x` an expression reads is a field of the
@@ -426,6 +555,7 @@ exits 1 on any error.
 **Warnings**
 
 - A form with no setup steps.
+- A step that maps a key its action's input schema does not describe.
 - An `organisational` class on a name that reads like a person's detail (mail, phone, name, user,
   login).
 - One field given different classes by different actions (the strictest applies to all).

@@ -1,0 +1,94 @@
+# Tasks
+
+A task is a job done in your systems in a few steps, such as "Someone is leaving" or "Refund an
+order". incentru shows you every change first, makes the changes one step at a time after your OK,
+and can undo them for 30 days. You can run a task yourself, with no AI tool, or an AI tool can run
+it for you under the same approvals.
+
+## Where tasks come from
+
+- **Ready-made tasks** that incentru comes with. Each one uses whichever of your systems can do the
+  job:
+  - Update the website safely: back up the site, install the updates, check that it still opens,
+    and roll back if it doesn't.
+  - Refund an order: give a customer their money back and tell them.
+  - Someone is leaving: turn off their accounts, hand over their files and tickets, and remove them
+    from groups.
+  - Send an announcement: post the same message on several channels at once.
+  - Make a report: gather numbers and lists from your systems for a period.
+- **A connector's own tasks**, such as "Unlock an account" for LDAP and Active Directory.
+- **Any single action** of a connection, as a form made from what the action asks for.
+
+A task is offered only for the systems you have added. Tasks are on the Client's Tasks page, or
+from `incentru tasks list` on a server.
+
+## Running a task
+
+1. **Fill in the form.** Where the task needs a person or a thing, such as an order, a page or a
+   file, you pick it from the list incentru keeps of your systems ([Find people and
+   things](find.md)). Other inputs are text, numbers, dates, choices or a period. A password you
+   type for a task is used for that run and never written down.
+2. **Choose the steps and systems.** Some steps are optional, and you can turn them on or off. If
+   more than one of your systems can do a part, you choose which ones.
+3. **Read the preview.** It lists every change, with the value before and after wherever the system
+   lets incentru read it, and any problems a dry run found. Steps that only read run while you
+   look, so the preview can use what they find. A change that depends on a later step says "worked
+   out when it runs".
+4. **Say OK.** The task runs step by step and shows each step's result as it goes. A task that only
+   reads is a report: its results show at once.
+
+## Undoing
+
+Each step that can be undone can be undone for 30 days: one step, or all of them, newest first. In
+the Client, open the run and choose Undo. On a server, use `incentru tasks undo`. A step that
+cannot be taken back, such as a sent message, says so in the preview.
+
+## Running later
+
+You can choose a time for a run, and some steps wait some days before they run, for example a check
+a day after the change. Scheduled runs and waiting steps run while the desktop app (the Client) or
+`incentru up` is running. A run missed because the computer was off runs once when it is back, and is
+marked as late. A task that asks for a password runs at once and cannot be scheduled.
+
+If incentru stops while a change is running, that step is marked as stopped, with "check it in" and
+the system's name. It is never run again by itself, because incentru cannot tell whether the change
+was made.
+
+## What is kept
+
+Runs are kept on this computer, encrypted with the same key that protects your systems' passwords,
+for 30 days. Passwords typed for a task are never written down.
+
+## Locks and the activity record
+
+Each step goes through the same path as a call from an AI tool: your [locks](locks.md) apply (with
+the read-only lock on, a step that changes something is blocked), and every step is in the
+[activity record](client.md#checking-the-records) with the task, run and step it belongs to.
+
+## AI tools
+
+AI tools get three tools: `tasks` to see what can run, `run_task` to run one, and `task_result` to
+read the result. A task that changes something waits for your approval in the Client, under the same
+rules as any other change. One approval lists the change of every step. See
+[AI tools](ai-tools.md#tasks).
+
+## On servers
+
+```sh
+incentru tasks list                              # the tasks you can run here
+incentru tasks show someone_leaving              # its inputs and steps
+incentru tasks run someone_leaving --input person=mei.chen@example.org
+incentru tasks run report --at 2026-05-31T18:00:00+02:00
+incentru tasks runs                              # recent and scheduled runs
+incentru tasks undo <run> [--step <id>]
+incentru tasks cancel <run>
+```
+
+`run` shows the changes and asks before it runs; `--yes` skips the question, `--step <id>=off` turns
+an optional step off, and `--json` prints the run as JSON. A person is given by email or login.
+See [Commands](commands.md).
+
+## Writing tasks
+
+A connector can offer its own tasks and join the ready-made ones. See
+[Tasks in the connector contract](connector-contract.md#tasks).
