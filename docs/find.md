@@ -25,7 +25,9 @@ Nothing else is copied: no message bodies, no file contents, no passwords.
 On this computer only, in the `index` folder of incentru's state directory, encrypted with the
 same key that protects your systems' passwords. It is never sent anywhere: not to an AI tool, not
 to InCentru Cloud. When an AI tool uses `find`, it gets placeholders such as `[name 1]`, exactly
-as from any other read (see [AI tools](ai-tools.md#tools-and-masking)).
+as from any other read (see [AI tools](ai-tools.md#tools-and-masking)). It can also look for a
+placeholder it was given before, such as `[email 1]`, to find that person in your other systems;
+a system the value may not be carried to is left out of that search.
 
 ## How it stays current
 

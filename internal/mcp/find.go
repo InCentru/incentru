@@ -5,6 +5,7 @@ package mcp
 
 import (
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -55,13 +56,23 @@ func (s *server) findTool(args map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	byID := map[string]*local.Connection{}
-	for i := range conns {
-		byID[conns[i].ID] = &conns[i]
-	}
-	searcher, err := s.cfg.Index.Searcher(func(id string) bool { return byID[id] != nil })
+	data, err := s.cfg.Load()
 	if err != nil {
 		return nil, err
+	}
+	// Placeholders in the query are filled in for each connection on its own, and a connection
+	// a value may not go to is left out, so find never tells whether one system's value is in
+	// another. Connections that get the same words are searched together.
+	byID := map[string]*local.Connection{}
+	queries := map[string][]string{}
+	for i := range conns {
+		revealed, stopped := s.table.RevealFor(q, conns[i].ID, data.FlowAllowed)
+		if len(stopped) > 0 {
+			continue
+		}
+		byID[conns[i].ID] = &conns[i]
+		words := fmt.Sprint(revealed)
+		queries[words] = append(queries[words], conns[i].ID)
 	}
 	type hits struct {
 		People []map[string]any `json:"people,omitempty"`
@@ -77,23 +88,29 @@ func (s *server) findTool(args map[string]any) (any, error) {
 		}
 		return per[conn]
 	}
-	for _, g := range searcher.Search(q, index.Options{Kinds: kinds, Limit: limit}) {
-		for _, h := range g.Hits {
-			switch {
-			case h.Person != nil:
-				for _, r := range h.Person.Accounts {
-					a := r.Account
-					p := map[string]any{"id": a.ID, "name": a.Name, "email": a.Email, "login": a.Login, "off": a.Off,
-						"admin": a.Admin, "groups": searcher.People.AccountGroups(r)}
-					at(r.Snap.Conn).People = append(at(r.Snap.Conn).People, p)
+	for words, ids := range queries {
+		searcher, err := s.cfg.Index.Searcher(func(id string) bool { return slices.Contains(ids, id) })
+		if err != nil {
+			return nil, err
+		}
+		for _, g := range searcher.Search(words, index.Options{Kinds: kinds, Limit: limit}) {
+			for _, h := range g.Hits {
+				switch {
+				case h.Person != nil:
+					for _, r := range h.Person.Accounts {
+						a := r.Account
+						p := map[string]any{"id": a.ID, "name": a.Name, "email": a.Email, "login": a.Login, "off": a.Off,
+							"admin": a.Admin, "groups": searcher.People.AccountGroups(r)}
+						at(r.Snap.Conn).People = append(at(r.Snap.Conn).People, p)
+					}
+				case h.Group != nil:
+					at(h.Snap.Conn).Groups = append(at(h.Snap.Conn).Groups,
+						map[string]any{"id": h.Group.ID, "name": h.Group.Name, "email": h.Group.Email})
+				case h.Record != nil:
+					r := h.Record
+					th := map[string]any{"kind": r.Kind, "id": r.ID, "title": r.Title, "state": r.State}
+					at(h.Snap.Conn).Things = append(at(h.Snap.Conn).Things, th)
 				}
-			case h.Group != nil:
-				at(h.Snap.Conn).Groups = append(at(h.Snap.Conn).Groups,
-					map[string]any{"id": h.Group.ID, "name": h.Group.Name, "email": h.Group.Email})
-			case h.Record != nil:
-				r := h.Record
-				th := map[string]any{"kind": r.Kind, "id": r.ID, "title": r.Title, "state": r.State}
-				at(h.Snap.Conn).Things = append(at(h.Snap.Conn).Things, th)
 			}
 		}
 	}
