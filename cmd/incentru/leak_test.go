@@ -72,6 +72,9 @@ func TestNothingMarkedReachesTheAI(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			env, systems, received := leakSession(t)
 			m := plantMarkedRecords(t, systems)
+			if code, out, errOut := invoke(t, env, "index", "refresh"); code != 0 {
+				t.Fatalf("index refresh: %s%s", out, errOut)
+			}
 			orgMarker := randomMarker(true)
 			m.markers[orgMarker] = "a workflow run's output"
 			org := startLeakOrg(t, env, orgMarker)
@@ -573,6 +576,9 @@ func driveEveryTool(t *testing.T, ai *aiSide, m *markedData) {
 	ai.tool("search", map[string]any{"connection": dir, "query": aMail})
 	ai.tool("search", map[string]any{"connection": dir, "query": markedDepartment, "limit": 5})
 	ai.tool("search", map[string]any{"connection": api, "query": aMail})
+	ai.tool("find", map[string]any{"query": aMail})
+	ai.tool("find", map[string]any{"query": markedDepartment})
+	ai.tool("find", map[string]any{"query": "e", "limit": 50})
 	ai.action(available, map[string]any{"attribute": "uid", "candidate": aUID})
 	ai.action(available, map[string]any{"attribute": "uid", "candidate": aUID, "max_tries": 1})
 	ai.action(available, map[string]any{"attribute": "uid", "candidate": "nobody.here"})
