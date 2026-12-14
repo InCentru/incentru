@@ -559,46 +559,54 @@
     "preset": "hide-people"
   },
   "index": {
-    "people": {
-      "action": "list_users",
-      "input": {
-        "count": "200"
+    "kinds": [
+      {
+        "kind": "person",
+        "label": "People",
+        "action": "list_users",
+        "input": {
+          "count": "200"
+        },
+        "rows": "get(out, 'users', [])",
+        "next": {
+          "input": "start_index",
+          "value": "get(out, 'next_start_index')"
+        },
+        "fields": {
+          "id": "row.user_id",
+          "title": "row.display_name",
+          "email": "row.email",
+          "emails": "row.emails",
+          "login": "row.user_name",
+          "off": "row.active == false",
+          "groups": "row.groups",
+          "roles": "row.roles"
+        }
       },
-      "rows": "get(out, 'users', [])",
-      "next": {
-        "input": "start_index",
-        "value": "get(out, 'next_start_index')"
-      },
-      "fields": {
-        "id": "row.user_id",
-        "name": "row.display_name",
-        "email": "row.email",
-        "emails": "row.emails",
-        "login": "row.user_name",
-        "off": "row.active == false",
-        "groups": "row.groups",
-        "roles": "row.roles"
+      {
+        "kind": "group",
+        "label": "Groups",
+        "action": "list_groups",
+        "input": {
+          "count": "200"
+        },
+        "rows": "get(out, 'groups', [])",
+        "next": {
+          "input": "start_index",
+          "value": "get(out, 'next_start_index')"
+        },
+        "fields": {
+          "id": "row.group_id",
+          "title": "row.name",
+          "members": "row.members"
+        }
       }
-    },
-    "groups": {
-      "action": "list_groups",
-      "input": {
-        "count": "200"
-      },
-      "rows": "get(out, 'groups', [])",
-      "next": {
-        "input": "start_index",
-        "value": "get(out, 'next_start_index')"
-      },
-      "fields": {
-        "id": "row.group_id",
-        "name": "row.name",
-        "members": "row.members"
-      }
-    }
+    ]
   },
   "translations": {
     "ro": {
+      "Groups": "Grupuri",
+      "People": "Persoane",
       "Your AI can find, add, turn on and off, and remove users, and manage group members, in any system with a SCIM 2.0 API.": "AI-ul tău poate găsi, adăuga, activa, dezactiva și șterge utilizatori și poate gestiona membrii grupurilor în orice sistem cu API SCIM 2.0.",
       "SCIM address": "Adresa SCIM",
       "The address of the SCIM API, as the system gives it, usually ending in /scim/v2.": "Adresa API-ului SCIM, așa cum o dă sistemul, de obicei terminată în /scim/v2.",

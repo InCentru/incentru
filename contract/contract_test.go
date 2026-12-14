@@ -21,7 +21,8 @@ func TestParseReadsEveryLanguageVersion(t *testing.T) {
 			"r":{"read_only":true},"a":{"undo":"b","undo_note":"Run b.","preview":{"read":"r","input":"{}"}},"b":{},"c":{"undo":false}}}`,
 		`{"key":"x","kind":"declarative","language":4,"base_url":"conn.base","translations":{"ro":{"a":"b"}}}`,
 		`{"key":"x","kind":"declarative","language":5,"base_url":"conn.base","actions":{"list":{"read_only":true}},
-			"index":{"people":{"action":"list","rows":"out.rows","fields":{"id":"row.id","email":"row.mail"}}}}`,
+			"index":{"kinds":[{"kind":"order","label":"Orders","action":"list","rows":"out.rows","fields":{"id":"row.id","title":"row.number"},
+			"facts":[{"label":"Total","value":"row.total"}],"links":[{"label":"Customer","kind":"person","value":"row.email"}]}]}}`,
 	} {
 		if _, err := Parse([]byte(raw)); err != nil {
 			t.Errorf("%s: %v", raw, err)

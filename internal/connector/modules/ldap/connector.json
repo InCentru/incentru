@@ -467,42 +467,62 @@
     }
   },
   "index": {
-    "people": {
-      "action": "search",
-      "input": {
-        "filter": "get(conn, 'directory_type') == 'active_directory' ? '(&(objectCategory=person)(objectClass=user))' : '(|(objectClass=inetOrgPerson)(objectClass=posixAccount))'",
-        "attributes": "['cn', 'displayName', 'mail', 'uid', 'sAMAccountName', 'userPrincipalName', 'userAccountControl', 'adminCount', 'lastLogonTimestamp']",
-        "size_limit": "50000"
+    "kinds": [
+      {
+        "kind": "person",
+        "label": "People",
+        "action": "search",
+        "input": {
+          "filter": "get(conn, 'directory_type') == 'active_directory' ? '(&(objectCategory=person)(objectClass=user))' : '(|(objectClass=inetOrgPerson)(objectClass=posixAccount))'",
+          "attributes": "['cn', 'displayName', 'mail', 'uid', 'sAMAccountName', 'userPrincipalName', 'userAccountControl', 'adminCount', 'lastLogonTimestamp', 'title', 'department', 'departmentNumber']",
+          "size_limit": "5000"
+        },
+        "rows": "get(out, 'entries', [])",
+        "fields": {
+          "id": "row.dn",
+          "title": "first(asList(get(row, 'attributes.displayName')) + asList(get(row, 'attributes.cn')))",
+          "email": "first(asList(get(row, 'attributes.mail')) + asList(get(row, 'attributes.userPrincipalName')))",
+          "login": "first(asList(get(row, 'attributes.sAMAccountName')) + asList(get(row, 'attributes.uid')))",
+          "off": "get(conn, 'directory_type') == 'active_directory' && present(get(row, 'attributes.userAccountControl')) && (int(first(asList(get(row, 'attributes.userAccountControl')))) / 2) % 2 == 1",
+          "admin": "get(conn, 'directory_type') == 'active_directory' && first(asList(get(row, 'attributes.adminCount'))) == '1'",
+          "last_sign_in": "present(get(row, 'attributes.lastLogonTimestamp')) && first(asList(get(row, 'attributes.lastLogonTimestamp'))) != '0' ? dyn(int(first(asList(get(row, 'attributes.lastLogonTimestamp')))) / 10000000 - 11644473600) : dyn(null)"
+        },
+        "facts": [
+          {
+            "label": "Job title",
+            "value": "first(asList(get(row, 'attributes.title')))"
+          },
+          {
+            "label": "Department",
+            "value": "first(asList(get(row, 'attributes.department')) + asList(get(row, 'attributes.departmentNumber')))"
+          }
+        ]
       },
-      "rows": "get(out, 'entries', [])",
-      "fields": {
-        "id": "row.dn",
-        "name": "first(asList(get(row, 'attributes.displayName')) + asList(get(row, 'attributes.cn')))",
-        "email": "first(asList(get(row, 'attributes.mail')) + asList(get(row, 'attributes.userPrincipalName')))",
-        "login": "first(asList(get(row, 'attributes.sAMAccountName')) + asList(get(row, 'attributes.uid')))",
-        "off": "get(conn, 'directory_type') == 'active_directory' && present(get(row, 'attributes.userAccountControl')) && (int(first(asList(get(row, 'attributes.userAccountControl')))) / 2) % 2 == 1",
-        "admin": "get(conn, 'directory_type') == 'active_directory' && first(asList(get(row, 'attributes.adminCount'))) == '1'",
-        "last_sign_in": "present(get(row, 'attributes.lastLogonTimestamp')) && first(asList(get(row, 'attributes.lastLogonTimestamp'))) != '0' ? dyn(int(first(asList(get(row, 'attributes.lastLogonTimestamp')))) / 10000000 - 11644473600) : dyn(null)"
+      {
+        "kind": "group",
+        "label": "Groups",
+        "action": "search",
+        "input": {
+          "filter": "get(conn, 'directory_type') == 'active_directory' ? '(objectClass=group)' : '(|(objectClass=groupOfNames)(objectClass=groupOfUniqueNames)(objectClass=posixGroup))'",
+          "attributes": "['cn', 'mail', 'member', 'uniqueMember', 'memberUid']",
+          "size_limit": "5000"
+        },
+        "rows": "get(out, 'entries', [])",
+        "fields": {
+          "id": "row.dn",
+          "title": "first(asList(get(row, 'attributes.cn')))",
+          "email": "first(asList(get(row, 'attributes.mail')))",
+          "members": "asList(get(row, 'attributes.member')) + asList(get(row, 'attributes.uniqueMember')) + asList(get(row, 'attributes.memberUid'))"
+        }
       }
-    },
-    "groups": {
-      "action": "search",
-      "input": {
-        "filter": "get(conn, 'directory_type') == 'active_directory' ? '(objectClass=group)' : '(|(objectClass=groupOfNames)(objectClass=groupOfUniqueNames)(objectClass=posixGroup))'",
-        "attributes": "['cn', 'mail', 'member', 'uniqueMember', 'memberUid']",
-        "size_limit": "50000"
-      },
-      "rows": "get(out, 'entries', [])",
-      "fields": {
-        "id": "row.dn",
-        "name": "first(asList(get(row, 'attributes.cn')))",
-        "email": "first(asList(get(row, 'attributes.mail')))",
-        "members": "asList(get(row, 'attributes.member')) + asList(get(row, 'attributes.uniqueMember')) + asList(get(row, 'attributes.memberUid'))"
-      }
-    }
+    ]
   },
   "translations": {
     "ro": {
+      "Department": "Departament",
+      "Groups": "Grupuri",
+      "Job title": "Funcție",
+      "People": "Persoane",
       "Your AI can look up and change people, groups and passwords in Active Directory or another LDAP directory.": "AI-ul tău poate căuta și modifica persoane, grupuri și parole în Active Directory sau în alt director LDAP.",
       "Directory address": "Adresa directorului",
       "The address of your directory server. Use ldaps:// followed by the server name for a protected connection (port 636), or ldap:// for a plain one (port 389). The port is added for you when you leave it out. Your IT administrator can tell you the server name.": "Adresa serverului tău de director. Folosește ldaps:// urmat de numele serverului pentru o conexiune protejată (portul 636), sau ldap:// pentru una simplă (portul 389). Portul se adaugă singur dacă nu îl scrii. Administratorul tău IT îți poate spune numele serverului.",

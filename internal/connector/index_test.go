@@ -12,7 +12,7 @@ import (
 func TestBundledIndexSectionsCompile(t *testing.T) {
 	for _, key := range []string{"ldap", "scim"} {
 		m := builtinModule(key)
-		if m == nil || m.Index == nil {
+		if m == nil || m.Index == nil || len(m.Index.Kinds) != 2 {
 			t.Fatalf("%s: no index section", key)
 		}
 		if err := CheckIndex(m.Index); err != nil {
@@ -22,7 +22,7 @@ func TestBundledIndexSectionsCompile(t *testing.T) {
 }
 
 func TestListIndexMapsRowsPageByPage(t *testing.T) {
-	l := IndexPeople(builtinModule("scim").Index)
+	l := &builtinModule("scim").Index.Kinds[0]
 	pages := map[string]map[string]any{
 		"": {"users": []any{map[string]any{"user_id": "u1", "user_name": "ada", "display_name": "Ada Example",
 			"email": "ada@example.org", "emails": []any{"ada@example.org"}, "active": true, "groups": []any{"Finance"}}},
@@ -39,8 +39,13 @@ func TestListIndexMapsRowsPageByPage(t *testing.T) {
 		return pages[indexText(in["start_index"])], nil
 	}
 	var rows []map[string]any
-	err := ListIndex(context.Background(), l, map[string]any{"base_url": "https://scim.example.org"}, nil, time.Time{}, read,
-		func(page []map[string]any) bool { rows = append(rows, page...); return true })
+	err := ListIndex(context.Background(), l, map[string]any{"base_url": "https://scim.example.org"}, time.Time{}, read,
+		func(page []IndexRow) bool {
+			for _, r := range page {
+				rows = append(rows, r.Fields)
+			}
+			return true
+		})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,14 +58,18 @@ func TestListIndexMapsRowsPageByPage(t *testing.T) {
 }
 
 func TestLDAPIndexReadsActiveDirectoryFlags(t *testing.T) {
-	l := IndexPeople(builtinModule("ldap").Index)
+	l := &builtinModule("ldap").Index.Kinds[0]
 	row := map[string]any{"dn": "CN=Ada,DC=example,DC=org", "attributes": map[string]any{
 		"displayName": []any{"Ada Example"}, "mail": []any{"ada@example.org"}, "sAMAccountName": []any{"ada"},
-		"userAccountControl": []any{"514"}, "adminCount": []any{"1"}, "lastLogonTimestamp": []any{"133800000000000000"}}}
-	got, err := MapIndexRow(l.Fields, map[string]any{"directory_type": "active_directory"}, row)
+		"userAccountControl": []any{"514"}, "department": []any{"Finance"}, "adminCount": []any{"1"}, "lastLogonTimestamp": []any{"133800000000000000"}}}
+	r, err := MapIndexRow(l, map[string]any{"directory_type": "active_directory"}, row)
 	if err != nil {
 		t.Fatal(err)
 	}
+	if len(r.Facts) != 1 || r.Facts[0].Label != "Department" || r.Facts[0].Text != "Finance" {
+		t.Fatalf("facts: %+v", r.Facts)
+	}
+	got := r.Fields
 	if got["off"] != true || got["admin"] != true || got["login"] != "ada" || got["last_sign_in"] != float64(1735526400) {
 		t.Fatalf("got %v", got)
 	}

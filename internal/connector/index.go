@@ -16,77 +16,44 @@ import (
 	"github.com/InCentru/incentru/contract"
 )
 
-// IndexList is one list of an index section, in the form ListIndex runs: a read action, its
-// input, where the rows are, how to page, and the CEL value of each mapped field.
-type IndexList struct {
-	Action string
-	Input  map[string]string
-	Rows   string
-	Next   *contract.IndexNext
-	Since  *contract.IndexSince
-	Fields map[string]string
-}
-
-// IndexPeople, IndexGroups, IndexMembers and IndexRecords return a section's lists in the form
-// ListIndex runs. A members list maps one field, "member".
-func IndexPeople(x *contract.Index) *IndexList {
-	if x == nil || x.People == nil {
-		return nil
-	}
-	p := x.People
-	return &IndexList{p.Action, p.Input, p.Rows, p.Next, p.Since, p.Fields}
-}
-
-func IndexGroups(x *contract.Index) *IndexList {
-	if x == nil || x.Groups == nil {
-		return nil
-	}
-	g := x.Groups
-	return &IndexList{g.Action, g.Input, g.Rows, g.Next, nil, g.Fields}
-}
-
-func IndexMembers(x *contract.Index) *IndexList {
-	if x == nil || x.Groups == nil || x.Groups.Members == nil {
-		return nil
-	}
-	m := x.Groups.Members
-	return &IndexList{m.Action, m.Input, m.Rows, m.Next, nil, map[string]string{"member": m.Member}}
-}
-
-func IndexRecords(r contract.IndexRecords) *IndexList {
-	return &IndexList{r.Action, r.Input, r.Rows, r.Next, r.Since, r.Fields}
-}
-
 // CheckIndex compiles every expression of an index section, and returns the first that does
 // not compile.
 func CheckIndex(x *contract.Index) error {
 	if x == nil {
 		return nil
 	}
-	lists := []*IndexList{IndexPeople(x), IndexGroups(x), IndexMembers(x)}
-	for _, r := range x.Records {
-		lists = append(lists, IndexRecords(r))
-	}
-	for _, l := range lists {
-		if l == nil {
-			continue
+	for _, k := range x.Kinds {
+		exprs := []string{k.Rows}
+		if k.Next != nil {
+			exprs = append(exprs, k.Next.Value)
 		}
-		exprs := []string{l.Rows}
-		if l.Next != nil {
-			exprs = append(exprs, l.Next.Value)
+		for _, key := range slices.Sorted(maps.Keys(k.Input)) {
+			exprs = append(exprs, k.Input[key])
 		}
-		for _, k := range slices.Sorted(maps.Keys(l.Input)) {
-			exprs = append(exprs, l.Input[k])
+		for _, key := range slices.Sorted(maps.Keys(k.Fields)) {
+			exprs = append(exprs, k.Fields[key])
 		}
-		for _, k := range slices.Sorted(maps.Keys(l.Fields)) {
-			exprs = append(exprs, l.Fields[k])
+		for _, f := range k.Facts {
+			exprs = append(exprs, f.Value)
+		}
+		for _, l := range k.Links {
+			exprs = append(exprs, l.Value)
+		}
+		if m := k.Members; m != nil {
+			exprs = append(exprs, m.Rows, m.Member)
+			if m.Next != nil {
+				exprs = append(exprs, m.Next.Value)
+			}
+			for _, key := range slices.Sorted(maps.Keys(m.Input)) {
+				exprs = append(exprs, m.Input[key])
+			}
 		}
 		for _, e := range exprs {
 			if strings.TrimSpace(e) == "" {
 				continue
 			}
 			if _, err := program(e); err != nil {
-				return fmt.Errorf("index: action %s: %q does not compile: %w", l.Action, e, err)
+				return fmt.Errorf("index: %s: %q does not compile: %w", k.Kind, e, err)
 			}
 		}
 	}
@@ -96,16 +63,67 @@ func CheckIndex(x *contract.Index) error {
 // IndexRead runs a read action of the connection and returns its output.
 type IndexRead func(ctx context.Context, action string, input map[string]any) (map[string]any, error)
 
+// IndexRow is one listed thing: its standard fields, and its facts and links in the kind's
+// order. A fact's value is text; a link's is the list of ids, emails or logins it points at.
+type IndexRow struct {
+	Fields map[string]any
+	Facts  []IndexValue
+	Links  []IndexValue
+}
+
+// IndexValue is a fact or a link of a row.
+type IndexValue struct {
+	Label  string
+	Kind   string
+	Text   string
+	Values []string
+}
+
 // MaxIndexPages bounds how many pages one list reads, so a target that always answers with a
 // next page cannot keep a refresh going.
 const MaxIndexPages = 10_000
 
-// ListIndex reads every page of l and hands the mapped rows of each page to page, which returns
-// false to stop. conn is the connection's settings, without secrets; group is bound for a
-// members list; since, when not zero and l can list changes only, asks for entries changed
-// after it.
-func ListIndex(ctx context.Context, l *IndexList, conn, group map[string]any, since time.Time, read IndexRead,
-	page func(rows []map[string]any) bool) error {
+// ListIndex reads every page of the kind's list and hands the rows of each page to page, which
+// returns false to stop. conn is the connection's settings, without secrets. since, when not
+// zero and the kind can list changes only, asks for things changed after it.
+func ListIndex(ctx context.Context, k *contract.IndexKind, conn map[string]any, since time.Time, read IndexRead,
+	page func(rows []IndexRow) bool) error {
+	var s *contract.IndexSince
+	if !since.IsZero() {
+		s = k.Since
+	}
+	return list(ctx, k.Action, k.Input, k.Rows, k.Next, s, since, conn, nil, read, func(rows []any) (bool, error) {
+		out := make([]IndexRow, 0, len(rows))
+		for _, row := range rows {
+			r, err := MapIndexRow(k, conn, row)
+			if err != nil {
+				return false, err
+			}
+			out = append(out, r)
+		}
+		return page(out), nil
+	})
+}
+
+// ListMembers reads the members of one group, with group bound to the group's fields, and
+// returns their emails, logins or ids.
+func ListMembers(ctx context.Context, m *contract.IndexMembers, conn, group map[string]any, read IndexRead) ([]string, error) {
+	var out []string
+	err := list(ctx, m.Action, m.Input, m.Rows, m.Next, nil, time.Time{}, conn, group, read, func(rows []any) (bool, error) {
+		for _, row := range rows {
+			if v, err := evaluate(m.Member, map[string]any{"conn": conn, "row": row}); err == nil {
+				if t := indexText(v); t != "" {
+					out = append(out, t)
+				}
+			}
+		}
+		return true, nil
+	})
+	return out, err
+}
+
+func list(ctx context.Context, action string, inputs map[string]string, rows string, next *contract.IndexNext,
+	since *contract.IndexSince, at time.Time, conn, group map[string]any, read IndexRead, page func([]any) (bool, error)) error {
 	if conn == nil {
 		conn = map[string]any{}
 	}
@@ -114,76 +132,107 @@ func ListIndex(ctx context.Context, l *IndexList, conn, group map[string]any, si
 		act["group"] = group
 	}
 	input := map[string]any{}
-	for k, e := range l.Input {
+	for k, e := range inputs {
 		v, err := evaluate(e, act)
 		if err != nil {
 			return fmt.Errorf("index: input %s: %w", k, err)
 		}
 		input[k] = v
 	}
-	if !since.IsZero() && l.Since != nil {
-		input[l.Since.Input] = sinceValue(since, l.Since.Format)
+	if since != nil {
+		input[since.Input] = sinceValue(at, since.Format)
 	}
 	seen := map[string]bool{}
 	for n := 0; n < MaxIndexPages; n++ {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		out, err := read(ctx, l.Action, input)
+		out, err := read(ctx, action, input)
 		if err != nil {
 			return err
 		}
-		rowsV, err := evaluate(l.Rows, map[string]any{"conn": conn, "out": out})
+		v, err := evaluate(rows, map[string]any{"conn": conn, "out": out})
 		if err != nil {
 			return fmt.Errorf("index: rows: %w", err)
 		}
-		list, _ := rowsV.([]any)
-		if rowsV != nil && list == nil {
+		items, _ := v.([]any)
+		if v != nil && items == nil {
 			return errors.New("index: rows is not a list")
 		}
-		mapped := make([]map[string]any, 0, len(list))
-		for _, row := range list {
-			e, err := MapIndexRow(l.Fields, conn, row)
-			if err != nil {
-				return err
-			}
-			mapped = append(mapped, e)
+		more, err := page(items)
+		if err != nil || !more || next == nil || len(items) == 0 {
+			return err
 		}
-		if !page(mapped) || l.Next == nil {
-			return nil
-		}
-		next, err := evaluate(l.Next.Value, map[string]any{"conn": conn, "out": out})
+		nv, err := evaluate(next.Value, map[string]any{"conn": conn, "out": out})
 		if err != nil {
 			return fmt.Errorf("index: next: %w", err)
 		}
-		token := indexText(next)
-		if token == "" || seen[token] || len(list) == 0 {
+		token := indexText(nv)
+		if token == "" || seen[token] {
 			return nil
 		}
 		seen[token] = true
-		input[l.Next.Input] = next
+		input[next.Input] = nv
 	}
 	return nil
 }
 
-// MapIndexRow evaluates each field of fields with row bound. A field whose value is null or
-// fails to evaluate on this row is left out, so one odd row does not stop the list.
-func MapIndexRow(fields map[string]string, conn map[string]any, row any) (map[string]any, error) {
+// MapIndexRow evaluates the kind's fields, facts and links with row bound. One that is null
+// or fails to evaluate on this row is left out, so one odd row does not stop the list.
+func MapIndexRow(k *contract.IndexKind, conn map[string]any, row any) (IndexRow, error) {
 	act := map[string]any{"conn": conn, "row": row}
-	out := make(map[string]any, len(fields))
-	for k, e := range fields {
+	val := func(e string) (any, bool, error) {
 		v, err := evaluate(e, act)
 		if err != nil {
 			if _, cerr := program(e); cerr != nil {
-				return nil, fmt.Errorf("index: field %s: %w", k, cerr)
+				return nil, false, cerr
 			}
-			continue
+			return nil, false, nil
 		}
-		if v != nil {
-			out[k] = v
+		return v, v != nil, nil
+	}
+	r := IndexRow{Fields: make(map[string]any, len(k.Fields))}
+	for f, e := range k.Fields {
+		v, ok, err := val(e)
+		if err != nil {
+			return r, fmt.Errorf("index: %s field %s: %w", k.Kind, f, err)
+		}
+		if ok {
+			r.Fields[f] = v
 		}
 	}
-	return out, nil
+	for _, f := range k.Facts {
+		v, ok, err := val(f.Value)
+		if err != nil {
+			return r, fmt.Errorf("index: %s fact %s: %w", k.Kind, f.Label, err)
+		}
+		if t := indexText(v); ok && t != "" {
+			r.Facts = append(r.Facts, IndexValue{Label: f.Label, Text: t})
+		}
+	}
+	for _, l := range k.Links {
+		v, ok, err := val(l.Value)
+		if err != nil {
+			return r, fmt.Errorf("index: %s link %s: %w", k.Kind, l.Label, err)
+		}
+		if !ok {
+			continue
+		}
+		var vals []string
+		if list, isList := v.([]any); isList {
+			for _, x := range list {
+				if t := indexText(x); t != "" {
+					vals = append(vals, t)
+				}
+			}
+		} else if t := indexText(v); t != "" {
+			vals = []string{t}
+		}
+		if len(vals) > 0 {
+			r.Links = append(r.Links, IndexValue{Label: l.Label, Kind: l.Kind, Values: vals})
+		}
+	}
+	return r, nil
 }
 
 func sinceValue(t time.Time, format string) any {
@@ -202,6 +251,8 @@ func indexText(v any) string {
 		return ""
 	case string:
 		return strings.TrimSpace(x)
+	case bool:
+		return strconv.FormatBool(x)
 	case float64:
 		return strconv.FormatFloat(x, 'f', -1, 64)
 	}

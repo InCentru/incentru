@@ -1263,27 +1263,55 @@
     },
     "Index": {
       "type": "object",
-      "description": "How incentru lists the system's people, groups and records for the index it keeps on the machine. Needs language 5.",
+      "description": "The kinds of things the system holds and how incentru lists them for the index it keeps on the machine. Needs language 5.",
       "properties": {
-        "people": {
-          "$ref": "#/$defs/IndexList"
-        },
-        "groups": {
-          "$ref": "#/$defs/IndexGroups"
-        },
-        "records": {
+        "kinds": {
           "type": "array",
+          "minItems": 1,
           "items": {
-            "$ref": "#/$defs/IndexRecords"
+            "$ref": "#/$defs/IndexKind"
           }
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "required": [
+        "kinds"
+      ]
     },
-    "IndexList": {
+    "IndexKind": {
       "type": "object",
-      "description": "A read-only action that lists the system's accounts, page by page.",
+      "description": "One kind of thing and the read-only action that lists it, page by page.",
       "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "person",
+            "group",
+            "page",
+            "post",
+            "comment",
+            "order",
+            "product",
+            "ticket",
+            "issue",
+            "task",
+            "file",
+            "device",
+            "licence",
+            "plugin",
+            "site",
+            "domain",
+            "dns_record",
+            "message",
+            "event",
+            "other"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What people call these things, such as \"Orders\". Translatable."
+        },
         "action": {
           "type": "string",
           "description": "The key of a read-only action of the module."
@@ -1308,12 +1336,27 @@
         },
         "fields": {
           "type": "object",
-          "description": "Each account field as a CEL value with row bound.",
+          "description": "Each standard field as a CEL value with row bound. id is required, and title too except for a person with an email or login. email, emails, login, off, admin, groups, roles, two_step and last_sign_in are a person's; email and members a group's.",
           "properties": {
             "id": {
               "type": "string"
             },
-            "name": {
+            "title": {
+              "type": "string"
+            },
+            "state": {
+              "type": "string"
+            },
+            "open": {
+              "type": "string"
+            },
+            "created": {
+              "type": "string"
+            },
+            "updated": {
+              "type": "string"
+            },
+            "url": {
               "type": "string"
             },
             "email": {
@@ -1342,56 +1385,6 @@
             },
             "last_sign_in": {
               "type": "string"
-            }
-          },
-          "additionalProperties": false,
-          "required": [
-            "id"
-          ]
-        }
-      },
-      "additionalProperties": false,
-      "required": [
-        "action",
-        "rows",
-        "fields"
-      ]
-    },
-    "IndexGroups": {
-      "type": "object",
-      "description": "A read-only action that lists groups, and optionally one that lists a group's members.",
-      "properties": {
-        "action": {
-          "type": "string",
-          "description": "The key of a read-only action of the module."
-        },
-        "input": {
-          "type": "object",
-          "description": "The action's input: each value a CEL expression with conn bound.",
-          "additionalProperties": {
-            "type": "string"
-          }
-        },
-        "rows": {
-          "type": "string",
-          "minLength": 1,
-          "description": "A CEL list of the listed groups, with out bound."
-        },
-        "next": {
-          "$ref": "#/$defs/IndexNext"
-        },
-        "fields": {
-          "type": "object",
-          "description": "Each group field as a CEL value with row bound; members is a list of the members' emails, logins or ids.",
-          "properties": {
-            "id": {
-              "type": "string"
-            },
-            "name": {
-              "type": "string"
-            },
-            "email": {
-              "type": "string"
             },
             "members": {
               "type": "string"
@@ -1402,15 +1395,99 @@
             "id"
           ]
         },
+        "facts": {
+          "type": "array",
+          "description": "A few key facts worth showing and comparing; a change of one is noticed.",
+          "items": {
+            "$ref": "#/$defs/IndexFact"
+          }
+        },
+        "links": {
+          "type": "array",
+          "description": "Links to things of other kinds, such as an order's customer.",
+          "items": {
+            "$ref": "#/$defs/IndexLink"
+          }
+        },
         "members": {
           "$ref": "#/$defs/IndexMembers"
         }
       },
       "additionalProperties": false,
       "required": [
+        "kind",
+        "label",
         "action",
         "rows",
         "fields"
+      ]
+    },
+    "IndexFact": {
+      "type": "object",
+      "description": "A labelled key fact.",
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the fact is called, such as \"Price\". Translatable."
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A CEL value with row bound, shown as text."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "value"
+      ]
+    },
+    "IndexLink": {
+      "type": "object",
+      "description": "A link to things of another kind.",
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the link is called, such as \"Customer\". Translatable."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "person",
+            "group",
+            "page",
+            "post",
+            "comment",
+            "order",
+            "product",
+            "ticket",
+            "issue",
+            "task",
+            "file",
+            "device",
+            "licence",
+            "plugin",
+            "site",
+            "domain",
+            "dns_record",
+            "message",
+            "event",
+            "other"
+          ]
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A CEL string or list with row bound: the linked things' ids in the same system, or, for people, their email addresses or logins."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "kind",
+        "value"
       ]
     },
     "IndexMembers": {
@@ -1447,93 +1524,6 @@
         "action",
         "rows",
         "member"
-      ]
-    },
-    "IndexRecords": {
-      "type": "object",
-      "description": "A read-only action that lists records of one type.",
-      "properties": {
-        "type": {
-          "type": "string",
-          "enum": [
-            "ticket",
-            "order",
-            "post",
-            "page",
-            "issue",
-            "task",
-            "device",
-            "file",
-            "other"
-          ]
-        },
-        "label": {
-          "type": "string",
-          "minLength": 1,
-          "description": "What people call these records, such as \"Tickets\". Translatable."
-        },
-        "action": {
-          "type": "string",
-          "description": "The key of a read-only action of the module."
-        },
-        "input": {
-          "type": "object",
-          "description": "The action's input: each value a CEL expression with conn bound.",
-          "additionalProperties": {
-            "type": "string"
-          }
-        },
-        "rows": {
-          "type": "string",
-          "minLength": 1,
-          "description": "A CEL list of the listed records, with out bound."
-        },
-        "next": {
-          "$ref": "#/$defs/IndexNext"
-        },
-        "since": {
-          "$ref": "#/$defs/IndexSince"
-        },
-        "fields": {
-          "type": "object",
-          "description": "Each record field as a CEL value with row bound.",
-          "properties": {
-            "id": {
-              "type": "string"
-            },
-            "title": {
-              "type": "string"
-            },
-            "state": {
-              "type": "string"
-            },
-            "open": {
-              "type": "string"
-            },
-            "person": {
-              "type": "string"
-            },
-            "created": {
-              "type": "string"
-            },
-            "updated": {
-              "type": "string"
-            }
-          },
-          "additionalProperties": false,
-          "required": [
-            "id",
-            "title"
-          ]
-        }
-      },
-      "additionalProperties": false,
-      "required": [
-        "type",
-        "label",
-        "action",
-        "rows",
-        "fields"
       ]
     },
     "IndexNext": {
