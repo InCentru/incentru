@@ -68,7 +68,7 @@ func (f fakeConn) Manifest() connector.Manifest {
 	return connector.Manifest{Key: f.m.Key, Actions: as}
 }
 func (f fakeConn) Invoke(context.Context, connector.Call) (map[string]any, error) { return nil, nil }
-func (f fakeConn) Module() *contract.Module                                      { return f.m }
+func (f fakeConn) Module() *contract.Module                                       { return f.m }
 
 type call struct {
 	action string

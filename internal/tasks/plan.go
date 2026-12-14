@@ -123,9 +123,9 @@ type Item struct {
 	Out     any            `json:"out,omitempty"`
 	Before  map[string]any `json:"before,omitempty"`
 	// Message is the system's own words about a failure; Note is incentru's.
-	Message string         `json:"message,omitempty"`
-	Note    *i18n.Msg      `json:"note,omitempty"`
-	Shown   *Shown         `json:"shown,omitempty"`
+	Message string    `json:"message,omitempty"`
+	Note    *i18n.Msg `json:"note,omitempty"`
+	Shown   *Shown    `json:"shown,omitempty"`
 	// UndoAction and UndoInput undo the item once it ran.
 	UndoAction string         `json:"undo_action,omitempty"`
 	UndoInput  map[string]any `json:"undo_input,omitempty"`
