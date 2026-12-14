@@ -72,6 +72,8 @@ read the result. A task that changes something waits for your approval in the Cl
 rules as any other change. One approval lists the change of every step. See
 [AI tools](ai-tools.md#tasks).
 
+![An approval for "Someone is leaving", listing each step's change](images/approval-task.png)
+
 ## On servers
 
 ```sh
