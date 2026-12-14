@@ -160,6 +160,7 @@ func runClient(ctx context.Context, args []string, stdout, stderr io.Writer, get
 		}
 		go ops.resumeDemo(ctx)
 		go ops.watchApprovals(ctx, s.Port, desktop.Notify)
+		go runIndex(ctx, ops.directory, ops.locksFile, ops.getenv, log)
 		defer ops.demo.stop()
 		if !*bg {
 			fmt.Fprintf(stdout, "InCentru Client: %s\n", s.URL())

@@ -56,6 +56,7 @@ Commands:
   data        Show what incentru keeps here; save your setup to an encrypted file, bring one in,
               or delete everything
   locks       Try locks against past AI calls before turning them on
+  index       See and refresh the list of people and other things kept from each system
   update      Install the latest signed release for your user, in the state directory; --check
               only says whether one is out
   health      Exit 0 if the running node reached InCentru Cloud recently, or runs on its own
@@ -171,6 +172,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		return runData(ctx, args[1:], stdout, stderr, getenv)
 	case "activity":
 		return runActivity(ctx, args[1:], stdout, stderr, getenv)
+	case "index":
+		return runIndexCmd(ctx, args[1:], stdout, stderr, getenv)
 	case "locks":
 		return runLocks(args[1:], stdout, stderr, getenv)
 	case "update":

@@ -1295,6 +1295,7 @@ func runOnConnection(ctx context.Context, directory, locksFile string, getenv fu
 		Registry: registry, Log: log, Locks: inForce, Recorder: locks.NewRecorder(directory, quietLog()),
 		Secrets: agent.LocalSecrets(getenv, getenv("INCENTRU_SECRETS_DIR")),
 		Local:   env, LocalStore: store, Masking: data.Settings.Masking.Proto(), FieldClassesDir: directory,
+		Changed: noteIndexChange(directory, log),
 	})
 	declareFieldClasses(a, data)
 	connector.SetRefusalHook(a.RecordRefusal)

@@ -79,7 +79,7 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 		Registry: registry, Log: log, Locks: inForce, Recorder: locks.NewRecorder(directory, quietLog()),
 		Secrets: agent.LocalSecrets(getenv, getenv("INCENTRU_SECRETS_DIR")),
 		Local:   env, LocalStore: store, Masking: settings, Summarizer: summarizer, FieldModel: fieldModel(summarizer),
-		FieldClassesDir: directory,
+		FieldClassesDir: directory, Changed: noteIndexChange(directory, log),
 	})
 	declareFieldClasses(a, data)
 	connector.SetRefusalHook(a.RecordRefusal)

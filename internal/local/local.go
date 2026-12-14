@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/fileutil"
 	"github.com/InCentru/incentru/internal/masking"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
@@ -70,6 +71,19 @@ type Connection struct {
 	// OutsideContent says whether the system holds text that people outside an AI session can
 	// write (tickets, issues, comments, articles, mail). Nil means the connector's default.
 	OutsideContent *bool `json:"outside_content,omitempty"`
+	// Index is how the connection's system is indexed on this machine; nil is the default.
+	Index *IndexSettings `json:"index,omitempty"`
+}
+
+// IndexSettings are a connection's index settings.
+type IndexSettings struct {
+	// Off keeps the system out of the index.
+	Off bool `json:"off,omitempty"`
+	// Limit is the most things kept from the system; 0 is the default.
+	Limit int `json:"limit,omitempty"`
+	// Spec says what to list for a connector that has no index of its own, such as a web API
+	// reached with the generic http connector.
+	Spec *contract.Index `json:"spec,omitempty"`
 }
 
 // Flow lets values read from one connection be filled in on another: To is that connection's
@@ -246,6 +260,8 @@ type Settings struct {
 	// BackgroundOff is true once the owner turned the background Client off in the Client, so
 	// opening InCentru from the desktop does not turn it on again.
 	BackgroundOff bool `json:"background_off,omitempty"`
+	// IndexEveryMinutes is how often the index refreshes; 0 is every 15 minutes.
+	IndexEveryMinutes int `json:"index_every_minutes,omitempty"`
 }
 
 // LocalModel is an OpenAI-compatible server and the model on it that writes the summaries of

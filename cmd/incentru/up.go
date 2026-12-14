@@ -152,6 +152,10 @@ func runUp(ctx context.Context, args []string, stderr io.Writer, getenv func(str
 		}
 	}
 
+	// The index of the local connections' systems refreshes here too; a Client on the same state
+	// directory shares the work, one refresh at a time.
+	go runIndex(ctx, directory, *locksFile, getenv, log)
+
 	if !state.Enrolled() {
 		text, err := setupKeyText(*keyText, *keyFile, getenv)
 		if err != nil {
