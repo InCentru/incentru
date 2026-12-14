@@ -21,6 +21,7 @@ import (
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/control"
 	"github.com/InCentru/incentru/internal/identity"
+	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/mcp"
@@ -106,6 +107,10 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 				log.Warn("the activity log cannot be written", "error", err)
 			}
 		},
+	}
+	if env != nil {
+		// Without a local key, nothing was ever indexed here.
+		cfg.Index = &index.Cache{Store: index.NewStore(directory, env)}
 	}
 	if id, ok := enrolledID(directory); ok {
 		// The organisation's rule for changes made by AI tools, as `incentru up` last saved it.
