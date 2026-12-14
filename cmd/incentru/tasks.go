@@ -1,0 +1,412 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package main
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"strings"
+	"text/tabwriter"
+	"time"
+
+	"github.com/InCentru/incentru/internal/activity"
+	"github.com/InCentru/incentru/internal/tasks"
+)
+
+const tasksUsage = `Usage: incentru tasks <command> [flags]
+
+A task is a job done in your systems in a few steps, such as "Someone is leaving": incentru
+shows every change first, makes them one step at a time, and can undo them for 30 days. The
+same tasks are in the Client and, for AI tools, in incentru's MCP tools.
+
+Commands:
+  list [--json]              the tasks you can run here
+  show <task>                a task's inputs and steps
+  run <task> [flags]         show the changes, ask, then run them
+      --input key=value      an input; repeat for each (a person by email or login)
+      --step <id>=on|off     turn an optional step on or off; repeat for each
+      --at <time>            run later, such as 2026-05-31T18:00:00+02:00
+      --yes                  run without asking
+      --json                 print the run as JSON
+  runs [--json]              recent and scheduled runs
+  undo <run> [--step <id>]   undo a run's steps: all that can be undone, or the ones named
+  cancel <run>               cancel a scheduled run, or the steps a run still waits to run
+
+Flags:
+  --state-dir <dir>          the state directory
+
+Scheduled runs and steps that wait some days run while the Client or 'incentru up' runs.
+`
+
+// repeated is a flag that may be given several times.
+type repeated []string
+
+func (r *repeated) String() string     { return strings.Join(*r, ",") }
+func (r *repeated) Set(v string) error { *r = append(*r, v); return nil }
+
+func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stderr io.Writer, getenv func(string) string) int {
+	if len(args) == 0 {
+		fmt.Fprint(stderr, tasksUsage)
+		return 2
+	}
+	cmd := args[0]
+	if cmd == "help" || cmd == "-h" || cmd == "--help" {
+		fmt.Fprint(stdout, tasksUsage)
+		return 0
+	}
+	l := newLocalFlags("tasks "+cmd, stderr)
+	asJSON := l.flags.Bool("json", false, "print JSON")
+	yes := l.flags.Bool("yes", false, "run without asking")
+	at := l.flags.String("at", "", "run at this time")
+	var inputs, steps repeated
+	l.flags.Var(&inputs, "input", "an input, as key=value")
+	l.flags.Var(&steps, "step", "a step, as id=on or id=off (undo: a step id)")
+	positional, code, ok := l.parse(args[1:])
+	if !ok {
+		return code
+	}
+	directory := stateDir(*l.dir, getenv)
+	log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
+	e, err := newTaskEngine(directory, *l.locksFile, getenv, log, nil)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	need := func(what string) (string, bool) {
+		if len(positional) != 1 {
+			complain(stderr, 2, "name the %s: incentru tasks %s <%s>", what, cmd, what)
+			return "", false
+		}
+		return positional[0], true
+	}
+	switch cmd {
+	case "list":
+		return tasksList(ctx, e, *asJSON, stdout, stderr)
+	case "show":
+		id, ok := need("task")
+		if !ok {
+			return 2
+		}
+		return tasksShow(ctx, e, id, stdout, stderr)
+	case "run":
+		id, ok := need("task")
+		if !ok {
+			return 2
+		}
+		req := tasks.Request{Inputs: map[string]any{}, Steps: map[string]bool{}}
+		for _, kv := range inputs {
+			k, v, found := strings.Cut(kv, "=")
+			if !found {
+				return complain(stderr, 2, "--input is key=value, such as --input person=mei.chen@example.org")
+			}
+			var j any
+			if t := strings.TrimSpace(v); (strings.HasPrefix(t, "{") || strings.HasPrefix(t, "[")) && json.Unmarshal([]byte(t), &j) == nil {
+				req.Inputs[k] = j
+			} else {
+				req.Inputs[k] = v
+			}
+		}
+		for _, kv := range steps {
+			k, v, found := strings.Cut(kv, "=")
+			if !found || (v != "on" && v != "off") {
+				return complain(stderr, 2, "--step is id=on or id=off, such as --step directory/groups=off")
+			}
+			req.Steps[k] = v == "on"
+		}
+		var when time.Time
+		if *at != "" {
+			if when, err = parseWhen(*at); err != nil {
+				return complain(stderr, 2, "--at is a time such as 2026-05-31T18:00:00+02:00")
+			}
+		}
+		return tasksRun(ctx, e, id, req, when, *yes, *asJSON, in, stdout, stderr)
+	case "runs":
+		return tasksRuns(e, *asJSON, stdout, stderr)
+	case "undo":
+		id, ok := need("run")
+		if !ok {
+			return 2
+		}
+		done, r, err := e.Undo(ctx, id, steps, false)
+		if err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		for _, u := range done {
+			if u.OK {
+				fmt.Fprintf(stdout, "Undone: %s (%s)\n", u.Title, u.Conn)
+			} else {
+				fmt.Fprintf(stdout, "Not undone: %s (%s): %s\n", u.Title, u.Conn, undoWhy(u))
+			}
+		}
+		if len(done) == 0 {
+			fmt.Fprintln(stdout, "Nothing to undo.")
+		}
+		fmt.Fprintf(stdout, "The run is %s.\n", r.State)
+		return 0
+	case "cancel":
+		id, ok := need("run")
+		if !ok {
+			return 2
+		}
+		r, err := e.Cancel(id)
+		if err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		fmt.Fprintf(stdout, "The run is %s.\n", r.State)
+		return 0
+	}
+	fmt.Fprintf(stderr, "incentru: unknown tasks command %q\n\n%s", cmd, tasksUsage)
+	return 2
+}
+
+func undoWhy(u tasks.UndoStep) string {
+	if u.Note != nil {
+		return u.Note.English()
+	}
+	return u.Message
+}
+
+// parseWhen reads a time as RFC 3339, or as "2006-01-02 15:04" in local time.
+func parseWhen(s string) (time.Time, error) {
+	if t, err := time.Parse(time.RFC3339, s); err == nil {
+		return t, nil
+	}
+	return time.ParseInLocation("2006-01-02 15:04", s, time.Local)
+}
+
+func tasksList(ctx context.Context, e *tasks.Engine, asJSON bool, stdout, stderr io.Writer) int {
+	defs, err := e.List(ctx)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	if asJSON {
+		type row struct {
+			ID          string   `json:"id"`
+			Title       string   `json:"title"`
+			Description string   `json:"description,omitempty"`
+			Systems     []string `json:"systems"`
+			Changes     bool     `json:"changes"`
+		}
+		out := []row{}
+		for _, d := range defs {
+			out = append(out, row{d.ID, d.Title, d.Description, d.Systems(), d.Changes()})
+		}
+		return printJSON(stdout, stderr, out)
+	}
+	if len(defs) == 0 {
+		fmt.Fprintln(stdout, "No tasks yet: they come with the systems you connect.")
+		return 0
+	}
+	w := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
+	fmt.Fprintln(w, "TASK\tWHAT\tSYSTEMS")
+	for _, d := range defs {
+		fmt.Fprintf(w, "%s\t%s\t%s\n", d.ID, d.Title, strings.Join(d.Systems(), ", "))
+	}
+	w.Flush()
+	return 0
+}
+
+func tasksShow(ctx context.Context, e *tasks.Engine, id string, stdout, stderr io.Writer) int {
+	d, err := e.Def(ctx, id)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	fmt.Fprintln(stdout, d.Title)
+	if d.Description != "" {
+		fmt.Fprintln(stdout, d.Description)
+	}
+	if len(d.Inputs) > 0 {
+		fmt.Fprintln(stdout, "\nInputs (--input key=value):")
+		for _, in := range d.Inputs {
+			req := ""
+			if in.Required {
+				req = ", required"
+			}
+			fmt.Fprintf(stdout, "  %s\t%s (%s%s)\n", in.Key, in.Label, in.Type, req)
+		}
+	}
+	fmt.Fprintln(stdout, "\nSteps:")
+	for _, p := range d.Parts {
+		m := p.Conn.Module()
+		for _, s := range p.Task.Steps {
+			note := ""
+			if a := m.Actions[s.Action]; a == nil || !a.ReadOnly {
+				note = " (changes something)"
+			}
+			if s.Optional || s.Off {
+				note += map[bool]string{true: " (optional, off)", false: " (optional)"}[s.Off]
+			}
+			fmt.Fprintf(stdout, "  %s/%s\t%s%s\n", p.Conn.Name, s.Key, s.Title, note)
+		}
+	}
+	return 0
+}
+
+func tasksRun(ctx context.Context, e *tasks.Engine, id string, req tasks.Request, at time.Time, yes, asJSON bool, in io.Reader, stdout, stderr io.Writer) int {
+	p, err := e.Plan(ctx, id, req, nil)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	printPlan(stdout, p)
+	if b := p.Blocked(); len(b) > 0 {
+		return complain(stderr, 1, "%s", b[0].English())
+	}
+	changes, _ := p.Changes()
+	if p.Report || changes == 0 {
+		return 0
+	}
+	if !yes {
+		fmt.Fprintf(stdout, "\nMake %s? [y/N] ", p.Summary())
+		answer, _ := bufio.NewReader(in).ReadString('\n')
+		if a := strings.ToLower(strings.TrimSpace(answer)); a != "y" && a != "yes" {
+			fmt.Fprintln(stdout, "Nothing was changed.")
+			return 1
+		}
+	}
+	r, err := e.Start(ctx, p.ID, tasks.By{Tool: activity.ClientTool}, at)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	if r.State == tasks.RunRunning {
+		if r, err = e.Wait(ctx, r.ID); err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+	}
+	if asJSON {
+		return printJSON(stdout, stderr, r)
+	}
+	printRun(stdout, r)
+	if r.State == tasks.RunFailed || r.State == tasks.RunStopped {
+		return 1
+	}
+	return 0
+}
+
+func printPlan(w io.Writer, p *tasks.Plan) {
+	fmt.Fprintf(w, "%s: %s\n", p.Title, p.Summary())
+	for _, s := range p.Systems {
+		fmt.Fprintf(w, "\n%s\n", s.Conn)
+		if s.LeftOut != nil {
+			fmt.Fprintf(w, "  Left out: %s\n", s.LeftOut.English())
+			continue
+		}
+		for _, st := range s.Steps {
+			switch {
+			case !st.On:
+				fmt.Fprintf(w, "  - %s (off)\n", st.Title)
+			case st.Skipped:
+				fmt.Fprintf(w, "  - %s (not needed)\n", st.Title)
+			case st.Blocked != nil:
+				fmt.Fprintf(w, "  ! %s: %s\n", st.Title, st.Blocked.English())
+			case st.Later:
+				fmt.Fprintf(w, "  * %s (worked out when it runs)\n", st.Title)
+			case !st.Changes:
+				fmt.Fprintf(w, "  = %s\n", st.Title)
+			default:
+				fmt.Fprintf(w, "  * %s\n", st.Title)
+			}
+			for _, it := range st.Items {
+				if pr := it.Preview; pr != nil && st.Changes {
+					fmt.Fprintf(w, "      %s\n", pr.Summary)
+					for _, r := range pr.Rows {
+						if r.HasBefore {
+							fmt.Fprintf(w, "        %s: %s -> %s\n", r.Field, r.Before, r.After)
+						} else {
+							fmt.Fprintf(w, "        %s: %s\n", r.Field, r.After)
+						}
+					}
+				}
+				for _, pb := range it.Problems {
+					fmt.Fprintf(w, "      Problem: %s\n", pb)
+				}
+				if it.Shown != nil {
+					printShown(w, it.Shown)
+				}
+			}
+		}
+	}
+}
+
+func printShown(w io.Writer, s *tasks.Shown) {
+	if s.Value != "" {
+		fmt.Fprintf(w, "      %s: %s\n", s.Label, s.Value)
+		return
+	}
+	fmt.Fprintf(w, "      %s\n", s.Label)
+	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
+	fmt.Fprintf(tw, "      %s\n", strings.Join(s.Columns, "\t"))
+	for _, r := range s.Rows {
+		fmt.Fprintf(tw, "      %s\n", strings.Join(r, "\t"))
+	}
+	tw.Flush()
+	if s.More > 0 {
+		fmt.Fprintf(w, "      and %d more\n", s.More)
+	}
+}
+
+func printRun(w io.Writer, r *tasks.Run) {
+	fmt.Fprintf(w, "\nRun %s: %s\n", r.ID, r.State)
+	for _, s := range r.Plan.Systems {
+		for _, st := range s.Steps {
+			for _, it := range st.Items {
+				msg := it.Message
+				if it.Note != nil {
+					msg = it.Note.English()
+				}
+				line := fmt.Sprintf("  %s: %s", it.ID, it.State)
+				if msg != "" {
+					line += ": " + msg
+				}
+				if !it.Due.IsZero() {
+					line += " (" + it.Due.Local().Format("2006-01-02 15:04") + ")"
+				}
+				fmt.Fprintln(w, line)
+				if it.Shown != nil {
+					printShown(w, it.Shown)
+				}
+			}
+		}
+	}
+	if r.State == tasks.RunScheduled {
+		fmt.Fprintf(w, "It runs at %s, while the Client or 'incentru up' runs.\n", r.At.Local().Format("2006-01-02 15:04"))
+	}
+}
+
+func tasksRuns(e *tasks.Engine, asJSON bool, stdout, stderr io.Writer) int {
+	runs, err := e.Runs()
+	if err != nil && !errors.Is(err, tasks.ErrNotFound) {
+		return complain(stderr, 1, "%v", err)
+	}
+	if asJSON {
+		return printJSON(stdout, stderr, runs)
+	}
+	if len(runs) == 0 {
+		fmt.Fprintln(stdout, "No runs yet.")
+		return 0
+	}
+	w := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
+	fmt.Fprintln(w, "RUN\tTASK\tSTATE\tWHEN")
+	for _, r := range runs {
+		when := r.Started
+		if when.IsZero() {
+			when = r.At
+		}
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", r.ID, r.Plan.Title, r.State, when.Local().Format("2006-01-02 15:04"))
+	}
+	w.Flush()
+	return 0
+}
+
+func printJSON(stdout, stderr io.Writer, v any) int {
+	enc := json.NewEncoder(stdout)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(v); err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	return 0
+}

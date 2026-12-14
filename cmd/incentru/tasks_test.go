@@ -119,3 +119,17 @@ func TestClientRunsSomeoneIsLeavingOnTheDemoDirectory(t *testing.T) {
 		t.Fatal("undo left the account off")
 	}
 }
+
+func TestTasksCommandRunsAStepOnTheDemoDirectory(t *testing.T) {
+	env, _ := startIndexedDemo(t)
+	if code, out, errOut := invoke(t, env, "tasks", "list"); code != 0 || !strings.Contains(out, "task:demo-directory:unlock") {
+		t.Fatalf("list: %d %s%s", code, out, errOut)
+	}
+	code, out, errOut := invoke(t, env, "tasks", "run", "task:demo-directory:unlock", "--input", "person=jonas.berg@example.org", "--yes")
+	if code != 0 || !strings.Contains(out, "1 change in 1 system") || !strings.Contains(out, "demo-directory/unlock: done") {
+		t.Fatalf("run: %d %s%s", code, out, errOut)
+	}
+	if code, out, _ := invoke(t, env, "tasks", "runs"); code != 0 || !strings.Contains(out, "Unlock an account") {
+		t.Fatalf("runs: %d %s", code, out)
+	}
+}
