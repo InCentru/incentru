@@ -26,6 +26,8 @@ type Account struct {
 	// TwoStep is whether the account signs in with a second step, nil when the system does not say.
 	TwoStep    *bool     `json:"two_step,omitempty"`
 	LastSignIn time.Time `json:"last_sign_in,omitzero"`
+	URL        string    `json:"url,omitempty"`
+	Facts      []Fact    `json:"facts,omitempty"`
 }
 
 // AllEmails are the account's addresses, lower-case, without repeats.
@@ -47,20 +49,49 @@ type Group struct {
 	Name    string   `json:"name,omitempty"`
 	Email   string   `json:"email,omitempty"`
 	Members []string `json:"members,omitempty"`
+	URL     string   `json:"url,omitempty"`
+	Facts   []Fact   `json:"facts,omitempty"`
 }
 
-// Record is a ticket, order, post or similar in one system.
+// Record is a thing of any other kind in one system: a page, an order, a ticket, a file, a
+// device and the like.
 type Record struct {
-	Type  string `json:"type"`
+	// Kind is one of contract.IndexKinds.
+	Kind  string `json:"kind"`
 	ID    string `json:"id"`
 	Title string `json:"title,omitempty"`
 	State string `json:"state,omitempty"`
-	// Open is whether the record still needs something, nil when the system does not say.
-	Open *bool `json:"open,omitempty"`
-	// Person is the email, login or id of the person the record is about or for.
-	Person  string    `json:"person,omitempty"`
+	// Open is whether the thing still needs something, nil when the system does not say.
+	Open    *bool     `json:"open,omitempty"`
 	Created time.Time `json:"created,omitzero"`
 	Updated time.Time `json:"updated,omitzero"`
+	URL     string    `json:"url,omitempty"`
+	Facts   []Fact    `json:"facts,omitempty"`
+	Links   []Link    `json:"links,omitempty"`
+}
+
+// Fact is a labelled key fact, as text.
+type Fact struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
+// Link points at things of another kind: their ids in the same system, or for people their
+// email addresses or logins.
+type Link struct {
+	Label  string   `json:"label"`
+	Kind   string   `json:"kind"`
+	Values []string `json:"values"`
+}
+
+// FactValue is the value of the fact labelled label, or "".
+func FactValue(facts []Fact, label string) string {
+	for _, f := range facts {
+		if f.Label == label {
+			return f.Value
+		}
+	}
+	return ""
 }
 
 // Snapshot is what one refresh found in one connection's system.
@@ -76,7 +107,7 @@ type Snapshot struct {
 	Accounts []Account `json:"accounts,omitempty"`
 	Groups   []Group   `json:"groups,omitempty"`
 	Records  []Record  `json:"records,omitempty"`
-	// Labels name each record type as the connector does, such as "Tickets".
+	// Labels name each kind as the connector does, such as "Tickets".
 	Labels map[string]string `json:"labels,omitempty"`
 }
 

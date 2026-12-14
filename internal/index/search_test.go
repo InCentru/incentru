@@ -20,13 +20,14 @@ func sample() []*Snapshot {
 		{ID: "7", Name: "Ada L.", Email: "ada@example.org"},
 		{ID: "8", Name: "Cy", Login: "CY"},
 		{ID: "9", Name: "Dee Example", Email: "dee.other@example.org", Login: "dee"},
-	}, Records: []Record{{Type: "ticket", ID: "T-1042", Title: "Printer jammed on floor two", Person: "ada@example.org"}},
+	}, Records: []Record{{Kind: "ticket", ID: "T-1042", Title: "Printer jammed on floor two",
+		Links: []Link{{Label: "Requester", Kind: "person", Values: []string{"ada@example.org"}}}}},
 		Labels: map[string]string{"ticket": "Tickets"}}
 	return []*Snapshot{dir, desk}
 }
 
 func TestLinkJoinsByEmailThenLoginNeverByName(t *testing.T) {
-	p := Link(sample(), nil)
+	p := LinkPeople(sample(), nil)
 	ada := p.Of("c1", "uid=ada")
 	if ada != p.Of("c2", "7") || len(ada.Accounts) != 2 || ada.Email != "ada@example.org" {
 		t.Fatalf("ada: %+v", ada)
@@ -44,15 +45,15 @@ func TestLinkJoinsByEmailThenLoginNeverByName(t *testing.T) {
 	if got := ada.Groups["c1"]; len(got) != 1 || got[0] != "finance" {
 		t.Fatalf("ada groups: %v", ada.Groups)
 	}
-	same := Link(sample(), []Decision{{A: "c1/uid=dee", B: "c2/9", Same: true}})
+	same := LinkPeople(sample(), []Decision{{A: "c1/uid=dee", B: "c2/9", Same: true}})
 	if same.Of("c1", "uid=dee") != same.Of("c2", "9") {
 		t.Fatal("a same decision should join")
 	}
-	not := Link(sample(), []Decision{{A: "c2/9", B: "c1/uid=dee", Same: false}})
+	not := LinkPeople(sample(), []Decision{{A: "c2/9", B: "c1/uid=dee", Same: false}})
 	if len(not.Of("c1", "uid=dee").Maybe) != 0 {
 		t.Fatal("a not-the-same decision should drop the maybe")
 	}
-	if ada.ID != Link(sample(), nil).Of("c2", "7").ID {
+	if ada.ID != LinkPeople(sample(), nil).Of("c2", "7").ID {
 		t.Fatal("person ids are not stable")
 	}
 }
@@ -68,18 +69,18 @@ func TestSearchFindsByPrefixTypoAndAccents(t *testing.T) {
 		"ștef":            "Bo Ștefan",
 	} {
 		g := s.Search(q, Options{})
-		if len(g) == 0 || g[0].Kind != KindPeople || g[0].Hits[0].Person.Name != want {
+		if len(g) == 0 || g[0].Kind != KindPerson || g[0].Hits[0].Person.Name != want {
 			t.Errorf("%q: %+v", q, g)
 		}
 	}
 	g := s.Search("printer", Options{})
-	if len(g) != 1 || g[0].Kind != KindRecords || g[0].Label != "Tickets" || g[0].ConnName != "Helpdesk" {
+	if len(g) != 1 || g[0].Kind != "ticket" || g[0].Label != "Tickets" || g[0].Hits[0].Snap.ConnName != "Helpdesk" {
 		t.Fatalf("printer: %+v", g)
 	}
 	if g := s.Search("1042", Options{}); len(g) != 1 || g[0].Hits[0].Record.ID != "T-1042" {
 		t.Fatalf("id: %+v", g)
 	}
-	if g := s.Search("finance", Options{Kinds: []string{KindPeople}}); len(g) != 0 {
+	if g := s.Search("finance", Options{Kinds: []string{KindPerson}}); len(g) != 0 {
 		t.Fatalf("kinds: %+v", g)
 	}
 	if g := s.Search("ada printer", Options{}); len(g) != 0 {
@@ -87,16 +88,16 @@ func TestSearchFindsByPrefixTypoAndAccents(t *testing.T) {
 	}
 }
 
-var first = []string{"Ada", "Bogdan", "Carmen", "Dorin", "Elena", "Florin", "Gina", "Horia", "Ioana", "Mihai", "Ștefan", "Radu"}
+var firstNames = []string{"Ada", "Bogdan", "Carmen", "Dorin", "Elena", "Florin", "Gina", "Horia", "Ioana", "Mihai", "Ștefan", "Radu"}
 var last = []string{"Popescu", "Ionescu", "Lovelace", "Example", "Munteanu", "Dumitru", "Stan", "Matei", "Constantin", "Marin"}
 
 func big(n int) []*Snapshot {
 	s := &Snapshot{Conn: "c1", ConnName: "Directory", Labels: map[string]string{"ticket": "Tickets"}}
 	for i := 0; i < n/2; i++ {
-		f, l := first[i%len(first)], last[(i/len(first))%len(last)]
+		f, l := firstNames[i%len(firstNames)], last[(i/len(firstNames))%len(last)]
 		s.Accounts = append(s.Accounts, Account{ID: fmt.Sprintf("u%06d", i), Name: fmt.Sprintf("%s %s %d", f, l, i),
 			Email: fmt.Sprintf("%s.%s%d@example.org", f, l, i), Login: fmt.Sprintf("%s%d", l, i)})
-		s.Records = append(s.Records, Record{Type: "ticket", ID: fmt.Sprintf("T-%d", i),
+		s.Records = append(s.Records, Record{Kind: "ticket", ID: fmt.Sprintf("T-%d", i),
 			Title: fmt.Sprintf("Request %d about %s access", i, l)})
 	}
 	return []*Snapshot{s}

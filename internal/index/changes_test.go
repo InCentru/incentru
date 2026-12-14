@@ -1,0 +1,102 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package index
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/InCentru/incentru/internal/activity"
+	"github.com/InCentru/incentru/internal/secrets"
+)
+
+func testStore(t *testing.T) *Store {
+	t.Helper()
+	env, err := secrets.NewEnvelope(secrets.NewOrgKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return NewStore(t.TempDir(), env)
+}
+
+func pair() (*Snapshot, *Snapshot) {
+	labels := map[string]string{"person": "People", "group": "Groups", "order": "Orders"}
+	prev := &Snapshot{Conn: "c1", ConnName: "Shop", Labels: labels,
+		Accounts: []Account{{ID: "1", Name: "Ada Example", Email: "ada@example.org"}, {ID: "2", Name: "Bo Example"}},
+		Groups:   []Group{{ID: "g1", Name: "staff", Members: []string{"1"}}},
+		Records: []Record{{Kind: "order", ID: "o1", Title: "Order 1", State: "paid", Facts: []Fact{{"Total", "10"}}},
+			{Kind: "order", ID: "o2", Title: "Order 2"}}}
+	next := &Snapshot{Conn: "c1", ConnName: "Shop", Labels: labels,
+		Accounts: []Account{{ID: "1", Name: "Ada Example", Email: "ada@example.org", Admin: true}},
+		Groups:   []Group{{ID: "g1", Name: "staff", Members: []string{"1"}}, {ID: "g2", Name: "admins", Members: []string{"1"}}},
+		Records:  []Record{{Kind: "order", ID: "o1", Title: "Order 1", State: "shipped", Facts: []Fact{{"Total", "12"}}}}}
+	return prev, next
+}
+
+func kinds(evs []Event) map[string]int {
+	out := map[string]int{}
+	for _, e := range evs {
+		out[e.Item.Kind+" "+e.Kind]++
+	}
+	return out
+}
+
+func TestDiffNoticesChangesOfEveryKind(t *testing.T) {
+	prev, next := pair()
+	got := kinds(Diff(prev, next, true, time.Now()))
+	for _, want := range []string{"person admin_given", "person groups_changed", "person removed", "group added",
+		"order state_changed", "order fact_changed", "order removed"} {
+		if got[want] != 1 {
+			t.Errorf("%s: %v", want, got)
+		}
+	}
+	if got := kinds(Diff(prev, next, false, time.Now())); got["person removed"]+got["order removed"] != 0 {
+		t.Errorf("removed on a refresh that did not read everything: %v", got)
+	}
+	if Diff(nil, next, true, time.Now()) != nil {
+		t.Error("the first snapshot has nothing to compare with")
+	}
+}
+
+func TestKeepDropsChangesIncentruMade(t *testing.T) {
+	s := testStore(t)
+	prev, next := pair()
+	start := time.Now().Add(-time.Minute)
+	if err := s.NoteChange("c1", []byte(`{"order_id":"O1","status":"shipped"}`)); err != nil {
+		t.Fatal(err)
+	}
+	log := []activity.Entry{{Time: time.Now(), Connection: "Shop", Action: "ship_order", Change: true, OK: true}}
+	kept := kinds(s.Keep(Diff(prev, next, true, time.Now()), "Shop", log, start))
+	if kept["order state_changed"]+kept["order fact_changed"] != 0 || kept["person admin_given"] != 1 {
+		t.Fatalf("kept: %v", kept)
+	}
+	if err := s.Record(s.Keep(Diff(prev, next, true, time.Now()), "Shop", log, start)); err != nil {
+		t.Fatal(err)
+	}
+	if evs := s.Events(start); len(evs) == 0 || evs[0].ConnName != "Shop" {
+		t.Fatalf("events: %v", evs)
+	}
+}
+
+func TestSnapshotsAreSealed(t *testing.T) {
+	s := testStore(t)
+	prev, _ := pair()
+	if err := s.Save(prev); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(s.State, Dir, "c1"+snapExt))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(raw, []byte("ada@example.org")) || bytes.Contains(raw, []byte("Ada")) {
+		t.Fatal("the snapshot holds plain text")
+	}
+	got, err := s.Load("c1")
+	if err != nil || len(got.Accounts) != 2 || got.Accounts[0].Email != "ada@example.org" {
+		t.Fatalf("load: %v %+v", err, got)
+	}
+}

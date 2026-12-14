@@ -55,8 +55,8 @@ type People struct {
 // Of returns the person who has the account conn/id.
 func (p *People) Of(conn, id string) *Person { return p.byAccount[AccountKey(conn, id)] }
 
-// Link joins the snapshots' accounts into people, following the saved decisions.
-func Link(snaps []*Snapshot, decisions []Decision) *People {
+// LinkPeople joins the snapshots' accounts into people, following the saved decisions.
+func LinkPeople(snaps []*Snapshot, decisions []Decision) *People {
 	var refs []Ref
 	for _, s := range snaps {
 		for i := range s.Accounts {

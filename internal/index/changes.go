@@ -21,10 +21,14 @@ import (
 	"github.com/InCentru/incentru/internal/fileutil"
 )
 
-// Kinds of noticed change.
+// Kinds of noticed change. Every kind of thing can be added, removed, change state or have a
+// key fact change; people can also be turned off or on, be given or lose admin rights, and
+// change groups or roles.
 const (
-	PersonAdded   = "person_added"
-	PersonRemoved = "person_removed"
+	Added         = "added"
+	Removed       = "removed"
+	StateChanged  = "state_changed"
+	FactChanged   = "fact_changed"
 	TurnedOff     = "turned_off"
 	TurnedOn      = "turned_on"
 	AdminGiven    = "admin_given"
@@ -46,76 +50,161 @@ const (
 
 // Event is a change noticed in a system between two refreshes that incentru did not make.
 type Event struct {
-	ID       string       `json:"id"`
-	Time     time.Time    `json:"time"`
-	Conn     string       `json:"conn"`
-	ConnName string       `json:"conn_name"`
-	Kind     string       `json:"kind"`
-	Account  EventAccount `json:"account"`
-	Added    []string     `json:"added,omitempty"`
-	Removed  []string     `json:"removed,omitempty"`
+	ID       string    `json:"id"`
+	Time     time.Time `json:"time"`
+	Conn     string    `json:"conn"`
+	ConnName string    `json:"conn_name"`
+	Kind     string    `json:"kind"`
+	Item     EventItem `json:"item"`
+	// Fact is the label of the fact that changed; Before and After its values, or the state's.
+	Fact    string   `json:"fact,omitempty"`
+	Before  string   `json:"before,omitempty"`
+	After   string   `json:"after,omitempty"`
+	Added   []string `json:"added,omitempty"`
+	Removed []string `json:"removed,omitempty"`
 }
 
-// EventAccount is the account an event is about.
-type EventAccount struct {
+// EventItem is the thing an event is about.
+type EventItem struct {
+	// Kind is the thing's kind: person, group, order and so on.
+	Kind  string `json:"kind"`
 	ID    string `json:"id"`
-	Name  string `json:"name,omitempty"`
+	Title string `json:"title,omitempty"`
 	Email string `json:"email,omitempty"`
 	Login string `json:"login,omitempty"`
 }
 
-// Diff lists what changed from prev to next, one connection's snapshots. A person is seen as
-// removed only when next read everything. There is nothing to compare on the first snapshot.
+// Diff lists what changed from prev to next, one connection's snapshots. A thing is seen as
+// removed only when next read everything. There is nothing to compare on the first snapshot,
+// nor for a kind the previous snapshot did not list.
 func Diff(prev, next *Snapshot, full bool, now time.Time) []Event {
 	if prev == nil || next == nil {
 		return nil
 	}
-	pg, ng := membership(prev), membership(next)
-	old := map[string]*Account{}
-	for i := range prev.Accounts {
-		old[prev.Accounts[i].ID] = &prev.Accounts[i]
-	}
 	var out []Event
-	ev := func(kind string, a *Account, added, removed []string) {
-		out = append(out, Event{ID: newID(), Time: now, Conn: next.Conn, ConnName: next.ConnName, Kind: kind,
-			Account: EventAccount{a.ID, a.Name, cmpOr(a.Email, first(a.AllEmails())), a.Login}, Added: added, Removed: removed})
+	ev := func(kind string, item EventItem, e Event) {
+		e.ID, e.Time, e.Conn, e.ConnName, e.Kind, e.Item = newID(), now, next.Conn, next.ConnName, kind, item
+		out = append(out, e)
 	}
-	seen := map[string]bool{}
-	for i := range next.Accounts {
-		a := &next.Accounts[i]
-		seen[a.ID] = true
-		b := old[a.ID]
-		if b == nil {
-			ev(PersonAdded, a, nil, nil)
+	facts := func(item EventItem, before, after []Fact) {
+		for _, f := range after {
+			if b := FactValue(before, f.Label); b != f.Value {
+				ev(FactChanged, item, Event{Fact: f.Label, Before: b, After: f.Value})
+			}
+		}
+		for _, f := range before {
+			if FactValue(after, f.Label) == "" && f.Value != "" {
+				ev(FactChanged, item, Event{Fact: f.Label, Before: f.Value})
+			}
+		}
+	}
+	_, hadPeople := prev.Labels[KindPerson]
+	if hadPeople || len(prev.Accounts) > 0 {
+		pg, ng := membership(prev), membership(next)
+		old := map[string]*Account{}
+		for i := range prev.Accounts {
+			old[prev.Accounts[i].ID] = &prev.Accounts[i]
+		}
+		seen := map[string]bool{}
+		for i := range next.Accounts {
+			a := &next.Accounts[i]
+			seen[a.ID] = true
+			item := accountItem(a)
+			b := old[a.ID]
+			if b == nil {
+				ev(Added, item, Event{})
+				continue
+			}
+			switch {
+			case a.Off && !b.Off:
+				ev(TurnedOff, item, Event{})
+			case !a.Off && b.Off:
+				ev(TurnedOn, item, Event{})
+			}
+			switch {
+			case a.Admin && !b.Admin:
+				ev(AdminGiven, item, Event{})
+			case !a.Admin && b.Admin:
+				ev(AdminTaken, item, Event{})
+			}
+			if add, rem := setDiff(union2(b.Groups, pg[b.ID]), union2(a.Groups, ng[a.ID])); len(add)+len(rem) > 0 {
+				ev(GroupsChanged, item, Event{Added: add, Removed: rem})
+			}
+			if add, rem := setDiff(b.Roles, a.Roles); len(add)+len(rem) > 0 {
+				ev(RolesChanged, item, Event{Added: add, Removed: rem})
+			}
+			facts(item, b.Facts, a.Facts)
+		}
+		if full {
+			for i := range prev.Accounts {
+				if a := &prev.Accounts[i]; !seen[a.ID] {
+					ev(Removed, accountItem(a), Event{})
+				}
+			}
+		}
+	}
+	_, hadGroups := prev.Labels[KindGroup]
+	if hadGroups || len(prev.Groups) > 0 {
+		old := map[string]*Group{}
+		for i := range prev.Groups {
+			old[prev.Groups[i].ID] = &prev.Groups[i]
+		}
+		seen := map[string]bool{}
+		for i := range next.Groups {
+			g := &next.Groups[i]
+			seen[g.ID] = true
+			item := EventItem{Kind: KindGroup, ID: g.ID, Title: g.Name, Email: g.Email}
+			if b := old[g.ID]; b == nil {
+				ev(Added, item, Event{})
+			} else {
+				facts(item, b.Facts, g.Facts)
+			}
+		}
+		for i := range prev.Groups {
+			if g := &prev.Groups[i]; full && !seen[g.ID] {
+				ev(Removed, EventItem{Kind: KindGroup, ID: g.ID, Title: g.Name, Email: g.Email}, Event{})
+			}
+		}
+	}
+	type key struct{ kind, id string }
+	old := map[key]*Record{}
+	for i := range prev.Records {
+		r := &prev.Records[i]
+		old[key{r.Kind, r.ID}] = r
+	}
+	had := func(kind string) bool { _, ok := prev.Labels[kind]; return ok }
+	seen := map[key]bool{}
+	for i := range next.Records {
+		r := &next.Records[i]
+		if !had(r.Kind) {
 			continue
 		}
-		switch {
-		case a.Off && !b.Off:
-			ev(TurnedOff, a, nil, nil)
-		case !a.Off && b.Off:
-			ev(TurnedOn, a, nil, nil)
+		k := key{r.Kind, r.ID}
+		seen[k] = true
+		item := EventItem{Kind: r.Kind, ID: r.ID, Title: r.Title}
+		b := old[k]
+		if b == nil {
+			ev(Added, item, Event{})
+			continue
 		}
-		switch {
-		case a.Admin && !b.Admin:
-			ev(AdminGiven, a, nil, nil)
-		case !a.Admin && b.Admin:
-			ev(AdminTaken, a, nil, nil)
+		if b.State != r.State {
+			ev(StateChanged, item, Event{Before: b.State, After: r.State})
 		}
-		if add, rem := setDiff(union2(b.Groups, pg[b.ID]), union2(a.Groups, ng[a.ID])); len(add)+len(rem) > 0 {
-			ev(GroupsChanged, a, add, rem)
-		}
-		if add, rem := setDiff(b.Roles, a.Roles); len(add)+len(rem) > 0 {
-			ev(RolesChanged, a, add, rem)
-		}
+		facts(item, b.Facts, r.Facts)
 	}
 	if full {
-		for i := range prev.Accounts {
-			if a := &prev.Accounts[i]; !seen[a.ID] {
-				ev(PersonRemoved, a, nil, nil)
+		for i := range prev.Records {
+			r := &prev.Records[i]
+			if _, still := next.Labels[r.Kind]; still && !seen[key{r.Kind, r.ID}] {
+				ev(Removed, EventItem{Kind: r.Kind, ID: r.ID, Title: r.Title}, Event{})
 			}
 		}
 	}
 	return out
+}
+
+func accountItem(a *Account) EventItem {
+	return EventItem{Kind: KindPerson, ID: a.ID, Title: a.Name, Email: cmpOr(a.Email, first(a.AllEmails())), Login: a.Login}
 }
 
 // membership is each account's groups by account id, from the groups' member lists.
@@ -241,8 +330,8 @@ func (s *Store) owns(since time.Time) []own {
 }
 
 // Keep drops the events incentru made itself: those whose connection had a successful change
-// in the activity record from since on, and whose account (or group) is among the values of a
-// change incentru noted then.
+// in the activity record from since on, and whose thing (its id, address, login or title), or
+// a group or value it gained or lost, is among the values of a change incentru noted then.
 func (s *Store) Keep(events []Event, connName string, entries []activity.Entry, since time.Time) []Event {
 	changed := false
 	for _, e := range entries {
@@ -266,7 +355,8 @@ func (s *Store) Keep(events []Event, connName string, entries []activity.Entry, 
 	var out []Event
 	for _, e := range events {
 		mine := false
-		for _, v := range append([]string{e.Account.ID, e.Account.Email, e.Account.Login}, append(e.Added, e.Removed...)...) {
+		values := []string{e.Item.ID, e.Item.Email, e.Item.Login, e.Item.Title, e.After}
+		for _, v := range append(values, append(e.Added, e.Removed...)...) {
 			if v != "" && hashes[hashValue(v)] {
 				mine = true
 				break

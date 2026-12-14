@@ -15,11 +15,10 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-// Kinds of result.
+// The kinds people and groups are; every other kind is a Record's.
 const (
-	KindPeople  = "people"
-	KindGroups  = "groups"
-	KindRecords = "records"
+	KindPerson = "person"
+	KindGroup  = "group"
 )
 
 // Searcher finds people, groups and records by any word of their names, emails, logins, titles
@@ -41,9 +40,9 @@ type entry struct {
 	record *Record
 }
 
-// NewSearcher indexes the snapshots' entries, with people joined as Link does.
+// NewSearcher indexes the snapshots' entries, with people joined as LinkPeople does.
 func NewSearcher(snaps []*Snapshot, decisions []Decision) *Searcher {
-	s := &Searcher{People: Link(snaps, decisions), Snaps: snaps}
+	s := &Searcher{People: LinkPeople(snaps, decisions), Snaps: snaps}
 	byToken := map[string][]int32{}
 	add := func(e entry, texts ...string) {
 		n := int32(len(s.entries))
@@ -64,16 +63,16 @@ func NewSearcher(snaps []*Snapshot, decisions []Decision) *Searcher {
 			texts = append(texts, a.Name, a.Login, a.ID)
 			texts = append(texts, a.AllEmails()...)
 		}
-		add(entry{kind: KindPeople, person: p}, texts...)
+		add(entry{kind: KindPerson, person: p}, texts...)
 	}
 	for _, sn := range snaps {
 		for i := range sn.Groups {
 			g := &sn.Groups[i]
-			add(entry{kind: KindGroups, snap: sn, group: g}, g.Name, g.Email, g.ID)
+			add(entry{kind: KindGroup, snap: sn, group: g}, g.Name, g.Email, g.ID)
 		}
 		for i := range sn.Records {
 			r := &sn.Records[i]
-			add(entry{kind: KindRecords, snap: sn, record: r}, r.Title, r.ID)
+			add(entry{kind: r.Kind, snap: sn, record: r}, r.Title, r.ID)
 		}
 	}
 	s.tokens = slices.Sorted(maps.Keys(byToken))
@@ -86,7 +85,7 @@ func NewSearcher(snaps []*Snapshot, decisions []Decision) *Searcher {
 
 // Options narrow a search.
 type Options struct {
-	// Kinds are the kinds of result wanted; none means all.
+	// Kinds are the kinds wanted (person, group, order...); none means all.
 	Kinds []string
 	// Limit is the most hits per group; 0 means 10.
 	Limit int
@@ -103,15 +102,11 @@ type Hit struct {
 	key    string
 }
 
-// ResultGroup is the hits of one kind: all people, or a connection's groups, or a connection's
-// records of one type.
+// ResultGroup is the hits of one kind, from every system.
 type ResultGroup struct {
-	Kind     string
-	Conn     string
-	ConnName string
-	Type     string
-	Label    string
-	Hits     []Hit
+	Kind  string
+	Label string
+	Hits  []Hit
 	// More is how many more hits the group has past the limit.
 	More int
 }
@@ -152,18 +147,14 @@ func (s *Searcher) Search(q string, o Options) []ResultGroup {
 	better := func(a, b Hit) bool { return a.score > b.score || (a.score == b.score && a.key < b.key) }
 	var groups []ResultGroup
 	find := func(en entry) *ResultGroup {
-		g := ResultGroup{Kind: en.kind}
-		switch en.kind {
-		case KindGroups:
-			g.Conn, g.ConnName = en.snap.Conn, en.snap.ConnName
-		case KindRecords:
-			g.Conn, g.ConnName, g.Type = en.snap.Conn, en.snap.ConnName, en.record.Type
-			g.Label = cmpOr(en.snap.Labels[g.Type], g.Type)
-		}
 		for i := range groups {
-			if groups[i].Kind == g.Kind && groups[i].Conn == g.Conn && groups[i].Type == g.Type {
+			if groups[i].Kind == en.kind {
 				return &groups[i]
 			}
+		}
+		g := ResultGroup{Kind: en.kind}
+		if en.snap != nil {
+			g.Label = en.snap.Labels[en.kind]
 		}
 		groups = append(groups, g)
 		return &groups[len(groups)-1]
@@ -192,9 +183,17 @@ func (s *Searcher) Search(q string, o Options) []ResultGroup {
 		}
 		g.Hits = slices.Insert(g.Hits, i, h)
 	}
-	order := map[string]int{KindPeople: 0, KindGroups: 1, KindRecords: 2}
+	order := func(kind string) int {
+		switch kind {
+		case KindPerson:
+			return 0
+		case KindGroup:
+			return 1
+		}
+		return 2
+	}
 	slices.SortStableFunc(groups, func(a, b ResultGroup) int {
-		if c := cmp.Compare(order[a.Kind], order[b.Kind]); c != 0 {
+		if c := cmp.Compare(order(a.Kind), order(b.Kind)); c != 0 {
 			return c
 		}
 		return cmp.Compare(b.Hits[0].score, a.Hits[0].score)
