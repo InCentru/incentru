@@ -76,6 +76,12 @@ type Entry struct {
 	// ApprovalBy says who approves: empty for the person in the Client, ApprovalByOrg for an
 	// approver of the organisation in InCentru Cloud.
 	ApprovalBy string `json:"approval_by,omitempty"`
+	// Task, Run and Step are set on a call made by a task run: the task's id, the run's id and
+	// the step's id in the run. Undo is set when the call undid that step.
+	Task string `json:"task,omitempty"`
+	Run  string `json:"run,omitempty"`
+	Step string `json:"step,omitempty"`
+	Undo bool   `json:"undo,omitempty"`
 }
 
 // ClientTool is the Tool of the entries the Client itself records.

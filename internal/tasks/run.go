@@ -1,0 +1,849 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package tasks
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/activity"
+	"github.com/InCentru/incentru/internal/approval"
+	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/preview"
+)
+
+// By says who started a run.
+type By struct {
+	// Tool is the activity entries' tool: activity.ClientTool, or the AI tool's name.
+	Tool    string `json:"tool,omitempty"`
+	AITool  string `json:"ai_tool,omitempty"`
+	Session string `json:"session,omitempty"`
+}
+
+func (b By) tool() string {
+	if b.Tool == "" {
+		return activity.ClientTool
+	}
+	return b.Tool
+}
+
+// activityPreviewTool is the tool of the reads a preview makes.
+const activityPreviewTool = activity.PreviewTool
+
+func activityEntry(now time.Time, tool, conn, action string, change, ok bool, info callInfo) activity.Entry {
+	return activity.Entry{Time: now, Tool: tool, Connection: conn, Action: action, Change: change, OK: ok,
+		Task: info.task, Run: info.run, Step: info.step, Undo: info.undo}
+}
+
+// Run is a plan being run, or run.
+type Run struct {
+	ID    string `json:"id"`
+	Plan  *Plan  `json:"plan"`
+	By    By     `json:"by"`
+	State string `json:"state"`
+	// At is when a scheduled run starts.
+	At       time.Time `json:"at,omitzero"`
+	Started  time.Time `json:"started,omitzero"`
+	Finished time.Time `json:"finished,omitzero"`
+	// Late says the run started later than planned, because incentru was not running.
+	Late bool `json:"late,omitempty"`
+	// Beat is when the process running it last saved it.
+	Beat time.Time `json:"beat,omitzero"`
+}
+
+// The states of a run.
+const (
+	RunScheduled = "scheduled"
+	RunRunning   = "running"
+	RunWaiting   = "waiting"
+	RunDone      = "done"
+	RunFailed    = "failed"
+	RunStopped   = "stopped"
+	RunUndone    = "undone"
+	RunCancelled = "cancelled"
+)
+
+// Finished says the run will not run any more steps.
+func (r *Run) Over() bool {
+	return !slices.Contains([]string{RunScheduled, RunRunning, RunWaiting}, r.State)
+}
+
+// stale is how long a running run may go without being saved before it is taken as stopped.
+const stale = 10 * time.Minute
+
+// Errors of Start, Undo and Cancel.
+var (
+	ErrBlocked    = errors.New("some steps cannot run on this computer")
+	ErrNoSchedule = errors.New("runs cannot be scheduled here")
+	ErrPassword   = errors.New("a task that asks for a password runs at once")
+	ErrTooLate    = errors.New("the run is too old to undo")
+	ErrNotPending = errors.New("the run has already started")
+	ErrRunning    = errors.New("the run is still running")
+)
+
+func (e *Engine) isActive(id string) bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.active[id]
+}
+
+// Start runs the plan exactly as it was shown: now, in the background, or at at when at is
+// later than now. The plan can be started once. ctx is the context the run goes on in, not a
+// request's.
+func (e *Engine) Start(ctx context.Context, planID string, by By, at time.Time) (*Run, error) {
+	now := e.cfg.Now()
+	e.mu.Lock()
+	p := e.plans[planID]
+	if p == nil || now.After(p.Expires) {
+		e.mu.Unlock()
+		return nil, fmt.Errorf("plan %q: %w", planID, ErrNotFound)
+	}
+	if len(p.Blocked()) > 0 {
+		e.mu.Unlock()
+		return nil, ErrBlocked
+	}
+	later := at.After(now.Add(time.Minute))
+	switch {
+	case later && e.cfg.Store == nil:
+		e.mu.Unlock()
+		return nil, ErrNoSchedule
+	case later && len(p.Passwords) > 0:
+		e.mu.Unlock()
+		return nil, ErrPassword
+	}
+	delete(e.plans, planID)
+	r := &Run{ID: newID(), Plan: p, By: by, State: RunRunning}
+	if later {
+		r.State, r.At = RunScheduled, at
+	}
+	for _, s := range p.Systems {
+		for _, st := range s.Steps {
+			for _, it := range st.Items {
+				if it.State == "" {
+					it.State = StatePending
+				}
+			}
+		}
+	}
+	if !later {
+		e.active[r.ID] = true
+	}
+	e.mu.Unlock()
+	b, err := json.Marshal(r)
+	if err != nil {
+		return nil, err
+	}
+	if err := e.save(r); err != nil {
+		return nil, err
+	}
+	if later {
+		var c Run
+		return &c, json.Unmarshal(b, &c)
+	}
+	if !later {
+		go e.execute(context.WithoutCancel(ctx), r)
+	}
+	return e.Get(r.ID)
+}
+
+// Wait returns the run once it is no longer running, or when ctx ends.
+func (e *Engine) Wait(ctx context.Context, id string) (*Run, error) {
+	t := time.NewTicker(200 * time.Millisecond)
+	defer t.Stop()
+	for {
+		if !e.isActive(id) {
+			return e.Get(id)
+		}
+		select {
+		case <-ctx.Done():
+			return e.Get(id)
+		case <-t.C:
+		}
+	}
+}
+
+// Get returns a copy of a run as last saved.
+func (e *Engine) Get(id string) (*Run, error) {
+	e.mu.Lock()
+	b := e.snaps[id]
+	e.mu.Unlock()
+	if b != nil {
+		var r Run
+		if err := json.Unmarshal(b, &r); err != nil {
+			return nil, err
+		}
+		return &r, nil
+	}
+	if e.cfg.Store == nil {
+		return nil, fmt.Errorf("run %q: %w", id, ErrNotFound)
+	}
+	return e.cfg.Store.Load(id)
+}
+
+// Runs returns the runs, newest first.
+func (e *Engine) Runs() ([]*Run, error) {
+	byID := map[string]*Run{}
+	if e.cfg.Store != nil {
+		stored, err := e.cfg.Store.List()
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range stored {
+			byID[r.ID] = r
+		}
+	}
+	e.mu.Lock()
+	ids := slices.Collect(maps.Keys(e.snaps))
+	e.mu.Unlock()
+	for _, id := range ids {
+		if r, err := e.Get(id); err == nil {
+			byID[id] = r
+		}
+	}
+	out := make([]*Run, 0, len(byID))
+	for _, r := range byID {
+		out = append(out, r)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Plan.Created.After(out[j].Plan.Created) })
+	return out, nil
+}
+
+// save keeps the run. Only the goroutine that changes a run saves it.
+func (e *Engine) save(r *Run) error {
+	r.Beat = e.cfg.Now()
+	b, err := json.Marshal(r)
+	if err != nil {
+		return err
+	}
+	e.mu.Lock()
+	if e.cfg.Store == nil || e.active[r.ID] {
+		e.snaps[r.ID] = b
+	} else {
+		delete(e.snaps, r.ID)
+	}
+	e.mu.Unlock()
+	if e.cfg.Store == nil {
+		return nil
+	}
+	return e.cfg.Store.Save(r)
+}
+
+// execute runs the run's steps from where it stands, until it is over or waits.
+func (e *Engine) execute(ctx context.Context, r *Run) {
+	defer func() {
+		e.mu.Lock()
+		delete(e.active, r.ID)
+		if e.cfg.Store != nil {
+			delete(e.snaps, r.ID)
+		}
+		e.mu.Unlock()
+	}()
+	now := e.cfg.Now()
+	if r.Started.IsZero() {
+		r.Started = now
+	}
+	scheduled := r.State == RunScheduled || r.State == RunWaiting
+	r.State = RunRunning
+	_ = e.save(r)
+	failed, waiting := false, false
+	for _, s := range r.Plan.Systems {
+		if s.LeftOut != nil || s.Off {
+			continue
+		}
+		if s.conn.C == nil {
+			if err := e.attach(s); err != nil {
+				e.stopSystem(s, i18n.F("%s is no longer set up on this computer.", i18n.V(s.Conn)))
+				failed = true
+				continue
+			}
+		}
+		f, w := e.runSystem(ctx, r, s, failed)
+		failed = failed || f
+		waiting = waiting || w
+	}
+	switch {
+	case failed:
+		r.State = RunFailed
+		e.cancelWaiting(r)
+	case waiting:
+		r.State = RunWaiting
+	default:
+		r.State = RunDone
+	}
+	if r.State != RunWaiting {
+		r.Finished = e.cfg.Now()
+		r.forgetPasswords()
+	}
+	if err := e.save(r); err != nil {
+		e.cfg.Log.Warn("a task run could not be saved", "run", r.ID, "err", err)
+	}
+	if e.cfg.Finished != nil && (scheduled || r.State == RunFailed) {
+		e.cfg.Finished(r)
+	}
+}
+
+// attach finds a stored run's connection again.
+func (e *Engine) attach(s *System) error {
+	cs, err := e.conns()
+	if err != nil {
+		return err
+	}
+	for _, c := range cs {
+		if c.Name == s.Conn && c.Connector == s.Connector {
+			s.conn = c
+			return nil
+		}
+	}
+	return ErrNotFound
+}
+
+// steps are the steps the system runs, as they were planned.
+func (s *System) steps() []contract.Step { return s.Spec.Steps }
+
+// runSystem runs the system's steps from s.Next. It reports whether a step failed, and whether
+// the system waits for a later step.
+func (e *Engine) runSystem(ctx context.Context, r *Run, s *System, failedBefore bool) (failed, waiting bool) {
+	specs := s.steps()
+	results := map[string]any{}
+	for i := 0; i < s.Next && i < len(s.Steps); i++ {
+		results[s.Steps[i].Key] = doneResult(specs, s.Steps[i])
+	}
+	failed = failedBefore
+	for i := s.Next; i < len(s.Steps); i++ {
+		st := s.Steps[i]
+		cs, ok := specOf(specs, st.Key)
+		if !ok {
+			e.stopSystem(s, i18n.F("The task changed since it was planned."))
+			return true, false
+		}
+		switch {
+		case !st.On || st.Skipped:
+			e.skip(st)
+		case failed && !cs.AfterFailure:
+			e.skip(st)
+		case st.State == StateRead:
+			// It ran when the task was planned.
+		default:
+			if cs.WaitDays > 0 {
+				due := r.Started.AddDate(0, 0, cs.WaitDays)
+				if e.cfg.Now().Before(due) {
+					st.State = StateWaiting
+					st.Items = []*Item{{ID: st.ID, State: StateWaiting, Due: due}}
+					s.Next = i
+					_ = e.save(r)
+					return failed, true
+				}
+				st.Items = nil
+				st.Later = true
+			}
+			if e.runStep(ctx, r, s, st, cs, results) {
+				failed = true
+			}
+		}
+		if st.State != StateRead {
+			results[st.Key] = doneResult(specs, st)
+		}
+		s.Next = i + 1
+		_ = e.save(r)
+	}
+	return failed, false
+}
+
+func specOf(specs []contract.Step, key string) (contract.Step, bool) {
+	for _, s := range specs {
+		if s.Key == key {
+			return s, true
+		}
+	}
+	return contract.Step{}, false
+}
+
+func (e *Engine) skip(st *Step) {
+	st.State = StateSkipped
+	for _, it := range st.Items {
+		it.State = StateSkipped
+	}
+}
+
+// doneResult is steps.<key> for a step that is over.
+func doneResult(specs []contract.Step, st *Step) map[string]any {
+	cs, _ := specOf(specs, st.Key)
+	var outs []any
+	ran, ok := false, len(st.Items) > 0
+	for _, it := range st.Items {
+		switch it.State {
+		case StateDone, StateRead:
+			ran = true
+			outs = append(outs, it.Out)
+		case StateFailed:
+			ran, ok = true, false
+			outs = append(outs, it.Out)
+		default:
+			ok = false
+		}
+	}
+	return stepResult(cs, ok && ran, ran, outs)
+}
+
+// runStep runs one step's items and reports whether it failed.
+func (e *Engine) runStep(ctx context.Context, r *Run, s *System, st *Step, cs contract.Step, results map[string]any) bool {
+	vars := e.vars(s, results, nil)
+	if st.Later {
+		if cs.When != "" {
+			ok, err := connector.EvalTask(cs.When, vars)
+			if err != nil {
+				st.State = StateFailed
+				st.Items = []*Item{{ID: st.ID, State: StateFailed, Message: i18n.F("This step could not be worked out: %s", i18n.V(err.Error())).English()}}
+				return true
+			}
+			if ok != true {
+				e.skip(st)
+				return false
+			}
+		}
+		items, err := e.items(st, cs, vars)
+		if err != nil {
+			st.State = StateFailed
+			st.Items = []*Item{{ID: st.ID, State: StateFailed, Message: i18n.F("This step could not be worked out: %s", i18n.V(err.Error())).English()}}
+			return true
+		}
+		for _, it := range items {
+			it.State = StatePending
+		}
+		st.Items = items
+	}
+	if len(st.Items) == 0 {
+		st.State = StateDone
+		return false
+	}
+	failed := false
+	for _, it := range st.Items {
+		if it.State != StatePending {
+			continue
+		}
+		if hasRedacted(it.Input) {
+			it.State, it.Message = StateFailed, "The password is no longer kept on this computer: run the task again."
+			failed = true
+			continue
+		}
+		it.State, it.Started = StateRunning, e.cfg.Now()
+		_ = e.save(r)
+		out, msg := e.call(ctx, s, it.Input, st.Action, false, callInfo{task: r.Plan.Task, run: r.ID, step: it.ID, by: r.By})
+		it.Out, it.Ended = out, e.cfg.Now()
+		if msg != "" {
+			it.State, it.Message = StateFailed, msg
+			failed = true
+			continue
+		}
+		it.State = StateDone
+		if cs.Expect != "" {
+			v, err := connector.EvalTask(cs.Expect, e.vars(s, results, map[string]any{"out": out, "item": it.Item}))
+			if err != nil || v != true {
+				it.State, it.Message = StateFailed, "The check did not pass."
+				failed = true
+			}
+		}
+		if st.Changes {
+			if e.cfg.Changed != nil {
+				e.cfg.Changed(s.Conn)
+			}
+			it.UndoAction, it.UndoInput = undoFor(s, cs, it, e)
+		} else {
+			it.Shown = shown(cs, s, results, it, e)
+		}
+	}
+	st.State = StateDone
+	if failed {
+		st.State = StateFailed
+	}
+	return failed
+}
+
+// undoFor is the action and input that undo an item that ran: the step's undo, or the undo its
+// action declares, with the input the step sent.
+func undoFor(s *System, cs contract.Step, it *Item, e *Engine) (string, map[string]any) {
+	m := s.conn.Module()
+	if m == nil {
+		return "", nil
+	}
+	if cs.Undo != nil {
+		if len(cs.Undo.Input) == 0 {
+			return cs.Undo.Action, it.Input
+		}
+		vars := map[string]any{"input": it.Input, "out": it.Out, "before": it.Before, "steps": map[string]any{},
+			"conn": settings(s.conn), "item": it.Item}
+		in, err := evalInput(cs.Undo.Input, vars)
+		if err != nil {
+			return "", nil
+		}
+		return cs.Undo.Action, in
+	}
+	if a := m.Actions[cs.Action]; a != nil && a.Undo.Action != "" {
+		return a.Undo.Action, it.Input
+	}
+	return "", nil
+}
+
+func (e *Engine) stopSystem(s *System, why i18n.Msg) {
+	for _, st := range s.Steps[min(s.Next, len(s.Steps)):] {
+		for _, it := range st.Items {
+			if it.State == StatePending || it.State == StateWaiting || it.State == StateRunning {
+				it.State, it.Message = StateCancelled, why.English()
+			}
+		}
+		if st.State == "" || st.State == StateWaiting {
+			st.State = StateCancelled
+		}
+	}
+	s.Next = len(s.Steps)
+}
+
+func (e *Engine) cancelWaiting(r *Run) {
+	for _, s := range r.Plan.Systems {
+		for _, st := range s.Steps {
+			if st.State == StateWaiting {
+				st.State = StateCancelled
+				for _, it := range st.Items {
+					it.State = StateCancelled
+				}
+			}
+		}
+	}
+}
+
+// Cancel stops a run that has not started yet, or the steps a run still waits to run.
+func (e *Engine) Cancel(id string) (*Run, error) {
+	if e.isActive(id) {
+		return nil, ErrRunning
+	}
+	r, err := e.Get(id)
+	if err != nil {
+		return nil, err
+	}
+	if r.State != RunScheduled && r.State != RunWaiting {
+		return nil, ErrNotPending
+	}
+	e.cancelWaiting(r)
+	for _, s := range r.Plan.Systems {
+		for _, st := range s.Steps {
+			for _, it := range st.Items {
+				if it.State == StatePending {
+					it.State = StateCancelled
+				}
+			}
+		}
+	}
+	r.State, r.Finished = RunCancelled, e.cfg.Now()
+	r.forgetPasswords()
+	return r, e.save(r)
+}
+
+// UndoStep is one step an undo takes back, with what it does.
+type UndoStep struct {
+	ID      string            `json:"id"`
+	Conn    string            `json:"conn"`
+	Title   string            `json:"title"`
+	Preview *approval.Preview `json:"preview,omitempty"`
+	OK      bool              `json:"ok"`
+	Message string            `json:"message,omitempty"`
+}
+
+// Undo takes back the done steps of the run that can be undone, newest first: those named in
+// ids (step or item ids), or all of them. The steps the run still waits to run are cancelled.
+// With preview set it only shows what each undo does.
+func (e *Engine) Undo(ctx context.Context, id string, ids []string, previewOnly bool) ([]UndoStep, *Run, error) {
+	if e.isActive(id) {
+		return nil, nil, ErrRunning
+	}
+	r, err := e.Get(id)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !r.Finished.IsZero() && e.cfg.Now().Sub(r.Finished) > UndoFor {
+		return nil, nil, ErrTooLate
+	}
+	type todo struct {
+		s  *System
+		st *Step
+		it *Item
+	}
+	var list []todo
+	for _, s := range r.Plan.Systems {
+		for _, st := range s.Steps {
+			for _, it := range st.Items {
+				if it.State != StateDone || it.UndoAction == "" {
+					continue
+				}
+				if len(ids) > 0 && !slices.ContainsFunc(ids, func(x string) bool { return x == it.ID || x == st.ID }) {
+					continue
+				}
+				list = append(list, todo{s, st, it})
+			}
+		}
+	}
+	slices.Reverse(list)
+	sort.SliceStable(list, func(i, j int) bool { return list[i].it.Ended.After(list[j].it.Ended) })
+	var out []UndoStep
+	for _, t := range list {
+		if t.s.conn.C == nil {
+			if err := e.attach(t.s); err != nil {
+				out = append(out, UndoStep{ID: t.it.ID, Conn: t.s.Conn, Title: t.st.Title,
+					Message: i18n.F("%s is no longer set up on this computer.", i18n.V(t.s.Conn)).English()})
+				continue
+			}
+		}
+		u := UndoStep{ID: t.it.ID, Conn: t.s.Conn, Title: t.st.Title}
+		if previewOnly {
+			plan := preview.For(preview.Change{Connector: t.s.conn.C, Connection: t.s.Conn, Action: t.it.UndoAction, Input: t.it.UndoInput})
+			var before map[string]any
+			failed := false
+			if plan.Read != "" {
+				before, failed = preview.ReadBefore(ctx, preview.RunFunc(e.cfg.Run), t.s.conn.C, &t.s.conn.Connection, plan.Read, plan.ReadInput, "task-preview-"+newID())
+			}
+			u.Preview, u.OK = plan.Make(before, failed, e.cfg.Now(), nil), true
+			out = append(out, u)
+			continue
+		}
+		_, msg := e.call(ctx, t.s, t.it.UndoInput, t.it.UndoAction, false,
+			callInfo{task: r.Plan.Task, run: r.ID, step: t.it.ID, by: r.By, undo: true})
+		u.OK, u.Message = msg == "", msg
+		if u.OK {
+			t.it.State = StateUndone
+			if e.cfg.Changed != nil {
+				e.cfg.Changed(t.s.Conn)
+			}
+		}
+		out = append(out, u)
+	}
+	if previewOnly {
+		return out, r, nil
+	}
+	if len(ids) == 0 && (r.State == RunWaiting || r.State == RunScheduled) {
+		e.cancelWaiting(r)
+		r.State, r.Finished = RunCancelled, e.cfg.Now()
+	}
+	if !slices.ContainsFunc(r.Plan.Systems, func(s *System) bool {
+		return slices.ContainsFunc(s.Steps, func(st *Step) bool {
+			return slices.ContainsFunc(st.Items, func(it *Item) bool { return it.State == StateDone && st.Changes })
+		})
+	}) && r.Over() {
+		r.State = RunUndone
+	}
+	for _, s := range r.Plan.Systems {
+		for _, st := range s.Steps {
+			if st.Changes && len(st.Items) > 0 && !slices.ContainsFunc(st.Items, func(it *Item) bool { return it.State != StateUndone }) {
+				st.State = StateUndone
+			}
+		}
+	}
+	return out, r, e.save(r)
+}
+
+// CanUndo says the item ran and can be undone.
+func (it *Item) CanUndo() bool { return it.State == StateDone && it.UndoAction != "" }
+
+// Due starts the scheduled runs whose time has come and the steps whose wait is over, marks as
+// stopped the runs a process stopped running, and removes runs older than UndoFor. Only one
+// process does it at a time.
+func (e *Engine) Due(ctx context.Context) error {
+	if e.cfg.Store == nil {
+		return nil
+	}
+	unlock, err := e.cfg.Store.Lock()
+	if err != nil {
+		if errors.Is(err, ErrBusy) {
+			return nil
+		}
+		return err
+	}
+	defer unlock()
+	runs, err := e.cfg.Store.List()
+	if err != nil {
+		return err
+	}
+	now := e.cfg.Now()
+	for _, r := range runs {
+		if e.isActive(r.ID) {
+			continue
+		}
+		switch {
+		case r.State == RunScheduled && !now.Before(r.At):
+			r.Late = now.Sub(r.At) > 5*time.Minute
+			e.begin(ctx, r)
+		case r.State == RunWaiting && waitOver(r, now):
+			e.begin(ctx, r)
+		case r.State == RunRunning && now.Sub(r.Beat) > stale:
+			e.stopped(r)
+		case r.Over() && !r.Finished.IsZero() && now.Sub(r.Finished) > UndoFor:
+			_ = e.cfg.Store.Delete(r.ID)
+		}
+	}
+	return nil
+}
+
+func (e *Engine) begin(ctx context.Context, r *Run) {
+	e.mu.Lock()
+	e.active[r.ID] = true
+	e.mu.Unlock()
+	go e.execute(context.WithoutCancel(ctx), r)
+}
+
+func waitOver(r *Run, now time.Time) bool {
+	for _, s := range r.Plan.Systems {
+		for _, st := range s.Steps {
+			for _, it := range st.Items {
+				if it.State == StateWaiting && !now.Before(it.Due) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// stopped marks a run whose process stopped: a change that started is never run again, and the
+// person is asked to check it in its system.
+func (e *Engine) stopped(r *Run) {
+	for _, s := range r.Plan.Systems {
+		for _, st := range s.Steps {
+			for _, it := range st.Items {
+				switch it.State {
+				case StateRunning:
+					it.State = StateStopped
+					it.Message = i18n.F("incentru stopped while this step ran: check it in %s.", i18n.V(s.Conn)).English()
+				case StatePending, StateWaiting:
+					it.State = StateCancelled
+				}
+			}
+		}
+	}
+	r.State, r.Finished = RunStopped, e.cfg.Now()
+	r.forgetPasswords()
+	_ = e.save(r)
+}
+
+// forgetPasswords removes the password inputs from a run that is over.
+func (r *Run) forgetPasswords() {
+	if len(r.Plan.Passwords) == 0 {
+		return
+	}
+	values := r.passwords()
+	for _, k := range r.Plan.Passwords {
+		delete(r.Plan.Inputs, k)
+		for _, s := range r.Plan.Systems {
+			delete(s.Bound, k)
+		}
+	}
+	r.Plan.redactItems(values)
+	r.Plan.Passwords = nil
+}
+
+// redactItems replaces the values in everything the plan's items hold.
+func (p *Plan) redactItems(values []string) {
+	if len(values) == 0 {
+		return
+	}
+	for _, s := range p.Systems {
+		for _, st := range s.Steps {
+			for i, it := range st.Items {
+				b, err := json.Marshal(it)
+				if err != nil {
+					continue
+				}
+				var v any
+				if json.Unmarshal(b, &v) != nil {
+					continue
+				}
+				b, _ = json.Marshal(redact(v, values))
+				var clean Item
+				if json.Unmarshal(b, &clean) == nil {
+					st.Items[i] = &clean
+				}
+			}
+		}
+	}
+}
+
+func (r *Run) passwords() []string { return r.Plan.passwordValues() }
+
+func (p *Plan) passwordValues() []string {
+	var out []string
+	for _, k := range p.Passwords {
+		if s, ok := p.Inputs[k].(string); ok && s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// Redacted stands for a password a run no longer keeps.
+const Redacted = "(password)"
+
+// redact replaces every string equal to one of values with Redacted.
+func redact(v any, values []string) any {
+	switch x := v.(type) {
+	case string:
+		if slices.Contains(values, x) {
+			return Redacted
+		}
+		return x
+	case map[string]any:
+		if x == nil {
+			return x
+		}
+		out := make(map[string]any, len(x))
+		for k, y := range x {
+			out[k] = redact(y, values)
+		}
+		return out
+	case []any:
+		out := make([]any, len(x))
+		for i, y := range x {
+			out[i] = redact(y, values)
+		}
+		return out
+	}
+	return v
+}
+
+func hasRedacted(v any) bool {
+	switch x := v.(type) {
+	case string:
+		return x == Redacted
+	case map[string]any:
+		for _, y := range x {
+			if hasRedacted(y) {
+				return true
+			}
+		}
+	case []any:
+		return slices.ContainsFunc(x, hasRedacted)
+	}
+	return false
+}
+
+// Summary is "5 changes in 3 systems" in English; the Client says it in the person's language.
+func (p *Plan) Summary() string {
+	n, systems := p.Changes()
+	if n == 0 {
+		return "No changes"
+	}
+	return strings.TrimSpace(fmt.Sprintf("%d %s in %d %s", n, plural(n, "change", "changes"), systems, plural(systems, "system", "systems")))
+}
+
+func plural(n int, one, other string) string {
+	if n == 1 {
+		return one
+	}
+	return other
+}

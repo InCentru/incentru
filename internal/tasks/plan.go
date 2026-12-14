@@ -1,0 +1,772 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package tasks
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/approval"
+	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/index"
+	"github.com/InCentru/incentru/internal/preview"
+	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+)
+
+// Limits on planning.
+const (
+	PlanTTL         = 30 * time.Minute
+	previewAll      = 30 * time.Second
+	previewEach     = 5 * time.Second
+	previewParallel = 4
+	// UndoFor is how long a run's steps can be undone, and how long a run is kept.
+	UndoFor = 30 * 24 * time.Hour
+)
+
+// Request is what the person chose: the inputs, and which steps and systems are on. A step is
+// named "<connection>/<step key>"; a step or system left out of the maps keeps its default.
+type Request struct {
+	Inputs  map[string]any  `json:"inputs,omitempty"`
+	Steps   map[string]bool `json:"steps,omitempty"`
+	Systems map[string]bool `json:"systems,omitempty"`
+}
+
+// Prepare fills in, for connection conn, what the inputs hold that only that connection may
+// see, such as an AI tool's placeholders. An error leaves the connection out.
+type Prepare func(conn string, inputs map[string]any) (map[string]any, error)
+
+// Plan is a task worked out before it runs: every step of every system, with what each change
+// does. It runs as it is.
+type Plan struct {
+	ID      string    `json:"id"`
+	Task    string    `json:"task"`
+	Title   string    `json:"title"`
+	Created time.Time `json:"created"`
+	Expires time.Time `json:"expires"`
+	// Inputs are the inputs as checked, before they are bound to a connection.
+	Inputs  map[string]any `json:"inputs,omitempty"`
+	Systems []*System      `json:"systems"`
+	// Report says no step changes anything: the results are there at once.
+	Report bool `json:"report,omitempty"`
+	// Passwords are the keys of the inputs that are passwords.
+	Passwords []string `json:"passwords,omitempty"`
+}
+
+// System is the task's steps on one connection.
+type System struct {
+	Conn      string `json:"conn"`
+	ConnID    string `json:"conn_id"`
+	Connector string `json:"connector"`
+	// LeftOut says why the task does not run here, when it does not.
+	LeftOut *i18n.Msg `json:"left_out,omitempty"`
+	// Off says the person turned the system off.
+	Off   bool           `json:"off,omitempty"`
+	Bound map[string]any `json:"bound,omitempty"`
+	Steps []*Step        `json:"steps"`
+	// Next is the index of the next step a run considers here.
+	Next int `json:"next,omitempty"`
+	// Spec is the task as it was planned, and Action says it is one action's form.
+	Spec   contract.Task `json:"spec"`
+	Action bool          `json:"action,omitempty"`
+	conn   Conn
+}
+
+// Step is one step of the task on one system.
+type Step struct {
+	// ID is "<connection>/<step key>".
+	ID       string `json:"id"`
+	Key      string `json:"key"`
+	Title    string `json:"title"`
+	Action   string `json:"action"`
+	Changes  bool   `json:"changes,omitempty"`
+	Optional bool   `json:"optional,omitempty"`
+	On       bool   `json:"on"`
+	WaitDays int    `json:"wait_days,omitempty"`
+	// Later says the step's input is worked out when it runs, from a step before it.
+	Later bool `json:"later,omitempty"`
+	// Skipped says the step's when does not hold, so it does not run.
+	Skipped bool `json:"skipped,omitempty"`
+	// Blocked says why the step cannot run on this machine, when it cannot.
+	Blocked *i18n.Msg `json:"blocked,omitempty"`
+	// Undo is "yes" when the step's changes can be undone from here, "no" when they cannot, and
+	// "" when it is not known.
+	Undo  string  `json:"undo,omitempty"`
+	Items []*Item `json:"items,omitempty"`
+	// State is the step's state in a run (Item states, for the whole step).
+	State string `json:"state,omitempty"`
+}
+
+// Item is one run of a step: the step itself, or one item of its each.
+type Item struct {
+	// ID is the step's id, with "/<n>" for an item of each.
+	ID       string            `json:"id"`
+	Item     any               `json:"item,omitempty"`
+	Input    map[string]any    `json:"input,omitempty"`
+	Preview  *approval.Preview `json:"preview,omitempty"`
+	Problems []string          `json:"problems,omitempty"`
+	// What a run did.
+	State   string         `json:"state,omitempty"`
+	Due     time.Time      `json:"due,omitzero"`
+	Started time.Time      `json:"started,omitzero"`
+	Ended   time.Time      `json:"ended,omitzero"`
+	Out     any            `json:"out,omitempty"`
+	Before  map[string]any `json:"before,omitempty"`
+	Message string         `json:"message,omitempty"`
+	Shown   *Shown         `json:"shown,omitempty"`
+	// UndoAction and UndoInput undo the item once it ran.
+	UndoAction string         `json:"undo_action,omitempty"`
+	UndoInput  map[string]any `json:"undo_input,omitempty"`
+}
+
+// Shown is what a step that reads shows: one value, or a table.
+type Shown struct {
+	Label   string     `json:"label"`
+	Value   string     `json:"value,omitempty"`
+	Columns []string   `json:"columns,omitempty"`
+	Rows    [][]string `json:"rows,omitempty"`
+	More    int        `json:"more,omitempty"`
+}
+
+// MaxShownRows is the most rows a shown table keeps.
+const MaxShownRows = 200
+
+// The states of a step item.
+const (
+	StateRead      = "read" // ran when the task was planned
+	StatePending   = "pending"
+	StateWaiting   = "waiting"
+	StateRunning   = "running"
+	StateDone      = "done"
+	StateFailed    = "failed"
+	StateSkipped   = "skipped"
+	StateStopped   = "stopped"
+	StateUndone    = "undone"
+	StateCancelled = "cancelled"
+)
+
+// Changes counts the changes the plan makes: the items of steps that change something and
+// run, and the steps worked out when they run.
+func (p *Plan) Changes() (changes, systems int) {
+	for _, s := range p.Systems {
+		n := 0
+		for _, st := range s.Steps {
+			if !st.Changes || !st.On || st.Skipped || s.LeftOut != nil || s.Off {
+				continue
+			}
+			if st.Later {
+				n++
+			} else {
+				n += len(st.Items)
+			}
+		}
+		if n > 0 {
+			changes += n
+			systems++
+		}
+	}
+	return changes, systems
+}
+
+// Blocked lists why steps of the plan cannot run, once per reason.
+func (p *Plan) Blocked() []i18n.Msg {
+	var out []i18n.Msg
+	for _, s := range p.Systems {
+		for _, st := range s.Steps {
+			if st.Blocked != nil && st.On && !slices.ContainsFunc(out, func(m i18n.Msg) bool { return m.English() == st.Blocked.English() }) {
+				out = append(out, *st.Blocked)
+			}
+		}
+	}
+	return out
+}
+
+// Results are what the plan's reads show.
+func (p *Plan) Results() []*Shown {
+	var out []*Shown
+	for _, s := range p.Systems {
+		for _, st := range s.Steps {
+			for _, it := range st.Items {
+				if it.Shown != nil {
+					out = append(out, it.Shown)
+				}
+			}
+		}
+	}
+	return out
+}
+
+func newID() string {
+	b := make([]byte, 8)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+// Plan works out task id with the person's choices: it checks and binds the inputs, runs the
+// reads that come before the first change, and shows each change with its preview and a dry
+// run. Nothing changes. prepare may be nil.
+func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepare) (*Plan, error) {
+	d, err := e.Def(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	now := e.cfg.Now()
+	checked, err := check(d.Inputs, req.Inputs, now)
+	if err != nil {
+		return nil, err
+	}
+	var searcher *index.Searcher
+	if e.cfg.Index != nil {
+		searcher, _ = e.cfg.Index()
+	}
+	p := &Plan{ID: newID(), Task: d.ID, Title: d.Title, Created: now, Expires: now.Add(PlanTTL), Inputs: checked}
+	for _, in := range d.Inputs {
+		if in.Type == "password" {
+			p.Passwords = append(p.Passwords, in.Key)
+		}
+	}
+	jobs := &previews{}
+	for _, part := range d.Parts {
+		s := &System{Conn: part.Conn.Name, ConnID: part.Conn.ID, Connector: part.Conn.Connector, Action: d.Action, conn: part.Conn}
+		p.Systems = append(p.Systems, s)
+		if on, ok := req.Systems[s.Conn]; ok && !on {
+			s.Off = true
+		}
+		in := checked
+		if prepare != nil {
+			filled, err := prepare(s.Conn, checked)
+			if err != nil {
+				m := i18n.F("%s", i18n.V(err.Error()))
+				s.LeftOut = &m
+				in = nil
+			} else {
+				in = filled
+			}
+		}
+		if s.LeftOut == nil {
+			s.Bound, s.LeftOut = bind(d.Inputs, in, part.Conn, searcher)
+		}
+		task := part.Task
+		if d.Action {
+			task = actionTask(task, d.Inputs, in, part.Conn)
+		}
+		s.Spec = task
+		e.planSystem(ctx, p, s, task, req, jobs)
+	}
+	jobs.run(ctx)
+	// The person sees a password they typed as such, never its value.
+	values := p.passwordValues()
+	for _, s := range p.Systems {
+		for _, st := range s.Steps {
+			for _, it := range st.Items {
+				if it.Preview != nil && len(values) > 0 {
+					b, _ := json.Marshal(it.Preview)
+					var v any
+					_ = json.Unmarshal(b, &v)
+					b, _ = json.Marshal(redact(v, values))
+					_ = json.Unmarshal(b, it.Preview)
+				}
+			}
+		}
+	}
+	changes, _ := p.Changes()
+	p.Report = changes == 0 && !slices.ContainsFunc(p.Systems, func(s *System) bool {
+		return slices.ContainsFunc(s.Steps, func(st *Step) bool { return st.Changes })
+	})
+	e.mu.Lock()
+	for k, old := range e.plans {
+		if now.After(old.Expires) {
+			delete(e.plans, k)
+		}
+	}
+	e.plans[p.ID] = p
+	e.mu.Unlock()
+	return p, nil
+}
+
+// actionTask maps the inputs the person gave to the action's input: a picked thing gives the
+// value its schema's x-field names.
+func actionTask(t contract.Task, inputs []contract.TaskInput, given map[string]any, c Conn) contract.Task {
+	var schema map[string]any
+	if m := c.Module(); m != nil && m.Actions[t.Steps[0].Action] != nil {
+		schema = m.Actions[t.Steps[0].Action].InputSchema
+	}
+	step := t.Steps[0]
+	step.Input = map[string]string{}
+	for _, in := range inputs {
+		v, ok := given[in.Key]
+		if !ok || empty(v) {
+			continue
+		}
+		if contract.IsIndexKind(in.Type) {
+			_, field := pickField(schema, in.Key)
+			step.Input[in.Key] = "input." + in.Key + "." + field
+		} else {
+			step.Input[in.Key] = "input." + in.Key
+		}
+	}
+	t.Steps = []contract.Step{step}
+	return t
+}
+
+// planSystem works out the steps on one system. Reads before the first change run now; a
+// change whose input depends on a step after it is worked out when it runs.
+func (e *Engine) planSystem(ctx context.Context, p *Plan, s *System, task contract.Task, req Request, jobs *previews) {
+	m := s.conn.Module()
+	unknown := map[string]bool{} // steps whose output is not known before the run
+	results := map[string]any{}
+	changed := false
+	for _, cs := range task.Steps {
+		a := m.Actions[cs.Action]
+		st := &Step{ID: s.Conn + "/" + cs.Key, Key: cs.Key, Title: cs.Title, Action: cs.Action,
+			Changes: a == nil || !a.ReadOnly, Optional: cs.Optional || cs.Off, On: !cs.Off, WaitDays: cs.WaitDays}
+		if on, ok := req.Steps[st.ID]; ok && st.Optional {
+			st.On = on
+		}
+		s.Steps = append(s.Steps, st)
+		st.Undo = undoState(m, cs)
+		if st.Changes && e.cfg.ReadOnly {
+			b := i18n.F("incentru may only look at your systems on this computer.")
+			st.Blocked = &b
+		}
+		if !st.On || s.LeftOut != nil || s.Off {
+			unknown[cs.Key] = true
+			continue
+		}
+		if dependsOn(cs, unknown) || cs.WaitDays > 0 {
+			st.Later = true
+			unknown[cs.Key] = true
+			continue
+		}
+		vars := e.vars(s, results, nil)
+		if cs.When != "" {
+			ok, err := connector.EvalTask(cs.When, vars)
+			if err != nil {
+				st.Later = true
+				unknown[cs.Key] = true
+				continue
+			}
+			if ok != true {
+				st.Skipped = true
+				results[cs.Key] = map[string]any{"ok": false, "ran": false, "out": nil}
+				continue
+			}
+		}
+		items, err := e.items(st, cs, vars)
+		if err != nil {
+			st.Later = true
+			unknown[cs.Key] = true
+			continue
+		}
+		st.Items = items
+		if !st.Changes && !changed {
+			e.readNow(ctx, p, s, st, cs, results)
+			continue
+		}
+		if st.Changes {
+			changed = true
+			unknown[cs.Key] = true
+			for _, it := range items {
+				jobs.add(func(ctx context.Context) { e.previewItem(ctx, s, st, it) })
+			}
+			continue
+		}
+		// A read after a change runs after it.
+		st.Later = true
+		st.Items = nil
+		unknown[cs.Key] = true
+	}
+}
+
+// items are the step's runs: one, or one per item of its each, with the input worked out.
+func (e *Engine) items(st *Step, cs contract.Step, vars map[string]any) ([]*Item, error) {
+	if cs.Each == "" {
+		in, err := evalInput(cs.Input, vars)
+		if err != nil {
+			return nil, err
+		}
+		return []*Item{{ID: st.ID, Input: in}}, nil
+	}
+	list, err := connector.EvalTask(cs.Each, vars)
+	if err != nil {
+		return nil, err
+	}
+	xs, _ := list.([]any)
+	if len(xs) > contract.MaxStepItems {
+		xs = xs[:contract.MaxStepItems]
+	}
+	var out []*Item
+	for i, x := range xs {
+		v := withItem(vars, x)
+		in, err := evalInput(cs.Input, v)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, &Item{ID: fmt.Sprintf("%s/%d", st.ID, i+1), Item: x, Input: in})
+	}
+	return out, nil
+}
+
+func withItem(vars map[string]any, item any) map[string]any {
+	v := make(map[string]any, len(vars)+1)
+	for k, x := range vars {
+		v[k] = x
+	}
+	v["item"] = item
+	return v
+}
+
+func evalInput(exprs map[string]string, vars map[string]any) (map[string]any, error) {
+	in := map[string]any{}
+	for k, expr := range exprs {
+		v, err := connector.EvalTask(expr, vars)
+		if err != nil {
+			return nil, fmt.Errorf("input %s: %w", k, err)
+		}
+		if v != nil {
+			in[k] = v
+		}
+	}
+	return in, nil
+}
+
+// vars are the names a step's expressions see.
+func (e *Engine) vars(s *System, results map[string]any, extra map[string]any) map[string]any {
+	steps := make(map[string]any, len(results))
+	for k, v := range results {
+		steps[k] = v
+	}
+	v := map[string]any{"input": s.Bound, "steps": steps, "conn": settings(s.conn), "item": nil, "out": nil, "before": nil}
+	for k, x := range extra {
+		v[k] = x
+	}
+	return v
+}
+
+var stepName = regexp.MustCompile(`steps\.([A-Za-z0-9_]+)`)
+
+// dependsOn says one of the step's expressions names a step in unknown.
+func dependsOn(cs contract.Step, unknown map[string]bool) bool {
+	for at, expr := range cs.Exprs() {
+		if strings.HasPrefix(at, "undo.") || strings.HasPrefix(at, "show.") || at == "expect" {
+			continue
+		}
+		for _, m := range stepName.FindAllStringSubmatch(expr, -1) {
+			if unknown[m[1]] {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// undoState says whether the step's changes can be undone from here.
+func undoState(m *contract.Module, cs contract.Step) string {
+	a := m.Actions[cs.Action]
+	switch {
+	case a == nil || a.ReadOnly:
+		return ""
+	case cs.Undo != nil || a.Undo.Action != "":
+		return "yes"
+	case a.Undo.Never:
+		return "no"
+	}
+	return ""
+}
+
+// readNow runs a read step while planning and keeps what it read.
+func (e *Engine) readNow(ctx context.Context, p *Plan, s *System, st *Step, cs contract.Step, results map[string]any) {
+	var outs []any
+	ok := true
+	for _, it := range st.Items {
+		out, msg := e.call(ctx, s, it.Input, cs.Action, false, callInfo{task: p.Task, step: it.ID})
+		it.State, it.Out, it.Message = StateRead, out, msg
+		if msg != "" {
+			it.State, ok = StateFailed, false
+		} else if cs.Expect != "" {
+			if v, err := connector.EvalTask(cs.Expect, e.vars(s, results, map[string]any{"out": out, "item": it.Item})); err != nil || v != true {
+				it.State, ok = StateFailed, false
+			}
+		}
+		it.Shown = shown(cs, s, results, it, e)
+		outs = append(outs, out)
+	}
+	st.State = StateRead
+	if !ok {
+		st.State = StateFailed
+	}
+	results[cs.Key] = stepResult(cs, ok, true, outs)
+}
+
+func stepResult(cs contract.Step, ok, ran bool, outs []any) map[string]any {
+	var out any
+	if cs.Each != "" {
+		out = outs
+		if outs == nil {
+			out = []any{}
+		}
+	} else if len(outs) > 0 {
+		out = outs[0]
+	}
+	return map[string]any{"ok": ok, "ran": ran, "out": out}
+}
+
+// previewItem shows one change: what its preview read finds now and what it sets, and the
+// problems a dry run finds.
+func (e *Engine) previewItem(ctx context.Context, s *System, st *Step, it *Item) {
+	title := st.Title
+	plan := preview.For(preview.Change{Connector: s.conn.C, Connection: s.Conn, Action: st.Action, Title: title, Input: it.Input})
+	var before map[string]any
+	failed := false
+	if plan.Read != "" {
+		before, failed = preview.ReadBefore(ctx, preview.RunFunc(e.cfg.Run), s.conn.C, &s.conn.Connection, plan.Read, plan.ReadInput, "task-preview-"+newID())
+		e.record(callInfo{step: it.ID}, s, plan.Read, false, !failed, true)
+	}
+	it.Preview, it.Before = plan.Make(before, failed, e.cfg.Now(), nil), before
+	if st.Blocked != nil {
+		return
+	}
+	out, msg := e.call(ctx, s, it.Input, st.Action, true, callInfo{})
+	if msg != "" {
+		it.Problems = append(it.Problems, msg)
+	}
+	if m, ok := out.(map[string]any); ok {
+		if ps, ok := m["problems"].([]any); ok {
+			for _, x := range ps {
+				it.Problems = append(it.Problems, fmt.Sprint(x))
+			}
+		}
+	}
+}
+
+// previews runs the preview jobs, a few at a time, within a time limit.
+type previews struct{ jobs []func(context.Context) }
+
+func (p *previews) add(f func(context.Context)) { p.jobs = append(p.jobs, f) }
+
+func (p *previews) run(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(ctx, previewAll)
+	defer cancel()
+	sem := make(chan struct{}, previewParallel)
+	var wg sync.WaitGroup
+	for _, f := range p.jobs {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func() {
+			defer wg.Done()
+			defer func() { <-sem }()
+			c, cancel := context.WithTimeout(ctx, previewEach+previewEach)
+			defer cancel()
+			f(c)
+		}()
+	}
+	wg.Wait()
+}
+
+type callInfo struct {
+	task, run, step string
+	by              By
+	undo            bool
+}
+
+// call runs one action on the system, as a dry run when dry is set. It returns the output, and
+// a message in plain words when the call failed.
+func (e *Engine) call(ctx context.Context, s *System, input map[string]any, action string, dry bool, info callInfo) (any, string) {
+	if input == nil {
+		input = map[string]any{}
+	}
+	raw, err := json.Marshal(input)
+	if err != nil {
+		return nil, err.Error()
+	}
+	pc, err := s.conn.Proto()
+	if err != nil {
+		return nil, err.Error()
+	}
+	e.mu.Lock()
+	e.seq++
+	id := fmt.Sprintf("task-%d", e.seq)
+	e.mu.Unlock()
+	r, detail := e.cfg.Run(ctx, &agentv2.Task{TaskId: id, DryRun: dry, Kind: &agentv2.Task_Invoke{Invoke: &agentv2.Invoke{
+		Connector: s.Connector, Action: action, InputJson: raw, Connection: pc}}})
+	var out any
+	if ok := r.GetSucceeded(); ok != nil {
+		_ = json.Unmarshal(ok.GetOutputJson(), &out)
+		if !dry && info.task != "" {
+			e.record(info, s, action, !s.readOnly(action), true, false)
+		}
+		return out, ""
+	}
+	msg := "the step gave no result"
+	if f := r.GetFailed(); f != nil {
+		msg = f.GetError().GetMessage()
+		if d := connector.ShortDetail(detail); d != "" {
+			msg += ": " + d
+		}
+		_ = json.Unmarshal(f.GetOutputJson(), &out)
+	}
+	if !dry && info.task != "" {
+		e.record(info, s, action, !s.readOnly(action), false, false)
+	}
+	return out, msg
+}
+
+func (s *System) readOnly(action string) bool {
+	if m := s.conn.Module(); m != nil && m.Actions[action] != nil {
+		return m.Actions[action].ReadOnly
+	}
+	return false
+}
+
+// record writes the activity entry of a call a task made: names only.
+func (e *Engine) record(info callInfo, s *System, action string, change, ok, previewRead bool) {
+	if e.cfg.Activity == nil {
+		return
+	}
+	tool := info.by.tool()
+	if previewRead {
+		tool = activityPreviewTool
+	}
+	e.cfg.Activity(activityEntry(e.cfg.Now(), tool, s.Conn, action, change, ok, info))
+}
+
+// shown is what a read step's item shows.
+func shown(cs contract.Step, s *System, results map[string]any, it *Item, e *Engine) *Shown {
+	if it.Message != "" {
+		return nil
+	}
+	if cs.Show == nil {
+		if s.Action {
+			return autoShow(s.Spec.Title, it.Out)
+		}
+		return nil
+	}
+	vars := e.vars(s, results, map[string]any{"out": it.Out, "item": it.Item})
+	sh := &Shown{Label: cs.Show.Label}
+	if cs.Show.Value != "" {
+		v, err := connector.EvalTask(cs.Show.Value, vars)
+		if err != nil {
+			return nil
+		}
+		sh.Value = preview.Words(v)
+		return sh
+	}
+	rows, err := connector.EvalTask(cs.Show.Rows, vars)
+	if err != nil {
+		return nil
+	}
+	for _, c := range cs.Show.Columns {
+		sh.Columns = append(sh.Columns, c.Label)
+	}
+	list, _ := rows.([]any)
+	for i, r := range list {
+		if i >= MaxShownRows {
+			sh.More = len(list) - MaxShownRows
+			break
+		}
+		row := make([]string, len(cs.Show.Columns))
+		for j, c := range cs.Show.Columns {
+			if v, err := connector.EvalTask(c.Value, withRow(vars, r)); err == nil {
+				row[j] = preview.Words(v)
+			}
+		}
+		sh.Rows = append(sh.Rows, row)
+	}
+	return sh
+}
+
+func withRow(vars map[string]any, row any) map[string]any {
+	v := withItem(vars, vars["item"])
+	v["row"] = row
+	return v
+}
+
+// autoShow shows the output of a read action that says nothing about how: its first list as a
+// table of at most 6 columns of plain values, else its keys and values.
+func autoShow(label string, out any) *Shown {
+	sh := &Shown{Label: label}
+	m, _ := out.(map[string]any)
+	var list []any
+	switch x := out.(type) {
+	case []any:
+		list = x
+	case map[string]any:
+		for _, k := range sortedKeys(x) {
+			if l, ok := x[k].([]any); ok {
+				list = l
+				break
+			}
+		}
+	}
+	if list != nil {
+		for _, r := range list {
+			if rm, ok := r.(map[string]any); ok {
+				for _, k := range sortedKeys(rm) {
+					if len(sh.Columns) < 6 && scalar(rm[k]) && !slices.Contains(sh.Columns, k) {
+						sh.Columns = append(sh.Columns, k)
+					}
+				}
+			}
+		}
+		if len(sh.Columns) == 0 {
+			sh.Columns = []string{"value"}
+		}
+		for i, r := range list {
+			if i >= MaxShownRows {
+				sh.More = len(list) - MaxShownRows
+				break
+			}
+			row := make([]string, len(sh.Columns))
+			rm, isMap := r.(map[string]any)
+			for j, c := range sh.Columns {
+				if isMap {
+					row[j] = preview.Words(rm[c])
+				} else if j == 0 {
+					row[j] = preview.Words(r)
+				}
+			}
+			sh.Rows = append(sh.Rows, row)
+		}
+		labels := make([]string, len(sh.Columns))
+		for i, c := range sh.Columns {
+			labels[i] = preview.Humanize(c)
+		}
+		sh.Columns = labels
+		return sh
+	}
+	sh.Columns = []string{"", ""}
+	for _, k := range sortedKeys(m) {
+		sh.Rows = append(sh.Rows, []string{preview.Humanize(k), preview.Words(m[k])})
+	}
+	if m == nil && out != nil {
+		sh.Columns, sh.Rows, sh.Value = nil, nil, preview.Words(out)
+	}
+	return sh
+}
+
+func scalar(v any) bool {
+	switch v.(type) {
+	case string, float64, bool, nil:
+		return true
+	}
+	return false
+}
+
+func sortedKeys(m map[string]any) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	slices.Sort(out)
+	return out
+}

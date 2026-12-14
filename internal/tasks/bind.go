@@ -1,0 +1,347 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package tasks
+
+import (
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/index"
+)
+
+// InputError says an input is missing or not what its type takes.
+type InputError struct {
+	Input string
+	Msg   i18n.Msg
+}
+
+func (e *InputError) Error() string { return e.Msg.English() }
+
+// check turns the person's inputs into the values the task's steps see, before they are bound
+// to a connection: numbers, yes or no, lists, periods. People and records stay as given.
+func check(inputs []contract.TaskInput, raw map[string]any, now time.Time) (map[string]any, error) {
+	out := map[string]any{}
+	for _, in := range inputs {
+		v, given := raw[in.Key]
+		if !given || empty(v) {
+			v = in.Default
+		}
+		if empty(v) {
+			if in.Required {
+				return nil, &InputError{in.Key, i18n.F("Fill in %s.", i18n.M(in.Label))}
+			}
+			if !contract.IsIndexKind(in.Type) {
+				out[in.Key] = zero(in.Type)
+			}
+			continue
+		}
+		bad := &InputError{in.Key, i18n.F("%s is not filled in the right way.", i18n.M(in.Label))}
+		switch in.Type {
+		case "number":
+			switch x := v.(type) {
+			case float64:
+				out[in.Key] = x
+			case int:
+				out[in.Key] = float64(x)
+			case string:
+				f, err := strconv.ParseFloat(strings.TrimSpace(strings.ReplaceAll(x, ",", ".")), 64)
+				if err != nil {
+					return nil, bad
+				}
+				out[in.Key] = f
+			default:
+				return nil, bad
+			}
+		case "yes_no":
+			switch x := v.(type) {
+			case bool:
+				out[in.Key] = x
+			case string:
+				out[in.Key] = slices.Contains([]string{"true", "yes", "on", "1"}, strings.ToLower(x))
+			default:
+				return nil, bad
+			}
+		case "list":
+			switch x := v.(type) {
+			case []any:
+				out[in.Key] = x
+			case string:
+				var items []any
+				for _, s := range strings.FieldsFunc(x, func(r rune) bool { return r == '\n' || r == ',' }) {
+					if s = strings.TrimSpace(s); s != "" {
+						items = append(items, s)
+					}
+				}
+				out[in.Key] = items
+			default:
+				return nil, bad
+			}
+		case "choice":
+			s := fmt.Sprint(v)
+			if !slices.ContainsFunc(in.Options, func(o contract.Option) bool { return o.Value == s }) {
+				return nil, bad
+			}
+			out[in.Key] = s
+		case "period":
+			p, ok := period(v, now)
+			if !ok {
+				return nil, bad
+			}
+			out[in.Key] = p
+		case "long_text":
+			s, ok := v.(string)
+			if !ok {
+				out[in.Key] = v
+				continue
+			}
+			// A form for an action that takes an object sends it as JSON text.
+			if t := strings.TrimSpace(s); strings.HasPrefix(t, "{") || strings.HasPrefix(t, "[") {
+				var j any
+				if json.Unmarshal([]byte(t), &j) == nil {
+					out[in.Key] = j
+					continue
+				}
+			}
+			out[in.Key] = s
+		default:
+			if contract.IsIndexKind(in.Type) {
+				out[in.Key] = v
+				continue
+			}
+			switch v.(type) {
+			case string, float64, bool:
+				out[in.Key] = fmt.Sprint(v)
+			default:
+				return nil, bad
+			}
+		}
+	}
+	return out, nil
+}
+
+func empty(v any) bool {
+	switch x := v.(type) {
+	case nil:
+		return true
+	case string:
+		return strings.TrimSpace(x) == ""
+	case []any:
+		return len(x) == 0
+	case map[string]any:
+		return len(x) == 0
+	}
+	return false
+}
+
+func zero(typ string) any {
+	switch typ {
+	case "number":
+		return 0.0
+	case "yes_no":
+		return false
+	case "list":
+		return []any{}
+	}
+	return ""
+}
+
+// period is a period input's value: {from, to} as dates, from a period's key or as given.
+func period(v any, now time.Time) (map[string]any, bool) {
+	const day = "2006-01-02"
+	if m, ok := v.(map[string]any); ok {
+		from, _ := m["from"].(string)
+		to, _ := m["to"].(string)
+		return map[string]any{"from": from, "to": to}, from != "" && to != ""
+	}
+	key, _ := v.(string)
+	first := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location())
+	var from, to time.Time
+	switch key {
+	case "this_month":
+		from, to = first, now
+	case "last_month":
+		from, to = first.AddDate(0, -1, 0), first.AddDate(0, 0, -1)
+	case "last_7_days":
+		from, to = now.AddDate(0, 0, -7), now
+	case "last_30_days":
+		from, to = now.AddDate(0, 0, -30), now
+	default:
+		return nil, false
+	}
+	return map[string]any{"from": from.Format(day), "to": to.Format(day), "key": key}, true
+}
+
+// bind binds the checked inputs to connection c: a person becomes their account there, a
+// record is found in its own system. left is why the connection is left out, when a required
+// person or record is not there.
+func bind(inputs []contract.TaskInput, checked map[string]any, c Conn, s *index.Searcher) (map[string]any, *i18n.Msg) {
+	out := make(map[string]any, len(checked))
+	for k, v := range checked {
+		out[k] = v
+	}
+	var snap *index.Snapshot
+	if s != nil {
+		for _, sn := range s.Snaps {
+			if sn.Conn == c.ID || sn.ConnName == c.Name {
+				snap = sn
+			}
+		}
+	}
+	for _, in := range inputs {
+		if !contract.IsIndexKind(in.Type) {
+			continue
+		}
+		v := checked[in.Key]
+		var b map[string]any
+		var name string
+		if in.Type == index.KindPerson {
+			b, name = bindPerson(v, c, s, snap)
+		} else {
+			b, name = bindRecord(in.Type, v, c, snap)
+		}
+		out[in.Key] = b
+		if in.Required && b["found"] != true && (snap != nil || b["elsewhere"] == true) {
+			var m i18n.Msg
+			switch {
+			case b["elsewhere"] == true:
+				m = i18n.F("%s is in another system.", i18n.V(name))
+			case in.Type == index.KindPerson:
+				m = i18n.F("%s has no account in %s.", i18n.V(name), i18n.V(c.Name))
+			default:
+				m = i18n.F("%s is not in %s.", i18n.V(name), i18n.V(c.Name))
+			}
+			return out, &m
+		}
+		delete(b, "elsewhere")
+	}
+	return out, nil
+}
+
+func noPerson() map[string]any {
+	return map[string]any{"found": false, "name": "", "email": "", "login": "", "id": "", "groups": []any{}}
+}
+
+func bindPerson(v any, c Conn, s *index.Searcher, snap *index.Snapshot) (map[string]any, string) {
+	b := noPerson()
+	if empty(v) {
+		return b, ""
+	}
+	var p *index.Person
+	given := ""
+	switch x := v.(type) {
+	case map[string]any:
+		id, _ := x["person"].(string)
+		if s != nil {
+			p = s.People.ByID[id]
+		}
+		given = id
+	case string:
+		given = strings.TrimSpace(x)
+		if s != nil {
+			p = personBy(s, given)
+		}
+	}
+	if p == nil {
+		if strings.Contains(given, "@") {
+			b["email"] = given
+		} else {
+			b["login"], b["id"] = given, given
+		}
+		b["name"] = given
+		return b, given
+	}
+	b["name"], b["email"] = p.Name, p.Email
+	for _, r := range p.Accounts {
+		if r.Snap.Conn != c.ID && r.Snap.ConnName != c.Name {
+			continue
+		}
+		a := r.Account
+		groups := []any{}
+		for _, g := range s.People.AccountGroups(r) {
+			groups = append(groups, g)
+		}
+		email := a.Email
+		if all := a.AllEmails(); email == "" && len(all) > 0 {
+			email = all[0]
+		}
+		if email == "" {
+			email = p.Email
+		}
+		name := a.Name
+		if name == "" {
+			name = p.Name
+		}
+		return map[string]any{"found": true, "name": name, "email": email, "login": a.Login, "id": a.ID, "groups": groups}, name
+	}
+	return b, p.Name
+}
+
+// personBy finds the person with an account whose email, login or id is given.
+func personBy(s *index.Searcher, given string) *index.Person {
+	g := strings.ToLower(given)
+	for _, p := range s.People.List {
+		for _, r := range p.Accounts {
+			a := r.Account
+			if slices.Contains(a.AllEmails(), g) || strings.EqualFold(a.Login, given) || a.ID == given {
+				return p
+			}
+		}
+	}
+	return nil
+}
+
+func bindRecord(kind string, v any, c Conn, snap *index.Snapshot) (map[string]any, string) {
+	b := map[string]any{"found": false, "id": "", "title": "", "state": "", "url": "", "system": c.Name, "kind": kind}
+	if empty(v) {
+		return b, ""
+	}
+	id := ""
+	switch x := v.(type) {
+	case map[string]any:
+		id = fmt.Sprint(x["id"])
+		if sys, _ := x["system"].(string); sys != "" && sys != c.Name && sys != c.ID {
+			b["id"], b["system"], b["elsewhere"] = id, sys, true
+			if t, _ := x["title"].(string); t != "" {
+				return b, t
+			}
+			return b, id
+		}
+	default:
+		id = fmt.Sprint(x)
+	}
+	b["id"] = id
+	if snap != nil {
+		for _, r := range snap.Records {
+			if r.ID == id {
+				b["found"], b["title"], b["state"], b["url"], b["kind"] = true, r.Title, r.State, r.URL, r.Kind
+				return b, r.Title
+			}
+		}
+	}
+	if snap == nil {
+		// Without an index of the system, the id is taken as given.
+		b["found"] = true
+	}
+	return b, id
+}
+
+// settings are a connection's settings without its secrets, for a step's conn.
+func settings(c Conn) map[string]any {
+	out := map[string]any{}
+	for k, v := range c.Config {
+		if m, ok := v.(map[string]any); ok {
+			if _, secret := m["secret_ref"]; secret {
+				continue
+			}
+		}
+		out[k] = v
+	}
+	return out
+}
