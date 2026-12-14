@@ -64,10 +64,26 @@ func (m *Module) Texts() []string {
 		add(r.Message, r.Action)
 	}
 	for _, t := range m.Tasks {
-		add(t.Title, t.Request)
+		add(t.Title, t.Description, t.Request)
+		for _, in := range t.Inputs {
+			add(in.Label, in.Help)
+			for _, o := range in.Options {
+				add(o.Label)
+			}
+		}
+		for _, s := range t.Steps {
+			add(s.Title)
+			if s.Show != nil {
+				add(s.Show.Label)
+				for _, c := range s.Show.Columns {
+					add(c.Label)
+				}
+			}
+		}
 	}
 	for _, op := range m.Operations() {
 		add(op.Action.Title, op.Action.UndoNote)
+		add(PropertyTitles(op.Action.InputSchema)...)
 		if op.Action.Preview != nil {
 			add(previewWords(op.Action.Preview.Rows)...)
 		}

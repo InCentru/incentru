@@ -1,0 +1,396 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package contract
+
+import (
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"maps"
+	"regexp"
+	"slices"
+	"strings"
+	"unicode/utf8"
+)
+
+// TasksLanguage is the declarative language version a module needs for task inputs, steps,
+// recipes, families or descriptions.
+const TasksLanguage = 6
+
+// Task is something a person commonly wants done in the system. It is a request they paste
+// into their AI tool, steps incentru runs without one, or both.
+type Task struct {
+	// Key names the task, lower-case and unique in the module.
+	Key string `json:"key"`
+	// Title says what the person wants, in a few words, such as "Unlock an account".
+	Title string `json:"title"`
+	// Description says a little more, in one plain line.
+	Description string `json:"description,omitempty"`
+	// Family is the kind of work, one of TaskFamilies.
+	Family string `json:"family,omitempty"`
+	// Recipe is the key of a recipe (Recipes) the task joins: its steps run when a person runs
+	// that recipe, with the recipe's inputs. A joining task declares no inputs of its own.
+	Recipe string `json:"recipe,omitempty"`
+	// Request is the text the person pastes into their AI tool. {system} stands for the
+	// connection's name.
+	Request string `json:"request,omitempty"`
+	// Actions are the keys of the actions the request uses.
+	Actions []string `json:"actions,omitempty"`
+	// Inputs are what the person fills in before the steps run.
+	Inputs []TaskInput `json:"inputs,omitempty"`
+	// Steps are the actions incentru runs, in order, without an AI tool.
+	Steps []Step `json:"steps,omitempty"`
+}
+
+// TaskInput is one thing a person fills in before a task runs.
+type TaskInput struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	Help  string `json:"help,omitempty"`
+	// Type is one of InputTypes, or a kind from IndexKinds: a person or a record the person
+	// picks from the index.
+	Type     string   `json:"type"`
+	Required bool     `json:"required,omitempty"`
+	Default  any      `json:"default,omitempty"`
+	Options  []Option `json:"options,omitempty"`
+}
+
+// Step is one action a task runs. The expressions are CEL; StepScope says what they see.
+type Step struct {
+	Key   string `json:"key"`
+	Title string `json:"title"`
+	// Action is the key of the module's action the step runs.
+	Action string `json:"action"`
+	// Input maps each input of the action to a CEL expression.
+	Input map[string]string `json:"input,omitempty"`
+	// When is a CEL bool: the step runs only when it holds.
+	When string `json:"when,omitempty"`
+	// Each is a CEL list: the step runs once per item, with item bound, at most MaxStepItems
+	// times.
+	Each string `json:"each,omitempty"`
+	// Optional says the person may leave the step out. Off says it is optional and left out
+	// unless the person turns it on.
+	Optional bool `json:"optional,omitempty"`
+	Off      bool `json:"off,omitempty"`
+	// Expect is a CEL bool over out: the step is a check, and fails when it does not hold.
+	Expect string `json:"expect,omitempty"`
+	// AfterFailure says the step is still considered after an earlier step failed; its When
+	// decides whether it runs.
+	AfterFailure bool `json:"after_failure,omitempty"`
+	// WaitDays is how many days after the task starts the step runs, 1 to MaxWaitDays.
+	WaitDays int `json:"wait_days,omitempty"`
+	// Undo says how to undo the step. Without it, the step is undone by the action its own
+	// action names in "undo", with the input the step sent.
+	Undo *StepUndo `json:"undo,omitempty"`
+	// Show says what a step that reads shows the person.
+	Show *StepShow `json:"show,omitempty"`
+}
+
+// StepUndo is the action that undoes a step, and its input: CEL over input (the input the step
+// sent), out and before.
+type StepUndo struct {
+	Action string            `json:"action"`
+	Input  map[string]string `json:"input,omitempty"`
+}
+
+// StepShow is what a step that reads shows: one value, or a table of rows.
+type StepShow struct {
+	Label string `json:"label"`
+	// Value is a CEL expression over out, shown as one value.
+	Value string `json:"value,omitempty"`
+	// Rows is a CEL list over out; each column's Value is CEL over row.
+	Rows    string       `json:"rows,omitempty"`
+	Columns []ShowColumn `json:"columns,omitempty"`
+}
+
+// ShowColumn is one column of a table a step shows.
+type ShowColumn struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
+// StepScope are the names a step's expressions see:
+//
+//   - input: the task's inputs, bound for the step's connection;
+//   - steps: by step key, {ok, ran, out} of each earlier step, out a list for a step with each;
+//   - conn: the connection's settings, without secrets;
+//   - item: the current item of each;
+//   - out: the step's own output (expect, show, undo);
+//   - before: what the action's preview read before the change (undo).
+var StepScope = []string{"input", "steps", "conn", "item", "out", "before"}
+
+var (
+	// TaskFamilies are the kinds of work a task belongs to.
+	TaskFamilies = []string{"website", "shop", "people", "files", "helpdesk", "messages", "devices", "reports"}
+	// InputTypes are the types of a task input other than a kind from the index.
+	InputTypes = []string{"text", "long_text", "number", "yes_no", "date", "datetime", "list", "choice", "period", "password"}
+	// PeriodOptions are the periods a period input offers. Its value is {from, to}.
+	PeriodOptions = []string{"this_month", "last_month", "last_7_days", "last_30_days"}
+)
+
+// Limits on Module.Tasks.
+const (
+	MaxTasks           = 24
+	MaxTaskTitle       = 60
+	MaxTaskDescription = 140
+	MaxTaskRequest     = 400
+	MaxTaskInputs      = 8
+	MaxTaskSteps       = 16
+	MaxStepItems       = 200
+	MaxWaitDays        = 90
+	TaskPlaceholder    = "{system}"
+)
+
+// RecipeReport is the recipe whose steps only read.
+const RecipeReport = "report"
+
+// IsIndexKind says an input type is picked from the index.
+func IsIndexKind(t string) bool { return slices.Contains(IndexKinds, t) }
+
+// Changes says the task has a step that changes something.
+func (t Task) Changes(m *Module) bool {
+	for _, s := range t.Steps {
+		if a := m.Actions[s.Action]; a != nil && !a.ReadOnly {
+			return true
+		}
+	}
+	return false
+}
+
+// Exprs are the step's CEL expressions, each with where it is.
+func (s Step) Exprs() map[string]string {
+	out := map[string]string{}
+	add := func(where, e string) {
+		if e != "" {
+			out[where] = e
+		}
+	}
+	for k, e := range s.Input {
+		add("input."+k, e)
+	}
+	add("when", s.When)
+	add("each", s.Each)
+	add("expect", s.Expect)
+	if s.Undo != nil {
+		for k, e := range s.Undo.Input {
+			add("undo.input."+k, e)
+		}
+	}
+	if s.Show != nil {
+		add("show.value", s.Show.Value)
+		add("show.rows", s.Show.Rows)
+		for i, c := range s.Show.Columns {
+			add(fmt.Sprintf("show.columns[%d]", i), c.Value)
+		}
+	}
+	return out
+}
+
+//go:embed recipes.json
+var recipesJSON []byte
+
+var recipes = func() []Task {
+	var r []Task
+	if err := json.Unmarshal(recipesJSON, &r); err != nil {
+		panic("contract: recipes.json: " + err.Error())
+	}
+	return r
+}()
+
+// Recipes are the tasks incentru ships that call steps of several systems: each module task
+// that joins one adds its steps on its own connections.
+func Recipes() []Task { return slices.Clone(recipes) }
+
+// Recipe is the recipe with the key, or nil.
+func Recipe(key string) *Task {
+	for i := range recipes {
+		if recipes[i].Key == key {
+			r := recipes[i]
+			return &r
+		}
+	}
+	return nil
+}
+
+func (t Task) needsTasksLanguage() bool {
+	return len(t.Inputs) > 0 || len(t.Steps) > 0 || t.Recipe != "" || t.Family != "" || t.Description != ""
+}
+
+var stepRef = regexp.MustCompile(`(?:^|[^A-Za-z0-9_.])steps\.([A-Za-z0-9_]+)`)
+
+func checkTasks(m Module) error {
+	if len(m.Tasks) > MaxTasks {
+		return fmt.Errorf("the module has %d tasks, and at most %d are allowed", len(m.Tasks), MaxTasks)
+	}
+	seen := map[string]bool{}
+	for i, t := range m.Tasks {
+		switch {
+		case t.Key == "":
+			return fmt.Errorf("task %d has no key", i+1)
+		case !taskKey.MatchString(t.Key):
+			return fmt.Errorf("task %q: a key is lower-case letters, digits and _", t.Key)
+		case seen[t.Key]:
+			return fmt.Errorf("task %q is there twice", t.Key)
+		case t.Title == "":
+			return fmt.Errorf("task %q has no title", t.Key)
+		case utf8.RuneCountInString(t.Title) > MaxTaskTitle:
+			return fmt.Errorf("task %q: the title is longer than %d characters", t.Key, MaxTaskTitle)
+		case utf8.RuneCountInString(t.Description) > MaxTaskDescription:
+			return fmt.Errorf("task %q: the description is longer than %d characters", t.Key, MaxTaskDescription)
+		case t.Request == "" && len(t.Steps) == 0:
+			return fmt.Errorf("task %q has no request and no steps", t.Key)
+		case utf8.RuneCountInString(t.Request) > MaxTaskRequest:
+			return fmt.Errorf("task %q: the request is longer than %d characters", t.Key, MaxTaskRequest)
+		case t.Family != "" && !slices.Contains(TaskFamilies, t.Family):
+			return fmt.Errorf("task %q: the family is one of %s", t.Key, strings.Join(TaskFamilies, ", "))
+		}
+		seen[t.Key] = true
+		if rest := strings.ReplaceAll(t.Request, TaskPlaceholder, ""); strings.ContainsAny(rest, "{}") {
+			return fmt.Errorf("task %q: the only placeholder a request may use is %s", t.Key, TaskPlaceholder)
+		}
+		for _, a := range t.Actions {
+			if _, ok := m.Actions[a]; !ok {
+				return fmt.Errorf("task %q: the module has no action %q", t.Key, a)
+			}
+		}
+		if t.Recipe != "" {
+			switch {
+			case Recipe(t.Recipe) == nil:
+				return fmt.Errorf("task %q: there is no recipe %q", t.Key, t.Recipe)
+			case len(t.Inputs) > 0:
+				return fmt.Errorf("task %q joins the recipe %q, so it takes the recipe's inputs and declares none of its own", t.Key, t.Recipe)
+			case len(t.Steps) == 0:
+				return fmt.Errorf("task %q joins the recipe %q and has no steps", t.Key, t.Recipe)
+			}
+		}
+		if err := checkInputs(fmt.Sprintf("task %q", t.Key), t.Inputs); err != nil {
+			return err
+		}
+		if err := checkSteps(m, t); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func checkInputs(where string, inputs []TaskInput) error {
+	if len(inputs) > MaxTaskInputs {
+		return fmt.Errorf("%s has %d inputs, and at most %d are allowed", where, len(inputs), MaxTaskInputs)
+	}
+	seen := map[string]bool{}
+	for i, in := range inputs {
+		switch {
+		case in.Key == "":
+			return fmt.Errorf("%s: input %d has no key", where, i+1)
+		case !taskKey.MatchString(in.Key):
+			return fmt.Errorf("%s: input %q: a key is lower-case letters, digits and _", where, in.Key)
+		case seen[in.Key]:
+			return fmt.Errorf("%s: input %q is there twice", where, in.Key)
+		case in.Label == "":
+			return fmt.Errorf("%s: input %q has no label", where, in.Key)
+		case !slices.Contains(InputTypes, in.Type) && !IsIndexKind(in.Type):
+			return fmt.Errorf("%s: input %q: unknown type %q: the types are %s, or a kind from the index (%s)",
+				where, in.Key, in.Type, strings.Join(InputTypes, ", "), strings.Join(IndexKinds, ", "))
+		case in.Type == "choice" && len(in.Options) == 0:
+			return fmt.Errorf("%s: input %q is a choice and has no options", where, in.Key)
+		}
+		if in.Type == "period" {
+			for _, o := range in.Options {
+				if !slices.Contains(PeriodOptions, o.Value) {
+					return fmt.Errorf("%s: input %q: a period offers %s", where, in.Key, strings.Join(PeriodOptions, ", "))
+				}
+			}
+		}
+		seen[in.Key] = true
+	}
+	return nil
+}
+
+func checkSteps(m Module, t Task) error {
+	if len(t.Steps) > MaxTaskSteps {
+		return fmt.Errorf("task %q has %d steps, and at most %d are allowed", t.Key, len(t.Steps), MaxTaskSteps)
+	}
+	earlier := map[string]bool{}
+	for i, s := range t.Steps {
+		where := fmt.Sprintf("task %q: step %q", t.Key, s.Key)
+		switch {
+		case s.Key == "":
+			return fmt.Errorf("task %q: step %d has no key", t.Key, i+1)
+		case !taskKey.MatchString(s.Key):
+			return fmt.Errorf("%s: a key is lower-case letters, digits and _", where)
+		case earlier[s.Key]:
+			return fmt.Errorf("%s is there twice", where)
+		case s.Title == "":
+			return fmt.Errorf("%s has no title", where)
+		case utf8.RuneCountInString(s.Title) > MaxTaskTitle:
+			return fmt.Errorf("%s: the title is longer than %d characters", where, MaxTaskTitle)
+		case s.WaitDays < 0 || s.WaitDays > MaxWaitDays:
+			return fmt.Errorf("%s: wait_days is 1 to %d", where, MaxWaitDays)
+		case s.Off && !s.Optional:
+			return fmt.Errorf("%s is off by default, so make it optional too", where)
+		}
+		a := m.Actions[s.Action]
+		if a == nil {
+			return fmt.Errorf("%s: the module has no action %q", where, s.Action)
+		}
+		changes := !a.ReadOnly
+		for at, e := range s.Exprs() {
+			for _, ref := range stepRef.FindAllStringSubmatch(e, -1) {
+				if !earlier[ref[1]] {
+					return fmt.Errorf("%s: %s names steps.%s, which is not an earlier step", where, at, ref[1])
+				}
+			}
+		}
+		if s.Show != nil {
+			switch {
+			case changes:
+				return fmt.Errorf("%s changes something, so it shows nothing: only a step that reads has show", where)
+			case s.Show.Label == "":
+				return fmt.Errorf("%s: show has no label", where)
+			case (s.Show.Value == "") == (s.Show.Rows == ""):
+				return fmt.Errorf("%s: show has a value or rows, one of them", where)
+			case s.Show.Rows != "" && len(s.Show.Columns) == 0:
+				return fmt.Errorf("%s: show has rows and no columns", where)
+			}
+			for _, c := range s.Show.Columns {
+				if c.Label == "" || c.Value == "" {
+					return fmt.Errorf("%s: every column of show needs a label and a value", where)
+				}
+			}
+		}
+		if t.Recipe == RecipeReport && changes {
+			return fmt.Errorf("%s changes something, and a report only reads", where)
+		}
+		if s.Undo != nil {
+			u := m.Actions[s.Undo.Action]
+			switch {
+			case !changes:
+				return fmt.Errorf("%s only reads, so there is nothing to undo", where)
+			case a.Undo.Never:
+				return fmt.Errorf("%s has an undo, and its action %q says it cannot be undone", where, s.Action)
+			case u == nil:
+				return fmt.Errorf("%s: the module has no action %q to undo it", where, s.Undo.Action)
+			case u.ReadOnly:
+				return fmt.Errorf("%s: the action %q only reads, so it cannot undo the step", where, s.Undo.Action)
+			}
+		}
+		earlier[s.Key] = true
+	}
+	return nil
+}
+
+// PropertyTitles are the titles of an input schema's properties, in key order: the labels a form
+// for the action shows.
+func PropertyTitles(schema map[string]any) []string {
+	props, _ := schema["properties"].(map[string]any)
+	var out []string
+	for _, k := range slices.Sorted(maps.Keys(props)) {
+		if p, ok := props[k].(map[string]any); ok {
+			if t, ok := p["title"].(string); ok && t != "" {
+				out = append(out, t)
+			}
+		}
+	}
+	return out
+}
