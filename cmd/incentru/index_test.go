@@ -64,3 +64,38 @@ func TestIndexListsTheDemoSystems(t *testing.T) {
 		t.Fatalf("laptop: %+v", g)
 	}
 }
+
+func TestClientFindsAPersonWithTheirTickets(t *testing.T) {
+	env, directory := startIndexedDemo(t)
+	getenv := func(name string) string { return env[name] }
+	ops := &nodeOps{directory: directory, explicitDir: true, getenv: getenv, log: quietLog()}
+	ctx := context.Background()
+	res, err := ops.Find(ctx, "mei", nil, 0)
+	if err != nil || len(res.Groups) == 0 || res.Groups[0].Kind != "person" || res.Groups[0].Label != "People" {
+		t.Fatalf("find: %v %+v", err, res)
+	}
+	mei := res.Groups[0].Items[0]
+	if mei.Title != "Mei Chen" || mei.Detail != "mei.chen@example.org" {
+		t.Fatalf("mei: %+v", mei)
+	}
+	p, err := ops.Person(ctx, mei.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Accounts) != 1 || p.Accounts[0].System != "demo-directory" || len(p.Things) != 1 {
+		t.Fatalf("person: %+v", p)
+	}
+	if th := p.Things[0]; th.System != "demo-api" || th.Label != "Tickets" || th.Link != "Requester" || th.Count == 0 ||
+		th.Items[0].Title == "" {
+		t.Fatalf("tickets: %+v", th)
+	}
+	v, err := ops.IndexStatus(ctx)
+	if err != nil || len(v.Systems) < 2 || v.EveryMinutes != 15 {
+		t.Fatalf("status: %v %+v", err, v)
+	}
+	for _, s := range v.Systems {
+		if s.System == "demo-api" && (s.Things == 0 || s.Words != "Up to date.") {
+			t.Fatalf("demo-api: %+v", s)
+		}
+	}
+}

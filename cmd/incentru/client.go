@@ -38,6 +38,7 @@ import (
 	"github.com/InCentru/incentru/internal/desktop"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/identity"
+	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/localmodel"
@@ -300,6 +301,9 @@ type nodeOps struct {
 	newer string
 	// health holds the results of Health's network checks.
 	health healthChecks
+
+	indexMu    sync.Mutex
+	indexCache *index.Cache
 	// movedPort is the port the Client opened on because another program held the usual one.
 	movedPort int
 

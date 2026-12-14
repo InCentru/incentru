@@ -19,6 +19,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/demo"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
 )
@@ -308,13 +309,14 @@ each system really receives is printed below. Stop with Ctrl-C; "incentru demo -
 	}
 }
 
-// demoHelpdeskIndex lists the demo helpdesk's tickets for the index.
+// demoHelpdeskIndex lists the demo helpdesk's tickets for the index. Its labels are written in
+// English and shown in the Client's language.
 var demoHelpdeskIndex = &contract.Index{Kinds: []contract.IndexKind{{
-	Kind: "ticket", Label: "Tickets", Action: "request",
+	Kind: "ticket", Label: i18n.T(i18n.English, "Tickets"), Action: "request",
 	Input: map[string]string{"path": "'/tickets'"},
 	Rows:  "get(out, 'json.tickets', [])",
 	Fields: map[string]string{"id": "row.id", "title": "row.subject", "state": "row.status",
 		"open": "row.status == 'open'", "created": "row.created"},
-	Facts: []contract.IndexFact{{Label: "Assigned to", Value: "get(row, 'assignee_email')"}},
-	Links: []contract.IndexLink{{Label: "Requester", Kind: "person", Value: "row.requester_email"}},
+	Facts: []contract.IndexFact{{Label: i18n.T(i18n.English, "Assigned to"), Value: "get(row, 'assignee_email')"}},
+	Links: []contract.IndexLink{{Label: i18n.T(i18n.English, "Requester"), Kind: "person", Value: "row.requester_email"}},
 }}}
