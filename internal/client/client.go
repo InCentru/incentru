@@ -28,6 +28,7 @@ import (
 // Ops are what the Client can do on the node. Every call reads the node's state afresh.
 type Ops interface {
 	IndexOps
+	TaskOps
 	Overview(ctx context.Context) (Overview, error)
 	Connectors(ctx context.Context) ([]ConnectorInfo, error)
 	Connections(ctx context.Context) ([]ConnectionView, error)

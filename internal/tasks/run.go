@@ -403,7 +403,7 @@ func (e *Engine) runStep(ctx context.Context, r *Run, s *System, st *Step, cs co
 			ok, err := connector.EvalTask(cs.When, vars)
 			if err != nil {
 				st.State = StateFailed
-				st.Items = []*Item{{ID: st.ID, State: StateFailed, Message: i18n.F("This step could not be worked out: %s", i18n.V(err.Error())).English()}}
+				st.Items = []*Item{{ID: st.ID, State: StateFailed, Note: note(i18n.F("This step could not be worked out: %s", i18n.V(err.Error())))}}
 				return true
 			}
 			if ok != true {
@@ -414,7 +414,7 @@ func (e *Engine) runStep(ctx context.Context, r *Run, s *System, st *Step, cs co
 		items, err := e.items(st, cs, vars)
 		if err != nil {
 			st.State = StateFailed
-			st.Items = []*Item{{ID: st.ID, State: StateFailed, Message: i18n.F("This step could not be worked out: %s", i18n.V(err.Error())).English()}}
+			st.Items = []*Item{{ID: st.ID, State: StateFailed, Note: note(i18n.F("This step could not be worked out: %s", i18n.V(err.Error())))}}
 			return true
 		}
 		for _, it := range items {
@@ -432,7 +432,7 @@ func (e *Engine) runStep(ctx context.Context, r *Run, s *System, st *Step, cs co
 			continue
 		}
 		if hasRedacted(it.Input) {
-			it.State, it.Message = StateFailed, "The password is no longer kept on this computer: run the task again."
+			it.State, it.Note = StateFailed, note(i18n.F("The password is no longer kept on this computer: run the task again."))
 			failed = true
 			continue
 		}
@@ -449,7 +449,7 @@ func (e *Engine) runStep(ctx context.Context, r *Run, s *System, st *Step, cs co
 		if cs.Expect != "" {
 			v, err := connector.EvalTask(cs.Expect, e.vars(s, results, map[string]any{"out": out, "item": it.Item}))
 			if err != nil || v != true {
-				it.State, it.Message = StateFailed, "The check did not pass."
+				it.State, it.Note = StateFailed, note(i18n.F("The check did not pass."))
 				failed = true
 			}
 		}
@@ -498,7 +498,7 @@ func (e *Engine) stopSystem(s *System, why i18n.Msg) {
 	for _, st := range s.Steps[min(s.Next, len(s.Steps)):] {
 		for _, it := range st.Items {
 			if it.State == StatePending || it.State == StateWaiting || it.State == StateRunning {
-				it.State, it.Message = StateCancelled, why.English()
+				it.State, it.Note = StateCancelled, note(why)
 			}
 		}
 		if st.State == "" || st.State == StateWaiting {
@@ -556,7 +556,10 @@ type UndoStep struct {
 	Preview *approval.Preview `json:"preview,omitempty"`
 	OK      bool              `json:"ok"`
 	Message string            `json:"message,omitempty"`
+	Note    *i18n.Msg         `json:"note,omitempty"`
 }
+
+func note(m i18n.Msg) *i18n.Msg { return &m }
 
 // Undo takes back the done steps of the run that can be undone, newest first: those named in
 // ids (step or item ids), or all of them. The steps the run still waits to run are cancelled.
@@ -598,7 +601,7 @@ func (e *Engine) Undo(ctx context.Context, id string, ids []string, previewOnly 
 		if t.s.conn.C == nil {
 			if err := e.attach(t.s); err != nil {
 				out = append(out, UndoStep{ID: t.it.ID, Conn: t.s.Conn, Title: t.st.Title,
-					Message: i18n.F("%s is no longer set up on this computer.", i18n.V(t.s.Conn)).English()})
+					Note: note(i18n.F("%s is no longer set up on this computer.", i18n.V(t.s.Conn)))})
 				continue
 			}
 		}
@@ -720,7 +723,7 @@ func (e *Engine) stopped(r *Run) {
 				switch it.State {
 				case StateRunning:
 					it.State = StateStopped
-					it.Message = i18n.F("incentru stopped while this step ran: check it in %s.", i18n.V(s.Conn)).English()
+					it.Note = note(i18n.F("incentru stopped while this step ran: check it in %s.", i18n.V(s.Conn)))
 				case StatePending, StateWaiting:
 					it.State = StateCancelled
 				}

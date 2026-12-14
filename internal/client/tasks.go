@@ -1,0 +1,254 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package client
+
+import (
+	"context"
+	"net/http"
+	"time"
+
+	"github.com/InCentru/incentru/internal/approval"
+)
+
+// TaskOps are what the Client asks of the tasks that run without an AI tool: ready-made tasks,
+// a system's own tasks, and any one action of a connection.
+type TaskOps interface {
+	// Tasks lists the tasks, of one system when system is not "".
+	Tasks(ctx context.Context, system string) ([]TaskSummary, error)
+	// TaskForm is what the person fills in and chooses before task id runs.
+	TaskForm(ctx context.Context, id string) (TaskForm, error)
+	// PreviewTask works out every change the task makes with the person's choices, and changes
+	// nothing. A task that only reads returns its results.
+	PreviewTask(ctx context.Context, id string, req TaskRequest) (TaskPlan, error)
+	// RunTask runs a previewed plan exactly as shown: now, or at at when it is later.
+	RunTask(ctx context.Context, plan string, at time.Time) (TaskRun, error)
+	// TaskRuns are the recent and scheduled runs, newest first.
+	TaskRuns(ctx context.Context) ([]TaskRun, error)
+	TaskRun(ctx context.Context, id string) (TaskRun, error)
+	// UndoTaskRun takes back the run's steps named in steps, or all that can be undone; with
+	// preview set it only shows what each undo does.
+	UndoTaskRun(ctx context.Context, id string, steps []string, preview bool) (TaskUndo, error)
+	// CancelTaskRun stops a scheduled run, or the steps a run still waits to run.
+	CancelTaskRun(ctx context.Context, id string) (TaskRun, error)
+}
+
+// TaskSummary is one task in the list.
+type TaskSummary struct {
+	ID          string   `json:"id"`
+	Title       string   `json:"title"`
+	Description string   `json:"description,omitempty"`
+	Family      string   `json:"family,omitempty"`
+	Systems     []string `json:"systems"`
+	// Joins is the ready-made task a system's task is part of.
+	Joins string `json:"joins,omitempty"`
+	// Changes says a step changes something; Report that every step only reads.
+	Changes bool `json:"changes"`
+	Report  bool `json:"report"`
+	Steps   int  `json:"steps"`
+}
+
+// TaskForm is a task's inputs and steps.
+type TaskForm struct {
+	TaskSummary
+	Inputs []TaskInput `json:"inputs"`
+	// StepsBySystem are the steps on each system.
+	StepsBySystem []TaskFormSystem `json:"steps_by_system"`
+	// CanSchedule says the task can run at a later time.
+	CanSchedule bool `json:"can_schedule"`
+}
+
+// TaskInput is one field of a task's form.
+type TaskInput struct {
+	Key      string       `json:"key"`
+	Label    string       `json:"label"`
+	Help     string       `json:"help,omitempty"`
+	Type     string       `json:"type"`
+	Required bool         `json:"required"`
+	Default  any          `json:"default,omitempty"`
+	Options  []TaskOption `json:"options,omitempty"`
+	// Pick is the kind the field picks from the index (GET /api/find?kinds=), or "".
+	Pick string `json:"pick,omitempty"`
+}
+
+// TaskOption is one choice of a task input.
+type TaskOption struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
+}
+
+// TaskFormSystem is a task's steps on one system.
+type TaskFormSystem struct {
+	System string         `json:"system"`
+	Steps  []TaskFormStep `json:"steps"`
+}
+
+// TaskFormStep is one step a person may turn on or off when it is optional.
+type TaskFormStep struct {
+	// ID is "<system>/<step>": the key of the request's steps.
+	ID       string `json:"id"`
+	Title    string `json:"title"`
+	Optional bool   `json:"optional"`
+	On       bool   `json:"on"`
+	Changes  bool   `json:"changes"`
+	// Undo is "yes" when the step can be undone, "no" when it cannot, "" when not known.
+	Undo     string `json:"undo,omitempty"`
+	WaitDays int    `json:"wait_days,omitempty"`
+}
+
+// TaskRequest is what the person filled in and chose. Steps and Systems turn steps and systems
+// on or off by id and name; the others keep their defaults.
+type TaskRequest struct {
+	Inputs  map[string]any  `json:"inputs"`
+	Steps   map[string]bool `json:"steps,omitempty"`
+	Systems map[string]bool `json:"systems,omitempty"`
+}
+
+// TaskPlan is a task worked out before it runs.
+type TaskPlan struct {
+	ID    string `json:"id"`
+	Task  string `json:"task"`
+	Title string `json:"title"`
+	// Summary is "5 changes in 3 systems".
+	Summary string           `json:"summary"`
+	Changes int              `json:"changes"`
+	Report  bool             `json:"report"`
+	Expires time.Time        `json:"expires"`
+	Systems []TaskSystemView `json:"systems"`
+	// Blocked says why some steps cannot run on this computer; the plan cannot run then.
+	Blocked []string    `json:"blocked,omitempty"`
+	Results []TaskShown `json:"results,omitempty"`
+}
+
+// TaskSystemView is a plan's or a run's steps on one system.
+type TaskSystemView struct {
+	System string `json:"system"`
+	// LeftOut says why the task does not run on this system.
+	LeftOut string         `json:"left_out,omitempty"`
+	Off     bool           `json:"off,omitempty"`
+	Steps   []TaskStepView `json:"steps"`
+}
+
+// TaskStepView is one step of a plan or a run.
+type TaskStepView struct {
+	ID       string `json:"id"`
+	Title    string `json:"title"`
+	State    string `json:"state,omitempty"`
+	Changes  bool   `json:"changes"`
+	Optional bool   `json:"optional"`
+	On       bool   `json:"on"`
+	// Later says the step's changes are worked out when it runs.
+	Later    bool           `json:"later,omitempty"`
+	Skipped  bool           `json:"skipped,omitempty"`
+	Blocked  string         `json:"blocked,omitempty"`
+	Undo     string         `json:"undo,omitempty"`
+	WaitDays int            `json:"wait_days,omitempty"`
+	Items    []TaskItemView `json:"items"`
+	CanUndo  bool           `json:"can_undo"`
+}
+
+// TaskItemView is one run of a step: the step, or one item of a step that runs for each.
+type TaskItemView struct {
+	ID       string            `json:"id"`
+	State    string            `json:"state,omitempty"`
+	Preview  *approval.Preview `json:"preview,omitempty"`
+	Problems []string          `json:"problems,omitempty"`
+	Message  string            `json:"message,omitempty"`
+	Shown    *TaskShown        `json:"shown,omitempty"`
+	Due      time.Time         `json:"due,omitzero"`
+	CanUndo  bool              `json:"can_undo"`
+}
+
+// TaskShown is what a step that reads shows: one value, or a table.
+type TaskShown struct {
+	Label   string     `json:"label"`
+	Value   string     `json:"value,omitempty"`
+	Columns []string   `json:"columns,omitempty"`
+	Rows    [][]string `json:"rows,omitempty"`
+	More    int        `json:"more,omitempty"`
+}
+
+// TaskRun is a run of a task.
+type TaskRun struct {
+	ID      string `json:"id"`
+	Task    string `json:"task"`
+	Title   string `json:"title"`
+	State   string `json:"state"`
+	Summary string `json:"summary"`
+	// By is who started it: the Client, or an AI tool's name.
+	By       string           `json:"by"`
+	At       time.Time        `json:"at,omitzero"`
+	Started  time.Time        `json:"started,omitzero"`
+	Finished time.Time        `json:"finished,omitzero"`
+	Late     bool             `json:"late,omitempty"`
+	Systems  []TaskSystemView `json:"systems"`
+	Results  []TaskShown      `json:"results,omitempty"`
+	CanUndo  bool             `json:"can_undo"`
+}
+
+// TaskUndo is what an undo did, or would do.
+type TaskUndo struct {
+	Steps []TaskUndoStep `json:"steps"`
+	Run   TaskRun        `json:"run"`
+}
+
+// TaskUndoStep is one step an undo takes back.
+type TaskUndoStep struct {
+	ID      string            `json:"id"`
+	System  string            `json:"system"`
+	Title   string            `json:"title"`
+	Preview *approval.Preview `json:"preview,omitempty"`
+	OK      bool              `json:"ok"`
+	Message string            `json:"message,omitempty"`
+}
+
+func (s *Server) taskRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/tasks", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() ([]TaskSummary, error) { return s.ops.Tasks(r.Context(), r.URL.Query().Get("system")) }))
+	})
+	mux.HandleFunc("GET /api/tasks/{id}", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (TaskForm, error) { return s.ops.TaskForm(r.Context(), r.PathValue("id")) }))
+	})
+	mux.HandleFunc("GET /api/connections/{name}/actions/{action}", func(w http.ResponseWriter, r *http.Request) {
+		id := "action:" + r.PathValue("name") + ":" + r.PathValue("action")
+		answer(w, s, call(func() (TaskForm, error) { return s.ops.TaskForm(r.Context(), id) }))
+	})
+	mux.HandleFunc("POST /api/tasks/{id}/preview", func(w http.ResponseWriter, r *http.Request) {
+		var in TaskRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		answer(w, s, call(func() (TaskPlan, error) { return s.ops.PreviewTask(r.Context(), r.PathValue("id"), in) }))
+	})
+	mux.HandleFunc("POST /api/tasks/run", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Plan string    `json:"plan"`
+			At   time.Time `json:"at"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		answer(w, s, call(func() (TaskRun, error) { return s.ops.RunTask(r.Context(), in.Plan, in.At) }))
+	})
+	mux.HandleFunc("GET /api/runs", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() ([]TaskRun, error) { return s.ops.TaskRuns(r.Context()) }))
+	})
+	mux.HandleFunc("GET /api/runs/{id}", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (TaskRun, error) { return s.ops.TaskRun(r.Context(), r.PathValue("id")) }))
+	})
+	mux.HandleFunc("POST /api/runs/{id}/undo", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Steps   []string `json:"steps"`
+			Preview bool     `json:"preview"`
+		}
+		if r.ContentLength != 0 && !decode(w, r, &in) {
+			return
+		}
+		answer(w, s, call(func() (TaskUndo, error) {
+			return s.ops.UndoTaskRun(r.Context(), r.PathValue("id"), in.Steps, in.Preview)
+		}))
+	})
+	mux.HandleFunc("DELETE /api/runs/{id}", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (TaskRun, error) { return s.ops.CancelTaskRun(r.Context(), r.PathValue("id")) }))
+	})
+}

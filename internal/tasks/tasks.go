@@ -66,8 +66,9 @@ type Config struct {
 	Index func() (*index.Searcher, error)
 	// Store keeps runs. Nil keeps them in memory only, and a run cannot be scheduled.
 	Store *Store
-	// ReadOnly is the owner's read_only lock: steps that change something are blocked.
-	ReadOnly bool
+	// ReadOnly, when set, says whether the owner's read_only lock is on: steps that change
+	// something are blocked.
+	ReadOnly func() bool
 	// Changed, when set, is told the connection a step changed.
 	Changed func(conn string)
 	// Finished, when set, is told of a scheduled or waiting run that finished, and of a run

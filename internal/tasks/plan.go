@@ -122,7 +122,9 @@ type Item struct {
 	Ended   time.Time      `json:"ended,omitzero"`
 	Out     any            `json:"out,omitempty"`
 	Before  map[string]any `json:"before,omitempty"`
+	// Message is the system's own words about a failure; Note is incentru's.
 	Message string         `json:"message,omitempty"`
+	Note    *i18n.Msg      `json:"note,omitempty"`
 	Shown   *Shown         `json:"shown,omitempty"`
 	// UndoAction and UndoInput undo the item once it ran.
 	UndoAction string         `json:"undo_action,omitempty"`
@@ -335,7 +337,7 @@ func (e *Engine) planSystem(ctx context.Context, p *Plan, s *System, task contra
 		}
 		s.Steps = append(s.Steps, st)
 		st.Undo = undoState(m, cs)
-		if st.Changes && e.cfg.ReadOnly {
+		if st.Changes && e.cfg.ReadOnly != nil && e.cfg.ReadOnly() {
 			b := i18n.F("incentru may only look at your systems on this computer.")
 			st.Blocked = &b
 		}

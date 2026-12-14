@@ -1,0 +1,432 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package main
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/activity"
+	"github.com/InCentru/incentru/internal/aitools"
+	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/desktop"
+	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/tasks"
+)
+
+// taskEngine is the Client's engine, made on first use. Runs it starts go on in the Client's
+// own context.
+func (o *nodeOps) taskEngine() (*tasks.Engine, error) {
+	o.tasksMu.Lock()
+	defer o.tasksMu.Unlock()
+	if o.tasks != nil {
+		return o.tasks, nil
+	}
+	e, err := newTaskEngine(o.directory, o.locksFile, o.getenv, o.log, o.taskFinished)
+	if err != nil {
+		return nil, err
+	}
+	o.tasks = e
+	return e, nil
+}
+
+// taskFinished tells the person on the desktop that a scheduled run finished, or a run failed.
+func (o *nodeOps) taskFinished(r *tasks.Run) {
+	if !o.inBackground {
+		return
+	}
+	ctx := context.Background()
+	body := i18n.Tc(ctx, "Done.")
+	if r.State == tasks.RunFailed {
+		body = i18n.Tc(ctx, "A step did not work. Open incentru to see what happened.")
+	}
+	_ = desktop.Notify(r.Plan.Title, body, "")
+}
+
+// runDue starts the tasks whose time has come while the Client runs.
+func (o *nodeOps) runDue(ctx context.Context) {
+	e, err := o.taskEngine()
+	if err != nil {
+		o.log.Warn("tasks cannot run here", "error", err)
+		return
+	}
+	runDue(ctx, e, o.log)
+}
+
+func (o *nodeOps) runCtx(ctx context.Context) context.Context {
+	if o.base != nil {
+		return o.base
+	}
+	return context.WithoutCancel(ctx)
+}
+
+// taskProblem turns the engine's errors into what the person reads.
+func taskProblem(ctx context.Context, err error) error {
+	var in *tasks.InputError
+	switch {
+	case err == nil:
+		return nil
+	case errors.As(err, &in):
+		return client.Problemf(http.StatusBadRequest, "%s", in.Msg.In(i18n.From(ctx), nil))
+	case errors.Is(err, tasks.ErrNotFound):
+		return client.Problemf(http.StatusNotFound, "There is no such task, or it is no longer there. Start again.")
+	case errors.Is(err, tasks.ErrBlocked):
+		return client.Problemf(http.StatusConflict, "Some steps cannot run on this computer.")
+	case errors.Is(err, tasks.ErrNoSchedule):
+		return client.Problemf(http.StatusConflict, "This computer cannot keep a task for later. Run it now.")
+	case errors.Is(err, tasks.ErrPassword):
+		return client.Problemf(http.StatusConflict, "A task that asks for a password runs at once.")
+	case errors.Is(err, tasks.ErrTooLate):
+		return client.Problemf(http.StatusConflict, "This task ran more than 30 days ago, so it can no longer be undone.")
+	case errors.Is(err, tasks.ErrNotPending):
+		return client.Problemf(http.StatusConflict, "This task has already run.")
+	case errors.Is(err, tasks.ErrRunning):
+		return client.Problemf(http.StatusConflict, "This task is still running. Wait until it is done.")
+	}
+	return err
+}
+
+// texts translates a task's own words: a recipe's are incentru's, a module task's its module's.
+type texts struct {
+	lang   string
+	module *contract.Module
+}
+
+func (t texts) of(s string) string {
+	if t.module != nil {
+		if tr := t.module.T(t.lang, s); tr != s {
+			return tr
+		}
+	}
+	return i18n.T(t.lang, s)
+}
+
+func (t texts) fn() func(string) string {
+	if t.module == nil {
+		return nil
+	}
+	return func(s string) string { return t.module.T(t.lang, s) }
+}
+
+func taskSummary(ctx context.Context, d tasks.Def) client.TaskSummary {
+	t := texts{i18n.From(ctx), d.Module()}
+	s := client.TaskSummary{ID: d.ID, Title: t.of(d.Title), Description: t.of(d.Description), Family: d.Family,
+		Systems: d.Systems(), Joins: d.Joins, Changes: d.Changes()}
+	s.Report = !s.Changes
+	for _, p := range d.Parts {
+		s.Steps += len(p.Task.Steps)
+	}
+	return s
+}
+
+func (o *nodeOps) Tasks(ctx context.Context, system string) ([]client.TaskSummary, error) {
+	e, err := o.taskEngine()
+	if err != nil {
+		return nil, err
+	}
+	defs, err := e.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []client.TaskSummary{}
+	for _, d := range defs {
+		if system == "" || strings.Contains(","+strings.Join(d.Systems(), ",")+",", ","+system+",") {
+			out = append(out, taskSummary(ctx, d))
+		}
+	}
+	return out, nil
+}
+
+func (o *nodeOps) TaskForm(ctx context.Context, id string) (client.TaskForm, error) {
+	e, err := o.taskEngine()
+	if err != nil {
+		return client.TaskForm{}, err
+	}
+	d, err := e.Def(ctx, id)
+	if err != nil {
+		return client.TaskForm{}, taskProblem(ctx, err)
+	}
+	lang := i18n.From(ctx)
+	t := texts{lang, d.Module()}
+	f := client.TaskForm{TaskSummary: taskSummary(ctx, d), Inputs: []client.TaskInput{}, StepsBySystem: []client.TaskFormSystem{}}
+	password := false
+	for _, in := range d.Inputs {
+		v := client.TaskInput{Key: in.Key, Label: t.of(in.Label), Help: t.of(in.Help), Type: in.Type, Required: in.Required, Default: in.Default}
+		if contract.IsIndexKind(in.Type) {
+			v.Pick = in.Type
+		}
+		options := in.Options
+		if in.Type == "period" && len(options) == 0 {
+			for _, p := range contract.PeriodOptions {
+				options = append(options, contract.Option{Value: p})
+			}
+		}
+		for _, op := range options {
+			label := op.Label
+			if label == "" {
+				label = periodLabel(op.Value)
+			}
+			v.Options = append(v.Options, client.TaskOption{Value: op.Value, Label: t.of(label)})
+		}
+		password = password || in.Type == "password"
+		f.Inputs = append(f.Inputs, v)
+	}
+	for _, p := range d.Parts {
+		mt := texts{lang, p.Conn.Module()}
+		sys := client.TaskFormSystem{System: p.Conn.Name, Steps: []client.TaskFormStep{}}
+		m := p.Conn.Module()
+		for _, s := range p.Task.Steps {
+			a := m.Actions[s.Action]
+			step := client.TaskFormStep{ID: p.Conn.Name + "/" + s.Key, Title: mt.of(s.Title), Optional: s.Optional || s.Off,
+				On: !s.Off, Changes: a == nil || !a.ReadOnly, WaitDays: s.WaitDays}
+			if a != nil && !a.ReadOnly {
+				switch {
+				case s.Undo != nil || a.Undo.Action != "":
+					step.Undo = "yes"
+				case a.Undo.Never:
+					step.Undo = "no"
+				}
+			}
+			sys.Steps = append(sys.Steps, step)
+		}
+		f.StepsBySystem = append(f.StepsBySystem, sys)
+	}
+	f.CanSchedule = !password && o.canKeepRuns()
+	return f, nil
+}
+
+// periodLabel names a period in words.
+func periodLabel(key string) string {
+	switch key {
+	case "this_month":
+		return "This month"
+	case "last_month":
+		return "Last month"
+	case "last_7_days":
+		return "The last 7 days"
+	case "last_30_days":
+		return "The last 30 days"
+	}
+	return key
+}
+
+func (o *nodeOps) canKeepRuns() bool {
+	store, _, err := o.open()
+	return err == nil && store.HasKey()
+}
+
+func (o *nodeOps) PreviewTask(ctx context.Context, id string, req client.TaskRequest) (client.TaskPlan, error) {
+	e, err := o.taskEngine()
+	if err != nil {
+		return client.TaskPlan{}, err
+	}
+	p, err := e.Plan(ctx, id, tasks.Request{Inputs: req.Inputs, Steps: req.Steps, Systems: req.Systems}, nil)
+	if err != nil {
+		return client.TaskPlan{}, taskProblem(ctx, err)
+	}
+	return o.planView(ctx, p), nil
+}
+
+func (o *nodeOps) planView(ctx context.Context, p *tasks.Plan) client.TaskPlan {
+	lang := i18n.From(ctx)
+	changes, systems := p.Changes()
+	v := client.TaskPlan{ID: p.ID, Task: p.Task, Title: o.taskTitle(ctx, p), Summary: changesSummary(ctx, changes, systems),
+		Changes: changes, Report: p.Report, Expires: p.Expires, Systems: o.systemViews(ctx, p)}
+	for _, b := range p.Blocked() {
+		v.Blocked = append(v.Blocked, b.In(lang, nil))
+	}
+	v.Results = o.shownViews(ctx, p)
+	return v
+}
+
+// taskTitle is the plan's task's title in the person's language.
+func (o *nodeOps) taskTitle(ctx context.Context, p *tasks.Plan) string {
+	t := texts{lang: i18n.From(ctx)}
+	if !strings.HasPrefix(p.Task, tasks.PrefixRecipe) && len(p.Systems) > 0 {
+		t.module = o.moduleOf(p.Systems[0].Connector)
+	}
+	return t.of(p.Title)
+}
+
+func (o *nodeOps) moduleOf(connectorKey string) *contract.Module {
+	_, registry, err := nodeLocks(o.directory, o.locksFile, o.getenv)
+	if err != nil || registry == nil {
+		return nil
+	}
+	return registry.Module(connectorKey)
+}
+
+func changesSummary(ctx context.Context, changes, systems int) string {
+	if changes == 0 {
+		return i18n.Tc(ctx, "Nothing will change")
+	}
+	return i18n.Tc(ctx, "%s in %s", i18n.Nc(ctx, changes, "%d change", "%d changes", changes),
+		i18n.Nc(ctx, systems, "%d system", "%d systems", systems))
+}
+
+func (o *nodeOps) systemViews(ctx context.Context, p *tasks.Plan) []client.TaskSystemView {
+	lang := i18n.From(ctx)
+	out := []client.TaskSystemView{}
+	for _, s := range p.Systems {
+		t := texts{lang, o.moduleOf(s.Connector)}
+		sv := client.TaskSystemView{System: s.Conn, Off: s.Off, Steps: []client.TaskStepView{}}
+		if s.LeftOut != nil {
+			sv.LeftOut = s.LeftOut.In(lang, t.fn())
+		}
+		for _, st := range s.Steps {
+			step := client.TaskStepView{ID: st.ID, Title: t.of(st.Title), State: st.State, Changes: st.Changes,
+				Optional: st.Optional, On: st.On, Later: st.Later, Skipped: st.Skipped, Undo: st.Undo,
+				WaitDays: st.WaitDays, Items: []client.TaskItemView{}}
+			if st.Blocked != nil {
+				step.Blocked = st.Blocked.In(lang, nil)
+			}
+			for _, it := range st.Items {
+				iv := client.TaskItemView{ID: it.ID, State: it.State, Preview: translatePreview(it.Preview, lang, t.fn()),
+					Problems: it.Problems, Message: it.Message, Due: it.Due, CanUndo: it.CanUndo()}
+				if it.Note != nil {
+					iv.Message = it.Note.In(lang, t.fn())
+				}
+				if it.Shown != nil {
+					sh := shownView(t, it.Shown)
+					iv.Shown = &sh
+				}
+				step.CanUndo = step.CanUndo || iv.CanUndo
+				step.Items = append(step.Items, iv)
+			}
+			sv.Steps = append(sv.Steps, step)
+		}
+		out = append(out, sv)
+	}
+	return out
+}
+
+func shownView(t texts, s *tasks.Shown) client.TaskShown {
+	v := client.TaskShown{Label: t.of(s.Label), Value: s.Value, Rows: s.Rows, More: s.More}
+	for _, c := range s.Columns {
+		v.Columns = append(v.Columns, t.of(c))
+	}
+	return v
+}
+
+func (o *nodeOps) shownViews(ctx context.Context, p *tasks.Plan) []client.TaskShown {
+	var out []client.TaskShown
+	lang := i18n.From(ctx)
+	for _, s := range p.Systems {
+		t := texts{lang, o.moduleOf(s.Connector)}
+		for _, st := range s.Steps {
+			for _, it := range st.Items {
+				if it.Shown != nil {
+					out = append(out, shownView(t, it.Shown))
+				}
+			}
+		}
+	}
+	return out
+}
+
+func (o *nodeOps) runView(ctx context.Context, r *tasks.Run) client.TaskRun {
+	changes, systems := r.Plan.Changes()
+	v := client.TaskRun{ID: r.ID, Task: r.Plan.Task, Title: o.taskTitle(ctx, r.Plan), State: r.State,
+		Summary: changesSummary(ctx, changes, systems), At: r.At, Started: r.Started, Finished: r.Finished,
+		Late: r.Late, Systems: o.systemViews(ctx, r.Plan), Results: o.shownViews(ctx, r.Plan)}
+	switch {
+	case r.By.AITool != "":
+		v.By = aitools.DisplayName(r.By.AITool)
+	case r.By.Tool != "" && r.By.Tool != activity.ClientTool:
+		v.By = r.By.Tool
+	default:
+		v.By = i18n.Tc(ctx, "You")
+	}
+	for _, s := range v.Systems {
+		for _, st := range s.Steps {
+			v.CanUndo = v.CanUndo || st.CanUndo
+		}
+	}
+	return v
+}
+
+func (o *nodeOps) RunTask(ctx context.Context, plan string, at time.Time) (client.TaskRun, error) {
+	e, err := o.taskEngine()
+	if err != nil {
+		return client.TaskRun{}, err
+	}
+	r, err := e.Start(o.runCtx(ctx), plan, tasks.By{Tool: activity.ClientTool}, at)
+	if err != nil {
+		return client.TaskRun{}, taskProblem(ctx, err)
+	}
+	return o.runView(ctx, r), nil
+}
+
+func (o *nodeOps) TaskRuns(ctx context.Context) ([]client.TaskRun, error) {
+	e, err := o.taskEngine()
+	if err != nil {
+		return nil, err
+	}
+	runs, err := e.Runs()
+	if err != nil {
+		return nil, err
+	}
+	out := []client.TaskRun{}
+	for _, r := range runs {
+		out = append(out, o.runView(ctx, r))
+	}
+	return out, nil
+}
+
+func (o *nodeOps) TaskRun(ctx context.Context, id string) (client.TaskRun, error) {
+	e, err := o.taskEngine()
+	if err != nil {
+		return client.TaskRun{}, err
+	}
+	r, err := e.Get(id)
+	if err != nil {
+		return client.TaskRun{}, taskProblem(ctx, err)
+	}
+	return o.runView(ctx, r), nil
+}
+
+func (o *nodeOps) UndoTaskRun(ctx context.Context, id string, steps []string, preview bool) (client.TaskUndo, error) {
+	e, err := o.taskEngine()
+	if err != nil {
+		return client.TaskUndo{}, err
+	}
+	done, r, err := e.Undo(ctx, id, steps, preview)
+	if err != nil {
+		return client.TaskUndo{}, taskProblem(ctx, err)
+	}
+	lang := i18n.From(ctx)
+	out := client.TaskUndo{Steps: []client.TaskUndoStep{}, Run: o.runView(ctx, r)}
+	for _, u := range done {
+		var conn string
+		for _, s := range r.Plan.Systems {
+			if s.Conn == u.Conn {
+				conn = s.Connector
+			}
+		}
+		t := texts{lang, o.moduleOf(conn)}
+		us := client.TaskUndoStep{ID: u.ID, System: u.Conn, Title: t.of(u.Title), Preview: translatePreview(u.Preview, lang, t.fn()),
+			OK: u.OK, Message: u.Message}
+		if u.Note != nil {
+			us.Message = u.Note.In(lang, t.fn())
+		}
+		out.Steps = append(out.Steps, us)
+	}
+	return out, nil
+}
+
+func (o *nodeOps) CancelTaskRun(ctx context.Context, id string) (client.TaskRun, error) {
+	e, err := o.taskEngine()
+	if err != nil {
+		return client.TaskRun{}, err
+	}
+	r, err := e.Cancel(id)
+	if err != nil {
+		return client.TaskRun{}, taskProblem(ctx, err)
+	}
+	return o.runView(ctx, r), nil
+}

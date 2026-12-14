@@ -155,6 +155,13 @@ func runUp(ctx context.Context, args []string, stderr io.Writer, getenv func(str
 	// The index of the local connections' systems refreshes here too; a Client on the same state
 	// directory shares the work, one refresh at a time.
 	go runIndex(ctx, directory, *locksFile, getenv, log)
+	// Tasks scheduled in the Client, and the steps that wait some days, run here too; the Client
+	// and this share the work, one at a time.
+	if e, err := newTaskEngine(directory, *locksFile, getenv, log, nil); err != nil {
+		log.Warn("scheduled tasks cannot run here", "error", err)
+	} else {
+		go runDue(ctx, e, log)
+	}
 
 	if !state.Enrolled() {
 		text, err := setupKeyText(*keyText, *keyFile, getenv)
