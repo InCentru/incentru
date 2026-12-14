@@ -475,7 +475,7 @@
         "input": {
           "filter": "get(conn, 'directory_type') == 'active_directory' ? '(&(objectCategory=person)(objectClass=user))' : '(|(objectClass=inetOrgPerson)(objectClass=posixAccount))'",
           "attributes": "['cn', 'displayName', 'mail', 'uid', 'sAMAccountName', 'userPrincipalName', 'userAccountControl', 'adminCount', 'lastLogonTimestamp', 'title', 'department', 'departmentNumber']",
-          "size_limit": "5000"
+          "size_limit": "50000"
         },
         "rows": "get(out, 'entries', [])",
         "fields": {
@@ -505,7 +505,7 @@
         "input": {
           "filter": "get(conn, 'directory_type') == 'active_directory' ? '(objectClass=group)' : '(|(objectClass=groupOfNames)(objectClass=groupOfUniqueNames)(objectClass=posixGroup))'",
           "attributes": "['cn', 'mail', 'member', 'uniqueMember', 'memberUid']",
-          "size_limit": "5000"
+          "size_limit": "50000"
         },
         "rows": "get(out, 'entries', [])",
         "fields": {

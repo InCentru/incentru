@@ -145,12 +145,14 @@ type Status struct {
 	Conn string `json:"conn"`
 	Name string `json:"name"`
 	// State is idle, refreshing, failed, off or unsupported.
-	State    string    `json:"state"`
-	Fetched  int       `json:"fetched,omitempty"`
-	People   int       `json:"people"`
-	Groups   int       `json:"groups"`
-	Records  int       `json:"records"`
+	State   string `json:"state"`
+	Fetched int    `json:"fetched,omitempty"`
+	People  int    `json:"people"`
+	Groups  int    `json:"groups"`
+	Records int    `json:"records"`
+	// Last is when the last refresh that worked started, Tried when the last one started.
 	Last     time.Time `json:"last,omitzero"`
+	Tried    time.Time `json:"tried,omitzero"`
 	LastFull time.Time `json:"last_full,omitzero"`
 	TookMS   int64     `json:"took_ms,omitempty"`
 	Error    string    `json:"error,omitempty"`

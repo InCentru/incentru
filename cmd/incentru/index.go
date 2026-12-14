@@ -15,6 +15,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/InCentru/incentru/internal/agent"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
@@ -116,7 +117,7 @@ func indexRead(directory, locksFile string, getenv func(string) string) func(con
 		}
 		r, err := runOnConnection(ctx, directory, locksFile, getenv, store, data, c, quietLog(), "local-index-",
 			func(conn *agentv2.Connection) *agentv2.Task {
-				return &agentv2.Task{TimeoutMs: uint64(indexReadTime.Milliseconds()), Kind: &agentv2.Task_Invoke{Invoke: &agentv2.Invoke{
+				return &agentv2.Task{TimeoutMs: uint64(indexReadTime.Milliseconds()), MaxOutputBytes: agent.MaxLocalOutputBytes, Kind: &agentv2.Task_Invoke{Invoke: &agentv2.Invoke{
 					Connector: c.Connector, Action: action, InputJson: raw, Connection: conn}}}
 			})
 		if err != nil {

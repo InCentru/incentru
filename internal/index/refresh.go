@@ -136,7 +136,7 @@ func (r *Refresher) refresh(ctx context.Context, name string, dueOnly bool) erro
 			continue
 		case dueOnly && st.State != StateFailed && !st.Last.IsZero() && r.now().Sub(st.Last) < r.every():
 			continue
-		case dueOnly && st.State == StateFailed && r.now().Sub(st.Last) < r.every():
+		case dueOnly && st.State == StateFailed && r.now().Sub(st.Tried) < r.every():
 			continue
 		}
 		if err := r.refreshOne(ctx, c); err != nil {
@@ -183,7 +183,7 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn) error {
 		prev = nil // a snapshot sealed under another key, or damaged: start again
 	}
 	st := r.Store.Statuses()[c.ID]
-	st.Fetched = 0
+	st.Fetched, st.Tried = 0, start
 	r.setStatus(c, st, StateRefreshing, "")
 
 	full := prev == nil || start.Sub(prev.LastFull) > fullEvery
