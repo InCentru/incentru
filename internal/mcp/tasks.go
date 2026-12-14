@@ -14,6 +14,7 @@ import (
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -234,7 +235,7 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	dryRun, _ := args["dry_run"].(bool)
 	changes, _ := plan.Changes()
 	if dryRun || plan.Report {
-		return textResult(compactJSON(s.planResult(plan)), false), nil
+		return s.planResult(plan), nil
 	}
 	approvalID := ""
 	raw := []byte(compactJSON(args))
@@ -273,7 +274,9 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 			return nil, err
 		}
 	}
-	return approved(textResult(compactJSON(s.runResult(r)), r.State == tasks.RunFailed), approvalID), nil
+	res := s.runResult(r)
+	res["isError"] = r.State == tasks.RunFailed
+	return approved(res, approvalID), nil
 }
 
 // hidden is a step's preview as the approval keeps it: values the AI tool knows by a placeholder
@@ -288,10 +291,11 @@ func (s *server) hidden(p approval.Preview) approval.Preview {
 	return out
 }
 
-// planResult is a plan for the AI tool: each step's state and the input it sends, with
+// planResult is a plan as a tool result for the AI tool: each step's state and the input it sends, with
 // placeholders, never what the system holds.
 func (s *server) planResult(p *tasks.Plan) map[string]any {
 	conns, _ := s.usable()
+	var taint *readInfo
 	var systems []map[string]any
 	for _, sys := range p.Systems {
 		ci := slices.IndexFunc(conns, func(c local.Connection) bool { return c.Name == sys.Conn })
@@ -324,7 +328,8 @@ func (s *server) planResult(p *tasks.Plan) map[string]any {
 				}
 				if !st.Changes && it.Out != nil && ci >= 0 {
 					raw, _ := json.Marshal(it.Out)
-					text, _ := s.maskOutput(&conns[ci], raw, false)
+					text, rep := s.maskOutput(&conns[ci], raw, false)
+					s.taintedBy(&conns[ci], rep, &taint)
 					item["output"] = text
 				}
 				items = append(items, item)
@@ -337,12 +342,13 @@ func (s *server) planResult(p *tasks.Plan) map[string]any {
 		m["steps"] = steps
 		systems = append(systems, m)
 	}
-	return map[string]any{"task": p.Task, "summary": p.Summary(), "report": p.Report, "systems": systems}
+	return withTaint(map[string]any{"task": p.Task, "summary": p.Summary(), "report": p.Report, "systems": systems}, taint)
 }
 
-// runResult is a run for the AI tool, each step's output masked for its connection.
+// runResult is a run as a tool result for the AI tool, each step's output masked for its connection.
 func (s *server) runResult(r *tasks.Run) map[string]any {
 	conns, _ := s.usable()
+	var taint *readInfo
 	var steps []map[string]any
 	for _, sys := range r.Plan.Systems {
 		i := slices.IndexFunc(conns, func(c local.Connection) bool { return c.Name == sys.Conn })
@@ -360,7 +366,8 @@ func (s *server) runResult(r *tasks.Run) map[string]any {
 					}
 					if it.Out != nil {
 						raw, _ := json.Marshal(it.Out)
-						text, _ := s.maskOutput(&conns[i], raw, false)
+						text, rep := s.maskOutput(&conns[i], raw, false)
+						s.taintedBy(&conns[i], rep, &taint)
 						item["output"] = text
 					}
 				}
@@ -374,6 +381,28 @@ func (s *server) runResult(r *tasks.Run) map[string]any {
 	out := map[string]any{"run": r.ID, "task": r.Plan.Task, "state": r.State, "steps": steps}
 	if r.State == tasks.RunRunning {
 		out["note"] = "still running: read it later with task_result"
+	}
+	return withTaint(out, taint)
+}
+
+// taintedBy sets *taint to the first output, read from a connection holding outside content,
+// that carried its free text, so the session's later changes wait for approval as after any
+// other read of it.
+func (s *server) taintedBy(conn *local.Connection, rep masking.Report, taint **readInfo) {
+	if *taint != nil {
+		return
+	}
+	c, _ := s.cfg.Registry.Get(conn.Connector)
+	if info := (readInfo{conn: conn.Name, outside: c != nil && outsideContent(conn, c), rep: rep}); info.taints() {
+		*taint = &info
+	}
+}
+
+// withTaint moves m to a tool result, carrying taint for call to note.
+func withTaint(m map[string]any, taint *readInfo) map[string]any {
+	out := textResult(compactJSON(m), false)
+	if taint != nil {
+		out[readKey] = *taint
 	}
 	return out
 }

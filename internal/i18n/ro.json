@@ -1945,6 +1945,7 @@
  "The password is no longer kept on this computer: run the task again.": "Parola nu mai este păstrată pe acest calculator: rulează sarcina din nou.",
  "The check did not pass.": "Verificarea nu a trecut.",
  "%s is no longer set up on this computer.": "%s nu mai este configurat pe acest calculator.",
+ "This step needs a password to be undone. Undo it in the system itself.": "Pentru a anula acest pas e nevoie de o parolă. Anulează-l direct în sistem.",
  "The task changed since it was planned.": "Sarcina s-a schimbat de când a fost pregătită.",
  "incentru stopped while this step ran: check it in %s.": "incentru s-a oprit în timp ce rula acest pas: verifică în %s.",
  "Update the website safely": "Actualizează site-ul în siguranță",

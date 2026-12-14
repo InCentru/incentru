@@ -97,6 +97,23 @@ func (e *Engine) isActive(id string) bool {
 	return e.active[id]
 }
 
+// claim marks the run as in hand in this process, unless it already is.
+func (e *Engine) claim(id string) bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.active[id] {
+		return false
+	}
+	e.active[id] = true
+	return true
+}
+
+func (e *Engine) release(id string) {
+	e.mu.Lock()
+	delete(e.active, id)
+	e.mu.Unlock()
+}
+
 // Start runs the plan exactly as it was shown: now, in the background, or at at when at is
 // later than now. The plan can be started once. ctx is the context the run goes on in, not a
 // request's.
@@ -140,10 +157,11 @@ func (e *Engine) Start(ctx context.Context, planID string, by By, at time.Time) 
 	}
 	e.mu.Unlock()
 	b, err := json.Marshal(r)
-	if err != nil {
-		return nil, err
+	if err == nil {
+		err = e.save(r)
 	}
-	if err := e.save(r); err != nil {
+	if err != nil {
+		e.release(r.ID)
 		return nil, err
 	}
 	if later {
@@ -151,7 +169,7 @@ func (e *Engine) Start(ctx context.Context, planID string, by By, at time.Time) 
 		return &c, json.Unmarshal(b, &c)
 	}
 	if !later {
-		go e.execute(context.WithoutCancel(ctx), r)
+		go e.execute(context.WithoutCancel(ctx), r, false)
 	}
 	return e.Get(r.ID)
 }
@@ -239,7 +257,7 @@ func (e *Engine) save(r *Run) error {
 }
 
 // execute runs the run's steps from where it stands, until it is over or waits.
-func (e *Engine) execute(ctx context.Context, r *Run) {
+func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool) {
 	defer func() {
 		e.mu.Lock()
 		delete(e.active, r.ID)
@@ -252,7 +270,6 @@ func (e *Engine) execute(ctx context.Context, r *Run) {
 	if r.Started.IsZero() {
 		r.Started = now
 	}
-	scheduled := r.State == RunScheduled || r.State == RunWaiting
 	r.State = RunRunning
 	_ = e.save(r)
 	failed, waiting := false, false
@@ -523,9 +540,10 @@ func (e *Engine) cancelWaiting(r *Run) {
 
 // Cancel stops a run that has not started yet, or the steps a run still waits to run.
 func (e *Engine) Cancel(id string) (*Run, error) {
-	if e.isActive(id) {
+	if !e.claim(id) {
 		return nil, ErrRunning
 	}
+	defer e.release(id)
 	r, err := e.Get(id)
 	if err != nil {
 		return nil, err
@@ -565,9 +583,10 @@ func note(m i18n.Msg) *i18n.Msg { return &m }
 // ids (step or item ids), or all of them. The steps the run still waits to run are cancelled.
 // With preview set it only shows what each undo does.
 func (e *Engine) Undo(ctx context.Context, id string, ids []string, previewOnly bool) ([]UndoStep, *Run, error) {
-	if e.isActive(id) {
+	if !e.claim(id) {
 		return nil, nil, ErrRunning
 	}
+	defer e.release(id)
 	r, err := e.Get(id)
 	if err != nil {
 		return nil, nil, err
@@ -606,6 +625,12 @@ func (e *Engine) Undo(ctx context.Context, id string, ids []string, previewOnly 
 			}
 		}
 		u := UndoStep{ID: t.it.ID, Conn: t.s.Conn, Title: t.st.Title}
+		if hasRedacted(t.it.UndoInput) {
+			// The undo needs a password the run no longer keeps.
+			u.Note = note(i18n.F("This step needs a password to be undone. Undo it in the system itself."))
+			out = append(out, u)
+			continue
+		}
 		if previewOnly {
 			plan := preview.For(preview.Change{Connector: t.s.conn.C, Connection: t.s.Conn, Action: t.it.UndoAction, Input: t.it.UndoInput})
 			var before map[string]any
@@ -676,29 +701,37 @@ func (e *Engine) Due(ctx context.Context) error {
 	}
 	now := e.cfg.Now()
 	for _, r := range runs {
-		if e.isActive(r.ID) {
+		if !e.claim(r.ID) {
 			continue
 		}
 		switch {
 		case r.State == RunScheduled && !now.Before(r.At):
 			r.Late = now.Sub(r.At) > 5*time.Minute
 			e.begin(ctx, r)
+			continue
 		case r.State == RunWaiting && waitOver(r, now):
 			e.begin(ctx, r)
+			continue
 		case r.State == RunRunning && now.Sub(r.Beat) > stale:
+			e.release(r.ID)
 			e.stopped(r)
 		case r.Over() && !r.Finished.IsZero() && now.Sub(r.Finished) > UndoFor:
 			_ = e.cfg.Store.Delete(r.ID)
 		}
+		e.release(r.ID)
 	}
 	return nil
 }
 
+// begin starts a run Due claimed. It is saved as running before Due lets go of its lock, so
+// another process does not start it too.
 func (e *Engine) begin(ctx context.Context, r *Run) {
-	e.mu.Lock()
-	e.active[r.ID] = true
-	e.mu.Unlock()
-	go e.execute(context.WithoutCancel(ctx), r)
+	r.State = RunRunning
+	if err := e.save(r); err != nil {
+		e.release(r.ID)
+		return
+	}
+	go e.execute(context.WithoutCancel(ctx), r, true)
 }
 
 func waitOver(r *Run, now time.Time) bool {
