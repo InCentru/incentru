@@ -4,6 +4,20 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- incentru keeps a list of the people, groups and other things (pages, orders, tickets, files,
+  devices...) in each of your systems, on this computer, encrypted, and never sent anywhere. It
+  refreshes every 15 minutes. With it you can find anyone or anything across every system at once,
+  see one person's accounts and the things that point at them together, and see what changed in
+  your systems that was not done through incentru. People are matched by email address, then
+  login, never by name alone. AI tools get a `find` tool that answers with placeholders, as every
+  other read does. On servers, `incentru index status` and `incentru index refresh` show and
+  refresh the list. See [Find people and things](docs/find.md).
+
+- Connectors can say what their systems hold with a new `index` section (declarative language 5):
+  each kind of thing with its title, state, dates, key facts and links to other kinds. LDAP and
+  Active Directory and SCIM have one, and SCIM gains "List users" and "List groups". See
+  [Index](docs/connector-language.md#index).
+
 - You can choose "Hidden, with hints" for personal details and logins: the AI still gets the
   placeholder, with facts that name nobody, such as whether an email is at a public or throwaway
   mail provider or whether a login looks random. It helps the AI spot spam sign-ups. No preset

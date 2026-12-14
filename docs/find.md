@@ -1,0 +1,65 @@
+# Find people and things
+
+incentru keeps a list of who and what is in each of your systems: the people and their accounts,
+the groups, and the other things a system holds, such as pages, posts, orders, products, tickets,
+files and devices. With it you can find anyone or anything across every system at once, see one
+person's accounts and things together, and see what changed in your systems without anyone
+telling you.
+
+## What is kept
+
+For each system whose connector says how to list it:
+
+- **People:** name, email addresses, login, id, whether the account is turned off, whether it is an
+  administrator, groups and roles, whether it signs in with a second step and when it last signed
+  in, where the system says so.
+- **Groups:** name, email address and members.
+- **Other things:** id, title, state, whether it still needs something, when it was made and last
+  changed, a link to it, a few key facts (a price, who can open a file, a plugin's version) and
+  what it points at (an order's customer, a file's owner, a ticket's requester).
+
+Nothing else is copied: no message bodies, no file contents, no passwords.
+
+## Where it is kept
+
+On this computer only, in the `index` folder of incentru's state directory, encrypted with the
+same key that protects your systems' passwords. It is never sent anywhere: not to an AI tool, not
+to InCentru Cloud. When an AI tool uses `find`, it gets placeholders such as `[name 1]`, exactly
+as from any other read (see [AI tools](ai-tools.md#tools-and-masking)).
+
+## How it stays current
+
+While the Client or `incentru up` runs, incentru looks through each system every 15 minutes, and
+whenever you ask (`incentru index refresh`, or the Client). Where a system can say what changed
+since a time, incentru asks only for that, and reads everything again every two hours. Only one
+refresh runs at a time, even with the Client and `incentru up` on the same computer.
+
+Each system keeps at most 50,000 things by default. You can change the limit, or turn a system's
+list off; turning it off forgets what was kept from it:
+
+```sh
+incentru index status
+incentru index off demo-api
+incentru index on demo-api
+```
+
+## How people are matched
+
+A person often has an account in several systems. incentru puts accounts together as one person
+when they share an email address (in any case), or the same login when neither has a different
+address. It never matches people by name alone: two accounts with the same name show as "maybe the
+same person", and you decide. Your answer is kept, and only on this computer.
+
+Things that point at a person (a ticket they raised, an order they placed, a file they own) show on
+that person's page.
+
+## Changes noticed
+
+Each refresh is compared with the one before. A change is noted when something was added or
+removed, its state changed, or one of its key facts changed: a new administrator, an account
+turned off, someone added to a group, a plugin added, a file made public, a price changed. Changes
+made through incentru are left out, so what you see is what happened elsewhere. Changes are kept
+for 180 days.
+
+The first look at a system notes nothing: there is nothing to compare it with yet. Removals are
+only noted after a refresh that read everything.

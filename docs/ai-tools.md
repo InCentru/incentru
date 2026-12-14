@@ -49,7 +49,7 @@ that support tool calling.
 
 ## Tools and masking
 
-The tools are `connections`, `test_connection`, `discover`, `search`, `show_user` (see
+The tools are `connections`, `test_connection`, `discover`, `search`, `find`, `show_user` (see
 [Reveals](client.md#reveals) in the Client page), one per action and, once set up, the
 organisation's workflow tools (see [The organisation's workflows](#the-organisations-workflows)). An
 action that only reads (`read_only` in its manifest) is `read_<connection>__<action>` and carries
@@ -59,9 +59,16 @@ the `approve_changes` lock is on: see [Approving changes](#approving-changes));
 `dry_run` checks a write without sending it. An HTTP connection's `request` comes as two tools:
 `read_<connection>__request` takes GET and HEAD, `<connection>__request` takes POST, PUT, PATCH and
 DELETE. To let reads run without asking, allow `connections`, `test_connection`, `discover`,
-`search`, `show_user`, `workflows`, `run_result` and every tool whose name starts with `read_`;
+`search`, `find`, `show_user`, `workflows`, `run_result` and every tool whose name starts with `read_`;
 `incentru setup <tool>` prints how, and writes the rules for Claude Code, including `show_user`.
 With the `read_only` lock on, write actions are not offered at all.
+
+`find` looks for people, groups and other things (pages, orders, tickets, files...) in every
+connection at once, by any word of a name, email address, login, title or id. It searches the list
+incentru keeps on the machine (see [Find people and things](find.md)), so it answers without asking
+every system, and only over the connections the session may use. Its answer is grouped by
+connection and masked exactly as a read from that connection is, so a person found with `find`
+has the same placeholders as in that connection's own tools.
 
 ### Approving changes
 

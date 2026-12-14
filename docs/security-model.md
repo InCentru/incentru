@@ -57,6 +57,12 @@ The state directory (`/var/lib/incentru`, or `~/.config/incentru` for a user) ho
   lines, and those of `lock-refusals.jsonl`, are numbered and each holds the SHA-256 of
   the line before it, so `incentru activity check` shows an entry that was changed, removed or put
   in. An enrolled node reports each record's head (an entry number and a hash) to InCentru Cloud.
+- `index/`: the list of the people, groups and other things in each connection's system, for
+  Find, a person's page and noticed changes (see [Find people and things](find.md)). Each
+  system's list, the changes noticed, the "same person" answers and the notes of changes made
+  through incentru are encrypted with `local.key`; `index/status.json` holds only system names,
+  counts and times. Notes of changes keep hashes of the values, never the values. Nothing in
+  `index/` leaves the machine.
 - `lock-trial.json`: locks being tried. A trial is only replayed from `activity.log`; nothing that
   runs AI calls reads it, so it never changes what is enforced.
 - `history/`, when enrolled: the run's data encrypted under the org key, which is held in memory only.
