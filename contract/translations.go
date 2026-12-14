@@ -72,6 +72,7 @@ func (m *Module) Texts() []string {
 			add(previewWords(op.Action.Preview.Rows)...)
 		}
 	}
+	add(m.Index.texts()...)
 	return out
 }
 

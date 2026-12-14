@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "language": 4,
+  "language": 5,
   "kind": "builtin",
   "key": "ldap",
   "name": "LDAP and Active Directory",
@@ -464,6 +464,41 @@
         }
       },
       "classes": {"dn": "identifier", "replayed_memberships": "organisational"}
+    }
+  },
+  "index": {
+    "people": {
+      "action": "search",
+      "input": {
+        "filter": "get(conn, 'directory_type') == 'active_directory' ? '(&(objectCategory=person)(objectClass=user))' : '(|(objectClass=inetOrgPerson)(objectClass=posixAccount))'",
+        "attributes": "['cn', 'displayName', 'mail', 'uid', 'sAMAccountName', 'userPrincipalName', 'userAccountControl', 'adminCount', 'lastLogonTimestamp']",
+        "size_limit": "50000"
+      },
+      "rows": "get(out, 'entries', [])",
+      "fields": {
+        "id": "row.dn",
+        "name": "first(asList(get(row, 'attributes.displayName')) + asList(get(row, 'attributes.cn')))",
+        "email": "first(asList(get(row, 'attributes.mail')) + asList(get(row, 'attributes.userPrincipalName')))",
+        "login": "first(asList(get(row, 'attributes.sAMAccountName')) + asList(get(row, 'attributes.uid')))",
+        "off": "get(conn, 'directory_type') == 'active_directory' && present(get(row, 'attributes.userAccountControl')) && (int(first(asList(get(row, 'attributes.userAccountControl')))) / 2) % 2 == 1",
+        "admin": "get(conn, 'directory_type') == 'active_directory' && first(asList(get(row, 'attributes.adminCount'))) == '1'",
+        "last_sign_in": "present(get(row, 'attributes.lastLogonTimestamp')) && first(asList(get(row, 'attributes.lastLogonTimestamp'))) != '0' ? dyn(int(first(asList(get(row, 'attributes.lastLogonTimestamp')))) / 10000000 - 11644473600) : dyn(null)"
+      }
+    },
+    "groups": {
+      "action": "search",
+      "input": {
+        "filter": "get(conn, 'directory_type') == 'active_directory' ? '(objectClass=group)' : '(|(objectClass=groupOfNames)(objectClass=groupOfUniqueNames)(objectClass=posixGroup))'",
+        "attributes": "['cn', 'mail', 'member', 'uniqueMember', 'memberUid']",
+        "size_limit": "50000"
+      },
+      "rows": "get(out, 'entries', [])",
+      "fields": {
+        "id": "row.dn",
+        "name": "first(asList(get(row, 'attributes.cn')))",
+        "email": "first(asList(get(row, 'attributes.mail')))",
+        "members": "asList(get(row, 'attributes.member')) + asList(get(row, 'attributes.uniqueMember')) + asList(get(row, 'attributes.memberUid'))"
+      }
     }
   },
   "translations": {

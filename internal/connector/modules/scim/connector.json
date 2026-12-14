@@ -1,7 +1,7 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 5,
   "key": "scim",
   "name": "SCIM",
   "version": "1.0.0",
@@ -262,6 +262,175 @@
       "requests": [{"method": "DELETE", "path": "'/Users/' + seg(input.user_id)", "ok_status": [404]}],
       "output": "{'user_id': input.user_id, 'deleted': true}"
     },
+    "list_users": {
+      "title": "List users",
+      "description": "Lists the users, a page at a time, with their email addresses, groups and roles.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "start_index": {
+            "type": "integer",
+            "description": "the position of the first entry to return, from 1 (default 1)"
+          },
+          "count": {
+            "type": "integer",
+            "description": "how many entries to return at most (default 100)"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {
+                  "type": "string"
+                },
+                "user_name": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "emails": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "active": {
+                  "type": "boolean"
+                },
+                "groups": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "roles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "total": {
+            "type": "integer"
+          },
+          "next_start_index": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "user_id": "identifier",
+        "user_name": "identifier",
+        "display_name": "personal",
+        "email": "personal",
+        "emails": "personal",
+        "groups": "organisational",
+        "roles": "organisational",
+        "total": "organisational",
+        "next_start_index": "organisational"
+      },
+      "defaults": {
+        "start_index": 1,
+        "count": 100
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/Users'",
+          "query": {
+            "startIndex": "string(int(input.start_index))",
+            "count": "string(int(input.count))"
+          }
+        }
+      ],
+      "output": "cel.bind(xs, objects(get(r.list.body, 'Resources', [])), {'users': xs.map(u, {'user_id': get(u, 'id'), 'user_name': get(u, 'userName'), 'display_name': first([get(u, 'displayName'), (text(get(u, 'name.givenName')) + ' ' + text(get(u, 'name.familyName'))).trim()]), 'email': cel.bind(es, objects(get(u, 'emails', [])), size(es) > 0 ? first([es.filter(e, get(e, 'primary') == true).map(e, get(e, 'value')).first().orValue(null), get(es[0], 'value')]) : null), 'emails': objects(get(u, 'emails', [])).map(e, text(get(e, 'value'))), 'active': get(u, 'active', true), 'groups': objects(get(u, 'groups', [])).map(g, text(first([get(g, 'display'), get(g, 'value')]))), 'roles': objects(get(u, 'roles', [])).map(x, text(first([get(x, 'display'), get(x, 'value')])))}), 'total': get(r.list.body, 'totalResults'), 'next_start_index': (size(xs) > 0 && int(input.start_index) - 1 + size(xs) < int(get(r.list.body, 'totalResults', 0))) ? dyn(int(input.start_index) + size(xs)) : dyn(null)})"
+    },
+    "list_groups": {
+      "title": "List groups",
+      "description": "Lists the groups, a page at a time, with the ids of their members.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "start_index": {
+            "type": "integer",
+            "description": "the position of the first entry to return, from 1 (default 1)"
+          },
+          "count": {
+            "type": "integer",
+            "description": "how many entries to return at most (default 100)"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "group_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "total": {
+            "type": "integer"
+          },
+          "next_start_index": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "group_id": "identifier",
+        "name": "personal",
+        "members": "identifier",
+        "total": "organisational",
+        "next_start_index": "organisational"
+      },
+      "defaults": {
+        "start_index": 1,
+        "count": 100
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/Groups'",
+          "query": {
+            "startIndex": "string(int(input.start_index))",
+            "count": "string(int(input.count))"
+          }
+        }
+      ],
+      "output": "cel.bind(xs, objects(get(r.list.body, 'Resources', [])), {'groups': xs.map(g, {'group_id': get(g, 'id'), 'name': get(g, 'displayName'), 'members': objects(get(g, 'members', [])).map(x, text(get(x, 'value')))}), 'total': get(r.list.body, 'totalResults'), 'next_start_index': (size(xs) > 0 && int(input.start_index) - 1 + size(xs) < int(get(r.list.body, 'totalResults', 0))) ? dyn(int(input.start_index) + size(xs)) : dyn(null)})"
+    },
     "find_group": {
       "title": "Find a group",
       "description": "Finds one group by its exact name.",
@@ -389,6 +558,45 @@
   "privacy": {
     "preset": "hide-people"
   },
+  "index": {
+    "people": {
+      "action": "list_users",
+      "input": {
+        "count": "200"
+      },
+      "rows": "get(out, 'users', [])",
+      "next": {
+        "input": "start_index",
+        "value": "get(out, 'next_start_index')"
+      },
+      "fields": {
+        "id": "row.user_id",
+        "name": "row.display_name",
+        "email": "row.email",
+        "emails": "row.emails",
+        "login": "row.user_name",
+        "off": "row.active == false",
+        "groups": "row.groups",
+        "roles": "row.roles"
+      }
+    },
+    "groups": {
+      "action": "list_groups",
+      "input": {
+        "count": "200"
+      },
+      "rows": "get(out, 'groups', [])",
+      "next": {
+        "input": "start_index",
+        "value": "get(out, 'next_start_index')"
+      },
+      "fields": {
+        "id": "row.group_id",
+        "name": "row.name",
+        "members": "row.members"
+      }
+    }
+  },
   "translations": {
     "ro": {
       "Your AI can find, add, turn on and off, and remove users, and manage group members, in any system with a SCIM 2.0 API.": "AI-ul tău poate găsi, adăuga, activa, dezactiva și șterge utilizatori și poate gestiona membrii grupurilor în orice sistem cu API SCIM 2.0.",
@@ -420,6 +628,8 @@
       "Delete a user": "Șterge un utilizator",
       "Find a group": "Găsește un grup",
       "Find a user": "Găsește un utilizator",
+      "List groups": "Afișează grupurile",
+      "List users": "Afișează utilizatorii",
       "Get a user": "Obține un utilizator",
       "Remove from a group": "Scoate dintr-un grup"
     }

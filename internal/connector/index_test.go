@@ -1,0 +1,67 @@
+// Copyright 2026 InCentru
+// SPDX-License-Identifier: Apache-2.0
+
+package connector
+
+import (
+	"context"
+	"testing"
+	"time"
+)
+
+func TestBundledIndexSectionsCompile(t *testing.T) {
+	for _, key := range []string{"ldap", "scim"} {
+		m := builtinModule(key)
+		if m == nil || m.Index == nil {
+			t.Fatalf("%s: no index section", key)
+		}
+		if err := CheckIndex(m.Index); err != nil {
+			t.Errorf("%s: %v", key, err)
+		}
+	}
+}
+
+func TestListIndexMapsRowsPageByPage(t *testing.T) {
+	l := IndexPeople(builtinModule("scim").Index)
+	pages := map[string]map[string]any{
+		"": {"users": []any{map[string]any{"user_id": "u1", "user_name": "ada", "display_name": "Ada Example",
+			"email": "ada@example.org", "emails": []any{"ada@example.org"}, "active": true, "groups": []any{"Finance"}}},
+			"next_start_index": 2.0},
+		"2": {"users": []any{map[string]any{"user_id": "u2", "user_name": "bo", "display_name": "Bo Example",
+			"email": "bo@example.org", "active": false}}},
+	}
+	var calls int
+	read := func(_ context.Context, action string, in map[string]any) (map[string]any, error) {
+		calls++
+		if action != "list_users" || in["count"] != float64(200) {
+			t.Fatalf("read %s %v", action, in)
+		}
+		return pages[indexText(in["start_index"])], nil
+	}
+	var rows []map[string]any
+	err := ListIndex(context.Background(), l, map[string]any{"base_url": "https://scim.example.org"}, nil, time.Time{}, read,
+		func(page []map[string]any) bool { rows = append(rows, page...); return true })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if calls != 2 || len(rows) != 2 {
+		t.Fatalf("calls %d, rows %v", calls, rows)
+	}
+	if rows[0]["email"] != "ada@example.org" || rows[0]["login"] != "ada" || rows[0]["off"] != false || rows[1]["off"] != true {
+		t.Fatalf("rows: %v", rows)
+	}
+}
+
+func TestLDAPIndexReadsActiveDirectoryFlags(t *testing.T) {
+	l := IndexPeople(builtinModule("ldap").Index)
+	row := map[string]any{"dn": "CN=Ada,DC=example,DC=org", "attributes": map[string]any{
+		"displayName": []any{"Ada Example"}, "mail": []any{"ada@example.org"}, "sAMAccountName": []any{"ada"},
+		"userAccountControl": []any{"514"}, "adminCount": []any{"1"}, "lastLogonTimestamp": []any{"133800000000000000"}}}
+	got, err := MapIndexRow(l.Fields, map[string]any{"directory_type": "active_directory"}, row)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["off"] != true || got["admin"] != true || got["login"] != "ada" || got["last_sign_in"] != float64(1735526400) {
+		t.Fatalf("got %v", got)
+	}
+}

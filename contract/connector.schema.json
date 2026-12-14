@@ -31,7 +31,8 @@
         1,
         2,
         3,
-        4
+        4,
+        5
       ]
     },
     "host": {
@@ -203,6 +204,9 @@
     "search": {
       "description": "Searches the target.",
       "$ref": "#/$defs/Action"
+    },
+    "index": {
+      "$ref": "#/$defs/Index"
     }
   },
   "additionalProperties": false,
@@ -1256,6 +1260,324 @@
         }
       },
       "additionalProperties": false
+    },
+    "Index": {
+      "type": "object",
+      "description": "How incentru lists the system's people, groups and records for the index it keeps on the machine. Needs language 5.",
+      "properties": {
+        "people": {
+          "$ref": "#/$defs/IndexList"
+        },
+        "groups": {
+          "$ref": "#/$defs/IndexGroups"
+        },
+        "records": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IndexRecords"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "IndexList": {
+      "type": "object",
+      "description": "A read-only action that lists the system's accounts, page by page.",
+      "properties": {
+        "action": {
+          "type": "string",
+          "description": "The key of a read-only action of the module."
+        },
+        "input": {
+          "type": "object",
+          "description": "The action's input: each value a CEL expression with conn bound.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "rows": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A CEL list of the listed items, with out (the action's output) bound."
+        },
+        "next": {
+          "$ref": "#/$defs/IndexNext"
+        },
+        "since": {
+          "$ref": "#/$defs/IndexSince"
+        },
+        "fields": {
+          "type": "object",
+          "description": "Each account field as a CEL value with row bound.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "email": {
+              "type": "string"
+            },
+            "emails": {
+              "type": "string"
+            },
+            "login": {
+              "type": "string"
+            },
+            "off": {
+              "type": "string"
+            },
+            "admin": {
+              "type": "string"
+            },
+            "groups": {
+              "type": "string"
+            },
+            "roles": {
+              "type": "string"
+            },
+            "two_step": {
+              "type": "string"
+            },
+            "last_sign_in": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "action",
+        "rows",
+        "fields"
+      ]
+    },
+    "IndexGroups": {
+      "type": "object",
+      "description": "A read-only action that lists groups, and optionally one that lists a group's members.",
+      "properties": {
+        "action": {
+          "type": "string",
+          "description": "The key of a read-only action of the module."
+        },
+        "input": {
+          "type": "object",
+          "description": "The action's input: each value a CEL expression with conn bound.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "rows": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A CEL list of the listed groups, with out bound."
+        },
+        "next": {
+          "$ref": "#/$defs/IndexNext"
+        },
+        "fields": {
+          "type": "object",
+          "description": "Each group field as a CEL value with row bound; members is a list of the members' emails, logins or ids.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "email": {
+              "type": "string"
+            },
+            "members": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id"
+          ]
+        },
+        "members": {
+          "$ref": "#/$defs/IndexMembers"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "action",
+        "rows",
+        "fields"
+      ]
+    },
+    "IndexMembers": {
+      "type": "object",
+      "description": "A read-only action that lists one group's members. Its input has group bound to the group's fields.",
+      "properties": {
+        "action": {
+          "type": "string",
+          "description": "The key of a read-only action of the module."
+        },
+        "input": {
+          "type": "object",
+          "description": "The action's input: each value a CEL expression with conn and group bound.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "rows": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A CEL list of the members, with out bound."
+        },
+        "next": {
+          "$ref": "#/$defs/IndexNext"
+        },
+        "member": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A CEL string with row bound: the member's email, login or id."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "action",
+        "rows",
+        "member"
+      ]
+    },
+    "IndexRecords": {
+      "type": "object",
+      "description": "A read-only action that lists records of one type.",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "ticket",
+            "order",
+            "post",
+            "page",
+            "issue",
+            "task",
+            "device",
+            "file",
+            "other"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What people call these records, such as \"Tickets\". Translatable."
+        },
+        "action": {
+          "type": "string",
+          "description": "The key of a read-only action of the module."
+        },
+        "input": {
+          "type": "object",
+          "description": "The action's input: each value a CEL expression with conn bound.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "rows": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A CEL list of the listed records, with out bound."
+        },
+        "next": {
+          "$ref": "#/$defs/IndexNext"
+        },
+        "since": {
+          "$ref": "#/$defs/IndexSince"
+        },
+        "fields": {
+          "type": "object",
+          "description": "Each record field as a CEL value with row bound.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "state": {
+              "type": "string"
+            },
+            "open": {
+              "type": "string"
+            },
+            "person": {
+              "type": "string"
+            },
+            "created": {
+              "type": "string"
+            },
+            "updated": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "title"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "label",
+        "action",
+        "rows",
+        "fields"
+      ]
+    },
+    "IndexNext": {
+      "type": "object",
+      "description": "Pages through a list. The list ends when value is null or empty.",
+      "properties": {
+        "input": {
+          "type": "string",
+          "description": "The input key that asks for the next page."
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A CEL value with out bound: the next page's token."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "input",
+        "value"
+      ]
+    },
+    "IndexSince": {
+      "type": "object",
+      "description": "Lists only entries changed after a time.",
+      "properties": {
+        "input": {
+          "type": "string",
+          "description": "The input key that takes the time."
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "rfc3339",
+            "unix",
+            "unix_ms"
+          ],
+          "description": "How the time is written; rfc3339 when absent."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "input"
+      ]
     }
   }
 }

@@ -1001,6 +1001,11 @@ func env() (*cel.Env, error) {
 			cel.Variable("req", cel.MapType(cel.StringType, dyn)),
 			cel.Variable("sig", cel.MapType(cel.StringType, dyn)),
 			cel.Variable("session", cel.MapType(cel.StringType, dyn)),
+			// row, out and group are an index section's: a listed item, an action's output and
+			// the group whose members are listed.
+			cel.Variable("row", dyn),
+			cel.Variable("out", dyn),
+			cel.Variable("group", cel.MapType(cel.StringType, dyn)),
 			cel.Function("asList", cel.Overload("aslist_dyn", []*cel.Type{dyn}, cel.ListType(dyn),
 				cel.UnaryBinding(func(v ref.Val) ref.Val {
 					switch x := native(v).(type) {

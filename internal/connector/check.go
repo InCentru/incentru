@@ -84,6 +84,9 @@ func (c *checker) check(fsys fs.FS) {
 	c.form(m)
 	c.actions(m)
 	c.privacy(m)
+	if err := CheckIndex(m.Index); err != nil {
+		c.errorf("index", "%v", err)
+	}
 	switch m.Kind {
 	case contract.KindBuiltin:
 		c.builtin(m)
@@ -651,9 +654,11 @@ func (c *checker) notDeclarative(m *Module) {
 			c.errorf("actions."+k, "a %s module's action has no declarative keys (%s)", m.Kind, strings.Join(keys, ", "))
 		}
 	}
-	// A module that is not declarative names a language only to carry translations.
-	if m.Language != 0 && !(m.Language == contract.TranslationsLanguage && len(m.Translations) > 0) {
-		c.errorf("language", "a %s module names a language only with translations, and then %d", m.Kind, contract.TranslationsLanguage)
+	// A module that is not declarative names a language only to carry translations or an index,
+	// and then the one they need.
+	if need, _ := m.LanguageNeeded(); m.Language != 0 && (need < contract.TranslationsLanguage || m.Language != need) {
+		c.errorf("language", "a %s module names a language only with translations (%d) or an index (%d), and then the one they need",
+			m.Kind, contract.TranslationsLanguage, contract.IndexLanguage)
 	}
 }
 
