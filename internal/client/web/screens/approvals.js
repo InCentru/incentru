@@ -278,6 +278,17 @@
       undoLine(p));
   }
 
+  // stepsBlock lists each change a task makes, in the order its steps run.
+  function stepsBlock(d) {
+    if (!d.steps || !d.steps.length) return null;
+    return el("div", { class: "stack s10" },
+      el("h3", { class: "tl-h" }, t("Steps of the task")),
+      el("ol", { class: "stack s10" }, d.steps.map((p) => el("li", { class: "stack s6" },
+        el("p", { class: "t13" }, el("strong", {}, p.summary || "")),
+        whatChanges(p),
+        undoLine(p)))));
+  }
+
   function facts(d) {
     const rows = [[t("Asked by"), d.ai_tool ? [aiToolMark(d.ai_tool, "xs"), " ", who(d)] : who(d)]];
     if (d.connection) rows.push([t("System"), [mark(d.connection), d.connection]]);
@@ -322,6 +333,7 @@
         el("div", { class: "w-main stack" },
           el("section", { class: "pnl pad stack s14" },
             previewBlock(d),
+            stepsBlock(d),
             done ? el("p", { class: "t13" }, done) : decision,
             readList(d),
             requestDetails(d),
