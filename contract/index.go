@@ -1,0 +1,216 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package contract
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+)
+
+// IndexLanguage is the declarative language version a module with an index section needs.
+const IndexLanguage = 5
+
+// Index says what kinds of things a connection's system holds (people, groups, pages, orders,
+// tickets, files, devices and the like) and how incentru lists them, for the index it keeps on
+// the machine. Every kind is described the same way: a title, its state, dates, a few key facts
+// and links to things of other kinds. Every value in it is a CEL expression: `conn` is the
+// connection's settings, `out` an action's output, `row` one listed item and `group` the group
+// whose members are listed.
+type Index struct {
+	Kinds []IndexKind `json:"kinds"`
+}
+
+// IndexKind is one kind of thing and the read action that lists it, page by page.
+type IndexKind struct {
+	// Kind is one of IndexKinds.
+	Kind string `json:"kind"`
+	// Label names things of this kind for people, such as "Orders". It is translatable.
+	Label string `json:"label"`
+	// Action is the key of a read-only action of the module.
+	Action string `json:"action"`
+	// Input is the action's input, each value a CEL expression with conn bound.
+	Input map[string]string `json:"input,omitempty"`
+	// Rows is a CEL list of the listed items, with out bound.
+	Rows string `json:"rows"`
+	// Next pages through the list.
+	Next *IndexNext `json:"next,omitempty"`
+	// Since lists only what changed after a time, so a refresh can skip what it already has.
+	Since *IndexSince `json:"since,omitempty"`
+	// Fields map each standard field (IndexFields, and IndexPersonFields or IndexGroupFields
+	// for those kinds) to a CEL value with row bound.
+	Fields map[string]string `json:"fields"`
+	// Facts are a few key facts worth showing and comparing, such as a price or who can open a
+	// file. A change of one between refreshes is noticed.
+	Facts []IndexFact `json:"facts,omitempty"`
+	// Links point at things of other kinds, such as an order's customer or a file's owner.
+	Links []IndexLink `json:"links,omitempty"`
+	// Members lists one group's members, for a group kind whose rows do not carry them.
+	Members *IndexMembers `json:"members,omitempty"`
+}
+
+// IndexFact is a labelled key fact: a CEL value with row bound, shown as text.
+type IndexFact struct {
+	// Label names the fact for people, such as "Price". It is translatable.
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
+// IndexLink points from a thing to things of another kind.
+type IndexLink struct {
+	// Label names the link for people, such as "Customer". It is translatable.
+	Label string `json:"label"`
+	// Kind is the kind linked to, one of IndexKinds.
+	Kind string `json:"kind"`
+	// Value is a CEL string or list with row bound: the linked things' ids in the same system,
+	// or, for people, their email addresses or logins.
+	Value string `json:"value"`
+}
+
+// IndexMembers is a read action that lists one group's members. Its input has group bound to
+// the group's mapped fields.
+type IndexMembers struct {
+	Action string            `json:"action"`
+	Input  map[string]string `json:"input,omitempty"`
+	Rows   string            `json:"rows"`
+	Next   *IndexNext        `json:"next,omitempty"`
+	// Member is a CEL string with row bound: the member's email, login or id.
+	Member string `json:"member"`
+}
+
+// IndexNext pages through a list: the input key that asks for the next page, and a CEL value
+// over out that is the next page's token. A list ends when the value is null or empty.
+type IndexNext struct {
+	Input string `json:"input"`
+	Value string `json:"value"`
+}
+
+// IndexSince is the input key that asks for entries changed after a time, and how the time is
+// written: one of IndexSinceFormats.
+type IndexSince struct {
+	Input  string `json:"input"`
+	Format string `json:"format,omitempty"`
+}
+
+var (
+	// IndexKinds are the kinds of thing an index lists.
+	IndexKinds = []string{"person", "group", "page", "post", "comment", "order", "product", "ticket", "issue",
+		"task", "file", "device", "licence", "plugin", "site", "domain", "dns_record", "message", "event", "other"}
+	// IndexFields are the fields every kind may map; id and title are required.
+	IndexFields = []string{"id", "title", "state", "open", "created", "updated", "url"}
+	// IndexPersonFields are the further fields a person may map. A person needs one of title,
+	// email and login rather than a title.
+	IndexPersonFields = []string{"email", "emails", "login", "off", "admin", "groups", "roles", "two_step", "last_sign_in"}
+	// IndexGroupFields are the further fields a group may map; members is a list of the members'
+	// emails, logins or ids.
+	IndexGroupFields = []string{"email", "members"}
+	// IndexSinceFormats are the ways a since input writes a time.
+	IndexSinceFormats = []string{"rfc3339", "unix", "unix_ms"}
+)
+
+// KnownFields are the fields a kind may map.
+func (k *IndexKind) KnownFields() []string {
+	switch k.Kind {
+	case "person":
+		return append(slices.Clone(IndexFields), IndexPersonFields...)
+	case "group":
+		return append(slices.Clone(IndexFields), IndexGroupFields...)
+	}
+	return IndexFields
+}
+
+// checkIndex refuses an index section whose shape is wrong. It does not compile the CEL.
+func (m *Module) checkIndex() error {
+	x := m.Index
+	if x == nil {
+		return nil
+	}
+	if len(x.Kinds) == 0 {
+		return errors.New("index: lists no kinds")
+	}
+	readAction := func(where, key string) error {
+		a, ok := m.Actions[key]
+		switch {
+		case key == "":
+			return fmt.Errorf("%s: names no action", where)
+		case !ok || a == nil:
+			return fmt.Errorf("%s: the module has no action %q", where, key)
+		case !a.ReadOnly:
+			return fmt.Errorf("%s: action %q changes things, and an index reads only", where, key)
+		}
+		return nil
+	}
+	for i := range x.Kinds {
+		k := &x.Kinds[i]
+		where := fmt.Sprintf("index.kinds.%d", i)
+		if !slices.Contains(IndexKinds, k.Kind) {
+			return fmt.Errorf("%s: unknown kind %q: the kinds are %s", where, k.Kind, strings.Join(IndexKinds, ", "))
+		}
+		if k.Label == "" || k.Rows == "" {
+			return fmt.Errorf("%s: label and rows are required", where)
+		}
+		if err := readAction(where, k.Action); err != nil {
+			return err
+		}
+		known := k.KnownFields()
+		for f := range k.Fields {
+			if !slices.Contains(known, f) {
+				return fmt.Errorf("%s: unknown field %q: the fields are %s", where, f, strings.Join(known, ", "))
+			}
+		}
+		if k.Fields["id"] == "" {
+			return fmt.Errorf("%s: fields.id is required", where)
+		}
+		if k.Fields["title"] == "" && (k.Kind != "person" || (k.Fields["email"] == "" && k.Fields["login"] == "")) {
+			return fmt.Errorf("%s: fields.title is required", where)
+		}
+		for _, f := range k.Facts {
+			if f.Label == "" || f.Value == "" {
+				return fmt.Errorf("%s: every fact needs a label and a value", where)
+			}
+		}
+		for _, l := range k.Links {
+			if l.Label == "" || l.Value == "" || !slices.Contains(IndexKinds, l.Kind) {
+				return fmt.Errorf("%s: every link needs a label, a value and a kind among %s", where, strings.Join(IndexKinds, ", "))
+			}
+		}
+		if mem := k.Members; mem != nil {
+			if k.Kind != "group" {
+				return fmt.Errorf("%s: only a group has members", where)
+			}
+			if err := readAction(where+".members", mem.Action); err != nil {
+				return err
+			}
+			if mem.Member == "" || mem.Rows == "" {
+				return fmt.Errorf("%s.members: rows and member are required", where)
+			}
+		}
+		if s := k.Since; s != nil && (s.Input == "" || (s.Format != "" && !slices.Contains(IndexSinceFormats, s.Format))) {
+			return fmt.Errorf("%s: since needs an input, and a format among %s", where, strings.Join(IndexSinceFormats, ", "))
+		}
+		if n := k.Next; n != nil && (n.Input == "" || n.Value == "") {
+			return fmt.Errorf("%s: next needs an input and a value", where)
+		}
+	}
+	return nil
+}
+
+// texts are the index section's texts a person reads.
+func (x *Index) texts() []string {
+	if x == nil {
+		return nil
+	}
+	var out []string
+	for _, k := range x.Kinds {
+		out = append(out, k.Label)
+		for _, f := range k.Facts {
+			out = append(out, f.Label)
+		}
+		for _, l := range k.Links {
+			out = append(out, l.Label)
+		}
+	}
+	return out
+}

@@ -1,0 +1,355 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"slices"
+	"strconv"
+	"text/tabwriter"
+	"time"
+
+	"github.com/InCentru/incentru/internal/agent"
+	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/index"
+	"github.com/InCentru/incentru/internal/local"
+	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+)
+
+// indexReadTime bounds one page an index refresh reads.
+const indexReadTime = 2 * time.Minute
+
+const indexUsage = `Usage: incentru index <command> [flags]
+
+incentru keeps a list of the people, groups and other things (pages, orders, tickets, files...)
+in each system on this machine, encrypted, so they can be found quickly. It refreshes every
+15 minutes while the Client or 'incentru up' runs.
+
+Commands:
+  status [--json]          where each system's list stands
+  refresh [<system>]       refresh now: every system, or the one named
+  off <system>             keep a system out of the list
+  on <system>              put a system back in the list
+
+Flags:
+  --state-dir <dir>        the state directory
+`
+
+// indexConns lists the connections as the refresher sees them, with what to list for each.
+func indexConns(directory, locksFile string, getenv func(string) string) func() ([]index.Conn, error) {
+	return func() ([]index.Conn, error) {
+		store, err := local.Open(directory)
+		if err != nil {
+			return nil, err
+		}
+		data, err := store.Load()
+		if err != nil {
+			return nil, err
+		}
+		_, registry, err := nodeLocks(directory, locksFile, getenv)
+		if err != nil {
+			return nil, err
+		}
+		var out []index.Conn
+		for _, c := range data.Connections {
+			ic := index.Conn{ID: c.ID, Name: c.Name, Connector: c.Connector, Config: plainConfig(c.Config)}
+			if m := registry.Module(c.Connector); m != nil && m.Index != nil {
+				ic.Spec = m.Index
+			}
+			if s := c.Index; s != nil {
+				ic.Off, ic.Limit = s.Off, s.Limit
+				if ic.Spec == nil {
+					ic.Spec = s.Spec
+				}
+			}
+			out = append(out, ic)
+		}
+		return out, nil
+	}
+}
+
+// plainConfig is a connection's settings without its secrets.
+func plainConfig(config map[string]any) map[string]any {
+	out := map[string]any{}
+	for k, v := range config {
+		if m, ok := v.(map[string]any); ok && m["secret_ref"] != nil {
+			continue
+		}
+		out[k] = v
+	}
+	return out
+}
+
+// indexRead runs one read of a refresh on a connection, as the Client runs any local read: with
+// the owner's locks, the connection's secrets and its allowed hosts.
+func indexRead(directory, locksFile string, getenv func(string) string) func(context.Context, index.Conn, string, map[string]any) (map[string]any, error) {
+	return func(ctx context.Context, ic index.Conn, action string, input map[string]any) (map[string]any, error) {
+		store, err := local.Open(directory)
+		if err != nil {
+			return nil, err
+		}
+		data, err := store.Load()
+		if err != nil {
+			return nil, err
+		}
+		i := data.FindID(ic.ID)
+		if i < 0 {
+			return nil, fmt.Errorf("the system %s is gone", ic.Name)
+		}
+		c := data.Connections[i]
+		// An index only reads, whatever a connection's own index settings ask for.
+		_, registry, err := nodeLocks(directory, locksFile, getenv)
+		if err != nil {
+			return nil, err
+		}
+		if impl, act, ok := registry.Action(c.Connector, action); !ok || !connector.IsReadOnly(impl, act, input) {
+			return nil, fmt.Errorf("%s %s changes things, and an index only reads", c.Connector, action)
+		}
+		raw, err := json.Marshal(input)
+		if err != nil {
+			return nil, err
+		}
+		r, err := runOnConnection(ctx, directory, locksFile, getenv, store, data, c, quietLog(), "local-index-",
+			func(conn *agentv2.Connection) *agentv2.Task {
+				return &agentv2.Task{TimeoutMs: uint64(indexReadTime.Milliseconds()), MaxOutputBytes: agent.MaxLocalOutputBytes, Kind: &agentv2.Task_Invoke{Invoke: &agentv2.Invoke{
+					Connector: c.Connector, Action: action, InputJson: raw, Connection: conn}}}
+			})
+		if err != nil {
+			return nil, err
+		}
+		if f := r.GetFailed(); f != nil {
+			return nil, errors.New(f.GetError().GetMessage())
+		}
+		if r.GetSucceeded() == nil {
+			return nil, errors.New("the system did not answer")
+		}
+		var out map[string]any
+		if err := json.Unmarshal(r.GetSucceeded().GetOutputJson(), &out); err != nil {
+			return nil, err
+		}
+		return out, nil
+	}
+}
+
+// openIndex opens the index of the state directory, under the node's local key.
+func openIndex(directory string) (*index.Store, error) {
+	store, err := local.Open(directory)
+	if err != nil {
+		return nil, err
+	}
+	env, err := store.Key()
+	if err != nil {
+		return nil, err
+	}
+	return index.NewStore(directory, env), nil
+}
+
+// newRefresher builds the index's refresher for the state directory.
+func newRefresher(directory, locksFile string, getenv func(string) string, log *slog.Logger) (*index.Refresher, error) {
+	st, err := openIndex(directory)
+	if err != nil {
+		return nil, err
+	}
+	return &index.Refresher{Store: st, Activity: directory, Log: log,
+		Conns: indexConns(directory, locksFile, getenv), Read: indexRead(directory, locksFile, getenv),
+		Every: func() time.Duration {
+			store, err := local.Open(directory)
+			if err != nil {
+				return 0
+			}
+			data, err := store.Load()
+			if err != nil {
+				return 0
+			}
+			return time.Duration(data.Settings.IndexEveryMinutes) * time.Minute
+		}}, nil
+}
+
+// runIndex keeps the index current until ctx ends. It waits until a system can be indexed, so
+// a node without one never makes a key for it.
+func runIndex(ctx context.Context, directory, locksFile string, getenv func(string) string, log *slog.Logger) {
+	conns := indexConns(directory, locksFile, getenv)
+	for {
+		cs, err := conns()
+		if err == nil && slices.ContainsFunc(cs, func(c index.Conn) bool { return c.Spec != nil && !c.Off }) {
+			r, err := newRefresher(directory, locksFile, getenv, log)
+			if err == nil {
+				r.Run(ctx)
+				return
+			}
+			log.Warn("the index cannot open", "error", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(time.Minute):
+		}
+	}
+}
+
+// noteIndexChange tells the index of a change made through incentru, so it is not reported as
+// noticed.
+func noteIndexChange(directory string, log *slog.Logger) func(*agentv2.Connection, string, []byte) {
+	return func(conn *agentv2.Connection, _ string, input []byte) {
+		st, err := openIndex(directory)
+		if err == nil {
+			err = st.NoteChange(conn.GetId(), input)
+		}
+		if err != nil && log != nil {
+			log.Warn("the index could not note a change", "error", err)
+		}
+	}
+}
+
+func runIndexCmd(ctx context.Context, args []string, stdout, stderr io.Writer, getenv func(string) string) int {
+	if len(args) == 0 {
+		fmt.Fprint(stderr, indexUsage)
+		return 2
+	}
+	l := newLocalFlags("index "+args[0], stderr)
+	asJSON := l.flags.Bool("json", false, "print JSON")
+	positional, code, ok := l.parse(args[1:])
+	if !ok {
+		return code
+	}
+	directory := stateDir(*l.dir, getenv)
+	switch args[0] {
+	case "status":
+		return indexStatus(directory, *l.locksFile, getenv, *asJSON, stdout, stderr)
+	case "refresh":
+		name := ""
+		if len(positional) > 0 {
+			name = positional[0]
+		}
+		r, err := newRefresher(directory, *l.locksFile, getenv, slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn})))
+		if err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		err = r.Refresh(ctx, name)
+		if errors.Is(err, index.ErrBusy) {
+			fmt.Fprintln(stdout, "A refresh is already running.")
+			return 0
+		}
+		if err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		return indexStatus(directory, *l.locksFile, getenv, false, stdout, stderr)
+	case "off", "on":
+		if len(positional) != 1 {
+			return complain(stderr, 2, "name the system: incentru index %s <system>", args[0])
+		}
+		if err := setIndexOff(directory, positional[0], args[0] == "off"); err != nil {
+			return complain(stderr, 1, "%v", err)
+		}
+		fmt.Fprintf(stdout, "%s is %s the list.\n", positional[0], map[bool]string{true: "out of", false: "back in"}[args[0] == "off"])
+		return 0
+	case "help", "-h", "--help":
+		fmt.Fprint(stdout, indexUsage)
+		return 0
+	}
+	fmt.Fprintf(stderr, "incentru: unknown index command %q\n\n%s", args[0], indexUsage)
+	return 2
+}
+
+// setIndexOff turns a connection's indexing off or on, and forgets what was listed from it when
+// it is turned off.
+func setIndexOff(directory, name string, off bool) error {
+	store, err := local.Open(directory)
+	if err != nil {
+		return err
+	}
+	data, err := store.Load()
+	if err != nil {
+		return err
+	}
+	i := data.Find(name)
+	if i < 0 {
+		return fmt.Errorf("there is no system called %q", name)
+	}
+	c := &data.Connections[i]
+	if c.Index == nil {
+		c.Index = &local.IndexSettings{}
+	}
+	c.Index.Off = off
+	if err := store.Save(data); err != nil {
+		return err
+	}
+	if off && store.HasKey() {
+		if st, err := openIndex(directory); err == nil {
+			return st.Remove(c.ID)
+		}
+	}
+	return nil
+}
+
+func indexStatus(directory, locksFile string, getenv func(string) string, asJSON bool, stdout, stderr io.Writer) int {
+	conns, err := indexConns(directory, locksFile, getenv)()
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	all := map[string]index.Status{}
+	if store, err := local.Open(directory); err == nil && store.HasKey() {
+		if st, err := openIndex(directory); err == nil {
+			all = st.Statuses()
+		}
+	}
+	var rows []index.Status
+	for _, c := range conns {
+		s, ok := all[c.ID]
+		switch {
+		case c.Off:
+			s.State = index.StateOff
+		case c.Spec == nil:
+			s.State = index.StateUnsupported
+		case !ok:
+			s.State = "waiting"
+		}
+		s.Conn, s.Name = c.ID, c.Name
+		rows = append(rows, s)
+	}
+	if asJSON {
+		b, _ := json.MarshalIndent(rows, "", "  ")
+		fmt.Fprintln(stdout, string(b))
+		return 0
+	}
+	if len(rows) == 0 {
+		fmt.Fprintln(stdout, "There are no systems yet.")
+		return 0
+	}
+	w := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
+	fmt.Fprintln(w, "SYSTEM\tSTATE\tPEOPLE\tGROUPS\tOTHER\tLAST REFRESH")
+	for _, s := range rows {
+		last := "never"
+		if !s.Last.IsZero() {
+			last = s.Last.Local().Format("2006-01-02 15:04")
+		}
+		state := stateWords[s.State]
+		if s.State == index.StateRefreshing && s.Fetched > 0 {
+			state += " (" + strconv.Itoa(s.Fetched) + " so far)"
+		}
+		if s.Partial {
+			state += ", stopped at the limit"
+		}
+		fmt.Fprintf(w, "%s\t%s\t%d\t%d\t%d\t%s\n", s.Name, state, s.People, s.Groups, s.Records, last)
+		if s.State == index.StateFailed && s.Error != "" {
+			fmt.Fprintf(w, "\t%s\t\t\t\t\n", s.Error)
+		}
+	}
+	w.Flush()
+	return 0
+}
+
+var stateWords = map[string]string{
+	index.StateIdle:        "up to date",
+	index.StateRefreshing:  "refreshing",
+	index.StateFailed:      "could not refresh",
+	index.StateOff:         "off",
+	index.StateUnsupported: "cannot be listed",
+	"waiting":              "not listed yet",
+}

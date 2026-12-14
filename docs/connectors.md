@@ -1202,13 +1202,15 @@ Key `scim`, declarative module, version 1.0.0, published by incentru. Capabiliti
 | `find_group` (Find a group) | reads | Finds one group by its exact name. |
 | `find_user` (Find a user) | reads | Finds one user by user name or by email address. |
 | `get_user` (Get a user) | reads | Reads one user by id; found is false when there is no such user. |
+| `list_groups` (List groups) | reads | Lists the groups, a page at a time, with the ids of their members. |
+| `list_users` (List users) | reads | Lists the users, a page at a time, with their email addresses, groups and roles. |
 | `remove_from_group` (Remove from a group) | changes | Removes a user from a group. |
 
 **Privacy defaults** on this connector's connections
 
-- personal: `display_name`, `email`, `family_name`, `given_name`, `name`
-- identifier: `external_id`, `group_id`, `user_id`, `user_name`
-- organisational: `added`, `deleted`, `found`, `removed`
+- personal: `display_name`, `email`, `emails`, `family_name`, `given_name`, `name`
+- identifier: `external_id`, `group_id`, `members`, `user_id`, `user_name`
+- organisational: `added`, `deleted`, `found`, `groups`, `next_start_index`, `removed`, `roles`, `total`
 - recommended preset for new connections: `hide-people`
 
 <a id="secret"></a>

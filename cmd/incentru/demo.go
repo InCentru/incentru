@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"github.com/InCentru/incentru/contract"
 	"io"
 	"log/slog"
 	"maps"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/demo"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/masking"
 )
@@ -141,6 +143,11 @@ func startDemo(ctx context.Context, store *local.Store, directory, locksFile str
 			return nil, err
 		}
 		c.Description = want.about
+		if want.name == demoAPIName {
+			// The generic http connector cannot know the helpdesk's tickets; the connection says how
+			// to list them, so Find and a person's page show them.
+			c.Index = &local.IndexSettings{Spec: demoHelpdeskIndex}
+		}
 		if slices.Contains(helpdesks, want.name) && c.OutsideContent == nil {
 			// Helpdesk tickets are written by the people who raise them.
 			c.OutsideContent = new(true)
@@ -301,3 +308,15 @@ each system really receives is printed below. Stop with Ctrl-C; "incentru demo -
 		return complain(stderr, 1, "the demo stopped: %v", err)
 	}
 }
+
+// demoHelpdeskIndex lists the demo helpdesk's tickets for the index. Its labels are written in
+// English and shown in the Client's language.
+var demoHelpdeskIndex = &contract.Index{Kinds: []contract.IndexKind{{
+	Kind: "ticket", Label: i18n.T(i18n.English, "Tickets"), Action: "request",
+	Input: map[string]string{"path": "'/tickets'"},
+	Rows:  "get(out, 'json.tickets', [])",
+	Fields: map[string]string{"id": "row.id", "title": "row.subject", "state": "row.status",
+		"open": "row.status == 'open'", "created": "row.created"},
+	Facts: []contract.IndexFact{{Label: i18n.T(i18n.English, "Assigned to"), Value: "get(row, 'assignee_email')"}},
+	Links: []contract.IndexLink{{Label: i18n.T(i18n.English, "Requester"), Kind: "person", Value: "row.requester_email"}},
+}}}

@@ -82,6 +82,9 @@ type Config struct {
 	// RunLocal run, such as a rotated refresh token, is saved into its connection there; nil
 	// keeps it in memory only.
 	LocalStore *local.Store
+	// Changed, when set, is told of every change a local run made: the connection, the action
+	// and its input. The index uses it to tell changes made through incentru apart.
+	Changed func(conn *agentv2.Connection, action string, input []byte)
 	// Masking is the node's own masking until the control plane sends its own; nil is the
 	// default (level masked).
 	Masking *agentv2.Masking

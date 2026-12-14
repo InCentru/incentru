@@ -38,6 +38,7 @@ import (
 	"github.com/InCentru/incentru/internal/desktop"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/identity"
+	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/localmodel"
@@ -160,6 +161,7 @@ func runClient(ctx context.Context, args []string, stdout, stderr io.Writer, get
 		}
 		go ops.resumeDemo(ctx)
 		go ops.watchApprovals(ctx, s.Port, desktop.Notify)
+		go runIndex(ctx, ops.directory, ops.locksFile, ops.getenv, log)
 		defer ops.demo.stop()
 		if !*bg {
 			fmt.Fprintf(stdout, "InCentru Client: %s\n", s.URL())
@@ -299,6 +301,9 @@ type nodeOps struct {
 	newer string
 	// health holds the results of Health's network checks.
 	health healthChecks
+
+	indexMu    sync.Mutex
+	indexCache *index.Cache
 	// movedPort is the port the Client opened on because another program held the usual one.
 	movedPort int
 

@@ -93,7 +93,7 @@ type Tool struct {
 
 // ReadTools are the incentru tools that only read, besides every tool whose name starts with
 // ReadPrefix (one per action of a connection that only reads).
-var ReadTools = []string{"connections", "test_connection", "discover", "search", ShowTool, WorkflowsTool, RunResultTool}
+var ReadTools = []string{"connections", "test_connection", "discover", "search", "find", ShowTool, WorkflowsTool, RunResultTool}
 
 // ShowTool is the incentru tool that shows the user a text with the real values in the Client.
 const ShowTool = "show_user"

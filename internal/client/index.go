@@ -1,0 +1,219 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package client
+
+import (
+	"context"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// IndexOps are what the Client asks of the index of people and things kept on this machine.
+type IndexOps interface {
+	// Find searches every kind of thing in every system, grouped by kind.
+	Find(ctx context.Context, q string, kinds []string, limit int) (FindResult, error)
+	// Person is one person's accounts and things across the systems.
+	Person(ctx context.Context, id string) (PersonView, error)
+	// SamePerson saves whether the people id and other are the same person.
+	SamePerson(ctx context.Context, id, other string, same bool) (PersonView, error)
+	// IndexStatus is where each system's list stands.
+	IndexStatus(ctx context.Context) (IndexView, error)
+	// RefreshIndex starts a refresh of one system, or of all when system is "".
+	RefreshIndex(ctx context.Context, system string) (IndexView, error)
+	// SetIndex turns a system's list off or on, or changes its limit.
+	SetIndex(ctx context.Context, system string, edit IndexEdit) (IndexView, error)
+	// Noticed are the changes noticed in the systems from since on, of one person when person
+	// is not "".
+	Noticed(ctx context.Context, since time.Time, person string) ([]Noticed, error)
+}
+
+// FindResult is a search's hits by kind. Filling is set while a system is listed for the
+// first time, so more may come.
+type FindResult struct {
+	Groups  []FindGroup `json:"groups"`
+	Filling bool        `json:"filling"`
+}
+
+// FindGroup is the hits of one kind.
+type FindGroup struct {
+	Kind  string     `json:"kind"`
+	Label string     `json:"label"`
+	Items []FindItem `json:"items"`
+	More  int        `json:"more,omitempty"`
+}
+
+// FindItem is one person, group or thing.
+type FindItem struct {
+	Kind  string `json:"kind"`
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	// Detail is a short second line: an email address, a state, a key fact.
+	Detail string `json:"detail,omitempty"`
+	State  string `json:"state,omitempty"`
+	Open   *bool  `json:"open,omitempty"`
+	URL    string `json:"url,omitempty"`
+	// System is the system the thing is in; Systems the systems a person has accounts in.
+	System  string    `json:"system,omitempty"`
+	Systems []string  `json:"systems,omitempty"`
+	Updated time.Time `json:"updated,omitzero"`
+}
+
+// PersonView is one person across the systems.
+type PersonView struct {
+	ID       string          `json:"id"`
+	Name     string          `json:"name"`
+	Email    string          `json:"email,omitempty"`
+	Accounts []PersonAccount `json:"accounts"`
+	// Things are the things that point at the person (tickets they raised, files they own,
+	// orders they placed), by system and kind.
+	Things []PersonThings `json:"things"`
+	// Maybe are people with the same name, who may be the same person.
+	Maybe   []FindItem `json:"maybe"`
+	Noticed []Noticed  `json:"noticed"`
+}
+
+// PersonAccount is one of a person's accounts.
+type PersonAccount struct {
+	System     string    `json:"system"`
+	Connector  string    `json:"connector"`
+	ID         string    `json:"id"`
+	Name       string    `json:"name,omitempty"`
+	Email      string    `json:"email,omitempty"`
+	Login      string    `json:"login,omitempty"`
+	On         bool      `json:"on"`
+	Admin      bool      `json:"admin"`
+	Groups     []string  `json:"groups"`
+	Roles      []string  `json:"roles"`
+	TwoStep    *bool     `json:"two_step,omitempty"`
+	LastSignIn time.Time `json:"last_sign_in,omitzero"`
+	URL        string    `json:"url,omitempty"`
+	Facts      []Fact    `json:"facts"`
+}
+
+// Fact is a labelled key fact.
+type Fact struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
+// PersonThings are the things of one kind in one system that point at a person.
+type PersonThings struct {
+	System string `json:"system"`
+	Kind   string `json:"kind"`
+	Label  string `json:"label"`
+	// Link is how they point at the person, such as "Requester".
+	Link  string     `json:"link"`
+	Count int        `json:"count"`
+	Open  int        `json:"open"`
+	Items []FindItem `json:"items"`
+}
+
+// IndexView is where each system's list stands.
+type IndexView struct {
+	Systems []IndexSystem `json:"systems"`
+	// EveryMinutes is how often the lists refresh.
+	EveryMinutes int `json:"every_minutes"`
+}
+
+// IndexSystem is where one system's list stands, with State in words.
+type IndexSystem struct {
+	System    string    `json:"system"`
+	Connector string    `json:"connector"`
+	State     string    `json:"state"`
+	Words     string    `json:"words"`
+	People    int       `json:"people"`
+	Groups    int       `json:"groups"`
+	Things    int       `json:"things"`
+	Fetched   int       `json:"fetched,omitempty"`
+	Limit     int       `json:"limit"`
+	Partial   bool      `json:"partial,omitempty"`
+	Last      time.Time `json:"last,omitzero"`
+	Error     string    `json:"error,omitempty"`
+}
+
+// IndexEdit changes a system's list.
+type IndexEdit struct {
+	Off   *bool `json:"off,omitempty"`
+	Limit *int  `json:"limit,omitempty"`
+}
+
+// Noticed is a change seen in a system that was not made through incentru.
+type Noticed struct {
+	ID     string    `json:"id"`
+	Time   time.Time `json:"time"`
+	System string    `json:"system"`
+	Kind   string    `json:"kind"`
+	// Words say what happened in a sentence.
+	Words     string   `json:"words"`
+	ItemKind  string   `json:"item_kind"`
+	ItemID    string   `json:"item_id"`
+	ItemTitle string   `json:"item_title,omitempty"`
+	Person    string   `json:"person,omitempty"`
+	Fact      string   `json:"fact,omitempty"`
+	Before    string   `json:"before,omitempty"`
+	After     string   `json:"after,omitempty"`
+	Added     []string `json:"added,omitempty"`
+	Removed   []string `json:"removed,omitempty"`
+}
+
+func (s *Server) indexRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/find", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		var kinds []string
+		if k := strings.TrimSpace(q.Get("kinds")); k != "" {
+			kinds = strings.Split(k, ",")
+		}
+		limit, _ := strconv.Atoi(q.Get("limit"))
+		answer(w, s, call(func() (FindResult, error) { return s.ops.Find(r.Context(), q.Get("q"), kinds, limit) }))
+	})
+	mux.HandleFunc("GET /api/people/{id}", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (PersonView, error) { return s.ops.Person(r.Context(), r.PathValue("id")) }))
+	})
+	mux.HandleFunc("POST /api/people/{id}/same", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Other string `json:"other"`
+			Same  bool   `json:"same"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		answer(w, s, call(func() (PersonView, error) {
+			return s.ops.SamePerson(r.Context(), r.PathValue("id"), in.Other, in.Same)
+		}))
+	})
+	mux.HandleFunc("GET /api/index", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (IndexView, error) { return s.ops.IndexStatus(r.Context()) }))
+	})
+	mux.HandleFunc("POST /api/index/refresh", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			System string `json:"system"`
+		}
+		if r.ContentLength != 0 && !decode(w, r, &in) {
+			return
+		}
+		answer(w, s, call(func() (IndexView, error) { return s.ops.RefreshIndex(r.Context(), in.System) }))
+	})
+	mux.HandleFunc("PUT /api/index/{system}", func(w http.ResponseWriter, r *http.Request) {
+		var in IndexEdit
+		if !decode(w, r, &in) {
+			return
+		}
+		answer(w, s, call(func() (IndexView, error) { return s.ops.SetIndex(r.Context(), r.PathValue("system"), in) }))
+	})
+	mux.HandleFunc("GET /api/noticed", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		var since time.Time
+		if v := q.Get("since"); v != "" {
+			t, err := time.Parse(time.RFC3339, v)
+			if err != nil {
+				fail(w, http.StatusBadRequest, "since must be a time such as 2026-01-31T09:00:00Z.")
+				return
+			}
+			since = t
+		}
+		answer(w, s, call(func() ([]Noticed, error) { return s.ops.Noticed(r.Context(), since, q.Get("person")) }))
+	})
+}

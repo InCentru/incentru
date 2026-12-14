@@ -213,6 +213,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/connections/{name}/test", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (TestResult, error) { return s.ops.TestConnection(r.Context(), r.PathValue("name")) }))
 	})
+	s.indexRoutes(mux)
 	mux.HandleFunc("GET /api/connections/{name}", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (ConnectionDetail, error) { return s.ops.Connection(r.Context(), r.PathValue("name")) }))
 	})

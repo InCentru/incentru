@@ -1,0 +1,279 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package index
+
+import (
+	"bytes"
+	"compress/gzip"
+	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/InCentru/incentru/internal/fileutil"
+	"github.com/InCentru/incentru/internal/secrets"
+)
+
+// Dir is the index's directory inside the state directory.
+const Dir = "index"
+
+const (
+	snapExt    = ".snap"
+	statusFile = "status.json"
+	linksFile  = "links"
+	lockFile   = "refresh.lock"
+)
+
+// Store reads and writes the index's files. Snapshots, links, changes and notes are sealed
+// under the node's key; status.json holds names, counts and times only.
+type Store struct {
+	// State is the node's state directory.
+	State string
+	Env   *secrets.Envelope
+
+	mu sync.Mutex // guards status.json writes within the process
+}
+
+// NewStore returns the store of the state directory state.
+func NewStore(state string, env *secrets.Envelope) *Store { return &Store{State: state, Env: env} }
+
+func (s *Store) dir() string { return filepath.Join(s.State, Dir) }
+
+func (s *Store) ensure() error { return os.MkdirAll(s.dir(), 0o700) }
+
+func snapName(conn string) string { return "incentru-index:" + conn }
+
+func (s *Store) seal(name string, v any) ([]byte, error) {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return nil, err
+	}
+	var buf bytes.Buffer
+	zw := gzip.NewWriter(&buf)
+	if _, err := zw.Write(raw); err != nil {
+		return nil, err
+	}
+	if err := zw.Close(); err != nil {
+		return nil, err
+	}
+	ref, err := s.Env.Put(name, buf.String())
+	if err != nil {
+		return nil, err
+	}
+	return []byte(ref), nil
+}
+
+func (s *Store) open(name string, sealed []byte, v any) error {
+	got, plain, err := s.Env.Get(strings.TrimSpace(string(sealed)))
+	if err != nil {
+		return err
+	}
+	if got != name {
+		return errors.New("the index file belongs elsewhere")
+	}
+	zr, err := gzip.NewReader(strings.NewReader(plain))
+	if err != nil {
+		return err
+	}
+	raw, err := io.ReadAll(zr)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(raw, v)
+}
+
+// Save writes the connection's snapshot.
+func (s *Store) Save(snap *Snapshot) error {
+	if err := s.ensure(); err != nil {
+		return err
+	}
+	b, err := s.seal(snapName(snap.Conn), snap)
+	if err != nil {
+		return err
+	}
+	return fileutil.WriteAtomic(s.dir(), snap.Conn+snapExt, b, 0o600)
+}
+
+// Load reads the connection's snapshot; nil when there is none yet.
+func (s *Store) Load(conn string) (*Snapshot, error) {
+	b, err := os.ReadFile(filepath.Join(s.dir(), conn+snapExt))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var snap Snapshot
+	if err := s.open(snapName(conn), b, &snap); err != nil {
+		return nil, err
+	}
+	return &snap, nil
+}
+
+// Remove deletes the connection's snapshot.
+func (s *Store) Remove(conn string) error {
+	err := os.Remove(filepath.Join(s.dir(), conn+snapExt))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+// Stamps are the snapshot files' modification times by connection id: a cheap way to tell
+// whether a loaded index is still current.
+func (s *Store) Stamps() map[string]time.Time {
+	out := map[string]time.Time{}
+	ents, _ := os.ReadDir(s.dir())
+	for _, e := range ents {
+		if conn, ok := strings.CutSuffix(e.Name(), snapExt); ok {
+			if info, err := e.Info(); err == nil {
+				out[conn] = info.ModTime()
+			}
+		}
+	}
+	return out
+}
+
+// Status is where one connection's indexing stands. It holds no personal details.
+type Status struct {
+	Conn string `json:"conn"`
+	Name string `json:"name"`
+	// State is idle, refreshing, failed, off or unsupported.
+	State   string `json:"state"`
+	Fetched int    `json:"fetched,omitempty"`
+	People  int    `json:"people"`
+	Groups  int    `json:"groups"`
+	Records int    `json:"records"`
+	// Last is when the last refresh that worked started, Tried when the last one started.
+	Last     time.Time `json:"last,omitzero"`
+	Tried    time.Time `json:"tried,omitzero"`
+	LastFull time.Time `json:"last_full,omitzero"`
+	TookMS   int64     `json:"took_ms,omitempty"`
+	Error    string    `json:"error,omitempty"`
+	Partial  bool      `json:"partial,omitempty"`
+	Limit    int       `json:"limit,omitempty"`
+}
+
+// States a connection's indexing can be in.
+const (
+	StateIdle        = "idle"
+	StateRefreshing  = "refreshing"
+	StateFailed      = "failed"
+	StateOff         = "off"
+	StateUnsupported = "unsupported"
+)
+
+// Statuses reads status.json, by connection id.
+func (s *Store) Statuses() map[string]Status {
+	out := map[string]Status{}
+	b, err := os.ReadFile(filepath.Join(s.dir(), statusFile))
+	if err == nil {
+		_ = json.Unmarshal(b, &out)
+	}
+	return out
+}
+
+// SetStatus changes one connection's status.
+func (s *Store) SetStatus(st Status) error {
+	return s.updateStatuses(func(all map[string]Status) { all[st.Conn] = st })
+}
+
+// KeepStatuses drops the status of every connection not in ids.
+func (s *Store) KeepStatuses(ids map[string]bool) error {
+	return s.updateStatuses(func(all map[string]Status) {
+		for id := range all {
+			if !ids[id] {
+				delete(all, id)
+			}
+		}
+	})
+}
+
+func (s *Store) updateStatuses(f func(map[string]Status)) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.ensure(); err != nil {
+		return err
+	}
+	all := s.Statuses()
+	f(all)
+	b, err := json.MarshalIndent(all, "", "  ")
+	if err != nil {
+		return err
+	}
+	return fileutil.WriteAtomic(s.dir(), statusFile, b, 0o600)
+}
+
+// ErrBusy is returned when another refresh is running.
+var ErrBusy = errors.New("a refresh is already running")
+
+// TryLock takes the refresh lock without waiting, or returns ErrBusy.
+func (s *Store) TryLock() (func(), error) {
+	if err := s.ensure(); err != nil {
+		return nil, err
+	}
+	unlock, err := fileutil.TryLock(filepath.Join(s.dir(), lockFile))
+	if errors.Is(err, fileutil.ErrLocked) {
+		return nil, ErrBusy
+	}
+	return unlock, err
+}
+
+// Decision is a person's answer to "is this the same person?" about two accounts, each named
+// by AccountKey.
+type Decision struct {
+	A    string    `json:"a"`
+	B    string    `json:"b"`
+	Same bool      `json:"same"`
+	At   time.Time `json:"at"`
+}
+
+// AccountKey names an account across the index: its connection id and its id there.
+func AccountKey(conn, id string) string { return conn + "/" + id }
+
+// Decisions reads the saved answers.
+func (s *Store) Decisions() ([]Decision, error) {
+	b, err := os.ReadFile(filepath.Join(s.dir(), linksFile))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var out []Decision
+	err = s.open("incentru-index-links", b, &out)
+	return out, err
+}
+
+// Decide saves an answer about two accounts, replacing an earlier one about the same pair.
+func (s *Store) Decide(d Decision) error {
+	if err := s.ensure(); err != nil {
+		return err
+	}
+	unlock, err := fileutil.Lock(filepath.Join(s.dir(), linksFile+".lock"))
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	all, err := s.Decisions()
+	if err != nil {
+		return err
+	}
+	kept := all[:0]
+	for _, x := range all {
+		if !(x.A == d.A && x.B == d.B) && !(x.A == d.B && x.B == d.A) {
+			kept = append(kept, x)
+		}
+	}
+	b, err := s.seal("incentru-index-links", append(kept, d))
+	if err != nil {
+		return err
+	}
+	return fileutil.WriteAtomic(s.dir(), linksFile, b, 0o600)
+}

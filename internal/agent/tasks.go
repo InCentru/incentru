@@ -25,7 +25,10 @@ const (
 	DefaultTimeout = 10 * time.Minute
 	// MaxOutputBytes is the largest output the agent reports.
 	MaxOutputBytes = 4 << 20
-	maxMessage     = 4 << 10
+	// MaxLocalOutputBytes is the largest output a local run may ask for with max_output_bytes:
+	// its output stays on the machine, as when the index lists a large directory.
+	MaxLocalOutputBytes = 64 << 20
+	maxMessage          = 4 << 10
 
 	defaultSearchLimit = 20
 	maxSearchLimit     = 50
@@ -419,7 +422,7 @@ func (a *Agent) run(ctx context.Context, t *task) *agentv2.Result {
 		return failed(agentv2.ErrorCode_ERROR_CODE_AGENT, say("the output cannot be encoded: "+err.Error()), 0, false)
 	}
 	limit := uint64(MaxOutputBytes)
-	if m := task.GetMaxOutputBytes(); m > 0 && m < limit {
+	if m := task.GetMaxOutputBytes(); m > 0 && (m < limit || t.local && m <= MaxLocalOutputBytes) {
 		limit = m
 	}
 	if uint64(len(raw)) > limit {

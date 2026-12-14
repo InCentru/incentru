@@ -21,6 +21,7 @@ import (
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/control"
 	"github.com/InCentru/incentru/internal/identity"
+	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/mcp"
@@ -79,7 +80,7 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 		Registry: registry, Log: log, Locks: inForce, Recorder: locks.NewRecorder(directory, quietLog()),
 		Secrets: agent.LocalSecrets(getenv, getenv("INCENTRU_SECRETS_DIR")),
 		Local:   env, LocalStore: store, Masking: settings, Summarizer: summarizer, FieldModel: fieldModel(summarizer),
-		FieldClassesDir: directory,
+		FieldClassesDir: directory, Changed: noteIndexChange(directory, log),
 	})
 	declareFieldClasses(a, data)
 	connector.SetRefusalHook(a.RecordRefusal)
@@ -106,6 +107,10 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 				log.Warn("the activity log cannot be written", "error", err)
 			}
 		},
+	}
+	if env != nil {
+		// Without a local key, nothing was ever indexed here.
+		cfg.Index = &index.Cache{Store: index.NewStore(directory, env)}
 	}
 	if id, ok := enrolledID(directory); ok {
 		// The organisation's rule for changes made by AI tools, as `incentru up` last saved it.

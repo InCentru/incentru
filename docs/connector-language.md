@@ -15,6 +15,7 @@ contract](connector-contract.md) describes the rest of the file.
 | 2 | Language 1, plus pagination, `for_each` loops, the auth types `query`, `oauth2_refresh_token`, `hmac`, `aws_sigv4` and `session`, client certificates (`client_cert`, `client_key`), `form`, raw and `multipart` bodies, XML and text responses, and retries. |
 | 3 | Language 2, plus `preview`, `undo` and `undo_note` on actions: how incentru shows a change to a person before it runs; and `always_approve`, for a change that always waits for a person's approval. |
 | 4 | Language 3, plus [`translations`](#translations): the module's text in other languages. |
+| 5 | Language 4, plus [`index`](#index): the kinds of things the system holds, so incentru can list them on the machine. |
 
 incentru reads every language version it has shipped. A module that uses a language 2 key must say
 `"language": 2`; otherwise it is refused:
@@ -27,7 +28,7 @@ A module written in a newer language than the incentru that reads it is refused 
 it needs:
 
 ```text
-the module is written in declarative language 5, and this incentru reads declarative languages 1 to 4: update incentru to run it (this is incentru 0.4.0)
+the module is written in declarative language 6, and this incentru reads declarative languages 1 to 5: update incentru to run it (this is incentru 0.4.0)
 ```
 
 Write a module in the lowest language that has what it needs, so that older incentru releases can
@@ -70,6 +71,76 @@ has none.
 - A translation of a text the module no longer has is ignored, so a module keeps loading when its
   English changes. `integrations lint` reports such translations, and every text a catalog does
   not translate yet, so a catalog stays complete.
+
+## Index
+
+`index` says what kinds of things the system holds (people, groups, pages, posts, orders,
+products, tickets, files, devices and so on) and which read action lists each. incentru lists
+them every 15 minutes and keeps the list on the machine, encrypted, so that people and things can
+be found across every system at once, a person's accounts and things shown together, and changes
+noticed between two refreshes. See [Find people and things](find.md) for what people see.
+
+Every kind is described the same way: a title, its state, its dates, a few key facts and links to
+things of other kinds.
+
+```json
+"language": 5,
+"index": {
+  "kinds": [
+    {
+      "kind": "person", "label": "Customers", "action": "list_customers",
+      "input": {"per_page": "100"},
+      "rows": "out.customers",
+      "next": {"input": "page", "value": "out.next_page"},
+      "since": {"input": "modified_after", "format": "rfc3339"},
+      "fields": {"id": "row.id", "title": "row.first_name + ' ' + row.last_name",
+                 "email": "row.email", "login": "row.username", "created": "row.date_created"}
+    },
+    {
+      "kind": "order", "label": "Orders", "action": "list_orders",
+      "rows": "out.orders",
+      "fields": {"id": "row.id", "title": "'Order ' + string(row.number)", "state": "row.status",
+                 "open": "row.status in ['pending', 'processing']", "created": "row.date_created",
+                 "url": "row.link"},
+      "facts": [{"label": "Total", "value": "row.total + ' ' + row.currency"}],
+      "links": [{"label": "Customer", "kind": "person", "value": "row.billing.email"}]
+    }
+  ]
+}
+```
+
+- `kind` is one of `person`, `group`, `page`, `post`, `comment`, `order`, `product`, `ticket`,
+  `issue`, `task`, `file`, `device`, `licence`, `plugin`, `site`, `domain`, `dns_record`,
+  `message`, `event` and `other`. `label` names the things for people; it is translatable.
+- `action` is a `read_only` action of the module. `input` gives its input, each value a CEL
+  expression with `conn` bound. `rows` is a CEL list of the listed items, with `out` (the
+  action's output) bound.
+- `next` pages through the list: the input key that asks for the next page, and a CEL value over
+  `out` that is the next page's token. The list ends when the value is null or empty.
+- `since` lets a refresh ask only for what changed: the input key that takes a time, written as
+  `rfc3339` (the default), `unix` or `unix_ms`. A full refresh still runs every two hours, and
+  only a full refresh can tell that something was removed.
+- `fields` map each standard field to a CEL value with `row` bound. Every kind may map `id`
+  (required), `title` (required), `state`, `open` (a bool: whether it still needs something),
+  `created`, `updated` (times as RFC 3339 text, or seconds or milliseconds since 1970) and `url`.
+- A `person` may also map `email`, `emails`, `login`, `off` (a bool: the account is turned off),
+  `admin`, `groups`, `roles`, `two_step` and `last_sign_in`, and needs a `title`, `email` or
+  `login`. A `group` may map `email` and `members` (a list of the members' emails, logins or ids),
+  or list its members with a `members` action whose input has `group` bound.
+- `facts` are a few key facts worth showing and comparing, each a label and a CEL value shown as
+  text: a price, who can open a file, a plugin's version. When one changes between two refreshes,
+  the change is noticed.
+- `links` point at things of other kinds: a label, the `kind` linked to, and a CEL string or list
+  of the linked things' ids in the same system, or, for people, their email addresses or logins.
+  An order's customer, a file's owner and a ticket's requester are links, and they put the order,
+  the file and the ticket on that person's page.
+- A value that fails on one row (a missing key, say) is left out for that row; one that does not
+  compile is refused when the module is checked.
+
+People are joined across systems by email address (in any case), then by login when they have no
+different address, and never by name alone. A module with `index` says `"language": 5`; older
+incentru releases refuse it with the version it needs. Built-in, declarative and wasm modules can
+all have one.
 
 ## What expressions read
 

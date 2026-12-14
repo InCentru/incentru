@@ -28,6 +28,9 @@ the InCentru Client in the browser, and starts it in the background when it is n
 | `data export <file>` | Save the connections with their passwords, your settings and own locks to a file encrypted with a passphrase (asked twice, or `--passphrase-file`). |
 | `data import <file>` | Bring a setup file in: systems already here stay as they are, settings come only to a computer with no systems yet. `--preview` only shows what would change. |
 | `data delete --yes` | Delete everything incentru keeps on this computer, the activity record included. Refused while the computer is in an organisation. |
+| `index status [--json]` | Show where the list of people and other things kept from each system stands: up to date, refreshing, off, or the reason it could not refresh, with counts and the last refresh. See [Find people and things](find.md). |
+| `index refresh [<system>]` | Refresh the list now, for every system or the one named. When the Client or `incentru up` is refreshing already, it says so and leaves it to them. |
+| `index off\|on <system>` | Keep a system out of the list, and forget what was kept from it, or put it back. |
 | `activity check` | Check that the activity log and the lock refusal record were not changed, and print their heads. `activity verify` is the same. See [Checking the records](client.md#checking-the-records). |
 | `activity export` | Write the activity log for a SIEM, as JSON lines or CEF, to a file or a syslog server (TLS, TCP or UDP); `--follow` keeps sending new entries. See [Sending the activity log to a SIEM](siem.md). |
 | `locks try` | Show which recorded AI calls a lock or a flow would have refused, or keep trying locks from now on (`--from-now`). See [Trying a lock first](locks.md#trying-a-lock-first). |

@@ -37,7 +37,7 @@ const Version = 1
 // LanguageVersion is the newest version of the declarative language this package reads, and
 // MinLanguage the oldest. Every version in between is read too.
 const (
-	LanguageVersion = 4
+	LanguageVersion = 5
 	MinLanguage     = 1
 )
 
@@ -174,6 +174,9 @@ type Module struct {
 	// each text a person reads (Texts) in English to its translation. The Client shows the one
 	// for its language, and the English text where there is none.
 	Translations map[string]map[string]string `json:"translations,omitempty"`
+	// Index says how incentru lists the system's people, groups and records for the index it
+	// keeps on the machine. Any kind of module may have one.
+	Index *Index `json:"index,omitempty"`
 
 	// The keys below are the declarative language's, for a declarative module only.
 
@@ -500,6 +503,9 @@ func Parse(raw []byte) (*Module, error) {
 		return nil, err
 	}
 	if err := checkTasks(m); err != nil {
+		return nil, err
+	}
+	if err := m.checkIndex(); err != nil {
 		return nil, err
 	}
 	for key, a := range m.Actions {

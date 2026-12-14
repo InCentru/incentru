@@ -1,0 +1,126 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package index
+
+import (
+	"fmt"
+	"testing"
+	"time"
+)
+
+func sample() []*Snapshot {
+	dir := &Snapshot{Conn: "c1", ConnName: "Directory", Accounts: []Account{
+		{ID: "uid=ada", Name: "Ada Lovelace", Email: "Ada@Example.org", Login: "ada"},
+		{ID: "uid=bo", Name: "Bo Ștefan", Email: "bo@example.org", Login: "bo"},
+		{ID: "uid=cy", Name: "Cy Example", Login: "cy"},
+		{ID: "uid=dee", Name: "Dee Example", Email: "dee@example.org", Login: "dee"},
+	}, Groups: []Group{{ID: "cn=finance", Name: "finance", Members: []string{"uid=ada"}}}}
+	desk := &Snapshot{Conn: "c2", ConnName: "Helpdesk", Accounts: []Account{
+		{ID: "7", Name: "Ada L.", Email: "ada@example.org"},
+		{ID: "8", Name: "Cy", Login: "CY"},
+		{ID: "9", Name: "Dee Example", Email: "dee.other@example.org", Login: "dee"},
+	}, Records: []Record{{Kind: "ticket", ID: "T-1042", Title: "Printer jammed on floor two",
+		Links: []Link{{Label: "Requester", Kind: "person", Values: []string{"ada@example.org"}}}}},
+		Labels: map[string]string{"ticket": "Tickets"}}
+	return []*Snapshot{dir, desk}
+}
+
+func TestLinkJoinsByEmailThenLoginNeverByName(t *testing.T) {
+	p := LinkPeople(sample(), nil)
+	ada := p.Of("c1", "uid=ada")
+	if ada != p.Of("c2", "7") || len(ada.Accounts) != 2 || ada.Email != "ada@example.org" {
+		t.Fatalf("ada: %+v", ada)
+	}
+	if p.Of("c1", "uid=cy") != p.Of("c2", "8") {
+		t.Fatal("cy: the same login with no address should join")
+	}
+	dee, other := p.Of("c1", "uid=dee"), p.Of("c2", "9")
+	if dee == other {
+		t.Fatal("dee: a login shared by different addresses joined")
+	}
+	if len(dee.Maybe) != 1 || dee.Maybe[0] != other.ID {
+		t.Fatalf("dee: same name should be a maybe: %v", dee.Maybe)
+	}
+	if got := ada.Groups["c1"]; len(got) != 1 || got[0] != "finance" {
+		t.Fatalf("ada groups: %v", ada.Groups)
+	}
+	same := LinkPeople(sample(), []Decision{{A: "c1/uid=dee", B: "c2/9", Same: true}})
+	if same.Of("c1", "uid=dee") != same.Of("c2", "9") {
+		t.Fatal("a same decision should join")
+	}
+	not := LinkPeople(sample(), []Decision{{A: "c2/9", B: "c1/uid=dee", Same: false}})
+	if len(not.Of("c1", "uid=dee").Maybe) != 0 {
+		t.Fatal("a not-the-same decision should drop the maybe")
+	}
+	if ada.ID != LinkPeople(sample(), nil).Of("c2", "7").ID {
+		t.Fatal("person ids are not stable")
+	}
+}
+
+func TestSearchFindsByPrefixTypoAndAccents(t *testing.T) {
+	s := NewSearcher(sample(), nil)
+	for q, want := range map[string]string{
+		"ada":             "Ada Lovelace",
+		"lovel":           "Ada Lovelace",
+		"lovelcae":        "Ada Lovelace",
+		"ADA@EXAMPLE.ORG": "Ada Lovelace",
+		"stefan":          "Bo Ștefan",
+		"ștef":            "Bo Ștefan",
+	} {
+		g := s.Search(q, Options{})
+		if len(g) == 0 || g[0].Kind != KindPerson || g[0].Hits[0].Person.Name != want {
+			t.Errorf("%q: %+v", q, g)
+		}
+	}
+	g := s.Search("printer", Options{})
+	if len(g) != 1 || g[0].Kind != "ticket" || g[0].Label != "Tickets" || g[0].Hits[0].Snap.ConnName != "Helpdesk" {
+		t.Fatalf("printer: %+v", g)
+	}
+	if g := s.Search("1042", Options{}); len(g) != 1 || g[0].Hits[0].Record.ID != "T-1042" {
+		t.Fatalf("id: %+v", g)
+	}
+	if g := s.Search("finance", Options{Kinds: []string{KindPerson}}); len(g) != 0 {
+		t.Fatalf("kinds: %+v", g)
+	}
+	if g := s.Search("ada printer", Options{}); len(g) != 0 {
+		t.Fatalf("every word must match: %+v", g)
+	}
+}
+
+var firstNames = []string{"Ada", "Bogdan", "Carmen", "Dorin", "Elena", "Florin", "Gina", "Horia", "Ioana", "Mihai", "Ștefan", "Radu"}
+var last = []string{"Popescu", "Ionescu", "Lovelace", "Example", "Munteanu", "Dumitru", "Stan", "Matei", "Constantin", "Marin"}
+
+func big(n int) []*Snapshot {
+	s := &Snapshot{Conn: "c1", ConnName: "Directory", Labels: map[string]string{"ticket": "Tickets"}}
+	for i := 0; i < n/2; i++ {
+		f, l := firstNames[i%len(firstNames)], last[(i/len(firstNames))%len(last)]
+		s.Accounts = append(s.Accounts, Account{ID: fmt.Sprintf("u%06d", i), Name: fmt.Sprintf("%s %s %d", f, l, i),
+			Email: fmt.Sprintf("%s.%s%d@example.org", f, l, i), Login: fmt.Sprintf("%s%d", l, i)})
+		s.Records = append(s.Records, Record{Kind: "ticket", ID: fmt.Sprintf("T-%d", i),
+			Title: fmt.Sprintf("Request %d about %s access", i, l)})
+	}
+	return []*Snapshot{s}
+}
+
+func TestSearch50kUnder50ms(t *testing.T) {
+	if testing.Short() || raceEnabled {
+		t.Skip("timing")
+	}
+	s := NewSearcher(big(50_000), nil)
+	for _, q := range []string{"a", "ion", "popescu 1234", "munteanuu", "constnatin", "example.org", "t-4242"} {
+		start := time.Now()
+		s.Search(q, Options{})
+		if d := time.Since(start); d > 50*time.Millisecond {
+			t.Errorf("%q took %v", q, d)
+		}
+	}
+}
+
+func BenchmarkSearch50k(b *testing.B) {
+	s := NewSearcher(big(50_000), nil)
+	for b.Loop() {
+		s.Search("constnatin", Options{})
+		s.Search("ion", Options{})
+	}
+}

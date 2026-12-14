@@ -19,7 +19,7 @@ actions depends on its `kind`:
 | `declarative` | incentru itself, from `connector.json` alone: no code | `language`: the declarative language version |
 | `wasm` | a WebAssembly module, `connector.wasm` in the module's directory, run in a sandbox | `host`: the host API version |
 
-This version of incentru reads contract 1, declarative languages 1 and 2, and host API 1, and runs
+This version of incentru reads contract 1, declarative languages 1 to 5, and host API 1, and runs
 all three kinds. [WebAssembly connectors](wasm-connectors.md) describes the sandbox and the host
 API.
 
@@ -31,7 +31,7 @@ modules bumps `contract`. `language` and `host` version the declarative language
 WebAssembly host API the same way. incentru refuses a module whose versions it does not read, and
 says which ones it reads.
 
-The declarative language has versions 1 and 2, described in
+The declarative language has versions 1 to 5, described in
 [The declarative language](connector-language.md#language-versions). incentru reads every version
 it has shipped, and refuses a module written in a newer one with a version error that names the
 versions it reads.
@@ -381,6 +381,12 @@ screens, and use invented names in examples.
 
 `translations` carries the module's text in other languages, and the Client shows it in the
 language it is in. See [Translations](connector-language.md#translations) for the format.
+
+## Index
+
+`index` says what kinds of things the system holds and which read action lists each, so incentru
+can keep a list of them on the machine for Find, a person's page and noticed changes. Any kind of
+module can have one. See [Index](connector-language.md#index) for the format.
 
 ## What the check checks
 

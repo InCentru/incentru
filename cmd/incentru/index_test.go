@@ -1,0 +1,120 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package main
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/InCentru/incentru/internal/index"
+	"github.com/InCentru/incentru/internal/local"
+)
+
+// startIndexedDemo starts the demo systems and refreshes the index from them.
+func startIndexedDemo(t *testing.T) (map[string]string, string) {
+	t.Helper()
+	env := standaloneEnv(t)
+	getenv := func(name string) string { return env[name] }
+	directory := stateDir("", getenv)
+	store, err := local.Open(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	if _, err := startDemo(ctx, store, directory, "", getenv, "127.0.0.1:0", "127.0.0.1:0", func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	if code, out, errOut := invoke(t, env, "index", "refresh"); code != 0 {
+		t.Fatalf("index refresh: %d %s%s", code, out, errOut)
+	}
+	return env, directory
+}
+
+func TestIndexListsTheDemoSystems(t *testing.T) {
+	env, directory := startIndexedDemo(t)
+	code, out, errOut := invoke(t, env, "index", "status")
+	if code != 0 || !strings.Contains(out, "demo-directory") || !strings.Contains(out, "up to date") {
+		t.Fatalf("status: %d %s%s", code, out, errOut)
+	}
+	st, err := openIndex(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snaps := []*index.Snapshot{}
+	for id := range st.Stamps() {
+		s, err := st.Load(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		snaps = append(snaps, s)
+	}
+	s := index.NewSearcher(snaps, nil)
+	g := s.Search("mei chen", index.Options{})
+	if len(g) == 0 || g[0].Kind != index.KindPerson {
+		t.Fatalf("mei chen: %+v", g)
+	}
+	mei := g[0].Hits[0].Person
+	if len(mei.Accounts) != 1 || mei.Email != "mei.chen@example.org" {
+		t.Fatalf("mei: %+v", mei)
+	}
+	if g := s.Search("laptop", index.Options{Kinds: []string{"ticket"}}); len(g) != 1 || g[0].Label != "Tickets" {
+		t.Fatalf("laptop: %+v", g)
+	}
+}
+
+func TestClientFindsAPersonWithTheirTickets(t *testing.T) {
+	env, directory := startIndexedDemo(t)
+	getenv := func(name string) string { return env[name] }
+	ops := &nodeOps{directory: directory, explicitDir: true, getenv: getenv, log: quietLog()}
+	ctx := context.Background()
+	res, err := ops.Find(ctx, "mei", nil, 0)
+	if err != nil || len(res.Groups) == 0 || res.Groups[0].Kind != "person" || res.Groups[0].Label != "People" {
+		t.Fatalf("find: %v %+v", err, res)
+	}
+	mei := res.Groups[0].Items[0]
+	if mei.Title != "Mei Chen" || mei.Detail != "mei.chen@example.org" {
+		t.Fatalf("mei: %+v", mei)
+	}
+	p, err := ops.Person(ctx, mei.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Accounts) != 1 || p.Accounts[0].System != "demo-directory" || len(p.Things) != 1 {
+		t.Fatalf("person: %+v", p)
+	}
+	if th := p.Things[0]; th.System != "demo-api" || th.Label != "Tickets" || th.Link != "Requester" || th.Count == 0 ||
+		th.Items[0].Title == "" {
+		t.Fatalf("tickets: %+v", th)
+	}
+	v, err := ops.IndexStatus(ctx)
+	if err != nil || len(v.Systems) < 2 || v.EveryMinutes != 15 {
+		t.Fatalf("status: %v %+v", err, v)
+	}
+	for _, s := range v.Systems {
+		if s.System == "demo-api" && (s.Things == 0 || s.Words != "Up to date.") {
+			t.Fatalf("demo-api: %+v", s)
+		}
+	}
+}
+
+func TestFindToolAnswersWithPlaceholders(t *testing.T) {
+	env, _ := startIndexedDemo(t)
+	withStdin(t, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`+"\n"+
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"find","arguments":{"query":"mei chen"}}}`+"\n"+
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"find","arguments":{"query":"laptop","kinds":["ticket"]}}}`+"\n")
+	code, out, errOut := invoke(t, env, "mcp")
+	if code != 0 {
+		t.Fatalf("mcp: %d %s", code, errOut)
+	}
+	for _, raw := range []string{"Mei Chen", "mei.chen@example.org", "Chen"} {
+		if strings.Contains(out, raw) {
+			t.Fatalf("find sent %q: %s", raw, out)
+		}
+	}
+	if !strings.Contains(out, `demo-directory`) || !strings.Contains(out, `[email `) || !strings.Contains(out, `\"kind\":\"ticket\"`) {
+		t.Fatalf("find: %s", out)
+	}
+}
