@@ -61,9 +61,9 @@ func (s *server) callHash(tool, conn, action string, filled []byte) string {
 // holding outside content, and the change then lists those reads; or because the integration
 // marks the action as one that always waits for approval (always_approve).
 //
-// preview, when not nil, describes a change the gate is about to keep, for the person who
-// decides; it runs only then, not for a call already waiting.
-func (s *server) hold(tool, conn, action string, input any, filled []byte, preview func() *approval.Preview) (map[string]any, string) {
+// fill, when not nil, describes a change the gate is about to keep, for the person who decides
+// (its preview, or a task's steps); it runs only then, not for a call already waiting.
+func (s *server) hold(tool, conn, action string, input any, filled []byte, fill func(*approval.Change)) (map[string]any, string) {
 	st := s.cfg.Approvals
 	reads, readsMore := s.sessionReads()
 	why := "on this machine every change waits until the user approves it in the incentru Client"
@@ -120,11 +120,15 @@ func (s *server) hold(tool, conn, action string, input any, filled []byte, previ
 	if !s.holds() {
 		c.Read, c.ReadMore = reads, readsMore
 	}
-	if preview != nil {
-		c.Preview = preview()
+	if fill != nil {
+		fill(&c)
 	}
 	if !s.cfg.Locks.NoReveal {
-		c.Values = s.table.Subset(masking.Tokens(text + previewText(c.Preview)))
+		shown := text + previewText(c.Preview)
+		for i := range c.Steps {
+			shown += previewText(&c.Steps[i])
+		}
+		c.Values = s.table.Subset(masking.Tokens(shown))
 	}
 	c, err := st.Add(c)
 	if err != nil {
