@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "language": 5,
+  "language": 6,
   "kind": "builtin",
   "key": "ldap",
   "name": "LDAP and Active Directory",
@@ -141,10 +141,21 @@
     "kinds": {"cn": "name", "uid": "name"}
   },
   "tasks": [
-    {"key": "unlock", "title": "Unlock an account", "request": "In {system}, unlock the account of Jane Doe and tell me when it's done.", "actions": ["search", "unlock"]},
+    {"key": "unlock", "title": "Unlock an account", "family": "people", "request": "In {system}, unlock the account of Jane Doe and tell me when it's done.", "actions": ["search", "unlock"],
+     "inputs": [{"key": "person", "label": "Whose account", "type": "person", "required": true}],
+     "steps": [{"key": "unlock", "title": "Unlock the account", "action": "unlock", "input": {"dn": "input.person.id"}}]},
     {"key": "inactive", "title": "Find accounts nobody uses", "request": "In {system}, list the accounts that haven't signed in for 90 days, with when each last signed in.", "actions": ["search"]},
     {"key": "group_members", "title": "See who is in a group", "request": "In {system}, who is in the Finance group?", "actions": ["search"]},
-    {"key": "leaver", "title": "Disable the account of someone who left", "request": "In {system}, disable the account of John Smith, who has left Example Org, and remove them from their groups.", "actions": ["search", "disable", "group_remove_member"]}
+    {"key": "leaver", "title": "Disable the account of someone who left", "request": "In {system}, disable the account of John Smith, who has left Example Org, and remove them from their groups.", "actions": ["search", "disable", "group_remove_member"]},
+    {"key": "reset_password", "title": "Set a new password", "family": "people",
+     "inputs": [{"key": "person", "label": "Whose account", "type": "person", "required": true},
+                {"key": "password", "label": "New password", "help": "Give it to them in person or by phone, never by email.", "type": "password", "required": true}],
+     "steps": [{"key": "set", "title": "Set the new password", "action": "set_password", "input": {"dn": "input.person.id", "password": "input.password"}}]},
+    {"key": "leaving", "title": "Turn off their directory account", "recipe": "someone_leaving",
+     "steps": [
+       {"key": "off", "title": "Turn off the account", "action": "disable", "input": {"dn": "input.person.id"}},
+       {"key": "groups", "title": "Remove them from their groups", "action": "group_remove_member", "each": "input.person.groups", "optional": true,
+        "input": {"group_dn": "item", "member_dn": "input.person.id"}}]}
   ],
   "actions": {
     "search": {
@@ -334,6 +345,7 @@
       "classes": {"dn": "identifier"}
     },
     "enable": {
+      "undo": "disable",
       "title": "Enable an account",
       "description": "Enables an Active Directory account.",
       "input_schema": {
@@ -347,6 +359,7 @@
       "classes": {"dn": "identifier"}
     },
     "disable": {
+      "undo": "enable",
       "title": "Disable an account",
       "description": "Disables an Active Directory account.",
       "input_schema": {
@@ -360,6 +373,7 @@
       "classes": {"dn": "identifier"}
     },
     "group_add_member": {
+      "undo": "group_remove_member",
       "title": "Add a group member",
       "description": "Adds an entry to a group. Nothing changes when it is already a member.",
       "input_schema": {
@@ -381,6 +395,7 @@
       "classes": {"group_dn": "identifier", "member_dn": "identifier", "changed": "organisational"}
     },
     "group_remove_member": {
+      "undo": "group_add_member",
       "title": "Remove a group member",
       "description": "Removes an entry from a group. Nothing changes when it is not a member.",
       "input_schema": {
@@ -519,6 +534,15 @@
   },
   "translations": {
     "ro": {
+      "Whose account": "Contul cui",
+      "Unlock the account": "Deblochează contul",
+      "Set a new password": "Setează o parolă nouă",
+      "New password": "Parola nouă",
+      "Give it to them in person or by phone, never by email.": "Dă-i-o personal sau la telefon, niciodată prin e-mail.",
+      "Set the new password": "Setează parola nouă",
+      "Turn off their directory account": "Dezactivează contul din director",
+      "Turn off the account": "Dezactivează contul",
+      "Remove them from their groups": "Scoate persoana din grupurile ei",
       "Department": "Departament",
       "Groups": "Grupuri",
       "Job title": "Funcție",

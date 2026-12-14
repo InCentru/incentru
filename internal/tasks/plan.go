@@ -713,8 +713,9 @@ func autoShow(label string, out any) *Shown {
 	if list != nil {
 		for _, r := range list {
 			if rm, ok := r.(map[string]any); ok {
-				for _, k := range sortedKeys(rm) {
-					if len(sh.Columns) < 6 && scalar(rm[k]) && !slices.Contains(sh.Columns, k) {
+				flat := flatten(rm)
+				for _, k := range sortedKeys(flat) {
+					if len(sh.Columns) < 6 && !slices.Contains(sh.Columns, k) {
 						sh.Columns = append(sh.Columns, k)
 					}
 				}
@@ -730,9 +731,10 @@ func autoShow(label string, out any) *Shown {
 			}
 			row := make([]string, len(sh.Columns))
 			rm, isMap := r.(map[string]any)
+			flat := flatten(rm)
 			for j, c := range sh.Columns {
 				if isMap {
-					row[j] = preview.Words(rm[c])
+					row[j] = preview.Words(flat[c])
 				} else if j == 0 {
 					row[j] = preview.Words(r)
 				}
@@ -754,6 +756,35 @@ func autoShow(label string, out any) *Shown {
 		sh.Columns, sh.Rows, sh.Value = nil, nil, preview.Words(out)
 	}
 	return sh
+}
+
+// flatten keeps a row's plain values and lists of plain values, with those of the objects it
+// holds one level down named "<key> <field>".
+func flatten(row map[string]any) map[string]any {
+	out := map[string]any{}
+	for k, v := range row {
+		switch x := v.(type) {
+		case map[string]any:
+			for k2, v2 := range x {
+				if plain(v2) {
+					out[k+" "+k2] = v2
+				}
+			}
+		default:
+			if plain(x) {
+				out[k] = x
+			}
+		}
+	}
+	return out
+}
+
+// plain is a plain value, or a list of them.
+func plain(v any) bool {
+	if l, ok := v.([]any); ok {
+		return !slices.ContainsFunc(l, func(x any) bool { return !scalar(x) })
+	}
+	return scalar(v)
 }
 
 func scalar(v any) bool {

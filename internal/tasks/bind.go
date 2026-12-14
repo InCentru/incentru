@@ -263,10 +263,7 @@ func bindPerson(v any, c Conn, s *index.Searcher, snap *index.Snapshot) (map[str
 			continue
 		}
 		a := r.Account
-		groups := []any{}
-		for _, g := range s.People.AccountGroups(r) {
-			groups = append(groups, g)
-		}
+		groups := groupIDs(r.Snap, a)
 		email := a.Email
 		if all := a.AllEmails(); email == "" && len(all) > 0 {
 			email = all[0]
@@ -342,6 +339,38 @@ func settings(c Conn) map[string]any {
 			}
 		}
 		out[k] = v
+	}
+	return out
+}
+
+// groupIDs are the ids of the account's groups in its system: the groups that list it as a
+// member, and the ones the system lists on the account, by id or name.
+func groupIDs(snap *index.Snapshot, a *index.Account) []any {
+	keys := map[string]bool{}
+	for _, k := range append(a.AllEmails(), a.ID, a.Login) {
+		if k = strings.ToLower(strings.TrimSpace(k)); k != "" {
+			keys[k] = true
+		}
+	}
+	out := []any{}
+	add := func(id string) {
+		if id != "" && !slices.Contains(out, any(id)) {
+			out = append(out, id)
+		}
+	}
+	for _, g := range snap.Groups {
+		if slices.ContainsFunc(g.Members, func(m string) bool { return keys[strings.ToLower(strings.TrimSpace(m))] }) {
+			add(g.ID)
+		}
+	}
+	for _, name := range a.Groups {
+		id := name
+		for _, g := range snap.Groups {
+			if g.ID == name || strings.EqualFold(g.Name, name) {
+				id = g.ID
+			}
+		}
+		add(id)
 	}
 	return out
 }
