@@ -167,11 +167,11 @@ func (o *nodeOps) TaskForm(ctx context.Context, id string) (client.TaskForm, err
 			}
 		}
 		for _, op := range options {
-			label := op.Label
-			if label == "" {
-				label = periodLabel(op.Value)
+			label := t.of(op.Label)
+			if op.Label == "" {
+				label = periodLabel(ctx, op.Value)
 			}
-			v.Options = append(v.Options, client.TaskOption{Value: op.Value, Label: t.of(label)})
+			v.Options = append(v.Options, client.TaskOption{Value: op.Value, Label: label})
 		}
 		password = password || in.Type == "password"
 		f.Inputs = append(f.Inputs, v)
@@ -201,16 +201,16 @@ func (o *nodeOps) TaskForm(ctx context.Context, id string) (client.TaskForm, err
 }
 
 // periodLabel names a period in words.
-func periodLabel(key string) string {
+func periodLabel(ctx context.Context, key string) string {
 	switch key {
 	case "this_month":
-		return "This month"
+		return i18n.Tc(ctx, "This month")
 	case "last_month":
-		return "Last month"
+		return i18n.Tc(ctx, "Last month")
 	case "last_7_days":
-		return "The last 7 days"
+		return i18n.Tc(ctx, "The last 7 days")
 	case "last_30_days":
-		return "The last 30 days"
+		return i18n.Tc(ctx, "The last 30 days")
 	}
 	return key
 }

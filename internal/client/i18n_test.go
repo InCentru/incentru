@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/i18n"
 )
 
@@ -80,7 +81,7 @@ func textKeys(t *testing.T) map[string]string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, dir := range []string{"../../cmd/incentru", ".", "../health", "../advice", "../masking", "../aitools", "../agent", "../preview", "../connector"} {
+	for _, dir := range []string{"../../cmd/incentru", ".", "../health", "../advice", "../masking", "../aitools", "../agent", "../preview", "../connector", "../tasks"} {
 		files, _ := filepath.Glob(filepath.Join(dir, "*.go"))
 		for _, f := range files {
 			if strings.HasSuffix(f, "_test.go") {
@@ -100,6 +101,19 @@ func textKeys(t *testing.T) map[string]string {
 			}
 			for _, m := range goPlural.FindAllStringSubmatch(src, -1) {
 				keys[unquote(t, m[2])] = f
+			}
+		}
+	}
+	// The ready-made tasks are incentru's own texts.
+	for _, r := range contract.Recipes() {
+		for _, k := range []string{r.Title, r.Description} {
+			keys[k] = "contract/recipes.json"
+		}
+		for _, in := range r.Inputs {
+			for _, k := range []string{in.Label, in.Help} {
+				if k != "" {
+					keys[k] = "contract/recipes.json"
+				}
 			}
 		}
 	}
