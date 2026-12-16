@@ -170,6 +170,9 @@ func RunEntry(binary string) string { return Client.RunEntry(binary) }
 // RunEntry is the command Windows runs at sign-in.
 func (v Service) RunEntry(binary string) string {
 	if tray, ok := TrayBeside(binary); ok && v.Tray {
+		if !TrayHides(tray) {
+			return `"` + tray + `"`
+		}
 		return `"` + tray + `" --background`
 	}
 	return `"` + binary + `" ` + strings.Join(v.Args, " ")
@@ -306,6 +309,11 @@ func remove(path string) error {
 	}
 	return nil
 }
+
+// TrayHides says the incentru app at tray starts without its window when given --background.
+// A Windows tray without a window of its own takes no options and starts hidden; a program
+// that can tell the two apart replaces this.
+var TrayHides = func(tray string) bool { return true }
 
 // TrayName is the file name of the incentru app on Windows; elsewhere it has no .exe.
 const TrayName = "incentru-tray.exe"

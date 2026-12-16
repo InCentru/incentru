@@ -4,6 +4,7 @@
 package main
 
 import (
+	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
@@ -28,6 +29,17 @@ var (
 		return cmd.Process.Release()
 	}
 )
+
+func init() {
+	// Only an app with a window of its own records itself in desktop.json.
+	background.TrayHides = func(tray string) bool {
+		if runtime.GOOS != "windows" {
+			return true
+		}
+		d, ok := client.ReadDesktop(stateDir("", os.Getenv))
+		return ok && strings.EqualFold(filepath.Clean(d.Tray), filepath.Clean(tray))
+	}
+}
 
 // desktopApp returns the incentru app installed beside this program, when it can open its
 // window here: on a desktop, not run by the app itself, and on Linux with the libraries the

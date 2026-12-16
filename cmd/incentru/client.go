@@ -162,7 +162,14 @@ func runClient(ctx context.Context, args []string, stdout, stderr io.Writer, get
 		// Run by the incentru app, the Client leaves notifications to it: they can carry buttons.
 		notify := desktopNotify(dir, s.Port)
 		if getenv("INCENTRU_TRAY") == "1" {
-			notify = func(n client.Notice) error { s.Notify(n); return nil }
+			plain := notify
+			notify = func(n client.Notice) error {
+				if !client.HasDesktop(dir) {
+					return plain(n) // a tray without a window of its own shows none
+				}
+				s.Notify(n)
+				return nil
+			}
 		}
 		go ops.watchApprovals(ctx, notify)
 		go runIndex(ctx, ops.directory, ops.locksFile, ops.getenv, log)

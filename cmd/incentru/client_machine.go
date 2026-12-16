@@ -126,7 +126,9 @@ func (o *nodeOps) Machine(ctx context.Context) (client.MachineView, error) {
 
 // backgroundProblem says why the background Client cannot be switched from this Client, or "".
 // desktop says the incentru app runs this Client.
-func (o *nodeOps) desktop() bool { return o.getenv("INCENTRU_TRAY") == "1" }
+func (o *nodeOps) desktop() bool {
+	return o.getenv("INCENTRU_TRAY") == "1" && client.HasDesktop(o.directory)
+}
 
 func (o *nodeOps) backgroundProblem(lang string) string {
 	switch {
