@@ -220,6 +220,7 @@
         out.replaceChildren();
         try {
           await api("POST", "/api/data/delete", { confirm: true });
+          window.App.clearCache();
           toast(t("Everything incentru kept here is deleted"));
           await window.App.refreshOverview();
           location.hash = "#start";

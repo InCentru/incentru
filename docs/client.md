@@ -2,28 +2,51 @@
 
 What the InCentru Client, the local dashboard, shows and how it handles real values.
 
-The Client is a local page to set up this machine for any AI tool and to see what AI tools worked
-with, with the real values filled in. Run `incentru` on its own to open it. The first time, it opens on
-a short setup (see First-run setup below); after that it opens on Home. The nav has five pages:
-Home, Systems, Privacy, History and Settings. Setup, Approvals, AI tools and InCentru Cloud open
-from them, and every earlier address still works. Wherever a system or an AI tool appears, it
-carries its mark: the logo, a neutral glyph or its initials (see [Logos](logos.md)).
+The Client is the app you look after your systems with, and where you see what AI tools did in them,
+with the real values filled in. It works with or without an AI tool. Run `incentru` on its own to
+open it. The menu has five places, and Settings at the bottom: **Home**, **Find**, **Tasks**,
+**Activity** and **Systems**. Wherever a system or an AI tool
+appears, it carries its mark: the logo, a neutral glyph or its initials (see [Logos](logos.md)).
 
-- **Home**: one line saying whether everything is ready ("Ready: Cursor connected, 2
-  systems connected."), or what is missing, with the button that fixes it; a link to finish the
-  setup while it is not done. Below it, **Waiting for you**: each change waiting for approval
-  written as one sentence with the real names ("VS Code wants to unlock an account in
-  Example Directory: Jane Doe"), with Approve, Reject and Details. The names come from the values
-  the change uses (at most three); showing them is recorded as a reveal, and under `no_reveal`
-  no names are shown. Then **Things you can ask**: for each connected system, the ready requests
-  its integration brings (see [Tasks](connector-contract.md#tasks)), each with a Copy button to
-  paste it into your AI tool; a request that changes something says you approve it first when
-  every change waits for approval. A system whose integration brings none gets "What can you do
-  in <system>?". With no system yet, Home offers to connect one or to try the Example Org demo.
-  The nav shows on Home how many changes wait.
-- **Setup**: the first-run setup, described below.
-- **History** has two views: **Conversations** (the Sessions screen) and **Every request** (the
-  Activity screen).
+- **Home** opens with what matters now:
+  - The search field: type a name or a few words and press Enter to look in every system at once.
+    **Ctrl K** (⌘K on a Mac) puts you in it from any page.
+  - **Needs you**: the changes that wait for your OK, with the real names, and each problem found
+    in your systems or on this computer, with the button that fixes it. Showing the names is
+    recorded as a reveal, and under `no_reveal` no names are shown. An AI tool that isn't connected
+    is never listed here: you don't need one. When nothing needs you, this part isn't there.
+  - **Do something**: the jobs at hand, such as finding a person, adding a system or checking that
+    your systems still work, and the ready requests of your systems once you use an AI tool.
+  - **Your systems**: each with its state in words and how much is in it, such as "Working ·
+    214 people".
+  - What your AI tools did today, with a link to Activity.
+
+  With no system yet, Home offers three ways to start: **Quick start** (the first-run setup,
+  described below), a made-up company to try incentru on, or the setup you saved on another
+  computer.
+
+  ![Home with no system yet](images/guide-home-start.png)
+
+  ![Home, with a change that waits and two systems](images/home-approval.png)
+- **Find** looks for people and things in all your systems at once (see [Find people and
+  things](find.md)).
+- **Tasks** is the place for everyday jobs in your systems. Once you use an AI tool, it lists the ready
+  requests your systems' integrations bring (see [Tasks](connector-contract.md#tasks)), each with
+  a Copy button to paste it into your AI tool; a request that changes something says you approve it
+  first when every change waits for approval.
+- **Activity** has three parts, as buttons at the top: **Everything** (every request AI tools made),
+  **Waiting for you** (the Approvals screen) and **AI conversations** (the Sessions screen). The
+  menu shows on Activity how many changes wait.
+- **Settings** has its parts at the top too: **This computer**, **What your AI may see** (the Privacy
+  page), **AI tools**, **Your data** and **InCentru Cloud**.
+
+Home draws at once from what it showed last time, then brings itself up to date. What it keeps for
+that, in your browser, is the names and state of your systems, what the checks said, and counts:
+never a person's name, what a change does or anything found in a system. A phone, or a browser on
+another device, keeps nothing.
+
+The pages in more detail:
+
 - **Sessions**: your AI sessions as chats. The list on the left holds each session, newest first,
   with a search; the chat on the right shows each call in plain words, with the real values behind
   the placeholders the AI tool received, shown only to the person at this machine (see Reveals
@@ -33,8 +56,8 @@ carries its mark: the logo, a neutral glyph or its initials (see [Logos](logos.m
   For Claude Code, Codex CLI, Gemini CLI, VS Code and Cursor, a session can also be shown as the
   whole chat: your messages and the AI's replies with the real values (see Chats below).
   The Approvals screen shows a held change the same way: one row per field.
-- **Approvals** (from Home): the nav shows on Home how many changes wait, and so does the page's
-  title in the browser tab, "(2) Home". With the `approve_changes` lock on (it is, until you turn
+- **Approvals** (**Waiting for you** in Activity): the menu shows on Activity how many changes wait,
+  and so does the page's title in the browser tab, "(2) Home". With the `approve_changes` lock on (it is, until you turn
   it off), the changes AI tools asked for wait here. Each is written out in one sentence with its
   first field now and after ("Unlock Priya Nair’s account in Example Directory — Account: locked →
   unlocked"), which AI tool asked and how long it has left. Tick several, or Select all, to approve
@@ -45,7 +68,7 @@ carries its mark: the logo, a neutral glyph or its initials (see [Logos](logos.m
   Opening a change shows **What changes**: each field, its value now and its value after. To show
   the value now, incentru reads it from the system just before the change waits (for a directory:
   the entry's account state, the attributes a change sets, or whether someone is in a group),
-  with the time it read it. The read is recorded in History under "incentru" and its result never
+  with the time it read it. The read is recorded in Activity under "incentru" and its result never
   goes to the AI. When it can't read the values, it says so and shows only the new ones. An
   integration describes its own changes with `preview` (see
   [the declarative language](connector-language.md#showing-a-change-before-it-runs)); for others,
@@ -207,8 +230,8 @@ If something in the Client is hard to use with a keyboard or a screen reader, pl
 
 ## Guides
 
-Step-by-step [guides](guides/README.md) for everyday tasks open from the Client: Home while no
-system is connected, the empty Systems and History pages, the top of the systems gallery, a small
+Step-by-step [guides](guides/README.md) for everyday tasks open from the Client: the empty Systems and
+AI conversations pages, the top of the systems gallery, a small
 **Guide** link on the systems they cover and on those systems' setup, the Privacy page while no
 system is connected, and **Get help** in Health. They open on the web in a new tab.
 
@@ -235,8 +258,8 @@ The icon's menu shows what needs you:
 The app shows the notifications (see Approvals above), with **Approve** for a single change and
 **Open**. On Windows and Linux a click on the icon opens the window; on macOS it shows the menu.
 
-`incentru://` links open the app at a page: `incentru://approvals/<id>`, `incentru://settings`
-and so on, or `incentru://open`. Links from AI tools' answers and from notifications are of this
+`incentru://` links open the app at a page: `incentru://approvals/<id>`, `incentru://find`,
+`incentru://settings` and so on, or `incentru://open`. Links from AI tools' answers and from notifications are of this
 kind once the app has run on this computer, and the Client's address otherwise. A link only ever
 opens a page; nothing in a link can approve a change, except the notification's own Approve
 button, which works once, for that change, within 30 minutes.
@@ -302,7 +325,7 @@ it. From a terminal: `incentru data delete --yes`.
 
 ## Health and help
 
-Home opens with **How incentru is doing**: four rows, each with a tick when all is well and an
+**Check your systems** on Home opens **How incentru is doing**: four rows, each with a tick when all is well and an
 exclamation mark when something needs you.
 
 - **incentru**: it runs, and which version. It also says when AI access is paused, when this
@@ -318,13 +341,13 @@ exclamation mark when something needs you.
 Problems incentru can solve itself have a button: **Fix it** or **Connect** writes the AI tool's
 settings, **Try again** checks a system again, **Turn AI access back on**, **Open clock settings**
 and **Update now**. Others link to the page where you fix them, such as **Sign in again** on the
-system's page.
+system's page. Home shows the same problems under **Needs you**, each with its button.
 
 The checks that reach your systems and the internet run when you open Home and at most every ten
 minutes after that, and when you click **Check again**. Without internet access, the clock and
 update rows say nothing is wrong rather than guess.
 
-**Get help**, on Home and in Settings under **Health and help**, makes a short text file to attach
+**Get help**, on the same page and in Settings under **Health and help**, makes a short text file to attach
 to a report: incentru's version, this computer's system, how incentru runs, the AI tools by kind and
 whether they are set up, each system as `system 1`, `system 2` with its connector and whether it
 answers, and which Health rows need attention. It holds no passwords, tokens, addresses, names,
@@ -350,7 +373,9 @@ sign-in, and the switch under **Running in the background** turns that off. `inc
 
 ## First-run setup
 
-Four steps that end with a first request from your AI tool, with no terminal anywhere:
+**Quick start** on Home opens it while you have no system, and **Finish setup** at the bottom of Home
+until it is done or skipped. Four steps that end with a first request from your AI tool, with no
+terminal anywhere:
 
 1. **Your AI tool.** The Client lists the AI tools it finds on this computer (Claude Desktop,
    Claude Code, Cursor, VS Code, Codex, Gemini CLI, LM Studio) first. One click adds incentru to a

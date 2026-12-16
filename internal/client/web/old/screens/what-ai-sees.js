@@ -857,7 +857,7 @@
     drawSample();
     drawFields(fieldRows);
     runPreview();
-    return el("div", { class: "view" }, window.App.advice(window.App.shownOn("privacy")), levelPanel, systems.length ? systemsPanel : noSystems, previewPanel, flowPanel);
+    return el("div", { class: "stack" }, window.App.advice(window.App.shownOn("privacy")), levelPanel, systems.length ? systemsPanel : noSystems, previewPanel, flowPanel);
   }
 
   window.Screens.privacy = { render };

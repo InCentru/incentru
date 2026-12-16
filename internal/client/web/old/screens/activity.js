@@ -56,7 +56,7 @@
 
   async function render(arg, ctx) {
     const v = await api("GET", "/api/activity?days=" + days);
-    ctx.header({ title: t("History"), sub: t("Every request your AI tools made on this computer. No names or other values are kept here."), actions: [window.App.historySwitch("activity")] });
+    ctx.header({ title: t("Activity"), sub: t("Every request your AI tools made on this computer. No names or other values are kept here."), actions: [window.App.historySwitch("activity")] });
     const entries = v.entries || [];
     const tools = [...new Set(entries.map((e) => e.tool))].sort();
     const conns = [...new Set(entries.map((e) => e.connection).filter(Boolean))].sort();

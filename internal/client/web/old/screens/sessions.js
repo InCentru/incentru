@@ -427,7 +427,7 @@
     let v = await api("GET", "/api/sessions");
     const st = window.App.setup(window.App.overview());
     ctx.header({
-      title: t("History"), sub: t("Your AI conversations with the real names filled in. Only you see them, on this computer."),
+      title: t("AI conversations"), sub: t("Your AI conversations with the real names filled in. Only you see them, on this computer."),
       actions: [window.App.historySwitch("sessions")],
     });
     if (v.locked) return lockedPanel();

@@ -445,10 +445,7 @@
   // morePanel links to the settings that have a page of their own.
   function morePanel() {
     return el("nav", { class: "pnl pad hrow", "aria-label": t("More settings") },
-      el("a", { class: "btn", href: "#ai-tools" }, t("AI tools")),
-      el("a", { class: "btn", href: "#health" }, t("Health and help")),
-      el("a", { class: "btn", href: "#data" }, t("Your data")),
-      el("a", { class: "btn", href: "#cloud" }, t("InCentru Cloud")));
+      el("a", { class: "btn", href: "#health" }, t("Health and help")));
   }
 
   // languagePanel is the choice of the Client's language; "" follows the computer.

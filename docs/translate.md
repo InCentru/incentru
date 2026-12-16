@@ -10,12 +10,14 @@ the same text in that language. English needs no file.
    two-letter code (`de`, `fr`, `pt`), and translate every value. Keep the keys in English.
 2. Add the code to `Supported` in `internal/i18n/i18n.go`, and its plural rule to `Form` there if
    it is not like English (one thing, or any other number).
-3. Add the language, written in itself, to `LANGS` in `internal/client/web/app.js` and to the small
+3. Add the language, written in itself, to `NAMES` in `internal/client/ui/src/lib/i18n.ts` and to the small
    table in `internal/client/web/signed-in.js`.
 4. Check that the Client's fonts cover its letters. The fonts hold the Latin and extended Latin
    letters; another script needs its font files in `internal/client/web/fonts` and an
-   `@font-face` rule in `style.css`.
-5. Run `go test ./internal/client/ ./internal/i18n/`. The tests fail on a text that has no
+   `@font-face` rule in `internal/client/ui/src/app.css`.
+5. Build the Client, as [Changing the Client](../CONTRIBUTING.md#changing-the-client) describes, when
+   you changed a file in `internal/client/ui`.
+6. Run `go test ./internal/client/ ./internal/i18n/`. The tests fail on a text that has no
    translation yet, on a translation whose English text is no longer used, and on a translation
    whose placeholders differ from the English.
 
@@ -43,9 +45,11 @@ file is a good place to see which words the Client uses.
 
 ## Writing new text in the Client
 
-- In the page code, wrap every text a person reads in `t("…")`, a text about a number of things
-  in `tn(n, "{n} thing", "{n} things")`, and a sentence with a link or bold word inside in
-  `tx("Open {page} to …", {page: el("a", …)})`.
+- In the Client's sources (`internal/client/ui/src`), wrap every text a person reads in `t("…")`:
+  `<h2>{t("Your systems")}</h2>`, `placeholder={t("…")}`. A text about a number of things goes in
+  `tn(n, "{n} thing", "{n} things")`, and a sentence with a link or bold word inside in
+  `<Rich parts={tx("Open {page} to …", { page })} />`, where `page` is a snippet. Write the English in
+  double quotes; the tests find it that way, and fail on a text that is not wrapped.
 - Never build a sentence from pieces. One whole sentence is one text, so a translation can put
   its words in its own order.
 - In Go, text the Client shows goes through `client.Problemf`, or `i18n.Tc(ctx, …)` with the

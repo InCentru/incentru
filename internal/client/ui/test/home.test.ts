@@ -1,0 +1,46 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+import { expect, test } from "vitest";
+import { homeView } from "../src/places/home";
+import { example } from "./example";
+
+const morning = new Date(2026, 0, 5, 9);
+
+test("what needs the person, counted as the tray counts it", () => {
+  const v = homeView(example(), morning);
+  expect(v.title).toBe("Good morning. 2 things need you.");
+  expect(v.needs.map((n) => [n.key, n.dot])).toEqual([["changes", "warn"], ["system-signin/Helpdesk", "bad"]]);
+  expect(v.needs[0]).toMatchObject({
+    title: "1 change waits for your OK", lines: ["Turn off Priya Nair in Staff · Example AI asked"],
+    button: { label: "Review it", href: "#approvals/abcd2345" },
+  });
+  expect(v.empty).toBe(false);
+});
+
+test("each system in words", () => {
+  expect(homeView(example(), morning).systems.map((s) => [s.name, s.dot, s.words])).toEqual([
+    ["Staff", "ok", "Working · 214 people"],
+    ["Helpdesk", "bad", "Needs you: sign in again"],
+  ]);
+  expect(homeView({ ...example(), health: undefined }, morning).systems[0].words).toBe("Not checked yet");
+});
+
+test("today's line leaves out incentru's own requests", () => {
+  expect(homeView(example(), morning).today).toBe("Today your AI tools made 5 requests. 1 of them asked for a change.");
+  expect(homeView({ activity: { today: { tools: null } } }, morning).today).toBe("Nothing has happened yet today.");
+});
+
+test("nothing is claimed before it is known", () => {
+  expect(homeView({}, morning).title).toBe("Good morning.");
+  const quiet = { ...example(), approvals: undefined, health: { areas: [] } };
+  quiet.overview.approvals_pending = 0;
+  expect(homeView(quiet, new Date(2026, 0, 5, 20)).title).toBe("Good evening. Nothing needs you right now.");
+});
+
+test("without an AI tool, only what works without one is offered", () => {
+  const a = example();
+  expect(homeView(a, morning).jobs.map((j) => j.title)).toContain("Unlock an account");
+  a.overview.ai_used = false;
+  expect(homeView(a, morning).jobs.map((j) => j.key)).toEqual(["find", "add", "check"]);
+});

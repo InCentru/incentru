@@ -51,7 +51,7 @@ Some systems add their own settings, such as **Ticket text** for a helpdesk (see
 
 ## Fix it from a conversation
 
-After your AI has worked with a system, open the conversation in **History** and open **What your
+After your AI has worked with a system, open the conversation in **Activity**, under **AI conversations**, and open **What your
 AI saw**. It lists every detail your AI got from each system, and how it got it.
 
 - Under **Worth a look**, incentru suggests details you may want to treat differently. Click
@@ -68,7 +68,7 @@ The change is saved in your privacy settings, and your AI gets it from its next 
 - **Can my AI still do useful work if it sees stand-ins?** Yes. A stand-in is the same throughout
   a conversation, so `[name 1]` is always the same person. When your AI asks to act on `[name 1]`,
   incentru puts the real name back on your computer before it reaches your system.
-- **Who sees the real values?** You, at this computer, in **History** and **Approvals**. Your AI
+- **Who sees the real values?** You, at this computer, in **Activity**. Your AI
   tool and the company behind its model don't.
 - **Where can I read the details?** [Masking](../masking.md) explains every
   setting.

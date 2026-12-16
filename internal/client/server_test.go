@@ -184,7 +184,7 @@ func TestLinkExpires(t *testing.T) {
 func TestHostIsChecked(t *testing.T) {
 	h := newHarness(t)
 	port := fmt.Sprint(h.s.port)
-	for _, path := range []string{"/", "/app.js", "/api/overview", "/api/session"} {
+	for _, path := range []string{"/", "/app/app.js", "/api/overview", "/api/session"} {
 		if w := h.do("GET", path, "", map[string]string{"Host": "evil.example:" + port}); w.Code != http.StatusMisdirectedRequest {
 			t.Fatalf("%s with a foreign host: %d", path, w.Code)
 		}
@@ -398,10 +398,28 @@ func TestNewRoutesNeedTheSessionAndJSON(t *testing.T) {
 	}
 }
 
+func TestPageFilesAreAskedForOnce(t *testing.T) {
+	h := newHarness(t)
+	w := h.do("GET", "/", "", nil)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `src="/app/app.js"`) {
+		t.Fatalf("/: %d %s", w.Code, w.Body)
+	}
+	for _, p := range []string{"/", "/app/app.js", "/old/app.js"} {
+		w := h.do("GET", p, "", nil)
+		tag := w.Header().Get("ETag")
+		if w.Code != 200 || tag == "" || w.Header().Get("Cache-Control") != "no-cache" {
+			t.Fatalf("%s: %d, ETag %q, Cache-Control %q", p, w.Code, tag, w.Header().Get("Cache-Control"))
+		}
+		if w := h.do("GET", p, "", map[string]string{"If-None-Match": tag}); w.Code != http.StatusNotModified || w.Body.Len() != 0 {
+			t.Fatalf("%s again: %d with %d bytes", p, w.Code, w.Body.Len())
+		}
+	}
+}
+
 func TestPageFilesGetTheHeadersAndTheHostCheck(t *testing.T) {
 	h := newHarness(t)
 	port := fmt.Sprint(h.s.port)
-	for _, p := range []string{"/screens/start.js", "/fonts/ibm-plex-sans-latin-400-normal.woff2", "/style.css"} {
+	for _, p := range []string{"/", "/app/app.js", "/app/app.css", "/old/screens/start.js", "/fonts/ibm-plex-sans-latin-400-normal.woff2"} {
 		w := h.do("GET", p, "", nil)
 		if w.Code != 200 || !strings.Contains(w.Header().Get("Content-Security-Policy"), "script-src 'self'") {
 			t.Fatalf("%s: %d %q", p, w.Code, w.Header().Get("Content-Security-Policy"))
