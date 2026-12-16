@@ -15,7 +15,9 @@
   import Find from "./places/Find.svelte";
   import Home from "./places/Home.svelte";
   import OldScreen from "./places/OldScreen.svelte";
+  import Person from "./places/Person.svelte";
   import Tasks from "./places/Tasks.svelte";
+  import Thing from "./places/Thing.svelte";
 
   const screen = $derived(SCREENS[app.route.name]);
   const parts = $derived(phone() ? undefined : PARTS[screen.place]);
@@ -61,6 +63,8 @@
       {/if}
       {#if app.route.name === "home"}<Home />
       {:else if app.route.name === "find"}<Find />
+      {:else if app.route.name === "person"}<Person />
+      {:else if app.route.name === "thing"}<Thing />
       {:else if app.route.name === "tasks"}<Tasks />
       {:else}<OldScreen />{/if}
     </main>

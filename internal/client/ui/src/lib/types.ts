@@ -91,15 +91,101 @@ export interface Activity {
   today: { tools: { tool: string; requests: number; changes: number }[] | null };
 }
 
+/** FindItem is a person, whose page opens by id, or a group or thing, whose page opens by ref. */
 export interface FindItem {
+  kind: string;
   id: string;
+  ref?: string;
   title: string;
   detail?: string;
+  state?: string;
+  open?: boolean;
   system?: string;
+  systems?: string[];
+  updated?: string;
+}
+
+export interface FindGroup {
+  key: string;
+  kind: string;
+  label: string;
+  items: FindItem[];
+  more?: number;
   systems?: string[];
 }
 
 export interface FindResult {
-  groups: { kind: string; label: string; items: FindItem[]; more?: number }[] | null;
+  groups: FindGroup[] | null;
   filling: boolean;
+}
+
+export interface Fact {
+  label: string;
+  value: string;
+}
+
+export interface Account {
+  system: string;
+  connector: string;
+  id: string;
+  name?: string;
+  email?: string;
+  login?: string;
+  on: boolean;
+  admin: boolean;
+  groups: string[];
+  roles: string[];
+  two_step?: boolean;
+  last_sign_in?: string;
+  url?: string;
+  facts: Fact[];
+}
+
+/** Pointing is the things of one kind in one system that point at the person or thing shown. */
+export interface Pointing {
+  system: string;
+  kind: string;
+  label: string;
+  link: string;
+  count: number;
+  open: number;
+  items: FindItem[];
+}
+
+export interface Noticed {
+  id: string;
+  time: string;
+  words: string;
+  added?: string[];
+  removed?: string[];
+}
+
+export interface PersonView {
+  id: string;
+  name: string;
+  email?: string;
+  accounts: Account[];
+  joined?: boolean;
+  things: Pointing[];
+  maybe: FindItem[];
+  noticed: Noticed[];
+}
+
+export interface ThingView {
+  ref: string;
+  id: string;
+  kind: string;
+  label: string;
+  system: string;
+  title: string;
+  detail?: string;
+  state?: string;
+  open?: boolean;
+  created?: string;
+  updated?: string;
+  url?: string;
+  facts: Fact[];
+  links: { label: string; items: FindItem[]; more?: number; values: string[] }[];
+  things: Pointing[];
+  noticed: Noticed[];
 }

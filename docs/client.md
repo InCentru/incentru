@@ -28,8 +28,8 @@ appears, it carries its mark: the logo, a neutral glyph or its initials (see [Lo
   ![Home with no system yet](images/guide-home-start.png)
 
   ![Home, with a change that waits and two systems](images/home-approval.png)
-- **Find** looks for people and things in all your systems at once (see [Find people and
-  things](find.md)).
+- **Find** looks for people and things in all your systems at once, and shows them by kind. Each
+  person, group and thing has a page of its own (see [Find people and things](find.md)).
 - **Tasks** is the place for everyday jobs in your systems. Once you use an AI tool, it lists the ready
   requests your systems' integrations bring (see [Tasks](connector-contract.md#tasks)), each with
   a Copy button to paste it into your AI tool; a request that changes something says you approve it

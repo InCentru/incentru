@@ -5,10 +5,11 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   /** Every screen's title, with one plain line that says what the screen is for. */
-  let { title, line, above, children }: { title: string; line?: string; above?: string; children?: Snippet } = $props();
+  let { title, line, above, picture, children }: { title: string; line?: string; above?: string; picture?: Snippet; children?: Snippet } = $props();
 </script>
 
 <header>
+  {@render picture?.()}
   <div class="words">
     {#if above}<p class="above">{above}</p>{/if}
     <h1 id="title" tabindex="-1">{title}</h1>

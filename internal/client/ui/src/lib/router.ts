@@ -19,6 +19,10 @@ export interface Screen {
 export const SCREENS: Record<string, Screen> = {
   home: { place: "home", title: N_("Home") },
   find: { place: "find", title: N_("Find") },
+  // An address and a window's title stay in the browser's history, on the disk: these two never
+  // name who or what the page shows.
+  person: { place: "find", title: N_("Person") },
+  thing: { place: "find", title: N_("Details") },
   tasks: { place: "tasks", title: N_("Tasks") },
   activity: { place: "activity", title: N_("Activity"), old: "activity" },
   approvals: { place: "activity", title: N_("Approvals"), old: "approvals" },
@@ -76,6 +80,8 @@ export function parse(hash: string, onlyApprovals = false): Route {
   let name = Object.hasOwn(MOVED, first) ? MOVED[first] : first;
   if (!Object.hasOwn(SCREENS, name)) return { name: "home", arg: null, hash: "#home" };
   const arg = rest.join("/");
+  // A link may carry a search, which is often someone's name: it is read, and leaves the address.
+  if (name === "find") return { name, arg: arg ? decode(arg) : null, hash: "#find" };
   if (name === "connections" && !arg) name = "systems";
   if (name === "systems" && arg) name = "connections";
   return { name, arg: arg ? decode(arg) : null, hash: "#" + [name, ...rest].join("/") };

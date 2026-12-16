@@ -10,7 +10,7 @@ import * as cache from "./cache";
 import { t } from "./i18n";
 import { parse, SCREENS, type Route } from "./router";
 import { phone } from "./session";
-import type { Overview } from "./types";
+import type { FindGroup, FindResult, Overview } from "./types";
 
 export const app = $state({
   /** "" while starting, "in" once signed in, "out" for the page that says how to open the Client. */
@@ -35,10 +35,35 @@ export function keep(part: cache.Answers): void {
 export const drawFromCache = () => {
   held = cache.load();
 };
+
+/** Finding is the search and what it found. It holds people's names, so it stays in memory. */
+class Finding {
+  text = $state("");
+  /** The text the results answer; another one than text means they must be asked for again. */
+  asked = $state("");
+  /** The key of the one group shown, or "" for everything. */
+  chip = $state("");
+  all = $state.raw<FindResult | null>(null);
+  one = $state.raw<FindGroup | null>(null);
+
+  clear() {
+    this.text = this.asked = this.chip = "";
+    this.all = this.one = null;
+  }
+}
+export const finding = new Finding();
+/** find looks for text, on Find. */
+export function find(text: string): void {
+  finding.clear();
+  finding.text = text;
+  location.hash = "#find";
+}
+
 let cleared = 0;
 export function clearCache(): void {
   cleared++;
   held = {};
+  finding.clear();
   cache.clear();
 }
 
@@ -61,6 +86,10 @@ export async function go(): Promise<void> {
   const before = app.route.hash;
   const next = parse(location.hash, phone());
   if (next.hash !== location.hash) history.replaceState(null, "", location.pathname + next.hash);
+  if (next.name === "find" && next.arg !== null) {
+    finding.text = next.arg;
+    next.arg = null;
+  }
   app.route = next;
   app.title = t(SCREENS[next.name].title);
   app.routeId++;
@@ -68,9 +97,10 @@ export async function go(): Promise<void> {
   // title.
   if (app.routeId > 1 && before !== next.hash) {
     await tick();
-    const at = focusSearch ? searchField() : document.getElementById("title");
+    const field = focusSearch ? searchField() : null;
     focusSearch = false;
-    at?.focus({ preventScroll: true });
+    (field || document.getElementById("title"))?.focus({ preventScroll: true });
+    field?.select();
     window.scrollTo(0, 0);
   }
 }

@@ -3,113 +3,222 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
-  import { onMount } from "svelte";
-  import { get } from "../lib/api";
+  import { onMount, untrack } from "svelte";
+  import { get, post } from "../lib/api";
   import { t, tn } from "../lib/i18n";
   import { to } from "../lib/router";
-  import { answers, app, ask } from "../lib/store.svelte";
-  import type { FindResult } from "../lib/types";
+  import { answers, ask, finding, keep } from "../lib/store.svelte";
+  import type { FindGroup, FindResult, IndexView } from "../lib/types";
+  import { names, when } from "../lib/when";
   import Button from "../parts/Button.svelte";
+  import Card from "../parts/Card.svelte";
+  import Chip from "../parts/Chip.svelte";
   import Empty from "../parts/Empty.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
+  import Rows from "../parts/Rows.svelte";
   import SearchField from "../parts/SearchField.svelte";
   import Section from "../parts/Section.svelte";
 
-  let text = $state(app.route.arg || "");
-  // What was found holds people's names, so it stays in memory.
-  let found = $state.raw<FindResult | null>(null);
-  let asked = $state("");
+  const EACH = 10; // of each kind in Everything
+  const ONE = 50; // with one kind chosen
+
+  let text = $state(finding.text);
   let error = $state("");
   const none = $derived(answers().connections?.length === 0);
-  // A system whose list isn't started yet is "waiting"; the search itself knows of started ones.
-  const filling = $derived(!!found?.filling || !!answers().index?.systems?.some((s) => s.state === "waiting"));
+  const size = (g: FindGroup) => g.items.length + (g.more || 0);
+  const groups = $derived(finding.all?.groups || []);
+  const total = $derived(groups.reduce((n, g) => n + size(g), 0));
+  const shown = $derived(
+    finding.chip ? groups.filter((g) => g.key === finding.chip).map((g) => (finding.one?.key === g.key ? finding.one : g)) : groups,
+  );
 
-  async function find(q: string) {
-    asked = q;
-    // The address keeps the search, so it can be opened again, without a new step in the history
-    // for every letter.
-    history.replaceState(null, "", location.pathname + to("find", q));
-    app.route = { name: "find", arg: q || null, hash: location.hash };
+  // Where each system's list stands.
+  const systems = $derived(answers().index?.systems || []);
+  const inState = (state: string) => systems.filter((s) => s.state === state).map((s) => s.system);
+  const waiting = $derived(inState("waiting"));
+  const first = $derived(systems.filter((s) => s.state === "waiting" || (s.state === "refreshing" && !s.last)).map((s) => s.system));
+  const failed = $derived(inState("failed"));
+  const unsupported = $derived(inState("unsupported"));
+  // The oldest list says how old the answers can be.
+  const refreshed = $derived(systems.filter((s) => s.state !== "off" && s.last).map((s) => s.last!).sort()[0]);
+
+  async function look(q: string) {
+    finding.asked = q;
     error = "";
-    ask("index", "/api/index").catch(() => {});
-    if (!q) {
-      found = null;
-      return;
-    }
+    if (!q) return;
     try {
-      const got = await get<FindResult>("/api/find?limit=20&q=" + encodeURIComponent(q));
-      if (asked === q) found = got;
+      const got = await get<FindResult>(`/api/find?limit=${EACH}&q=${encodeURIComponent(q)}`);
+      if (finding.asked !== q) return;
+      finding.all = got;
+      const chosen = got.groups?.find((g) => g.key === finding.chip);
+      if (chosen) lookIn(chosen);
+      else finding.chip = "";
     } catch (e) {
-      if (asked === q) {
-        found = null;
-        error = (e as Error).message;
-      }
+      if (finding.asked !== q) return;
+      finding.all = finding.one = null;
+      error = (e as Error).message;
     }
   }
+  /** lookIn asks for more of one kind than Everything shows. */
+  async function lookIn(group: FindGroup) {
+    if (!group.more) {
+      finding.one = null;
+      return;
+    }
+    const q = finding.asked;
+    try {
+      const got = await get<FindResult>(`/api/find?limit=${ONE}&kinds=${encodeURIComponent(group.kind)}&q=${encodeURIComponent(q)}`);
+      if (finding.asked === q && finding.chip === group.key) finding.one = got.groups?.find((g) => g.key === group.key) || null;
+    } catch (e) {
+      if (finding.asked === q) error = (e as Error).message;
+    }
+  }
+  function pick(group?: FindGroup) {
+    finding.chip = group?.key || "";
+    finding.one = null;
+    if (group) lookIn(group);
+  }
+
   let timer: ReturnType<typeof setTimeout>;
+  function search(q: string) {
+    clearTimeout(timer);
+    if (q !== finding.text) finding.chip = "";
+    if (!q) finding.all = finding.one = null;
+    error = "";
+    finding.text = q;
+    finding.asked = "";
+  }
   const soon = (q: string) => {
     clearTimeout(timer);
-    timer = setTimeout(() => find(q), 200);
+    timer = setTimeout(() => q !== finding.text && search(q), 200);
   };
-  const atOnce = (q: string) => {
-    clearTimeout(timer);
-    find(q);
-  };
-  // The address changes from outside too: a search on Home, a link, the back button.
+  // The search changes from outside too: on Home, or with a link. Coming back from a page finds
+  // its results still here, and asks for nothing.
   $effect(() => {
-    const q = app.route.name === "find" ? app.route.arg || "" : "";
-    if (q === asked) return;
-    text = q;
-    atOnce(q);
+    const q = finding.text;
+    if (q === finding.asked) return;
+    untrack(() => {
+      if (text.trim() !== q) text = q;
+      look(q);
+    });
   });
+
+  // While a list is being made, ask how far it is, and search again once it is there.
+  let asking = $state(false); // "look now" was pressed, and no list has moved yet
+  let problem = $state("");
+  const busy = $derived(asking || first.length > 0 || systems.some((s) => s.state === "refreshing"));
+  $effect(() => {
+    if (!busy) return;
+    const every = setInterval(() => ask("index", "/api/index").catch(() => {}), 3000);
+    return () => {
+      clearInterval(every);
+      if (here) untrack(() => (finding.asked = ""));
+    };
+  });
+  let patience: ReturnType<typeof setTimeout>;
+  $effect(() => {
+    if (systems.some((s) => s.state === "refreshing")) asking = false;
+  });
+  async function refresh() {
+    problem = "";
+    asking = true;
+    clearTimeout(patience);
+    patience = setTimeout(() => (asking = false), 15000);
+    try {
+      keep({ index: await post<IndexView>("/api/index/refresh") });
+    } catch (e) {
+      asking = false;
+      problem = (e as Error).message;
+    }
+  }
+
+  let here = true;
   onMount(() => {
     ask("connections", "/api/connections").catch(() => {});
-    return () => clearTimeout(timer);
+    ask("index", "/api/index").catch(() => {});
+    return () => {
+      here = false;
+      clearTimeout(timer);
+      clearTimeout(patience);
+    };
   });
+
+  const title = (g: FindGroup) => (g.systems?.length === 1 ? t("{label} in {system}", { label: g.label, system: g.systems[0] }) : g.label);
 </script>
 
 <PageHeader title={t("Find")} line={t("Looks in all your systems at once. The search runs on this computer.")} />
-<SearchField bind:value={text} onsearch={atOnce} oninput={soon} />
+<div class="search">
+  <SearchField bind:value={text} onsearch={search} oninput={soon}
+    count={finding.text && finding.all ? tn(total, "{n} found", "{n} found") : undefined} />
+  {#if groups.length > 1}
+    <div class="chips" role="group" aria-label={t("Show")}>
+      <Chip label={`${t("Everything")} · ${total}`} on={!finding.chip} onclick={() => pick()} />
+      {#each groups as group (group.key)}
+        <Chip label={`${group.label} · ${size(group)}`} on={finding.chip === group.key} onclick={() => pick(group)} />
+      {/each}
+    </div>
+  {/if}
+</div>
 
 {#if error}<ErrorBox text={error} />{/if}
 
-<div class="found" aria-live="polite">
-  {#if none}
-    <Empty icon="plug" title={t("No system to look in yet")}>
-      {t("Add a system first. incentru then keeps a list of the people and things in it, so you can find them here.")}
-      {#snippet buttons()}<Button kind="primary" href="#connect">{t("Add a system")}</Button>{/snippet}
-    </Empty>
-  {:else if found && asked}
-    {#each found.groups || [] as group (group.kind)}
-      <Section id={`kind-${group.kind}`} title={group.label}>
-        <ul class="rows">
-          {#each group.items as item (`${item.system || ""}/${item.id}`)}
-            <li>
-              <span class="what"><strong>{item.title}</strong>{#if item.detail}<span>{item.detail}</span>{/if}</span>
-              <span class="where">{(item.systems?.length ? item.systems : [item.system]).filter(Boolean).join(", ")}</span>
-            </li>
-          {/each}
-        </ul>
-        {#if group.more}<p class="note">{tn(group.more, "and {n} more", "and {n} more")}</p>{/if}
+{#if none}
+  <Empty icon="plug" title={t("No system to look in yet")}>
+    {t("Add a system first. incentru then keeps a list of the people and things in it, so you can find them here.")}
+    {#snippet buttons()}<Button kind="primary" href="#connect">{t("Add a system")}</Button>{/snippet}
+  </Empty>
+{:else}
+  {#if finding.text && finding.all}
+    {#each shown as group (group.key)}
+      <Section id={`kind-${groups.indexOf(group)}`} title={title(group)}>
+        <Rows items={group.items} count={finding.chip ? size(group) : group.items.length} systems={(group.systems?.length || 0) > 1} />
+        {#if !finding.chip && group.more}
+          <div><Button onclick={() => pick(group)}>{t("Show all {n}", { n: size(group) })}</Button></div>
+        {/if}
       </Section>
     {:else}
-      <p class="note">{t("Nothing found for “{text}”.", { text: asked })}</p>
+      <p class="note">{t("Nothing found for “{text}”.", { text: finding.asked || finding.text })}</p>
     {/each}
-    {#if filling}<p class="note">{t("incentru is still listing what is in your systems, so more may come.")}</p>{/if}
-  {:else if !asked}
+  {:else if !finding.text && !first.length}
     <Empty icon="find" title={t("Find anyone or anything")}>
       {t("Type a name, an email address or a few words from a title, such as an order, a page, a file or a ticket.")}
     </Empty>
   {/if}
-</div>
+
+  {#if first.length}
+    <Card title={t("incentru is still listing what is in {systems}", { systems: names(first) })}>
+      <p>{waiting.length && !asking
+        ? t("Until that is done, what is there can't be found here.")
+        : t("This can take a few minutes. What it finds shows up here by itself.")}</p>
+      {#snippet buttons()}
+        {#if waiting.length && !asking}<Button kind="primary" onclick={refresh}>{t("Look through them now")}</Button>{/if}
+      {/snippet}
+    </Card>
+  {/if}
+  {#each failed as system (system)}
+    <p class="note">{t("{system} could not be looked through, so what is here may be old.", { system })} <a href={to("connections", system)}>{t("See what is wrong")}</a></p>
+  {/each}
+  {#if unsupported.length}<p class="note">{t("incentru can't look inside {systems} yet.", { systems: names(unsupported) })}</p>{/if}
+  {#if problem}<ErrorBox text={problem} />{/if}
+
+  {#if refreshed}
+    <div class="foot">
+      <p>{t("incentru keeps a list of names and titles from your systems, encrypted on this computer, so search is instant.")}
+        {t("Refreshed {when}.", { when: when(refreshed) })}</p>
+      <Button disabled={busy} onclick={refresh}>{busy ? t("Refreshing…") : t("Refresh now")}</Button>
+    </div>
+  {/if}
+{/if}
 
 <style>
-  .found{display:flex;flex-direction:column;gap:28px}
-  .rows{border:1px solid var(--border);border-radius:16px;overflow:hidden}
-  li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;min-height:64px;padding:12px 20px;background:var(--surface)}
-  li + li{border-top:1px solid var(--border)}
-  .what{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
-  .what strong{font-weight:500}
-  .what span,.where,.note{color:var(--text-2);font-size:14px}
+  .search{display:flex;flex-direction:column;gap:14px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .note,.foot{color:var(--text-2);font-size:15px}
+  .note a{color:var(--text);text-underline-offset:3px}
+  .foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;font-size:14px}
+  .foot p{flex:0 1 80ch}
+  @media (max-width:640px){
+    .chips{flex-wrap:nowrap;margin:0 -16px;padding:2px 16px;overflow-x:auto;scrollbar-width:none}
+  }
 </style>

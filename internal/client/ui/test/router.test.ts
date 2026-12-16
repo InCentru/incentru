@@ -12,13 +12,14 @@ test("each address shows its screen", () => {
   };
   expect(shown("")).toEqual(["home", null, "#home"]);
   expect(shown("#nonsense/x")).toEqual(["home", null, "#home"]);
-  expect(shown("#find/Priya%20Nair")).toEqual(["find", "Priya Nair", "#find/Priya%20Nair"]);
+  expect(shown("#find/Priya%20Nair")).toEqual(["find", "Priya Nair", "#find"]);
+  expect(shown("#person/0a1b2c3d4e5f6071")).toEqual(["person", "0a1b2c3d4e5f6071", "#person/0a1b2c3d4e5f6071"]);
   expect(shown("#connections")).toEqual(["systems", null, "#systems"]);
   expect(shown("#connections/Staff")).toEqual(["connections", "Staff", "#connections/Staff"]);
   expect(shown("#what-ai-sees/Staff")).toEqual(["privacy", "Staff", "#privacy/Staff"]);
   expect(shown("#machine/update")).toEqual(["settings", "update", "#settings/update"]);
   expect(shown("#sessions/abcd2345/12")).toEqual(["sessions", "abcd2345/12", "#sessions/abcd2345/12"]);
-  expect(shown("#find/50%")).toEqual(["find", "50%", "#find/50%"]);
+  expect(shown("#find/50%")).toEqual(["find", "50%", "#find"]);
 });
 
 test("a phone sees only the waiting changes", () => {

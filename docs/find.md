@@ -6,6 +6,28 @@ files and devices. With it you can find anyone or anything across every system a
 person's accounts and things together, and see what changed in your systems without anyone
 telling you.
 
+## Find in the Client
+
+Open **Find**, or press Ctrl K (⌘K on a Mac) anywhere in the Client, and type a name, an email
+address or a few words from a title. People come first, then every other kind of thing. The buttons
+under the search field show one kind only, such as tickets or orders.
+
+- **A person's page** shows their account in each system: whether it is active, 2-step sign-in, the
+  last sign-in, groups, roles and other facts the system gives. Below are the things that point at
+  them and the changes noticed lately.
+- **The page of any other thing**, such as an order, a file, a laptop or a group, shows its key
+  facts, what it belongs with (an order's customer, a file's owner, a group's members), what points
+  at it, and the changes noticed lately.
+
+**Open in** takes you to the account or thing in its own system, when the system says where it is.
+
+While a system is being looked through for the first time, Find says so and shows more by itself when
+it is done. **Look through them now** starts it at once.
+
+What you search for stays in the Client's memory: it is not in the page's address. The pages of
+people and things have addresses and window titles without names, so your browser's history holds
+none.
+
 ## What is kept
 
 For each system whose connector says how to list it:
@@ -50,7 +72,8 @@ incentru index on demo-api
 A person often has an account in several systems. incentru puts accounts together as one person
 when they share an email address (in any case), or the same login when neither has a different
 address. It never matches people by name alone: two accounts with the same name show as "maybe the
-same person", and you decide. Your answer is kept, and only on this computer.
+same person", and you decide. Your answer is kept, and only on this computer. If you said two
+accounts are one person's by mistake, choose **They are different people** on that person's page.
 
 Things that point at a person (a ticket they raised, an order they placed, a file they own) show on
 that person's page.
