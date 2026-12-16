@@ -27,6 +27,16 @@ rm -f tmp-*.png paused-*.png
 
 # The Windows tray embeds its two icons and carries the main one in its resources.
 cp incentru.ico incentru-paused.ico ../../cmd/incentru-tray/icons/
+
+# The app on Linux and macOS: its menu icons, and the icons of its desktop entry.
+rsvg-convert -w 64 -h 64 incentru.svg -o ../../cmd/incentru-tray/icons/incentru.png
+convert ../../cmd/incentru-tray/icons/incentru.png -colorspace Gray -channel A -evaluate multiply 0.55 +channel \
+  ../../cmd/incentru-tray/icons/incentru-paused.png
+# The macOS menu bar wants a template image: the mark's shapes in black on nothing.
+sed -e '/<rect/d' -e 's/fill="#[0-9A-Fa-f]*"/fill="#000"/g' incentru.svg > tmp-template.svg
+rsvg-convert -w 44 -h 44 tmp-template.svg -o ../../cmd/incentru-tray/icons/incentru-template.png
+rm -f tmp-template.svg
+cp incentru-256.png incentru.svg ../../cmd/incentru-tray/icons/
 (cd ../../cmd/incentru-tray && go generate)
 
 # The picture beside the first and last pages of the Windows setup.

@@ -35,7 +35,6 @@ import (
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/control"
-	"github.com/InCentru/incentru/internal/desktop"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/identity"
 	"github.com/InCentru/incentru/internal/index"
@@ -160,7 +159,19 @@ func runClient(ctx context.Context, args []string, stdout, stderr io.Writer, get
 			defer func() { _ = client.RemoveClient(dir, s.Key()) }()
 		}
 		go ops.resumeDemo(ctx)
-		go ops.watchApprovals(ctx, s.Port, desktop.Notify)
+		// Run by the incentru app, the Client leaves notifications to it: they can carry buttons.
+		notify := desktopNotify(dir, s.Port)
+		if getenv("INCENTRU_TRAY") == "1" {
+			plain := notify
+			notify = func(n client.Notice) error {
+				if !client.HasDesktop(dir) {
+					return plain(n) // a tray without a window of its own shows none
+				}
+				s.Notify(n)
+				return nil
+			}
+		}
+		go ops.watchApprovals(ctx, notify)
 		go runIndex(ctx, ops.directory, ops.locksFile, ops.getenv, log)
 		defer ops.demo.stop()
 		if !*bg {

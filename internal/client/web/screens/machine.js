@@ -117,9 +117,13 @@
     const service = m.system_service
       ? (m.system_service_active ? t("Installed and running") : t("Installed, not running"))
       : t("Not installed");
+    // Run by the incentru app, the switch is whether the app starts when the owner signs in.
+    const title = m.desktop ? t("Start incentru when you sign in") : t("Running in the background");
+    const line = m.desktop ? t("incentru opens in the background when you sign in, so it can tell you when something needs you.")
+      : t("Run the Client at sign-in, so links from AI sessions open");
     return el("section", { class: "pnl pad stack s10", "aria-labelledby": "mrun" },
-      el("h2", { id: "mrun", class: "h2" }, t("Running in the background")),
-      el("div", { class: "hrow" }, el("span", { class: "grow t13" }, t("Run the Client at sign-in, so links from AI sessions open")), seg),
+      el("h2", { id: "mrun", class: "h2" }, title),
+      el("div", { class: "hrow" }, el("span", { class: "grow t13" }, line), seg),
       m.background_problem ? el("p", { class: "faint t125" }, m.background_problem) : null,
       msg,
       // The system service connects this computer to InCentru Cloud, so it shows once this

@@ -19,7 +19,7 @@ import (
 )
 
 // pageName is a Client page as `incentru app --page` takes it, such as settings/update.
-var pageName = regexp.MustCompile(`^[a-z]+(/[a-z]+)*$`)
+var pageName = regexp.MustCompile(`^[a-z0-9-]+(/[a-z0-9_-]+)*$`)
 
 // Replaced in tests.
 var (
@@ -54,6 +54,19 @@ func runApp(ctx context.Context, args []string, stdout, stderr io.Writer, getenv
 	}
 	explicitDir := *l.dir != "" || getenv("INCENTRU_STATE_DIR") != ""
 	dir := stateDir(*l.dir, getenv)
+	// The incentru app opens incentru in its own window, and runs the Client itself.
+	if tray, ok := findDesktopApp(dir, getenv); ok && !explicitDir {
+		args := []string{}
+		switch {
+		case *noOpen:
+			args = append(args, "--background")
+		case *page != "":
+			args = append(args, "--page", *page)
+		}
+		if err := startDesktopApp(tray, args...); err == nil {
+			return 0
+		}
+	}
 	// On Windows the tray starts the Client at sign-in, as the installer set it up.
 	if appGOOS != "windows" && !backgroundOff(dir) {
 		clientSetup(dir, explicitDir, io.Discard, stderr)

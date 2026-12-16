@@ -67,10 +67,11 @@ carries its mark: the logo, a neutral glyph or its initials (see [Logos](logos.m
 
   When a change starts waiting, the computer shows a notification, "A change waits for your
   approval", saying which AI tool asks for what kind of change in which system (never names or
-  values, since a notification can show on a locked screen). Clicking it opens the change. Several
-  at once give one notification. Turn it off in Settings, Notifications, "Tell me when a change
-  waits"; it is greyed out on a computer that can't show notifications (on Linux, one without a
-  desktop session).
+  values, since a notification can show on a locked screen). Clicking it opens the change; in the
+  incentru app it also has an **Approve** button, which approves that change from the notification
+  and says "Approved. Your AI tool can go ahead once.". Several at once give one notification.
+  Turn it off in Settings, Notifications, "Tell me when a change waits"; it is greyed out on a
+  computer that can't show notifications (on Linux, one without a desktop session).
 
   A change held because the AI session read outside content shows "Waits because this conversation
   read text from outside" with each system and time (the latest 10, with a count of earlier ones).
@@ -106,9 +107,9 @@ carries its mark: the logo, a neutral glyph or its initials (see [Logos](logos.m
   Each value is checked as you type: an address typed without `https://` gets it, and one that
   is not a web address says so. Beside the form are the system's setup steps (the account to
   create and the rights it needs) and a link to its guide. Where the system offers it, "Sign in
-  with …" opens the system's own sign-in page in a new tab instead of asking for a token; the
-  token it gives stays on this machine, encrypted like a typed one (this works when the Client is
-  opened on the computer incentru runs on). Test tries the settings before anything is saved; a
+  with …" opens the system's own sign-in page in a new tab (in the incentru app, in your browser)
+  instead of asking for a token; the token it gives stays on this machine, encrypted like a typed
+  one (this works when the Client is opened on the computer incentru runs on). Test tries the settings before anything is saved; a
   failure says in plain words what went wrong and how to fix it ("Nothing answers at this
   address."), with the system's own message under "Show details", and a test that works lists
   what the system describes of itself: the kinds of records and their field names, never values. After saving,
@@ -211,19 +212,44 @@ system is connected, the empty Systems and History pages, the top of the systems
 **Guide** link on the systems they cover and on those systems' setup, the Privacy page while no
 system is connected, and **Get help** in Health. They open on the web in a new tab.
 
-## The Windows tray
+## The incentru app
 
-When InCentru is installed with the Windows setup, an icon near the clock keeps it within reach.
-Click it to open the Client. Its menu has:
-- **Open InCentru**: opens the Client in the browser.
-- **Pause AI access**: a checkbox; see below.
-- **Check for updates**: opens Settings at the update.
-- **Quit InCentru**: stops the Client and removes the icon.
+Installed as an app (`incentru-tray`, beside `incentru`), incentru opens in a window of its own
+instead of a browser tab: one window, which keeps its size for next time. Closing it hides it;
+incentru keeps running, with an icon near the clock (the menu bar on macOS). Opening incentru
+again, from the apps, a link or the icon, brings the same window back. The window shows only
+incentru's own pages: other sites, guides and sign-in pages open in your browser, and files you
+save, such as your setup or a diagnostics file, go to your Downloads folder.
+
+![incentru in its own window](images/app-window.png)
+
+The icon's menu shows what needs you:
+- How many things need you, or "Nothing needs you right now.".
+- The newest change that waits for your approval: who asks, what it does, **Approve** and **See
+  details**.
+- Up to three other things, such as "1 more change waits for your OK" or a system to sign in to
+  again; each opens its page.
+- **Open incentru**, **Pause AI access** (a checkbox, see below) and **Quit incentru**, which stops
+  incentru until you open it again.
+
+The app shows the notifications (see Approvals above), with **Approve** for a single change and
+**Open**. On Windows and Linux a click on the icon opens the window; on macOS it shows the menu.
+
+`incentru://` links open the app at a page: `incentru://approvals/<id>`, `incentru://settings`
+and so on, or `incentru://open`. Links from AI tools' answers and from notifications are of this
+kind once the app has run on this computer, and the Client's address otherwise. A link only ever
+opens a page; nothing in a link can approve a change, except the notification's own Approve
+button, which works once, for that change, within 30 minutes.
+
+On Linux the window needs GTK 3 and WebKitGTK 4.1 (`libwebkit2gtk-4.1-0` on Debian and Ubuntu,
+`webkit2gtk4.1` on Fedora); without them `incentru app` opens the Client in the browser. Where the
+desktop shows no tray icons (GNOME without the AppIndicator extension), the window and the
+notifications still work. On Windows the window uses WebView2, which comes with Windows 10 and 11.
 
 ## Pause AI access
 
 While AI access is paused, AI tools can run no action: they get a message that InCentru is paused.
-Turn it on with the **Pause AI access** switch in Settings, the tray menu on Windows, or
+Turn it on with the **Pause AI access** switch in Settings, the app's menu, or
 `incentru pause`; `incentru resume` ends it. While it lasts, every Client page shows a notice with
 a Resume button.
 
@@ -307,16 +333,20 @@ paths or data from your systems. **Show what's in it** shows the file before you
 ## Updates from Settings
 
 **Check for updates** reads the latest release's signed manifest. On Linux, macOS and Windows
-(when InCentru runs from its tray) **Update to <version>** downloads the new version, checks that
+(when incentru runs from its app) **Update to <version>** downloads the new version, checks that
 it is genuine and restarts InCentru. On a machine that joined an organisation, updates come from
 the organisation instead.
 
 ## Starting at sign-in
 
-The Windows setup has the option **Start InCentru when I sign in**, on by default. On macOS and
-Linux, opening InCentru from the apps starts the Client in the background at every sign-in. Turn it
-off with the **run at sign-in** switch in Settings; InCentru remembers that, and opening it from
-the desktop does not turn it on again. `incentru app` does what the desktop icon does.
+The incentru app starts when you sign in, without opening its window, so it can tell you when
+something needs you. Settings, **Start incentru when you sign in**, turns that off and on again;
+incentru remembers your choice.
+
+![Start incentru when you sign in, in Settings](images/app-start-at-sign-in.png)
+
+Without the app, opening incentru from the apps starts the Client in the background at every
+sign-in, and the switch under **Running in the background** turns that off. `incentru app` does what the desktop icon does: where the app is installed, it opens the app.
 
 ## First-run setup
 

@@ -299,9 +299,11 @@
       };
       btn.addEventListener("click", async () => {
         btn.disabled = true;
-        // The tab opens now, while the click lets it; it goes to the sign-in page once
-        // incentru has prepared it.
-        const tab = window.open("about:blank", "_blank");
+        // In the incentru app's window the sign-in page opens in the browser, which the app
+        // hands it to. Elsewhere the tab opens now, while the click lets it; it goes to the
+        // sign-in page once incentru has prepared it.
+        const app = window.incentruApp;
+        const tab = app ? null : window.open("about:blank", "_blank");
         let started;
         try {
           started = await api("POST", "/api/sign-in/start", { connector: connector.key, connection: (detail && detail.name) || "", set: currentDraft().set });
@@ -310,12 +312,13 @@
           failed(t("The sign-in could not start. Check the settings above."), e.message);
           return;
         }
-        if (!tab) { failed(t("Your browser blocked the sign-in tab. Allow pop-ups for this page and try again.")); return; }
-        say(t("Finish signing in on the page that opened…"));
+        if (!app && !tab) { failed(t("Your browser blocked the sign-in tab. Allow pop-ups for this page and try again.")); return; }
+        say(app ? t("Finish signing in in your browser…") : t("Finish signing in on the page that opened…"));
+        let over = false;
         const channel = new BroadcastChannel("incentru-sign-in");
-        channel.onmessage = async (m) => {
-          const d = m.data || {};
-          if (d.state !== started.state) return;
+        const back = async (d) => {
+          if (over || d.state !== started.state) return;
+          over = true;
           channel.close();
           if (d.error) {
             failed(d.error === "access_denied" ? t("You cancelled the sign-in.") : t("The sign-in did not finish. Try again."),
@@ -330,7 +333,21 @@
             failed(t("The sign-in did not finish. Try again."), e.message);
           }
         };
-        tab.location.href = started.url;
+        channel.onmessage = (m) => back(m.data || {});
+        // A page the sign-in tab cannot reach, such as the app's window, asks incentru what the
+        // sign-in sent back, each second for ten minutes or until the person leaves the form.
+        const until = Date.now() + 10 * 60 * 1000;
+        const ask = async () => {
+          if (over || !btn.isConnected || Date.now() > until) { if (!over) channel.close(); return; }
+          try {
+            const r = await api("GET", "/api/sign-in/" + encodeURIComponent(started.state));
+            if (!r.waiting) { back(r); return; }
+          } catch (e) { /* asked again in a second */ }
+          setTimeout(ask, 1000);
+        };
+        setTimeout(ask, 1000);
+        if (app) app.open(started.url);
+        else tab.location.href = started.url;
       });
       if (!edit) showRows(false);
       box.append(btn, status, paste);

@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/InCentru/incentru/internal/applink"
 	"github.com/InCentru/incentru/internal/fileutil"
 )
 
@@ -71,13 +72,55 @@ func ReadPort(stateDir string) int {
 	return DefaultPort
 }
 
-// SessionLink is the Client's address of line n of an AI session. It opens nothing without a
-// Client session in the browser, and means nothing on another machine.
-func SessionLink(port int, id string, n int) string {
-	return fmt.Sprintf("http://127.0.0.1:%d/#sessions/%s/%d", port, id, n)
+// desktopFile records that the incentru app runs for this state directory, so links handed out
+// open in the app.
+const desktopFile = "desktop.json"
+
+// Desktop is what the incentru app records about itself in desktop.json.
+type Desktop struct {
+	Tray    string `json:"tray"` // the app's program
+	Version string `json:"version"`
 }
 
-// ApprovalLink is the Client's address for the change id that waits for the user's approval.
-func ApprovalLink(port int, id string) string {
-	return fmt.Sprintf("http://127.0.0.1:%d/#approvals/%s", port, id)
+// WriteDesktop records that the incentru app at d.Tray runs for stateDir.
+func WriteDesktop(stateDir string, d Desktop) error {
+	raw, err := json.Marshal(d)
+	if err != nil {
+		return err
+	}
+	return fileutil.WriteAtomic(stateDir, desktopFile, raw, 0o600)
+}
+
+// ReadDesktop is what the incentru app recorded about itself for stateDir.
+func ReadDesktop(stateDir string) (Desktop, bool) {
+	raw, err := os.ReadFile(filepath.Join(stateDir, desktopFile))
+	if err != nil {
+		return Desktop{}, false
+	}
+	var d Desktop
+	if json.Unmarshal(raw, &d) != nil || d.Tray == "" {
+		return Desktop{}, false
+	}
+	return d, true
+}
+
+// HasDesktop says the incentru app is installed for stateDir: it recorded itself, and its
+// program is still there.
+func HasDesktop(stateDir string) bool {
+	d, ok := ReadDesktop(stateDir)
+	if !ok {
+		return false
+	}
+	_, err := os.Stat(d.Tray)
+	return err == nil
+}
+
+// AppLink is the link that opens the Client page route: an incentru:// link, which opens the
+// incentru app, when the app is installed, and the Client's address in a browser otherwise.
+// Neither opens anything without a session.
+func AppLink(stateDir string, port int, route string) string {
+	if HasDesktop(stateDir) {
+		return applink.ForRoute(route)
+	}
+	return fmt.Sprintf("http://127.0.0.1:%d/#%s", port, route)
 }

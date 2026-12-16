@@ -304,6 +304,8 @@
       gate.replaceChildren(...tx("Open InCentru from your computer's menu, or run {command}, to open the Client. Each link works once.", { command: el("span", { class: "mono" }, "incentru") }));
     }
     if (extra) gate.append(errorBox(extra));
+    // The incentru app's window signs itself in again.
+    if (window.incentruApp) window.incentruApp.signIn();
   }
 
   // ---- what this browser may do ----
@@ -487,7 +489,7 @@
     if (!m) return;
     const token = decodeURIComponent(m[1]);
     // A link may name the page to open, as the desktop shortcut's "Check for updates" does.
-    const page = /&page=([a-z/]+)(?:&|$)/.exec(location.hash);
+    const page = /&page=([a-z0-9-]+(?:\/[a-z0-9_-]+)*)(?:&|$)/.exec(location.hash);
     history.replaceState(null, "", location.pathname + (page ? "#" + page[1] : ""));
     try {
       const res = await fetch("/api/session", {
@@ -632,6 +634,13 @@
     document.querySelector(".skip").addEventListener("click", (e) => {
       e.preventDefault();
       document.getElementById("view").focus();
+    });
+    // A new one-time link opened over this page only changes what follows the #: load the page
+    // again, so it signs in with it.
+    window.addEventListener("hashchange", (e) => {
+      if (!/(?:^#|&)t=/.test(location.hash)) return;
+      e.stopImmediatePropagation();
+      location.reload();
     });
     const ok = await openSession();
     if (ok === false) return;

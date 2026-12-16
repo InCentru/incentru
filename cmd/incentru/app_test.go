@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"io"
 	"os"
 	"strings"
@@ -16,11 +17,12 @@ import (
 func stubApp(t *testing.T) (opened *string, setups *int) {
 	t.Helper()
 	opened, setups = new(string), new(int)
-	oldOpen, oldSetup, oldGOOS := openLink, clientSetup, appGOOS
+	oldOpen, oldSetup, oldGOOS, oldFind := openLink, clientSetup, appGOOS, findDesktopApp
 	openLink = func(link string, _ func(string) string) error { *opened = link; return nil }
 	clientSetup = func(string, bool, io.Writer, io.Writer) { *setups++ }
 	appGOOS = "linux"
-	t.Cleanup(func() { openLink, clientSetup, appGOOS = oldOpen, oldSetup, oldGOOS })
+	findDesktopApp = func(string, func(string) string) (string, bool) { return "", false }
+	t.Cleanup(func() { openLink, clientSetup, appGOOS, findDesktopApp = oldOpen, oldSetup, oldGOOS, oldFind })
 	return opened, setups
 }
 
@@ -95,5 +97,25 @@ func TestPlatformRefusal(t *testing.T) {
 	tray := func(n string) string { return map[string]string{trayEnv: "1"}[n] }
 	if why := platformRefusal("windows", tray); why != "" {
 		t.Fatalf("Windows with the tray refused: %q", why)
+	}
+}
+
+func TestAppHandsOverToTheDesktopApp(t *testing.T) {
+	opened, setups := stubApp(t)
+	var started []string
+	oldStart := startDesktopApp
+	findDesktopApp = func(string, func(string) string) (string, bool) { return "/apps/incentru-tray", true }
+	startDesktopApp = func(tray string, args ...string) error {
+		started = append([]string{tray}, args...)
+		return nil
+	}
+	t.Cleanup(func() { startDesktopApp = oldStart })
+	home := t.TempDir()
+	getenv := func(k string) string { return map[string]string{"HOME": home}[k] }
+	if code := runApp(context.Background(), []string{"--page", "approvals/abcd2345"}, io.Discard, io.Discard, getenv); code != 0 {
+		t.Fatalf("code %d", code)
+	}
+	if strings.Join(started, " ") != "/apps/incentru-tray --page approvals/abcd2345" || *opened != "" || *setups != 0 {
+		t.Fatalf("started %v, opened %q, setups %d", started, *opened, *setups)
 	}
 }
