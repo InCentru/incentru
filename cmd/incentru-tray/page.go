@@ -41,13 +41,25 @@ const pageScript = `(function () {
   if (window.incentruApp) return;
   var post = function (m) { %s(JSON.stringify(m)); };
   var outside = function (u) { post({ open: u }); };
-  window.incentruApp = { open: function (u) { outside(String(new URL(u, location.href))); } };
+  window.incentruApp = {
+    open: function (u) { outside(String(new URL(u, location.href))); },
+    signIn: function () { post({ signIn: true }); }
+  };
+  // The page's content policy lets it fetch no blob: address, so the files it makes are kept
+  // here until it lets go of them.
+  var blobs = {}, make = URL.createObjectURL, drop = URL.revokeObjectURL;
+  URL.createObjectURL = function (b) {
+    var u = make.call(URL, b);
+    if (b instanceof Blob) blobs[u] = b;
+    return u;
+  };
+  URL.revokeObjectURL = function (u) { delete blobs[u]; drop.call(URL, u); };
   var handled = function (a) {
     var url;
     try { url = new URL(a.href, location.href); } catch (e) { return false; }
-    if (a.hasAttribute("download") && (url.protocol === "blob:" || url.protocol === "data:")) {
+    if (a.hasAttribute("download") && blobs[url.href]) {
       var name = a.getAttribute("download") || "incentru.txt";
-      fetch(url.href).then(function (r) { return r.text(); }).then(function (text) { post({ save: { name: name, text: text } }); });
+      blobs[url.href].text().then(function (text) { post({ save: { name: name, text: text } }); });
       return true;
     }
     if (url.protocol === "blob:" || url.protocol === "javascript:") return false;
@@ -72,8 +84,9 @@ const pageScript = `(function () {
 
 // pageMessage is what the page script sends.
 type pageMessage struct {
-	Open string `json:"open"`
-	Save *struct {
+	Open   string `json:"open"`
+	SignIn bool   `json:"signIn"`
+	Save   *struct {
 		Name string `json:"name"`
 		Text string `json:"text"`
 	} `json:"save"`
@@ -91,6 +104,8 @@ func (a *app) fromPage(raw string) {
 	switch {
 	case m.Open != "":
 		openOutside(m.Open)
+	case m.SignIn:
+		a.signIn()
 	case m.Save != nil:
 		path, err := saveDownload(downloadsDir(), m.Save.Name, m.Save.Text)
 		if err != nil {
@@ -151,14 +166,15 @@ func saveDownload(dir, name, text string) (string, error) {
 
 // downloadsDir is this user's Downloads folder.
 func downloadsDir() string {
+	home, _ := os.UserHomeDir()
 	if runtime.GOOS == "linux" {
+		// It answers the home folder itself where no Downloads folder is set.
 		if out, err := exec.Command("xdg-user-dir", "DOWNLOAD").Output(); err == nil {
-			if d := strings.TrimSpace(string(out)); filepath.IsAbs(d) {
+			if d := strings.TrimSpace(string(out)); filepath.IsAbs(d) && d != filepath.Clean(home) {
 				return d
 			}
 		}
 	}
-	home, _ := os.UserHomeDir()
 	return filepath.Join(home, "Downloads")
 }
 

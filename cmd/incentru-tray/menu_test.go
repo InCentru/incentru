@@ -7,6 +7,7 @@ package main
 
 import (
 	"testing"
+	"time"
 
 	"github.com/InCentru/incentru/internal/client"
 )
@@ -42,5 +43,22 @@ func TestMenuShowsWhatNeedsTheOwner(t *testing.T) {
 	m = menuItems(&client.AppState{Labels: map[string]string{}}, false)
 	if m[slotStatus].text != "Nothing needs you right now." || m[slotAsk].shown || m[slotMore1].shown {
 		t.Fatalf("nothing: %+v", m)
+	}
+}
+
+func TestApproveSettlesOnEachChange(t *testing.T) {
+	a := newApp("incentru-tray", t.TempDir())
+	show := func(id string) time.Time {
+		a.st = &client.AppState{Labels: map[string]string{}, Needs: client.AppNeeds{Count: 1, Newest: &client.AppChange{ID: id}}}
+		a.remember(menuItems(a.st, false))
+		return a.settled
+	}
+	first := show("aaaaaaaa")
+	if first.IsZero() || !show("aaaaaaaa").Equal(first) {
+		t.Fatal("the same change started over")
+	}
+	time.Sleep(time.Millisecond)
+	if !show("bbbbbbbb").After(first) {
+		t.Fatal("a newer change took the place of the one shown without starting over")
 	}
 }

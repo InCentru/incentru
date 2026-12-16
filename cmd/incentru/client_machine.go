@@ -98,7 +98,7 @@ func (o *nodeOps) Machine(ctx context.Context) (client.MachineView, error) {
 		Enrolled: ov.Enrolled, AgentName: ov.AgentName, AgentID: ov.AgentID, OrgID: ov.OrgID,
 		Update: updateSummary(i18n.From(ctx), o.directory, o.getenv), RevealKeepHours: local.RevealKeepHours(data.Settings),
 		ClientHost: data.Settings.ClientHost,
-		Notify:     !data.Settings.NotifyOff, NotifyAvailable: desktop.Available(),
+		Notify:     !data.Settings.NotifyOff, NotifyAvailable: desktop.Available() || o.desktop(),
 	}
 	if v.Enrolled {
 		state, err := o.identity()
@@ -124,12 +124,12 @@ func (o *nodeOps) Machine(ctx context.Context) (client.MachineView, error) {
 	return v, nil
 }
 
-// backgroundProblem says why the background Client cannot be switched from this Client, or "".
 // desktop says the incentru app runs this Client.
 func (o *nodeOps) desktop() bool {
 	return o.getenv("INCENTRU_TRAY") == "1" && client.HasDesktop(o.directory)
 }
 
+// backgroundProblem says why the background Client cannot be switched from this Client, or "".
 func (o *nodeOps) backgroundProblem(lang string) string {
 	switch {
 	case o.explicitDir:

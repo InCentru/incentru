@@ -75,7 +75,8 @@ type Server struct {
 	// page that cannot hear the sign-in tab, such as the incentru app's window.
 	signInBack map[string]SignInBack
 
-	notices notices // notifications for the incentru app
+	notices  notices  // notifications for the incentru app
+	problems problems // what the app's menu lists beside the changes
 
 	hostMu sync.Mutex
 	host   string       // the other address the Client listens on, or ""

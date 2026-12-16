@@ -7,6 +7,7 @@ import (
 	"context"
 	"strings"
 	"sync"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -136,7 +137,8 @@ func (s *Server) appState(ctx context.Context) AppState {
 	if !i18n.IsSupported(lang) {
 		lang = i18n.English
 	}
-	out := AppState{Lang: lang, Labels: appLabels(lang), Needs: AppNeeds{More: []AppItem{}}, Notices: s.takeNotices()}
+	ctx = i18n.WithLang(ctx, lang)
+	out := AppState{Lang: lang, Labels: appLabels(lang), Needs: AppNeeds{More: []AppItem{}}}
 	if s.stateDir != "" {
 		out.Paused = statedir.Paused(s.stateDir)
 	}
@@ -166,27 +168,85 @@ func (s *Server) appState(ctx context.Context) AppState {
 			}
 		}
 	}
-	if v, err := s.ops.Health(ctx, s.healthLocal(), false); err == nil {
-		for _, a := range v.Areas {
-			for _, it := range a.Items {
-				if !it.Problem || it.Fix == nil {
-					continue
-				}
-				out.Needs.Count++
-				if len(out.Needs.More) < maxMore {
-					route := "health"
-					if l, err := applink.ParseRoute(strings.TrimPrefix(it.Fix.Link, "#")); it.Fix.Link != "" && err == nil && l.Screen != "" {
-						route = l.Route()
-					}
-					out.Needs.More = append(out.Needs.More, AppItem{Text: CleanText(it.Text), Route: route})
-				}
-			}
+	for _, it := range s.problems.latest(ctx, s.findProblems) {
+		out.Needs.Count++
+		if len(out.Needs.More) < maxMore {
+			out.Needs.More = append(out.Needs.More, it)
 		}
 	}
 	if out.Needs.Count > 0 {
 		out.Labels["needs"] = i18n.N(lang, out.Needs.Count, "%d thing needs you", "%d things need you", out.Needs.Count)
 	}
+	// Last, so nothing slow stands between taking the notifications and handing them over.
+	out.Notices = s.takeNotices()
 	return out
+}
+
+// findProblems are the problems the owner can fix, each with the page that fixes it. It can
+// take as long as the checks of every system do.
+func (s *Server) findProblems(ctx context.Context) ([]AppItem, bool) {
+	v, err := s.ops.Health(ctx, s.healthLocal(), false)
+	if err != nil {
+		return nil, false
+	}
+	var out []AppItem
+	for _, a := range v.Areas {
+		for _, it := range a.Items {
+			if !it.Problem || it.Fix == nil {
+				continue
+			}
+			route := "health"
+			if l, err := applink.ParseRoute(strings.TrimPrefix(it.Fix.Link, "#")); it.Fix.Link != "" && err == nil && l.Screen != "" {
+				route = l.Route()
+			}
+			out = append(out, AppItem{Text: CleanText(it.Text), Route: route})
+		}
+	}
+	return out, true
+}
+
+// problemsWait is how long the app's menu waits for the problems before it shows the last ones
+// found.
+const problemsWait = 500 * time.Millisecond
+
+// problems are the problems last found. Looking for them can take many seconds, when systems
+// are tested, so the menu never waits for it: changes and notifications show at once.
+type problems struct {
+	mu      sync.Mutex
+	list    []AppItem
+	running chan struct{} // closed when the search that runs now is done; nil when none runs
+}
+
+// latest starts find unless it runs already, and returns what it found, or the last list when
+// it takes longer than problemsWait.
+func (p *problems) latest(ctx context.Context, find func(context.Context) ([]AppItem, bool)) []AppItem {
+	p.mu.Lock()
+	done := p.running
+	if done == nil {
+		done = make(chan struct{})
+		p.running = done
+		ctx := context.WithoutCancel(ctx)
+		go func() {
+			list, ok := find(ctx)
+			p.mu.Lock()
+			defer p.mu.Unlock()
+			if ok {
+				p.list = list
+			}
+			p.running = nil
+			close(done)
+		}()
+	}
+	p.mu.Unlock()
+	wait := time.NewTimer(problemsWait)
+	defer wait.Stop()
+	select {
+	case <-done:
+	case <-wait.C:
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.list
 }
 
 // askWho is who asks for change c, as the app's menu heads it.

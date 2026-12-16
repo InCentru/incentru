@@ -91,15 +91,6 @@ func WriteDesktop(stateDir string, d Desktop) error {
 	return fileutil.WriteAtomic(stateDir, desktopFile, raw, 0o600)
 }
 
-// RemoveDesktop forgets the incentru app, as removing it does.
-func RemoveDesktop(stateDir string) error {
-	err := os.Remove(filepath.Join(stateDir, desktopFile))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	return err
-}
-
 // ReadDesktop is what the incentru app recorded about itself for stateDir.
 func ReadDesktop(stateDir string) (Desktop, bool) {
 	raw, err := os.ReadFile(filepath.Join(stateDir, desktopFile))

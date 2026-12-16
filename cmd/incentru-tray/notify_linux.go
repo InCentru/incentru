@@ -4,9 +4,11 @@
 package main
 
 import (
+	"html"
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 
 	"github.com/godbus/dbus/v5"
@@ -23,10 +25,11 @@ const (
 )
 
 var notifier struct {
-	once  sync.Once
-	conn  *dbus.Conn
-	mu    sync.Mutex
-	shown map[uint32]client.Notice
+	once   sync.Once
+	conn   *dbus.Conn
+	markup bool // the service reads the text as markup
+	mu     sync.Mutex
+	shown  map[uint32]client.Notice
 }
 
 // notify shows n with its buttons.
@@ -48,9 +51,13 @@ func (a *app) notify(n client.Notice) {
 	if _, err := os.Stat(icon); err != nil {
 		icon = ""
 	}
+	body := n.Body
+	if notifier.markup {
+		body = html.EscapeString(body) // names an AI tool gives itself are text, not markup
+	}
 	var id uint32
 	err := notifier.conn.Object(notifyName, notifyPath).Call(notifyName+".Notify", 0,
-		"incentru", uint32(0), icon, n.Title, n.Body, actions, hints, int32(-1)).Store(&id)
+		"incentru", uint32(0), icon, n.Title, body, actions, hints, int32(-1)).Store(&id)
 	if err != nil {
 		log.Printf("the notification could not be shown: %v", err)
 		return
@@ -69,12 +76,16 @@ func (a *app) listenNotifications() {
 		return
 	}
 	notifier.conn, notifier.shown = conn, map[uint32]client.Notice{}
-	_ = conn.AddMatchSignal(dbus.WithMatchInterface(notifyName), dbus.WithMatchObjectPath(notifyPath))
+	var can []string
+	if err := conn.Object(notifyName, notifyPath).Call(notifyName+".GetCapabilities", 0).Store(&can); err == nil {
+		notifier.markup = slices.Contains(can, "body-markup")
+	}
+	_ = conn.AddMatchSignal(dbus.WithMatchSender(notifyName), dbus.WithMatchInterface(notifyName), dbus.WithMatchObjectPath(notifyPath))
 	signals := make(chan *dbus.Signal, 16)
 	conn.Signal(signals)
 	go func() {
 		for s := range signals {
-			if len(s.Body) < 2 {
+			if len(s.Body) < 2 || !fromNotifier(conn, s.Sender) {
 				continue
 			}
 			id, _ := s.Body[0].(uint32)
@@ -98,6 +109,14 @@ func (a *app) listenNotifications() {
 			}
 		}
 	}()
+}
+
+// fromNotifier says sender is the notification service: any program on the session bus could
+// send a signal that looks like a click on Approve.
+func fromNotifier(conn *dbus.Conn, sender string) bool {
+	var owner string
+	err := conn.BusObject().Call("org.freedesktop.DBus.GetNameOwner", 0, notifyName).Store(&owner)
+	return err == nil && sender != "" && sender == owner
 }
 
 // dataHome is where this user's applications and icons go.

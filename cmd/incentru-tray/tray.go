@@ -41,6 +41,13 @@ const pollEvery = 3 * time.Second
 // clientWait is how long opening the window waits for the Client to answer.
 const clientWait = 20 * time.Second
 
+// approveSettle is how long the menu's Approve must have stood for a change before a click
+// approves it: a click made as a newer change took its place opens that change instead.
+const approveSettle = 2 * time.Second
+
+// signInAgain is the least time between two sign-ins the window asks for by itself.
+const signInAgain = 10 * time.Second
+
 // app is the running incentru app.
 type app struct {
 	incentru string // the incentru program beside the app
@@ -54,12 +61,19 @@ type app struct {
 	stopped  bool // the Client failed too often; the app waits for the owner
 	sup      supervisor
 	st       *client.AppState
-	winPort  int // the port of the Client the window shows; 0 before it shows one
+	winPort  int    // the port of the Client the window shows; 0 when it needs a new link
+	route    string // the page last asked for, opened again when the window signs in again
+	signedIn time.Time
+	drawn    [slotCount]item
+	settled  time.Time // since when Approve stands for the change it shows
 
-	win   window
-	slots [slotCount]*systray.MenuItem
-	drawn [slotCount]item
-	icon  []byte
+	win    window
+	openMu sync.Mutex // one opening of the window at a time
+	serve  func()     // starts listening to other starts of the app
+
+	drawMu sync.Mutex // guards slots and icon
+	slots  [slotCount]*systray.MenuItem
+	icon   []byte
 }
 
 func newApp(self, stateDir string) *app {
@@ -103,6 +117,7 @@ func (a *app) handle(r request) {
 // ready builds the menu, starts the Client and keeps the menu in step with it. first is what
 // this start of the app was asked.
 func (a *app) ready(first request) {
+	a.drawMu.Lock()
 	a.setIcon(iconOn)
 	systray.SetTooltip("incentru")
 	a.slots[slotHeader] = systray.AddMenuItem("incentru", "")
@@ -119,6 +134,7 @@ func (a *app) ready(first request) {
 	a.slots[slotPause] = systray.AddMenuItemCheckbox("", "", false)
 	systray.AddSeparator()
 	a.slots[slotQuit] = systray.AddMenuItem("", "")
+	a.drawMu.Unlock()
 	a.mu.Lock()
 	for i := range a.drawn {
 		a.drawn[i] = item{text: "\x00", shown: true, enabled: true} // nothing drawn yet
@@ -142,9 +158,10 @@ func (a *app) ready(first request) {
 	a.registerDesktop()
 	a.start()
 	a.handle(first)
+	a.serve()
 	go func() {
 		for {
-			a.refresh()
+			_ = a.refresh()
 			time.Sleep(pollEvery)
 		}
 	}()
@@ -153,23 +170,27 @@ func (a *app) ready(first request) {
 // clicked does what the menu place i says.
 func (a *app) clicked(i int) {
 	a.mu.Lock()
-	it := a.drawn[i]
+	it, settled := a.drawn[i], time.Since(a.settled) >= approveSettle
 	a.mu.Unlock()
 	switch {
 	case i == slotQuit:
 		a.quit()
 	case i == slotPause:
 		a.togglePause()
-	case it.approve != "":
+	case it.approve != "" && settled:
 		go a.approve(it.approve)
+	case it.approve != "":
+		a.start()
+		go a.open("approvals/" + it.approve)
 	default:
 		a.start()
 		go a.open(it.route)
 	}
 }
 
-// refresh asks the Client what the menu shows and shows the notifications that wait.
-func (a *app) refresh() {
+// refresh asks the Client what the menu shows and shows the notifications that wait, which the
+// Client hands over once.
+func (a *app) refresh() error {
 	var st client.AppState
 	err := a.call(http.MethodGet, "/api/app", nil, &st)
 	a.mu.Lock()
@@ -185,10 +206,13 @@ func (a *app) refresh() {
 			a.notify(n)
 		}
 	}
+	return err
 }
 
 // draw shows the menu for the Client's last answer, changing only what changed.
 func (a *app) draw() {
+	a.drawMu.Lock()
+	defer a.drawMu.Unlock()
 	a.mu.Lock()
 	m := menuItems(a.st, a.stopped)
 	paused := a.st != nil && a.st.Paused
@@ -196,13 +220,7 @@ func (a *app) draw() {
 	if paused {
 		tip = label(a.st, "paused")
 	}
-	var changed []int
-	for i := range m {
-		if m[i] != a.drawn[i] {
-			changed = append(changed, i)
-			a.drawn[i] = m[i]
-		}
-	}
+	changed := a.remember(m)
 	a.mu.Unlock()
 	for _, i := range changed {
 		s, it := a.slots[i], m[i]
@@ -236,7 +254,25 @@ func (a *app) draw() {
 	systray.SetTooltip(tip)
 }
 
-// setIcon shows icon in the taskbar or menu bar when it is not shown already.
+// remember keeps m as what the menu shows and returns the places that changed. The caller holds
+// mu.
+func (a *app) remember(m [slotCount]item) []int {
+	var changed []int
+	for i := range m {
+		if m[i] == a.drawn[i] {
+			continue
+		}
+		changed = append(changed, i)
+		if i == slotApprove && m[i].approve != a.drawn[i].approve {
+			a.settled = time.Now()
+		}
+		a.drawn[i] = m[i]
+	}
+	return changed
+}
+
+// setIcon shows icon in the taskbar or menu bar when it is not shown already. The caller holds
+// drawMu.
 func (a *app) setIcon(icon []byte) {
 	if bytes.Equal(a.icon, icon) {
 		return
@@ -251,6 +287,8 @@ func (a *app) setIcon(icon []byte) {
 
 // open shows the window at the Client page route, "" for where it is.
 func (a *app) open(route string) {
+	a.openMu.Lock()
+	defer a.openMu.Unlock()
 	port, err := a.waitClient(clientWait)
 	if err != nil {
 		log.Printf("the Client did not answer: %v", err)
@@ -258,6 +296,9 @@ func (a *app) open(route string) {
 	}
 	a.mu.Lock()
 	same := a.winPort == port
+	if route != "" {
+		a.route = route
+	}
 	a.mu.Unlock()
 	if same && a.win.show("", "") {
 		if route != "" {
@@ -292,6 +333,21 @@ func (a *app) open(route string) {
 	}
 }
 
+// signIn gives the window a new session, when its page says it has none.
+func (a *app) signIn() {
+	a.mu.Lock()
+	a.winPort = 0
+	again := time.Since(a.signedIn) >= signInAgain
+	if again {
+		a.signedIn = time.Now()
+	}
+	route := a.route
+	a.mu.Unlock()
+	if again {
+		a.open(route)
+	}
+}
+
 // approve approves change id, as the owner asked from the menu or a notification, and says so.
 func (a *app) approve(id string) {
 	if err := a.call(http.MethodPost, "/api/app/approve", map[string]string{"id": id}, nil); err != nil {
@@ -304,7 +360,7 @@ func (a *app) approve(id string) {
 	st := a.st
 	a.mu.Unlock()
 	a.notify(client.Notice{Title: "incentru", Body: label(st, "approved"), Route: "approvals/" + id})
-	a.refresh()
+	_ = a.refresh()
 }
 
 func (a *app) togglePause() {
@@ -315,7 +371,7 @@ func (a *app) togglePause() {
 	if err := a.command(verb).Run(); err != nil {
 		log.Printf("incentru %s: %v", verb, err)
 	}
-	a.refresh()
+	_ = a.refresh()
 }
 
 // link asks the Client for a one-time link: for the window's own session when app is set.
@@ -336,7 +392,7 @@ func (a *app) link(app bool) (string, error) {
 func (a *app) waitClient(limit time.Duration) (int, error) {
 	deadline := time.Now().Add(limit)
 	for {
-		err := a.call(http.MethodGet, "/api/app", nil, nil)
+		err := a.refresh()
 		if err == nil {
 			port, _, _ := client.ReadClient(a.stateDir)
 			return port, nil

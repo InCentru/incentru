@@ -69,9 +69,9 @@ carries its mark: the logo, a neutral glyph or its initials (see [Logos](logos.m
   approval", saying which AI tool asks for what kind of change in which system (never names or
   values, since a notification can show on a locked screen). Clicking it opens the change; in the
   incentru app it also has an **Approve** button, which approves that change from the notification
-  and says "Approved. Your AI tool can go ahead once.". Several at once give one notification. Turn it off in Settings, Notifications, "Tell me when a change
-  waits"; it is greyed out on a computer that can't show notifications (on Linux, one without a
-  desktop session).
+  and says "Approved. Your AI tool can go ahead once.". Several at once give one notification.
+  Turn it off in Settings, Notifications, "Tell me when a change waits"; it is greyed out on a
+  computer that can't show notifications (on Linux, one without a desktop session).
 
   A change held because the AI session read outside content shows "Waits because this conversation
   read text from outside" with each system and time (the latest 10, with a count of earlier ones).
@@ -108,8 +108,8 @@ carries its mark: the logo, a neutral glyph or its initials (see [Logos](logos.m
   is not a web address says so. Beside the form are the system's setup steps (the account to
   create and the rights it needs) and a link to its guide. Where the system offers it, "Sign in
   with …" opens the system's own sign-in page in a new tab (in the incentru app, in your browser)
-  instead of asking for a token; the token it gives stays on this machine, encrypted like a typed one (this works when the Client is
-  opened on the computer incentru runs on). Test tries the settings before anything is saved; a
+  instead of asking for a token; the token it gives stays on this machine, encrypted like a typed
+  one (this works when the Client is opened on the computer incentru runs on). Test tries the settings before anything is saved; a
   failure says in plain words what went wrong and how to fix it ("Nothing answers at this
   address."), with the system's own message under "Show details", and a test that works lists
   what the system describes of itself: the kinds of records and their field names, never values. After saving,
@@ -345,9 +345,8 @@ incentru remembers your choice.
 
 ![Start incentru when you sign in, in Settings](images/app-start-at-sign-in.png)
 
-Without the app, opening incentru from the apps starts the Client
-in the background at every sign-in, and the same switch, **Running in the background**, turns it
-off. `incentru app` does what the desktop icon does: where the app is installed, it opens the app.
+Without the app, opening incentru from the apps starts the Client in the background at every
+sign-in, and the switch under **Running in the background** turns that off. `incentru app` does what the desktop icon does: where the app is installed, it opens the app.
 
 ## First-run setup
 

@@ -98,7 +98,7 @@ func run(args []string) int {
 	inst, err := acquire(a.stateDir)
 	if errors.Is(err, errRunning) {
 		// One app per user: the running one does what was asked.
-		if err := send(a.stateDir, req); err != nil {
+		if err := sendSoon(a.stateDir, req, 5*time.Second); err != nil {
 			log.Printf("the running app could not be reached: %v", err)
 			return 1
 		}
@@ -113,9 +113,21 @@ func run(args []string) int {
 		fmt.Fprintln(os.Stderr, "incentru is not running")
 		return 0
 	}
-	inst.serve(a.handle)
+	a.serve = func() { inst.serve(a.handle) }
 	a.main(req)
 	return 0
+}
+
+// sendSoon is send, tried again up to limit: the running app may only just be starting.
+func sendSoon(stateDir string, r request, limit time.Duration) error {
+	deadline := time.Now().Add(limit)
+	for {
+		err := send(stateDir, r)
+		if err == nil || time.Now().After(deadline) {
+			return err
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
 }
 
 // waitExit waits up to limit for the process pid to exit, as a new build of the app does for

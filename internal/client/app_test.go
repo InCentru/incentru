@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -90,6 +91,22 @@ func TestAppStateNeedsTheLaunchKey(t *testing.T) {
 	}
 }
 
+func TestSlowChecksDoNotHoldUpTheMenu(t *testing.T) {
+	var p problems
+	release := make(chan struct{})
+	find := func(context.Context) ([]AppItem, bool) {
+		<-release
+		return []AppItem{{Text: "Example Desk: sign in again"}}, true
+	}
+	if got := p.latest(context.Background(), find); len(got) != 0 {
+		t.Fatalf("before the checks finish: %+v", got)
+	}
+	close(release)
+	if got := p.latest(context.Background(), find); len(got) != 1 {
+		t.Fatalf("after the checks finish: %+v", got)
+	}
+}
+
 func TestTheAppHasOneSession(t *testing.T) {
 	h := newHarness(t)
 	key := map[string]string{"Authorization": "Bearer " + h.s.Key()}
@@ -152,7 +169,10 @@ func TestAppLinkOpensTheAppOnceInstalled(t *testing.T) {
 	if got := AppLink(dir, 7437, "approvals/aaaaaaaa"); got != "incentru://approvals/aaaaaaaa" {
 		t.Fatalf("with the app: %s", got)
 	}
-	if err := RemoveDesktop(dir); err != nil || HasDesktop(dir) {
-		t.Fatalf("removed: %v", err)
+	if err := WriteDesktop(dir, Desktop{Tray: filepath.Join(dir, "gone")}); err != nil {
+		t.Fatal(err)
+	}
+	if got := AppLink(dir, 7437, "approvals/aaaaaaaa"); got != "http://127.0.0.1:7437/#approvals/aaaaaaaa" {
+		t.Fatalf("with the app removed: %s", got)
 	}
 }
