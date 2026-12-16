@@ -1,9 +1,10 @@
 // Copyright 2026 The InCentru owners
 // SPDX-License-Identifier: Apache-2.0
 
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { clear, load, save } from "../src/lib/cache";
 import { setScope } from "../src/lib/session";
+import { answers, ask, clearCache } from "../src/lib/store.svelte";
 import { homeView } from "../src/places/home";
 import { example } from "./example";
 
@@ -41,4 +42,16 @@ test("a phone keeps nothing, and clearing leaves nothing", () => {
   save(example());
   clear();
   expect(load()).toEqual({});
+});
+
+test("an answer that comes after clearing is not kept", async () => {
+  let arrive = (_: Response) => {};
+  vi.stubGlobal("fetch", () => new Promise<Response>((ok) => (arrive = ok)));
+  const slow = ask("health", "/api/health");
+  clearCache();
+  arrive(new Response(JSON.stringify(example().health)));
+  await slow;
+  vi.unstubAllGlobals();
+  expect(answers()).toEqual({});
+  expect(stored()).toBe("");
 });

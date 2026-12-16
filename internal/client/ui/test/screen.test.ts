@@ -3,7 +3,8 @@
 
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, expect, test, vi } from "vitest";
-import { clearCache } from "../src/lib/store.svelte";
+import { app, clearCache } from "../src/lib/store.svelte";
+import Find from "../src/places/Find.svelte";
 import Home from "../src/places/Home.svelte";
 import { example } from "./example";
 
@@ -17,8 +18,8 @@ function client(answers: Record<string, unknown>) {
   });
 }
 let home: object | undefined;
-async function show(): Promise<HTMLElement> {
-  home = mount(Home, { target: document.body });
+async function show(screen = Home): Promise<HTMLElement> {
+  home = mount(screen, { target: document.body });
   await new Promise((ok) => setTimeout(ok, 20));
   flushSync();
   return document.body;
@@ -50,4 +51,12 @@ test("with no system, Home shows how to start", async () => {
   choices[1].click();
   await new Promise((ok) => setTimeout(ok, 20));
   expect(asked).toContain("POST /api/demo/start");
+});
+
+test("Find says when a system is not listed yet", async () => {
+  app.route = { name: "find", arg: "Priya", hash: "#find/Priya" };
+  client({ "/api/connections": example().connections, "/api/find": { groups: [] }, "/api/index": { systems: [{ system: "Staff", state: "waiting" }] } });
+  const page = await show(Find);
+  expect(page.textContent).toContain("Nothing found for “Priya”.");
+  expect(page.textContent).toContain("incentru is still listing what is in your systems");
 });

@@ -7,8 +7,8 @@
   import { get } from "../lib/api";
   import { t, tn } from "../lib/i18n";
   import { to } from "../lib/router";
-  import { answers, app, keep } from "../lib/store.svelte";
-  import type { Connection, FindResult } from "../lib/types";
+  import { answers, app, ask } from "../lib/store.svelte";
+  import type { FindResult } from "../lib/types";
   import Button from "../parts/Button.svelte";
   import Empty from "../parts/Empty.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
@@ -22,6 +22,8 @@
   let asked = $state("");
   let error = $state("");
   const none = $derived(answers().connections?.length === 0);
+  // A system whose list isn't started yet is "waiting"; the search itself knows of started ones.
+  const filling = $derived(!!found?.filling || !!answers().index?.systems?.some((s) => s.state === "waiting"));
 
   async function find(q: string) {
     asked = q;
@@ -30,6 +32,7 @@
     history.replaceState(null, "", location.pathname + to("find", q));
     app.route = { name: "find", arg: q || null, hash: location.hash };
     error = "";
+    ask("index", "/api/index").catch(() => {});
     if (!q) {
       found = null;
       return;
@@ -61,7 +64,7 @@
     atOnce(q);
   });
   onMount(() => {
-    get<Connection[]>("/api/connections").then((connections) => keep({ connections }), () => {});
+    ask("connections", "/api/connections").catch(() => {});
     return () => clearTimeout(timer);
   });
 </script>
@@ -93,7 +96,7 @@
     {:else}
       <p class="note">{t("Nothing found for “{text}”.", { text: asked })}</p>
     {/each}
-    {#if found.filling}<p class="note">{t("incentru is still listing what is in your systems, so more may come.")}</p>{/if}
+    {#if filling}<p class="note">{t("incentru is still listing what is in your systems, so more may come.")}</p>{/if}
   {:else if !asked}
     <Empty icon="find" title={t("Find anyone or anything")}>
       {t("Type a name, an email address or a few words from a title, such as an order, a page, a file or a ticket.")}

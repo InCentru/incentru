@@ -4,10 +4,9 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { get } from "../lib/api";
   import { t } from "../lib/i18n";
-  import { answers, keep, refreshOverview, toast } from "../lib/store.svelte";
-  import type { Connection, Connector } from "../lib/types";
+  import { answers, ask, refreshOverview, toast } from "../lib/store.svelte";
+  import type { Connector } from "../lib/types";
   import Button from "../parts/Button.svelte";
   import Empty from "../parts/Empty.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
@@ -22,9 +21,7 @@
     try {
       const o = await refreshOverview();
       if (!o.ai_used) return;
-      const [connections, all] = await Promise.all([get<Connection[]>("/api/connections"), get<Connector[]>("/api/connectors")]);
-      keep({ connections, connectors: all });
-      connectors = all;
+      [, connectors] = await Promise.all([ask("connections", "/api/connections"), ask("connectors", "/api/connectors")]);
     } catch (e) {
       error = (e as Error).message;
     }

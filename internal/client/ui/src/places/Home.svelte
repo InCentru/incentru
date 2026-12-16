@@ -4,11 +4,11 @@
 -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { get, post } from "../lib/api";
+  import { post } from "../lib/api";
   import type { Answers } from "../lib/cache";
   import { locale, t } from "../lib/i18n";
   import { to } from "../lib/router";
-  import { answers, app, keep, redraw, refreshOverview, toast } from "../lib/store.svelte";
+  import { answers, app, ask, keep, redraw, refreshOverview, toast } from "../lib/store.svelte";
   import type { Fix, Health, HealthItem } from "../lib/types";
   import Button from "../parts/Button.svelte";
   import Card from "../parts/Card.svelte";
@@ -30,7 +30,7 @@
   let errors = $state<Partial<Record<keyof Answers, string>>>({});
   async function load(part: keyof Answers, path: string) {
     try {
-      keep({ [part]: await get(path) });
+      await ask(part, path);
       delete errors[part];
     } catch (e) {
       errors[part] = (e as Error).message;
@@ -162,7 +162,7 @@
     {#if failed.company}<ErrorBox text={failed.company} />{/if}
   </section>
   {@render needs()}
-{:else}
+{:else if answers().connections || errors.connections}
   <SearchField onsearch={(text) => (location.hash = to("find", text))} />
 
   {@render needs()}

@@ -35,17 +35,26 @@ export function keep(part: cache.Answers): void {
 export const drawFromCache = () => {
   held = cache.load();
 };
+let cleared = 0;
 export function clearCache(): void {
+  cleared++;
   held = {};
   cache.clear();
 }
 
-export const overview = (): Overview | undefined => held.overview;
-export async function refreshOverview(): Promise<Overview> {
-  const o = await get<Overview>("/api/overview");
-  keep({ overview: o });
-  return o;
+/**
+ * ask asks for one part and keeps the answer, unless everything was cleared while it was on its
+ * way: a slow answer must not bring back what was deleted.
+ */
+export async function ask<K extends keyof cache.Answers>(part: K, path: string): Promise<NonNullable<cache.Answers[K]>> {
+  const before = cleared;
+  const got = await get<NonNullable<cache.Answers[K]>>(path);
+  if (before === cleared) keep({ [part]: got });
+  return got;
 }
+
+export const overview = (): Overview | undefined => held.overview;
+export const refreshOverview = (): Promise<Overview> => ask("overview", "/api/overview");
 
 /** go shows the screen at the window's address. */
 export async function go(): Promise<void> {
