@@ -487,7 +487,7 @@
     if (!m) return;
     const token = decodeURIComponent(m[1]);
     // A link may name the page to open, as the desktop shortcut's "Check for updates" does.
-    const page = /&page=([a-z/]+)(?:&|$)/.exec(location.hash);
+    const page = /&page=([a-z0-9-]+(?:\/[a-z0-9_-]+)*)(?:&|$)/.exec(location.hash);
     history.replaceState(null, "", location.pathname + (page ? "#" + page[1] : ""));
     try {
       const res = await fetch("/api/session", {

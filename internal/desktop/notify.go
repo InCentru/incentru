@@ -12,30 +12,16 @@ import (
 	"runtime"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/InCentru/incentru/internal/client"
 )
 
 // MaxText is the most characters of text a notification shows from a name given by an AI tool.
-const MaxText = 120
+const MaxText = client.MaxText
 
 // Clean makes s safe to show: control and invisible formatting characters go, and at most
 // MaxText characters stay.
-func Clean(s string) string {
-	s = strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || r == ' ' || r == ' ' {
-			return -1
-		}
-		return r
-	}, s)
-	s = strings.TrimSpace(s)
-	if utf8.RuneCountInString(s) > MaxText {
-		s = string([]rune(s)[:MaxText-1]) + "…"
-	}
-	return s
-}
+func Clean(s string) string { return client.CleanText(s) }
 
 // command is the program, arguments and extra environment that show a notification on goos. The
 // text only ever travels as an argument or an environment value, never inside a shell string.

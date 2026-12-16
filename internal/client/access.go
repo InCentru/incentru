@@ -103,7 +103,10 @@ type session struct {
 	Created time.Time `json:"created"`
 	Used    time.Time `json:"used"`
 	// Scope limits what the session may do; empty is everything.
-	Scope string    `json:"scope,omitempty"`
+	Scope string `json:"scope,omitempty"`
+	// App marks the session of the incentru app's own window; it has only ever one.
+	App bool `json:"app,omitempty"`
+
 	saved time.Time // the Used last written down
 }
 
@@ -112,6 +115,7 @@ type session struct {
 type link struct {
 	until time.Time
 	scope string
+	app   bool // opens the incentru app's window
 }
 
 func hash(t string) string {
@@ -121,7 +125,11 @@ func hash(t string) string {
 
 // newLink makes a one-time token for a session of scope that works for LinkLifetime. Expired
 // ones go first; past maxLinks the one closest to expiring goes too.
-func (s *Server) newLink(scope string) (string, error) {
+func (s *Server) newLink(scope string) (string, error) { return s.newLinkFor(scope, false) }
+
+// newLinkFor is newLink for the incentru app's window when app is set: the session it opens
+// ends the window's earlier one, so restarting the app never fills the sessions up.
+func (s *Server) newLinkFor(scope string, app bool) (string, error) {
 	t, err := token()
 	if err != nil {
 		return "", err
@@ -143,7 +151,7 @@ func (s *Server) newLink(scope string) (string, error) {
 		}
 		delete(s.links, oldest)
 	}
-	s.links[t] = link{until: now.Add(LinkLifetime), scope: scope}
+	s.links[t] = link{until: now.Add(LinkLifetime), scope: scope, app: app}
 	return t, nil
 }
 
@@ -171,6 +179,13 @@ func (s *Server) exchange(t string) (string, bool) {
 	if err != nil {
 		return "", false
 	}
+	if l.app {
+		for k, v := range s.sessions {
+			if v.App {
+				delete(s.sessions, k)
+			}
+		}
+	}
 	for len(s.sessions) >= maxSessions {
 		var oldest *session
 		for _, v := range s.sessions {
@@ -181,7 +196,7 @@ func (s *Server) exchange(t string) (string, bool) {
 		delete(s.sessions, oldest.Hash)
 	}
 	h := hash(tok)
-	s.sessions[h] = &session{Hash: h, Created: now, Used: now, Scope: l.scope, saved: now}
+	s.sessions[h] = &session{Hash: h, Created: now, Used: now, Scope: l.scope, App: l.app, saved: now}
 	s.saveSessions()
 	return tok, true
 }

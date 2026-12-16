@@ -1,0 +1,511 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+//go:build !darwin || (desktop && cgo)
+
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"sync"
+	"time"
+
+	"fyne.io/systray"
+
+	"github.com/InCentru/incentru/internal/applink"
+	"github.com/InCentru/incentru/internal/background"
+	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/update"
+	"github.com/InCentru/incentru/internal/version"
+)
+
+// trayEnv tells the Client the app runs it: it may replace its program to update and exit with
+// restartCode, and it leaves notifications to the app.
+const trayEnv = "INCENTRU_TRAY=1"
+
+// pollEvery is how often the app asks the Client what its menu shows.
+const pollEvery = 3 * time.Second
+
+// clientWait is how long opening the window waits for the Client to answer.
+const clientWait = 20 * time.Second
+
+// app is the running incentru app.
+type app struct {
+	incentru string // the incentru program beside the app
+	self     string
+	stateDir string
+	nonces   *nonces
+
+	mu       sync.Mutex
+	child    *exec.Cmd
+	quitting bool
+	stopped  bool // the Client failed too often; the app waits for the owner
+	sup      supervisor
+	st       *client.AppState
+	winPort  int // the port of the Client the window shows; 0 before it shows one
+
+	win   window
+	slots [slotCount]*systray.MenuItem
+	drawn [slotCount]item
+	icon  []byte
+}
+
+func newApp(self, stateDir string) *app {
+	name := "incentru"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	return &app{self: self, incentru: filepath.Join(filepath.Dir(self), name), stateDir: stateDir, nonces: newNonces()}
+}
+
+// handle carries out what another start of the app asked.
+func (a *app) handle(r request) {
+	switch r.Cmd {
+	case "start":
+		a.start()
+	case "open":
+		a.start()
+		go a.open(r.Route)
+	case "link":
+		l, err := applink.Parse(r.URL)
+		if err != nil {
+			return
+		}
+		if l.Approve != "" {
+			if a.nonces.use(l.Approve, l.Nonce) {
+				go a.approve(l.Approve)
+			} else {
+				// A link this app did not hand out only shows the change.
+				a.start()
+				go a.open(l.Route())
+			}
+			return
+		}
+		a.start()
+		go a.open(l.Route())
+	case "quit":
+		go a.quit()
+	}
+}
+
+// ready builds the menu, starts the Client and keeps the menu in step with it. first is what
+// this start of the app was asked.
+func (a *app) ready(first request) {
+	a.setIcon(iconOn)
+	systray.SetTooltip("incentru")
+	a.slots[slotHeader] = systray.AddMenuItem("incentru", "")
+	a.slots[slotStatus] = systray.AddMenuItem("", "")
+	a.slots[slotAsk] = systray.AddMenuItem("", "")
+	a.slots[slotSummary] = systray.AddMenuItem("", "")
+	a.slots[slotApprove] = systray.AddMenuItem("", "")
+	a.slots[slotDetails] = systray.AddMenuItem("", "")
+	a.slots[slotMore1] = systray.AddMenuItem("", "")
+	a.slots[slotMore2] = systray.AddMenuItem("", "")
+	a.slots[slotMore3] = systray.AddMenuItem("", "")
+	systray.AddSeparator()
+	a.slots[slotOpen] = systray.AddMenuItem("", "")
+	a.slots[slotPause] = systray.AddMenuItemCheckbox("", "", false)
+	systray.AddSeparator()
+	a.slots[slotQuit] = systray.AddMenuItem("", "")
+	a.mu.Lock()
+	for i := range a.drawn {
+		a.drawn[i] = item{text: "\x00", shown: true, enabled: true} // nothing drawn yet
+	}
+	a.mu.Unlock()
+	a.draw()
+	if runtime.GOOS != "darwin" {
+		// On macOS a click on the menu bar icon shows the menu, as everywhere there.
+		systray.SetOnTapped(func() { a.start(); go a.open("") })
+	}
+	for i, s := range a.slots {
+		go func() {
+			for range s.ClickedCh {
+				a.clicked(i)
+			}
+		}()
+	}
+
+	a.syncSignIn()
+	a.registerDesktop()
+	a.start()
+	a.handle(first)
+	go func() {
+		for {
+			a.refresh()
+			time.Sleep(pollEvery)
+		}
+	}()
+}
+
+// clicked does what the menu place i says.
+func (a *app) clicked(i int) {
+	a.mu.Lock()
+	it := a.drawn[i]
+	a.mu.Unlock()
+	switch {
+	case i == slotQuit:
+		a.quit()
+	case i == slotPause:
+		a.togglePause()
+	case it.approve != "":
+		go a.approve(it.approve)
+	default:
+		a.start()
+		go a.open(it.route)
+	}
+}
+
+// refresh asks the Client what the menu shows and shows the notifications that wait.
+func (a *app) refresh() {
+	var st client.AppState
+	err := a.call(http.MethodGet, "/api/app", nil, &st)
+	a.mu.Lock()
+	if err != nil {
+		a.st = nil
+	} else {
+		a.st = &st
+	}
+	a.mu.Unlock()
+	a.draw()
+	if err == nil {
+		for _, n := range st.Notices {
+			a.notify(n)
+		}
+	}
+}
+
+// draw shows the menu for the Client's last answer, changing only what changed.
+func (a *app) draw() {
+	a.mu.Lock()
+	m := menuItems(a.st, a.stopped)
+	paused := a.st != nil && a.st.Paused
+	tip := "incentru"
+	if paused {
+		tip = label(a.st, "paused")
+	}
+	var changed []int
+	for i := range m {
+		if m[i] != a.drawn[i] {
+			changed = append(changed, i)
+			a.drawn[i] = m[i]
+		}
+	}
+	a.mu.Unlock()
+	for _, i := range changed {
+		s, it := a.slots[i], m[i]
+		if s == nil {
+			continue
+		}
+		s.SetTitle(it.text)
+		if it.enabled {
+			s.Enable()
+		} else {
+			s.Disable()
+		}
+		if i == slotPause {
+			if it.checked {
+				s.Check()
+			} else {
+				s.Uncheck()
+			}
+		}
+		if it.shown {
+			s.Show()
+		} else {
+			s.Hide()
+		}
+	}
+	if paused {
+		a.setIcon(iconPaused)
+	} else {
+		a.setIcon(iconOn)
+	}
+	systray.SetTooltip(tip)
+}
+
+// setIcon shows icon in the taskbar or menu bar when it is not shown already.
+func (a *app) setIcon(icon []byte) {
+	if bytes.Equal(a.icon, icon) {
+		return
+	}
+	a.icon = icon
+	if runtime.GOOS == "darwin" {
+		systray.SetTemplateIcon(iconTemplate, icon)
+		return
+	}
+	systray.SetIcon(icon)
+}
+
+// open shows the window at the Client page route, "" for where it is.
+func (a *app) open(route string) {
+	port, err := a.waitClient(clientWait)
+	if err != nil {
+		log.Printf("the Client did not answer: %v", err)
+		return
+	}
+	a.mu.Lock()
+	same := a.winPort == port
+	a.mu.Unlock()
+	if same && a.win.show("", "") {
+		if route != "" {
+			js, _ := json.Marshal("#" + route)
+			a.win.eval("location.hash = " + string(js))
+		}
+		return
+	}
+	link, err := a.link(true)
+	if err != nil {
+		log.Printf("the Client gave no link: %v", err)
+		return
+	}
+	if route != "" {
+		link += "&page=" + route // checked by applink: nothing that needs escaping
+	}
+	if a.win.show(link, fmt.Sprintf("http://127.0.0.1:%d", port)) {
+		a.mu.Lock()
+		a.winPort = port
+		a.mu.Unlock()
+		return
+	}
+	// No window on this computer: the browser.
+	if link, err = a.link(false); err == nil {
+		if route != "" {
+			link += "&page=" + route
+		}
+		err = client.OpenBrowser(link, os.Getenv)
+	}
+	if err != nil {
+		log.Printf("incentru could not be opened: %v", err)
+	}
+}
+
+// approve approves change id, as the owner asked from the menu or a notification, and says so.
+func (a *app) approve(id string) {
+	if err := a.call(http.MethodPost, "/api/app/approve", map[string]string{"id": id}, nil); err != nil {
+		log.Printf("the change could not be approved from the menu: %v", err)
+		a.start()
+		a.open("approvals/" + id)
+		return
+	}
+	a.mu.Lock()
+	st := a.st
+	a.mu.Unlock()
+	a.notify(client.Notice{Title: "incentru", Body: label(st, "approved"), Route: "approvals/" + id})
+	a.refresh()
+}
+
+func (a *app) togglePause() {
+	a.mu.Lock()
+	paused := a.st != nil && a.st.Paused
+	a.mu.Unlock()
+	verb := map[bool]string{true: "resume", false: "pause"}[paused]
+	if err := a.command(verb).Run(); err != nil {
+		log.Printf("incentru %s: %v", verb, err)
+	}
+	a.refresh()
+}
+
+// link asks the Client for a one-time link: for the window's own session when app is set.
+func (a *app) link(app bool) (string, error) {
+	var out struct {
+		URL string `json:"url"`
+	}
+	if err := a.call(http.MethodPost, "/api/link", map[string]bool{"app": app}, &out); err != nil {
+		return "", err
+	}
+	if out.URL == "" {
+		return "", errors.New("the Client gave no link")
+	}
+	return out.URL, nil
+}
+
+// waitClient waits for the Client to answer and returns its port.
+func (a *app) waitClient(limit time.Duration) (int, error) {
+	deadline := time.Now().Add(limit)
+	for {
+		err := a.call(http.MethodGet, "/api/app", nil, nil)
+		if err == nil {
+			port, _, _ := client.ReadClient(a.stateDir)
+			return port, nil
+		}
+		if time.Now().After(deadline) {
+			return 0, err
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+}
+
+// call asks the Client, with the launch key from client.json, at path.
+func (a *app) call(method, path string, in, out any) error {
+	port, key, ok := client.ReadClient(a.stateDir)
+	if !ok || key == "" {
+		return errors.New("the Client is not running")
+	}
+	var body io.Reader
+	if in != nil {
+		raw, _ := json.Marshal(in)
+		body = bytes.NewReader(raw)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, method, fmt.Sprintf("http://127.0.0.1:%d%s", port, path), body)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+key)
+	if in != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return fmt.Errorf("the Client answered %s", res.Status)
+	}
+	if out == nil {
+		return nil
+	}
+	return json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(out)
+}
+
+// start runs the Client when it does not run.
+func (a *app) start() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.child != nil || a.quitting {
+		return
+	}
+	a.stopped = false
+	cmd := a.command("client", "--background")
+	cmd.Env = append(os.Environ(), trayEnv)
+	if err := cmd.Start(); err != nil {
+		log.Printf("the Client cannot start: %v", err)
+		a.stopped = true
+		return
+	}
+	a.child = cmd
+	go a.wait(cmd)
+}
+
+// wait waits for the Client to exit and starts it again as the supervisor says.
+func (a *app) wait(cmd *exec.Cmd) {
+	err := cmd.Wait()
+	code := 0
+	if cmd.ProcessState != nil {
+		code = cmd.ProcessState.ExitCode()
+	} else if err != nil {
+		code = 1
+	}
+	a.mu.Lock()
+	a.child = nil
+	quitting := a.quitting
+	n := a.sup.exited(code, time.Now())
+	if n.gaveUp {
+		a.stopped = true
+	}
+	a.mu.Unlock()
+	if quitting {
+		return
+	}
+	if code != 0 && code != restartCode {
+		log.Printf("the Client exited with code %d", code)
+	}
+	if n.again {
+		time.Sleep(n.wait)
+		a.start()
+	}
+	a.draw()
+}
+
+// quit stops the Client and then the app.
+func (a *app) quit() {
+	a.mu.Lock()
+	if a.quitting {
+		a.mu.Unlock()
+		return
+	}
+	a.quitting = true
+	child := a.child
+	a.mu.Unlock()
+	if child != nil {
+		_ = a.command("client", "--stop").Run()
+		deadline := time.Now().Add(5 * time.Second)
+		for time.Now().Before(deadline) {
+			a.mu.Lock()
+			gone := a.child == nil
+			a.mu.Unlock()
+			if gone {
+				break
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		a.mu.Lock()
+		if a.child != nil {
+			_ = a.child.Process.Kill()
+		}
+		a.mu.Unlock()
+	}
+	a.win.quit()
+	systray.Quit()
+}
+
+// syncSignIn makes the app start when the owner signs in, in place of a background Client set
+// up before, unless the owner turned that off in Settings.
+func (a *app) syncSignIn() {
+	if tray, ok := background.TrayBeside(a.incentru); !ok || !sameFile(tray, a.self) || os.Getenv("INCENTRU_STATE_DIR") != "" {
+		return // a build of the app not installed beside incentru, or serving another folder
+	}
+	if store, err := local.Open(a.stateDir); err == nil {
+		if data, err := store.Load(); err == nil && data.Settings.BackgroundOff {
+			return
+		}
+	}
+	if _, err := background.Client.Install(a.system(), a.incentru); err != nil && !errors.Is(err, background.ErrUnsupported) {
+		log.Printf("the app cannot start at sign-in: %v", err)
+	}
+	update.RemoveOld(a.incentru) // the build the last update replaced, no longer running
+}
+
+// registerDesktop records the app, so links handed out open in it, and registers it with the
+// system for incentru:// links.
+func (a *app) registerDesktop() {
+	if err := client.WriteDesktop(a.stateDir, client.Desktop{Tray: a.self, Version: version.Version}); err != nil {
+		log.Printf("links may open in the browser: %v", err)
+	}
+	if err := a.registerLinks(); err != nil {
+		log.Printf("incentru:// links may not open the app: %v", err)
+	}
+}
+
+// system is this user's service manager, as background uses it.
+func (a *app) system() background.System {
+	home, _ := os.UserHomeDir()
+	config, _ := os.UserConfigDir()
+	run := func(name string, args ...string) error { return hidden(exec.Command(name, args...)).Run() }
+	return background.System{Home: home, ConfigDir: config, GOOS: runtime.GOOS, UID: os.Getuid(), Run: run, Check: run}
+}
+
+// command is incentru with args, run with no console window.
+func (a *app) command(args ...string) *exec.Cmd {
+	return hidden(exec.Command(a.incentru, args...))
+}
+
+func sameFile(a, b string) bool {
+	x, err1 := os.Stat(a)
+	y, err2 := os.Stat(b)
+	return err1 == nil && err2 == nil && os.SameFile(x, y)
+}

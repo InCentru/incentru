@@ -71,6 +71,11 @@ type Server struct {
 	signIns     map[string]pendingSignIn  // sign-ins started and not yet finished, by state
 	signedIn    map[string]signedInTokens // tokens of finished sign-ins, by handle
 	tokenClient *http.Client              // exchanges sign-in codes; nil means the default
+	// signInBack are the answers the system's sign-in sent back to /signed-in, by state, for a
+	// page that cannot hear the sign-in tab, such as the incentru app's window.
+	signInBack map[string]SignInBack
+
+	notices notices // notifications for the incentru app
 
 	hostMu sync.Mutex
 	host   string       // the other address the Client listens on, or ""
@@ -308,9 +313,12 @@ func (s *Server) Serve(ctx context.Context) error {
 	return err
 }
 
-// keyless are the routes that need no session: the link exchange, and the two that need the
+// keyless are the routes that need no session: the link exchange, and those that need the
 // launch key instead.
-var keyless = map[string]bool{"/api/session": true, "/api/link": true, "/api/stop": true}
+var keyless = map[string]bool{
+	"POST /api/session": true, "POST /api/link": true, "POST /api/stop": true,
+	"GET /api/app": true, "POST /api/app/approve": true,
+}
 
 // langWriter carries the language of the request it answers, so errors are written in it.
 type langWriter struct {
@@ -392,7 +400,7 @@ func (s *Server) guard(next http.Handler) http.Handler {
 		w = &langWriter{ResponseWriter: w, lang: lang}
 		if r.URL.Path == "/api" || strings.HasPrefix(r.URL.Path, "/api/") {
 			h.Set("Cache-Control", "no-store")
-			if !(r.Method == http.MethodPost && keyless[r.URL.Path]) {
+			if !keyless[r.Method+" "+r.URL.Path] {
 				scope, ok := s.authorised(r)
 				if !ok {
 					fail(w, http.StatusUnauthorized, "Run `incentru` to open the Client. Each link works once.")

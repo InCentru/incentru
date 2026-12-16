@@ -115,6 +115,7 @@ func (o *nodeOps) Machine(ctx context.Context) (client.MachineView, error) {
 	v.HistoryKeepDays, v.HistoryMaxMB = historyLimits(data.Settings.History)
 	v.Background = background.Installed(userService(io.Discard))
 	v.BackgroundProblem = o.backgroundProblem(i18n.From(ctx))
+	v.Desktop = o.desktop()
 	v.SystemService, v.SystemServiceActive = systemService()
 	v.ServiceCommand = "sudo incentru service install --setup-key '<setup key>'"
 	if v.SystemService {
@@ -124,6 +125,9 @@ func (o *nodeOps) Machine(ctx context.Context) (client.MachineView, error) {
 }
 
 // backgroundProblem says why the background Client cannot be switched from this Client, or "".
+// desktop says the incentru app runs this Client.
+func (o *nodeOps) desktop() bool { return o.getenv("INCENTRU_TRAY") == "1" }
+
 func (o *nodeOps) backgroundProblem(lang string) string {
 	switch {
 	case o.explicitDir:
@@ -315,6 +319,24 @@ func (o *nodeOps) SetBackground(ctx context.Context, on bool) (client.Background
 	}
 	sys := userService(io.Discard)
 	installed := background.Installed(sys)
+	// Run by the incentru app, the switch only adds or removes the app's start at sign-in: the
+	// app keeps running this Client either way.
+	if o.desktop() {
+		if on {
+			binary, err := update.Base(o.getenv)
+			if err == nil {
+				_, err = background.Install(sys, binary)
+			}
+			if err != nil {
+				return client.BackgroundResult{}, err
+			}
+			return client.BackgroundResult{Background: true, Message: i18n.Tc(ctx, "incentru now opens in the background when you sign in.")}, nil
+		}
+		if err := background.Uninstall(sys); err != nil && !errors.Is(err, background.ErrUnsupported) {
+			return client.BackgroundResult{}, err
+		}
+		return client.BackgroundResult{Message: i18n.Tc(ctx, "incentru no longer opens when you sign in. Open it yourself when you need it.")}, nil
+	}
 	switch {
 	case on && installed:
 		return client.BackgroundResult{Background: true, Message: i18n.Tc(ctx, "The Client runs in the background already.")}, nil

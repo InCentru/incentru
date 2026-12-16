@@ -136,7 +136,7 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 		cfg.Reveal = keeper
 		cfg.Link = func(n int) string {
 			startClient()
-			return client.SessionLink(client.ReadPort(directory), keeper.ID(), n)
+			return client.AppLink(directory, client.ReadPort(directory), fmt.Sprintf("sessions/%s/%d", keeper.ID(), n))
 		}
 	}
 	// Changes wait for approval with the approve_changes lock on, and once the session reads text
@@ -152,7 +152,7 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 		cfg.Approvals = st
 		cfg.ApprovalLink = func(id string) string {
 			startClient()
-			return client.ApprovalLink(client.ReadPort(directory), id)
+			return client.AppLink(directory, client.ReadPort(directory), "approvals/"+id)
 		}
 	}
 	err = mcp.Serve(ctx, stdin, stdout, cfg)

@@ -467,6 +467,9 @@ type MachineView struct {
 	// that cannot be switched here, or is "".
 	Background        bool   `json:"background"`
 	BackgroundProblem string `json:"background_problem,omitempty"`
+	// Desktop says the incentru app runs this Client: Background then says the app starts when
+	// the owner signs in.
+	Desktop bool `json:"desktop,omitempty"`
 	// SystemService says the system service for `incentru up` is installed; it needs an
 	// administrator to change, with ServiceCommand.
 	SystemService       bool   `json:"system_service"`

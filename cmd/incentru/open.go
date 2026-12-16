@@ -151,8 +151,12 @@ func callClient(ctx context.Context, dir, path string, out any) error {
 // spawnBackgroundClient starts `incentru client --background` as a process of its own, which
 // outlives this one. It inherits the environment, so it serves dir. Its messages go to
 // client.log in dir.
-// On Windows, where the tray is installed, the tray starts in its place and runs the Client.
+// Where the incentru app is installed, the app starts in its place and runs the Client.
 func spawnBackgroundClient(dir string) error {
+	if tray, ok := findDesktopApp(dir, os.Getenv); ok && os.Getenv("INCENTRU_STATE_DIR") == "" {
+		return startDesktopApp(tray, "--background")
+	}
+	// A Windows tray from before the app's window starts the Client when started with nothing.
 	if runtime.GOOS == "windows" && os.Getenv(trayEnv) != "1" {
 		if exe, err := update.Base(os.Getenv); err == nil {
 			if tray, ok := background.TrayBeside(exe); ok {
