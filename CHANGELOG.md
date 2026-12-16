@@ -4,6 +4,18 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- incentru opens in a window of its own instead of a browser tab, on Windows, macOS and Linux. The
+  icon near the clock (the menu bar on macOS) shows what needs you: the newest change waiting for
+  your approval, which you can approve right there, other things to fix, Open incentru, Pause AI
+  access and Quit incentru. Notifications of a waiting change have Approve and Open buttons.
+  incentru starts when you sign in, without opening its window; Settings turns that off.
+  `incentru://` links, which AI tools' answers and notifications use once the app has run, open
+  the right page. Sign-in pages, other sites and guides open in your browser, and files you save
+  go to your Downloads folder. See [The incentru app](docs/client.md#the-incentru-app).
+
+- Signing in to a system from the connection form finishes even when the sign-in page opened in
+  another browser.
+
 - incentru keeps a list of the people, groups and other things (pages, orders, tickets, files,
   devices...) in each of your systems, on this computer, encrypted, and never sent anywhere. It
   refreshes every 15 minutes. With it you can find anyone or anything across every system at once,

@@ -31,8 +31,8 @@ var (
 
 // desktopApp returns the incentru app installed beside this program, when it can open its
 // window here: on a desktop, not run by the app itself, and on Linux with the libraries the
-// window needs. On Windows the app must have run once, so a tray from before the app's window
-// is left to `incentru app` as it was.
+// window needs. On Windows the app must have recorded itself in desktop.json, which only a tray
+// with a window of its own does; a tray without one runs `incentru app` itself.
 func desktopApp(dir string, getenv func(string) string) (string, bool) {
 	if getenv(trayEnv) == "1" || !client.HasBrowser(runtime.GOOS, getenv) {
 		return "", false

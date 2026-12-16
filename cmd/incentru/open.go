@@ -156,7 +156,7 @@ func spawnBackgroundClient(dir string) error {
 	if tray, ok := findDesktopApp(dir, os.Getenv); ok && os.Getenv("INCENTRU_STATE_DIR") == "" {
 		return startDesktopApp(tray, "--background")
 	}
-	// A Windows tray from before the app's window starts the Client when started with nothing.
+	// A Windows tray without a window of its own starts the Client when started with nothing.
 	if runtime.GOOS == "windows" && os.Getenv(trayEnv) != "1" {
 		if exe, err := update.Base(os.Getenv); err == nil {
 			if tray, ok := background.TrayBeside(exe); ok {

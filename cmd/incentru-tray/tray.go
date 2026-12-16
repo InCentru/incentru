@@ -137,6 +137,7 @@ func (a *app) ready(first request) {
 		}()
 	}
 
+	update.RemoveOld(a.incentru) // the build the last update replaced, no longer running
 	a.syncSignIn()
 	a.registerDesktop()
 	a.start()
@@ -477,7 +478,6 @@ func (a *app) syncSignIn() {
 	if _, err := background.Client.Install(a.system(), a.incentru); err != nil && !errors.Is(err, background.ErrUnsupported) {
 		log.Printf("the app cannot start at sign-in: %v", err)
 	}
-	update.RemoveOld(a.incentru) // the build the last update replaced, no longer running
 }
 
 // registerDesktop records the app, so links handed out open in it, and registers it with the

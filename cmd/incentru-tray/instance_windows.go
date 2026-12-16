@@ -12,8 +12,8 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// The names one app finds another by in this user's session. Builds of the app that came
-// before tray.sock use them, so a running app answers them too: the installer asks it to quit.
+// The names one app finds another by in this user's session, beside tray.sock: the installer,
+// and builds of the tray without tray.sock, open, start or quit the running app with them.
 const (
 	mutexName = `Local\InCentruTray`
 	openName  = `Local\InCentruTrayOpen`  // open the window
