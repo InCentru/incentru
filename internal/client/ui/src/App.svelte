@@ -1,0 +1,83 @@
+<!--
+  Copyright 2026 The InCentru owners
+  SPDX-License-Identifier: Apache-2.0
+-->
+<script lang="ts">
+  import { t } from "./lib/i18n";
+  import { PARTS, SCREENS } from "./lib/router";
+  import { phone } from "./lib/session";
+  import { app, overview, search } from "./lib/store.svelte";
+  import Chip from "./parts/Chip.svelte";
+  import Gate from "./parts/Gate.svelte";
+  import PausedBar from "./parts/PausedBar.svelte";
+  import Rail from "./parts/Rail.svelte";
+  import Toast from "./parts/Toast.svelte";
+  import Find from "./places/Find.svelte";
+  import Home from "./places/Home.svelte";
+  import OldScreen from "./places/OldScreen.svelte";
+  import Tasks from "./places/Tasks.svelte";
+
+  const screen = $derived(SCREENS[app.route.name]);
+  const parts = $derived(phone() ? undefined : PARTS[screen.place]);
+  const waiting = $derived(phone() ? 0 : overview()?.approvals_pending || 0);
+  let main = $state<HTMLElement>();
+
+  // On a narrow screen the chips scroll sideways: the one for this screen must be in sight.
+  let chips = $state<HTMLElement>();
+  $effect(() => {
+    void app.route.name;
+    chips?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" });
+  });
+
+  function keys(e: KeyboardEvent) {
+    if (app.phase !== "in" || phone() || e.key.toLowerCase() !== "k" || e.ctrlKey === e.metaKey || e.altKey || e.shiftKey) return;
+    e.preventDefault();
+    search();
+  }
+  // The skip link moves the focus without changing the address, which picks the screen.
+  function skip(e: MouseEvent) {
+    e.preventDefault();
+    main?.focus();
+  }
+</script>
+
+<svelte:head>
+  <title>{(waiting ? `(${waiting}) ` : "") + (app.title && app.phase === "in" ? `${app.title} · ` : "") + t("incentru Client")}</title>
+</svelte:head>
+<svelte:window onkeydown={keys} />
+
+{#if app.phase === "out"}
+  <Gate />
+{:else if app.phase === "in"}
+  <div class="app">
+    <a class="skip" href="#main" onclick={skip}>{t("Skip to the main content")}</a>
+    {#if !phone()}<Rail />{/if}
+    <main id="main" tabindex="-1" bind:this={main}>
+      {#if overview()?.paused && !phone()}<PausedBar />{/if}
+      {#if parts}
+        <nav class="parts" bind:this={chips} aria-label={t(SCREENS[screen.place].title)}>
+          {#each parts as part (part.name)}<Chip label={t(part.label)} href={`#${part.name}`} on={part.name === app.route.name} />{/each}
+        </nav>
+      {/if}
+      {#if app.route.name === "home"}<Home />
+      {:else if app.route.name === "find"}<Find />
+      {:else if app.route.name === "tasks"}<Tasks />
+      {:else}<OldScreen />{/if}
+    </main>
+  </div>
+{/if}
+<Toast />
+
+<style>
+  .app{display:flex;min-height:100vh}
+  main{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:32px;max-width:1280px;padding:40px 48px 56px}
+  .skip{position:absolute;left:12px;top:-80px;z-index:30;padding:14px 20px;border-radius:12px;background:var(--primary);color:var(--on-primary);font-weight:600;text-decoration:none}
+  .skip:focus{top:12px}
+  .parts{display:flex;flex-wrap:wrap;gap:10px}
+  @media (max-width:900px){main{padding:32px 28px 48px}}
+  @media (max-width:640px){
+    main{gap:26px;padding:24px 16px 104px}
+    .parts{flex-wrap:nowrap;margin:0 -16px;padding:2px 16px;overflow-x:auto;scrollbar-width:none}
+  }
+  :global(body.phone) main{padding-bottom:32px}
+</style>

@@ -238,6 +238,30 @@ jobs:
           echo "INCENTRU_TEST_AD={\"ldaps\":\"ldaps://localhost:10636\",\"ldap\":\"ldap://localhost:10389\",\"ca\":\"$dir/ca.pem\",\"password\":\"Test-Admin-Pass1\"}" >> "$GITHUB_ENV"
       - run: go test -count=1 -run 'Against|Through' -v ./internal/connector/
 
+  # The Client's own sources: types, tests, and that the build committed in web/app is theirs.
+  client:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: internal/client/ui
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version-file: internal/client/ui/.node-version
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      - name: The committed build is current
+        run: |
+          changed="$(git status --porcelain -- ../web/app)"
+          if [ -n "$changed" ]; then
+            echo "$changed"
+            echo "internal/client/web/app is not what its sources make. Run npm ci --ignore-scripts and npm run build in internal/client/ui, and commit web/app."
+            exit 1
+          fi
+
   # Everything that is neither a test nor needs a target system, in one job that shares one
   # build cache: the protocol, licenses, known vulnerabilities, and a static build for every OS and
   # architecture the agent ships for.

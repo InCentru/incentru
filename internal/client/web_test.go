@@ -5,29 +5,27 @@ package client
 
 import (
 	"io/fs"
+	"os"
 	"path"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
 )
 
-// The page's files must work under the strict CSP the server sends: no inline styles or
-// handlers, nothing loaded from elsewhere, and every script and stylesheet one of its own.
+// The old screens and the sign-in page must work under the strict content policy the server sends:
+// no inline styles or handlers, nothing loaded from elsewhere, and every script and stylesheet one
+// of the page's own files.
 func TestPageFilesFitTheContentSecurityPolicy(t *testing.T) {
 	inlineHandler := regexp.MustCompile(`\son[a-z]+\s*=`)
 	remote := regexp.MustCompile(`https?://`)
-	ref := regexp.MustCompile(`<(?:script[^>]*\ssrc|link[^>]*\shref)="([^"]+)"`)
 	files := 0
-	err := fs.WalkDir(web, "web", func(name string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || strings.HasSuffix(name, ".woff2") || path.Base(name) == "OFL.txt" {
-			return err
+	for name, text := range webText(t) {
+		if strings.HasPrefix(name, "web/app/") {
+			continue
 		}
 		files++
-		raw, err := fs.ReadFile(web, name)
-		if err != nil {
-			return err
-		}
-		text := strings.ReplaceAll(string(raw), "http://www.w3.org/2000/svg", "")
+		text = strings.ReplaceAll(text, "http://www.w3.org/2000/svg", "")
 		for _, bad := range []string{"style=", "<style", "innerHTML", "Claude"} {
 			if strings.Contains(text, bad) {
 				t.Errorf("%s holds %q", name, bad)
@@ -40,18 +38,111 @@ func TestPageFilesFitTheContentSecurityPolicy(t *testing.T) {
 			if inlineHandler.MatchString(text) {
 				t.Errorf("%s has an inline event handler", name)
 			}
-			for _, m := range ref.FindAllStringSubmatch(text, -1) {
-				target := path.Join("web", strings.TrimPrefix(m[1], "/"))
-				if _, err := fs.Stat(web, target); err != nil {
-					t.Errorf("%s refers to %s, which is not served", name, m[1])
-				}
+			filesItNames(t, name, text)
+		}
+	}
+	if files < 3 {
+		t.Fatalf("read %d files", files)
+	}
+}
+
+// maxScript is the most the app's script may weigh, so the first screen stays quick.
+const maxScript = 200_000
+
+// The built app is what the sources in ui/ become: one page, one script and one stylesheet, all
+// served from here.
+func TestBuiltAppFitsTheContentSecurityPolicy(t *testing.T) {
+	files := webText(t)
+	page := files["web/app/index.html"]
+	if page == "" {
+		t.Fatal("web/app/index.html is missing: run npm run build in internal/client/ui")
+	}
+	if n := filesItNames(t, "web/app/index.html", page); n != 2 {
+		t.Errorf("the page names %d files, want its script and its stylesheet", n)
+	}
+	if regexp.MustCompile(`(?s)<script[^>]*>\s*\S+?.*?</script>`).MatchString(page) || strings.Contains(page, "style=") {
+		t.Error("the page has an inline script or style")
+	}
+	// Svelte names its own help page in error texts, and the XML namespaces of SVG and MathML.
+	known := regexp.MustCompile(`https://svelte\.dev/e/|http://www\.w3\.org/`)
+	remote := regexp.MustCompile(`https?://[^"'\x60 ]*`)
+	for name, text := range files {
+		if !strings.HasPrefix(name, "web/app/") {
+			continue
+		}
+		if strings.HasSuffix(name, ".map") || strings.Contains(text, "sourceMappingURL") {
+			t.Errorf("%s: the build holds a source map", name)
+		}
+		if m := remote.FindString(known.ReplaceAllString(text, "")); m != "" {
+			t.Errorf("%s names a remote address: %s", name, m)
+		}
+	}
+	if n := len(files["web/app/app.js"]); n == 0 || n > maxScript {
+		t.Errorf("app.js is %d bytes, want at most %d", n, maxScript)
+	}
+}
+
+// Svelte makes elements from markup, so a style attribute in a component is dropped by the
+// content policy without a word, and its transitions add a style element that is refused. Both
+// look right on a page without the policy, so the sources must not use them.
+func TestAppSourcesFitTheContentSecurityPolicy(t *testing.T) {
+	bad := regexp.MustCompile(`\sstyle="|\{@html|<svelte:element|\s(?:transition|in|out|animate):[a-z]|https?://`)
+	for name, text := range uiSources(t) {
+		for i, line := range strings.Split(text, "\n") {
+			if m := bad.FindString(line); m != "" {
+				t.Errorf("%s:%d holds %q", name, i+1, strings.TrimSpace(m))
 			}
 		}
-		return nil
-	})
-	if err != nil || files < 3 {
-		t.Fatalf("walked %d files: %v", files, err)
 	}
+}
+
+// webText is every text file the page is served from, by its name in web.
+func webText(t *testing.T) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	err := fs.WalkDir(web, "web", func(name string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || strings.HasPrefix(name, "web/fonts/") {
+			return err
+		}
+		b, err := fs.ReadFile(web, name)
+		out[name] = string(b)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// uiSources are the app's sources in ui/src, by path.
+func uiSources(t *testing.T) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	err := filepath.WalkDir("ui/src", func(name string, d fs.DirEntry, err error) error {
+		if ext := filepath.Ext(name); err != nil || d.IsDir() || ext != ".svelte" && ext != ".ts" {
+			return err
+		}
+		b, err := os.ReadFile(name)
+		out[filepath.ToSlash(name)] = string(b)
+		return err
+	})
+	if err != nil || len(out) == 0 {
+		t.Fatalf("read %d sources: %v", len(out), err)
+	}
+	return out
+}
+
+// filesItNames checks that every script and stylesheet a page names is served, and counts them.
+func filesItNames(t *testing.T, name, text string) int {
+	t.Helper()
+	ref := regexp.MustCompile(`<(?:script[^>]*\ssrc|link[^>]*\shref)="([^"]+)"`)
+	found := ref.FindAllStringSubmatch(text, -1)
+	for _, m := range found {
+		if _, err := fs.Stat(web, path.Join("web", strings.TrimPrefix(m[1], "/"))); err != nil {
+			t.Errorf("%s refers to %s, which is not served", name, m[1])
+		}
+	}
+	return len(found)
 }
 
 // internalWords are words a person using the Client should never have to read.
@@ -62,15 +153,14 @@ func TestPageTextAvoidsInternalWords(t *testing.T) {
 	internal := internalWords
 	// Code that has to name a stored value or a style class, not text a person reads.
 	code := regexp.MustCompile(`sealed_only|sealed\(\)|class: "sealed"|const sealed\b|sealedOnly|agent_id|agent_name`)
-	err := fs.WalkDir(web, "web", func(name string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !(strings.HasSuffix(name, ".js") || strings.HasSuffix(name, ".html")) {
-			return err
+	pages := uiSources(t)
+	for name, text := range webText(t) {
+		if ext := path.Ext(name); !strings.HasPrefix(name, "web/app/") && (ext == ".js" || ext == ".html") {
+			pages[name] = text
 		}
-		raw, err := fs.ReadFile(web, name)
-		if err != nil {
-			return err
-		}
-		for i, line := range strings.Split(string(raw), "\n") {
+	}
+	for name, text := range pages {
+		for i, line := range strings.Split(text, "\n") {
 			if strings.HasPrefix(strings.TrimSpace(line), "//") {
 				continue
 			}
@@ -78,9 +168,5 @@ func TestPageTextAvoidsInternalWords(t *testing.T) {
 				t.Errorf("%s:%d shows %q", name, i+1, m)
 			}
 		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 }

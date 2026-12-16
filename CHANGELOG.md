@@ -4,6 +4,16 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- The Client has a new look and a new Home. The menu has five places: Home, Find, Tasks, Activity and
+  Systems, with Settings at the bottom. Home says what needs you, with the button that fixes it,
+  offers the jobs at hand, and shows each of your systems with its state in words. One search field
+  looks in every system at once; Ctrl K (⌘K on a Mac) opens it from anywhere. Nothing on Home needs
+  an AI tool. With no system yet, Home offers a quick start, a made-up company to try, or the setup
+  from your other computer, instead of opening the setup by itself. Home draws at once from what it
+  showed last time, and keeps no names for that. Approvals, AI conversations and the list of every
+  request are now parts of Activity; Privacy, AI tools, Your data and InCentru Cloud are parts of
+  Settings. Every earlier address still works. See [The InCentru Client](docs/client.md).
+
 - incentru opens in a window of its own instead of a browser tab, on Windows, macOS and Linux. The
   icon near the clock (the menu bar on macOS) shows what needs you: the newest change waiting for
   your approval, which you can approve right there, other things to fix, Open incentru, Pause AI

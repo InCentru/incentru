@@ -51,6 +51,34 @@ lists.
 - Text the Client shows is translated: wrap it as [Translating the Client](docs/translate.md)
   describes, and add its translations.
 
+## Changing the Client
+
+The app people see is in `internal/client/ui`, written in [Svelte](https://svelte.dev) and
+TypeScript. Its build is committed in `internal/client/web/app`, so that `go install` needs no
+Node.js. To change it you need the Node.js version in `internal/client/ui/.node-version`:
+
+```
+cd internal/client/ui
+npm ci --ignore-scripts
+npm run dev      # draws your changes at once, with a Client that runs on this computer behind it
+npm run check && npm test
+npm run build    # writes internal/client/web/app: commit it with your change
+```
+
+For `npm run dev`, start a Client with `incentru client`, then open the link it prints with the dev
+server's address and `/app/` in place of its own: `http://localhost:5173/app/#t=…`. Every part the
+screens are built from is at `/app/gallery/`.
+
+When `web/app` conflicts in a merge, don't merge it by hand: merge the sources and build again. CI
+fails when the committed build is not what the sources make.
+
+The screens in `internal/client/web/old` are plain JavaScript that the app draws inside its own
+frame; they need no build. `ui/src/lib/router.ts` says which screen each address shows.
+
+The page runs under a strict content policy: no `style="…"` in markup (use a class, or
+`style:name={…}`), no Svelte transitions, and nothing loaded from another address. The tests check
+this.
+
 ## Connectors
 
 A connector lets incentru talk to one kind of system. Each connector has:

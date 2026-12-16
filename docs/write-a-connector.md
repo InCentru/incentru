@@ -200,7 +200,7 @@ containers, never records. It is worth adding because:
 ### Ready requests
 
 Add a few `tasks`: the requests people most often make of the system, such as "Unlock an
-account", in the words they would type into their AI tool. The Client offers them on Home, ready
+account", in the words they would type into their AI tool. The Client offers them on Tasks, ready
 to copy ([Tasks](connector-contract.md#tasks)).
 
 ## 7. Check it

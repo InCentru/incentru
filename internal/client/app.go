@@ -183,7 +183,7 @@ func (s *Server) appState(ctx context.Context) AppState {
 }
 
 // findProblems are the problems the owner can fix, each with the page that fixes it. It can
-// take as long as the checks of every system do.
+// take as long as the checks of every system do. It leaves out what notNeeded names.
 func (s *Server) findProblems(ctx context.Context) ([]AppItem, bool) {
 	v, err := s.ops.Health(ctx, s.healthLocal(), false)
 	if err != nil {
@@ -192,7 +192,7 @@ func (s *Server) findProblems(ctx context.Context) ([]AppItem, bool) {
 	var out []AppItem
 	for _, a := range v.Areas {
 		for _, it := range a.Items {
-			if !it.Problem || it.Fix == nil {
+			if !it.Problem || it.Fix == nil || notNeeded[it.ID] {
 				continue
 			}
 			route := "health"
@@ -204,6 +204,11 @@ func (s *Server) findProblems(ctx context.Context) ([]AppItem, bool) {
 	}
 	return out, true
 }
+
+// notNeeded are the checks that are no reason to call the person: an AI tool is optional, a first
+// system is offered on Home, and pausing was their own choice, shown on every page. Home leaves
+// out the same ones (ui/src/places/home.ts), so both show the same number.
+var notNeeded = map[string]bool{"ai-none": true, "system-none": true, "paused": true}
 
 // problemsWait is how long the app's menu waits for the problems before it shows the last ones
 // found.

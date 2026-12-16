@@ -22,7 +22,7 @@ const maxLen = 512
 
 // Screens are the app's screens a link may open, as the Client's pages name them.
 var Screens = map[string]bool{
-	"home": true, "approvals": true, "connections": true, "connect": true, "sessions": true,
+	"home": true, "find": true, "tasks": true, "systems": true, "approvals": true, "connections": true, "connect": true, "sessions": true,
 	"activity": true, "settings": true, "privacy": true, "health": true, "data": true,
 	"ai-tools": true, "cloud": true, "start": true,
 }

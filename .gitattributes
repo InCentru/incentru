@@ -1,0 +1,2 @@
+# The Client's build: npm run build in internal/client/ui makes it.
+internal/client/web/app/** linguist-generated text eol=lf

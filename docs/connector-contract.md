@@ -353,7 +353,7 @@ recommendation.
 ## Tasks
 
 `tasks` are ready requests: things people commonly want done in the system, written the way they
-would ask their AI tool. The Client lists them on Home for each connection of the module, with a
+would ask their AI tool. The Client lists them on Tasks for each connection of the module, with a
 button that copies the request so the person can paste it into their AI tool.
 
 ```json

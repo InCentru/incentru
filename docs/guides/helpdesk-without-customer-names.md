@@ -6,7 +6,7 @@ invoice" instead of the real name. When it writes "Hello `[name 1]`", incentru p
 back before the reply reaches your helpdesk, and nothing is sent until you approve it.
 
 This guide works with Zendesk and Freshdesk. To try it first with invented customers, choose
-**Try it with Example Org** on Home: it comes with a sample helpdesk.
+**Try it on a made-up company first** on Home: it comes with a sample helpdesk.
 
 ## What you need
 
@@ -60,7 +60,7 @@ Paste a request into your AI tool, using the name you gave your helpdesk in ince
 - *In Helpdesk, read the newest ticket about invoices and add a reply that explains where to find
   invoices in the customer portal.*
 
-Your AI's drafts use stand-ins, such as "Hello `[name 1]`". In **History**, the same conversation
+Your AI's drafts use stand-ins, such as "Hello `[name 1]`". In **Activity**, under **AI conversations**, the same conversation
 shows the real names, to you only.
 
 ## 4. Approve each reply
@@ -93,7 +93,7 @@ AI can still tell who wrote what.
 ## If something goes wrong
 
 - **Your AI says it can only see `[text 1]`.** Ticket text is still **Hidden**. Do step 2 again.
-- **A name slipped through in what your AI saw.** Open the conversation in **History**, open
+- **A name slipped through in what your AI saw.** Open the conversation in **Activity**, under **AI conversations**, open
   **What your AI saw**, click **Change** next to the field and choose **Always hide this**. See [Choose what your AI may see](choose-what-your-ai-sees.md#fix-it-from-a-conversation).
 - **The test says it can't sign in.** For Zendesk, check that the account address is the one in
   your Zendesk web address and that the Identifier and Secret are those of the OAuth client.

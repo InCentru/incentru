@@ -12,6 +12,9 @@ func TestParseAccepts(t *testing.T) {
 	for raw, route := range map[string]string{
 		"incentru://open":                        "",
 		"incentru://home":                        "home",
+		"incentru://find":                        "find",
+		"incentru://tasks":                       "tasks",
+		"incentru://systems":                     "systems",
 		"incentru://approvals/abcd2345":          "approvals/abcd2345",
 		"incentru://connections/zendesk_main":    "connections/zendesk_main",
 		"incentru://sessions/0a1b2c3d/12":        "sessions/0a1b2c3d/12",

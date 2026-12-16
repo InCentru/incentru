@@ -5,8 +5,10 @@ package client
 
 import (
 	"context"
+	"crypto/sha256"
 	"embed"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -43,10 +45,47 @@ const maxImportBody = 4 << 20
 // joinTimeout bounds joining an organisation, retries included.
 const joinTimeout = 60 * time.Second
 
+// pageFiles serves the page's files: the app's page at /, and the rest of web under its own path.
+// Each answer carries the file's hash, so a browser that has the file already asks once and gets
+// no body, and a new version of incentru never runs with an old version's files.
+func pageFiles() http.Handler {
+	static, _ := fs.Sub(web, "web")
+	tags := map[string]string{}
+	_ = fs.WalkDir(static, ".", func(name string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := fs.ReadFile(static, name)
+		if err == nil {
+			sum := sha256.Sum256(b)
+			tags[name] = strconv.Quote(hex.EncodeToString(sum[:]))
+		}
+		return err
+	})
+	files := http.FileServerFS(static)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		name := strings.TrimPrefix(r.URL.Path, "/")
+		if name == "" {
+			name = appPage
+		}
+		if tag, ok := tags[name]; ok {
+			w.Header().Set("ETag", tag)
+			w.Header().Set("Cache-Control", "no-cache")
+		}
+		if name == appPage {
+			http.ServeFileFS(w, r, static, appPage)
+			return
+		}
+		files.ServeHTTP(w, r)
+	})
+}
+
+// appPage is the app's page in web.
+const appPage = "app/index.html"
+
 func (s *Server) routes() http.Handler {
 	mux := http.NewServeMux()
-	static, _ := fs.Sub(web, "web")
-	mux.Handle("GET /", http.FileServerFS(static))
+	mux.Handle("GET /", pageFiles())
 
 	mux.HandleFunc("POST /api/session", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {

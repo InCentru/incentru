@@ -3,120 +3,33 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// Core of the Client: DOM builder, API calls with the session, the hash router and small shared
-// pieces. Each screen file registers itself in window.Screens.
+// Shared pieces of the screens in this folder: the DOM builder, marks, code rows, recommendations
+// and guides. The app around them (ui/src/lib/old.ts) signs in, loads the
+// language, picks the screen and hands over what they need in window.incentruHost. Each screen
+// file registers itself in window.Screens.
 (function () {
   "use strict";
 
-  const KEY = "incentru-session";
-  // AFTER keeps a link into an AI session or a change to approve that was opened without a
-  // session, to go to once the one-time link is used.
-  const AFTER = "incentru.after";
   const SVGNS = "http://www.w3.org/2000/svg";
-  // Page titles, in English; translated where they are shown.
-  const TITLES = {
-    home: N_("Home"), sessions: N_("History"), approvals: N_("Approvals"), connections: N_("Systems"), privacy: N_("Privacy"),
-    "ai-tools": N_("AI tools"), activity: N_("History"), settings: N_("Settings"), cloud: "InCentru Cloud", start: N_("Setup"),
-    connect: N_("Add a system"), health: N_("Health"), data: N_("Your data"),
-  };
-  // Screens that moved keep working under their earlier addresses.
-  const MOVED = { "what-ai-sees": "privacy", machine: "settings" };
-  // Screens reached from another screen keep its place in the rail lit.
-  const RAIL = {
-    start: "home", approvals: "home", connect: "connections", activity: "sessions",
-    "ai-tools": "settings", cloud: "settings", health: "settings", data: "settings",
-  };
-
+  const host = window.incentruHost;
+  const { t, tn, tx, api, apiText, toast, getSession, languages } = host;
   const Screens = {};
 
-  // ---- language ----
-
-  // The Client's text is written in English, and the English text is the key to its translation
-  // in /i18n/<lang>.json. A text may hold {name} placeholders, filled from vars. Never build a
-  // sentence from pieces: each whole sentence is one text, so a translation can order its words.
-  const LANGS = { en: "English", ro: "Română" };
-  const LANG_KEY = "incentru.language";
-  let LANG = "en", CATALOG = {}, PLURAL = new Intl.PluralRules("en");
-
-  function fill(s, vars) {
-    return vars ? s.replace(/\{(\w+)\}/g, (m, k) => (Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m)) : s;
-  }
-  // t translates a text.
-  function t(key, vars) {
-    const e = CATALOG[key];
-    return fill(typeof e === "string" ? e : (e && e.other) || key, vars);
-  }
-  // tn translates a text about n things: one is the English for one thing, other for any other
-  // number; {n} is filled with n.
-  function tn(n, one, other, vars) {
-    const e = CATALOG[other];
-    let s = n === 1 ? one : other;
-    if (typeof e === "string") s = e;
-    else if (e) s = e[PLURAL.select(n)] || e.other || s;
-    return fill(s, Object.assign({ n }, vars));
-  }
-  // tx is t for a sentence with elements in it: it returns text and the nodes from vars, in the
-  // translation's order, to pass to el.
-  function tx(key, vars) {
-    const e = CATALOG[key];
-    const s = typeof e === "string" ? e : (e && e.other) || key;
-    return s.split(/(\{\w+\})/).filter(Boolean).map((part) => {
-      const m = /^\{(\w+)\}$/.exec(part);
-      return m && vars && Object.prototype.hasOwnProperty.call(vars, m[1]) ? vars[m[1]] : part;
-    });
-  }
   // N_ marks a text to translate where it is shown, for texts defined before a language loads.
   function N_(key) { return key; }
-
-  // systemLanguage is the first language of the browser's that the Client speaks.
-  function systemLanguage() {
-    for (const l of navigator.languages || [navigator.language || "en"]) {
-      const base = String(l).toLowerCase().split("-")[0];
-      if (LANGS[base]) return base;
-    }
-    return "en";
-  }
-  // savedLanguage is the choice from Settings, kept in this browser too so the page shown before
-  // signing in uses it: "" follows the computer.
-  function savedLanguage() {
-    try { return localStorage.getItem(LANG_KEY) || ""; } catch (e) { return ""; }
-  }
-  function keepLanguage(choice) {
-    try { if (choice) localStorage.setItem(LANG_KEY, choice); else localStorage.removeItem(LANG_KEY); } catch (e) { /* storage unavailable */ }
-  }
-
-  // useLanguage loads a language's translations and shows the page's fixed text in it.
-  async function useLanguage(choice) {
-    const lang = LANGS[choice] ? choice : systemLanguage();
-    if (lang !== LANG) {
-      let cat = {};
-      if (lang !== "en") {
-        try {
-          const res = await fetch("/i18n/" + lang + ".json");
-          if (res.ok) cat = await res.json();
-        } catch (e) { /* stays in English */ }
-      }
-      LANG = lang;
-      CATALOG = cat;
-      PLURAL = new Intl.PluralRules(lang);
-    }
-    document.documentElement.lang = LANG;
-    for (const n of document.querySelectorAll("[data-t]")) n.textContent = t(n.dataset.t);
-    for (const n of document.querySelectorAll("[data-t-label]")) n.setAttribute("aria-label", t(n.dataset.tLabel));
-  }
 
   // languageSetting is the Settings row to choose the Client's language.
   function languageSetting(current) {
     const id = "language-choice";
     const sel = el("select", { id, class: "in" },
-      el("option", { value: "" }, t("Same as this computer ({language})", { language: LANGS[systemLanguage()] })),
-      Object.entries(LANGS).map(([k, name]) => el("option", { value: k, lang: k }, name)));
+      el("option", { value: "" }, t("Same as this computer ({language})", { language: languages.names[languages.system()] })),
+      Object.entries(languages.names).map(([k, name]) => el("option", { value: k, lang: k }, name)));
     sel.value = current || "";
     sel.addEventListener("change", async () => {
       sel.disabled = true;
       try {
         await api("PUT", "/api/settings/language", { language: sel.value });
-        keepLanguage(sel.value);
+        languages.keep(sel.value);
         location.reload();
       } catch (e) {
         sel.disabled = false;
@@ -128,8 +41,6 @@
       el("span", { class: "mute t125" }, t("The Client follows your computer's language unless you choose one here. Names and text that come from your systems stay as they are.")),
       sel);
   }
-  let overview = null;
-  let routeId = 0;
 
   // ---- DOM ----
 
@@ -195,31 +106,20 @@
 
   function shortDate(ts) {
     const d = new Date(ts);
-    return isNaN(d) ? "" : d.toLocaleDateString(LANG, { day: "numeric", month: "short" });
+    return isNaN(d) ? "" : d.toLocaleDateString(host.lang(), { day: "numeric", month: "short" });
   }
-  function clock(d) { return d.toLocaleTimeString(LANG, { hour: "2-digit", minute: "2-digit" }); }
+  function clock(d) { return d.toLocaleTimeString(host.lang(), { hour: "2-digit", minute: "2-digit" }); }
   function ago(ts) {
     const d = new Date(ts);
     if (isNaN(d) || d.getFullYear() < 2000) return "";
     const mins = Math.round((Date.now() - d.getTime()) / 60000);
     if (mins < 1) return t("just now");
-    if (mins < 60) return new Intl.RelativeTimeFormat(LANG, { style: "short" }).format(-mins, "minute");
+    if (mins < 60) return new Intl.RelativeTimeFormat(host.lang(), { style: "short" }).format(-mins, "minute");
     if (d.toDateString() === new Date().toDateString()) return clock(d);
     return shortDate(ts) + ", " + clock(d);
   }
 
   const errorBox = (msg) => el("div", { class: "err", role: "alert" }, msg);
-
-  // toast shows a short message; a bad one is read out at once by screen readers.
-  function toast(msg, bad) {
-    const box = document.getElementById("toast");
-    box.textContent = msg;
-    box.className = bad ? "toast bad" : "toast";
-    box.setAttribute("role", bad ? "alert" : "status");
-    box.hidden = false;
-    clearTimeout(toast.timer);
-    toast.timer = setTimeout(() => { box.hidden = true; }, bad ? 10000 : 5000);
-  }
 
   // copy puts text on the clipboard. If the browser refuses, the fallback node's text is selected
   // so Ctrl+C works.
@@ -265,131 +165,6 @@
     return text;
   }
   const showPlain = (v) => (typeof v === "string" ? v : JSON.stringify(v));
-
-  // ---- session and API ----
-
-  // The session is kept in localStorage, so a link to the Client opened in another tab is signed
-  // in while this Client runs; each start of the Client issues a new one.
-  function getSession() {
-    try { return localStorage.getItem(KEY); } catch (e) { return null; }
-  }
-  function setSession(v) {
-    try {
-      if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY);
-    } catch (e) { /* storage unavailable */ }
-  }
-
-  function keepAfter() {
-    if (!/^#(sessions|approvals)\//.test(location.hash)) return;
-    try { localStorage.setItem(AFTER, location.hash); } catch (e) { /* storage unavailable */ }
-  }
-  function takeAfter() {
-    try {
-      const h = localStorage.getItem(AFTER);
-      localStorage.removeItem(AFTER);
-      return h && (/^#sessions\/[a-z2-7]{8}(\/\d+)?$/.test(h) || /^#approvals\/[a-z2-7]{8}$/.test(h)) ? h : null;
-    } catch (e) { return null; }
-  }
-
-  function showGate(extra) {
-    keepAfter();
-    document.getElementById("app").hidden = true;
-    const gate = document.getElementById("gate");
-    gate.hidden = false;
-    if (phone() || wasPhone()) {
-      gate.replaceChildren(t("This phone is signed out. On your computer, open Settings and show a new code for your phone."));
-    } else if (elsewhere()) {
-      gate.replaceChildren(t("To open the Client on this device, make a new link or code in Settings on the computer that runs incentru. Each one works once."));
-    } else {
-      gate.replaceChildren(...tx("Open InCentru from your computer's menu, or run {command}, to open the Client. Each link works once.", { command: el("span", { class: "mono" }, "incentru") }));
-    }
-    if (extra) gate.append(errorBox(extra));
-    // The incentru app's window signs itself in again.
-    if (window.incentruApp) window.incentruApp.signIn();
-  }
-
-  // ---- what this browser may do ----
-
-  // A device signed in with a code from "Approve from your phone" may only see and decide the
-  // changes waiting for approval: it gets a page with no menu and only the approvals. The
-  // server enforces the same limit on every request. window.incentruScope holds the scope for
-  // the screens: "" for everything, "approvals" for such a device.
-  // PHONE remembers that this browser was such a device, so the page it shows once signed out
-  // says where to get a new code.
-  const PHONE = "incentru.phone";
-  window.incentruScope = "";
-  const phone = () => window.incentruScope === "approvals";
-  function wasPhone() {
-    try { return localStorage.getItem(PHONE) === "1"; } catch (e) { return false; }
-  }
-  // elsewhere reports whether this page was opened from another device, at the Client's other
-  // address.
-  const elsewhere = () => location.hostname !== "127.0.0.1" && location.hostname !== "localhost";
-
-  // loadScope asks the server what this browser's session may do.
-  async function loadScope() {
-    const me = await api("GET", "/api/me");
-    window.incentruScope = (me && me.scope) || "";
-    const choice = (me && me.language) || "";
-    if (choice !== savedLanguage()) {
-      keepLanguage(choice);
-      await useLanguage(choice);
-    }
-    try {
-      if (phone()) localStorage.setItem(PHONE, "1"); else localStorage.removeItem(PHONE);
-    } catch (e) { /* storage unavailable */ }
-    document.body.classList.toggle("phone", phone());
-    const nav = document.querySelector(".rail");
-    if (nav) nav.hidden = phone();
-  }
-
-  // phoneRoute keeps a device that may only approve changes on the approvals: the list and one
-  // change. It reports whether the address had to change.
-  function phoneRoute() {
-    if (/^#approvals(\/[a-z2-7]{8})?$/.test(location.hash)) return false;
-    history.replaceState(null, "", location.pathname + "#approvals");
-    return true;
-  }
-
-  // apiText reads a plain text answer, such as a file to download.
-  async function apiText(path) {
-    let res;
-    try {
-      res = await fetch(path, { headers: { Authorization: "Bearer " + getSession(), "Accept-Language": LANG } });
-    } catch (e) {
-      throw new Error(t("Can't reach incentru. Is it still running?") + " " + e.message);
-    }
-    if (!res.ok) throw new Error(t("Something went wrong. Try again."));
-    return res.text();
-  }
-
-  async function api(method, path, body) {
-    const headers = { Authorization: "Bearer " + getSession(), "Accept-Language": LANG };
-    const init = { method, headers };
-    if (method !== "GET") {
-      headers["Content-Type"] = "application/json";
-      init.body = JSON.stringify(body === undefined ? {} : body);
-    }
-    let res;
-    try {
-      res = await fetch(path, init);
-    } catch (e) {
-      throw new Error(t("Can't reach incentru. Is it still running?") + " " + e.message);
-    }
-    let data = null;
-    try { data = await res.json(); } catch (e) { /* not JSON */ }
-    if (res.status === 401) {
-      setSession(null);
-      showGate();
-      throw new Error("unauthorised");
-    }
-    if (!res.ok) {
-      const err = new Error((data && data.error) || t("Something went wrong. Try again."));
-      if (data && data.detail) err.detail = data.detail;
-      throw err;
-    }
-    return data;
-  }
 
   // ---- marks: the logo of a connection or an AI tool ----
 
@@ -484,71 +259,6 @@
     return mark((cls ? cls + " " : "") + "brand", svg);
   }
 
-  async function openSession() {
-    const m = /(?:^#|&)t=([^&]*)/.exec(location.hash);
-    if (!m) return;
-    const token = decodeURIComponent(m[1]);
-    // A link may name the page to open, as the desktop shortcut's "Check for updates" does.
-    const page = /&page=([a-z0-9-]+(?:\/[a-z0-9_-]+)*)(?:&|$)/.exec(location.hash);
-    history.replaceState(null, "", location.pathname + (page ? "#" + page[1] : ""));
-    try {
-      const res = await fetch("/api/session", {
-        method: "POST", headers: { "Content-Type": "application/json", "Accept-Language": LANG },
-        body: JSON.stringify({ token }),
-      });
-      let data = null;
-      try { data = await res.json(); } catch (e) { /* not JSON */ }
-      if (!res.ok || !data || !data.session) {
-        setSession(null);
-        showGate(elsewhere() && res.status === 403 ? t("This link or code was used already or has expired.")
-          : (data && data.error) || t("This link can't be used. Open a new one from incentru."));
-        return false;
-      }
-      setSession(data.session);
-      const after = takeAfter();
-      if (after) history.replaceState(null, "", location.pathname + after);
-    } catch (e) {
-      showGate(t("Can't reach incentru. Is it still running?") + " " + e.message);
-      return false;
-    }
-    return true;
-  }
-
-  // ---- header, overview ----
-
-  function setHeader(h) {
-    document.getElementById("title").textContent = h.title || "";
-    document.getElementById("sub").textContent = h.sub || "";
-    document.getElementById("actions").replaceChildren(...(h.actions || []));
-    baseTitle = (h.title ? h.title + " · " : "") + t("incentru Client");
-    drawTitle();
-  }
-
-  // drawTitle puts the number of changes that wait for approval before the page title.
-  let baseTitle = "incentru Client", waiting = 0;
-  function drawTitle() {
-    document.title = (waiting ? "(" + waiting + ") " : "") + baseTitle;
-  }
-
-  async function refreshOverview() {
-    overview = await api("GET", "/api/overview");
-    rail(overview);
-    return overview;
-  }
-
-  // ---- router ----
-
-  function parseHash() {
-    const h = location.hash.replace(/^#\/?/, "");
-    const parts = h.split("/");
-    const first = Object.prototype.hasOwnProperty.call(MOVED, parts[0]) ? MOVED[parts[0]] : parts[0];
-    const name = Object.prototype.hasOwnProperty.call(TITLES, first) ? first : "home";
-    const known = name === first;
-    if (name !== parts[0]) history.replaceState(null, "", location.pathname + "#" + (known ? [name, ...parts.slice(1)].join("/") : name));
-    const arg = known && parts.length > 1 && parts[1] ? decodeURIComponent(parts.slice(1).join("/")) : null;
-    return { name, arg };
-  }
-
   // setup is where this computer stands with the three setup steps: a connection, the masking
   // chosen, and an AI tool that has made a request.
   function setup(o) {
@@ -556,133 +266,23 @@
     return { done, count: done.filter(Boolean).length, complete: done.every(Boolean) };
   }
 
-  // rail shows the number of changes waiting for approval on Home.
-  function rail(o) {
-    drawPaused(!!o.paused);
-    waiting = o.approvals_pending || 0;
-    drawTitle();
-    const n = document.getElementById("pending");
-    if (n) {
-      n.hidden = !o.approvals_pending;
-      n.textContent = o.approvals_pending > 99 ? "99+" : String(o.approvals_pending || "");
-      const home = n.closest("a");
-      const label = t("Home");
-      home.setAttribute("aria-label", o.approvals_pending
-        ? label + ", " + tn(o.approvals_pending, "{n} change waits for approval", "{n} changes wait for approval") : label);
-    }
-  }
-
-  // drawPaused shows, on every page, that AI access is paused, with the way to resume it.
-  function drawPaused(paused) {
-    const b = document.getElementById("paused");
-    if (!b) return;
-    b.hidden = !paused;
-    if (!paused) { b.replaceChildren(); return; }
-    const resume = el("button", { type: "button", class: "btn sm" }, t("Resume"));
-    resume.addEventListener("click", async () => {
-      resume.disabled = true;
-      try { await setPaused(false); } catch (e) { toast(e.message); resume.disabled = false; }
-    });
-    b.replaceChildren(el("span", { class: "grow" },
-      el("strong", {}, t("AI access is paused.")), " ", t("Your AI tool can't use your systems.")), resume);
-  }
-
-  // setPaused pauses or resumes AI access and redraws the page.
-  async function setPaused(paused) {
-    await api("PUT", "/api/pause", { paused });
-    toast(paused ? t("AI access is paused.") : t("AI access is on again."));
-    route();
-  }
-
-  async function route() {
-    if (!getSession()) { showGate(); return; }
-    if (phone() && phoneRoute()) { route(); return; }
-    document.getElementById("gate").hidden = true;
-    document.getElementById("app").hidden = false;
-    const { name, arg } = parseHash();
-    const id = ++routeId;
-    for (const a of document.querySelectorAll(".ri")) {
-      if (a.dataset.route === (RAIL[name] || name)) a.setAttribute("aria-current", "page");
-      else a.removeAttribute("aria-current");
-    }
-    const view = document.getElementById("view");
-    const moved = lastRoute !== null && lastRoute !== location.hash;
-    lastRoute = location.hash;
-    setHeader({ title: t(TITLES[name]) });
-    view.setAttribute("aria-busy", "true");
-    view.replaceChildren(el("p", { class: "faint", role: "status" }, t("Loading…")));
-    // After moving to another page, a keyboard or screen reader user starts at its title.
-    if (moved) document.getElementById("title").focus({ preventScroll: true });
-    const ctx = { header: (h) => { if (id === routeId) setHeader(h); }, current: () => id === routeId };
-    try {
-      // A phone may not read the overview; the screens get an empty one.
-      if (phone()) overview = overview || {};
-      else await refreshOverview();
-      const out = await Screens[name].render(arg, ctx);
-      if (id === routeId) view.replaceChildren(out);
-    } catch (e) {
-      if (id === routeId && getSession()) view.replaceChildren(errorBox(e.message));
-    } finally {
-      if (id === routeId) view.removeAttribute("aria-busy");
-    }
-  }
-  let lastRoute = null;
-
-  async function start() {
-    await useLanguage(savedLanguage());
-    // The skip link moves focus without changing the address, which picks the page.
-    document.querySelector(".skip").addEventListener("click", (e) => {
-      e.preventDefault();
-      document.getElementById("view").focus();
-    });
-    // A new one-time link opened over this page only changes what follows the #: load the page
-    // again, so it signs in with it.
-    window.addEventListener("hashchange", (e) => {
-      if (!/(?:^#|&)t=/.test(location.hash)) return;
-      e.stopImmediatePropagation();
-      location.reload();
-    });
-    const ok = await openSession();
-    if (ok === false) return;
-    if (getSession()) {
-      try {
-        await loadScope();
-      } catch (e) {
-        if (getSession()) showGate(e.message);
-        return;
-      }
-    }
-    // A Client opened without a page starts on the first-run setup until it is finished or skipped.
-    if (!phone() && !location.hash.replace(/^#\/?/, "")) {
-      try {
-        const o = await api("GET", "/api/overview");
-        if (!o.first_run_closed && !setup(o).complete) history.replaceState(null, "", location.pathname + "#start");
-      } catch (e) { /* route shows the error */ }
-    }
-    window.addEventListener("hashchange", route);
-    route();
-  }
-
-  // historySwitch moves between the two views of History: the AI conversations and every request.
-  function historySwitch(current) {
-    const link = (route, label) => el("a", { href: "#" + route, "aria-current": route === current ? "page" : false }, label);
-    return el("nav", { class: "seg", "aria-label": t("History") }, link("sessions", t("Conversations")), link("activity", t("Every request")));
-  }
+  // historySwitch is empty: the app shows the parts of Activity above the screen.
+  function historySwitch() { return el("span", { hidden: true }); }
 
   // ---- recommendations ----
 
   // recommendations fetches the next steps to set up, once per route.
   let adviceCache = null;
   function recommendations() {
-    if (!adviceCache || adviceCache.id !== routeId) {
-      adviceCache = { id: routeId, items: api("GET", "/api/recommendations").then((v) => v.items || []).catch(() => []) };
+    if (!adviceCache || adviceCache.id !== host.routeId()) {
+      adviceCache = { id: host.routeId(), items: api("GET", "/api/recommendations").then((v) => v.items || []).catch(() => []) };
     }
     return adviceCache.items;
   }
 
   async function dismissAdvice(id, dismissed) {
     const v = await api("PUT", "/api/recommendations/dismiss", { id, dismissed });
-    adviceCache = { id: routeId, items: Promise.resolve(v.items || []) };
+    adviceCache = { id: host.routeId(), items: Promise.resolve(v.items || []) };
     return v.items || [];
   }
 
@@ -792,11 +392,10 @@
   window.App = {
     guides, guideLinks,
     trialPanel, advice, adviceRow, shownOn, recommendations, dismissAdvice,
-    t, tn, tx, N_, lang: () => LANG, languageSetting,
+    t, tn, tx, N_, lang: host.lang, languageSetting,
     el, icon, api, toast, logoMark, connectionMark, connectionsChanged, aiToolMark, historySwitch, copy, copyButton, codeRow, errorBox, humanize, initials,
-    shortDate, ago, parsePlain, showPlain, route, setHeader,
-    refreshOverview, overview: () => overview, setup, setPaused, apiText,
+    shortDate, ago, parsePlain, showPlain, setup, apiText,
+    route: host.route, setHeader: host.setHeader, refreshOverview: host.refreshOverview, overview: host.overview,
+    setPaused: host.setPaused, clearCache: host.clearCache,
   };
-
-  document.addEventListener("DOMContentLoaded", start);
 })();
