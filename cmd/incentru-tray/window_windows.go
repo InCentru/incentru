@@ -30,6 +30,7 @@ var (
 	procSetWindowPos   = user32.NewProc("SetWindowPos")
 	procMonitorFromPt  = user32.NewProc("MonitorFromPoint")
 	procIsIconic       = user32.NewProc("IsIconic")
+	procSystemMetrics  = user32.NewProc("GetSystemMetrics")
 )
 
 const (
@@ -103,6 +104,13 @@ func (e *edgeWindow) show(link, origin string) bool {
 func (e *edgeWindow) run(created chan<- bool) {
 	runtime.LockOSThread()
 	g := loadGeometry(e.a.stateDir)
+	// The window fits the screen, with room to spare for the taskbar.
+	if w, _, _ := procSystemMetrics.Call(0); w > 0 && g.Width > int(w)*9/10 {
+		g.Width = int(w) * 9 / 10
+	}
+	if h, _, _ := procSystemMetrics.Call(1); h > 0 && g.Height > int(h)*8/10 {
+		g.Height = int(h) * 8 / 10
+	}
 	dir := webviewDir(e.a.stateDir)
 	_ = os.MkdirAll(dir, 0o700)
 	view := webview2.NewWithOptions(webview2.WebViewOptions{
