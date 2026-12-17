@@ -36,7 +36,7 @@ export function openWindow(): Window | null {
   return app()?.open ? null : window.open("about:blank", "_blank");
 }
 
-/** signIn signs in to a system and returns a handle to what the sign-in gave, to send when the settings are saved. */
+/** signIn signs in to a system and returns a handle to what the sign-in gave, to send when the settings are saved. connection names a saved system signing in again, whose settings the sign-in then uses; it is empty for a new one. */
 export async function signIn(
   connector: string,
   connection: string,

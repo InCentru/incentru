@@ -83,7 +83,7 @@
     const win = openWindow();
     run(p.key, async () => {
       const name = freeName(p.key, have.map((h) => h.name));
-      const handle = await signIn(c.key, name, {}, win);
+      const handle = await signIn(c.key, "", {}, win);
       const saved = await post<{ name?: string }>("/api/connections", { name, connector: c.key, set: {}, secrets: {}, sign_in: handle });
       const as = saved?.name || name;
       await post(`/api/connections/${encodeURIComponent(as)}/test`, {}).catch(() => {});

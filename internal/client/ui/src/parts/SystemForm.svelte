@@ -308,7 +308,7 @@
     const desktop = !!(window as unknown as { incentruApp?: { open?: unknown } }).incentruApp?.open;
     waiting = desktop ? t("Finish signing in in your browser…") : t("Finish signing in on the page that opened…");
     try {
-      signedIn = await signIn(connector.key, name || detail?.name || "", current().set, win);
+      signedIn = await signIn(connector.key, edit ? detail?.name || name : "", current().set, win);
       waiting = "";
       changed();
       return true;
