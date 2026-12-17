@@ -40,6 +40,8 @@ type Request struct {
 	Inputs  map[string]any  `json:"inputs,omitempty"`
 	Steps   map[string]bool `json:"steps,omitempty"`
 	Systems map[string]bool `json:"systems,omitempty"`
+	// By is who the reads made while planning are recorded for; empty for the Client.
+	By By `json:"-"`
 }
 
 // Prepare fills in, for connection conn, what the inputs hold that only that connection may
@@ -61,6 +63,8 @@ type Plan struct {
 	Report bool `json:"report,omitempty"`
 	// Passwords are the keys of the inputs that are passwords.
 	Passwords []string `json:"passwords,omitempty"`
+
+	by By
 }
 
 // System is the task's steps on one connection.
@@ -231,7 +235,7 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 	if e.cfg.Index != nil {
 		searcher, _ = e.cfg.Index()
 	}
-	p := &Plan{ID: newID(), Task: d.ID, Title: d.Title, Created: now, Expires: now.Add(PlanTTL), Inputs: checked}
+	p := &Plan{ID: newID(), Task: d.ID, Title: d.Title, Created: now, Expires: now.Add(PlanTTL), Inputs: checked, by: req.By}
 	for _, in := range d.Inputs {
 		if in.Type == "password" {
 			p.Passwords = append(p.Passwords, in.Key)
@@ -491,7 +495,7 @@ func (e *Engine) readNow(ctx context.Context, p *Plan, s *System, st *Step, cs c
 	var outs []any
 	ok := true
 	for _, it := range st.Items {
-		out, msg := e.call(ctx, s, it.Input, cs.Action, false, callInfo{task: p.Task, step: it.ID})
+		out, msg := e.call(ctx, s, it.Input, cs.Action, false, callInfo{task: p.Task, step: it.ID, by: p.by})
 		it.State, it.Out, it.Message = StateRead, out, msg
 		if msg != "" {
 			it.State, ok = StateFailed, false
@@ -801,5 +805,25 @@ func sortedKeys(m map[string]any) []string {
 		out = append(out, k)
 	}
 	slices.Sort(out)
+	return out
+}
+
+// Binding is what the plan changes, for binding an approval to it: each change step that is on,
+// with the input of each of its items, and whether it is worked out when it runs. Two plans with
+// the same binding make the same changes.
+func (p *Plan) Binding() []any {
+	var out []any
+	for _, sys := range p.Systems {
+		for _, st := range sys.Steps {
+			if !st.Changes || !st.On || st.Skipped {
+				continue
+			}
+			var items []any
+			for _, it := range st.Items {
+				items = append(items, map[string]any{"id": it.ID, "input": it.Input})
+			}
+			out = append(out, map[string]any{"id": st.ID, "later": st.Later, "items": items})
+		}
+	}
 	return out
 }

@@ -28,6 +28,10 @@ type By struct {
 	Tool    string `json:"tool,omitempty"`
 	AITool  string `json:"ai_tool,omitempty"`
 	Session string `json:"session,omitempty"`
+	// Routine and RoutineRun are the name of the routine that started the run and the routine
+	// run's id, when a routine did.
+	Routine    string `json:"routine,omitempty"`
+	RoutineRun string `json:"routine_run,omitempty"`
 }
 
 func (b By) tool() string {
@@ -42,7 +46,7 @@ const activityPreviewTool = activity.PreviewTool
 
 func activityEntry(now time.Time, tool, conn, action string, change, ok bool, info callInfo) activity.Entry {
 	return activity.Entry{Time: now, Tool: tool, Connection: conn, Action: action, Change: change, OK: ok,
-		Task: info.task, Run: info.run, Step: info.step, Undo: info.undo}
+		Task: info.task, Run: info.run, Step: info.step, Undo: info.undo, Routine: info.by.Routine, RoutineRun: info.by.RoutineRun}
 }
 
 // Run is a plan being run, or run.

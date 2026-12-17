@@ -117,6 +117,9 @@ type Change struct {
 	Steps []Preview `json:"steps,omitempty"`
 	// Reason is what the person wrote when they rejected the change, for the AI tool to read.
 	Reason string `json:"reason,omitempty"`
+	// Routine is set when a routine asks: the routine's name. RoutineRun is the routine run's id.
+	Routine    string `json:"routine,omitempty"`
+	RoutineRun string `json:"routine_run,omitempty"`
 }
 
 // Preview is what a change does, in words for the person who decides: what it touches, each
@@ -220,7 +223,11 @@ func (s *Store) path(session, id string) string {
 }
 
 // Add keeps c as a new pending change of c.Session and returns it with its id and times set.
-func (s *Store) Add(c Change) (Change, error) {
+func (s *Store) Add(c Change) (Change, error) { return s.AddFor(c, Expiry) }
+
+// AddFor keeps c as a pending change that waits wait for a decision, such as a change a routine
+// asks for while nobody is at the computer.
+func (s *Store) AddFor(c Change, wait time.Duration) (Change, error) {
 	if !ValidID(c.Session) {
 		return Change{}, errors.New("approval: the session id is not valid")
 	}
@@ -233,7 +240,7 @@ func (s *Store) Add(c Change) (Change, error) {
 	}
 	defer unlock()
 	now := s.now().UTC()
-	c.Requested, c.Expires, c.Decided, c.State = now, now.Add(Expiry), time.Time{}, Pending
+	c.Requested, c.Expires, c.Decided, c.State = now, now.Add(wait), time.Time{}, Pending
 	for range 10 {
 		c.ID = NewID()
 		if _, err := os.Stat(s.path(c.Session, c.ID)); errors.Is(err, fs.ErrNotExist) {

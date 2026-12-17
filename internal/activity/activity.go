@@ -82,10 +82,17 @@ type Entry struct {
 	Run  string `json:"run,omitempty"`
 	Step string `json:"step,omitempty"`
 	Undo bool   `json:"undo,omitempty"`
+	// Routine and RoutineRun are set on an entry a routine made: the routine's name and the
+	// run's id.
+	Routine    string `json:"routine,omitempty"`
+	RoutineRun string `json:"routine_run,omitempty"`
 }
 
 // ClientTool is the Tool of the entries the Client itself records.
 const ClientTool = "incentru Client"
+
+// RoutineTool is the Tool of the entries a routine makes, and of the calls it makes.
+const RoutineTool = "incentru routine"
 
 // PreviewTool is the Tool of the reads incentru makes to show a person the values a change
 // replaces, before they approve it.
