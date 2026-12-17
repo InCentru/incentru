@@ -395,6 +395,10 @@
           {#each f.options ?? [] as o}
             <option value={String(o.value)}>{o.label || String(o.value)}</option>
           {/each}
+          {#if start[f.name] !== "" && !(f.options ?? []).some((o) => String(o.value) === start[f.name])}
+            <!-- A saved value the integration no longer offers stays visible and selected. -->
+            <option value={String(start[f.name])}>{String(start[f.name])}</option>
+          {/if}
         </select>
       {:else if MULTILINE.has(type)}
         <textarea class="in area" {id} {disabled} spellcheck="false" aria-describedby={id + "-err"}
