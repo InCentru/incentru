@@ -1499,7 +1499,7 @@ Key `website`, builtin module, version 1.0.0, published by incentru. Capabilitie
 | `watch_dns_changed` (Watch: DNS records changed) | reads | Finds the DNS records added or removed since this watch last ran, then remembers the records for the next run. The first run only remembers them. A dry run moves the watch on too. |
 | `watch_down` (Watch: website down) | reads | Finds the websites that do not answer, or answer with a server error. |
 | `watch_expiring` (Watch: certificate or domain running out) | reads | Finds certificates and domain registrations that run out within the days given, and certificates browsers would not accept. |
-| `watch_new_broken_links` (Watch: new broken links) | reads | Looks for broken links like Find broken links, and finds the ones this watch has not reported before, then remembers them for the next run. A dry run moves the watch on too. |
+| `watch_new_broken_links` (Watch: new broken links) | reads | Looks for broken links like Find broken links, and finds the ones this watch has not reported before, then remembers them for the next run. The first run only remembers them. A dry run moves the watch on too. |
 
 **Privacy defaults** on this connector's connections
 

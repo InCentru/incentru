@@ -31,8 +31,9 @@ type DNSResolver interface {
 	LookupCAA(ctx context.Context, name string) ([]string, error)
 }
 
-// systemResolver is the system's resolver, dialled through the connector's dialer, and CAA
-// questions sent straight to the domain's name server.
+// systemResolver asks the machine's own resolver, the one every connection's host name goes
+// through, and sends CAA questions straight to the domain's name server through the connector's
+// dialer, which keeps to the egress rules.
 type systemResolver struct {
 	*net.Resolver
 	dial func(ctx context.Context, network, address string) (net.Conn, error)
@@ -42,8 +43,7 @@ func (w Website) resolver() DNSResolver {
 	if w.Resolver != nil {
 		return w.Resolver
 	}
-	dial := w.dialer()
-	return systemResolver{Resolver: &net.Resolver{PreferGo: true, Dial: dial}, dial: dial}
+	return systemResolver{Resolver: net.DefaultResolver, dial: w.dialer()}
 }
 
 func (r systemResolver) LookupCAA(ctx context.Context, name string) ([]string, error) {
@@ -218,62 +218,89 @@ func registrable(host string) string {
 	return d
 }
 
+// lookupFailed tells whether a DNS question failed, as opposed to finding no records.
+func lookupFailed(err error) bool {
+	var de *net.DNSError
+	return err != nil && !(errors.As(err, &de) && de.IsNotFound)
+}
+
 // records reads the DNS records of the site's host (A, AAAA, CNAME) and of its domain (MX, TXT,
-// NS, CAA). A question that fails is left out and noted in unread.
+// NS, CAA). A question that fails is left out and its record types are listed in unread.
 func (w Website) records(ctx context.Context, s site) (recs []dnsRecord, unread []string) {
 	r := w.resolver()
 	host := strings.ToLower(s.host())
 	if net.ParseIP(host) != nil {
 		return nil, nil
 	}
-	if addrs, err := r.LookupHost(ctx, host); err == nil {
-		for _, a := range addrs {
-			t := "AAAA"
-			if ip := net.ParseIP(a); ip != nil && ip.To4() != nil {
-				t = "A"
-			}
-			recs = append(recs, dnsRecord{t, host, a})
+	addrs, err := r.LookupHost(ctx, host)
+	for _, a := range addrs {
+		t := "AAAA"
+		if ip := net.ParseIP(a); ip != nil && ip.To4() != nil {
+			t = "A"
 		}
-	} else {
-		unread = append(unread, "A")
+		recs = append(recs, dnsRecord{t, host, a})
 	}
-	if c, err := r.LookupCNAME(ctx, host); err == nil {
-		c = strings.TrimSuffix(c, ".")
-		if c != "" && !strings.EqualFold(c, host) {
-			recs = append(recs, dnsRecord{"CNAME", host, c})
-		}
+	if lookupFailed(err) {
+		unread = append(unread, "A", "AAAA")
+	}
+	c, err := r.LookupCNAME(ctx, host)
+	if c = strings.TrimSuffix(c, "."); err == nil && c != "" && !strings.EqualFold(c, host) {
+		recs = append(recs, dnsRecord{"CNAME", host, c})
+	}
+	if lookupFailed(err) {
+		unread = append(unread, "CNAME")
 	}
 	domain := registrable(host)
 	if domain == "" {
 		domain = host
 	}
-	if mx, err := r.LookupMX(ctx, domain); err == nil {
-		for _, m := range mx {
-			recs = append(recs, dnsRecord{"MX", domain, fmt.Sprintf("%d %s", m.Pref, strings.TrimSuffix(m.Host, "."))})
-		}
+	mx, err := r.LookupMX(ctx, domain)
+	for _, m := range mx {
+		recs = append(recs, dnsRecord{"MX", domain, fmt.Sprintf("%d %s", m.Pref, strings.TrimSuffix(m.Host, "."))})
 	}
-	if txt, err := r.LookupTXT(ctx, domain); err == nil {
-		for _, t := range txt {
-			recs = append(recs, dnsRecord{"TXT", domain, t})
-		}
+	if lookupFailed(err) {
+		unread = append(unread, "MX")
 	}
-	if ns, err := r.LookupNS(ctx, domain); err == nil {
-		for _, n := range ns {
-			recs = append(recs, dnsRecord{"NS", domain, strings.TrimSuffix(n.Host, ".")})
-		}
-	} else {
+	txt, err := r.LookupTXT(ctx, domain)
+	for _, t := range txt {
+		recs = append(recs, dnsRecord{"TXT", domain, t})
+	}
+	if lookupFailed(err) {
+		unread = append(unread, "TXT")
+	}
+	ns, err := r.LookupNS(ctx, domain)
+	for _, n := range ns {
+		recs = append(recs, dnsRecord{"NS", domain, strings.TrimSuffix(n.Host, ".")})
+	}
+	if lookupFailed(err) {
 		unread = append(unread, "NS")
 	}
-	if caa, err := r.LookupCAA(ctx, host); err == nil {
-		for _, c := range caa {
-			recs = append(recs, dnsRecord{"CAA", host, c})
-		}
-	} else {
+	caa, err := r.LookupCAA(ctx, host)
+	for _, c := range caa {
+		recs = append(recs, dnsRecord{"CAA", host, c})
+	}
+	if lookupFailed(err) {
 		unread = append(unread, "CAA")
 	}
 	slices.SortFunc(recs, func(a, b dnsRecord) int { return strings.Compare(a.key(), b.key()) })
 	recs = slices.Compact(recs)
 	return recs, unread
+}
+
+// keepUnread adds to cur the remembered records of the types that could not be read this time, so
+// a question that fails once is not taken for records that were removed.
+func keepUnread(old, cur []dnsRecord, unread []string) []dnsRecord {
+	if len(unread) == 0 {
+		return cur
+	}
+	out := slices.Clone(cur)
+	for _, r := range old {
+		if slices.Contains(unread, r.Type) {
+			out = append(out, r)
+		}
+	}
+	slices.SortFunc(out, func(a, b dnsRecord) int { return strings.Compare(a.key(), b.key()) })
+	return slices.Compact(out)
 }
 
 func diffRecords(old, cur []dnsRecord) dnsChanges {
@@ -313,7 +340,7 @@ func (w Website) siteDNS(ctx context.Context, s site) siteDNS {
 	mem := w.recall(s.Name)
 	n := plural(len(recs), "DNS record", "DNS records")
 	if mem.DNSSeen {
-		ch := diffRecords(mem.DNS, recs)
+		ch := diffRecords(mem.DNS, keepUnread(mem.DNS, recs, unread))
 		d.Changes = &ch
 		if len(ch.Added)+len(ch.Removed) == 0 {
 			d.Says = []string{fmt.Sprintf("%s has %s; none changed since the last check", s.host(), n)}
@@ -324,8 +351,8 @@ func (w Website) siteDNS(ctx context.Context, s site) siteDNS {
 	} else {
 		d.Says = []string{fmt.Sprintf("%s has %s", s.host(), n)}
 	}
-	for _, u := range unread {
-		d.Says = append(d.Says, fmt.Sprintf("The %s records of %s could not be read", u, s.host()))
+	if len(unread) > 0 {
+		d.Says = append(d.Says, fmt.Sprintf("The %s records of %s could not be read", strings.Join(unread, ", "), s.host()))
 	}
 	return d
 }

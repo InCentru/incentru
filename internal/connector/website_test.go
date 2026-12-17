@@ -142,7 +142,10 @@ func loopbackOnly(ctx context.Context, network, address string) (net.Conn, error
 	return (&net.Dialer{}).DialContext(ctx, network, address)
 }
 
-type fakeResolver struct{ txt []string }
+type fakeResolver struct {
+	txt    []string
+	txtErr error
+}
 
 func (fakeResolver) LookupHost(context.Context, string) ([]string, error) {
 	return []string{"192.0.2.10", "2001:db8::10"}, nil
@@ -151,7 +154,7 @@ func (fakeResolver) LookupCNAME(_ context.Context, h string) (string, error) { r
 func (fakeResolver) LookupMX(context.Context, string) ([]*net.MX, error) {
 	return []*net.MX{{Host: "mail.example.org.", Pref: 10}}, nil
 }
-func (f fakeResolver) LookupTXT(context.Context, string) ([]string, error) { return f.txt, nil }
+func (f fakeResolver) LookupTXT(context.Context, string) ([]string, error) { return f.txt, f.txtErr }
 func (fakeResolver) LookupNS(context.Context, string) ([]*net.NS, error) {
 	return []*net.NS{{Host: "ns1.example.org."}}, nil
 }
@@ -190,6 +193,16 @@ func TestWebsiteDNSAndItsWatch(t *testing.T) {
 	out, _ = w.Invoke(ctx, Call{Action: "watch_dns_changed", Connection: conn})
 	if out["found"] != false {
 		t.Errorf("third watch = %v", out)
+	}
+	r.txtErr = &net.DNSError{Err: "server misbehaving", Name: "example.org", IsTemporary: true}
+	out, _ = w.Invoke(ctx, Call{Action: "watch_dns_changed", Connection: conn})
+	if out["found"] != false || !strings.Contains(says(out), "The TXT records of www.example.org could not be read") {
+		t.Errorf("watch with a failed question = %v", out)
+	}
+	r.txtErr = nil
+	out, _ = w.Invoke(ctx, Call{Action: "watch_dns_changed", Connection: conn})
+	if out["found"] != false {
+		t.Errorf("watch after a failed question = %v", out)
 	}
 }
 
@@ -260,7 +273,7 @@ func TestWebsiteDomainOverRDAP(t *testing.T) {
 }
 
 func TestWebsiteBrokenLinksKeepToRobots(t *testing.T) {
-	var private bool
+	var private, extra bool
 	outside := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/gone" {
 			rw.WriteHeader(http.StatusGone)
@@ -278,6 +291,9 @@ func TestWebsiteBrokenLinksKeepToRobots(t *testing.T) {
 		case "/about", "/logo.png":
 			rw.Header().Set("Content-Type", "text/html")
 			fmt.Fprint(rw, `<a href="/">home</a>`)
+			if extra {
+				fmt.Fprint(rw, `<a href="/moved">moved</a>`)
+			}
 		case "/private/x":
 			private = true
 		default:
@@ -311,12 +327,17 @@ func TestWebsiteBrokenLinksKeepToRobots(t *testing.T) {
 		t.Errorf("says = %s", says(out))
 	}
 	out, _ = w.Invoke(context.Background(), Call{Action: "watch_new_broken_links", Connection: conn})
-	if out["count"] != 2 {
+	if out["found"] != false || !strings.Contains(says(out), "now remembers the 2 broken links") {
 		t.Errorf("first watch = %v", out)
+	}
+	extra = true
+	out, _ = w.Invoke(context.Background(), Call{Action: "watch_new_broken_links", Connection: conn})
+	if out["count"] != 1 || !strings.Contains(says(out), site.URL+"/moved") {
+		t.Errorf("second watch = %v", out)
 	}
 	out, _ = w.Invoke(context.Background(), Call{Action: "watch_new_broken_links", Connection: conn})
 	if out["found"] != false {
-		t.Errorf("second watch = %v", out)
+		t.Errorf("third watch = %v", out)
 	}
 }
 

@@ -164,8 +164,14 @@ func (w Website) watchDNSChanged(ctx context.Context, ss []site) (map[string]any
 	var items []any
 	var says []string
 	for _, s := range ss {
-		recs, _ := w.records(ctx, s)
+		recs, unread := w.records(ctx, s)
 		mem := w.recall(s.Name)
+		if mem.DNSSeen {
+			recs = keepUnread(mem.DNS, recs, unread)
+		}
+		if len(unread) > 0 {
+			says = append(says, fmt.Sprintf("The %s records of %s could not be read", strings.Join(unread, ", "), s.host()))
+		}
 		if !mem.DNSSeen {
 			says = append(says, fmt.Sprintf("incentru now remembers the %s of %s",
 				plural(len(recs), "DNS record", "DNS records"), s.host()))
@@ -198,16 +204,31 @@ func (w Website) watchNewBrokenLinks(ctx context.Context, conn, in map[string]an
 	for i, r := range w.links(ctx, conn, in, ss) {
 		s := ss[i]
 		mem := w.recall(s.Name)
+		if !mem.BrokenSeen {
+			says = append(says, fmt.Sprintf("incentru now remembers the %s of %s",
+				plural(len(r.Broken), "broken link", "broken links"), s.Name))
+		}
 		for _, b := range r.Broken {
-			if !slices.Contains(mem.Broken, b.URL) {
+			if mem.BrokenSeen && !slices.Contains(mem.Broken, b.URL) {
 				items = append(items, plain(b))
 				says = append(says, fmt.Sprintf("New broken link on %s: %s", b.FoundOn, b.URL))
 			}
 		}
-		mem.BrokenSeen, mem.Broken = true, nil
-		for _, b := range r.Broken {
-			mem.Broken = append(mem.Broken, b.URL)
+		// A crawl that did not read the whole site keeps what was remembered, so the links it did
+		// not reach this time are not reported again as new.
+		if !r.complete {
+			for _, b := range r.Broken {
+				if !slices.Contains(mem.Broken, b.URL) {
+					mem.Broken = append(mem.Broken, b.URL)
+				}
+			}
+		} else {
+			mem.Broken = nil
+			for _, b := range r.Broken {
+				mem.Broken = append(mem.Broken, b.URL)
+			}
 		}
+		mem.BrokenSeen = true
 		if err := w.remember(s.Name, mem); err != nil {
 			return nil, fmt.Errorf("cannot remember the broken links: %w", err)
 		}

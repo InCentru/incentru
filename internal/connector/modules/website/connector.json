@@ -601,7 +601,7 @@
     },
     "watch_new_broken_links": {
       "title": "Watch: new broken links",
-      "description": "Looks for broken links like Find broken links, and finds the ones this watch has not reported before, then remembers them for the next run. A dry run moves the watch on too.",
+      "description": "Looks for broken links like Find broken links, and finds the ones this watch has not reported before, then remembers them for the next run. The first run only remembers them. A dry run moves the watch on too.",
       "read_only": true,
       "input_schema": {
         "type": "object",

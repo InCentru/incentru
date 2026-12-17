@@ -107,6 +107,9 @@ func parseRobots(body []byte) robots {
 // allowed applies the longest matching rule to the path and query of u; Allow wins a tie.
 func (r robots) allowed(u *url.URL) bool {
 	p := u.EscapedPath()
+	if p == "" {
+		p = "/"
+	}
 	if u.RawQuery != "" {
 		p += "?" + u.RawQuery
 	}
@@ -205,8 +208,13 @@ type siteLinks struct {
 	PagesChecked int          `json:"pages_checked"`
 	LinksChecked int          `json:"links_checked"`
 	Stopped      bool         `json:"stopped,omitempty"`
-	New          []string     `json:"new"`
-	Says         []string     `json:"says"`
+	// Blocked is true when the site's robots.txt asks visitors like incentru not to read its
+	// address at all.
+	Blocked bool     `json:"blocked_by_robots,omitempty"`
+	New     []string `json:"new"`
+	Says    []string `json:"says"`
+	// complete is true when the crawl read the site's address and was not stopped early.
+	complete bool
 }
 
 func brokenStatus(code int) bool {
@@ -229,6 +237,10 @@ func (w Website) crawl(ctx context.Context, s site, limit int) siteLinks {
 		if rb.delay > pause {
 			pause = rb.delay
 		}
+	}
+	if !rb.allowed(s.URL) {
+		res.Blocked = true
+		return res
 	}
 	last := time.Now()
 	wait := func() bool {
@@ -269,6 +281,9 @@ func (w Website) crawl(ctx context.Context, s site, limit int) siteLinks {
 			}
 			continue
 		}
+		if u == s.URL {
+			res.complete = true
+		}
 		if !isHTML(resp) || !sameSite(resp.Request.URL, s.URL) {
 			continue
 		}
@@ -301,6 +316,9 @@ func (w Website) crawl(ctx context.Context, s site, limit int) siteLinks {
 		if err != nil || brokenStatus(code) {
 			res.Broken = append(res.Broken, brokenLink{URL: l.String(), Status: code, FoundOn: foundOn[l.String()]})
 		}
+	}
+	if res.Stopped {
+		res.complete = false
 	}
 	slices.SortFunc(res.Broken, func(a, b brokenLink) int { return strings.Compare(a.URL, b.URL) })
 	return res
@@ -347,6 +365,9 @@ func (w Website) links(ctx context.Context, conn, in map[string]any, ss []site) 
 			plural(len(r.Broken), "broken link", "broken links"))
 		if len(r.Broken) == 0 {
 			say = fmt.Sprintf("Checked %s of %s: no broken links", plural(r.PagesChecked, "page", "pages"), s.Name)
+		}
+		if r.Blocked {
+			say = fmt.Sprintf("The robots.txt of %s asks visitors like incentru not to read it, so no pages were checked", s.Name)
 		}
 		if r.Stopped {
 			say += fmt.Sprintf(" (stopped after %d minutes)", int(crawlBudget.Minutes()))

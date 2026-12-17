@@ -66,7 +66,8 @@ Their first run only remembers. A dry run moves them on too.
 When it looks for broken links, incentru:
 
 - reads the site's `robots.txt` and never opens a page it asks visitors to leave alone (the rules
-  for `incentru`, or else the rules for everyone);
+  for `incentru`, or else the rules for everyone), and reads no pages at all, saying so, when it
+  asks to be left alone entirely;
 - reads one page at a time, at least a second apart, or slower when `robots.txt` asks for a
   `Crawl-delay` (up to 10 seconds);
 - stays on the site's own address, and checks links to other sites with a single light request
@@ -84,7 +85,9 @@ the websites, their name servers and their domain registries.
 
 To find a domain's registry, incentru reads IANA's list at `https://data.iana.org/rdap/dns.json`
 once a day. If you keep incentru to an [egress allowlist](locks.md), add `data.iana.org` and the
-registries of your domains to it, or the domain check will say it could not ask.
+registries of your domains to it, or the domain check will say it could not ask. The CAA records
+are asked straight from each domain's name servers, so with an allowlist they are read only when
+those servers are on it; the other records come from your computer's usual DNS resolver.
 
 ## What your AI sees
 
