@@ -238,16 +238,26 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 		return s.planResult(plan), nil
 	}
 	approvalID := ""
-	raw := []byte(compactJSON(args))
+	// The approval is bound to the call and to the changes its plan makes, so a plan that came out
+	// different when the call is made again (a list a step goes through grew, say) asks anew.
+	raw := []byte(compactJSON(map[string]any{"call": args, "changes": planChanges(plan)}))
 	if changes > 0 && (s.mustHold() || alwaysApprove) {
 		fill := func(c *approval.Change) {
 			c.Task = d.Title
 			c.Preview = &approval.Preview{Summary: s.table.HideKnown(d.Title + ": " + plan.Summary())}
 			for _, sys := range plan.Systems {
 				for _, st := range sys.Steps {
+					if !st.Changes || !st.On || st.Skipped {
+						continue
+					}
+					if len(st.Items) == 0 {
+						c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(st.Title + ": worked out when it runs")})
+					}
 					for _, it := range st.Items {
-						if st.Changes && st.On && it.Preview != nil {
+						if it.Preview != nil {
 							c.Steps = append(c.Steps, s.hidden(*it.Preview))
+						} else {
+							c.Steps = append(c.Steps, approval.Preview{Summary: s.table.HideKnown(st.Title)})
 						}
 					}
 				}
@@ -277,6 +287,25 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	res := s.runResult(r)
 	res["isError"] = r.State == tasks.RunFailed
 	return approved(res, approvalID), nil
+}
+
+// planChanges is what a plan changes, for binding an approval to it: each change step that is on,
+// with the input of each of its items, and whether it is worked out when it runs.
+func planChanges(p *tasks.Plan) []any {
+	var out []any
+	for _, sys := range p.Systems {
+		for _, st := range sys.Steps {
+			if !st.Changes || !st.On || st.Skipped {
+				continue
+			}
+			var items []any
+			for _, it := range st.Items {
+				items = append(items, map[string]any{"id": it.ID, "input": it.Input})
+			}
+			out = append(out, map[string]any{"id": st.ID, "later": st.Later, "items": items})
+		}
+	}
+	return out
 }
 
 // hidden is a step's preview as the approval keeps it: values the AI tool knows by a placeholder
@@ -316,13 +345,19 @@ func (s *server) planResult(p *tasks.Plan) map[string]any {
 			var items []map[string]any
 			for _, it := range st.Items {
 				item := map[string]any{"id": it.ID}
-				if st.Changes {
-					item["input"] = json.RawMessage(s.table.HideKnown(compactJSON(it.Input)))
+				// A change step's input and problems can carry values read from the system or the
+				// index, so they are masked like any output of the connection.
+				if st.Changes && ci >= 0 {
+					raw, _ := json.Marshal(it.Input)
+					text, rep := s.maskOutput(&conns[ci], raw, false)
+					s.taintedBy(&conns[ci], rep, &taint)
+					item["input"] = text
 				}
-				if len(it.Problems) > 0 {
+				if len(it.Problems) > 0 && ci >= 0 {
 					var ps []string
 					for _, p := range it.Problems {
-						ps = append(ps, s.table.HideKnown(p))
+						shown, _, _ := s.maskDetail(&conns[ci], p)
+						ps = append(ps, shown)
 					}
 					item["problems"] = ps
 				}
