@@ -16,6 +16,10 @@ test("each address shows its screen", () => {
   expect(shown("#person/0a1b2c3d4e5f6071")).toEqual(["person", "0a1b2c3d4e5f6071", "#person/0a1b2c3d4e5f6071"]);
   expect(shown("#connections")).toEqual(["systems", null, "#systems"]);
   expect(shown("#connections/Staff")).toEqual(["connections", "Staff", "#connections/Staff"]);
+  expect(shown("#systems/Staff")).toEqual(["connections", "Staff", "#connections/Staff"]);
+  expect(shown("#connect")).toEqual(["connect", null, "#connect"]);
+  expect(shown("#connect/website")).toEqual(["connect", "website", "#connect/website"]);
+  expect(shown("#health")).toEqual(["health", null, "#health"]);
   expect(shown("#what-ai-sees/Staff")).toEqual(["privacy", "Staff", "#privacy/Staff"]);
   expect(shown("#machine/update")).toEqual(["settings", "update", "#settings/update"]);
   expect(shown("#sessions/abcd2345/12")).toEqual(["sessions", "abcd2345/12", "#sessions/abcd2345/12"]);
@@ -36,7 +40,7 @@ test("every screen an incentru:// link may open is here", () => {
 });
 
 test("every old screen is served and every chip has a screen", () => {
-  const registered = ["connections", "what-ai-sees", "sessions", "approvals", "ai-tools", "activity", "machine", "data", "cloud", "connect", "start", "health"]
+  const registered = ["what-ai-sees", "sessions", "approvals", "ai-tools", "activity", "machine", "data", "cloud", "connect", "start", "health"]
     .map((f) => readFileSync(`../web/old/screens/${f}.js`, "utf8")).join("\n");
   for (const { old } of Object.values(SCREENS)) {
     if (old) expect(registered).toMatch(new RegExp(`Screens(\\.${old}|\\["${old}"\\]) =`));

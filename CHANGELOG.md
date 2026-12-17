@@ -4,6 +4,16 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- Systems is rebuilt. Each system shows its state in words and, when it stopped, the button that
+  fixes it, such as "Sign in to Zendesk"; where the system signs in through its own page, that one
+  button signs in again and everything that waited carries on. Adding a system starts from "What do
+  you want to add?": a search, chips for each family (websites and shops, mail and files, helpdesk
+  and chat, devices, payments, code, databases), and one "Sign in with …" button where the system
+  supports it. "Any website" needs only an address. Every system has its own page: how it's doing,
+  things to do there, what's in it (each kind opens Find), what incentru watches, who may do what,
+  and its sign-in details. Find links to "Choose what is kept", and the health page is now Help in
+  Settings. Integrations can use the new category `payments`.
+
 - Find shows what it found by kind, with buttons to see only people, tickets, orders, files or any
   other kind your systems hold. A person's page shows their account in each system with the facts
   that matter, the things that point at them, people who may be the same person, and what changed

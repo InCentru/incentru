@@ -12,10 +12,14 @@
   import PausedBar from "./parts/PausedBar.svelte";
   import Rail from "./parts/Rail.svelte";
   import Toast from "./parts/Toast.svelte";
+  import AddSystem from "./places/AddSystem.svelte";
   import Find from "./places/Find.svelte";
   import Home from "./places/Home.svelte";
   import OldScreen from "./places/OldScreen.svelte";
   import Person from "./places/Person.svelte";
+  import SetUp from "./places/SetUp.svelte";
+  import System from "./places/System.svelte";
+  import Systems from "./places/Systems.svelte";
   import Tasks from "./places/Tasks.svelte";
   import Thing from "./places/Thing.svelte";
 
@@ -66,6 +70,10 @@
       {:else if app.route.name === "person"}<Person />
       {:else if app.route.name === "thing"}<Thing />
       {:else if app.route.name === "tasks"}<Tasks />
+      {:else if app.route.name === "systems"}<Systems />
+      {:else if app.route.name === "connections"}<System />
+      {:else if app.route.name === "connect" && app.route.arg}<SetUp />
+      {:else if app.route.name === "connect"}<AddSystem />
       {:else}<OldScreen />{/if}
     </main>
   </div>

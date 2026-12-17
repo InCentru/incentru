@@ -277,8 +277,8 @@ func systems(s State) Area {
 				More: &Fix{Label: i18n.T(l, "Change the address"), Link: link}})
 		case c.Problem == "denied":
 			items = append(items, Item{ID: "system-signin", Subject: c.Name, Problem: true,
-				Text: i18n.T(l, "%s no longer accepts incentru's sign-in. The password or token may have expired or been changed.", c.Name),
-				Fix:  &Fix{Label: i18n.T(l, "Sign in again"), Link: link}})
+				Text: i18n.T(l, "%s stopped accepting incentru's sign-in. Sign in again and everything that waited carries on.", c.Name),
+				Fix:  &Fix{Label: i18n.T(l, "Sign in to %s", c.Name), Link: link}})
 		case c.Problem == "certificate":
 			items = append(items, Item{ID: "system-certificate", Subject: c.Name, Problem: true,
 				Text: i18n.T(l, "%s's security certificate isn't trusted by this computer, so incentru won't connect to it.", c.Name),

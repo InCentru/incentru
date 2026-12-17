@@ -95,6 +95,11 @@ type Options struct {
 	// SplitOther gives things of kind "other" a group for each label, such as coupons and
 	// shared mailboxes.
 	SplitOther bool
+	// Systems are the names of the connections wanted; none means all. A person is wanted when
+	// one of their accounts is in one of them.
+	Systems []string
+	// List makes a search with no words list every entry wanted, by title.
+	List bool
 }
 
 // Hit is one result.
@@ -125,7 +130,7 @@ type ResultGroup struct {
 // Search finds the entries that match every word of q.
 func (s *Searcher) Search(q string, o Options) []ResultGroup {
 	words := strings.Fields(Fold(q))
-	if len(words) == 0 || len(s.entries) == 0 {
+	if (len(words) == 0 && !o.List) || len(s.entries) == 0 {
 		return nil
 	}
 	var expanded []string
@@ -179,7 +184,7 @@ func (s *Searcher) Search(q string, o Options) []ResultGroup {
 			continue
 		}
 		en := s.entries[e]
-		if !want(en.kind) {
+		if !want(en.kind) || !s.inSystems(en, o.Systems) {
 			continue
 		}
 		h := Hit{en.kind, en.person, en.snap, en.group, en.record, int(score[e]), en.key}
@@ -217,6 +222,68 @@ func (s *Searcher) Search(q string, o Options) []ResultGroup {
 		return cmp.Compare(b.Hits[0].score, a.Hits[0].score)
 	})
 	return groups
+}
+
+// inSystems tells whether the entry belongs to one of systems, or systems is empty.
+func (s *Searcher) inSystems(en entry, systems []string) bool {
+	if len(systems) == 0 {
+		return true
+	}
+	if en.person != nil {
+		for _, r := range en.person.Accounts {
+			if slices.Contains(systems, r.Snap.ConnName) {
+				return true
+			}
+		}
+		return false
+	}
+	return en.snap != nil && slices.Contains(systems, en.snap.ConnName)
+}
+
+// KindCount is how many entries of one kind a system holds.
+type KindCount struct {
+	Kind string
+	// Label is the connector's name for the kind; things of kind "other" have one count per label.
+	Label string
+	Count int
+}
+
+// Kinds counts the entries of each kind in the connection named system: people first, then groups,
+// then the rest by count.
+func (s *Searcher) Kinds(system string) []KindCount {
+	var out []KindCount
+	add := func(kind, label string) {
+		for i := range out {
+			if out[i].Kind == kind && out[i].Label == label {
+				out[i].Count++
+				return
+			}
+		}
+		out = append(out, KindCount{Kind: kind, Label: label, Count: 1})
+	}
+	for _, en := range s.entries {
+		if !s.inSystems(en, []string{system}) {
+			continue
+		}
+		label := ""
+		if en.snap != nil {
+			label = en.snap.Labels[en.kind]
+		}
+		add(en.kind, label)
+	}
+	rank := func(k string) int {
+		switch k {
+		case KindPerson:
+			return 0
+		case KindGroup:
+			return 1
+		}
+		return 2
+	}
+	slices.SortStableFunc(out, func(a, b KindCount) int {
+		return cmp.Or(cmp.Compare(rank(a.Kind), rank(b.Kind)), cmp.Compare(b.Count, a.Count))
+	})
+	return out
 }
 
 func (h Hit) title() string {

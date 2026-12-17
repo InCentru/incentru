@@ -83,6 +83,7 @@
   let timer: ReturnType<typeof setTimeout>;
   function search(q: string) {
     clearTimeout(timer);
+    if (q) finding.system = finding.kind = finding.label = "";
     if (q !== finding.text) finding.chip = "";
     if (!q) finding.all = finding.one = null;
     error = "";
@@ -144,6 +145,29 @@
     };
   });
 
+  // Browsing lists one system's things, without a search.
+  let browsed = $state.raw<FindResult | null>(null);
+  const browsing = $derived(!!finding.system && !finding.text);
+  const listed = $derived((browsed?.groups || []).filter((g) => finding.kind !== "other" || !finding.label || g.label === finding.label));
+  $effect(() => {
+    const system = finding.system;
+    const kind = finding.kind;
+    browsed = null;
+    if (!system) return;
+    untrack(async () => {
+      try {
+        const kinds = kind ? `&kinds=${encodeURIComponent(kind)}` : "";
+        const got = await get<FindResult>(`/api/find?limit=${ONE}&system=${encodeURIComponent(system)}${kinds}`);
+        if (finding.system === system && finding.kind === kind) browsed = got;
+      } catch (e) {
+        error = (e as Error).message;
+      }
+    });
+  });
+  const everything = () => {
+    finding.system = finding.kind = finding.label = "";
+  };
+
   const title = (g: FindGroup) => (g.systems?.length === 1 ? t("{label} in {system}", { label: g.label, system: g.systems[0] }) : g.label);
 </script>
 
@@ -169,7 +193,23 @@
     {#snippet buttons()}<Button kind="primary" href="#connect">{t("Add a system")}</Button>{/snippet}
   </Empty>
 {:else}
-  {#if finding.text && finding.all}
+  {#if browsing}
+    <div class="browse">
+      <h2>{finding.label ? t("{label} in {system}", { label: finding.label, system: finding.system }) : t("Everything in {system}", { system: finding.system })}</h2>
+      <Button onclick={everything}>{t("Back to everything")}</Button>
+    </div>
+    {#each listed as group (group.key)}
+      {#if finding.label}
+        <Rows items={group.items} count={size(group)} />
+      {:else}
+        <Section id={`kind-${listed.indexOf(group)}`} title={title(group)}>
+          <Rows items={group.items} count={size(group)} />
+        </Section>
+      {/if}
+    {:else}
+      {#if browsed}<p class="note">{t("Nothing is listed here yet.")}</p>{/if}
+    {/each}
+  {:else if finding.text && finding.all}
     {#each shown as group (group.key)}
       <Section id={`kind-${groups.indexOf(group)}`} title={title(group)}>
         <Rows items={group.items} count={finding.chip ? size(group) : group.items.length} systems={(group.systems?.length || 0) > 1} />
@@ -205,7 +245,7 @@
   {#if refreshed}
     <div class="foot">
       <p>{t("incentru keeps a list of names and titles from your systems, encrypted on this computer, so search is instant.")}
-        {t("Refreshed {when}.", { when: when(refreshed) })}</p>
+        {t("Refreshed {when}.", { when: when(refreshed) })} <a href="#systems">{t("Choose what is kept")}</a></p>
       <Button disabled={busy} onclick={refresh}>{busy ? t("Refreshing…") : t("Refresh now")}</Button>
     </div>
   {/if}
@@ -215,7 +255,9 @@
   .search{display:flex;flex-direction:column;gap:14px}
   .chips{display:flex;flex-wrap:wrap;gap:8px}
   .note,.foot{color:var(--text-2);font-size:15px}
-  .note a{color:var(--text);text-underline-offset:3px}
+  .note a,.foot a{color:var(--text);text-underline-offset:3px}
+  .browse{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+  .browse h2{font-size:20px;font-weight:600}
   .foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;font-size:14px}
   .foot p{flex:0 1 80ch}
   @media (max-width:640px){

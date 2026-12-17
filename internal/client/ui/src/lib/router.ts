@@ -27,10 +27,10 @@ export const SCREENS: Record<string, Screen> = {
   activity: { place: "activity", title: N_("Activity"), old: "activity" },
   approvals: { place: "activity", title: N_("Approvals"), old: "approvals" },
   sessions: { place: "activity", title: N_("AI conversations"), old: "sessions" },
-  systems: { place: "systems", title: N_("Systems"), old: "connections" },
-  connections: { place: "systems", title: N_("Systems"), old: "connections" },
-  connect: { place: "systems", title: N_("Add a system"), old: "connect" },
-  health: { place: "systems", title: N_("Health"), old: "health" },
+  systems: { place: "systems", title: N_("Systems") },
+  connections: { place: "systems", title: N_("Systems") },
+  connect: { place: "systems", title: N_("Add a system") },
+  health: { place: "settings", title: N_("Help"), old: "health" },
   settings: { place: "settings", title: N_("Settings"), old: "settings" },
   privacy: { place: "settings", title: N_("Privacy"), old: "privacy" },
   "ai-tools": { place: "settings", title: N_("AI tools"), old: "ai-tools" },
@@ -55,6 +55,7 @@ export const PARTS: Partial<Record<Place, { name: string; label: string }[]>> = 
     { name: "ai-tools", label: N_("AI tools") },
     { name: "data", label: N_("Your data") },
     { name: "cloud", label: "InCentru Cloud" },
+    { name: "health", label: N_("Help") },
   ],
 };
 

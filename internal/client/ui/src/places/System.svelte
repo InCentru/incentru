@@ -1,0 +1,370 @@
+<!--
+  Copyright 2026 The InCentru owners
+  SPDX-License-Identifier: Apache-2.0
+-->
+<script lang="ts">
+  import { untrack } from "svelte";
+  import { api, get, post, put } from "../lib/api";
+  import { t, tn } from "../lib/i18n";
+  import { to } from "../lib/router";
+  import { canSignIn, openWindow, signIn } from "../lib/signin";
+  import { answers, app, ask, browse, keep, refreshOverview, toast } from "../lib/store.svelte";
+  import type { ConnectionDetail, ConnectorInfo, TestResult as Result } from "../lib/systemtypes";
+  import type { Health, IndexView } from "../lib/types";
+  import { when } from "../lib/when";
+  import Button from "../parts/Button.svelte";
+  import Dot from "../parts/Dot.svelte";
+  import ErrorBox from "../parts/ErrorBox.svelte";
+  import Mark from "../parts/Mark.svelte";
+  import PageHeader from "../parts/PageHeader.svelte";
+  import Section from "../parts/Section.svelte";
+  import SetupSteps from "../parts/SetupSteps.svelte";
+  import Switch from "../parts/Switch.svelte";
+  import SystemForm from "../parts/SystemForm.svelte";
+  import TestResult from "../parts/TestResult.svelte";
+  import { cards } from "./systems";
+
+  interface Advice {
+    id: string;
+    subject?: string;
+    message: string;
+    action: string;
+    link: string;
+    dismissed?: boolean;
+  }
+
+  const name = $derived(app.route.arg || "");
+  let detail = $state<ConnectionDetail | null>(null);
+  let connector = $state<ConnectorInfo | null>(null);
+  let advice = $state<Advice[]>([]);
+  let error = $state("");
+
+  async function load(who: string) {
+    error = "";
+    try {
+      const [d, all] = await Promise.all([
+        get<ConnectionDetail>(`/api/connections/${encodeURIComponent(who)}`),
+        get<ConnectorInfo[] | null>("/api/connectors"),
+      ]);
+      if (who !== name) return;
+      detail = d;
+      connector = (all || []).find((c) => c.key === d.connector) || null;
+    } catch (e) {
+      error = (e as Error).message;
+    }
+    if (!answers().overview) refreshOverview().catch(() => {});
+    ask("index", "/api/index").catch(() => {});
+    ask("connections", "/api/connections").catch(() => {});
+    if (!answers().health) ask("health", "/api/health").catch(() => {});
+    get<{ items: Advice[] | null }>("/api/recommendations")
+      .then((r) => (advice = (r.items || []).filter((a) => a.subject === who && !a.dismissed)), () => (advice = []));
+  }
+  $effect(() => {
+    void app.routeId;
+    const who = name;
+    detail = connector = null;
+    untrack(() => load(who));
+  });
+
+  const oneButton = $derived(!!connector?.sign_in && canSignIn());
+  const card = $derived(cards(answers(), () => oneButton).find((c) => c.name === name));
+  const list = $derived(answers().index?.systems?.find((s) => s.system === name));
+  const test = $derived(detail?.last_test);
+  const reads = $derived((detail?.actions || []).filter((a) => a.kind === "read").length);
+  const changes = $derived((detail?.actions || []).length - reads);
+  const locked = $derived((detail?.actions || []).filter((a) => a.locked).length);
+  const asks = $derived((detail?.actions || []).filter((a) => a.kind !== "read" && a.always_approve).length);
+  const imported = $derived(detail?.import === "imported");
+
+  let busy = $state("");
+  let failed = $state<Record<string, string>>({});
+  async function run(key: string, work: () => Promise<void>) {
+    busy = key;
+    delete failed[key];
+    try {
+      await work();
+    } catch (e) {
+      failed[key] = (e as Error).message;
+    }
+    busy = "";
+  }
+
+  // check tests the system again and keeps what the checks now say.
+  const check = () => run("check", async () => {
+    const r = await post<Result>(`/api/connections/${encodeURIComponent(name)}/test`, {});
+    if (detail) detail = { ...detail, last_test: r };
+    keep({ health: await get<Health>("/api/health") });
+  });
+
+  let form = $state<SystemForm>();
+  let details = $state<HTMLDetailsElement>();
+
+  // fix does what the problem's button says: sign in again at once when the system can, or open
+  // the sign-in details otherwise.
+  function fix() {
+    const f = card?.fix;
+    if (!f) return;
+    if (f.signIn) {
+      const win = openWindow();
+      run("fix", async () => {
+        const handle = await signIn(detail!.connector, name, {}, win);
+        await put(`/api/connections/${encodeURIComponent(name)}`, { set: {}, secrets: {}, unset: [], sign_in: handle });
+        toast(t("Signed in to {name} again.", { name }));
+        await check();
+      });
+    } else if (f.action && card?.item) {
+      const item = card.item;
+      run("fix", async () => {
+        const health = await post<Health>("/api/health/fix", { action: f.action, subject: item.subject || "" });
+        keep({ health });
+        if (health.message) toast(health.message);
+      });
+    } else if (details) {
+      details.open = true;
+      details.scrollIntoView({ block: "start" });
+    }
+  }
+
+  const save = () => run("save", async () => {
+    if (!form?.validate()) return;
+    const d = form.draft();
+    detail = await put<ConnectionDetail>(`/api/connections/${encodeURIComponent(name)}`, d);
+    toast(t("Saved."));
+    await check();
+  });
+
+  const setOutside = (on: boolean) => run("outside", async () => {
+    detail = await put<ConnectionDetail>(`/api/connections/${encodeURIComponent(name)}`, { outside_content: on });
+  });
+
+  const setList = (edit: { off?: boolean; limit?: number }) => run("list", async () => {
+    keep({ index: await put<IndexView>(`/api/index/${encodeURIComponent(name)}`, edit) });
+  });
+
+  let about = $state("");
+  $effect(() => {
+    about = detail?.description || "";
+  });
+  const describe = () => run("about", async () => {
+    detail = await put<ConnectionDetail>(`/api/connections/${encodeURIComponent(name)}`, { description: about });
+    toast(t("Saved."));
+  });
+
+  function remove() {
+    if (!confirm(t("Remove {name}? incentru forgets its sign-in and stops looking after it. Nothing changes in {name} itself.", { name }))) return;
+    run("remove", async () => {
+      await api("DELETE", `/api/connections/${encodeURIComponent(name)}`);
+      window.App?.connectionsChanged();
+      refreshOverview().catch(() => {});
+      toast(t("{name} is removed.", { name }));
+      location.hash = "#systems";
+    });
+  }
+
+  const LIMITS = [1_000, 10_000, 50_000, 200_000, 1_000_000];
+  const shownCounts = $derived((test?.counts || []).filter((c) => c.n > 0).slice(0, 2));
+</script>
+
+<PageHeader title={name} line={connector?.description}>
+  {#snippet picture()}<Mark url={detail?.logo || card?.logo} label={detail?.connector || name} size={48} />{/snippet}
+  {#if card}<p class="state"><Dot state={card.dot} size={12} />{card.state}</p>{/if}
+</PageHeader>
+
+{#if error}<ErrorBox text={error} />{/if}
+
+{#if detail}
+  {#if card?.fix}
+    <article class="problem">
+      <p>{card.line}</p>
+      {#if failed.fix}<ErrorBox text={failed.fix} />{/if}
+      <div class="buttons">
+        <Button kind="primary" disabled={!!busy} onclick={fix}>{busy === "fix" ? t("Working…") : card.fix.label}</Button>
+      </div>
+    </article>
+  {/if}
+
+  <Section id="doing" title={t("How it's doing")}>
+    <div class="tiles">
+      <div class="tile">
+        <span class="label">{t("Answering")}</span>
+        <span class="value">{test ? (test.works ? t("Yes") : t("No")) : t("Not checked yet")}</span>
+        {#if test?.tested}<span class="note">{t("Checked {when}", { when: when(test.tested) })}</span>{/if}
+      </div>
+      {#each shownCounts as c (c.label)}
+        <div class="tile">
+          <span class="label">{c.label.replace(/_/g, " ")}</span>
+          <span class="value">{c.n.toLocaleString()}</span>
+        </div>
+      {/each}
+      {#if test?.system_version}
+        <div class="tile">
+          <span class="label">{t("Version")}</span>
+          <span class="value">{test.system_version}</span>
+        </div>
+      {/if}
+      {#if list}
+        <div class="tile">
+          <span class="label">{t("List of what's here")}</span>
+          <span class="value">{list.words || list.state}</span>
+          {#if list.last}<span class="note">{t("Listed {when}", { when: when(list.last) })}</span>{/if}
+        </div>
+      {/if}
+    </div>
+    {#if test && !test.works}<TestResult result={test} />{/if}
+    {#if failed.check}<ErrorBox text={failed.check} />{/if}
+    <div><Button disabled={!!busy} onclick={check}>{busy === "check" ? t("Checking…") : t("Check now")}</Button></div>
+  </Section>
+
+  {#if connector?.tasks?.length}
+    <Section id="todo" title={t("Things to do here")} more={{ label: t("All tasks"), href: to("tasks", name) }}>
+      <ul class="tasks">
+        {#each connector.tasks as task (task.key)}
+          <li><a href={to("tasks", name)}><span>{task.title}</span>{#if task.changes}<span class="note">{t("Changes something: waits for your OK")}</span>{/if}</a></li>
+        {/each}
+      </ul>
+    </Section>
+  {/if}
+
+  {#if list?.kinds?.length}
+    <Section id="here" title={t("What's here")}>
+      <div class="tiles">
+        {#each list.kinds as k (k.kind + k.label)}
+          <button type="button" class="tile open" onclick={() => browse(name, k.kind, k.label)}>
+            <span class="value">{k.count.toLocaleString()}</span>
+            <span class="label">{k.label}</span>
+          </button>
+        {/each}
+      </div>
+    </Section>
+  {/if}
+
+  <Section id="watch" title={t("Watching for you")}>
+    <div class="rows">
+      <div class="row">
+        <div class="words">
+          <span class="what">{t("Keep a list of what's here")}</span>
+          <span class="note">{t("Names and titles, encrypted on this computer, so Find answers at once and you see what changed.")}</span>
+        </div>
+        <Switch label={t("Keep a list of what's here")} on={!!list && list.state !== "off"} disabled={!list || !!busy}
+          onchange={(on) => setList({ off: !on })} />
+      </div>
+      {#if list && list.state !== "off"}
+        <div class="row">
+          <label class="words" for="keep-up-to">
+            <span class="what">{t("How many to keep")}</span>
+            <span class="note">{t("A very large system is listed only up to this many.")}</span>
+          </label>
+          <select id="keep-up-to" class="select" value={list.limit} disabled={!!busy}
+            onchange={(e) => setList({ limit: Number((e.currentTarget as HTMLSelectElement).value) })}>
+            {#each [...new Set([...LIMITS, list.limit || 0])].filter(Boolean).sort((a, b) => a - b) as n (n)}
+              <option value={n}>{t("Up to {n}", { n: n.toLocaleString() })}</option>
+            {/each}
+          </select>
+        </div>
+      {/if}
+      <div class="row">
+        <div class="words">
+          <span class="what">{t("Text people outside can write here")}</span>
+          <span class="note">{t("Such as tickets, comments or mail. Every change asked for after reading it waits for your OK.")}</span>
+        </div>
+        <Switch label={t("Text people outside can write here")} on={detail.outside_content} disabled={!!busy} onchange={setOutside} />
+      </div>
+    </div>
+    {#if failed.list}<ErrorBox text={failed.list} />{/if}
+    {#if failed.outside}<ErrorBox text={failed.outside} />{/if}
+  </Section>
+
+  <Section id="who" title={t("Who may do what here")}>
+    <div class="rows">
+      <div class="row">
+        <div class="words">
+          <span class="what">{changes ? t("incentru may look and change things.") : t("incentru may only look.")}</span>
+          <span class="note">
+            {!answers().overview ? ""
+              : answers().overview?.approve_changes ? t("Every change waits for your OK.")
+              : asks ? tn(asks, "{n} kind of change always waits for your OK.", "{n} kinds of change always wait for your OK.")
+                : t("Changes run without asking.")}
+            {#if locked}{tn(locked, "{n} action is turned off.", "{n} actions are turned off.")}{/if}
+          </span>
+        </div>
+        <Button href="#settings">{t("Change")}</Button>
+      </div>
+      <div class="row">
+        <div class="words">
+          <span class="what">{t("What your AI tool sees")}</span>
+          <span class="note">{detail.privacy}</span>
+        </div>
+        <Button href={to("privacy", name)}>{t("Change")}</Button>
+      </div>
+    </div>
+  </Section>
+
+  {#if advice.length}
+    <Section id="advice" title={t("Worth doing")}>
+      <ul class="tasks">
+        {#each advice as a (a.id)}
+          <li><a href={a.link || "#"}><span>{a.message}</span>{#if a.action}<span class="note">{a.action}</span>{/if}</a></li>
+        {/each}
+      </ul>
+    </Section>
+  {/if}
+
+  <details class="fold" bind:this={details}>
+    <summary>{t("Sign-in details")}</summary>
+    <div class="inner">
+      {#if imported}<p class="note">{t("These came from another computer with the rest of your setup. Change them there, or add this system again here.")}</p>{/if}
+      {#if connector}
+        {#key detail.updated}<SystemForm bind:this={form} {connector} mode="edit" {detail} {name} disabled={imported} />{/key}
+        <SetupSteps {connector} />
+      {/if}
+      {#if failed.save}<ErrorBox text={failed.save} />{/if}
+      <div><Button kind="primary" disabled={!!busy || imported} onclick={save}>{busy === "save" ? t("Working…") : t("Save changes")}</Button></div>
+      <details class="fold small">
+        <summary>{t("More")}</summary>
+        <div class="inner">
+          <label class="words" for="about">
+            <span class="what">{t("What AI tools are told about it")}</span>
+            <span class="note">{t("Left empty, they get the system's own description.")}</span>
+          </label>
+          <textarea id="about" class="select area" bind:value={about} rows="3"></textarea>
+          {#if failed.about}<ErrorBox text={failed.about} />{/if}
+          <div><Button disabled={!!busy} onclick={describe}>{t("Save")}</Button></div>
+        </div>
+      </details>
+    </div>
+  </details>
+
+  {#if failed.remove}<ErrorBox text={failed.remove} />{/if}
+  <div><Button kind="quiet" disabled={!!busy} onclick={remove}>{t("Remove this system")}</Button></div>
+{/if}
+
+<style>
+  .state{display:flex;align-items:center;gap:8px;font-weight:500}
+  .problem{display:flex;flex-direction:column;gap:14px;padding:20px 24px;border:1px solid var(--bad);border-radius:16px;background:var(--surface)}
+  .buttons{display:flex;flex-wrap:wrap;gap:10px}
+  .tiles{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr))}
+  .tile{display:flex;flex-direction:column;gap:4px;padding:18px 20px;border:1px solid var(--border);border-radius:14px;background:var(--surface);text-align:left;color:var(--text);font:inherit}
+  .tile.open{cursor:pointer}
+  .tile.open:hover{background:var(--tile)}
+  .label{font-size:14px;color:var(--text-2)}
+  .label::first-letter{text-transform:uppercase}
+  .value{font-size:22px;font-weight:600;overflow-wrap:anywhere}
+  .note{font-size:14px;color:var(--text-2)}
+  .tasks{list-style:none;display:flex;flex-direction:column;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+  .tasks li + li{border-top:1px solid var(--border)}
+  .tasks a{display:flex;flex-direction:column;gap:2px;min-height:56px;justify-content:center;padding:12px 24px;color:var(--text);text-decoration:none}
+  .tasks a:hover{background:var(--tile)}
+  .rows{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+  .row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;padding:16px 24px;min-height:64px}
+  .row + .row{border-top:1px solid var(--border)}
+  .words{flex:1 1 320px;display:flex;flex-direction:column;gap:2px}
+  .what{font-weight:500}
+  .select{height:48px;padding:0 12px;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface-2);color:var(--text);font:inherit}
+  .area{height:auto;padding:12px;width:100%;resize:vertical}
+  .fold{border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+  .fold > summary{cursor:pointer;padding:18px 24px;font-size:18px;font-weight:600}
+  .fold.small{border:0;background:none}
+  .fold.small > summary{padding:0;font-size:15px;font-weight:500;color:var(--text-2)}
+  .inner{display:flex;flex-direction:column;gap:18px;padding:0 24px 24px}
+  .fold.small .inner{padding:14px 0 0}
+</style>
