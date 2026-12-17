@@ -1,0 +1,180 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package contract
+
+import (
+	_ "embed"
+	"encoding/json"
+	"slices"
+)
+
+// Routine is something incentru does by itself: when something happens (When), and only if a
+// condition holds (If), it does one thing after another (Do). A routine that would change
+// something asks the person first unless they turned that off (AskFirst).
+//
+// Routines are kept in the state folder, or written by hand as files: one routine in each
+// *.json file of a routines.d folder, the file's name its id.
+type Routine struct {
+	// ID is the routine's key, lower-case letters, digits, - and _.
+	ID string `json:"id,omitempty"`
+	// Name is what a person calls it, such as "Morning check".
+	Name string `json:"name"`
+	// Ready is the key of the ready-made routine it was turned on from (ReadyRoutines).
+	Ready string `json:"ready,omitempty"`
+	// Inputs are the values a ready-made routine asks for, such as an amount.
+	Inputs map[string]any `json:"inputs,omitempty"`
+	When   When           `json:"when"`
+	// If is a CEL bool: the routine goes on only when it holds.
+	If string `json:"if,omitempty"`
+	Do []Do   `json:"do"`
+	// AskFirst says a change waits for the person's OK. Without it, it does. A lock that asks
+	// for an OK on every change, or an action that always asks, asks whatever this says.
+	AskFirst *bool `json:"ask_first,omitempty"`
+}
+
+// When is what starts a routine: exactly one of a schedule, a change the index notices, and a
+// watch that finds something.
+type When struct {
+	Schedule *Schedule   `json:"schedule,omitempty"`
+	Change   *WhenChange `json:"change,omitempty"`
+	Found    *WhenFound  `json:"found,omitempty"`
+}
+
+// Schedule runs a routine at set times, in the machine's time zone.
+type Schedule struct {
+	// Every is one of ScheduleEvery.
+	Every string `json:"every"`
+	// At is the time of day, "08:00". Not for "hours".
+	At string `json:"at,omitempty"`
+	// Days are the days of a "week" schedule: mon, tue, wed, thu, fri, sat, sun.
+	Days []string `json:"days,omitempty"`
+	// Day is the day of a "month" schedule, 1 to 31; a shorter month uses its last day.
+	Day int `json:"day,omitempty"`
+	// Hours is the gap of an "hours" schedule, 1 to 24.
+	Hours int `json:"hours,omitempty"`
+}
+
+// WhenChange starts a routine for each change the index notices that matches: on the systems
+// (connection ids; all when empty), of the kinds of thing, of the kinds of change
+// (IndexChanges), or that a watch of the index finds (a topic, or "<connection>:<watch>").
+type WhenChange struct {
+	Systems []string `json:"systems,omitempty"`
+	Kinds   []string `json:"kinds,omitempty"`
+	Changes []string `json:"changes,omitempty"`
+	Watch   string   `json:"watch,omitempty"`
+}
+
+// WhenFound runs watches every so often and starts the routine when they find something they
+// had not found before.
+type WhenFound struct {
+	// Watches are "<connection>:<watch>" or topics (WatchTopics).
+	Watches []string `json:"watches"`
+	// Every is how often, such as "1h"; at least 15 minutes, an hour when empty.
+	Every string `json:"every,omitempty"`
+}
+
+// Do is one thing a routine does: exactly one of its fields.
+type Do struct {
+	Check *DoCheck `json:"check,omitempty"`
+	Tell  *DoTell  `json:"tell,omitempty"`
+	Task  *DoTask  `json:"task,omitempty"`
+	List  *DoList  `json:"list,omitempty"`
+}
+
+// DoCheck runs watches; what they find is `found` for what comes after.
+type DoCheck struct {
+	// Watches are "<connection>:<watch>" or topics (WatchTopics): a topic runs the watches about
+	// it on every connection that has one.
+	Watches []string `json:"watches"`
+}
+
+// DoTell tells the person what the routine found and did: here (a notification on this
+// computer), in the next email summary, or by email now.
+type DoTell struct {
+	Here    bool `json:"here,omitempty"`
+	Summary bool `json:"summary,omitempty"`
+	Email   bool `json:"email,omitempty"`
+	// To are the addresses an email goes to; "input.<key>" takes them from the routine's
+	// inputs. Without them it goes to the email summary's addresses.
+	To []string `json:"to,omitempty"`
+}
+
+// DoTask runs a task: "recipe:<key>", "task:<connection>:<key>" or "action:<connection>:<key>".
+// Input maps each of the task's inputs to a CEL expression. Systems, when given, are the only
+// connections it runs on; "input.<key>" takes the connection from the routine's inputs.
+type DoTask struct {
+	ID      string            `json:"id"`
+	Input   map[string]string `json:"input,omitempty"`
+	Systems []string          `json:"systems,omitempty"`
+}
+
+// DoList saves a list, with people's details replaced by stand-ins, to a file on this machine.
+// From is "found" (what the checks found) or "index" (records of the kinds, on the systems,
+// that match the text).
+type DoList struct {
+	Name    string   `json:"name"`
+	From    string   `json:"from"`
+	Kinds   []string `json:"kinds,omitempty"`
+	Systems []string `json:"systems,omitempty"`
+	Text    string   `json:"text,omitempty"`
+}
+
+var (
+	// ScheduleEvery are a schedule's kinds.
+	ScheduleEvery = []string{"day", "weekdays", "week", "month", "hours"}
+	// WeekDays are the days a weekly schedule names.
+	WeekDays = []string{"sun", "mon", "tue", "wed", "thu", "fri", "sat"}
+	// RoutineScope are the names a routine's expressions see.
+	RoutineScope = []string{"event", "item", "found", "input", "now"}
+)
+
+// RoutineInput is one thing a person fills in when they turn a ready-made routine on.
+type RoutineInput struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	Help  string `json:"help,omitempty"`
+	// Type is number, text, emails (a list of addresses) or connection (one of the person's
+	// connections of the Family).
+	Type     string `json:"type"`
+	Family   string `json:"family,omitempty"`
+	Required bool   `json:"required,omitempty"`
+	Default  any    `json:"default,omitempty"`
+}
+
+// ReadyRoutine is a routine incentru ships, turned on with one switch.
+type ReadyRoutine struct {
+	Key         string `json:"key"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	// Needs are the topics and recipes the routine needs at least one of: without any on the
+	// person's systems it cannot be turned on.
+	Needs   []string       `json:"needs,omitempty"`
+	Inputs  []RoutineInput `json:"inputs,omitempty"`
+	Routine Routine        `json:"routine"`
+}
+
+//go:embed routines.json
+var routinesJSON []byte
+
+var readyRoutines = func() []ReadyRoutine {
+	var r []ReadyRoutine
+	if err := json.Unmarshal(routinesJSON, &r); err != nil {
+		panic("contract: routines.json: " + err.Error())
+	}
+	return r
+}()
+
+// ReadyRoutines are the routines incentru ships.
+func ReadyRoutines() []ReadyRoutine { return slices.Clone(readyRoutines) }
+
+// ReadyRoutineByKey is the ready-made routine with the key, or nil.
+func ReadyRoutineByKey(key string) *ReadyRoutine {
+	for i := range readyRoutines {
+		if readyRoutines[i].Key == key {
+			r := readyRoutines[i]
+			return &r
+		}
+	}
+	return nil
+}

@@ -89,6 +89,9 @@ func (m *Module) Texts() []string {
 		}
 	}
 	add(m.Index.texts()...)
+	for _, w := range m.Watches {
+		add(w.Title, w.Says)
+	}
 	return out
 }
 
