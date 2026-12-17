@@ -152,7 +152,8 @@ See [AI tools](docs/ai-tools.md).
 Directories and sign-in: Active Directory and LDAP, Entra ID, Google Workspace, Keycloak, Okta and
 SCIM. Helpdesks and work tracking: Zendesk, Freshdesk, Jira, ServiceNow, Redmine and PagerDuty.
 Chat: Slack, Microsoft Teams, Mattermost, Discord and Matrix. Plus PostgreSQL, MySQL and SQL Server,
-email through SMTP, and any HTTP API. `incentru connection add` asks for what a connection needs,
+email through SMTP, any HTTP API, and any website from its address alone: whether it is up, its
+certificate, domain, DNS records and broken links (see [Website checks](docs/website-checks.md)). `incentru connection add` asks for what a connection needs,
 encrypts its secrets on your computer and tests it. See [Connectors](docs/connectors.md), or browse
 them all at [marketplace.incentru.com](https://marketplace.incentru.com).
 

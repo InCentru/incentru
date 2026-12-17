@@ -1,0 +1,387 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package connector
+
+import (
+	"context"
+	"crypto/x509"
+	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"golang.org/x/net/dns/dnsmessage"
+)
+
+func TestWebsiteWords(t *testing.T) {
+	now := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
+	for got, want := range map[string]string{
+		secondsWords(420 * time.Millisecond):                        "0.4 seconds",
+		secondsWords(time.Second):                                   "1 second",
+		secondsWords(2500 * time.Millisecond):                       "2.5 seconds",
+		dateWords(now.AddDate(0, 0, 3), now):                        "20 December",
+		dateWords(time.Date(2027, 3, 3, 0, 0, 0, 0, time.UTC), now): "3 March 2027",
+		daysWords(0):  "today",
+		daysWords(1):  "tomorrow",
+		daysWords(76): "in 76 days",
+		daysWords(-3): "3 days ago",
+	} {
+		if got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+	if n := daysUntil(time.Date(2027, 3, 3, 0, 0, 0, 0, time.UTC), now); n != 76 {
+		t.Errorf("daysUntil = %d", n)
+	}
+}
+
+func TestWebsiteAddresses(t *testing.T) {
+	ss, err := sites(map[string]any{"addresses": "example.org\nhttps://shop.example.org/en/, http://old.example.org"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := siteNames(ss); got != "example.org, shop.example.org/en, http://old.example.org" {
+		t.Errorf("names = %q", got)
+	}
+	if ss[0].URL.String() != "https://example.org/" {
+		t.Errorf("url = %s", ss[0].URL)
+	}
+	one, err := sites(map[string]any{"addresses": []any{"example.org", "shop.example.org"}}, map[string]any{"address": "https://shop.example.org"})
+	if err != nil || len(one) != 1 || one[0].Name != "shop.example.org" {
+		t.Errorf("one = %v, %v", one, err)
+	}
+	if _, err := sites(map[string]any{"addresses": "example.org"}, map[string]any{"address": "other.example"}); err == nil {
+		t.Error("an address outside the connection was accepted")
+	}
+	if _, err := parseAddress("ftp://example.org"); err == nil {
+		t.Error("ftp was accepted")
+	}
+}
+
+func testWebsite(t *testing.T, ts *httptest.Server) Website {
+	w := Website{Dir: t.TempDir(), Dial: loopbackOnly}
+	if ts != nil && ts.TLS != nil {
+		pool := x509.NewCertPool()
+		pool.AddCert(ts.Certificate())
+		w.RootCAs = pool
+	}
+	return w
+}
+
+func says(out map[string]any) string {
+	var b []string
+	for _, s := range out["says"].([]any) {
+		b = append(b, s.(string))
+	}
+	return strings.Join(b, " | ")
+}
+
+func TestWebsiteStatusCertificateAndTest(t *testing.T) {
+	ts := httptest.NewTLSServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(rw, "<p>hello</p>")
+	}))
+	defer ts.Close()
+	plain := httptest.NewServer(http.RedirectHandler(ts.URL+"/", http.StatusMovedPermanently))
+	defer plain.Close()
+	stay := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {}))
+	defer stay.Close()
+	w := testWebsite(t, ts)
+	conn := map[string]any{"addresses": ts.URL + "\n" + plain.URL + "\n" + stay.URL}
+	ctx := context.Background()
+
+	out, err := w.Invoke(ctx, Call{Action: "status", Connection: conn})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := out["sites"].([]any)
+	first := rows[0].(map[string]any)
+	if first["up"] != true || first["status"] != float64(200) {
+		t.Errorf("status = %v", first)
+	}
+	if got := says(out); !strings.Contains(got, " answers in ") ||
+		!strings.Contains(got, stay.URL+"/ does not move visitors to https") ||
+		strings.Contains(got, plain.URL+"/ does not move") {
+		t.Errorf("says = %s", got)
+	}
+
+	out, err = w.Invoke(ctx, Call{Action: "certificate", Connection: conn, Input: map[string]any{"address": ts.URL}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := out["certificates"].([]any)[0].(map[string]any)
+	if c["trusted"] != true || c["covers_host"] != true || c["issuer"] == "" {
+		t.Errorf("certificate = %v", c)
+	}
+	if !strings.Contains(says(out), "The certificate for 127.0.0.1 runs out on ") {
+		t.Errorf("says = %s", says(out))
+	}
+
+	res, err := w.Test(ctx, map[string]any{"addresses": ts.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res["checks"].([]any)) != 2 || res["counts"].(map[string]any)["sites"] != 1 {
+		t.Errorf("test = %v", res)
+	}
+	stay.Close()
+	if _, err := w.Test(ctx, map[string]any{"addresses": stay.URL}); err == nil {
+		t.Error("a site that does not answer passed the test")
+	}
+}
+
+// loopbackOnly dials the test servers and nothing else.
+func loopbackOnly(ctx context.Context, network, address string) (net.Conn, error) {
+	host, _, _ := net.SplitHostPort(address)
+	if ip := net.ParseIP(host); ip == nil || !ip.IsLoopback() {
+		return nil, fmt.Errorf("not dialled in tests: %s", address)
+	}
+	return (&net.Dialer{}).DialContext(ctx, network, address)
+}
+
+type fakeResolver struct {
+	txt    []string
+	txtErr error
+}
+
+func (fakeResolver) LookupHost(context.Context, string) ([]string, error) {
+	return []string{"192.0.2.10", "2001:db8::10"}, nil
+}
+func (fakeResolver) LookupCNAME(_ context.Context, h string) (string, error) { return h + ".", nil }
+func (fakeResolver) LookupMX(context.Context, string) ([]*net.MX, error) {
+	return []*net.MX{{Host: "mail.example.org.", Pref: 10}}, nil
+}
+func (f fakeResolver) LookupTXT(context.Context, string) ([]string, error) { return f.txt, f.txtErr }
+func (fakeResolver) LookupNS(context.Context, string) ([]*net.NS, error) {
+	return []*net.NS{{Host: "ns1.example.org."}}, nil
+}
+func (fakeResolver) LookupCAA(context.Context, string) ([]string, error) {
+	return []string{`0 issue "ca.example.net"`}, nil
+}
+
+func TestWebsiteDNSAndItsWatch(t *testing.T) {
+	r := &fakeResolver{txt: []string{"v=spf1 -all"}}
+	w := Website{Dir: t.TempDir(), Resolver: r}
+	conn := map[string]any{"addresses": "www.example.org"}
+	ctx := context.Background()
+	out, err := w.Invoke(ctx, Call{Action: "dns", Connection: conn})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(out["records"].([]any)); n != 6 {
+		t.Errorf("%d records: %v", n, out["records"])
+	}
+	if says(out) != "www.example.org has 6 DNS records" {
+		t.Errorf("says = %s", says(out))
+	}
+	out, _ = w.Invoke(ctx, Call{Action: "watch_dns_changed", Connection: conn})
+	if out["found"] != false || !strings.Contains(says(out), "now remembers the 6 DNS records") {
+		t.Errorf("first watch = %v", out)
+	}
+	r.txt = []string{"v=spf1 include:mail.example.org -all"}
+	out, _ = w.Invoke(ctx, Call{Action: "dns", Connection: conn})
+	if !strings.Contains(says(out), "1 added and 1 removed since the last check") {
+		t.Errorf("says = %s", says(out))
+	}
+	out, _ = w.Invoke(ctx, Call{Action: "watch_dns_changed", Connection: conn})
+	if out["count"] != 2 || !strings.Contains(says(out), "New TXT record for example.org") {
+		t.Errorf("second watch = %v", out)
+	}
+	out, _ = w.Invoke(ctx, Call{Action: "watch_dns_changed", Connection: conn})
+	if out["found"] != false {
+		t.Errorf("third watch = %v", out)
+	}
+	r.txtErr = &net.DNSError{Err: "server misbehaving", Name: "example.org", IsTemporary: true}
+	out, _ = w.Invoke(ctx, Call{Action: "watch_dns_changed", Connection: conn})
+	if out["found"] != false || !strings.Contains(says(out), "The TXT records of www.example.org could not be read") {
+		t.Errorf("watch with a failed question = %v", out)
+	}
+	r.txtErr = nil
+	out, _ = w.Invoke(ctx, Call{Action: "watch_dns_changed", Connection: conn})
+	if out["found"] != false {
+		t.Errorf("watch after a failed question = %v", out)
+	}
+}
+
+func TestWebsiteCAAQuery(t *testing.T) {
+	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pc.Close()
+	go func() {
+		buf := make([]byte, 512)
+		n, addr, err := pc.ReadFrom(buf)
+		if err != nil {
+			return
+		}
+		var p dnsmessage.Parser
+		h, _ := p.Start(buf[:n])
+		q, _ := p.Question()
+		b := dnsmessage.NewBuilder(nil, dnsmessage.Header{ID: h.ID, Response: true})
+		_ = b.StartQuestions()
+		_ = b.Question(q)
+		_ = b.StartAnswers()
+		tag, value := "issue", "ca.example.net"
+		data := append([]byte{0, byte(len(tag))}, tag+value...)
+		_ = b.UnknownResource(dnsmessage.ResourceHeader{Name: q.Name, Type: q.Type, Class: q.Class, TTL: 60},
+			dnsmessage.UnknownResource{Type: q.Type, Data: data})
+		msg, _ := b.Finish()
+		_, _ = pc.WriteTo(msg, addr)
+	}()
+	recs, err := caaQuery(context.Background(), (&net.Dialer{}).DialContext, pc.LocalAddr().String(), "example.org")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(recs) != 1 || recs[0] != `0 issue "ca.example.net"` {
+		t.Errorf("records = %v", recs)
+	}
+}
+
+func TestWebsiteDomainOverRDAP(t *testing.T) {
+	var rdap *httptest.Server
+	rdap = httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/dns.json":
+			fmt.Fprintf(rw, `{"services":[[["org"],["%s/rdap/"]]]}`, rdap.URL)
+		case "/rdap/domain/example.org":
+			fmt.Fprint(rw, `{"events":[{"eventAction":"registration","eventDate":"2001-05-01T00:00:00Z"},
+				{"eventAction":"expiration","eventDate":"2027-03-03T00:00:00Z"}],
+				"entities":[{"roles":["registrar"],"vcardArray":["vcard",[["version",{},"text","4.0"],["fn",{},"text","Example Registrar"]]]}]}`)
+		default:
+			http.NotFound(rw, r)
+		}
+	}))
+	defer rdap.Close()
+	now := time.Date(2026, 12, 17, 0, 0, 0, 0, time.UTC)
+	w := Website{Bootstrap: rdap.URL + "/dns.json", Now: func() time.Time { return now }, Dir: t.TempDir(), Dial: loopbackOnly}
+	conn := map[string]any{"addresses": "shop.example.org, example.org, example.zz"}
+	out, err := w.Invoke(context.Background(), Call{Action: "domain", Connection: conn})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := says(out); got != "example.org is registered until 3 March 2027, with Example Registrar (in 76 days) | The registry for .zz does not publish expiry dates" {
+		t.Errorf("says = %s", got)
+	}
+	out, _ = w.Invoke(context.Background(), Call{Action: "watch_expiring", Connection: conn, Input: map[string]any{"days": 90}})
+	if out["count"] != 1 {
+		t.Errorf("watch = %v", out)
+	}
+}
+
+func TestWebsiteBrokenLinksKeepToRobots(t *testing.T) {
+	var private, extra bool
+	outside := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/gone" {
+			rw.WriteHeader(http.StatusGone)
+		}
+	}))
+	defer outside.Close()
+	site := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/robots.txt":
+			fmt.Fprint(rw, "User-agent: *\nDisallow: /private\n")
+		case "/":
+			rw.Header().Set("Content-Type", "text/html")
+			fmt.Fprintf(rw, `<a href="/about">About</a><a href="/missing">x</a><a href="/private/x">p</a>
+				<img src="/logo.png"><a href="%s/ok">o</a><a href="%s/gone">g</a><a href="mailto:a@example.org">m</a>`, outside.URL, outside.URL)
+		case "/about", "/logo.png":
+			rw.Header().Set("Content-Type", "text/html")
+			fmt.Fprint(rw, `<a href="/">home</a>`)
+			if extra {
+				fmt.Fprint(rw, `<a href="/moved">moved</a>`)
+			}
+		case "/private/x":
+			private = true
+		default:
+			http.NotFound(rw, r)
+		}
+	}))
+	defer site.Close()
+	w := testWebsite(t, nil)
+	conn := map[string]any{"addresses": site.URL}
+	out, err := w.Invoke(context.Background(), Call{Action: "broken_links", Connection: conn})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if private {
+		t.Error("a page robots.txt keeps out was read")
+	}
+	broken := out["broken"].([]any)
+	if len(broken) != 2 || out["pages_checked"] != 4 {
+		t.Fatalf("broken = %v, pages = %v", broken, out["pages_checked"])
+	}
+	var b map[string]any
+	for _, e := range broken {
+		if e.(map[string]any)["url"] == site.URL+"/missing" {
+			b = e.(map[string]any)
+		}
+	}
+	if b == nil || b["status"] != float64(404) || b["found_on"] != site.URL+"/" {
+		t.Errorf("first = %v", b)
+	}
+	if !strings.Contains(says(out), "Checked 4 pages of http://127.0.0.1") || !strings.Contains(says(out), "2 broken links") {
+		t.Errorf("says = %s", says(out))
+	}
+	out, _ = w.Invoke(context.Background(), Call{Action: "watch_new_broken_links", Connection: conn})
+	if out["found"] != false || !strings.Contains(says(out), "now remembers the 2 broken links") {
+		t.Errorf("first watch = %v", out)
+	}
+	extra = true
+	out, _ = w.Invoke(context.Background(), Call{Action: "watch_new_broken_links", Connection: conn})
+	if out["count"] != 1 || !strings.Contains(says(out), site.URL+"/moved") {
+		t.Errorf("second watch = %v", out)
+	}
+	out, _ = w.Invoke(context.Background(), Call{Action: "watch_new_broken_links", Connection: conn})
+	if out["found"] != false {
+		t.Errorf("third watch = %v", out)
+	}
+}
+
+func TestRobotsRules(t *testing.T) {
+	r := parseRobots([]byte("User-agent: other\nDisallow: /\n\nUser-agent: *\nDisallow: /a\nAllow: /a/open\nDisallow: /*.pdf$\nCrawl-delay: 30\n"))
+	for path, want := range map[string]bool{"/": true, "/a/x": false, "/a/open/1": true, "/f.pdf": false, "/f.pdf?x": true} {
+		u, _ := http.NewRequest("GET", "http://example.org"+path, nil)
+		if got := r.allowed(u.URL); got != want {
+			t.Errorf("%s: got %v", path, got)
+		}
+	}
+	if r.delay != maxCrawlDelay {
+		t.Errorf("delay = %v", r.delay)
+	}
+}
+
+func TestWebsitePageChangesAndDown(t *testing.T) {
+	text := "Prices: 10"
+	ts := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/down" {
+			rw.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		fmt.Fprintf(rw, "<html><script>var t=%d</script><p>%s</p></html>", time.Now().UnixNano(), text)
+	}))
+	defer ts.Close()
+	w := testWebsite(t, nil)
+	conn := map[string]any{"addresses": ts.URL + "/down", "pages": ts.URL + "/prices"}
+	ctx := context.Background()
+	out, _ := w.Invoke(ctx, Call{Action: "page_changes", Connection: conn})
+	if !strings.Contains(says(out), "incentru now remembers this page") {
+		t.Errorf("first = %s", says(out))
+	}
+	out, _ = w.Invoke(ctx, Call{Action: "page_changes", Connection: conn})
+	if !strings.Contains(says(out), "has not changed since") {
+		t.Errorf("second = %s", says(out))
+	}
+	text = "Prices: 12"
+	out, _ = w.Invoke(ctx, Call{Action: "page_changes", Connection: conn})
+	if !strings.Contains(says(out), "/prices changed since ") {
+		t.Errorf("third = %s", says(out))
+	}
+	out, _ = w.Invoke(ctx, Call{Action: "watch_down", Connection: conn})
+	if out["count"] != 1 || !strings.Contains(says(out), "answers with an error (503)") {
+		t.Errorf("down = %v", out)
+	}
+}

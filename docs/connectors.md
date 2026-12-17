@@ -45,6 +45,7 @@ integrations from the marketplace: see [Integrations](integrations.md).
 | [SMTP mail](#smtp) | `smtp` | builtin | mail | Your AI can send email through your mail server, from the address you choose. |
 | [Snipe-IT](#snipe_it) | `snipe_it` | declarative | assets | Find assets in Snipe-IT, check them out to people and back in, and manage people. |
 | [SQL database](#sql) | `sql` | builtin | database | Your AI can read and change data in a PostgreSQL, MySQL or SQL Server database. |
+| [Website](#website) | `website` | builtin | website | See whether your websites are up, when their certificate and domain run out, and find broken links. Needs only the address. |
 | [Zendesk](#zendesk) | `zendesk` | declarative | helpdesk | Create, read and update Zendesk tickets, and find, add and suspend users. |
 
 <a id="bamboohr"></a>
@@ -1462,6 +1463,48 @@ Key `sql`, builtin module, version 1.0.0, published by incentru. Capabilities: t
 - text: `body`, `comment`, `comments`, `description`, `details`, `message`, `note`, `notes`, `subject`, `summary`, `text`
 - organisational: `affected_rows`, `row_count`, `truncated`
 - recommended preset for new connections: `hide-people`
+
+<a id="website"></a>
+
+## Website
+
+See whether your websites are up, when their certificate and domain run out, and find broken links. Needs only the address.
+
+Key `website`, builtin module, version 1.0.0, published by incentru. Capabilities: test.
+
+**Setup**
+
+1. Type the address of your website, the way you would in a browser.
+2. There is nothing to sign in to: incentru looks at the site the way a visitor does.
+3. When it looks for broken links, incentru reads one page at a time and keeps out of the parts the site's robots.txt file asks visitors like it to leave alone.
+
+**Connection fields**
+
+| Field | Type | | What it is |
+|---|---|---|---|
+| `addresses` (Website addresses) | text | required | One or more addresses, such as example.org or https://shop.example.org. Put each on its own line, or separate them with commas. |
+| `pages` (Pages to watch for changes) | text | advanced | Pages whose content you want to hear about when it changes, one per line, such as https://example.org/prices. Leave empty to watch none. |
+| `link_limit` (Pages to check for broken links) | integer | advanced | How many pages of each site are read when looking for broken links. 50 when empty. |
+
+**Actions**
+
+| Action | | What it does |
+|---|---|---|
+| `broken_links` (Find broken links) | reads | Reads the pages of each website, one at a time and at least a second apart, never a page its robots.txt keeps out, and checks every link on them. A link is broken when it is not found, gone, gives a server error or does not answer. Stops after 5 minutes per site. |
+| `certificate` (Read the certificate) | reads | Reads the TLS certificate each website shows: who issued it, when it runs out, the names it covers and whether browsers trust it. |
+| `dns` (Read the DNS records) | reads | Reads the DNS records of each website: A, AAAA and CNAME for its host; MX, TXT, NS and CAA for its domain. Tells what changed since the DNS watch last ran, without moving that watch on. |
+| `domain` (Read the domain registration) | reads | Asks the domain's registry (over RDAP) when the domain of each website was registered, when its registration runs out and with which registrar. Some registries do not publish this. |
+| `page_changes` (Check pages for changes) | reads | Reads each chosen page and tells whether its visible text changed since the last check, then remembers it for the next one. The first check of a page only remembers it. |
+| `status` (Check that a website is up) | reads | Requests each website and tells whether it answers, with its status code, how long it took and the address it ends on after redirects. Also tells whether the plain http address moves visitors to https. |
+| `watch_dns_changed` (Watch: DNS records changed) | reads | Finds the DNS records added or removed since this watch last ran, then remembers the records for the next run. The first run only remembers them. A dry run moves the watch on too. |
+| `watch_down` (Watch: website down) | reads | Finds the websites that do not answer, or answer with a server error. |
+| `watch_expiring` (Watch: certificate or domain running out) | reads | Finds certificates and domain registrations that run out within the days given, and certificates browsers would not accept. |
+| `watch_new_broken_links` (Watch: new broken links) | reads | Looks for broken links like Find broken links, and finds the ones this watch has not reported before, then remembers them for the next run. The first run only remembers them. A dry run moves the watch on too. |
+
+**Privacy defaults** on this connector's connections
+
+- organisational: `added`, `address`, `broken`, `certificates`, `change`, `changed`, `changes`, `checked`, `could_not_read`, `count`, `covers_host`, `covers`, `days_left`, `domain`, `domains`, `expires`, `final_url`, `first_check`, `found_on`, `found`, `host`, `https_redirect`, `issuer`, `items`, `known`, `last_changed`, `links_checked`, `new`, `pages_checked`, `pages`, `records`, `registered`, `registrar`, `removed`, `says`, `seconds`, `since`, `sites`, `status`, `stopped`, `trusted`, `type`, `up`, `url`, `valid_from`, `value`, `what`
+- recommended preset for new connections: `hide-personal`
 
 <a id="zendesk"></a>
 
