@@ -48,6 +48,7 @@ import (
 	"github.com/InCentru/incentru/internal/roster"
 	"github.com/InCentru/incentru/internal/secrets"
 	"github.com/InCentru/incentru/internal/statedir"
+	"github.com/InCentru/incentru/internal/tasks"
 	"github.com/InCentru/incentru/internal/update"
 	"github.com/InCentru/incentru/internal/version"
 )
@@ -173,6 +174,7 @@ func runClient(ctx context.Context, args []string, stdout, stderr io.Writer, get
 		}
 		go ops.watchApprovals(ctx, notify)
 		go runIndex(ctx, ops.directory, ops.locksFile, ops.getenv, log)
+		go ops.runDue(ctx)
 		defer ops.demo.stop()
 		if !*bg {
 			fmt.Fprintf(stdout, "InCentru Client: %s\n", s.URL())
@@ -315,6 +317,9 @@ type nodeOps struct {
 
 	indexMu    sync.Mutex
 	indexCache *index.Cache
+
+	tasksMu sync.Mutex
+	tasks   *tasks.Engine
 	// movedPort is the port the Client opened on because another program held the usual one.
 	movedPort int
 
@@ -480,7 +485,12 @@ func connectorInfo(c connector.Connector, lang string) client.ConnectorInfo {
 		info.Actions = append(info.Actions, client.ConnectorAction{Key: k, Title: t(mod.Actions[k].Title), ReadOnly: mod.Actions[k].ReadOnly,
 			AlwaysApprove: mod.Actions[k].AlwaysApprove})
 	}
+	// Tasks with a request stay suggestions to paste into an AI tool; the ones with steps run
+	// from the Tasks screen.
 	for _, mt := range mod.Tasks {
+		if mt.Request == "" {
+			continue
+		}
 		task := client.Task{Key: mt.Key, Title: t(mt.Title), Request: t(mt.Request)}
 		for _, a := range mt.Actions {
 			if act := mod.Actions[a]; act != nil && !act.ReadOnly {

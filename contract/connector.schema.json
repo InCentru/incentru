@@ -32,7 +32,8 @@
         2,
         3,
         4,
-        5
+        5,
+        6
       ]
     },
     "host": {
@@ -109,8 +110,8 @@
     },
     "tasks": {
       "type": "array",
-      "description": "Ready requests the Client offers on a connection of this connector, for the person to paste into their AI tool.",
-      "maxItems": 8,
+      "description": "What a person commonly wants done in the system: requests to paste into their AI tool, steps incentru runs without one, or both.",
+      "maxItems": 24,
       "items": {
         "$ref": "#/$defs/Task"
       }
@@ -460,7 +461,7 @@
     },
     "Task": {
       "type": "object",
-      "description": "A ready request: something a person commonly wants done in the system, written as they would ask their AI tool for it.",
+      "description": "Something a person commonly wants done in the system: a request they paste into their AI tool, steps incentru runs without one, or both. Inputs, steps, recipe, family and description need language 6.",
       "properties": {
         "key": {
           "type": "string",
@@ -472,6 +473,36 @@
           "description": "What the person wants, in a few words, such as \"Unlock an account\".",
           "minLength": 1,
           "maxLength": 60
+        },
+        "description": {
+          "type": "string",
+          "description": "A little more about the task, in one plain line.",
+          "maxLength": 140
+        },
+        "family": {
+          "type": "string",
+          "description": "The kind of work.",
+          "enum": [
+            "website",
+            "shop",
+            "people",
+            "files",
+            "helpdesk",
+            "messages",
+            "devices",
+            "reports"
+          ]
+        },
+        "recipe": {
+          "type": "string",
+          "description": "The key of a recipe incentru ships that the task joins: its steps run when a person runs that recipe, with the recipe's inputs. A joining task declares no inputs.",
+          "enum": [
+            "update_website",
+            "refund_order",
+            "someone_leaving",
+            "announcement",
+            "report"
+          ]
         },
         "request": {
           "type": "string",
@@ -485,12 +516,220 @@
           "items": {
             "type": "string"
           }
+        },
+        "inputs": {
+          "type": "array",
+          "description": "What the person fills in before the steps run.",
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/TaskInput"
+          }
+        },
+        "steps": {
+          "type": "array",
+          "description": "The actions incentru runs, in order, without an AI tool.",
+          "maxItems": 16,
+          "items": {
+            "$ref": "#/$defs/Step"
+          }
+        }
+      },
+      "required": [
+        "key",
+        "title"
+      ],
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "request"
+          ]
+        },
+        {
+          "required": [
+            "steps"
+          ]
+        }
+      ]
+    },
+    "TaskInput": {
+      "type": "object",
+      "description": "One thing a person fills in before a task runs.",
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$",
+          "description": "Names the input, lower-case and unique in the task."
+        },
+        "label": {
+          "type": "string",
+          "description": "What the form calls it.",
+          "minLength": 1
+        },
+        "help": {
+          "type": "string",
+          "description": "A plain line under the field."
+        },
+        "type": {
+          "type": "string",
+          "description": "text, long_text, number, yes_no, date, datetime, list, choice (needs options), period (its value is {from, to}), password (used once, never kept or shown), or a kind from the index (person, order, page, file, device and the other index kinds), which the person picks from the index."
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "default": {
+          "description": "The value the form starts with."
+        },
+        "options": {
+          "type": "array",
+          "description": "A choice's choices, or the periods a period offers (this_month, last_month, last_7_days, last_30_days).",
+          "items": {
+            "$ref": "#/$defs/Option"
+          }
+        }
+      },
+      "required": [
+        "key",
+        "label",
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "Step": {
+      "type": "object",
+      "description": "One action a task runs. The expressions are CEL over input (the task's inputs, bound for the connection), steps (each earlier step's {ok, ran, out}), conn (the connection's settings, without secrets) and item (with each).",
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$",
+          "description": "Names the step, lower-case and unique in the task."
+        },
+        "title": {
+          "type": "string",
+          "description": "What the step does, in a few words.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "action": {
+          "type": "string",
+          "description": "The key of the module's action the step runs."
+        },
+        "input": {
+          "type": "object",
+          "description": "Each input of the action, as a CEL expression.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "when": {
+          "type": "string",
+          "description": "A CEL bool: the step runs only when it holds."
+        },
+        "each": {
+          "type": "string",
+          "description": "A CEL list: the step runs once per item, with item bound, at most 200 times."
+        },
+        "optional": {
+          "type": "boolean",
+          "description": "The person may leave the step out."
+        },
+        "off": {
+          "type": "boolean",
+          "description": "The step is optional and left out unless the person turns it on."
+        },
+        "expect": {
+          "type": "string",
+          "description": "A CEL bool over out: the step is a check, and fails when it does not hold."
+        },
+        "after_failure": {
+          "type": "boolean",
+          "description": "The step is still considered after an earlier step failed; its when decides."
+        },
+        "wait_days": {
+          "type": "integer",
+          "description": "How many days after the task starts the step runs.",
+          "minimum": 1,
+          "maximum": 90
+        },
+        "undo": {
+          "$ref": "#/$defs/StepUndo"
+        },
+        "show": {
+          "$ref": "#/$defs/StepShow"
         }
       },
       "required": [
         "key",
         "title",
-        "request"
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    "StepUndo": {
+      "type": "object",
+      "description": "The action that undoes a step. Without it, a step is undone by the action its own action names in undo, with the input the step sent.",
+      "properties": {
+        "action": {
+          "type": "string",
+          "description": "The key of an action that changes something."
+        },
+        "input": {
+          "type": "object",
+          "description": "Each input of the undo action, as CEL over input (the input the step sent), out and before.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    "StepShow": {
+      "type": "object",
+      "description": "What a step that reads shows: one value, or a table.",
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "type": "string",
+          "description": "CEL over out: one value."
+        },
+        "rows": {
+          "type": "string",
+          "description": "A CEL list over out: the table's rows."
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ShowColumn"
+          }
+        }
+      },
+      "required": [
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "ShowColumn": {
+      "type": "object",
+      "description": "One column of a table a step shows.",
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "type": "string",
+          "description": "CEL over row."
+        }
+      },
+      "required": [
+        "label",
+        "value"
       ],
       "additionalProperties": false
     },
@@ -1152,7 +1391,7 @@
         },
         "input_schema": {
           "type": "object",
-          "description": "A JSON Schema object describing the action's input."
+          "description": "A JSON Schema object describing the action's input. A property may carry title (the form's label), x-kind (pick the value from the index: person or another index kind) and x-field (which value of the picked thing to use: id, email or login; email for people, id otherwise)."
         },
         "output_schema": {
           "type": "object",

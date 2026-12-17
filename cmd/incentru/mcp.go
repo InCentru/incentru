@@ -30,6 +30,7 @@ import (
 	"github.com/InCentru/incentru/internal/roster"
 	"github.com/InCentru/incentru/internal/secrets"
 	"github.com/InCentru/incentru/internal/statedir"
+	"github.com/InCentru/incentru/internal/tasks"
 	"github.com/InCentru/incentru/internal/update"
 )
 
@@ -108,10 +109,20 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 			}
 		},
 	}
-	if env != nil {
-		// Without a local key, nothing was ever indexed here.
-		cfg.Index = &index.Cache{Store: index.NewStore(directory, env)}
+	taskCfg := tasks.Config{
+		Conns:    func() ([]tasks.Conn, error) { return taskConns(store, directory, *l.locksFile, getenv) },
+		Run:      a.RunLocalDetail,
+		Activity: cfg.Activity,
+		ReadOnly: func() bool { return inForce.ReadOnly },
+		Log:      log,
 	}
+	if env != nil {
+		// Without a local key, nothing was ever indexed here, and runs are not kept.
+		cfg.Index = &index.Cache{Store: index.NewStore(directory, env)}
+		taskCfg.Index = func() (*index.Searcher, error) { return cfg.Index.Searcher(nil) }
+		taskCfg.Store = tasks.NewStore(directory, env)
+	}
+	cfg.Tasks = tasks.New(taskCfg)
 	if id, ok := enrolledID(directory); ok {
 		// The organisation's rule for changes made by AI tools, as `incentru up` last saved it.
 		cfg.NodeID = id

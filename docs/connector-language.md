@@ -16,6 +16,7 @@ contract](connector-contract.md) describes the rest of the file.
 | 3 | Language 2, plus `preview`, `undo` and `undo_note` on actions: how incentru shows a change to a person before it runs; and `always_approve`, for a change that always waits for a person's approval. |
 | 4 | Language 3, plus [`translations`](#translations): the module's text in other languages. |
 | 5 | Language 4, plus [`index`](#index): the kinds of things the system holds, so incentru can list them on the machine. |
+| 6 | Language 5, plus the task keys `description`, `family`, `recipe`, `inputs` and `steps`: jobs done in several steps, with inputs a person fills in, and the `steps` expression variable. See [Tasks](connector-contract.md#tasks). |
 
 incentru reads every language version it has shipped. A module that uses a language 2 key must say
 `"language": 2`; otherwise it is refused:
@@ -28,7 +29,7 @@ A module written in a newer language than the incentru that reads it is refused 
 it needs:
 
 ```text
-the module is written in declarative language 6, and this incentru reads declarative languages 1 to 5: update incentru to run it (this is incentru 0.4.0)
+the module is written in declarative language 7, and this incentru reads declarative languages 1 to 6: update incentru to run it (this is incentru 0.4.0)
 ```
 
 Write a module in the lowest language that has what it needs, so that older incentru releases can
@@ -159,6 +160,7 @@ all have one.
 | `req`, `sig` | the request being signed, and its signature, in an `hmac` rule |
 | `session` | `{token}`, in a `session` rule's `value` |
 | `before` | what a `preview`'s read returned, or null, in `preview.target` and `preview.rows` |
+| `steps` | in a task's steps: `steps.<key>` is `{ok, ran, out}` for each earlier step; see [Tasks](connector-contract.md#tasks) |
 
 Header names in `headers` are lower case. Beside CEL's own functions, expressions can use
 `present`, `text`, `first`, `get`, `obj`, `objects`, `seg` (one path segment, encoded),

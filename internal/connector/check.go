@@ -87,6 +87,7 @@ func (c *checker) check(fsys fs.FS) {
 	if err := CheckIndex(m.Index); err != nil {
 		c.errorf("index", "%v", err)
 	}
+	c.out = append(c.out, CheckTasks(m)...)
 	switch m.Kind {
 	case contract.KindBuiltin:
 		c.builtin(m)

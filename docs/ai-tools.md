@@ -50,7 +50,7 @@ that support tool calling.
 ## Tools and masking
 
 The tools are `connections`, `test_connection`, `discover`, `search`, `find`, `show_user` (see
-[Reveals](client.md#reveals) in the Client page), one per action and, once set up, the
+[Reveals](client.md#reveals) in the Client page), `tasks`, `run_task`, `task_result` (see [Tasks](#tasks)), one per action and, once set up, the
 organisation's workflow tools (see [The organisation's workflows](#the-organisations-workflows)). An
 action that only reads (`read_only` in its manifest) is `read_<connection>__<action>` and carries
 MCP's read-only hint; every other action is `<connection>__<action>` and is marked destructive, so a
@@ -59,7 +59,7 @@ the `approve_changes` lock is on: see [Approving changes](#approving-changes));
 `dry_run` checks a write without sending it. An HTTP connection's `request` comes as two tools:
 `read_<connection>__request` takes GET and HEAD, `<connection>__request` takes POST, PUT, PATCH and
 DELETE. To let reads run without asking, allow `connections`, `test_connection`, `discover`,
-`search`, `find`, `show_user`, `workflows`, `run_result` and every tool whose name starts with `read_`;
+`search`, `find`, `show_user`, `tasks`, `task_result`, `workflows`, `run_result` and every tool whose name starts with `read_`;
 `incentru setup <tool>` prints how, and writes the rules for Claude Code, including `show_user`.
 With the `read_only` lock on, write actions are not offered at all.
 
@@ -69,6 +69,25 @@ incentru keeps on the machine (see [Find people and things](find.md)), so it ans
 every system, and only over the connections the session may use. Its answer is grouped by
 connection and masked exactly as a read from that connection is, so a person found with `find`
 has the same placeholders as in that connection's own tools.
+
+### Tasks
+
+A task is a job done in your systems in a few steps ([Tasks](tasks.md)). Three tools offer them:
+
+- `tasks` lists the tasks that can run here, with each one's inputs as a JSON Schema and its steps.
+  It only reads.
+- `run_task` runs one: the task, its inputs, which optional steps are on or off, `dry_run`, and `at`
+  to run it later. With `dry_run` it only previews. A task that changes something waits for the
+  person's approval in the Client under the same rules as any other change: one approval lists the
+  change of every step, then the AI tool calls `run_task` again with the same input and the task
+  runs once. A task that only reads runs at once.
+- `task_result` reads a run: its steps and their outputs, masked as every read is. It only reads.
+
+Every step goes through the same path as a call to one of the action tools, so the owner's locks
+apply (with the `read_only` lock, a step that changes something is blocked) and each step is in the
+activity record, with its task, run and step. When the organisation requires an approver in
+InCentru Cloud for each change an AI tool makes in a system, `run_task` refuses, and the AI tool
+calls the action tools one at a time instead.
 
 ### Approving changes
 

@@ -1,0 +1,69 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package contract
+
+import (
+	"strings"
+	"testing"
+)
+
+const taskActions = `"actions":{"find":{"read_only":true},"disable":{"undo":"enable"},"enable":{},"remove":{"undo":false}}`
+
+func TestParseReadsTaskSteps(t *testing.T) {
+	raw := `{"key":"x","language":6,` + taskActions + `,"tasks":[
+		{"key":"leaving","title":"Turn off their account","recipe":"someone_leaving","steps":[
+			{"key":"find","title":"Find the account","action":"find","input":{"email":"input.person.email"}},
+			{"key":"off","title":"Turn off the account","action":"disable","input":{"id":"steps.find.out.id"},"when":"steps.find.ok"}]},
+		{"key":"unlock","title":"Unlock an account","family":"people","inputs":[{"key":"who","label":"Who","type":"person","required":true}],
+			"steps":[{"key":"on","title":"Turn on the account","action":"enable","input":{"id":"input.who.id"}}]}]}`
+	m, err := Parse([]byte(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if need, _ := m.LanguageNeeded(); need != TasksLanguage {
+		t.Fatalf("language needed: %d", need)
+	}
+	if !m.Tasks[0].Changes(m) || len(m.Tasks[1].Inputs) != 1 {
+		t.Fatalf("tasks: %+v", m.Tasks)
+	}
+	if _, err := Parse([]byte(strings.Replace(raw, `"language":6,`, `"language":5,`, 1))); err == nil || !strings.Contains(err.Error(), `task steps needs "language": 6`) {
+		t.Fatalf("language 5: %v", err)
+	}
+}
+
+func TestParseRefusesBadTaskSteps(t *testing.T) {
+	for want, task := range map[string]string{
+		"declares none of its own": `{"key":"a","title":"t","recipe":"someone_leaving","inputs":[{"key":"p","label":"P","type":"person"}],"steps":[{"key":"s","title":"S","action":"enable"}]}`,
+		"not an earlier step":      `{"key":"a","title":"t","steps":[{"key":"s","title":"S","action":"enable","input":{"id":"steps.t.out.id"}},{"key":"t","title":"T","action":"find"}]}`,
+		"no recipe":                `{"key":"a","title":"t","recipe":"party","steps":[{"key":"s","title":"S","action":"enable"}]}`,
+		"a report only reads":      `{"key":"a","title":"t","recipe":"report","steps":[{"key":"s","title":"S","action":"enable"}]}`,
+		"cannot be undone":         `{"key":"a","title":"t","steps":[{"key":"s","title":"S","action":"remove","undo":{"action":"enable"}}]}`,
+		"only reads, so it cannot": `{"key":"a","title":"t","steps":[{"key":"s","title":"S","action":"disable","undo":{"action":"find"}}]}`,
+		"choice and has no":        `{"key":"a","title":"t","inputs":[{"key":"c","label":"C","type":"choice"}],"steps":[{"key":"s","title":"S","action":"find"}]}`,
+		"unknown type":             `{"key":"a","title":"t","inputs":[{"key":"c","label":"C","type":"colour"}],"steps":[{"key":"s","title":"S","action":"find"}]}`,
+		"wait_days is 1 to 90":     `{"key":"a","title":"t","steps":[{"key":"s","title":"S","action":"enable","wait_days":91}]}`,
+		"only a step that reads":   `{"key":"a","title":"t","steps":[{"key":"s","title":"S","action":"enable","show":{"label":"L","value":"out"}}]}`,
+		"has no request and no":    `{"key":"a","title":"t"}`,
+	} {
+		_, err := Parse([]byte(`{"key":"x","language":6,` + taskActions + `,"tasks":[` + task + `]}`))
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", want, err)
+		}
+	}
+}
+
+func TestRecipesAreWellFormed(t *testing.T) {
+	keys := map[string]bool{}
+	for _, r := range Recipes() {
+		keys[r.Key] = true
+		if err := checkInputs(r.Key, r.Inputs); err != nil || r.Title == "" || r.Description == "" || r.Family == "" {
+			t.Errorf("%s: %v", r.Key, err)
+		}
+	}
+	for _, k := range []string{"update_website", "refund_order", "someone_leaving", "announcement", "report"} {
+		if !keys[k] {
+			t.Errorf("no recipe %s", k)
+		}
+	}
+}

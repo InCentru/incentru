@@ -1,0 +1,48 @@
+[
+  {
+    "key": "update_website",
+    "title": "Update the website safely",
+    "description": "Back up the site, install the updates, check that it still opens, and roll back if it doesn't.",
+    "family": "website"
+  },
+  {
+    "key": "refund_order",
+    "title": "Refund an order",
+    "description": "Give a customer their money back and tell them.",
+    "family": "shop",
+    "inputs": [
+      {"key": "order", "label": "Order", "type": "order", "required": true},
+      {"key": "amount", "label": "Amount", "help": "Leave it empty to refund the whole order.", "type": "number"},
+      {"key": "reason", "label": "Reason", "type": "text"}
+    ]
+  },
+  {
+    "key": "someone_leaving",
+    "title": "Someone is leaving",
+    "description": "Turn off their accounts, hand over their files and tickets, and remove them from groups.",
+    "family": "people",
+    "inputs": [
+      {"key": "person", "label": "Who is leaving", "type": "person", "required": true},
+      {"key": "successor", "label": "Who takes over their work", "type": "person"}
+    ]
+  },
+  {
+    "key": "announcement",
+    "title": "Send an announcement",
+    "description": "Post the same message on several channels at once.",
+    "family": "messages",
+    "inputs": [
+      {"key": "title", "label": "Title", "type": "text"},
+      {"key": "message", "label": "Message", "type": "long_text", "required": true}
+    ]
+  },
+  {
+    "key": "report",
+    "title": "Make a report",
+    "description": "Gather numbers and lists from your systems for a period.",
+    "family": "reports",
+    "inputs": [
+      {"key": "period", "label": "Period", "type": "period", "default": "last_month"}
+    ]
+  }
+]

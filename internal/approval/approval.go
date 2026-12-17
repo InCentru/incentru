@@ -111,6 +111,10 @@ type Change struct {
 	ReadMore int    `json:"read_more,omitempty"`
 	// Preview shows what the change does, in placeholders like Input.
 	Preview *Preview `json:"preview,omitempty"`
+	// Task is set when the change is a task of several steps: the task's title. Steps then show
+	// each change the task makes, like Preview.
+	Task  string    `json:"task,omitempty"`
+	Steps []Preview `json:"steps,omitempty"`
 	// Reason is what the person wrote when they rejected the change, for the AI tool to read.
 	Reason string `json:"reason,omitempty"`
 }

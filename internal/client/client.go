@@ -28,6 +28,7 @@ import (
 // Ops are what the Client can do on the node. Every call reads the node's state afresh.
 type Ops interface {
 	IndexOps
+	TaskOps
 	Overview(ctx context.Context) (Overview, error)
 	Connectors(ctx context.Context) ([]ConnectorInfo, error)
 	Connections(ctx context.Context) ([]ConnectionView, error)
@@ -605,6 +606,10 @@ type ApprovalDetail struct {
 	// Preview is what the change does, with the real values filled in like Input; nil for a
 	// change kept without one.
 	Preview *approval.Preview `json:"preview,omitempty"`
+	// Task is the title of the task the change runs, and Steps each change it makes, filled in
+	// like Preview.
+	Task  string             `json:"task,omitempty"`
+	Steps []approval.Preview `json:"steps,omitempty"`
 	// Reason is what the person wrote when they rejected the change.
 	Reason string `json:"reason,omitempty"`
 }

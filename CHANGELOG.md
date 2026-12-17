@@ -4,6 +4,25 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- You can run tasks without an AI tool. A task is a job done in your systems in a few steps, such
+  as "Someone is leaving", "Refund an order", "Update the website safely", "Send an announcement"
+  or "Make a report", or any single action of a connection. You fill in a short form, see a preview
+  of every change, say OK, and incentru runs it step by step. Each step that can be undone can be
+  undone for 30 days. A run can be scheduled for later and steps can wait some days; these run
+  while the Client or `incentru up` is running. AI tools can run the same tasks under the same
+  approvals, through the new `tasks`, `run_task` and `task_result` tools, and the approvals screen
+  lists each step. On servers, `incentru tasks` lists, shows, runs, undoes and cancels them. LDAP
+  and Active Directory gains the steps "Unlock an account", "Set a new password" and "Turn off
+  their directory account" (part of "Someone is leaving"). See [Tasks](docs/tasks.md).
+
+- Connectors can describe tasks with inputs and steps (declarative language 6): inputs a person
+  fills in (text, numbers, dates, choices, a period, a password, or a person or thing picked from
+  the index), steps with `when`, `each`, `expect`, `wait_days` and `undo`, and `recipe`, which joins
+  a ready-made task. Tasks also take a `description` and a `family`, and a module may have 24.
+  Action input schemas can carry `title`, `x-kind` and `x-field`. `incentru connector check`
+  compiles every step expression and reports required action inputs a step leaves out. See
+  [Tasks](docs/connector-contract.md#tasks).
+
 - Website checks that need only an address. Add any website, in the Client with "Any website" or
   with `incentru connection add website --set addresses=example.org`, and incentru tells you in
   plain sentences whether it answers and how fast, when its certificate and its domain run out,

@@ -197,11 +197,13 @@ containers, never records. It is worth adding because:
 - an AI tool learns the system's shape without reading records, so it reads less;
 - it feeds the connection's field catalogue in the Client.
 
-### Ready requests
+### Tasks
 
-Add a few `tasks`: the requests people most often make of the system, such as "Unlock an
-account", in the words they would type into their AI tool. The Client offers them on Tasks, ready
-to copy ([Tasks](connector-contract.md#tasks)).
+Add a few `tasks`: the jobs people most often want done in the system, such as "Unlock an
+account". A task can be a request, written in the words they would type into their AI tool, and the
+Client offers it on Tasks, ready to copy. It can also have inputs and steps, which incentru runs
+itself after showing every change and getting the person's OK, and can undo. Some tasks join a
+ready-made task such as "Someone is leaving". See [Tasks](connector-contract.md#tasks).
 
 ## 7. Check it
 

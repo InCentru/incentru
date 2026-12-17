@@ -228,6 +228,14 @@ func approvalDetail(c approval.Change, inForce locks.Locks, lang string) client.
 			d.First = firstRow(d.Preview.Rows[0], lang)
 		}
 	}
+	d.Task = c.Task
+	for i := range c.Steps {
+		step, n := filledPreview(&c.Steps[i], values)
+		d.Filled += n
+		if step != nil {
+			d.Steps = append(d.Steps, *step)
+		}
+	}
 	d.Reason = c.Reason
 	d.ReadMore = c.ReadMore
 	for _, r := range c.Read {

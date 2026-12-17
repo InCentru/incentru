@@ -1,0 +1,135 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/InCentru/incentru/internal/activity"
+	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/tasks"
+)
+
+// waitRun waits until the run is no longer running.
+func waitRun(t *testing.T, ops *nodeOps, id string) client.TaskRun {
+	t.Helper()
+	ctx := context.Background()
+	for range 100 {
+		r, err := ops.TaskRun(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r.State != tasks.RunRunning {
+			return r
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	t.Fatal("the run did not finish")
+	return client.TaskRun{}
+}
+
+// lockedTime reads whether Jonas Berg's account is turned off, through the search action's form.
+func lockedTime(t *testing.T, ops *nodeOps) bool {
+	t.Helper()
+	ctx := context.Background()
+	plan, err := ops.PreviewTask(ctx, "action:demo-directory:search", client.TaskRequest{Inputs: map[string]any{
+		"filter": "(uid=jonas.berg)", "attributes": "pwdAccountLockedTime"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !plan.Report || len(plan.Results) != 1 {
+		t.Fatalf("search: %+v", plan)
+	}
+	b, _ := json.Marshal(plan.Results)
+	return strings.Contains(string(b), "000001010000Z")
+}
+
+func TestClientRunsSomeoneIsLeavingOnTheDemoDirectory(t *testing.T) {
+	env, directory := startIndexedDemo(t)
+	getenv := func(name string) string { return env[name] }
+	ops := &nodeOps{directory: directory, explicitDir: true, getenv: getenv, log: quietLog()}
+	ctx := context.Background()
+
+	list, err := ops.Tasks(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(list, func(s client.TaskSummary) bool {
+		return s.ID == "recipe:someone_leaving" && s.Title == "Someone is leaving" && s.Changes
+	}) {
+		t.Fatalf("tasks: %+v", list)
+	}
+	form, err := ops.TaskForm(ctx, "recipe:someone_leaving")
+	if err != nil || len(form.Inputs) == 0 || form.Inputs[0].Pick != "person" {
+		t.Fatalf("form: %v %+v", err, form)
+	}
+
+	found, err := ops.Find(ctx, "jonas berg", []string{"person"}, nil, 0)
+	if err != nil || len(found.Groups) == 0 {
+		t.Fatalf("find: %v %+v", err, found)
+	}
+	jonas := found.Groups[0].Items[0].ID
+	plan, err := ops.PreviewTask(ctx, "recipe:someone_leaving", client.TaskRequest{Inputs: map[string]any{
+		"person": map[string]any{"person": jonas}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.Changes < 2 || len(plan.Blocked) > 0 || plan.Systems[0].LeftOut != "" {
+		t.Fatalf("plan: %+v", plan)
+	}
+	off := plan.Systems[0].Steps[0]
+	if off.ID != "demo-directory/off" || len(off.Items) != 1 || off.Items[0].Preview == nil || off.Items[0].Preview.Summary == "" {
+		t.Fatalf("turn off: %+v", off)
+	}
+	if lockedTime(t, ops) {
+		t.Fatal("the preview turned the account off")
+	}
+
+	run, err := ops.RunTask(ctx, plan.ID, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run = waitRun(t, ops, run.ID); run.State != tasks.RunDone || !run.CanUndo {
+		t.Fatalf("run: %+v", run)
+	}
+	if !lockedTime(t, ops) {
+		t.Fatal("the account is still on")
+	}
+	entries, err := activity.Read(directory, time.Now().Add(-time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(entries, func(e activity.Entry) bool {
+		return e.Run == run.ID && e.Action == "disable" && e.Change && e.OK && e.Tool == activity.ClientTool
+	}) {
+		t.Fatalf("activity: %+v", entries)
+	}
+
+	undo, err := ops.UndoTaskRun(ctx, run.ID, []string{"demo-directory/off"}, false)
+	if err != nil || len(undo.Steps) != 1 || !undo.Steps[0].OK {
+		t.Fatalf("undo: %v %+v", err, undo)
+	}
+	if lockedTime(t, ops) {
+		t.Fatal("undo left the account off")
+	}
+}
+
+func TestTasksCommandRunsAStepOnTheDemoDirectory(t *testing.T) {
+	env, _ := startIndexedDemo(t)
+	if code, out, errOut := invoke(t, env, "tasks", "list"); code != 0 || !strings.Contains(out, "task:demo-directory:unlock") {
+		t.Fatalf("list: %d %s%s", code, out, errOut)
+	}
+	code, out, errOut := invoke(t, env, "tasks", "run", "task:demo-directory:unlock", "--input", "person=jonas.berg@example.org", "--yes")
+	if code != 0 || !strings.Contains(out, "1 change in 1 system") || !strings.Contains(out, "demo-directory/unlock: done") {
+		t.Fatalf("run: %d %s%s", code, out, errOut)
+	}
+	if code, out, _ := invoke(t, env, "tasks", "runs"); code != 0 || !strings.Contains(out, "Unlock an account") {
+		t.Fatalf("runs: %d %s", code, out)
+	}
+}

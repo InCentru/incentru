@@ -618,6 +618,15 @@ func driveEveryTool(t *testing.T, ai *aiSide, m *markedData) {
 	ai.action(request, map[string]any{"method": "DELETE", "path": "/tickets/" + id})
 	ai.action(request, map[string]any{"method": "GET", "path": "/tickets"})
 
+	// Tasks of several steps: listed, shown, run with the marked person, and read back.
+	ai.tool("tasks", nil)
+	unlock := map[string]any{"task": "task:" + dir + ":unlock", "inputs": map[string]any{"person": aDN}}
+	ai.tool("run_task", map[string]any{"task": unlock["task"], "inputs": unlock["inputs"], "dry_run": true})
+	text, _ = ai.tool("run_task", unlock)
+	ai.tool("task_result", map[string]any{"run": field(parsed(text), "run")})
+	ai.tool("task_result", map[string]any{"run": "0000000000000000"})
+	ai.tool("run_task", map[string]any{"task": "recipe:someone_leaving", "inputs": map[string]any{"person": aMail}, "dry_run": true})
+
 	// Directory changes.
 	people := func(uid string) string { return "uid=" + uid + "," + demo.PeopleDN }
 	ai.change(ldap("modify"), map[string]any{"dn": aDN, "changes": map[string]any{

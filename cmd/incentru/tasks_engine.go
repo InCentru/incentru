@@ -1,0 +1,154 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package main
+
+import (
+	"context"
+	"log/slog"
+	"sync"
+	"time"
+
+	"github.com/InCentru/incentru/internal/activity"
+	"github.com/InCentru/incentru/internal/agent"
+	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/index"
+	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/locks"
+	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/tasks"
+)
+
+// taskRunner runs a task's calls on this machine through an agent built as `incentru mcp`
+// builds one, under the owner's locks as they are now: it builds the agent again when it is
+// more than half a minute old.
+type taskRunner struct {
+	directory, locksFile string
+	getenv               func(string) string
+	log                  *slog.Logger
+
+	mu      sync.Mutex
+	a       *agent.Agent
+	inForce locks.Locks
+	built   time.Time
+}
+
+func (r *taskRunner) agent() (*agent.Agent, locks.Locks, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.a != nil && time.Since(r.built) < 30*time.Second {
+		return r.a, r.inForce, nil
+	}
+	store, err := local.Open(r.directory)
+	if err != nil {
+		return nil, locks.Locks{}, err
+	}
+	data, err := store.Load()
+	if err != nil {
+		return nil, locks.Locks{}, err
+	}
+	inForce, registry, err := nodeLocks(r.directory, r.locksFile, r.getenv)
+	if err != nil {
+		return nil, locks.Locks{}, err
+	}
+	cfg := agent.Config{
+		Registry: registry, Log: r.log, Locks: inForce, Recorder: locks.NewRecorder(r.directory, quietLog()),
+		Secrets:    agent.LocalSecrets(r.getenv, r.getenv("INCENTRU_SECRETS_DIR")),
+		LocalStore: store, Masking: data.Settings.Masking.Proto(), FieldClassesDir: r.directory,
+		Changed: noteIndexChange(r.directory, r.log),
+	}
+	if store.HasKey() {
+		if cfg.Local, err = store.Key(); err != nil {
+			return nil, locks.Locks{}, err
+		}
+	}
+	a := agent.New(cfg)
+	declareFieldClasses(a, data)
+	connector.SetRefusalHook(a.RecordRefusal)
+	r.a, r.inForce, r.built = a, inForce, time.Now()
+	return a, inForce, nil
+}
+
+func (r *taskRunner) run(ctx context.Context, t *agentv2.Task) (*agentv2.Result, string) {
+	a, _, err := r.agent()
+	if err != nil {
+		return &agentv2.Result{Outcome: &agentv2.Result_Failed{Failed: &agentv2.Failed{NoSideEffects: true, Error: &agentv2.TaskError{
+			Code: agentv2.ErrorCode_ERROR_CODE_PERMANENT, Message: err.Error()}}}}, ""
+	}
+	return a.RunLocalDetail(ctx, t)
+}
+
+// newTaskEngine is the engine that runs tasks on this machine for the Client, `incentru up` and
+// `incentru tasks`. Without a local key nothing is indexed and runs are not kept, so a run
+// cannot be scheduled.
+func newTaskEngine(directory, locksFile string, getenv func(string) string, log *slog.Logger, finished func(*tasks.Run)) (*tasks.Engine, error) {
+	store, err := local.Open(directory)
+	if err != nil {
+		return nil, err
+	}
+	runner := &taskRunner{directory: directory, locksFile: locksFile, getenv: getenv, log: log}
+	cfg := tasks.Config{
+		Conns: func() ([]tasks.Conn, error) { return taskConns(store, directory, locksFile, getenv) },
+		Run:   runner.run,
+		Activity: func(e activity.Entry) {
+			if err := (&activity.Recorder{Dir: directory}).Record(e); err != nil {
+				log.Warn("the activity log cannot be written", "error", err)
+			}
+		},
+		ReadOnly: func() bool {
+			_, inForce, err := runner.agent()
+			return err == nil && inForce.ReadOnly
+		},
+		Finished: finished,
+		Log:      log,
+	}
+	if store.HasKey() {
+		env, err := store.Key()
+		if err != nil {
+			return nil, err
+		}
+		cache := &index.Cache{Store: index.NewStore(directory, env)}
+		cfg.Index = func() (*index.Searcher, error) { return cache.Searcher(nil) }
+		cfg.Store = tasks.NewStore(directory, env)
+	}
+	return tasks.New(cfg), nil
+}
+
+// taskConns are the local connections whose connector the owner's locks leave, without the
+// secret store.
+func taskConns(store *local.Store, directory, locksFile string, getenv func(string) string) ([]tasks.Conn, error) {
+	data, err := store.Load()
+	if err != nil {
+		return nil, err
+	}
+	_, registry, err := nodeLocks(directory, locksFile, getenv)
+	if err != nil {
+		return nil, err
+	}
+	var out []tasks.Conn
+	for _, c := range data.Connections {
+		if cn, ok := registry.Get(c.Connector); ok && c.Connector != "secret" {
+			out = append(out, tasks.Conn{Connection: c, C: cn})
+		}
+	}
+	return out, nil
+}
+
+// runDue starts the tasks whose time has come, every minute and soon after the computer wakes,
+// until ctx ends. It looks at the wall clock, which moves on while the computer sleeps.
+func runDue(ctx context.Context, e *tasks.Engine, log *slog.Logger) {
+	var last time.Time
+	for {
+		if now := time.Now().Round(0); now.Sub(last) >= time.Minute {
+			last = now
+			if err := e.Due(ctx); err != nil {
+				log.Warn("the due tasks could not be started", "error", err)
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(10 * time.Second):
+		}
+	}
+}

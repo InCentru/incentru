@@ -267,6 +267,7 @@
   // previewBlock is what the change does: the fields it sets, what it touches, and whether it
   // can be undone.
   function previewBlock(d) {
+    if (d.steps && d.steps.length) return null; // a task's changes are its steps
     const p = d.preview;
     if (!p) return window.Timeline.changeCard(d);
     const touches = [p.target, d.connection ? (p.target ? t("in {system}", { system: d.connection }) : d.connection) : ""].filter(Boolean).join(" ");
@@ -276,6 +277,17 @@
       p.read_failed ? el("p", { class: "faint t125" }, t("incentru couldn’t read the current values, so only the new ones are shown.")) : null,
       touches ? el("p", { class: "t13" }, el("span", { class: "mute" }, t("Touches:"), " "), touches) : null,
       undoLine(p));
+  }
+
+  // stepsBlock lists each change a task makes, in the order its steps run.
+  function stepsBlock(d) {
+    if (!d.steps || !d.steps.length) return null;
+    return el("div", { class: "stack s10" },
+      el("h3", { class: "tl-h" }, t("Steps of the task")),
+      el("ol", { class: "stack s10" }, d.steps.map((p) => el("li", { class: "stack s6" },
+        el("p", { class: "t13" }, el("strong", {}, p.summary || "")),
+        whatChanges(p),
+        undoLine(p)))));
   }
 
   function facts(d) {
@@ -322,6 +334,7 @@
         el("div", { class: "w-main stack" },
           el("section", { class: "pnl pad stack s14" },
             previewBlock(d),
+            stepsBlock(d),
             done ? el("p", { class: "t13" }, done) : decision,
             readList(d),
             requestDetails(d),
