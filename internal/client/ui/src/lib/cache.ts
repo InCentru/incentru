@@ -42,13 +42,16 @@ export function keepable(a: Answers): Answers {
     connections: a.connections?.map((c) => ({ name: c.name, connector: c.connector, logo: c.logo })),
     health: a.health && { areas: (a.health.areas || []).map((r) => ({ id: r.id, items: (r.items || []).map(item) })) },
     index: a.index && {
-      systems: (a.index.systems || []).map((s) => ({ system: s.system, state: s.state, people: s.people, things: s.things })),
+      systems: (a.index.systems || []).map((s) => ({
+        system: s.system, state: s.state, people: s.people, things: s.things, last: s.last,
+        kinds: s.kinds?.map((k) => ({ kind: k.kind, label: k.label, count: k.count })),
+      })),
     },
     activity: a.activity && {
       today: { tools: tools.map((x) => ({ tool: x.tool === OWN ? OWN : "", requests: x.requests, changes: x.changes })) },
     },
     connectors: a.connectors?.filter((c) => used.has(c.key)).map((c) => ({
-      key: c.key, name: c.name, logo: c.logo,
+      key: c.key, name: c.name, logo: c.logo, description: c.description, sign_in: c.sign_in, sign_in_fields: c.sign_in_fields,
       tasks: (c.tasks || []).map((k) => ({ key: k.key, title: k.title, request: "" })),
     })),
   };

@@ -45,9 +45,13 @@ class Finding {
   chip = $state("");
   all = $state.raw<FindResult | null>(null);
   one = $state.raw<FindGroup | null>(null);
+  /** The system whose things are listed with no search, its kind ("" for all) and the kind's name. */
+  system = $state("");
+  kind = $state("");
+  label = $state("");
 
   clear() {
-    this.text = this.asked = this.chip = "";
+    this.text = this.asked = this.chip = this.system = this.kind = this.label = "";
     this.all = this.one = null;
   }
 }
@@ -56,6 +60,13 @@ export const finding = new Finding();
 export function find(text: string): void {
   finding.clear();
   finding.text = text;
+  location.hash = "#find";
+}
+
+/** browse lists one system's things of one kind on Find. The address names neither. */
+export function browse(system: string, kind = "", label = ""): void {
+  finding.clear();
+  Object.assign(finding, { system, kind, label });
   location.hash = "#find";
 }
 

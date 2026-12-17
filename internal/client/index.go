@@ -14,7 +14,7 @@ import (
 // IndexOps are what the Client asks of the index of people and things kept on this machine.
 type IndexOps interface {
 	// Find searches every kind of thing in every system, grouped by kind.
-	Find(ctx context.Context, q string, kinds []string, limit int) (FindResult, error)
+	Find(ctx context.Context, q string, kinds, systems []string, limit int) (FindResult, error)
 	// Person is one person's accounts and things across the systems, with at most limit things
 	// of each kind; 0 means 5.
 	Person(ctx context.Context, id string, limit int) (PersonView, error)
@@ -178,6 +178,16 @@ type IndexSystem struct {
 	Partial   bool      `json:"partial,omitempty"`
 	Last      time.Time `json:"last,omitzero"`
 	Error     string    `json:"error,omitempty"`
+	// Kinds count what the list holds, by kind.
+	Kinds []KindCount `json:"kinds,omitempty"`
+}
+
+// KindCount is how many things of one kind a system's list holds. Label names the kind in the
+// Client's language; things of kind "other" have one count per label.
+type KindCount struct {
+	Kind  string `json:"kind"`
+	Label string `json:"label"`
+	Count int    `json:"count"`
 }
 
 // IndexEdit changes a system's list.
@@ -218,8 +228,12 @@ func (s *Server) indexRoutes(mux *http.ServeMux) {
 		if k := strings.TrimSpace(q.Get("kinds")); k != "" {
 			kinds = strings.Split(k, ",")
 		}
+		var systems []string
+		if v := strings.TrimSpace(q.Get("system")); v != "" {
+			systems = []string{v}
+		}
 		limit, _ := strconv.Atoi(q.Get("limit"))
-		answer(w, s, call(func() (FindResult, error) { return s.ops.Find(r.Context(), q.Get("q"), kinds, limit) }))
+		answer(w, s, call(func() (FindResult, error) { return s.ops.Find(r.Context(), q.Get("q"), kinds, systems, limit) }))
 	})
 	mux.HandleFunc("GET /api/people/{id}", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (PersonView, error) { return s.ops.Person(r.Context(), r.PathValue("id"), itemsWanted(r)) }))

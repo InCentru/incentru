@@ -1,0 +1,52 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+import { expect, test } from "vitest";
+import { cards, families, freeName, pickable, picks, WEBSITE } from "../src/places/systems";
+import { example } from "./example";
+
+const now = new Date(2026, 0, 5, 9);
+
+test("a stopped system offers to sign in, with one button when it can", () => {
+  const a = example();
+  a.health!.areas![1].items![0].text = "Helpdesk stopped accepting incentru's sign-in.";
+  const plain = cards(a, () => false, now).find((c) => c.name === "Helpdesk")!;
+  expect(plain).toMatchObject({ dot: "bad", state: "Stopped", line: "Helpdesk stopped accepting incentru's sign-in." });
+  expect(plain.fix).toEqual({ label: "Sign in to Helpdesk", href: "#connections/Helpdesk", signIn: false });
+  expect(cards(a, () => true, now).find((c) => c.name === "Helpdesk")!.fix?.signIn).toBe(true);
+});
+
+test("a working system says what it holds", () => {
+  const a = example();
+  a.index!.systems![0].kinds = [{ kind: "person", label: "People", count: 214 }, { kind: "group", label: "Groups", count: 3 }];
+  a.index!.systems![0].last = new Date(2026, 0, 5, 8, 58).toISOString();
+  expect(cards(a, () => false, now)[0]).toMatchObject({ state: "Working", line: "214 people and 3 groups. Listed 2 minutes ago." });
+});
+
+const connectors = [
+  { key: "http", name: "HTTP API" },
+  { key: "zendesk", name: "Zendesk", category: "helpdesk", description: "Tickets and people" },
+  { key: "m365", name: "Microsoft 365", category: "mail", sign_in: "Sign in with Microsoft", sign_in_fields: ["token"] },
+];
+const offers = [{ key: "stripe", name: "Stripe", category: "payments", latest: "1.0.0" }];
+
+test("the picker puts Any website first, and signs in where it can", () => {
+  const all = picks(connectors, offers, [{ connector: "zendesk" }], (c) => !!c.sign_in);
+  expect(all.map((p) => p.key)).toEqual([WEBSITE, "m365", "stripe", "zendesk"]);
+  expect(all.find((p) => p.key === "m365")?.signIn).toBe("Sign in with Microsoft");
+  expect(all.find((p) => p.key === "zendesk")).toMatchObject({ here: true, count: 1, signIn: undefined });
+  expect(all.find((p) => p.key === "stripe")).toMatchObject({ here: false });
+  expect(families(all).map((f) => f.key)).toEqual(["web", "mail", "help", "pay"]);
+});
+
+test("the picker filters by family and by words", () => {
+  const all = picks(connectors, offers, [], () => false);
+  expect(pickable(all, "", "help").map((p) => p.key)).toEqual(["zendesk"]);
+  expect(pickable(all, "tickets", "").map((p) => p.key)).toEqual(["zendesk"]);
+  expect(pickable(all, "payments", "").map((p) => p.key)).toEqual(["stripe"]);
+});
+
+test("a new system gets a name no other has", () => {
+  expect(freeName("zendesk", ["zendesk", "zendesk-2"])).toBe("zendesk-3");
+  expect(freeName("Example.org", [])).toBe("example-org");
+});

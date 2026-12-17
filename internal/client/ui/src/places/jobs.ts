@@ -36,6 +36,6 @@ export function jobs(a: Answers): Job[] {
     ...ready(a).slice(0, SHOWN - 3),
     { key: "find", title: t("Find a person or thing"), line: t("In all your systems at once"), href: "#find", icon: "find" },
     { key: "add", title: t("Add a system"), line: t("A website, a shop, a helpdesk and more"), href: "#connect", icon: "plug" },
-    { key: "check", title: t("Check your systems"), line: t("See that each one still works"), href: "#health", icon: "check" },
+    { key: "check", title: t("Check your systems"), line: t("See that each one still works"), href: "#systems", icon: "check" },
   ];
 }

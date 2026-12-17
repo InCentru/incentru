@@ -8,6 +8,7 @@ import { t, tn } from "../lib/i18n";
 import { to } from "../lib/router";
 import type { HealthItem } from "../lib/types";
 import { jobs, type Job } from "./jobs";
+import { homeRows, type SystemRow } from "./systems";
 
 /** Need is one card under "Needs you". */
 export interface Need {
@@ -20,13 +21,6 @@ export interface Need {
   item?: HealthItem;
 }
 
-export interface SystemRow {
-  name: string;
-  logo?: string;
-  connector: string;
-  dot: "ok" | "bad" | "none";
-  words: string;
-}
 
 export interface HomeView {
   title: string;
@@ -94,31 +88,6 @@ function greeting(now: Date, n: number | null): string {
       : t("Good evening. Nothing needs you right now.");
 }
 
-function trouble(id: string): string {
-  switch (id) {
-    case "system-signin": return t("Needs you: sign in again");
-    case "system-unreachable": return t("Needs you: it can't be reached");
-    case "system-certificate": return t("Needs you: this computer doesn't trust it");
-    default: return t("Needs you: it didn't answer as expected");
-  }
-}
-
-function systems(a: Answers): SystemRow[] {
-  const said = new Map((a.health?.areas || []).find((r) => r.id === "systems")?.items?.map((i) => [i.subject, i]));
-  const lists = new Map((a.index?.systems || []).map((s) => [s.system, s]));
-  return (a.connections || []).map((c) => {
-    const row = { name: c.name, logo: c.logo, connector: c.connector };
-    const item = said.get(c.name);
-    if (item?.problem) return { ...row, dot: "bad", words: trouble(item.id) };
-    if (!a.health || item?.id === "system-unchecked") return { ...row, dot: "none", words: t("Not checked yet") };
-    const { people = 0, things = 0 } = lists.get(c.name) || {};
-    const words = people ? tn(people, "Working · {n} person", "Working · {n} people")
-      : things ? tn(things, "Working · {n} item", "Working · {n} items")
-        : t("Working");
-    return { ...row, dot: "ok", words };
-  });
-}
-
 function today(a: Answers): string {
   if (!a.activity) return "";
   const tools = (a.activity.today.tools || []).filter((x) => x.tool !== OWN);
@@ -145,7 +114,7 @@ export function homeView(a: Answers, now: Date): HomeView {
     empty,
     needs,
     jobs: jobs(a),
-    systems: systems(a),
+    systems: homeRows(a),
     today: today(a),
     unfinished: !!o && !empty && !o.first_run_closed && !(o.masking_chosen && o.ai_used),
   };

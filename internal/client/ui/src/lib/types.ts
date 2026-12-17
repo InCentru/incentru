@@ -38,6 +38,11 @@ export interface Connector {
   key: string;
   name: string;
   logo?: string;
+  description?: string;
+  category?: string;
+  /** The words on the sign-in button, when the system signs in through its own page. */
+  sign_in?: string;
+  sign_in_fields?: string[];
   tasks?: Task[];
 }
 
@@ -75,12 +80,25 @@ export interface Health {
   areas: { id: string; items: HealthItem[] | null }[] | null;
 }
 
+/** KindCount is how many things of one kind a system's list holds. */
+export interface KindCount {
+  kind: string;
+  label: string;
+  count: number;
+}
+
 export interface IndexSystem {
   system: string;
+  connector?: string;
   state: string;
+  words?: string;
   people: number;
+  groups?: number;
   things: number;
+  limit?: number;
   last?: string;
+  error?: string;
+  kinds?: KindCount[];
 }
 
 export interface IndexView {

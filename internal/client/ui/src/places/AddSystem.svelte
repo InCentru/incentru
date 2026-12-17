@@ -1,0 +1,173 @@
+<!--
+  Copyright 2026 The InCentru owners
+  SPDX-License-Identifier: Apache-2.0
+-->
+<script lang="ts">
+  import { untrack } from "svelte";
+  import { get, post } from "../lib/api";
+  import { t } from "../lib/i18n";
+  import { to } from "../lib/router";
+  import { canSignIn, openWindow, signIn } from "../lib/signin";
+  import { app, refreshOverview, toast } from "../lib/store.svelte";
+  import type { ConnectorInfo, Integrations } from "../lib/systemtypes";
+  import type { Connection } from "../lib/types";
+  import Button from "../parts/Button.svelte";
+  import Chip from "../parts/Chip.svelte";
+  import ErrorBox from "../parts/ErrorBox.svelte";
+  import Mark from "../parts/Mark.svelte";
+  import PageHeader from "../parts/PageHeader.svelte";
+  import { families, freeName, pickable, picks, WEBSITE, type Pick } from "./systems";
+
+  let connectors = $state<ConnectorInfo[]>([]);
+  let market = $state<Integrations | null>(null);
+  let have = $state<Connection[]>([]);
+  let loaded = $state(false);
+  let error = $state("");
+
+  async function load() {
+    error = "";
+    try {
+      // The marketplace is optional: what is on this computer works without it.
+      const [c, m, h] = await Promise.all([
+        get<ConnectorInfo[] | null>("/api/connectors"),
+        get<Integrations>("/api/integrations").catch((e: Error) => ({ problem: e.message, entries: [] }) as Integrations),
+        get<Connection[] | null>("/api/connections").catch(() => []),
+      ]);
+      connectors = c || [];
+      market = m;
+      have = h || [];
+    } catch (e) {
+      error = (e as Error).message;
+    }
+    loaded = true;
+  }
+  $effect(() => {
+    void app.routeId;
+    untrack(load);
+  });
+
+  const oneButton = (c: ConnectorInfo) => !!c.sign_in && canSignIn();
+  const all = $derived(picks(connectors, market?.entries || [], have, oneButton));
+  let query = $state("");
+  let family = $state("");
+  const shown = $derived(pickable(all, query, family));
+
+  let busy = $state("");
+  let failed = $state<Record<string, string>>({});
+
+  // direct tells whether signing in is all a system needs: every setting it requires is one the
+  // sign-in fills or has a value already.
+  function direct(c: ConnectorInfo): boolean {
+    const filled = new Set(c.sign_in_fields || []);
+    return (c.fields || []).every((f) => !f.required || filled.has(f.name) || (f.default !== undefined && f.default !== null));
+  }
+
+  async function run(key: string, work: () => Promise<void>) {
+    busy = key;
+    delete failed[key];
+    try {
+      await work();
+    } catch (e) {
+      failed[key] = (e as Error).message;
+    }
+    busy = "";
+  }
+
+  // signInNow adds a system with one button: sign in, save, check, then show its page.
+  function signInNow(p: Pick) {
+    const c = connectors.find((x) => x.key === p.key);
+    if (!c || !direct(c)) {
+      location.hash = to("connect", p.key);
+      return;
+    }
+    const win = openWindow();
+    run(p.key, async () => {
+      const name = freeName(p.key, have.map((h) => h.name));
+      const handle = await signIn(c.key, name, {}, win);
+      const saved = await post<{ name?: string }>("/api/connections", { name, connector: c.key, set: {}, secrets: {}, sign_in: handle });
+      const as = saved?.name || name;
+      await post(`/api/connections/${encodeURIComponent(as)}/test`, {}).catch(() => {});
+      window.App?.connectionsChanged();
+      refreshOverview().catch(() => {});
+      toast(t("{name} is added.", { name: p.name }));
+      location.hash = to("connections", as);
+    });
+  }
+
+  // install brings a system from the marketplace to this computer, then sets it up.
+  const install = (p: Pick) => run(p.key, async () => {
+    await post("/api/integrations/install", { key: p.key, version: "" });
+    location.hash = to("connect", p.key);
+  });
+</script>
+
+<PageHeader title={t("Add a system")} line={t("What do you want to add?")}>
+  <Button href="#systems">{t("Back to systems")}</Button>
+</PageHeader>
+
+{#if error}<ErrorBox text={error} />{/if}
+{#if market?.problem}<p class="note">{t("The list of systems to add can't be reached right now. What is on this computer is shown.")}</p>{/if}
+
+<div class="filters">
+  <input class="search" type="search" bind:value={query} placeholder={t("Search systems")} aria-label={t("Search systems")} autocomplete="off" spellcheck="false" />
+  <div class="chips" role="group" aria-label={t("Kind of system")}>
+    <Chip label={t("All")} on={family === ""} onclick={() => (family = "")} />
+    {#each families(all) as f (f.key)}
+      <Chip label={t(f.label)} on={family === f.key} onclick={() => (family = family === f.key ? "" : f.key)} />
+    {/each}
+  </div>
+</div>
+
+{#if loaded}
+  <ul class="rows" aria-label={t("Systems you can add")}>
+    {#each shown as p (p.key)}
+      <li class="row">
+        <Mark url={p.logo} label={p.name} size={48} />
+        <div class="about">
+          <h2>{p.name}</h2>
+          {#if p.line}<p>{p.line}</p>{/if}
+          {#if p.count}<p>{p.count === 1 ? t("You have one already.") : t("You have {n} already.", { n: p.count })}</p>{/if}
+          {#if p.note}<p class="warn">{p.note}</p>{/if}
+          {#if failed[p.key]}<ErrorBox text={failed[p.key]} />{/if}
+        </div>
+        <div class="buttons">
+          {#if p.key === WEBSITE}
+            <Button kind="primary" href={to("connect", WEBSITE)}>{t("Add its address")}</Button>
+          {:else if p.blocked}
+            <!-- Nothing to press: the line above says why. -->
+          {:else if !p.here}
+            <Button disabled={!!busy} onclick={() => install(p)}>{busy === p.key ? t("Working…") : t("Set up")}</Button>
+          {:else if p.signIn}
+            <Button kind="primary" disabled={!!busy} onclick={() => signInNow(p)}>{busy === p.key ? t("Waiting for the sign-in…") : p.signIn}</Button>
+          {:else}
+            <Button href={to("connect", p.key)}>{t("Set up")}</Button>
+          {/if}
+        </div>
+      </li>
+    {:else}
+      <li class="none">{t("No system matches. Try another word.")}</li>
+    {/each}
+  </ul>
+{/if}
+
+<p class="foot">
+  {t("Not in the list? Anything with a web address and an API can be connected.")}
+  <a href={to("connect", "http")}>{t("Connect by address")}</a>
+</p>
+
+<style>
+  .filters{display:flex;flex-direction:column;gap:14px}
+  .search{height:56px;padding:0 20px;border:1px solid var(--border-strong);border-radius:14px;background:var(--surface-2);color:var(--text);font:inherit;font-size:17px}
+  .chips{display:flex;flex-wrap:wrap;gap:10px}
+  .rows{list-style:none;display:flex;flex-direction:column;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+  .row{display:flex;flex-wrap:wrap;align-items:center;gap:16px 20px;padding:18px 24px}
+  .row + .row{border-top:1px solid var(--border)}
+  .about{flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:4px;color:var(--text-2);font-size:15px}
+  h2{font-size:17px;font-weight:600;color:var(--text)}
+  .warn{color:var(--warn)}
+  .buttons{display:flex;gap:10px}
+  .none{padding:24px;color:var(--text-2)}
+  .note,.foot{color:var(--text-2);font-size:15px}
+  .foot a{color:var(--text);text-underline-offset:3px;margin-left:6px}
+  @media (max-width:640px){.row{padding:16px}.buttons{width:100%}.buttons :global(.button){flex:1 1 auto}}
+</style>

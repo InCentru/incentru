@@ -101,51 +101,42 @@ The pages in more detail:
   In the session's chat, the change says which of the session's calls read such text, with links
   to them. Invisible characters in a held
   change's input, and in values filled in in a chat, are shown written out, as ⟨U+202E⟩.
-- **Systems**: each connection's last test, its settings, its encrypted secrets (shown as set, never
-  as a value), and what an AI can do with it: reads, and changes. With `approve_changes` on, the
-  changes say "you approve each one here"; with it off, "your AI tool decides whether to ask", except
-  for a change the integration always holds for approval (such as a refund), which still says "you
-  approve each one here". Testing reports
-  counts from the target's description ("entities 3 · fields 12"), never records. The Settings of
-  a connection have a "Holds outside content" checkbox, for text that people outside an AI session
-  can write (see [Outside content](connections.md#outside-content)).
-- **Add a system** opens a gallery of the systems your AI can work with: the ones on this
-  computer and the ones the marketplace offers, each with its logo and a sentence on what the AI
-  can do there. They are grouped as Directories, Helpdesks, Websites and shops, Chat, Code,
-  Databases and More, with a search over names and descriptions. Each card says where the system
-  stands: **Installed** (with "Set up"), **Connected** and how many connections use it (with "Add
-  another"), **Update available** (with "Update"), or **Available** (with "Install"). Install
-  downloads the integration from the marketplace, checks its signature and files as `incentru
-  integrations install` does, and opens its settings. A system added from a folder on this
-  computer is marked **Not checked**, because incentru has not checked who made it; one that
-  fails its checks says it can't be used, with "Show details", "Remove" and "Install again". A
-  failed install says in plain words what went wrong (no internet, a download that did not pass
-  the checks, a newer incentru needed), with the cause under "Show details". When the marketplace
-  can't be reached, the gallery shows the systems on this computer and says so. Picking a system
-  shows its settings, built from what its connector declares:
-  required fields marked, optional ones labelled, help and an example under each, "Where do I
-  find this?" with the path through the system's own menus, a link to the system's page that
-  makes a token where it has one, the usual values filled in, the rarely needed ones under
-  "Advanced settings", and secrets as password fields that are stored encrypted on this machine.
-  Each value is checked as you type: an address typed without `https://` gets it, and one that
-  is not a web address says so. Beside the form are the system's setup steps (the account to
-  create and the rights it needs) and a link to its guide. Where the system offers it, "Sign in
-  with …" opens the system's own sign-in page in a new tab (in the incentru app, in your browser)
-  instead of asking for a token; the token it gives stays on this machine, encrypted like a typed
-  one (this works when the Client is opened on the computer incentru runs on). Test tries the settings before anything is saved; a
-  failure says in plain words what went wrong and how to fix it ("Nothing answers at this
-  address."), with the system's own message under "Show details", and a test that works lists
-  what the system describes of itself: the kinds of records and their field names, never values. After saving,
-  the page links to the connection and to what the AI gets of it in Privacy. The gallery also
-  lists the marketplace's integrations not on this machine yet, with an Install button; a
-  connector with a newer release on offer shows it, and its page has an "Update to" button and the
-  system versions its release was tested with (see [Integrations](integrations.md)). When a test
-  reports the system's version, it is compared with those. Editing a connection
-  uses the same form; a secret that is set changes only with Replace.
+- **Systems** lists every system incentru looks after, each with its state in words (Working,
+  Stopped or Not checked yet) and a line about it, such as "214 people and 3 groups. Listed 2 minutes
+  ago." A stopped system says why in a sentence and has the button that fixes it, such as **Sign in
+  to Zendesk** or **Try again**; **Why did this happen?** explains the check. Where the system signs
+  in through its own page, **Sign in to …** signs in again at once, and everything that waited
+  carries on. At the foot, **Start Example Org** starts a made-up company (a staff directory and a
+  helpdesk, all invented, on this computer) to try things on.
+- **Add a system** asks "What do you want to add?" with a search field and chips for each family:
+  Websites and shops; Mail, files and calendars; Helpdesk and chat; Devices; Payments and invoices;
+  Code; Databases and spreadsheets. A chip shows only when it has something in it. **Any website**
+  comes first and needs only an address: incentru then checks that it answers and that its
+  security certificate is valid. A system that signs in through its own page has a **Sign in with
+  …** button: one press opens its sign-in page (in the incentru app, in your browser), and once you
+  are signed in the system is added, checked and opened. The others have **Set up**, which asks for
+  the sign-in details, with "Where do I find this?", what to do in the system first, **Check it**
+  and **Add …**. A system from the marketplace is installed first. Under the list, **Connect by
+  address** connects anything with a web address and an API. The system's name, which AI tools and
+  tasks use, is filled in for you and can be changed under **More**.
+- **A system's own page** is built from what its integration describes, so every system has one:
+  - **How it's doing**: whether it answers and when it was checked, what the last check counted,
+    its version, and where its list stands, with **Check now**.
+  - **Things to do here**: the system's ready tasks.
+  - **What's here**: how many of each kind of thing it holds (people, groups, tickets, pages…);
+    each opens Find with that kind in that system.
+  - **Watching for you**: switches for keeping a list of what's here (and up to how many), and for
+    text people outside can write, such as tickets or mail: once an AI session reads such text,
+    every change it asks for waits for your OK (see [Outside content](connections.md#outside-content)).
+  - **Who may do what here**: whether incentru may look or also change things, whether changes wait
+    for your OK, and what your AI tool sees, each with **Change**.
+  - **Sign-in details**, folded: the same form as when adding it, where a secret that is set changes
+    only with **Replace**, and under **More** what AI tools are told about the system. A system
+    brought from another computer shows its details without changing them.
+  - **Remove this system** forgets its sign-in; nothing changes in the system itself.
 
   ![The directory form, with "Where do I find this?" open](images/connection-where.png)
   ![A failed test in plain words, with the details open](images/connection-test-failed.png)
-  ![An address checked as it is typed](images/connection-check-as-you-type.png)
   ![Signing in instead of pasting a token](images/connection-sign-in.png)
 - **Privacy**: what the AI gets of your data, in four parts.
   - **For every system**: a preset of what the AI may see (Hide everything, Hide people, Hide
@@ -325,7 +316,7 @@ it. From a terminal: `incentru data delete --yes`.
 
 ## Health and help
 
-**Check your systems** on Home opens **How incentru is doing**: four rows, each with a tick when all is well and an
+**Help**, in Settings, opens **How incentru is doing**: four rows, each with a tick when all is well and an
 exclamation mark when something needs you.
 
 - **incentru**: it runs, and which version. It also says when AI access is paused, when this
@@ -341,7 +332,7 @@ exclamation mark when something needs you.
 Problems incentru can solve itself have a button: **Fix it** or **Connect** writes the AI tool's
 settings, **Try again** checks a system again, **Turn AI access back on**, **Open clock settings**
 and **Update now**. Others link to the page where you fix them, such as **Sign in again** on the
-system's page. Home shows the same problems under **Needs you**, each with its button.
+system's page. Home and Systems show the same problems, each with its button.
 
 The checks that reach your systems and the internet run when you open Home and at most every ten
 minutes after that, and when you click **Check again**. Without internet access, the clock and
