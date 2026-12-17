@@ -19,7 +19,7 @@
   import SetupSteps from "../parts/SetupSteps.svelte";
   import SystemForm from "../parts/SystemForm.svelte";
   import TestResult from "../parts/TestResult.svelte";
-  import { ADDRESS, freeName, NAME, WEBSITE } from "./systems";
+  import { freeName, NAME, WEBSITE } from "./systems";
 
   const key = $derived(app.route.arg || "");
   const website = $derived(key === WEBSITE);
@@ -36,7 +36,7 @@
         get<ConnectorInfo[] | null>("/api/connectors"),
         get<Connection[] | null>("/api/connections").catch(() => []),
       ]);
-      connector = (all || []).find((c) => c.key === (website ? ADDRESS : key)) || null;
+      connector = (all || []).find((c) => c.key === key) || null;
       taken = (have || []).map((c) => c.name);
       name = website ? "" : freeName(key, taken);
     } catch (e) {
@@ -80,7 +80,7 @@
   }
 
   function body() {
-    if (website) return { name: shownName, connector: ADDRESS, set: { base_url: fullAddress(address) }, secrets: {} };
+    if (website) return { name: shownName, connector: WEBSITE, set: { addresses: fullAddress(address) }, secrets: {} };
     const d = form!.draft();
     return { name: shownName.trim(), connector: key, set: d.set, secrets: d.secrets, sign_in: d.sign_in };
   }
@@ -143,7 +143,7 @@
   }
 </script>
 
-<PageHeader title={website ? t("Add a website") : t("Add {system}", { system: title })} line={website ? t("Type its address. incentru tells you when it stops answering or its certificate runs out.") : connector?.description}>
+<PageHeader title={website ? t("Add a website") : t("Add {system}", { system: title })} line={website ? t("Type its address. incentru tells you when it stops answering, its certificate or domain is about to run out, or a link breaks.") : connector?.description}>
   {#snippet picture()}<Mark url={connector?.logo} label={website ? "www" : title} size={48} />{/snippet}
   <Button href="#connect">{t("All systems")}</Button>
 </PageHeader>

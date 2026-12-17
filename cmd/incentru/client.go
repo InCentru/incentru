@@ -762,7 +762,7 @@ func (o *nodeOps) test(ctx context.Context, store *local.Store, data local.Data,
 			found = discoverEntities(v)
 		}
 	}
-	res := client.TestResult{Works: true, Counts: counts, Found: found, Tested: now}
+	res := client.TestResult{Works: true, Counts: counts, Found: found, Checks: testChecks(out), Tested: now}
 	if m := testCompatibility(o.directory, o.getenv, c.Connector, out); m != nil {
 		res.SystemVersion = m.Version
 		if m.Release != "" {
@@ -770,6 +770,23 @@ func (o *nodeOps) test(ctx context.Context, store *local.Store, data local.Data,
 		}
 	}
 	return res, nil
+}
+
+// testChecks reads the checks a connector's test output reports.
+func testChecks(out []byte) []client.TestCheck {
+	var v struct {
+		Checks []client.TestCheck `json:"checks"`
+	}
+	if json.Unmarshal(out, &v) != nil {
+		return nil
+	}
+	var checks []client.TestCheck
+	for _, c := range v.Checks {
+		if c.Title != "" {
+			checks = append(checks, c)
+		}
+	}
+	return checks
 }
 
 // The most entities, and fields of each, a test reports.

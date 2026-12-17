@@ -114,6 +114,8 @@ export interface TestResult {
   hint?: string;
   counts: Count[] | null;
   found?: Entity[];
+  /** What the test checked, in plain words; ok is null when it could not be told. */
+  checks?: { title: string; detail?: string; ok: boolean | null }[];
   tested: string;
   system_version?: string;
   compatibility?: Compatibility;

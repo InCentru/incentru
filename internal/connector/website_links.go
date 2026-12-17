@@ -1,0 +1,381 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package connector
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"fmt"
+	"mime"
+	"net/http"
+	"net/url"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"golang.org/x/net/html"
+)
+
+const (
+	// defaultLinkPages is how many pages of a site are read for broken links when nothing is set.
+	defaultLinkPages = 50
+	maxLinkPages     = 500
+	// maxOutsideLinks is how many links to other sites one run checks.
+	maxOutsideLinks = 200
+	// crawlBudget is the longest one site's crawl may take.
+	crawlBudget = 5 * time.Minute
+	// maxCrawlDelay caps the pause a robots.txt may ask for.
+	maxCrawlDelay = 10 * time.Second
+)
+
+// robots holds the rules of a robots.txt that apply to incentru.
+type robots struct {
+	rules []robotsRule
+	delay time.Duration
+}
+
+type robotsRule struct {
+	allow   bool
+	pattern string
+}
+
+// parseRobots reads the group for "incentru" when there is one, otherwise the group for "*".
+func parseRobots(body []byte) robots {
+	type group struct {
+		agents []string
+		r      robots
+	}
+	var groups []*group
+	var cur *group
+	inAgents := false
+	sc := bufio.NewScanner(bytes.NewReader(body))
+	for sc.Scan() {
+		line := sc.Text()
+		if i := strings.Index(line, "#"); i >= 0 {
+			line = line[:i]
+		}
+		k, v, ok := strings.Cut(line, ":")
+		if !ok {
+			continue
+		}
+		k, v = strings.ToLower(strings.TrimSpace(k)), strings.TrimSpace(v)
+		switch k {
+		case "user-agent":
+			if cur == nil || !inAgents {
+				cur = &group{}
+				groups = append(groups, cur)
+			}
+			cur.agents = append(cur.agents, strings.ToLower(v))
+			inAgents = true
+		case "allow", "disallow":
+			inAgents = false
+			if cur == nil || v == "" {
+				continue
+			}
+			cur.r.rules = append(cur.r.rules, robotsRule{allow: k == "allow", pattern: v})
+		case "crawl-delay":
+			inAgents = false
+			if cur == nil {
+				continue
+			}
+			if f, err := strconv.ParseFloat(v, 64); err == nil && f > 0 {
+				cur.r.delay = min(time.Duration(f*float64(time.Second)), maxCrawlDelay)
+			}
+		}
+	}
+	var star *robots
+	for _, g := range groups {
+		for _, a := range g.agents {
+			if strings.Contains(a, "incentru") {
+				return g.r
+			}
+			if a == "*" && star == nil {
+				star = &g.r
+			}
+		}
+	}
+	if star != nil {
+		return *star
+	}
+	return robots{}
+}
+
+// allowed applies the longest matching rule to the path and query of u; Allow wins a tie.
+func (r robots) allowed(u *url.URL) bool {
+	p := u.EscapedPath()
+	if u.RawQuery != "" {
+		p += "?" + u.RawQuery
+	}
+	best, allow := -1, true
+	for _, rule := range r.rules {
+		if robotsMatch(rule.pattern, p) {
+			n := len(rule.pattern)
+			if n > best || (n == best && rule.allow) {
+				best, allow = n, rule.allow
+			}
+		}
+	}
+	return allow
+}
+
+// robotsMatch matches a robots.txt path pattern, where * is any text and a final $ ends the path.
+func robotsMatch(pattern, path string) bool {
+	end := strings.HasSuffix(pattern, "$")
+	parts := strings.Split(strings.TrimSuffix(pattern, "$"), "*")
+	for i, p := range parts {
+		parts[i] = regexp.QuoteMeta(p)
+	}
+	expr := "^" + strings.Join(parts, ".*")
+	if end {
+		expr += "$"
+	}
+	re, err := regexp.Compile(expr)
+	return err == nil && re.MatchString(path)
+}
+
+// pageLinks are the addresses a page links to (a, link, img and script), resolved against base.
+func pageLinks(body []byte, base *url.URL) []*url.URL {
+	var out []*url.URL
+	seen := map[string]bool{}
+	z := html.NewTokenizer(bytes.NewReader(body))
+	for {
+		tt := z.Next()
+		if tt == html.ErrorToken {
+			return out
+		}
+		if tt != html.StartTagToken && tt != html.SelfClosingTagToken {
+			continue
+		}
+		name, hasAttr := z.TagName()
+		want := ""
+		switch string(name) {
+		case "a", "link":
+			want = "href"
+		case "img", "script":
+			want = "src"
+		case "base":
+			for hasAttr {
+				var k, v []byte
+				k, v, hasAttr = z.TagAttr()
+				if string(k) == "href" {
+					if b, err := base.Parse(string(v)); err == nil {
+						base = b
+					}
+				}
+			}
+			continue
+		}
+		for want != "" && hasAttr {
+			var k, v []byte
+			k, v, hasAttr = z.TagAttr()
+			if string(k) != want {
+				continue
+			}
+			u, err := base.Parse(strings.TrimSpace(string(v)))
+			if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+				continue
+			}
+			u.Fragment = ""
+			if !seen[u.String()] {
+				seen[u.String()] = true
+				out = append(out, u)
+			}
+		}
+	}
+}
+
+func isHTML(resp *http.Response) bool {
+	mt, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+	return mt == "text/html" || mt == "application/xhtml+xml"
+}
+
+type brokenLink struct {
+	URL     string `json:"url"`
+	Status  int    `json:"status,omitempty"`
+	FoundOn string `json:"found_on"`
+}
+
+type siteLinks struct {
+	Address      string       `json:"address"`
+	Broken       []brokenLink `json:"broken"`
+	PagesChecked int          `json:"pages_checked"`
+	LinksChecked int          `json:"links_checked"`
+	Stopped      bool         `json:"stopped,omitempty"`
+	New          []string     `json:"new"`
+	Says         []string     `json:"says"`
+}
+
+func brokenStatus(code int) bool {
+	return code == http.StatusNotFound || code == http.StatusGone || code >= 500
+}
+
+// crawl reads up to limit pages of the site, one at a time and at least Pause apart (or the
+// robots.txt Crawl-delay), never a page robots.txt keeps out, and checks the links they hold.
+// Links to other sites are checked with HEAD, at most maxOutsideLinks of them.
+func (w Website) crawl(ctx context.Context, s site, limit int) siteLinks {
+	res := siteLinks{Address: s.Name, Broken: []brokenLink{}}
+	c := w.client(true)
+	deadline := time.Now().Add(crawlBudget)
+	pause := w.Pause
+	var rb robots
+	root := *s.URL
+	root.Path, root.RawQuery = "/robots.txt", ""
+	if resp, body, err := w.fetch(ctx, c, http.MethodGet, root.String()); err == nil && resp.StatusCode == http.StatusOK {
+		rb = parseRobots(body)
+		if rb.delay > pause {
+			pause = rb.delay
+		}
+	}
+	last := time.Now()
+	wait := func() bool {
+		if d := pause - time.Since(last); d > 0 {
+			select {
+			case <-ctx.Done():
+				return false
+			case <-time.After(d):
+			}
+		}
+		last = time.Now()
+		return ctx.Err() == nil
+	}
+	foundOn := map[string]string{}
+	queue := []*url.URL{s.URL}
+	foundOn[s.URL.String()] = s.URL.String()
+	var outside []*url.URL
+	for len(queue) > 0 && res.PagesChecked < limit {
+		if time.Now().After(deadline) {
+			res.Stopped = true
+			break
+		}
+		u := queue[0]
+		queue = queue[1:]
+		if !wait() {
+			res.Stopped = true
+			break
+		}
+		res.PagesChecked++
+		resp, body, err := w.fetch(ctx, c, http.MethodGet, u.String())
+		if err != nil || brokenStatus(resp.StatusCode) {
+			b := brokenLink{URL: u.String(), FoundOn: foundOn[u.String()]}
+			if err == nil {
+				b.Status = resp.StatusCode
+			}
+			if u != s.URL {
+				res.Broken = append(res.Broken, b)
+			}
+			continue
+		}
+		if !isHTML(resp) || !sameSite(resp.Request.URL, s.URL) {
+			continue
+		}
+		for _, l := range pageLinks(body, resp.Request.URL) {
+			key := l.String()
+			if _, ok := foundOn[key]; ok {
+				continue
+			}
+			foundOn[key] = u.String()
+			switch {
+			case !sameSite(l, s.URL):
+				outside = append(outside, l)
+			case rb.allowed(l):
+				queue = append(queue, l)
+			}
+		}
+	}
+	res.LinksChecked = res.PagesChecked
+	if len(outside) > maxOutsideLinks {
+		outside = outside[:maxOutsideLinks]
+	}
+	head := w.client(true)
+	for _, l := range outside {
+		if ctx.Err() != nil || time.Now().After(deadline) {
+			res.Stopped = true
+			break
+		}
+		res.LinksChecked++
+		code, err := w.linkStatus(ctx, head, l.String())
+		if err != nil || brokenStatus(code) {
+			res.Broken = append(res.Broken, brokenLink{URL: l.String(), Status: code, FoundOn: foundOn[l.String()]})
+		}
+	}
+	slices.SortFunc(res.Broken, func(a, b brokenLink) int { return strings.Compare(a.URL, b.URL) })
+	return res
+}
+
+// linkStatus asks for a link with HEAD, or GET when the site does not take HEAD.
+func (w Website) linkStatus(ctx context.Context, c *http.Client, u string) (int, error) {
+	resp, _, err := w.fetch(ctx, c, http.MethodHead, u)
+	if err == nil && resp.StatusCode != http.StatusMethodNotAllowed && resp.StatusCode != http.StatusNotImplemented {
+		return resp.StatusCode, nil
+	}
+	resp, _, err = w.fetch(ctx, c, http.MethodGet, u)
+	if err != nil {
+		return 0, err
+	}
+	return resp.StatusCode, nil
+}
+
+func linkLimit(conn, in map[string]any) int {
+	n := num(in["limit"], 0)
+	if n <= 0 {
+		n = num(conn["link_limit"], defaultLinkPages)
+	}
+	if n <= 0 {
+		n = defaultLinkPages
+	}
+	return min(n, maxLinkPages)
+}
+
+// links crawls each site and marks the broken links that the broken-link watch has not seen.
+func (w Website) links(ctx context.Context, conn, in map[string]any, ss []site) []siteLinks {
+	limit := linkLimit(conn, in)
+	var out []siteLinks
+	for _, s := range ss {
+		r := w.crawl(ctx, s, limit)
+		mem := w.recall(s.Name)
+		r.New = []string{}
+		for _, b := range r.Broken {
+			if !slices.Contains(mem.Broken, b.URL) {
+				r.New = append(r.New, b.URL)
+			}
+		}
+		say := fmt.Sprintf("Checked %s of %s: %s", plural(r.PagesChecked, "page", "pages"), s.Name,
+			plural(len(r.Broken), "broken link", "broken links"))
+		if len(r.Broken) == 0 {
+			say = fmt.Sprintf("Checked %s of %s: no broken links", plural(r.PagesChecked, "page", "pages"), s.Name)
+		}
+		if r.Stopped {
+			say += fmt.Sprintf(" (stopped after %d minutes)", int(crawlBudget.Minutes()))
+		}
+		r.Says = []string{say}
+		out = append(out, r)
+	}
+	return out
+}
+
+func (w Website) brokenLinksAction(ctx context.Context, conn, in map[string]any, ss []site) map[string]any {
+	rs := w.links(ctx, conn, in, ss)
+	var says []string
+	var broken []brokenLink
+	var newer []string
+	pages, links := 0, 0
+	for _, r := range rs {
+		says = append(says, r.Says...)
+		broken = append(broken, r.Broken...)
+		newer = append(newer, r.New...)
+		pages += r.PagesChecked
+		links += r.LinksChecked
+	}
+	if broken == nil {
+		broken = []brokenLink{}
+	}
+	if newer == nil {
+		newer = []string{}
+	}
+	return map[string]any{"sites": plain(rs), "broken": plain(broken), "new": plain(newer),
+		"pages_checked": pages, "links_checked": links, "says": plain(says)}
+}

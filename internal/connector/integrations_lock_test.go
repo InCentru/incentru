@@ -18,7 +18,7 @@ import (
 
 // coreModules belong to incentru itself. Every other bundled module is a copy of an
 // integration's signed release, pinned in integrations.lock.json.
-var coreModules = []string{"echo", "http", "ldap", "llm", "noop", "scim", "secret", "smtp", "sql"}
+var coreModules = []string{"echo", "http", "ldap", "llm", "noop", "scim", "secret", "smtp", "sql", "website"}
 
 // The integrations bundled with incentru, as the integrations repository releases them.
 var vendoredModules = []string{"bamboohr", "confluence", "discord", "entra_id", "freshdesk", "gitea", "github", "gitlab",

@@ -25,6 +25,7 @@ test("a working system says what it holds", () => {
 
 const connectors = [
   { key: "http", name: "HTTP API" },
+  { key: "website", name: "Website", category: "website" },
   { key: "zendesk", name: "Zendesk", category: "helpdesk", description: "Tickets and people" },
   { key: "m365", name: "Microsoft 365", category: "mail", sign_in: "Sign in with Microsoft", sign_in_fields: ["token"] },
 ];

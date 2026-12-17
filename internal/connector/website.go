@@ -1,0 +1,258 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package connector
+
+import (
+	"context"
+	"crypto/x509"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/url"
+	"strings"
+	"time"
+
+	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+)
+
+// Website checks websites from their address alone: whether they answer, their certificate, the
+// registration of their domain, their DNS records, broken links and changes to chosen pages. It
+// reads sites the way a visitor does and needs no account. What it remembers between checks (DNS
+// records, broken links, page fingerprints) is kept in small files under the state directory.
+type Website struct {
+	Dial func(ctx context.Context, network, address string) (net.Conn, error)
+	// RootCAs are the authorities a site's certificate must chain to; nil means the system's.
+	RootCAs *x509.CertPool
+	// Resolver answers DNS questions; nil means the system's resolver through Dial.
+	Resolver DNSResolver
+	// Bootstrap is the address of the RDAP bootstrap file that names each top-level domain's
+	// registry; empty means IANA's.
+	Bootstrap string
+	// Dir is the state directory; empty means the one incentru finds from its environment.
+	Dir string
+	// Now is the clock; nil means time.Now.
+	Now func() time.Time
+	// Pause is the least time between two requests to the same site while looking for broken links.
+	Pause time.Duration
+}
+
+// NewWebsite returns the website connector with the guarded dialer.
+func NewWebsite() Website {
+	return Website{Dial: GuardedDial, Pause: time.Second}
+}
+
+func (Website) Manifest() Manifest { return ManifestOf(builtinModule("website")) }
+
+// Module is the website module.
+func (Website) Module() *Module { return builtinModule("website") }
+
+func (w Website) now() time.Time {
+	if w.Now != nil {
+		return w.Now()
+	}
+	return time.Now()
+}
+
+// site is one address of a connection.
+type site struct {
+	// Name is the address as people read it: the host, with the path when there is one, and the
+	// scheme only when it is plain http.
+	Name string
+	URL  *url.URL
+}
+
+func (s site) host() string { return s.URL.Hostname() }
+
+// parseAddress reads one address, adding https:// when no scheme is given.
+func parseAddress(a string) (site, error) {
+	a = strings.TrimSpace(a)
+	raw := a
+	if !strings.Contains(a, "://") {
+		raw = "https://" + a
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Hostname() == "" {
+		return site{}, invalidf("%q is not a website address", a)
+	}
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return site{}, invalidf("%q is not a website address: it must start with https:// or http://", a)
+	}
+	u.Fragment = ""
+	if u.Path == "" {
+		u.Path = "/"
+	}
+	name := u.Host + strings.TrimSuffix(u.Path, "/")
+	if u.Scheme == "http" {
+		name = "http://" + name
+	}
+	return site{Name: name, URL: u}, nil
+}
+
+// addressList reads a list, or a string with entries on lines or separated by commas or spaces.
+func addressList(v any) []string {
+	if list, ok := v.([]any); ok {
+		var out []string
+		for _, e := range list {
+			out = append(out, addressList(e)...)
+		}
+		return out
+	}
+	return strings.FieldsFunc(str(v), func(r rune) bool {
+		return r == '\n' || r == '\r' || r == ',' || r == ' ' || r == '\t' || r == ';'
+	})
+}
+
+// sites are the connection's addresses, or only the one the input names.
+func sites(conn, in map[string]any) ([]site, error) {
+	var all []site
+	for _, a := range addressList(conn["addresses"]) {
+		s, err := parseAddress(a)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, s)
+	}
+	if len(all) == 0 {
+		return nil, invalidf("the connection needs at least one website address")
+	}
+	want := str(in["address"])
+	if want == "" {
+		return all, nil
+	}
+	ws, err := parseAddress(want)
+	if err != nil {
+		return nil, err
+	}
+	for _, s := range all {
+		if s.Name == ws.Name || s.URL.String() == ws.URL.String() {
+			return []site{s}, nil
+		}
+	}
+	return nil, invalidf("%s is not one of this connection's websites", want)
+}
+
+// plain turns a value into maps, slices and plain values, the shape an action output has.
+func plain(v any) any {
+	b, _ := json.Marshal(v)
+	var out any
+	_ = json.Unmarshal(b, &out)
+	return out
+}
+
+func plainMap(v any) map[string]any {
+	m, _ := plain(v).(map[string]any)
+	return m
+}
+
+func (w Website) Invoke(ctx context.Context, call Call) (map[string]any, error) {
+	in := call.Input
+	if in == nil {
+		in = map[string]any{}
+	}
+	if call.Action == "page_changes" {
+		return w.pageChanges(ctx, call.Connection, in)
+	}
+	ss, err := sites(call.Connection, in)
+	if err != nil {
+		return nil, err
+	}
+	switch call.Action {
+	case "status":
+		return w.statusAction(ctx, ss), nil
+	case "certificate":
+		return w.certificateAction(ctx, ss), nil
+	case "domain":
+		return w.domainAction(ctx, ss), nil
+	case "dns":
+		return w.dnsAction(ctx, ss), nil
+	case "broken_links":
+		return w.brokenLinksAction(ctx, call.Connection, in, ss), nil
+	case "watch_down":
+		return w.watchDown(ctx, ss), nil
+	case "watch_expiring":
+		return w.watchExpiring(ctx, in, ss), nil
+	case "watch_dns_changed":
+		return w.watchDNSChanged(ctx, ss)
+	case "watch_new_broken_links":
+		return w.watchNewBrokenLinks(ctx, call.Connection, in, ss)
+	}
+	return nil, invalidf("unknown action %q", call.Action)
+}
+
+func (w Website) statusAction(ctx context.Context, ss []site) map[string]any {
+	var rows []siteStatus
+	var says []string
+	for _, s := range ss {
+		st := w.status(ctx, s)
+		rows = append(rows, st)
+		says = append(says, st.Says...)
+	}
+	return map[string]any{"sites": plain(rows), "says": plain(says)}
+}
+
+func (w Website) certificateAction(ctx context.Context, ss []site) map[string]any {
+	var rows []certInfo
+	var says []string
+	for _, s := range ss {
+		c := w.certificate(ctx, s)
+		rows = append(rows, c)
+		says = append(says, c.Says...)
+	}
+	return map[string]any{"certificates": plain(rows), "says": plain(says)}
+}
+
+func (w Website) domainAction(ctx context.Context, ss []site) map[string]any {
+	var rows []domainInfo
+	var says []string
+	seen := map[string]bool{}
+	for _, s := range ss {
+		d := w.domain(ctx, s.host())
+		if seen[d.Domain] {
+			continue
+		}
+		seen[d.Domain] = true
+		rows = append(rows, d)
+		says = append(says, d.Says...)
+	}
+	return map[string]any{"domains": plain(rows), "says": plain(says)}
+}
+
+// Test checks that every address answers and reads its certificate.
+func (w Website) Test(ctx context.Context, conn map[string]any) (map[string]any, error) {
+	ss, err := sites(conn, nil)
+	if err != nil {
+		return nil, err
+	}
+	var checks []any
+	answered := 0
+	for _, s := range ss {
+		st := w.status(ctx, s)
+		if st.Answered {
+			answered++
+		}
+		ok := st.Up
+		checks = append(checks, probe("up:"+s.Name, &ok, st.Says[0], st.Says[0], "", ""))
+		if s.URL.Scheme == "https" || st.Answered {
+			c := w.certificate(ctx, s)
+			if c.Found {
+				good := c.Trusted && c.NameMatches && c.DaysLeft >= 0
+				checks = append(checks, probe("certificate:"+s.Name, &good, c.Says[0], c.Says[0], "", ""))
+			}
+		}
+	}
+	if answered == 0 {
+		return nil, &Error{Code: agentv2.ErrorCode_ERROR_CODE_UNREACHABLE, NoSideEffects: true,
+			Message: fmt.Sprintf("no website answered: %s", siteNames(ss))}
+	}
+	out := map[string]any{"ok": true}
+	return withChecks(out, checks, map[string]any{"sites": len(ss)}), nil
+}
+
+func siteNames(ss []site) string {
+	names := make([]string, len(ss))
+	for i, s := range ss {
+		names[i] = s.Name
+	}
+	return strings.Join(names, ", ")
+}

@@ -117,7 +117,7 @@ export const FAMILIES: Family[] = [
   { key: "data", label: N_("Databases and spreadsheets"), categories: ["database"] },
 ];
 
-/** WEBSITE is the picker's key for a website that needs only its address. */
+/** WEBSITE is the connector that checks a website from its address alone. */
 export const WEBSITE = "website";
 const UTILITY = "utility";
 
@@ -172,7 +172,7 @@ export function picks<C extends Omit<Connector, "name"> & { name?: string }>(con
   const out: Pick[] = [];
   for (const c of connectors) {
     // Utilities only stand in for a system while a flow is tried out.
-    if (c.key === ADDRESS || c.category === UTILITY) continue;
+    if (c.key === ADDRESS || c.key === WEBSITE || c.category === UTILITY) continue;
     const o = offered.get(c.key);
     const note = o?.withdrawn ? t("Its maker withdrew it: {reason}", { reason: o.withdrawn }) : undefined;
     out.push({
@@ -199,10 +199,11 @@ export function picks<C extends Omit<Connector, "name"> & { name?: string }>(con
     out.push(row);
   }
   out.sort((a, b) => a.name.localeCompare(b.name));
-  const address = connectors.find((c) => c.key === ADDRESS);
-  if (address) {
+  const website = connectors.find((c) => c.key === WEBSITE);
+  if (website) {
     out.unshift({
-      key: WEBSITE, name: t("Any website"), logo: address.logo, line: t("Whether it is up, and its security certificate. No sign-in needed."),
+      key: WEBSITE, name: t("Any website"), logo: website.logo,
+      line: t("Whether it is up, its certificate, its domain and broken links. No sign-in needed."),
       category: "website", here: true, count: 0,
     });
   }

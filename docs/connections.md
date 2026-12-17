@@ -27,6 +27,9 @@ incentru settings masking --exception note=record   # a ticket's note with its o
 incentru up        # with no setup key and no enrolment: runs on its own
 ```
 
+A website needs only its address: `incentru connection add website --name example-org --set
+addresses=example.org`. See [Website checks](website-checks.md).
+
 - On a terminal, `incentru connection add` with nothing else asks for the connector, the name and
   each field the connector needs (secrets without echo), then tests the connection.
 - Elsewhere (a script, a pipe), `connection add` refuses a connection without the fields its

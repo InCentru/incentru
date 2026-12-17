@@ -210,6 +210,14 @@
         </div>
       {/if}
     </div>
+    {#if test?.works && test.checks?.length}
+      <ul class="checks">
+        {#each test.checks as c, i (i)}
+          <li><Dot state={c.ok === true ? "ok" : c.ok === false ? "bad" : "none"} />
+            <span>{c.title}{#if c.detail}<span class="note"> · {c.detail}</span>{/if}</span></li>
+        {/each}
+      </ul>
+    {/if}
     {#if test && !test.works}<TestResult result={test} />{/if}
     {#if failed.check}<ErrorBox text={failed.check} />{/if}
     <div><Button disabled={!!busy} onclick={check}>{busy === "check" ? t("Checking…") : t("Check now")}</Button></div>
@@ -350,6 +358,8 @@
   .label::first-letter{text-transform:uppercase}
   .value{font-size:22px;font-weight:600;overflow-wrap:anywhere}
   .note{font-size:14px;color:var(--text-2)}
+  .checks{list-style:none;display:flex;flex-direction:column;gap:8px}
+  .checks li{display:flex;align-items:center;gap:10px}
   .tasks{list-style:none;display:flex;flex-direction:column;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
   .tasks li + li{border-top:1px solid var(--border)}
   .tasks a{display:flex;flex-direction:column;gap:2px;min-height:56px;justify-content:center;padding:12px 24px;color:var(--text);text-decoration:none}

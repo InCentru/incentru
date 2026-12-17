@@ -997,16 +997,26 @@ type TestResult struct {
 	Title   string `json:"title,omitempty"`
 	Message string `json:"message,omitempty"`
 	// Problem names what kind of failure it was: one of contract.ProblemKinds.
-	Problem string    `json:"problem,omitempty"`
-	Hint    string    `json:"hint,omitempty"`
-	Counts  []Count   `json:"counts"`
-	Found   []Entity  `json:"found,omitempty"`
-	Tested  time.Time `json:"tested"`
+	Problem string   `json:"problem,omitempty"`
+	Hint    string   `json:"hint,omitempty"`
+	Counts  []Count  `json:"counts"`
+	Found   []Entity `json:"found,omitempty"`
+	// Checks are what the test found, in plain words, when the connector reports them.
+	Checks []TestCheck `json:"checks,omitempty"`
+	Tested time.Time   `json:"tested"`
 	// SystemVersion is the version of the system the test reached, when the connector reports
 	// it, and Compatibility how it compares with the versions the connector's release was
 	// tested against.
 	SystemVersion string              `json:"system_version,omitempty"`
 	Compatibility *integrations.Match `json:"compatibility,omitempty"`
+}
+
+// TestCheck is one thing a test checked: its title in plain words, a detail line, and whether it
+// is fine (nil when it could not be told).
+type TestCheck struct {
+	Title  string `json:"title"`
+	Detail string `json:"detail,omitempty"`
+	OK     *bool  `json:"ok"`
 }
 
 // Entity is a kind of record the target describes, with the names of its fields: names from

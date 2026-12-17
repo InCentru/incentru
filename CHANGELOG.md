@@ -4,6 +4,15 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- Website checks that need only an address. Add any website, in the Client with "Any website" or
+  with `incentru connection add website --set addresses=example.org`, and incentru tells you in
+  plain sentences whether it answers and how fast, when its certificate and its domain run out,
+  its DNS records, broken links (keeping to the site's robots.txt, one page at a time), whether
+  plain http moves visitors to https, and whether chosen pages changed. Four watches look only for
+  trouble: a site down, a certificate or domain running out within 30 days, changed DNS records
+  and new broken links. A system's page now lists what its last check found, in words. See
+  [Website checks](docs/website-checks.md).
+
 - Systems is rebuilt. Each system shows its state in words and, when it stopped, the button that
   fixes it, such as "Sign in to Zendesk"; where the system signs in through its own page, that one
   button signs in again and everything that waited carries on. Adding a system starts from "What do
