@@ -59,7 +59,7 @@ each with a Copy button. Use the name you gave your site in incentru:
 - *In My Site, give Jordan Example's account a new temporary password.*
 
 Your AI answers with stand-ins, for example "`[name 3]` and `[name 7]` signed up within a minute
-of each other and have never logged in". To see who they are, open **History** in incentru: the
+of each other and have never logged in". To see who they are, open **Activity**, then **AI conversations**, in incentru: the
 conversation shows the same answer with the real names filled in. Only you, at this computer, see
 them.
 

@@ -354,7 +354,8 @@ recommendation.
 
 `tasks` are jobs people commonly want done in the system. A task is one of two things, or both:
 
-- a **request**: text the person copies into their AI tool. A task with only a request is a
+- a **request**: text the person copies into their AI tool. The Client lists requests on Tasks for
+  each connection of the module, with a button that copies them. A task with only a request is a
   suggestion; incentru does not run it.
 - **steps**: actions incentru runs itself, one after the other, after showing the person every
   change and getting their OK. The person fills in the task's inputs first. Tasks with steps are

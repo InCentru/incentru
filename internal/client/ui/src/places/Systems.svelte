@@ -1,0 +1,165 @@
+<!--
+  Copyright 2026 The InCentru owners
+  SPDX-License-Identifier: Apache-2.0
+-->
+<script lang="ts">
+  import { untrack } from "svelte";
+  import { get, post, put } from "../lib/api";
+  import type { Answers } from "../lib/cache";
+  import { t } from "../lib/i18n";
+  import { to } from "../lib/router";
+  import { canSignIn, openWindow, signIn } from "../lib/signin";
+  import { answers, app, ask, keep, redraw, refreshOverview, toast } from "../lib/store.svelte";
+  import type { Connector, Health, HealthItem } from "../lib/types";
+  import Button from "../parts/Button.svelte";
+  import Card from "../parts/Card.svelte";
+  import Dot from "../parts/Dot.svelte";
+  import Empty from "../parts/Empty.svelte";
+  import ErrorBox from "../parts/ErrorBox.svelte";
+  import Mark from "../parts/Mark.svelte";
+  import PageHeader from "../parts/PageHeader.svelte";
+  import { cards, type SystemCard } from "./systems";
+
+  interface Demo {
+    running: boolean;
+    connections: boolean;
+    problem?: string;
+  }
+
+  const oneButton = (c?: Connector) => !!c?.sign_in && canSignIn();
+  const list = $derived(cards(answers(), oneButton));
+  let errors = $state<Partial<Record<keyof Answers, string>>>({});
+  let demo = $state<Demo | null>(null);
+
+  async function load(part: keyof Answers, path: string) {
+    try {
+      await ask(part, path);
+      delete errors[part];
+    } catch (e) {
+      errors[part] = (e as Error).message;
+    }
+  }
+  function loadAll() {
+    load("connections", "/api/connections");
+    load("index", "/api/index");
+    load("connectors", "/api/connectors");
+    load("health", "/api/health");
+    get<Demo>("/api/demo").then((d) => (demo = d), () => (demo = null));
+  }
+  $effect(() => {
+    void app.routeId;
+    untrack(loadAll);
+  });
+
+  // busy is the button that works now, so it can't be pressed twice.
+  let busy = $state("");
+  let failed = $state<Record<string, string>>({});
+  let why = $state<Record<string, boolean>>({});
+
+  async function run(key: string, work: () => Promise<void>) {
+    busy = key;
+    delete failed[key];
+    try {
+      await work();
+    } catch (e) {
+      failed[key] = (e as Error).message;
+    }
+    busy = "";
+  }
+
+  // repair runs a fix that is a button, such as trying a system again.
+  const repair = (s: SystemCard, item: HealthItem, action: string) => run(s.name, async () => {
+    const health = await post<Health>("/api/health/fix", { action, subject: item.subject || "" });
+    keep({ health });
+    if (health.message) toast(health.message);
+  });
+
+  // signInAgain signs in to the system, saves the new sign-in and checks it, all from one button.
+  function signInAgain(s: SystemCard) {
+    const win = openWindow();
+    run(s.name, async () => {
+      const handle = await signIn(s.connector, s.name, {}, win);
+      await put(`/api/connections/${encodeURIComponent(s.name)}`, { set: {}, secrets: {}, unset: [], sign_in: handle });
+      await post(`/api/connections/${encodeURIComponent(s.name)}/test`, {});
+      toast(t("Signed in to {name} again.", { name: s.name }));
+      await load("health", "/api/health");
+    });
+  }
+
+  const company = (start: boolean) => run("company", async () => {
+    demo = await post<Demo>(start ? "/api/demo/start" : "/api/demo/stop");
+    window.App?.connectionsChanged();
+    await refreshOverview();
+    redraw();
+  });
+</script>
+
+<PageHeader title={t("Systems")} line={t("What incentru looks after. Sign-ins stay encrypted on this computer.")}>
+  {#if list.length}<Button kind="primary" size="large" href="#connect">{t("Add a system")}</Button>{/if}
+</PageHeader>
+
+{#each new Set([errors.connections, errors.health, errors.index].filter((e) => e !== undefined)) as text (text)}
+  <ErrorBox {text} />
+{/each}
+
+{#if answers().connections?.length === 0}
+  <Empty icon="plug" title={t("No system yet")}>
+    <p>{t("Add the first system incentru should look after: a website, a shop, a helpdesk, mail and more.")}</p>
+    {#snippet buttons()}<Button kind="primary" size="large" href="#connect">{t("Add a system")}</Button>{/snippet}
+  </Empty>
+{:else}
+  <div class="list">
+    {#each list as s (s.name)}
+      <Card title={s.name}>
+        {#snippet dot()}<Mark url={s.logo} label={s.connector} size={48} />{/snippet}
+        <p class="state"><Dot state={s.dot} />{s.state}</p>
+        {#if s.line}<p class="line">{s.line}</p>{/if}
+        {#if why[s.name] && s.item}
+          <p class="why">{t("incentru checks each system every few minutes. The last check of {name} got this answer, so incentru stopped using it until it works again.", { name: s.name })}</p>
+          {#if s.more?.link}<p class="why"><a href={s.more.link}>{s.more.label}</a></p>{/if}
+        {/if}
+        {#if failed[s.name]}<ErrorBox text={failed[s.name]} />{/if}
+        {#snippet buttons()}
+          {#if s.fix?.signIn}
+            <Button kind="primary" disabled={!!busy} onclick={() => signInAgain(s)}>{busy === s.name ? t("Waiting for the sign-in…") : s.fix.label}</Button>
+          {:else if s.fix?.action && s.item}
+            {@const item = s.item}
+            {@const action = s.fix.action}
+            <Button kind="primary" disabled={!!busy} onclick={() => repair(s, item, action)}>{busy === s.name ? t("Working…") : s.fix.label}</Button>
+          {:else if s.fix?.href}
+            <Button kind="primary" href={s.fix.href}>{s.fix.label}</Button>
+          {/if}
+          {#if s.fix}
+            <Button kind="quiet" onclick={() => (why[s.name] = !why[s.name])}>{t("Why did this happen?")}</Button>
+          {/if}
+          <Button href={to("connections", s.name)}>{t("Open")}</Button>
+        {/snippet}
+      </Card>
+    {/each}
+  </div>
+{/if}
+
+{#if demo}
+  <section class="company" aria-labelledby="company">
+    <div>
+      <h2 id="company">{t("Try things on a made-up company")}</h2>
+      <p>{t("Example Org: a staff directory and a helpdesk, all invented, on this computer. Nothing real changes.")}</p>
+      {#if demo.problem}<ErrorBox text={demo.problem} />{/if}
+      {#if failed.company}<ErrorBox text={failed.company} />{/if}
+    </div>
+    <Button disabled={!!busy} onclick={() => company(!demo?.running)}>
+      {busy === "company" ? t("Working…") : demo.running ? t("Stop Example Org") : t("Start Example Org")}
+    </Button>
+  </section>
+{/if}
+
+<style>
+  .list{display:flex;flex-direction:column;gap:12px}
+  .state{display:flex;align-items:center;gap:8px;font-weight:500}
+  .line,.why{color:var(--text-2);font-size:15px}
+  .why a{color:var(--text);text-underline-offset:3px}
+  .company{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:24px;border:1px dashed var(--border-strong);border-radius:16px}
+  .company div{display:flex;flex-direction:column;gap:6px;flex:1 1 360px}
+  .company h2{font-size:17px;font-weight:600}
+  .company p{color:var(--text-2);font-size:15px}
+</style>

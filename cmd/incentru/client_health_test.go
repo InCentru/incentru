@@ -90,7 +90,7 @@ func TestHealthShowsSystemsAndLeavesThemOutOfDiagnostics(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if it, ok := healthItem(v, "system-signin"); !ok || it.Fix.Label != "Sign in again" || strings.Contains(it.Text, "invalid credentials") {
+	if it, ok := healthItem(v, "system-signin"); !ok || !strings.HasPrefix(it.Fix.Label, "Sign in to ") || strings.Contains(it.Text, "invalid credentials") {
 		t.Fatalf("denied: %+v", v.Areas[2])
 	}
 	out, err := ops.Diagnostics(ctx, local)

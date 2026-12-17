@@ -201,7 +201,7 @@ containers, never records. It is worth adding because:
 
 Add a few `tasks`: the jobs people most often want done in the system, such as "Unlock an
 account". A task can be a request, written in the words they would type into their AI tool, and the
-Client offers it on Home, ready to copy. It can also have inputs and steps, which incentru runs
+Client offers it on Tasks, ready to copy. It can also have inputs and steps, which incentru runs
 itself after showing every change and getting the person's OK, and can undo. Some tasks join a
 ready-made task such as "Someone is leaving". See [Tasks](connector-contract.md#tasks).
 

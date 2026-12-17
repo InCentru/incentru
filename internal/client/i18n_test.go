@@ -7,10 +7,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -29,7 +29,6 @@ const lit = `("(?:[^"\\]|\\.)*")`
 var (
 	jsOne    = regexp.MustCompile(`\b(?:t|tx|N_)\(\s*` + lit)
 	jsPlural = regexp.MustCompile(`\btn\([^"]*?,\s*` + lit + `\s*,\s*` + lit)
-	htmlKey  = regexp.MustCompile(`data-t(?:-label)?="([^"]*)"`)
 	goOne    = regexp.MustCompile(`\bi18n\.Tc?\([^",]+,\s*` + lit)
 	goPlural = regexp.MustCompile(`\bi18n\.Nc?\([^",]+,[^",]+,\s*` + lit + `\s*,\s*` + lit)
 	goProb   = regexp.MustCompile(`\bProblemf\([^",]+,\s*` + lit)
@@ -54,32 +53,20 @@ func unquote(t *testing.T, s string) string {
 func textKeys(t *testing.T) map[string]string {
 	t.Helper()
 	keys := map[string]string{}
-	err := fs.WalkDir(web, "web", func(name string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
+	sources := uiSources(t)
+	for name, text := range webText(t) {
+		// web/app is what ui/src becomes, with its names shortened.
+		if path.Ext(name) == ".js" && !strings.HasPrefix(name, "web/app/") {
+			sources[name] = text
 		}
-		b, err := fs.ReadFile(web, name)
-		if err != nil {
-			return err
+	}
+	for name, src := range sources {
+		for _, m := range jsOne.FindAllStringSubmatch(src, -1) {
+			keys[unquote(t, m[1])] = name
 		}
-		src := string(b)
-		switch filepath.Ext(name) {
-		case ".js":
-			for _, m := range jsOne.FindAllStringSubmatch(src, -1) {
-				keys[unquote(t, m[1])] = name
-			}
-			for _, m := range jsPlural.FindAllStringSubmatch(src, -1) {
-				keys[unquote(t, m[2])] = name
-			}
-		case ".html":
-			for _, m := range htmlKey.FindAllStringSubmatch(src, -1) {
-				keys[m[1]] = name
-			}
+		for _, m := range jsPlural.FindAllStringSubmatch(src, -1) {
+			keys[unquote(t, m[2])] = name
 		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 	for _, dir := range []string{"../../cmd/incentru", ".", "../health", "../advice", "../masking", "../aitools", "../agent", "../preview", "../connector", "../tasks"} {
 		files, _ := filepath.Glob(filepath.Join(dir, "*.go"))
@@ -188,15 +175,14 @@ var bareText = regexp.MustCompile(`"[A-Z][a-z']+[ ,][^"]*[a-z.?!:…]"`)
 var notShown = []string{`"Bearer "`, `"Content-Type"`, `"Accept-Language"`}
 
 func TestPageHasNoBareText(t *testing.T) {
-	err := fs.WalkDir(web, "web", func(name string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || filepath.Ext(name) != ".js" {
-			return err
+	sources := uiSources(t)
+	for name, text := range webText(t) {
+		if path.Ext(name) == ".js" && !strings.HasPrefix(name, "web/app/") {
+			sources[name] = text
 		}
-		b, err := fs.ReadFile(web, name)
-		if err != nil {
-			return err
-		}
-		for i, line := range strings.Split(string(b), "\n") {
+	}
+	for name, text := range sources {
+		for i, line := range strings.Split(text, "\n") {
 			s := strings.TrimSpace(line)
 			if strings.HasPrefix(s, "//") || strings.HasPrefix(s, "*") || strings.HasPrefix(s, "/*") {
 				continue
@@ -209,10 +195,56 @@ func TestPageHasNoBareText(t *testing.T) {
 				}
 			}
 		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
+		if strings.HasSuffix(name, ".svelte") {
+			for _, m := range bareMarkup(text) {
+				t.Errorf("%s: %q in the markup is not translated: write {t(\"…\")}", name, m)
+			}
+		}
+	}
+}
+
+var (
+	svelteCode   = regexp.MustCompile(`(?s)<script.*?</script>|<style.*?</style>|<!--.*?-->`)
+	readOutAttr  = regexp.MustCompile(`\s(?:aria-label|placeholder|title|alt|label|line)="([^"{]*[A-Za-z][^"{]*)"`)
+	svelteTag    = regexp.MustCompile(`(?s)<[^<>]*>`)
+	twoLetters   = regexp.MustCompile(`\pL{2,}`)
+	stringInCode = regexp.MustCompile(`"(?:[^"\\]|\\.)*"`)
+)
+
+// bareMarkup finds the words a component's markup shows that do not go through t(): text outside
+// {…}, and the attributes that are shown or read out.
+func bareMarkup(src string) []string {
+	src = svelteCode.ReplaceAllString(src, "")
+	var out []string
+	for _, m := range readOutAttr.FindAllStringSubmatch(src, -1) {
+		out = append(out, m[1])
+	}
+	// What is in {…} is code, with braces of its own.
+	src = stringInCode.ReplaceAllString(src, `""`)
+	var text strings.Builder
+	depth := 0
+	for _, r := range src {
+		switch {
+		case r == '{':
+			depth++
+		case r == '}':
+			depth--
+		case depth == 0:
+			text.WriteRune(r)
+		}
+	}
+	for _, s := range strings.Split(svelteTag.ReplaceAllString(text.String(), "\n"), "\n") {
+		if twoLetters.MatchString(s) {
+			out = append(out, strings.TrimSpace(s))
+		}
+	}
+	return out
+}
+
+func TestBareMarkupIsFound(t *testing.T) {
+	src := `<script>const a = "x";</script><p class="y" title="Read me">Hello {t("there")} {#if a > 1}<b>{"ok"}</b>{/if}</p>`
+	if got := bareMarkup(src); !slices.Equal(got, []string{"Read me", "Hello"}) {
+		t.Fatalf("found %q", got)
 	}
 }
 

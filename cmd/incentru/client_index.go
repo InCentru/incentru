@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -81,29 +82,45 @@ func moduleText(ctx context.Context, registry *connector.Registry, snap *index.S
 	return i18n.Tc(ctx, text)
 }
 
+// webURL is raw when it is a web address, and "" otherwise: it comes from the system, so it may
+// hold anything, and the Client makes it a link.
+func webURL(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return ""
+	}
+	return u.String()
+}
+
+func personItem(p *index.Person) client.FindItem {
+	return client.FindItem{Kind: index.KindPerson, ID: p.ID, Title: p.Name, Detail: p.Email, Systems: p.Systems()}
+}
+
+func groupItem(snap *index.Snapshot, g *index.Group) client.FindItem {
+	return client.FindItem{Kind: index.KindGroup, ID: g.ID, Ref: index.ThingRef(snap.Conn, index.KindGroup, g.ID),
+		Title: cmp.Or(g.Name, g.ID), Detail: g.Email, URL: webURL(g.URL), System: snap.ConnName}
+}
+
 func findItem(ctx context.Context, registry *connector.Registry, h index.Hit) client.FindItem {
 	switch {
 	case h.Person != nil:
-		p := h.Person
-		return client.FindItem{Kind: index.KindPerson, ID: p.ID, Title: p.Name, Detail: p.Email, Systems: p.Systems()}
+		return personItem(h.Person)
 	case h.Group != nil:
-		g := h.Group
-		return client.FindItem{Kind: index.KindGroup, ID: g.ID, Title: cmp.Or(g.Name, g.ID), Detail: g.Email,
-			URL: g.URL, System: h.Snap.ConnName}
+		return groupItem(h.Snap, h.Group)
 	}
 	return recordItem(ctx, registry, h.Snap, h.Record)
 }
 
 func recordItem(ctx context.Context, registry *connector.Registry, snap *index.Snapshot, r *index.Record) client.FindItem {
-	it := client.FindItem{Kind: r.Kind, ID: r.ID, Title: cmp.Or(r.Title, r.ID), State: r.State, Open: r.Open, URL: r.URL,
-		System: snap.ConnName, Updated: cmp.Or(r.Updated, r.Created)}
+	it := client.FindItem{Kind: r.Kind, ID: r.ID, Ref: index.ThingRef(snap.Conn, r.Kind, r.ID), Title: cmp.Or(r.Title, r.ID),
+		State: r.State, Open: r.Open, URL: webURL(r.URL), System: snap.ConnName, Updated: cmp.Or(r.Updated, r.Created)}
 	if len(r.Facts) > 0 {
 		it.Detail = moduleText(ctx, registry, snap, r.Facts[0].Label) + ": " + r.Facts[0].Value
 	}
 	return it
 }
 
-func (o *nodeOps) Find(ctx context.Context, q string, kinds []string, limit int) (client.FindResult, error) {
+func (o *nodeOps) Find(ctx context.Context, q string, kinds, systems []string, limit int) (client.FindResult, error) {
 	res := client.FindResult{Groups: []client.FindGroup{}}
 	if c, err := o.index(); err == nil && c != nil {
 		for _, st := range c.Store.Statuses() {
@@ -112,15 +129,17 @@ func (o *nodeOps) Find(ctx context.Context, q string, kinds []string, limit int)
 			}
 		}
 	}
-	if strings.TrimSpace(q) == "" {
+	// With no words, a system's things are listed; with no system either, there is nothing to find.
+	if strings.TrimSpace(q) == "" && len(systems) == 0 {
 		return res, nil
 	}
 	s, registry, err := o.searcher()
 	if err != nil || s == nil {
 		return res, err
 	}
-	for _, g := range s.Search(q, index.Options{Kinds: kinds, Limit: min(cmp.Or(limit, 10), 50)}) {
-		fg := client.FindGroup{Kind: g.Kind, Label: kindLabel(ctx, registry, g.Hits[0].Snap, g.Kind), More: g.More,
+	opts := index.Options{Kinds: kinds, Systems: systems, List: true, Limit: min(cmp.Or(limit, 10), 50), SplitOther: true}
+	for _, g := range s.Search(q, opts) {
+		fg := client.FindGroup{Key: g.Key, Kind: g.Kind, Systems: g.Systems, Label: kindLabel(ctx, registry, g.Hits[0].Snap, g.Kind), More: g.More,
 			Items: []client.FindItem{}}
 		for _, h := range g.Hits {
 			fg.Items = append(fg.Items, findItem(ctx, registry, h))
@@ -130,7 +149,14 @@ func (o *nodeOps) Find(ctx context.Context, q string, kinds []string, limit int)
 	return res, nil
 }
 
-func (o *nodeOps) Person(ctx context.Context, id string) (client.PersonView, error) {
+// What a page of a person or a thing lists.
+const (
+	pageItems    = 5
+	maxPageItems = 200
+	pageNoticed  = 10
+)
+
+func (o *nodeOps) Person(ctx context.Context, id string, limit int) (client.PersonView, error) {
 	s, registry, err := o.searcher()
 	if err != nil {
 		return client.PersonView{}, err
@@ -148,7 +174,7 @@ func (o *nodeOps) Person(ctx context.Context, id string) (client.PersonView, err
 		a := r.Account
 		pa := client.PersonAccount{System: r.Snap.ConnName, Connector: r.Snap.Connector, ID: a.ID, Name: a.Name,
 			Email: a.Email, Login: a.Login, On: !a.Off, Admin: a.Admin, Groups: s.People.AccountGroups(r),
-			Roles: a.Roles, TwoStep: a.TwoStep, LastSignIn: a.LastSignIn, URL: a.URL, Facts: []client.Fact{}}
+			Roles: a.Roles, TwoStep: a.TwoStep, LastSignIn: a.LastSignIn, URL: webURL(a.URL), Facts: []client.Fact{}}
 		if pa.Groups == nil {
 			pa.Groups = []string{}
 		}
@@ -160,14 +186,17 @@ func (o *nodeOps) Person(ctx context.Context, id string) (client.PersonView, err
 		}
 		v.Accounts = append(v.Accounts, pa)
 	}
-	v.Things = personThings(ctx, registry, s, p)
+	v.Things = personThings(ctx, registry, s, p, limit)
+	// Answers that can't be read join nobody, so there is nothing to take back.
+	same, _ := o.joinedBy(p)
+	v.Joined = len(same) > 0
 	for _, m := range p.Maybe {
 		if q := s.People.ByID[m]; q != nil {
-			v.Maybe = append(v.Maybe, client.FindItem{Kind: index.KindPerson, ID: q.ID, Title: q.Name, Detail: q.Email,
-				Systems: q.Systems()})
+			v.Maybe = append(v.Maybe, personItem(q))
 		}
 	}
-	if v.Noticed, err = o.Noticed(ctx, time.Time{}, p.ID); err != nil {
+	v.Noticed, err = o.noticed(ctx, time.Time{}, pageNoticed, func(_ index.Event, person string) bool { return person == p.ID })
+	if err != nil {
 		return client.PersonView{}, err
 	}
 	return v, nil
@@ -175,7 +204,7 @@ func (o *nodeOps) Person(ctx context.Context, id string) (client.PersonView, err
 
 // personThings are the things that point at the person: by an address of theirs in any system,
 // or by a login or id of their account in the thing's own system.
-func personThings(ctx context.Context, registry *connector.Registry, s *index.Searcher, p *index.Person) []client.PersonThings {
+func personThings(ctx context.Context, registry *connector.Registry, s *index.Searcher, p *index.Person, limit int) []client.PersonThings {
 	emails := map[string]bool{}
 	local := map[string]bool{} // conn + "\x00" + lower-case login or id
 	for _, r := range p.Accounts {
@@ -188,53 +217,183 @@ func personThings(ctx context.Context, registry *connector.Registry, s *index.Se
 			}
 		}
 	}
-	type key struct{ conn, kind, link string }
-	groups := map[key]*client.PersonThings{}
-	var order []key
-	items := map[key][]*index.Record{}
-	for _, snap := range s.Snaps {
+	return pointing(ctx, registry, s.Snaps, limit, func(snap *index.Snapshot, l index.Link) bool {
+		return l.Kind == index.KindPerson && slices.ContainsFunc(l.Values, func(v string) bool {
+			v = strings.ToLower(strings.TrimSpace(v))
+			return emails[v] || local[snap.Conn+"\x00"+v]
+		})
+	})
+}
+
+// pointing are the things with a link that match accepts, by system, kind and link, the newest
+// first and at most limit of each.
+func pointing(ctx context.Context, registry *connector.Registry, snaps []*index.Snapshot, limit int,
+	match func(*index.Snapshot, index.Link) bool) []client.PersonThings {
+	type key struct{ kind, link string }
+	out := []client.PersonThings{}
+	for _, snap := range snaps {
+		found := map[key][]*index.Record{}
+		var order []key
 		for i := range snap.Records {
 			r := &snap.Records[i]
 			for _, l := range r.Links {
-				if l.Kind != index.KindPerson || !slices.ContainsFunc(l.Values, func(v string) bool {
-					v = strings.ToLower(strings.TrimSpace(v))
-					return emails[v] || local[snap.Conn+"\x00"+v]
-				}) {
+				if !match(snap, l) {
 					continue
 				}
-				k := key{snap.Conn, r.Kind, l.Label}
-				g := groups[k]
-				if g == nil {
-					g = &client.PersonThings{System: snap.ConnName, Kind: r.Kind, Label: kindLabel(ctx, registry, snap, r.Kind),
-						Link: moduleText(ctx, registry, snap, l.Label), Items: []client.FindItem{}}
-					groups[k] = g
+				k := key{r.Kind, l.Label}
+				if found[k] == nil {
 					order = append(order, k)
 				}
-				g.Count++
+				if last := len(found[k]) - 1; last < 0 || found[k][last] != r {
+					found[k] = append(found[k], r)
+				}
+			}
+		}
+		for _, k := range order {
+			rs := found[k]
+			g := client.PersonThings{System: snap.ConnName, Kind: k.kind, Label: kindLabel(ctx, registry, snap, k.kind),
+				Link: moduleText(ctx, registry, snap, k.link), Count: len(rs), Items: []client.FindItem{}}
+			for _, r := range rs {
 				if r.Open != nil && *r.Open {
 					g.Open++
 				}
-				items[k] = append(items[k], r)
+			}
+			slices.SortStableFunc(rs, func(a, b *index.Record) int {
+				return cmp.Or(b.Updated, b.Created).Compare(cmp.Or(a.Updated, a.Created))
+			})
+			for _, r := range rs[:min(len(rs), pageLimit(limit))] {
+				g.Items = append(g.Items, recordItem(ctx, registry, snap, r))
+			}
+			out = append(out, g)
+		}
+	}
+	return out
+}
+
+func pageLimit(limit int) int { return min(cmp.Or(limit, pageItems), maxPageItems) }
+
+func (o *nodeOps) Thing(ctx context.Context, ref string, limit int) (client.ThingView, error) {
+	s, registry, err := o.searcher()
+	if err != nil {
+		return client.ThingView{}, err
+	}
+	var snap *index.Snapshot
+	var g *index.Group
+	var r *index.Record
+	if s != nil {
+		snap, g, r = s.Thing(ref)
+	}
+	if snap == nil {
+		return client.ThingView{}, client.Problemf(http.StatusNotFound, "This is not in the list any more.")
+	}
+	v := client.ThingView{Ref: ref, System: snap.ConnName, Connector: snap.Connector, Facts: []client.Fact{}, Links: []client.ThingLink{}}
+	var facts []index.Fact
+	linked := map[string]bool{}
+	if g != nil {
+		v.Kind, v.ID, v.Title, v.Detail, v.URL = index.KindGroup, g.ID, cmp.Or(g.Name, g.ID), g.Email, webURL(g.URL)
+		facts = g.Facts
+		if l := memberLink(ctx, s, snap, g, limit); len(l.Items)+len(l.Values) > 0 {
+			v.Links = append(v.Links, l)
+		}
+	} else {
+		v.Kind, v.ID, v.Title, v.State, v.Open, v.URL = r.Kind, r.ID, cmp.Or(r.Title, r.ID), r.State, r.Open, webURL(r.URL)
+		v.Created, v.Updated = r.Created, r.Updated
+		facts = r.Facts
+		for _, l := range r.Links {
+			tl := thingLink(ctx, registry, s, snap, l, limit)
+			if len(tl.Items) > 0 {
+				linked[l.Label] = true
+			}
+			if len(tl.Items)+len(tl.Values) > 0 {
+				v.Links = append(v.Links, tl)
 			}
 		}
 	}
-	var out []client.PersonThings
-	for _, k := range order {
-		g := groups[k]
-		rs := items[k]
-		slices.SortStableFunc(rs, func(a, b *index.Record) int {
-			return cmp.Or(b.Updated, b.Created).Compare(cmp.Or(a.Updated, a.Created))
-		})
-		snap := snapOf(s, k.conn)
-		for _, r := range rs[:min(len(rs), 5)] {
-			g.Items = append(g.Items, recordItem(ctx, registry, snap, r))
+	v.Label = kindLabel(ctx, registry, snap, v.Kind)
+	for _, f := range facts {
+		if !linked[f.Label] {
+			v.Facts = append(v.Facts, client.Fact{Label: moduleText(ctx, registry, snap, f.Label), Value: f.Value})
 		}
-		out = append(out, *g)
 	}
-	if out == nil {
-		out = []client.PersonThings{}
+	v.Things = pointing(ctx, registry, []*index.Snapshot{snap}, limit, func(_ *index.Snapshot, l index.Link) bool {
+		return l.Kind == v.Kind && slices.ContainsFunc(l.Values, func(x string) bool { return strings.TrimSpace(x) == v.ID })
+	})
+	v.Noticed, err = o.noticed(ctx, time.Time{}, pageNoticed, func(e index.Event, _ string) bool {
+		return e.Conn == snap.Conn && e.Item.Kind == v.Kind && e.Item.ID == v.ID
+	})
+	return v, err
+}
+
+// thingLink is where one of a thing's links leads. Of the values that are nothing in the list,
+// only email addresses are kept: a number would tell nobody anything.
+func thingLink(ctx context.Context, registry *connector.Registry, s *index.Searcher, snap *index.Snapshot, l index.Link, limit int) client.ThingLink {
+	var items []client.FindItem
+	var values []string
+	for i, value := range l.Values {
+		if slices.Contains(l.Values[:i], value) {
+			continue
+		}
+		value = strings.TrimSpace(value)
+		if l.Kind == index.KindPerson {
+			if p := s.PersonFor(snap, value); p != nil {
+				if !slices.ContainsFunc(items, func(it client.FindItem) bool { return it.ID == p.ID }) {
+					items = append(items, personItem(p))
+				}
+				continue
+			}
+		} else if _, g, r := s.Thing(index.ThingRef(snap.Conn, l.Kind, value)); g != nil {
+			items = append(items, groupItem(snap, g))
+			continue
+		} else if r != nil {
+			items = append(items, recordItem(ctx, registry, snap, r))
+			continue
+		}
+		if strings.Contains(value, "@") {
+			values = append(values, value)
+		}
 	}
-	return out
+	return cutLink(moduleText(ctx, registry, snap, l.Label), items, values, limit)
+}
+
+// memberLink is the group's members: those the group lists, and those whose account lists it.
+func memberLink(ctx context.Context, s *index.Searcher, snap *index.Snapshot, g *index.Group, limit int) client.ThingLink {
+	var items []client.FindItem
+	var values []string
+	seen := map[*index.Person]bool{}
+	add := func(p *index.Person) {
+		if !seen[p] {
+			seen[p] = true
+			items = append(items, personItem(p))
+		}
+	}
+	for _, m := range g.Members {
+		if p := s.PersonFor(snap, m); p != nil {
+			add(p)
+		} else if strings.Contains(m, "@") {
+			values = append(values, strings.TrimSpace(m))
+		}
+	}
+	name := cmp.Or(g.Name, g.Email, g.ID)
+	for i := range snap.Accounts {
+		a := &snap.Accounts[i]
+		if slices.Contains(a.Groups, name) {
+			if p := s.People.Of(snap.Conn, a.ID); p != nil {
+				add(p)
+			}
+		}
+	}
+	slices.SortStableFunc(items, func(a, b client.FindItem) int { return cmp.Compare(index.Fold(a.Title), index.Fold(b.Title)) })
+	return cutLink(i18n.Tc(ctx, "Members"), items, values, limit)
+}
+
+// cutLink keeps at most limit entries of a link and counts the others.
+func cutLink(label string, items []client.FindItem, values []string, limit int) client.ThingLink {
+	n := pageLimit(limit)
+	l := client.ThingLink{Label: label, Items: []client.FindItem{}, Values: []string{}}
+	l.Items = append(l.Items, items[:min(len(items), n)]...)
+	l.Values = append(l.Values, values[:min(len(values), n-len(l.Items))]...)
+	l.More = len(items) + len(values) - len(l.Items) - len(l.Values)
+	return l
 }
 
 func snapOf(s *index.Searcher, conn string) *index.Snapshot {
@@ -267,7 +426,62 @@ func (o *nodeOps) SamePerson(ctx context.Context, id, other string, same bool) (
 	if err != nil {
 		return client.PersonView{}, err
 	}
-	return o.Person(ctx, s.People.Of(first.Snap.Conn, first.Account.ID).ID)
+	return o.Person(ctx, s.People.Of(first.Snap.Conn, first.Account.ID).ID, 0)
+}
+
+// joinedBy are the saved answers that two of the person's accounts are one person's.
+func (o *nodeOps) joinedBy(p *index.Person) ([]index.Decision, error) {
+	c, err := o.index()
+	if err != nil || c == nil {
+		return nil, err
+	}
+	all, err := c.Store.Decisions()
+	if err != nil {
+		return nil, err
+	}
+	theirs := map[string]bool{}
+	for _, r := range p.Accounts {
+		theirs[r.Key()] = true
+	}
+	var out []index.Decision
+	for _, d := range all {
+		if d.Same && theirs[d.A] && theirs[d.B] {
+			out = append(out, d)
+		}
+	}
+	return out, nil
+}
+
+func (o *nodeOps) SplitPerson(ctx context.Context, id string) (client.PersonView, error) {
+	s, _, err := o.searcher()
+	if err != nil {
+		return client.PersonView{}, err
+	}
+	var p *index.Person
+	if s != nil {
+		p = s.People.ByID[id]
+	}
+	if p == nil {
+		return client.PersonView{}, client.Problemf(http.StatusNotFound, "This person is not in the list any more.")
+	}
+	same, err := o.joinedBy(p)
+	if err != nil {
+		return client.PersonView{}, err
+	}
+	c, err := o.index()
+	if err != nil {
+		return client.PersonView{}, err
+	}
+	for _, d := range same {
+		if err := c.Store.Decide(index.Decision{A: d.A, B: d.B, At: time.Now().UTC()}); err != nil {
+			return client.PersonView{}, err
+		}
+	}
+	first := p.Accounts[0]
+	if s, _, err = o.searcher(); err != nil {
+		return client.PersonView{}, err
+	}
+	return o.Person(ctx, s.People.Of(first.Snap.Conn, first.Account.ID).ID, 0)
 }
 
 func (o *nodeOps) IndexStatus(ctx context.Context) (client.IndexView, error) {
@@ -280,8 +494,11 @@ func (o *nodeOps) IndexStatus(ctx context.Context) (client.IndexView, error) {
 		return client.IndexView{}, err
 	}
 	all := map[string]index.Status{}
+	var searcher *index.Searcher
+	var registry *connector.Registry
 	if c, err := o.index(); err == nil && c != nil {
 		all = c.Store.Statuses()
+		searcher, registry, _ = o.searcher()
 	}
 	v := client.IndexView{Systems: []client.IndexSystem{},
 		EveryMinutes: cmp.Or(data.Settings.IndexEveryMinutes, int(index.DefaultEvery/time.Minute))}
@@ -299,6 +516,16 @@ func (o *nodeOps) IndexStatus(ctx context.Context) (client.IndexView, error) {
 		sys := client.IndexSystem{System: c.Name, Connector: c.Connector, State: state, Words: indexWords(ctx, state, st),
 			People: st.People, Groups: st.Groups, Things: st.Records, Fetched: st.Fetched,
 			Limit: cmp.Or(c.Limit, index.DefaultLimit), Partial: st.Partial, Last: st.Last, Error: st.Error}
+		if searcher != nil {
+			snap := snapOf(searcher, c.ID)
+			for _, k := range searcher.Kinds(c.Name) {
+				label := kindLabel(ctx, registry, snap, k.Kind)
+				if k.Kind == index.KindOther && k.Label != "" {
+					label = moduleText(ctx, registry, snap, k.Label)
+				}
+				sys.Kinds = append(sys.Kinds, client.KindCount{Kind: k.Kind, Label: label, Count: k.Count})
+			}
+		}
 		v.Systems = append(v.Systems, sys)
 	}
 	return v, nil
@@ -382,6 +609,12 @@ func (o *nodeOps) SetIndex(ctx context.Context, system string, edit client.Index
 }
 
 func (o *nodeOps) Noticed(ctx context.Context, since time.Time, person string) ([]client.Noticed, error) {
+	return o.noticed(ctx, since, 0, func(_ index.Event, whose string) bool { return person == "" || whose == person })
+}
+
+// noticed are the newest changes since since that match accepts, at most limit of them unless it
+// is 0. match gets the id of the person whose account changed, or "".
+func (o *nodeOps) noticed(ctx context.Context, since time.Time, limit int, match func(e index.Event, person string) bool) ([]client.Noticed, error) {
 	out := []client.Noticed{}
 	c, err := o.index()
 	if err != nil || c == nil {
@@ -392,7 +625,7 @@ func (o *nodeOps) Noticed(ctx context.Context, since time.Time, person string) (
 		return out, err
 	}
 	events := c.Store.Events(since)
-	for i := len(events) - 1; i >= 0; i-- {
+	for i := len(events) - 1; i >= 0 && (limit == 0 || len(out) < limit); i-- {
 		e := events[i]
 		n := client.Noticed{ID: e.ID, Time: e.Time, System: e.ConnName, Kind: e.Kind, ItemKind: e.Item.Kind,
 			ItemID: e.Item.ID, ItemTitle: e.Item.Title, Fact: e.Fact, Before: e.Before, After: e.After,
@@ -406,7 +639,7 @@ func (o *nodeOps) Noticed(ctx context.Context, since time.Time, person string) (
 				}
 			}
 		}
-		if person != "" && n.Person != person {
+		if !match(e, n.Person) {
 			continue
 		}
 		if n.Fact != "" {

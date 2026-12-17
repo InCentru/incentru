@@ -23,6 +23,57 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   compiles every step expression and reports required action inputs a step leaves out. See
   [Tasks](docs/connector-contract.md#tasks).
 
+- Website checks that need only an address. Add any website, in the Client with "Any website" or
+  with `incentru connection add website --set addresses=example.org`, and incentru tells you in
+  plain sentences whether it answers and how fast, when its certificate and its domain run out,
+  its DNS records, broken links (keeping to the site's robots.txt, one page at a time), whether
+  plain http moves visitors to https, and whether chosen pages changed. Four watches look only for
+  trouble: a site down, a certificate or domain running out within 30 days, changed DNS records
+  and new broken links. A system's page now lists what its last check found, in words. See
+  [Website checks](docs/website-checks.md).
+
+- Systems is rebuilt. Each system shows its state in words and, when it stopped, the button that
+  fixes it, such as "Sign in to Zendesk"; where the system signs in through its own page, that one
+  button signs in again and everything that waited carries on. Adding a system starts from "What do
+  you want to add?": a search, chips for each family (websites and shops, mail and files, helpdesk
+  and chat, devices, payments, code, databases), and one "Sign in with …" button where the system
+  supports it. "Any website" needs only an address. Every system has its own page: how it's doing,
+  things to do there, what's in it (each kind opens Find), what incentru watches, who may do what,
+  and its sign-in details. Find links to "Choose what is kept", and the health page is now Help in
+  Settings. Integrations can use the new category `payments`.
+
+- Find shows what it found by kind, with buttons to see only people, tickets, orders, files or any
+  other kind your systems hold. A person's page shows their account in each system with the facts
+  that matter, the things that point at them, people who may be the same person, and what changed
+  lately. Groups and every other kind of thing have a page too, with their key facts and links to
+  what belongs with them, such as an order's customer or a group's members. Each page opens the
+  account or thing in its own system. If you said two accounts are one person's by mistake, you can
+  now take it back. What you search for, and the names of people and things, never end up in an
+  address or a window title, which a browser keeps in its history. See
+  [Find people and things](docs/find.md).
+
+- The Client has a new look and a new Home. The menu has five places: Home, Find, Tasks, Activity and
+  Systems, with Settings at the bottom. Home says what needs you, with the button that fixes it,
+  offers the jobs at hand, and shows each of your systems with its state in words. One search field
+  looks in every system at once; Ctrl K (⌘K on a Mac) opens it from anywhere. Nothing on Home needs
+  an AI tool. With no system yet, Home offers a quick start, a made-up company to try, or the setup
+  from your other computer, instead of opening the setup by itself. Home draws at once from what it
+  showed last time, and keeps no names for that. Approvals, AI conversations and the list of every
+  request are now parts of Activity; Privacy, AI tools, Your data and InCentru Cloud are parts of
+  Settings. Every earlier address still works. See [The InCentru Client](docs/client.md).
+
+- incentru opens in a window of its own instead of a browser tab, on Windows, macOS and Linux. The
+  icon near the clock (the menu bar on macOS) shows what needs you: the newest change waiting for
+  your approval, which you can approve right there, other things to fix, Open incentru, Pause AI
+  access and Quit incentru. Notifications of a waiting change have Approve and Open buttons.
+  incentru starts when you sign in, without opening its window; Settings turns that off.
+  `incentru://` links, which AI tools' answers and notifications use once the app has run, open
+  the right page. Sign-in pages, other sites and guides open in your browser, and files you save
+  go to your Downloads folder. See [The incentru app](docs/client.md#the-incentru-app).
+
+- Signing in to a system from the connection form finishes even when the sign-in page opened in
+  another browser.
+
 - incentru keeps a list of the people, groups and other things (pages, orders, tickets, files,
   devices...) in each of your systems, on this computer, encrypted, and never sent anywhere. It
   refreshes every 15 minutes. With it you can find anyone or anything across every system at once,

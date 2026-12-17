@@ -1,0 +1,266 @@
+<!--
+  Copyright 2026 The InCentru owners
+  SPDX-License-Identifier: Apache-2.0
+-->
+<script lang="ts">
+  import { onMount, untrack } from "svelte";
+  import { get, post } from "../lib/api";
+  import { t, tn } from "../lib/i18n";
+  import { to } from "../lib/router";
+  import { answers, ask, finding, keep } from "../lib/store.svelte";
+  import type { FindGroup, FindResult, IndexView } from "../lib/types";
+  import { names, when } from "../lib/when";
+  import Button from "../parts/Button.svelte";
+  import Card from "../parts/Card.svelte";
+  import Chip from "../parts/Chip.svelte";
+  import Empty from "../parts/Empty.svelte";
+  import ErrorBox from "../parts/ErrorBox.svelte";
+  import PageHeader from "../parts/PageHeader.svelte";
+  import Rows from "../parts/Rows.svelte";
+  import SearchField from "../parts/SearchField.svelte";
+  import Section from "../parts/Section.svelte";
+
+  const EACH = 10; // of each kind in Everything
+  const ONE = 50; // with one kind chosen
+
+  let text = $state(finding.text);
+  let error = $state("");
+  const none = $derived(answers().connections?.length === 0);
+  const size = (g: FindGroup) => g.items.length + (g.more || 0);
+  const groups = $derived(finding.all?.groups || []);
+  const total = $derived(groups.reduce((n, g) => n + size(g), 0));
+  const shown = $derived(
+    finding.chip ? groups.filter((g) => g.key === finding.chip).map((g) => (finding.one?.key === g.key ? finding.one : g)) : groups,
+  );
+
+  // Where each system's list stands.
+  const systems = $derived(answers().index?.systems || []);
+  const inState = (state: string) => systems.filter((s) => s.state === state).map((s) => s.system);
+  const waiting = $derived(inState("waiting"));
+  const first = $derived(systems.filter((s) => s.state === "waiting" || (s.state === "refreshing" && !s.last)).map((s) => s.system));
+  const failed = $derived(inState("failed"));
+  const unsupported = $derived(inState("unsupported"));
+  // The oldest list says how old the answers can be.
+  const refreshed = $derived(systems.filter((s) => s.state !== "off" && s.last).map((s) => s.last!).sort()[0]);
+
+  async function look(q: string) {
+    finding.asked = q;
+    error = "";
+    if (!q) return;
+    try {
+      const got = await get<FindResult>(`/api/find?limit=${EACH}&q=${encodeURIComponent(q)}`);
+      if (finding.asked !== q) return;
+      finding.all = got;
+      const chosen = got.groups?.find((g) => g.key === finding.chip);
+      if (chosen) lookIn(chosen);
+      else finding.chip = "";
+    } catch (e) {
+      if (finding.asked !== q) return;
+      finding.all = finding.one = null;
+      error = (e as Error).message;
+    }
+  }
+  /** lookIn asks for more of one kind than Everything shows. */
+  async function lookIn(group: FindGroup) {
+    if (!group.more) {
+      finding.one = null;
+      return;
+    }
+    const q = finding.asked;
+    try {
+      const got = await get<FindResult>(`/api/find?limit=${ONE}&kinds=${encodeURIComponent(group.kind)}&q=${encodeURIComponent(q)}`);
+      if (finding.asked === q && finding.chip === group.key) finding.one = got.groups?.find((g) => g.key === group.key) || null;
+    } catch (e) {
+      if (finding.asked === q) error = (e as Error).message;
+    }
+  }
+  function pick(group?: FindGroup) {
+    finding.chip = group?.key || "";
+    finding.one = null;
+    if (group) lookIn(group);
+  }
+
+  let timer: ReturnType<typeof setTimeout>;
+  function search(q: string) {
+    clearTimeout(timer);
+    if (q) finding.system = finding.kind = finding.label = "";
+    if (q !== finding.text) finding.chip = "";
+    if (!q) finding.all = finding.one = null;
+    error = "";
+    finding.text = q;
+    finding.asked = "";
+  }
+  const soon = (q: string) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => q !== finding.text && search(q), 200);
+  };
+  // The search changes from outside too: on Home, or with a link. Coming back from a page finds
+  // its results still here, and asks for nothing.
+  $effect(() => {
+    const q = finding.text;
+    if (q === finding.asked) return;
+    untrack(() => {
+      if (text.trim() !== q) text = q;
+      look(q);
+    });
+  });
+
+  // While a list is being made, ask how far it is, and search again once it is there.
+  let asking = $state(false); // "look now" was pressed, and no list has moved yet
+  let problem = $state("");
+  const busy = $derived(asking || first.length > 0 || systems.some((s) => s.state === "refreshing"));
+  $effect(() => {
+    if (!busy) return;
+    const every = setInterval(() => ask("index", "/api/index").catch(() => {}), 3000);
+    return () => {
+      clearInterval(every);
+      if (here) untrack(() => (finding.asked = ""));
+    };
+  });
+  let patience: ReturnType<typeof setTimeout>;
+  $effect(() => {
+    if (systems.some((s) => s.state === "refreshing")) asking = false;
+  });
+  async function refresh() {
+    problem = "";
+    asking = true;
+    clearTimeout(patience);
+    patience = setTimeout(() => (asking = false), 15000);
+    try {
+      keep({ index: await post<IndexView>("/api/index/refresh") });
+    } catch (e) {
+      asking = false;
+      problem = (e as Error).message;
+    }
+  }
+
+  let here = true;
+  onMount(() => {
+    ask("connections", "/api/connections").catch(() => {});
+    ask("index", "/api/index").catch(() => {});
+    return () => {
+      here = false;
+      clearTimeout(timer);
+      clearTimeout(patience);
+    };
+  });
+
+  // Browsing lists one system's things, without a search.
+  let browsed = $state.raw<FindResult | null>(null);
+  const browsing = $derived(!!finding.system && !finding.text);
+  const listed = $derived((browsed?.groups || []).filter((g) => finding.kind !== "other" || !finding.label || g.label === finding.label));
+  $effect(() => {
+    const system = finding.system;
+    const kind = finding.kind;
+    browsed = null;
+    if (!system) return;
+    untrack(async () => {
+      try {
+        const kinds = kind ? `&kinds=${encodeURIComponent(kind)}` : "";
+        const got = await get<FindResult>(`/api/find?limit=${ONE}&system=${encodeURIComponent(system)}${kinds}`);
+        if (finding.system === system && finding.kind === kind) browsed = got;
+      } catch (e) {
+        error = (e as Error).message;
+      }
+    });
+  });
+  const everything = () => {
+    finding.system = finding.kind = finding.label = "";
+  };
+
+  const title = (g: FindGroup) => (g.systems?.length === 1 ? t("{label} in {system}", { label: g.label, system: g.systems[0] }) : g.label);
+</script>
+
+<PageHeader title={t("Find")} line={t("Looks in all your systems at once. The search runs on this computer.")} />
+<div class="search">
+  <SearchField bind:value={text} onsearch={search} oninput={soon}
+    count={finding.text && finding.all ? tn(total, "{n} found", "{n} found") : undefined} />
+  {#if groups.length > 1}
+    <div class="chips" role="group" aria-label={t("Show")}>
+      <Chip label={`${t("Everything")} · ${total}`} on={!finding.chip} onclick={() => pick()} />
+      {#each groups as group (group.key)}
+        <Chip label={`${group.label} · ${size(group)}`} on={finding.chip === group.key} onclick={() => pick(group)} />
+      {/each}
+    </div>
+  {/if}
+</div>
+
+{#if error}<ErrorBox text={error} />{/if}
+
+{#if none}
+  <Empty icon="plug" title={t("No system to look in yet")}>
+    {t("Add a system first. incentru then keeps a list of the people and things in it, so you can find them here.")}
+    {#snippet buttons()}<Button kind="primary" href="#connect">{t("Add a system")}</Button>{/snippet}
+  </Empty>
+{:else}
+  {#if browsing}
+    <div class="browse">
+      <h2>{finding.label ? t("{label} in {system}", { label: finding.label, system: finding.system }) : t("Everything in {system}", { system: finding.system })}</h2>
+      <Button onclick={everything}>{t("Back to everything")}</Button>
+    </div>
+    {#each listed as group (group.key)}
+      {#if finding.label}
+        <Rows items={group.items} count={size(group)} />
+      {:else}
+        <Section id={`kind-${listed.indexOf(group)}`} title={title(group)}>
+          <Rows items={group.items} count={size(group)} />
+        </Section>
+      {/if}
+    {:else}
+      {#if browsed}<p class="note">{t("Nothing is listed here yet.")}</p>{/if}
+    {/each}
+  {:else if finding.text && finding.all}
+    {#each shown as group (group.key)}
+      <Section id={`kind-${groups.indexOf(group)}`} title={title(group)}>
+        <Rows items={group.items} count={finding.chip ? size(group) : group.items.length} systems={(group.systems?.length || 0) > 1} />
+        {#if !finding.chip && group.more}
+          <div><Button onclick={() => pick(group)}>{t("Show all {n}", { n: size(group) })}</Button></div>
+        {/if}
+      </Section>
+    {:else}
+      <p class="note">{t("Nothing found for “{text}”.", { text: finding.asked || finding.text })}</p>
+    {/each}
+  {:else if !finding.text && !first.length}
+    <Empty icon="find" title={t("Find anyone or anything")}>
+      {t("Type a name, an email address or a few words from a title, such as an order, a page, a file or a ticket.")}
+    </Empty>
+  {/if}
+
+  {#if first.length}
+    <Card title={t("incentru is still listing what is in {systems}", { systems: names(first) })}>
+      <p>{waiting.length && !asking
+        ? t("Until that is done, what is there can't be found here.")
+        : t("This can take a few minutes. What it finds shows up here by itself.")}</p>
+      {#snippet buttons()}
+        {#if waiting.length && !asking}<Button kind="primary" onclick={refresh}>{t("Look through them now")}</Button>{/if}
+      {/snippet}
+    </Card>
+  {/if}
+  {#each failed as system (system)}
+    <p class="note">{t("{system} could not be looked through, so what is here may be old.", { system })} <a href={to("connections", system)}>{t("See what is wrong")}</a></p>
+  {/each}
+  {#if unsupported.length}<p class="note">{t("incentru can't look inside {systems} yet.", { systems: names(unsupported) })}</p>{/if}
+  {#if problem}<ErrorBox text={problem} />{/if}
+
+  {#if refreshed}
+    <div class="foot">
+      <p>{t("incentru keeps a list of names and titles from your systems, encrypted on this computer, so search is instant.")}
+        {t("Refreshed {when}.", { when: when(refreshed) })} <a href="#systems">{t("Choose what is kept")}</a></p>
+      <Button disabled={busy} onclick={refresh}>{busy ? t("Refreshing…") : t("Refresh now")}</Button>
+    </div>
+  {/if}
+{/if}
+
+<style>
+  .search{display:flex;flex-direction:column;gap:14px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .note,.foot{color:var(--text-2);font-size:15px}
+  .note a,.foot a{color:var(--text);text-underline-offset:3px}
+  .browse{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+  .browse h2{font-size:20px;font-weight:600}
+  .foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;font-size:14px}
+  .foot p{flex:0 1 80ch}
+  @media (max-width:640px){
+    .chips{flex-wrap:nowrap;margin:0 -16px;padding:2px 16px;overflow-x:auto;scrollbar-width:none}
+  }
+</style>

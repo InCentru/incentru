@@ -124,3 +124,23 @@ func BenchmarkSearch50k(b *testing.B) {
 		s.Search("ion", Options{})
 	}
 }
+
+func TestListAndCountOneSystem(t *testing.T) {
+	s := NewSearcher(sample(), nil)
+	if g := s.Search("", Options{Systems: []string{"Helpdesk"}}); g != nil {
+		t.Fatalf("no words without List found %v", g)
+	}
+	g := s.Search("", Options{Systems: []string{"Helpdesk"}, Kinds: []string{"ticket"}, List: true})
+	if len(g) != 1 || len(g[0].Hits) != 1 || g[0].Hits[0].Record.ID != "T-1042" {
+		t.Fatalf("listing = %+v", g)
+	}
+	for _, grp := range s.Search("", Options{Systems: []string{"Directory"}, List: true}) {
+		if grp.Kind == "ticket" {
+			t.Fatal("a ticket listed under Directory")
+		}
+	}
+	kinds := s.Kinds("Helpdesk")
+	if len(kinds) != 2 || kinds[0].Kind != KindPerson || kinds[1] != (KindCount{Kind: "ticket", Label: "Tickets", Count: 1}) {
+		t.Fatalf("kinds = %+v", kinds)
+	}
+}

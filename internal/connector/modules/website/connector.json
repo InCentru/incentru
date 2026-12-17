@@ -1,0 +1,734 @@
+{
+  "contract": 1,
+  "language": 5,
+  "kind": "builtin",
+  "key": "website",
+  "name": "Website",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "website",
+  "description": "See whether your websites are up, when their certificate and domain run out, and find broken links. Needs only the address.",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#website",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "addresses",
+        "type": "text",
+        "required": true,
+        "group": "simple",
+        "label": "Website addresses",
+        "help": "One or more addresses, such as example.org or https://shop.example.org. Put each on its own line, or separate them with commas.",
+        "placeholder": "example.org"
+      },
+      {
+        "key": "pages",
+        "type": "text",
+        "group": "advanced",
+        "label": "Pages to watch for changes",
+        "help": "Pages whose content you want to hear about when it changes, one per line, such as https://example.org/prices. Leave empty to watch none."
+      },
+      {
+        "key": "link_limit",
+        "type": "integer",
+        "group": "advanced",
+        "label": "Pages to check for broken links",
+        "min": 1,
+        "max": 500,
+        "help": "How many pages of each site are read when looking for broken links. 50 when empty.",
+        "placeholder": "50"
+      }
+    ],
+    "setup": [
+      "Type the address of your website, the way you would in a browser.",
+      "There is nothing to sign in to: incentru looks at the site the way a visitor does.",
+      "When it looks for broken links, incentru reads one page at a time and keeps out of the parts the site's robots.txt file asks visitors like it to leave alone."
+    ]
+  },
+  "capabilities": [
+    "test"
+  ],
+  "privacy": {
+    "preset": "hide-personal",
+    "outside_content": false,
+    "classes": {
+      "added": "organisational",
+      "address": "organisational",
+      "broken": "organisational",
+      "certificates": "organisational",
+      "change": "organisational",
+      "changed": "organisational",
+      "changes": "organisational",
+      "checked": "organisational",
+      "could_not_read": "organisational",
+      "count": "organisational",
+      "covers": "organisational",
+      "covers_host": "organisational",
+      "days_left": "organisational",
+      "domain": "organisational",
+      "domains": "organisational",
+      "expires": "organisational",
+      "final_url": "organisational",
+      "first_check": "organisational",
+      "found": "organisational",
+      "found_on": "organisational",
+      "host": "organisational",
+      "https_redirect": "organisational",
+      "issuer": "organisational",
+      "items": "organisational",
+      "known": "organisational",
+      "last_changed": "organisational",
+      "links_checked": "organisational",
+      "new": "organisational",
+      "pages": "organisational",
+      "pages_checked": "organisational",
+      "records": "organisational",
+      "registered": "organisational",
+      "registrar": "organisational",
+      "removed": "organisational",
+      "says": "organisational",
+      "seconds": "organisational",
+      "since": "organisational",
+      "sites": "organisational",
+      "status": "organisational",
+      "stopped": "organisational",
+      "trusted": "organisational",
+      "type": "organisational",
+      "up": "organisational",
+      "url": "organisational",
+      "valid_from": "organisational",
+      "value": "organisational",
+      "what": "organisational"
+    }
+  },
+  "tasks": [
+    {
+      "key": "up",
+      "title": "Is my website up?",
+      "request": "Using {system}, tell me whether my website is up and how fast it answers.",
+      "actions": [
+        "status"
+      ]
+    },
+    {
+      "key": "certificate",
+      "title": "When does my certificate run out?",
+      "request": "Using {system}, tell me when the certificate and the domain of my website run out.",
+      "actions": [
+        "certificate",
+        "domain"
+      ]
+    },
+    {
+      "key": "links",
+      "title": "Find broken links",
+      "request": "Using {system}, find the broken links on my website and tell me which pages they are on.",
+      "actions": [
+        "broken_links"
+      ]
+    }
+  ],
+  "actions": {
+    "status": {
+      "title": "Check that a website is up",
+      "description": "Requests each website and tells whether it answers, with its status code, how long it took and the address it ends on after redirects. Also tells whether the plain http address moves visitors to https.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "one of the connection's website addresses, such as example.org; empty means all of them"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "sites": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "address": {
+                  "type": "string"
+                },
+                "up": {
+                  "type": "boolean"
+                },
+                "status": {
+                  "type": "integer"
+                },
+                "seconds": {
+                  "type": "number"
+                },
+                "final_url": {
+                  "type": "string"
+                },
+                "https_redirect": {
+                  "type": "boolean"
+                },
+                "says": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "what was found, in plain sentences"
+                }
+              }
+            }
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    },
+    "certificate": {
+      "title": "Read the certificate",
+      "description": "Reads the TLS certificate each website shows: who issued it, when it runs out, the names it covers and whether browsers trust it.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "one of the connection's website addresses, such as example.org; empty means all of them"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "certificates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "address": {
+                  "type": "string"
+                },
+                "found": {
+                  "type": "boolean"
+                },
+                "issuer": {
+                  "type": "string"
+                },
+                "valid_from": {
+                  "type": "string"
+                },
+                "expires": {
+                  "type": "string"
+                },
+                "days_left": {
+                  "type": "integer"
+                },
+                "covers": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "covers_host": {
+                  "type": "boolean"
+                },
+                "trusted": {
+                  "type": "boolean"
+                },
+                "says": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "what was found, in plain sentences"
+                }
+              }
+            }
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    },
+    "domain": {
+      "title": "Read the domain registration",
+      "description": "Asks the domain's registry (over RDAP) when the domain of each website was registered, when its registration runs out and with which registrar. Some registries do not publish this.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "one of the connection's website addresses, such as example.org; empty means all of them"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "domains": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "domain": {
+                  "type": "string"
+                },
+                "known": {
+                  "type": "boolean"
+                },
+                "registrar": {
+                  "type": "string"
+                },
+                "registered": {
+                  "type": "string"
+                },
+                "expires": {
+                  "type": "string"
+                },
+                "days_left": {
+                  "type": "integer"
+                },
+                "says": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "what was found, in plain sentences"
+                }
+              }
+            }
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    },
+    "dns": {
+      "title": "Read the DNS records",
+      "description": "Reads the DNS records of each website: A, AAAA and CNAME for its host; MX, TXT, NS and CAA for its domain. Tells what changed since the DNS watch last ran, without moving that watch on.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "one of the connection's website addresses, such as example.org; empty means all of them"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "records": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                },
+                "host": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "sites": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    },
+    "broken_links": {
+      "title": "Find broken links",
+      "description": "Reads the pages of each website, one at a time and at least a second apart, never a page its robots.txt keeps out, and checks every link on them. A link is broken when it is not found, gone, gives a server error or does not answer. Stops after 5 minutes per site.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "one of the connection's website addresses, such as example.org; empty means all of them"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "how many pages of each site to read, up to 500; the connection's setting, or 50, when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "broken": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "url": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "integer"
+                },
+                "found_on": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "new": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pages_checked": {
+            "type": "integer"
+          },
+          "links_checked": {
+            "type": "integer"
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    },
+    "page_changes": {
+      "title": "Check pages for changes",
+      "description": "Reads each chosen page and tells whether its visible text changed since the last check, then remembers it for the next one. The first check of a page only remembers it.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "pages": {
+            "type": [
+              "string",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "page addresses to check; the connection's pages when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "pages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "url": {
+                  "type": "string"
+                },
+                "changed": {
+                  "type": "boolean"
+                },
+                "first_check": {
+                  "type": "boolean"
+                },
+                "since": {
+                  "type": "string"
+                },
+                "checked": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    },
+    "watch_down": {
+      "title": "Watch: website down",
+      "description": "Finds the websites that do not answer, or answer with a server error.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "one of the connection's website addresses, such as example.org; empty means all of them"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    },
+    "watch_expiring": {
+      "title": "Watch: certificate or domain running out",
+      "description": "Finds certificates and domain registrations that run out within the days given, and certificates browsers would not accept.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "one of the connection's website addresses, such as example.org; empty means all of them"
+          },
+          "days": {
+            "type": "integer",
+            "description": "how many days ahead to look; 30 when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    },
+    "watch_dns_changed": {
+      "title": "Watch: DNS records changed",
+      "description": "Finds the DNS records added or removed since this watch last ran, then remembers the records for the next run. The first run only remembers them. A dry run moves the watch on too.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "one of the connection's website addresses, such as example.org; empty means all of them"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    },
+    "watch_new_broken_links": {
+      "title": "Watch: new broken links",
+      "description": "Looks for broken links like Find broken links, and finds the ones this watch has not reported before, then remembers them for the next run. The first run only remembers them. A dry run moves the watch on too.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "one of the connection's website addresses, such as example.org; empty means all of them"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "how many pages of each site to read, up to 500"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    }
+  },
+  "index": {
+    "kinds": [
+      {
+        "kind": "site",
+        "label": "Websites",
+        "action": "status",
+        "rows": "get(out, 'sites', [])",
+        "fields": {
+          "id": "row.address",
+          "title": "row.address",
+          "url": "get(row, 'final_url', '')",
+          "state": "row.up ? 'up' : 'down'"
+        },
+        "facts": [
+          {
+            "label": "Moves visitors to https",
+            "value": "get(row, 'https_redirect', false) ? 'yes' : 'no'"
+          }
+        ]
+      },
+      {
+        "kind": "domain",
+        "label": "Domains",
+        "action": "domain",
+        "rows": "get(out, 'domains', [])",
+        "fields": {
+          "id": "row.domain",
+          "title": "row.domain"
+        },
+        "facts": [
+          {
+            "label": "Registered until",
+            "value": "get(row, 'expires', '')"
+          },
+          {
+            "label": "Registrar",
+            "value": "get(row, 'registrar', '')"
+          }
+        ]
+      },
+      {
+        "kind": "dns_record",
+        "label": "DNS records",
+        "action": "dns",
+        "rows": "get(out, 'records', [])",
+        "fields": {
+          "id": "row.type + ' ' + row.host + ' ' + row.value",
+          "title": "row.type + ' ' + row.host + ' ' + row.value"
+        }
+      }
+    ]
+  },
+  "translations": {
+    "ro": {
+      "See whether your websites are up, when their certificate and domain run out, and find broken links. Needs only the address.": "Vezi dacă site-urile tale funcționează, când expiră certificatul și domeniul lor și găsește linkurile stricate. E nevoie doar de adresă.",
+      "Website addresses": "Adresele site-urilor",
+      "One or more addresses, such as example.org or https://shop.example.org. Put each on its own line, or separate them with commas.": "Una sau mai multe adrese, de exemplu example.org sau https://shop.example.org. Pune fiecare adresă pe un rând separat sau desparte-le prin virgulă.",
+      "example.org": "example.org",
+      "Pages to watch for changes": "Pagini urmărite pentru schimbări",
+      "Pages whose content you want to hear about when it changes, one per line, such as https://example.org/prices. Leave empty to watch none.": "Paginile despre care vrei să afli când li se schimbă conținutul, câte una pe rând, de exemplu https://example.org/prices. Lasă gol ca să nu urmărești nicio pagină.",
+      "Pages to check for broken links": "Pagini verificate pentru linkuri stricate",
+      "How many pages of each site are read when looking for broken links. 50 when empty.": "Câte pagini din fiecare site sunt citite când se caută linkuri stricate. Dacă e gol, 50.",
+      "50": "50",
+      "Type the address of your website, the way you would in a browser.": "Scrie adresa site-ului tău, așa cum ai scrie-o în browser.",
+      "There is nothing to sign in to: incentru looks at the site the way a visitor does.": "Nu trebuie să te autentifici nicăieri: incentru se uită la site așa cum o face un vizitator.",
+      "When it looks for broken links, incentru reads one page at a time and keeps out of the parts the site's robots.txt file asks visitors like it to leave alone.": "Când caută linkuri stricate, incentru citește câte o pagină pe rând și ocolește părțile pe care fișierul robots.txt al site-ului le cere vizitatorilor ca el să le evite.",
+      "Is my website up?": "Funcționează site-ul meu?",
+      "Using {system}, tell me whether my website is up and how fast it answers.": "Folosind {system}, spune-mi dacă site-ul meu funcționează și cât de repede răspunde.",
+      "When does my certificate run out?": "Când expiră certificatul meu?",
+      "Using {system}, tell me when the certificate and the domain of my website run out.": "Folosind {system}, spune-mi când expiră certificatul și domeniul site-ului meu.",
+      "Find broken links": "Găsește linkurile stricate",
+      "Using {system}, find the broken links on my website and tell me which pages they are on.": "Folosind {system}, găsește linkurile stricate de pe site-ul meu și spune-mi pe ce pagini sunt.",
+      "Read the certificate": "Citește certificatul",
+      "Read the DNS records": "Citește înregistrările DNS",
+      "Read the domain registration": "Citește înregistrarea domeniului",
+      "Check pages for changes": "Verifică paginile pentru schimbări",
+      "Check that a website is up": "Verifică dacă un site funcționează",
+      "Watch: DNS records changed": "Urmărire: înregistrări DNS schimbate",
+      "Watch: website down": "Urmărire: site căzut",
+      "Watch: certificate or domain running out": "Urmărire: certificat sau domeniu pe cale să expire",
+      "Watch: new broken links": "Urmărire: linkuri stricate noi",
+      "Websites": "Site-uri",
+      "Moves visitors to https": "Trimite vizitatorii pe https",
+      "Domains": "Domenii",
+      "Registered until": "Înregistrat până la",
+      "Registrar": "Registrar",
+      "DNS records": "Înregistrări DNS"
+    }
+  }
+}

@@ -5,8 +5,10 @@ package client
 
 import (
 	"context"
+	"crypto/sha256"
 	"embed"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -43,10 +45,47 @@ const maxImportBody = 4 << 20
 // joinTimeout bounds joining an organisation, retries included.
 const joinTimeout = 60 * time.Second
 
+// pageFiles serves the page's files: the app's page at /, and the rest of web under its own path.
+// Each answer carries the file's hash, so a browser that has the file already asks once and gets
+// no body, and a new version of incentru never runs with an old version's files.
+func pageFiles() http.Handler {
+	static, _ := fs.Sub(web, "web")
+	tags := map[string]string{}
+	_ = fs.WalkDir(static, ".", func(name string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := fs.ReadFile(static, name)
+		if err == nil {
+			sum := sha256.Sum256(b)
+			tags[name] = strconv.Quote(hex.EncodeToString(sum[:]))
+		}
+		return err
+	})
+	files := http.FileServerFS(static)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		name := strings.TrimPrefix(r.URL.Path, "/")
+		if name == "" {
+			name = appPage
+		}
+		if tag, ok := tags[name]; ok {
+			w.Header().Set("ETag", tag)
+			w.Header().Set("Cache-Control", "no-cache")
+		}
+		if name == appPage {
+			http.ServeFileFS(w, r, static, appPage)
+			return
+		}
+		files.ServeHTTP(w, r)
+	})
+}
+
+// appPage is the app's page in web.
+const appPage = "app/index.html"
+
 func (s *Server) routes() http.Handler {
 	mux := http.NewServeMux()
-	static, _ := fs.Sub(web, "web")
-	mux.Handle("GET /", http.FileServerFS(static))
+	mux.Handle("GET /", pageFiles())
 
 	mux.HandleFunc("POST /api/session", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
@@ -69,12 +108,47 @@ func (s *Server) routes() http.Handler {
 			fail(w, http.StatusUnauthorized, "This needs the link that opens the Client.")
 			return
 		}
-		t, err := s.newLink("")
+		// The incentru app asks with {"app": true} for its window's link.
+		var in struct {
+			App bool `json:"app"`
+		}
+		if r.ContentLength != 0 && !decode(w, r, &in) {
+			return
+		}
+		t, err := s.newLinkFor("", in.App)
 		if err != nil {
 			fail(w, http.StatusInternalServerError, err.Error())
 			return
 		}
 		reply(w, map[string]string{"url": s.linkURL(t)})
+	})
+	// The incentru app asks with the launch key what its menu shows and which notifications
+	// to show, and approves a change from its menu or a notification.
+	mux.HandleFunc("GET /api/app", func(w http.ResponseWriter, r *http.Request) {
+		if !s.launcher(r) {
+			fail(w, http.StatusUnauthorized, "This needs the link that opens the Client.")
+			return
+		}
+		reply(w, s.appState(r.Context()))
+	})
+	mux.HandleFunc("POST /api/app/approve", func(w http.ResponseWriter, r *http.Request) {
+		if !s.launcher(r) {
+			fail(w, http.StatusUnauthorized, "This needs the link that opens the Client.")
+			return
+		}
+		var in struct {
+			ID string `json:"id"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		if !approval.ValidID(in.ID) {
+			fail(w, http.StatusBadRequest, "there is no such change")
+			return
+		}
+		s.write.Lock()
+		defer s.write.Unlock()
+		answer(w, s, call(func() (ApprovalDetail, error) { return s.ops.DecideApproval(r.Context(), in.ID, true, "") }))
 	})
 	mux.HandleFunc("POST /api/stop", func(w http.ResponseWriter, r *http.Request) {
 		if !s.launcher(r) {
@@ -201,7 +275,18 @@ func (s *Server) routes() http.Handler {
 		answer(w, s, call(func() (SignedIn, error) { return s.finishSignIn(r.Context(), f) }))
 	})
 	mux.HandleFunc("GET "+signedInPath, func(w http.ResponseWriter, r *http.Request) {
+		s.noteSignInBack(r.URL.Query())
 		http.ServeFileFS(w, r, web, "web/signed-in.html")
+	})
+	// What the system's sign-in sent back, for a page that cannot hear the sign-in tab: the
+	// incentru app's window, whose sign-in opens in the browser.
+	mux.HandleFunc("GET /api/sign-in/{state}", func(w http.ResponseWriter, r *http.Request) {
+		b, ok := s.signInBackFor(r.PathValue("state"))
+		if !ok {
+			reply(w, map[string]bool{"waiting": true})
+			return
+		}
+		reply(w, b)
 	})
 	mux.HandleFunc("DELETE /api/connections/{name}", func(w http.ResponseWriter, r *http.Request) {
 		s.write.Lock()

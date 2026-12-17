@@ -17,7 +17,7 @@ the InCentru Client in the browser, and starts it in the background when it is n
 | `connector schema` | Print the JSON Schema of `connector.json`, for editors. See [The declarative language](connector-language.md#editor-support). |
 | `client` | Open the InCentru Client, a local dashboard on 127.0.0.1. See [The InCentru Client](client.md). |
 | `client --stop` | Stop the running Client. |
-| `app [--no-open] [--page <page>]` | Open the Client the way the desktop icon does: start it, in the background at every sign-in unless turned off in Settings, and open it in the browser. `--no-open` only starts it; `--page` opens a page, such as `settings/update`. See [Starting at sign-in](client.md#starting-at-sign-in). |
+| `app [--no-open] [--page <page>]` | Open incentru the way the desktop icon does. Where the incentru app is installed beside `incentru`, it opens the app's window; otherwise it starts the Client, in the background at every sign-in unless turned off in Settings, and opens it in the browser. `--no-open` only starts it; `--page` opens a page, such as `settings/update` or `approvals/<id>`. See [The incentru app](client.md#the-incentru-app). |
 | `pause` | Pause AI access: AI tools can call no action and get a message that InCentru is paused. See [Pause AI access](client.md#pause-ai-access). |
 | `resume` | End the pause. |
 | `mcp` | Serve this node's connections to AI tools over MCP, on stdin and stdout. See [AI tools](ai-tools.md). |
@@ -46,3 +46,21 @@ the InCentru Client in the browser, and starts it in the background when it is n
 | `service install\|uninstall` | Install or remove the node as a systemd service (Linux). |
 | `preflight` | Check that this machine can reach InCentru Cloud (DNS, proxy, TLS). |
 | `version` | Print the version. |
+
+## The incentru app
+
+`incentru-tray` is the incentru app: its window, the icon near the clock and the notifications. It
+runs the Client itself. With no options it opens the window, starting what is needed first; a
+second start hands what it was asked to the app that runs already.
+
+| Option | What it does |
+|---|---|
+| `--background` | Start without opening the window, as at sign-in. |
+| `--page <page>` | Open the window at a page, such as `approvals` or `settings/update`. |
+| `--link <incentru://…>` | Open an `incentru://` link; the system passes links this way. |
+| `--quit` | Stop the Client and quit the app. |
+| `--check` | Exit with 0 when this computer can show the window. |
+
+To build it with its window, cgo and the `desktop` build tag are needed:
+`CGO_ENABLED=1 go build -tags desktop ./cmd/incentru-tray`, with GTK 3 and WebKitGTK 4.1's
+development files on Linux (`libgtk-3-dev libwebkit2gtk-4.1-dev`). Windows builds need neither.

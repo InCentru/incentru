@@ -53,6 +53,9 @@ type Service struct {
 	Args                     []string
 	Note                     string
 	Windows                  bool
+	// Tray says the incentru app, where it is installed beside the program, starts at sign-in
+	// in the service's place and runs it.
+	Tray bool
 }
 
 // Client is the InCentru Client.
@@ -61,6 +64,7 @@ var Client = Service{
 	Note: "# A Client that keeps failing, such as when another program has its port, is not restarted\n" +
 		"# again after five tries in two minutes.\n",
 	Windows: true,
+	Tray:    true,
 }
 
 // Node is `incentru up` for a node in the user's own state directory.
@@ -165,8 +169,11 @@ func RunEntry(binary string) string { return Client.RunEntry(binary) }
 
 // RunEntry is the command Windows runs at sign-in.
 func (v Service) RunEntry(binary string) string {
-	if tray, ok := TrayBeside(binary); ok && v.Windows {
-		return `"` + tray + `"`
+	if tray, ok := TrayBeside(binary); ok && v.Tray {
+		if !TrayHides(tray) {
+			return `"` + tray + `"`
+		}
+		return `"` + tray + `" --background`
 	}
 	return `"` + binary + `" ` + strings.Join(v.Args, " ")
 }
@@ -185,6 +192,9 @@ func Install(s System, binary string) (started bool, err error) { return Client.
 // Install sets the service up to run in the background as this user, from binary, and starts it
 // where the service manager can. started is false on Windows, where the caller starts it.
 func (v Service) Install(s System, binary string) (started bool, err error) {
+	if tray, ok := TrayBeside(binary); ok && v.Tray && (s.GOOS == "linux" || s.GOOS == "darwin") {
+		return false, v.installTray(s, tray)
+	}
 	switch {
 	case s.GOOS == "linux":
 		if s.check("systemctl", "--user", "show-environment") != nil {
@@ -228,7 +238,7 @@ func Installed(s System) bool { return Client.Installed(s) }
 func (v Service) Installed(s System) bool {
 	switch {
 	case s.GOOS == "linux":
-		return exists(v.UnitPath(s))
+		return exists(v.UnitPath(s)) || (v.Tray && exists(AutostartPath(s)))
 	case s.GOOS == "darwin":
 		return exists(v.PlistPath(s))
 	case s.GOOS == "windows" && v.Windows:
@@ -256,14 +266,18 @@ func Uninstall(s System) error { return Client.Uninstall(s) }
 func (v Service) Uninstall(s System) error {
 	switch {
 	case s.GOOS == "linux":
-		_ = s.check("systemctl", "--user", "disable", "--now", v.Unit)
-		if err := remove(v.UnitPath(s)); err != nil {
-			return err
+		if v.Tray {
+			if err := remove(AutostartPath(s)); err != nil {
+				return err
+			}
 		}
-		_ = s.check("systemctl", "--user", "daemon-reload")
-		return nil
+		return v.removeUnit(s)
 	case s.GOOS == "darwin":
-		_ = s.check("launchctl", "bootout", fmt.Sprintf("gui/%d/%s", s.UID, v.Label))
+		// The app's own entry only starts it at sign-in: removing the file is enough, and leaves
+		// the app that runs now alone.
+		if !v.trayPlist(s) {
+			_ = s.check("launchctl", "bootout", fmt.Sprintf("gui/%d/%s", s.UID, v.Label))
+		}
 		return remove(v.PlistPath(s))
 	case s.GOOS == "windows" && v.Windows:
 		if !v.Installed(s) {
@@ -296,16 +310,113 @@ func remove(path string) error {
 	return nil
 }
 
-// TrayName is the file name of the Windows tray program, which runs the Client and shows the
-// InCentru icon in the taskbar.
+// TrayHides says the incentru app at tray starts without its window when given --background.
+// A Windows tray without a window of its own takes no options and starts hidden; a program
+// that can tell the two apart replaces this.
+var TrayHides = func(tray string) bool { return true }
+
+// TrayName is the file name of the incentru app on Windows; elsewhere it has no .exe.
 const TrayName = "incentru-tray.exe"
 
-// TrayBeside returns the tray program installed beside binary, if there is one. Where it is, it
-// runs the Client at sign-in in place of `incentru client --background`.
+// TrayBeside returns the incentru app installed beside binary, if there is one. Where it is, it
+// starts at sign-in in the Client's place and runs the Client.
 func TrayBeside(binary string) (string, bool) {
-	tray := filepath.Join(filepath.Dir(binary), TrayName)
+	name := strings.TrimSuffix(TrayName, ".exe")
+	if strings.HasSuffix(strings.ToLower(binary), ".exe") {
+		name = TrayName
+	}
+	tray := filepath.Join(filepath.Dir(binary), name)
 	if !exists(tray) {
 		return "", false
 	}
 	return tray, true
+}
+
+// AutostartPath is the entry that starts the incentru app when the owner signs in on Linux.
+func AutostartPath(s System) string {
+	return filepath.Join(s.ConfigDir, "autostart", "incentru.desktop")
+}
+
+// AutostartText is the sign-in entry for the incentru app at tray: it starts with no window.
+func AutostartText(tray string) string {
+	return `[Desktop Entry]
+Type=Application
+Name=incentru
+Comment=Tells you when something needs you
+Exec=` + desktopQuote(tray) + ` --background
+Icon=incentru
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+`
+}
+
+// desktopQuote quotes path for the Exec line of a desktop entry, as the Desktop Entry
+// Specification says: a backslash is escaped once for the quoting and once for the string.
+func desktopQuote(path string) string {
+	if !strings.ContainsAny(path, " \t\n\"'\\><~|&;$*?#()`=%") {
+		return path
+	}
+	return `"` + strings.NewReplacer(`\`, `\\\\`, `"`, `\\"`, "`", "\\\\`", `$`, `\\$`, `%`, `%%`).Replace(path) + `"`
+}
+
+// TrayPlistText is the launch agent that starts the incentru app at tray when the owner signs in.
+// It is not kept alive: quitting the app stops it until the next sign-in or until it is opened.
+func (v Service) TrayPlistText(tray string) string {
+	return fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>%s</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>%s</string>
+		<string>--background</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<false/>
+	<key>LimitLoadToSessionType</key>
+	<string>Aqua</string>
+</dict>
+</plist>
+`, v.Label, xmlEscape(tray))
+}
+
+// trayPlist says the launch agent installed is the incentru app's.
+func (v Service) trayPlist(s System) bool {
+	raw, err := os.ReadFile(v.PlistPath(s))
+	return err == nil && strings.Contains(string(raw), "<string>--background</string>") && !strings.Contains(string(raw), "<string>client</string>")
+}
+
+// installTray makes the incentru app at tray start at sign-in, in place of a service manager's
+// entry for the Client, which it stops: the app runs the Client from now on.
+func (v Service) installTray(s System, tray string) error {
+	switch s.GOOS {
+	case "linux":
+		if exists(v.UnitPath(s)) {
+			if err := v.removeUnit(s); err != nil {
+				return err
+			}
+		}
+		return writeFile(AutostartPath(s), AutostartText(tray))
+	case "darwin":
+		if exists(v.PlistPath(s)) && !v.trayPlist(s) {
+			_ = s.check("launchctl", "bootout", fmt.Sprintf("gui/%d/%s", s.UID, v.Label))
+		}
+		return writeFile(v.PlistPath(s), v.TrayPlistText(tray))
+	}
+	return ErrUnsupported
+}
+
+// removeUnit stops and removes the systemd user unit.
+func (v Service) removeUnit(s System) error {
+	_ = s.check("systemctl", "--user", "disable", "--now", v.Unit)
+	if err := remove(v.UnitPath(s)); err != nil {
+		return err
+	}
+	_ = s.check("systemctl", "--user", "daemon-reload")
+	return nil
 }

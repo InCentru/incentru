@@ -1,0 +1,237 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+// What Systems, Home and the picker show of each system, worked out from the Client's answers.
+// Nothing here draws or asks for anything.
+
+import type { Answers } from "../lib/cache";
+import { N_, t, tn } from "../lib/i18n";
+import { to } from "../lib/router";
+import type { Connector, Fix, HealthItem, IndexSystem } from "../lib/types";
+import { names, when } from "../lib/when";
+
+/** SystemRow is a system on Home: its dot and a few words. */
+export interface SystemRow {
+  name: string;
+  logo?: string;
+  connector: string;
+  dot: "ok" | "bad" | "none";
+  words: string;
+}
+
+/** SystemFix is the one thing to do about a system's problem. */
+export interface SystemFix {
+  label: string;
+  /** Where it goes, when it is a link. */
+  href?: string;
+  /** What it runs, when it is a button. */
+  action?: string;
+  /** Set when the button signs in to the system at once. */
+  signIn?: boolean;
+}
+
+/** SystemCard is a system on Systems: its state in words, a line about it and its fix. */
+export interface SystemCard extends SystemRow {
+  state: string;
+  line: string;
+  fix?: SystemFix;
+  more?: Fix;
+  item?: HealthItem;
+}
+
+const said = (a: Answers): Map<string | undefined, HealthItem> =>
+  new Map((a.health?.areas || []).find((r) => r.id === "systems")?.items?.map((i) => [i.subject, i]));
+
+/** trouble says in a few words what stopped a system. */
+export function trouble(id: string): string {
+  switch (id) {
+    case "system-signin": return t("Needs you: sign in again");
+    case "system-unreachable": return t("Needs you: it can't be reached");
+    case "system-certificate": return t("Needs you: this computer doesn't trust it");
+    default: return t("Needs you: it didn't answer as expected");
+  }
+}
+
+/** homeRows are the systems on Home. */
+export function homeRows(a: Answers): SystemRow[] {
+  const items = said(a);
+  const lists = new Map((a.index?.systems || []).map((s) => [s.system, s]));
+  return (a.connections || []).map((c) => {
+    const row = { name: c.name, logo: c.logo, connector: c.connector };
+    const item = items.get(c.name);
+    if (item?.problem) return { ...row, dot: "bad", words: trouble(item.id) };
+    if (!a.health || item?.id === "system-unchecked") return { ...row, dot: "none", words: t("Not checked yet") };
+    const { people = 0, things = 0 } = lists.get(c.name) || {};
+    const words = people ? tn(people, "Working · {n} person", "Working · {n} people")
+      : things ? tn(things, "Working · {n} item", "Working · {n} items")
+        : t("Working");
+    return { ...row, dot: "ok", words };
+  });
+}
+
+const SHOWN_KINDS = 3;
+
+/** holds says what a system's list holds, such as "214 people, 3 groups and 12 tickets". */
+export function holds(list?: IndexSystem): string {
+  const kinds = (list?.kinds || []).filter((k) => k.count > 0).slice(0, SHOWN_KINDS);
+  if (!kinds.length) return "";
+  const parts = kinds.map((k) => `${k.count.toLocaleString()} ${k.label.toLocaleLowerCase()}`);
+  return names(parts);
+}
+
+/** cards are the systems on Systems. canSignIn tells whether a connector signs in with one button here. */
+export function cards(a: Answers, canSignIn: (connector?: Connector) => boolean, now = new Date()): SystemCard[] {
+  const connectors = new Map((a.connectors || []).map((c) => [c.key, c]));
+  const lists = new Map((a.index?.systems || []).map((s) => [s.system, s]));
+  return homeRows(a).map((row): SystemCard => {
+    const item = said(a).get(row.name);
+    const list = lists.get(row.name);
+    if (row.dot === "bad" && item) {
+      const fix: SystemFix = item.id === "system-signin"
+        ? { label: t("Sign in to {name}", { name: row.name }), href: to("connections", row.name), signIn: canSignIn(connectors.get(row.connector)) }
+        : { label: item.fix?.label || t("Open"), href: item.fix?.link, action: item.fix?.action };
+      return { ...row, state: t("Stopped"), line: item.text, fix, more: item.more, item };
+    }
+    if (row.dot === "none") return { ...row, state: t("Not checked yet"), line: holds(list) };
+    const what = holds(list);
+    const listed = when(list?.last, now);
+    const line = [what && `${what}.`, listed && t("Listed {when}.", { when: listed })].filter(Boolean).join(" ");
+    return { ...row, state: t("Working"), line };
+  });
+}
+
+/** Family is a chip of the picker: the kinds of system it holds. */
+export interface Family {
+  key: string;
+  label: string;
+  categories: string[];
+}
+
+export const FAMILIES: Family[] = [
+  { key: "web", label: N_("Websites and shops"), categories: ["website", "shop"] },
+  { key: "mail", label: N_("Mail, files and calendars"), categories: ["mail", "documents", "directory"] },
+  { key: "help", label: N_("Helpdesk and chat"), categories: ["helpdesk", "chat"] },
+  { key: "devices", label: N_("Devices"), categories: ["assets"] },
+  { key: "pay", label: N_("Payments and invoices"), categories: ["payments"] },
+  { key: "code", label: N_("Code"), categories: ["code", "issues"] },
+  { key: "data", label: N_("Databases and spreadsheets"), categories: ["database"] },
+];
+
+/** WEBSITE is the connector that checks a website from its address alone. */
+export const WEBSITE = "website";
+const UTILITY = "utility";
+
+/** ADDRESS is the connector that reaches any web address. */
+export const ADDRESS = "http";
+
+/** Offer is a system offered in the marketplace, as the picker needs it. */
+export interface Offer {
+  key: string;
+  name?: string;
+  logo?: string;
+  description?: string;
+  category?: string;
+  latest?: string;
+  latest_note?: string;
+  update?: string;
+  withdrawn?: string;
+  problem?: string;
+}
+
+/** Pick is one row of the picker. */
+export interface Pick {
+  key: string;
+  name: string;
+  logo?: string;
+  line: string;
+  category: string;
+  /** On this computer, ready to set up. */
+  here: boolean;
+  /** How many systems of this kind there are already. */
+  count: number;
+  /** The words on its sign-in button, when it signs in with one button. */
+  signIn?: string;
+  /** In the marketplace, not on this computer yet. */
+  offer?: Offer;
+  /** A plain line about something wrong or waiting, such as an update. */
+  note?: string;
+  /** Set when it can't be added. */
+  blocked?: boolean;
+}
+
+const familyOf = (category: string) => FAMILIES.find((f) => f.categories.includes(category));
+
+/**
+ * picks merges what is on this computer and what the marketplace offers into the picker's rows,
+ * Any website first. canSignIn tells whether a connector signs in with one button here.
+ */
+export function picks<C extends Omit<Connector, "name"> & { name?: string }>(connectors: C[], offers: Offer[],
+  have: { connector: string }[], canSignIn: (c: C) => boolean): Pick[] {
+  const offered = new Map(offers.filter((o) => !o.problem).map((o) => [o.key, o]));
+  const count = (key: string) => have.filter((h) => h.connector === key).length;
+  const out: Pick[] = [];
+  for (const c of connectors) {
+    // Utilities only stand in for a system while a flow is tried out.
+    if (c.key === ADDRESS || c.key === WEBSITE || c.category === UTILITY) continue;
+    const o = offered.get(c.key);
+    const note = o?.withdrawn ? t("Its maker withdrew it: {reason}", { reason: o.withdrawn }) : undefined;
+    out.push({
+      key: c.key, name: c.name || c.key, logo: c.logo || o?.logo, line: c.description || o?.description || "",
+      category: c.category || o?.category || "", here: true, count: count(c.key),
+      signIn: canSignIn(c) ? c.sign_in : undefined, note,
+    });
+  }
+  const known = new Set(connectors.map((c) => c.key));
+  for (const o of offers) {
+    if (known.has(o.key) || o.category === UTILITY) continue;
+    known.add(o.key);
+    const row: Pick = {
+      key: o.key, name: o.name || o.key, logo: o.logo, line: o.description || "", category: o.category || "",
+      here: false, count: 0, offer: o,
+    };
+    if (o.problem) Object.assign(row, { note: t("It can't be used: it didn't pass incentru's checks."), blocked: true });
+    else if (!o.latest) {
+      Object.assign(row, {
+        note: /newer incentru/.test(o.latest_note || "") ? t("It needs a newer incentru.") : t("It can't be added right now."),
+        blocked: true,
+      });
+    }
+    out.push(row);
+  }
+  out.sort((a, b) => a.name.localeCompare(b.name));
+  const website = connectors.find((c) => c.key === WEBSITE);
+  if (website) {
+    out.unshift({
+      key: WEBSITE, name: t("Any website"), logo: website.logo,
+      line: t("Whether it is up, its certificate, its domain and broken links. No sign-in needed."),
+      category: "website", here: true, count: 0,
+    });
+  }
+  return out;
+}
+
+/** families are the chips that have something to show. */
+export const families = (all: Pick[]): Family[] => FAMILIES.filter((f) => all.some((p) => f.categories.includes(p.category)));
+
+/** pickable is what the picker shows for the words typed and the chip chosen ("" for all). */
+export function pickable(all: Pick[], query: string, family: string): Pick[] {
+  const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const f = FAMILIES.find((x) => x.key === family);
+  return all.filter((p) => {
+    if (f && !f.categories.includes(p.category)) return false;
+    const fam = familyOf(p.category);
+    const text = [p.name, p.key, p.line, fam ? t(fam.label) : ""].join(" ").toLocaleLowerCase();
+    return words.every((w) => text.includes(w));
+  });
+}
+
+/** NAME is what a system's name may be. */
+export const NAME = /^[a-z0-9][a-z0-9_-]{0,62}$/;
+
+/** freeName is key, or key-2, key-3… when a system already has that name. */
+export function freeName(key: string, taken: string[]): string {
+  const base = key.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^[^a-z0-9]+/, "").slice(0, 60) || "system";
+  let name = base;
+  for (let i = 2; taken.includes(name); i++) name = `${base}-${i}`;
+  return name;
+}

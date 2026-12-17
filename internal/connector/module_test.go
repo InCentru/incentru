@@ -23,7 +23,7 @@ func TestBundledModulesMeetTheContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 33 {
+	if len(entries) != 34 {
 		t.Errorf("%d bundled modules", len(entries))
 	}
 	for _, e := range entries {

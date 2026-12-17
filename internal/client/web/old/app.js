@@ -1,0 +1,401 @@
+/*
+ * Copyright 2026 The InCentru owners
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+// Shared pieces of the screens in this folder: the DOM builder, marks, code rows, recommendations
+// and guides. The app around them (ui/src/lib/old.ts) signs in, loads the
+// language, picks the screen and hands over what they need in window.incentruHost. Each screen
+// file registers itself in window.Screens.
+(function () {
+  "use strict";
+
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const host = window.incentruHost;
+  const { t, tn, tx, api, apiText, toast, getSession, languages } = host;
+  const Screens = {};
+
+  // N_ marks a text to translate where it is shown, for texts defined before a language loads.
+  function N_(key) { return key; }
+
+  // languageSetting is the Settings row to choose the Client's language.
+  function languageSetting(current) {
+    const id = "language-choice";
+    const sel = el("select", { id, class: "in" },
+      el("option", { value: "" }, t("Same as this computer ({language})", { language: languages.names[languages.system()] })),
+      Object.entries(languages.names).map(([k, name]) => el("option", { value: k, lang: k }, name)));
+    sel.value = current || "";
+    sel.addEventListener("change", async () => {
+      sel.disabled = true;
+      try {
+        await api("PUT", "/api/settings/language", { language: sel.value });
+        languages.keep(sel.value);
+        location.reload();
+      } catch (e) {
+        sel.disabled = false;
+        toast(e.message, true);
+      }
+    });
+    return el("div", { class: "stack s6" },
+      el("label", { for: id }, el("strong", { class: "t13" }, t("Language"))),
+      el("span", { class: "mute t125" }, t("The Client follows your computer's language unless you choose one here. Names and text that come from your systems stay as they are.")),
+      sel);
+  }
+
+  // ---- DOM ----
+
+  // el builds an element. Attributes: class, on ({event: fn}), and anything else as a property or
+  // attribute. Children may be nodes, strings or arrays of them. Presentation lives in style.css.
+  function el(tag, attrs, ...children) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (k === "spellcheck") { node.setAttribute(k, String(v)); continue; }
+      if (v === false || v === null || v === undefined) continue;
+      if (k === "class") node.className = v;
+      else if (k === "on") for (const [ev, fn] of Object.entries(v)) node.addEventListener(ev, fn);
+      else if (k in node && k !== "list" && k !== "for") node[k] = v;
+      else node.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of children.flat(Infinity)) {
+      if (c === null || c === undefined || c === false) continue;
+      node.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    }
+    return node;
+  }
+
+  const ICONS = {
+    check: [["path", "M20 6.5 9.5 17 4 11.5"]],
+    alert: [["path", "M12 4 2.5 20h19L12 4Z"], ["path", "M12 10v4.5M12 17.5v.01"]],
+    lock: [["rect", { x: 5, y: 11, width: 14, height: 9.5, rx: 2 }], ["path", "M8.5 11V8a3.5 3.5 0 0 1 7 0v3"]],
+    plus: [["path", "M12 5v14M5 12h14"]],
+    close: [["path", "M6 6l12 12M18 6 6 18"]],
+    chevron: [["path", "m9 6 6 6-6 6"]],
+    flow: [["circle", { cx: 6, cy: 6, r: 2.5 }], ["circle", { cx: 18, cy: 18, r: 2.5 }], ["path", "M8.5 6H15a3 3 0 0 1 3 3v6.5"]],
+    page: [["rect", { x: 4.5, y: 3.5, width: 15, height: 17, rx: 2 }], ["path", "M8.5 8.5h7M8.5 12h7"]],
+    plug: [["path", "M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"]],
+    stack: [["rect", { x: 3.5, y: 4, width: 17, height: 7, rx: 1.5 }], ["rect", { x: 3.5, y: 13, width: 17, height: 7, rx: 1.5 }]],
+  };
+
+  function icon(name, size, stroke) {
+    const svg = document.createElementNS(SVGNS, "svg");
+    svg.setAttribute("width", String(size || 14));
+    svg.setAttribute("height", String(size || 14));
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", String(stroke || 1.6));
+    svg.setAttribute("aria-hidden", "true");
+    for (const [tag, spec] of ICONS[name]) {
+      const part = document.createElementNS(SVGNS, tag);
+      if (typeof spec === "string") part.setAttribute("d", spec);
+      else for (const [k, v] of Object.entries(spec)) part.setAttribute(k, String(v));
+      svg.append(part);
+    }
+    return svg;
+  }
+
+  // ---- small helpers ----
+
+  const humanize = (s) => { const t = String(s).replace(/[_-]+/g, " ").trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
+
+  function initials(key) {
+    const parts = String(key).split(/[_\-\s]+/).filter(Boolean);
+    const s = parts.length > 1 ? parts.map((p) => p[0]).join("") : (parts[0] || "?").slice(0, 3);
+    return s.slice(0, 3).toUpperCase();
+  }
+
+  function shortDate(ts) {
+    const d = new Date(ts);
+    return isNaN(d) ? "" : d.toLocaleDateString(host.lang(), { day: "numeric", month: "short" });
+  }
+  function clock(d) { return d.toLocaleTimeString(host.lang(), { hour: "2-digit", minute: "2-digit" }); }
+  function ago(ts) {
+    const d = new Date(ts);
+    if (isNaN(d) || d.getFullYear() < 2000) return "";
+    const mins = Math.round((Date.now() - d.getTime()) / 60000);
+    if (mins < 1) return t("just now");
+    if (mins < 60) return new Intl.RelativeTimeFormat(host.lang(), { style: "short" }).format(-mins, "minute");
+    if (d.toDateString() === new Date().toDateString()) return clock(d);
+    return shortDate(ts) + ", " + clock(d);
+  }
+
+  const errorBox = (msg) => el("div", { class: "err", role: "alert" }, msg);
+
+  // copy puts text on the clipboard. If the browser refuses, the fallback node's text is selected
+  // so Ctrl+C works.
+  async function copy(text, btn, fallbackNode) {
+    const label = btn.textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+      btn.textContent = t("Copied");
+      setTimeout(() => { btn.textContent = label; }, 1500);
+    } catch (e) {
+      if (fallbackNode) {
+        const range = document.createRange();
+        range.selectNodeContents(fallbackNode);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+      toast(t("Copying was blocked. The text is selected: press Ctrl+C."), true);
+    }
+  }
+
+  function copyButton(text, opts) {
+    const o = opts || {};
+    const btn = el("button", { type: "button", class: "btn" + (o.cls ? " " + o.cls : "") }, t("Copy"));
+    btn.addEventListener("click", () => copy(text, btn, o.node));
+    return btn;
+  }
+
+  // codeRow is one line of text with a Copy button.
+  function codeRow(text, cls) {
+    const code = el("span", { class: "mono" }, text);
+    const btn = el("button", { type: "button", class: "btn sm" }, t("Copy"));
+    btn.addEventListener("click", () => copy(text, btn, code));
+    return el("span", { class: "code" + (cls ? " " + cls : "") }, code, btn);
+  }
+
+  // Plain values: JSON numbers, booleans, arrays and objects are sent parsed; the rest as text.
+  function parsePlain(text) {
+    try {
+      const v = JSON.parse(text.trim());
+      if (v !== null && typeof v !== "string") return v;
+    } catch (e) { /* plain text */ }
+    return text;
+  }
+  const showPlain = (v) => (typeof v === "string" ? v : JSON.stringify(v));
+
+  // ---- marks: the logo of a connection or an AI tool ----
+
+  // A mark is a rounded square holding the system's logo or, until a logo loads or when there is
+  // none, its initials. Sizes: "lg", "sm", "xs" (inline in a line of text), or the default.
+  function mark(cls, ...children) {
+    return el("span", { class: "mk" + (cls ? " " + cls : ""), "aria-hidden": "true" }, children);
+  }
+
+  // A connector's logo comes from a connector module, which anyone may write, so it is only ever
+  // used as an image: fetched with the session and drawn as a mask in the text colour. An image
+  // runs no script and loads nothing else, and the mask makes the logo follow the theme.
+  const logos = new Map();
+  function setLogo(m, url) {
+    if (!url) return;
+    if (!logos.has(url)) {
+      logos.set(url, fetch(url, { headers: { Authorization: "Bearer " + getSession() } })
+        .then((res) => (res.ok ? res.text() : null))
+        // Text in an image can't use the Client's font, so a logo drawn with text is shown as
+        // the initials instead.
+        .then((svg) => (svg && !/<text[\s>]/.test(svg)
+          ? URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })) : null))
+        .catch(() => null));
+    }
+    logos.get(url).then((src) => {
+      if (!src) return;
+      const g = el("span", { class: "lgm" });
+      g.style.setProperty("--logo", 'url("' + src + '")');
+      m.append(g);
+      m.classList.add("logo");
+    });
+  }
+
+  // logoMark shows a connector's logo, with the label's initials until it loads.
+  function logoMark(url, label, cls) {
+    const m = mark(cls, el("span", { class: "ini" }, initials(label)));
+    setLogo(m, url);
+    return m;
+  }
+
+  // connectionMark shows the logo of a local connection, found by its name. A connection that no
+  // longer exists gets the plug glyph.
+  let connectionsByName = null;
+  function knownConnections() {
+    if (!connectionsByName) {
+      connectionsByName = api("GET", "/api/connections")
+        .then((list) => new Map((list || []).map((c) => [c.name, c])))
+        .catch(() => new Map());
+    }
+    return connectionsByName;
+  }
+  function connectionsChanged() { connectionsByName = null; }
+  function connectionMark(name, cls) {
+    const m = mark(cls);
+    knownConnections().then((byName) => {
+      const c = byName.get(name);
+      if (!c) { m.append(icon("plug")); return; }
+      m.append(el("span", { class: "ini" }, initials(c.connector)));
+      setLogo(m, c.logo);
+    });
+    return m;
+  }
+
+  // AI tool marks, from Simple Icons 16.40.0 (CC0), drawn in the text colour. A tool is matched by
+  // the id or name it connects with, most specific pattern first ("claude-code" before "claude").
+  // A tool whose mark may not be used to name it shows its initials (docs/logos.md).
+  const AI_MARKS = {
+    claude: "m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z",
+    claudecode: "M21 10.5h3v3h-3v3h-1.5v3H18v-3h-1.5v3H15v-3H9v3H7.5v-3H6v3H4.5v-3H3v-3H0v-3h3v-6h18Zm-15 0h1.5v-3H6Zm10.5 0H18v-3h-1.5z",
+    cursor: "M11.503.131 1.891 5.678a.84.84 0 0 0-.42.726v11.188c0 .3.162.575.42.724l9.609 5.55a1 1 0 0 0 .998 0l9.61-5.55a.84.84 0 0 0 .42-.724V6.404a.84.84 0 0 0-.42-.726L12.497.131a1.01 1.01 0 0 0-.996 0M2.657 6.338h18.55c.263 0 .43.287.297.515L12.23 22.918c-.062.107-.229.064-.229-.06V12.335a.59.59 0 0 0-.295-.51l-9.11-5.257c-.109-.063-.064-.23.061-.23",
+    googlegemini: "M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81",
+    lmstudio: "M14.025 0c3.492 0 5.237 0 6.571.68a6.24 6.24 0 0 1 2.725 2.724C24 4.738 24 6.484 24 9.975v4.05c0 3.492 0 5.237-.68 6.571a6.24 6.24 0 0 1-2.724 2.725c-1.334.679-3.08.679-6.571.679h-4.05c-3.492 0-5.237 0-6.571-.68A6.24 6.24 0 0 1 .68 20.597C0 19.262 0 17.516 0 14.025v-4.05c0-3.492 0-5.237.68-6.571A6.23 6.23 0 0 1 3.404.68C4.738 0 6.484 0 9.975 0zM7.688 16.313a1.313 1.313 0 0 0 0 2.625h11.625a1.313 1.313 0 0 0 0-2.625zm-3-3.75a1.313 1.313 0 0 0 0 2.624h11.625a1.313 1.313 0 0 0 0-2.624zm3-3.75a1.313 1.313 0 0 0 0 2.624h11.625a1.313 1.313 0 0 0 0-2.624zm-3-3.75a1.313 1.313 0 0 0 0 2.625h11.625a1.313 1.313 0 0 0 0-2.625z",
+  };
+  const AI_MATCH = [
+    [/claude.?code/, "claudecode"],
+    [/claude/, "claude"],
+    [/cursor/, "cursor"],
+    [/gemini/, "googlegemini"],
+    [/lm.?studio/, "lmstudio"],
+  ];
+  function aiToolMark(name, cls) {
+    const n = String(name || "").toLowerCase();
+    const hit = AI_MATCH.find(([re]) => re.test(n));
+    if (!hit) return mark(cls, el("span", { class: "ini" }, initials(name || "?")));
+    const svg = document.createElementNS(SVGNS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "currentColor");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(SVGNS, "path");
+    path.setAttribute("d", AI_MARKS[hit[1]]);
+    svg.append(path);
+    return mark((cls ? cls + " " : "") + "brand", svg);
+  }
+
+  // setup is where this computer stands with the three setup steps: a connection, the masking
+  // chosen, and an AI tool that has made a request.
+  function setup(o) {
+    const done = [o.connections > 0, !!o.masking_chosen, !!o.ai_used];
+    return { done, count: done.filter(Boolean).length, complete: done.every(Boolean) };
+  }
+
+  // historySwitch is empty: the app shows the parts of Activity above the screen.
+  function historySwitch() { return el("span", { hidden: true }); }
+
+  // ---- recommendations ----
+
+  // recommendations fetches the next steps to set up, once per route.
+  let adviceCache = null;
+  function recommendations() {
+    if (!adviceCache || adviceCache.id !== host.routeId()) {
+      adviceCache = { id: host.routeId(), items: api("GET", "/api/recommendations").then((v) => v.items || []).catch(() => []) };
+    }
+    return adviceCache.items;
+  }
+
+  async function dismissAdvice(id, dismissed) {
+    const v = await api("PUT", "/api/recommendations/dismiss", { id, dismissed });
+    adviceCache = { id: host.routeId(), items: Promise.resolve(v.items || []) };
+    return v.items || [];
+  }
+
+  // adviceRow shows one recommendation: what to do, a button to the fix and Dismiss.
+  function adviceRow(r, onDismiss) {
+    const dismiss = el("button", { type: "button", class: "btn quiet sm" }, t("Dismiss"));
+    const row = el("div", { class: "rl adv" },
+      el("span", { class: "flex1 t13" }, r.message),
+      el("span", { class: "hrow" }, el("a", { class: "btn sm", href: r.link }, r.action), dismiss));
+    dismiss.addEventListener("click", async () => {
+      dismiss.disabled = true;
+      try {
+        await dismissAdvice(r.id, true);
+        onDismiss(row);
+      } catch (e) {
+        dismiss.disabled = false;
+        toast(e.message, true);
+      }
+    });
+    return row;
+  }
+
+  // advice is a panel of the open recommendations keep picks, at most max. It is empty and
+  // hidden until they arrive, and stays hidden when there are none.
+  function advice(keep, max) {
+    const list = el("div", {});
+    const box = el("section", { class: "pnl pad stack s6 advice", hidden: true, "aria-label": t("Recommended next steps") },
+      el("span", { class: "faint t125" }, t("Recommended")), list);
+    recommendations().then((items) => {
+      const shown = items.filter((r) => !r.dismissed && keep(r)).slice(0, max || items.length);
+      list.replaceChildren(...shown.map((r) => adviceRow(r, (row) => {
+        row.remove();
+        if (!list.children.length) box.hidden = true;
+      })));
+      box.hidden = !shown.length;
+    });
+    return box;
+  }
+
+  // shownOn picks the recommendations a place shows, and those about connection subject.
+  function shownOn(where, subject) {
+    return (r) => (subject ? r.subject === subject : r.where.includes(where));
+  }
+
+  // trialPanel shows what a set of locks or flows would have done to past AI calls.
+  function trialPanel(v) {
+    const title = (lock) => (v.titles && v.titles[lock]) || lock;
+    const callRow = (c) => el("div", { class: "rl" },
+      el("span", { class: "faint t125 mono" }, shortDate(c.time) + " " + clock(new Date(c.time))),
+      el("span", { class: "who" }, el("span", { class: "mono t13" }, c.tool), el("span", { class: "mute t125" }, "  " + c.connection + (c.action ? " " + c.action : ""))),
+      el("span", { class: "tag" }, title(c.lock)),
+      el("span", { class: "faint t125" }, c.why));
+    const out = [];
+    if (!v.calls) {
+      out.push(el("p", { class: "mute t13" }, t("Your AI tool made no requests in this time, so there is nothing to try this on.")));
+    } else {
+      out.push(el("p", { class: "t13" }, tn(v.calls, "Checked {n} request since {date}.", "Checked {n} requests since {date}.", { date: shortDate(v.oldest) }),
+        " ", v.refused_n === 0 ? t("None would have been stopped.") : tn(v.refused_n, "{n} would have been stopped:", "{n} would have been stopped:")));
+    }
+    const by = Object.entries(v.by_lock || {});
+    if (by.length > 1) out.push(el("div", { class: "hrow" }, by.map(([k, n]) => el("span", { class: "tag" }, title(k) + ": " + n))));
+    out.push(...(v.refused || []).map(callRow));
+    if (v.refused_n > (v.refused || []).length) out.push(el("p", { class: "faint t125" }, tn(v.refused_n - v.refused.length, "and {n} more", "and {n} more")));
+    if (v.let_through_n) {
+      out.push(el("p", { class: "t13" }, tn(v.let_through_n, "{n} request that was stopped would have run:", "{n} requests that were stopped would have run:")));
+      out.push(...v.let_through.map(callRow));
+    }
+    for (const g of v.not_judged || []) {
+      out.push(el("p", { class: "faint t125" }, tn(g.n, "{rule} could not be checked on {n} request: {reason}.", "{rule} could not be checked on {n} requests: {reason}.", { rule: title(g.lock), reason: g.reason })));
+    }
+    return el("div", { class: "stack s6" }, ...out);
+  }
+
+  // guides returns the step-by-step guides, fetched once; an empty list if they can't be read.
+  let guidesPromise = null;
+  function guides() {
+    if (!guidesPromise) {
+      guidesPromise = api("GET", "/api/guides").then((l) => (Array.isArray(l) ? l : []), () => []);
+    }
+    return guidesPromise;
+  }
+
+  // guideLinks returns a block that fills with links to the guides about a system, or to a list of
+  // guides by key (all guides when neither is given). It stays hidden when nothing matches.
+  function guideLinks({ system, only, heading } = {}) {
+    const box = el("div", { class: "stack s6", hidden: true });
+    guides().then((all) => {
+      const list = all.filter((g) => {
+        if (only) return only.includes(g.key);
+        if (system) return (g.systems || []).includes(system);
+        return true;
+      });
+      if (!list.length) return;
+      box.replaceChildren(
+        ...(heading === "" ? [] : [el("strong", { class: "t13" }, heading || t("Step-by-step guides"))]),
+        ...list.map((g) => el("div", {}, el("a", { class: "ul t13", href: g.url, target: "_blank", rel: "noopener noreferrer" }, g.title))));
+      box.hidden = false;
+    });
+    return box;
+  }
+
+  window.Screens = Screens;
+  window.t = t;
+  window.tn = tn;
+  window.tx = tx;
+  window.N_ = N_;
+  window.App = {
+    guides, guideLinks,
+    trialPanel, advice, adviceRow, shownOn, recommendations, dismissAdvice,
+    t, tn, tx, N_, lang: host.lang, languageSetting,
+    el, icon, api, toast, logoMark, connectionMark, connectionsChanged, aiToolMark, historySwitch, copy, copyButton, codeRow, errorBox, humanize, initials,
+    shortDate, ago, parsePlain, showPlain, setup, apiText,
+    route: host.route, setHeader: host.setHeader, refreshOverview: host.refreshOverview, overview: host.overview,
+    setPaused: host.setPaused, clearCache: host.clearCache,
+  };
+})();

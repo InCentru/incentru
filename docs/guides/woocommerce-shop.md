@@ -76,7 +76,7 @@ Home has more, such as summing up today's orders, completing orders that have sh
 stock after a delivery and putting a product on sale.
 
 Your AI answers with stand-ins, for example "order 1001 from `[name 2]` has been in processing
-for 5 days". To see who it is, open **History** in incentru: the conversation shows the same
+for 5 days". To see who it is, open **Activity**, then **AI conversations**, in incentru: the conversation shows the same
 answer with the real names filled in. Only you, at this computer, see them.
 
 ## 5. Approve the change

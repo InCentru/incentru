@@ -14,9 +14,15 @@ import (
 // IndexOps are what the Client asks of the index of people and things kept on this machine.
 type IndexOps interface {
 	// Find searches every kind of thing in every system, grouped by kind.
-	Find(ctx context.Context, q string, kinds []string, limit int) (FindResult, error)
-	// Person is one person's accounts and things across the systems.
-	Person(ctx context.Context, id string) (PersonView, error)
+	Find(ctx context.Context, q string, kinds, systems []string, limit int) (FindResult, error)
+	// Person is one person's accounts and things across the systems, with at most limit things
+	// of each kind; 0 means 5.
+	Person(ctx context.Context, id string, limit int) (PersonView, error)
+	// SplitPerson takes back every answer that two of the person's accounts are one person's.
+	SplitPerson(ctx context.Context, id string) (PersonView, error)
+	// Thing is one group or thing, with what it points at and what points at it, at most limit
+	// of each; 0 means 5.
+	Thing(ctx context.Context, ref string, limit int) (ThingView, error)
 	// SamePerson saves whether the people id and other are the same person.
 	SamePerson(ctx context.Context, id, other string, same bool) (PersonView, error)
 	// IndexStatus is where each system's list stands.
@@ -39,16 +45,22 @@ type FindResult struct {
 
 // FindGroup is the hits of one kind.
 type FindGroup struct {
+	// Key tells the groups apart; several may have the kind "other".
+	Key   string     `json:"key"`
 	Kind  string     `json:"kind"`
 	Label string     `json:"label"`
 	Items []FindItem `json:"items"`
 	More  int        `json:"more,omitempty"`
+	// Systems are the systems the hits are in, those not among the items included.
+	Systems []string `json:"systems,omitempty"`
 }
 
 // FindItem is one person, group or thing.
 type FindItem struct {
-	Kind  string `json:"kind"`
-	ID    string `json:"id"`
+	Kind string `json:"kind"`
+	ID   string `json:"id"`
+	// Ref opens the page of a group or a thing; a person's page opens by ID.
+	Ref   string `json:"ref,omitempty"`
 	Title string `json:"title"`
 	// Detail is a short second line: an email address, a state, a key fact.
 	Detail string `json:"detail,omitempty"`
@@ -67,6 +79,8 @@ type PersonView struct {
 	Name     string          `json:"name"`
 	Email    string          `json:"email,omitempty"`
 	Accounts []PersonAccount `json:"accounts"`
+	// Joined is set when some of the accounts are together because someone said so.
+	Joined bool `json:"joined,omitempty"`
 	// Things are the things that point at the person (tickets they raised, files they own,
 	// orders they placed), by system and kind.
 	Things []PersonThings `json:"things"`
@@ -99,16 +113,48 @@ type Fact struct {
 	Value string `json:"value"`
 }
 
-// PersonThings are the things of one kind in one system that point at a person.
+// PersonThings are the things of one kind in one system that point at a person or a thing.
 type PersonThings struct {
 	System string `json:"system"`
 	Kind   string `json:"kind"`
 	Label  string `json:"label"`
-	// Link is how they point at the person, such as "Requester".
+	// Link is how they point at it, such as "Requester".
 	Link  string     `json:"link"`
 	Count int        `json:"count"`
 	Open  int        `json:"open"`
 	Items []FindItem `json:"items"`
+}
+
+// ThingView is one group or thing in a system.
+type ThingView struct {
+	Ref       string `json:"ref"`
+	Kind      string `json:"kind"`
+	Label     string `json:"label"`
+	System    string `json:"system"`
+	Connector string `json:"connector"`
+	ID        string `json:"id"`
+	Title     string `json:"title"`
+	// Detail is a group's email address.
+	Detail  string      `json:"detail,omitempty"`
+	State   string      `json:"state,omitempty"`
+	Open    *bool       `json:"open,omitempty"`
+	Created time.Time   `json:"created,omitzero"`
+	Updated time.Time   `json:"updated,omitzero"`
+	URL     string      `json:"url,omitempty"`
+	Facts   []Fact      `json:"facts"`
+	Links   []ThingLink `json:"links"`
+	// Things are the things in the same system that point at this one.
+	Things  []PersonThings `json:"things"`
+	Noticed []Noticed      `json:"noticed"`
+}
+
+// ThingLink is what a thing points at, such as an order's customer or a group's members.
+type ThingLink struct {
+	Label string     `json:"label"`
+	Items []FindItem `json:"items"`
+	More  int        `json:"more,omitempty"`
+	// Values are email addresses that are nobody's in the list.
+	Values []string `json:"values"`
 }
 
 // IndexView is where each system's list stands.
@@ -132,6 +178,16 @@ type IndexSystem struct {
 	Partial   bool      `json:"partial,omitempty"`
 	Last      time.Time `json:"last,omitzero"`
 	Error     string    `json:"error,omitempty"`
+	// Kinds count what the list holds, by kind.
+	Kinds []KindCount `json:"kinds,omitempty"`
+}
+
+// KindCount is how many things of one kind a system's list holds. Label names the kind in the
+// Client's language; things of kind "other" have one count per label.
+type KindCount struct {
+	Kind  string `json:"kind"`
+	Label string `json:"label"`
+	Count int    `json:"count"`
 }
 
 // IndexEdit changes a system's list.
@@ -159,6 +215,12 @@ type Noticed struct {
 	Removed   []string `json:"removed,omitempty"`
 }
 
+// itemsWanted is how many things of each kind a page asks for, or 0.
+func itemsWanted(r *http.Request) int {
+	n, _ := strconv.Atoi(r.URL.Query().Get("items"))
+	return max(n, 0)
+}
+
 func (s *Server) indexRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/find", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
@@ -166,11 +228,21 @@ func (s *Server) indexRoutes(mux *http.ServeMux) {
 		if k := strings.TrimSpace(q.Get("kinds")); k != "" {
 			kinds = strings.Split(k, ",")
 		}
+		var systems []string
+		if v := strings.TrimSpace(q.Get("system")); v != "" {
+			systems = []string{v}
+		}
 		limit, _ := strconv.Atoi(q.Get("limit"))
-		answer(w, s, call(func() (FindResult, error) { return s.ops.Find(r.Context(), q.Get("q"), kinds, limit) }))
+		answer(w, s, call(func() (FindResult, error) { return s.ops.Find(r.Context(), q.Get("q"), kinds, systems, limit) }))
 	})
 	mux.HandleFunc("GET /api/people/{id}", func(w http.ResponseWriter, r *http.Request) {
-		answer(w, s, call(func() (PersonView, error) { return s.ops.Person(r.Context(), r.PathValue("id")) }))
+		answer(w, s, call(func() (PersonView, error) { return s.ops.Person(r.Context(), r.PathValue("id"), itemsWanted(r)) }))
+	})
+	mux.HandleFunc("POST /api/people/{id}/split", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (PersonView, error) { return s.ops.SplitPerson(r.Context(), r.PathValue("id")) }))
+	})
+	mux.HandleFunc("GET /api/things/{ref}", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (ThingView, error) { return s.ops.Thing(r.Context(), r.PathValue("ref"), itemsWanted(r)) }))
 	})
 	mux.HandleFunc("POST /api/people/{id}/same", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {

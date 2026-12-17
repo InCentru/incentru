@@ -1,0 +1,151 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+// What every screen shares: where the person is, what the menu shows, and the answers Home
+// draws from.
+
+import { tick } from "svelte";
+import { get, put } from "./api";
+import * as cache from "./cache";
+import { t } from "./i18n";
+import { parse, SCREENS, type Route } from "./router";
+import { phone } from "./session";
+import type { FindGroup, FindResult, Overview } from "./types";
+
+export const app = $state({
+  /** "" while starting, "in" once signed in, "out" for the page that says how to open the Client. */
+  phase: "" as "" | "in" | "out",
+  gateError: "",
+  route: { name: "home", arg: null, hash: "#home" } as Route,
+  /** Goes up each time a screen must be drawn anew, also when the address stays the same. */
+  routeId: 0,
+  /** The title the screen shows, for the window's title. */
+  title: "",
+  toast: null as { text: string; bad: boolean } | null,
+});
+
+// answers are kept whole while the window is open; cache.ts picks what outlives it. The object is
+// replaced, never changed, so $state.raw is enough.
+let held = $state.raw<cache.Answers>({});
+export const answers = () => held;
+export function keep(part: cache.Answers): void {
+  held = { ...held, ...part };
+  cache.save(held);
+}
+export const drawFromCache = () => {
+  held = cache.load();
+};
+
+/** Finding is the search and what it found. It holds people's names, so it stays in memory. */
+class Finding {
+  text = $state("");
+  /** The text the results answer; another one than text means they must be asked for again. */
+  asked = $state("");
+  /** The key of the one group shown, or "" for everything. */
+  chip = $state("");
+  all = $state.raw<FindResult | null>(null);
+  one = $state.raw<FindGroup | null>(null);
+  /** The system whose things are listed with no search, its kind ("" for all) and the kind's name. */
+  system = $state("");
+  kind = $state("");
+  label = $state("");
+
+  clear() {
+    this.text = this.asked = this.chip = this.system = this.kind = this.label = "";
+    this.all = this.one = null;
+  }
+}
+export const finding = new Finding();
+/** find looks for text, on Find. */
+export function find(text: string): void {
+  finding.clear();
+  finding.text = text;
+  location.hash = "#find";
+}
+
+/** browse lists one system's things of one kind on Find. The address names neither. */
+export function browse(system: string, kind = "", label = ""): void {
+  finding.clear();
+  Object.assign(finding, { system, kind, label });
+  location.hash = "#find";
+}
+
+let cleared = 0;
+export function clearCache(): void {
+  cleared++;
+  held = {};
+  finding.clear();
+  cache.clear();
+}
+
+/**
+ * ask asks for one part and keeps the answer, unless everything was cleared while it was on its
+ * way: a slow answer must not bring back what was deleted.
+ */
+export async function ask<K extends keyof cache.Answers>(part: K, path: string): Promise<NonNullable<cache.Answers[K]>> {
+  const before = cleared;
+  const got = await get<NonNullable<cache.Answers[K]>>(path);
+  if (before === cleared) keep({ [part]: got });
+  return got;
+}
+
+export const overview = (): Overview | undefined => held.overview;
+export const refreshOverview = (): Promise<Overview> => ask("overview", "/api/overview");
+
+/** go shows the screen at the window's address. */
+export async function go(): Promise<void> {
+  const before = app.route.hash;
+  const next = parse(location.hash, phone());
+  if (next.hash !== location.hash) history.replaceState(null, "", location.pathname + next.hash);
+  if (next.name === "find" && next.arg !== null) {
+    finding.text = next.arg;
+    next.arg = null;
+  }
+  app.route = next;
+  app.title = t(SCREENS[next.name].title);
+  app.routeId++;
+  // After moving to another screen, someone using a keyboard or a screen reader starts at its
+  // title.
+  if (app.routeId > 1 && before !== next.hash) {
+    await tick();
+    const field = focusSearch ? searchField() : null;
+    focusSearch = false;
+    (field || document.getElementById("title"))?.focus({ preventScroll: true });
+    field?.select();
+    window.scrollTo(0, 0);
+  }
+}
+/** redraw draws the same screen again, with new answers. */
+export const redraw = () => {
+  app.routeId++;
+};
+
+const searchField = () => document.getElementById("find-field") as HTMLInputElement | null;
+let focusSearch = false;
+/** search puts the cursor in the search field, on Find when this screen has none. */
+export function search(): void {
+  const field = searchField();
+  if (field) {
+    field.focus();
+    field.select();
+    return;
+  }
+  focusSearch = true;
+  location.hash = "#find";
+}
+
+let timer: ReturnType<typeof setTimeout>;
+/** toast shows a short message; a bad one stays longer and is read out at once. */
+export function toast(text: string, bad = false): void {
+  app.toast = { text, bad };
+  clearTimeout(timer);
+  timer = setTimeout(() => (app.toast = null), bad ? 10000 : 5000);
+}
+
+/** setPaused pauses or resumes AI access and draws the screen again. */
+export async function setPaused(paused: boolean): Promise<void> {
+  await put("/api/pause", { paused });
+  toast(paused ? t("AI access is paused.") : t("AI access is on again."));
+  await refreshOverview();
+  redraw();
+}

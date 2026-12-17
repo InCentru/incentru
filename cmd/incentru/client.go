@@ -35,7 +35,6 @@ import (
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/control"
-	"github.com/InCentru/incentru/internal/desktop"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/identity"
 	"github.com/InCentru/incentru/internal/index"
@@ -161,7 +160,19 @@ func runClient(ctx context.Context, args []string, stdout, stderr io.Writer, get
 			defer func() { _ = client.RemoveClient(dir, s.Key()) }()
 		}
 		go ops.resumeDemo(ctx)
-		go ops.watchApprovals(ctx, s.Port, desktop.Notify)
+		// Run by the incentru app, the Client leaves notifications to it: they can carry buttons.
+		notify := desktopNotify(dir, s.Port)
+		if getenv("INCENTRU_TRAY") == "1" {
+			plain := notify
+			notify = func(n client.Notice) error {
+				if !client.HasDesktop(dir) {
+					return plain(n) // a tray without a window of its own shows none
+				}
+				s.Notify(n)
+				return nil
+			}
+		}
+		go ops.watchApprovals(ctx, notify)
 		go runIndex(ctx, ops.directory, ops.locksFile, ops.getenv, log)
 		go ops.runDue(ctx)
 		defer ops.demo.stop()
@@ -761,7 +772,7 @@ func (o *nodeOps) test(ctx context.Context, store *local.Store, data local.Data,
 			found = discoverEntities(v)
 		}
 	}
-	res := client.TestResult{Works: true, Counts: counts, Found: found, Tested: now}
+	res := client.TestResult{Works: true, Counts: counts, Found: found, Checks: testChecks(out), Tested: now}
 	if m := testCompatibility(o.directory, o.getenv, c.Connector, out); m != nil {
 		res.SystemVersion = m.Version
 		if m.Release != "" {
@@ -769,6 +780,23 @@ func (o *nodeOps) test(ctx context.Context, store *local.Store, data local.Data,
 		}
 	}
 	return res, nil
+}
+
+// testChecks reads the checks a connector's test output reports.
+func testChecks(out []byte) []client.TestCheck {
+	var v struct {
+		Checks []client.TestCheck `json:"checks"`
+	}
+	if json.Unmarshal(out, &v) != nil {
+		return nil
+	}
+	var checks []client.TestCheck
+	for _, c := range v.Checks {
+		if c.Title != "" {
+			checks = append(checks, c)
+		}
+	}
+	return checks
 }
 
 // The most entities, and fields of each, a test reports.

@@ -167,7 +167,70 @@ func TestRunEntryStartsTheTrayBesideTheBinary(t *testing.T) {
 	if err := os.WriteFile(tray, nil, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := RunEntry(binary), `"`+tray+`"`; got != want {
+	if got, want := RunEntry(binary), `"`+tray+`" --background`; got != want {
 		t.Fatalf("with a tray: %q, want %q", got, want)
+	}
+}
+
+func TestTheAppStartsAtSignInInTheServicePlace(t *testing.T) {
+	dir := t.TempDir()
+	binary := filepath.Join(dir, "incentru")
+	tray := filepath.Join(dir, "incentru-tray")
+	if err := os.WriteFile(tray, nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	r := &recorder{}
+	linux := system("linux", r, t)
+	if err := writeFile(Client.UnitPath(linux), Client.UnitText(binary)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Client.Install(linux, binary); err != nil {
+		t.Fatal(err)
+	}
+	if exists(Client.UnitPath(linux)) || !slices.Contains(r.calls, "systemctl --user disable --now incentru-client") {
+		t.Errorf("the systemd unit was left: %v", r.calls)
+	}
+	raw, err := os.ReadFile(AutostartPath(linux))
+	if err != nil || !strings.Contains(string(raw), "Exec="+tray+" --background\n") {
+		t.Fatalf("autostart entry: %q, %v", raw, err)
+	}
+	if !Client.Installed(linux) {
+		t.Error("the autostart entry does not count as installed")
+	}
+	if err := Client.Uninstall(linux); err != nil || exists(AutostartPath(linux)) {
+		t.Errorf("uninstall left the autostart entry: %v", err)
+	}
+
+	r = &recorder{}
+	mac := system("darwin", r, t)
+	if err := writeFile(Client.PlistPath(mac), Client.PlistText(binary, "/tmp/x.log")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Client.Install(mac, binary); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ = os.ReadFile(Client.PlistPath(mac))
+	if !strings.Contains(string(raw), "<string>"+tray+"</string>") || !strings.Contains(string(raw), "<key>KeepAlive</key>\n\t<false/>") {
+		t.Errorf("launch agent: %s", raw)
+	}
+	if !slices.Contains(r.calls, "launchctl bootout gui/501/com.incentru.client") || slices.ContainsFunc(r.calls, func(c string) bool { return strings.Contains(c, "bootstrap") }) {
+		t.Errorf("launchctl calls: %v", r.calls)
+	}
+	r.calls = nil
+	if err := Client.Uninstall(mac); err != nil || exists(Client.PlistPath(mac)) || len(r.calls) != 0 {
+		t.Errorf("uninstall: %v, calls %v", err, r.calls)
+	}
+}
+
+func TestDesktopQuote(t *testing.T) {
+	for in, want := range map[string]string{
+		"/home/ada/.local/bin/incentru-tray": "/home/ada/.local/bin/incentru-tray",
+		"/home/a b/incentru-tray":            `"/home/a b/incentru-tray"`,
+		`/x/$y "z"`:                          `"/x/\\$y \\"z\\""`,
+	} {
+		if got := desktopQuote(in); got != want {
+			t.Errorf("desktopQuote(%q) = %s, want %s", in, got, want)
+		}
 	}
 }

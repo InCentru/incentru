@@ -20,7 +20,7 @@ const { HOME_SHOT: homeShot, HOME_APPROVAL: homeApproval, HOLD: hold } = process
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
   try {
     const page = await browser.newPage({
-      viewport: { width: 1280, height: 800 },
+      viewport: { width: 1280, height: 1000 },
       deviceScaleFactor: 2,
       colorScheme: "light",
     });
@@ -48,7 +48,7 @@ const { HOME_SHOT: homeShot, HOME_APPROVAL: homeApproval, HOLD: hold } = process
     const shootHome = async (path) => {
       await page.goto(new URL(link).origin + "/#home");
       await page.reload(); // the same address again would not draw the page anew
-      await page.waitForSelector(".home");
+      await page.waitForSelector("#systems");
       await page.waitForTimeout(800); // let the logos load
       await page.screenshot({ path, fullPage: true });
     };

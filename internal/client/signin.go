@@ -90,6 +90,48 @@ type SignedIn struct {
 	Handle string `json:"handle"`
 }
 
+// SignInBack is what the system's sign-in sent back to /signed-in: the code, or why there is
+// none. It is the message the sign-in tab passes to the Client's own tab.
+type SignInBack struct {
+	State       string `json:"state"`
+	Code        string `json:"code"`
+	Error       string `json:"error"`
+	Description string `json:"description"`
+}
+
+// noteSignInBack keeps what the system's sign-in sent back for a sign-in this Client started,
+// so the page that started it can ask for it when it cannot hear the sign-in tab.
+func (s *Server) noteSignInBack(q url.Values) {
+	b := SignInBack{State: q.Get("state"), Code: q.Get("code"), Error: q.Get("error"), Description: q.Get("error_description")}
+	if b.State == "" || len(b.State) > 256 || len(b.Code) > 4096 || len(b.Error) > 256 || len(b.Description) > 1024 {
+		return
+	}
+	now := s.now()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if p, ok := s.signIns[b.State]; !ok || now.After(p.expires) {
+		return
+	}
+	if s.signInBack == nil {
+		s.signInBack = map[string]SignInBack{}
+	}
+	s.signInBack[b.State] = b
+}
+
+// signInBackFor is what the system's sign-in sent back for state, once it has.
+func (s *Server) signInBackFor(state string) (SignInBack, bool) {
+	now := s.now()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for k := range s.signInBack {
+		if p, ok := s.signIns[k]; !ok || now.After(p.expires) {
+			delete(s.signInBack, k)
+		}
+	}
+	b, ok := s.signInBack[state]
+	return b, ok
+}
+
 type pendingSignIn struct {
 	setup    SignInSetup
 	verifier string
