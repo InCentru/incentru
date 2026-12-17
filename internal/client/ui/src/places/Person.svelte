@@ -1,0 +1,181 @@
+<!--
+  Copyright 2026 The InCentru owners
+  SPDX-License-Identifier: Apache-2.0
+-->
+<script lang="ts">
+  import { onMount, untrack } from "svelte";
+  import { get, post } from "../lib/api";
+  import { t, tn } from "../lib/i18n";
+  import { to } from "../lib/router";
+  import { answers, app, ask, finding } from "../lib/store.svelte";
+  import type { Account, FindItem, PersonView } from "../lib/types";
+  import { names, when } from "../lib/when";
+  import Back from "../parts/Back.svelte";
+  import Button from "../parts/Button.svelte";
+  import Card from "../parts/Card.svelte";
+  import Dot from "../parts/Dot.svelte";
+  import ErrorBox from "../parts/ErrorBox.svelte";
+  import Facts from "../parts/Facts.svelte";
+  import Gone from "../parts/Gone.svelte";
+  import Initials from "../parts/Initials.svelte";
+  import Lately from "../parts/Lately.svelte";
+  import Mark from "../parts/Mark.svelte";
+  import OpenIn from "../parts/OpenIn.svelte";
+  import PageHeader from "../parts/PageHeader.svelte";
+  import Points from "../parts/Points.svelte";
+  import Section from "../parts/Section.svelte";
+
+  let person = $state.raw<PersonView | null>(null);
+  let error = $state("");
+  let failed = $state("");
+  let busy = $state(false);
+  const id = $derived(app.route.arg || "");
+  const systems = $derived(new Set(person?.accounts.map((a) => a.system)).size);
+
+  async function load(want: string, items = 0) {
+    if (!want) {
+      location.hash = "#find";
+      return;
+    }
+    if (person?.id !== want) person = null;
+    error = failed = "";
+    try {
+      const got = await get<PersonView>(`/api/people/${encodeURIComponent(want)}${items ? `?items=${items}` : ""}`);
+      if (id === want) person = got;
+    } catch (e) {
+      if (id !== want) return;
+      person = null;
+      error = (e as Error).message;
+    }
+  }
+  $effect(() => {
+    void app.routeId;
+    const want = id;
+    untrack(() => load(want));
+  });
+  onMount(() => {
+    if (!answers().connections) ask("connections", "/api/connections").catch(() => {});
+  });
+
+  /** decide saves an answer about who is who. The person's id can change with it. */
+  async function decide(path: string, body?: object) {
+    busy = true;
+    failed = "";
+    const from = id;
+    try {
+      const got = await post<PersonView>(`/api/people/${encodeURIComponent(from)}/${path}`, body);
+      finding.asked = ""; // what was found names the people as they were
+      if (id === from) {
+        person = got;
+        const hash = to("person", got.id);
+        history.replaceState(null, "", location.pathname + hash);
+        app.route = { name: "person", arg: got.id, hash };
+      }
+    } catch (e) {
+      failed = (e as Error).message;
+    }
+    busy = false;
+  }
+
+  const same = (a = "", b = "") => a.trim().toLowerCase() === b.trim().toLowerCase();
+  const FEW = 5;
+  const some = (list: string[]) =>
+    list.length > FEW
+      ? tn(list.length - FEW, "{names} and {n} more", "{names} and {n} more", { names: list.slice(0, FEW).join(", ") })
+      : list.join(", ");
+
+  function facts(who: PersonView, a: Account) {
+    const out: { label: string; value: string; dot?: "ok" | "warn" }[] = [];
+    const add = (label: string, value?: string, dot?: "ok" | "warn") => value && out.push({ label, value, dot });
+    if (!same(a.name, who.name)) add(t("Name"), a.name);
+    if (!same(a.email, who.email)) add(t("Email"), a.email);
+    if (!same(a.login, a.email)) add(t("Login"), a.login);
+    if (a.two_step !== undefined) add(t("2-step sign-in"), a.two_step ? t("On") : t("Off"), a.two_step ? "ok" : "warn");
+    add(t("Last sign-in"), when(a.last_sign_in));
+    if (a.admin) add(t("Administrator"), t("Yes"));
+    add(t("Groups"), some(a.groups));
+    add(t("Roles"), some(a.roles));
+    for (const f of a.facts) if (!out.some((o) => same(o.label, f.label))) add(f.label, f.value);
+    // Things name a system, not an account: they count once, on the first account there.
+    if (who.accounts.find((o) => o.system === a.system) === a) {
+      const here = who.things.filter((g) => g.system === a.system);
+      for (const g of here) {
+        const label = here.filter((o) => o.kind === g.kind).length > 1 ? `${g.label} · ${g.link}` : g.label;
+        add(label, g.open ? tn(g.open, "{count}, {n} open", "{count}, {n} open", { count: g.count }) : String(g.count));
+      }
+    }
+    return out;
+  }
+  const logoOf = (a: Account) => answers().connections?.find((c) => c.name === a.system)?.logo;
+  const about = (m: FindItem) => [m.detail, names(m.systems || [])].filter(Boolean).join(" · ");
+</script>
+
+<Back />
+{#if error}
+  <Gone title={t("Person")} {error} />
+{:else}
+  <PageHeader title={person?.name || t("Person")} line={person && !same(person.email, person.name) ? person.email : undefined}>
+    {#snippet picture()}{#if person}<Initials name={person.name} large />{/if}{/snippet}
+  </PageHeader>
+{/if}
+
+{#if person}
+  {@const who = person}
+  {#key who.id}
+    {#if failed}<ErrorBox text={failed} />{/if}
+
+    <Section id="accounts" title={tn(systems, "Accounts in {n} system", "Accounts in {n} systems")}>
+      <div class="accounts">
+        {#each who.accounts as a (`${a.system}/${a.id}`)}
+          <article>
+            <div class="top">
+              <Mark url={logoOf(a)} label={a.system} />
+              <h3>{a.system}</h3>
+              <span class="state"><Dot state={a.on ? "ok" : "none"} />{a.on ? t("Active") : t("Turned off")}</span>
+            </div>
+            <Facts facts={facts(who, a)} />
+            <OpenIn url={a.url} system={a.system} />
+          </article>
+        {/each}
+      </div>
+      {#if who.joined}
+        <div class="joined">
+          <p>{t("You said these accounts belong to one person.")}</p>
+          <Button disabled={busy} onclick={() => decide("split")}>{t("They are different people")}</Button>
+        </div>
+      {/if}
+    </Section>
+
+    {#if who.maybe.length}
+      <Section id="maybe" title={t("Maybe the same person")}>
+        <p class="note">{t("They have the same name, which is not enough to be sure. Your answer stays on this computer.")}</p>
+        {#each who.maybe as m (m.id)}
+          <Card title={m.title}>
+            {#snippet dot()}<Initials name={m.title} />{/snippet}
+            <p>{about(m)}</p>
+            <p><a href={to("person", m.id)}>{t("See their page")}</a></p>
+            {#snippet buttons()}
+              <Button disabled={busy} onclick={() => decide("same", { other: m.id, same: true })}>{t("Same person")}</Button>
+              <Button disabled={busy} onclick={() => decide("same", { other: m.id, same: false })}>{t("Someone else")}</Button>
+            {/snippet}
+          </Card>
+        {/each}
+      </Section>
+    {/if}
+
+    <Points things={who.things} links onall={() => load(who.id, 200)} />
+    <Lately noticed={who.noticed} />
+  {/key}
+{/if}
+
+<style>
+  .accounts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(380px,100%),1fr));gap:12px}
+  article{display:flex;flex-direction:column;gap:16px;min-width:0;padding:20px 22px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+  .top{display:flex;align-items:center;gap:12px}
+  h3{flex:1;min-width:0;font-size:17px;font-weight:600;overflow-wrap:anywhere}
+  .state{display:flex;align-items:center;gap:8px;color:var(--text-2);font-size:14px}
+  .joined{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;padding:16px 22px;border:1px dashed var(--border-strong);border-radius:16px}
+  .joined p{flex:1 1 280px}
+  .joined p,.note{color:var(--text-2);font-size:15px}
+  a{text-underline-offset:3px}
+</style>

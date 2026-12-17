@@ -19,6 +19,8 @@ import (
 const (
 	KindPerson = "person"
 	KindGroup  = "group"
+	// KindOther is the kind of things that fit no other; only their label says what they are.
+	KindOther = "other"
 )
 
 // Searcher finds people, groups and records by any word of their names, emails, logins, titles
@@ -29,6 +31,7 @@ type Searcher struct {
 	entries []entry
 	tokens  []string
 	posts   [][]int32
+	lookups lookups
 }
 
 type entry struct {
@@ -89,6 +92,9 @@ type Options struct {
 	Kinds []string
 	// Limit is the most hits per group; 0 means 10.
 	Limit int
+	// SplitOther gives things of kind "other" a group for each label, such as coupons and
+	// shared mailboxes.
+	SplitOther bool
 }
 
 // Hit is one result.
@@ -104,11 +110,16 @@ type Hit struct {
 
 // ResultGroup is the hits of one kind, from every system.
 type ResultGroup struct {
+	// Key tells the groups apart: the kind, with the label after it when SplitOther split it.
+	Key   string
 	Kind  string
 	Label string
 	Hits  []Hit
 	// More is how many more hits the group has past the limit.
 	More int
+	// Systems are the names of the connections with hits, those past the limit included; a
+	// person's are in none.
+	Systems []string
 }
 
 // Search finds the entries that match every word of q.
@@ -147,12 +158,16 @@ func (s *Searcher) Search(q string, o Options) []ResultGroup {
 	better := func(a, b Hit) bool { return a.score > b.score || (a.score == b.score && a.key < b.key) }
 	var groups []ResultGroup
 	find := func(en entry) *ResultGroup {
+		key := en.kind
+		if o.SplitOther && key == KindOther {
+			key += ":" + en.snap.Labels[key]
+		}
 		for i := range groups {
-			if groups[i].Kind == en.kind {
+			if groups[i].Key == key {
 				return &groups[i]
 			}
 		}
-		g := ResultGroup{Kind: en.kind}
+		g := ResultGroup{Key: key, Kind: en.kind}
 		if en.snap != nil {
 			g.Label = en.snap.Labels[en.kind]
 		}
@@ -169,6 +184,9 @@ func (s *Searcher) Search(q string, o Options) []ResultGroup {
 		}
 		h := Hit{en.kind, en.person, en.snap, en.group, en.record, int(score[e]), en.key}
 		g := find(en)
+		if en.snap != nil && !slices.Contains(g.Systems, en.snap.ConnName) {
+			g.Systems = append(g.Systems, en.snap.ConnName)
+		}
 		// Keep the best hits only, in order: most hits are passed over at the first comparison.
 		if len(g.Hits) == limit {
 			g.More++

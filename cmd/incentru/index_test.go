@@ -78,7 +78,7 @@ func TestClientFindsAPersonWithTheirTickets(t *testing.T) {
 	if mei.Title != "Mei Chen" || mei.Detail != "mei.chen@example.org" {
 		t.Fatalf("mei: %+v", mei)
 	}
-	p, err := ops.Person(ctx, mei.ID)
+	p, err := ops.Person(ctx, mei.ID, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,6 +89,13 @@ func TestClientFindsAPersonWithTheirTickets(t *testing.T) {
 		th.Items[0].Title == "" {
 		t.Fatalf("tickets: %+v", th)
 	}
+	ticket, err := ops.Thing(ctx, p.Things[0].Items[0].Ref, 0)
+	if err != nil || ticket.Label != "Tickets" || ticket.System != "demo-api" || ticket.Title != p.Things[0].Items[0].Title {
+		t.Fatalf("ticket: %v %+v", err, ticket)
+	}
+	if len(ticket.Links) == 0 || ticket.Links[0].Label != "Requester" || len(ticket.Links[0].Items) != 1 || ticket.Links[0].Items[0].ID != mei.ID {
+		t.Fatalf("the ticket's requester: %+v", ticket.Links)
+	}
 	v, err := ops.IndexStatus(ctx)
 	if err != nil || len(v.Systems) < 2 || v.EveryMinutes != 15 {
 		t.Fatalf("status: %v %+v", err, v)
@@ -96,6 +103,71 @@ func TestClientFindsAPersonWithTheirTickets(t *testing.T) {
 	for _, s := range v.Systems {
 		if s.System == "demo-api" && (s.Things == 0 || s.Words != "Up to date.") {
 			t.Fatalf("demo-api: %+v", s)
+		}
+	}
+}
+
+func TestClientOpensAGroupWithItsMembers(t *testing.T) {
+	env, directory := startIndexedDemo(t)
+	ops := &nodeOps{directory: directory, explicitDir: true, getenv: func(name string) string { return env[name] }, log: quietLog()}
+	ctx := context.Background()
+	s, _, err := ops.searcher()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, snap := range s.Snaps {
+		for _, g := range snap.Groups {
+			if len(g.Members) == 0 {
+				continue
+			}
+			v, err := ops.Thing(ctx, index.ThingRef(snap.Conn, index.KindGroup, g.ID), 0)
+			if err != nil || v.Title != g.Name || len(v.Links) != 1 || v.Links[0].Label != "Members" ||
+				len(v.Links[0].Items) == 0 || v.Links[0].Items[0].Kind != index.KindPerson {
+				t.Fatalf("group: %v %+v", err, v)
+			}
+			return
+		}
+	}
+	t.Fatal("the demo has no group with members")
+}
+
+func TestClientSplitsPeopleJoinedByMistake(t *testing.T) {
+	env, directory := startIndexedDemo(t)
+	ops := &nodeOps{directory: directory, explicitDir: true, getenv: func(name string) string { return env[name] }, log: quietLog()}
+	ctx := context.Background()
+	s, _, err := ops.searcher()
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b := s.People.List[0], s.People.List[1]
+	joined, err := ops.SamePerson(ctx, a.ID, b.ID, true)
+	if err != nil || !joined.Joined || len(joined.Accounts) != len(a.Accounts)+len(b.Accounts) {
+		t.Fatalf("same: %v %+v", err, joined)
+	}
+	split, err := ops.SplitPerson(ctx, joined.ID)
+	if err != nil || split.Joined || len(split.Accounts) >= len(joined.Accounts) {
+		t.Fatalf("split: %v %+v", err, split)
+	}
+	for _, id := range []string{a.ID, b.ID} {
+		if _, err := ops.Person(ctx, id, 0); err != nil {
+			t.Fatalf("after the split: %v", err)
+		}
+	}
+}
+
+func TestWebURLTakesOnlyWebAddresses(t *testing.T) {
+	for raw, want := range map[string]string{
+		"https://desk.example.org/tickets/7": "https://desk.example.org/tickets/7",
+		"http://intranet/pages/2":            "http://intranet/pages/2",
+		"javascript:alert(1)":                "",
+		" JavaScript:alert(1)":               "",
+		"data:text/html,x":                   "",
+		"//desk.example.org":                 "",
+		"/tickets/7":                         "",
+		"":                                   "",
+	} {
+		if got := webURL(raw); got != want {
+			t.Errorf("webURL(%q) = %q, want %q", raw, got, want)
 		}
 	}
 }

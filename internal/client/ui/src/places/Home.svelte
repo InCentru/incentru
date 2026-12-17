@@ -8,7 +8,7 @@
   import type { Answers } from "../lib/cache";
   import { locale, t } from "../lib/i18n";
   import { to } from "../lib/router";
-  import { answers, app, ask, keep, redraw, refreshOverview, toast } from "../lib/store.svelte";
+  import { answers, app, ask, find, keep, redraw, refreshOverview, toast } from "../lib/store.svelte";
   import type { Fix, Health, HealthItem } from "../lib/types";
   import Button from "../parts/Button.svelte";
   import Card from "../parts/Card.svelte";
@@ -163,7 +163,7 @@
   </section>
   {@render needs()}
 {:else if answers().connections || errors.connections}
-  <SearchField onsearch={(text) => (location.hash = to("find", text))} />
+  <SearchField onsearch={find} />
 
   {@render needs()}
 

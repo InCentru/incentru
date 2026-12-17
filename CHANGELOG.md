@@ -4,6 +4,16 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- Find shows what it found by kind, with buttons to see only people, tickets, orders, files or any
+  other kind your systems hold. A person's page shows their account in each system with the facts
+  that matter, the things that point at them, people who may be the same person, and what changed
+  lately. Groups and every other kind of thing have a page too, with their key facts and links to
+  what belongs with them, such as an order's customer or a group's members. Each page opens the
+  account or thing in its own system. If you said two accounts are one person's by mistake, you can
+  now take it back. What you search for, and the names of people and things, never end up in an
+  address or a window title, which a browser keeps in its history. See
+  [Find people and things](docs/find.md).
+
 - The Client has a new look and a new Home. The menu has five places: Home, Find, Tasks, Activity and
   Systems, with Settings at the bottom. Home says what needs you, with the button that fixes it,
   offers the jobs at hand, and shows each of your systems with its state in words. One search field
