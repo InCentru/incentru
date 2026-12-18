@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { expect, test } from "vitest";
-import { literal, unquote } from "../src/lib/cel";
+import { literal, readMap, unquote } from "../src/lib/cel";
 import { readIf, toModel, toRoutine, writeIf } from "../src/lib/routine";
 import type { Routine } from "../src/lib/types";
 
@@ -45,5 +45,7 @@ test("values written as CEL", () => {
   expect(literal("It's a \\ test")).toBe("'It\\'s a \\\\ test'");
   expect(unquote(literal("It's a \\ test"))).toBe("It's a \\ test");
   expect(literal(42)).toBe("42");
+  expect(readMap(literal({ person: "p1", title: "Jonas O'Neil" }))).toEqual({ person: "p1", title: "Jonas O'Neil" });
+  expect(readMap("{'a': input.x}")).toBeUndefined();
   expect(literal({ person: "p1", groups: ["a"], on: true })).toBe("{'person': 'p1', 'groups': ['a'], 'on': true}");
 });

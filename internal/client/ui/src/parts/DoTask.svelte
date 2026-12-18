@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { get } from "../lib/api";
-  import { literal, unquote } from "../lib/cel";
+  import { literal, readMap, unquote } from "../lib/cel";
   import { t } from "../lib/i18n";
   import type { Do, FindItem, TaskForm, TaskInput, TaskSummary } from "../lib/types";
   import Button from "./Button.svelte";
@@ -25,6 +25,12 @@
   function read(cel: string | undefined, i: TaskInput): Slot {
     if (cel === undefined || cel === "") return { mode: "value", value: undefined, raw: "" };
     if (cel.trim() === "item") return { mode: "item", value: undefined, raw: "" };
+    // A picked person or thing, as this editor writes it.
+    const m = i.pick ? readMap(cel) : undefined;
+    if (m && (m.person || m.id)) {
+      const item: FindItem = { kind: i.pick!, id: m.person || m.id, title: m.title || m.person || m.id, system: m.system || undefined };
+      return { mode: "value", value: item, raw: "" };
+    }
     const s = unquote(cel);
     if (s !== undefined && !i.pick) return { mode: "value", value: s, raw: "" };
     if (/^-?\d+(\.\d+)?$/.test(cel.trim()) && !i.pick) return { mode: "value", value: cel.trim(), raw: "" };
@@ -103,7 +109,7 @@
             </fieldset>
           {/if}
           {#if slots[i.key].mode === "value"}
-            <Input input={{ ...i, required: false }} id={`do-${n}-${i.key}`} bind:value={slots[i.key].value} />
+            <Input input={i} id={`do-${n}-${i.key}`} bind:value={slots[i.key].value} />
           {/if}
         {/if}
       {/if}

@@ -103,10 +103,7 @@
           <span class="last">{#if r.last_state}<Dot state={dot(r.last_state)} />{/if}{r.last}</span>
           {#if r.problem}<span class="problem"><Dot state="bad" />{r.problem}</span>{/if}
         </a>
-        <div class="switch">
-          <Switch label={r.name} on={r.on} onchange={(on) => flip(r, on)} />
-          <span aria-hidden="true">{r.on ? t("On") : t("Off")}</span>
-        </div>
+        <Switch label={r.name} on={r.on} onchange={(on) => flip(r, on)} />
       </li>
     {/each}
   </ul>

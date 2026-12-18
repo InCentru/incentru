@@ -276,10 +276,10 @@
               <tbody>
                 {#each rows as r, i (i)}
                   <tr>
-                    <td>{r.system}</td>
-                    <td>{r.what}{#if r.problem}<span class="problem"><Dot state="warn" />{r.problem}</span>{/if}</td>
-                    <td>{r.now}</td>
-                    <td>{r.after}</td>
+                    <td data-label={t("System")}>{r.system}</td>
+                    <td data-label={t("What")}>{r.what}{#if r.problem}<span class="problem"><Dot state="warn" />{r.problem}</span>{/if}</td>
+                    <td data-label={t("Now")}>{r.now}</td>
+                    <td data-label={t("After")}>{r.after}</td>
                   </tr>
                 {/each}
               </tbody>
@@ -364,6 +364,14 @@
   table{width:100%;border-collapse:collapse;font-size:15px}
   th,td{padding:12px 16px;text-align:left;vertical-align:top;border-top:1px solid var(--border);overflow-wrap:anywhere}
   th{border-top:0;color:var(--text-2);font-weight:500;background:var(--surface-2)}
+  @media (max-width:640px){
+    .scroll{overflow:visible}
+    thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    tr{display:block;padding:8px 0;border-top:1px solid var(--border)}
+    tbody tr:first-child{border-top:0}
+    td{display:grid;grid-template-columns:96px 1fr;gap:12px;padding:4px 16px;border-top:0}
+    td::before{content:attr(data-label);color:var(--text-2)}
+  }
   .problem{display:flex;align-items:center;gap:8px;margin-top:4px;color:var(--text-2);font-size:14px}
   .confirm{display:flex;flex-direction:column;gap:12px;padding:18px 20px;border:1px solid var(--border-strong);border-radius:14px;background:var(--surface-2)}
   .confirm ul{display:flex;flex-direction:column;gap:6px;padding-left:4px}

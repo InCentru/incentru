@@ -10,7 +10,7 @@
   import Initials from "./Initials.svelte";
 
   /** Picks one person or thing of a kind from what incentru found in the systems. */
-  let { id, kind, value = $bindable(null), label }: { id: string; kind: string; value?: FindItem | null; label: string } = $props();
+  let { id, kind, value = $bindable(), label }: { id: string; kind: string; value?: FindItem | null; label: string } = $props();
 
   let text = $state("");
   let found = $state.raw<FindItem[]>([]);

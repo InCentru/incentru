@@ -158,7 +158,7 @@
 
   {#if detail}
     <div class="buttons">
-      <div class="switch"><Switch label={detail.name} on={detail.on} onchange={flip} /><span>{detail.on ? t("On") : t("Off")}</span></div>
+      <Switch label={detail.name} on={detail.on} onchange={flip} />
       <Button disabled={busy} onclick={runNow}>{t("Run it now")}</Button>
       {#if !readOnly}<Button kind="quiet" onclick={() => (deleting = true)}>{t("Delete")}</Button>{/if}
     </div>
@@ -397,7 +397,7 @@
   .radios label,.checks label{display:flex;align-items:center;gap:12px;font-size:16px;cursor:pointer}
   .checks legend{margin-bottom:10px;font-weight:500}
   .row{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
-  .row .in{flex:1 1 200px;width:auto;min-width:0}
+  .row .in{flex:0 1 320px;width:auto;min-width:0}
   .inline{display:flex;align-items:center;gap:10px;white-space:nowrap}
   .inline .in{width:auto}
   .small{max-width:140px}
