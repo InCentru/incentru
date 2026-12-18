@@ -51,3 +51,20 @@ func TestCheckTasksFindsBrokenSteps(t *testing.T) {
 		t.Fatalf("eval: %v %v", v, err)
 	}
 }
+
+func TestCheckTasksRejectsItemInTableColumn(t *testing.T) {
+	m, err := contract.Parse([]byte(`{"key":"x","language":6,"actions":{"list":{"read_only":true}},
+		"tasks":[{"key":"a","title":"A","steps":[
+			{"key":"s","title":"S","action":"list","show":{"label":"L","rows":"out.rows","columns":[{"label":"Id","value":"item.id"},{"label":"Name","value":"row.name"}]}}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, p := range CheckTasks(m) {
+		got = append(got, p.String())
+	}
+	all := strings.Join(got, "\n")
+	if !strings.Contains(all, "columns[0]") || strings.Contains(all, "columns[1]") {
+		t.Errorf("want only column 0 refused, got:\n%s", all)
+	}
+}
