@@ -72,8 +72,7 @@ screens are built from is at `/app/gallery/`.
 When `web/app` conflicts in a merge, don't merge it by hand: merge the sources and build again. CI
 fails when the committed build is not what the sources make.
 
-The screens in `internal/client/web/old` are plain JavaScript that the app draws inside its own
-frame; they need no build. `ui/src/lib/router.ts` says which screen each address shows.
+`ui/src/lib/router.ts` says which screen each address shows.
 
 The page runs under a strict content policy: no `style="…"` in markup (use a class, or
 `style:name={…}`), no Svelte transitions, and nothing loaded from another address. The tests check

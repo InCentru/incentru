@@ -8,7 +8,7 @@
   import type { Answers } from "../lib/cache";
   import { locale, t } from "../lib/i18n";
   import { to } from "../lib/router";
-  import { answers, app, ask, find, keep, redraw, refreshOverview, toast } from "../lib/store.svelte";
+  import { answers, app, ask, find, keep, redraw, refreshOverview, toast, tryCompany as startCompany } from "../lib/store.svelte";
   import type { Fix, Health, HealthItem } from "../lib/types";
   import Button from "../parts/Button.svelte";
   import Card from "../parts/Card.svelte";
@@ -92,12 +92,11 @@
     busy = "";
   }
 
-  async function tryCompany() {
+  async function tryMadeUp() {
     busy = "company";
     delete failed.company;
     try {
-      await post("/api/demo/start");
-      window.App?.connectionsChanged();
+      await startCompany();
       redraw();
     } catch (e) {
       failed.company = (e as Error).message;
@@ -151,11 +150,11 @@
       <p>{t("Find people, fix accounts and get told when something needs you. Your sign-ins and data stay on this computer. It works with or without an AI tool.")}</p>
     {/if}
     <div class="choices">
-      <Tile href="#start" title={t("Quick start")}>
+      <Tile href="#start/quick" title={t("Quick start")}>
         {#snippet picture()}<IconBox name="start" />{/snippet}
-        {#snippet line()}{t("Four short steps. You can change everything later.")}{/snippet}
+        {#snippet line()}{t("3 questions, about 2 minutes. You can change everything later.")}{/snippet}
       </Tile>
-      <Tile onclick={tryCompany} disabled={!!busy} title={busy === "company" ? t("Working…") : t("Try it on a made-up company first")}>
+      <Tile onclick={tryMadeUp} disabled={!!busy} title={busy === "company" ? t("Working…") : t("Try it on a made-up company first")}>
         {#snippet picture()}<IconBox name="company" />{/snippet}
         {#snippet line()}{t("Invented people and tickets. Nothing real is touched.")}{/snippet}
       </Tile>

@@ -41,6 +41,6 @@ export default defineConfig(({ mode }) => ({
       },
     },
   },
-  server: { proxy: Object.fromEntries(["/api", "/i18n", "/fonts", "/old"].map((path) => [path, client])) },
+  server: { proxy: Object.fromEntries(["/api", "/i18n", "/fonts"].map((path) => [path, client])) },
   test: { environment: "jsdom", include: ["test/**/*.test.ts"] },
 }));

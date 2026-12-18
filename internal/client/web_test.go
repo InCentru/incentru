@@ -13,7 +13,7 @@ import (
 	"testing"
 )
 
-// The old screens and the sign-in page must work under the strict content policy the server sends:
+// The sign-in page and the page files outside the app build must work under the strict content policy the server sends:
 // no inline styles or handlers, nothing loaded from elsewhere, and every script and stylesheet one
 // of the page's own files.
 func TestPageFilesFitTheContentSecurityPolicy(t *testing.T) {
@@ -41,13 +41,13 @@ func TestPageFilesFitTheContentSecurityPolicy(t *testing.T) {
 			filesItNames(t, name, text)
 		}
 	}
-	if files < 3 {
+	if files < 2 {
 		t.Fatalf("read %d files", files)
 	}
 }
 
 // maxScript is the most the app's script may weigh, so the first screen stays quick.
-const maxScript = 380_000
+const maxScript = 520_000
 
 // The built app is what the sources in ui/ become: one page, one script and one stylesheet, all
 // served from here.

@@ -12,8 +12,6 @@ export interface Screen {
   /** The place lit in the menu. */
   place: Place;
   title: string;
-  /** The screen of web/old that draws it, when it is one of those. */
-  old?: string;
 }
 
 export const SCREENS: Record<string, Screen> = {
@@ -35,14 +33,16 @@ export const SCREENS: Record<string, Screen> = {
   systems: { place: "systems", title: N_("Systems") },
   connections: { place: "systems", title: N_("Systems") },
   connect: { place: "systems", title: N_("Add a system") },
-  health: { place: "settings", title: N_("Help"), old: "health" },
-  settings: { place: "settings", title: N_("Settings"), old: "settings" },
-  privacy: { place: "settings", title: N_("Privacy"), old: "privacy" },
-  "ai-tools": { place: "settings", title: N_("AI tools"), old: "ai-tools" },
-  data: { place: "settings", title: N_("Your data"), old: "data" },
+  health: { place: "settings", title: N_("Help") },
+  settings: { place: "settings", title: N_("Settings") },
+  privacy: { place: "settings", title: N_("Privacy") },
+  "ai-tools": { place: "settings", title: N_("AI tools") },
+  data: { place: "settings", title: N_("Your data") },
   server: { place: "settings", title: N_("Server and team") },
-  cloud: { place: "settings", title: "InCentru Cloud", old: "cloud" },
-  start: { place: "home", title: N_("Setup"), old: "start" },
+  cloud: { place: "settings", title: "InCentru Cloud" },
+  safety: { place: "settings", title: N_("Safety") },
+  notifications: { place: "settings", title: N_("Notifications") },
+  start: { place: "home", title: N_("Setup") },
 };
 
 // Other names for the same screens, which links may use.
@@ -53,15 +53,6 @@ export const PARTS: Partial<Record<Place, { name: string; label: string }[]>> = 
   tasks: [
     { name: "tasks", label: N_("Do it now") },
     { name: "routines", label: N_("Runs by itself") },
-  ],
-  settings: [
-    { name: "settings", label: N_("This computer") },
-    { name: "privacy", label: N_("What your AI may see") },
-    { name: "ai-tools", label: N_("AI tools") },
-    { name: "data", label: N_("Your data") },
-    { name: "server", label: N_("Server and team") },
-    { name: "cloud", label: "InCentru Cloud" },
-    { name: "health", label: N_("Help") },
   ],
 };
 
@@ -91,6 +82,7 @@ export function parse(hash: string, onlyApprovals = false): Route {
   if (name === "find") return { name, arg: arg ? decode(arg) : null, hash: "#find" };
   if (name === "connections" && !arg) name = "systems";
   if (name === "systems" && arg) name = "connections";
+  if (name === "settings" && arg === "locks") return { name: "safety", arg: null, hash: "#safety" };
   return { name, arg: arg ? decode(arg) : null, hash: "#" + [name, ...rest].join("/") };
 }
 

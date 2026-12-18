@@ -87,7 +87,6 @@
       const saved = await post<{ name?: string }>("/api/connections", { name, connector: c.key, set: {}, secrets: {}, sign_in: handle });
       const as = saved?.name || name;
       await post(`/api/connections/${encodeURIComponent(as)}/test`, {}).catch(() => {});
-      window.App?.connectionsChanged();
       refreshOverview().catch(() => {});
       toast(t("{name} is added.", { name: p.name }));
       location.hash = to("connections", as);

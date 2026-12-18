@@ -1,0 +1,163 @@
+<!--
+  Copyright 2026 The InCentru owners
+  SPDX-License-Identifier: Apache-2.0
+-->
+<script lang="ts">
+  // ConnectOne adds one system: its address or its sign-in and settings, a check, and the button
+  // that saves it. ondone gets the name it was saved under and what its first check found.
+  import { untrack } from "svelte";
+  import { fullAddress } from "../lib/address";
+  import { post } from "../lib/api";
+  import { t } from "../lib/i18n";
+  import { canSignIn, openWindow } from "../lib/signin";
+  import { refreshOverview } from "../lib/store.svelte";
+  import type { ConnectorInfo, TestResult as Result } from "../lib/systemtypes";
+  import { freeName, NAME, WEBSITE } from "../places/systems";
+  import Button from "./Button.svelte";
+  import ErrorBox from "./ErrorBox.svelte";
+  import SystemForm from "./SystemForm.svelte";
+  import TestResult from "./TestResult.svelte";
+
+  let { connector, taken, bare = false, ondone }: {
+    connector: ConnectorInfo;
+    /** The names other systems already have. */
+    taken: string[];
+    /** Drawn without its own panel, inside another. */
+    bare?: boolean;
+    ondone: (name: string, result?: Result) => void;
+  } = $props();
+  const key = $derived(connector.key);
+  const website = $derived(key === WEBSITE);
+
+  let form = $state<SystemForm>();
+  let name = $state(untrack(() => (website ? "" : freeName(key, taken))));
+  let naming = $state(false);
+  let address = $state("");
+  let result = $state<Result | null>(null);
+  let busy = $state("");
+  let problem = $state("");
+
+  const title = $derived(website ? t("the website") : connector?.name || key);
+  const oneButton = $derived(!!connector?.sign_in && !!connector?.sign_in_fields?.length && canSignIn());
+
+  const hostName = (v: string) => {
+    try {
+      return new URL(fullAddress(v)).hostname.replace(/^www\./, "");
+    } catch {
+      return "";
+    }
+  };
+  // The name a website gets follows its address until the person changes it.
+  const shownName = $derived(website && !naming ? freeName(hostName(address) || "website", taken) : name);
+
+  function nameProblem(): string {
+    const v = shownName.trim();
+    if (!v) return t("Required.");
+    if (!NAME.test(v)) return t("Use lower-case letters, digits, - and _, starting with a letter or digit.");
+    if (taken.includes(v)) return t("A system is already called {name}.", { name: v });
+    return "";
+  }
+
+  function body() {
+    if (website) return { name: shownName, connector: WEBSITE, set: { addresses: fullAddress(address) }, secrets: {} };
+    const d = form!.draft();
+    return { name: shownName.trim(), connector: key, set: d.set, secrets: d.secrets, sign_in: d.sign_in };
+  }
+
+  function ready(): boolean {
+    problem = nameProblem();
+    if (problem) {
+      naming = true;
+      return false;
+    }
+    if (website) {
+      if (!hostName(address)) {
+        problem = t("Type the website's address, such as example.org.");
+        return false;
+      }
+      return true;
+    }
+    return form!.validate();
+  }
+
+  async function check() {
+    if (!ready()) return;
+    busy = "check";
+    result = null;
+    try {
+      result = await post<Result>("/api/connections/test", body());
+    } catch (e) {
+      problem = (e as Error).message;
+    }
+    busy = "";
+  }
+
+  // add signs in first when the system signs in with a button and nothing was pasted, so one
+  // press is enough; then it saves the system, checks it and shows its page.
+  async function add() {
+    const d = website ? null : form!.draft();
+    if (oneButton && d && !d.sign_in && !Object.keys(d.secrets).length) {
+      // The sign-in window opens inside the click, or the browser blocks it.
+      const win = openWindow();
+      busy = "add";
+      const ok = await form!.signInNow(win);
+      busy = "";
+      if (!ok) return;
+    }
+    if (!ready()) return;
+    busy = "add";
+    problem = "";
+    try {
+      const saved = await post<{ name?: string }>("/api/connections", body());
+      const as = saved?.name || shownName;
+      const tested = await post<Result>(`/api/connections/${encodeURIComponent(as)}/test`, {}).catch(() => undefined);
+      refreshOverview().catch(() => {});
+      ondone(as, tested);
+    } catch (e) {
+      problem = (e as Error).message;
+    }
+    busy = "";
+  }
+</script>
+
+<section class="panel" class:bare aria-label={title}>
+  {#if website}
+    <label class="field">
+      <span class="label">{t("The website's address")}</span>
+      <input class="input" type="url" inputmode="url" bind:value={address} placeholder={t("example.org")} autocomplete="off" spellcheck="false" />
+    </label>
+  {:else}
+    {#key connector}<SystemForm bind:this={form} {connector} mode="new" name={shownName} onchange={() => (result = null)} />{/key}
+  {/if}
+
+  <details class="more" open={naming} ontoggle={(e) => (naming = (e.currentTarget as HTMLDetailsElement).open || naming)}>
+    <summary>{t("More")} · {t("It will be called {name}", { name: shownName || "…" })}</summary>
+    <label class="field">
+      <span class="label">{t("Name")}</span>
+      <input class="input" value={shownName} oninput={(e) => { naming = true; name = (e.currentTarget as HTMLInputElement).value; }} autocomplete="off" autocapitalize="off" spellcheck="false" />
+      <span class="help">{t("AI tools and your tasks pick this system by its name. Lower-case letters, digits, - and _.")}</span>
+    </label>
+  </details>
+
+  {#if result}<TestResult {result} />{/if}
+  {#if problem}<ErrorBox text={problem} />{/if}
+
+  <div class="buttons">
+    <Button kind="primary" size="large" disabled={!!busy} onclick={add}>
+      {busy === "add" ? t("Working…") : oneButton && !website ? connector.sign_in || t("Add {system}", { system: title }) : t("Add {system}", { system: title })}
+    </Button>
+    <Button disabled={!!busy} onclick={check}>{busy === "check" ? t("Checking…") : t("Check it")}</Button>
+  </div>
+</section>
+
+<style>
+  .panel{flex:2 1 480px;display:flex;flex-direction:column;gap:20px;padding:28px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+    .field{display:flex;flex-direction:column;gap:6px}
+  .label{font-size:15px;font-weight:500}
+  .input{height:48px;padding:0 14px;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface-2);color:var(--text);font:inherit}
+  .help{font-size:13px;color:var(--text-2)}
+  .more summary{cursor:pointer;color:var(--text-2);font-size:15px}
+  .more[open] summary{margin-bottom:12px}
+  .bare{padding:0;border:0;background:none}
+  .buttons{display:flex;flex-wrap:wrap;gap:10px}
+</style>

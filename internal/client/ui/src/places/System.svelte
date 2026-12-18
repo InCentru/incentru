@@ -156,7 +156,6 @@
     if (!confirm(t("Remove {name}? incentru forgets its sign-in and stops looking after it. Nothing changes in {name} itself.", { name }))) return;
     run("remove", async () => {
       await api("DELETE", `/api/connections/${encodeURIComponent(name)}`);
-      window.App?.connectionsChanged();
       refreshOverview().catch(() => {});
       toast(t("{name} is removed.", { name }));
       location.hash = "#systems";

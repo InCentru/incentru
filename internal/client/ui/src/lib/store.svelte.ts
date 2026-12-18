@@ -5,7 +5,7 @@
 // draws from.
 
 import { tick } from "svelte";
-import { get, put } from "./api";
+import { get, post, put } from "./api";
 import * as cache from "./cache";
 import { t } from "./i18n";
 import { parse, SCREENS, type Route } from "./router";
@@ -157,6 +157,13 @@ export async function go(): Promise<void> {
 export const redraw = () => {
   app.routeId++;
 };
+
+/** tryCompany adds the made-up company's systems, with invented people and tickets. */
+export async function tryCompany(): Promise<void> {
+  await post("/api/demo/start");
+  clearCache();
+  void refreshOverview().catch(() => {});
+}
 
 const searchField = () => document.getElementById("find-field") as HTMLInputElement | null;
 let focusSearch = false;

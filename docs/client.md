@@ -43,9 +43,8 @@ appears, it carries its mark: the logo, a neutral glyph or its initials (see [Lo
   top narrow it: **Everything**, **Waiting for you** (with how many), **By you**, **By routines**,
   **By AI tools** and **Noticed in systems**. **Show older** reaches back 2, then 7, then 30 days.
   The menu shows on Activity how many changes wait. See Activity below.
-- **Settings** has its parts at the top too: **This computer**, **What your AI may see** (the Privacy
-  page), **AI tools**, **Your data** and **InCentru Cloud**. **This computer** also sets the
-  morning summary: an email of what your routines found and did, with names replaced.
+- **Settings** is one page of groups of rows, each row with its value in words (see below).
+  Every screen opened from Settings has a **Settings** link at the top to come back.
 
 Home draws at once from what it showed last time, then brings itself up to date. What it keeps for
 that, in your browser, is the names and state of your systems, what the checks said, and counts:
@@ -195,22 +194,33 @@ The pages in more detail:
   Choices are saved with Save. When an OpenAPI document is read for a connection, all its fields are
   kept with the connection, not only its credentials. See
   [Masking](masking.md#what-a-field-holds).
-- **AI tools** (from Settings): the MCP configuration for each tool, side by side, and an "Add to <tool>" button that
-  does what `incentru setup <tool> --write` does, for every project or for one project folder, or
-  runs the tool's own add command (`claude mcp add`, `code --add-mcp`). It can also put the
+- **AI tools** (from Settings, Your AI tools): the tools found on this computer, each with an "Add incentru to it"
+  button that does what `incentru setup <tool> --write` does, for every project or for one project
+  folder, or runs the tool's own add command (`claude mcp add`, `code --add-mcp`). For any other MCP
+  tool, the setup text with "Copy the setup". It can also put the
   `incentru instructions` guide in the tool's rules file (`~/.claude/CLAUDE.md`,
   `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`, or the project's `AGENTS.md`, `CLAUDE.md` or
   `GEMINI.md`). Today's activity per tool.
 - **Activity**: everything that happened, in one list: requests AI tools made (tool, connection,
   action, whether it changed something, how many values were hidden; never the values), what your
   routines did, and what the safety rules refused.
-- **Settings**: the version, how incentru runs here, whether `incentru up` runs, a "Check for
-  updates" button (it reads the latest release's signed manifest, only when clicked; on Linux,
-  macOS and Windows an Update button installs it; elsewhere it shows how to update), running the Client at sign-in, the
-  approving changes from a phone and the address to open it from another device (see below), a link to [Your data](#your-data), and the safety rules (locks): each one
-  in force, who set it, and your own; Stop and Remove for the demo while it is kept; "Open
-  the setup again". On a machine that joined an organisation, also the
-  system service (installing it needs an administrator, so the Client shows the command).
+- **Settings**: one page of groups of rows. Each row shows its value in words; a switch that your
+  organisation has set shows "Set by your organisation" and can't be changed here.
+  - **AI tools (optional)**: **Your AI tools**, **What your AI may see** (the Privacy screen) and
+    **Pause AI access** (a switch).
+  - **Safety**: **Ask me before every change** and **Look but don't touch** (switches), and **More
+    safety rules**, which opens the Safety screen (`#safety`) with every rule in force, who set it, and
+    your own.
+  - **Telling you**: **Notifications** and **Morning summary** (an email of what your routines found
+    and did, with names replaced) both open the Notifications screen, which also has approving
+    from a phone and opening the Client from another device (see below).
+  - **Server and team**: **Run on a server**, and **InCentru Cloud**.
+  - **Your data**: **Back up or move**, and **What incentru keeps** (see [Your data](#your-data)).
+  - **This app**: **Language** (a list in the row), **Start when I sign in** (a switch, in the
+    desktop app only), **Updates** (checks, and offers **Install the update**), **Help** (opens
+    Health and help) and **Run the first questions again**. On a machine that joined an
+    organisation, also the system service (installing it needs an administrator, so the Client shows
+    the command). Stop and Remove for the demo show while it is kept.
 - **InCentru Cloud** (from Settings): InCentru Cloud is not open yet. The screen says what it will add, with links
   to its page and its waitlist.
 
@@ -220,7 +230,7 @@ chart never do).
 ## Language
 
 The Client shows its text in your computer's language when it speaks it: English and Romanian
-today. To choose another one, open Settings and pick it under **Language**; the choice is kept on
+today. To choose another one, open Settings and pick it in the **Language** row; the choice is kept on
 this computer, and desktop notifications use it too.
 
 Some text stays as it comes: the names of your systems, what an integration calls its fields and
@@ -251,7 +261,7 @@ See [Tasks](tasks.md) and [Routines](routines.md).
 Step-by-step [guides](guides/README.md) for everyday tasks open from the Client: the empty Systems and
 Activity pages, the top of the systems gallery, a small
 **Guide** link on the systems they cover and on those systems' setup, the Privacy page while no
-system is connected, and **Get help** in Health. They open on the web in a new tab.
+system is connected, and **Help** in Settings. They open on the web in a new tab.
 
 ## The incentru app
 
@@ -290,13 +300,13 @@ notifications still work. On Windows the window uses WebView2, which comes with 
 ## Pause AI access
 
 While AI access is paused, AI tools can run no action: they get a message that InCentru is paused.
-Turn it on with the **Pause AI access** switch in Settings, the app's menu, or
+Turn it on with the **Pause AI access** switch in Settings (under AI tools), the app's menu, or
 `incentru pause`; `incentru resume` ends it. While it lasts, every Client page shows a notice with
 a Resume button.
 
 ## Your data
 
-**Settings → Your data** shows what incentru keeps on this computer, how much room each part takes
+**Settings → What incentru keeps** shows what incentru keeps on this computer, how much room each part takes
 and how long it stays. Everything is in the state directory the page names.
 
 - **Your systems and settings**: the connections, with their passwords encrypted under the
@@ -319,7 +329,7 @@ choices, the local model and its key, your own locks and the list of integration
 use. It doesn't hold AI sessions, the activity record, approvals, run history or an organisation's
 membership. Without the passphrase no one can open the file, not even you.
 
-On the other computer, **Bring a setup in** (also linked from the first step of the setup) opens
+On the other computer, **Bring a setup in** (also offered on the first-run page, as "Bring my setup from another computer") opens
 the file with its passphrase and shows what will change before anything does:
 
 - Systems already there, by name, stay as they are; the others are added.
@@ -343,7 +353,7 @@ it. From a terminal: `incentru data delete --yes`.
 
 ## Health and help
 
-**Help**, in Settings, opens **How incentru is doing**: four rows, each with a tick when all is well and an
+**Help**, in Settings (also `#health`), opens **How incentru is doing**: four rows, each with a tick when all is well and an
 exclamation mark when something needs you.
 
 - **incentru**: it runs, and which version. It also says when AI access is paused, when this
@@ -365,23 +375,24 @@ The checks that reach your systems and the internet run when you open Home and a
 minutes after that, and when you click **Check again**. Without internet access, the clock and
 update rows say nothing is wrong rather than guess.
 
-**Get help**, on the same page and in Settings under **Health and help**, makes a short text file to attach
-to a report: incentru's version, this computer's system, how incentru runs, the AI tools by kind and
+Below the rows, the guides are in one list, and **Report a problem** opens the place to report one.
+**Copy details for a bug report** puts a short text on the clipboard to paste into a report:
+incentru's version, this computer's system, how incentru runs, the AI tools by kind and
 whether they are set up, each system as `system 1`, `system 2` with its connector and whether it
 answers, and which Health rows need attention. It holds no passwords, tokens, addresses, names,
-paths or data from your systems. **Show what's in it** shows the file before you download it.
+paths or data from your systems.
 
-## Updates from Settings
+## Updates
 
-**Check for updates** reads the latest release's signed manifest. On Linux, macOS and Windows
-(when incentru runs from its app) **Update to <version>** downloads the new version, checks that
+In Settings, **Updates** checks the latest release's signed manifest. On Linux, macOS and Windows
+(when incentru runs from its app) **Install the update** downloads the new version, checks that
 it is genuine and restarts InCentru. On a machine that joined an organisation, updates come from
 the organisation instead.
 
 ## Starting at sign-in
 
 The incentru app starts when you sign in, without opening its window, so it can tell you when
-something needs you. Settings, **Start incentru when you sign in**, turns that off and on again;
+something needs you. Settings, **Start when I sign in**, turns that off and on again;
 incentru remembers your choice.
 
 ![Start incentru when you sign in, in Settings](images/app-start-at-sign-in.png)
@@ -389,59 +400,62 @@ incentru remembers your choice.
 Without the app, opening incentru from the apps starts the Client in the background at every
 sign-in, and the switch under **Running in the background** turns that off. `incentru app` does what the desktop icon does: where the app is installed, it opens the app.
 
-## First-run setup
+## First run
 
-**Quick start** on Home opens it while you have no system, and **Finish setup** at the bottom of Home
-until it is done or skipped. Four steps that end with a first request from your AI tool, with no
-terminal anywhere:
+While you have no system, Home offers the first run (`#start`), and **Finish setup** stays at the bottom of
+Home until it is done or skipped. It asks you to choose:
 
-1. **Your AI tool.** The Client lists the AI tools it finds on this computer (Claude Desktop,
-   Claude Code, Cursor, VS Code, Codex, Gemini CLI, LM Studio) first. One click adds incentru to a
-   tool, as `incentru setup <id> --write` does, and says how to restart the tool so it sees
-   incentru. Other tools are under "Other AI tools", with the text to paste for any other tool.
-2. **Your first system.** Pick a connection you already have, connect a system from the gallery
-   with its guided setup, or choose "Try it with Example Org" to start the demo's sample directory
-   and helpdesk with invented people.
-3. **What your AI may see.** The privacy presets for that system, with the one recommended for it
-   chosen, and a preview of one of its records: what stays on this computer and what the AI gets.
-   Continue saves the choice.
-4. **Your first request.** Three ready requests for that kind of system, to copy into the AI tool.
-   The page shows the AI tool's requests as they arrive, and for the demo what the sample systems
-   receive. Finish closes the setup.
+- **Quick start**: three questions, about 2 minutes.
+- **Try it on a made-up company first**: starts the demo's sample directory and helpdesk with
+  invented people, so you can try incentru before connecting anything of yours.
+- **Bring my setup from another computer**: see [Your data](#your-data).
 
-"Skip setup" closes it at any step. Settings has "Open the setup again", and while the demo runs
-or its connections are kept, Stop and Remove for it. The demo starts again with the Client until it
-is stopped.
+Quick start (`#start/quick`) asks:
 
-![Step 1: your AI tool](images/first-run-tool.png)
-![Step 2: your first system](images/first-run-system.png)
-![Step 3: what your AI may see](images/first-run-privacy.png)
-![Step 4: your first request](images/first-run-request.png)
+1. **What do you look after?** Tiles for a website, an online shop, Google Workspace, Microsoft 365,
+   shared files, a helpdesk, laptops and devices, or something else. Pick any number.
+2. **Sign in to each system you picked**, one at a time, with **Skip for now** on each.
+3. **Do you use an AI tool?** "No, not now" comes first and is chosen to begin with. Below it are the
+   AI tools found on this computer (Claude Desktop, Claude Code, Cursor, VS Code, Codex, Gemini CLI,
+   LM Studio) and "Another AI tool", with the text to paste.
+
+Finish adds incentru to the tool you picked, as `incentru setup <id> --write` does, and says how to
+restart the tool so it sees incentru. Then **You're set** turns on and runs the ready checks that
+need no answers, and lists what they and the health check found.
+
+Settings, **Run the first questions again**, opens the questions once more; it only adds, and
+changes nothing that is already set up. While the demo runs or its connections are kept, Settings has
+Stop and Remove for it. The demo starts again with the Client until it is stopped.
+
+![Your AI tool](images/first-run-tool.png)
+![Your first system](images/first-run-system.png)
+![What your AI may see](images/first-run-privacy.png)
+![Your first request](images/first-run-request.png)
 
 ## Recommendations
 
 The Client checks how this machine is set up and recommends the next step where it matters: on
-Activity while there is no AI session, on the page of the connection concerned and on Privacy, and all
-of them in the Checklist at the top of Settings. Each recommendation has one
+Activity while there is no AI session, on the page of the system concerned and on Privacy, and as
+advice on each system's page. Each recommendation has one
 button that opens the fix. It recommends:
 
 | When | Button opens |
 |---|---|
-| there is no connection | Add a connection |
+| there is no connection | Add a system |
 | a connection failed its last test (tests run while the Client runs) | the connection |
-| no AI tool has used incentru and none has it in its settings | AI tools |
+| no AI tool has used incentru and none has it in its settings | Your AI tools |
 | incentru does not know a connection's fields yet: nothing read its schema or results, and it was not tested | the connection |
 | a connection has new fields nobody reviewed | Privacy, at that connection |
-| Approve every change is off | Safety rules in Settings |
-| Reads only is off and a connection signs in with an administrator account (`admin`, `root`, `Administrator`, `cn=admin,...`) | Safety rules in Settings |
+| Approve every change is off | Safety, in Settings |
+| Reads only is off and a connection signs in with an administrator account (`admin`, `root`, `Administrator`, `cn=admin,...`) | Safety, in Settings |
 | a free-text field of a connection reaches the AI as written | Privacy, at that connection |
-| a connection reaches a host on the internet and Only these places is off | Safety rules in Settings |
+| a connection reaches a host on the internet and Only these places is off | Safety, in Settings |
 | some free text is to be sent as a summary and no local model is set | Privacy |
-| the last "Check for updates" found a newer release (not on a node that joined an organisation) | Settings |
+| the last update check found a newer release (not on a node that joined an organisation) | Updates, in Settings |
 
 A connector module can add its own, about one of its connection settings
 ([Recommendations](connector-contract.md#recommendations)). Dismiss hides a recommendation; this
-machine remembers it in its settings, and the Checklist lists dismissed ones with Show again. The
+machine remembers it in its settings. The
 checks look only at this machine's settings, locks and files: they connect to nothing.
 
 ## Reveals
@@ -610,7 +624,7 @@ Its protections:
 
 ### Opening it from another device
 
-On Settings, Open from another device takes one IP address this machine has on another
+On the Notifications screen (Settings, Notifications), Open from another device takes one IP address this machine has on another
 network, such as a private network or a VLAN. The Client then also listens there, on the same
 port, at once and after every restart; leave the address empty to stop. "Make a link for another
 device" gives a one-time link for that address, which works once within 10 minutes. Anyone on that
@@ -619,7 +633,7 @@ network you trust, or forward the port over SSH as below.
 
 ### Approve from your phone
 
-On Settings, Approve from your phone lets a phone on the same network approve or decline the
+On the Notifications screen, Approve from your phone lets a phone on the same network approve or decline the
 changes waiting for you, and nothing else:
 
 1. Pick the address this computer has on your network (the list shows its private addresses; type
@@ -629,12 +643,12 @@ changes waiting for you, and nothing else:
 3. The phone opens a page with only the changes waiting for you, today's decisions and each
    change's detail, with Approve and Decline. It checks for new changes every few seconds; it cannot show notifications.
 
-![Approve from your phone, in Settings](images/approvals-settings-phone.png)
+![Approve from your phone](images/approvals-settings-phone.png)
 ![The approvals page on a phone](images/approvals-phone.png)
 
 The phone can only see and decide changes waiting for approval. It cannot open your conversations,
 your systems, Settings or anything else in the Client, and the Client refuses every other request
-from it. It stays signed in for 7 days without use. Settings shows how many phones can approve;
+from it. It stays signed in for 7 days without use. The Notifications screen shows how many phones can approve;
 "Sign them all out" signs every one of them out and leaves the browsers on your computer signed in.
 
 The connection is not encrypted: anyone on the network who can see its traffic could see what you

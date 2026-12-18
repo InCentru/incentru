@@ -4,6 +4,17 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- The incentru app starts with a quick start in three questions: what you look after, signing in
+  to each of those systems, and whether you use an AI tool, with "No, not now" first. Then it runs
+  the first checks and says what they found. You can also try it on a made-up company or bring
+  your setup from another computer. Running the questions again from Settings only adds things.
+
+- Settings is one page of groups, each row saying its current value in words: AI tools (optional),
+  what your AI may see and pausing AI; safety (ask me before every change, look but don't touch);
+  notifications and the morning summary; server and team; your data; language, updates and help.
+  Safety, Notifications, AI tools, What your AI may see, Your data, InCentru Cloud and Help each
+  have their own screen, with a way back to Settings.
+
 - The incentru app has one Activity list for everything: changes waiting for your OK at the top
   with Approve and Decline, then tasks you ran, what routines and AI tools did, changes people
   decided, and changes noticed in systems, newest first with filters at the top.
