@@ -16,8 +16,8 @@ var PickFields = []string{"id", "email", "login"}
 
 // CheckTasks checks the steps of a module's tasks beyond what Parse refuses: every expression
 // compiles, every required input of a step's action (and of an action's undo that builds its
-// input) is mapped, and the x-kind and x-field of
-// every action's input schema name a kind and a value incentru knows.
+// input) is mapped, and the x-kind and x-field of every action's input schema name a kind and a
+// value incentru knows.
 func CheckTasks(m *Module) []Problem {
 	c := &checker{}
 	for _, t := range m.Tasks {
