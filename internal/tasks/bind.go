@@ -314,6 +314,19 @@ func bindRecord(kind string, v any, c Conn, snap *index.Snapshot) (map[string]an
 		id = fmt.Sprint(x)
 	}
 	b["id"] = id
+	if snap != nil && kind == index.KindGroup {
+		// A group is given by its id, its email or its name.
+		for _, g := range snap.Groups {
+			if g.ID == id || (g.Email != "" && strings.EqualFold(g.Email, strings.TrimSpace(id))) {
+				return foundGroup(b, g)
+			}
+		}
+		for _, g := range snap.Groups {
+			if g.Name != "" && strings.EqualFold(g.Name, strings.TrimSpace(id)) {
+				return foundGroup(b, g)
+			}
+		}
+	}
 	if snap != nil {
 		for _, r := range snap.Records {
 			if r.ID == id {
@@ -327,6 +340,18 @@ func bindRecord(kind string, v any, c Conn, snap *index.Snapshot) (map[string]an
 		b["found"] = true
 	}
 	return b, id
+}
+
+func foundGroup(b map[string]any, g index.Group) (map[string]any, string) {
+	title := g.Name
+	if title == "" {
+		title = g.Email
+	}
+	if title == "" {
+		title = g.ID
+	}
+	b["found"], b["id"], b["title"], b["url"] = true, g.ID, title, g.URL
+	return b, title
 }
 
 // settings are a connection's settings without its secrets, for a step's conn.

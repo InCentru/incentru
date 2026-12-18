@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- A task input of type `group` now finds the group in the system's index by its id, email or
+  name, and gives its title and link. Such an input used to show as not found.
+
 - A task step that waits for an earlier change can now use what an earlier reading step found.
   Such a step used to fail with "no such key" when it named both.
 
