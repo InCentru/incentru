@@ -29,8 +29,7 @@ declare global {
 
 const FILES = [
   "app", "screens/connection-form", "screens/connect", "screens/start", "screens/health",
-  "screens/what-ai-sees", "screens/timeline", "screens/markdown", "screens/session-review", "screens/sessions",
-  "screens/approvals", "screens/ai-tools", "screens/activity", "screens/machine", "screens/data", "screens/cloud",
+  "screens/what-ai-sees", "screens/ai-tools", "screens/machine", "screens/data", "screens/cloud",
 ];
 
 /** headerTo receives the title, line and buttons of the screen shown now. */

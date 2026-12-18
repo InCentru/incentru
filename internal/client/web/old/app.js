@@ -268,8 +268,6 @@
     return { done, count: done.filter(Boolean).length, complete: done.every(Boolean) };
   }
 
-  // historySwitch is empty: the app shows the parts of Activity above the screen.
-  function historySwitch() { return el("span", { hidden: true }); }
 
   // ---- recommendations ----
 
@@ -395,7 +393,7 @@
     guides, guideLinks,
     trialPanel, advice, adviceRow, shownOn, recommendations, dismissAdvice,
     t, tn, tx, N_, lang: host.lang, languageSetting,
-    el, icon, api, toast, logoMark, connectionMark, connectionsChanged, aiToolMark, historySwitch, copy, copyButton, codeRow, errorBox, humanize, initials,
+    el, icon, api, toast, logoMark, connectionMark, connectionsChanged, aiToolMark, copy, copyButton, codeRow, errorBox, humanize, initials,
     shortDate, ago, parsePlain, showPlain, setup, apiText,
     route: host.route, setHeader: host.setHeader, refreshOverview: host.refreshOverview, overview: host.overview,
     setPaused: host.setPaused, clearCache: host.clearCache,

@@ -511,6 +511,8 @@ func actionTool(name, half, peer string, conn *local.Connection, c connector.Con
 	props := map[string]any{"input": input}
 	if !readOnly {
 		props["dry_run"] = map[string]any{"type": "boolean", "description": "check without changing anything"}
+		props["why"] = map[string]any{"type": "string", "maxLength": maxWhy,
+			"description": "One sentence for the person who approves the change: why it is needed, with placeholders as you got them."}
 	}
 	schema := map[string]any{"type": "object", "properties": props}
 	if _, ok := input["required"]; ok {
@@ -1170,6 +1172,7 @@ func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, 
 		// owner keeps no values (no_reveal), nothing is read.
 		fill := func(c *approval.Change) {
 			c.Preview = s.preview(ctx, t, filled, !s.cfg.Locks.NoReveal, s.table.HideKnown)
+			c.Why = whyText(args)
 		}
 		if answer, approvalID = s.hold(t.name, t.conn.Name, t.action.Key, input, raw, fill); answer != nil {
 			return answer, nil

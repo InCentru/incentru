@@ -50,7 +50,7 @@ It prints a code of 16 characters, the addresses the server can be reached on, a
 
 In the app on your computer, open **Settings**, **Server and team**, **Connect to a server**. Type the server's address and the code, or paste the link into the address box. Check that the key under **Details** is the one the server printed.
 
-The app then has a switch at the top of the rail. Switch to the server to see its Home, Find, Tasks, Systems, Routines and Activity, and the changes waiting for approval. What you do there runs on the server. The real values appear only in the app, never on the server's terminal, and the AI never sees them. When a routine on the server waits for approval, the app tells you.
+The app then has a switch at the top of the rail. Switch to the server to see its Home, Find, Tasks, Systems, Routines and Activity, including the changes waiting for approval. What you do there runs on the server. The real values appear only in the app, never on the server's terminal, and the AI never sees them. When a routine on the server waits for approval, the app tells you.
 
 To see and remove paired apps:
 

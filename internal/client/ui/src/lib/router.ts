@@ -29,9 +29,9 @@ export const SCREENS: Record<string, Screen> = {
   run: { place: "tasks", title: N_("Task") },
   routines: { place: "tasks", title: N_("Routines") },
   routine: { place: "tasks", title: N_("Routine") },
-  activity: { place: "activity", title: N_("Activity"), old: "activity" },
-  approvals: { place: "activity", title: N_("Approvals"), old: "approvals" },
-  sessions: { place: "activity", title: N_("AI conversations"), old: "sessions" },
+  activity: { place: "activity", title: N_("Activity") },
+  approvals: { place: "activity", title: N_("Activity") },
+  sessions: { place: "activity", title: N_("Activity") },
   systems: { place: "systems", title: N_("Systems") },
   connections: { place: "systems", title: N_("Systems") },
   connect: { place: "systems", title: N_("Add a system") },
@@ -53,11 +53,6 @@ export const PARTS: Partial<Record<Place, { name: string; label: string }[]>> = 
   tasks: [
     { name: "tasks", label: N_("Do it now") },
     { name: "routines", label: N_("Runs by itself") },
-  ],
-  activity: [
-    { name: "activity", label: N_("Everything") },
-    { name: "approvals", label: N_("Waiting for you") },
-    { name: "sessions", label: N_("AI conversations") },
   ],
   settings: [
     { name: "settings", label: N_("This computer") },

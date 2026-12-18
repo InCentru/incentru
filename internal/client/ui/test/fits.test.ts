@@ -38,7 +38,7 @@ test("an account that is turned off gets the task that turns it back on", () => 
 
 test("what was done shows the runs given this person", () => {
   const run = (id: string, about: TaskRun["about"]): TaskRun =>
-    ({ id, task: "t", title: "t", state: "done", summary: "", by: "You", systems: [], can_undo: false, about });
+    ({ id, task: "t", title: "t", state: "done", summary: "", by: "You", by_kind: "you", systems: [], can_undo: false, about });
   const runs = [run("r1", [{ kind: "person", id: "p1" }]), run("r2", [{ kind: "person", id: "p2" }]), run("r3", undefined)];
   expect(runsAbout(runs, (a) => a.kind === "person" && a.id === "p1").map((r) => r.id)).toEqual(["r1"]);
 });

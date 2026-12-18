@@ -586,6 +586,9 @@ type ApprovalSummary struct {
 	First   string `json:"first,omitempty"`
 	// Undo is "yes", "no" or "" (unknown).
 	Undo string `json:"undo,omitempty"`
+	// Why is the sentence the AI tool gave for asking, with the real values for a change listed
+	// by ApprovalsNamed or shown in detail, and with placeholders otherwise.
+	Why string `json:"why,omitempty"`
 }
 
 // ApprovalDetail is one change with the real values filled in. ValuesKept is false when the

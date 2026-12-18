@@ -52,8 +52,8 @@ incentru puts the real value back when the AI asks to act on it.
 
 ## 3. Approve the change
 
-incentru holds the change. Home shows it under **Waiting for you**. Click **Details** to see what
-changes, before and after, then **Approve**, or **Reject…** to stop it.
+incentru holds the change. Home shows it under **Waiting for you**. Click **See the details** to see what
+changes, before and after, then **Approve**, or **Decline…** to stop it.
 
 ![A change waiting for approval](../images/approvals-detail.png)
 

@@ -387,3 +387,24 @@ func TestAlwaysApproveWithTheLockOnSaysTheLock(t *testing.T) {
 		t.Fatalf("held answer: %s (%d ran)", text, ran)
 	}
 }
+
+func TestApproveChangesKeepsTheAIToolsReasonAndDoesNotSendIt(t *testing.T) {
+	p := &people{}
+	ran := 0
+	cfg, st, _ := holding(t, p, &ran)
+	why := `"why":"Removes [email 1] as asked."`
+	long := `"why":"` + strings.Repeat("é", 400) + `"`
+	stepSession(t, cfg, initialize,
+		call(2, "read_crm__find", find),
+		call(3, "crm__remove", `{"input":{"email":"[email 1]"},`+why+`}`),
+		call(4, "crm__remove", `{"input":{"email":"[email 1]"},`+long+`}`),
+		decide(t, st, true),
+		call(5, "crm__remove", `{"input":{"email":"[email 1]"},`+why+`}`))
+	list, _ := st.List()
+	if len(list) == 0 || list[0].Why != "Removes [email 1] as asked." {
+		t.Fatalf("kept change %+v", list)
+	}
+	if _, ok := p.last["why"]; ok {
+		t.Fatalf("the action got the reason: %v", p.last)
+	}
+}

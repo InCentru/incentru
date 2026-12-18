@@ -639,6 +639,9 @@ func (o *nodeOps) noticed(ctx context.Context, since time.Time, limit int, match
 				}
 			}
 		}
+		if n.Person == "" && e.Item.Kind != index.KindPerson && e.Kind != index.Removed {
+			n.Ref = index.ThingRef(e.Conn, e.Item.Kind, e.Item.ID)
+		}
 		if !match(e, n.Person) {
 			continue
 		}

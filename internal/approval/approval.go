@@ -97,6 +97,8 @@ type Change struct {
 	Action     string `json:"action,omitempty"`
 	// Input is the call's input as the AI tool sent it, with placeholders.
 	Input string `json:"input,omitempty"`
+	// Why is the reason the AI tool gave for the change, with placeholders as it sent them.
+	Why string `json:"why,omitempty"`
 	// Values holds the real values behind the placeholders in Input. It is empty when the owner
 	// keeps no values (no_reveal).
 	Values    map[string]any `json:"values,omitempty"`

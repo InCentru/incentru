@@ -4,6 +4,13 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- The incentru app has one Activity list for everything: changes waiting for your OK at the top
+  with Approve and Decline, then tasks you ran, what routines and AI tools did, changes people
+  decided, and changes noticed in systems, newest first with filters at the top.
+
+- Action tools take an optional `why` from your AI tool, one sentence shown to the person approving
+  a change, with the real names.
+
 - incentru runs on a server: `sudo incentru server install` installs it as the machine's own
   service (systemd on Linux, a LaunchDaemon on macOS, a Windows service) and starts it, with no
   account, so routines run day and night. `incentru server status` says whether it runs and what

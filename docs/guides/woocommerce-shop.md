@@ -76,7 +76,7 @@ Home has more, such as summing up today's orders, completing orders that have sh
 stock after a delivery and putting a product on sale.
 
 Your AI answers with stand-ins, for example "order 1001 from `[name 2]` has been in processing
-for 5 days". To see who it is, open **Activity**, then **AI conversations**, in incentru: the conversation shows the same
+for 5 days". To see who it is, open **Activity** in incentru and click **Read it** on the AI session: the conversation shows the same
 answer with the real names filled in. Only you, at this computer, see them.
 
 ## 5. Approve the change
@@ -84,8 +84,8 @@ answer with the real names filled in. Only you, at this computer, see them.
 When your AI asks to change something, such as a refund, an order's status, a stock count or a
 price, incentru holds the change. Home shows it under **Waiting for you**, in one sentence with
 the real names. Click **Approve** to let it happen. To see each value before and after, or to stop
-it, click **Details**, then **Reject…**. When several changes wait, such as three orders to mark
-as completed, tick them, or **Select all**, and approve them at once.
+it, click **See the details**, then **Decline…**. When several changes wait, such as three orders to mark
+as completed, click **Approve all**.
 
 ![A change waiting for approval](../images/approvals-detail.png)
 

@@ -60,15 +60,15 @@ Paste a request into your AI tool, using the name you gave your helpdesk in ince
 - *In Helpdesk, read the newest ticket about invoices and add a reply that explains where to find
   invoices in the customer portal.*
 
-Your AI's drafts use stand-ins, such as "Hello `[name 1]`". In **Activity**, under **AI conversations**, the same conversation
+Your AI's drafts use stand-ins, such as "Hello `[name 1]`". In **Activity**, **Read it** on the AI session: the same conversation
 shows the real names, to you only.
 
 ## 4. Approve each reply
 
 When your AI asks to send a reply, incentru holds it. Home shows it under **Waiting for you**.
-Click **Details**: the reply is shown as your customer will get it, with their real name. Click
-**Approve** to send it, or **Reject…** to drop it. To approve several replies at once, open
-**Approvals**, tick them and click **Approve** (it shows how many, such as **Approve 3**).
+Click **See the details**: the reply is shown as your customer will get it, with their real name. Click
+**Approve** to send it, or **Decline…** to drop it. To approve several replies at once, open
+**Activity**, then **Waiting for you**, and click **Approve all**.
 
 ![Changes waiting for approval](../images/approvals-list.png)
 
@@ -93,7 +93,7 @@ AI can still tell who wrote what.
 ## If something goes wrong
 
 - **Your AI says it can only see `[text 1]`.** Ticket text is still **Hidden**. Do step 2 again.
-- **A name slipped through in what your AI saw.** Open the conversation in **Activity**, under **AI conversations**, open
+- **A name slipped through in what your AI saw.** In **Activity**, click **Read it** on the AI session, open
   **What your AI saw**, click **Change** next to the field and choose **Always hide this**. See [Choose what your AI may see](choose-what-your-ai-sees.md#fix-it-from-a-conversation).
 - **The test says it can't sign in.** For Zendesk, check that the account address is the one in
   your Zendesk web address and that the Identifier and Secret are those of the OAuth client.

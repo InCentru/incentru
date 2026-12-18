@@ -39,9 +39,10 @@ appears, it carries its mark: the logo, a neutral glyph or its initials (see [Lo
   first when every change waits for approval. [Routines](routines.md) run tasks and checks by
   themselves; the app's menu says when the next one runs, and a change a routine asks for waits
   in **Waiting for you** like any other, under the routine's name.
-- **Activity** has three parts, as buttons at the top: **Everything** (every request AI tools made),
-  **Waiting for you** (the Approvals screen) and **AI conversations** (the Sessions screen). The
-  menu shows on Activity how many changes wait.
+- **Activity** is one list of everything that happened, newest first, grouped by day. Buttons at the
+  top narrow it: **Everything**, **Waiting for you** (with how many), **By you**, **By routines**,
+  **By AI tools** and **Noticed in systems**. **Show older** reaches back 2, then 7, then 30 days.
+  The menu shows on Activity how many changes wait. See Activity below.
 - **Settings** has its parts at the top too: **This computer**, **What your AI may see** (the Privacy
   page), **AI tools**, **Your data** and **InCentru Cloud**. **This computer** also sets the
   morning summary: an email of what your routines found and did, with names replaced.
@@ -53,25 +54,37 @@ another device, keeps nothing.
 
 The pages in more detail:
 
-- **Sessions**: your AI sessions as chats. The list on the left holds each session, newest first,
-  with a search; the chat on the right shows each call in plain words, with the real values behind
-  the placeholders the AI tool received, shown only to the person at this machine (see Reveals
-  below). The AI's replies are shown with their formatting: headings, lists, tables, code and links.
-  A change waiting for your approval has Approve and Reject in the chat.
-  A free text that went with a summary is shown as the original text next to the summary the AI got.
-  For Claude Code, Codex CLI, Gemini CLI, VS Code and Cursor, a session can also be shown as the
-  whole chat: your messages and the AI's replies with the real values (see Chats below).
-  The Approvals screen shows a held change the same way: one row per field.
-- **Approvals** (**Waiting for you** in Activity): the menu shows on Activity how many changes wait,
-  and so does the page's title in the browser tab, "(2) Home". With the `approve_changes` lock on (it is, until you turn
-  it off), the changes AI tools asked for wait here. Each is written out in one sentence with its
-  first field now and after ("Unlock Priya Nair’s account in Example Directory — Account: locked →
-  unlocked"), which AI tool asked and how long it has left. Tick several, or Select all, to approve
-  or reject them at once. A change waits 10 minutes for a decision.
+- **Activity**: one list, newest first, grouped by day (Today, Yesterday, then dates).
+  - **Waiting for you** are cards at the top of the list. The menu shows how many wait, and so does
+    the page's title in the browser tab, "(2) Home". With the `approve_changes` lock on (it is,
+    until you turn it off), the changes AI tools asked for wait here. Each card says what changes
+    ("Unlock Priya Nair’s account in Example Directory — Account: locked → unlocked"), the value now
+    and after, which AI tool asked and how long it has left, and why your AI tool asked, when it
+    said why. **Approve** and **Decline** are on the card. When several wait, **Approve all**
+    approves them at once. A change waits 10 minutes for a decision.
+  - The rows below are the tasks you ran (with **Undo** when the system allows it), what your
+    routines did, what your AI tools did, the changes people decided, the changes a safety rule
+    stopped, and changes **noticed in systems** that were not made through incentru. A row for AI
+    tools is one per kept AI session: **Read it** opens the conversation, each call in plain words,
+    with the real values behind the placeholders the AI tool received, shown only to the person at
+    this machine (see Reveals below). The AI's replies are shown with their formatting: headings,
+    lists, tables, code and links. A free text that went with a summary is shown as the original
+    text next to the summary the AI got. For Claude Code, Codex CLI, Gemini CLI, VS Code and
+    Cursor, a session can also be shown as the whole chat: your messages and the AI's replies with
+    the real values (see Chats below). Requests with no kept session are grouped, and **See the
+    requests** lists them (tool, connection, action, whether it changed something, how many values
+    were hidden; never the values).
+  - At the bottom, a collapsed **AI sessions on this computer** section sets how long sessions are
+    kept, whether your own messages show too, and deletes them all. A line says the activity record
+    is intact, or what was changed in it.
+  - A phone paired with this computer shows only the changes waiting and today's decisions.
+  - The addresses `#activity`, `#activity/waiting` (also `you`, `routines`, `ai` and `noticed`),
+    `#approvals`, `#approvals/<id>` (one change), `#sessions` and `#sessions/<id>` (one AI
+    session) open the matching part.
 
-  ![The Approvals list with two changes selected](images/approvals-list.png)
+  ![The list of changes waiting, with two selected](images/approvals-list.png)
 
-  Opening a change shows **What changes**: each field, its value now and its value after. To show
+  **See the details** on a change opens **What changes**: each field, its value now and its value after. To show
   the value now, incentru reads it from the system just before the change waits (for a directory:
   the entry's account state, the attributes a change sets, or whether someone is in a group),
   with the time it read it. The read is recorded in Activity under "incentru" and its result never
@@ -83,16 +96,16 @@ The pages in more detail:
   undone: a deleted entry can’t be brought back", or "incentru can’t tell"). Names and details are
   shown as they are, unless the owner keeps none (`no_reveal`), and opening a change is recorded
   as a reveal (how many values, never which). "See the conversation" opens the AI session that
-  asked, when it is kept; its chat also has Approve and Reject on the change.
+  asked, when it is kept; its chat also has Approve and Decline on the change.
 
   ![A change with its values now and after](images/approvals-detail.png)
 
-  **Reject…** asks why. The reason is optional and goes to the AI tool with its answer ("Not run:
-  the user rejected this change … Their reason: …"), so it can try something else. If the reason
-  names someone the AI only knows by a stand-in, the AI reads the stand-in, not the name. A rejected
+  **Decline…** asks why. The reason is optional and goes to the AI tool with its answer ("Not run:
+  the user declined this change … Their reason: …"), so it can try something else. If the reason
+  names someone the AI only knows by a stand-in, the AI reads the stand-in, not the name. A declined
   change shows the reason you gave.
 
-  ![Rejecting a change with a reason](images/approvals-reject.png)
+  ![Declining a change with a reason](images/approvals-reject.png)
 
   When a change starts waiting, the computer shows a notification, "A change waits for your
   approval", saying which AI tool asks for what kind of change in which system (never names or
@@ -188,9 +201,9 @@ The pages in more detail:
   `incentru instructions` guide in the tool's rules file (`~/.claude/CLAUDE.md`,
   `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`, or the project's `AGENTS.md`, `CLAUDE.md` or
   `GEMINI.md`). Today's activity per tool.
-- **Activity**: every request AI tools made in the last day, week or month (tool, connection,
-  action, whether it changed something, how many values were hidden; never the values), and what
-  what the safety rules refused.
+- **Activity**: everything that happened, in one list: requests AI tools made (tool, connection,
+  action, whether it changed something, how many values were hidden; never the values), what your
+  routines did, and what the safety rules refused.
 - **Settings**: the version, how incentru runs here, whether `incentru up` runs, a "Check for
   updates" button (it reads the latest release's signed manifest, only when clicked; on Linux,
   macOS and Windows an Update button installs it; elsewhere it shows how to update), running the Client at sign-in, the
@@ -236,7 +249,7 @@ See [Tasks](tasks.md) and [Routines](routines.md).
 ## Guides
 
 Step-by-step [guides](guides/README.md) for everyday tasks open from the Client: the empty Systems and
-AI conversations pages, the top of the systems gallery, a small
+Activity pages, the top of the systems gallery, a small
 **Guide** link on the systems they cover and on those systems' setup, the Privacy page while no
 system is connected, and **Get help** in Health. They open on the web in a new tab.
 
@@ -260,7 +273,7 @@ The icon's menu shows what needs you:
 - **Open incentru**, **Pause AI access** (a checkbox, see below) and **Quit incentru**, which stops
   incentru until you open it again.
 
-The app shows the notifications (see Approvals above), with **Approve** for a single change and
+The app shows the notifications (see Activity above), with **Approve** for a single change and
 **Open**. On Windows and Linux a click on the icon opens the window; on macOS it shows the menu.
 
 `incentru://` links open the app at a page: `incentru://approvals/<id>`, `incentru://find`,
@@ -408,7 +421,7 @@ is stopped.
 ## Recommendations
 
 The Client checks how this machine is set up and recommends the next step where it matters: on
-Sessions while there is no session, on the page of the connection concerned and on Privacy, and all
+Activity while there is no AI session, on the page of the connection concerned and on Privacy, and all
 of them in the Checklist at the top of Settings. Each recommendation has one
 button that opens the fix. It recommends:
 
@@ -452,9 +465,9 @@ and written to `reveal/<session id>/` in the state directory (files 0600, direct
   with placeholders) and an optional `title`, keeps the text for the Client and returns only a link.
   An AI tool uses it to put a plan such as "Set [name 1]'s manager to [name 2]." in front of the
   person with the real names.
-- **The Sessions screen** lists kept sessions, newest first (AI tool, when it started, the
-  connections it used, last call, calls) with a keep-for control (Off, 1 hour, 1 day, 1 week) and
-  Clear all. A session reads like the conversation, oldest first: the texts shown with `show_user`
+- **Activity** lists kept sessions as rows, newest first (AI tool, when it started, the
+  connections it used, last call, calls); **AI sessions on this computer**, at the bottom, has a
+  keep-for control (Off, 1 hour, 1 day, 1 week) and Delete all. A session reads like the conversation, oldest first: the texts shown with `show_user`
   are the narrative, and each call is one entry in plain words with the real values, such as
   "Read 4 tickets where status is open" with a table of the tickets, "Found 3 people in
   demo-directory" with the people found and what was looked for, or "Changed Jonas Berg's manager".
@@ -482,7 +495,7 @@ and written to `reveal/<session id>/` in the state directory (files 0600, direct
   | Cursor | `cursor` | the database `User/globalStorage/state.vscdb` in Cursor's user data folder, opened read-only |
 
   It is off until you allow it, for each tool: in a session of that tool the Client asks once
-  ("Show chats from …", or "Not now"), the Sessions screen has a checkbox per tool, and
+  ("Show chats from …", or "Not now"), **AI sessions on this computer** has a checkbox per tool, and
   `incentru settings reveal --chats claude-code=on,codex=off` sets it, after which `incentru
   settings` names the tools on its `reveals:` line. The Client runs as you, so it reads the same
   folders, unless you set a variable such as `CLAUDE_CONFIG_DIR` only in your shell. It reads them
@@ -606,15 +619,15 @@ network you trust, or forward the port over SSH as below.
 
 ### Approve from your phone
 
-On Settings, Approve from your phone lets a phone on the same network approve or reject the
+On Settings, Approve from your phone lets a phone on the same network approve or decline the
 changes waiting for you, and nothing else:
 
 1. Pick the address this computer has on your network (the list shows its private addresses; type
    any other under Open from another device) and save.
 2. Click "Show a code for your phone" and scan the code with the phone's camera, or open the link
    under it. The code works once, for 10 minutes.
-3. The phone opens a page with only the changes waiting for you and each change's detail, with
-   Approve and Reject. It checks for new changes every few seconds; it cannot show notifications.
+3. The phone opens a page with only the changes waiting for you, today's decisions and each
+   change's detail, with Approve and Decline. It checks for new changes every few seconds; it cannot show notifications.
 
 ![Approve from your phone, in Settings](images/approvals-settings-phone.png)
 ![The approvals page on a phone](images/approvals-phone.png)
@@ -659,7 +672,7 @@ lock-refusals  no entries
 
 When an entry does not fit, the command names it and the entry before it, by time, tool and
 connection, and exits 1. `--json` prints the same as JSON. The Client's Activity screen says whether
-the log is intact.
+the record is intact.
 
 On its own, the check cannot see a change to the last entry, the newest entries removed, the older
 file removed (it looks like entries that rotated out), or the whole record written again with new
