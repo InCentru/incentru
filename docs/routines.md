@@ -40,7 +40,7 @@ Each turns on with one switch, and is offered when your systems can do what it n
 
 | Routine | What it does |
 |---|---|
-| Morning check | Every day at 08:00: is the website up and its certificate valid, are paid orders shipping, are there new admins, are files open to anyone. It tells you what it found, and "All fine" when nothing. |
+| Morning check | Every day at 08:00: is the website up and its certificate valid, are paid orders shipping, are there new admins, are files open to anyone, are backups recent. It tells you what it found, and "All fine" when nothing. |
 | Update the website safely | On Mondays at 06:00: back up the website, update it and check it still works. Waits for your OK. |
 | Big orders to Slack | When an order over an amount (500 unless you choose) is paid, posts it to the messaging connection you choose. Waits for your OK unless you turn that off. |
 | When someone leaves | When someone is marked as leaving in your HR system, prepares "Someone is leaving" for them and waits for your OK. |

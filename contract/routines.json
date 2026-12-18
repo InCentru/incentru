@@ -2,13 +2,13 @@
   {
     "key": "morning_check",
     "name": "Morning check",
-    "description": "Every morning: is the website up and its certificate valid, are orders shipping, are there new admins, are files open to anyone.",
-    "needs": ["site_down", "site_expiring", "orders_not_shipped", "new_admin", "public_files"],
+    "description": "Every morning: is the website up and its certificate valid, are orders shipping, are there new admins, are files open to anyone, are backups recent.",
+    "needs": ["site_down", "site_expiring", "orders_not_shipped", "new_admin", "public_files", "backup_old"],
     "routine": {
       "name": "Morning check",
       "when": {"schedule": {"every": "day", "at": "08:00"}},
       "do": [
-        {"check": {"watches": ["site_down", "site_expiring", "orders_not_shipped", "new_admin", "public_files"]}},
+        {"check": {"watches": ["site_down", "site_expiring", "orders_not_shipped", "new_admin", "public_files", "backup_old"]}},
         {"tell": {"here": true, "summary": true}}
       ]
     }

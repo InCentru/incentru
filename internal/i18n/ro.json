@@ -1966,7 +1966,7 @@
  "Every day at %s": "În fiecare zi la %s",
  "Every hour": "În fiecare oră",
  "Every month on day %s at %s": "În fiecare lună, în ziua %s la %s",
- "Every morning: is the website up and its certificate valid, are orders shipping, are there new admins, are files open to anyone.": "În fiecare dimineață: site-ul funcționează și certificatul lui este valid, comenzile se expediază, sunt administratori noi, sunt fișiere deschise pentru oricine.",
+ "Every morning: is the website up and its certificate valid, are orders shipping, are there new admins, are files open to anyone, are backups recent.": "În fiecare dimineață: site-ul funcționează și certificatul lui este valid, comenzile se expediază, sunt administratori noi, sunt fișiere deschise pentru oricine, backupurile sunt recente.",
  "Every %s hours": "La fiecare %s ore",
  "Fridays": "Vinerea",
  "Has not run yet": "Nu a rulat încă",
@@ -2036,6 +2036,7 @@
  "When a website stops answering": "Când un site nu mai răspunde",
  "When DNS records change": "Când se schimbă înregistrările DNS",
  "When files are open to anyone": "Când fișiere sunt deschise pentru oricine",
+ "When the newest backup is missing or old": "Când cel mai nou backup lipsește sau e vechi",
  "When new broken links appear": "Când apar link-uri stricate noi",
  "When paid orders have not shipped": "Când comenzile plătite nu au fost expediate",
  "When someone becomes an admin": "Când cineva devine administrator",
@@ -2584,5 +2585,14 @@
  "Not kept": "Nu se păstrează",
  "Google Workspace": "Google Workspace",
  "Microsoft 365": "Microsoft 365",
- "30 days": "30 de zile"
+ "30 days": "30 de zile",
+ "Delete the new file.": "Șterge fișierul nou.",
+ "A file it replaces can't be brought back.": "Un fișier pe care îl înlocuiește nu mai poate fi recuperat.",
+ "File": "Fișier",
+ "Rows": "Rânduri",
+ "Size": "Dimensiune",
+ "Marked read": "Marcate ca citite",
+ "Move to": "Mută în",
+ "Mark them unread again in your mail program.": "Marchează-le din nou ca necitite în programul tău de email.",
+ "Move them back in your mail program.": "Mută-le înapoi în programul tău de email."
 }

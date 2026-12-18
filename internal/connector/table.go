@@ -1,0 +1,358 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package connector
+
+import (
+	"bytes"
+	"encoding/csv"
+	"errors"
+	"fmt"
+	"io"
+	"path/filepath"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/xuri/excelize/v2"
+	"golang.org/x/text/encoding/charmap"
+)
+
+// Limits on what one spreadsheet read takes in.
+const (
+	tableMaxFile = 50 << 20
+	tableMaxRows = 100_000
+	tableMaxCell = 2 << 10
+)
+
+// sheetTable is one sheet of a spreadsheet: its column names, from the first row that is not
+// empty, and the rows after it. FirstRow is the spreadsheet's row number of Rows[0]; Numbers holds
+// each row's own number, since empty rows are left out.
+type sheetTable struct {
+	Name    string
+	Columns []string
+	Rows    [][]string
+	Numbers []int
+	// Cut is true when the sheet had more rows than are read.
+	Cut bool
+}
+
+// tableKind is the kind of spreadsheet a file name says: "csv", "xlsx", or "" for anything else.
+func tableKind(name string) string {
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".csv", ".tsv":
+		return "csv"
+	case ".xlsx", ".xlsm":
+		return "xlsx"
+	}
+	return ""
+}
+
+// errOldSpreadsheet is what reading an older or other spreadsheet format says.
+func errOldSpreadsheet(name string) error {
+	return invalidf("%s is in a format incentru doesn't read: open it and save it as .xlsx or .csv", filepath.Base(name))
+}
+
+// isSpreadsheetName says whether a file name is one incentru reads or recognises as a
+// spreadsheet. Lock files and hidden files are not.
+func isSpreadsheetName(name string) bool {
+	base := filepath.Base(name)
+	if strings.HasPrefix(base, ".") || strings.HasPrefix(base, "~$") {
+		return false
+	}
+	switch strings.ToLower(filepath.Ext(base)) {
+	case ".csv", ".tsv", ".xlsx", ".xlsm", ".xls", ".ods":
+		return true
+	}
+	return false
+}
+
+// readTables reads a spreadsheet's bytes as sheets. name gives the format by its extension.
+func readTables(name string, b []byte) ([]sheetTable, error) {
+	if len(b) > tableMaxFile {
+		return nil, invalidf("%s is larger than %s, which is more than incentru reads", filepath.Base(name), sizeText(tableMaxFile))
+	}
+	switch tableKind(name) {
+	case "csv":
+		t, err := readCSVTable(b)
+		if err != nil {
+			return nil, invalidf("%s can't be read as CSV: %v", filepath.Base(name), err)
+		}
+		t.Name = strings.TrimSuffix(filepath.Base(name), filepath.Ext(name))
+		return []sheetTable{t}, nil
+	case "xlsx":
+		ts, err := readXLSXTables(b)
+		if err != nil {
+			return nil, invalidf("%s can't be read as an Excel workbook: %v", filepath.Base(name), err)
+		}
+		return ts, nil
+	}
+	return nil, errOldSpreadsheet(name)
+}
+
+// readCSVTable reads CSV text: a UTF-8 byte order mark is dropped, text that is not UTF-8 is read
+// as Windows-1252, and the separator (comma, semicolon or tab) is the one the first lines use most.
+func readCSVTable(b []byte) (sheetTable, error) {
+	b = bytes.TrimPrefix(b, []byte("\ufeff"))
+	if !utf8.Valid(b) {
+		d, err := charmap.Windows1252.NewDecoder().Bytes(b)
+		if err != nil {
+			return sheetTable{}, err
+		}
+		b = d
+	}
+	r := csv.NewReader(bytes.NewReader(b))
+	r.Comma = sniffSeparator(b)
+	r.FieldsPerRecord = -1
+	r.LazyQuotes = true
+	var t sheetTable
+	for {
+		rec, err := r.Read()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return sheetTable{}, err
+		}
+		line, _ := r.FieldPos(0)
+		if !t.add(rec, line) {
+			break
+		}
+	}
+	return t, nil
+}
+
+func sniffSeparator(b []byte) rune {
+	head := string(b[:min(len(b), 8<<10)])
+	lines := strings.SplitN(head, "\n", 6)
+	if len(lines) > 5 {
+		lines = lines[:5]
+	}
+	best, most := ',', 0
+	for _, sep := range []rune{',', ';', '\t'} {
+		n := 0
+		for _, l := range lines {
+			n += strings.Count(l, string(sep))
+		}
+		if n > most {
+			best, most = sep, n
+		}
+	}
+	return best
+}
+
+// readXLSXTables reads every visible sheet of a workbook, its cells as they are shown.
+func readXLSXTables(b []byte) ([]sheetTable, error) {
+	f, err := excelize.OpenReader(bytes.NewReader(b))
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	var out []sheetTable
+	for _, name := range f.GetSheetList() {
+		if visible, err := f.GetSheetVisible(name); err == nil && !visible {
+			continue
+		}
+		rows, err := f.Rows(name)
+		if err != nil {
+			return nil, err
+		}
+		t := sheetTable{Name: name}
+		n := 0
+		for rows.Next() {
+			n++
+			rec, err := rows.Columns()
+			if err != nil {
+				rows.Close()
+				return nil, err
+			}
+			if !t.add(rec, n) {
+				break
+			}
+		}
+		rows.Close()
+		out = append(out, t)
+	}
+	return out, nil
+}
+
+// add takes in one row with its number. The first row that is not empty gives the columns; an
+// empty row is skipped. It returns false once the sheet holds as many rows as are read.
+func (t *sheetTable) add(rec []string, number int) bool {
+	empty := true
+	for i, c := range rec {
+		c = strings.TrimSpace(c)
+		if len(c) > tableMaxCell {
+			c = strings.ToValidUTF8(c[:tableMaxCell], "") + "…"
+		}
+		rec[i] = c
+		empty = empty && c == ""
+	}
+	if empty {
+		return true
+	}
+	if t.Columns == nil {
+		t.Columns = columnNames(rec)
+		return true
+	}
+	if len(t.Rows) >= tableMaxRows {
+		t.Cut = true
+		return false
+	}
+	for len(t.Columns) < len(rec) { // a cell past the header row's end gets its column's letter
+		letter, _ := excelize.ColumnNumberToName(len(t.Columns) + 1)
+		t.Columns = append(t.Columns, "Column "+letter)
+	}
+	t.Rows = append(t.Rows, rec)
+	t.Numbers = append(t.Numbers, number)
+	return true
+}
+
+// columnNames names columns from a header row: a blank one is "Column C" by its letter, and a name
+// used before gets " (2)", " (3)" and so on.
+func columnNames(header []string) []string {
+	out := make([]string, len(header))
+	used := map[string]int{}
+	for i, h := range header {
+		if h == "" {
+			letter, _ := excelize.ColumnNumberToName(i + 1)
+			h = "Column " + letter
+		}
+		key := strings.ToLower(h)
+		used[key]++
+		if n := used[key]; n > 1 {
+			h = fmt.Sprintf("%s (%d)", h, n)
+		}
+		out[i] = h
+	}
+	return out
+}
+
+// record is a row as column name to cell; cells past the row's end are empty.
+func (t sheetTable) record(i int) map[string]any {
+	m := make(map[string]any, len(t.Columns))
+	row := t.Rows[i]
+	for c, name := range t.Columns {
+		v := ""
+		if c < len(row) {
+			v = row[c]
+		}
+		m[name] = v
+	}
+	return m
+}
+
+// column finds a column whose folded name is one of names, or -1.
+func (t sheetTable) column(names ...string) int {
+	for _, want := range names {
+		for i, c := range t.Columns {
+			if foldName(c) == want {
+				return i
+			}
+		}
+	}
+	return -1
+}
+
+// foldName is a column name lower-cased, with dashes, underscores and repeated spaces as one space.
+func foldName(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	s = strings.NewReplacer("_", " ", "-", " ").Replace(s)
+	return strings.Join(strings.Fields(s), " ")
+}
+
+// cellAt is the row's cell in column c, or "".
+func cellAt(row []string, c int) string {
+	if c < 0 || c >= len(row) {
+		return ""
+	}
+	return row[c]
+}
+
+// writeTable writes sheets as a spreadsheet in format, "csv" or "xlsx". A CSV file holds the first
+// sheet only and starts with a byte order mark, so spreadsheet programs read accents right.
+func writeTable(format string, sheets []sheetTable) ([]byte, error) {
+	if format == "csv" {
+		var buf bytes.Buffer
+		buf.WriteString("\ufeff")
+		w := csv.NewWriter(&buf)
+		if len(sheets) > 0 {
+			_ = w.Write(sheets[0].Columns)
+			_ = w.WriteAll(sheets[0].Rows)
+		}
+		w.Flush()
+		return buf.Bytes(), w.Error()
+	}
+	f := excelize.NewFile()
+	defer f.Close()
+	bold, err := f.NewStyle(&excelize.Style{Font: &excelize.Font{Bold: true}})
+	if err != nil {
+		return nil, err
+	}
+	used := map[string]bool{}
+	for i, s := range sheets {
+		name := strings.TrimSpace(strings.NewReplacer("[", " ", "]", " ", ":", " ", "*", " ", "?", " ", "/", " ", "\\", " ").Replace(s.Name))
+		if r := []rune(name); len(r) > 28 {
+			name = string(r[:28])
+		}
+		if name == "" {
+			name = "Sheet"
+		}
+		base := name
+		for n := 2; used[strings.ToLower(name)]; n++ {
+			name = fmt.Sprintf("%s %d", base, n)
+		}
+		used[strings.ToLower(name)] = true
+		if i == 0 {
+			if err := f.SetSheetName("Sheet1", name); err != nil {
+				return nil, err
+			}
+		} else if _, err := f.NewSheet(name); err != nil {
+			return nil, err
+		}
+		cols := s.Columns
+		if err := f.SetSheetRow(name, "A1", &cols); err != nil {
+			return nil, err
+		}
+		_ = f.SetRowStyle(name, 1, 1, bold)
+		for r, row := range s.Rows {
+			at, _ := excelize.CoordinatesToCellName(1, r+2)
+			vals := make([]any, len(row))
+			for c, v := range row {
+				vals[c] = v
+			}
+			if err := f.SetSheetRow(name, at, &vals); err != nil {
+				return nil, err
+			}
+		}
+		if len(cols) > 0 {
+			last, _ := excelize.ColumnNumberToName(len(cols))
+			_ = f.SetColWidth(name, "A", last, 20)
+		}
+	}
+	buf, err := f.WriteToBuffer()
+	if err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+// sizeText is a number of bytes as people read it: "512 bytes", "4.2 KB", "2.1 GB".
+func sizeText(n int64) string {
+	if n < 1000 {
+		if n == 1 {
+			return "1 byte"
+		}
+		return fmt.Sprintf("%d bytes", n)
+	}
+	v := float64(n)
+	for _, unit := range []string{"KB", "MB", "GB", "TB"} {
+		v /= 1000
+		if v < 1000 || unit == "TB" {
+			if v < 10 {
+				return strings.Replace(fmt.Sprintf("%.1f %s", v, unit), ".0 ", " ", 1)
+			}
+			return fmt.Sprintf("%.0f %s", v, unit)
+		}
+	}
+	return ""
+}

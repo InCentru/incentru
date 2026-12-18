@@ -4,6 +4,8 @@
 package agent
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/InCentru/incentru/internal/connector"
@@ -58,4 +60,30 @@ func TestModulePlaceholderKinds(t *testing.T) {
 	if got["cn"] != "[value 1]" || got["uid"] != "[id 1]" {
 		t.Errorf("elsewhere: %v", got)
 	}
+}
+
+// A spreadsheet's cells are masked by their own column: an email address gets a placeholder,
+// a price is shown, and a column the module doesn't know is hidden.
+func TestSpreadsheetCellsMaskByColumn(t *testing.T) {
+	s := masking.Default("")
+	s.Schemas = sheetSchemas{connector.Builtin()}
+	out := map[string]any{"file": "Team.xlsx", "rows": []any{map[string]any{"row": 2, "values": map[string]any{
+		"Email": "ada@example.org", "Price": "24.90", "Notes": "Ada Example called"}}}}
+	got := masking.Mask(out, masking.NewTable(), s, "sheets", "", 0).(map[string]any)
+	values := got["rows"].([]any)[0].(map[string]any)["values"].(map[string]any)
+	if values["Email"] != "[email 1]" {
+		t.Errorf("email: %v", values["Email"])
+	}
+	if !strings.Contains(fmt.Sprint(values["Price"]), "24.90") || !strings.Contains(fmt.Sprint(got["file"]), "Team.xlsx") {
+		t.Errorf("price or file hidden: %v", got)
+	}
+	if strings.Contains(fmt.Sprint(values["Notes"]), "Ada") {
+		t.Errorf("an unknown column is shown: %v", values["Notes"])
+	}
+}
+
+type sheetSchemas struct{ reg *connector.Registry }
+
+func (m sheetSchemas) Classes(string) map[string]masking.Classed {
+	return ConnectionClasses(m.reg, "spreadsheet")
 }

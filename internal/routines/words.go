@@ -28,6 +28,7 @@ var (
 		"new_admin":          i18n.F("When someone becomes an admin"),
 		"public_files":       i18n.F("When files are open to anyone"),
 		"person_leaving":     i18n.F("When someone is marked as leaving"),
+		"backup_old":         i18n.F("When the newest backup is missing or old"),
 	}
 )
 

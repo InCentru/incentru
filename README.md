@@ -159,7 +159,11 @@ Directories and sign-in: Active Directory and LDAP, Entra ID, Google Workspace, 
 SCIM. Helpdesks and work tracking: Zendesk, Freshdesk, Jira, ServiceNow, Redmine and PagerDuty.
 Chat: Slack, Microsoft Teams, Mattermost, Discord and Matrix. Plus PostgreSQL, MySQL and SQL Server,
 email through SMTP, any HTTP API, and any website from its address alone: whether it is up, its
-certificate, domain, DNS records and broken links (see [Website checks](docs/website-checks.md)). `incentru connection add` asks for what a connection needs,
+certificate, domain, DNS records and broken links (see [Website checks](docs/website-checks.md)).
+Also [spreadsheets](docs/spreadsheets.md) (CSV and Excel files), [file storage](docs/file-storage.md)
+(SFTP, WebDAV such as Nextcloud, S3 and local folders, with backup checks) and
+[mailboxes](docs/mailboxes.md) over IMAP, read only unless you allow changes.
+`incentru connection add` asks for what a connection needs,
 encrypts its secrets on your computer and tests it. See [Connectors](docs/connectors.md), or browse
 them all at [marketplace.incentru.com](https://marketplace.incentru.com).
 

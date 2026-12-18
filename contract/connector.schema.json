@@ -1875,7 +1875,8 @@
             "low_stock",
             "new_admin",
             "public_files",
-            "person_leaving"
+            "person_leaving",
+            "backup_old"
           ],
           "description": "What the watch is about; ready-made routines pick watches by topic."
         },

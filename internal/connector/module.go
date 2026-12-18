@@ -103,14 +103,17 @@ func builtinModule(key string) *Module {
 // compiled are the connectors written in Go, by key; each has a bundled module of the same key
 // and kind builtin.
 var compiled = map[string]func() Connector{
-	"echo":    func() Connector { return Echo{} },
-	"noop":    func() Connector { return Noop{} },
-	"http":    func() Connector { return NewHTTP() },
-	"ldap":    func() Connector { return NewLDAP() },
-	"secret":  func() Connector { return Secret{} },
-	"smtp":    func() Connector { return NewSMTP() },
-	"website": func() Connector { return NewWebsite() },
-	"sql":     func() Connector { return NewSQL() },
+	"echo":        func() Connector { return Echo{} },
+	"noop":        func() Connector { return Noop{} },
+	"http":        func() Connector { return NewHTTP() },
+	"ldap":        func() Connector { return NewLDAP() },
+	"secret":      func() Connector { return Secret{} },
+	"smtp":        func() Connector { return NewSMTP() },
+	"website":     func() Connector { return NewWebsite() },
+	"spreadsheet": func() Connector { return NewSpreadsheet() },
+	"files":       func() Connector { return NewFiles() },
+	"mailbox":     func() Connector { return NewMailbox() },
+	"sql":         func() Connector { return NewSQL() },
 }
 
 // CompiledConnector returns the connector written in Go under key, or nil when there is none.

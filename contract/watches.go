@@ -63,7 +63,7 @@ type WatchIndex struct {
 var (
 	// WatchTopics are what a watch may be about.
 	WatchTopics = []string{"site_down", "site_expiring", "dns_changed", "broken_links", "orders_not_shipped",
-		"paid_order", "low_stock", "new_admin", "public_files", "person_leaving"}
+		"paid_order", "low_stock", "new_admin", "public_files", "person_leaving", "backup_old"}
 	// IndexChanges are the kinds of change the index notices.
 	IndexChanges = []string{"added", "removed", "state_changed", "fact_changed", "turned_off", "turned_on",
 		"admin_given", "admin_taken", "groups_changed", "roles_changed"}

@@ -1,0 +1,826 @@
+{
+  "contract": 1,
+  "language": 7,
+  "kind": "builtin",
+  "key": "files",
+  "name": "File storage",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "documents",
+  "description": "See what's in a file server, cloud storage or a folder: sizes, old and large files, whether the newest backup is there, and upload reports.",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/file-storage.md",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "address",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "label": "Where the files are",
+        "help": "One of these: a file server, such as sftp://files.example.org/srv/backups; web storage (WebDAV, such as Nextcloud), such as https://cloud.example.org/remote.php/dav/files/alex/; S3 storage, such as s3://example-backups/daily; or a folder on this computer, such as /srv/backups or ~/Backups.",
+        "placeholder": "sftp://files.example.org/srv/backups"
+      },
+      {
+        "key": "username",
+        "type": "string",
+        "group": "simple",
+        "label": "User name, or for S3 storage the access key ID",
+        "help": "Leave empty for a folder on this computer."
+      },
+      {
+        "key": "password",
+        "type": "string",
+        "secret": true,
+        "group": "simple",
+        "label": "Password or app password, or for S3 storage the secret access key",
+        "help": "If your storage offers app passwords, make one for incentru rather than giving your own password. Leave empty for a folder on this computer."
+      },
+      {
+        "key": "private_key",
+        "type": "text",
+        "secret": true,
+        "group": "advanced",
+        "label": "Private key (SFTP)",
+        "help": "To sign in to a file server with a key instead of a password, paste the whole private key, from -----BEGIN to -----END. If the key has a passphrase, put it in the password field."
+      },
+      {
+        "key": "host_key",
+        "type": "string",
+        "group": "advanced",
+        "label": "Server key (SFTP)",
+        "help": "The file server's key fingerprint, starting with SHA256:. When empty, incentru trusts the key it sees the first time and refuses the server if its key changes later.",
+        "placeholder": "SHA256:…"
+      },
+      {
+        "key": "endpoint",
+        "type": "string",
+        "group": "advanced",
+        "label": "Storage address (S3)",
+        "help": "For S3 storage other than Amazon's, the address your provider gives, such as https://storage.example.org. Leave empty for Amazon S3.",
+        "placeholder": "https://storage.example.org"
+      },
+      {
+        "key": "region",
+        "type": "string",
+        "group": "advanced",
+        "label": "Region (S3)",
+        "help": "The bucket's region, such as eu-central-1. Leave empty when your provider doesn't name one.",
+        "placeholder": "eu-central-1"
+      },
+      {
+        "key": "backup_folder",
+        "type": "string",
+        "group": "advanced",
+        "label": "Backup folder",
+        "help": "The folder your backups are saved in, inside the address above, such as daily. incentru checks that the newest file in it is recent.",
+        "placeholder": "daily"
+      },
+      {
+        "key": "backup_pattern",
+        "type": "string",
+        "group": "advanced",
+        "label": "Backup file names",
+        "help": "Which files in the backup folder are backups, with * for any letters, such as *.tar.gz. When empty, every file is.",
+        "placeholder": "*.tar.gz"
+      },
+      {
+        "key": "backup_hours",
+        "type": "integer",
+        "group": "advanced",
+        "min": 1,
+        "max": 8760,
+        "label": "Hours before a backup is old",
+        "help": "How old the newest backup may be before incentru tells you. 26 when empty, so a daily backup that runs a little late is not reported.",
+        "placeholder": "26"
+      }
+    ],
+    "setup": [
+      "Give the address of the files: a file server (sftp://), web storage such as Nextcloud (https://), S3 storage (s3://) or a folder on this computer.",
+      "Sign in with a user that may read the files. To upload reports, it must also be allowed to write.",
+      "incentru never deletes or changes files that are there. It only uploads new files when you ask."
+    ]
+  },
+  "capabilities": [
+    "test"
+  ],
+  "privacy": {
+    "preset": "hide-people",
+    "outside_content": false,
+    "classes": {
+      "age_hours": "organisational",
+      "bytes": "organisational",
+      "count": "organisational",
+      "entries": "organisational",
+      "files": "organisational",
+      "first_check": "organisational",
+      "folder": "identifier",
+      "folders": "organisational",
+      "found": "organisational",
+      "items": "organisational",
+      "modified": "organisational",
+      "more": "organisational",
+      "name": "identifier",
+      "newest": "organisational",
+      "partial": "organisational",
+      "path": "identifier",
+      "previous_size": "organisational",
+      "recent": "organisational",
+      "says": "organisational",
+      "size": "organisational",
+      "size_text": "organisational",
+      "smaller_than_previous": "organisational"
+    }
+  },
+  "tasks": [
+    {
+      "key": "backup",
+      "title": "Is the newest backup there?",
+      "family": "files",
+      "request": "Using {system}, tell me whether the newest backup is there, how old it is and whether its size looks right.",
+      "actions": [
+        "latest_backup"
+      ],
+      "steps": [
+        {
+          "key": "backup",
+          "title": "Look at the newest backup",
+          "action": "latest_backup"
+        }
+      ]
+    },
+    {
+      "key": "space",
+      "title": "What takes the most space?",
+      "family": "files",
+      "request": "Using {system}, tell me how much space the files take and which files are the largest.",
+      "actions": [
+        "usage",
+        "large_files"
+      ],
+      "steps": [
+        {
+          "key": "large",
+          "title": "Find the largest files",
+          "action": "large_files"
+        }
+      ]
+    },
+    {
+      "key": "old",
+      "title": "Old files to clear out",
+      "family": "files",
+      "request": "Using {system}, list the files nobody has changed in a year, so I can decide which to clear out.",
+      "actions": [
+        "old_files"
+      ],
+      "inputs": [
+        {
+          "key": "days",
+          "label": "Not changed for how many days",
+          "type": "number",
+          "default": 365
+        }
+      ],
+      "steps": [
+        {
+          "key": "old",
+          "title": "Find old files",
+          "action": "old_files",
+          "input": {
+            "days": "input.days"
+          }
+        }
+      ]
+    },
+    {
+      "key": "upload_report",
+      "title": "Upload a report",
+      "family": "files",
+      "request": "Using {system}, write a short report of what I describe and upload it as a text file.",
+      "actions": [
+        "list",
+        "upload"
+      ]
+    }
+  ],
+  "actions": {
+    "list": {
+      "title": "List files",
+      "description": "Lists the files and folders in a folder, with their sizes and when they last changed, or every file under it.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string",
+            "description": "a folder inside the connection's folder, such as reports/2026; the connection's folder when empty"
+          },
+          "recursive": {
+            "type": "boolean",
+            "description": "also list what is in the folders inside it"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "how many to give, up to 5000; 200 when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "integer"
+                },
+                "size_text": {
+                  "type": "string"
+                },
+                "modified": {
+                  "type": "string"
+                },
+                "folder": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    },
+    "usage": {
+      "title": "Count files and space",
+      "description": "Counts the files and folders under a folder and the space they take. Stops counting after 100,000.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string",
+            "description": "a folder inside the connection's folder, such as reports/2026; the connection's folder when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "integer"
+          },
+          "folders": {
+            "type": "integer"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "size_text": {
+            "type": "string"
+          },
+          "partial": {
+            "type": "boolean"
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    },
+    "old_files": {
+      "title": "Find old files",
+      "description": "Finds the files not changed for a number of days, oldest first.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string",
+            "description": "a folder inside the connection's folder, such as reports/2026; the connection's folder when empty"
+          },
+          "days": {
+            "type": "integer",
+            "description": "how many days without a change; 365 when empty"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "how many to give, up to 5000; 200 when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "integer"
+                },
+                "size_text": {
+                  "type": "string"
+                },
+                "modified": {
+                  "type": "string"
+                },
+                "folder": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "size_text": {
+            "type": "string"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "partial": {
+            "type": "boolean"
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    },
+    "large_files": {
+      "title": "Find large files",
+      "description": "Finds the files of a size or more, largest first.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string",
+            "description": "a folder inside the connection's folder, such as reports/2026; the connection's folder when empty"
+          },
+          "megabytes": {
+            "type": "integer",
+            "description": "the least size in megabytes; 100 when empty"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "how many to give, up to 5000; 200 when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "integer"
+                },
+                "size_text": {
+                  "type": "string"
+                },
+                "modified": {
+                  "type": "string"
+                },
+                "folder": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "size_text": {
+            "type": "string"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "partial": {
+            "type": "boolean"
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    },
+    "latest_backup": {
+      "title": "Look at the newest backup",
+      "description": "Finds the newest file in the backup folder and tells how old it is, whether that is recent enough, and whether it is less than half the size of the one before.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string",
+            "description": "the backup folder; the connection's when empty"
+          },
+          "pattern": {
+            "type": "string",
+            "description": "which files are backups, such as *.tar.gz; the connection's when empty"
+          },
+          "hours": {
+            "type": "integer",
+            "description": "how old the newest backup may be; the connection's, or 26, when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "newest": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "size": {
+                "type": "integer"
+              },
+              "size_text": {
+                "type": "string"
+              },
+              "modified": {
+                "type": "string"
+              },
+              "folder": {
+                "type": "boolean"
+              }
+            }
+          },
+          "age_hours": {
+            "type": "number"
+          },
+          "recent": {
+            "type": "boolean"
+          },
+          "previous_size": {
+            "type": "integer"
+          },
+          "smaller_than_previous": {
+            "type": "boolean"
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    },
+    "upload": {
+      "title": "Upload a file",
+      "description": "Uploads text as a new file, such as a report. A file that is already there is replaced only when asked.",
+      "read_only": false,
+      "input_schema": {
+        "type": "object",
+        "required": [
+          "name",
+          "content"
+        ],
+        "properties": {
+          "folder": {
+            "type": "string",
+            "description": "a folder inside the connection's folder, such as reports/2026; the connection's folder when empty"
+          },
+          "name": {
+            "type": "string",
+            "description": "the file's name, such as report.txt"
+          },
+          "content": {
+            "type": "string",
+            "description": "the text the file holds"
+          },
+          "replace": {
+            "type": "boolean",
+            "description": "replace a file of the same name"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "size_text": {
+            "type": "string"
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    },
+    "watch_backup_old": {
+      "title": "Watch: backup missing or old",
+      "description": "Finds whether the newest backup is missing, older than it should be, or much smaller than the one before.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "folder": {
+                  "type": "string"
+                },
+                "says": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "newest": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "size": {
+                "type": "integer"
+              },
+              "size_text": {
+                "type": "string"
+              },
+              "modified": {
+                "type": "string"
+              },
+              "folder": {
+                "type": "boolean"
+              }
+            }
+          },
+          "age_hours": {
+            "type": "number"
+          },
+          "recent": {
+            "type": "boolean"
+          },
+          "previous_size": {
+            "type": "integer"
+          },
+          "smaller_than_previous": {
+            "type": "boolean"
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    },
+    "watch_new_files": {
+      "title": "Watch: new files",
+      "description": "Finds the files added since the last check. The first check only notes what is there.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "first_check": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "integer"
+                },
+                "size_text": {
+                  "type": "string"
+                },
+                "modified": {
+                  "type": "string"
+                },
+                "folder": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    }
+  },
+  "index": {
+    "kinds": [
+      {
+        "kind": "file",
+        "label": "Files",
+        "action": "list",
+        "input": {
+          "recursive": "true",
+          "limit": "5000"
+        },
+        "rows": "objects(get(out, 'entries', [])).filter(e, !get(e, 'folder', false))",
+        "fields": {
+          "id": "row.path",
+          "title": "row.name",
+          "updated": "row.modified"
+        },
+        "facts": [
+          {
+            "label": "Size",
+            "value": "get(row, 'size_text', '')"
+          }
+        ]
+      }
+    ]
+  },
+  "watches": [
+    {
+      "key": "backup_old",
+      "title": "Backup missing or old",
+      "topic": "backup_old",
+      "read": {
+        "action": "watch_backup_old",
+        "when": "out.found"
+      },
+      "says": "The newest backup on {system} is missing or old"
+    },
+    {
+      "key": "new_files",
+      "title": "New files",
+      "read": {
+        "action": "watch_new_files",
+        "when": "out.found"
+      },
+      "says": "{count} new files on {system}"
+    }
+  ],
+  "translations": {
+    "ro": {
+      "See what's in a file server, cloud storage or a folder: sizes, old and large files, whether the newest backup is there, and upload reports.": "Vezi ce se află pe un server de fișiere, într-un spațiu de stocare în cloud sau într-un folder: dimensiuni, fișiere vechi și mari, dacă cea mai nouă copie de siguranță există și încărcarea de rapoarte.",
+      "Where the files are": "Unde sunt fișierele",
+      "One of these: a file server, such as sftp://files.example.org/srv/backups; web storage (WebDAV, such as Nextcloud), such as https://cloud.example.org/remote.php/dav/files/alex/; S3 storage, such as s3://example-backups/daily; or a folder on this computer, such as /srv/backups or ~/Backups.": "Una dintre acestea: un server de fișiere, de exemplu sftp://files.example.org/srv/backups; un spațiu de stocare web (WebDAV, precum Nextcloud), de exemplu https://cloud.example.org/remote.php/dav/files/alex/; un spațiu de stocare S3, de exemplu s3://example-backups/daily; sau un folder de pe acest calculator, de exemplu /srv/backups sau ~/Backups.",
+      "sftp://files.example.org/srv/backups": "sftp://files.example.org/srv/backups",
+      "User name, or for S3 storage the access key ID": "Nume de utilizator sau, pentru spațiul S3, ID-ul cheii de acces",
+      "Leave empty for a folder on this computer.": "Lasă gol pentru un folder de pe acest calculator.",
+      "Password or app password, or for S3 storage the secret access key": "Parolă sau parolă de aplicație sau, pentru spațiul S3, cheia secretă de acces",
+      "If your storage offers app passwords, make one for incentru rather than giving your own password. Leave empty for a folder on this computer.": "Dacă spațiul tău de stocare oferă parole de aplicație, creează una pentru incentru în loc să dai parola ta. Lasă gol pentru un folder de pe acest calculator.",
+      "Private key (SFTP)": "Cheie privată (SFTP)",
+      "To sign in to a file server with a key instead of a password, paste the whole private key, from -----BEGIN to -----END. If the key has a passphrase, put it in the password field.": "Ca să te autentifici la un server de fișiere cu o cheie în loc de parolă, lipește toată cheia privată, de la -----BEGIN până la -----END. Dacă cheia are o frază de acces, pune-o în câmpul pentru parolă.",
+      "Server key (SFTP)": "Cheia serverului (SFTP)",
+      "The file server's key fingerprint, starting with SHA256:. When empty, incentru trusts the key it sees the first time and refuses the server if its key changes later.": "Amprenta cheii serverului de fișiere, care începe cu SHA256:. Dacă e gol, incentru are încredere în cheia pe care o vede prima dată și refuză serverul dacă cheia i se schimbă ulterior.",
+      "SHA256:…": "SHA256:…",
+      "Storage address (S3)": "Adresa spațiului de stocare (S3)",
+      "For S3 storage other than Amazon's, the address your provider gives, such as https://storage.example.org. Leave empty for Amazon S3.": "Pentru un spațiu S3 care nu e al Amazon, adresa dată de furnizorul tău, de exemplu https://storage.example.org. Lasă gol pentru Amazon S3.",
+      "https://storage.example.org": "https://storage.example.org",
+      "Region (S3)": "Regiune (S3)",
+      "The bucket's region, such as eu-central-1. Leave empty when your provider doesn't name one.": "Regiunea bucket-ului, de exemplu eu-central-1. Lasă gol dacă furnizorul tău nu indică una.",
+      "eu-central-1": "eu-central-1",
+      "Backup folder": "Folderul copiilor de siguranță",
+      "The folder your backups are saved in, inside the address above, such as daily. incentru checks that the newest file in it is recent.": "Folderul în care se salvează copiile tale de siguranță, în interiorul adresei de mai sus, de exemplu daily. incentru verifică dacă cel mai nou fișier din el este recent.",
+      "daily": "daily",
+      "Backup file names": "Numele fișierelor de siguranță",
+      "Which files in the backup folder are backups, with * for any letters, such as *.tar.gz. When empty, every file is.": "Care fișiere din folderul de siguranță sunt copii de siguranță, cu * pentru orice litere, de exemplu *.tar.gz. Dacă e gol, toate fișierele sunt.",
+      "*.tar.gz": "*.tar.gz",
+      "Hours before a backup is old": "Ore până când o copie de siguranță e veche",
+      "How old the newest backup may be before incentru tells you. 26 when empty, so a daily backup that runs a little late is not reported.": "Cât de veche poate fi cea mai nouă copie de siguranță înainte ca incentru să te anunțe. Dacă e gol, 26, ca să nu fie raportată o copie zilnică care rulează puțin mai târziu.",
+      "26": "26",
+      "Give the address of the files: a file server (sftp://), web storage such as Nextcloud (https://), S3 storage (s3://) or a folder on this computer.": "Dă adresa fișierelor: un server de fișiere (sftp://), un spațiu de stocare web precum Nextcloud (https://), un spațiu S3 (s3://) sau un folder de pe acest calculator.",
+      "Sign in with a user that may read the files. To upload reports, it must also be allowed to write.": "Autentifică-te cu un utilizator care are voie să citească fișierele. Ca să încarce rapoarte, trebuie să aibă voie și să scrie.",
+      "incentru never deletes or changes files that are there. It only uploads new files when you ask.": "incentru nu șterge și nu schimbă niciodată fișierele existente. Încarcă fișiere noi doar când i-o ceri.",
+      "Is the newest backup there?": "Există cea mai nouă copie de siguranță?",
+      "Using {system}, tell me whether the newest backup is there, how old it is and whether its size looks right.": "Folosind {system}, spune-mi dacă cea mai nouă copie de siguranță există, cât de veche este și dacă dimensiunea ei pare potrivită.",
+      "Look at the newest backup": "Verifică cea mai nouă copie de siguranță",
+      "What takes the most space?": "Ce ocupă cel mai mult loc?",
+      "Using {system}, tell me how much space the files take and which files are the largest.": "Folosind {system}, spune-mi cât loc ocupă fișierele și care sunt cele mai mari.",
+      "Find the largest files": "Găsește cele mai mari fișiere",
+      "Old files to clear out": "Fișiere vechi de curățat",
+      "Using {system}, list the files nobody has changed in a year, so I can decide which to clear out.": "Folosind {system}, listează fișierele pe care nu le-a schimbat nimeni de un an, ca să decid pe care le șterg.",
+      "Not changed for how many days": "Nemodificate de câte zile",
+      "Find old files": "Găsește fișierele vechi",
+      "Upload a report": "Încarcă un raport",
+      "Using {system}, write a short report of what I describe and upload it as a text file.": "Folosind {system}, scrie un raport scurt despre ce descriu eu și încarcă-l ca fișier text.",
+      "Find large files": "Găsește fișiere mari",
+      "List files": "Listează fișierele",
+      "Upload a file": "Încarcă un fișier",
+      "Count files and space": "Numără fișierele și locul ocupat",
+      "Watch: backup missing or old": "Urmărire: copie de siguranță lipsă sau veche",
+      "Watch: new files": "Urmărire: fișiere noi",
+      "Files": "Fișiere",
+      "Size": "Dimensiune",
+      "Backup missing or old": "Copie de siguranță lipsă sau veche",
+      "The newest backup on {system} is missing or old": "Cea mai nouă copie de siguranță de pe {system} lipsește sau e veche",
+      "New files": "Fișiere noi",
+      "{count} new files on {system}": "{count} fișiere noi pe {system}"
+    }
+  }
+}

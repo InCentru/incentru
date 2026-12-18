@@ -25,7 +25,7 @@ export const KINDS: Kind[] = [
   { key: "shop", name: N_("An online shop"), hint: N_("Orders, refunds, stock and customers"), keys: ["woocommerce"], categories: ["shop"] },
   { key: "google", name: N_("Google Workspace"), hint: N_("Mail, Drive, calendars and staff accounts"), keys: ["google_workspace"], categories: [] },
   { key: "microsoft", name: N_("Microsoft 365"), hint: N_("Mail, OneDrive, Teams and staff accounts"), keys: ["microsoft_365"], categories: [] },
-  { key: "files", name: N_("Shared files"), hint: N_("Nextcloud, shared drives and file servers"), keys: ["nextcloud"], categories: ["documents"] },
+  { key: "files", name: N_("Shared files"), hint: N_("Nextcloud, shared drives and file servers"), keys: ["nextcloud", "files"], categories: ["documents"] },
   { key: "help", name: N_("A helpdesk"), hint: N_("Zendesk, Freshdesk and others"), keys: ["zendesk", "freshdesk"], categories: ["helpdesk"] },
   { key: "devices", name: N_("Laptops and devices"), hint: N_("Who has what, warranties, licences"), keys: ["snipe_it"], categories: ["assets"] },
   { key: "other", name: N_("Something else"), hint: N_("Chat, code, a database, a spreadsheet…"), keys: [], categories: [] },
