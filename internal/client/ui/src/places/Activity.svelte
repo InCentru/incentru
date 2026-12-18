@@ -127,7 +127,7 @@
         get<SessionsView>("/api/sessions"),
         get<Noticed[] | null>("/api/noticed?since=" + encodeURIComponent(since)),
       ]);
-      const after = (iso?: string) => !!iso && iso >= since;
+      const after = (iso?: string) => !!iso && Date.parse(iso) >= Date.parse(since);
       settled(got[0], (v) => (approvals = v.changes || []), problems);
       settled(got[1], (v) => (runs = (v || []).filter((r) => after(r.finished || r.started || r.at))), problems);
       settled(got[2], (v) => (routineRuns = (v || []).filter((r) => after(r.finished || r.started))), problems);
@@ -163,10 +163,12 @@
     batch = true;
     try {
       await decide(
-        waiting.map((a) => a.id),
+        cards.map((a) => a.id),
         "approve",
       );
       await load();
+    } catch (e) {
+      toast((e as Error).message, true);
     } finally {
       batch = false;
     }

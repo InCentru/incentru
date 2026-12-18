@@ -10,6 +10,7 @@
   import { decide, minutesLeft, sentence, who, type Approval, type ApprovalDetail } from "../lib/approvals";
   import { t, tn } from "../lib/i18n";
   import { phone } from "../lib/session";
+  import { toast } from "../lib/store.svelte";
 
   let { change, compact = false, ondone }: { change: Approval; compact?: boolean; ondone?: () => void } = $props();
 
@@ -52,6 +53,8 @@
         else result = change.routine ? t("Declined. Nothing changed.") : t("Declined. {tool} was told no; nothing changed.", { tool: name });
         ondone?.();
       }
+    } catch (e) {
+      toast((e as Error).message, true);
     } finally {
       busy = false;
     }
