@@ -219,6 +219,10 @@ export interface TaskSummary {
   changes: boolean;
   report: boolean;
   steps: number;
+  /** The kinds the task's inputs pick, such as "person". */
+  picks?: string[];
+  /** The states of an account the task is for, such as "off". */
+  fits?: string[];
 }
 
 export interface TaskOption {
@@ -348,6 +352,16 @@ export interface TaskRun {
   systems: TaskSystemView[] | null;
   results?: TaskShown[];
   can_undo: boolean;
+  /** The people and things the run was given. */
+  about?: TaskAbout[];
+}
+
+/** TaskAbout is a person (by id) or a thing (by id and system) a run was given. */
+export interface TaskAbout {
+  kind: string;
+  id: string;
+  system?: string;
+  title?: string;
 }
 
 export interface TaskUndoStep {

@@ -409,8 +409,14 @@ A task needs a request, steps or both. Tasks with `inputs`, `steps`, `recipe`, `
 | `actions` | the keys of the actions the request uses. When one of them changes something, the Client says the change waits for approval |
 | `inputs` | what the person fills in; at most 8 |
 | `steps` | what incentru runs; at most 16 |
+| `fits` | the states of an account the task is for: `off` (turned off or suspended) or `two_step_off` (signs in without a second step). Needs `"language": 8` |
 
 A module has at most 24 tasks.
+
+On the page of a person or a thing, the Client offers the tasks that have an input of its kind and
+run on a system it is in, with that input already filled in. A task with `fits` is also offered on
+the person's account in this system when the account is in one of those states, such as
+`"fits": ["off"]` on a task that turns an account back on.
 
 ### Inputs
 

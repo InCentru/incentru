@@ -1,0 +1,61 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+// The tasks that fit a person or a thing, and what was done to them, for their pages.
+
+import type { Account, TaskAbout, TaskRun, TaskSummary } from "../lib/types";
+
+export interface Fit {
+  id: string;
+  /** The task's title, with the system's name when another task has the same title. */
+  label: string;
+  /** The account states the task is for. */
+  fits: string[];
+}
+
+const RECIPE = "recipe:";
+const on = (task: TaskSummary, systems: Set<string>) => (task.systems || []).some((s) => systems.has(s));
+
+/**
+ * fitting are the tasks with an input of the kind that run on one of the systems. A system's
+ * task that is part of a ready-made task listed here is left out, as the ready-made one runs it.
+ * A task for accounts in some state is there only when one of states is among them. Ready-made
+ * tasks, which span systems, come last.
+ */
+export function fitting(tasks: TaskSummary[], kind: string, systems: string[], states: string[] = []): Fit[] {
+  const where = new Set(systems);
+  const now = (k: TaskSummary) => !k.fits?.length || k.fits.some((f) => states.includes(f));
+  const found = tasks.filter((k) => (k.picks || []).includes(kind) && on(k, where) && now(k));
+  const ready = new Set(found.filter((k) => k.id.startsWith(RECIPE)).map((k) => k.id.slice(RECIPE.length)));
+  const shown = found.filter((k) => !k.joins || !ready.has(k.joins));
+  shown.sort((a, b) => Number(a.id.startsWith(RECIPE)) - Number(b.id.startsWith(RECIPE)));
+  const titles = new Map<string, number>();
+  for (const k of shown) titles.set(k.title, (titles.get(k.title) || 0) + 1);
+  return shown.map((k) => ({
+    id: k.id,
+    label: (titles.get(k.title) || 0) > 1 && k.systems?.length === 1 ? `${k.title} · ${k.systems[0]}` : k.title,
+    fits: k.fits || [],
+  }));
+}
+
+/** states are the states of an account a task can fit. */
+export function states(a: Account): string[] {
+  const out: string[] = [];
+  if (!a.on) out.push("off");
+  if (a.two_step === false) out.push("two_step_off");
+  return out;
+}
+
+/** forAccount is the person's task that fits the account's state, on its system, if there is one. */
+export function forAccount(tasks: TaskSummary[], a: Account): TaskSummary | undefined {
+  const now = states(a);
+  if (!now.length) return undefined;
+  return tasks.find(
+    (k) => (k.picks || []).includes("person") && (k.systems || []).includes(a.system) && (k.fits || []).some((f) => now.includes(f)),
+  );
+}
+
+/** runsAbout are the runs given the person or thing, newest first as they come. */
+export function runsAbout(runs: TaskRun[], match: (a: TaskAbout) => boolean): TaskRun[] {
+  return runs.filter((r) => (r.about || []).some(match));
+}

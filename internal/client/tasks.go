@@ -46,6 +46,11 @@ type TaskSummary struct {
 	Changes bool `json:"changes"`
 	Report  bool `json:"report"`
 	Steps   int  `json:"steps"`
+	// Picks are the index kinds the task's inputs pick, in order, each once: a task with
+	// "person" fits a person's page.
+	Picks []string `json:"picks,omitempty"`
+	// Fits are the states of an account the task is for, such as "off".
+	Fits []string `json:"fits,omitempty"`
 }
 
 // TaskForm is a task's inputs and steps.
@@ -184,6 +189,17 @@ type TaskRun struct {
 	Systems  []TaskSystemView `json:"systems"`
 	Results  []TaskShown      `json:"results,omitempty"`
 	CanUndo  bool             `json:"can_undo"`
+	// About are the people and things the run was given.
+	About []TaskAbout `json:"about,omitempty"`
+}
+
+// TaskAbout is a person or a thing a run was given. A person is known by ID; a thing by ID and
+// System.
+type TaskAbout struct {
+	Kind   string `json:"kind"`
+	ID     string `json:"id"`
+	System string `json:"system,omitempty"`
+	Title  string `json:"title,omitempty"`
 }
 
 // TaskUndo is what an undo did, or would do.

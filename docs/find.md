@@ -14,10 +14,16 @@ under the search field show one kind only, such as tickets or orders.
 
 - **A person's page** shows their account in each system: whether it is active, 2-step sign-in, the
   last sign-in, groups, roles and other facts the system gives. Below are the things that point at
-  them and the changes noticed lately.
+  them and what happened lately.
 - **The page of any other thing**, such as an order, a file, a laptop or a group, shows its key
   facts, what it belongs with (an order's customer, a file's owner, a group's members), what points
-  at it, and the changes noticed lately.
+  at it, and what happened lately.
+
+Above the facts are the tasks that fit: the tasks that ask for a person, or for this kind of thing,
+on a system they are in. Each opens with the person or thing already filled in. An account that is
+turned off, or signs in without a second step, also gets the task meant for that, when its system
+offers one. A system that offers no task for them shows no button. **What happened lately** lists
+the changes noticed in the systems and the tasks run from the app for this person or thing.
 
 **Open in** takes you to the account or thing in its own system, when the system says where it is.
 

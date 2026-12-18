@@ -6,9 +6,10 @@
   import { onMount, untrack } from "svelte";
   import { get, post } from "../lib/api";
   import { t, tn } from "../lib/i18n";
+  import { setPicked } from "../lib/picked";
   import { to } from "../lib/router";
   import { answers, app, ask, finding } from "../lib/store.svelte";
-  import type { Account, FindItem, PersonView } from "../lib/types";
+  import type { Account, FindItem, PersonView, TaskRun } from "../lib/types";
   import { names, when } from "../lib/when";
   import Back from "../parts/Back.svelte";
   import Button from "../parts/Button.svelte";
@@ -24,6 +25,8 @@
   import PageHeader from "../parts/PageHeader.svelte";
   import Points from "../parts/Points.svelte";
   import Section from "../parts/Section.svelte";
+  import TaskButtons from "../parts/TaskButtons.svelte";
+  import { fitting, forAccount, runsAbout, states } from "./fits";
 
   let person = $state.raw<PersonView | null>(null);
   let error = $state("");
@@ -53,9 +56,22 @@
     const want = id;
     untrack(() => load(want));
   });
+  let runs = $state.raw<TaskRun[]>([]);
   onMount(() => {
     if (!answers().connections) ask("connections", "/api/connections").catch(() => {});
+    ask("tasks", "/api/tasks").catch(() => {});
+    get<TaskRun[] | null>("/api/runs").then((r) => (runs = r || []), () => {});
   });
+
+  const tasks = $derived(answers().tasks || []);
+  /** The tasks for this person; one that fits the state of an account comes first. */
+  const fits = $derived.by(() => {
+    if (!person) return [];
+    const all = fitting(tasks, "person", person.accounts.map((a) => a.system), person.accounts.flatMap(states));
+    const urgent = person.accounts.map((a) => forAccount(tasks, a)?.id).find((id) => id && all.some((f) => f.id === id));
+    return urgent ? [...all.filter((f) => f.id === urgent), ...all.filter((f) => f.id !== urgent)] : all;
+  });
+  const done = $derived(person ? runsAbout(runs, (a) => a.kind === "person" && a.id === person?.id) : []);
 
   /** decide saves an answer about who is who. The person's id can change with it. */
   async function decide(path: string, body?: object) {
@@ -121,12 +137,15 @@
 
 {#if person}
   {@const who = person}
+  {@const me: FindItem = { kind: "person", id: who.id, title: who.name, detail: who.email }}
   {#key who.id}
     {#if failed}<ErrorBox text={failed} />{/if}
+    <TaskButtons {fits} item={me} />
 
     <Section id="accounts" title={tn(systems, "Accounts in {n} system", "Accounts in {n} systems")}>
       <div class="accounts">
         {#each who.accounts as a (`${a.system}/${a.id}`)}
+          {@const fix = forAccount(tasks, a)}
           <article>
             <div class="top">
               <Mark url={logoOf(a)} label={a.system} />
@@ -134,6 +153,9 @@
               <span class="state"><Dot state={a.on ? "ok" : "none"} />{a.on ? t("Active") : t("Turned off")}</span>
             </div>
             <Facts facts={facts(who, a)} />
+            {#if fix}
+              <div class="fix"><Button href={to("task", fix.id)} onclick={() => setPicked(fix.id, me)}>{fix.title}</Button></div>
+            {/if}
             <OpenIn url={a.url} system={a.system} />
           </article>
         {/each}
@@ -164,7 +186,7 @@
     {/if}
 
     <Points things={who.things} links onall={() => load(who.id, 200)} />
-    <Lately noticed={who.noticed} />
+    <Lately noticed={who.noticed} runs={done} />
   {/key}
 {/if}
 
@@ -172,6 +194,7 @@
   .accounts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(380px,100%),1fr));gap:12px}
   article{display:flex;flex-direction:column;gap:16px;min-width:0;padding:20px 22px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
   .top{display:flex;align-items:center;gap:12px}
+  .fix{display:flex}
   h3{flex:1;min-width:0;font-size:17px;font-weight:600;overflow-wrap:anywhere}
   .state{display:flex;align-items:center;gap:8px;color:var(--text-2);font-size:14px}
   .joined{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;padding:16px 22px;border:1px dashed var(--border-strong);border-radius:16px}

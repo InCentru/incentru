@@ -133,3 +133,19 @@ func TestTasksCommandRunsAStepOnTheDemoDirectory(t *testing.T) {
 		t.Fatalf("runs: %d %s", code, out)
 	}
 }
+
+func TestARunSaysWhoAndWhatItWasGiven(t *testing.T) {
+	p := &tasks.Plan{
+		Kinds: map[string]string{"who": "person", "laptop": "device", "typed": "person"},
+		Inputs: map[string]any{
+			"who":    map[string]any{"person": "p1", "title": "Mei Chen"},
+			"laptop": map[string]any{"id": "42", "system": "Assets", "title": "Laptop 42"},
+			"typed":  "someone@example.org",
+		},
+	}
+	got := about(p)
+	want := []client.TaskAbout{{Kind: "device", ID: "42", System: "Assets", Title: "Laptop 42"}, {Kind: "person", ID: "p1", Title: "Mei Chen"}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("about: %+v", got)
+	}
+}

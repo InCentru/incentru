@@ -26,7 +26,9 @@ from `incentru tasks list` on a server.
 
 In the app, open **Tasks**. "Do it now" lists the tasks your systems offer, grouped by the kind of
 work (website, shop, people and access, files, helpdesk, messages, devices, reports), and the
-tasks run lately. A system's own page lists the tasks that run there. A task opens in four steps:
+tasks run lately. A system's own page lists the tasks that run there, and the page of a person or
+a thing offers the tasks that fit them, with them already filled in ([Find people and
+things](find.md)). A task opens in four steps:
 
 1. **Fill in the form.** Where the task needs a person or a thing, such as an order, a page or a
    file, you pick it from the list incentru keeps of your systems ([Find people and
