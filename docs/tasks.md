@@ -90,6 +90,12 @@ incentru tasks cancel <run>
 an optional step off, and `--json` prints the run as JSON. A person is given by email or login.
 See [Commands](commands.md).
 
+## Routines
+
+A [routine](routines.md) runs a task by itself: on a schedule, such as "Update the website safely"
+on Mondays, or when something happens, such as someone being marked as leaving. A task a routine
+starts waits for your OK unless you turn that off for the routine, and is undone the same way.
+
 ## Writing tasks
 
 A connector can offer its own tasks and join the ready-made ones. See

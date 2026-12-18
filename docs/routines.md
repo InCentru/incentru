@@ -1,0 +1,118 @@
+# Routines
+
+A routine is something incentru does by itself: a check on a schedule, such as every morning, or
+"when this happens, do that", such as posting big orders to a channel. Routines work with or
+without an AI tool, and without an account: they run on your computer, in the incentru app or
+the Client running in the background, and on a server under `incentru up`.
+
+A routine has four parts:
+
+- **When**: on a schedule (every day, on weekdays, on some days of the week, on a day of the
+  month, or every few hours), when incentru notices a change in one of your systems, or when a
+  check finds something it had not found before.
+- **Only if**: an optional condition, such as "the order is over €500".
+- **Do**: one thing after another. Check your systems, tell you, run a [task](tasks.md), or save
+  a list with people's details replaced.
+- **Ask me first**: a routine that would change something waits for your OK. You can turn that
+  off for a routine you trust.
+
+## Ready-made routines
+
+Each turns on with one switch, and is offered when your systems can do what it needs.
+
+| Routine | What it does |
+|---|---|
+| Morning check | Every day at 08:00: is the website up and its certificate valid, are paid orders shipping, are there new admins, are files open to anyone. It tells you what it found, and "All fine" when nothing. |
+| Update the website safely | On Mondays at 06:00: back up the website, update it and check it still works. Waits for your OK. |
+| Big orders to Slack | When an order over an amount (500 unless you choose) is paid, posts it to the messaging connection you choose. Waits for your OK unless you turn that off. |
+| When someone leaves | When someone is marked as leaving in your HR system, prepares "Someone is leaving" for them and waits for your OK. |
+| Monthly report | On the 1st at 09:00: last month's report, sent by email with people's details replaced. Off until you turn it on and say where it goes. |
+
+What a check looks for comes from your systems' integrations: each can offer
+[watches](connector-contract.md#watches), such as "paid orders not shipped". incentru adds one of
+its own on every system it keeps a list of: people who became admins.
+
+## Asking first, and locks
+
+A change a routine wants to make waits for your OK for up to a day. It shows in the app under
+**Waiting for you** with the routine's name, in a notification with Approve and Open, in the
+tray's menu, and on your phone if you set up approving from it. If what the task would change is
+different by the time you say OK, the routine asks again. If nobody says OK in time, nothing is
+changed and the run says so.
+
+Your [locks](locks.md) always apply. With "approve every change" on, a routine asks first even if
+you turned asking off for it. With "read only" on, a routine that would change something stops,
+and its run says which lock stopped it.
+
+## When the computer was asleep
+
+A scheduled routine that was due while the computer slept, or while incentru was not running, runs
+once when it can, with a note: "Ran at 09:12 instead of 08:00 because the computer was asleep or
+incentru was not running." It never runs once for each time it missed.
+
+When the Client and `incentru up` both run on one machine, they share the work: each routine runs
+once.
+
+## What you are told
+
+Every run lands in Activity: which routine, and what it found or did, in a sentence. A routine
+that tells you "here" shows a notification on this computer; you can turn notifications off in
+Settings.
+
+The morning summary is an email of everything your routines found and did since the last one,
+the changes that wait for your OK and how many changes incentru noticed. Set it up in Settings:
+on or off, the time, the email connection it goes through and who it goes to. People's names and
+email addresses in it are replaced with stand-ins, such as "[person 1]".
+
+## What is kept
+
+Runs are kept for 180 days, encrypted with this computer's key. A run keeps sentences, counts and
+the titles of a few things found, with people's details replaced: never values read from your
+systems as they are. Lists a routine saves are CSV files in `lists` in the state directory, with
+people's details replaced. The routines you make are in `routines/routines.json` in the state
+directory.
+
+## On servers
+
+```sh
+incentru routines ready                          # the ready-made routines
+incentru routines on morning_check               # turn one on
+incentru routines on big_orders --input amount=1000 --input post_to=<connection>
+incentru routines list                           # your routines, when they run, their last run
+incentru routines run morning-check              # run one now
+incentru routines runs                           # recent runs
+incentru routines approve <run>                  # say OK to the change a run waits for
+incentru routines off morning-check
+```
+
+A server has no app to approve in, so `approve` and `decline` decide a change there. See
+[Commands](commands.md).
+
+## Routines in files
+
+A routine can be written as a file: one routine in each `.json` file of `routines.d` in the state
+directory or, on Linux and macOS, next to the locks file (such as `/etc/incentru/routines.d`). The
+file's name is the routine's id. incentru reads the files again every minute, so a change applies
+without a restart. A routine from a file can be turned on and off, but is changed only in its file.
+`incentru routines check <file>` says what is wrong with one.
+
+```json
+{
+  "name": "Nightly website check",
+  "when": {"schedule": {"every": "day", "at": "02:00"}},
+  "do": [
+    {"check": {"watches": ["site_down", "site_expiring"]}},
+    {"tell": {"summary": true}}
+  ]
+}
+```
+
+| Key | What it is |
+|---|---|
+| `name` | What you call it. |
+| `when` | Exactly one of: `schedule` with `every` (`day`, `weekdays`, `week`, `month` or `hours`), `at` ("08:00"), `days` for a week (`mon` to `sun`), `day` for a month (1 to 31; a shorter month uses its last day) and `hours` for every few hours; `change` with `watch` (a topic, or `<connection>:<watch>`) or with `systems`, `kinds` and `changes`; `found` with `watches` and `every` (such as `1h`, at least `15m`). |
+| `if` | Optional. A CEL condition over `event`, `item`, `found`, `input` and `now`. `fact(item, "Total")` is one of a record's facts and `amount(...)` the number in a text. |
+| `do` | A list; each entry is one of `check` (`watches`: topics or `<connection>:<watch>`), `tell` (`here`, `summary`, `email`, and `to` for the email's addresses), `task` (`id`: `recipe:<key>`, `task:<connection>:<key>` or `action:<connection>:<action>`; `input`: each input as CEL; `systems`: the only connections it runs on) and `list` (`name`, and `from`: `found` or `index` with `kinds`, `systems` and `text`). |
+| `ask_first` | Optional. `false` lets a change go ahead without your OK, unless a lock asks for one. |
+
+An email a routine sends goes through the email connection set for the morning summary.

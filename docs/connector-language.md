@@ -17,6 +17,7 @@ contract](connector-contract.md) describes the rest of the file.
 | 4 | Language 3, plus [`translations`](#translations): the module's text in other languages. |
 | 5 | Language 4, plus [`index`](#index): the kinds of things the system holds, so incentru can list them on the machine. |
 | 6 | Language 5, plus the task keys `description`, `family`, `recipe`, `inputs` and `steps`: jobs done in several steps, with inputs a person fills in, and the `steps` expression variable. See [Tasks](connector-contract.md#tasks). |
+| 7 | Language 6, plus [`watches`](connector-contract.md#watches): what is worth telling a person about, which routines look for. |
 
 incentru reads every language version it has shipped. A module that uses a language 2 key must say
 `"language": 2`; otherwise it is refused:

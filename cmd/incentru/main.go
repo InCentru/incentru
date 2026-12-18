@@ -58,6 +58,7 @@ Commands:
   locks       Try locks against past AI calls before turning them on
   index       See and refresh the list of people and other things kept from each system
   tasks       List, run and undo tasks of a few steps, such as "Someone is leaving"
+  routines    Checks on a schedule, and "when this happens, do that"
   update      Install the latest signed release for your user, in the state directory; --check
               only says whether one is out
   health      Exit 0 if the running node reached InCentru Cloud recently, or runs on its own
@@ -177,6 +178,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		return runIndexCmd(ctx, args[1:], stdout, stderr, getenv)
 	case "tasks":
 		return runTasksCmd(ctx, args[1:], stdin, stdout, stderr, getenv)
+	case "routines":
+		return runRoutinesCmd(ctx, args[1:], stdout, stderr, getenv)
 	case "locks":
 		return runLocks(args[1:], stdout, stderr, getenv)
 	case "update":

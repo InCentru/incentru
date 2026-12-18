@@ -36,7 +36,7 @@ const Version = 1
 // LanguageVersion is the newest version of the declarative language this package reads, and
 // MinLanguage the oldest. Every version in between is read too.
 const (
-	LanguageVersion = 6
+	LanguageVersion = 7
 	MinLanguage     = 1
 )
 
@@ -176,6 +176,9 @@ type Module struct {
 	// Index says how incentru lists the system's people, groups and records for the index it
 	// keeps on the machine. Any kind of module may have one.
 	Index *Index `json:"index,omitempty"`
+	// Watches are what is worth telling a person about that incentru can look for in the
+	// system. Routines run them.
+	Watches []Watch `json:"watches,omitempty"`
 
 	// The keys below are the declarative language's, for a declarative module only.
 
@@ -483,6 +486,9 @@ func Parse(raw []byte) (*Module, error) {
 		return nil, err
 	}
 	if err := m.checkIndex(); err != nil {
+		return nil, err
+	}
+	if err := checkWatches(m); err != nil {
 		return nil, err
 	}
 	for key, a := range m.Actions {

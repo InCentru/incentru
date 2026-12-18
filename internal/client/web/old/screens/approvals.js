@@ -24,6 +24,7 @@
     const ms = new Date(expires).getTime() - Date.now();
     if (ms <= 0) return t("expired");
     const min = Math.ceil(ms / 60000);
+    if (min > 90) return tn(Math.round(min / 60), "{n} hour left", "{n} hours left");
     return tn(min, "{n} minute left", "{n} minutes left");
   }
 
@@ -33,7 +34,7 @@
   }
 
   function who(c) {
-    return c.ai_tool_name || c.ai_tool || t("Your AI tool");
+    return c.routine || c.ai_tool_name || c.ai_tool || t("Your AI tool");
   }
 
   // humanize turns an action's key into words: set_password → "Set password".
@@ -56,7 +57,10 @@
     const results = out.results || [];
     const done = results.filter((r) => !r.error).length;
     const failed = results.filter((r) => r.error);
-    if (done) {
+    const byRoutine = results.filter((r) => !r.error).every((r) => r.routine);
+    if (done && byRoutine && choice === "approve") {
+      toast(done === 1 ? t("Approved. The routine goes ahead now.") : tn(done, "{n} change approved: the routine goes ahead now.", "{n} changes approved: the routines go ahead now."));
+    } else if (done) {
       toast(choice === "approve"
         ? (done === 1 ? t("Approved: your AI tool can go ahead once.") : tn(done, "{n} change approved: your AI tool can go ahead once with each.", "{n} changes approved: your AI tool can go ahead once with each."))
         : (done === 1 ? t("Rejected: nothing was changed.") : tn(done, "{n} change rejected: nothing was changed.", "{n} changes rejected: nothing was changed.")));
@@ -295,16 +299,16 @@
     if (d.connection) rows.push([t("System"), [mark(d.connection), d.connection]]);
     rows.push([t("Asked"), ago(d.requested)]);
     if (d.state === "pending") rows.push([t("Time left to decide"), left(d.expires)]);
-    if (d.state === "approved") rows.push([t("Time left for your AI tool"), left(d.expires)]);
+    if (d.state === "approved" && !d.routine) rows.push([t("Time left for your AI tool"), left(d.expires)]);
     rows.push([t("State"), stateName(d.state)]);
     return el("div", {}, rows.map(([k, v]) => el("p", { class: "row" }, el("span", { class: "grow mute t13" }, k), el("span", { class: "t13" }, v))));
   }
 
   function outcome(d) {
     switch (d.state) {
-      case "approved": return t("Approved. Your AI tool can now go ahead once: ask it to try again with the same change.");
+      case "approved": return d.routine ? t("Approved. The routine goes ahead now.") : t("Approved. Your AI tool can now go ahead once: ask it to try again with the same change.");
       case "rejected": return d.reason ? t("You rejected this: “{reason}”. Nothing was changed.", { reason: d.reason }) : t("Rejected. Nothing was changed.");
-      case "used": return t("Approved, and your AI tool made the change.");
+      case "used": return d.routine ? t("Approved, and the routine made the change.") : t("Approved, and your AI tool made the change.");
       default: return null;
     }
   }

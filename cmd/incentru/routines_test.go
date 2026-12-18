@@ -1,0 +1,65 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/InCentru/incentru/internal/client"
+)
+
+func TestClientTurnsOnAReadyRoutine(t *testing.T) {
+	env, directory := startIndexedDemo(t)
+	getenv := func(name string) string { return env[name] }
+	ops := &nodeOps{directory: directory, explicitDir: true, getenv: getenv, log: quietLog()}
+	ctx := context.Background()
+
+	ready, err := ops.ReadyRoutines(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(ready, func(r client.ReadyRoutine) bool { return r.Key == "someone_leaving" && !r.On }) {
+		t.Fatalf("ready: %+v", ready)
+	}
+	s, err := ops.SaveRoutine(ctx, client.RoutineSave{Ready: "someone_leaving"})
+	if err != nil || !s.On || !s.Ask || s.When != "When someone is marked as leaving" || s.Last != "Has not run yet" {
+		t.Fatalf("saved: %v %+v", err, s)
+	}
+	if s, err = ops.SetRoutineOn(ctx, s.ID, false); err != nil || s.On {
+		t.Fatalf("off: %v %+v", err, s)
+	}
+	list, err := ops.Routines(ctx)
+	if err != nil || len(list) != 1 || list[0].Ready != "someone_leaving" {
+		t.Fatalf("list: %v %+v", err, list)
+	}
+}
+
+func TestRoutinesCommandTurnsOnTheMorningCheck(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	getenv := func(string) string { return "" }
+	var out, errOut bytes.Buffer
+	if code := runRoutinesCmd(context.Background(), []string{"on", "morning_check", "--state-dir", dir}, &out, &errOut, getenv); code != 0 {
+		t.Fatalf("on: %d %s", code, errOut.String())
+	}
+	if !strings.Contains(out.String(), "Morning check is on") {
+		t.Fatalf("on: %s", out.String())
+	}
+	out.Reset()
+	if code := runRoutinesCmd(context.Background(), []string{"list", "--json", "--state-dir", dir}, &out, &errOut, getenv); code != 0 {
+		t.Fatalf("list: %d %s", code, errOut.String())
+	}
+	var list []client.RoutineSummary
+	if err := json.Unmarshal(out.Bytes(), &list); err != nil || len(list) != 1 || list[0].When != "Every day at 08:00" || !list[0].On {
+		t.Fatalf("list: %v %s", err, out.String())
+	}
+}

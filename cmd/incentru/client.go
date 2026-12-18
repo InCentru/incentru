@@ -46,6 +46,7 @@ import (
 	"github.com/InCentru/incentru/internal/records"
 	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/roster"
+	"github.com/InCentru/incentru/internal/routines"
 	"github.com/InCentru/incentru/internal/secrets"
 	"github.com/InCentru/incentru/internal/statedir"
 	"github.com/InCentru/incentru/internal/tasks"
@@ -175,6 +176,7 @@ func runClient(ctx context.Context, args []string, stdout, stderr io.Writer, get
 		go ops.watchApprovals(ctx, notify)
 		go runIndex(ctx, ops.directory, ops.locksFile, ops.getenv, log)
 		go ops.runDue(ctx)
+		go ops.runRoutines(ctx, notify)
 		defer ops.demo.stop()
 		if !*bg {
 			fmt.Fprintf(stdout, "InCentru Client: %s\n", s.URL())
@@ -318,8 +320,11 @@ type nodeOps struct {
 	indexMu    sync.Mutex
 	indexCache *index.Cache
 
-	tasksMu sync.Mutex
-	tasks   *tasks.Engine
+	tasksMu  sync.Mutex
+	tasks    *tasks.Engine
+	routines *routines.Engine
+	// notify tells the person on the desktop; nil until the Client starts.
+	notify func(client.Notice) error
 	// movedPort is the port the Client opened on because another program held the usual one.
 	movedPort int
 
@@ -969,6 +974,7 @@ func (o *nodeOps) Activity(ctx context.Context, days int) (client.ActivityView, 
 		}
 		v.Entries = append(v.Entries, entries[i])
 	}
+	o.routineWords(ctx, &v)
 	refusals, err := locks.ReadRefusals(o.directory, since)
 	if err != nil {
 		return client.ActivityView{}, err

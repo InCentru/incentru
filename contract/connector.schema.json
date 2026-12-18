@@ -33,7 +33,8 @@
         3,
         4,
         5,
-        6
+        6,
+        7
       ]
     },
     "host": {
@@ -208,6 +209,14 @@
     },
     "index": {
       "$ref": "#/$defs/Index"
+    },
+    "watches": {
+      "type": "array",
+      "description": "What is worth telling a person about that incentru can look for in the system. Routines run them.",
+      "maxItems": 16,
+      "items": {
+        "$ref": "#/$defs/Watch"
+      }
     }
   },
   "additionalProperties": false,
@@ -1807,6 +1816,121 @@
       "required": [
         "input"
       ]
+    },
+    "Watch": {
+      "type": "object",
+      "description": "Something worth telling a person about, found with a read-only action or in the index.",
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "What the watch looks for, in a few words."
+        },
+        "topic": {
+          "type": "string",
+          "enum": [
+            "site_down",
+            "site_expiring",
+            "dns_changed",
+            "broken_links",
+            "orders_not_shipped",
+            "paid_order",
+            "low_stock",
+            "new_admin",
+            "public_files",
+            "person_leaving"
+          ],
+          "description": "What the watch is about; ready-made routines pick watches by topic."
+        },
+        "read": {
+          "$ref": "#/$defs/WatchRead"
+        },
+        "index": {
+          "$ref": "#/$defs/WatchIndex"
+        },
+        "says": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "The sentence a person reads; {count} and {system} are filled in."
+        },
+        "fix": {
+          "type": "string",
+          "description": "A task of the module, or a recipe, that deals with what was found."
+        }
+      },
+      "required": [
+        "key",
+        "title",
+        "says"
+      ],
+      "additionalProperties": false
+    },
+    "WatchRead": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "description": "A read-only action of the module."
+        },
+        "input": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "description": "A CEL expression."
+          }
+        },
+        "items": {
+          "type": "string",
+          "description": "A CEL list over out: the items found. Default out.items."
+        },
+        "when": {
+          "type": "string",
+          "description": "A CEL bool over out and items: the watch found something. Default size(items) > 0."
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    "WatchIndex": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "A kind the module's index lists."
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "added",
+              "removed",
+              "state_changed",
+              "fact_changed",
+              "turned_off",
+              "turned_on",
+              "admin_given",
+              "admin_taken",
+              "groups_changed",
+              "roles_changed"
+            ]
+          }
+        },
+        "if": {
+          "type": "string",
+          "description": "A CEL bool over item: {id, title, state, facts}."
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false
     }
   }
 }

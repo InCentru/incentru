@@ -1,0 +1,212 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package routines
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/i18n"
+)
+
+var (
+	newAdminsSays  = i18n.F("{count} people became admins on {system}")
+	newAdminsTitle = i18n.F("New admins")
+	dayNames       = map[string]i18n.Msg{"mon": i18n.F("Mondays"), "tue": i18n.F("Tuesdays"), "wed": i18n.F("Wednesdays"),
+		"thu": i18n.F("Thursdays"), "fri": i18n.F("Fridays"), "sat": i18n.F("Saturdays"), "sun": i18n.F("Sundays")}
+	topicWords = map[string]i18n.Msg{
+		"site_down":          i18n.F("When a website stops answering"),
+		"site_expiring":      i18n.F("When a certificate or domain is about to run out"),
+		"dns_changed":        i18n.F("When DNS records change"),
+		"broken_links":       i18n.F("When new broken links appear"),
+		"orders_not_shipped": i18n.F("When paid orders have not shipped"),
+		"paid_order":         i18n.F("When an order is paid"),
+		"low_stock":          i18n.F("When stock runs low"),
+		"new_admin":          i18n.F("When someone becomes an admin"),
+		"public_files":       i18n.F("When files are open to anyone"),
+		"person_leaving":     i18n.F("When someone is marked as leaving"),
+	}
+)
+
+// WhenWords says when a routine runs, such as "Every day at 08:00".
+func WhenWords(r contract.Routine) i18n.Msg {
+	w := r.When
+	switch {
+	case w.Schedule != nil:
+		s := w.Schedule
+		at := i18n.V(s.At)
+		switch s.Every {
+		case "day":
+			return i18n.F("Every day at %s", at)
+		case "weekdays":
+			return i18n.F("Weekdays at %s", at)
+		case "week":
+			days := dayNames[s.Days[0]]
+			for i, d := range s.Days[1:] {
+				if i == len(s.Days)-2 {
+					days = i18n.F("%s and %s", days, dayNames[d])
+				} else {
+					days = i18n.F("%s, %s", days, dayNames[d])
+				}
+			}
+			return i18n.F("%s at %s", days, at)
+		case "month":
+			return i18n.F("Every month on day %s at %s", i18n.V(fmt.Sprint(s.Day)), at)
+		case "hours":
+			if s.Hours == 1 {
+				return i18n.F("Every hour")
+			}
+			return i18n.F("Every %s hours", i18n.V(fmt.Sprint(s.Hours)))
+		}
+	case w.Change != nil:
+		if r.Ready == "big_orders" {
+			return i18n.F("When an order over %s is paid", i18n.V(fmt.Sprint(r.Inputs["amount"])))
+		}
+		if m, ok := topicWords[w.Change.Watch]; ok {
+			return m
+		}
+		return i18n.F("When something changes in your systems")
+	case w.Found != nil:
+		if len(w.Found.Watches) == 1 {
+			if m, ok := topicWords[w.Found.Watches[0]]; ok {
+				return m
+			}
+		}
+		return i18n.F("When a check finds something new")
+	}
+	return i18n.V("")
+}
+
+// StateWords says how a run ended, in a few words.
+func StateWords(state string) i18n.Msg {
+	switch state {
+	case StateDone:
+		return i18n.F("Done")
+	case StateNothing:
+		return i18n.F("All fine")
+	case StateWaiting:
+		return i18n.F("Waiting for your OK")
+	case StateDeclined:
+		return i18n.F("You said no")
+	case StateExpired:
+		return i18n.F("Nobody said OK in time")
+	case StateBlocked:
+		return i18n.F("Stopped by a lock")
+	}
+	return i18n.F("Did not finish")
+}
+
+// Headline is a run's result in one sentence: the first thing it found, or how it ended.
+func (e *Engine) Headline(lang string, run *Run) string {
+	if len(run.Found) > 0 {
+		s := e.says(lang, run.Found[0])
+		if n := len(run.Found) - 1; n > 0 {
+			s += " " + i18n.N(lang, n, "(and %d more finding)", "(and %d more findings)", n)
+		}
+		return s
+	}
+	return StateWords(run.State).In(lang, nil)
+}
+
+// LastWords says when a routine last ran and what came of it, such as "Last run today at
+// 08:00: 7 paid orders haven't shipped in 2 days".
+func (e *Engine) LastWords(lang string, run *Run) string {
+	if run == nil {
+		return i18n.T(lang, "Has not run yet")
+	}
+	return i18n.T(lang, "Last run %s: %s", When(lang, run.Started, e.cfg.Now()), e.Headline(lang, run))
+}
+
+// When says a time near now in words: "today at 08:00", "tomorrow at 08:00", or the date.
+func When(lang string, t, now time.Time) string {
+	t = t.In(now.Location())
+	day := func(x time.Time) time.Time { return time.Date(x.Year(), x.Month(), x.Day(), 0, 0, 0, 0, x.Location()) }
+	clock := t.Format("15:04")
+	switch day(t).Sub(day(now)).Hours() / 24 {
+	case 0:
+		return i18n.T(lang, "today at %s", clock)
+	case -1:
+		return i18n.T(lang, "yesterday at %s", clock)
+	case 1:
+		return i18n.T(lang, "tomorrow at %s", clock)
+	}
+	return i18n.T(lang, "%s at %s", t.Format("2006-01-02"), clock)
+}
+
+// Says is a finding's sentence in the language.
+func (e *Engine) Says(lang string, f Finding) string { return e.says(lang, f) }
+
+// WatchTitle is a watch's title in the language.
+func (e *Engine) WatchTitle(lang string, w WatchInfo) string {
+	if w.Key == NewAdmins {
+		return newAdminsTitle.In(lang, nil)
+	}
+	for _, c := range e.conns() {
+		if m := c.Module(); m != nil && c.ID == w.Conn {
+			if tr := m.Translations[lang][w.Title]; tr != "" {
+				return tr
+			}
+		}
+	}
+	return w.Title
+}
+
+func (e *Engine) says(lang string, f Finding) string {
+	text := f.Template
+	switch {
+	case f.Watch == NewAdmins:
+		text = newAdminsSays.In(lang, nil)
+	case text == "":
+		return f.Says
+	default:
+		for _, c := range e.conns() {
+			if m := c.Module(); m != nil && c.ID == f.Conn {
+				if tr := m.Translations[lang][text]; tr != "" {
+					text = tr
+				}
+			}
+		}
+	}
+	return Fill(text, f.Count, f.System)
+}
+
+// runText is a run as plain text, for an email: what it found, with a few of the items'
+// stand-ins, and what it did.
+func (e *Engine) runText(lang string, run *Run, fs []found) string {
+	var b strings.Builder
+	if run.Note != nil {
+		b.WriteString(run.Note.In(lang, nil) + "\n")
+	}
+	if len(fs) == 0 && len(run.Did) == 0 && len(run.Report) == 0 {
+		b.WriteString(StateWords(run.State).In(lang, nil) + "\n")
+	}
+	for _, f := range fs {
+		b.WriteString("- " + e.says(lang, f.Finding))
+		if len(f.Items) > 0 {
+			b.WriteString(": " + strings.Join(f.Items, ", "))
+		}
+		b.WriteString("\n")
+	}
+	for _, d := range run.Did {
+		b.WriteString("- " + d.In(lang, nil) + "\n")
+	}
+	for _, s := range run.Report {
+		b.WriteString("\n" + s.Label + "\n")
+		if s.Value != "" {
+			b.WriteString(s.Value + "\n")
+		}
+		if len(s.Columns) > 0 {
+			b.WriteString(strings.Join(s.Columns, " | ") + "\n")
+		}
+		for _, row := range s.Rows {
+			b.WriteString(strings.Join(row, " | ") + "\n")
+		}
+		if s.More > 0 {
+			b.WriteString(i18n.N(lang, s.More, "and %d more row", "and %d more rows", s.More) + "\n")
+		}
+	}
+	return b.String()
+}

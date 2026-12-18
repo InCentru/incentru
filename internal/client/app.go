@@ -49,6 +49,9 @@ type AppState struct {
 	Needs   AppNeeds          `json:"needs"`
 	Paused  bool              `json:"paused"`
 	Notices []Notice          `json:"notices"`
+	// NextRoutine says when the next routine runs, and opens the tasks; nil when none is on a
+	// schedule.
+	NextRoutine *AppItem `json:"next_routine,omitempty"`
 }
 
 // AppNeeds are the things that need the owner: changes that wait for approval, newest first,
@@ -106,17 +109,18 @@ func (s *Server) takeNotices() []Notice {
 // appLabels are the app's fixed texts in lang.
 func appLabels(lang string) map[string]string {
 	return map[string]string{
-		"open":     i18n.T(lang, "Open incentru"),
-		"pause":    i18n.T(lang, "Pause AI access"),
-		"quit":     i18n.T(lang, "Quit incentru"),
-		"approve":  i18n.T(lang, "Approve"),
-		"details":  i18n.T(lang, "See details"),
-		"nothing":  i18n.T(lang, "Nothing needs you right now."),
-		"approved": i18n.T(lang, "Approved. Your AI tool can go ahead once."),
-		"open_n":   i18n.T(lang, "Open"),
-		"starting": i18n.T(lang, "incentru is starting…"),
-		"stopped":  i18n.T(lang, "incentru stopped. Choose Open incentru to try again."),
-		"paused":   i18n.T(lang, "AI access is paused"),
+		"open":             i18n.T(lang, "Open incentru"),
+		"pause":            i18n.T(lang, "Pause AI access"),
+		"quit":             i18n.T(lang, "Quit incentru"),
+		"approve":          i18n.T(lang, "Approve"),
+		"details":          i18n.T(lang, "See details"),
+		"nothing":          i18n.T(lang, "Nothing needs you right now."),
+		"approved":         i18n.T(lang, "Approved. Your AI tool can go ahead once."),
+		"approved_routine": i18n.T(lang, "Approved. The routine goes ahead now."),
+		"open_n":           i18n.T(lang, "Open"),
+		"starting":         i18n.T(lang, "incentru is starting…"),
+		"stopped":          i18n.T(lang, "incentru stopped. Choose Open incentru to try again."),
+		"paused":           i18n.T(lang, "AI access is paused"),
 		// The macOS menu bar's menus while the window is in front.
 		"hide":       i18n.T(lang, "Hide incentru"),
 		"edit":       i18n.T(lang, "Edit"),
@@ -176,6 +180,17 @@ func (s *Server) appState(ctx context.Context) AppState {
 	}
 	if out.Needs.Count > 0 {
 		out.Labels["needs"] = i18n.N(lang, out.Needs.Count, "%d thing needs you", "%d things need you", out.Needs.Count)
+	}
+	if rs, err := s.ops.Routines(ctx); err == nil {
+		var next *RoutineSummary
+		for i, r := range rs {
+			if r.On && r.NextWords != "" && (next == nil || r.Next.Before(next.Next)) {
+				next = &rs[i]
+			}
+		}
+		if next != nil {
+			out.NextRoutine = &AppItem{Text: i18n.T(lang, "Routines (next: %s)", next.NextWords), Route: "tasks"}
+		}
 	}
 	// Last, so nothing slow stands between taking the notifications and handing them over.
 	out.Notices = s.takeNotices()
@@ -272,6 +287,9 @@ func AskText(c ApprovalSummary, lang string) string {
 	who := c.AIToolName
 	if who == "" {
 		who = c.AITool
+	}
+	if c.Routine != "" {
+		who = c.Routine
 	}
 	what := strings.ToLower(preview.Humanize(c.Action))
 	var body string

@@ -41,8 +41,13 @@ func TestMenuShowsWhatNeedsTheOwner(t *testing.T) {
 	}
 
 	m = menuItems(&client.AppState{Labels: map[string]string{}}, false)
-	if m[slotStatus].text != "Nothing needs you right now." || m[slotAsk].shown || m[slotMore1].shown {
+	if m[slotStatus].text != "Nothing needs you right now." || m[slotAsk].shown || m[slotMore1].shown || m[slotRoutines].shown {
 		t.Fatalf("nothing: %+v", m)
+	}
+
+	m = menuItems(&client.AppState{Labels: map[string]string{}, NextRoutine: &client.AppItem{Text: "Routines (next: tomorrow at 08:00)", Route: "tasks"}}, false)
+	if r := m[slotRoutines]; !r.shown || !r.enabled || r.route != "tasks" || r.text != "Routines (next: tomorrow at 08:00)" {
+		t.Fatalf("routines: %+v", r)
 	}
 }
 

@@ -1,0 +1,863 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package routines
+
+import (
+	"context"
+	"encoding/csv"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/activity"
+	"github.com/InCentru/incentru/internal/approval"
+	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/fileutil"
+	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/index"
+	"github.com/InCentru/incentru/internal/tasks"
+)
+
+// ListsDir is the folder of the state folder lists are saved in.
+const ListsDir = "lists"
+
+// Loop runs Tick every minute, and soon after Kick or the computer waking, until ctx ends. It
+// looks at the wall clock, which moves on while the computer sleeps.
+func (e *Engine) Loop(ctx context.Context) {
+	for {
+		e.mu.Lock()
+		due := e.cfg.Now().Round(0).Sub(e.last) >= time.Minute
+		e.mu.Unlock()
+		if due {
+			if err := e.Tick(ctx); err != nil && !errors.Is(err, ErrBusy) {
+				e.cfg.Log.Warn("the routines could not run", "error", err)
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-e.kick:
+			e.mu.Lock()
+			e.last = time.Time{}
+			e.mu.Unlock()
+		case <-time.After(10 * time.Second):
+		}
+	}
+}
+
+// Kick makes Loop tick soon, such as after the person approved a change a routine asked for.
+func (e *Engine) Kick() {
+	select {
+	case e.kick <- struct{}{}:
+	default:
+	}
+}
+
+// Tick does what is due: the runs waiting for an OK that got one, the scheduled routines whose
+// time came, the changes noticed and the checks due, and the email summary. A scheduled run
+// missed while the computer slept runs once, late, with a note. Another incentru on the machine
+// doing the same gives ErrBusy.
+func (e *Engine) Tick(ctx context.Context) error {
+	e.mu.Lock()
+	e.last = e.cfg.Now().Round(0)
+	e.mu.Unlock()
+	if e.cfg.Env == nil || e.cfg.Tasks == nil {
+		return nil
+	}
+	if err := e.st.ensure(); err != nil {
+		return err
+	}
+	unlock, err := fileutil.TryLock(filepath.Join(e.st.dir, "due.lock"))
+	if errors.Is(err, fileutil.ErrLocked) {
+		return ErrBusy
+	}
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	e.goOn(ctx)
+	items, err := e.List()
+	if err != nil {
+		return err
+	}
+	st, err := e.st.state()
+	if err != nil {
+		return err
+	}
+	now := e.cfg.Now()
+	oldest := now
+	for _, it := range items {
+		if s := st.of(it.ID); it.On && it.When.Change != nil && s.Cursor.Before(oldest) {
+			oldest = s.Cursor
+		}
+	}
+	v := e.view(oldest)
+	for _, it := range items {
+		if !it.On || ctx.Err() != nil {
+			continue
+		}
+		s := *st.of(it.ID)
+		switch w := it.When; {
+		case w.Schedule != nil:
+			e.scheduled(ctx, it.Routine, s, now)
+		case w.Change != nil:
+			e.changed(ctx, it.Routine, s, v, now)
+		case w.Found != nil:
+			e.checkFound(ctx, it.Routine, s, v, now)
+		}
+	}
+	e.summary(ctx, v, now)
+	return nil
+}
+
+func (e *Engine) setState(id string, f func(*state)) {
+	if err := e.st.update(func(sf *stateFile) error {
+		f(sf.of(id))
+		return nil
+	}); err != nil {
+		e.cfg.Log.Warn("the routine's state cannot be written", "routine", id, "error", err)
+	}
+}
+
+func (e *Engine) scheduled(ctx context.Context, r contract.Routine, s state, now time.Time) {
+	sched := *r.When.Schedule
+	if s.Next.IsZero() {
+		from := s.Since
+		if s.Last != "" || from.IsZero() {
+			from = now
+		}
+		e.setState(r.ID, func(x *state) { x.Next = Next(sched, from) })
+		if next := Next(sched, from); now.Before(next) {
+			return
+		}
+		s.Next = Next(sched, from)
+	}
+	if now.Before(s.Next) {
+		return
+	}
+	run := e.newRun(r, TriggerSchedule, now)
+	run.Due = s.Next
+	if now.Sub(s.Next) > Late {
+		run.Late = true
+		note := i18n.F("Ran at %s instead of %s because the computer was asleep or incentru was not running.",
+			i18n.V(now.Format("15:04")), i18n.V(s.Next.Format("15:04")))
+		run.Note = &note
+	}
+	e.setState(r.ID, func(x *state) { x.Next = Next(sched, now) })
+	e.execute(ctx, r, run, map[string]any{}, nil)
+}
+
+func (e *Engine) changed(ctx context.Context, r contract.Routine, s state, v *indexView, now time.Time) {
+	c := r.When.Change
+	var ws []watch
+	if c.Watch != "" {
+		for _, w := range e.resolve([]string{c.Watch}) {
+			if w.w.Index != nil && len(w.w.Index.Changes) > 0 {
+				ws = append(ws, w)
+			}
+		}
+	}
+	var hits []index.Event
+	items := map[string]map[string]any{}
+	cursor := s.Cursor
+	for _, ev := range v.events {
+		if !ev.Time.After(s.Cursor) {
+			continue
+		}
+		if ev.Time.After(cursor) {
+			cursor = ev.Time
+		}
+		item := v.eventItem(ev)
+		ok := len(ws) > 0 && slices.ContainsFunc(ws, func(w watch) bool { return w.matches(ev, item) })
+		if c.Watch == "" {
+			ok = (len(c.Systems) == 0 || slices.Contains(c.Systems, ev.Conn) || slices.Contains(c.Systems, ev.ConnName)) &&
+				(len(c.Kinds) == 0 || slices.Contains(c.Kinds, ev.Item.Kind)) &&
+				(len(c.Changes) == 0 || slices.Contains(c.Changes, ev.Kind))
+		}
+		if ok && holds(r.If, e.vars(r, map[string]any{"event": eventMap(ev), "item": item}, now)) {
+			hits = append(hits, ev)
+			items[ev.ID] = item
+		}
+	}
+	e.setState(r.ID, func(x *state) { x.Cursor = cursor })
+	for i, ev := range hits {
+		if i == maxChangeRuns {
+			run := e.newRun(r, TriggerChange, now)
+			note := i18n.F("%s more changes were noticed and not acted on one by one.", i18n.V(fmt.Sprint(len(hits)-maxChangeRuns)))
+			run.Note, run.State = &note, StateNothing
+			e.finishRun(run, nil)
+			break
+		}
+		run := e.newRun(r, TriggerChange, now)
+		e.execute(ctx, r, run, map[string]any{"event": eventMap(ev), "item": items[ev.ID]}, nil)
+	}
+}
+
+func (e *Engine) checkFound(ctx context.Context, r contract.Routine, s state, v *indexView, now time.Time) {
+	gap, _ := every(r.When.Found.Every)
+	if !s.Next.IsZero() && now.Before(s.Next) {
+		return
+	}
+	e.setState(r.ID, func(x *state) { x.Next = now.Add(gap) })
+	wv := e.view(s.Cursor)
+	run := e.newRun(r, TriggerFound, now)
+	fs := e.check(ctx, r.When.Found.Watches, wv, run)
+	e.setState(r.ID, func(x *state) { x.Cursor = now })
+	var fresh []found
+	var keys []string
+	for _, f := range fs {
+		isNew := false
+		for _, k := range f.keys {
+			if !slices.Contains(s.Seen, k) {
+				isNew = true
+			}
+			keys = append(keys, k)
+		}
+		if isNew {
+			fresh = append(fresh, f)
+		}
+	}
+	e.setState(r.ID, func(x *state) {
+		x.Seen = append(x.Seen, keys...)
+		slices.Sort(x.Seen)
+		x.Seen = slices.Compact(x.Seen)
+		if len(x.Seen) > maxSeen {
+			x.Seen = x.Seen[len(x.Seen)-maxSeen:]
+		}
+	})
+	if len(fresh) == 0 {
+		return
+	}
+	e.execute(ctx, r, run, map[string]any{}, fresh)
+}
+
+// RunNow runs a routine at once, by hand, whatever starts it otherwise.
+func (e *Engine) RunNow(ctx context.Context, id string) (*Run, error) {
+	it, err := e.Get(id)
+	if err != nil {
+		return nil, err
+	}
+	if it.Problem != "" {
+		return nil, errors.New(it.Problem)
+	}
+	if e.cfg.Env == nil {
+		return nil, errors.New("routines need the local key")
+	}
+	now := e.cfg.Now()
+	run := e.newRun(it.Routine, TriggerByHand, now)
+	var pre []found
+	if f := it.When.Found; f != nil {
+		pre = e.check(ctx, f.Watches, e.view(now.Add(-24*time.Hour)), run)
+	}
+	e.execute(ctx, it.Routine, run, map[string]any{}, pre)
+	return e.Run(run.ID)
+}
+
+func (e *Engine) newRun(r contract.Routine, trigger string, now time.Time) *Run {
+	return &Run{ID: newRunID(), Routine: r.ID, Name: r.Name, Trigger: trigger, Started: now}
+}
+
+func (e *Engine) by(r contract.Routine, run *Run) tasks.By {
+	return tasks.By{Tool: activity.RoutineTool, Routine: r.Name, RoutineRun: run.ID}
+}
+
+// vars are what the routine's expressions see.
+func (e *Engine) vars(r contract.Routine, extra map[string]any, now time.Time) map[string]any {
+	input := map[string]any{}
+	for k, v := range r.Inputs {
+		input[k] = v
+	}
+	v := map[string]any{"input": input, "now": now.Format(time.RFC3339), "found": []any{}}
+	for k, x := range extra {
+		v[k] = x
+	}
+	return v
+}
+
+func foundList(fs []found) []any {
+	out := []any{}
+	for _, f := range fs {
+		items := make([]any, len(f.items))
+		for i, it := range f.items {
+			items[i] = it
+		}
+		out = append(out, map[string]any{"watch": f.Watch, "system": f.System, "count": f.Count, "says": f.Says,
+			"items": items, "topic": f.Topic})
+	}
+	return out
+}
+
+// check runs the watches refs name.
+func (e *Engine) check(ctx context.Context, refs []string, v *indexView, run *Run) []found {
+	var out []found
+	for _, w := range e.resolve(refs) {
+		fs, err := e.runWatch(ctx, w, v, tasks.By{Tool: activity.RoutineTool, RoutineRun: run.ID, Routine: run.Name})
+		if err != nil {
+			e.cfg.Log.Warn("a watch could not run", "watch", w.ref(), "error", err)
+			run.Did = append(run.Did, i18n.F("Could not check %s on %s.", i18n.M(w.w.Title), i18n.V(w.conn.Name)))
+			continue
+		}
+		out = append(out, fs...)
+	}
+	return out
+}
+
+// execute runs the routine's Do from the first, or goes on from a waiting run.
+func (e *Engine) execute(ctx context.Context, r contract.Routine, run *Run, extra map[string]any, pre []found) {
+	vars := e.vars(r, extra, run.Started)
+	fs := pre
+	vars["found"] = foundList(fs)
+	if run.Trigger != TriggerChange && r.If != "" && !holds(r.If, vars) {
+		if run.Trigger == TriggerSchedule || run.Trigger == TriggerByHand {
+			run.State = StateNothing
+			e.finishRun(run, fs)
+		}
+		return
+	}
+	e.continueRun(ctx, r, run, vars, fs, 0)
+}
+
+func (e *Engine) continueRun(ctx context.Context, r contract.Routine, run *Run, vars map[string]any, fs []found, from int) {
+	checked := false
+	for i := from; i < len(r.Do); i++ {
+		d := r.Do[i]
+		switch {
+		case d.Check != nil:
+			checked = true
+			fs = append(fs, e.check(ctx, d.Check.Watches, e.view(run.Started.Add(-24*time.Hour)), run)...)
+			vars["found"] = foundList(fs)
+		case d.Tell != nil:
+			e.tell(ctx, r, run, *d.Tell, fs)
+		case d.List != nil:
+			e.saveList(r, run, *d.List, fs)
+		case d.Task != nil:
+			if !e.task(ctx, r, run, *d.Task, vars, i) {
+				e.finishRun(run, fs)
+				return
+			}
+		}
+	}
+	if run.State == "" {
+		run.State = StateDone
+		if checked && len(fs) == 0 && run.TaskRun == "" {
+			run.State = StateNothing
+		}
+	}
+	e.finishRun(run, fs)
+}
+
+// finishRun keeps the run and writes its activity entry.
+func (e *Engine) finishRun(run *Run, fs []found) {
+	run.Found = nil
+	for _, f := range fs {
+		run.Found = append(run.Found, f.Finding)
+	}
+	if run.State != StateWaiting {
+		run.Finished = e.cfg.Now()
+		run.Waiting = nil
+	}
+	if err := e.st.saveRun(run); err != nil {
+		e.cfg.Log.Warn("the routine run cannot be kept", "error", err)
+		return
+	}
+	e.setState(run.Routine, func(x *state) { x.Last = run.ID })
+	if run.Summary {
+		_ = e.st.update(func(f *stateFile) error {
+			if !slices.Contains(f.Summary.Runs, run.ID) {
+				f.Summary.Runs = append(f.Summary.Runs, run.ID)
+			}
+			return nil
+		})
+	}
+	if e.cfg.Activity != nil {
+		e.cfg.Activity(activity.Entry{Time: e.cfg.Now(), Tool: activity.RoutineTool, Action: "routine " + run.State,
+			OK: run.State != StateFailed, Routine: run.Name, RoutineRun: run.ID, ApprovalID: run.ApprovalID, Run: run.TaskRun})
+	}
+}
+
+// task plans the task and runs it, or asks for the person's OK. It says whether the routine
+// goes on with what comes after.
+func (e *Engine) task(ctx context.Context, r contract.Routine, run *Run, d contract.DoTask, vars map[string]any, at int) bool {
+	req, err := e.request(r, d, vars)
+	if err != nil {
+		run.State = StateFailed
+		run.Did = append(run.Did, i18n.F("Could not prepare the task: %s", i18n.V(err.Error())))
+		return false
+	}
+	req.By = e.by(r, run)
+	p, err := e.cfg.Tasks.Plan(ctx, d.ID, req, nil)
+	if err != nil {
+		run.State = StateFailed
+		run.Did = append(run.Did, i18n.F("Could not prepare the task: %s", i18n.V(err.Error())))
+		return false
+	}
+	title := i18n.M(p.Title)
+	if strings.HasPrefix(d.ID, tasks.PrefixRecipe) {
+		title = i18n.F(p.Title)
+	}
+	if blocked := p.Blocked(); len(blocked) > 0 {
+		run.State = StateBlocked
+		run.Did = append(run.Did, i18n.F("Did not run %s: %s", title, blocked[0]))
+		return false
+	}
+	changes, _ := p.Changes()
+	if p.Report {
+		run.Did = append(run.Did, i18n.F("Made %s.", title))
+		run.Summary = true
+		vars["report"] = reportOf(p)
+		run.Report = e.maskReport(p.Results())
+		return true
+	}
+	if changes > 0 && e.asks(r) {
+		return e.ask(r, run, d.ID, title, p, req, vars, at)
+	}
+	return e.start(ctx, r, run, p, title)
+}
+
+func (e *Engine) start(ctx context.Context, r contract.Routine, run *Run, p *tasks.Plan, title i18n.Msg) bool {
+	tr, err := e.cfg.Tasks.Start(ctx, p.ID, e.by(r, run), time.Time{})
+	if err != nil {
+		run.State = StateFailed
+		run.Did = append(run.Did, i18n.F("Could not start %s: %s", title, i18n.V(err.Error())))
+		return false
+	}
+	run.TaskRun = tr.ID
+	run.Did = append(run.Did, i18n.F("Started %s: %s.", title, i18n.V(p.Summary())))
+	return true
+}
+
+// request is the task request a routine's task makes: its inputs worked out, and the systems
+// it runs on.
+func (e *Engine) request(r contract.Routine, d contract.DoTask, vars map[string]any) (tasks.Request, error) {
+	req := tasks.Request{Inputs: map[string]any{}}
+	scope := withScope(vars)
+	for _, k := range sortedKeys(d.Input) {
+		v, err := connector.EvalTask(d.Input[k], scope)
+		if err != nil {
+			return req, fmt.Errorf("input %s: %w", k, err)
+		}
+		req.Inputs[k] = v
+	}
+	if len(d.Systems) > 0 {
+		want := map[string]bool{}
+		for _, s := range d.Systems {
+			if k, ok := strings.CutPrefix(s, "input."); ok {
+				s = fmt.Sprint(r.Inputs[k])
+			}
+			want[s] = true
+		}
+		req.Systems = map[string]bool{}
+		for _, c := range e.conns() {
+			req.Systems[c.Name] = want[c.ID] || want[c.Name]
+		}
+	}
+	return req, nil
+}
+
+func reportOf(p *tasks.Plan) []any {
+	var out []any
+	for _, s := range p.Results() {
+		raw, _ := json.Marshal(s)
+		var m map[string]any
+		_ = json.Unmarshal(raw, &m)
+		out = append(out, m)
+	}
+	return out
+}
+
+// maskReport is a report's tables with people's details replaced.
+func (e *Engine) maskReport(shown []*tasks.Shown) []*tasks.Shown {
+	var out []*tasks.Shown
+	for _, s := range shown {
+		c := &tasks.Shown{Label: s.Label, Columns: s.Columns, More: s.More}
+		vals := []any{s.Value}
+		for _, row := range s.Rows {
+			cells := make([]any, len(row))
+			for i, x := range row {
+				cells[i] = x
+			}
+			vals = append(vals, cells)
+		}
+		masked, _ := e.cfg.Mask(vals).([]any)
+		for i, m := range masked {
+			if i == 0 {
+				c.Value, _ = m.(string)
+				continue
+			}
+			cells, _ := m.([]any)
+			row := make([]string, len(cells))
+			for j, x := range cells {
+				row[j] = fmt.Sprint(x)
+			}
+			c.Rows = append(c.Rows, row)
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+func bindingOf(p *tasks.Plan) string {
+	raw, _ := json.Marshal(p.Binding())
+	return string(raw)
+}
+
+// ask keeps the plan's changes for the person's OK.
+func (e *Engine) ask(r contract.Routine, run *Run, id string, title i18n.Msg, p *tasks.Plan, req tasks.Request, vars map[string]any, at int) bool {
+	c := approval.Change{Session: Session, Tool: activity.RoutineTool, Task: title.English(), Routine: r.Name, RoutineRun: run.ID,
+		Preview: &approval.Preview{Summary: title.English() + ": " + p.Summary()}}
+	for _, sys := range p.Systems {
+		for _, st := range sys.Steps {
+			if !st.Changes || !st.On || st.Skipped {
+				continue
+			}
+			if len(st.Items) == 0 {
+				c.Steps = append(c.Steps, approval.Preview{Summary: st.Title + ": worked out when it runs"})
+			}
+			for _, it := range st.Items {
+				if it.Preview != nil {
+					c.Steps = append(c.Steps, *it.Preview)
+				} else {
+					c.Steps = append(c.Steps, approval.Preview{Summary: st.Title})
+				}
+			}
+		}
+	}
+	added, err := e.cfg.Approvals.AddFor(c, ApprovalWait)
+	if err != nil {
+		run.State = StateFailed
+		run.Did = append(run.Did, i18n.F("Could not ask for your OK: %s", i18n.V(err.Error())))
+		return false
+	}
+	run.State, run.ApprovalID = StateWaiting, added.ID
+	run.Waiting = &waiting{Task: id, Title: p.Title, Request: req, Binding: bindingOf(p), Next: at + 1, Vars: vars}
+	run.Did = append(run.Did, i18n.F("%s waits for your OK.", title))
+	// The Client announces every change that starts waiting, the routines' among them.
+	_ = e.st.update(func(f *stateFile) error {
+		f.Summary.Runs = append(f.Summary.Runs, run.ID)
+		return nil
+	})
+	return false
+}
+
+// goOn goes on with the runs whose change the person decided.
+func (e *Engine) goOn(ctx context.Context) {
+	if e.cfg.Approvals == nil {
+		return
+	}
+	cs, err := e.cfg.Approvals.List()
+	if err != nil {
+		return
+	}
+	now := e.cfg.Now()
+	for _, c := range cs {
+		if c.Session != Session || c.RoutineRun == "" {
+			continue
+		}
+		run, err := e.st.run(c.RoutineRun)
+		if err != nil || run.State != StateWaiting || run.Waiting == nil || run.ApprovalID != c.ID {
+			continue
+		}
+		item, err := e.Get(run.Routine)
+		if err != nil {
+			continue
+		}
+		r := item.Routine
+		w := run.Waiting
+		title := i18n.M(w.Title)
+		if strings.HasPrefix(w.Task, tasks.PrefixRecipe) {
+			title = i18n.F(w.Title)
+		}
+		switch {
+		case c.State == approval.Rejected:
+			run.State = StateDeclined
+			run.Did = append(run.Did, i18n.F("You said no: nothing was changed."))
+			e.finishRun(run, foundOf(run))
+		case c.Expired(now):
+			run.State = StateExpired
+			run.Did = append(run.Did, i18n.F("Nobody said OK in time: nothing was changed."))
+			e.finishRun(run, foundOf(run))
+		case c.State == approval.Approved:
+			req := w.Request
+			req.By = e.by(r, run)
+			p, err := e.cfg.Tasks.Plan(ctx, w.Task, req, nil)
+			if err != nil {
+				run.State = StateFailed
+				run.Did = append(run.Did, i18n.F("Could not prepare the task: %s", i18n.V(err.Error())))
+				e.finishRun(run, foundOf(run))
+				continue
+			}
+			if bindingOf(p) != w.Binding {
+				run.Waiting.Binding = bindingOf(p)
+				note := i18n.F("The changes are different now, so the routine asks again.")
+				run.Note = &note
+				e.ask(r, run, w.Task, title, p, req, w.Vars, w.Next-1)
+				e.finishRun(run, foundOf(run))
+				continue
+			}
+			if _, err := e.cfg.Approvals.Use(Session, c.ID); err != nil {
+				run.State = StateExpired
+				run.Did = append(run.Did, i18n.F("Nobody said OK in time: nothing was changed."))
+				e.finishRun(run, foundOf(run))
+				continue
+			}
+			run.State, run.Waiting = "", nil
+			if e.start(ctx, r, run, p, title) {
+				vars := w.Vars
+				if vars == nil {
+					vars = e.vars(r, nil, now)
+				}
+				e.continueRun(ctx, r, run, vars, foundOf(run), w.Next)
+			} else {
+				e.finishRun(run, foundOf(run))
+			}
+		}
+	}
+}
+
+func foundOf(run *Run) []found {
+	var out []found
+	for _, f := range run.Found {
+		out = append(out, found{Finding: f})
+	}
+	return out
+}
+
+// notify shows a notification, unless the person turned them off or there is no screen.
+func (e *Engine) notify(n Notice) {
+	if e.cfg.Notify == nil || (e.cfg.NotifyOff != nil && e.cfg.NotifyOff()) {
+		return
+	}
+	e.cfg.Notify(n)
+}
+
+// tell tells the person what the run found and did.
+func (e *Engine) tell(ctx context.Context, r contract.Routine, run *Run, t contract.DoTell, fs []found) {
+	if t.Summary {
+		run.Summary = true
+	}
+	lang := e.cfg.Lang()
+	if t.Here && len(fs) > 0 {
+		var lines []string
+		for _, f := range fs {
+			lines = append(lines, e.says(lang, f.Finding))
+		}
+		e.notify(Notice{ID: "routine-" + run.ID, Title: r.Name, Body: strings.Join(lines, "\n"), Run: run.ID})
+		run.Did = append(run.Did, i18n.F("Told you here."))
+	}
+	if t.Email {
+		to := e.recipients(r, t.To)
+		body := e.runText(lang, run, fs)
+		if err := e.email(ctx, run, to, r.Name, body); err != nil {
+			run.Did = append(run.Did, i18n.F("Could not send the email: %s", i18n.V(err.Error())))
+		} else {
+			run.Did = append(run.Did, i18n.F("Sent it by email."))
+		}
+	}
+}
+
+func (e *Engine) recipients(r contract.Routine, to []string) []string {
+	var out []string
+	for _, a := range to {
+		if k, ok := strings.CutPrefix(a, "input."); ok {
+			switch v := r.Inputs[k].(type) {
+			case string:
+				out = append(out, splitAddresses(v)...)
+			case []any:
+				for _, x := range v {
+					out = append(out, fmt.Sprint(x))
+				}
+			}
+			continue
+		}
+		out = append(out, a)
+	}
+	if len(out) == 0 && e.cfg.Summary != nil {
+		out = e.cfg.Summary().To
+	}
+	return out
+}
+
+func splitAddresses(s string) []string {
+	var out []string
+	for _, a := range strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ';' || r == ' ' || r == '\n' }) {
+		if a = strings.TrimSpace(a); a != "" {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// email sends a plain-text email through the summary's email connection, as a task of one
+// action the routine runs: the owner's locks apply.
+func (e *Engine) email(ctx context.Context, run *Run, to []string, subject, body string) error {
+	if e.cfg.Summary == nil || e.cfg.Summary().Connection == "" {
+		return errors.New("no email connection is chosen for the summary")
+	}
+	if len(to) == 0 {
+		return errors.New("no address to send it to")
+	}
+	conn := e.cfg.Summary().Connection
+	for _, c := range e.conns() {
+		if c.ID == conn {
+			conn = c.Name
+		}
+	}
+	by := tasks.By{Tool: activity.RoutineTool, RoutineRun: run.ID, Routine: run.Name}
+	p, err := e.cfg.Tasks.Plan(ctx, tasks.PrefixAction+conn+":send",
+		tasks.Request{Inputs: map[string]any{"to": strings.Join(to, ", "), "subject": subject, "body": body}, By: by}, nil)
+	if err != nil {
+		return err
+	}
+	if b := p.Blocked(); len(b) > 0 {
+		return errors.New(b[0].In(e.cfg.Lang(), nil))
+	}
+	tr, err := e.cfg.Tasks.Start(ctx, p.ID, by, time.Time{})
+	if err != nil {
+		return err
+	}
+	wctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	if tr, err = e.cfg.Tasks.Wait(wctx, tr.ID); err != nil {
+		return err
+	}
+	if tr.State != tasks.RunDone {
+		return errors.New("the email was not sent")
+	}
+	return nil
+}
+
+// saveList writes a list, people's details replaced, to the lists folder.
+func (e *Engine) saveList(r contract.Routine, run *Run, l contract.DoList, fs []found) {
+	var rows []map[string]any
+	switch l.From {
+	case "found":
+		for _, f := range fs {
+			rows = append(rows, f.items...)
+		}
+	case "index":
+		v := e.view(run.Started)
+		if v.st != nil {
+			for _, c := range e.conns() {
+				if len(l.Systems) > 0 && !slices.Contains(l.Systems, c.ID) && !slices.Contains(l.Systems, c.Name) {
+					continue
+				}
+				s := v.snap(c.ID)
+				if s == nil {
+					continue
+				}
+				for _, rec := range s.Records {
+					if (len(l.Kinds) == 0 || slices.Contains(l.Kinds, rec.Kind)) &&
+						(l.Text == "" || strings.Contains(strings.ToLower(rec.Title), strings.ToLower(l.Text))) {
+						rows = append(rows, recordItem(rec, c.Name))
+					}
+				}
+			}
+		}
+	}
+	cols := []string{"system", "kind", "title", "state"}
+	seen := map[string]bool{}
+	for _, row := range rows {
+		if facts, ok := row["facts"].(map[string]any); ok {
+			for _, k := range sortedKeys(facts) {
+				if !seen[k] {
+					seen[k] = true
+					cols = append(cols, k)
+				}
+			}
+		}
+	}
+	table := make([]any, 0, len(rows))
+	for _, row := range rows {
+		line := make([]any, len(cols))
+		facts, _ := row["facts"].(map[string]any)
+		for i, c := range cols {
+			v, ok := row[c]
+			if !ok && facts != nil {
+				v = facts[c]
+			}
+			if v == nil {
+				v = ""
+			}
+			line[i] = fmt.Sprint(v)
+		}
+		table = append(table, line)
+	}
+	masked, _ := e.cfg.Mask(table).([]any)
+	dir := filepath.Join(e.cfg.State, ListsDir)
+	name := fmt.Sprintf("%s-%s.csv", l.Name, run.Started.Format("2006-01-02"))
+	var b strings.Builder
+	w := csv.NewWriter(&b)
+	_ = w.Write(cols)
+	for _, line := range masked {
+		cells, _ := line.([]any)
+		rec := make([]string, len(cells))
+		for i, c := range cells {
+			rec[i] = fmt.Sprint(c)
+		}
+		_ = w.Write(rec)
+	}
+	w.Flush()
+	if err := os.MkdirAll(dir, 0o700); err == nil {
+		err = fileutil.WriteAtomic(dir, name, []byte(b.String()), 0o600)
+		if err == nil {
+			run.List = name
+			run.Did = append(run.Did, i18n.F("Saved a list of %s rows with people's details replaced.", i18n.V(fmt.Sprint(len(masked)))))
+			return
+		}
+	}
+	run.Did = append(run.Did, i18n.F("Could not save the list."))
+}
+
+// ListPath is the path of a saved list, or an error when there is none by the name.
+func (e *Engine) ListPath(name string) (string, error) {
+	if name != filepath.Base(name) || !strings.HasSuffix(name, ".csv") || strings.HasPrefix(name, ".") {
+		return "", fmt.Errorf("list %q: %w", name, ErrNotFound)
+	}
+	p := filepath.Join(e.cfg.State, ListsDir, name)
+	if _, err := os.Stat(p); err != nil {
+		return "", fmt.Errorf("list %q: %w", name, ErrNotFound)
+	}
+	return p, nil
+}
+
+// Decide approves or declines the change a waiting run asks for, and goes on with the run at
+// once when no other incentru on the machine is running the routines.
+func (e *Engine) Decide(ctx context.Context, runID string, approve bool) (*Run, error) {
+	run, err := e.st.run(runID)
+	if err != nil {
+		return nil, err
+	}
+	if run.State != StateWaiting || run.ApprovalID == "" || e.cfg.Approvals == nil {
+		return nil, errors.New("the run does not wait for an OK")
+	}
+	if _, err := e.cfg.Approvals.Decide(run.ApprovalID, approve, ""); err != nil {
+		return nil, err
+	}
+	if err := e.Tick(ctx); err != nil && !errors.Is(err, ErrBusy) {
+		return nil, err
+	}
+	return e.Run(runID)
+}
+
+// CheckFile reads a routine written as a file and says what is wrong with it, if anything.
+func CheckFile(path string) (contract.Routine, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return contract.Routine{}, err
+	}
+	var r contract.Routine
+	dec := json.NewDecoder(strings.NewReader(string(b)))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&r); err != nil {
+		return r, err
+	}
+	r.ID = strings.TrimSuffix(filepath.Base(path), ".json")
+	return r, Check(r)
+}

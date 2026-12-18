@@ -1,0 +1,72 @@
+[
+  {
+    "key": "morning_check",
+    "name": "Morning check",
+    "description": "Every morning: is the website up and its certificate valid, are orders shipping, are there new admins, are files open to anyone.",
+    "needs": ["site_down", "site_expiring", "orders_not_shipped", "new_admin", "public_files"],
+    "routine": {
+      "name": "Morning check",
+      "when": {"schedule": {"every": "day", "at": "08:00"}},
+      "do": [
+        {"check": {"watches": ["site_down", "site_expiring", "orders_not_shipped", "new_admin", "public_files"]}},
+        {"tell": {"here": true, "summary": true}}
+      ]
+    }
+  },
+  {
+    "key": "update_website",
+    "name": "Update the website safely",
+    "description": "On Mondays: back up the website, update it and check it still works. Waits for your OK.",
+    "needs": ["update_website"],
+    "routine": {
+      "name": "Update the website safely",
+      "when": {"schedule": {"every": "week", "days": ["mon"], "at": "06:00"}},
+      "do": [{"task": {"id": "recipe:update_website"}}]
+    }
+  },
+  {
+    "key": "big_orders",
+    "name": "Big orders to Slack",
+    "description": "When an order over an amount is paid, post it to a channel.",
+    "needs": ["paid_order"],
+    "inputs": [
+      {"key": "amount", "label": "Orders over", "type": "number", "required": true, "default": 500},
+      {"key": "post_to", "label": "Post to", "help": "Where the message goes.", "type": "connection", "family": "messages", "required": true}
+    ],
+    "routine": {
+      "name": "Big orders to Slack",
+      "when": {"change": {"watch": "paid_order"}},
+      "if": "amount(fact(item, 'Total')) >= double(input.amount)",
+      "do": [{"task": {"id": "recipe:announcement", "systems": ["input.post_to"],
+        "input": {"title": "'Big order'", "message": "'Order ' + item.title + ', ' + fact(item, 'Total')"}}}]
+    }
+  },
+  {
+    "key": "someone_leaving",
+    "name": "When someone leaves",
+    "description": "When someone is marked as leaving, prepares the leave task and waits for your OK.",
+    "needs": ["person_leaving"],
+    "routine": {
+      "name": "When someone leaves",
+      "when": {"change": {"watch": "person_leaving"}},
+      "do": [{"task": {"id": "recipe:someone_leaving", "input": {"person": "item"}}}]
+    }
+  },
+  {
+    "key": "monthly_report",
+    "name": "Monthly report",
+    "description": "On the 1st of the month: last month's report by email, with people's details replaced.",
+    "needs": ["report"],
+    "inputs": [
+      {"key": "to", "label": "Send to", "help": "Email addresses, separated by commas.", "type": "emails", "required": true}
+    ],
+    "routine": {
+      "name": "Monthly report",
+      "when": {"schedule": {"every": "month", "day": 1, "at": "09:00"}},
+      "do": [
+        {"task": {"id": "recipe:report", "input": {"period": "'last_month'"}}},
+        {"tell": {"email": true, "to": ["input.to"]}}
+      ]
+    }
+  }
+]

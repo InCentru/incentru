@@ -40,6 +40,14 @@ func CheckTasks(m *Module) []Problem {
 			}
 		}
 	}
+	for _, w := range m.Watches {
+		exprs := w.Exprs()
+		for _, at := range slices.Sorted(maps.Keys(exprs)) {
+			if _, err := program(exprs[at]); err != nil {
+				c.errorf("watches."+w.Key+"."+at, "%q does not compile: %v", exprs[at], err)
+			}
+		}
+	}
 	for _, key := range slices.Sorted(maps.Keys(m.Actions)) {
 		props, _ := m.Actions[key].InputSchema["properties"].(map[string]any)
 		for _, name := range slices.Sorted(maps.Keys(props)) {

@@ -161,6 +161,12 @@ func runUp(ctx context.Context, args []string, stderr io.Writer, getenv func(str
 		log.Warn("scheduled tasks cannot run here", "error", err)
 	} else {
 		go runDue(ctx, e, log)
+		// Routines run here too, one incentru at a time; a server has no screen to notify on.
+		if r, err := newRoutineEngine(directory, *locksFile, getenv, log, e, nil); err != nil {
+			log.Warn("routines cannot run here", "error", err)
+		} else {
+			go r.Loop(ctx)
+		}
 	}
 
 	if !state.Enrolled() {

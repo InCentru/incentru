@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "language": 5,
+  "language": 7,
   "kind": "builtin",
   "key": "website",
   "name": "Website",
@@ -694,6 +694,48 @@
       }
     ]
   },
+  "watches": [
+    {
+      "key": "down",
+      "title": "Website down",
+      "topic": "site_down",
+      "read": {
+        "action": "watch_down",
+        "when": "out.found"
+      },
+      "says": "{count} websites on {system} don't answer"
+    },
+    {
+      "key": "expiring",
+      "title": "Certificate or domain running out",
+      "topic": "site_expiring",
+      "read": {
+        "action": "watch_expiring",
+        "when": "out.found"
+      },
+      "says": "{count} certificates or domains on {system} run out soon"
+    },
+    {
+      "key": "dns_changed",
+      "title": "DNS records changed",
+      "topic": "dns_changed",
+      "read": {
+        "action": "watch_dns_changed",
+        "when": "out.found"
+      },
+      "says": "DNS records changed on {system}"
+    },
+    {
+      "key": "broken_links",
+      "title": "New broken links",
+      "topic": "broken_links",
+      "read": {
+        "action": "watch_new_broken_links",
+        "when": "out.found"
+      },
+      "says": "{count} new broken links on {system}"
+    }
+  ],
   "translations": {
     "ro": {
       "See whether your websites are up, when their certificate and domain run out, and find broken links. Needs only the address.": "Vezi dacă site-urile tale funcționează, când expiră certificatul și domeniul lor și găsește linkurile stricate. E nevoie doar de adresă.",
@@ -728,7 +770,15 @@
       "Domains": "Domenii",
       "Registered until": "Înregistrat până la",
       "Registrar": "Registrar",
-      "DNS records": "Înregistrări DNS"
+      "DNS records": "Înregistrări DNS",
+      "Website down": "Site căzut",
+      "Certificate or domain running out": "Certificat sau domeniu care expiră",
+      "DNS records changed": "Înregistrări DNS schimbate",
+      "New broken links": "Linkuri stricate noi",
+      "{count} websites on {system} don't answer": "{count} site-uri de pe {system} nu răspund",
+      "{count} certificates or domains on {system} run out soon": "{count} certificate sau domenii de pe {system} expiră curând",
+      "DNS records changed on {system}": "S-au schimbat înregistrări DNS pe {system}",
+      "{count} new broken links on {system}": "{count} linkuri stricate noi pe {system}"
     }
   }
 }

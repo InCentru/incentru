@@ -130,6 +130,7 @@ func (a *app) ready(first request) {
 	a.slots[slotMore2] = systray.AddMenuItem("", "")
 	a.slots[slotMore3] = systray.AddMenuItem("", "")
 	systray.AddSeparator()
+	a.slots[slotRoutines] = systray.AddMenuItem("", "")
 	a.slots[slotOpen] = systray.AddMenuItem("", "")
 	a.slots[slotPause] = systray.AddMenuItemCheckbox("", "", false)
 	systray.AddSeparator()
@@ -350,7 +351,10 @@ func (a *app) signIn() {
 
 // approve approves change id, as the owner asked from the menu or a notification, and says so.
 func (a *app) approve(id string) {
-	if err := a.call(http.MethodPost, "/api/app/approve", map[string]string{"id": id}, nil); err != nil {
+	var done struct {
+		Routine string `json:"routine"`
+	}
+	if err := a.call(http.MethodPost, "/api/app/approve", map[string]string{"id": id}, &done); err != nil {
 		log.Printf("the change could not be approved from the menu: %v", err)
 		a.start()
 		a.open("approvals/" + id)
@@ -359,7 +363,11 @@ func (a *app) approve(id string) {
 	a.mu.Lock()
 	st := a.st
 	a.mu.Unlock()
-	a.notify(client.Notice{Title: "incentru", Body: label(st, "approved"), Route: "approvals/" + id})
+	said := "approved"
+	if done.Routine != "" {
+		said = "approved_routine"
+	}
+	a.notify(client.Notice{Title: "incentru", Body: label(st, said), Route: "approvals/" + id})
 	_ = a.refresh()
 }
 

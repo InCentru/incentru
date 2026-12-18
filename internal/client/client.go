@@ -29,6 +29,7 @@ import (
 type Ops interface {
 	IndexOps
 	TaskOps
+	RoutineOps
 	Overview(ctx context.Context) (Overview, error)
 	Connectors(ctx context.Context) ([]ConnectorInfo, error)
 	Connections(ctx context.Context) ([]ConnectionView, error)
@@ -568,10 +569,12 @@ type ApprovalSummary struct {
 	Action     string    `json:"action,omitempty"`
 	Requested  time.Time `json:"requested"`
 	// AIToolName is AITool as people know it.
-	AIToolName string    `json:"ai_tool_name,omitempty"`
-	Expires    time.Time `json:"expires"`
-	Decided    time.Time `json:"decided,omitzero"`
-	State      string    `json:"state"`
+	AIToolName string `json:"ai_tool_name,omitempty"`
+	// Routine is the name of the routine that asks, when a routine does.
+	Routine string    `json:"routine,omitempty"`
+	Expires time.Time `json:"expires"`
+	Decided time.Time `json:"decided,omitzero"`
+	State   string    `json:"state"`
 	// Names are up to three of the real values the change names, in the order it names them,
 	// for a pending change listed by ApprovalsNamed.
 	Names []string `json:"names,omitempty"`
@@ -619,6 +622,8 @@ type ApprovalDecision struct {
 	ID    string `json:"id"`
 	State string `json:"state,omitempty"`
 	Error string `json:"error,omitempty"`
+	// Routine is the name of the routine that asked, when one did.
+	Routine string `json:"routine,omitempty"`
 }
 
 // ApprovalRead is one call that read text people outside the AI session can write.
@@ -1123,6 +1128,8 @@ type ActivityView struct {
 	Refusals []LockRefusal `json:"refusals"`
 	// Records says whether each linked record still holds together.
 	Records []RecordCheck `json:"records"`
+	// Routines are, by routine run id, what came of each routine run among the entries.
+	Routines map[string]string `json:"routines,omitempty"`
 }
 
 // RecordCheck is the result of checking one linked record: the activity log or the lock

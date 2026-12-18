@@ -30,7 +30,13 @@
       tn(log.entries, "Each entry is linked to the one before; the log is intact ({n} entry).", "Each entry is linked to the one before; the log is intact ({n} entries)."));
   }
 
-  function entryRow(e) {
+  function entryRow(e, routines) {
+    if (e.routine && /^routine /.test(e.action || "")) {
+      const words = (routines || {})[e.routine_run] || "";
+      return el("div", { class: "rl" },
+        el("span", { class: "faint t125 mono" }, ago(e.time)),
+        el("span", { class: "who" }, el("span", { class: "t13" }, t("Routine · {name}", { name: e.routine })), words ? el("span", { class: "mute t125" }, "  ", words) : null));
+    }
     const what = [e.connection ? [connectionMark(e.connection, "xs"), " ", e.connection] : null, e.connection && e.action ? " · " : null, e.action];
     const tags = [];
     if (e.reveal) tags.push(t("shown to you"));
@@ -77,7 +83,7 @@
     const count = el("p", { class: "faint t125" });
     const draw = () => {
       const shown = entries.filter((e) => (!tool || e.tool === tool) && (!conn || e.connection === conn));
-      list.replaceChildren(...(shown.length ? shown.map(entryRow) : [el("p", { class: "faint t13" }, t("No requests in this time."))]));
+      list.replaceChildren(...(shown.length ? shown.map((e) => entryRow(e, v.routines)) : [el("p", { class: "faint t13" }, t("No requests in this time."))]));
       count.textContent = v.more
         ? tn(shown.length, "{n} request, the latest {total} only", "{n} requests, the latest {total} only", { total: entries.length })
         : tn(shown.length, "{n} request", "{n} requests");
