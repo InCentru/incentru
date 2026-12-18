@@ -9,6 +9,14 @@ export interface Me {
   language: string;
 }
 
+/** An incentru server found on the local network: GET /api/servers/nearby. */
+export interface NearbyServer {
+  name: string;
+  address: string;
+  /** This app is already paired with it. */
+  paired: boolean;
+}
+
 export interface Overview {
   connections: number;
   masking_chosen: boolean;

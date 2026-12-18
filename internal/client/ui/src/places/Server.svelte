@@ -11,7 +11,7 @@
   import { to } from "../lib/router";
   import { app, listed, loadServers, toast, view } from "../lib/store.svelte";
   import { viewing, type PairedServer } from "../lib/target.svelte";
-  import type { Overview, RoutineSummary } from "../lib/types";
+  import type { NearbyServer, Overview, RoutineSummary } from "../lib/types";
   import { when } from "../lib/when";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
@@ -69,6 +69,35 @@
   let failed = $state("");
   let done = $state<{ server: PairedServer; systems?: number; routines?: number } | null>(null);
 
+  // Servers on the local network, found for the address field. Only a hint: the code still
+  // proves which server answers.
+  let nearby = $state<NearbyServer[]>([]);
+  let looking = $state(false);
+  let looked = false;
+
+  async function lookAround() {
+    looking = true;
+    try {
+      nearby = (await get<{ servers: NearbyServer[] | null }>("/api/servers/nearby")).servers || [];
+    } catch {
+      nearby = [];
+    } finally {
+      looking = false;
+    }
+  }
+  $effect(() => {
+    if (connecting && !done && !looked) {
+      looked = true;
+      lookAround();
+    }
+  });
+
+  function pick(s: NearbyServer) {
+    address = s.address;
+    key = "";
+    document.getElementById("server-code")?.focus();
+  }
+
   function typedAddress(text: string) {
     const link = readPairLink(text);
     if (link) {
@@ -107,6 +136,7 @@
   function startOver() {
     done = null;
     failed = "";
+    lookAround();
   }
 </script>
 
@@ -133,7 +163,30 @@
   {:else}
     <form class="panel" onsubmit={(e) => { e.preventDefault(); connect(); }}>
       <h2>{t("Connect to a server")}</h2>
-      <p class="quiet">{t("Whoever looks after the server gives you its address and a pairing code. A code works once, for 10 minutes.")}</p>
+      <p class="quiet">{t("Whoever looks after the server gives you a pairing code, and its address if it isn't listed here. A code works once, for 10 minutes.")}</p>
+      <div class="field" role="group" aria-labelledby="nearby-title">
+        <span class="label" id="nearby-title">{t("On this network")}</span>
+        {#if looking}
+          <span class="quiet" role="status">{t("Looking for servers on this network…")}</span>
+        {:else if nearby.length}
+          <ul class="nearby">
+            {#each nearby as s (s.address)}
+              <li>
+                <span class="about"><strong>{s.name}</strong><span>{s.address}</span></span>
+                {#if s.paired}
+                  <span class="quiet">{t("Already connected")}</span>
+                {:else}
+                  <Button onclick={() => pick(s)}>{t("Use this server")}</Button>
+                {/if}
+              </li>
+            {/each}
+          </ul>
+          <Button kind="quiet" onclick={lookAround}>{t("Look again")}</Button>
+        {:else}
+          <span class="quiet">{t("None found. Type the server's address.")}</span>
+          <Button kind="quiet" onclick={lookAround}>{t("Look again")}</Button>
+        {/if}
+      </div>
       <div class="field">
         <label for="server-address">{t("Server address")}</label>
         <input class="in" id="server-address" autocomplete="off" spellcheck="false" placeholder="192.168.1.20"
@@ -222,7 +275,12 @@
   .panel p{max-width:65ch}
   h2{display:flex;align-items:center;gap:12px;font-size:20px;font-weight:600;overflow-wrap:anywhere}
   .field{display:flex;flex-direction:column;gap:8px;width:100%;max-width:480px}
-  label{font-weight:500}
+  label,.label{font-weight:500}
+  .field > :global(button){align-self:flex-start}
+  .nearby{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:12px}
+  .nearby > li{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 16px}
+  .nearby > li + li{border-top:1px solid var(--border)}
+  .nearby .about{flex:1 1 200px}
   .code{font-family:var(--mono);letter-spacing:.04em}
   .commands{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;width:100%;padding:16px 20px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2)}
   pre{flex:1 1 280px;margin:0;font-family:var(--mono);font-size:15px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
