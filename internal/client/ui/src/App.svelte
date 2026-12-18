@@ -12,7 +12,9 @@
   import PausedBar from "./parts/PausedBar.svelte";
   import Rail from "./parts/Rail.svelte";
   import Toast from "./parts/Toast.svelte";
+  import Activity from "./places/Activity.svelte";
   import AddSystem from "./places/AddSystem.svelte";
+  import Approval from "./places/Approval.svelte";
   import CopySafely from "./places/CopySafely.svelte";
   import Find from "./places/Find.svelte";
   import Home from "./places/Home.svelte";
@@ -25,6 +27,7 @@
   import RoutineEditor from "./places/Routine.svelte";
   import Routines from "./places/Routines.svelte";
   import Run from "./places/Run.svelte";
+  import Session from "./places/Session.svelte";
   import TaskFlow from "./places/TaskFlow.svelte";
   import Tasks from "./places/Tasks.svelte";
   import Thing from "./places/Thing.svelte";
@@ -90,6 +93,8 @@
       {:else if app.route.name === "connect" && app.route.arg}<SetUp />
       {:else if app.route.name === "connect"}<AddSystem />
       {:else if app.route.name === "server"}<Server />
+      {:else if (app.route.name === "approvals" || app.route.name === "sessions") && app.route.arg}{#key app.route.arg}{#if app.route.name === "approvals"}<Approval />{:else}<Session />{/if}{/key}
+      {:else if ["activity", "approvals", "sessions"].includes(app.route.name)}{#key app.route.name}<Activity />{/key}
       {:else}<OldScreen />{/if}
     </main>
   </div>

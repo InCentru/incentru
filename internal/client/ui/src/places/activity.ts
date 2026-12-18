@@ -134,7 +134,7 @@ function decided(a: Approval): Row {
 }
 
 function systems(run: TaskRun): string {
-  return (run.systems || []).map((s) => s.name).filter(Boolean).join(", ");
+  return (run.systems || []).map((s) => s.system).filter(Boolean).join(", ");
 }
 
 function taskRow(r: TaskRun, names: Record<string, string>): Row {
