@@ -8,7 +8,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/InCentru/incentru/contract"
@@ -42,7 +45,8 @@ func (s *server) taskTools() []tool {
 			description: "Runs a task from `tasks`: its steps run one by one on this machine, under the same " +
 				"locks and approvals as the other tools. A task that changes something: " + askFirst(s.holds(), false) + " " +
 				"dry_run true shows the changes without making them. A person or a record is given as a " +
-				"placeholder, an email, a login or an id.",
+				"placeholder, an email, a login or an id. A report task returns a page of figures compared with " +
+				"the period before, with stand-ins.",
 			schema: map[string]any{"type": "object", "properties": map[string]any{
 				"task":    map[string]any{"type": "string", "description": "the task's id, from `tasks`"},
 				"inputs":  map[string]any{"type": "object", "description": "the task's inputs, by key"},
@@ -235,7 +239,7 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 	dryRun, _ := args["dry_run"].(bool)
 	changes, _ := plan.Changes()
 	if dryRun || plan.Report {
-		return s.planResult(plan), nil
+		return s.planResult(ctx, plan), nil
 	}
 	approvalID := ""
 	// The approval is bound to the call and to the changes its plan makes, so a plan that came out
@@ -303,7 +307,7 @@ func (s *server) hidden(p approval.Preview) approval.Preview {
 
 // planResult is a plan as a tool result for the AI tool: each step's state and the input it sends, with
 // placeholders, never what the system holds.
-func (s *server) planResult(p *tasks.Plan) map[string]any {
+func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 	conns, _ := s.usable()
 	var taint *readInfo
 	var systems []map[string]any
@@ -358,7 +362,105 @@ func (s *server) planResult(p *tasks.Plan) map[string]any {
 		m["steps"] = steps
 		systems = append(systems, m)
 	}
-	return withTaint(map[string]any{"task": p.Task, "summary": p.Summary(), "report": p.Report, "systems": systems}, taint)
+	out := map[string]any{"task": p.Task, "summary": p.Summary(), "report": p.Report, "systems": systems}
+	if page := s.cfg.Tasks.Report(ctx, p); page != nil {
+		out["page"] = s.pageResult(page, conns, &taint)
+	}
+	return withTaint(out, taint)
+}
+
+// pageResult is a report's page for the AI tool. Titles and labels are the modules' own texts
+// and go as they are, and so do figures that are numbers; any other value and each row of a list
+// is masked for its section's connection, and the People section's names like the index's
+// people.
+func (s *server) pageResult(r *tasks.Report, conns []local.Connection, taint **readInfo) map[string]any {
+	sections := []map[string]any{}
+	for _, sec := range r.Sections {
+		conn := &local.Connection{}
+		if sec.Conn != "" {
+			ci := slices.IndexFunc(conns, func(c local.Connection) bool { return c.Name == sec.Conn })
+			if ci < 0 {
+				continue
+			}
+			conn = &conns[ci]
+		}
+		mask := func(v map[string]any) map[string]any {
+			raw, _ := json.Marshal(v)
+			text, rep := s.maskOutput(conn, raw, false)
+			if conn.ID != "" {
+				s.taintedBy(conn, rep, taint)
+			}
+			var out map[string]any
+			_ = json.Unmarshal([]byte(text), &out)
+			return out
+		}
+		v := map[string]any{"title": sec.Title, "family": sec.Family}
+		if sec.Problem != nil {
+			v["problem"] = "some of it could not be read"
+		}
+		var figures []map[string]any
+		for _, f := range sec.Figures {
+			fv := map[string]any{"label": f.Label, "value": f.Value}
+			if f.Group != "" {
+				fv["group"] = f.Group
+			}
+			switch {
+			case tasks.IsNumber(f.Value) && (f.Was == "" || tasks.IsNumber(f.Was)):
+				// A count, a share or an amount: a figure of a whole period names nobody.
+				if f.Was != "" {
+					fv["was"], fv["change"] = f.Was, f.Change
+				}
+			default:
+				key := fieldKey(f.Label)
+				fv["value"] = mask(map[string]any{key: f.Value})[key]
+			}
+			figures = append(figures, fv)
+		}
+		v["figures"] = figures
+		var lists []map[string]any
+		for _, l := range sec.Lists {
+			cols := make([]string, len(l.Columns))
+			for i, c := range l.Columns {
+				cols[i] = fieldKey(c)
+			}
+			if sec.Conn == "" {
+				// The People section's columns are a person's name, the system and the date.
+				cols = []string{"name", "system", "date"}
+			}
+			rows := []map[string]any{}
+			for _, row := range l.Rows {
+				m := map[string]any{}
+				for i, c := range cols {
+					if i < len(row) {
+						m[c] = typed(row[i])
+					}
+				}
+				rows = append(rows, mask(m))
+			}
+			lists = append(lists, map[string]any{"label": l.Label, "columns": l.Columns, "rows": rows, "more": l.More})
+		}
+		v["lists"] = lists
+		sections = append(sections, v)
+	}
+	return map[string]any{"title": r.Title, "period": r.Period, "before": r.Before, "sections": sections}
+}
+
+var notField = regexp.MustCompile(`[^\p{L}\p{N}]+`)
+
+// fieldKey is the field name a label's values are masked under, such as "times_down".
+func fieldKey(label string) string {
+	if k := strings.Trim(notField.ReplaceAllString(strings.ToLower(label), "_"), "_"); k != "" {
+		return k
+	}
+	return "value"
+}
+
+// typed is a shown value as a number when it is one, so masking treats it as a number.
+func typed(v string) any {
+	if f, err := strconv.ParseFloat(strings.ReplaceAll(v, ",", ""), 64); err == nil {
+		return f
+	}
+	return v
 }
 
 // runResult is a run as a tool result for the AI tool, each step's output masked for its connection.

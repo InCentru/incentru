@@ -311,6 +311,12 @@ func number(s string) (float64, bool) {
 	return f, err == nil
 }
 
+// IsNumber says whether a shown value is a number, such as "1,204", "99.5%" or "€ 120".
+func IsNumber(s string) bool {
+	_, ok := number(s)
+	return ok
+}
+
 // Change says how a value moved from was: "+3 (+25%)", "−2 (−10%)" or "no change". It is ""
 // when either is not a number. A percentage moves by points, without a percent of its own.
 func Change(value, was string) string {
