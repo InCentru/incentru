@@ -330,6 +330,7 @@ jobs:
         run: cmd/incentru-tray/testdata/smoke.sh "$RUNNER_TEMP/app" "$RUNNER_TEMP/shots" "screencapture -x"
       - name: Open the app bundle and its links
         if: runner.os == 'macOS'
+        timeout-minutes: 8
         run: cmd/incentru-tray/testdata/bundle_macos.sh "$RUNNER_TEMP/app" "$RUNNER_TEMP/shots"
       - name: Build the app as releases do
         run: |

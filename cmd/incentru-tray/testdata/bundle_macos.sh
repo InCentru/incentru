@@ -8,8 +8,17 @@
 # be signed again once its app build is replaced, as the app's self-update does. It fails when a
 # step does not work. It uses the user's own state folder and installs the app in ~/Applications.
 #   bundle_macos.sh <dir> <out>
-set -eu
+set -eux
 dir=$1 out=$2
+# A step that hangs (a system dialog, say) leaves a screenshot and the app's log.
+(
+	sleep 300
+	echo "bundle_macos.sh timed out" >&2
+	screencapture -x "$out/bundle-timeout.png" || true
+	cat "$HOME/Library/Application Support/incentru/tray.log" >&2 2>/dev/null || true
+	kill -TERM $$
+) &
+watchdog=$!
 root=$(cd "$(dirname "$0")/../../.." && pwd)
 work=$(mktemp -d)
 mkdir -p "$out"
@@ -70,4 +79,5 @@ lipo -thin "$arch" -output "$work/thin" "$app/Contents/MacOS/incentru-tray" 2>/d
 cp "$work/thin" "$app/Contents/MacOS/incentru-tray"
 codesign --force -s - "$app"
 codesign --verify --strict "$app"
+kill "$watchdog" 2>/dev/null || true
 echo "the bundle and its disk image work"
