@@ -840,6 +840,15 @@ func (s *Server) routes() http.Handler {
 		if !decode(w, r, &in) {
 			return
 		}
+		// A paired app may not set up AI tools or this machine's other address: those act on
+		// the server machine itself, as the routes deviceDenied lists do.
+		if requestScope(r) == ScopeDevice {
+			switch in.Action {
+			case health.ActionSetUpAI, health.ActionUpdateAITool, health.ActionRetryPhone:
+				fail(w, http.StatusForbidden, "Do this on the server itself.")
+				return
+			}
+		}
 		s.write.Lock()
 		defer s.write.Unlock()
 		answer(w, s, call(func() (health.View, error) {

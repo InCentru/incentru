@@ -390,7 +390,7 @@ func (s *Server) deviceGuard(next http.Handler) http.Handler {
 		r = r.WithContext(i18n.WithLang(r.Context(), lang))
 		w = &langWriter{ResponseWriter: w, lang: lang}
 		if !strings.HasPrefix(r.URL.Path, "/api/") || !allows(ScopeDevice, r.Method, r.URL.Path) {
-			fail(w, http.StatusForbidden, "Do this on the server's own screen.")
+			fail(w, http.StatusForbidden, "Do this on the server itself.")
 			return
 		}
 		r = r.WithContext(context.WithValue(r.Context(), scopeKey{}, ScopeDevice))

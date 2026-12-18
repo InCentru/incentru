@@ -73,7 +73,7 @@
     const link = readPairLink(text);
     if (link) {
       address = link.address;
-      code = link.code;
+      code = link.code || code;
       key = link.key;
       return;
     }

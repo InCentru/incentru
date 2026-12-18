@@ -93,6 +93,19 @@ func TestPairThenTalkOverPinnedKeys(t *testing.T) {
 		t.Fatalf("the app's servers were not kept: %v %+v", err, again.List())
 	}
 
+	// A second computer with the same name pairs beside the first under a name of its own.
+	other := newApp(t)
+	code, _, err = s.NewCode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Pair(context.Background(), other.Identity(), "Alex's laptop", address, code, ""); err != nil {
+		t.Fatal(err)
+	}
+	if apps := s.Apps(); len(apps) != 2 || apps[0].Name != "Alex's laptop" || apps[1].Name != "Alex's laptop (2)" {
+		t.Fatalf("apps = %+v", apps)
+	}
+
 	// Unpairing takes effect on the next request, on the same kept-alive connection too.
 	if ok, err := s.Unpair("Alex's laptop"); !ok || err != nil {
 		t.Fatalf("unpair = %v, %v", ok, err)

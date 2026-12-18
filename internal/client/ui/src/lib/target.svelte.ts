@@ -45,7 +45,7 @@ export const viewing = $state({
 export const onServer = () => viewing.server !== null && !phone();
 
 /** ON_SERVER is what a button says it can't do while a server is shown. */
-export const ON_SERVER = N_("Do this on the server's own screen, or add it with incentru apply.");
+export const ON_SERVER = N_("Do this on the server itself.");
 
 /** choose shows a server, or this computer when server is null. */
 export function choose(server: Chosen): void {

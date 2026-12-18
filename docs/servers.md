@@ -94,7 +94,7 @@ sudo incentru apply -f servers.yaml
 
 ## Firewalls
 
-Apps connect to the server on TCP port 7438, or the port you gave with `--listen`. Open it for the computers your team uses. The server connects out only for the systems it looks after. Apps reach a server directly, on the local network.
+Apps connect to the server on TCP port 7438, or the port you gave with `--listen`. Open it for the computers your team uses. Without a setup key, the server connects out only to the systems it looks after; with one, it also connects to InCentru Cloud. Apps reach a server directly, on the local network.
 
 ## How pairing protects the connection
 

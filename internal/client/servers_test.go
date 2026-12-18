@@ -92,6 +92,12 @@ func TestTheAppPairsWithAServerAndSeesItsData(t *testing.T) {
 	if w = app.do("POST", "/api/servers/"+paired.ID+"/api/mcp/setup", "{}", full); w.Code != http.StatusForbidden {
 		t.Fatalf("mcp setup on the server: %d %s", w.Code, w.Body)
 	}
+	if w = app.do("POST", "/api/servers/"+paired.ID+"/api/health/fix", `{"action":"set-up-ai","subject":"cursor"}`, full); w.Code != http.StatusForbidden {
+		t.Fatalf("AI tool setup on the server through a health fix: %d %s", w.Code, w.Body)
+	}
+	if csp := w.Header().Get("Content-Security-Policy"); !strings.HasPrefix(csp, "sandbox") {
+		t.Fatalf("a server's answer may run in the app: %q", csp)
+	}
 	if w = app.do("GET", "/api/servers", "", full); w.Code != 200 || !strings.Contains(w.Body.String(), `"reachable":true`) {
 		t.Fatalf("servers: %d %s", w.Code, w.Body)
 	}

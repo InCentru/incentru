@@ -134,9 +134,8 @@ func (s *Server) Pair(r *http.Request, in PairRequest, serverName string) (PairA
 	if !hmac.Equal(in.Proof, proof(code.key, appContext, b)) {
 		return PairAnswer{}, ErrCode
 	}
-	name := cleanName(in.Name)
-	apps := slices.DeleteFunc(slices.Clone(s.apps), func(a App) bool { return a.Fingerprint == fp || a.Name == name })
-	apps = append(apps, App{Name: name, Fingerprint: fp, Paired: s.now().UTC()})
+	apps := slices.DeleteFunc(slices.Clone(s.apps), func(a App) bool { return a.Fingerprint == fp })
+	apps = append(apps, App{Name: uniqueName(apps, cleanName(in.Name)), Fingerprint: fp, Paired: s.now().UTC()})
 	if err := s.save(apps); err != nil {
 		return PairAnswer{}, err
 	}
@@ -152,6 +151,18 @@ func cleanName(name string) string {
 	}
 	if name == "" {
 		name = "App"
+	}
+	return name
+}
+
+// uniqueName is name, or name with a number after it when another paired app has it, so two
+// computers with the same name both stay paired and each can be unpaired by its name.
+func uniqueName(apps []App, name string) string {
+	taken := func(n string) bool {
+		return slices.ContainsFunc(apps, func(a App) bool { return a.Name == n })
+	}
+	for i := 2; taken(name); i++ {
+		name = fmt.Sprintf("%s (%d)", strings.TrimSuffix(name, fmt.Sprintf(" (%d)", i-1)), i)
 	}
 	return name
 }
