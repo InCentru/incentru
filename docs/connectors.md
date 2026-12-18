@@ -1467,7 +1467,7 @@ Key `smtp`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 
 | Action | | What it does |
 |---|---|---|
-| `send` (Send an email) | changes | Sends one plain-text email, or a text and HTML email, to the recipients given. The sender is the connection address. |
+| `send` (Send an email) | changes | Sends one plain-text email, or a text and HTML email, to the recipients given, with up to 5 files attached. The sender is the connection address. |
 
 **Privacy defaults** on this connector's connections
 

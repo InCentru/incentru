@@ -96,7 +96,7 @@
   "actions": {
     "send": {
       "title": "Send an email",
-      "description": "Sends one plain-text email, or a text and HTML email, to the recipients given. The sender is the connection address.",
+      "description": "Sends one plain-text email, or a text and HTML email, to the recipients given, with up to 5 files attached. The sender is the connection address.",
       "input_schema": {
         "type": "object",
         "properties": {

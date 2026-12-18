@@ -40,6 +40,7 @@ Your AI tool can ask for each of these, and each answers with sentences such as 
 | Read the domain registration (`domain`) | When the domain was registered, when the registration runs out and with which registrar, asked from the domain's registry over RDAP: "example.org is registered until 3 March 2027, with Example Registrar". Some registries do not publish this; incentru then says so. |
 | Read the DNS records (`dns`) | The A, AAAA and CNAME records of the site's name, and the MX, TXT, NS and CAA records of its domain, with what changed since the DNS watch last ran. |
 | Find broken links (`broken_links`) | Reads the site's pages and checks every link on them: "Checked 48 pages of example.org: 2 broken links". Each broken link comes with the page it is on. |
+| Tell how often a website was up (`uptime`) | For a period, the share of incentru's checks that found each site up, how many checks there were, the average time to answer and each time the site was down, with how long. |
 | Check pages for changes (`page_changes`) | For the pages you chose under **Pages to watch for changes**: whether the text a visitor sees changed since the last check. |
 
 A link is broken when the page it points to is not found (404), is gone (410), gives a server error
@@ -60,6 +61,18 @@ and get a short answer. Each gives `found` (yes or no), `count`, the `items` it 
 
 The DNS and broken-link watches remember what they saw, so the next run reports only what is new.
 Their first run only remembers. A dry run moves them on too.
+
+## Uptime
+
+incentru measures uptime from its own checks: every time it checks that a site is up (the
+`status` check or the **Website down** watch), it counts the check, whether the site answered and
+how long it took. A time the site does not answer lasts until the next check that finds it up
+again. These counts are kept for 400 days, on this computer only.
+
+So uptime is only as good as how often incentru checks. Turn on the routine that tells you when a
+website is down, and incentru checks all day. The Website report and the website part of the
+Monthly report show the share of checks that found the site up, how many checks there were, how
+many times it was down and its average answer time ([Reports](reports.md)).
 
 ## Being a polite visitor
 
