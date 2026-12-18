@@ -1,0 +1,548 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+// Package routines runs routines: checks on a schedule, and "when this happens, do that". A
+// routine starts on a schedule, when the index notices a change, or when a watch finds
+// something new. It checks, tells the person, runs tasks and saves lists. A task that changes
+// something waits for the person's OK unless they turned that off for the routine; the owner's
+// locks apply to everything it does, as they do to every task.
+package routines
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"log/slog"
+	"path/filepath"
+	"slices"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+
+	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/activity"
+	"github.com/InCentru/incentru/internal/approval"
+	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/index"
+	"github.com/InCentru/incentru/internal/secrets"
+	"github.com/InCentru/incentru/internal/tasks"
+)
+
+// Session is the approval session of the changes routines ask for.
+const Session = "routines"
+
+// ApprovalWait is how long a change a routine asks for waits for the person's OK.
+const ApprovalWait = 24 * time.Hour
+
+// maxChangeRuns is the most runs the changes noticed start in one go; the rest are told of in
+// one note.
+const maxChangeRuns = 20
+
+// The states of a run.
+const (
+	StateDone     = "done"
+	StateNothing  = "nothing"
+	StateWaiting  = "waiting"
+	StateDeclined = "declined"
+	StateExpired  = "expired"
+	StateFailed   = "failed"
+	StateBlocked  = "blocked"
+)
+
+// The triggers of a run.
+const (
+	TriggerSchedule = "schedule"
+	TriggerChange   = "change"
+	TriggerFound    = "found"
+	TriggerByHand   = "by hand"
+)
+
+// Finding is what one watch found on one system.
+type Finding struct {
+	// System is the connection's name, Conn its id.
+	System string `json:"system"`
+	Conn   string `json:"conn,omitempty"`
+	Watch  string `json:"watch"`
+	Topic  string `json:"topic,omitempty"`
+	Count  int    `json:"count"`
+	// Says is the sentence, {count} and {system} filled in, in English; Template is the watch's
+	// own text, which the module's translations translate.
+	Says     string `json:"says"`
+	Template string `json:"template,omitempty"`
+	// Items are the titles of a few of the items found, people's details replaced.
+	Items []string `json:"items,omitempty"`
+	Fix   string   `json:"fix,omitempty"`
+}
+
+// Run is one run of a routine. It holds sentences, counts and stand-ins: never values read
+// from a system as they are.
+type Run struct {
+	ID       string    `json:"id"`
+	Routine  string    `json:"routine"`
+	Name     string    `json:"name"`
+	Trigger  string    `json:"trigger"`
+	Started  time.Time `json:"started"`
+	Finished time.Time `json:"finished,omitzero"`
+	// Due is when a scheduled run was meant to start; Late says it started well after.
+	Due   time.Time  `json:"due,omitzero"`
+	Late  bool       `json:"late,omitempty"`
+	Note  *i18n.Msg  `json:"note,omitempty"`
+	Found []Finding  `json:"found,omitempty"`
+	Did   []i18n.Msg `json:"did,omitempty"`
+	// TaskRun is the task run it started; ApprovalID the change waiting for the person's OK.
+	TaskRun    string `json:"task_run,omitempty"`
+	ApprovalID string `json:"approval_id,omitempty"`
+	// List is the file name of the list it saved.
+	List  string `json:"list,omitempty"`
+	State string `json:"state"`
+	// Report is what a report the run made shows, people's details replaced.
+	Report []*tasks.Shown `json:"report,omitempty"`
+	// Summary says the run goes into the next email summary.
+	Summary bool `json:"summary,omitempty"`
+	// Waiting is what the run does once the person says OK.
+	Waiting *waiting `json:"waiting,omitempty"`
+}
+
+// waiting is a run's task that waits for the person's OK, and what comes after it. It is
+// dropped once the run goes on.
+type waiting struct {
+	Task    string         `json:"task"`
+	Title   string         `json:"title"`
+	Request tasks.Request  `json:"request"`
+	Binding string         `json:"binding"`
+	Next    int            `json:"next"`
+	Vars    map[string]any `json:"vars,omitempty"`
+}
+
+// Conn is a connection routines may use.
+type Conn = tasks.Conn
+
+// Notice is a notification for the person.
+type Notice struct {
+	ID         string
+	Title      string
+	Body       string
+	ApprovalID string
+	Run        string
+}
+
+// Summary is how the person wants the email summary: on or off, at what time, through which
+// email connection (one with a send action), and to whom.
+type Summary struct {
+	On         bool
+	At         string
+	Connection string
+	To         []string
+}
+
+// Config is what an Engine needs.
+type Config struct {
+	// State is the state folder; Files are the folders of routines written as files.
+	State string
+	Files []string
+	// Env seals the runs. Without it no run is kept and the routines do not run.
+	Env   *secrets.Envelope
+	Tasks *tasks.Engine
+	// Index is the index's store, nil when nothing is indexed.
+	Index func() *index.Store
+	// Approvals keeps the changes that wait for the person's OK.
+	Approvals *approval.Store
+	// AskAlways says the owner's locks ask for an OK on every change.
+	AskAlways func() bool
+	// Notify, when set, shows the person a notification; NotifyOff says they turned
+	// notifications off.
+	Notify    func(Notice)
+	NotifyOff func() bool
+	// Activity is told of every run.
+	Activity func(activity.Entry)
+	// Mask replaces people's details in a value with stand-ins, the way AI tools get it.
+	Mask func(v any) any
+	// Summary is how the person wants the email summary.
+	Summary func() Summary
+	// Lang is the person's language.
+	Lang func() string
+	Now  func() time.Time
+	Log  *slog.Logger
+}
+
+// Engine runs routines.
+type Engine struct {
+	cfg  Config
+	st   *store
+	mu   sync.Mutex
+	last time.Time
+	kick chan struct{}
+}
+
+// New returns an engine.
+func New(cfg Config) *Engine {
+	if cfg.Now == nil {
+		cfg.Now = time.Now
+	}
+	if cfg.Log == nil {
+		cfg.Log = slog.New(slog.DiscardHandler)
+	}
+	if cfg.Lang == nil {
+		cfg.Lang = func() string { return i18n.English }
+	}
+	if cfg.Mask == nil {
+		cfg.Mask = func(any) any { return nil }
+	}
+	return &Engine{cfg: cfg, kick: make(chan struct{}, 1),
+		st: &store{dir: filepath.Join(cfg.State, Dir), files: cfg.Files, env: cfg.Env}}
+}
+
+// Item is a routine as lists show it.
+type Item struct {
+	contract.Routine
+	On bool `json:"on"`
+	// File is the file it is written in, when it is; Problem says why it cannot run.
+	File    string `json:"file,omitempty"`
+	Problem string `json:"problem,omitempty"`
+	// Ask says a change it makes waits for the person's OK.
+	Ask  bool      `json:"ask"`
+	Next time.Time `json:"next,omitzero"`
+	Last *Run      `json:"last,omitempty"`
+}
+
+// List is every routine: those made in the app, then those written as files.
+func (e *Engine) List() ([]Item, error) {
+	saved, err := e.st.saved()
+	if err != nil {
+		return nil, err
+	}
+	st, err := e.st.state()
+	if err != nil {
+		return nil, err
+	}
+	var out []Item
+	add := func(r contract.Routine, file, problem string) {
+		s := st.of(r.ID)
+		it := Item{Routine: r, On: !s.Off && problem == "", File: file, Problem: problem, Ask: e.asks(r), Next: s.Next}
+		if s.Last != "" {
+			it.Last, _ = e.st.run(s.Last)
+			if it.Last != nil {
+				it.Last.Waiting = nil
+			}
+		}
+		out = append(out, it)
+	}
+	ids := map[string]bool{}
+	for _, r := range saved {
+		ids[r.ID] = true
+		add(r, "", "")
+	}
+	for _, f := range e.st.fromFiles() {
+		if !ids[f.Routine.ID] {
+			add(f.Routine, f.Path, f.Problem)
+		}
+	}
+	return out, nil
+}
+
+// Get is the routine with the id.
+func (e *Engine) Get(id string) (Item, error) {
+	items, err := e.List()
+	if err != nil {
+		return Item{}, err
+	}
+	for _, it := range items {
+		if it.ID == id {
+			return it, nil
+		}
+	}
+	return Item{}, fmt.Errorf("routine %q: %w", id, ErrNotFound)
+}
+
+// asks says a change the routine makes waits for an OK.
+func (e *Engine) asks(r contract.Routine) bool {
+	return r.AskFirst == nil || *r.AskFirst || (e.cfg.AskAlways != nil && e.cfg.AskAlways())
+}
+
+// Save keeps a routine made in the app, new or changed, and turns a new one on. A routine
+// without an id gets one from its name.
+func (e *Engine) Save(r contract.Routine) (contract.Routine, error) {
+	if r.ID == "" {
+		r.ID = idFrom(r.Name)
+	}
+	if err := Check(r); err != nil {
+		return r, err
+	}
+	for _, f := range e.st.fromFiles() {
+		if f.Routine.ID == r.ID {
+			return r, ErrFromFile
+		}
+	}
+	now := e.cfg.Now()
+	isNew := true
+	err := e.st.changeSaved(func(rs []contract.Routine) ([]contract.Routine, error) {
+		if i := slices.IndexFunc(rs, func(x contract.Routine) bool { return x.ID == r.ID }); i >= 0 {
+			isNew = false
+			rs[i] = r
+			return rs, nil
+		}
+		return append(rs, r), nil
+	})
+	if err != nil {
+		return r, err
+	}
+	return r, e.st.update(func(f *stateFile) error {
+		s := f.of(r.ID)
+		if isNew {
+			*s = state{}
+			turnOn(s, now)
+		}
+		s.Next = time.Time{}
+		return nil
+	})
+}
+
+// FromReady turns a ready-made routine on with the inputs: it becomes a routine of its own.
+func (e *Engine) FromReady(key string, inputs map[string]any) (contract.Routine, error) {
+	rr := contract.ReadyRoutineByKey(key)
+	if rr == nil {
+		return contract.Routine{}, fmt.Errorf("ready-made routine %q: %w", key, ErrNotFound)
+	}
+	r := rr.Routine
+	r.ID, r.Ready = strings.ReplaceAll(key, "_", "-"), key
+	r.Inputs = map[string]any{}
+	for _, in := range rr.Inputs {
+		v, ok := inputs[in.Key]
+		if !ok || v == nil || v == "" {
+			v = in.Default
+		}
+		if v == nil && in.Required {
+			return r, fmt.Errorf("%s: fill it in", in.Label)
+		}
+		if v != nil {
+			r.Inputs[in.Key] = v
+		}
+	}
+	if items, _ := e.List(); slices.ContainsFunc(items, func(it Item) bool { return it.ID == r.ID }) {
+		if it, _ := e.Get(r.ID); it.Ready == key {
+			r.AskFirst = it.AskFirst
+		}
+	}
+	return e.Save(r)
+}
+
+// Delete removes a routine made in the app.
+func (e *Engine) Delete(id string) error {
+	for _, f := range e.st.fromFiles() {
+		if f.Routine.ID == id {
+			return ErrFromFile
+		}
+	}
+	found := false
+	err := e.st.changeSaved(func(rs []contract.Routine) ([]contract.Routine, error) {
+		n := len(rs)
+		rs = slices.DeleteFunc(rs, func(r contract.Routine) bool { return r.ID == id })
+		found = len(rs) < n
+		return rs, nil
+	})
+	if err != nil {
+		return err
+	}
+	if !found {
+		return fmt.Errorf("routine %q: %w", id, ErrNotFound)
+	}
+	return e.st.update(func(f *stateFile) error {
+		delete(f.Routines, id)
+		return nil
+	})
+}
+
+// SetOn turns a routine on or off. One turned on starts from now: it does not make up for
+// the times it was off.
+func (e *Engine) SetOn(id string, on bool) error {
+	if _, err := e.Get(id); err != nil {
+		return err
+	}
+	now := e.cfg.Now()
+	return e.st.update(func(f *stateFile) error {
+		s := f.of(id)
+		if on && s.Off {
+			turnOn(s, now)
+		}
+		s.Off = !on
+		return nil
+	})
+}
+
+func turnOn(s *state, now time.Time) {
+	s.Off, s.Since, s.Cursor, s.Next = false, now, now, time.Time{}
+}
+
+// Runs are the kept runs of the routine with the id, or of every routine when id is empty,
+// newest first.
+func (e *Engine) Runs(id string) []*Run {
+	var out []*Run
+	for _, r := range e.st.runs(e.cfg.Now()) {
+		if id == "" || r.Routine == id {
+			r.Waiting = nil
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// Run is the kept run with the id.
+func (e *Engine) Run(id string) (*Run, error) {
+	r, err := e.st.run(id)
+	if err != nil {
+		return nil, err
+	}
+	r.Waiting = nil
+	return r, nil
+}
+
+// idFrom makes a routine id from a name.
+func idFrom(name string) string {
+	var b strings.Builder
+	dash := false
+	for _, r := range strings.ToLower(name) {
+		switch {
+		case r >= 'a' && r <= 'z' || r >= '0' && r <= '9':
+			b.WriteRune(r)
+			dash = false
+		case !dash && b.Len() > 0:
+			b.WriteByte('-')
+			dash = true
+		}
+	}
+	id := strings.Trim(b.String(), "-")
+	if len(id) > 40 {
+		id = id[:40]
+	}
+	if id == "" {
+		id = "routine"
+	}
+	var x [3]byte
+	_, _ = rand.Read(x[:])
+	return id + "-" + hex.EncodeToString(x[:])
+}
+
+func newRunID() string {
+	var x [8]byte
+	_, _ = rand.Read(x[:])
+	return hex.EncodeToString(x[:])
+}
+
+// Check says what is wrong with a routine, if anything: every part is there once, and every
+// expression compiles.
+func Check(r contract.Routine) error {
+	if r.ID != "" && !ValidID(r.ID) {
+		return fmt.Errorf("the id %q is not lower-case letters, digits, - and _", r.ID)
+	}
+	if strings.TrimSpace(r.Name) == "" || utf8.RuneCountInString(r.Name) > 60 {
+		return errors.New("a routine has a name of at most 60 characters")
+	}
+	w := r.When
+	n := 0
+	for _, set := range []bool{w.Schedule != nil, w.Change != nil, w.Found != nil} {
+		if set {
+			n++
+		}
+	}
+	if n != 1 {
+		return errors.New("when: give exactly one of schedule, change and found")
+	}
+	if w.Schedule != nil {
+		if err := checkSchedule(*w.Schedule); err != nil {
+			return fmt.Errorf("when: %w", err)
+		}
+	}
+	if c := w.Change; c != nil {
+		for _, k := range c.Changes {
+			if !slices.Contains(contract.IndexChanges, k) {
+				return fmt.Errorf("when: %q is not a kind of change", k)
+			}
+		}
+		if c.Watch == "" && len(c.Changes) == 0 && len(c.Kinds) == 0 {
+			return errors.New("when: name the changes, the kinds of thing or a watch")
+		}
+	}
+	if f := w.Found; f != nil {
+		if len(f.Watches) == 0 {
+			return errors.New("when: name the watches")
+		}
+		if _, err := every(f.Every); err != nil {
+			return fmt.Errorf("when: %w", err)
+		}
+	}
+	if err := compiles("if", r.If); err != nil {
+		return err
+	}
+	if len(r.Do) == 0 {
+		return errors.New("a routine does at least one thing")
+	}
+	for i, d := range r.Do {
+		n := 0
+		for _, set := range []bool{d.Check != nil, d.Tell != nil, d.Task != nil, d.List != nil} {
+			if set {
+				n++
+			}
+		}
+		where := fmt.Sprintf("do %d", i+1)
+		if n != 1 {
+			return fmt.Errorf("%s: give exactly one of check, tell, task and list", where)
+		}
+		switch {
+		case d.Check != nil && len(d.Check.Watches) == 0:
+			return fmt.Errorf("%s: name the watches", where)
+		case d.Task != nil:
+			id := d.Task.ID
+			if !strings.HasPrefix(id, tasks.PrefixRecipe) && !strings.HasPrefix(id, tasks.PrefixTask) && !strings.HasPrefix(id, tasks.PrefixAction) {
+				return fmt.Errorf("%s: a task is recipe:<key>, task:<connection>:<key> or action:<connection>:<key>", where)
+			}
+			for _, k := range sortedKeys(d.Task.Input) {
+				if err := compiles(where+": input "+k, d.Task.Input[k]); err != nil {
+					return err
+				}
+			}
+		case d.List != nil && d.List.From != "found" && d.List.From != "index":
+			return fmt.Errorf("%s: a list is from found or from index", where)
+		case d.List != nil && !ValidID(d.List.Name):
+			return fmt.Errorf("%s: a list's name is lower-case letters, digits, - and _", where)
+		}
+	}
+	return nil
+}
+
+func compiles(where, expr string) error {
+	if expr == "" {
+		return nil
+	}
+	if err := connector.CompileTask(expr); err != nil {
+		return fmt.Errorf("%s: %q does not compile: %v", where, expr, err)
+	}
+	return nil
+}
+
+// every reads how often a found routine checks: an hour when empty, at least 15 minutes.
+func every(s string) (time.Duration, error) {
+	if s == "" {
+		return time.Hour, nil
+	}
+	d, err := time.ParseDuration(s)
+	if err != nil {
+		return 0, fmt.Errorf("%q is not a time such as 1h or 30m", s)
+	}
+	if d < 15*time.Minute {
+		return 0, errors.New("a check runs at most every 15 minutes")
+	}
+	return d, nil
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}

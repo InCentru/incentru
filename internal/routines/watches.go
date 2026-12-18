@@ -1,0 +1,372 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package routines
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/index"
+	"github.com/InCentru/incentru/internal/tasks"
+)
+
+// NewAdmins is the watch incentru has of its own on every indexed system: people who became
+// admins.
+const NewAdmins = "new_admins"
+
+// WatchInfo is a watch a routine can use.
+type WatchInfo struct {
+	// Ref is how a routine names it: "<connection id>:<key>".
+	Ref    string `json:"ref"`
+	Conn   string `json:"conn,omitempty"`
+	System string `json:"system,omitempty"`
+	Key    string `json:"key"`
+	Title  string `json:"title"`
+	Topic  string `json:"topic,omitempty"`
+	// Change says it finds changes the index notices, so it can start a routine at once.
+	Change bool   `json:"change,omitempty"`
+	Fix    string `json:"fix,omitempty"`
+}
+
+// watch is a watch on one connection, or incentru's own.
+type watch struct {
+	conn Conn
+	w    contract.Watch
+}
+
+func (w watch) ref() string {
+	if w.conn.ID == "" {
+		return w.w.Key
+	}
+	return w.conn.ID + ":" + w.w.Key
+}
+
+var newAdmins = contract.Watch{Key: NewAdmins, Title: "New admins", Topic: "new_admin",
+	Index: &contract.WatchIndex{Kind: index.KindPerson, Changes: []string{index.AdminGiven}},
+	Says:  "{count} people became admins on {system}"}
+
+// Watches are the watches the person's connections offer, and incentru's own.
+func (e *Engine) Watches() []WatchInfo {
+	var out []WatchInfo
+	for _, w := range e.allWatches() {
+		out = append(out, WatchInfo{Ref: w.ref(), Conn: w.conn.ID, System: w.conn.Name, Key: w.w.Key, Title: w.w.Title,
+			Topic: w.w.Topic, Change: w.w.Index != nil && len(w.w.Index.Changes) > 0, Fix: w.w.Fix})
+	}
+	return out
+}
+
+func (e *Engine) conns() []Conn {
+	if e.cfg.Tasks == nil {
+		return nil
+	}
+	cs, _ := e.cfg.Tasks.Conns()
+	return cs
+}
+
+func (e *Engine) allWatches() []watch {
+	var out []watch
+	indexed := false
+	for _, c := range e.conns() {
+		m := c.Module()
+		if m == nil {
+			continue
+		}
+		indexed = indexed || m.Index != nil
+		for _, w := range m.Watches {
+			out = append(out, watch{conn: c, w: w})
+		}
+	}
+	if indexed {
+		out = append(out, watch{w: newAdmins})
+	}
+	return out
+}
+
+// resolve finds the watches refs name: a topic names every watch about it, "<connection>:<key>"
+// one watch (the connection by id or name), and new_admins incentru's own.
+func (e *Engine) resolve(refs []string) []watch {
+	all := e.allWatches()
+	var out []watch
+	add := func(w watch) {
+		if !slices.ContainsFunc(out, func(x watch) bool { return x.ref() == w.ref() }) {
+			out = append(out, w)
+		}
+	}
+	for _, ref := range refs {
+		conn, key, scoped := strings.Cut(ref, ":")
+		for _, w := range all {
+			switch {
+			case scoped && w.w.Key == key && (w.conn.ID == conn || w.conn.Name == conn):
+				add(w)
+			case !scoped && (w.w.Topic == ref || w.ref() == ref):
+				add(w)
+			}
+		}
+	}
+	return out
+}
+
+// found is what one watch found: the finding, and the items for what comes after.
+type found struct {
+	Finding
+	items []map[string]any
+	keys  []string
+}
+
+// indexView reads the index once for one tick.
+type indexView struct {
+	st     *index.Store
+	events []index.Event
+	since  time.Time
+	snaps  map[string]*index.Snapshot
+}
+
+func (e *Engine) view(since time.Time) *indexView {
+	v := &indexView{snaps: map[string]*index.Snapshot{}, since: since}
+	if e.cfg.Index != nil {
+		v.st = e.cfg.Index()
+	}
+	if v.st != nil {
+		v.events = v.st.Events(since)
+	}
+	return v
+}
+
+func (v *indexView) snap(conn string) *index.Snapshot {
+	if v.st == nil {
+		return nil
+	}
+	if s, ok := v.snaps[conn]; ok {
+		return s
+	}
+	s, _ := v.st.Load(conn)
+	v.snaps[conn] = s
+	return s
+}
+
+// eventItem is the thing an event is about, as expressions see it, with its facts when the
+// index has it.
+func (v *indexView) eventItem(ev index.Event) map[string]any {
+	item := map[string]any{"kind": ev.Item.Kind, "id": ev.Item.ID, "title": ev.Item.Title, "system": ev.ConnName,
+		"facts": map[string]any{}}
+	if ev.Item.Email != "" {
+		item["email"] = ev.Item.Email
+	}
+	if ev.Item.Login != "" {
+		item["login"] = ev.Item.Login
+	}
+	if s := v.snap(ev.Conn); s != nil {
+		for _, r := range s.Records {
+			if r.Kind == ev.Item.Kind && r.ID == ev.Item.ID {
+				for k, x := range recordItem(r, ev.ConnName) {
+					item[k] = x
+				}
+				break
+			}
+		}
+	}
+	return item
+}
+
+func recordItem(r index.Record, system string) map[string]any {
+	facts := map[string]any{}
+	for _, f := range r.Facts {
+		facts[f.Label] = f.Value
+	}
+	return map[string]any{"kind": r.Kind, "id": r.ID, "title": r.Title, "state": r.State, "url": r.URL,
+		"facts": facts, "system": system}
+}
+
+func eventMap(ev index.Event) map[string]any {
+	return map[string]any{"id": ev.ID, "kind": ev.Kind, "system": ev.ConnName, "conn": ev.Conn, "fact": ev.Fact,
+		"time": ev.Time.Format(time.RFC3339)}
+}
+
+// matches says the event is one the watch's index part finds.
+func (w watch) matches(ev index.Event, item map[string]any) bool {
+	x := w.w.Index
+	if x == nil || ev.Item.Kind != x.Kind || !slices.Contains(x.Changes, ev.Kind) {
+		return false
+	}
+	if w.conn.ID != "" && ev.Conn != w.conn.ID {
+		return false
+	}
+	return holds(x.If, map[string]any{"item": item})
+}
+
+// holds evaluates a CEL bool; an empty expression holds, and one that fails does not.
+func holds(expr string, vars map[string]any) bool {
+	if expr == "" {
+		return true
+	}
+	v, err := connector.EvalTask(expr, withScope(vars))
+	b, _ := v.(bool)
+	return err == nil && b
+}
+
+// withScope binds every name a routine's expressions see, those not given to null.
+func withScope(vars map[string]any) map[string]any {
+	out := map[string]any{"conn": map[string]any{}, "steps": map[string]any{}, "out": nil, "before": nil}
+	for _, k := range contract.RoutineScope {
+		out[k] = nil
+	}
+	out["input"] = map[string]any{}
+	for k, v := range vars {
+		out[k] = v
+	}
+	return out
+}
+
+// run runs a watch: with its read action, or in the index (changes since the view's start,
+// or what is there now). It gives one finding per system.
+func (e *Engine) runWatch(ctx context.Context, w watch, v *indexView, by tasks.By) ([]found, error) {
+	switch {
+	case w.w.Read != nil:
+		f, err := e.readWatch(ctx, w, by)
+		if err != nil || f == nil {
+			return nil, err
+		}
+		return []found{*f}, nil
+	case len(w.w.Index.Changes) > 0:
+		per := map[string]*found{}
+		var order []string
+		for _, ev := range v.events {
+			item := v.eventItem(ev)
+			if !w.matches(ev, item) {
+				continue
+			}
+			f := per[ev.Conn]
+			if f == nil {
+				f = &found{Finding: Finding{System: ev.ConnName, Conn: ev.Conn}}
+				per[ev.Conn] = f
+				order = append(order, ev.Conn)
+			}
+			f.items = append(f.items, item)
+			f.keys = append(f.keys, ev.ID)
+		}
+		var out []found
+		for _, c := range order {
+			out = append(out, e.finish(w, *per[c]))
+		}
+		return out, nil
+	default:
+		s := v.snap(w.conn.ID)
+		if s == nil {
+			return nil, nil
+		}
+		f := found{Finding: Finding{System: w.conn.Name, Conn: w.conn.ID}}
+		for _, r := range s.Records {
+			item := recordItem(r, w.conn.Name)
+			if r.Kind == w.w.Index.Kind && holds(w.w.Index.If, map[string]any{"item": item}) {
+				f.items = append(f.items, item)
+				f.keys = append(f.keys, r.Kind+"/"+r.ID+"/"+r.State)
+			}
+		}
+		if len(f.items) == 0 {
+			return nil, nil
+		}
+		return []found{e.finish(w, f)}, nil
+	}
+}
+
+func (e *Engine) readWatch(ctx context.Context, w watch, by tasks.By) (*found, error) {
+	r := w.w.Read
+	vars := withScope(map[string]any{"conn": tasks.Settings(w.conn)})
+	input := map[string]any{}
+	for _, k := range sortedKeys(r.Input) {
+		x, err := connector.EvalTask(r.Input[k], vars)
+		if err != nil {
+			return nil, fmt.Errorf("%s: input %s: %w", w.w.Key, k, err)
+		}
+		input[k] = x
+	}
+	out, err := e.cfg.Tasks.Read(ctx, w.conn.ID, r.Action, input, by)
+	if err != nil {
+		return nil, err
+	}
+	vars["out"] = out
+	itemsExpr := r.Items
+	if itemsExpr == "" {
+		itemsExpr = "has(out.items) ? out.items : []"
+	}
+	raw, err := connector.EvalTask(itemsExpr, vars)
+	if err != nil {
+		return nil, fmt.Errorf("%s: items: %w", w.w.Key, err)
+	}
+	list, _ := raw.([]any)
+	vars["items"] = list
+	when := r.When
+	if when == "" {
+		when = "size(items) > 0"
+	}
+	if !holds(when, vars) {
+		return nil, nil
+	}
+	f := found{Finding: Finding{System: w.conn.Name, Conn: w.conn.ID}}
+	for _, x := range list {
+		item, ok := x.(map[string]any)
+		if !ok {
+			item = map[string]any{"title": fmt.Sprint(x)}
+		}
+		f.items = append(f.items, item)
+		f.keys = append(f.keys, titleOf(item)+"/"+fmt.Sprint(item["id"]))
+	}
+	if len(list) == 0 {
+		f.keys = append(f.keys, "found")
+	}
+	res := e.finish(w, f)
+	return &res, nil
+}
+
+// finish fills in a finding's words and the stand-ins of a few of its items' titles.
+func (e *Engine) finish(w watch, f found) found {
+	f.Watch, f.Topic, f.Fix, f.Template = w.ref(), w.w.Topic, w.w.Fix, w.w.Says
+	f.Count = max(len(f.items), 1)
+	if len(f.items) > 0 {
+		f.Count = len(f.items)
+	}
+	f.Says = Fill(w.w.Says, f.Count, f.System)
+	var titles []any
+	for _, it := range f.items {
+		if t := titleOf(it); t != "" && len(titles) < 5 {
+			titles = append(titles, t)
+		}
+	}
+	if masked, ok := e.cfg.Mask(titles).([]any); ok {
+		for _, t := range masked {
+			f.Items = append(f.Items, fmt.Sprint(t))
+		}
+	}
+	for i, k := range f.keys {
+		f.keys[i] = fingerprint(f.Watch, f.Conn, k)
+	}
+	return f
+}
+
+// Fill puts the count and the system's name in a watch's sentence.
+func Fill(says string, count int, system string) string {
+	return strings.NewReplacer("{count}", strconv.Itoa(count), "{system}", system).Replace(says)
+}
+
+func titleOf(item map[string]any) string {
+	for _, k := range []string{"title", "name", "site", "url", "host", "domain", "email", "login", "id"} {
+		if s, ok := item[k].(string); ok && s != "" {
+			return s
+		}
+	}
+	return ""
+}
+
+func fingerprint(parts ...string) string {
+	h := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
+	return hex.EncodeToString(h[:12])
+}
