@@ -6,7 +6,7 @@
 # side by side), opens the app as Finder does, opens it again while it runs, opens an incentru://
 # link, saves a screenshot after each step in <out>, and checks that an ad hoc signed bundle can
 # be signed again once its app build is replaced, as the app's self-update does. It fails when a
-# step does not work. It uses the user's own state folder.
+# step does not work. It uses the user's own state folder and installs the app in ~/Applications.
 #   bundle_macos.sh <dir> <out>
 set -eu
 dir=$1 out=$2
@@ -18,11 +18,16 @@ lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchSe
 
 "$root/packaging/macos/build-app.sh" 0.0.0-ci "$dir/incentru" "$work" "$dir/incentru-tray" >/dev/null
 "$root/packaging/macos/build-dmg.sh" "$work" "$work/incentru_macos.dmg" >/dev/null
-app=$work/InCentru.app
+# Installed as from the disk image: LaunchServices takes no link handlers from temporary folders.
+mkdir -p "$HOME/Applications"
+rm -rf "$HOME/Applications/InCentru.app"
+ditto "$work/InCentru.app" "$HOME/Applications/InCentru.app"
+app=$HOME/Applications/InCentru.app
 codesign --verify --strict "$app"
 codesign -dv "$app" 2>&1 | grep -q Signature=adhoc
 hdiutil imageinfo "$work/incentru_macos.dmg" >/dev/null
 "$lsregister" -f "$app"
+sleep 2
 
 running() { pgrep -x incentru-tray | wc -l | tr -d ' '; }
 fail() {
