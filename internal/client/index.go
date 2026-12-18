@@ -203,16 +203,18 @@ type Noticed struct {
 	System string    `json:"system"`
 	Kind   string    `json:"kind"`
 	// Words say what happened in a sentence.
-	Words     string   `json:"words"`
-	ItemKind  string   `json:"item_kind"`
-	ItemID    string   `json:"item_id"`
-	ItemTitle string   `json:"item_title,omitempty"`
-	Person    string   `json:"person,omitempty"`
-	Fact      string   `json:"fact,omitempty"`
-	Before    string   `json:"before,omitempty"`
-	After     string   `json:"after,omitempty"`
-	Added     []string `json:"added,omitempty"`
-	Removed   []string `json:"removed,omitempty"`
+	Words     string `json:"words"`
+	ItemKind  string `json:"item_kind"`
+	ItemID    string `json:"item_id"`
+	ItemTitle string `json:"item_title,omitempty"`
+	Person    string `json:"person,omitempty"`
+	// Ref opens the page of the group or thing that changed, when it is still there.
+	Ref     string   `json:"ref,omitempty"`
+	Fact    string   `json:"fact,omitempty"`
+	Before  string   `json:"before,omitempty"`
+	After   string   `json:"after,omitempty"`
+	Added   []string `json:"added,omitempty"`
+	Removed []string `json:"removed,omitempty"`
 }
 
 // itemsWanted is how many things of each kind a page asks for, or 0.

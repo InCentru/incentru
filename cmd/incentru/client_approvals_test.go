@@ -246,3 +246,21 @@ func TestPreviewWithoutOtherFormsKeepsItsText(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 }
+
+func TestClientShowsTheAIToolsReasonWithRealValues(t *testing.T) {
+	ops, ctx := testOps(t, map[string]string{"INCENTRU_APPROVE_CHANGES": "true"}), context.Background()
+	c := keepChange(t, ops, approval.Change{Session: approval.NewID(), AITool: "Example AI", Tool: "directory__modify",
+		Connection: "directory", Action: "modify", Input: `{"dn":"[id 1]"}`, Why: "Moves [id 1] to a new team.",
+		Values: map[string]any{"[id 1]": "uid=ada,dc=example,dc=org"}})
+	v, err := ops.ApprovalsNamed(ctx)
+	if err != nil || len(v.Changes) != 1 || v.Changes[0].Why != "Moves uid=ada,dc=example,dc=org to a new team." {
+		t.Fatalf("named: %+v %v", v, err)
+	}
+	if v, err := ops.Approvals(ctx); err != nil || v.Changes[0].Why != "Moves [id 1] to a new team." {
+		t.Fatalf("plain list: %+v %v", v, err)
+	}
+	d, err := ops.Approval(ctx, c.ID)
+	if err != nil || d.Why != "Moves uid=ada,dc=example,dc=org to a new team." {
+		t.Fatalf("detail: %+v %v", d, err)
+	}
+}

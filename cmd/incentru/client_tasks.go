@@ -367,11 +367,13 @@ func (o *nodeOps) runView(ctx context.Context, r *tasks.Run) client.TaskRun {
 		Late: r.Late, Systems: o.systemViews(ctx, r.Plan), Results: o.shownViews(ctx, r.Plan), About: about(r.Plan)}
 	switch {
 	case r.By.AITool != "":
-		v.By = aitools.DisplayName(r.By.AITool)
+		v.By, v.ByKind = aitools.DisplayName(r.By.AITool), "ai"
+	case r.By.Tool == activity.RoutineTool:
+		v.By, v.ByKind = r.By.Tool, "routine"
 	case r.By.Tool != "" && r.By.Tool != activity.ClientTool:
-		v.By = r.By.Tool
+		v.By, v.ByKind = r.By.Tool, "ai"
 	default:
-		v.By = i18n.Tc(ctx, "You")
+		v.By, v.ByKind = i18n.Tc(ctx, "You"), "you"
 	}
 	for _, s := range v.Systems {
 		for _, st := range s.Steps {

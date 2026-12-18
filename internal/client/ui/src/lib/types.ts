@@ -173,7 +173,14 @@ export interface Pointing {
 export interface Noticed {
   id: string;
   time: string;
+  system: string;
+  kind: string;
   words: string;
+  item_kind: string;
+  item_id: string;
+  item_title?: string;
+  person?: string;
+  ref?: string;
   added?: string[];
   removed?: string[];
 }
@@ -345,6 +352,8 @@ export interface TaskRun {
   state: string;
   summary: string;
   by: string;
+  /** Who started it in one word: you, an AI tool or a routine. */
+  by_kind: "you" | "ai" | "routine";
   at?: string;
   started?: string;
   finished?: string;

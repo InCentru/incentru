@@ -95,7 +95,7 @@ func TestClientRunsSomeoneIsLeavingOnTheDemoDirectory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if run = waitRun(t, ops, run.ID); run.State != tasks.RunDone || !run.CanUndo {
+	if run = waitRun(t, ops, run.ID); run.State != tasks.RunDone || !run.CanUndo || run.ByKind != "you" {
 		t.Fatalf("run: %+v", run)
 	}
 	if !lockedTime(t, ops) {

@@ -68,7 +68,7 @@ func (o *nodeOps) recordActivity(e activity.Entry) {
 func approvalSummary(c approval.Change, lang string) client.ApprovalSummary {
 	s := client.ApprovalSummary{ID: c.ID, AITool: c.AITool, Tool: c.Tool, Connection: c.Connection,
 		Action: c.Action, Requested: c.Requested, Expires: c.Expires, Decided: c.Decided, State: c.State,
-		AIToolName: aitools.DisplayName(c.AITool), Routine: c.Routine}
+		AIToolName: aitools.DisplayName(c.AITool), Routine: c.Routine, Why: c.Why}
 	if p := c.Preview; p != nil {
 		s.Summary, s.Undo = p.Summary, p.Undo
 		if len(p.Rows) > 0 {
@@ -211,6 +211,7 @@ func approvalDetail(c approval.Change, inForce locks.Locks, lang string) client.
 	if d.ValuesKept {
 		d.Values = c.Values
 		d.Input, d.Filled, _ = reveal.Fill(c.Input, c.Values)
+		d.Why, _, _ = reveal.Fill(c.Why, c.Values)
 	} else {
 		d.Input, _, _ = reveal.Fill(c.Input, nil)
 	}
@@ -285,6 +286,7 @@ func (o *nodeOps) ApprovalsNamed(ctx context.Context) (client.ApprovalsView, err
 		s := approvalSummary(c, lang)
 		if c.State == approval.Pending && !inForce.NoReveal {
 			s.Names = changeNames(c)
+			s.Why, _, _ = reveal.Fill(c.Why, c.Values)
 			shown := len(s.Names)
 			if p, n := filledPreview(c.Preview, c.Values); p != nil {
 				s.Summary = p.Summary

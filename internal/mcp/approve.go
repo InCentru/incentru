@@ -23,6 +23,20 @@ const (
 	approvalIDKey = "incentru/approval-id"
 )
 
+// maxWhy is the most runes of the AI tool's reason that a held change keeps.
+const maxWhy = 300
+
+// whyText is the reason the AI tool gave for a change in the optional "why" argument, cut to
+// maxWhy runes. It is never part of the action's input.
+func whyText(args map[string]any) string {
+	w, _ := args["why"].(string)
+	w = strings.TrimSpace(w)
+	if r := []rune(w); len(r) > maxWhy {
+		w = string(r[:maxWhy])
+	}
+	return w
+}
+
 // approvalWaits says how long a held change waits, for the answers the AI tool reads.
 var approvalWaits = fmt.Sprintf("%d minutes", int(approval.Expiry/time.Minute))
 

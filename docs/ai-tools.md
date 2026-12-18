@@ -102,6 +102,10 @@ used. Reads and dry runs run at once. An integration can mark an action whose ch
 back, such as a refund, as one that always waits for approval: its changes wait like this even with
 `approve_changes` off, and the `connections` tool lists the action with `"always_approve": true`.
 
+A tool that changes something takes an optional `why`: one sentence of up to 300 characters, with
+placeholders as the AI tool got them, saying why the change is needed. The person who approves sees it
+with the real values; it is not sent to the system.
+
 ### Changes your organisation approves
 
 An organisation in InCentru Cloud can require that changes AI tools make through its nodes wait for an
