@@ -1,0 +1,90 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package main
+
+import (
+	"log/slog"
+	"path/filepath"
+	"runtime"
+
+	"github.com/InCentru/incentru/internal/activity"
+	"github.com/InCentru/incentru/internal/approval"
+	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/index"
+	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/routines"
+	"github.com/InCentru/incentru/internal/tasks"
+)
+
+// routineFiles are the folders of routines written as files: routines.d in the state folder,
+// and on Linux and macOS routines.d next to the locks file.
+func routineFiles(directory, locksFile string) []string {
+	out := []string{filepath.Join(directory, routines.FilesDir)}
+	if runtime.GOOS != "windows" && locksFile != "" {
+		out = append(out, filepath.Join(filepath.Dir(locksFile), routines.FilesDir))
+	}
+	return out
+}
+
+// newRoutineEngine is the engine that runs routines on this machine, with te running their
+// tasks. notify, when set, shows the person a notification. Without a local key routines are
+// listed but do not run.
+func newRoutineEngine(directory, locksFile string, getenv func(string) string, log *slog.Logger, te *tasks.Engine,
+	notify func(routines.Notice)) (*routines.Engine, error) {
+	store, err := local.Open(directory)
+	if err != nil {
+		return nil, err
+	}
+	settings := func() local.Settings {
+		data, err := store.Load()
+		if err != nil {
+			return local.Settings{}
+		}
+		return data.Settings
+	}
+	cfg := routines.Config{
+		State: directory,
+		Files: routineFiles(directory, locksFile),
+		Tasks: te,
+		AskAlways: func() bool {
+			inForce, _, err := nodeLocks(directory, locksFile, getenv)
+			return err != nil || inForce.ApproveChanges
+		},
+		Notify:    notify,
+		NotifyOff: func() bool { return settings().NotifyOff },
+		Activity: func(e activity.Entry) {
+			if err := (&activity.Recorder{Dir: directory}).Record(e); err != nil {
+				log.Warn("the activity log cannot be written", "error", err)
+			}
+		},
+		Summary: func() routines.Summary {
+			s := settings().Summary
+			if s == nil {
+				return routines.Summary{}
+			}
+			return routines.Summary{On: s.On, At: s.At, Connection: s.Connection, To: s.To}
+		},
+		Lang: func() string {
+			if l := settings().Language; l != "" {
+				return l
+			}
+			return i18n.System()
+		},
+		Log: log,
+	}
+	if store.HasKey() {
+		env, err := store.Key()
+		if err != nil {
+			return nil, err
+		}
+		cfg.Env = env
+		idx := index.NewStore(directory, env)
+		cfg.Index = func() *index.Store { return idx }
+		cfg.Mask = routines.StandIns(idx)
+		if cfg.Approvals, err = approval.New(directory, env, nil); err != nil {
+			return nil, err
+		}
+	}
+	return routines.New(cfg), nil
+}

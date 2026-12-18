@@ -373,3 +373,18 @@ func TestRoutinesFromFilesAndBadOnes(t *testing.T) {
 		t.Fatalf("delete: %v", err)
 	}
 }
+
+func TestStandInsReplaceOnlyPeople(t *testing.T) {
+	w := newWorld(t, time.Now())
+	if err := w.idx.Save(&index.Snapshot{Conn: "c2", ConnName: "Example Directory", Connector: "dir", At: time.Now(),
+		Accounts: []index.Account{{ID: "u1", Name: "Mei Chen", Email: "mei.chen@example.org"}}}); err != nil {
+		t.Fatal(err)
+	}
+	got := StandIns(w.idx)([]any{"Order 1041 for Mei Chen", "mei.chen@example.org", "jonas@example.org", "Order 1042"})
+	want := []any{"Order 1041 for [person 1]", "[person 1]", "[person 2]", "Order 1042"}
+	if b, _ := json.Marshal(got); string(b) != string(must(json.Marshal(want))) {
+		t.Fatalf("got %s", b)
+	}
+}
+
+func must(b []byte, _ error) []byte { return b }

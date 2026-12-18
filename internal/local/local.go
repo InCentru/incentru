@@ -253,6 +253,8 @@ type Settings struct {
 	// Language is the language the Client speaks, chosen in its Settings; "" follows the
 	// computer's.
 	Language string `json:"language,omitempty"`
+	// Summary is the email summary of what the routines found and did; nil when not set.
+	Summary *Summary `json:"summary,omitempty"`
 	// Dismissed are the Client's recommendations the owner dismissed, by id.
 	Dismissed []string `json:"dismissed,omitempty"`
 	// FirstRun is "closed" once the owner finished or skipped the Client's first-run setup.
@@ -709,4 +711,13 @@ func (m *Masking) Proto() *agentv2.Masking {
 		})
 	}
 	return out
+}
+
+// Summary is the email summary the routines send: on or off, the time of day ("08:30"), the
+// email connection it goes through, by id, and the addresses it goes to.
+type Summary struct {
+	On         bool     `json:"on,omitempty"`
+	At         string   `json:"at,omitempty"`
+	Connection string   `json:"connection,omitempty"`
+	To         []string `json:"to,omitempty"`
 }
