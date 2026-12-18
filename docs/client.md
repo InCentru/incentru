@@ -222,6 +222,14 @@ tasks, and messages that a system or your AI tool writes. To add a language, see
 
 If something in the Client is hard to use with a keyboard or a screen reader, please open an issue.
 
+## Tasks and routines
+
+**Tasks** has two parts. **Do it now** holds the jobs your systems offer, grouped by the kind of
+work, each a short flow: who or what, what happens, a check of every change with its value now and
+after, and done, with undo. **Runs by itself** holds your routines, each with a switch, and the
+ready-made ones. Home shows a few tasks under **Do something**. None of this needs an AI tool.
+See [Tasks](tasks.md) and [Routines](routines.md).
+
 ## Guides
 
 Step-by-step [guides](guides/README.md) for everyday tasks open from the Client: the empty Systems and

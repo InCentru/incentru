@@ -6,7 +6,7 @@
   import { onDestroy, onMount, tick } from "svelte";
   import { get, post } from "../lib/api";
   import { setDraft } from "../lib/draft";
-  import { t } from "../lib/i18n";
+  import { t, tn } from "../lib/i18n";
   import { to } from "../lib/router";
   import { app, toast } from "../lib/store.svelte";
   import type { FindItem, ReadyRoutine, TaskForm, TaskInput, TaskPlan, TaskRun, TaskUndo } from "../lib/types";
@@ -249,7 +249,7 @@
               <input type="checkbox" bind:checked={stepsOn[st.id]} disabled={!st.optional || (several && !systemsOn[sys.system])} />
               <span class="what">
                 <span>{st.title}</span>
-                {#if st.wait_days}<span class="note">{t("After {n} days", { n: st.wait_days })}</span>{/if}
+                {#if st.wait_days}<span class="note">{tn(st.wait_days, "After {n} day", "After {n} days")}</span>{/if}
                 {#if st.changes && st.undo === "no"}<span class="note">{t("Can't be undone")}</span>{/if}
               </span>
             </label>

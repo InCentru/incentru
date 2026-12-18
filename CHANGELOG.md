@@ -4,6 +4,14 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- The app's Tasks page runs tasks and routines without an AI tool. "Do it now" groups the tasks
+  your systems offer by the kind of work; each opens in four steps (who or what, what happens, a
+  check of every change before and after, done) and ends with undo and "Make it a routine". Each
+  run has its own page with its results and undo, and a planned run can be cancelled. "Runs by
+  itself" lists your routines with a switch each, turns on ready-made ones, and has an editor in
+  four parts: When, Only if, Do and Ask me first. Home and each system's page offer their tasks
+  directly.
+
 - Routines: incentru watches your systems and tells you, or acts after your OK, without anyone
   asking. A routine runs on a schedule, when incentru notices a change in a system, or when a
   check finds something new; it checks, tells you, runs a task or saves a list with people's

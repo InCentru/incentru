@@ -368,10 +368,11 @@
         {#each detail.runs as r (r.id)}
           {@const href = runHref(r)}
           <li>
-            <svelte:element this={href ? "a" : "div"} {href} class="run">
+            {#snippet inside()}
               <span>{r.headline}</span>
               <span class="quiet"><Dot state={dot(r.state)} />{r.state_words} · {ago(r.started)}</span>
-            </svelte:element>
+            {/snippet}
+            {#if href}<a {href} class="run">{@render inside()}</a>{:else}<div class="run">{@render inside()}</div>{/if}
           </li>
         {/each}
       </ul>
