@@ -825,3 +825,38 @@ func (e *Engine) ListPath(name string) (string, error) {
 	}
 	return p, nil
 }
+
+// Decide approves or declines the change a waiting run asks for, and goes on with the run at
+// once when no other incentru on the machine is running the routines.
+func (e *Engine) Decide(ctx context.Context, runID string, approve bool) (*Run, error) {
+	run, err := e.st.run(runID)
+	if err != nil {
+		return nil, err
+	}
+	if run.State != StateWaiting || run.ApprovalID == "" || e.cfg.Approvals == nil {
+		return nil, errors.New("the run does not wait for an OK")
+	}
+	if _, err := e.cfg.Approvals.Decide(run.ApprovalID, approve, ""); err != nil {
+		return nil, err
+	}
+	if err := e.Tick(ctx); err != nil && !errors.Is(err, ErrBusy) {
+		return nil, err
+	}
+	return e.Run(runID)
+}
+
+// CheckFile reads a routine written as a file and says what is wrong with it, if anything.
+func CheckFile(path string) (contract.Routine, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return contract.Routine{}, err
+	}
+	var r contract.Routine
+	dec := json.NewDecoder(strings.NewReader(string(b)))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&r); err != nil {
+		return r, err
+	}
+	r.ID = strings.TrimSuffix(filepath.Base(path), ".json")
+	return r, Check(r)
+}

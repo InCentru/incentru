@@ -147,13 +147,13 @@ func (s *Server) routineRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/routines/ready", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() ([]ReadyRoutine, error) { return s.ops.ReadyRoutines(r.Context()) }))
 	})
-	mux.HandleFunc("GET /api/routines/runs", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/routine-runs", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() ([]RoutineRun, error) { return s.ops.RoutineRuns(r.Context(), "") }))
 	})
-	mux.HandleFunc("GET /api/routines/runs/{run}", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/routine-runs/{run}", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (RoutineRun, error) { return s.ops.RoutineRun(r.Context(), r.PathValue("run")) }))
 	})
-	mux.HandleFunc("GET /api/routines/lists/{name}", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/routine-lists/{name}", func(w http.ResponseWriter, r *http.Request) {
 		path, err := s.ops.RoutineList(r.Context(), r.PathValue("name"))
 		if err != nil {
 			answer(w, s, result{err: err})

@@ -68,7 +68,7 @@ func textKeys(t *testing.T) map[string]string {
 			keys[unquote(t, m[2])] = name
 		}
 	}
-	for _, dir := range []string{"../../cmd/incentru", ".", "../health", "../advice", "../masking", "../aitools", "../agent", "../preview", "../connector", "../tasks"} {
+	for _, dir := range []string{"../../cmd/incentru", ".", "../health", "../advice", "../masking", "../aitools", "../agent", "../preview", "../connector", "../tasks", "../routines"} {
 		files, _ := filepath.Glob(filepath.Join(dir, "*.go"))
 		for _, f := range files {
 			if strings.HasSuffix(f, "_test.go") {
@@ -100,6 +100,19 @@ func textKeys(t *testing.T) map[string]string {
 			for _, k := range []string{in.Label, in.Help} {
 				if k != "" {
 					keys[k] = "contract/recipes.json"
+				}
+			}
+		}
+	}
+	// So are the ready-made routines.
+	for _, r := range contract.ReadyRoutines() {
+		for _, k := range []string{r.Name, r.Description} {
+			keys[k] = "contract/routines.json"
+		}
+		for _, in := range r.Inputs {
+			for _, k := range []string{in.Label, in.Help} {
+				if k != "" {
+					keys[k] = "contract/routines.json"
 				}
 			}
 		}
