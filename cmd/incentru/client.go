@@ -167,6 +167,7 @@ func serveClient(ctx context.Context, r clientRun, stdout, stderr io.Writer, get
 				return complain(stderr, 1, "the server's key cannot be read: %v", err)
 			}
 			cfg.Pair, cfg.PairListen, cfg.ServerName = pair, getenv("INCENTRU_PAIR_LISTEN"), name
+			cfg.PairDiscovery = getenv("INCENTRU_PAIR_DISCOVERY") != "off"
 		} else if servers, err := pairing.OpenServers(dir, cmp.Or(host, "incentru")); err == nil {
 			cfg.Servers, cfg.AppName = servers, cmp.Or(host, "incentru")
 		} else {

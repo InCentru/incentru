@@ -71,13 +71,18 @@ func serverPair(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}
 	fmt.Fprintf(stdout, "Pairing code for %s:\n\n    %s\n\n", pc.Name, pairing.ShowCode(pc.Code))
 	fmt.Fprintln(stdout, "In the incentru app on your computer, open Settings, Server and team, Connect to a server,")
+	and := "and type"
+	if discoveryOn(dir) {
+		fmt.Fprintf(stdout, "pick %s under On this network and type the code. If it isn't listed,\n", pc.Name)
+		and = "type"
+	}
 	switch len(shown) {
 	case 0:
-		fmt.Fprintf(stdout, "and type this server's address and the code. The app reaches it on port %d.\n", pc.Port)
+		fmt.Fprintf(stdout, "%s this server's address and the code. The app reaches it on port %d.\n", and, pc.Port)
 	case 1:
-		fmt.Fprintf(stdout, "and type the address %s and the code.\n", shown[0])
+		fmt.Fprintf(stdout, "%s the address %s and the code.\n", and, shown[0])
 	default:
-		fmt.Fprintf(stdout, "and type one of these addresses and the code: %s.\n", strings.Join(shown, ", "))
+		fmt.Fprintf(stdout, "%s one of these addresses and the code: %s.\n", and, strings.Join(shown, ", "))
 	}
 	fmt.Fprintln(stdout, "The code works once, for 10 minutes.")
 	if len(addresses) > 0 {

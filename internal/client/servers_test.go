@@ -6,6 +6,7 @@ package client
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -17,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/InCentru/incentru/internal/discovery"
 	"github.com/InCentru/incentru/internal/pairing"
 )
 
@@ -169,4 +171,44 @@ func routePatterns(t *testing.T) []string {
 		}
 	}
 	return out
+}
+
+func TestTheAppListsServersOnTheLocalNetwork(t *testing.T) {
+	server, app := serverAndApp(t)
+	full := map[string]string{"Authorization": "Bearer " + app.session()}
+	code := pairCode(t, server)
+	body := fmt.Sprintf(`{"address":"127.0.0.1:%d","code":%q}`, code.Port, pairing.ShowCode(code.Code))
+	if w := app.do("POST", "/api/servers/pair", body, full); w.Code != 200 {
+		t.Fatalf("pair: %d %s", w.Code, w.Body)
+	}
+	app.s.browse = func(context.Context, time.Duration) ([]discovery.Found, error) {
+		return []discovery.Found{
+			{Name: "Office server", Key: strings.ToLower(code.Fingerprint), Address: "192.168.1.20"},
+			{Name: "Lab server", Key: "MFRGGZDFMZTWQ2LKNNWG23TPOBYXE43UOV3HO6DZPI", Address: "192.168.1.21:9000"},
+		}, nil
+	}
+	w := app.do("GET", "/api/servers/nearby", "", full)
+	want := `{"servers":[{"name":"Office server","address":"192.168.1.20","paired":true},{"name":"Lab server","address":"192.168.1.21:9000","paired":false}]}`
+	if w.Code != 200 || strings.TrimSpace(w.Body.String()) != want {
+		t.Fatalf("nearby: %d %s", w.Code, w.Body)
+	}
+
+	app.s.browse = func(context.Context, time.Duration) ([]discovery.Found, error) { return nil, errors.New("no network") }
+	if w := app.do("GET", "/api/servers/nearby", "", full); w.Code != 200 || strings.TrimSpace(w.Body.String()) != `{"servers":[]}` {
+		t.Fatalf("nearby when the search fails: %d %s", w.Code, w.Body)
+	}
+
+	t2, err := app.s.newLinkFor(ScopeApprovals, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	phoneSession, _ := app.exchange("#t=" + t2)
+	if w := app.do("GET", "/api/servers/nearby", "", map[string]string{"Authorization": "Bearer " + phoneSession}); w.Code != http.StatusForbidden {
+		t.Fatalf("approvals-only nearby: %d", w.Code)
+	}
+
+	// A server does not look for other servers.
+	if got := server.nearbyServers(context.Background()); len(got) != 0 {
+		t.Fatalf("a server found %+v", got)
+	}
 }

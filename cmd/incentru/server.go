@@ -130,6 +130,7 @@ func serverInstall(args []string, stdout, stderr io.Writer, getenv func(string) 
 	locksFile := flags.String("locks-file", "", "a lock file to install for the service (or set INCENTRU_LOCKS to its JSON); "+
 		"without one an existing lock file is kept")
 	listen := flags.String("listen", "", fmt.Sprintf("the address and port apps pair and connect on (default :%d)", pairing.DefaultPort))
+	noDiscovery := flags.Bool("no-discovery", false, "don't let apps on the local network find this server; they type its address instead")
 	userName := flags.String("user", "", "macOS: the user the service runs as (default: the user who ran sudo)")
 	if code, ok := parseFlags(flags, args); !ok {
 		return code
@@ -166,6 +167,12 @@ func serverInstall(args []string, stdout, stderr io.Writer, getenv func(string) 
 			return complain(stderr, 2, "--listen takes an address and port, such as :%d or 192.168.1.20:%d", pairing.DefaultPort, pairing.DefaultPort)
 		}
 		env = map[string]string{"INCENTRU_PAIR_LISTEN": *listen}
+	}
+	if *noDiscovery {
+		if env == nil {
+			env = map[string]string{}
+		}
+		env["INCENTRU_PAIR_DISCOVERY"] = "off"
 	}
 	res, err := service.Install(serviceSystem(stderr), service.Options{
 		Binary: binary, SetupKey: key, Name: serverName, Locks: lockText, User: account, Env: env})
@@ -319,6 +326,11 @@ func serverStatus(ctx context.Context, args []string, stdout, stderr io.Writer) 
 				listen := cmp.Or(withSettings(st.StateDir, os.Getenv)("INCENTRU_PAIR_LISTEN"), envFileValue("INCENTRU_PAIR_LISTEN"),
 					":"+strconv.Itoa(pairing.DefaultPort))
 				fmt.Fprintf(stdout, "  Apps:         %d paired, connecting on %s\n", len(apps), listen)
+				if discoveryOn(st.StateDir) {
+					fmt.Fprintln(stdout, "  Nearby apps:  find this server on the local network")
+				} else {
+					fmt.Fprintln(stdout, "  Nearby apps:  type this server's address")
+				}
 			}
 		} else if !isAdmin() {
 			fmt.Fprintln(stdout, "  Run it "+adminHow+" to see what waits and when routines run.")
@@ -429,4 +441,9 @@ func envFileValue(key string) string {
 		}
 	}
 	return ""
+}
+
+// discoveryOn reports whether the installed server lets apps on the local network find it.
+func discoveryOn(stateDir string) bool {
+	return cmp.Or(withSettings(stateDir, os.Getenv)("INCENTRU_PAIR_DISCOVERY"), envFileValue("INCENTRU_PAIR_DISCOVERY")) != "off"
 }
