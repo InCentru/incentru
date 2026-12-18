@@ -38,7 +38,10 @@
     return fresh();
   }
   const s = $state<Saved>(load());
-  if (app.route.arg === "quick" && s.step === 0) s.step = 1;
+  // "#start/quick" opens the first question, also when the choice screen is already open.
+  $effect(() => {
+    if (app.route.arg === "quick" && s.step === 0) s.step = 1;
+  });
   $effect(() => {
     try {
       sessionStorage.setItem(KEY, JSON.stringify(s));
@@ -315,7 +318,7 @@
   .choice .name{font-size:18px;font-weight:600}
   .choice.main .name{font-size:19px}
   .choice .hint{font-size:15px;color:var(--text-2)}
-  .choice.main .hint{color:#3A3F48}
+  .choice.main .hint{color:var(--on-primary);opacity:.8}
   .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
   .tile{min-height:84px;padding:16px 18px;border-radius:14px;background:var(--surface);border:2px solid var(--border)}
   .tile[aria-pressed="true"],.tile[aria-checked="true"]{background:var(--surface-2);border-color:var(--text)}
