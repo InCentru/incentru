@@ -508,7 +508,7 @@ func bindingOf(p *tasks.Plan) string {
 	return string(raw)
 }
 
-// ask keeps the plan's changes for the person's OK and tells them.
+// ask keeps the plan's changes for the person's OK.
 func (e *Engine) ask(r contract.Routine, run *Run, id string, title i18n.Msg, p *tasks.Plan, req tasks.Request, vars map[string]any, at int) bool {
 	c := approval.Change{Session: Session, Tool: activity.RoutineTool, Task: title.English(), Routine: r.Name, RoutineRun: run.ID,
 		Preview: &approval.Preview{Summary: title.English() + ": " + p.Summary()}}
@@ -610,7 +610,7 @@ func (e *Engine) goOn(ctx context.Context) {
 				if vars == nil {
 					vars = e.vars(r, nil, now)
 				}
-				e.continueRun(ctx, r, run, vars, foundBack(run), w.Next)
+				e.continueRun(ctx, r, run, vars, foundOf(run), w.Next)
 			} else {
 				e.finishRun(run, foundOf(run))
 			}
@@ -625,8 +625,6 @@ func foundOf(run *Run) []found {
 	}
 	return out
 }
-
-func foundBack(run *Run) []found { return foundOf(run) }
 
 // notify shows a notification, unless the person turned them off or there is no screen.
 func (e *Engine) notify(n Notice) {
