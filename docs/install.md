@@ -23,6 +23,41 @@ starts and opens in your browser.
   (`arm64` for Arm computers), open it in your software centre and install it. Then find
   **InCentru** among your apps.
 
+### The app
+
+The app is the program `incentru-tray`. It has its own window, a menu bar or tray icon, notifications
+with an **Approve** button, and it opens `incentru://` links. Each system installs it in its own way.
+
+- **Windows:** the setup installs it. While the setup is unsigned, SmartScreen may stop it: choose
+  **More info**, then **Run anyway**. Uninstalling removes the app, its `incentru://` link, its
+  start-at-sign-in entry and its window state; your connections and settings in
+  `%APPDATA%\incentru` stay.
+- **macOS:** `InCentru.app` in the dmg opens the app. While it is unsigned, right-click it and
+  choose **Open**, or choose **Open Anyway** in **System Settings**, **Privacy & Security**. The dmg
+  has a text file saying so.
+- **Linux packages:** the deb and rpm put `incentru-tray` in `/usr/bin`, with an apps-menu entry
+  that handles `incentru://` links. They recommend GTK 3 and WebKitGTK 4.1 (`libwebkit2gtk-4.1-0`
+  on Debian and Ubuntu, `webkit2gtk4.1` on Fedora) but don't require them. Without WebKitGTK the
+  app can't open its window, and `incentru app` opens the Client in your browser instead. GNOME
+  shows the tray icon only with the AppIndicator extension; the window and notifications work
+  without it.
+- **Linux AppImage:** [`incentru_linux_amd64.AppImage`](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.AppImage)
+  (`arm64` for Arm computers). Make it executable and run it. It copies `incentru` and
+  `incentru-tray` to `~/.local/bin` when they are missing or older, and opens the app. Those
+  copies update themselves.
+- **Install script:** on a Linux desktop session (not as root, without a setup key) `install.sh`
+  also installs the app beside `incentru`, after checking it against the release's signed
+  `desktop-manifest.json`, and starts it. On a Mac (not over SSH, not as root, without a setup
+  key) it installs `InCentru.app` from the dmg into `/Applications`, or `~/Applications`, and links
+  `incentru` to the copy inside it. The dmg is checked against `checksums.txt` only, so where the
+  script can check the release's signature (OpenSSL 3), or `INCENTRU_REQUIRE_SIGNATURE` is set, it
+  installs the signed plain binary instead and leaves the dmg to you. Servers get only `incentru`.
+
+When the app runs the Client and you choose **Update** in Settings, it updates itself to the same
+version, checked against the release's signed desktop manifest, and restarts. An app installed by
+a deb or rpm package, or a developer-signed macOS app, is updated by the package or as a whole
+instead.
+
 Opened from the apps, InCentru starts in the background every time you sign in, unless you turn
 that off in Settings ([The InCentru Client](client.md#starting-at-sign-in)). Every download is
 listed in the release's signed `checksums.txt` ([Verifying a release](#verifying-a-release)).

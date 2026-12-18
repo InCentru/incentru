@@ -119,7 +119,7 @@ func runClient(ctx context.Context, args []string, stdout, stderr io.Writer, get
 		}
 	}
 	// The Client stops serving to restart into a release it staged; what it started stops first.
-	var restart atomic.Bool
+	var restart, trayUpdated atomic.Bool
 	ctx, stopServing := context.WithCancel(ctx)
 	defer stopServing()
 	code = func() int {
@@ -128,6 +128,7 @@ func runClient(ctx context.Context, args []string, stdout, stderr io.Writer, get
 			directory: dir, locksFile: *l.locksFile, explicitDir: explicitDir, getenv: getenv, log: log, base: ctx,
 			inBackground: *bg,
 			restart:      func() { restart.Store(true); stopServing() },
+			trayUpdated:  &trayUpdated,
 		}
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return complain(stderr, 1, "the state directory cannot be made: %v", err)
@@ -193,6 +194,10 @@ func runClient(ctx context.Context, args []string, stdout, stderr io.Writer, get
 		return 0
 	}()
 	if restart.Load() {
+		if trayUpdated.Load() {
+			// The app that runs this Client starts its new build, which starts the Client again.
+			return trayUpdatedCode
+		}
 		if runtime.GOOS == "windows" {
 			// The new build is in place of this one; the tray that runs the Client starts it.
 			return trayRestart
@@ -334,8 +339,11 @@ type nodeOps struct {
 	demoAddrs    [2]string // where the sample systems listen, when not where `incentru demo` has them
 
 	// restart stops the Client so that it starts again into a staged release; nil cannot.
-	restart  func()
-	updating sync.Mutex // held while a release is downloaded and staged
+	restart func()
+	// trayUpdated is set when the update also put a new build of the app that runs the Client in
+	// place.
+	trayUpdated *atomic.Bool
+	updating    sync.Mutex // held while a release is downloaded and staged
 
 	chats chats.Cache // the AI tools' chat files read, while the Client runs
 

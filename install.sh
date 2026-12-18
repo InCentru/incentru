@@ -22,6 +22,10 @@
 # Before it is installed, the binary is checked against the release's manifest.json, which is
 # signed with incentru's release key: the same check `incentru update` makes. Checking the
 # signature needs OpenSSL 3 or newer; without it, only checksums.txt is checked.
+#
+# With a screen, the desktop app is installed too: on Linux incentru-tray (checked against the
+# release's signed desktop-manifest.json) beside incentru, on a Mac InCentru.app from
+# incentru_macos.dmg. Servers, root and setup-key installs get the plain binary only.
 set -eu
 
 base="${INCENTRU_DOWNLOAD_URL:-https://github.com/InCentru/incentru/releases/latest/download}"
@@ -81,12 +85,7 @@ mkdir -p "$dir" || fail "cannot create ${dir}; set INCENTRU_INSTALL_DIR to a dir
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-file="incentru_${os}_${arch}"
-echo "Downloading ${file}"
-fetch "${base}/${file}" "${tmp}/${file}"
 fetch "${base}/checksums.txt" "${tmp}/checksums.txt"
-(cd "$tmp" && grep " ${file}\$" checksums.txt | sha256check) ||
-	fail "the download does not match its checksum"
 
 # The public half of incentru's release key: the script trusts releases signed with it only.
 if [ -n "${INCENTRU_RELEASE_KEY:-}" ]; then
@@ -98,41 +97,129 @@ MCowBQYDK2VwAyEA7iJNJgWQDVERrEkAziSXCpCuB3TCZ11EyzfiPdUbqzk=
 -----END PUBLIC KEY-----
 KEY
 fi
+can_verify=
 if command -v openssl >/dev/null &&
 	openssl pkey -pubin -in "${tmp}/release.pem" -noout >/dev/null 2>&1 &&
 	openssl pkeyutl -help 2>&1 | grep -q rawin; then
-	fetch "${base}/manifest.json" "${tmp}/manifest.json" || fail "the release has no manifest.json"
-	fetch "${base}/manifest.sig" "${tmp}/manifest.sig" || fail "the release has no manifest.sig"
-	sed -n 's/.*"signature": *"\([^"]*\)".*/\1/p' "${tmp}/manifest.sig" |
+	can_verify=1
+fi
+
+# check_signed <manifest> <signature> <schema line> <file name>: stops unless the manifest in
+# $tmp is signed with the release key and lists the file in $tmp with the hash it has.
+check_signed() {
+	sed -n 's/.*"signature": *"\([^"]*\)".*/\1/p' "${tmp}/$2" |
 		openssl base64 -d -A >"${tmp}/signature"
 	{
-		printf 'incentru-agent-release-v1\n'
-		cat "${tmp}/manifest.json"
+		printf '%s\n' "$3"
+		cat "${tmp}/$1"
 	} >"${tmp}/signed"
 	openssl pkeyutl -verify -pubin -inkey "${tmp}/release.pem" -rawin -in "${tmp}/signed" \
 		-sigfile "${tmp}/signature" >/dev/null 2>&1 ||
 		fail "the release's signature does not check out, so nothing was installed"
-	want="$(awk -v name="\"${file}\"," '$1 == "\"name\":" && $2 == name { found = 1; next }
-		found && $1 == "\"sha256\":" { gsub(/[",]/, "", $2); print $2; exit }' "${tmp}/manifest.json")"
-	[ -n "$want" ] || fail "the signed release lists no ${file}"
-	(cd "$tmp" && echo "${want}  ${file}" | sha256check) ||
+	want="$(awk -v name="\"$4\"," '$1 == "\"name\":" && $2 == name { found = 1; next }
+		found && $1 == "\"sha256\":" { gsub(/[",]/, "", $2); print $2; exit }' "${tmp}/$1")"
+	[ -n "$want" ] || fail "the signed release lists no $4"
+	(cd "$tmp" && echo "${want}  $4" | sha256check) ||
 		fail "the download does not match the signed release, so nothing was installed"
-	echo "Checked ${file} against the signed release"
-elif [ -n "${INCENTRU_REQUIRE_SIGNATURE:-}" ]; then
-	fail "the release's signature cannot be checked here: it needs OpenSSL 3 or newer"
-else
-	echo "Checked ${file} against checksums.txt only: checking the release's signature needs OpenSSL 3 or newer" >&2
-fi
+}
+
+# Downloads the plain binary, checks it and puts it in $dir.
+install_binary() {
+	file="incentru_${os}_${arch}"
+	echo "Downloading ${file}"
+	fetch "${base}/${file}" "${tmp}/${file}"
+	(cd "$tmp" && grep " ${file}\$" checksums.txt | sha256check) ||
+		fail "the download does not match its checksum"
+	if [ -n "$can_verify" ]; then
+		fetch "${base}/manifest.json" "${tmp}/manifest.json" || fail "the release has no manifest.json"
+		fetch "${base}/manifest.sig" "${tmp}/manifest.sig" || fail "the release has no manifest.sig"
+		check_signed manifest.json manifest.sig incentru-agent-release-v1 "$file"
+		echo "Checked ${file} against the signed release"
+	elif [ -n "${INCENTRU_REQUIRE_SIGNATURE:-}" ]; then
+		fail "the release's signature cannot be checked here: it needs OpenSSL 3 or newer"
+	else
+		echo "Checked ${file} against checksums.txt only: checking the release's signature needs OpenSSL 3 or newer" >&2
+	fi
+	install_file "${tmp}/${file}" incentru
+}
 
 # Copied into the directory first, so the new file gets the directory's defaults (owner, SELinux
-# label) rather than the temporary directory's, then renamed over any older incentru.
-cp "${tmp}/${file}" "${dir}/.incentru.new" ||
-	fail "cannot write in ${dir}; set INCENTRU_INSTALL_DIR or run with sudo"
-chmod 0755 "${dir}/.incentru.new"
-mv -f "${dir}/.incentru.new" "${dir}/incentru" || {
-	rm -f "${dir}/.incentru.new"
-	fail "cannot replace ${dir}/incentru; set INCENTRU_INSTALL_DIR or run with sudo"
+# label) rather than the temporary directory's, then renamed over any older file.
+install_file() {
+	cp "$1" "${dir}/.$2.new" ||
+		fail "cannot write in ${dir}; set INCENTRU_INSTALL_DIR or run with sudo"
+	chmod 0755 "${dir}/.$2.new"
+	mv -f "${dir}/.$2.new" "${dir}/$2" || {
+		rm -f "${dir}/.$2.new"
+		fail "cannot replace ${dir}/$2; set INCENTRU_INSTALL_DIR or run with sudo"
+	}
 }
+
+# On a Mac with a screen, the app comes as a disk image: InCentru.app goes into Applications and
+# incentru is a link to the command inside it. Sets bundle; any failure leaves it empty.
+install_mac_app() {
+	dmg="incentru_macos.dmg"
+	echo "Downloading ${dmg}"
+	fetch "${base}/${dmg}" "${tmp}/${dmg}" &&
+		(cd "$tmp" && grep " ${dmg}\$" checksums.txt | sha256check) || return 1
+	mkdir -p "${tmp}/mnt" &&
+		hdiutil attach -nobrowse -readonly -mountpoint "${tmp}/mnt" "${tmp}/${dmg}" >/dev/null || return 1
+	apps=/Applications
+	[ -w "$apps" ] || apps="${HOME}/Applications"
+	if mkdir -p "$apps" && [ -d "${tmp}/mnt/InCentru.app" ] &&
+		ditto "${tmp}/mnt/InCentru.app" "${apps}/InCentru.app" &&
+		ln -sf "${apps}/InCentru.app/Contents/MacOS/incentru" "${dir}/incentru"; then
+		hdiutil detach "${tmp}/mnt" >/dev/null 2>&1 || true
+		bundle="${apps}/InCentru.app"
+		return 0
+	fi
+	hdiutil detach "${tmp}/mnt" >/dev/null 2>&1 || true
+	return 1
+}
+
+# On a Linux desktop the app comes as incentru-tray, checked against checksums.txt and the
+# release's signed desktop manifest. Sets tray; a release without the app, or a download that
+# does not check out, leaves it empty.
+install_tray() {
+	name="incentru-tray_linux_${arch}"
+	fetch "${base}/desktop-manifest.json" "${tmp}/desktop-manifest.json" 2>/dev/null &&
+		fetch "${base}/desktop-manifest.sig" "${tmp}/desktop-manifest.sig" 2>/dev/null || return 0
+	if [ -z "$can_verify" ]; then
+		echo "Not installing the app: checking its signature needs OpenSSL 3 or newer" >&2
+		return 0
+	fi
+	echo "Downloading ${name}"
+	fetch "${base}/${name}" "${tmp}/${name}" 2>/dev/null || return 0
+	if ! (cd "$tmp" && grep " ${name}\$" checksums.txt | sha256check); then
+		echo "Not installing the app: the download does not match its checksum" >&2
+		return 0
+	fi
+	# A subshell, so a failed check ends the check and not the script.
+	(check_signed desktop-manifest.json desktop-manifest.sig incentru-app-release-v1 "$name") || return 0
+	install_file "${tmp}/${name}" incentru-tray && tray=1
+	return 0
+}
+
+bundle=
+tray=
+# The dmg is checked against checksums.txt only, which is no stronger than the plain binary's check
+# without OpenSSL 3. Where the release's signature can be checked, or must be, the plain binary is
+# installed instead.
+if [ "$os" = darwin ] && [ -z "$service" ] && [ "$(id -u)" -ne 0 ] &&
+	[ -z "${SSH_CONNECTION:-}${SSH_TTY:-}" ] && command -v hdiutil >/dev/null; then
+	if [ -z "$can_verify" ] && [ -z "${INCENTRU_REQUIRE_SIGNATURE:-}" ]; then
+		install_mac_app || bundle=
+	else
+		echo "For the app, open ${base}/incentru_macos.dmg and drag InCentru.app to Applications."
+	fi
+fi
+if [ -z "$bundle" ]; then
+	install_binary
+fi
+if [ "$os" = linux ] && [ -z "$service" ] && [ "$(id -u)" -ne 0 ] &&
+	[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+	install_tray
+fi
 
 if [ -n "$service" ]; then
 	# The service (user, directories, unit, settings) is set up by incentru itself, the same way
@@ -152,17 +239,31 @@ case ":${PATH:-}:" in
 esac
 
 # The Client runs in the background for this user (a systemd user service or a launch agent) and
-# is opened in the browser when there is one. It never runs as root.
+# is opened when there is a screen: as the app when it is installed, otherwise in the browser. It
+# never runs as root.
 opened=
 if [ "$(id -u)" -ne 0 ]; then
 	"${dir}/incentru" client --install --no-browser >/dev/null 2>&1 || true
-	if { [ "$os" = darwin ] && [ -z "${SSH_CONNECTION:-}${SSH_TTY:-}" ]; } ||
-		[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
-		"${dir}/incentru" >/dev/null 2>&1 && opened=1
+	if [ -n "$bundle" ]; then
+		open "$bundle" >/dev/null 2>&1 && opened=app
+	elif [ -n "$tray" ]; then
+		if "${dir}/incentru-tray" --check >/dev/null 2>&1; then
+			nohup "${dir}/incentru-tray" >/dev/null 2>&1 &
+			opened=app
+		else
+			echo "The app window needs libwebkit2gtk-4.1-0 (or webkit2gtk4.1); install it to use the app."
+		fi
+	fi
+	if [ -z "$opened" ] &&
+		{ { [ "$os" = darwin ] && [ -z "${SSH_CONNECTION:-}${SSH_TTY:-}" ]; } ||
+			[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; }; then
+		"${dir}/incentru" >/dev/null 2>&1 && opened=browser
 	fi
 fi
 echo
-if [ -n "$opened" ]; then
+if [ "$opened" = app ]; then
+	echo "The InCentru app is open."
+elif [ -n "$opened" ]; then
 	echo "The InCentru Client is open in your browser."
 fi
 echo "Next: run '${cmd}' to open the Client. Try the demo, add incentru to your AI tool and"

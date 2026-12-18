@@ -148,10 +148,24 @@ func swapInstalled(directory, v string, getenv func(string) string) error {
 // in the state directory, where the installed build runs it from its next start. It returns the
 // version staged, or "" when the running build is the latest.
 func stageLatest(ctx context.Context, directory, locksFile string, getenv func(string) string, log *slog.Logger) (string, error) {
+	v, _, err := stageRelease(ctx, directory, locksFile, getenv, log)
+	return v, err
+}
+
+// stageRelease is stageLatest that also returns the release it staged, or nil.
+func stageRelease(ctx context.Context, directory, locksFile string, getenv func(string) string, log *slog.Logger) (string, *latest, error) {
 	rel, err := latestRelease(ctx, getenv)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
+	v, err := stageVersion(ctx, rel, directory, locksFile, getenv, log)
+	if err != nil || v == "" {
+		return "", nil, err
+	}
+	return v, rel, nil
+}
+
+func stageVersion(ctx context.Context, rel *latest, directory, locksFile string, getenv func(string) string, log *slog.Logger) (string, error) {
 	v := rel.m.Version
 	if !update.Newer(v, version.Version) {
 		return "", nil

@@ -4,11 +4,13 @@
 // Command release makes and checks the signed node releases nodes update themselves to.
 //
 //	release keygen -keys F                      makes a key: prints the seed, adds the public key to F
-//	release sign -dir D -version V [-commit C]  signs every incentru_<os>_<arch> file in D
-//	release verify -dir D                       checks D with the keys this build trusts
+//	release sign -dir D -version V [-commit C] [-desktop]  signs every incentru_<os>_<arch> file in D
+//	release verify -dir D [-desktop]                       checks D with the keys this build trusts
 //
 // sign reads the base64 Ed25519 seed from INCENTRU_RELEASE_SIGNING_KEY and writes
-// manifest.json and manifest.sig into D.
+// manifest.json and manifest.sig into D. With -desktop it signs the incentru-tray_<os>_<arch>
+// files instead and writes desktop-manifest.json and desktop-manifest.sig; verify -desktop
+// checks those.
 package main
 
 import (
@@ -41,7 +43,7 @@ func main() {
 
 func run(args []string, stdout io.Writer, getenv func(string) string) error {
 	if len(args) == 0 {
-		return errors.New("usage: release keygen | sign -dir D -version V [-commit C] | verify -dir D [-keys F]")
+		return errors.New("usage: release keygen | sign -dir D -version V [-commit C] [-desktop] | verify -dir D [-keys F] [-desktop]")
 	}
 	switch args[0] {
 	case "keygen":
@@ -56,6 +58,7 @@ func run(args []string, stdout io.Writer, getenv func(string) string) error {
 		dir := f.String("dir", "", "the directory of builds")
 		v := f.String("version", "", "the release's version")
 		commit := f.String("commit", "", "the commit it was built from")
+		desktop := f.Bool("desktop", false, "sign the desktop app's incentru-tray builds")
 		if err := f.Parse(args[1:]); err != nil {
 			return err
 		}
@@ -63,11 +66,12 @@ func run(args []string, stdout io.Writer, getenv func(string) string) error {
 		if err != nil {
 			return err
 		}
-		return sign(*dir, *v, *commit, key, time.Now())
+		return sign(*dir, *v, *commit, key, time.Now(), *desktop)
 	case "verify":
 		f := flag.NewFlagSet("verify", flag.ContinueOnError)
 		dir := f.String("dir", "", "the release directory")
 		keysFile := f.String("keys", "", "a release_keys.json to check against (default: the keys this build trusts)")
+		desktop := f.Bool("desktop", false, "check the desktop app's manifest")
 		if err := f.Parse(args[1:]); err != nil {
 			return err
 		}
@@ -81,7 +85,7 @@ func run(args []string, stdout io.Writer, getenv func(string) string) error {
 				return fmt.Errorf("%s: %w", *keysFile, err)
 			}
 		}
-		m, err := verify(*dir, keys)
+		m, err := verify(*dir, keys, *desktop)
 		if err != nil {
 			return err
 		}
@@ -129,9 +133,12 @@ func seedKey(b64 string) (ed25519.PrivateKey, error) {
 	return ed25519.NewKeyFromSeed(seed), nil
 }
 
-var buildName = regexp.MustCompile(`^incentru_([a-z0-9]+)_([a-z0-9]+)(\.exe)?$`)
+var (
+	buildName = regexp.MustCompile(`^incentru_([a-z0-9]+)_([a-z0-9]+)(\.exe)?$`)
+	trayName  = regexp.MustCompile(`^incentru-tray_([a-z0-9]+)_([a-z0-9]+)(\.exe)?$`)
+)
 
-func sign(dir, v, commit string, key ed25519.PrivateKey, now time.Time) error {
+func sign(dir, v, commit string, key ed25519.PrivateKey, now time.Time, desktop bool) error {
 	if dir == "" || !update.Valid(v) {
 		return errors.New("sign needs -dir and a semantic -version")
 	}
@@ -139,10 +146,16 @@ func sign(dir, v, commit string, key ed25519.PrivateKey, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	m := update.Manifest{Schema: update.Schema, Version: strings.TrimPrefix(v, "v"), Commit: commit,
+	schema, names, pattern := update.Schema, buildName, "incentru_<os>_<arch>"
+	manifestFile, sigFile, signer := update.ManifestFile, update.SignatureFile, update.Sign
+	if desktop {
+		schema, names, pattern = update.DesktopSchema, trayName, "incentru-tray_<os>_<arch>"
+		manifestFile, sigFile, signer = update.DesktopManifestFile, update.DesktopSignatureFile, update.SignDesktop
+	}
+	m := update.Manifest{Schema: schema, Version: strings.TrimPrefix(v, "v"), Commit: commit,
 		BuiltAt: now.UTC().Format(time.RFC3339)}
 	for _, e := range entries {
-		g := buildName.FindStringSubmatch(e.Name())
+		g := names.FindStringSubmatch(e.Name())
 		if g == nil || !e.Type().IsRegular() {
 			continue
 		}
@@ -153,33 +166,37 @@ func sign(dir, v, commit string, key ed25519.PrivateKey, now time.Time) error {
 		m.Files = append(m.Files, update.File{OS: g[1], Arch: g[2], Name: e.Name(), SHA256: sum, Size: size})
 	}
 	if len(m.Files) == 0 {
-		return fmt.Errorf("%s has no incentru_<os>_<arch> builds", dir)
+		return fmt.Errorf("%s has no %s builds", dir, pattern)
 	}
 	sort.Slice(m.Files, func(i, j int) bool { return m.Files[i].Name < m.Files[j].Name })
 	manifest, err := json.MarshalIndent(m, "", "  ")
 	if err != nil {
 		return err
 	}
-	sig, err := update.Sign(key, manifest)
+	sig, err := signer(key, manifest)
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(dir, update.ManifestFile), manifest, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, manifestFile), manifest, 0o644); err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, update.SignatureFile), sig, 0o644)
+	return os.WriteFile(filepath.Join(dir, sigFile), sig, 0o644)
 }
 
-func verify(dir string, keys map[string]ed25519.PublicKey) (*update.Manifest, error) {
-	manifest, err := os.ReadFile(filepath.Join(dir, update.ManifestFile))
+func verify(dir string, keys map[string]ed25519.PublicKey, desktop bool) (*update.Manifest, error) {
+	manifestFile, sigFile, verifier := update.ManifestFile, update.SignatureFile, update.Verify
+	if desktop {
+		manifestFile, sigFile, verifier = update.DesktopManifestFile, update.DesktopSignatureFile, update.VerifyDesktop
+	}
+	manifest, err := os.ReadFile(filepath.Join(dir, manifestFile))
 	if err != nil {
 		return nil, err
 	}
-	sig, err := os.ReadFile(filepath.Join(dir, update.SignatureFile))
+	sig, err := os.ReadFile(filepath.Join(dir, sigFile))
 	if err != nil {
 		return nil, err
 	}
-	m, err := update.Verify(manifest, sig, keys)
+	m, err := verifier(manifest, sig, keys)
 	if err != nil {
 		return nil, err
 	}

@@ -35,7 +35,9 @@ if [ -n "${APPLE_DEVELOPER_ID_P12:-}" ]; then
 	security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
 	security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
 	identity=$(security find-identity -v -p codesigning "$keychain" | sed -n 's/.*"\(Developer ID Application:.*\)".*/\1/p' | head -n 1)
-	codesign --force --options runtime --timestamp --keychain "$keychain" -s "$identity" "$app/Contents/MacOS/incentru"
+	for program in "$app"/Contents/MacOS/*; do
+		codesign --force --options runtime --timestamp --keychain "$keychain" -s "$identity" "$program"
+	done
 	codesign --force --options runtime --timestamp --keychain "$keychain" -s "$identity" "$app"
 	if [ -n "${APPLE_NOTARY_KEY:-}" ]; then
 		printf '%s' "$APPLE_NOTARY_KEY" | base64 -d >"$work/notary.p8"
@@ -45,13 +47,30 @@ if [ -n "${APPLE_DEVELOPER_ID_P12:-}" ]; then
 		xcrun stapler staple "$app"
 	fi
 else
-	codesign --force -s - "$app/Contents/MacOS/incentru"
+	for program in "$app"/Contents/MacOS/*; do
+		codesign --force -s - "$program"
+	done
 	codesign --force -s - "$app"
 fi
 
 mkdir "$work/dmg"
 cp -R "$app" "$work/dmg/"
 ln -s /Applications "$work/dmg/Applications"
+if [ -z "${identity:-}" ]; then
+	cat >"$work/dmg/Open incentru the first time.txt" <<'TEXT'
+Open incentru the first time
+
+This copy of incentru is not signed by Apple, so macOS asks before it opens it the first time.
+
+1. Drag InCentru to Applications.
+2. In Applications, right-click InCentru and choose Open, then Open again.
+
+If macOS only offers to move it to the Bin, open System Settings > Privacy & Security, scroll
+to the message about InCentru and click Open Anyway.
+
+macOS remembers your choice: from then on InCentru opens as any other app.
+TEXT
+fi
 rm -f "$out"
 hdiutil create -volname InCentru -srcfolder "$work/dmg" -format UDZO -ov "$out"
 if [ -n "${identity:-}" ]; then

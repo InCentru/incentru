@@ -328,6 +328,31 @@ jobs:
       - name: Start the app
         if: runner.os == 'macOS'
         run: cmd/incentru-tray/testdata/smoke.sh "$RUNNER_TEMP/app" "$RUNNER_TEMP/shots" "screencapture -x"
+      - name: Open the app bundle and its links
+        if: runner.os == 'macOS'
+        timeout-minutes: 8
+        run: cmd/incentru-tray/testdata/bundle_macos.sh "$RUNNER_TEMP/app" "$RUNNER_TEMP/shots"
+      - name: Build the app as releases do
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            packaging/desktop/build-tray-linux.sh 0.0.0-ci amd64 "$RUNNER_TEMP/release/incentru-tray_linux_amd64"
+          else
+            packaging/desktop/build-tray.sh 0.0.0-ci darwin amd64 "$RUNNER_TEMP/release/incentru-tray_darwin_amd64"
+            packaging/desktop/build-tray.sh 0.0.0-ci darwin arm64 "$RUNNER_TEMP/release/incentru-tray_darwin_arm64"
+            lipo -create -output "$RUNNER_TEMP/release/incentru-tray" "$RUNNER_TEMP/release/incentru-tray_darwin_amd64" "$RUNNER_TEMP/release/incentru-tray_darwin_arm64"
+          fi
+      - name: AppImage
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y desktop-file-utils
+          packaging/linux/build-appimage.sh 0.0.0-ci amd64 "$RUNNER_TEMP/app/incentru" "$RUNNER_TEMP/release/incentru-tray_linux_amd64" "$RUNNER_TEMP/incentru_linux_amd64.AppImage"
+          home=$(mktemp -d)
+          # Without a display the app cannot show its window, so AppRun installs both programs and
+          # falls back to `incentru app`, which says it cannot open a browser here.
+          HOME=$home APPIMAGE_EXTRACT_AND_RUN=1 timeout 60 "$RUNNER_TEMP/incentru_linux_amd64.AppImage" --check || true
+          test -x "$home/.local/bin/incentru" && test -x "$home/.local/bin/incentru-tray"
+          "$RUNNER_TEMP/incentru_linux_amd64.AppImage" --appimage-extract >/dev/null
+          desktop-file-validate squashfs-root/incentru.desktop
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()
         with:
@@ -336,6 +361,7 @@ jobs:
           if-no-files-found: ignore
 
   desktop-windows:
+    needs: installers   # which builds the Windows setup this job installs
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -370,6 +396,34 @@ jobs:
           Start-Sleep 8
           if (Get-Process incentru-tray -ErrorAction SilentlyContinue) { throw 'the app did not quit' }
           Get-Content (Join-Path $env:INCENTRU_STATE_DIR 'tray.log') -ErrorAction SilentlyContinue
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: windows-setup
+          path: ${{ runner.temp }}/setup
+      - name: Check what the setup installs and removes
+        shell: pwsh
+        run: |
+          $inst = Join-Path $env:LOCALAPPDATA 'Programs\InCentru'
+          $state = Join-Path $env:APPDATA 'incentru'
+          Start-Process (Join-Path $env:RUNNER_TEMP 'setup\incentru_setup_windows_amd64.exe') -ArgumentList '/S' -Wait
+          foreach ($f in 'incentru.exe', 'incentru-tray.exe', 'uninstall.exe') {
+            if (-not (Test-Path (Join-Path $inst $f))) { throw "the setup did not install $f" }
+          }
+          $run = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run').'incentru-client'
+          if ($run -ne "`"$inst\incentru-tray.exe`" --background") { throw "the Run value is $run" }
+          Start-Process (Join-Path $inst 'incentru-tray.exe') -ArgumentList '--background'
+          Start-Sleep 20
+          if (-not (Test-Path (Join-Path $state 'desktop.json'))) { throw 'the installed app did not start' }
+          if (-not (Test-Path 'HKCU:\Software\Classes\incentru\shell\open\command')) { throw 'the app registered no incentru:// links' }
+          Start-Process (Join-Path $inst 'uninstall.exe') -ArgumentList '/S' -Wait
+          for ($i = 0; $i -lt 60 -and (Test-Path (Join-Path $inst 'incentru-tray.exe')); $i++) { Start-Sleep 1 }
+          Start-Sleep 3
+          if (Test-Path (Join-Path $inst 'incentru-tray.exe')) { throw 'the app is still installed' }
+          if (Get-Process incentru-tray -ErrorAction SilentlyContinue) { throw 'the app still runs' }
+          if (Test-Path 'HKCU:\Software\Classes\incentru') { throw 'the incentru:// key is still there' }
+          if (Test-Path (Join-Path $state 'desktop.json')) { throw 'desktop.json is still there' }
+          if (Test-Path (Join-Path $state 'webview')) { throw 'the webview folder is still there' }
+          if ((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run').'incentru-client') { throw 'the Run value is still there' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()
         with:
@@ -378,7 +432,7 @@ jobs:
           if-no-files-found: ignore
 
   # The installers: the Windows setup builds with NSIS from the Windows programs, the macOS app
-  # has a valid Info.plist, the Linux desktop entry is valid, and the release configuration checks.
+  # has a valid Info.plist with and without the incentru app, the Linux desktop entry is valid, and the release configuration checks.
   installers:
     runs-on: ubuntu-latest
     steps:
@@ -394,6 +448,11 @@ jobs:
           CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags=-H=windowsgui -o "$dir/incentru-tray.exe" ./cmd/incentru-tray
           packaging/windows/build.sh 0.0.0-ci amd64 "$dir" "$RUNNER_TEMP/incentru_setup_windows_amd64.exe"
           test -s "$RUNNER_TEMP/incentru_setup_windows_amd64.exe"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: windows-setup
+          path: ${{ runner.temp }}/incentru_setup_windows_amd64.exe
+          if-no-files-found: error
       - name: macOS app
         run: |
           dir="$RUNNER_TEMP/macos"; mkdir -p "$dir"
@@ -401,7 +460,13 @@ jobs:
           packaging/macos/build-app.sh 0.0.0-ci "$dir/incentru" "$dir"
           python3 -c 'import plistlib, sys; p = plistlib.load(open(sys.argv[1], "rb")); assert p["CFBundleExecutable"] == "incentru", p' \
             "$dir/InCentru.app/Contents/Info.plist"
+          printf '#!/bin/sh\n' > "$dir/incentru-tray"
+          packaging/macos/build-app.sh 0.0.0-ci "$dir/incentru" "$dir" "$dir/incentru-tray"
+          python3 -c 'import plistlib, sys; p = plistlib.load(open(sys.argv[1], "rb")); assert p["CFBundleExecutable"] == "incentru-tray" and p["CFBundleURLTypes"][0]["CFBundleURLSchemes"] == ["incentru"], p' \
+            "$dir/InCentru.app/Contents/Info.plist"
+          test -x "$dir/InCentru.app/Contents/MacOS/incentru" && test -x "$dir/InCentru.app/Contents/MacOS/incentru-tray"
       - run: desktop-file-validate packaging/linux/incentru.desktop
+      - run: sh -n install.sh packaging/linux/AppRun packaging/linux/build-appimage.sh packaging/desktop/build-tray.sh packaging/desktop/build-tray-linux.sh
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de  # v7.3.0
         with:
           version: "~> v2"

@@ -38,6 +38,16 @@ const (
 	SignatureFile = "manifest.sig"
 )
 
+// DesktopSchema names the manifest of the desktop app's builds (incentru-tray) in a release.
+// It is signed by the same keys as the main manifest, with its own schema as the signature's
+// context, so neither manifest can pass for the other.
+const DesktopSchema = "incentru-app-release-v1"
+
+const (
+	DesktopManifestFile  = "desktop-manifest.json"
+	DesktopSignatureFile = "desktop-manifest.sig"
+)
+
 // File is one build in a release.
 type File struct {
 	OS     string `json:"os"`
@@ -68,31 +78,50 @@ func KeyID(pub ed25519.PublicKey) string {
 	return hex.EncodeToString(h[:8])
 }
 
-func signed(manifest []byte) []byte {
-	return append([]byte(Schema+"\n"), manifest...)
+func signed(schema string, manifest []byte) []byte {
+	return append([]byte(schema+"\n"), manifest...)
 }
 
 // Sign signs manifest bytes with an Ed25519 private key and returns the manifest.sig bytes.
 func Sign(key ed25519.PrivateKey, manifest []byte) ([]byte, error) {
+	return signAs(Schema, key, manifest)
+}
+
+// SignDesktop signs a desktop manifest and returns the desktop-manifest.sig bytes.
+func SignDesktop(key ed25519.PrivateKey, manifest []byte) ([]byte, error) {
+	return signAs(DesktopSchema, key, manifest)
+}
+
+func signAs(schema string, key ed25519.PrivateKey, manifest []byte) ([]byte, error) {
 	pub, ok := key.Public().(ed25519.PublicKey)
 	if !ok {
 		return nil, errors.New("not an Ed25519 key")
 	}
 	return json.MarshalIndent(Signature{
 		KeyID:     KeyID(pub),
-		Signature: base64.StdEncoding.EncodeToString(ed25519.Sign(key, signed(manifest))),
+		Signature: base64.StdEncoding.EncodeToString(ed25519.Sign(key, signed(schema, manifest))),
 	}, "", "  ")
 }
 
 var (
 	hexSHA256 = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	safeName  = regexp.MustCompile(`^incentru_[a-z0-9]+_[a-z0-9]+(\.exe)?$`)
+	trayName  = regexp.MustCompile(`^incentru-tray_[a-z0-9]+_[a-z0-9]+(\.exe)?$`)
 )
 
 // Verify checks the signature over manifest with keys (key id → public key) and returns the
 // parsed manifest. It refuses an unknown key, a bad signature and a manifest that is not well
 // formed.
 func Verify(manifest, sig []byte, keys map[string]ed25519.PublicKey) (*Manifest, error) {
+	return verifyAs(Schema, safeName, manifest, sig, keys)
+}
+
+// VerifyDesktop is Verify for a desktop manifest, whose entries are incentru-tray builds.
+func VerifyDesktop(manifest, sig []byte, keys map[string]ed25519.PublicKey) (*Manifest, error) {
+	return verifyAs(DesktopSchema, trayName, manifest, sig, keys)
+}
+
+func verifyAs(schema string, names *regexp.Regexp, manifest, sig []byte, keys map[string]ed25519.PublicKey) (*Manifest, error) {
 	var s Signature
 	if err := json.Unmarshal(sig, &s); err != nil {
 		return nil, fmt.Errorf("the signature cannot be read: %w", err)
@@ -102,21 +131,21 @@ func Verify(manifest, sig []byte, keys map[string]ed25519.PublicKey) (*Manifest,
 		return nil, fmt.Errorf("the release is signed by key %q, which this build does not trust", s.KeyID)
 	}
 	raw, err := base64.StdEncoding.DecodeString(s.Signature)
-	if err != nil || !ed25519.Verify(pub, signed(manifest), raw) {
+	if err != nil || !ed25519.Verify(pub, signed(schema, manifest), raw) {
 		return nil, errors.New("the release's signature is not valid")
 	}
 	var m Manifest
 	if err := json.Unmarshal(manifest, &m); err != nil {
 		return nil, fmt.Errorf("the manifest cannot be read: %w", err)
 	}
-	if m.Schema != Schema {
-		return nil, fmt.Errorf("the manifest's schema is %q, not %q", m.Schema, Schema)
+	if m.Schema != schema {
+		return nil, fmt.Errorf("the manifest's schema is %q, not %q", m.Schema, schema)
 	}
 	if !Valid(m.Version) {
 		return nil, fmt.Errorf("the manifest's version %q is not a semantic version", m.Version)
 	}
 	for _, f := range m.Files {
-		if !safeName.MatchString(f.Name) || !hexSHA256.MatchString(f.SHA256) || f.Size <= 0 || f.Size > MaxBinary {
+		if !names.MatchString(f.Name) || !hexSHA256.MatchString(f.SHA256) || f.Size <= 0 || f.Size > MaxBinary {
 			return nil, fmt.Errorf("the manifest's entry for %s/%s is not well formed", f.OS, f.Arch)
 		}
 	}

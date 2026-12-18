@@ -34,3 +34,11 @@ func TestTheTrayGivesUpOnAClientThatKeepsFailing(t *testing.T) {
 		t.Fatalf("after %d failures: %+v", maxFailures, n)
 	}
 }
+
+func TestTheTrayHandsOverToItsNewBuild(t *testing.T) {
+	var s supervisor
+	s.exited(1, time.Now())
+	if n := s.exited(appUpdatedCode, time.Now()); !n.replace || n.again || len(s.failures) != 0 {
+		t.Fatalf("after the app was updated: %+v, %d failures", n, len(s.failures))
+	}
+}

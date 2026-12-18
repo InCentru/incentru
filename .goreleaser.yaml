@@ -1,9 +1,12 @@
 # Release builds: static binaries for every supported platform, archives, deb and rpm packages
-# with a desktop entry, the Windows tray, a multi-arch container image and a Homebrew cask. A tag
-# v* runs it in the release workflow, which creates a draft GitHub release with every file, then
-# adds the Windows setups and the macOS disk image and signs the checksums of them all.
+# with the incentru app and its desktop entry, the app's builds, a multi-arch container image and
+# a Homebrew cask. A tag v* runs it in the release workflow, which first builds the app for Linux
+# and macOS into build/desktop/ (it needs cgo there), and then creates a draft GitHub release with
+# every file, adds the Windows setups, the AppImages and the macOS disk image and signs the
+# checksums of them all.
 #
-# Build everything locally into dist/, without signing or pushing anything:
+# Build everything locally into dist/, without signing or pushing anything, once build/desktop/
+# holds incentru-tray_linux_amd64 and incentru-tray_linux_arm64 (packaging/desktop/):
 #   INCENTRU_IMAGE=incentru goreleaser release --snapshot --clean --skip=sign,docker
 version: 2
 
@@ -24,8 +27,8 @@ builds:
     hooks:
       # Signs the Windows programs when the release has a code-signing certificate.
       post: packaging/windows/sign.sh "{{ .Path }}"
-  # The Windows tray, which the Windows setup installs beside incentru.exe. It is in no archive:
-  # the release workflow puts it in the setup.
+  # The incentru app for Windows, which the Windows setup installs beside incentru.exe. It needs
+  # no cgo, unlike the Linux and macOS builds of the app.
   - id: incentru-tray
     main: ./cmd/incentru-tray
     binary: incentru-tray
@@ -44,6 +47,11 @@ archives:
     ids: [incentru]
     formats: [binary]
     name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
+  # The incentru app for Windows on its own, which the app's self-update downloads.
+  - id: tray-binary
+    ids: [incentru-tray]
+    formats: [binary]
+    name_template: "incentru-tray_{{ .Os }}_{{ .Arch }}"
   # The binary with the licence and README, for package managers and manual installs.
   - id: archive
     ids: [incentru]
@@ -58,9 +66,11 @@ checksum:
   name_template: checksums.txt
   algorithm: sha256
 
-# deb and rpm packages: the binary in /usr/bin, a systemd unit (the same one "incentru
-# service install" writes), a settings file that upgrades leave alone, and the desktop entry
-# with its icons, which puts InCentru in the system's list of apps.
+# deb and rpm packages: the binary and the incentru app in /usr/bin, a systemd unit (the same one
+# "incentru service install" writes), a settings file that upgrades leave alone, and the desktop
+# entry with its icons, which puts InCentru in the system's list of apps and opens incentru://
+# links in the app. The app needs GTK 3 and WebKitGTK 4.1, which the packages recommend rather
+# than require: incentru itself runs without them, and `incentru app` then opens the browser.
 nfpms:
   - id: packages
     package_name: incentru
@@ -89,6 +99,20 @@ nfpms:
       - src: packaging/icons/incentru-256.png
         dst: /usr/share/icons/hicolor/256x256/apps/incentru.png
         file_info: { mode: 0644 }
+      - src: "build/desktop/incentru-tray_linux_{{ .Arch }}"
+        dst: /usr/bin/incentru-tray
+        file_info: { mode: 0755 }
+      - src: LICENSE
+        dst: /usr/share/doc/incentru/LICENSE
+        file_info: { mode: 0644 }
+      - src: NOTICE
+        dst: /usr/share/doc/incentru/NOTICE
+        file_info: { mode: 0644 }
+    overrides:
+      deb:
+        recommends: [libgtk-3-0, libwebkit2gtk-4.1-0]
+      rpm:
+        recommends: [gtk3, webkit2gtk4.1]
     scripts:
       postinstall: packaging/postinstall.sh
       preremove: packaging/preremove.sh
@@ -157,6 +181,8 @@ release:
   # The install script is a release file, so releases/latest/download/install.sh resolves.
   extra_files:
     - glob: install.sh
+    # The incentru app for Linux and macOS, built by the release workflow before goreleaser runs.
+    - glob: build/desktop/incentru-tray_*
 
 # The release workflow passes this version's section of CHANGELOG.md with --release-notes, which
 # takes the place of goreleaser's own changelog. `changelog.disable` would drop those notes too.

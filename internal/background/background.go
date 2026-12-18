@@ -320,7 +320,12 @@ const TrayName = "incentru-tray.exe"
 
 // TrayBeside returns the incentru app installed beside binary, if there is one. Where it is, it
 // starts at sign-in in the Client's place and runs the Client.
+// A symlinked binary is followed, so a link to the command inside an app bundle finds the
+// bundle's app.
 func TrayBeside(binary string) (string, bool) {
+	if real, err := filepath.EvalSymlinks(binary); err == nil {
+		binary = real
+	}
 	name := strings.TrimSuffix(TrayName, ".exe")
 	if strings.HasSuffix(strings.ToLower(binary), ".exe") {
 		name = TrayName

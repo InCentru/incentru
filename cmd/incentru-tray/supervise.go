@@ -11,6 +11,10 @@ import "time"
 // starts it again at once.
 const restartCode = 75
 
+// appUpdatedCode is the exit code the Client gives after it also put a new build of the app in
+// place of this one: the app starts that build, which runs the Client again, and quits.
+const appUpdatedCode = 76
+
 // The Client is started again after it fails, waiting longer each time; after maxFailures
 // failures within failureWindow the tray stops trying until the owner asks.
 const (
@@ -26,6 +30,8 @@ type next struct {
 	wait  time.Duration // after this long
 	// gaveUp is set when the Client failed too often: the tray says so and waits for the owner.
 	gaveUp bool
+	// replace is set when a new build of the app is in place: it takes over from this one.
+	replace bool
 }
 
 // supervisor decides when the Client is started again.
@@ -39,6 +45,9 @@ func (s *supervisor) exited(code int, now time.Time) next {
 	case restartCode:
 		s.failures = nil
 		return next{again: true}
+	case appUpdatedCode:
+		s.failures = nil
+		return next{replace: true}
 	case 0:
 		// The Client was stopped on purpose, or another one already runs.
 		s.failures = nil
