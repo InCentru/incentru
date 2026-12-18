@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- The activity list and the lock trial now name the right hosts for an integration that picks its
+  address per action, such as an integration whose mail and file actions call different servers.
+  When the address depends on what the AI tool sent, the hosts show as unknown.
 - Example Org now has a website and an online shop to try. `incentru demo`, or **Start Example
   Org** in the Client, also starts an invented WordPress site with a WooCommerce shop on this
   computer, with three more connections: `demo-website`, `demo-wordpress` and `demo-shop`. Ask your

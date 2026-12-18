@@ -8,6 +8,9 @@ import (
 	"net"
 	"net/url"
 	"strings"
+	"sync"
+
+	"cel.dev/cel-go/common/ast"
 )
 
 // Reacher is a connector that can tell, from a connection's fields alone, which hosts its calls
@@ -24,6 +27,20 @@ func Reaches(c Connector, conn map[string]any) []string {
 		return nil
 	}
 	return r.Reaches(conn)
+}
+
+// ActionReacher is a connector whose hosts can depend on the action called.
+type ActionReacher interface {
+	ReachesAction(conn map[string]any, action string) []string
+}
+
+// ReachesAction returns the hosts a call of action on the connection connects to, as Reaches does.
+// A connector whose hosts do not depend on the action answers as Reaches.
+func ReachesAction(c Connector, conn map[string]any, action string) []string {
+	if r, ok := c.(ActionReacher); ok {
+		return r.ReachesAction(conn, action)
+	}
+	return Reaches(c, conn)
 }
 
 // hostOf returns the host of a URL or host[:port], normalised; "" when there is none.
@@ -93,9 +110,41 @@ func (Secret) Reaches(map[string]any) []string { return []string{} }
 // Reaches returns the host of the manifest's base URL and, when the connection signs in through a
 // token endpoint, that endpoint's host. nil when an expression cannot be worked out from the
 // connection's fields.
-func (d *Declarative) Reaches(conn map[string]any) []string {
+func (d *Declarative) Reaches(conn map[string]any) []string { return d.reaches(conn, nil) }
+
+// ReachesAction returns the hosts a call of action connects to, as Reaches does, with the action's
+// vars worked out first, so that a base URL or sign-in that reads them names the hosts of that
+// action. A var that needs what the call sends or what a request answers is unknown; when the base
+// URL or sign-in reads the vars and one is unknown, the hosts are too (nil). An action the module
+// does not have answers as Reaches.
+func (d *Declarative) ReachesAction(conn map[string]any, action string) []string {
+	return d.reaches(conn, d.m.Actions[action])
+}
+
+// reaches works out the hosts with op's vars, or with none when op is nil.
+func (d *Declarative) reaches(conn map[string]any, op *DeclOp) []string {
 	r := &declRun{d: d, conn: withDefaults(d.m.ConnectionDefaults(), conn), input: map[string]any{},
 		vars: map[string]any{}, resps: map[string]any{}, call: map[string]any{}}
+	unknownVars := false
+	if op != nil {
+		for _, v := range op.Vars {
+			if readsAny(v.Expr, "input", "r", "call", "token") || (unknownVars && readsAny(v.Expr, "v")) {
+				unknownVars = true
+				continue
+			}
+			val, err := r.eval(v.Expr, nil)
+			if err != nil {
+				unknownVars = true
+				continue
+			}
+			r.vars[v.Name] = val
+		}
+	}
+	// known reports whether expr can be worked out: it does not read a var that is unknown.
+	known := func(expr string) bool { return !unknownVars || !readsAny(expr, "v") }
+	if !known(d.m.BaseURL) {
+		return nil
+	}
 	base, err := r.evalString(d.m.BaseURL)
 	if err != nil {
 		return nil
@@ -103,6 +152,9 @@ func (d *Declarative) Reaches(conn map[string]any) []string {
 	urls := []string{base}
 	for _, a := range d.m.Auth {
 		if a.When != "" {
+			if !known(a.When) {
+				return nil
+			}
 			ok, err := r.eval(a.When, nil)
 			if err != nil {
 				return nil
@@ -113,11 +165,17 @@ func (d *Declarative) Reaches(conn map[string]any) []string {
 		}
 		switch a.Type {
 		case "oauth2_client_credentials", "oauth2_password", "jwt_bearer":
+			if !known(a.TokenURL) {
+				return nil
+			}
 			u, err := r.evalString(a.TokenURL)
 			if err != nil {
 				return nil
 			}
 			if a.Type == "jwt_bearer" {
+				if !known(a.ServiceAccount) {
+					return nil
+				}
 				key, _ := r.evalString(a.ServiceAccount)
 				var k struct {
 					TokenURI string `json:"token_uri"`
@@ -131,4 +189,41 @@ func (d *Declarative) Reaches(conn map[string]any) []string {
 		break
 	}
 	return hosts(urls...)
+}
+
+// readsCache holds, by expression, the variables it names.
+var readsCache sync.Map // expression → map[string]bool
+
+// readsAny reports whether expr names one of the variables names. An expression that does not
+// parse counts as reading them all. A comprehension's own variable with one of these names also
+// counts, which errs on the side of not knowing.
+func readsAny(expr string, names ...string) bool {
+	if strings.TrimSpace(expr) == "" {
+		return false
+	}
+	var idents map[string]bool
+	if c, ok := readsCache.Load(expr); ok {
+		idents, _ = c.(map[string]bool)
+	} else {
+		if e, err := env(); err == nil {
+			if a, iss := e.Parse(expr); iss.Err() == nil {
+				idents = map[string]bool{}
+				ast.PreOrderVisit(a.NativeRep().Expr(), ast.NewExprVisitor(func(x ast.Expr) {
+					if x.Kind() == ast.IdentKind {
+						idents[x.AsIdent()] = true
+					}
+				}))
+			}
+		}
+		readsCache.Store(expr, idents)
+	}
+	if idents == nil {
+		return true
+	}
+	for _, n := range names {
+		if idents[n] {
+			return true
+		}
+	}
+	return false
 }
