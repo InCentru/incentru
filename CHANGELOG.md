@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- The bundled Zendesk integration connects with a Zendesk OAuth client (client ID and secret) instead
+  of an email and API token, which Zendesk stops accepting on 30 April 2027. The email and API token
+  fields stay under advanced settings until then.
 - The activity list and the lock trial now name the right hosts for an integration that picks its
   address per action, such as an integration whose mail and file actions call different servers.
   When the address depends on what the AI tool sent, the hosts show as unknown.

@@ -1,13 +1,13 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 1,
+  "language": 4,
   "key": "zendesk",
   "name": "Zendesk",
-  "version": "1.1.0",
+  "version": "1.5.0",
   "publisher": "incentru",
   "category": "helpdesk",
-  "description": "Create, read and update Zendesk tickets, and find, add and suspend users.",
+  "description": "Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#zendesk",
   "logo": "logo.svg",
   "connection": {
@@ -23,20 +23,37 @@
         "placeholder": "https://example.zendesk.com"
       },
       {
+        "key": "client_id",
+        "label": "OAuth client identifier",
+        "type": "string",
+        "group": "simple",
+        "help": "The Identifier of the OAuth client you add in Zendesk for incentru.",
+        "where": "Admin Center → Apps and integrations → APIs → OAuth clients → Add OAuth client: the Identifier field."
+      },
+      {
+        "key": "client_secret",
+        "label": "OAuth client secret",
+        "type": "string",
+        "group": "simple",
+        "secret": true,
+        "help": "The Secret Zendesk shows once when you save the OAuth client.",
+        "where": "Admin Center → Apps and integrations → APIs → OAuth clients → Add OAuth client: copy the Secret after Save, as it is shown only once."
+      },
+      {
         "key": "email",
         "label": "Email address",
         "type": "string",
-        "group": "simple",
-        "help": "The email address that user signs in to Zendesk with. Tickets and changes are made as this user.",
+        "group": "advanced",
+        "help": "Only for a connection made with an API token, which Zendesk stops accepting on 30 April 2027: the email address of the user the token belongs to.",
         "placeholder": "ada@example.org"
       },
       {
         "key": "api_token",
         "label": "API token",
         "type": "string",
-        "group": "simple",
+        "group": "advanced",
         "secret": true,
-        "help": "A token Zendesk makes for incentru, used with the email address in place of a password.",
+        "help": "Only for a connection made with an API token, which Zendesk stops accepting on 30 April 2027: the token, used with the email address in place of a password.",
         "where": "Admin Center → Apps and integrations → APIs → API tokens → Add API token: give it a description and click Save."
       },
       {
@@ -51,16 +68,16 @@
       }
     ],
     "setup": [
-      "Sign in to Zendesk as an administrator and open the Admin Center.",
-      "Make a user for incentru. It needs to be an administrator if it should create or suspend users; an agent is enough for tickets.",
-      "Open Apps and integrations → APIs → API configuration, tick Allow API token access and click Save.",
-      "Open Apps and integrations → APIs → API tokens, click Add API token, give it a description and click Save. Copy the token: it is shown only once.",
-      "Paste your account address, the user's email address and the token here."
+      "Sign in to Zendesk as the administrator incentru should act as, and open the Admin Center. Tickets and changes are made as this administrator: to tell incentru's changes apart from your own, first make an administrator user for incentru and sign in as that user.",
+      "Open Apps and integrations → APIs → OAuth clients and click Add OAuth client.",
+      "Give it a name such as incentru and set Client kind to Confidential. If Zendesk asks for a Redirect URL, enter your account address: incentru does not use it. Leave Scopes empty.",
+      "Click Save, copy the Secret (Zendesk shows it in full only once), then click Save again.",
+      "Paste your account address, the client's Identifier and its Secret here."
     ],
     "problems": {
       "denied": {
-        "title": "Zendesk did not accept the email address and token, or the user may not do this.",
-        "fix": "Check the email address, and that API token access is on under Admin Center → Apps and integrations → APIs → API configuration. Make a new token under API tokens if it was deactivated or deleted. If those are right, the user needs more rights: make it an administrator in the Admin Center."
+        "title": "Zendesk did not accept the OAuth client, or its administrator may not do this.",
+        "fix": "Check the Identifier and Secret under Admin Center → Apps and integrations → APIs → OAuth clients. The client kind must be Confidential, and its Scopes empty or including read and write. The administrator who added the client must still be an active administrator. For a connection made with an API token, check the email address, that API token access is on under APIs → API configuration, and that the token still exists: Zendesk deletes tokens that go unused for 30 days."
       },
       "not_found": {
         "title": "This address does not answer as a Zendesk account.",
@@ -122,7 +139,12 @@
           "json": "{'ticket': compact({'subject': input.subject, 'comment': {'body': input.description}, 'priority': input.priority, 'requester': present(input.requester_email) ? dyn(compact({'email': input.requester_email, 'name': input.requester_name})) : null, 'tags': input.tags})}"
         }
       ],
-      "output": "{'ticket_id': text(get(r.create.body, 'ticket.id', '')), 'status': get(r.create.body, 'ticket.status'), 'created': true}"
+      "output": "{'ticket_id': text(get(r.create.body, 'ticket.id', '')), 'status': get(r.create.body, 'ticket.status'), 'created': true}",
+      "preview": {
+        "target": "text(input.subject)",
+        "rows": "(present(input.requester_email) ? [{'field': 'Requester', 'before': '', 'after': text(input.requester_email)}] : []) + (present(input.priority) ? [{'field': 'Priority', 'before': '', 'after': text(input.priority)}] : [])"
+      },
+      "undo_note": "Delete the ticket in Zendesk to undo it; the requester may already have been emailed."
     },
     "get_ticket": {
       "title": "Get a ticket",
@@ -211,7 +233,14 @@
           "json": "{'ticket': compact({'comment': present(input.comment) ? dyn({'body': input.comment, 'public': truthy(input.public)}) : null, 'status': input.status, 'priority': input.priority})}"
         }
       ],
-      "output": "{'ticket_id': input.ticket_id, 'status': get(r.update.body, 'ticket.status'), 'updated': true}"
+      "output": "{'ticket_id': input.ticket_id, 'status': get(r.update.body, 'ticket.status'), 'updated': true}",
+      "preview": {
+        "read": "get_ticket",
+        "input": "{'ticket_id': input.ticket_id}",
+        "target": "before == null ? 'Ticket ' + text(input.ticket_id) : 'Ticket ' + text(get(before, 'ticket_id', input.ticket_id)) + ': ' + text(get(before, 'subject'))",
+        "rows": "(present(input.status) ? [{'field': 'Status', 'before': text(get(before, 'status')), 'after': text(input.status)}] : []) + (present(input.priority) ? [{'field': 'Priority', 'before': text(get(before, 'priority')), 'after': text(input.priority)}] : []) + (present(input.comment) ? [{'field': 'Comment', 'after': input.public == false ? 'internal note' : 'public reply'}] : [])"
+      },
+      "undo_note": "Change the status or priority back to undo it. A comment stays, and a public one has been emailed to the requester."
     },
     "find_user": {
       "title": "Find users",
@@ -282,7 +311,12 @@
           "json": "{'user': {'name': input.name, 'email': input.email, 'role': text(input.role)}}"
         }
       ],
-      "output": "{'user_id': text(get(r.create.body, 'user.id', '')), 'created': true}"
+      "output": "{'user_id': text(get(r.create.body, 'user.id', '')), 'created': true}",
+      "preview": {
+        "target": "text(input.name) + ' (' + text(input.email) + ')'",
+        "rows": "[{'field': 'Role', 'before': '', 'after': text(input.role)}]"
+      },
+      "undo_note": "Delete the user in Zendesk to undo it."
     },
     "suspend_user": {
       "title": "Suspend a user",
@@ -296,7 +330,12 @@
       "classes": {"user_id": "identifier", "suspended": "organisational"},
       "require": ["user_id"],
       "requests": [{"method": "PUT", "path": "'/users/' + seg(input.user_id)", "json": "{'user': {'suspended': true}}"}],
-      "output": "{'user_id': input.user_id, 'suspended': true}"
+      "output": "{'user_id': input.user_id, 'suspended': true}",
+      "preview": {
+        "target": "'User ' + text(input.user_id)",
+        "rows": "[{'field': 'Account', 'before': '', 'after': 'suspended'}]"
+      },
+      "undo": "unsuspend_user"
     },
     "unsuspend_user": {
       "title": "Unsuspend a user",
@@ -310,7 +349,1575 @@
       "classes": {"user_id": "identifier", "suspended": "organisational"},
       "require": ["user_id"],
       "requests": [{"method": "PUT", "path": "'/users/' + seg(input.user_id)", "json": "{'user': {'suspended': false}}"}],
-      "output": "{'user_id': input.user_id, 'suspended': false}"
+      "output": "{'user_id': input.user_id, 'suspended': false}",
+      "preview": {
+        "target": "'User ' + text(input.user_id)",
+        "rows": "[{'field': 'Account', 'before': '', 'after': 'active'}]"
+      },
+      "undo": "suspend_user"
+    },
+    "search_tickets": {
+      "title": "Search tickets",
+      "description": "Finds tickets by status, assignee, group, tag, how long since they changed, or a search text, newest change first. Zendesk search finds at most 1000 tickets and may miss tickets changed in the last few minutes.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "",
+              "new",
+              "open",
+              "pending",
+              "hold",
+              "solved",
+              "closed",
+              "unsolved"
+            ],
+            "description": "only tickets in this status; unsolved means new, open, pending or on hold; any when empty"
+          },
+          "assignee": {
+            "type": "string",
+            "description": "only tickets assigned to this agent, by email, or none for unassigned tickets; anyone when empty"
+          },
+          "group": {
+            "type": "string",
+            "description": "only tickets in this group, by name; any when empty"
+          },
+          "tag": {
+            "type": "string",
+            "description": "only tickets with this tag; any when empty"
+          },
+          "not_updated_days": {
+            "type": "integer",
+            "description": "only tickets not changed for at least this many days; any when 0 or empty",
+            "minimum": 0
+          },
+          "text": {
+            "type": "string",
+            "description": "words to look for in the subject and comments; any when empty"
+          },
+          "max": {
+            "type": "integer",
+            "description": "the most to list; 100 when empty",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "tickets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ticket_id": {
+                  "type": "string"
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "priority": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "requester_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "assignee_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "group_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "created": {
+                  "type": "string"
+                },
+                "updated": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "classes": {
+        "ticket_id": "identifier",
+        "subject": "text",
+        "priority": "organisational",
+        "requester_id": "identifier",
+        "assignee_id": "identifier",
+        "group_id": "organisational",
+        "tags": "text",
+        "more": "organisational"
+      },
+      "defaults": {
+        "status": "",
+        "assignee": "",
+        "group": "",
+        "tag": "",
+        "not_updated_days": 0,
+        "text": "",
+        "max": 100
+      },
+      "checks": [
+        {
+          "if": "[input.assignee, input.group, input.tag].exists(x, text(x).contains('\"'))",
+          "error": "'Leave double quotes out of the assignee, group and tag.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/search'",
+          "query": {
+            "query": "joinPresent(['type:ticket', text(input.status) == 'unsolved' ? 'status<solved' : (text(input.status) != '' ? 'status:' + text(input.status) : ''), text(input.assignee) == 'none' ? 'assignee:none' : (text(input.assignee) != '' ? 'assignee:\"' + text(input.assignee) + '\"' : ''), text(input.group) != '' ? 'group:\"' + text(input.group) + '\"' : '', text(input.tag) != '' ? 'tags:\"' + text(input.tag) + '\"' : '', int(input.not_updated_days) > 0 ? 'updated<' + string(int(input.not_updated_days)) + 'days' : '', text(input.text)], ' ')",
+            "sort_by": "'updated_at'",
+            "sort_order": "'desc'",
+            "per_page": "'100'"
+          },
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'results', []))",
+            "next": "get(resp.body, 'next_page')",
+            "limit": "int(input.max)"
+          }
+        }
+      ],
+      "output": "{'tickets': r.list.items.map(t, {'ticket_id': text(get(t, 'id', '')), 'subject': get(t, 'subject'), 'status': get(t, 'status'), 'priority': get(t, 'priority'), 'requester_id': get(t, 'requester_id'), 'assignee_id': get(t, 'assignee_id'), 'group_id': get(t, 'group_id'), 'tags': get(t, 'tags', []), 'created': get(t, 'created_at'), 'updated': get(t, 'updated_at')}), 'count': size(r.list.items), 'more': r.list.more}"
+    },
+    "list_groups": {
+      "title": "List groups",
+      "description": "Lists the agent groups tickets can be assigned to.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "max": {
+            "type": "integer",
+            "description": "the most to list; 100 when empty",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "group_id": {
+                  "type": "integer"
+                },
+                "group": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "classes": {
+        "group_id": "organisational",
+        "group": "organisational",
+        "description": "text",
+        "more": "organisational"
+      },
+      "defaults": {
+        "max": 100
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/groups'",
+          "query": {
+            "per_page": "'100'"
+          },
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'groups', []))",
+            "next": "get(resp.body, 'next_page')",
+            "limit": "int(input.max)"
+          }
+        }
+      ],
+      "output": "{'groups': r.list.items.map(g, {'group_id': get(g, 'id'), 'group': get(g, 'name'), 'description': text(get(g, 'description'))}), 'count': size(r.list.items), 'more': r.list.more}"
+    },
+    "list_views": {
+      "title": "List views",
+      "description": "Lists the active ticket views the connection's account can see, such as Your unsolved tickets.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "max": {
+            "type": "integer",
+            "description": "the most to list; 100 when empty",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "views": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "view_id": {
+                  "type": "integer"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "classes": {
+        "view_id": "organisational",
+        "title": "text",
+        "description": "text",
+        "more": "organisational"
+      },
+      "defaults": {
+        "max": 100
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/views/active'",
+          "query": {
+            "per_page": "'100'"
+          },
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'views', []))",
+            "next": "get(resp.body, 'next_page')",
+            "limit": "int(input.max)"
+          }
+        }
+      ],
+      "output": "{'views': r.list.items.map(w, {'view_id': get(w, 'id'), 'title': get(w, 'title'), 'description': text(get(w, 'description'))}), 'count': size(r.list.items), 'more': r.list.more}"
+    },
+    "view_tickets": {
+      "title": "List a view's tickets",
+      "description": "Lists the tickets in a view, in the view's order.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "view_id": {
+            "type": "integer",
+            "description": "the view's id, from List views"
+          },
+          "max": {
+            "type": "integer",
+            "description": "the most to list; 100 when empty",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        },
+        "required": [
+          "view_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "tickets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ticket_id": {
+                  "type": "string"
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "priority": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "requester_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "assignee_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "group_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "created": {
+                  "type": "string"
+                },
+                "updated": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "classes": {
+        "ticket_id": "identifier",
+        "subject": "text",
+        "priority": "organisational",
+        "requester_id": "identifier",
+        "assignee_id": "identifier",
+        "group_id": "organisational",
+        "tags": "text",
+        "more": "organisational"
+      },
+      "require": [
+        "view_id"
+      ],
+      "defaults": {
+        "max": 100
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/views/' + seg(string(int(input.view_id))) + '/tickets'",
+          "query": {
+            "per_page": "'100'"
+          },
+          "ok_status": [
+            404
+          ],
+          "after": [
+            {
+              "if": "r.list.status == 404",
+              "code": "not_found",
+              "error": "'There is no view ' + string(input.view_id) + '.'"
+            }
+          ],
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'tickets', []))",
+            "next": "get(resp.body, 'next_page')",
+            "limit": "int(input.max)"
+          }
+        }
+      ],
+      "output": "{'tickets': r.list.items.map(t, {'ticket_id': text(get(t, 'id', '')), 'subject': get(t, 'subject'), 'status': get(t, 'status'), 'priority': get(t, 'priority'), 'requester_id': get(t, 'requester_id'), 'assignee_id': get(t, 'assignee_id'), 'group_id': get(t, 'group_id'), 'tags': get(t, 'tags', []), 'created': get(t, 'created_at'), 'updated': get(t, 'updated_at')}), 'count': size(r.list.items), 'more': r.list.more}"
+    },
+    "assign_tickets": {
+      "title": "Assign tickets",
+      "description": "Assigns up to 100 tickets to an agent, by email, or to a group, by name, or both. Zendesk does it in the background: the result is a job; Check a background job says when it is done.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 1,
+            "maxItems": 100,
+            "description": "the ticket numbers, from Search tickets or View tickets; at most 100"
+          },
+          "assignee": {
+            "type": "string",
+            "description": "the agent's email; keeps the assignee when empty"
+          },
+          "group": {
+            "type": "string",
+            "description": "the group's name, from List groups; keeps the group when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "total": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "progress": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "results": {
+            "type": "array"
+          }
+        }
+      },
+      "classes": {
+        "job_id": "identifier",
+        "ticket_id": "identifier",
+        "message": "text",
+        "error": "text",
+        "progress": "organisational",
+        "results": "organisational"
+      },
+      "defaults": {
+        "assignee": "",
+        "group": ""
+      },
+      "checks": [
+        {
+          "if": "type(input.ticket_ids) != list || size(input.ticket_ids) == 0 || size(input.ticket_ids) > 100",
+          "error": "'Give between 1 and 100 ticket numbers.'"
+        },
+        {
+          "if": "text(input.assignee) == '' && text(input.group) == ''",
+          "error": "'Give an assignee, a group or both.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "user",
+          "when": "text(input.assignee) != ''",
+          "method": "GET",
+          "path": "'/users/search'",
+          "query": {
+            "query": "'email:' + text(input.assignee)"
+          },
+          "after": [
+            {
+              "if": "size(objects(get(r.user.body, 'users', [])).filter(u, text(get(u, 'role')) in ['agent', 'admin'])) == 0",
+              "code": "not_found",
+              "error": "'There is no Zendesk agent with the email ' + text(input.assignee) + '.'"
+            }
+          ]
+        },
+        {
+          "name": "groups",
+          "when": "text(input.group) != ''",
+          "method": "GET",
+          "path": "'/groups'",
+          "query": {
+            "per_page": "'100'"
+          },
+          "after": [
+            {
+              "if": "!objects(get(r.groups.body, 'groups', [])).exists(g, text(get(g, 'name')).lowerAscii() == text(input.group).lowerAscii())",
+              "code": "not_found",
+              "error": "'There is no group called ' + text(input.group) + '; List groups shows them.'"
+            }
+          ]
+        },
+        {
+          "name": "update",
+          "method": "PUT",
+          "path": "'/tickets/update_many'",
+          "query": {
+            "ids": "input.ticket_ids.map(i, string(int(i))).join(',')"
+          },
+          "json": "{'ticket': compact({'assignee_id': text(input.assignee) != '' ? dyn(objects(get(r.user.body, 'users', [])).filter(u, text(get(u, 'role')) in ['agent', 'admin'])[0].id) : null, 'group_id': text(input.group) != '' ? dyn(objects(get(r.groups.body, 'groups', [])).filter(g, text(get(g, 'name')).lowerAscii() == text(input.group).lowerAscii())[0].id) : null})}"
+        }
+      ],
+      "output": "cel.bind(j, obj(get(r.update.body, 'job_status')), {'job_id': text(get(j, 'id')), 'status': get(j, 'status'), 'total': get(j, 'total'), 'progress': get(j, 'progress'), 'message': get(j, 'message'), 'results': objects(get(j, 'results', [])).map(x, {'ticket_id': text(get(x, 'id', '')), 'success': get(x, 'success') != false, 'error': text(first([get(x, 'errors'), get(x, 'error'), '']))})})",
+      "preview": {
+        "target": "string(size(input.ticket_ids)) + ' tickets'",
+        "rows": "[text(input.assignee) != '' ? [{'field': 'Assignee', 'before': '', 'after': text(input.assignee)}] : [], text(input.group) != '' ? [{'field': 'Group', 'before': '', 'after': text(input.group)}] : []].flatten()"
+      },
+      "undo_note": "To undo it, assign the tickets back to whoever had them; Search tickets showed who that was."
+    },
+    "get_job": {
+      "title": "Check a background job",
+      "description": "Says whether a job Zendesk runs in the background, such as assigning, tagging or merging tickets, is done, and which tickets failed.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "the job's id, from the action that started it"
+          }
+        },
+        "required": [
+          "job_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "total": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "progress": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "results": {
+            "type": "array"
+          }
+        }
+      },
+      "classes": {
+        "job_id": "identifier",
+        "ticket_id": "identifier",
+        "message": "text",
+        "error": "text",
+        "progress": "organisational",
+        "results": "organisational"
+      },
+      "require": [
+        "job_id"
+      ],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/job_statuses/' + seg(input.job_id)",
+          "ok_status": [
+            404
+          ],
+          "after": [
+            {
+              "if": "r.get.status == 404",
+              "code": "not_found",
+              "error": "'There is no job ' + text(input.job_id) + '; Zendesk keeps finished jobs for about an hour.'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(j, obj(get(r.get.body, 'job_status')), {'job_id': text(get(j, 'id')), 'status': get(j, 'status'), 'total': get(j, 'total'), 'progress': get(j, 'progress'), 'message': get(j, 'message'), 'results': objects(get(j, 'results', [])).map(x, {'ticket_id': text(get(x, 'id', '')), 'success': get(x, 'success') != false, 'error': text(first([get(x, 'errors'), get(x, 'error'), '']))})})"
+    },
+    "tag_tickets": {
+      "title": "Tag tickets",
+      "description": "Adds tags to up to 100 tickets, keeping their other tags. The result is a job; Check a background job says when it is done.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 1,
+            "maxItems": 100,
+            "description": "the ticket numbers, from Search tickets or View tickets; at most 100"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 20,
+            "description": "the tags to add, each one word"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "total": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "progress": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "results": {
+            "type": "array"
+          }
+        }
+      },
+      "classes": {
+        "job_id": "identifier",
+        "ticket_id": "identifier",
+        "message": "text",
+        "error": "text",
+        "progress": "organisational",
+        "results": "organisational"
+      },
+      "checks": [
+        {
+          "if": "type(input.ticket_ids) != list || size(input.ticket_ids) == 0 || size(input.ticket_ids) > 100",
+          "error": "'Give between 1 and 100 ticket numbers.'"
+        },
+        {
+          "if": "type(input.tags) != list || size(input.tags) == 0 || input.tags.exists(t, !text(t).matches('^[^ ]+$'))",
+          "error": "'Give one or more tags, each a single word without spaces.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "update",
+          "method": "PUT",
+          "path": "'/tickets/update_many'",
+          "query": {
+            "ids": "input.ticket_ids.map(i, string(int(i))).join(',')"
+          },
+          "json": "{'ticket': {'additional_tags': input.tags.map(t, text(t))}}"
+        }
+      ],
+      "output": "cel.bind(j, obj(get(r.update.body, 'job_status')), {'job_id': text(get(j, 'id')), 'status': get(j, 'status'), 'total': get(j, 'total'), 'progress': get(j, 'progress'), 'message': get(j, 'message'), 'results': objects(get(j, 'results', [])).map(x, {'ticket_id': text(get(x, 'id', '')), 'success': get(x, 'success') != false, 'error': text(first([get(x, 'errors'), get(x, 'error'), '']))})})",
+      "preview": {
+        "target": "string(size(input.ticket_ids)) + ' tickets'",
+        "rows": "[{'field': 'Tags', 'before': '', 'after': input.tags.map(t, text(t)).join(', ')}]"
+      },
+      "undo": "untag_tickets",
+      "undo_note": "Undoing it removes these tags from every ticket, also from tickets that had them before."
+    },
+    "untag_tickets": {
+      "title": "Remove tags from tickets",
+      "description": "Removes tags from up to 100 tickets, keeping their other tags. The result is a job; Check a background job says when it is done.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 1,
+            "maxItems": 100,
+            "description": "the ticket numbers, from Search tickets or View tickets; at most 100"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 20,
+            "description": "the tags to remove, each one word"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "total": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "progress": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "results": {
+            "type": "array"
+          }
+        }
+      },
+      "classes": {
+        "job_id": "identifier",
+        "ticket_id": "identifier",
+        "message": "text",
+        "error": "text",
+        "progress": "organisational",
+        "results": "organisational"
+      },
+      "checks": [
+        {
+          "if": "type(input.ticket_ids) != list || size(input.ticket_ids) == 0 || size(input.ticket_ids) > 100",
+          "error": "'Give between 1 and 100 ticket numbers.'"
+        },
+        {
+          "if": "type(input.tags) != list || size(input.tags) == 0 || input.tags.exists(t, !text(t).matches('^[^ ]+$'))",
+          "error": "'Give one or more tags, each a single word without spaces.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "update",
+          "method": "PUT",
+          "path": "'/tickets/update_many'",
+          "query": {
+            "ids": "input.ticket_ids.map(i, string(int(i))).join(',')"
+          },
+          "json": "{'ticket': {'remove_tags': input.tags.map(t, text(t))}}"
+        }
+      ],
+      "output": "cel.bind(j, obj(get(r.update.body, 'job_status')), {'job_id': text(get(j, 'id')), 'status': get(j, 'status'), 'total': get(j, 'total'), 'progress': get(j, 'progress'), 'message': get(j, 'message'), 'results': objects(get(j, 'results', [])).map(x, {'ticket_id': text(get(x, 'id', '')), 'success': get(x, 'success') != false, 'error': text(first([get(x, 'errors'), get(x, 'error'), '']))})})",
+      "preview": {
+        "target": "string(size(input.ticket_ids)) + ' tickets'",
+        "rows": "[{'field': 'Tags', 'before': input.tags.map(t, text(t)).join(', '), 'after': ''}]"
+      },
+      "undo": "tag_tickets",
+      "undo_note": "Undoing it adds these tags back to every ticket, also to tickets that did not have them."
+    },
+    "merge_tickets": {
+      "title": "Merge tickets",
+      "description": "Merges up to 5 tickets into another ticket: their comments are copied to it as a private note and they are closed. Merging can't be undone. The result is a job; Check a background job says when it is done.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "into": {
+            "type": "integer",
+            "description": "the ticket to keep"
+          },
+          "ticket_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 1,
+            "maxItems": 5,
+            "description": "the tickets to merge into it and close"
+          },
+          "comment": {
+            "type": "string",
+            "description": "a private note to add to the kept ticket; Zendesk writes its own when empty"
+          }
+        },
+        "required": [
+          "into"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "total": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "progress": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "results": {
+            "type": "array"
+          }
+        }
+      },
+      "classes": {
+        "job_id": "identifier",
+        "ticket_id": "identifier",
+        "message": "text",
+        "error": "text",
+        "progress": "organisational",
+        "results": "organisational"
+      },
+      "require": [
+        "into"
+      ],
+      "defaults": {
+        "comment": ""
+      },
+      "checks": [
+        {
+          "if": "type(input.ticket_ids) != list || size(input.ticket_ids) == 0 || size(input.ticket_ids) > 5",
+          "error": "'Give between 1 and 5 tickets to merge.'"
+        },
+        {
+          "if": "input.ticket_ids.exists(i, int(i) == int(input.into))",
+          "error": "'A ticket can not be merged into itself.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "merge",
+          "method": "POST",
+          "path": "'/tickets/' + seg(string(int(input.into))) + '/merge'",
+          "json": "compact({'ids': input.ticket_ids.map(i, int(i)), 'target_comment': text(input.comment) != '' ? dyn(text(input.comment)) : null, 'target_comment_is_public': false, 'source_comment_is_public': false})"
+        }
+      ],
+      "output": "cel.bind(j, obj(get(r.merge.body, 'job_status')), {'job_id': text(get(j, 'id')), 'status': get(j, 'status'), 'total': get(j, 'total'), 'progress': get(j, 'progress'), 'message': get(j, 'message'), 'results': objects(get(j, 'results', [])).map(x, {'ticket_id': text(get(x, 'id', '')), 'success': get(x, 'success') != false, 'error': text(first([get(x, 'errors'), get(x, 'error'), '']))})})",
+      "preview": {
+        "read": "get_ticket",
+        "input": "{'ticket_id': string(int(input.into))}",
+        "target": "before == null ? 'Ticket ' + string(int(input.into)) : 'Ticket ' + string(int(input.into)) + ': ' + text(get(before, 'subject'))",
+        "rows": "[{'field': 'Merged into it', 'before': input.ticket_ids.map(i, string(int(i))).join(', '), 'after': 'closed'}]"
+      },
+      "undo": false,
+      "undo_note": "Merging can't be undone: the merged tickets stay closed.",
+      "always_approve": true
+    },
+    "close_solved_tickets": {
+      "title": "Close solved tickets",
+      "description": "Closes up to 100 solved tickets for good; tickets in another status are skipped and listed. A closed ticket can't be reopened: a requester's reply makes a new ticket. The result is a job; Check a background job says when it is done.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 1,
+            "maxItems": 100,
+            "description": "the solved tickets' numbers, from Search tickets with status solved; at most 100"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "total": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "progress": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "results": {
+            "type": "array"
+          },
+          "closing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "skipped": {
+            "type": "array"
+          }
+        }
+      },
+      "classes": {
+        "job_id": "identifier",
+        "ticket_id": "identifier",
+        "message": "text",
+        "error": "text",
+        "closing": "identifier",
+        "progress": "organisational",
+        "results": "organisational",
+        "skipped": "organisational"
+      },
+      "checks": [
+        {
+          "if": "type(input.ticket_ids) != list || size(input.ticket_ids) == 0 || size(input.ticket_ids) > 100",
+          "error": "'Give between 1 and 100 ticket numbers.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/tickets/show_many'",
+          "query": {
+            "ids": "input.ticket_ids.map(i, string(int(i))).join(',')"
+          },
+          "after": [
+            {
+              "if": "!objects(get(r.get.body, 'tickets', [])).exists(t, get(t, 'status') == 'solved')",
+              "code": "invalid_input",
+              "error": "'None of these tickets is solved; only solved tickets can be closed.'"
+            }
+          ]
+        },
+        {
+          "name": "update",
+          "method": "PUT",
+          "path": "'/tickets/update_many'",
+          "query": {
+            "ids": "objects(get(r.get.body, 'tickets', [])).filter(t, get(t, 'status') == 'solved').map(t, string(t.id)).join(',')"
+          },
+          "json": "{'ticket': {'status': 'closed'}}"
+        }
+      ],
+      "output": "cel.bind(ts, objects(get(r.get.body, 'tickets', [])), cel.bind(j, obj(get(r.update.body, 'job_status')), merge({'job_id': text(get(j, 'id')), 'status': get(j, 'status'), 'total': get(j, 'total'), 'progress': get(j, 'progress'), 'message': get(j, 'message'), 'results': objects(get(j, 'results', [])).map(x, {'ticket_id': text(get(x, 'id', '')), 'success': get(x, 'success') != false, 'error': text(first([get(x, 'errors'), get(x, 'error'), '']))})}, {'closing': ts.filter(t, get(t, 'status') == 'solved').map(t, string(t.id)), 'skipped': ts.filter(t, get(t, 'status') != 'solved').map(t, {'ticket_id': string(t.id), 'status': get(t, 'status')}) + input.ticket_ids.filter(i, !ts.exists(t, int(t.id) == int(i))).map(i, {'ticket_id': string(int(i)), 'status': 'not found'})})))",
+      "preview": {
+        "target": "string(size(input.ticket_ids)) + ' tickets'",
+        "rows": "[{'field': 'Status', 'before': 'solved', 'after': 'closed'}]"
+      },
+      "undo": false,
+      "undo_note": "Closed tickets can't be reopened.",
+      "always_approve": true
+    },
+    "list_macros": {
+      "title": "List macros",
+      "description": "Lists the active macros: saved sets of changes and replies agents apply to tickets.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "max": {
+            "type": "integer",
+            "description": "the most to list; 100 when empty",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "macros": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "macro_id": {
+                  "type": "integer"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "changes": {
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "classes": {
+        "macro_id": "organisational",
+        "title": "text",
+        "description": "text",
+        "changes": "text",
+        "more": "organisational"
+      },
+      "defaults": {
+        "max": 100
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/macros/active'",
+          "query": {
+            "per_page": "'100'"
+          },
+          "paginate": {
+            "type": "next_url",
+            "items": "objects(get(resp.body, 'macros', []))",
+            "next": "get(resp.body, 'next_page')",
+            "limit": "int(input.max)"
+          }
+        }
+      ],
+      "output": "{'macros': r.list.items.map(m, {'macro_id': get(m, 'id'), 'title': get(m, 'title'), 'description': text(get(m, 'description')), 'changes': objects(get(m, 'actions', [])).map(a, text(get(a, 'field')) + ': ' + toJSON(get(a, 'value')))}), 'count': size(r.list.items), 'more': r.list.more}"
+    },
+    "apply_macro": {
+      "title": "Apply a macro to a ticket",
+      "description": "Applies a macro to a ticket and saves the result: its changes to the ticket and any reply it adds. A public reply is emailed to the requester.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "description": "the ticket number"
+          },
+          "macro_id": {
+            "type": "integer",
+            "description": "the macro's id, from List macros"
+          }
+        },
+        "required": [
+          "ticket_id",
+          "macro_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "updated": {
+            "type": "boolean"
+          },
+          "replied": {
+            "type": "boolean"
+          }
+        }
+      },
+      "classes": {
+        "ticket_id": "identifier",
+        "replied": "organisational"
+      },
+      "require": [
+        "ticket_id",
+        "macro_id"
+      ],
+      "requests": [
+        {
+          "name": "apply",
+          "method": "GET",
+          "path": "'/tickets/' + seg(input.ticket_id) + '/macros/' + seg(string(int(input.macro_id))) + '/apply'"
+        },
+        {
+          "name": "update",
+          "method": "PUT",
+          "path": "'/tickets/' + seg(input.ticket_id)",
+          "json": "cel.bind(res, obj(get(r.apply.body, 'result')), {'ticket': merge(compact(obj(get(res, 'ticket'))), present(get(res, 'comment.body')) || present(get(res, 'comment.html_body')) ? {'comment': compact({'body': get(res, 'comment.body'), 'html_body': get(res, 'comment.html_body'), 'public': get(res, 'comment.public')})} : {})})"
+        }
+      ],
+      "output": "{'ticket_id': input.ticket_id, 'status': get(r.update.body, 'ticket.status'), 'updated': true, 'replied': present(get(r.apply.body, 'result.comment.body')) || present(get(r.apply.body, 'result.comment.html_body'))}",
+      "preview": {
+        "read": "list_macros",
+        "input": "{}",
+        "target": "'Ticket ' + text(input.ticket_id)",
+        "rows": "cel.bind(ms, before == null ? [] : before.macros.filter(m, int(m.macro_id) == int(input.macro_id)), [{'field': 'Macro', 'before': '', 'after': size(ms) > 0 ? text(ms[0].title) : string(int(input.macro_id))}] + (size(ms) > 0 ? ms[0].changes.map(c, {'field': 'Change', 'before': '', 'after': c}) : []))"
+      },
+      "undo_note": "Change the ticket's fields back to undo it. A reply the macro added stays, and a public one has been emailed to the requester."
+    },
+    "satisfaction_ratings": {
+      "title": "List satisfaction ratings",
+      "description": "Lists the ratings requesters gave solved tickets, newest first, with their comment and reason. Needs customer satisfaction turned on in Zendesk.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "score": {
+            "type": "string",
+            "enum": [
+              "",
+              "good",
+              "bad",
+              "good_with_comment",
+              "bad_with_comment"
+            ],
+            "description": "only good or bad ratings, or only those with a comment; all rated when empty"
+          },
+          "since": {
+            "type": "string",
+            "description": "only ratings given on or after this day, a date such as 2026-12-01; all when empty"
+          },
+          "max": {
+            "type": "integer",
+            "description": "the most to list; 100 when empty",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "ratings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "rating_id": {
+                  "type": "integer"
+                },
+                "ticket_id": {
+                  "type": "string"
+                },
+                "score": {
+                  "type": "string"
+                },
+                "comment": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "assignee_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "group_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "created": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "good": {
+            "type": "integer"
+          },
+          "bad": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "classes": {
+        "rating_id": "organisational",
+        "ticket_id": "identifier",
+        "score": "organisational",
+        "comment": "text",
+        "reason": "text",
+        "assignee_id": "identifier",
+        "group_id": "organisational",
+        "good": "organisational",
+        "bad": "organisational",
+        "more": "organisational"
+      },
+      "defaults": {
+        "score": "",
+        "since": "",
+        "max": 100
+      },
+      "checks": [
+        {
+          "if": "text(input.since) != '' && !text(input.since).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give since as a date, such as 2026-12-01.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/satisfaction_ratings'",
+          "query": {
+            "score": "text(input.score) == '' ? 'received' : text(input.score)",
+            "start_time": "text(input.since) == '' ? '' : string(int(timestamp(text(input.since) + 'T00:00:00Z')))",
+            "sort_order": "'desc'",
+            "per_page": "'100'"
+          },
+          "ok_status": [
+            403
+          ],
+          "after": [
+            {
+              "if": "r.list.status == 403",
+              "code": "permission_denied",
+              "error": "'Zendesk refused to list satisfaction ratings: customer satisfaction must be turned on (Admin Center → People → End users → Satisfaction) and the plan must include it.'"
+            }
+          ],
+          "paginate": {
+            "type": "next_url",
+            "items": "resp.status == 403 ? [] : objects(get(resp.body, 'satisfaction_ratings', []))",
+            "next": "get(resp.body, 'next_page')",
+            "limit": "int(input.max)"
+          }
+        }
+      ],
+      "output": "cel.bind(rs, r.list.items.map(x, {'rating_id': get(x, 'id'), 'ticket_id': text(get(x, 'ticket_id', '')), 'score': get(x, 'score'), 'comment': text(get(x, 'comment')), 'reason': text(get(x, 'reason')), 'assignee_id': get(x, 'assignee_id'), 'group_id': get(x, 'group_id'), 'created': get(x, 'created_at')}), {'ratings': rs, 'count': size(rs), 'good': size(rs.filter(x, text(x.score).startsWith('good'))), 'bad': size(rs.filter(x, text(x.score).startsWith('bad'))), 'more': r.list.more})"
+    },
+    "search_articles": {
+      "title": "Search help articles",
+      "description": "Finds help center articles by words in their title or text.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "the words to look for"
+          },
+          "max": {
+            "type": "integer",
+            "description": "the most to list; 25 when empty",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "articles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "article_id": {
+                  "type": "integer"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "link": {
+                  "type": "string"
+                },
+                "section_id": {
+                  "type": "integer"
+                },
+                "draft": {
+                  "type": "boolean"
+                },
+                "locale": {
+                  "type": "string"
+                },
+                "updated": {
+                  "type": "string"
+                },
+                "snippet": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "classes": {
+        "title": "text",
+        "snippet": "text",
+        "body": "text",
+        "article_id": "organisational",
+        "draft": "organisational",
+        "link": "organisational",
+        "locale": "organisational",
+        "more": "organisational",
+        "section_id": "organisational"
+      },
+      "require": [
+        "text"
+      ],
+      "defaults": {
+        "max": 25
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/help_center/articles/search'",
+          "query": {
+            "query": "text(input.text)",
+            "per_page": "'25'"
+          },
+          "ok_status": [
+            404
+          ],
+          "after": [
+            {
+              "if": "r.list.status == 404",
+              "code": "not_found",
+              "error": "'This Zendesk account has no help center turned on.'"
+            }
+          ],
+          "paginate": {
+            "type": "next_url",
+            "items": "resp.status == 404 ? [] : objects(get(resp.body, 'results', []))",
+            "next": "get(resp.body, 'next_page')",
+            "limit": "int(input.max)"
+          }
+        }
+      ],
+      "output": "{'articles': r.list.items.map(x, merge({'article_id': get(x, 'id'), 'title': get(x, 'title'), 'link': get(x, 'html_url'), 'section_id': get(x, 'section_id'), 'draft': get(x, 'draft') == true, 'locale': get(x, 'locale'), 'updated': get(x, 'updated_at')}, {'snippet': htmlText(text(get(x, 'snippet')))})), 'count': size(r.list.items), 'more': r.list.more}"
+    },
+    "get_article": {
+      "title": "Read a help article",
+      "description": "Gives one help center article with its text.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "article_id": {
+            "type": "integer",
+            "description": "the article's id, from Search help articles"
+          }
+        },
+        "required": [
+          "article_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "article_id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "section_id": {
+            "type": "integer"
+          },
+          "draft": {
+            "type": "boolean"
+          },
+          "locale": {
+            "type": "string"
+          },
+          "updated": {
+            "type": "string"
+          },
+          "found": {
+            "type": "boolean"
+          },
+          "body": {
+            "type": "string"
+          }
+        }
+      },
+      "classes": {
+        "title": "text",
+        "snippet": "text",
+        "body": "text",
+        "article_id": "organisational",
+        "draft": "organisational",
+        "found": "organisational",
+        "link": "organisational",
+        "locale": "organisational",
+        "section_id": "organisational"
+      },
+      "require": [
+        "article_id"
+      ],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/help_center/articles/' + seg(string(int(input.article_id)))",
+          "ok_status": [
+            404
+          ]
+        }
+      ],
+      "output": "r.get.status == 404 ? {'found': false, 'article_id': int(input.article_id)} : cel.bind(x, obj(get(r.get.body, 'article')), merge(merge({'found': true}, {'article_id': get(x, 'id'), 'title': get(x, 'title'), 'link': get(x, 'html_url'), 'section_id': get(x, 'section_id'), 'draft': get(x, 'draft') == true, 'locale': get(x, 'locale'), 'updated': get(x, 'updated_at')}), {'body': htmlText(text(get(x, 'body')))}))"
+    },
+    "archive_article": {
+      "title": "Archive a help article",
+      "description": "Archives a help center article: it leaves the help center but stays in Guide's archive, where it can be restored.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "article_id": {
+            "type": "integer",
+            "description": "the article's id, from Search help articles"
+          }
+        },
+        "required": [
+          "article_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "article_id": {
+            "type": "integer"
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        }
+      },
+      "require": [
+        "article_id"
+      ],
+      "requests": [
+        {
+          "name": "archive",
+          "method": "DELETE",
+          "path": "'/help_center/articles/' + seg(string(int(input.article_id)))",
+          "ok_status": [
+            404
+          ],
+          "after": [
+            {
+              "if": "r.archive.status == 404",
+              "code": "not_found",
+              "error": "'There is no article ' + string(input.article_id) + '.'"
+            }
+          ]
+        }
+      ],
+      "output": "{'article_id': int(input.article_id), 'archived': true}",
+      "preview": {
+        "read": "get_article",
+        "input": "{'article_id': input.article_id}",
+        "target": "before == null || before.found != true ? string(input.article_id) : text(before.title)",
+        "rows": "[{'field': 'Article', 'before': 'published', 'after': 'archived'}]"
+      },
+      "undo_note": "To undo it, restore the article from the archive in Zendesk Guide (Manage articles → Archived).",
+      "classes": {
+        "archived": "organisational",
+        "article_id": "organisational"
+      }
     }
   },
   "checks": [
@@ -319,13 +1926,29 @@
       "error": "'A Zendesk connection needs the address of your account, e.g. https://example.zendesk.com'"
     },
     {
-      "if": "!present(conn.email) || !present(conn.api_token)",
-      "error": "'A Zendesk connection needs the email address of the account and its API token'"
+      "if": "!(present(conn.client_id) && present(conn.client_secret)) && !(present(conn.email) && present(conn.api_token))",
+      "error": "'A Zendesk connection needs the identifier and secret of an OAuth client, from Admin Center → Apps and integrations → APIs → OAuth clients'"
     }
   ],
   "base_url": "trimRight(text(conn.base_url), '/') + '/api/v2'",
   "timeout_s": "first([conn.timeout_s, 30])",
-  "auth": [{"type": "basic", "username": "text(conn.email) + '/token'", "password": "text(conn.api_token)"}],
+  "auth": [
+    {
+      "when": "present(conn.client_id) && present(conn.client_secret)",
+      "type": "oauth2_client_credentials",
+      "token_url": "trimRight(text(conn.base_url), '/') + '/oauth/tokens'",
+      "client_id": "text(conn.client_id)",
+      "client_secret": "text(conn.client_secret)",
+      "scope": "'read write'"
+    },
+    {
+      "when": "present(conn.email) && present(conn.api_token)",
+      "type": "basic",
+      "username": "text(conn.email) + '/token'",
+      "password": "text(conn.api_token)"
+    },
+    {"type": "error", "error": "'A Zendesk connection needs the identifier and secret of an OAuth client'"}
+  ],
   "error_message": "cel.bind(e, get(body, 'error'), type(e) == string ? (type(get(body, 'description')) == string ? e + ': ' + body.description : e) : (type(get(e, 'message')) == string ? e.message : (type(get(body, 'description')) == string ? body.description : '')))",
   "test": {
     "requests": [{"name": "me", "method": "GET", "path": "'/users/me'"}],
@@ -366,6 +1989,125 @@
         "find_user",
         "suspend_user"
       ]
+    },
+    {
+      "key": "stale_tickets",
+      "title": "Follow up stale tickets",
+      "request": "In {system}, find the unsolved tickets nobody has changed for 7 days, grouped by assignee, and suggest who should pick up the unassigned ones. Don't change anything yet.",
+      "actions": [
+        "search_tickets",
+        "list_groups"
+      ]
+    },
+    {
+      "key": "unhappy_customers",
+      "title": "Look at bad ratings",
+      "request": "In {system}, list this month's bad satisfaction ratings with their comments, and tell me what they have in common.",
+      "actions": [
+        "satisfaction_ratings",
+        "get_ticket"
+      ]
     }
-  ]
+  ],
+  "translations": {
+    "ro": {
+      "Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users.": "Caută, atribuie, etichetează, unește și închide tichete Zendesk, aplică macrocomenzi, citește evaluări și articole de ajutor și administrează utilizatori.",
+      "Account address": "Adresa contului",
+      "The address of your Zendesk account, with no path after it.": "Adresa contului tău Zendesk, fără cale după ea.",
+      "https://example.zendesk.com": "https://example.zendesk.com",
+      "Email address": "Adresa de e-mail",
+      "ada@example.org": "ada@example.org",
+      "API token": "Token API",
+      "Admin Center → Apps and integrations → APIs → API tokens → Add API token: give it a description and click Save.": "Admin Center → Apps and integrations → APIs → API tokens → Add API token: dă-i o descriere și apasă Save.",
+      "OAuth client identifier": "Identificatorul clientului OAuth",
+      "The Identifier of the OAuth client you add in Zendesk for incentru.": "Identifier-ul clientului OAuth pe care îl adaugi în Zendesk pentru incentru.",
+      "Admin Center → Apps and integrations → APIs → OAuth clients → Add OAuth client: the Identifier field.": "Admin Center → Apps and integrations → APIs → OAuth clients → Add OAuth client: câmpul Identifier.",
+      "OAuth client secret": "Secretul clientului OAuth",
+      "The Secret Zendesk shows once when you save the OAuth client.": "Secret-ul pe care Zendesk îl afișează o singură dată când salvezi clientul OAuth.",
+      "Admin Center → Apps and integrations → APIs → OAuth clients → Add OAuth client: copy the Secret after Save, as it is shown only once.": "Admin Center → Apps and integrations → APIs → OAuth clients → Add OAuth client: copiază Secret-ul după Save, deoarece este afișat o singură dată.",
+      "Only for a connection made with an API token, which Zendesk stops accepting on 30 April 2027: the email address of the user the token belongs to.": "Doar pentru o conexiune făcută cu un token API (Zendesk nu mai acceptă tokenuri API de la 30 aprilie 2027): adresa de e-mail a utilizatorului căruia îi aparține tokenul.",
+      "Only for a connection made with an API token, which Zendesk stops accepting on 30 April 2027: the token, used with the email address in place of a password.": "Doar pentru o conexiune făcută cu un token API (Zendesk nu mai acceptă tokenuri API de la 30 aprilie 2027): tokenul, folosit împreună cu adresa de e-mail în locul unei parole.",
+      "Sign in to Zendesk as the administrator incentru should act as, and open the Admin Center. Tickets and changes are made as this administrator: to tell incentru's changes apart from your own, first make an administrator user for incentru and sign in as that user.": "Autentifică-te în Zendesk ca administratorul în numele căruia trebuie să lucreze incentru și deschide Admin Center. Tichetele și modificările se fac ca acest administrator: ca să deosebești modificările incentru de ale tale, creează întâi un utilizator administrator pentru incentru și autentifică-te ca acel utilizator.",
+      "Open Apps and integrations → APIs → OAuth clients and click Add OAuth client.": "Deschide Apps and integrations → APIs → OAuth clients și apasă Add OAuth client.",
+      "Give it a name such as incentru and set Client kind to Confidential. If Zendesk asks for a Redirect URL, enter your account address: incentru does not use it. Leave Scopes empty.": "Dă-i un nume, de exemplu incentru, și setează Client kind la Confidential. Dacă Zendesk cere un Redirect URL, scrie adresa contului: incentru nu îl folosește. Lasă Scopes gol.",
+      "Click Save, copy the Secret (Zendesk shows it in full only once), then click Save again.": "Apasă Save, copiază Secret-ul (Zendesk îl afișează complet o singură dată), apoi apasă din nou Save.",
+      "Paste your account address, the client's Identifier and its Secret here.": "Lipește aici adresa contului, Identifier-ul clientului și Secret-ul lui.",
+      "Zendesk did not accept the OAuth client, or its administrator may not do this.": "Zendesk nu a acceptat clientul OAuth sau este posibil ca administratorul lui să nu aibă voie să facă asta.",
+      "Check the Identifier and Secret under Admin Center → Apps and integrations → APIs → OAuth clients. The client kind must be Confidential, and its Scopes empty or including read and write. The administrator who added the client must still be an active administrator. For a connection made with an API token, check the email address, that API token access is on under APIs → API configuration, and that the token still exists: Zendesk deletes tokens that go unused for 30 days.": "Verifică Identifier-ul și Secret-ul în Admin Center → Apps and integrations → APIs → OAuth clients. Client kind trebuie să fie Confidential, iar Scopes gol sau să includă read și write. Administratorul care a adăugat clientul trebuie să fie în continuare un administrator activ. Pentru o conexiune făcută cu un token API, verifică adresa de e-mail, că accesul cu token API este activat în APIs → API configuration și că tokenul există încă: Zendesk șterge tokenurile nefolosite timp de 30 de zile.",
+      "Timeout (seconds)": "Timp de așteptare (secunde)",
+      "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
+      "The account address is not valid.": "Adresa contului nu este validă.",
+      "Give the address starting with https://, such as https://example.zendesk.com.": "Scrie adresa începând cu https://, de exemplu https://example.zendesk.com.",
+      "This address does not answer as a Zendesk account.": "Această adresă nu răspunde ca un cont Zendesk.",
+      "Check the account address: it is https:// followed by your subdomain and .zendesk.com, with no path.": "Verifică adresa contului: este https:// urmat de subdomeniul tău și .zendesk.com, fără cale.",
+      "Ticket text": "Textul tichetului",
+      "How your AI reads what people write in tickets. Anyone can write one and they often name other people, so your AI gets a short summary written by a model you run, not the text, unless you choose otherwise.": "Cum citește AI-ul tău ce scriu oamenii în tichete. Oricine poate scrie unul și adesea apar nume de oameni, așa că AI-ul tău primește un scurt rezumat scris de un model pe care îl rulezi tu, nu textul, dacă nu alegi altfel.",
+      "Summarise a ticket": "Rezumă un tichet",
+      "In {system}, read ticket 1234 and tell me what the customer needs and what we have said so far.": "În {system}, citește tichetul 1234 și spune-mi de ce are nevoie clientul și ce i-am spus până acum.",
+      "Answer a ticket": "Răspunde la un tichet",
+      "In {system}, draft a reply to ticket 1234 and show it to me. Once I agree, add it to the ticket and set it to pending.": "În {system}, redactează un răspuns la tichetul 1234 și arată-mi-l. După ce sunt de acord, adaugă-l la tichet și setează-l pe pending.",
+      "Log a request": "Înregistrează o cerere",
+      "In {system}, create a ticket for jordan@example.org saying they can't sign in to the customer portal, with high priority.": "În {system}, creează un tichet pentru jordan@example.org care spune că nu se poate autentifica în portalul clienților, cu prioritate mare.",
+      "Stop a spam sender": "Oprește un expeditor de spam",
+      "In {system}, find the user spam@example.com and suspend them so their tickets stop coming in.": "În {system}, găsește utilizatorul spam@example.com și suspendă-l ca să nu mai intre tichetele lui.",
+      "Create a ticket": "Creează un tichet",
+      "Delete the ticket in Zendesk to undo it; the requester may already have been emailed.": "Șterge tichetul în Zendesk ca să anulezi acțiunea; este posibil ca solicitantul să fi primit deja un e-mail.",
+      "Create a user": "Creează un utilizator",
+      "Delete the user in Zendesk to undo it.": "Șterge utilizatorul în Zendesk ca să anulezi acțiunea.",
+      "Find users": "Găsește utilizatori",
+      "Get a ticket": "Obține un tichet",
+      "Suspend a user": "Suspendă un utilizator",
+      "Unsuspend a user": "Reactivează un utilizator suspendat",
+      "Update a ticket": "Actualizează un tichet",
+      "Change the status or priority back to undo it. A comment stays, and a public one has been emailed to the requester.": "Schimbă la loc statusul sau prioritatea ca să anulezi acțiunea. Un comentariu rămâne, iar unul public a fost trimis prin e-mail solicitantului.",
+      "Requester": "Solicitant",
+      "Priority": "Prioritate",
+      "Role": "Rol",
+      "Account": "Cont",
+      "suspended": "suspendat",
+      "active": "activ",
+      "Status": "Stare",
+      "Comment": "Comentariu",
+      "internal note": "notă internă",
+      "public reply": "răspuns public",
+      "Follow up stale tickets": "Urmărește tichetele rămase fără activitate",
+      "In {system}, find the unsolved tickets nobody has changed for 7 days, grouped by assignee, and suggest who should pick up the unassigned ones. Don't change anything yet.": "În {system}, găsește tichetele nerezolvate pe care nu le-a modificat nimeni de 7 zile, grupate pe persoana căreia îi sunt atribuite, și sugerează cine ar trebui să preia tichetele neatribuite. Nu schimba nimic deocamdată.",
+      "Look at bad ratings": "Verifică evaluările negative",
+      "In {system}, list this month's bad satisfaction ratings with their comments, and tell me what they have in common.": "În {system}, listează evaluările negative de satisfacție din luna aceasta, cu comentariile lor, și spune-mi ce au în comun.",
+      "Apply a macro to a ticket": "Aplică o macrocomandă unui tichet",
+      "Change the ticket's fields back to undo it. A reply the macro added stays, and a public one has been emailed to the requester.": "Schimbă la loc câmpurile tichetului ca să anulezi acțiunea. Un răspuns adăugat de macrocomandă rămâne, iar unul public a fost trimis prin e-mail solicitantului.",
+      "Macro": "Macrocomandă",
+      "Change": "Modificare",
+      "Archive a help article": "Arhivează un articol de ajutor",
+      "To undo it, restore the article from the archive in Zendesk Guide (Manage articles → Archived).": "Ca să anulezi acțiunea, restaurează articolul din arhivă în Zendesk Guide (Manage articles → Archived).",
+      "Article": "Articol",
+      "published": "publicat",
+      "archived": "arhivat",
+      "Assign tickets": "Atribuie tichete",
+      "To undo it, assign the tickets back to whoever had them; Search tickets showed who that was.": "Ca să anulezi acțiunea, atribuie tichetele înapoi celor care le aveau; Search tickets arăta cine erau aceștia.",
+      "Assignee": "Persoana atribuită",
+      "Group": "Grup",
+      "Close solved tickets": "Închide tichetele rezolvate",
+      "Closed tickets can't be reopened.": "Tichetele închise nu pot fi redeschise.",
+      "solved": "rezolvat",
+      "closed": "închis",
+      "Read a help article": "Citește un articol de ajutor",
+      "Check a background job": "Verifică o sarcină din fundal",
+      "List groups": "Listează grupurile",
+      "List macros": "Listează macrocomenzile",
+      "List views": "Listează vizualizările",
+      "Merge tickets": "Îmbină tichete",
+      "Merging can't be undone: the merged tickets stay closed.": "Îmbinarea nu poate fi anulată: tichetele îmbinate rămân închise.",
+      "Merged into it": "Îmbinate în el",
+      "List satisfaction ratings": "Listează evaluările de satisfacție",
+      "Search help articles": "Caută articole de ajutor",
+      "Search tickets": "Caută tichete",
+      "Tag tickets": "Etichetează tichete",
+      "Tags": "Etichete",
+      "Remove tags from tickets": "Elimină etichete de pe tichete",
+      "List a view's tickets": "Listează tichetele unei vizualizări",
+      "Undoing it removes these tags from every ticket, also from tickets that had them before.": "Anularea șterge aceste etichete de pe fiecare tichet, chiar și de pe tichetele care le aveau dinainte.",
+      "Undoing it adds these tags back to every ticket, also to tickets that did not have them.": "Anularea adaugă din nou aceste etichete pe fiecare tichet, chiar și pe tichetele care nu le aveau."
+    }
+  }
 }
