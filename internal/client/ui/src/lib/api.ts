@@ -1,10 +1,12 @@
 // Copyright 2026 The InCentru owners
 // SPDX-License-Identifier: Apache-2.0
 
-// Requests to the Client on this computer, with the session and the language shown.
+// Requests to the Client on this computer, with the session and the language shown. While a
+// server is chosen, they go on to it: see target.svelte.ts.
 
 import { lang, t } from "./i18n";
 import { getSession } from "./session";
+import { routed } from "./target.svelte";
 
 /** ApiError is a problem in words a person can read; detail is the technical part, if any. */
 export class ApiError extends Error {
@@ -21,7 +23,7 @@ const headers = () => ({ Authorization: "Bearer " + getSession(), "Accept-Langua
 
 async function send(path: string, init: RequestInit): Promise<Response> {
   try {
-    return await fetch(path, init);
+    return await fetch(routed(path), init);
   } catch (e) {
     throw new ApiError(`${t("Can't reach incentru. Is it still running?")} ${(e as Error).message}`);
   }

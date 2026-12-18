@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/tls"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -17,9 +18,11 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/pairing"
 )
 
 // LinkLifetime is how long the one-time link works when nobody opens it.
@@ -43,6 +46,16 @@ type Config struct {
 	// Host is an address of this machine on another network that the Client also listens on,
 	// so a browser on another device can open it; "" listens on 127.0.0.1 only.
 	Host string
+	// Pair, on a server, is its side of pairing: the Client then also listens on PairListen
+	// for paired apps.
+	Pair       *pairing.Server
+	PairListen string
+	// ServerName is the name a paired app shows for this server.
+	ServerName string
+	// Servers, in the app, are the servers it is paired with.
+	Servers *pairing.Servers
+	// AppName is the name this app pairs under, such as the computer's name.
+	AppName string
 }
 
 // Server is the Client's HTTP server, listening on 127.0.0.1 and, when set, one more address
@@ -78,6 +91,15 @@ type Server struct {
 	notices  notices  // notifications for the incentru app
 	problems problems // what the app's menu lists beside the changes
 
+	pair       *pairing.Server
+	pairLn     net.Listener // the listener for paired apps, or nil
+	serverName string
+	servers    *pairing.Servers
+	appName    string
+	serverHTTP sync.Map // *http.Client to each paired server, by id and fingerprint
+	// serverWaiting counts the changes waiting for approval on the paired servers.
+	serverWaiting atomic.Int64
+
 	hostMu sync.Mutex
 	host   string       // the other address the Client listens on, or ""
 	hostLn net.Listener // its listener
@@ -110,6 +132,7 @@ func Start(cfg Config) (*Server, error) {
 		ops: cfg.Ops, log: cfg.Log, now: cfg.Now, ln: ln, port: ln.Addr().(*net.TCPAddr).Port,
 		key: key, stateDir: cfg.StateDir, stop: make(chan struct{}),
 		links: map[string]link{}, sessions: map[string]*session{},
+		pair: cfg.Pair, serverName: cfg.ServerName, servers: cfg.Servers, appName: cfg.AppName,
 	}
 	s.loadSessions()
 	if s.first, err = s.newLink(""); err != nil {
@@ -125,6 +148,18 @@ func Start(cfg Config) (*Server, error) {
 		IdleTimeout:       60 * time.Second,
 		MaxHeaderBytes:    16 << 10,
 		ErrorLog:          slog.NewLogLogger(cfg.Log.Handler(), slog.LevelWarn),
+	}
+	if cfg.Pair != nil {
+		addr := cfg.PairListen
+		if addr == "" {
+			addr = ":" + strconv.Itoa(pairing.DefaultPort)
+		}
+		pl, err := net.Listen("tcp", addr)
+		if err != nil {
+			ln.Close()
+			return nil, fmt.Errorf("the server cannot listen for apps on %s: %w", addr, err)
+		}
+		s.pairLn = tls.NewListener(pl, cfg.Pair.TLSConfig())
 	}
 	if cfg.Host != "" {
 		if err := s.SetHost(cfg.Host); err != nil {
@@ -301,17 +336,69 @@ func (s *Server) Handler() http.Handler { return s.handler }
 func (s *Server) Serve(ctx context.Context) error {
 	done := make(chan error, 1)
 	go func() { done <- s.srv.Serve(s.ln) }()
+	var apps *http.Server
+	if s.pairLn != nil {
+		apps = &http.Server{
+			Handler:           s.pair.Handler(func() string { return s.serverName }, s.deviceGuard(s.routes())),
+			ReadHeaderTimeout: 10 * time.Second,
+			ReadTimeout:       60 * time.Second,
+			WriteTimeout:      120 * time.Second,
+			IdleTimeout:       90 * time.Second,
+			MaxHeaderBytes:    16 << 10,
+			ErrorLog:          slog.NewLogLogger(s.log.Handler(), slog.LevelError),
+		}
+		go func() { _ = apps.Serve(s.pairLn) }()
+	}
 	select {
 	case err := <-done:
+		if apps != nil {
+			apps.Close()
+		}
 		return err
 	case <-ctx.Done():
 	case <-s.stop:
 	}
 	shut, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+	if apps != nil {
+		_ = apps.Shutdown(shut)
+	}
 	err := s.srv.Shutdown(shut)
 	<-done
 	return err
+}
+
+// PairAddress is the address the server listens on for paired apps, or nil.
+func (s *Server) PairAddress() net.Addr {
+	if s.pairLn == nil {
+		return nil
+	}
+	return s.pairLn.Addr()
+}
+
+// deviceGuard lets a paired app, which the pairing listener let through, reach the API routes
+// its scope allows. No browser is involved: the app's key stands for the session.
+func (s *Server) deviceGuard(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Cache-Control", "no-store")
+		h.Set("X-Content-Type-Options", "nosniff")
+		lang := i18n.Pick(r.Header.Get("Accept-Language"))
+		if lang == "" {
+			lang = i18n.English
+		}
+		r = r.WithContext(i18n.WithLang(r.Context(), lang))
+		w = &langWriter{ResponseWriter: w, lang: lang}
+		if !strings.HasPrefix(r.URL.Path, "/api/") || !allows(ScopeDevice, r.Method, r.URL.Path) {
+			fail(w, http.StatusForbidden, "Do this on the server itself.")
+			return
+		}
+		r = r.WithContext(context.WithValue(r.Context(), scopeKey{}, ScopeDevice))
+		if !checkBody(w, r) {
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // keyless are the routes that need no session: the link exchange, and those that need the
@@ -319,6 +406,7 @@ func (s *Server) Serve(ctx context.Context) error {
 var keyless = map[string]bool{
 	"POST /api/session": true, "POST /api/link": true, "POST /api/stop": true,
 	"GET /api/app": true, "POST /api/app/approve": true,
+	"POST /api/server/pair-code": true, "GET /api/server/apps": true, "POST /api/server/unpair": true,
 }
 
 // langWriter carries the language of the request it answers, so errors are written in it.
@@ -414,26 +502,36 @@ func (s *Server) guard(next http.Handler) http.Handler {
 				}
 				r = r.WithContext(context.WithValue(r.Context(), scopeKey{}, scope))
 			}
-			if r.Method != http.MethodGet && r.Method != http.MethodHead {
-				mt, _, _ := strings.Cut(r.Header.Get("Content-Type"), ";")
-				if strings.TrimSpace(strings.ToLower(mt)) != "application/json" {
-					fail(w, http.StatusUnsupportedMediaType, "send JSON")
-					return
-				}
-				limit := int64(maxBody)
-				switch r.URL.Path {
-				case "/api/openapi/summary":
-					limit = maxOpenAPIBody // an API's whole description
-				case "/api/data/import":
-					limit = maxImportBody // a whole setup file
-				case "/api/copies/open":
-					limit = maxCopyFile // a file to open
-				case "/api/copies/text", "/api/copies/names-back":
-					limit = maxCopyTextBody // a pasted text
-				}
-				r.Body = http.MaxBytesReader(w, r.Body, limit)
+			if !checkBody(w, r) {
+				return
 			}
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// checkBody refuses an API request that changes something unless it sends JSON, and limits how
+// much it may send. A request to a paired server is limited as the server limits it.
+func checkBody(w http.ResponseWriter, r *http.Request) bool {
+	if r.Method == http.MethodGet || r.Method == http.MethodHead {
+		return true
+	}
+	mt, _, _ := strings.Cut(r.Header.Get("Content-Type"), ";")
+	if strings.TrimSpace(strings.ToLower(mt)) != "application/json" {
+		fail(w, http.StatusUnsupportedMediaType, "send JSON")
+		return false
+	}
+	limit := int64(maxBody)
+	switch innerPath(r.URL.Path) {
+	case "/api/openapi/summary":
+		limit = maxOpenAPIBody // an API's whole description
+	case "/api/data/import":
+		limit = maxImportBody // a whole setup file
+	case "/api/copies/open":
+		limit = maxCopyFile // a file to open
+	case "/api/copies/text", "/api/copies/names-back":
+		limit = maxCopyTextBody // a pasted text
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
+	return true
 }

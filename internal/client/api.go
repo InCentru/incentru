@@ -302,6 +302,7 @@ func (s *Server) routes() http.Handler {
 	s.taskRoutes(mux)
 	s.routineRoutes(mux)
 	s.copyRoutes(mux)
+	s.serverRoutes(mux)
 	mux.HandleFunc("GET /api/connections/{name}", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (ConnectionDetail, error) { return s.ops.Connection(r.Context(), r.PathValue("name")) }))
 	})
@@ -838,6 +839,15 @@ func (s *Server) routes() http.Handler {
 		}
 		if !decode(w, r, &in) {
 			return
+		}
+		// A paired app may not set up AI tools or this machine's other address: those act on
+		// the server machine itself, as the routes deviceDenied lists do.
+		if requestScope(r) == ScopeDevice {
+			switch in.Action {
+			case health.ActionSetUpAI, health.ActionUpdateAITool, health.ActionRetryPhone:
+				fail(w, http.StatusForbidden, "Do this on the server itself.")
+				return
+			}
 		}
 		s.write.Lock()
 		defer s.write.Unlock()

@@ -6,6 +6,7 @@
 
 import { ApiError, get, post } from "./api";
 import { t } from "./i18n";
+import { ON_SERVER, onServer } from "./target.svelte";
 
 interface Started {
   url: string;
@@ -48,6 +49,8 @@ export async function signIn(
     win?.close();
     throw e;
   };
+  // The system's page sends the browser back to the machine the sign-in started on.
+  if (onServer()) return fail(new ApiError(t(ON_SERVER)));
   let started: Started;
   try {
     started = await post<Started>("/api/sign-in/start", { connector, connection, set });

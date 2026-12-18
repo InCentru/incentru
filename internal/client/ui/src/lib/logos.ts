@@ -6,11 +6,13 @@
 // script and loads nothing else, and the mask makes the logo follow the theme.
 
 import { getSession } from "./session";
+import { routed } from "./target.svelte";
 
 const logos = new Map<string, Promise<string | null>>();
 
 /** logo is an address of the picture that a mask can use, or null when there is none to show. */
-export function logo(url: string): Promise<string | null> {
+export function logo(path: string): Promise<string | null> {
+  const url = routed(path);
   let got = logos.get(url);
   if (!got) {
     got = fetch(url, { headers: { Authorization: "Bearer " + getSession() } })

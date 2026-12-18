@@ -5,19 +5,23 @@ package main
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/pairing"
 	"github.com/InCentru/incentru/internal/service"
 	"github.com/InCentru/incentru/internal/update"
 	"github.com/InCentru/incentru/internal/version"
@@ -31,6 +35,9 @@ incentru.
   install     Install and start the service (needs an administrator)
   status      Say whether the service runs, and what it looks after
   logs        Show the service's latest messages; -f keeps showing new ones
+  pair        Show a one-time code that connects the incentru app on your computer
+  apps        List the apps paired with this server
+  unpair      Disconnect an app: unpair NAME
   uninstall   Stop and remove the service (keeps its systems and settings unless --purge)
   run         Run the service in this terminal; the service manager runs this
 `
@@ -52,6 +59,12 @@ func runServer(ctx context.Context, args []string, stdout, stderr io.Writer, get
 		return serverStatus(ctx, args[1:], stdout, stderr)
 	case "logs":
 		return serverLogs(ctx, args[1:], stdout, stderr)
+	case "pair":
+		return serverPair(ctx, args[1:], stdout, stderr)
+	case "apps":
+		return serverApps(ctx, args[1:], stdout, stderr)
+	case "unpair":
+		return serverUnpair(ctx, args[1:], stdout, stderr)
 	case "help", "-h", "--help":
 		fmt.Fprint(stdout, serverUsage)
 		return 0
@@ -116,6 +129,7 @@ func serverInstall(args []string, stdout, stderr io.Writer, getenv func(string) 
 	name := flags.String("name", "", "the server's name (default: the host name)")
 	locksFile := flags.String("locks-file", "", "a lock file to install for the service (or set INCENTRU_LOCKS to its JSON); "+
 		"without one an existing lock file is kept")
+	listen := flags.String("listen", "", fmt.Sprintf("the address and port apps pair and connect on (default :%d)", pairing.DefaultPort))
 	userName := flags.String("user", "", "macOS: the user the service runs as (default: the user who ran sudo)")
 	if code, ok := parseFlags(flags, args); !ok {
 		return code
@@ -146,8 +160,15 @@ func serverInstall(args []string, stdout, stderr io.Writer, getenv func(string) 
 	if account == "" {
 		account = getenv("SUDO_USER")
 	}
+	var env map[string]string
+	if *listen != "" {
+		if _, _, err := net.SplitHostPort(*listen); err != nil {
+			return complain(stderr, 2, "--listen takes an address and port, such as :%d or 192.168.1.20:%d", pairing.DefaultPort, pairing.DefaultPort)
+		}
+		env = map[string]string{"INCENTRU_PAIR_LISTEN": *listen}
+	}
 	res, err := service.Install(serviceSystem(stderr), service.Options{
-		Binary: binary, SetupKey: key, Name: serverName, Locks: lockText, User: account})
+		Binary: binary, SetupKey: key, Name: serverName, Locks: lockText, User: account, Env: env})
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
@@ -167,8 +188,11 @@ func serverInstall(args []string, stdout, stderr io.Writer, getenv func(string) 
 var serverStarted = `incentru runs as a service on this machine. It runs your routines day and night,
 with no account.
 
+  ` + asAdmin("incentru server pair") + `       connect the incentru app on your computer to it
   ` + asAdmin("incentru server status") + `     what it looks after, and whether it runs
   ` + asAdmin("incentru apply -f FILE") + `     add systems and routines from a file
+
+The app reaches it on port ` + strconv.Itoa(pairing.DefaultPort) + `: let devices on your network through any firewall.
 `
 
 // notStarted is what `server install` prints for a node of InCentru Cloud that has nothing to
@@ -291,6 +315,11 @@ func serverStatus(ctx context.Context, args []string, stdout, stderr io.Writer) 
 			if app.NextRoutine != nil {
 				fmt.Fprintf(stdout, "  Routines:     %s\n", app.NextRoutine.Text)
 			}
+			if apps, err := pairedApps(ctx, st.StateDir); err == nil {
+				listen := cmp.Or(withSettings(st.StateDir, os.Getenv)("INCENTRU_PAIR_LISTEN"), envFileValue("INCENTRU_PAIR_LISTEN"),
+					":"+strconv.Itoa(pairing.DefaultPort))
+				fmt.Fprintf(stdout, "  Apps:         %d paired, connecting on %s\n", len(apps), listen)
+			}
 		} else if !isAdmin() {
 			fmt.Fprintln(stdout, "  Run it "+adminHow+" to see what waits and when routines run.")
 		}
@@ -386,4 +415,18 @@ func tailFile(ctx context.Context, path string, n int, follow bool, w io.Writer)
 func serverInstalledHere() bool {
 	st, err := service.Status(serviceSystem(io.Discard))
 	return err == nil && st.Installed
+}
+
+// envFileValue is a setting from the service's environment file on Linux, or "".
+func envFileValue(key string) string {
+	b, err := os.ReadFile(service.EnvPath)
+	if err != nil {
+		return ""
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		if v, ok := strings.CutPrefix(strings.TrimSpace(line), key+"="); ok {
+			return v
+		}
+	}
+	return ""
 }

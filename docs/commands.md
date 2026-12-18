@@ -44,8 +44,8 @@ the InCentru Client in the browser, and starts it in the background when it is n
 | `recover` | Restore the org key from the organisation's recovery kit, typed without echo. See [Secrets and org keys](secrets.md). |
 | `status` | Show the node's identity and connection, or that it runs on its own. |
 | `health` | Exit 0 if the node reached InCentru Cloud recently, or runs on its own. For container and service probes. |
-| `server install\|status\|logs\|uninstall` | Run incentru as the machine's own service on a server (Linux, macOS, Windows): routines day and night, with no account; `--setup-key` makes it a node of InCentru Cloud. `server run` is what the service runs. |
-| `apply -f FILE [--dry-run] [--prune]` | Add and change systems and routines described in a YAML or JSON file; secrets come from environment variables or files. |
+| `server install\|status\|logs\|pair\|apps\|unpair\|uninstall` | Run incentru as the machine's own service on a server (Linux, macOS, Windows): routines day and night, with no account; `--setup-key` makes it a node of InCentru Cloud. `server pair` shows a one-time code that connects the app on your computer; `server apps` lists the paired apps and `server unpair NAME` disconnects one. `server run` is what the service runs. See [Servers and Cloud](servers.md). |
+| `apply -f FILE [--dry-run] [--prune]` | Add and change systems and routines described in a YAML or JSON file; secrets come from environment variables or files. `--state-dir` picks another folder. See [Servers and Cloud](servers.md#describe-systems-and-routines-in-a-file). |
 | `preflight` | Check that this machine can reach InCentru Cloud (DNS, proxy, TLS). |
 | `version` | Print the version. |
 

@@ -1,0 +1,216 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"rsc.io/qr"
+
+	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/pairing"
+)
+
+// serviceDir is the state directory of the service installed here, for the commands that ask
+// it something with its launch key, which only an administrator may read.
+func serviceDir(command string, stderr io.Writer) (string, int, bool) {
+	if !isAdmin() {
+		return "", complain(stderr, 2, "run '%s' %s", command, adminHow), false
+	}
+	dir, ok := installedServerDir()
+	if !ok {
+		return "", complain(stderr, 1, "incentru is not installed as a service on this machine: run '%s' first",
+			asAdmin("incentru server install")), false
+	}
+	return dir, 0, true
+}
+
+// pairLink is the link that carries everything the app needs to pair: it can be pasted into
+// the app's Connect to a server box, or scanned.
+func pairLink(address, code, fingerprint string) string {
+	q := url.Values{"address": {address}, "code": {code}, "key": {fingerprint}}
+	return "incentru://pair?" + q.Encode()
+}
+
+func serverPair(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("server pair", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	showQR := flags.Bool("qr", false, "also show the pairing link as a QR code")
+	if code, ok := parseFlags(flags, args); !ok {
+		return code
+	}
+	dir, code, ok := serviceDir("server pair", stderr)
+	if !ok {
+		return code
+	}
+	var pc client.PairCode
+	if err := clientRequest(ctx, dir, http.MethodPost, "/api/server/pair-code", &pc); err != nil {
+		if strings.Contains(err.Error(), "401") {
+			return complain(stderr, 1, "this service runs as a node of InCentru Cloud: apps reach it through InCentru Cloud")
+		}
+		return complain(stderr, 1, "the service does not answer (%v): see '%s'", err, asAdmin("incentru server status"))
+	}
+	before, _ := pairedApps(ctx, dir)
+	addresses := client.PrivateAddresses()
+	shown := make([]string, len(addresses))
+	for i, a := range addresses {
+		shown[i] = a
+		if pc.Port != pairing.DefaultPort {
+			shown[i] = net.JoinHostPort(a, strconv.Itoa(pc.Port))
+		}
+	}
+	fmt.Fprintf(stdout, "Pairing code for %s:\n\n    %s\n\n", pc.Name, pairing.ShowCode(pc.Code))
+	fmt.Fprintln(stdout, "In the incentru app on your computer, open Settings, Server and team, Connect to a server,")
+	switch len(shown) {
+	case 0:
+		fmt.Fprintf(stdout, "and type this server's address and the code. The app reaches it on port %d.\n", pc.Port)
+	case 1:
+		fmt.Fprintf(stdout, "and type the address %s and the code.\n", shown[0])
+	default:
+		fmt.Fprintf(stdout, "and type one of these addresses and the code: %s.\n", strings.Join(shown, ", "))
+	}
+	fmt.Fprintln(stdout, "The code works once, for 10 minutes.")
+	if len(addresses) > 0 {
+		link := pairLink(net.JoinHostPort(addresses[0], strconv.Itoa(pc.Port)), pc.Code, pc.Fingerprint)
+		fmt.Fprintf(stdout, "\nOr paste this link into the address box:\n    %s\n", link)
+		if *showQR {
+			if q, err := qr.Encode(link, qr.M); err == nil {
+				fmt.Fprint(stdout, "\n"+terminalQR(q))
+			}
+		}
+	}
+	fmt.Fprintf(stdout, "\nThe app shows this server's key under Details: %s\n\n", pairing.ShowFingerprint(pc.Fingerprint))
+	fmt.Fprintln(stdout, "Waiting for the app... (Ctrl-C stops waiting; the code still works)")
+
+	tick := time.NewTicker(2 * time.Second)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return 0
+		case <-tick.C:
+		}
+		if time.Now().After(pc.Expires) {
+			fmt.Fprintf(stdout, "The code expired. Run '%s' for a new one.\n", asAdmin("incentru server pair"))
+			return 1
+		}
+		apps, err := pairedApps(ctx, dir)
+		if err != nil {
+			continue
+		}
+		for _, a := range apps {
+			if a.Paired.After(time.Now().Add(-pairing.CodeLife)) && !hasApp(before, a) {
+				fmt.Fprintf(stdout, "Paired with %s.\n", a.Name)
+				return 0
+			}
+		}
+	}
+}
+
+func hasApp(list []pairing.App, a pairing.App) bool {
+	for _, b := range list {
+		if b.Fingerprint == a.Fingerprint && b.Paired.Equal(a.Paired) {
+			return true
+		}
+	}
+	return false
+}
+
+func pairedApps(ctx context.Context, dir string) ([]pairing.App, error) {
+	var out struct {
+		Apps []pairing.App `json:"apps"`
+	}
+	err := clientRequest(ctx, dir, http.MethodGet, "/api/server/apps", &out)
+	return out.Apps, err
+}
+
+// terminalQR draws a QR code with half-block characters, two rows of modules a line, with the
+// quiet zone around it.
+func terminalQR(q *qr.Code) string {
+	const quiet = 2
+	dark := func(x, y int) bool {
+		if x < 0 || y < 0 || x >= q.Size || y >= q.Size {
+			return false
+		}
+		return q.Black(x, y)
+	}
+	var b strings.Builder
+	for y := -quiet; y < q.Size+quiet; y += 2 {
+		for x := -quiet; x < q.Size+quiet; x++ {
+			top, bottom := dark(x, y), dark(x, y+1)
+			switch {
+			case top && bottom:
+				b.WriteString(" ")
+			case top:
+				b.WriteString("▄")
+			case bottom:
+				b.WriteString("▀")
+			default:
+				b.WriteString("█")
+			}
+		}
+		b.WriteString("\n")
+	}
+	return b.String()
+}
+
+func serverApps(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("server apps", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	if code, ok := parseFlags(flags, args); !ok {
+		return code
+	}
+	dir, code, ok := serviceDir("server apps", stderr)
+	if !ok {
+		return code
+	}
+	apps, err := pairedApps(ctx, dir)
+	if err != nil {
+		return complain(stderr, 1, "the service does not answer (%v)", err)
+	}
+	if len(apps) == 0 {
+		fmt.Fprintf(stdout, "No app is paired with this server. Run '%s' to pair one.\n", asAdmin("incentru server pair"))
+		return 0
+	}
+	for _, a := range apps {
+		fmt.Fprintf(stdout, "%s  (paired %s)\n", a.Name, a.Paired.Local().Format("2 Jan 2006 15:04"))
+	}
+	return 0
+}
+
+func serverUnpair(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("server unpair", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	name := strings.Join(flags.Args(), " ")
+	if name == "" {
+		return complain(stderr, 2, "give the app's name, as 'server apps' lists it")
+	}
+	dir, code, ok := serviceDir("server unpair", stderr)
+	if !ok {
+		return code
+	}
+	var out struct {
+		Removed bool `json:"removed"`
+	}
+	if err := clientSend(ctx, dir, http.MethodPost, "/api/server/unpair", map[string]string{"name": name}, &out); err != nil {
+		return complain(stderr, 1, "the service does not answer (%v)", err)
+	}
+	if !out.Removed {
+		return complain(stderr, 1, "no app named %q is paired with this server", name)
+	}
+	fmt.Fprintf(stdout, "%s can no longer reach this server.\n", name)
+	return 0
+}

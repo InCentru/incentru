@@ -6,8 +6,9 @@ import App from "./App.svelte";
 import "./app.css";
 import { get, onSignedOut } from "./lib/api";
 import { languages, t, lang, useLanguage } from "./lib/i18n";
-import { elsewhere, getSession, keepAfter, readLink, setScope, setSession, takeAfter } from "./lib/session";
-import { app, clearCache, drawFromCache, go } from "./lib/store.svelte";
+import { elsewhere, getSession, keepAfter, phone, readLink, setScope, setSession, takeAfter } from "./lib/session";
+import { app, clearCache, drawFromCache, go, loadServers, view } from "./lib/store.svelte";
+import { viewing } from "./lib/target.svelte";
 import type { Me } from "./lib/types";
 
 /** gate shows the page that says how to open the Client, with what went wrong. */
@@ -83,6 +84,8 @@ async function start(): Promise<void> {
   drawFromCache();
   app.phase = "in";
   go();
+  // The menu offers the paired servers; a server shown that can't be listed is left.
+  if (!phone()) loadServers().catch(() => viewing.server && view(null));
 }
 
 start();

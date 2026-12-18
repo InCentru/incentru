@@ -1,0 +1,226 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package pairing
+
+import (
+	"context"
+	"crypto/tls"
+	"errors"
+	"io"
+	"net/http"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// listen serves s's listener for apps on loopback, answering "hello" to paired apps.
+func listen(t *testing.T, s *Server) string {
+	t.Helper()
+	ln, err := tls.Listen("tcp", "127.0.0.1:0", s.TLSConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	hello := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		app, _ := AppOf(r)
+		io.WriteString(w, "hello "+app.Name)
+	})
+	srv := &http.Server{Handler: s.Handler(func() string { return "Office server" }, hello)}
+	go srv.Serve(ln)
+	t.Cleanup(func() { srv.Close() })
+	return ln.Addr().String()
+}
+
+func newServer(t *testing.T) *Server {
+	t.Helper()
+	s, err := OpenServer(t.TempDir(), "office-server")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func newApp(t *testing.T) *Servers {
+	t.Helper()
+	a, err := OpenServers(t.TempDir(), "laptop")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a
+}
+
+func get(t *testing.T, app Identity, fingerprint, address string) (int, string) {
+	t.Helper()
+	c := &http.Client{Transport: Transport(app, fingerprint), Timeout: 5 * time.Second}
+	resp, err := c.Get("https://" + address + "/api/me")
+	if err != nil {
+		return 0, err.Error()
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, string(b)
+}
+
+func TestPairThenTalkOverPinnedKeys(t *testing.T) {
+	s, app := newServer(t), newApp(t)
+	address := listen(t, s)
+	code, _, err := s.NewCode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	typed := strings.ToLower(ShowCode(code))
+	p, err := Pair(context.Background(), app.Identity(), "Alex's laptop", address, typed, s.Fingerprint())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Name != "Office server" || !SameFingerprint(p.Fingerprint, s.Fingerprint()) {
+		t.Fatalf("paired = %+v", p)
+	}
+	if apps := s.Apps(); len(apps) != 1 || apps[0].Name != "Alex's laptop" {
+		t.Fatalf("apps = %+v", apps)
+	}
+	if code, body := get(t, app.Identity(), p.Fingerprint, address); code != 200 || body != "hello Alex's laptop" {
+		t.Fatalf("paired app: %d %q", code, body)
+	}
+	entry, err := app.Add(p, address, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := OpenServers(filepath.Dir(filepath.Dir(app.path)), "laptop")
+	if err != nil || len(again.List()) != 1 || again.List()[0].ID != entry.ID ||
+		again.Identity().Fingerprint != app.Identity().Fingerprint {
+		t.Fatalf("the app's servers were not kept: %v %+v", err, again.List())
+	}
+
+	// A second computer with the same name pairs beside the first under a name of its own.
+	other := newApp(t)
+	code, _, err = s.NewCode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Pair(context.Background(), other.Identity(), "Alex's laptop", address, code, ""); err != nil {
+		t.Fatal(err)
+	}
+	if apps := s.Apps(); len(apps) != 2 || apps[0].Name != "Alex's laptop" || apps[1].Name != "Alex's laptop (2)" {
+		t.Fatalf("apps = %+v", apps)
+	}
+
+	// Unpairing takes effect on the next request, on the same kept-alive connection too.
+	if ok, err := s.Unpair("Alex's laptop"); !ok || err != nil {
+		t.Fatalf("unpair = %v, %v", ok, err)
+	}
+	if code, _ := get(t, app.Identity(), p.Fingerprint, address); code != http.StatusUnauthorized {
+		t.Fatalf("an unpaired app got %d", code)
+	}
+}
+
+func TestAnAppThatNeverPairedIsRefused(t *testing.T) {
+	s, app := newServer(t), newApp(t)
+	address := listen(t, s)
+	if code, _ := get(t, app.Identity(), s.Fingerprint(), address); code != http.StatusUnauthorized {
+		t.Fatalf("got %d", code)
+	}
+}
+
+func TestTheAppRefusesAServerWithAnotherKey(t *testing.T) {
+	s, other, app := newServer(t), newServer(t), newApp(t)
+	address := listen(t, s)
+	if code, _ := get(t, app.Identity(), other.Fingerprint(), address); code != 0 {
+		t.Fatalf("the app talked to a server with another key: %d", code)
+	}
+	code, _, _ := s.NewCode()
+	if _, err := Pair(context.Background(), app.Identity(), "laptop", address, code, other.Fingerprint()); !errors.Is(err, ErrNotServer) {
+		t.Fatalf("pairing with the wrong key = %v", err)
+	}
+}
+
+func TestAWrongCodeFailsAndSpendsTheCode(t *testing.T) {
+	s, app := newServer(t), newApp(t)
+	address := listen(t, s)
+	code, _, _ := s.NewCode()
+	wrong, _ := NewCode()
+	if _, err := Pair(context.Background(), app.Identity(), "laptop", address, wrong, ""); !errors.Is(err, ErrCode) {
+		t.Fatalf("wrong code = %v", err)
+	}
+	if _, err := Pair(context.Background(), app.Identity(), "laptop", address, code, ""); !errors.Is(err, ErrCode) {
+		t.Fatalf("the right code after a wrong try = %v; want it spent", err)
+	}
+	if len(s.Apps()) != 0 {
+		t.Fatal("an app was paired")
+	}
+}
+
+func TestAnExpiredCodeFails(t *testing.T) {
+	s, app := newServer(t), newApp(t)
+	address := listen(t, s)
+	code, _, _ := s.NewCode()
+	s.mu.Lock()
+	s.now = func() time.Time { return time.Now().Add(CodeLife + time.Second) }
+	s.mu.Unlock()
+	if _, err := Pair(context.Background(), app.Identity(), "laptop", address, code, ""); !errors.Is(err, ErrCode) {
+		t.Fatalf("expired code = %v", err)
+	}
+}
+
+// A relay in the middle holds its own TLS connection with each side: the proofs bind to the
+// connection, so it cannot pair even when it passes the right code along unchanged.
+func TestARelayInTheMiddleCannotPair(t *testing.T) {
+	s, app := newServer(t), newApp(t)
+	address := listen(t, s)
+	relayKey, err := LoadIdentity(filepath.Join(t.TempDir(), "relay.json"), "relay")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{
+		MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{relayKey.Cert}, ClientAuth: tls.RequireAnyClientCert})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() {
+		for {
+			in, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer in.Close()
+				out, err := tls.Dial("tcp", address, &tls.Config{
+					MinVersion: tls.VersionTLS13, InsecureSkipVerify: true, Certificates: []tls.Certificate{relayKey.Cert}})
+				if err != nil {
+					return
+				}
+				defer out.Close()
+				go io.Copy(out, in)
+				io.Copy(in, out)
+			}()
+		}
+	}()
+	code, _, _ := s.NewCode()
+	if _, err := Pair(context.Background(), app.Identity(), "laptop", ln.Addr().String(), code, ""); err == nil {
+		t.Fatal("paired through a relay")
+	}
+	if len(s.Apps()) != 0 {
+		t.Fatal("the relay was paired")
+	}
+}
+
+func TestCodesAreReadAsTyped(t *testing.T) {
+	code, _ := NewCode()
+	shown := ShowCode(code)
+	if len(shown) != 19 || strings.Count(shown, "-") != 3 {
+		t.Fatalf("shown = %q", shown)
+	}
+	for _, typed := range []string{shown, strings.ToLower(code), strings.ReplaceAll(shown, "-", " ")} {
+		if got, ok := NormalCode(typed); !ok || got != code {
+			t.Fatalf("NormalCode(%q) = %q, %v", typed, got, ok)
+		}
+	}
+	if got, ok := NormalCode("oooo-iiii-llll-0000"); !ok || got != "0000111111110000" {
+		t.Fatalf("look-alikes: %q %v", got, ok)
+	}
+	if _, ok := NormalCode("ABCD-EFGH"); ok {
+		t.Fatal("a short code was taken")
+	}
+}

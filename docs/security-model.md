@@ -142,6 +142,10 @@ placeholder into a workflow, because the workflow runs elsewhere. The run's resu
 under the org key and are opened only by the running `incentru up`, through its control socket, which
 any process of the machine's user can reach; they are masked before the AI tool sees them.
 
+### The pairing channel
+
+A server's incentru can be looked at from the app on a computer. `incentru server pair` prints a one-time code, valid for 10 minutes. Each side has its own key. The code is bound to the TLS 1.3 connection it is used on, so a relay in the middle can't pair in your place. After pairing, both keys are pinned and every connection is mutual TLS 1.3. Unpairing, on the server or in the app, takes effect on the next request. An app that isn't paired reaches only the pairing step, which allows at most 10 tries a minute. The real values reach only the paired app. A paired app can't update the server, change its addresses, sign in to a system with one button, join or leave InCentru Cloud, or export, import or delete all its data. Pairing works directly on the local network. See [Servers and Cloud](servers.md).
+
 ## WebAssembly connectors
 
 A connector written as code runs as a WebAssembly module in a sandbox inside incentru

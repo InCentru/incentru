@@ -172,6 +172,13 @@ func (s *Server) appState(ctx context.Context) AppState {
 			}
 		}
 	}
+	if n := int(s.serverWaiting.Load()); n > 0 {
+		out.Needs.Count += n
+		if len(out.Needs.More) < maxMore {
+			out.Needs.More = append(out.Needs.More, AppItem{
+				Text: i18n.N(lang, n, "%d change on a server waits for your OK", "%d changes on servers wait for your OK", n), Route: "server"})
+		}
+	}
 	for _, it := range s.problems.latest(ctx, s.findProblems) {
 		out.Needs.Count++
 		if len(out.Needs.More) < maxMore {

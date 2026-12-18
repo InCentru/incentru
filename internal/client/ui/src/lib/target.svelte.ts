@@ -1,0 +1,69 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+// Which incentru the app shows: the one on this computer, or a server the app is paired with.
+// While a server is chosen, every request about systems, tasks, routines and the rest goes to it
+// through this computer's incentru; requests about this app itself stay here.
+
+import { N_ } from "./i18n";
+import { phone } from "./session";
+
+/** PairedServer is a server this app is paired with, as /api/servers lists it. */
+export interface PairedServer {
+  id: string;
+  name: string;
+  address: string;
+  /** The server's key, in groups of four, to compare with what the server shows. */
+  fingerprint: string;
+  paired: string;
+  last_seen?: string;
+  reachable: boolean;
+}
+
+/** Chosen is the server shown, or null for this computer. */
+export type Chosen = { id: string; name: string } | null;
+
+// The choice lasts as long as the window: a new window starts on this computer.
+const KEY = "incentru.server";
+
+function read(): Chosen {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(KEY) || "null");
+    return v && typeof v.id === "string" && typeof v.name === "string" ? { id: v.id, name: v.name } : null;
+  } catch {
+    return null;
+  }
+}
+
+export const viewing = $state({
+  server: read() as Chosen,
+  /** The paired servers, once listed; empty until then. */
+  servers: [] as PairedServer[],
+});
+
+/** onServer says a server is shown rather than this computer. */
+export const onServer = () => viewing.server !== null && !phone();
+
+/** ON_SERVER is what a button says it can't do while a server is shown. */
+export const ON_SERVER = N_("Do this on the server itself.");
+
+/** choose shows a server, or this computer when server is null. */
+export function choose(server: Chosen): void {
+  viewing.server = server && { id: server.id, name: server.name };
+  try {
+    if (server) sessionStorage.setItem(KEY, JSON.stringify(viewing.server));
+    else sessionStorage.removeItem(KEY);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+// These are about this app and this computer's own session, so they never go to a server.
+const OWN = /^\/api\/(servers|session|me|link|settings\/language)(?=[/?]|$)/;
+
+/** routed is where a request for path goes: to the chosen server, or here. */
+export function routed(path: string): string {
+  const server = viewing.server;
+  if (!server || phone() || !path.startsWith("/api/") || OWN.test(path)) return path;
+  return `/api/servers/${encodeURIComponent(server.id)}${path}`;
+}

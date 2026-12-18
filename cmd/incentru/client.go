@@ -43,6 +43,7 @@ import (
 	"github.com/InCentru/incentru/internal/localmodel"
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/pairing"
 	"github.com/InCentru/incentru/internal/records"
 	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/roster"
@@ -149,18 +150,34 @@ func serveClient(ctx context.Context, r clientRun, stdout, stderr io.Writer, get
 		log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 		ops := &nodeOps{
 			directory: r.dir, locksFile: r.locksFile, explicitDir: r.explicitDir, getenv: getenv, log: log, base: ctx,
-			inBackground: r.background,
-			restart:      func() { restart.Store(true); stopServing() },
-			trayUpdated:  &trayUpdated,
+			inBackground: r.background, server: r.headless,
+			restart:     func() { restart.Store(true); stopServing() },
+			trayUpdated: &trayUpdated,
 		}
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return complain(stderr, 1, "the state directory cannot be made: %v", err)
 		}
-		s, err := client.Start(client.Config{Ops: ops, Port: r.port, Log: log, StateDir: dir, Host: savedClientHost(dir)})
+		cfg := client.Config{Ops: ops, Port: r.port, Log: log, StateDir: dir, Host: savedClientHost(dir)}
+		host, _ := os.Hostname()
+		if r.headless {
+			// A server: apps on other computers pair with it and reach it over its own listener.
+			name := cmp.Or(getenv("INCENTRU_NAME"), host, "incentru")
+			pair, err := pairing.OpenServer(dir, name)
+			if err != nil {
+				return complain(stderr, 1, "the server's key cannot be read: %v", err)
+			}
+			cfg.Pair, cfg.PairListen, cfg.ServerName = pair, getenv("INCENTRU_PAIR_LISTEN"), name
+		} else if servers, err := pairing.OpenServers(dir, cmp.Or(host, "incentru")); err == nil {
+			cfg.Servers, cfg.AppName = servers, cmp.Or(host, "incentru")
+		} else {
+			log.Warn("the servers this app is paired with cannot be read", "error", err)
+		}
+		s, err := client.Start(cfg)
 		if errors.Is(err, syscall.EADDRINUSE) && !r.portGiven {
 			// No Client answers on the usual port (one was asked above), so another program holds
 			// it: open on a free port. AI sessions and `incentru` find it through client.json.
-			s, err = client.Start(client.Config{Ops: ops, Port: 0, Log: log, StateDir: dir, Host: savedClientHost(dir)})
+			cfg.Port = 0
+			s, err = client.Start(cfg)
 			if err == nil {
 				ops.movedPort = s.Port()
 				log.Warn("another program uses the Client's usual port", "port", r.port, "opened on", s.Port())
@@ -202,6 +219,7 @@ func serveClient(ctx context.Context, r clientRun, stdout, stderr io.Writer, get
 			}
 		}
 		go ops.watchApprovals(ctx, notify)
+		go s.WatchServers(ctx, time.Minute, notify)
 		go runIndex(ctx, ops.directory, ops.locksFile, ops.getenv, log)
 		go ops.runDue(ctx)
 		go ops.runRoutines(ctx, notify)
@@ -360,10 +378,13 @@ type nodeOps struct {
 	// movedPort is the port the Client opened on because another program held the usual one.
 	movedPort int
 
-	inBackground bool            // this Client runs for the service manager
-	base         context.Context // the Client's own; what it starts runs until it is done
-	demo         clientDemo
-	demoAddrs    [2]string // where the sample systems listen, when not where `incentru demo` has them
+	inBackground bool // this Client runs for the service manager
+	// server says this Client runs as a server's service: AI tools are set up on the computers
+	// of the people who use it, not here.
+	server    bool
+	base      context.Context // the Client's own; what it starts runs until it is done
+	demo      clientDemo
+	demoAddrs [2]string // where the sample systems listen, when not where `incentru demo` has them
 
 	// restart stops the Client so that it starts again into a staged release; nil cannot.
 	restart func()
