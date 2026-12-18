@@ -52,6 +52,9 @@ type Task struct {
 	// for a task that turns an account back on. The app offers the task on an account in one
 	// of these states.
 	Fits []string `json:"fits,omitempty"`
+	// Sections are the families of the systems a ready-made report covers, such as "helpdesk";
+	// empty covers every system. Only a recipe sets it.
+	Sections []string `json:"sections,omitempty"`
 }
 
 // TaskInput is one thing a person fills in before a task runs.
@@ -140,7 +143,7 @@ var (
 	// InputTypes are the types of a task input other than a kind from the index.
 	InputTypes = []string{"text", "long_text", "number", "yes_no", "date", "datetime", "list", "choice", "period", "password"}
 	// PeriodOptions are the periods a period input offers. Its value is {from, to}.
-	PeriodOptions = []string{"this_month", "last_month", "last_7_days", "last_30_days"}
+	PeriodOptions = []string{"this_month", "last_month", "last_week", "last_7_days", "last_30_days"}
 )
 
 // Limits on Module.Tasks.
@@ -227,6 +230,31 @@ func Recipe(key string) *Task {
 	return nil
 }
 
+// IsReport says whether the recipe is a ready-made report.
+func IsReport(recipe string) bool {
+	r := Recipe(recipe)
+	return r != nil && r.Family == "reports"
+}
+
+// categoryFamilies give a report section's family from a module's category when its task
+// names no family.
+var categoryFamilies = map[string]string{
+	"helpdesk": "helpdesk", "shop": "shop", "website": "website", "assets": "devices",
+	"hr": "people", "identity": "people", "directory": "people",
+}
+
+// SectionFamily is the family of the report section a task makes: the task's family, else
+// the one its module's category suggests, else "".
+func SectionFamily(t Task, m *Module) string {
+	if t.Family != "" && t.Family != "reports" {
+		return t.Family
+	}
+	if m != nil {
+		return categoryFamilies[strings.ToLower(m.Category)]
+	}
+	return ""
+}
+
 func (t Task) needsTasksLanguage() bool {
 	return len(t.Inputs) > 0 || len(t.Steps) > 0 || t.Recipe != "" || t.Family != "" || t.Description != ""
 }
@@ -281,7 +309,12 @@ func checkTasks(m Module) error {
 				return fmt.Errorf("task %q joins the recipe %q, so it takes the recipe's inputs and declares none of its own", t.Key, t.Recipe)
 			case len(t.Steps) == 0:
 				return fmt.Errorf("task %q joins the recipe %q and has no steps", t.Key, t.Recipe)
+			case t.Recipe != RecipeReport && Recipe(t.Recipe).Family == "reports":
+				return fmt.Errorf("task %q: a report task joins the recipe report; the ready-made reports take their sections from it", t.Key)
 			}
+		}
+		if len(t.Sections) > 0 {
+			return fmt.Errorf("task %q: only a ready-made report has sections", t.Key)
 		}
 		if err := checkInputs(fmt.Sprintf("task %q", t.Key), t.Inputs); err != nil {
 			return err

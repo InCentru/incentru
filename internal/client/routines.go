@@ -95,6 +95,10 @@ type RoutineRun struct {
 	List       string           `json:"list,omitempty"`
 	// ListCopy is the copy of the list, which can save it in other formats and put the names back.
 	ListCopy string `json:"list_copy,omitempty"`
+	// Page is the report the run made, with people's details replaced; ReportCopy its copy, a
+	// PDF that can be saved in other formats and put the names back.
+	Page       *ReportPage `json:"page,omitempty"`
+	ReportCopy string      `json:"report_copy,omitempty"`
 }
 
 // RoutineFinding is what one watch found on one system: a sentence, and a few of the items'

@@ -26,6 +26,8 @@ type CopySource struct {
 	Thing  string    `json:"thing,omitempty"`
 	Find   *CopyFind `json:"find,omitempty"`
 	List   string    `json:"list,omitempty"`
+	// Report is the plan a report's page was made from.
+	Report string `json:"report,omitempty"`
 }
 
 // CopyFind is a search as the Find page makes it.

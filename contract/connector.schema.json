@@ -544,6 +544,11 @@
             "$ref": "#/$defs/Step"
           }
         },
+        "sections": {
+          "type": "array",
+          "description": "Only the ready-made reports incentru ships have sections; a module's task leaves it out.",
+          "maxItems": 0
+        },
         "fits": {
           "type": "array",
           "description": "The states of an account the task is for: off (turned off or suspended), two_step_off (signs in without a second step). Needs language 8.",
@@ -605,7 +610,7 @@
         },
         "options": {
           "type": "array",
-          "description": "A choice's choices, or the periods a period offers (this_month, last_month, last_7_days, last_30_days).",
+          "description": "A choice's choices, or the periods a period offers (this_month, last_month, last_week, last_7_days, last_30_days).",
           "items": {
             "$ref": "#/$defs/Option"
           }

@@ -170,6 +170,8 @@ func (w Website) Invoke(ctx context.Context, call Call) (map[string]any, error) 
 		return w.brokenLinksAction(ctx, call.Connection, in, ss), nil
 	case "watch_down":
 		return w.watchDown(ctx, ss), nil
+	case "uptime":
+		return w.uptimeAction(ss, in)
 	case "watch_expiring":
 		return w.watchExpiring(ctx, in, ss), nil
 	case "watch_dns_changed":
@@ -185,6 +187,7 @@ func (w Website) statusAction(ctx context.Context, ss []site) map[string]any {
 	var says []string
 	for _, s := range ss {
 		st := w.status(ctx, s)
+		w.noteCheck(s, st)
 		rows = append(rows, st)
 		says = append(says, st.Says...)
 	}

@@ -55,7 +55,7 @@
   {
     "key": "monthly_report",
     "name": "Monthly report",
-    "description": "On the 1st of the month: last month's report by email, with people's details replaced.",
+    "description": "On the 1st of the month: last month's report by email, with a PDF attached, and people's details replaced.",
     "needs": ["report"],
     "inputs": [
       {"key": "to", "label": "Send to", "help": "Email addresses, separated by commas.", "type": "emails", "required": true}
@@ -65,6 +65,23 @@
       "when": {"schedule": {"every": "month", "day": 1, "at": "09:00"}},
       "do": [
         {"task": {"id": "recipe:report", "input": {"period": "'last_month'"}}},
+        {"tell": {"email": true, "to": ["input.to"]}}
+      ]
+    }
+  },
+  {
+    "key": "weekly_helpdesk_report",
+    "name": "Weekly helpdesk report",
+    "description": "On Monday morning: last week's tickets by email, compared with the week before, with people's details replaced.",
+    "needs": ["helpdesk_report"],
+    "inputs": [
+      {"key": "to", "label": "Send to", "help": "Email addresses, separated by commas.", "type": "emails", "required": true}
+    ],
+    "routine": {
+      "name": "Weekly helpdesk report",
+      "when": {"schedule": {"every": "week", "days": ["mon"], "at": "09:00"}},
+      "do": [
+        {"task": {"id": "recipe:helpdesk_report", "input": {"period": "'last_week'"}}},
         {"tell": {"email": true, "to": ["input.to"]}}
       ]
     }

@@ -342,6 +342,49 @@ export interface TaskPlan {
   systems: TaskSystemView[] | null;
   blocked?: string[];
   results?: TaskShown[];
+  /** page is a report's page: figures compared with the period before. */
+  page?: ReportPage;
+}
+
+/** ReportPage is the page a report makes, per system: figures and short lists. */
+export interface ReportPage {
+  plan?: string;
+  title: string;
+  made: string;
+  /** period and before are in words, such as "1–30 November 2026". */
+  period: string;
+  before?: string;
+  from: string;
+  to: string;
+  sections: ReportSection[];
+}
+
+/** ReportSection is what one system adds to a report. */
+export interface ReportSection {
+  title: string;
+  connector?: string;
+  family?: string;
+  figures: ReportFigure[];
+  lists: ReportList[];
+  problem?: string;
+  note?: string;
+}
+
+/** ReportFigure is one number, with the period before and the change, such as "+3 (+25%)". */
+export interface ReportFigure {
+  group?: string;
+  label: string;
+  value: string;
+  was?: string;
+  change?: string;
+}
+
+/** ReportList is a short list of a report. */
+export interface ReportList {
+  label: string;
+  columns: string[];
+  rows: string[][];
+  more?: number;
 }
 
 /** TaskRun is a task that runs, ran, or waits for its time. */
@@ -469,6 +512,9 @@ export interface RoutineRun {
   list?: string;
   /** list_copy saves the list again, in other formats, and puts the names back. */
   list_copy?: string;
+  /** page is the report the run made, people's details replaced; report_copy its copy. */
+  page?: ReportPage;
+  report_copy?: string;
 }
 
 export interface RoutineDetail extends RoutineSummary {
@@ -512,6 +558,8 @@ export interface CopySource {
   thing?: string;
   find?: { q: string; kinds?: string[]; systems?: string[] };
   list?: string;
+  /** report is the plan a report's page was made from. */
+  report?: string;
 }
 
 /** CopyCount is how many details of one kind a copy replaces, in words. */

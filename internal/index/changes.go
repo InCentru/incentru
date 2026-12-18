@@ -48,7 +48,7 @@ const (
 	KeepOwn     = 48 * time.Hour
 )
 
-// Event is a change noticed in a system between two refreshes that incentru did not make.
+// Event is a change noticed in a system between two refreshes.
 type Event struct {
 	ID       string    `json:"id"`
 	Time     time.Time `json:"time"`
@@ -62,6 +62,8 @@ type Event struct {
 	After   string   `json:"after,omitempty"`
 	Added   []string `json:"added,omitempty"`
 	Removed []string `json:"removed,omitempty"`
+	// Own says incentru made the change itself.
+	Own bool `json:"own,omitempty"`
 }
 
 // EventItem is the thing an event is about.
@@ -329,7 +331,7 @@ func (s *Store) owns(since time.Time) []own {
 	return out
 }
 
-// Keep drops the events incentru made itself: those whose connection had a successful change
+// Keep marks Own the events incentru made itself: those whose connection had a successful change
 // in the activity record from since on, and whose thing (its id, address, login or title), or
 // a group or value it gained or lost, is among the values of a change incentru noted then.
 func (s *Store) Keep(events []Event, connName string, entries []activity.Entry, since time.Time) []Event {
@@ -352,7 +354,7 @@ func (s *Store) Keep(events []Event, connName string, entries []activity.Entry, 
 			hashes[h] = true
 		}
 	}
-	var out []Event
+	out := make([]Event, 0, len(events))
 	for _, e := range events {
 		mine := false
 		values := []string{e.Item.ID, e.Item.Email, e.Item.Login, e.Item.Title, e.After}
@@ -362,9 +364,8 @@ func (s *Store) Keep(events []Event, connName string, entries []activity.Entry, 
 				break
 			}
 		}
-		if !mine {
-			out = append(out, e)
-		}
+		e.Own = mine
+		out = append(out, e)
 	}
 	return out
 }
@@ -379,14 +380,26 @@ func (s *Store) Record(events []Event) error {
 	return nil
 }
 
-// Events are the noticed changes from since on, oldest first.
+// Events are the noticed changes incentru did not make, from since on, oldest first.
 func (s *Store) Events(since time.Time) []Event {
-	since = later(since, time.Now().Add(-KeepChanges))
+	var out []Event
+	for _, e := range s.AllEvents(since, time.Time{}) {
+		if !e.Own {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// AllEvents are the noticed changes from from on and before to (zero: no end), incentru's own
+// included, oldest first.
+func (s *Store) AllEvents(from, to time.Time) []Event {
+	from = later(from, time.Now().Add(-KeepChanges))
 	var out []Event
 	for _, name := range []string{changesFile + ".1", changesFile} {
 		s.readSealed(name, "incentru-index-change", func(raw []byte) {
 			var e Event
-			if json.Unmarshal(raw, &e) == nil && !e.Time.Before(since) {
+			if json.Unmarshal(raw, &e) == nil && !e.Time.Before(from) && (to.IsZero() || e.Time.Before(to)) {
 				out = append(out, e)
 			}
 		})

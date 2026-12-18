@@ -27,11 +27,17 @@ import (
 )
 
 const shopModule = `{"contract":1,"key":"shop","name":"Example Shop","kind":"builtin","version":"1","language":7,
-"actions":{"orders":{"read_only":true},"list_orders":{"read_only":true},"ship":{},"post":{}},
+"actions":{"orders":{"read_only":true},"list_orders":{"read_only":true},"ship":{},"post":{},"sales":{"read_only":true},
+  "send":{"input_schema":{"type":"object","properties":{"to":{"type":"string"},"subject":{"type":"string"},"body":{"type":"string"},
+    "attachments":{"type":"array","items":{"type":"object"}}}}}},
 "index":{"kinds":[{"kind":"order","label":"Orders","action":"list_orders","rows":"out.orders","fields":{"id":"row.id","title":"row.number"}}]},
 "tasks":[
   {"key":"ship","title":"Mark orders shipped","family":"shop","inputs":[{"key":"ids","label":"Orders","type":"list"}],
    "steps":[{"key":"ship","title":"Mark shipped","action":"ship","each":"input.ids","input":{"id":"item"}}]},
+  {"key":"sales","title":"Sales","recipe":"report","steps":[
+    {"key":"sales","title":"Count orders","action":"sales","input":{"from":"input.period.from"},"show":{"label":"Orders","value":"out.count"}},
+    {"key":"top","title":"Best customers","action":"sales","input":{"from":"input.period.from"},
+     "show":{"label":"Best customers","rows":"out.top","columns":[{"label":"Customer","value":"row"}]}}]},
   {"key":"announce","title":"Post it","recipe":"announcement","steps":[{"key":"post","title":"Post","action":"post","input":{"text":"input.message"}}]}],
 "watches":[
   {"key":"not_shipped","title":"Paid orders not shipped","topic":"orders_not_shipped",
@@ -85,6 +91,14 @@ func (w *world) run(_ context.Context, t *agentv2.Task) (*agentv2.Result, string
 	}
 	w.mu.Unlock()
 	out := map[string]any{}
+	if inv.GetAction() == "sales" {
+		var in map[string]any
+		_ = json.Unmarshal(inv.GetInputJson(), &in)
+		out["count"], out["top"] = 12, []any{"Mei Chen", "Example Org"}
+		if in["from"] == "2026-10-01" {
+			out["count"] = 9
+		}
+	}
 	if inv.GetAction() == "orders" {
 		out["orders"] = []any{map[string]any{"id": "1041", "title": "Order 1041 for Mei Chen", "age_days": 3},
 			map[string]any{"id": "1042", "title": "Order 1042", "age_days": 4}, map[string]any{"id": "1043", "title": "Order 1043", "age_days": 0}}
@@ -400,3 +414,43 @@ func TestStandInsReplaceOnlyPeople(t *testing.T) {
 }
 
 func must(b []byte, _ error) []byte { return b }
+
+func TestAMonthlyReportIsEmailedWithStandInsAndAPDF(t *testing.T) {
+	now := time.Date(2026, 12, 1, 8, 0, 0, 0, time.Local)
+	w := newWorld(t, now)
+	if err := w.idx.Save(&index.Snapshot{Conn: "c1", Accounts: []index.Account{{ID: "u1", Name: "Mei Chen"}}}); err != nil {
+		t.Fatal(err)
+	}
+	r, err := w.e.FromReady("monthly_report", map[string]any{"to": "owner@example.org"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, err = w.e.Save(r); err != nil {
+		t.Fatal(err)
+	}
+	run, err := w.e.RunNow(context.Background(), r.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run.Page == nil || run.ReportCopy == "" {
+		t.Fatalf("run: %+v", run)
+	}
+	page, _ := json.Marshal(run.Page)
+	if strings.Contains(string(page), "Mei Chen") || !strings.Contains(string(page), "[name 1]") {
+		t.Errorf("page: %s", page)
+	}
+	var sent string
+	for _, c := range w.changes() {
+		if strings.HasPrefix(c, "send ") {
+			sent = c
+		}
+	}
+	for _, want := range []string{"Orders: 12 (was 9, +3 (+33%))", "attached as a PDF", `"content_type":"application/pdf"`} {
+		if !strings.Contains(sent, want) {
+			t.Errorf("the email lacks %q: %.600s", want, sent)
+		}
+	}
+	if strings.Contains(sent, "Mei Chen") {
+		t.Error("the email names a person")
+	}
+}

@@ -45,6 +45,8 @@ func TestParseRefusesBadTaskSteps(t *testing.T) {
 		"wait_days is 1 to 90":     `{"key":"a","title":"t","steps":[{"key":"s","title":"S","action":"enable","wait_days":91}]}`,
 		"only a step that reads":   `{"key":"a","title":"t","steps":[{"key":"s","title":"S","action":"enable","show":{"label":"L","value":"out"}}]}`,
 		"has no request and no":    `{"key":"a","title":"t"}`,
+		"joins the recipe report":  `{"key":"a","title":"t","recipe":"helpdesk_report","steps":[{"key":"s","title":"S","action":"find"}]}`,
+		"only a ready-made report": `{"key":"a","title":"t","sections":["shop"],"steps":[{"key":"s","title":"S","action":"find"}]}`,
 	} {
 		_, err := Parse([]byte(`{"key":"x","language":6,` + taskActions + `,"tasks":[` + task + `]}`))
 		if err == nil || !strings.Contains(err.Error(), want) {
@@ -61,10 +63,16 @@ func TestRecipesAreWellFormed(t *testing.T) {
 			t.Errorf("%s: %v", r.Key, err)
 		}
 	}
-	for _, k := range []string{"update_website", "refund_order", "someone_leaving", "announcement", "report"} {
+	for _, k := range []string{"update_website", "refund_order", "someone_leaving", "announcement", "report", "helpdesk_report", "website_report"} {
 		if !keys[k] {
 			t.Errorf("no recipe %s", k)
 		}
+	}
+	if !IsReport("helpdesk_report") || IsReport("refund_order") || Recipe("helpdesk_report").Sections[0] != "helpdesk" {
+		t.Error("the helpdesk report is a report of helpdesk sections")
+	}
+	if SectionFamily(Task{}, &Module{Category: "assets"}) != "devices" || SectionFamily(Task{Family: "shop"}, nil) != "shop" {
+		t.Error("section families")
 	}
 }
 

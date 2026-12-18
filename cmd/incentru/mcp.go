@@ -120,6 +120,7 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 		// Without a local key, nothing was ever indexed here, and runs are not kept.
 		cfg.Index = &index.Cache{Store: index.NewStore(directory, env)}
 		taskCfg.Index = func() (*index.Searcher, error) { return cfg.Index.Searcher(nil) }
+		taskCfg.Events = cfg.Index.Store.AllEvents
 		taskCfg.Store = tasks.NewStore(directory, env)
 	}
 	cfg.Tasks = tasks.New(taskCfg)

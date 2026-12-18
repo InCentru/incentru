@@ -181,7 +181,7 @@ func (e *Engine) runText(lang string, run *Run, fs []found) string {
 	if run.Note != nil {
 		b.WriteString(run.Note.In(lang, nil) + "\n")
 	}
-	if len(fs) == 0 && len(run.Did) == 0 && len(run.Report) == 0 {
+	if len(fs) == 0 && len(run.Did) == 0 && len(run.Report) == 0 && run.Page == nil {
 		b.WriteString(StateWords(run.State).In(lang, nil) + "\n")
 	}
 	for _, f := range fs {
@@ -193,6 +193,12 @@ func (e *Engine) runText(lang string, run *Run, fs []found) string {
 	}
 	for _, d := range run.Did {
 		b.WriteString("- " + d.In(lang, nil) + "\n")
+	}
+	if run.Page != nil {
+		b.WriteString("\n" + run.Page.Text(lang, nil))
+		if run.attach {
+			b.WriteString("\n" + i18n.T(lang, "The report is attached as a PDF. Names and email addresses in it are replaced; you can put them back on the computer that made it, from Copy safely.") + "\n")
+		}
 	}
 	for _, s := range run.Report {
 		b.WriteString("\n" + s.Label + "\n")

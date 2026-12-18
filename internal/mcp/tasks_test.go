@@ -68,3 +68,32 @@ func TestRunTaskWaitsForApprovalThenRunsTheSameCall(t *testing.T) {
 		t.Fatalf("kept: %+v", list)
 	}
 }
+
+func TestRunTaskGivesAReportPageWithStandIns(t *testing.T) {
+	m, err := contract.Parse([]byte(`{"key":"people","language":6,"category":"helpdesk","actions":{"find":{"read_only":true},"remove":{}},
+		"tasks":[{"key":"tickets","title":"Tickets","recipe":"report","steps":[
+		{"key":"count","title":"Count","action":"find","input":{"from":"input.period.from"},
+		 "show":{"label":"Tickets","rows":"[out]","columns":[{"label":"Opened","value":"size(out.items)"},{"label":"Contact","value":"out.email"}]}}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := &people{}
+	ran := 0
+	cfg, _, _ := holding(t, p, &ran)
+	tp := taskPeople{p, m}
+	cfg.Registry = connector.NewRegistry(tp)
+	cfg.Tasks = tasks.New(tasks.Config{Run: cfg.Run, Conns: func() ([]tasks.Conn, error) {
+		return []tasks.Conn{{Connection: local.Connection{ID: "c1", Name: "crm", Connector: "people"}, C: tp}}, nil
+	}})
+	got := stepSession(t, cfg, initialize, call(2, "run_task", `{"task":"recipe:helpdesk_report","inputs":{"period":"last_week"}}`))
+	text, isErr := resultText(t, got[2])
+	if isErr || !strings.Contains(text, `"page"`) || !strings.Contains(text, "Opened") || !strings.Contains(text, `"before"`) {
+		t.Fatalf("report: %s", text)
+	}
+	if !strings.Contains(text, `"label":"Opened","value":"25","was":"25"`) {
+		t.Errorf("the count is not given: %s", text)
+	}
+	if strings.Contains(text, "ann@example.com") {
+		t.Fatalf("the page names a person: %s", text)
+	}
+}

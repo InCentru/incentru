@@ -482,7 +482,7 @@ it runs".
 
 A recipe is a ready-made task that incentru ships, with its own title, inputs and place in the
 Client: `update_website` (Update the website safely), `refund_order` (Refund an order),
-`someone_leaving` (Someone is leaving), `announcement` (Send an announcement) and `report` (Make a
+`someone_leaving` (Someone is leaving), `announcement` (Send an announcement) and `report` (Monthly
 report). A module joins one with `recipe`, and contributes the steps that do that job in its system.
 Incentru puts the steps of every connection that joined into one task, and asks the recipe's inputs
 once. A joining task takes the recipe's inputs and declares none of its own.
@@ -500,7 +500,18 @@ once. A joining task takes the recipe's inputs and declares none of its own.
 ```
 
 A task that joins `report` may only have steps that read: every step shows its result with `show`,
-and the results appear at once.
+and the results appear at once. The ready-made reports `helpdesk_report` (Weekly helpdesk report)
+and `website_report` (Website report) take their parts from the tasks that join `report`: a task
+joins only `report`, and its `family` (or, without one, the module's `category`) says which reports
+show it. Each system's reads become a section of the report's page:
+
+- a `show` with `value` is one figure;
+- a `show` whose `rows` is a list written out, such as `[out]`, is one figure per column;
+- any other table is a short list, of at most 10 rows.
+
+Use the period input's `from` and `to` in the steps' input (`input.period.from`): incentru runs the
+steps again for the period before and compares each figure that is a number. See
+[Reports](reports.md).
 
 ### Writing the words
 

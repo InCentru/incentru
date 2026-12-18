@@ -54,12 +54,14 @@
     "classes": {
       "added": "organisational",
       "address": "organisational",
+      "average_seconds": "organisational",
       "broken": "organisational",
       "certificates": "organisational",
       "change": "organisational",
       "changed": "organisational",
       "changes": "organisational",
       "checked": "organisational",
+      "checks": "organisational",
       "could_not_read": "organisational",
       "count": "organisational",
       "covers": "organisational",
@@ -67,11 +69,13 @@
       "days_left": "organisational",
       "domain": "organisational",
       "domains": "organisational",
+      "down": "organisational",
       "expires": "organisational",
       "final_url": "organisational",
       "first_check": "organisational",
       "found": "organisational",
       "found_on": "organisational",
+      "from": "organisational",
       "host": "organisational",
       "https_redirect": "organisational",
       "issuer": "organisational",
@@ -79,7 +83,9 @@
       "known": "organisational",
       "last_changed": "organisational",
       "links_checked": "organisational",
+      "minutes": "organisational",
       "new": "organisational",
+      "outages": "organisational",
       "pages": "organisational",
       "pages_checked": "organisational",
       "records": "organisational",
@@ -92,9 +98,11 @@
       "sites": "organisational",
       "status": "organisational",
       "stopped": "organisational",
+      "to": "organisational",
       "trusted": "organisational",
       "type": "organisational",
       "up": "organisational",
+      "up_percent": "organisational",
       "url": "organisational",
       "valid_from": "organisational",
       "value": "organisational",
@@ -125,6 +133,73 @@
       "request": "Using {system}, find the broken links on my website and tell me which pages they are on.",
       "actions": [
         "broken_links"
+      ]
+    },
+    {
+      "key": "uptime_report",
+      "title": "Website uptime",
+      "description": "How often the website answered and how fast, from incentru's own checks.",
+      "family": "website",
+      "recipe": "report",
+      "steps": [
+        {
+          "key": "uptime",
+          "title": "Count the checks",
+          "action": "uptime",
+          "input": {
+            "from": "input.period.from",
+            "to": "input.period.to"
+          },
+          "show": {
+            "label": "Website",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Up",
+                "value": "out.up_percent"
+              },
+              {
+                "label": "Checks",
+                "value": "out.checks"
+              },
+              {
+                "label": "Times down",
+                "value": "size(out.outages)"
+              },
+              {
+                "label": "Average answer (seconds)",
+                "value": "out.average_seconds"
+              }
+            ]
+          }
+        },
+        {
+          "key": "outages",
+          "title": "List the times it was down",
+          "action": "uptime",
+          "input": {
+            "from": "input.period.from",
+            "to": "input.period.to"
+          },
+          "show": {
+            "label": "Times it was down",
+            "rows": "out.outages",
+            "columns": [
+              {
+                "label": "Site",
+                "value": "row.address"
+              },
+              {
+                "label": "Down from",
+                "value": "row.from"
+              },
+              {
+                "label": "Minutes",
+                "value": "row.minutes"
+              }
+            ]
+          }
+        }
       ]
     }
   ],
@@ -184,6 +259,94 @@
               "type": "string"
             },
             "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    },
+    "uptime": {
+      "title": "Tell how often a website was up",
+      "description": "Tells, for a period, how often each website answered incentru's checks, how fast it answered on average and when it did not answer. It counts the checks incentru made itself, so turn on the routine that tells you when a website is down to have them all day.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "one of the connection's website addresses, such as example.org; empty means all of them"
+          },
+          "from": {
+            "type": "string",
+            "description": "the first day, such as 2026-11-01"
+          },
+          "to": {
+            "type": "string",
+            "description": "the last day, such as 2026-11-30"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "checks": {
+            "type": "integer"
+          },
+          "down": {
+            "type": "integer"
+          },
+          "up_percent": {
+            "type": "string",
+            "description": "the share of checks that found a website up, such as 99.9%; empty when there were no checks"
+          },
+          "average_seconds": {
+            "type": "number",
+            "description": "how long an answer took on average"
+          },
+          "sites": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "address": {
+                  "type": "string"
+                },
+                "checks": {
+                  "type": "integer"
+                },
+                "down": {
+                  "type": "integer"
+                },
+                "up_percent": {
+                  "type": "string"
+                },
+                "average_seconds": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "outages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "address": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                },
+                "minutes": {
+                  "type": "integer"
+                }
+              }
+            }
           }
         }
       }
@@ -778,7 +941,21 @@
       "{count} websites on {system} don't answer": "{count} site-uri de pe {system} nu răspund",
       "{count} certificates or domains on {system} run out soon": "{count} certificate sau domenii de pe {system} expiră curând",
       "DNS records changed on {system}": "S-au schimbat înregistrări DNS pe {system}",
-      "{count} new broken links on {system}": "{count} linkuri stricate noi pe {system}"
+      "{count} new broken links on {system}": "{count} linkuri stricate noi pe {system}",
+      "Tell how often a website was up": "Spune cât de des a funcționat un site",
+      "Website uptime": "Funcționarea site-ului",
+      "How often the website answered and how fast, from incentru's own checks.": "Cât de des a răspuns site-ul și cât de repede, din verificările făcute de incentru.",
+      "Count the checks": "Numără verificările",
+      "Website": "Site",
+      "Up": "Funcțional",
+      "Checks": "Verificări",
+      "Times down": "De câte ori a căzut",
+      "Average answer (seconds)": "Răspuns mediu (secunde)",
+      "List the times it was down": "Arată când nu a funcționat",
+      "Times it was down": "Când nu a funcționat",
+      "Site": "Site",
+      "Down from": "Căzut de la",
+      "Minutes": "Minute"
     }
   }
 }

@@ -11,7 +11,7 @@ import (
 
 func TestReadyRoutinesNameWhatExists(t *testing.T) {
 	ready := ReadyRoutines()
-	if len(ready) != 5 {
+	if len(ready) != 6 {
 		t.Fatalf("%d ready-made routines", len(ready))
 	}
 	for _, r := range ready {

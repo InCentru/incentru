@@ -44,7 +44,8 @@ Each turns on with one switch, and is offered when your systems can do what it n
 | Update the website safely | On Mondays at 06:00: back up the website, update it and check it still works. Waits for your OK. |
 | Big orders to Slack | When an order over an amount (500 unless you choose) is paid, posts it to the messaging connection you choose. Waits for your OK unless you turn that off. |
 | When someone leaves | When someone is marked as leaving in your HR system, prepares "Someone is leaving" for them and waits for your OK. |
-| Monthly report | On the 1st at 09:00: last month's report, sent by email with people's details replaced. Off until you turn it on and say where it goes. |
+| Monthly report | On the 1st at 09:00: last month's report, sent by email with a PDF attached and people's details replaced. Off until you turn it on and say where it goes. |
+| Weekly helpdesk report | On Mondays at 09:00: last week's tickets, compared with the week before, sent by email with people's details replaced. Off until you turn it on and say where it goes. |
 
 What a check looks for comes from your systems' integrations: each can offer
 [watches](connector-contract.md#watches), such as "paid orders not shipped". incentru adds one of

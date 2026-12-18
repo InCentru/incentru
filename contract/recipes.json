@@ -38,11 +38,31 @@
   },
   {
     "key": "report",
-    "title": "Make a report",
-    "description": "Gather numbers and lists from your systems for a period.",
+    "title": "Monthly report",
+    "description": "Orders, tickets, the website and people for last month, compared with the month before.",
     "family": "reports",
     "inputs": [
       {"key": "period", "label": "Period", "type": "period", "default": "last_month"}
+    ]
+  },
+  {
+    "key": "helpdesk_report",
+    "title": "Weekly helpdesk report",
+    "description": "Tickets opened and solved last week, compared with the week before.",
+    "family": "reports",
+    "sections": ["helpdesk"],
+    "inputs": [
+      {"key": "period", "label": "Period", "type": "period", "default": "last_week"}
+    ]
+  },
+  {
+    "key": "website_report",
+    "title": "Website report",
+    "description": "How often the website was up and how fast it answered, compared with the period before.",
+    "family": "reports",
+    "sections": ["website"],
+    "inputs": [
+      {"key": "period", "label": "Period", "type": "period", "default": "last_30_days"}
     ]
   }
 ]

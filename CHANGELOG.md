@@ -4,6 +4,19 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- Reports from several systems, without an AI tool: the Monthly report, the Weekly helpdesk report
+  and the Website report put a few numbers and short lists from each of your systems on one page,
+  each number compared with the period before ("was 98 · +22 (+22%)"). A part appears once its
+  system is added; the Monthly report also counts the people who joined and left. Save a report as
+  a PDF or a spreadsheet with people's details replaced, or have it sent by email every week or
+  month, with the PDF attached. AI tools get the same page with placeholders. See
+  [Reports](docs/reports.md).
+
+- Website checks now measure uptime from incentru's own checks: the share of checks that found a
+  site up, its average answer time and each time it was down, for any period.
+
+- The SMTP connection can attach up to 5 files to an email.
+
 - New Spreadsheets connector: incentru reads the CSV and Excel files in a file or folder on your
   computer, so your AI tool can find rows in price lists, stock lists and lists of people, and save
   lists and reports as new spreadsheets. It never changes a spreadsheet you already have. Each cell

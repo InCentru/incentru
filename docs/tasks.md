@@ -15,7 +15,8 @@ it for you under the same approvals.
   - Someone is leaving: turn off their accounts, hand over their files and tickets, and remove them
     from groups.
   - Send an announcement: post the same message on several channels at once.
-  - Make a report: gather numbers and lists from your systems for a period.
+  - Monthly report, Weekly helpdesk report and Website report: a page of numbers from your
+    systems, compared with the period before. See [Reports](reports.md).
 - **A connector's own tasks**, such as "Unlock an account" for LDAP and Active Directory.
 - **Any single action** of a connection, as a form made from what the action asks for.
 
@@ -41,7 +42,9 @@ things](find.md)). A task opens in four steps:
    look, so the preview can use what they find. A change that depends on a later step says "worked
    out when it runs".
 4. **Say OK.** The task runs step by step and shows each step's result as it goes. A task that only
-   reads is a report: its results show at once, and you can save them as a file.
+   reads is a report: its results show at once. A report with a period is a page of figures
+   compared with the period before, which you can save as a PDF or a spreadsheet with people's
+   details replaced ([Reports](reports.md)).
 
 When it is done, **Make it a routine** sets incentru to do the same by itself: it turns on the
 ready-made routine that runs this task, or opens a new routine that runs it every week with the

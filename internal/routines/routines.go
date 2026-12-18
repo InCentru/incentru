@@ -101,8 +101,14 @@ type Run struct {
 	List     string `json:"list,omitempty"`
 	ListCopy string `json:"list_copy,omitempty"`
 	State    string `json:"state"`
-	// Report is what a report the run made shows, people's details replaced.
-	Report []*tasks.Shown `json:"report,omitempty"`
+	// Page is the report the run made, people's details replaced; ReportCopy the copy of it, a
+	// PDF that can put the names in it back. Report is what a report without a period shows.
+	Page       *tasks.Report  `json:"page,omitempty"`
+	ReportCopy string         `json:"report_copy,omitempty"`
+	Report     []*tasks.Shown `json:"report,omitempty"`
+	// reportPDF is the copy's file, attached to the run's email.
+	reportPDF []byte
+	attach    bool
 	// Summary says the run goes into the next email summary.
 	Summary bool `json:"summary,omitempty"`
 	// Waiting is what the run does once the person says OK.

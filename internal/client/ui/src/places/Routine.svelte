@@ -18,6 +18,7 @@
   import ErrorBox from "../parts/ErrorBox.svelte";
   import Icon from "../parts/Icon.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
+  import ReportPage from "../parts/ReportPage.svelte";
   import SaveCopy from "../parts/SaveCopy.svelte";
   import Section from "../parts/Section.svelte";
   import Switch from "../parts/Switch.svelte";
@@ -375,6 +376,13 @@
             {/snippet}
             {#if href}<a {href} class="run">{@render inside()}</a>{:else}<div class="run">{@render inside()}</div>{/if}
             {#if r.list_copy}<div class="list"><SaveCopy source={{ list: r.list_copy }} label={t("Save a copy without names")} /></div>{/if}
+            {#if r.page}
+              <details class="list">
+                <summary>{t("See the report")}</summary>
+                <ReportPage page={r.page} />
+              </details>
+            {/if}
+            {#if r.report_copy}<div class="list"><SaveCopy source={{ list: r.report_copy }} label={t("Save the report without names")} /></div>{/if}
           </li>
         {/each}
       </ul>
