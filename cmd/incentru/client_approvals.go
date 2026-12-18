@@ -68,7 +68,7 @@ func (o *nodeOps) recordActivity(e activity.Entry) {
 func approvalSummary(c approval.Change, lang string) client.ApprovalSummary {
 	s := client.ApprovalSummary{ID: c.ID, AITool: c.AITool, Tool: c.Tool, Connection: c.Connection,
 		Action: c.Action, Requested: c.Requested, Expires: c.Expires, Decided: c.Decided, State: c.State,
-		AIToolName: aitools.DisplayName(c.AITool)}
+		AIToolName: aitools.DisplayName(c.AITool), Routine: c.Routine}
 	if p := c.Preview; p != nil {
 		s.Summary, s.Undo = p.Summary, p.Undo
 		if len(p.Rows) > 0 {
@@ -416,6 +416,9 @@ func (o *nodeOps) DecideApproval(ctx context.Context, id string, approve bool, r
 	}
 	o.recordActivity(activity.Entry{Time: time.Now(), Tool: activity.ClientTool, Connection: c.Connection, Action: c.Action,
 		Change: true, OK: true, Approval: state, ApprovalID: c.ID})
+	if c.Routine != "" {
+		o.kickRoutines()
+	}
 	d := approvalDetail(o.previewIn(ctx, inForce)(c), inForce, i18n.From(ctx))
 	return d, nil
 }

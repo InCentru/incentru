@@ -535,13 +535,10 @@ func (e *Engine) ask(r contract.Routine, run *Run, id string, title i18n.Msg, p 
 		run.Did = append(run.Did, i18n.F("Could not ask for your OK: %s", i18n.V(err.Error())))
 		return false
 	}
-	changes, _ := p.Changes()
 	run.State, run.ApprovalID = StateWaiting, added.ID
 	run.Waiting = &waiting{Task: id, Title: p.Title, Request: req, Binding: bindingOf(p), Next: at + 1, Vars: vars}
 	run.Did = append(run.Did, i18n.F("%s waits for your OK.", title))
-	lang := e.cfg.Lang()
-	e.notify(Notice{ID: "routine-" + run.ID, Title: r.Name, ApprovalID: added.ID, Run: run.ID,
-		Body: i18n.N(lang, changes, "%[1]s: %[2]d change waits for your OK", "%[1]s: %[2]d changes wait for your OK", r.Name, changes)})
+	// The Client announces every change that starts waiting, the routines' among them.
 	_ = e.st.update(func(f *stateFile) error {
 		f.Summary.Runs = append(f.Summary.Runs, run.ID)
 		return nil

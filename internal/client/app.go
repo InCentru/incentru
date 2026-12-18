@@ -273,6 +273,9 @@ func AskText(c ApprovalSummary, lang string) string {
 	if who == "" {
 		who = c.AITool
 	}
+	if c.Routine != "" {
+		who = c.Routine
+	}
 	what := strings.ToLower(preview.Humanize(c.Action))
 	var body string
 	switch {

@@ -569,6 +569,8 @@ type ApprovalSummary struct {
 	Requested  time.Time `json:"requested"`
 	// AIToolName is AITool as people know it.
 	AIToolName string    `json:"ai_tool_name,omitempty"`
+	// Routine is the name of the routine that asks, when a routine does.
+	Routine string `json:"routine,omitempty"`
 	Expires    time.Time `json:"expires"`
 	Decided    time.Time `json:"decided,omitzero"`
 	State      string    `json:"state"`
