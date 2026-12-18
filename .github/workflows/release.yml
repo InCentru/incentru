@@ -1,13 +1,14 @@
 # Every `uses:` is pinned to a full commit SHA; the trailing comment records the version.
 #
-# A tag v* builds the release: binaries, archives, deb and rpm packages, the Windows setups, the
-# macOS disk image, checksums, the multi-arch image (pushed to ghcr.io) and the Homebrew cask, and
+# A tag v* builds the release: binaries, archives, deb and rpm packages, the incentru app for every
+# system (in the Windows setups, the macOS disk image, the deb and rpm packages and the AppImages,
+# and on its own for install.sh and self-update), checksums, the multi-arch image (pushed to ghcr.io) and the Homebrew cask, and
 # creates a draft GitHub release with the files; publishing the draft makes it public. The
 # checksums file and the image are signed keyless with cosign: the signature names this workflow,
 # and Sigstore's public transparency log records it. The Windows programs and the macOS app are
 # signed with the publisher's certificates when the `release` environment holds them
 # (WINDOWS_SIGN_PFX, APPLE_DEVELOPER_ID_P12 and the others named in packaging/), and ship unsigned
-# otherwise. The self-update manifest is signed with the release key, whose public half is in
+# otherwise. The self-update manifests (incentru's and the app's) are signed with the release key, whose public half is in
 # internal/update/release_keys.json. The key is a secret of the GitHub environment `release`, which
 # only tags matching v* can use.
 name: Release
@@ -20,7 +21,44 @@ permissions:
   contents: read
 
 jobs:
+  # The incentru app for Linux and macOS, which needs cgo and so is built on the system it runs
+  # on: Linux in an Ubuntu 22.04 container (glibc 2.35 or later), arm64 under QEMU.
+  desktop:
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-latest, goos: linux, goarch: amd64 }
+          - { os: ubuntu-latest, goos: linux, goarch: arm64 }
+          - { os: macos-latest, goos: darwin, goarch: amd64 }
+          - { os: macos-latest, goos: darwin, goarch: arm64 }
+    runs-on: ${{ matrix.os }}
+    env:
+      GOOS_: ${{ matrix.goos }}
+      GOARCH_: ${{ matrix.goarch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - if: matrix.goos == 'darwin'
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e  # v7.0.0
+        with:
+          go-version-file: go.mod
+      - if: matrix.goos == 'linux' && matrix.goarch == 'arm64'
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1  # v4.4.0
+      - name: Build the app
+        run: |
+          out="$RUNNER_TEMP/desktop/incentru-tray_${GOOS_}_${GOARCH_}"
+          if [ "$GOOS_" = linux ]; then
+            packaging/desktop/build-tray-linux.sh "${GITHUB_REF_NAME#v}" "$GOARCH_" "$out"
+          else
+            packaging/desktop/build-tray.sh "${GITHUB_REF_NAME#v}" "$GOOS_" "$GOARCH_" "$out"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: desktop-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: ${{ runner.temp }}/desktop
+          if-no-files-found: error
+
   release:
+    needs: desktop
     runs-on: ubuntu-latest
     environment: release   # holds INCENTRU_PUBLIC_RELEASE_SIGNING_KEY; only v* tags may use it
     permissions:
@@ -51,6 +89,13 @@ jobs:
           v="${GITHUB_REF_NAME#v}"
           awk -v v="$v" '/^## / { if (found) exit; found = (index($0, "## " v " ") == 1 || $0 == "## " v) ; next } found' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           if [ ! -s "$RUNNER_TEMP/notes.md" ]; then echo "Release ${GITHUB_REF_NAME}." > "$RUNNER_TEMP/notes.md"; fi
+      # goreleaser puts these in the deb and rpm packages and uploads them as release files.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: desktop-*
+          merge-multiple: true
+          path: build/desktop
+      - run: chmod 755 build/desktop/*
       - name: Install NSIS and osslsigncode for the Windows setups
         run: sudo apt-get update && sudo apt-get install -y nsis osslsigncode
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de  # v7.3.0
@@ -81,6 +126,15 @@ jobs:
           go run ./tools/release sign -dir "$stage" -version "${GITHUB_REF_NAME#v}" -commit "$GITHUB_SHA"
           go run ./tools/release verify -dir "$stage" -keys internal/update/release_keys.json
           gh release upload "$GITHUB_REF_NAME" "$stage/manifest.json" "$stage/manifest.sig" --clobber
+          # The app's manifest: every incentru-tray_<os>_<arch> file, signed the same way.
+          desktop="$RUNNER_TEMP/desktop"; mkdir -p "$desktop"
+          jq -r '.[] | select(.type == "Binary" and (.name | startswith("incentru-tray_"))) | "\(.path) \(.name)"' dist/artifacts.json |
+            while read -r path name; do cp "$path" "$desktop/$name"; done
+          cp build/desktop/incentru-tray_* "$desktop/"
+          test "$(ls "$desktop" | wc -l)" -eq 6
+          go run ./tools/release sign -desktop -dir "$desktop" -version "${GITHUB_REF_NAME#v}" -commit "$GITHUB_SHA"
+          go run ./tools/release verify -desktop -dir "$desktop" -keys internal/update/release_keys.json
+          gh release upload "$GITHUB_REF_NAME" "$desktop/desktop-manifest.json" "$desktop/desktop-manifest.sig" --clobber
       # The Windows setups: incentru.exe and the tray in one per-user installer per architecture.
       - name: Build the Windows setups
         env:
@@ -97,8 +151,20 @@ jobs:
             packaging/windows/build.sh "${GITHUB_REF_NAME#v}" "$arch" "$dir" "dist/incentru_setup_windows_$arch.exe"
           done
           gh release upload "$GITHUB_REF_NAME" dist/incentru_setup_windows_amd64.exe dist/incentru_setup_windows_arm64.exe --clobber
+      # The AppImages: incentru and the app in one file per architecture, which installs both for
+      # the user and opens the app.
+      - name: Build the AppImages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for arch in amd64 arm64; do
+            path=$(jq -r --arg a "$arch" '[.[] | select(.type == "Binary" and .goos == "linux" and .goarch == $a and .extra.ID == "incentru")][0].path' dist/artifacts.json)
+            packaging/linux/build-appimage.sh "${GITHUB_REF_NAME#v}" "$arch" "$path" "build/desktop/incentru-tray_linux_$arch" "dist/incentru_linux_$arch.AppImage"
+          done
+          gh release upload "$GITHUB_REF_NAME" dist/incentru_linux_amd64.AppImage dist/incentru_linux_arm64.AppImage --clobber
 
-  # The macOS app, for both Apple silicon and Intel, in a disk image.
+  # The macOS app, for both Apple silicon and Intel, in a disk image: incentru and the incentru app
+  # in InCentru.app, which opens the app.
   macos:
     needs: release
     runs-on: macos-latest
@@ -117,9 +183,10 @@ jobs:
           APPLE_NOTARY_ISSUER: ${{ secrets.APPLE_NOTARY_ISSUER }}
         run: |
           work="$RUNNER_TEMP/macos"; mkdir -p "$work"
-          gh release download "$GITHUB_REF_NAME" -D "$work" -p incentru_darwin_amd64 -p incentru_darwin_arm64
+          gh release download "$GITHUB_REF_NAME" -D "$work" -p 'incentru_darwin_*' -p 'incentru-tray_darwin_*'
           lipo -create -output "$work/incentru" "$work/incentru_darwin_amd64" "$work/incentru_darwin_arm64"
-          packaging/macos/build-app.sh "${GITHUB_REF_NAME#v}" "$work/incentru" "$work"
+          lipo -create -output "$work/incentru-tray" "$work/incentru-tray_darwin_amd64" "$work/incentru-tray_darwin_arm64"
+          packaging/macos/build-app.sh "${GITHUB_REF_NAME#v}" "$work/incentru" "$work" "$work/incentru-tray"
           packaging/macos/build-dmg.sh "$work" "$work/incentru_macos.dmg"
           gh release upload "$GITHUB_REF_NAME" "$work/incentru_macos.dmg" --clobber
 

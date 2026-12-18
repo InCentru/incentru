@@ -17,6 +17,38 @@ static void dispatched(void *data) { goDispatch((uintptr_t)data); }
 
 void incentru_dispatch(uintptr_t id) { dispatch_async_f(dispatch_get_main_queue(), (void *)id, dispatched); }
 
+// IncentruEvents receives the Apple events macOS sends the app: an incentru:// link opened in
+// another app, and the app opened again while it runs, which starts no second process.
+@interface IncentruEvents : NSObject
+@end
+
+@implementation IncentruEvents
+- (void)openURL:(NSAppleEventDescriptor *)event withReply:(NSAppleEventDescriptor *)reply {
+  NSString *url = [[event paramDescriptorForKeyword:keyDirectObject] stringValue];
+  if (url != nil) goOpenLink((char *)url.UTF8String);
+}
+- (void)reopen:(NSAppleEventDescriptor *)event withReply:(NSAppleEventDescriptor *)reply {
+  goReopen();
+}
+- (void)willFinishLaunching:(NSNotification *)note {
+  // Installed here, as AppKit installs its own handlers when it starts.
+  NSAppleEventManager *m = [NSAppleEventManager sharedAppleEventManager];
+  [m setEventHandler:self andSelector:@selector(openURL:withReply:) forEventClass:kInternetEventClass andEventID:kAEGetURL];
+  [m setEventHandler:self andSelector:@selector(reopen:withReply:) forEventClass:kCoreEventClass andEventID:kAEReopenApplication];
+}
+@end
+
+static IncentruEvents *events;
+
+void incentru_apple_events(void) {
+  [NSApplication sharedApplication];
+  events = [IncentruEvents new];
+  [[NSNotificationCenter defaultCenter] addObserver:events
+                                           selector:@selector(willFinishLaunching:)
+                                               name:NSApplicationWillFinishLaunchingNotification
+                                             object:nil];
+}
+
 @interface IncentruWindow : NSObject <NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler>
 @property(strong) NSWindow *window;
 @property(strong) WKWebView *view;

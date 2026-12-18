@@ -21,6 +21,7 @@ import (
 
 	"fyne.io/systray"
 
+	"github.com/InCentru/incentru/internal/applink"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/desktop"
 )
@@ -34,8 +35,57 @@ func canShowWindow() bool { return true }
 func (a *app) main(first request) {
 	the = a
 	a.win = cocoaWindow{a: a}
-	systray.Run(func() { a.ready(first) }, nil)
+	C.incentru_apple_events()
+	systray.Run(func() {
+		a.ready(first)
+		events.ready()
+	}, nil)
 }
+
+// events holds what macOS asks of the app before it is ready, such as the link it was opened
+// with, which comes as an Apple event rather than as an argument.
+var events = &early{}
+
+type early struct {
+	mu     sync.Mutex
+	done   bool
+	queued []request
+}
+
+// deliver hands r to the app, or keeps it until the app is ready.
+func (e *early) deliver(r request) {
+	e.mu.Lock()
+	if !e.done {
+		e.queued = append(e.queued, r)
+		e.mu.Unlock()
+		return
+	}
+	e.mu.Unlock()
+	go the.handle(r)
+}
+
+func (e *early) ready() {
+	e.mu.Lock()
+	e.done = true
+	queued := e.queued
+	e.queued = nil
+	e.mu.Unlock()
+	for _, r := range queued {
+		go the.handle(r)
+	}
+}
+
+//export goOpenLink
+func goOpenLink(url *C.char) {
+	link := C.GoString(url)
+	if _, err := applink.Parse(link); err != nil {
+		return
+	}
+	events.deliver(request{Cmd: "link", URL: link})
+}
+
+//export goReopen
+func goReopen() { events.deliver(request{Cmd: "open"}) }
 
 func (w cocoaWindow) show(link, origin string) bool {
 	g := loadGeometry(w.a.stateDir)

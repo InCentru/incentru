@@ -9,3 +9,4 @@ void incentru_window_show(const char *link, const char *origin, const char *scri
 void incentru_window_eval(const char *js);
 int incentru_notify_init(const char *approve, const char *open);
 int incentru_notify(const char *id, const char *title, const char *body, int approvable);
+void incentru_apple_events(void);
