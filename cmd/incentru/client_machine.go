@@ -37,7 +37,7 @@ const downloadPage = "incentru.com/download"
 // installCommand installs or updates incentru on Linux and macOS.
 const installCommand = "curl -fsSL https://get.incentru.com | sh"
 
-// systemUnit is the system service's unit file, which `incentru service install` writes.
+// systemUnit is the system service's unit file, which `incentru server install` writes.
 const systemUnit = "/etc/systemd/system/incentru.service"
 
 // Replaced in tests.
@@ -117,9 +117,9 @@ func (o *nodeOps) Machine(ctx context.Context) (client.MachineView, error) {
 	v.BackgroundProblem = o.backgroundProblem(i18n.From(ctx))
 	v.Desktop = o.desktop()
 	v.SystemService, v.SystemServiceActive = systemService()
-	v.ServiceCommand = "sudo incentru service install --setup-key '<setup key>'"
+	v.ServiceCommand = "sudo incentru server install --setup-key '<setup key>'"
 	if v.SystemService {
-		v.ServiceCommand = "sudo incentru service uninstall"
+		v.ServiceCommand = "sudo incentru server uninstall"
 	}
 	return v, nil
 }

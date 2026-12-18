@@ -4,6 +4,21 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- incentru runs on a server: `sudo incentru server install` installs it as the machine's own
+  service (systemd on Linux, a LaunchDaemon on macOS, a Windows service) and starts it, with no
+  account, so routines run day and night. `incentru server status` says whether it runs and what
+  it looks after, `incentru server logs` shows its messages, and `incentru server uninstall`
+  removes it. With `--setup-key` it joins InCentru Cloud, as `incentru service install` did;
+  that command still works.
+
+- `incentru apply -f FILE` adds and changes systems and routines described in a YAML or JSON
+  file, for configuration management. Secrets come only from environment variables or files,
+  never from the file itself. It changes nothing that is already as described, `--dry-run` shows
+  what it would do, and `--prune` removes what an earlier apply added and the file no longer lists.
+
+- `incentru` on a machine with no screen, such as over SSH, says how to run incentru as a service
+  there instead of trying to open a browser.
+
 - Share without names: a person's page, a thing's page and the results of a search can be saved
   as a spreadsheet, CSV or PDF with people's names, email addresses, phone numbers and other
   details replaced by stand-ins such as `[name 1]`. The app shows what will be replaced before

@@ -104,17 +104,40 @@ func runClient(ctx context.Context, args []string, stdout, stderr io.Writer, get
 		}
 		return uninstallBackground(ctx, dir, stdout, stderr)
 	}
-	if *bg {
+	return serveClient(ctx, clientRun{
+		dir: dir, locksFile: *l.locksFile, explicitDir: explicitDir, port: *port, portGiven: portGiven,
+		background: *bg, noBrowser: *noBrowser,
+	}, stdout, stderr, getenv)
+}
+
+// clientRun is how serveClient runs the Client.
+type clientRun struct {
+	dir, locksFile string
+	explicitDir    bool
+	port           int
+	portGiven      bool
+	// background runs for a service manager: no browser opened and no link printed.
+	background bool
+	noBrowser  bool
+	// headless runs on a machine with nobody at its screen: no desktop notifications.
+	headless bool
+}
+
+// serveClient runs the Client on r.dir until ctx is done: its API and pages, the index, due
+// tasks, routines and the watch on changes that wait for approval.
+func serveClient(ctx context.Context, r clientRun, stdout, stderr io.Writer, getenv func(string) string) int {
+	dir := r.dir
+	if r.background {
 		leaveConsole()
 	}
 	// One Client per state directory: when it already runs, open it rather than a second one.
-	if !portGiven {
+	if !r.portGiven {
 		if link, err := askLink(ctx, dir); err == nil {
-			if *bg {
+			if r.background {
 				return 0
 			}
 			fmt.Fprintln(stdout, "The InCentru Client is already running.")
-			showLink(stdout, link, *noBrowser, getenv)
+			showLink(stdout, link, r.noBrowser, getenv)
 			return 0
 		}
 	}
@@ -122,29 +145,29 @@ func runClient(ctx context.Context, args []string, stdout, stderr io.Writer, get
 	var restart, trayUpdated atomic.Bool
 	ctx, stopServing := context.WithCancel(ctx)
 	defer stopServing()
-	code = func() int {
+	code := func() int {
 		log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 		ops := &nodeOps{
-			directory: dir, locksFile: *l.locksFile, explicitDir: explicitDir, getenv: getenv, log: log, base: ctx,
-			inBackground: *bg,
+			directory: r.dir, locksFile: r.locksFile, explicitDir: r.explicitDir, getenv: getenv, log: log, base: ctx,
+			inBackground: r.background,
 			restart:      func() { restart.Store(true); stopServing() },
 			trayUpdated:  &trayUpdated,
 		}
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return complain(stderr, 1, "the state directory cannot be made: %v", err)
 		}
-		s, err := client.Start(client.Config{Ops: ops, Port: *port, Log: log, StateDir: dir, Host: savedClientHost(dir)})
-		if errors.Is(err, syscall.EADDRINUSE) && !portGiven {
+		s, err := client.Start(client.Config{Ops: ops, Port: r.port, Log: log, StateDir: dir, Host: savedClientHost(dir)})
+		if errors.Is(err, syscall.EADDRINUSE) && !r.portGiven {
 			// No Client answers on the usual port (one was asked above), so another program holds
 			// it: open on a free port. AI sessions and `incentru` find it through client.json.
 			s, err = client.Start(client.Config{Ops: ops, Port: 0, Log: log, StateDir: dir, Host: savedClientHost(dir)})
 			if err == nil {
 				ops.movedPort = s.Port()
-				log.Warn("another program uses the Client's usual port", "port", *port, "opened on", s.Port())
+				log.Warn("another program uses the Client's usual port", "port", r.port, "opened on", s.Port())
 			}
 		}
 		if errors.Is(err, syscall.EADDRINUSE) {
-			return complain(stderr, 1, "port %d is in use: another Client may be running; use --port", *port)
+			return complain(stderr, 1, "port %d is in use: another Client may be running; use --port", r.port)
 		}
 		if err != nil {
 			return complain(stderr, 1, "%v", err)
@@ -164,6 +187,10 @@ func runClient(ctx context.Context, args []string, stdout, stderr io.Writer, get
 		go ops.resumeDemo(ctx)
 		// Run by the incentru app, the Client leaves notifications to it: they can carry buttons.
 		notify := desktopNotify(dir, s.Port)
+		if r.headless {
+			// Nobody sits at a server's screen to see a notification.
+			notify = func(client.Notice) error { return nil }
+		}
 		if getenv("INCENTRU_TRAY") == "1" {
 			plain := notify
 			notify = func(n client.Notice) error {
@@ -179,10 +206,10 @@ func runClient(ctx context.Context, args []string, stdout, stderr io.Writer, get
 		go ops.runDue(ctx)
 		go ops.runRoutines(ctx, notify)
 		defer ops.demo.stop()
-		if !*bg {
+		if !r.background {
 			fmt.Fprintf(stdout, "InCentru Client: %s\n", s.URL())
 			fmt.Fprintln(stdout, "The link works once, within 10 minutes. Stop the Client with Ctrl-C.")
-			if !*noBrowser {
+			if !r.noBrowser {
 				if err := client.OpenBrowser(s.URL(), getenv); err != nil {
 					fmt.Fprintf(stdout, "Open the link in a browser on this machine (%v).\n", err)
 				}

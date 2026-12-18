@@ -28,13 +28,13 @@ func (r *recorder) run(name string, args ...string) error {
 func TestInstallWritesTheServiceAndStartsItWithASetupKey(t *testing.T) {
 	root := t.TempDir()
 	r := &recorder{missing: true}
-	started, err := Install(System{Root: root, Run: r.run}, Options{
+	res, err := Install(System{Root: root, GOOS: "linux", Run: r.run}, Options{
 		Binary:   "/usr/local/bin/incentru",
 		SetupKey: "inc_example",
 		Name:     "edge-1",
 	})
-	if err != nil || !started {
-		t.Fatalf("Install = %v, %v; want started", started, err)
+	if err != nil || !res.Started || res.Mode != Cloud {
+		t.Fatalf("Install = %+v, %v; want started for InCentru Cloud", res, err)
 	}
 	unitText, _ := os.ReadFile(filepath.Join(root, UnitPath))
 	if !strings.Contains(string(unitText), "ExecStart=/usr/local/bin/incentru up") {
@@ -57,23 +57,94 @@ func TestInstallWritesTheServiceAndStartsItWithASetupKey(t *testing.T) {
 	}
 }
 
-func TestInstallWithoutAKeyOrIdentityDoesNotStart(t *testing.T) {
+func TestInstallWithoutAKeyOrIdentityStartsAServerOnItsOwn(t *testing.T) {
 	root := t.TempDir()
 	r := &recorder{}
-	started, err := Install(System{Root: root, Run: r.run}, Options{Binary: "/usr/bin/incentru"})
-	if err != nil || started {
-		t.Fatalf("Install = %v, %v; want installed, not started", started, err)
+	res, err := Install(System{Root: root, GOOS: "linux", Run: r.run}, Options{Binary: "/usr/bin/incentru"})
+	if err != nil || !res.Started || res.Mode != Server {
+		t.Fatalf("Install = %+v, %v; want a server on its own, started", res, err)
 	}
-	if strings.Contains(strings.Join(r.calls, "\n"), "enable") {
-		t.Fatalf("the service was enabled with nothing to enrol with: %v", r.calls)
+	unitText, _ := os.ReadFile(filepath.Join(root, UnitPath))
+	if !strings.Contains(string(unitText), "ExecStart=/usr/bin/incentru server run") {
+		t.Fatalf("unit does not run the server:\n%s", unitText)
 	}
-	if strings.Contains(strings.Join(r.calls, "\n"), "useradd") {
-		t.Fatalf("an existing user was created again: %v", r.calls)
+	if InstalledMode(System{Root: root, GOOS: "linux"}) != Server {
+		t.Fatal("the installed mode is not read back from the unit")
+	}
+	joined := strings.Join(r.calls, "\n")
+	if !strings.Contains(joined, "systemctl restart incentru") || strings.Contains(joined, "useradd") {
+		t.Fatalf("calls: %v", r.calls)
+	}
+}
+
+func TestInstallKeepsAnEnrolledNodeInTheCloud(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, StateDir), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, StateDir, identity), []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	res, err := Install(System{Root: root, GOOS: "linux", Run: (&recorder{}).run}, Options{Binary: "/usr/bin/incentru"})
+	if err != nil || !res.Started || res.Mode != Cloud {
+		t.Fatalf("Install = %+v, %v; want the enrolled node started", res, err)
+	}
+}
+
+func TestInstallOnMacWritesALaunchDaemonForTheUser(t *testing.T) {
+	root := t.TempDir()
+	r := &recorder{}
+	res, err := Install(System{Root: root, GOOS: "darwin", Run: r.run}, Options{
+		Binary: "/usr/local/bin/incentru", User: "alex", Name: "office-mac"})
+	if err != nil || !res.Started || res.Mode != Server {
+		t.Fatalf("Install = %+v, %v", res, err)
+	}
+	plist, _ := os.ReadFile(filepath.Join(root, MacPlistPath))
+	for _, want := range []string{"<string>/usr/local/bin/incentru</string>", "<string>server</string>",
+		"<key>UserName</key>\n\t<string>alex</string>", MacStateDir, MacLogFile} {
+		if !strings.Contains(string(plist), want) {
+			t.Fatalf("plist lacks %q:\n%s", want, plist)
+		}
+	}
+	env, _ := ReadSettings(filepath.Join(root, MacStateDir))
+	if env["INCENTRU_NAME"] != "office-mac" {
+		t.Fatalf("settings = %v", env)
+	}
+	joined := strings.Join(r.calls, "\n")
+	if !strings.Contains(joined, "chown -R alex") || !strings.Contains(joined, "launchctl bootstrap system "+MacPlistPath) {
+		t.Fatalf("calls: %v", r.calls)
+	}
+	if _, err := Install(System{Root: root, GOOS: "darwin", Run: r.run}, Options{Binary: "/usr/local/bin/incentru", User: "root"}); err == nil {
+		t.Fatal("a LaunchDaemon running as root was installed")
+	}
+}
+
+func TestInstallOnWindowsSharesTheStateWithTheServiceOnly(t *testing.T) {
+	root := t.TempDir()
+	r := &recorder{}
+	var gotArgs []string
+	windowsCreate = func(binary string, args []string) error { gotArgs = args; return nil }
+	t.Cleanup(func() { windowsCreate = createWindowsService })
+	res, err := Install(System{Root: root, GOOS: "windows", Run: r.run}, Options{
+		Binary: `C:\Program Files\incentru\incentru.exe`, SetupKey: "inc_example"})
+	if err != nil || !res.Started || res.Mode != Cloud {
+		t.Fatalf("Install = %+v, %v", res, err)
+	}
+	if strings.Join(gotArgs, " ") != "server run --state-dir "+WindowsStateDir() {
+		t.Fatalf("service args = %v", gotArgs)
+	}
+	joined := strings.Join(r.calls, "\n")
+	if !strings.Contains(joined, "/inheritance:r") || !strings.Contains(joined, sidLocalService+":(OI)(CI)F") {
+		t.Fatalf("calls: %v", r.calls)
+	}
+	env, _ := ReadSettings(filepath.Join(root, WindowsStateDir()))
+	if env["INCENTRU_SETUP_KEY"] != "inc_example" {
+		t.Fatalf("settings = %v", env)
 	}
 }
 
 func TestTheUnitShippedByPackagesRunsThePackagedBinary(t *testing.T) {
-	if !strings.Contains(Unit(""), "ExecStart=/usr/bin/incentru up") {
+	if Unit("", Cloud) != unit || !strings.Contains(Unit("", Cloud), "ExecStart=/usr/bin/incentru up") {
 		t.Fatal("the packaged unit must run /usr/bin/incentru")
 	}
 }
@@ -85,7 +156,7 @@ func TestInstallAsksWhetherTheUserExistsThroughCheck(t *testing.T) {
 		checked = append(checked, strings.Join(append([]string{name}, args...), " "))
 		return errors.New("no such user")
 	}
-	if _, err := Install(System{Root: t.TempDir(), Run: r.run, Check: check}, Options{Binary: "/usr/bin/incentru"}); err != nil {
+	if _, err := Install(System{Root: t.TempDir(), GOOS: "linux", Run: r.run, Check: check}, Options{Binary: "/usr/bin/incentru"}); err != nil {
 		t.Fatal(err)
 	}
 	joined := strings.Join(r.calls, "\n")
