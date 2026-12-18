@@ -382,8 +382,8 @@ A task needs a request, steps or both. Tasks with `inputs`, `steps`, `recipe`, `
      {"key": "find", "title": "Find their open tickets", "action": "list_tickets",
       "input": {"requester": "input.person.email", "status": "'open'"},
       "show": {"label": "Open tickets", "rows": "out.tickets",
-               "columns": [{"label": "Ticket", "value": "item.id"},
-                           {"label": "Subject", "value": "item.subject"}]}},
+               "columns": [{"label": "Ticket", "value": "row.id"},
+                           {"label": "Subject", "value": "row.subject"}]}},
      {"key": "close", "title": "Close each ticket", "action": "close_ticket",
       "when": "input.person.found && steps.find.ok",
       "each": "steps.find.out.tickets",
@@ -450,7 +450,7 @@ A step runs one action of the module. Its keys:
 | `after_failure` | the step runs even when an earlier step failed |
 | `wait_days` | wait 1 to 90 days after the step before it before running |
 | `undo` | `{action, input}` that takes the step back; `input` can read `input` (as the step sent it), `out` and `before` |
-| `show` | for a step that only reads: `{label, value}`, or `{label, rows, columns: [{label, value}]}` for a table |
+| `show` | for a step that only reads: `{label, value}`, or `{label, rows, columns: [{label, value}]}` for a table; `rows` is a CEL list over `out`, and each column's `value` reads its row as `row` (not `item`) |
 
 Expressions read:
 

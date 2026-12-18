@@ -6,6 +6,7 @@ package connector
 import (
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 
 	"github.com/InCentru/incentru/contract"
@@ -13,6 +14,9 @@ import (
 
 // PickFields are the values of a picked thing an input schema's x-field may name.
 var PickFields = []string{"id", "email", "login"}
+
+// readsItem matches an expression that names the variable item.
+var readsItem = regexp.MustCompile(`(^|[^.\w'"])item\b`)
 
 // CheckTasks checks the steps of a module's tasks beyond what Parse refuses: every expression
 // compiles, every required input of a step's action (and of an action's undo that builds its
@@ -27,6 +31,13 @@ func CheckTasks(m *Module) []Problem {
 			for _, at := range slices.Sorted(maps.Keys(exprs)) {
 				if _, err := program(exprs[at]); err != nil {
 					c.errorf(where+"."+at, "%q does not compile: %v", exprs[at], err)
+				}
+			}
+			if s.Show != nil && s.Each == "" {
+				for i, col := range s.Show.Columns {
+					if readsItem.MatchString(col.Value) {
+						c.errorf(fmt.Sprintf("%s.show.columns[%d]", where, i), "%q reads item, but a table column reads the row as row; item is only bound in a step with each", col.Value)
+					}
 				}
 			}
 			a := m.Actions[s.Action]

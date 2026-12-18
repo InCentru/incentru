@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- `connector check` refuses a table column that reads `item` in a step without `each`; a column
+  reads its row as `row`, and the connector contract now says so.
+
 - Integrations can be of two more kinds: `crm` (contacts, companies and deals) and `accounting`
   (invoices and bills). Add a system shows them under "Customers and sales" and "Payments and
   accounting".
