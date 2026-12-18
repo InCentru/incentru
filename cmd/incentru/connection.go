@@ -539,6 +539,7 @@ func connectionEdit(args []string, add bool, stdout, stderr io.Writer, getenv fu
 		if err := store.Save(data); err != nil {
 			return complain(stderr, 1, "%v", err)
 		}
+		handOver(directory)
 		fmt.Fprintf(stdout, "updated %s\n", c.Name)
 		return 0
 	}
@@ -601,6 +602,7 @@ func connectionEdit(args []string, add bool, stdout, stderr io.Writer, getenv fu
 	if err := store.Save(data); err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
+	handOver(directory)
 	fmt.Fprintf(stdout, "added %s\n", c.Name)
 	privacy := privacySummary(localSettings(data.Settings.Masking), c.ID)
 	if recommended {
@@ -985,7 +987,7 @@ func connectionShow(args []string, stdout, stderr io.Writer, getenv func(string)
 }
 
 func connectionRemove(args []string, stdout, stderr io.Writer, getenv func(string) string) int {
-	_, store, data, i, code, ok := oneConnection("connection remove", args, stderr, getenv)
+	l, store, data, i, code, ok := oneConnection("connection remove", args, stderr, getenv)
 	if !ok {
 		return code
 	}
@@ -993,6 +995,7 @@ func connectionRemove(args []string, stdout, stderr io.Writer, getenv func(strin
 	if err := store.Save(data); err != nil {
 		return complain(stderr, 1, "%v", err)
 	}
+	handOver(stateDir(*l.dir, getenv))
 	fmt.Fprintf(stdout, "removed %s\n", c.Name)
 	return 0
 }

@@ -37,6 +37,16 @@ var (
 func openClient(ctx context.Context, stdout, stderr io.Writer, getenv func(string) string) int {
 	dir := stateDir("", getenv)
 	explicit := getenv("INCENTRU_STATE_DIR") != ""
+	if !hasDesktop(runtime.GOOS, getenv) {
+		// A Client someone started here is still reachable through an SSH tunnel; otherwise
+		// say what incentru does on a machine with no screen rather than start one.
+		if link, err := askLink(ctx, dir); err == nil {
+			showLink(stdout, link, true, getenv)
+			return 0
+		}
+		fmt.Fprint(stdout, headlessText(serverInstalledHere()))
+		return 0
+	}
 	link, err := ensureClient(ctx, dir, explicit, stderr)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
@@ -44,6 +54,35 @@ func openClient(ctx context.Context, stdout, stderr io.Writer, getenv func(strin
 	showLink(stdout, link, false, getenv)
 	fmt.Fprintln(stdout, "Run 'incentru help' for the commands.")
 	return 0
+}
+
+// hasDesktop reports whether someone may sit at this machine's screen, so that `incentru` can
+// open a window: not over SSH without a display, nor on Linux and BSD without one at all.
+func hasDesktop(goos string, getenv func(string) string) bool {
+	return client.HasBrowser(goos, getenv)
+}
+
+// headlessText is what `incentru` says on a machine with no screen, where incentru is usually
+// a server's service; installed says that service is installed here already.
+func headlessText(installed bool) string {
+	if installed {
+		return `incentru runs as a service on this machine.
+
+  ` + asAdmin("incentru server status") + `   what it looks after, and whether it runs
+  ` + asAdmin("incentru server logs") + `     its latest messages
+  ` + asAdmin("incentru apply -f FILE") + `   add systems and routines from a file
+
+Run 'incentru help' for the commands.
+`
+	}
+	return `This machine has no screen to open incentru on. On a server, incentru runs as a service:
+it runs your routines day and night, and a team can share it.
+
+  ` + asAdmin("incentru server install") + `   run incentru as a service on this machine
+
+To open this machine's own incentru through an SSH tunnel instead, run 'incentru client --no-browser'.
+Run 'incentru help' for the commands.
+`
 }
 
 // showLink opens link in the browser, or prints it with how to reach it from another machine.
@@ -121,14 +160,22 @@ func stopClient(ctx context.Context, dir string) error {
 }
 
 func callClient(ctx context.Context, dir, path string, out any) error {
+	return clientRequest(ctx, dir, http.MethodPost, path, out)
+}
+
+// clientRequest makes a request with the launch key to the Client running on dir.
+func clientRequest(ctx context.Context, dir, method, path string, out any) error {
 	port, key, ok := client.ReadClient(dir)
 	if !ok || key == "" {
 		return errors.New("no Client is running")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
-		fmt.Sprintf("http://127.0.0.1:%d%s", port, path), bytes.NewReader([]byte("{}")))
+	var body io.Reader
+	if method != http.MethodGet {
+		body = bytes.NewReader([]byte("{}"))
+	}
+	req, err := http.NewRequestWithContext(ctx, method, fmt.Sprintf("http://127.0.0.1:%d%s", port, path), body)
 	if err != nil {
 		return err
 	}

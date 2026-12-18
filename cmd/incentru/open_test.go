@@ -70,9 +70,24 @@ func TestIncentruAloneOpensTheRunningClient(t *testing.T) {
 }
 
 func TestIncentruAloneStartsTheClient(t *testing.T) {
-	code, _, errOut := invoke(t, map[string]string{"INCENTRU_STATE_DIR": t.TempDir()})
+	code, _, errOut := invoke(t, map[string]string{"INCENTRU_STATE_DIR": t.TempDir(), "DISPLAY": ":0"})
 	if code != 1 || !strings.Contains(errOut, "tests start no Client") {
 		t.Fatalf("code %d, stderr %q", code, errOut)
+	}
+}
+
+func TestIncentruAloneWithNoScreenExplainsTheServer(t *testing.T) {
+	code, out, errOut := invoke(t, map[string]string{"INCENTRU_STATE_DIR": t.TempDir(), "SSH_CONNECTION": "192.0.2.1 22"})
+	if code != 0 || !strings.Contains(out, "incentru server") || errOut != "" {
+		t.Fatalf("code %d, stdout %q, stderr %q", code, out, errOut)
+	}
+	if !strings.Contains(headlessText(false), "incentru server install") ||
+		!strings.Contains(headlessText(true), "incentru server status") {
+		t.Fatal("the text does not say what to run next")
+	}
+	if hasDesktop("linux", func(k string) string { return map[string]string{"SSH_TTY": "/dev/pts/0"}[k] }) ||
+		!hasDesktop("linux", func(k string) string { return map[string]string{"WAYLAND_DISPLAY": "wayland-0"}[k] }) {
+		t.Fatal("hasDesktop is wrong")
 	}
 }
 

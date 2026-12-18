@@ -34,8 +34,6 @@ Commands:
   resume      Let AI tools use your systems again after a pause
   demo        Start Example Org's sample directory and helpdesk API on this machine and add them as
               connections: a first run with no account and no real systems
-  up          Enrol with a setup key if needed, then run; with no key and no enrolment, run
-              on its own, without InCentru Cloud
   client      Run the InCentru Client, a local dashboard for everything here (127.0.0.1 only):
               the demo, connections, masking, AI tools, sessions, activity, locks, updates
               and InCentru Cloud; --install runs it in the background for this user
@@ -63,9 +61,14 @@ Commands:
               only says whether one is out
   health      Exit 0 if the running node reached InCentru Cloud recently, or runs on its own
   status      Print this node's identity and connection
-  preflight   Check that this machine can reach InCentru Cloud
-  service     Install or remove the node as a systemd service (Linux)
   version     Print the version
+
+Servers and Cloud:
+  server      Run incentru as a service on a server: install, status, logs, uninstall
+  apply       Add systems and routines described in a file (-f FILE), for configuration management
+  up          Enrol with a setup key if needed, then run; with no key and no enrolment, run
+              on its own, without InCentru Cloud
+  preflight   Check that this machine can reach InCentru Cloud
 
 Run "incentru <command> -h" for a command's options.
 `
@@ -142,8 +145,12 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		return runDemo(ctx, args[1:], stdout, stderr, getenv)
 	case "up":
 		return runUp(ctx, args[1:], stderr, getenv)
+	case "server":
+		return runServer(ctx, args[1:], stdout, stderr, getenv)
+	case "apply":
+		return runApply(ctx, args[1:], stdin, stdout, stderr, getenv)
 	case "service":
-		return runService(args[1:], stdout, stderr, getenv)
+		return runService(ctx, args[1:], stdout, stderr, getenv)
 	case "health":
 		return runHealth(args[1:], stdout, stderr, getenv)
 	case "status":

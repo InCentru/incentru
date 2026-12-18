@@ -44,7 +44,8 @@ the InCentru Client in the browser, and starts it in the background when it is n
 | `recover` | Restore the org key from the organisation's recovery kit, typed without echo. See [Secrets and org keys](secrets.md). |
 | `status` | Show the node's identity and connection, or that it runs on its own. |
 | `health` | Exit 0 if the node reached InCentru Cloud recently, or runs on its own. For container and service probes. |
-| `service install\|uninstall` | Install or remove the node as a systemd service (Linux). |
+| `server install\|status\|logs\|uninstall` | Run incentru as the machine's own service on a server (Linux, macOS, Windows): routines day and night, with no account; `--setup-key` makes it a node of InCentru Cloud. `server run` is what the service runs. |
+| `apply -f FILE [--dry-run] [--prune]` | Add and change systems and routines described in a YAML or JSON file; secrets come from environment variables or files. |
 | `preflight` | Check that this machine can reach InCentru Cloud (DNS, proxy, TLS). |
 | `version` | Print the version. |
 

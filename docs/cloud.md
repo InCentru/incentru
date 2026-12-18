@@ -20,14 +20,14 @@ sudo sh -c 'echo INCENTRU_SETUP_KEY=inc_... >> /etc/incentru/incentru.env'
 sudo systemctl enable --now incentru
 
 # or the binary, which installs itself
-sudo ./incentru service install --setup-key inc_...
+sudo ./incentru server install --setup-key inc_...
 
 # or the install script, which downloads and checks the binary first
 curl -fsSL https://get.incentru.com | sudo INCENTRU_SETUP_KEY='inc_...' sh
 ```
 
 Settings live in `/etc/incentru/incentru.env` and the identity in `/var/lib/incentru`.
-`sudo incentru service uninstall` removes the service and keeps the identity; add `--purge` to
+`sudo incentru server uninstall` removes the service and keeps the identity; add `--purge` to
 delete it as well.
 
 **Container:**

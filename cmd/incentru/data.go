@@ -345,7 +345,7 @@ func deleteRefusal(dir string, system bool) error {
 		return errors.New("this computer is in an InCentru Cloud organisation: leave the organisation first, then delete")
 	}
 	if system {
-		return errors.New("the system service holds this computer's data: an administrator removes it with `sudo incentru service uninstall --purge`")
+		return errors.New("the system service holds this computer's data: an administrator removes it with `sudo incentru server uninstall --purge`")
 	}
 	return nil
 }
