@@ -6,8 +6,10 @@ import { afterEach, expect, test, vi } from "vitest";
 import App from "../src/App.svelte";
 import { app, clearCache, finding, go } from "../src/lib/store.svelte";
 import Find from "../src/places/Find.svelte";
+import FirstRun from "../src/places/FirstRun.svelte";
 import Home from "../src/places/Home.svelte";
 import Person from "../src/places/Person.svelte";
+import Settings from "../src/places/Settings.svelte";
 import Thing from "../src/places/Thing.svelte";
 import { example } from "./example";
 
@@ -50,7 +52,7 @@ test("with no system, Home shows how to start", async () => {
   client({ "/api/overview": { ...example().overview, connections: 0, approvals_pending: 0 }, "/api/connections": [], "/api/health": { areas: [] }, "/api/index": { systems: [] }, "/api/activity": { today: { tools: [] } }, "/api/connectors": [], "/api/demo/start": {} });
   const page = await show();
   const choices = [...page.querySelectorAll<HTMLElement>(".choices > *")];
-  expect(choices.map((c) => c.getAttribute("href"))).toEqual(["#start", null, "#data/import"]);
+  expect(choices.map((c) => c.getAttribute("href"))).toEqual(["#start/quick", null, "#data/import"]);
   choices[1].click();
   await new Promise((ok) => setTimeout(ok, 20));
   expect(asked).toContain("POST /api/demo/start");
@@ -142,4 +144,36 @@ test("no name ends up in the address, the window's title or the browser's storag
   const left = [location.href, document.title, JSON.stringify({ ...localStorage }), JSON.stringify({ ...sessionStorage })].join(" ");
   expect(left).not.toMatch(/priya|nair/i);
   expect(document.title).toContain("Person");
+});
+
+test("the first run starts with three choices, and a quick start asks what you look after", async () => {
+  sessionStorage.clear();
+  client({ "/api/connectors": [], "/api/connections": [], "/api/mcp": { tools: [] } });
+  const page = await show(FirstRun);
+  expect(page.querySelector("h1")!.textContent).toBe("Look after all your systems from one place.");
+  const choices = [...page.querySelectorAll<HTMLElement>(".choices > *")];
+  expect(choices.map((c) => c.querySelector(".name")!.textContent)).toEqual(["Quick start", "Try it on a made-up company first", "Bring my setup from another computer"]);
+  choices[0].click();
+  flushSync();
+  expect(page.querySelector("h1")!.textContent).toBe("What do you look after?");
+  expect(page.textContent).toContain("Question 1 of 3");
+  expect(page.querySelectorAll(".tiles [aria-pressed]").length).toBe(8);
+});
+
+test("Settings shows six groups with their values in words", async () => {
+  const a = example();
+  client({
+    "/api/overview": { ...a.overview, paused: false, masking: "Hide people" },
+    "/api/machine": { version: "1.2.0", notify: true, notify_available: true },
+    "/api/locks": { locks: [{ name: "approve_changes", value: "", fixed: "" }, { name: "read_only", value: "on", fixed: "Set on this computer." }], mine: { approve_changes: true } },
+    "/api/mcp": { tools: [] },
+    "/api/settings/summary": { on: false, at: "08:30" },
+    "/api/data": { total: 2400000 },
+    "/api/me": { language: "" },
+  });
+  const page = await show(Settings);
+  expect([...page.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["AI tools (optional)", "Safety", "Telling you", "Server and team", "Your data", "This app"]);
+  expect(page.textContent).toContain("None yet. Add one, or use incentru without AI.");
+  expect(page.textContent).toContain("Set by your organisation");
+  expect(page.textContent).toContain("2.3 MB on this computer");
 });

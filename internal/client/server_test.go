@@ -404,7 +404,7 @@ func TestPageFilesAreAskedForOnce(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `src="/app/app.js"`) {
 		t.Fatalf("/: %d %s", w.Code, w.Body)
 	}
-	for _, p := range []string{"/", "/app/app.js", "/old/app.js"} {
+	for _, p := range []string{"/", "/app/app.js", "/app/app.css"} {
 		w := h.do("GET", p, "", nil)
 		tag := w.Header().Get("ETag")
 		if w.Code != 200 || tag == "" || w.Header().Get("Cache-Control") != "no-cache" {
@@ -419,7 +419,7 @@ func TestPageFilesAreAskedForOnce(t *testing.T) {
 func TestPageFilesGetTheHeadersAndTheHostCheck(t *testing.T) {
 	h := newHarness(t)
 	port := fmt.Sprint(h.s.port)
-	for _, p := range []string{"/", "/app/app.js", "/app/app.css", "/old/screens/start.js", "/fonts/ibm-plex-sans-latin-400-normal.woff2"} {
+	for _, p := range []string{"/", "/app/app.js", "/app/app.css", "/fonts/ibm-plex-sans-latin-400-normal.woff2"} {
 		w := h.do("GET", p, "", nil)
 		if w.Code != 200 || !strings.Contains(w.Header().Get("Content-Security-Policy"), "script-src 'self'") {
 			t.Fatalf("%s: %d %q", p, w.Code, w.Header().Get("Content-Security-Policy"))

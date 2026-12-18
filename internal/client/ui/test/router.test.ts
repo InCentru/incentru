@@ -25,7 +25,6 @@ test("each address shows its screen", () => {
   expect(shown("#activity/waiting")).toEqual(["activity", "waiting", "#activity/waiting"]);
   expect(shown("#approvals")).toEqual(["approvals", null, "#approvals"]);
   expect(shown("#approvals/abcd2345")).toEqual(["approvals", "abcd2345", "#approvals/abcd2345"]);
-  expect(SCREENS.activity.old).toBeUndefined();
   expect(shown("#sessions/abcd2345/12")).toEqual(["sessions", "abcd2345/12", "#sessions/abcd2345/12"]);
   expect(shown("#find/50%")).toEqual(["find", "50%", "#find"]);
   expect(shown("#task/recipe%3Asomeone_leaving")).toEqual(["task", "recipe:someone_leaving", "#task/recipe%3Asomeone_leaving"]);
@@ -47,11 +46,15 @@ test("every screen an incentru:// link may open is here", () => {
   for (const name of names) expect(SCREENS, name).toHaveProperty(name);
 });
 
-test("every old screen is served and every chip has a screen", () => {
-  const registered = ["what-ai-sees", "ai-tools", "machine", "data", "cloud", "connect", "start", "health"]
-    .map((f) => readFileSync(`../web/old/screens/${f}.js`, "utf8")).join("\n");
-  for (const { old } of Object.values(SCREENS)) {
-    if (old) expect(registered).toMatch(new RegExp(`Screens(\\.${old}|\\["${old}"\\]) =`));
-  }
+test("every chip has a screen", () => {
   for (const part of Object.values(PARTS).flat()) expect(SCREENS).toHaveProperty(part.name);
+});
+
+test("links from the tray and the advice open their screens", () => {
+  expect(parse("#settings/locks").name).toBe("safety");
+  expect(parse("#settings/update")).toMatchObject({ name: "settings", arg: "update" });
+  expect(parse("#machine").name).toBe("settings");
+  expect(parse("#what-ai-sees").name).toBe("privacy");
+  for (const name of ["safety", "notifications", "privacy", "ai-tools", "data", "cloud", "health", "start"]) expect(parse("#" + name).name).toBe(name);
+  expect(parse("#start/quick")).toMatchObject({ name: "start", arg: "quick" });
 });

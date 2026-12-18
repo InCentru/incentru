@@ -88,7 +88,6 @@
 
   const company = (start: boolean) => run("company", async () => {
     demo = await post<Demo>(start ? "/api/demo/start" : "/api/demo/stop");
-    window.App?.connectionsChanged();
     await refreshOverview();
     redraw();
   });

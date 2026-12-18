@@ -1,0 +1,69 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+import { expect, test } from "vitest";
+import { aiOptions, doneTitle, findings, NO_AI, nextLine, setupTool, signedLine, steps } from "../src/places/firstrun";
+import { settingsRows } from "../src/places/settings";
+
+const connectors = [
+  { key: "website", name: "Website", category: "website" },
+  { key: "google_workspace", name: "Google Workspace", category: "directory" },
+  { key: "zendesk", name: "Zendesk", category: "helpdesk" },
+  { key: "desk", name: "Desk", category: "helpdesk" },
+];
+
+test("each kind picked becomes a sign-in, with the systems that fit it", () => {
+  const got = steps(["help", "google", "site", "devices", "other"], connectors);
+  expect(got.map((s) => [s.kind.key, s.options.map((o) => o.key)])).toEqual([
+    ["site", ["website"]],
+    ["google", ["google_workspace"]],
+    ["help", ["zendesk", "desk"]],
+  ]);
+  expect(nextLine(got.slice(1))).toBe("Next: Google Workspace and A helpdesk. You can also add them later from Systems.");
+  expect(nextLine([])).toBe("");
+  expect(signedLine("google", [{ label: "People", n: 214 }, { label: "Shared drives", n: 3 }])).toBe("google is connected. Found 214 people and 3 shared drives.");
+});
+
+test("no AI comes first, and only a tool found here is set up", () => {
+  const tools = [
+    { id: "editor", name: "An editor", installed: true, can_write: true },
+    { id: "absent", name: "Absent", installed: false, can_write: true },
+    { id: "done", name: "Done", installed: true, can_write: true, configured: true },
+  ];
+  expect(aiOptions(tools).map((o) => o.id)).toEqual([NO_AI, "editor", "done", "other"]);
+  expect(setupTool(NO_AI, tools)).toBeUndefined();
+  expect(setupTool("other", tools)).toBeUndefined();
+  expect(setupTool("editor", tools)?.id).toBe("editor");
+  expect(setupTool("done", tools)).toBeUndefined();
+});
+
+test("the last screen lists what the first checks and the health check found", () => {
+  const run = { id: "1", routine: "r", name: "Sharing", trigger: "", started: "", headline: "", state: "found", state_words: "",
+    found: [{ system: "files", says: "3 files can be opened by anyone with the link", count: 3 }] };
+  const health = [{ id: "two-step", problem: true, text: "4 people have no 2-step sign-in" }];
+  const got = findings([run], health);
+  expect(got).toEqual(["3 files can be opened by anyone with the link", "4 people have no 2-step sign-in"]);
+  expect(doneTitle(got.length, 1)).toBe("You're set. incentru already found 2 things.");
+  expect(doneTitle(0, 1)).toBe("You're set. Nothing needs you right now.");
+  expect(doneTitle(0, 0)).toBe("You're set.");
+});
+
+test("Settings words a fresh install and a set-up one", () => {
+  const fresh = settingsRows({ tools: [], summary: { on: false, at: "08:30" }, locks: { locks: [], mine: {} } });
+  const row = (g: ReturnType<typeof settingsRows>, key: string) => g.flatMap((x) => x.rows).find((r) => r.key === key)!;
+  expect(row(fresh, "ai-tools").value).toBe("None yet. Add one, or use incentru without AI.");
+  expect(row(fresh, "approve_changes").on).toBe(false);
+  expect(row(fresh, "summary").value).toMatch(/^Off/);
+
+  const set = settingsRows({
+    overview: { paused: true },
+    tools: [{ name: "An editor", configured: true }],
+    summary: { on: true, at: "08:30" },
+    locks: { locks: [{ name: "read_only", value: "on", fixed: "Set on this computer." }], mine: { approve_changes: true } },
+  });
+  expect(row(set, "ai-tools").value).toBe("An editor is connected. Add another, or none at all.");
+  expect(row(set, "pause").on).toBe(true);
+  expect(row(set, "read_only")).toMatchObject({ on: true, fixed: "Set by your organisation" });
+  expect(row(set, "approve_changes").on).toBe(true);
+  expect(row(set, "summary").value).toBe("By email at 08:30, with names replaced");
+});

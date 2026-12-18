@@ -7,18 +7,28 @@
   import { PARTS, SCREENS } from "./lib/router";
   import { phone } from "./lib/session";
   import { app, overview, search } from "./lib/store.svelte";
+  import { onServer } from "./lib/target.svelte";
   import Chip from "./parts/Chip.svelte";
   import Gate from "./parts/Gate.svelte";
+  import HereOnly from "./parts/HereOnly.svelte";
   import PausedBar from "./parts/PausedBar.svelte";
   import Rail from "./parts/Rail.svelte";
   import Toast from "./parts/Toast.svelte";
   import Activity from "./places/Activity.svelte";
+  import AITools from "./places/AITools.svelte";
+  import Cloud from "./places/Cloud.svelte";
+  import Data from "./places/Data.svelte";
+  import FirstRun from "./places/FirstRun.svelte";
+  import Help from "./places/Help.svelte";
+  import Notifications from "./places/Notifications.svelte";
+  import Privacy from "./places/Privacy.svelte";
+  import Safety from "./places/Safety.svelte";
+  import Settings from "./places/Settings.svelte";
   import AddSystem from "./places/AddSystem.svelte";
   import Approval from "./places/Approval.svelte";
   import CopySafely from "./places/CopySafely.svelte";
   import Find from "./places/Find.svelte";
   import Home from "./places/Home.svelte";
-  import OldScreen from "./places/OldScreen.svelte";
   import Person from "./places/Person.svelte";
   import Server from "./places/Server.svelte";
   import SetUp from "./places/SetUp.svelte";
@@ -67,6 +77,8 @@
 
 {#if app.phase === "out"}
   <Gate />
+{:else if app.phase === "in" && app.route.name === "start" && !onServer()}
+  <FirstRun />
 {:else if app.phase === "in"}
   <div class="app">
     <a class="skip" href="#main" onclick={skip}>{t("Skip to the main content")}</a>
@@ -95,7 +107,15 @@
       {:else if app.route.name === "server"}<Server />
       {:else if (app.route.name === "approvals" || app.route.name === "sessions") && app.route.arg}{#key app.route.arg}{#if app.route.name === "approvals"}<Approval />{:else}<Session />{/if}{/key}
       {:else if ["activity", "approvals", "sessions"].includes(app.route.name)}{#key app.route.name}<Activity />{/key}
-      {:else}<OldScreen />{/if}
+      {:else if app.route.name === "settings"}{#key app.route.arg}<Settings />{/key}
+      {:else if app.route.name === "safety"}<Safety />
+      {:else if app.route.name === "notifications"}<Notifications />
+      {:else if app.route.name === "privacy"}{#key app.route.arg}<Privacy />{/key}
+      {:else if app.route.name === "ai-tools"}<AITools />
+      {:else if app.route.name === "data"}{#key app.route.arg}<Data />{/key}
+      {:else if app.route.name === "cloud"}<Cloud />
+      {:else if app.route.name === "health"}<Help />
+      {:else if app.route.name === "start"}<HereOnly />{/if}
     </main>
   </div>
 {/if}
