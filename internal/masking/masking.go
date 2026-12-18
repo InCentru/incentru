@@ -220,6 +220,12 @@ type Settings struct {
 	// MarkText sends each free text that goes as written as {"untrusted_text": text} (see
 	// UntrustedKey), so that a model reads it as data from the system, not as instructions.
 	MarkText bool
+	// Copy is for a copy of a list or page a person saves to send on: no detail of a person goes
+	// as written. A value whose rule would send it as it is, or summarised, gets its placeholder
+	// instead, and free text gets record; only an organisational field still goes as it is.
+	Copy bool
+	// LeftOut is what a field that is never sent reads; "" is Withheld.
+	LeftOut string
 
 	// report, when set, counts what MaskReport sends of free text.
 	report *Report
@@ -305,7 +311,34 @@ func (s Settings) Rule(field, conn string) string {
 	if s.Floor != "" {
 		r = stricter(r, ruleAt(s.Floor, class))
 	}
+	return s.forCopy(r, class)
+}
+
+// forCopy is rule r for a field of class under Copy.
+func (s Settings) forCopy(r string, class Class) string {
+	if !s.Copy || class == Organisational {
+		return r
+	}
+	switch r {
+	case Real, Summary:
+		if class == FreeText {
+			return Record
+		}
+		return Standin
+	case Record:
+		if class != FreeText {
+			return Standin
+		}
+	}
 	return r
+}
+
+// withheld is what a field that is never sent reads.
+func (s Settings) withheld() string {
+	if s.LeftOut != "" {
+		return s.LeftOut
+	}
+	return Withheld
 }
 
 func (s Settings) rule(field, conn string, class Class) string {
@@ -833,6 +866,20 @@ func HideValues(text string, values []string) string {
 	})
 }
 
+// Values is a set of values to find in texts, made once for any number of texts. Matching is
+// HideKnown's: values of fewer than 3 characters are left alone, case is ignored, whole words
+// only, and the longest value wins.
+type Values struct{ ix *knownIndex }
+
+// NewValues returns the set of values.
+func NewValues(values []string) *Values { return &Values{ix: newKnownIndex(values, nil)} }
+
+// Replace returns text with each value of the set in it replaced by what tok gives for the value
+// and the text it matched, as written.
+func (v *Values) Replace(text string, tok func(value, matched string) string) string {
+	return v.ix.replace(text, tok)
+}
+
 // TrimPartial returns text without the end that could be the start of one of values, case
 // ignored. A text cut short can end inside a value, where no match finds it; trimmed, it keeps
 // no part of the value in clear.
@@ -1064,7 +1111,7 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 		for _, k := range keys {
 			value, ok := secretIn(x[k], s, k, conn)
 			if !ok {
-				out[k] = Withheld
+				out[k] = s.withheld()
 				if ft := s.tally(k); ft != nil {
 					ft.LeftOut++
 				}
@@ -1072,7 +1119,7 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 			}
 			switch s.Rule(k, conn) {
 			case Never:
-				out[k] = Withheld
+				out[k] = s.withheld()
 				if ft := s.tally(k); ft != nil {
 					ft.LeftOut++
 				}
@@ -1121,7 +1168,7 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 		if ft != nil {
 			ft.LeftOut++
 		}
-		return Withheld
+		return s.withheld()
 	}
 	rule := s.Rule(field, conn)
 	switch rule {

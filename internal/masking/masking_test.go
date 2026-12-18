@@ -447,3 +447,20 @@ func TestOriginsRoundTrip(t *testing.T) {
 		t.Fatalf("origins %v", back.Origins())
 	}
 }
+
+func TestCopyHidesEveryPersonalValue(t *testing.T) {
+	s := Default("")
+	s.Level = Real
+	s.Copy = true
+	s.LeftOut = "[left out]"
+	got := maskOne(s, "a", map[string]any{
+		"mail": "ana@example.org", "status": "active", "password": "hunter22",
+		"comment": "Ana Pop asked for a new laptop", "name": "Ana Pop",
+	})
+	if got["mail"] != "[email 1]" || got["status"] != "active" || got["password"] != "[left out]" {
+		t.Fatalf("got %v", got)
+	}
+	if c, _ := got["comment"].(string); strings.Contains(c, "Ana") || !strings.Contains(c, "laptop") {
+		t.Fatalf("comment %q", got["comment"])
+	}
+}

@@ -6,9 +6,9 @@ package routines
 import (
 	"fmt"
 	"regexp"
-	"sort"
 	"strings"
 
+	"github.com/InCentru/incentru/internal/copies"
 	"github.com/InCentru/incentru/internal/index"
 )
 
@@ -21,28 +21,11 @@ func StandIns(st *index.Store) func(v any) any {
 	return func(v any) any {
 		people := map[string]int{}
 		var words []string
-		n := 0
-		if st != nil {
-			for conn := range st.Stamps() {
-				snap, err := st.Load(conn)
-				if err != nil || snap == nil {
-					continue
-				}
-				for _, a := range snap.Accounts {
-					n++
-					for _, w := range append([]string{a.Name, a.Login}, a.AllEmails()...) {
-						if w = strings.TrimSpace(w); len(w) >= 3 {
-							if _, ok := people[strings.ToLower(w)]; !ok {
-								people[strings.ToLower(w)] = n
-								words = append(words, w)
-							}
-						}
-					}
-				}
-			}
+		for _, w := range copies.KnownPeople(st) {
+			people[strings.ToLower(w.Text)] = w.Person
+			words = append(words, w.Text)
 		}
-		// Longer words first, so a full name goes before a part of it.
-		sort.Slice(words, func(i, j int) bool { return len(words[i]) > len(words[j]) })
+		// Longer words first (KnownPeople's order), so a full name goes before a part of it.
 		var parts []string
 		for _, w := range words {
 			parts = append(parts, regexp.QuoteMeta(w))

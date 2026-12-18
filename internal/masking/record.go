@@ -59,10 +59,11 @@ var personKinds = map[string]bool{"email": true, "phone": true, "name": true, "i
 // gets its own placeholder, tied to its value's ("[name 1 part 1]"), that fills in to the word as
 // the text writes it.
 type recordNames struct {
-	t      *Table
-	conn   string
-	values []string             // the values to look for, as written
-	by     map[string]candidate // folded value → what replaces it
+	t        *Table
+	conn     string
+	withheld string
+	values   []string             // the values to look for, as written
+	by       map[string]candidate // folded value → what replaces it
 }
 
 // candidate is what replaces a value found in the text. A lower rank wins when two values fold
@@ -80,7 +81,7 @@ type candidate struct {
 }
 
 func newRecordNames(record map[string]any, t *Table, s Settings, conn string) *recordNames {
-	n := &recordNames{t: t, conn: conn, by: map[string]candidate{}}
+	n := &recordNames{t: t, conn: conn, withheld: s.withheld(), by: map[string]candidate{}}
 	n.walk(record, "", false, s)
 	// A person's value the chat already holds behind a placeholder (an email, a phone number, a
 	// name or an id) keeps it in the text, though this record does not hold it: the model never
@@ -174,7 +175,7 @@ func (n *recordNames) hide(text string) string {
 	return replaceKnown(text, n.values, whole, func(value, matched string) string {
 		c := n.by[fold(value)]
 		if c.withheld {
-			return Withheld
+			return n.withheld
 		}
 		if c.known {
 			return n.t.byVal[valueKey(c.value)]
