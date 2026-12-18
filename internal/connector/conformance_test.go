@@ -205,6 +205,40 @@ func TestDeclarativeFixtures(t *testing.T) {
 	}
 }
 
+func TestIndexFixtures(t *testing.T) {
+	fsys := helpdeskModule(t, map[string]string{
+		"tests/index.json": `{"index": "Tickets", "connection": {"base_url": "{{target}}"}, "secrets": {"api_token": "t"},
+		  "responses": [
+		    {"path": "/api/tickets", "query": {"status": "closed"}, "body": {"tickets": []}},
+		    {"path": "/api/tickets", "query": {"status": "open"}, "body": {"tickets": [{"id": 7, "subject": "Hello", "requester": {"email": "ada@example.org"}}]}}],
+		  "expect": {"rows": [{"id": "7", "title": "Hello", "facts": {"Requester": "ada@example.org"}}]}}`,
+		"tests/wrong.json": `{"index": "Tickets", "connection": {"base_url": "{{target}}"}, "secrets": {"api_token": "t"},
+		  "responses": [{"path": "/api/tickets", "body": {"tickets": [{"id": 7, "subject": "Hello"}]}}],
+		  "expect": {"rows": [{"title": "Goodbye"}]}}`,
+		"tests/nothing.json": `{"index": "Orders", "connection": {"base_url": "{{target}}"}, "expect": {"rows": []}}`,
+	})
+	var m map[string]any
+	_ = json.Unmarshal(fsys["connector.json"].Data, &m)
+	m["language"] = 5
+	m["index"] = map[string]any{"kinds": []any{map[string]any{"kind": "ticket", "label": "Tickets", "action": "list_tickets",
+		"input": map[string]any{"status": "'open'"}, "rows": "out.tickets",
+		"fields": map[string]any{"id": "row.id", "title": "row.subject"},
+		"facts":  []any{map[string]any{"label": "Requester", "value": "row.requester_email"}}}}}
+	fsys["connector.json"].Data, _ = json.Marshal(m)
+	_, ran := CheckModuleFixtures(fsys)
+	if len(ran) != 3 || !ran[0].OK || ran[1].Error != `the module lists no index entry labelled "Orders"` ||
+		ran[2].Error != `row 0 field title is "Hello", expected "Goodbye"` {
+		t.Fatalf("%+v", ran)
+	}
+	loaded, err := contract.Load(fsys, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if covered, _ := Coverage(fsys, loaded); !slices.Contains(covered, "list_tickets") {
+		t.Fatalf("covered %v", covered)
+	}
+}
+
 func TestCheckStepFindsEscapedSecrets(t *testing.T) {
 	for _, secret := range []string{`p&ss<word>`, `say "hi"`, `back\slash`} {
 		out := map[string]any{"note": "the key is " + secret}

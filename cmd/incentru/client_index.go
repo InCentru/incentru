@@ -112,7 +112,7 @@ func findItem(ctx context.Context, registry *connector.Registry, h index.Hit) cl
 }
 
 func recordItem(ctx context.Context, registry *connector.Registry, snap *index.Snapshot, r *index.Record) client.FindItem {
-	it := client.FindItem{Kind: r.Kind, ID: r.ID, Ref: index.ThingRef(snap.Conn, r.Kind, r.ID), Title: cmp.Or(r.Title, r.ID),
+	it := client.FindItem{Kind: r.Kind, ID: r.ID, Ref: index.EntryRef(snap.Conn, r.Kind, r.Entry, r.ID), Title: cmp.Or(r.Title, r.ID),
 		State: r.State, Open: r.Open, URL: webURL(r.URL), System: snap.ConnName, Updated: cmp.Or(r.Updated, r.Created)}
 	if len(r.Facts) > 0 {
 		it.Detail = moduleText(ctx, registry, snap, r.Facts[0].Label) + ": " + r.Facts[0].Value
@@ -139,7 +139,11 @@ func (o *nodeOps) Find(ctx context.Context, q string, kinds, systems []string, l
 	}
 	opts := index.Options{Kinds: kinds, Systems: systems, List: true, Limit: min(cmp.Or(limit, 10), 50), SplitOther: true}
 	for _, g := range s.Search(q, opts) {
-		fg := client.FindGroup{Key: g.Key, Kind: g.Kind, Systems: g.Systems, Label: kindLabel(ctx, registry, g.Hits[0].Snap, g.Kind), More: g.More,
+		label := kindLabel(ctx, registry, g.Hits[0].Snap, g.Kind)
+		if g.Kind != index.KindPerson && g.Kind != index.KindGroup && g.Label != "" {
+			label = moduleText(ctx, registry, g.Hits[0].Snap, g.Label)
+		}
+		fg := client.FindGroup{Key: g.Key, Kind: g.Kind, Systems: g.Systems, Label: label, More: g.More,
 			Items: []client.FindItem{}}
 		for _, h := range g.Hits {
 			fg.Items = append(fg.Items, findItem(ctx, registry, h))
@@ -341,7 +345,8 @@ func thingLink(ctx context.Context, registry *connector.Registry, s *index.Searc
 				}
 				continue
 			}
-		} else if _, g, r := s.Thing(index.ThingRef(snap.Conn, l.Kind, value)); g != nil {
+		} else if _, g, r := s.Thing(cmp.Or(s.ThingByID(snap.Conn, l.Kind, value),
+			index.ThingRef(snap.Conn, l.Kind, value))); g != nil {
 			items = append(items, groupItem(snap, g))
 			continue
 		} else if r != nil {
@@ -520,10 +525,22 @@ func (o *nodeOps) IndexStatus(ctx context.Context) (client.IndexView, error) {
 			snap := snapOf(searcher, c.ID)
 			for _, k := range searcher.Kinds(c.Name) {
 				label := kindLabel(ctx, registry, snap, k.Kind)
-				if k.Kind == index.KindOther && k.Label != "" {
+				if k.Kind != index.KindPerson && k.Kind != index.KindGroup && k.Label != "" {
 					label = moduleText(ctx, registry, snap, k.Label)
 				}
 				sys.Kinds = append(sys.Kinds, client.KindCount{Kind: k.Kind, Label: label, Count: k.Count})
+			}
+		}
+		var snap *index.Snapshot
+		if searcher != nil {
+			snap = snapOf(searcher, c.ID)
+		}
+		for _, u := range st.Unread {
+			label := moduleText(ctx, registry, snap, u.Label)
+			if u.Code == "not_found" {
+				sys.Notes = append(sys.Notes, i18n.Tc(ctx, "The system has no %s.", label))
+			} else {
+				sys.Notes = append(sys.Notes, i18n.Tc(ctx, "incentru may not read %s in this system.", label))
 			}
 		}
 		v.Systems = append(v.Systems, sys)
@@ -640,7 +657,7 @@ func (o *nodeOps) noticed(ctx context.Context, since time.Time, limit int, match
 			}
 		}
 		if n.Person == "" && e.Item.Kind != index.KindPerson && e.Kind != index.Removed {
-			n.Ref = index.ThingRef(e.Conn, e.Item.Kind, e.Item.ID)
+			n.Ref = index.EntryRef(e.Conn, e.Item.Kind, e.Item.Entry, e.Item.ID)
 		}
 		if !match(e, n.Person) {
 			continue

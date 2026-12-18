@@ -43,6 +43,18 @@ type entry struct {
 	record *Record
 }
 
+// label is the connector's name for the entry's kind, or for a record the label of the index
+// entry it came from.
+func (en entry) label() string {
+	switch {
+	case en.snap == nil:
+		return ""
+	case en.record != nil:
+		return en.snap.EntryLabel(en.kind, en.record.Entry)
+	}
+	return en.snap.Labels[en.kind]
+}
+
 // NewSearcher indexes the snapshots' entries, with people joined as LinkPeople does.
 func NewSearcher(snaps []*Snapshot, decisions []Decision) *Searcher {
 	s := &Searcher{People: LinkPeople(snaps, decisions), Snaps: snaps}
@@ -115,7 +127,8 @@ type Hit struct {
 
 // ResultGroup is the hits of one kind, from every system.
 type ResultGroup struct {
-	// Key tells the groups apart: the kind, with the label after it when SplitOther split it.
+	// Key tells the groups apart: the kind, with the label after it when SplitOther split it or
+	// the module lists the kind more than once.
 	Key   string
 	Kind  string
 	Label string
@@ -164,8 +177,8 @@ func (s *Searcher) Search(q string, o Options) []ResultGroup {
 	var groups []ResultGroup
 	find := func(en entry) *ResultGroup {
 		key := en.kind
-		if o.SplitOther && key == KindOther {
-			key += ":" + en.snap.Labels[key]
+		if (o.SplitOther && key == KindOther) || (en.record != nil && en.record.Entry != "") {
+			key += ":" + en.label()
 		}
 		for i := range groups {
 			if groups[i].Key == key {
@@ -173,9 +186,7 @@ func (s *Searcher) Search(q string, o Options) []ResultGroup {
 			}
 		}
 		g := ResultGroup{Key: key, Kind: en.kind}
-		if en.snap != nil {
-			g.Label = en.snap.Labels[en.kind]
-		}
+		g.Label = en.label()
 		groups = append(groups, g)
 		return &groups[len(groups)-1]
 	}
@@ -243,7 +254,8 @@ func (s *Searcher) inSystems(en entry, systems []string) bool {
 // KindCount is how many entries of one kind a system holds.
 type KindCount struct {
 	Kind string
-	// Label is the connector's name for the kind; things of kind "other" have one count per label.
+	// Label is the connector's name for the kind; a kind the module lists more than once has one
+	// count per label.
 	Label string
 	Count int
 }
@@ -265,11 +277,7 @@ func (s *Searcher) Kinds(system string) []KindCount {
 		if !s.inSystems(en, []string{system}) {
 			continue
 		}
-		label := ""
-		if en.snap != nil {
-			label = en.snap.Labels[en.kind]
-		}
-		add(en.kind, label)
+		add(en.kind, en.label())
 	}
 	rank := func(k string) int {
 		switch k {

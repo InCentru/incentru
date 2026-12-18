@@ -7,8 +7,11 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/connector"
+	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
 
 func TestRefreshIndexesAndNoticesChanges(t *testing.T) {
@@ -50,5 +53,83 @@ func TestRefreshIndexesAndNoticesChanges(t *testing.T) {
 	defer unlock()
 	if err := r.Refresh(context.Background(), ""); !errors.Is(err, ErrBusy) {
 		t.Fatalf("a second refresh at once: %v", err)
+	}
+}
+
+func TestRefreshListsAKindTwiceAndKeepsWhatItMayNotRead(t *testing.T) {
+	s := testStore(t)
+	kind := func(kind, label, action string) contract.IndexKind {
+		return contract.IndexKind{Kind: kind, Label: label, Action: action, Rows: "out.rows",
+			Fields: map[string]string{"id": "row.id", "title": "row.title"}}
+	}
+	spec := &contract.Index{Kinds: []contract.IndexKind{
+		kind("issue", "Issues", "issues"), kind("issue", "Merge requests", "merges"), kind("product", "Products", "products")}}
+	rows := map[string][]string{"issues": {"1", "2"}, "merges": {"1"}, "products": {"P1"}}
+	fail := map[string]agentv2.ErrorCode{}
+	now := time.Now().UTC().Add(-24 * time.Hour)
+	r := &Refresher{Store: s, Activity: t.TempDir(), Now: func() time.Time { return now },
+		Conns: func() ([]Conn, error) { return []Conn{{ID: "c1", Name: "Code", Connector: "code", Spec: spec}}, nil },
+		Read: func(_ context.Context, _ Conn, action string, _ map[string]any) (map[string]any, error) {
+			if code, ok := fail[action]; ok {
+				return nil, &connector.Error{Code: code, Message: "refused"}
+			}
+			var out []any
+			for _, id := range rows[action] {
+				out = append(out, map[string]any{"id": id, "title": action + " " + id})
+			}
+			return map[string]any{"rows": out}, nil
+		}}
+	refresh := func() Status {
+		t.Helper()
+		now = now.Add(3 * time.Hour) // past fullEvery, so each refresh reads everything
+		_ = r.Refresh(context.Background(), "")
+		return s.Statuses()["c1"]
+	}
+	if st := refresh(); st.State != StateIdle || st.Records != 4 || len(st.Unread) != 0 {
+		t.Fatalf("first refresh: %+v", st)
+	}
+	snap, _ := s.Load("c1")
+	if len(snap.Entries) != 3 || snap.Records[2].Entry != "Merge requests" || snap.Records[0].Entry != "" {
+		t.Fatalf("snapshot: %+v", snap)
+	}
+
+	// Products are refused and an issue and the merge request with the same id go away.
+	fail["products"] = agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED
+	rows["issues"], rows["merges"] = []string{"1"}, nil
+	st := refresh()
+	if st.State != StateIdle || st.Records != 2 || len(st.Unread) != 1 || st.Unread[0].Label != "Products" || st.Unread[0].Code != "permission_denied" {
+		t.Fatalf("a refused kind: %+v", st)
+	}
+	var removed []string
+	for _, e := range s.Events(time.Time{}) {
+		if e.Kind != Removed {
+			t.Errorf("unexpected event %+v", e)
+		}
+		removed = append(removed, e.Item.Kind+"/"+e.Item.Entry+"/"+e.Item.ID)
+	}
+	if len(removed) != 2 || removed[0] != "issue//2" || removed[1] != "issue/Merge requests/1" {
+		t.Fatalf("removed: %v", removed)
+	}
+
+	// Every kind refused is a failure: the credentials are wrong.
+	fail["issues"] = agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED
+	fail["merges"] = agentv2.ErrorCode_ERROR_CODE_NOT_FOUND
+	if st := refresh(); st.State != StateFailed {
+		t.Fatalf("every kind refused: %+v", st)
+	}
+
+	// Any other error fails the refresh as before.
+	fail = map[string]agentv2.ErrorCode{"merges": agentv2.ErrorCode_ERROR_CODE_TRANSIENT}
+	if st := refresh(); st.State != StateFailed {
+		t.Fatalf("a transient error: %+v", st)
+	}
+}
+
+func TestWhenReadsOffsetsWithoutAColon(t *testing.T) {
+	if got := when("2026-01-05T09:00:00.000+0000"); !got.Equal(time.Date(2026, 1, 5, 9, 0, 0, 0, time.UTC)) {
+		t.Errorf("when: %v", got)
+	}
+	if got := when("2026-01-05T11:00:00+0200"); !got.Equal(time.Date(2026, 1, 5, 9, 0, 0, 0, time.UTC)) {
+		t.Errorf("when: %v", got)
 	}
 }

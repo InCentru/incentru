@@ -20,15 +20,23 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/InCentru/incentru/contract"
 )
 
 // fixture is one test of a module, in tests/<name>.json: a call, the responses the API gives,
 // and what the call must answer. In connection, {{target}} stands for the address of the local
-// server that gives the responses. In expect.output, a key that starts with / is a JSON pointer
-// (RFC 6901) into the output, and any other key names a top-level key of the output.
+// server that gives the responses. A response with a query answers only requests whose query
+// has those values. In expect.output, a key that starts with / is a JSON pointer (RFC 6901) into
+// the output, and any other key names a top-level key of the output.
+//
+// A fixture with index lists the index entry with that label, every page of it, and
+// expect.rows are the rows it must give, in order: each names only the standard fields, facts
+// and links it checks.
 type fixture struct {
 	Op         string            `json:"op"`
 	Action     string            `json:"action"`
+	Index      string            `json:"index"`
 	Input      map[string]any    `json:"input"`
 	Connection map[string]any    `json:"connection"`
 	Secrets    map[string]string `json:"secrets"`
@@ -36,13 +44,15 @@ type fixture struct {
 	Responses  []struct {
 		Method  string            `json:"method"`
 		Path    string            `json:"path"`
+		Query   map[string]string `json:"query"`
 		Status  int               `json:"status"`
 		Headers map[string]string `json:"headers"`
 		Body    any               `json:"body"`
 	} `json:"responses"`
 	Expect struct {
-		Output    map[string]any `json:"output"`
-		ErrorCode string         `json:"error_code"`
+		Output    map[string]any   `json:"output"`
+		Rows      []map[string]any `json:"rows"`
+		ErrorCode string           `json:"error_code"`
 	} `json:"expect"`
 }
 
@@ -55,7 +65,7 @@ type FixtureResult struct {
 
 // fixtures runs the module's tests/*.json against a local server that gives each fixture's
 // responses.
-func (c *checker) fixtures(ctx context.Context, fsys fs.FS, conn Connector) {
+func (c *checker) fixtures(ctx context.Context, fsys fs.FS, conn Connector, m *Module) {
 	names, _ := fs.Glob(fsys, "tests/*.json")
 	for _, name := range names {
 		msg := ""
@@ -69,7 +79,7 @@ func (c *checker) fixtures(ctx context.Context, fsys fs.FS, conn Connector) {
 			if err := dec.Decode(&f); err != nil {
 				msg = "the fixture does not decode: " + err.Error()
 			} else {
-				msg = runFixture(ctx, conn, f)
+				msg = runFixture(ctx, conn, m, f)
 			}
 		}
 		c.ran = append(c.ran, FixtureResult{File: name, OK: msg == "", Error: msg})
@@ -79,7 +89,7 @@ func (c *checker) fixtures(ctx context.Context, fsys fs.FS, conn Connector) {
 	}
 }
 
-func runFixture(ctx context.Context, conn Connector, f fixture) string {
+func runFixture(ctx context.Context, conn Connector, m *Module, f fixture) string {
 	var mu sync.Mutex
 	var unmatched []string
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -88,7 +98,7 @@ func runFixture(ctx context.Context, conn Connector, f fixture) string {
 			if method == "" {
 				method = http.MethodGet
 			}
-			if !strings.EqualFold(method, r.Method) || resp.Path != r.URL.Path {
+			if !strings.EqualFold(method, r.Method) || resp.Path != r.URL.Path || !queryHas(r, resp.Query) {
 				continue
 			}
 			for k, v := range resp.Headers {
@@ -111,7 +121,7 @@ func runFixture(ctx context.Context, conn Connector, f fixture) string {
 			return
 		}
 		mu.Lock()
-		unmatched = append(unmatched, r.Method+" "+r.URL.Path)
+		unmatched = append(unmatched, r.Method+" "+r.URL.RequestURI())
 		mu.Unlock()
 		http.Error(w, "no response in the fixture", http.StatusNotImplemented)
 	})
@@ -137,13 +147,30 @@ func runFixture(ctx context.Context, conn Connector, f fixture) string {
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
 	var out map[string]any
-	switch op := cmp.Or(f.Op, "invoke"); op {
+	var rows []IndexRow
+	op := cmp.Or(f.Op, "invoke")
+	if f.Index != "" {
+		op = cmp.Or(f.Op, "index")
+	}
+	switch op {
 	case "invoke":
 		out, err = conn.Invoke(ctx, Call{Action: f.Action, Input: f.Input, Connection: connection})
 	case "test", "discover", "classify", "search", "poll":
 		out, err = runOp(ctx, conn, op, connection, f.Query)
+	case "index":
+		k := indexEntry(m, f.Index)
+		if k == nil {
+			return fmt.Sprintf("the module lists no index entry labelled %q", f.Index)
+		}
+		read := func(ctx context.Context, action string, input map[string]any) (map[string]any, error) {
+			return conn.Invoke(ctx, Call{Action: action, Input: input, Connection: connection})
+		}
+		err = ListIndex(ctx, k, indexSettings(m, connection, f.Secrets), time.Time{}, read, func(page []IndexRow) bool {
+			rows = append(rows, page...)
+			return true
+		})
 	default:
-		return fmt.Sprintf("unknown op %q: invoke, test, discover, classify, search or poll", f.Op)
+		return fmt.Sprintf("unknown op %q: invoke, index, test, discover, classify, search or poll", f.Op)
 	}
 	mu.Lock()
 	defer mu.Unlock()
@@ -163,7 +190,107 @@ func runFixture(ctx context.Context, conn Connector, f fixture) string {
 	if err != nil {
 		return "the call failed: " + err.Error()
 	}
+	if op == "index" {
+		return expectRows(rows, f.Expect.Rows)
+	}
 	return expectOutput(out, f.Expect.Output)
+}
+
+// queryHas says whether the request's query has each of the values want names.
+func queryHas(r *http.Request, want map[string]string) bool {
+	q := r.URL.Query()
+	for k, v := range want {
+		if !q.Has(k) || q.Get(k) != v {
+			return false
+		}
+	}
+	return true
+}
+
+// indexEntry is the module's index entry labelled label, or nil.
+func indexEntry(m *Module, label string) *contract.IndexKind {
+	if m == nil || m.Index == nil || label == "" {
+		return nil
+	}
+	for i := range m.Index.Kinds {
+		if m.Index.Kinds[i].Label == label {
+			return &m.Index.Kinds[i]
+		}
+	}
+	return nil
+}
+
+// indexSettings are the settings an index expression sees as conn: the connection without its
+// secrets, with each setting that is not set as its default, or null.
+func indexSettings(m *Module, connection map[string]any, secrets map[string]string) map[string]any {
+	out := map[string]any{}
+	if m != nil {
+		for _, f := range m.Connection.Fields {
+			if !f.Secret {
+				out[f.Key] = f.Default
+			}
+		}
+	}
+	for k, v := range connection {
+		if _, secret := secrets[k]; !secret {
+			out[k] = v
+		}
+	}
+	return out
+}
+
+// expectRows compares the listed rows with the expected ones, and describes the first
+// difference. An expected row names standard fields, and "facts" and "links" by label.
+func expectRows(rows []IndexRow, want []map[string]any) string {
+	if len(rows) != len(want) {
+		return fmt.Sprintf("the index listed %d rows, expected %d", len(rows), len(want))
+	}
+	for i, w := range want {
+		got := map[string]any{}
+		for k, v := range rows[i].Fields {
+			got[k] = v
+		}
+		facts, links := map[string]any{}, map[string]any{}
+		for _, f := range rows[i].Facts {
+			facts[f.Label] = f.Text
+		}
+		for _, l := range rows[i].Links {
+			links[l.Label] = l.Values
+		}
+		got["facts"], got["links"] = facts, links
+		for _, k := range slices.Sorted(maps.Keys(w)) {
+			g, ok := got[k]
+			if k == "facts" || k == "links" {
+				m, _ := w[k].(map[string]any)
+				for _, label := range slices.Sorted(maps.Keys(m)) {
+					v, ok := g.(map[string]any)[label]
+					if !ok {
+						return fmt.Sprintf("row %d has no %s %q", i, strings.TrimSuffix(k, "s"), label)
+					}
+					if msg := differs(fmt.Sprintf("row %d %s %q", i, strings.TrimSuffix(k, "s"), label), v, m[label]); msg != "" {
+						return msg
+					}
+				}
+				continue
+			}
+			if !ok {
+				return fmt.Sprintf("row %d has no field %s", i, k)
+			}
+			if msg := differs(fmt.Sprintf("row %d field %s", i, k), g, w[k]); msg != "" {
+				return msg
+			}
+		}
+	}
+	return ""
+}
+
+func differs(what string, got, want any) string {
+	if reflect.DeepEqual(normal(got), normal(want)) {
+		return ""
+	}
+	g, _ := json.Marshal(got)
+	w, _ := json.Marshal(want)
+	return fmt.Sprintf("%s is %.300s, expected %.300s", what, g, w)
 }
 
 // expectOutput compares out with the expected values, and describes the first difference.

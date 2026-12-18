@@ -23,3 +23,22 @@ func TestIndexNeedsLanguage5AndAReadAction(t *testing.T) {
 		}
 	}
 }
+
+func TestIndexListsARecordKindMoreThanOnce(t *testing.T) {
+	const head = `{"key":"x","kind":"declarative","base_url":"conn.base","language":5,"actions":{"list":{"read_only":true}},"index":{"kinds":[`
+	entry := func(kind, label string) string {
+		return `{"kind":"` + kind + `","label":"` + label + `","action":"list","rows":"out","fields":{"id":"row.id","title":"row.t"}}`
+	}
+	if _, err := Parse([]byte(head + entry("issue", "Issues") + "," + entry("issue", "Merge requests") + `]}}`)); err != nil {
+		t.Errorf("issues and merge requests: %v", err)
+	}
+	for raw, want := range map[string]string{
+		head + entry("issue", "Issues") + "," + entry("issue", "Issues") + `]}}`:  "listed twice",
+		head + entry("person", "People") + "," + entry("person", "Staff") + `]}}`: "people once",
+		head + entry("group", "Teams") + "," + entry("group", "Lists") + `]}}`:    "groups once",
+	} {
+		if _, err := Parse([]byte(raw)); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: err %v, want %q", raw, err, want)
+		}
+	}
+}

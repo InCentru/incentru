@@ -47,7 +47,7 @@ export function keepable(a: Answers): Answers {
     index: a.index && {
       systems: (a.index.systems || []).map((s) => ({
         system: s.system, state: s.state, people: s.people, things: s.things, last: s.last,
-        kinds: s.kinds?.map((k) => ({ kind: k.kind, label: k.label, count: k.count })),
+        kinds: s.kinds?.map((k) => ({ kind: k.kind, label: k.label, count: k.count })), notes: s.notes,
       })),
     },
     activity: a.activity && {

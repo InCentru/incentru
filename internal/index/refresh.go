@@ -17,6 +17,7 @@ import (
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/connector"
+	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
 
 const (
@@ -195,16 +196,23 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn) error {
 	read := func(ctx context.Context, action string, input map[string]any) (map[string]any, error) {
 		return r.Read(ctx, c, action, input)
 	}
-	fetched := 0
+	fetched, readable := 0, 0
+	var refused error
+	var unread []UnreadKind
 	for i := range c.Spec.Kinds {
 		k := &c.Spec.Kinds[i]
-		next.Labels[k.Kind] = k.Label
+		entry := entryOf(c.Spec.Kinds, i)
+		if _, ok := next.Labels[k.Kind]; !ok {
+			next.Labels[k.Kind] = k.Label
+		}
+		next.Entries = append(next.Entries, SnapshotEntry{Kind: k.Kind, Label: k.Label})
 		var since time.Time
 		incremental := !full && k.Since != nil
 		if incremental {
 			since = prev.At.Add(-overlap)
 		}
 		var rows []connector.IndexRow
+		before := fetched
 		err := connector.ListIndex(ctx, k, c.Config, since, read, func(page []connector.IndexRow) bool {
 			room := limit - fetched
 			if len(page) > room {
@@ -216,24 +224,58 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn) error {
 			r.setStatus(c, st, StateRefreshing, "")
 			return !next.Partial
 		})
+		if code := refusal(err); code != "" {
+			// The connection may not read this entry, or the system does not have it: keep what
+			// the previous snapshot had of it and go on with the others.
+			fetched = before
+			refused = cmp.Or(refused, err)
+			next.Entries[len(next.Entries)-1].Unread = code
+			unread = append(unread, UnreadKind{Kind: k.Kind, Label: k.Label, Code: code})
+			carry(next, prev, k.Kind, entry)
+			continue
+		}
 		if err != nil {
 			r.setStatus(c, st, StateFailed, err.Error())
 			return err
 		}
-		add(next, k, rows, incremental, prev)
+		readable++
+		add(next, k, entry, rows, incremental, prev)
 		if next.Partial {
 			break
 		}
 	}
+	if readable == 0 && refused != nil {
+		// Every list was refused: the connection's credentials are wrong rather than one
+		// permission missing.
+		r.setStatus(c, st, StateFailed, refused.Error())
+		return refused
+	}
 	for i := range c.Spec.Kinds {
 		k := &c.Spec.Kinds[i]
-		if k.Kind != KindGroup || k.Members == nil {
+		if k.Kind != KindGroup || k.Members == nil || unreadEntry(next, KindGroup) {
 			continue
 		}
+		var had map[string][]string
 		for gi := range next.Groups[:min(len(next.Groups), maxGroupsWithMembers)] {
 			g := &next.Groups[gi]
+			if had != nil {
+				g.Members = had[g.ID]
+				continue
+			}
 			members, err := connector.ListMembers(ctx, k.Members, c.Config,
 				map[string]any{"id": g.ID, "title": g.Name, "email": g.Email}, read)
+			if code := refusal(err); code != "" {
+				// Keep the members the previous snapshot had, for this group and the rest.
+				had = map[string][]string{}
+				if prev != nil {
+					for _, pg := range prev.Groups {
+						had[pg.ID] = pg.Members
+					}
+				}
+				g.Members = had[g.ID]
+				unread = append(unread, UnreadKind{Kind: KindGroup, Label: k.Label, Code: code})
+				continue
+			}
 			if err != nil {
 				r.setStatus(c, st, StateFailed, err.Error())
 				return err
@@ -260,13 +302,67 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn) error {
 	st.People, st.Groups, st.Records = len(next.Accounts), len(next.Groups), len(next.Records)
 	st.Last, st.LastFull, st.Partial = start, next.LastFull, next.Partial
 	st.TookMS = r.now().Sub(start).Milliseconds()
+	st.Unread = unread
 	r.setStatus(c, st, StateIdle, "")
 	return nil
 }
 
-// add puts a kind's rows into the snapshot. An incremental list holds only what changed, so it
-// is laid over what the previous snapshot had of that kind.
-func add(s *Snapshot, k *contract.IndexKind, rows []connector.IndexRow, incremental bool, prev *Snapshot) {
+// unreadEntry says whether the snapshot did not read the first entry of kind.
+func unreadEntry(s *Snapshot, kind string) bool {
+	e := s.entry(kind, "")
+	return e == nil || e.Unread != ""
+}
+
+// entryOf is the Entry of the records the i-th index entry lists: "" for the first entry of its
+// kind, its label for a later one.
+func entryOf(kinds []contract.IndexKind, i int) string {
+	for j := range i {
+		if kinds[j].Kind == kinds[i].Kind {
+			return kinds[i].Label
+		}
+	}
+	return ""
+}
+
+// refusal is the code of an error with which the system refused a list, permission_denied or
+// not_found, or "" for any other error.
+func refusal(err error) string {
+	var e *connector.Error
+	if !errors.As(err, &e) {
+		return ""
+	}
+	switch e.Code {
+	case agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED:
+		return "permission_denied"
+	case agentv2.ErrorCode_ERROR_CODE_NOT_FOUND:
+		return "not_found"
+	}
+	return ""
+}
+
+// carry copies what prev had of the entry (kind, entry) into s, for an entry this refresh could
+// not read.
+func carry(s, prev *Snapshot, kind, entry string) {
+	if prev == nil {
+		return
+	}
+	switch kind {
+	case KindPerson:
+		s.Accounts = append(s.Accounts, prev.Accounts...)
+	case KindGroup:
+		s.Groups = append(s.Groups, prev.Groups...)
+	default:
+		for _, r := range prev.Records {
+			if r.Kind == kind && r.Entry == entry {
+				s.Records = append(s.Records, r)
+			}
+		}
+	}
+}
+
+// add puts an entry's rows into the snapshot. An incremental list holds only what changed, so it
+// is laid over what the previous snapshot had of that entry.
+func add(s *Snapshot, k *contract.IndexKind, entry string, rows []connector.IndexRow, incremental bool, prev *Snapshot) {
 	switch k.Kind {
 	case KindPerson:
 		var got []Account
@@ -297,13 +393,14 @@ func add(s *Snapshot, k *contract.IndexKind, rows []connector.IndexRow, incremen
 		var got []Record
 		for _, r := range rows {
 			if rec := toRecord(k.Kind, r); rec.ID != "" {
+				rec.Entry = entry
 				got = append(got, rec)
 			}
 		}
 		if incremental {
 			var same []Record
 			for _, x := range prev.Records {
-				if x.Kind == k.Kind {
+				if x.Kind == k.Kind && x.Entry == entry {
 					same = append(same, x)
 				}
 			}
@@ -412,12 +509,13 @@ func truth(v any) bool {
 	return false
 }
 
-// when reads a time written as RFC 3339, a date, or seconds or milliseconds since 1970.
+// when reads a time written as RFC 3339 (with or without a colon in the offset), a date, or seconds or milliseconds since 1970.
 func when(v any) time.Time {
 	switch x := v.(type) {
 	case string:
 		x = strings.TrimSpace(x)
-		for _, layout := range []string{time.RFC3339Nano, "2006-01-02 15:04:05", "2006-01-02T15:04:05", "2006-01-02"} {
+		for _, layout := range []string{time.RFC3339Nano, "2006-01-02T15:04:05.999999999-0700",
+			"2006-01-02 15:04:05", "2006-01-02T15:04:05", "2006-01-02"} {
 			if t, err := time.Parse(layout, x); err == nil {
 				return t.UTC()
 			}

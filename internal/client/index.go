@@ -180,10 +180,13 @@ type IndexSystem struct {
 	Error     string    `json:"error,omitempty"`
 	// Kinds count what the list holds, by kind.
 	Kinds []KindCount `json:"kinds,omitempty"`
+	// Notes say, in the Client's language, what the last refresh could not read, such as a kind
+	// the connection has no permission for.
+	Notes []string `json:"notes,omitempty"`
 }
 
 // KindCount is how many things of one kind a system's list holds. Label names the kind in the
-// Client's language; things of kind "other" have one count per label.
+// Client's language; a kind listed more than once, as "other" often is, has one count per label.
 type KindCount struct {
 	Kind  string `json:"kind"`
 	Label string `json:"label"`

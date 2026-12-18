@@ -4,6 +4,21 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- The index keeps going when a connection may not read one kind of thing, such as apps that need
+  a permission the connection was not given: that kind keeps what the last refresh found, and
+  `incentru index status` and the Client's page of the system say that incentru may not read it.
+  Only when every kind is refused does the refresh fail.
+- An integration can list the same kind of thing more than once with different labels, such as
+  issues and merge requests, or coupons and shared mailboxes. Find shows each label as its own
+  group, and things with the same id under two labels stay apart.
+- `incentru connector test` can test an integration's index entries: a fixture that names an entry
+  by its label lists the rows it must give. A fixture response can also name the query values it
+  answers, so each page of a list can have its own response.
+- An index list no longer stops at a page with no rows while the system still gives a next page.
+- Index times with an offset written without a colon, such as `+0000`, are now read.
+- A connection setting that is not set reads as null in index expressions, so `present()` works
+  on it.
+
 - The bundled Zendesk integration connects with a Zendesk OAuth client (client ID and secret) instead
   of an email and API token, which Zendesk stops accepting on 30 April 2027. The email and API token
   fields stay under advanced settings until then.

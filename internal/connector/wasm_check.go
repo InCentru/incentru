@@ -77,7 +77,7 @@ func (c *checker) wasm(fsys fs.FS, m *Module) {
 		c.errorf(contract.WasmFile, "%v", err)
 		return
 	}
-	c.fixtures(ctx, fsys, conn)
+	c.fixtures(ctx, fsys, conn, loaded)
 }
 
 func (c *checker) failed() bool { return Failed(c.out) }

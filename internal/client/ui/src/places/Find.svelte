@@ -149,7 +149,7 @@
   // Browsing lists one system's things, without a search.
   let browsed = $state.raw<FindResult | null>(null);
   const browsing = $derived(!!finding.system && !finding.text);
-  const listed = $derived((browsed?.groups || []).filter((g) => finding.kind !== "other" || !finding.label || g.label === finding.label));
+  const listed = $derived((browsed?.groups || []).filter((g) => !finding.label || g.label === finding.label));
   $effect(() => {
     const system = finding.system;
     const kind = finding.kind;

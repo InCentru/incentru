@@ -69,7 +69,10 @@ type Event struct {
 // EventItem is the thing an event is about.
 type EventItem struct {
 	// Kind is the thing's kind: person, group, order and so on.
-	Kind  string `json:"kind"`
+	Kind string `json:"kind"`
+	// Entry is the record's Entry: the label of the index entry it came from, when that is not
+	// the first entry of its kind.
+	Entry string `json:"entry,omitempty"`
 	ID    string `json:"id"`
 	Title string `json:"title,omitempty"`
 	Email string `json:"email,omitempty"`
@@ -168,22 +171,21 @@ func Diff(prev, next *Snapshot, full bool, now time.Time) []Event {
 			}
 		}
 	}
-	type key struct{ kind, id string }
+	type key struct{ kind, entry, id string }
 	old := map[key]*Record{}
 	for i := range prev.Records {
 		r := &prev.Records[i]
-		old[key{r.Kind, r.ID}] = r
+		old[key{r.Kind, r.Entry, r.ID}] = r
 	}
-	had := func(kind string) bool { _, ok := prev.Labels[kind]; return ok }
 	seen := map[key]bool{}
 	for i := range next.Records {
 		r := &next.Records[i]
-		if !had(r.Kind) {
+		if !prev.lists(r.Kind, r.Entry) {
 			continue
 		}
-		k := key{r.Kind, r.ID}
+		k := key{r.Kind, r.Entry, r.ID}
 		seen[k] = true
-		item := EventItem{Kind: r.Kind, ID: r.ID, Title: r.Title}
+		item := EventItem{Kind: r.Kind, Entry: r.Entry, ID: r.ID, Title: r.Title}
 		b := old[k]
 		if b == nil {
 			ev(Added, item, Event{})
@@ -197,12 +199,21 @@ func Diff(prev, next *Snapshot, full bool, now time.Time) []Event {
 	if full {
 		for i := range prev.Records {
 			r := &prev.Records[i]
-			if _, still := next.Labels[r.Kind]; still && !seen[key{r.Kind, r.ID}] {
-				ev(Removed, EventItem{Kind: r.Kind, ID: r.ID, Title: r.Title}, Event{})
+			if read(next, r.Kind, r.Entry) && !seen[key{r.Kind, r.Entry, r.ID}] {
+				ev(Removed, EventItem{Kind: r.Kind, Entry: r.Entry, ID: r.ID, Title: r.Title}, Event{})
 			}
 		}
 	}
 	return out
+}
+
+// read says whether s listed the entry (kind, entry) and could read it.
+func read(s *Snapshot, kind, entry string) bool {
+	if !s.lists(kind, entry) {
+		return false
+	}
+	e := s.entry(kind, entry)
+	return e == nil || e.Unread == ""
 }
 
 func accountItem(a *Account) EventItem {

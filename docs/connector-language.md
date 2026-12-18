@@ -120,13 +120,17 @@ things of other kinds.
   expression with `conn` bound. `rows` is a CEL list of the listed items, with `out` (the
   action's output) bound.
 - `next` pages through the list: the input key that asks for the next page, and a CEL value over
-  `out` that is the next page's token. The list ends when the value is null or empty.
+  `out` that is the next page's token. The list ends when the value is null, empty or the same as
+  an earlier page's; a page with no rows does not end it.
 - `since` lets a refresh ask only for what changed: the input key that takes a time, written as
   `rfc3339` (the default), `unix` or `unix_ms`. A full refresh still runs every two hours, and
   only a full refresh can tell that something was removed.
 - `fields` map each standard field to a CEL value with `row` bound. Every kind may map `id`
   (required), `title` (required), `state`, `open` (a bool: whether it still needs something),
-  `created`, `updated` (times as RFC 3339 text, or seconds or milliseconds since 1970) and `url`.
+  `created`, `updated` (times as RFC 3339 text, with or without a colon in the offset, or seconds
+  or milliseconds since 1970) and `url`. `conn` holds every setting of the connection form but
+  the secrets; one that is not set is its default or null, so `present(conn.region)` is false
+  rather than an error.
 - A `person` may also map `email`, `emails`, `login`, `off` (a bool: the account is turned off),
   `admin`, `groups`, `roles`, `two_step` and `last_sign_in`, and needs a `title`, `email` or
   `login`. A `group` may map `email` and `members` (a list of the members' emails, logins or ids),
@@ -140,6 +144,31 @@ things of other kinds.
   the file and the ticket on that person's page.
 - A value that fails on one row (a missing key, say) is left out for that row; one that does not
   compile is refused when the module is checked.
+- A kind other than `person` and `group` may be listed more than once, each entry with its own
+  label: issues and merge requests are both `issue`, coupons and shared mailboxes both `other`.
+  Things are then told apart by entry as well as by id, so an issue and a merge request may share
+  an id, and Find shows each label as its own group. Keep the first entry of a kind first: a
+  thing of a later entry is known by that entry's label, and moving entries around makes the
+  next refresh see their things as removed and added again. A module lists people once and groups
+  once, and two entries with the same kind and label are refused.
+
+### When the system refuses a list
+
+Some kinds need a permission that not every connection has, such as an app registration's read
+permission or an optional scope. When an entry's list fails with `permission_denied` (the
+system answered 401 or 403) or `not_found`, the refresh goes on with the other entries: the
+entry keeps what the last refresh found and nothing of it is seen as removed, and
+`incentru index status` and the Client's page of the system say that incentru may not read it
+(or that the system has none, for `not_found`). When every entry is refused, the refresh fails,
+since the connection's credentials are wrong. Any other error fails the refresh as before.
+
+A plain 404 is a permanent error. For a feature some systems do not have, let the request accept
+the 404 and give `not_found` with a [check](#checks) in its `after`:
+
+```json
+"ok_status": [404],
+"after": [{"if": "r.list.status == 404", "error": "'This system has no shared drives'", "code": "not_found"}]
+```
 
 People are joined across systems by email address (in any case), then by login when they have no
 different address, and never by name alone. A module with `index` says `"language": 5`; older

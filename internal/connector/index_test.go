@@ -7,6 +7,8 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"github.com/InCentru/incentru/contract"
 )
 
 func TestBundledIndexSectionsCompile(t *testing.T) {
@@ -72,5 +74,24 @@ func TestLDAPIndexReadsActiveDirectoryFlags(t *testing.T) {
 	got := r.Fields
 	if got["off"] != true || got["admin"] != true || got["login"] != "ada" || got["last_sign_in"] != float64(1735526400) {
 		t.Fatalf("got %v", got)
+	}
+}
+
+func TestListIndexPagesThroughAnEmptyPage(t *testing.T) {
+	k := &contract.IndexKind{Kind: "issue", Label: "Issues", Action: "list", Rows: "out.rows",
+		Fields: map[string]string{"id": "row.id", "title": "row.id"},
+		Next:   &contract.IndexNext{Input: "page", Value: "has(out.next) ? out.next : null"}}
+	pages := map[string]map[string]any{
+		"":  {"rows": []any{map[string]any{"id": "1"}}, "next": "b"},
+		"b": {"rows": []any{}, "next": "c"},
+		"c": {"rows": []any{map[string]any{"id": "3"}}},
+	}
+	read := func(_ context.Context, _ string, in map[string]any) (map[string]any, error) {
+		return pages[indexText(in["page"])], nil
+	}
+	n := 0
+	err := ListIndex(context.Background(), k, nil, time.Time{}, read, func(page []IndexRow) bool { n += len(page); return true })
+	if err != nil || n != 2 {
+		t.Fatalf("rows %d, err %v", n, err)
 	}
 }

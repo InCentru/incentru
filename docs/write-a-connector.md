@@ -265,12 +265,39 @@ fixture and no scenario. `--json` prints the whole result, which a compatibility
 
 - `op` is `invoke` (the default), `test`, `discover`, `classify`, `search` (with `query`) or `poll`.
 - The local server answers each request with the response of the same method and path; a `body`
-  that is not a string is sent as JSON. A request no response matches fails the fixture.
+  that is not a string is sent as JSON. A response with a `query` (values by parameter, such as
+  `{"page": "2"}`) answers only requests whose query has those values, so each page of a list can
+  have its own response. A request no response matches fails the fixture.
 - `{{target}}` in a connection value is the local server's address. `secrets` are the connection's
   secret fields.
 - `expect` holds `output` or `error_code` (`not_found`, `permission_denied`, `invalid_input`,
   `conflict`, ...). An `output` key that starts with `/` is a JSON pointer into the output; any
   other key names a top-level field, whose whole value must match.
+
+A fixture can also test an [index](connector-language.md#index) entry: `index` names the
+entry by its label, the entry's action is run page by page as a refresh runs it, and
+`expect.rows` are the rows it must give, in order. Each expected row names only what it checks:
+standard fields such as `id` and `title`, and `facts` and `links` by label.
+
+```json
+{
+  "index": "Tickets",
+  "connection": {"base_url": "{{target}}"},
+  "secrets": {"api_token": "fixture-token"},
+  "responses": [
+    {"path": "/api/tickets", "query": {"page": "p2"}, "body": {"tickets": [
+      {"id": 102, "subject": "New laptop", "requester": {"email": "ada@example.org"}}]}},
+    {"path": "/api/tickets", "body": {"tickets": [{"id": 101, "subject": "Printer on floor 2"}], "next": "p2"}}
+  ],
+  "expect": {"rows": [
+    {"id": "101", "title": "Printer on floor 2"},
+    {"id": "102", "title": "New laptop", "facts": {"Requester": "ada@example.org"}}
+  ]}
+}
+```
+
+Responses are tried in order and the first that fits answers, so a response with a `query`
+goes before one for the same path without.
 
 Write responses from the system's API documentation, with invented data (Example Org, invented
 people).
