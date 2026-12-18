@@ -5,12 +5,13 @@
 <script lang="ts">
   import { onDestroy, onMount, tick } from "svelte";
   import { get, post } from "../lib/api";
+  import { saveFile } from "../lib/copies";
   import { setDraft } from "../lib/draft";
   import { takePicked } from "../lib/picked";
   import { t, tn } from "../lib/i18n";
   import { to } from "../lib/router";
   import { app, toast } from "../lib/store.svelte";
-  import type { FindItem, ReadyRoutine, TaskForm, TaskInput, TaskPlan, TaskRun, TaskUndo } from "../lib/types";
+  import type { CopyFile, FindItem, ReadyRoutine, TaskForm, TaskInput, TaskPlan, TaskRun, TaskUndo } from "../lib/types";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
@@ -18,6 +19,7 @@
   import Input from "../parts/Input.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import RunSteps from "../parts/RunSteps.svelte";
+  import ReportPage from "../parts/ReportPage.svelte";
   import Shown from "../parts/Shown.svelte";
   import Steps from "../parts/Steps.svelte";
   import { changes, count, over, routineFrom, undoable } from "./tasks";
@@ -194,6 +196,22 @@
     location.hash = to("routine", "new");
   }
 
+  /** saveReport saves the report's page as a file, with people's details replaced. */
+  async function saveReport(format: "pdf" | "xlsx") {
+    if (!plan) return;
+    busy = true;
+    error = "";
+    try {
+      const f = await post<CopyFile>("/api/copies", { source: { report: plan.id }, format });
+      saveFile(f);
+      toast(t("Saved in Downloads: {name}", { name: f.name }));
+    } catch (e) {
+      error = (e as Error).message;
+    } finally {
+      busy = false;
+    }
+  }
+
   /** save writes the report's tables to a file the person keeps. */
   function save() {
     const csv = (cells: string[]) => cells.map((c) => `"${String(c ?? "").replaceAll('"', '""')}"`).join(",");
@@ -270,7 +288,9 @@
     <section class="panel">
       <h2>{plan.report ? plan.summary || t("Here is what incentru found.") : plan.summary || count(plan)}</h2>
       {#if checkedAgain}<p class="quiet">{t("The preview was older than 30 minutes, so incentru checked again.")}</p>{/if}
-      {#if plan.report}
+      {#if plan.page}
+        <ReportPage page={plan.page} />
+      {:else if plan.report}
         {#each plan.results || [] as r, i (i)}<Shown shown={r} />{/each}
       {:else}
         <p class="quiet">{t("Nothing has changed yet. incentru checked each one with the system first.")}</p>
@@ -300,8 +320,13 @@
       {#if !plan.report && undoable(plan.systems)}<p class="quiet">{t("You can undo each change from Activity for 30 days.")}</p>{/if}
       <div class="buttons">
         <Button onclick={() => show(1)}>{t("Back")}</Button>
+        {#if plan.page}
+          <Button disabled={busy} onclick={() => saveReport("pdf")}>{t("Save as PDF")}</Button>
+          <Button disabled={busy} onclick={() => saveReport("xlsx")}>{t("Save as a spreadsheet")}</Button>
+        {:else if plan.report && plan.results?.length}
+          <Button onclick={save}>{t("Save as a file")}</Button>
+        {/if}
         {#if plan.report}
-          {#if plan.results?.length}<Button onclick={save}>{t("Save as a file")}</Button>{/if}
           <Button onclick={routine}>{t("Make it a routine")}</Button>
           <Button kind="primary" size="large" href="#tasks">{t("Done")}</Button>
         {:else}
@@ -310,6 +335,7 @@
           </Button>
         {/if}
       </div>
+      {#if plan.page}<p class="quiet">{t("Names and email addresses in the file are replaced. You can put them back on this computer from Copies.")}</p>{/if}
     </section>
   {:else if step === 3 && run}
     <section class="panel">
