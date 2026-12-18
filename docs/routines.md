@@ -103,8 +103,7 @@ incentru routines approve <run>                  # say OK to the change a run wa
 incentru routines off morning-check
 ```
 
-A server has no app to approve in, so `approve` and `decline` decide a change there. See
-[Commands](commands.md).
+Routines run on the server day and night. Approve their changes in the [paired app](servers.md#connect-the-app), which tells you when one waits, or with `approve` and `decline` on the server. Routines can be written in a file and put on the server with `incentru apply -f`. See [Servers and Cloud](servers.md) and [Commands](commands.md).
 
 ## Routines in files
 

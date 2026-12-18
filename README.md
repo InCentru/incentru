@@ -87,6 +87,12 @@ who they are. Its answers link to the Client, where the session reads as a chat 
 names, and where you approve each change before it runs. Stop the demo with Ctrl-C, and remove its
 connections with `incentru demo --remove`.
 
+## Servers and Cloud
+
+To run routines day and night, or to share one incentru with a team, install it on a server with
+`sudo incentru server install`, then connect the app on your computer with
+`sudo incentru server pair`. Or join InCentru Cloud. See [Servers and Cloud](docs/servers.md).
+
 ## What the AI sees, and what you see
 
 <p align="center">

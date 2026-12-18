@@ -1,0 +1,118 @@
+# Servers and Cloud
+
+How to run incentru on a server, so routines run day and night and a team shares one incentru, and how to use it from the app on your computer.
+
+A server is a machine that stays on: a small Linux box, a Mac that never sleeps, a Windows server. incentru runs there as the machine's own service. It does the routines you set up, it keeps the systems and their sign-ins, and the people on your team use it from the incentru app on their computers. Nothing needs an account.
+
+## Install the service
+
+Run this as an administrator:
+
+```sh
+sudo incentru server install
+```
+
+It installs incentru as a service, starts it and starts it again after a restart. On Windows, run it from a terminal opened as administrator, without `sudo`.
+
+| | Linux | macOS | Windows |
+|---|---|---|---|
+| Service | systemd | LaunchDaemon | Windows service |
+| Runs as | the `incentru` system user | a named user: `--user NAME`, or the user who ran `sudo` | LocalService |
+| Systems and settings | `/var/lib/incentru` | `/Library/Application Support/incentru` | `%ProgramData%\incentru` |
+| Service settings | `/etc/incentru/incentru.env` | `incentru.env` in the state folder | `incentru.env` in the state folder |
+| Messages | the journal | `/Library/Logs/incentru/server.log` | `%ProgramData%\incentru\logs\server.log` |
+
+Options:
+
+- `--name NAME`: what to call the server. The default is the machine's name.
+- `--listen ADDRESS`: the address and port apps connect on. The default is `:7438`. It is saved as `INCENTRU_PAIR_LISTEN`.
+- `--user NAME`: macOS only, the user the service runs as.
+- `--locks-file FILE`: a [lock file](locks.md) for the service.
+- `--setup-key KEY` or `--setup-key-file FILE`: join InCentru Cloud, as described [below](#join-incentru-cloud-instead).
+
+## See that it runs
+
+```sh
+incentru server status    # whether it runs, and what it looks after
+incentru server logs      # its latest messages; -f keeps showing new ones
+```
+
+## Connect the app
+
+On the server:
+
+```sh
+sudo incentru server pair
+```
+
+It prints a code of 16 characters, the addresses the server can be reached on, and a link. The code works once, for 10 minutes. `--qr` also shows the link as a QR code. It also prints the server's key.
+
+In the app on your computer, open **Settings**, **Server and team**, **Connect to a server**. Type the server's address and the code, or paste the link into the address box. Check that the key under **Details** is the one the server printed.
+
+The app then has a switch at the top of the rail. Switch to the server to see its Home, Find, Tasks, Systems, Routines and Activity, and the changes waiting for approval. What you do there runs on the server. The real values appear only in the app, never on the server's terminal, and the AI never sees them. When a routine on the server waits for approval, the app tells you.
+
+To see and remove paired apps:
+
+```sh
+sudo incentru server apps
+sudo incentru server unpair "Priya's laptop"
+```
+
+You can also choose **Disconnect** in the app. Either way, the app can no longer reach the server from its next request.
+
+A paired app can't do everything on the server. Do these on the server itself, or with `incentru apply`: update it, change its addresses, set up AI tools or a local model on it, sign in to a system with one button, join or leave InCentru Cloud, and export, import or delete all its data.
+
+## Describe systems and routines in a file
+
+To set up a server from a file, for example with a configuration tool, write the systems and routines down and apply them:
+
+```yaml
+systems:
+  - name: website
+    type: http
+    settings: {base_url: https://www.example.org}
+    secrets: {api_key: {env: WEBSITE_TOKEN}}   # or {file: /etc/incentru/secrets/website}
+routines:
+  - id: nightly-website-check
+    name: Nightly website check
+    when: {schedule: {every: day, at: "02:00"}}
+    do: [{check: {watches: [site_down]}}, {tell: {summary: true}}]
+```
+
+```sh
+sudo incentru apply --dry-run -f servers.yaml   # say what would change
+sudo incentru apply -f servers.yaml
+```
+
+- `-f` takes a file, a folder (every `.yaml`, `.yml` and `.json` file in it) or `-` for standard input.
+- A system has a `name`, its connector as `type`, `settings` and `secrets`. A routine is written as in [Routines](routines.md#routines-in-files), with an `id`.
+- Secrets come only from an environment variable (`env`) or a file (`file`). They are never written in the file itself.
+- Anything already as the file describes it is left alone. Run it again and nothing changes.
+- `--dry-run` changes and tests nothing and only says what would happen.
+- `--prune` also removes the systems and routines an earlier apply added that the file no longer lists. Anything you added another way stays.
+- `--state-dir DIR` applies to another folder. Run as an administrator on a machine with the service installed, `apply` works in the service's folder.
+
+## Firewalls
+
+Apps connect to the server on TCP port 7438, or the port you gave with `--listen`. Open it for the computers your team uses. The server connects out only for the systems it looks after. Apps reach a server directly, on the local network.
+
+## How pairing protects the connection
+
+Each side has its own key. When the app pairs, the code is bound to the encrypted connection itself (TLS 1.3), so someone who sits between the app and the server can't pair in your place. Then each side pins the other's key. Every later connection is mutual TLS 1.3: the server accepts only a paired app, and the app only that server. An app that isn't paired can reach the pairing step and nothing else, and that step allows at most 10 tries a minute. See the [security model](security-model.md#the-pairing-channel).
+
+## Remove it
+
+```sh
+sudo incentru server uninstall           # stops and removes the service, keeps its systems and settings
+sudo incentru server uninstall --purge   # also deletes the systems, settings and identity
+```
+
+## Join InCentru Cloud instead
+
+Without a setup key the server runs on its own. With one, it is a node of InCentru Cloud, managed from the console:
+
+```sh
+sudo incentru server install --setup-key inc_...
+```
+
+See [InCentru Cloud](cloud.md) for the key and what the Cloud adds.

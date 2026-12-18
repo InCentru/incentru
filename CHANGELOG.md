@@ -11,6 +11,14 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   removes it. With `--setup-key` it joins InCentru Cloud, as `incentru service install` did;
   that command still works.
 
+- The incentru app can look after a server. `sudo incentru server pair` shows a one-time code, and
+  in the app, under Settings, Server and team, Connect to a server, you type the address and the
+  code. A switch at the top of the app then shows the server's Home, Systems, Routines, Activity
+  and approvals, and what you do there runs on the server. Approvals waiting on a server notify
+  the app. The connection is end to end encrypted with each side's key pinned, and works directly
+  on the local network. `incentru server apps` lists paired apps and `incentru server unpair`
+  disconnects one. See [Servers and Cloud](docs/servers.md).
+
 - `incentru apply -f FILE` adds and changes systems and routines described in a YAML or JSON
   file, for configuration management. Secrets come only from environment variables or files,
   never from the file itself. It changes nothing that is already as described, `--dry-run` shows

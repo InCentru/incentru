@@ -51,7 +51,7 @@ with an **Approve** button, and it opens `incentru://` links. Each system instal
   key) it installs `InCentru.app` from the dmg into `/Applications`, or `~/Applications`, and links
   `incentru` to the copy inside it. The dmg is checked against `checksums.txt` only, so where the
   script can check the release's signature (OpenSSL 3), or `INCENTRU_REQUIRE_SIGNATURE` is set, it
-  installs the signed plain binary instead and leaves the dmg to you. Servers get only `incentru`.
+  installs the signed plain binary instead and leaves the dmg to you. Servers get only `incentru`; to run it there as a service, see [Servers and Cloud](servers.md).
 
 When the app runs the Client and you choose **Update** in Settings, it updates itself to the same
 version, checked against the release's signed desktop manifest, and restarts. An app installed by
