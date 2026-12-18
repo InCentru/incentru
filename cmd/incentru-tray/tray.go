@@ -130,6 +130,7 @@ func (a *app) ready(first request) {
 	a.slots[slotMore2] = systray.AddMenuItem("", "")
 	a.slots[slotMore3] = systray.AddMenuItem("", "")
 	systray.AddSeparator()
+	a.slots[slotRoutines] = systray.AddMenuItem("", "")
 	a.slots[slotOpen] = systray.AddMenuItem("", "")
 	a.slots[slotPause] = systray.AddMenuItemCheckbox("", "", false)
 	systray.AddSeparator()

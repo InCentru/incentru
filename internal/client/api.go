@@ -584,7 +584,7 @@ func (s *Server) routes() http.Handler {
 			var p *Problem
 			switch {
 			case err == nil:
-				res.State = d.State
+				res.State, res.Routine = d.State, d.Routine
 			case errors.As(err, &p):
 				res.Error = p.In(i18n.From(r.Context()))
 			default:

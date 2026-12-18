@@ -50,6 +50,9 @@ type RoutineSummary struct {
 	Last      string    `json:"last"`
 	LastState string    `json:"last_state,omitempty"`
 	Next      time.Time `json:"next,omitzero"`
+	// NextWords says when it runs next, such as "tomorrow at 08:00"; "" when it is not on a
+	// schedule.
+	NextWords string `json:"next_words,omitempty"`
 	// File is the file it is written in, when it is; such a routine changes in its file.
 	File    string `json:"file,omitempty"`
 	Problem string `json:"problem,omitempty"`

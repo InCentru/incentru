@@ -19,6 +19,7 @@ const (
 	slotMore1          // other things that need the owner, each opening its page
 	slotMore2
 	slotMore3
+	slotRoutines // when the next routine runs, opening the tasks
 	slotOpen
 	slotPause
 	slotQuit
@@ -80,6 +81,9 @@ func menuItems(st *client.AppState, stopped bool) [slotCount]item {
 		m[slotSummary] = item{text: c.Summary, shown: c.Summary != ""}
 		m[slotApprove] = item{text: label(st, "approve"), shown: true, enabled: true, approve: c.ID}
 		m[slotDetails] = item{text: label(st, "details"), shown: true, enabled: true, route: "approvals/" + c.ID}
+	}
+	if r := st.NextRoutine; r != nil {
+		m[slotRoutines] = item{text: r.Text, shown: true, enabled: true, route: r.Route}
 	}
 	for i, more := range st.Needs.More {
 		if i == 3 {

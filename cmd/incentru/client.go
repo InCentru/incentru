@@ -974,6 +974,7 @@ func (o *nodeOps) Activity(ctx context.Context, days int) (client.ActivityView, 
 		}
 		v.Entries = append(v.Entries, entries[i])
 	}
+	o.routineWords(ctx, &v)
 	refusals, err := locks.ReadRefusals(o.directory, since)
 	if err != nil {
 		return client.ActivityView{}, err

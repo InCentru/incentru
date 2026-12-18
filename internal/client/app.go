@@ -49,6 +49,9 @@ type AppState struct {
 	Needs   AppNeeds          `json:"needs"`
 	Paused  bool              `json:"paused"`
 	Notices []Notice          `json:"notices"`
+	// NextRoutine says when the next routine runs, and opens the tasks; nil when none is on a
+	// schedule.
+	NextRoutine *AppItem `json:"next_routine,omitempty"`
 }
 
 // AppNeeds are the things that need the owner: changes that wait for approval, newest first,
@@ -176,6 +179,17 @@ func (s *Server) appState(ctx context.Context) AppState {
 	}
 	if out.Needs.Count > 0 {
 		out.Labels["needs"] = i18n.N(lang, out.Needs.Count, "%d thing needs you", "%d things need you", out.Needs.Count)
+	}
+	if rs, err := s.ops.Routines(ctx); err == nil {
+		var next *RoutineSummary
+		for i, r := range rs {
+			if r.On && r.NextWords != "" && (next == nil || r.Next.Before(next.Next)) {
+				next = &rs[i]
+			}
+		}
+		if next != nil {
+			out.NextRoutine = &AppItem{Text: i18n.T(lang, "Routines (next: %s)", next.NextWords), Route: "tasks"}
+		}
 	}
 	// Last, so nothing slow stands between taking the notifications and handing them over.
 	out.Notices = s.takeNotices()

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
@@ -116,6 +117,9 @@ func routineSummary(lang string, e *routines.Engine, it routines.Item) client.Ro
 	}
 	if it.Last != nil {
 		s.LastState = it.Last.State
+	}
+	if it.When.Schedule != nil && !it.Next.IsZero() {
+		s.NextWords = routines.When(lang, it.Next, time.Now())
 	}
 	return s
 }
@@ -400,4 +404,24 @@ func (o *nodeOps) SetSummarySettings(ctx context.Context, in client.SummarySetti
 		return client.SummarySettings{}, err
 	}
 	return o.SummarySettings(ctx)
+}
+
+// routineWords says, for each routine run in the activity, what came of it.
+func (o *nodeOps) routineWords(ctx context.Context, v *client.ActivityView) {
+	var e *routines.Engine
+	for _, en := range v.Entries {
+		if en.RoutineRun == "" || en.Tool != activity.RoutineTool || !strings.HasPrefix(en.Action, "routine ") {
+			continue
+		}
+		if e == nil {
+			var err error
+			if e, err = o.routineEngine(); err != nil {
+				return
+			}
+			v.Routines = map[string]string{}
+		}
+		if r, err := e.Run(en.RoutineRun); err == nil {
+			v.Routines[en.RoutineRun] = e.Headline(i18n.From(ctx), r)
+		}
+	}
 }

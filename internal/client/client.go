@@ -622,6 +622,8 @@ type ApprovalDecision struct {
 	ID    string `json:"id"`
 	State string `json:"state,omitempty"`
 	Error string `json:"error,omitempty"`
+	// Routine is the name of the routine that asked, when one did.
+	Routine string `json:"routine,omitempty"`
 }
 
 // ApprovalRead is one call that read text people outside the AI session can write.
@@ -1126,6 +1128,8 @@ type ActivityView struct {
 	Refusals []LockRefusal `json:"refusals"`
 	// Records says whether each linked record still holds together.
 	Records []RecordCheck `json:"records"`
+	// Routines are, by routine run id, what came of each routine run among the entries.
+	Routines map[string]string `json:"routines,omitempty"`
 }
 
 // RecordCheck is the result of checking one linked record: the activity log or the lock
