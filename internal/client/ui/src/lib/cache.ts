@@ -8,6 +8,7 @@
 
 import { lang } from "./i18n";
 import { elsewhere, phone } from "./session";
+import { onServer } from "./target.svelte";
 import type { Activity, Approvals, Connection, Connector, Fix, Health, HealthItem, IndexView, Overview, TaskSummary } from "./types";
 
 /** Answers are the parts of Home, each from its own request and each missing until it arrives. */
@@ -65,7 +66,8 @@ export function keepable(a: Answers): Answers {
 /** OWN is the name incentru's own requests, such as listing a system, have in the activity. */
 export const OWN = "incentru";
 
-const allowed = () => !phone() && !elsewhere();
+// What a server shows stays in memory: the disk keeps only what this computer showed.
+const allowed = () => !phone() && !elsewhere() && !onServer();
 // today is the day in this computer's time zone: yesterday's counts are not today's.
 const today = () => new Date().toDateString();
 

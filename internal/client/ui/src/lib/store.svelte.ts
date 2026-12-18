@@ -10,6 +10,7 @@ import * as cache from "./cache";
 import { t } from "./i18n";
 import { parse, SCREENS, type Route } from "./router";
 import { phone } from "./session";
+import { choose, viewing, type Chosen, type PairedServer } from "./target.svelte";
 import type { FindGroup, FindResult, Overview } from "./types";
 
 export const app = $state({
@@ -78,6 +79,41 @@ export function clearCache(): void {
   held = {};
   finding.clear();
   cache.clear();
+}
+
+/**
+ * view shows a server's incentru, or this computer's when server is null, starting at Home. What
+ * the screens showed belongs to the other one, so it is dropped.
+ */
+export function view(server: Chosen): void {
+  choose(server);
+  cleared++;
+  held = cache.load();
+  finding.clear();
+  app.routinesOn = undefined;
+  if (location.hash === "#home") redraw();
+  else location.hash = "#home";
+}
+
+/**
+ * loadServers lists the servers this app is paired with. When the server shown is no longer one
+ * of them, the app shows this computer again.
+ */
+export async function loadServers(): Promise<PairedServer[]> {
+  const got = await get<{ servers: PairedServer[] | null }>("/api/servers");
+  return listed(got.servers || []);
+}
+
+/** listed keeps the paired servers as the server answered with them. */
+export function listed(servers: PairedServer[]): PairedServer[] {
+  viewing.servers = servers;
+  const shown = viewing.server;
+  if (shown) {
+    const still = servers.find((s) => s.id === shown.id);
+    if (!still) view(null);
+    else if (still.name !== shown.name) choose(still);
+  }
+  return servers;
 }
 
 /**

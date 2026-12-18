@@ -167,6 +167,9 @@ func (o *nodeOps) healthState(local client.HealthLocal) (health.State, error) {
 
 // healthTools says, for every AI tool, whether its settings reach this incentru.
 func (o *nodeOps) healthTools() []health.Tool {
+	if o.server {
+		return nil
+	}
 	env := aitoolsEnv(o.getenv)
 	want, err := mcpServer(o.directory, o.explicitDir, o.locksFile, "")
 	if err != nil {

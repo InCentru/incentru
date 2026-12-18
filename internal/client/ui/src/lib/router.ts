@@ -40,6 +40,7 @@ export const SCREENS: Record<string, Screen> = {
   privacy: { place: "settings", title: N_("Privacy"), old: "privacy" },
   "ai-tools": { place: "settings", title: N_("AI tools"), old: "ai-tools" },
   data: { place: "settings", title: N_("Your data"), old: "data" },
+  server: { place: "settings", title: N_("Server and team") },
   cloud: { place: "settings", title: "InCentru Cloud", old: "cloud" },
   start: { place: "home", title: N_("Setup"), old: "start" },
 };
@@ -63,6 +64,7 @@ export const PARTS: Partial<Record<Place, { name: string; label: string }[]>> = 
     { name: "privacy", label: N_("What your AI may see") },
     { name: "ai-tools", label: N_("AI tools") },
     { name: "data", label: N_("Your data") },
+    { name: "server", label: N_("Server and team") },
     { name: "cloud", label: "InCentru Cloud" },
     { name: "health", label: N_("Help") },
   ],

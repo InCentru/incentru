@@ -7,6 +7,7 @@
 import { api, apiText } from "./api";
 import { lang, languages, t, tn, tx } from "./i18n";
 import { getSession } from "./session";
+import { routed } from "./target.svelte";
 import { app, clearCache, overview, redraw, refreshOverview, setPaused, toast } from "./store.svelte";
 
 export interface OldHeader {
@@ -50,7 +51,7 @@ let loading: Promise<void> | null = null;
 function loadFiles(): Promise<void> {
   if (loading) return loading;
   window.incentruHost = {
-    t, tn, tx, lang, languages, api, apiText, getSession, toast, setPaused, refreshOverview, clearCache,
+    t, tn, tx, lang, languages, api, apiText, getSession, routed, toast, setPaused, refreshOverview, clearCache,
     overview: () => overview() || {},
     route: redraw,
     routeId: () => app.routeId,

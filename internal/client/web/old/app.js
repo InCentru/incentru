@@ -180,6 +180,8 @@
   const logos = new Map();
   function setLogo(m, url) {
     if (!url) return;
+    // While the app shows a server, its logos come from the server too.
+    url = host.routed ? host.routed(url) : url;
     if (!logos.has(url)) {
       logos.set(url, fetch(url, { headers: { Authorization: "Bearer " + getSession() } })
         .then((res) => (res.ok ? res.text() : null))

@@ -150,9 +150,9 @@ func serveClient(ctx context.Context, r clientRun, stdout, stderr io.Writer, get
 		log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 		ops := &nodeOps{
 			directory: r.dir, locksFile: r.locksFile, explicitDir: r.explicitDir, getenv: getenv, log: log, base: ctx,
-			inBackground: r.background,
-			restart:      func() { restart.Store(true); stopServing() },
-			trayUpdated:  &trayUpdated,
+			inBackground: r.background, server: r.headless,
+			restart:     func() { restart.Store(true); stopServing() },
+			trayUpdated: &trayUpdated,
 		}
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return complain(stderr, 1, "the state directory cannot be made: %v", err)
@@ -378,10 +378,13 @@ type nodeOps struct {
 	// movedPort is the port the Client opened on because another program held the usual one.
 	movedPort int
 
-	inBackground bool            // this Client runs for the service manager
-	base         context.Context // the Client's own; what it starts runs until it is done
-	demo         clientDemo
-	demoAddrs    [2]string // where the sample systems listen, when not where `incentru demo` has them
+	inBackground bool // this Client runs for the service manager
+	// server says this Client runs as a server's service: AI tools are set up on the computers
+	// of the people who use it, not here.
+	server    bool
+	base      context.Context // the Client's own; what it starts runs until it is done
+	demo      clientDemo
+	demoAddrs [2]string // where the sample systems listen, when not where `incentru demo` has them
 
 	// restart stops the Client so that it starts again into a staged release; nil cannot.
 	restart func()

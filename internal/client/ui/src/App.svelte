@@ -18,6 +18,7 @@
   import Home from "./places/Home.svelte";
   import OldScreen from "./places/OldScreen.svelte";
   import Person from "./places/Person.svelte";
+  import Server from "./places/Server.svelte";
   import SetUp from "./places/SetUp.svelte";
   import System from "./places/System.svelte";
   import Systems from "./places/Systems.svelte";
@@ -88,6 +89,7 @@
       {:else if app.route.name === "connections"}<System />
       {:else if app.route.name === "connect" && app.route.arg}<SetUp />
       {:else if app.route.name === "connect"}<AddSystem />
+      {:else if app.route.name === "server"}<Server />
       {:else}<OldScreen />{/if}
     </main>
   </div>
