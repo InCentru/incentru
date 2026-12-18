@@ -234,6 +234,35 @@
       m.notify_available ? null : el("p", { class: "faint t125" }, t("This computer can\u2019t show notifications.")));
   }
 
+  // summaryPanel sets the email summary of what the routines found and did: on or off, at what
+  // time, through which email connection and to whom. People's details in it are replaced.
+  function summaryPanel(sm) {
+    const conns = (sm && sm.connections) || [];
+    const box = el("input", { type: "checkbox", id: "msum", checked: !!(sm && sm.on), disabled: !conns.length });
+    const at = el("input", { class: "in", type: "time", value: (sm && sm.at) || "08:30", "aria-label": t("Time") });
+    const via = el("select", { class: "in", "aria-label": t("Send it through") },
+      conns.map((c) => el("option", { value: c.id, selected: sm && sm.connection === c.id }, c.name)));
+    const to = el("input", { class: "in", type: "text", value: ((sm && sm.to) || []).join(", "), placeholder: "you@example.org",
+      "aria-label": t("Send it to"), spellcheck: false, autocomplete: "off" });
+    const save = el("button", { type: "button", class: "btn" }, t("Save"));
+    save.addEventListener("click", () => busy(save, async () => {
+      const r = await api("PUT", "/api/settings/summary", { on: box.checked, at: at.value, connection: via.value,
+        to: to.value.split(/[,;\s]+/).filter(Boolean) });
+      toast(r.on ? t("The morning summary goes by email at {time}", { time: r.at }) : t("The morning summary is off"));
+    }));
+    return el("section", { class: "pnl pad stack s10", "aria-labelledby": "msumh" },
+      el("h2", { id: "msumh", class: "h2" }, t("Morning summary")),
+      el("label", { class: "hrow", for: "msum" }, box, el("span", { class: "grow t13" }, t("By email, with names replaced"))),
+      conns.length
+        ? el("div", { class: "stack s6" },
+          el("label", { class: "stack s4" }, el("span", { class: "faint t125" }, t("At")), at),
+          el("label", { class: "stack s4" }, el("span", { class: "faint t125" }, t("Send it through")), via),
+          el("label", { class: "stack s4" }, el("span", { class: "faint t125" }, t("Send it to")), to),
+          el("div", { class: "hrow" }, save))
+        : el("p", { class: "faint t125" }, t("Add an email connection first: the summary is sent through it.")),
+      el("p", { class: "faint t125" }, t("What your routines found and did since the last one. People's names and addresses are replaced with stand-ins.")));
+  }
+
   // trialBlock is the running trial: what it tries, since when, and what it would have refused.
   function trialBlock(trial, mine, drawRows, redraw) {
     if (!trial.running) return null;
@@ -454,8 +483,9 @@
   }
 
   async function render(arg, ctx) {
-    const [m, locks, trial, advice, demo, me] = await Promise.all([api("GET", "/api/machine"), api("GET", "/api/locks"), api("GET", "/api/locks/trial"),
-      window.App.recommendations(), api("GET", "/api/demo").catch(() => null), api("GET", "/api/me").catch(() => ({}))]);
+    const [m, locks, trial, advice, demo, me, sm] = await Promise.all([api("GET", "/api/machine"), api("GET", "/api/locks"), api("GET", "/api/locks/trial"),
+      window.App.recommendations(), api("GET", "/api/demo").catch(() => null), api("GET", "/api/me").catch(() => ({})),
+      api("GET", "/api/settings/summary").catch(() => null)]);
     ctx.header({ title: t("Settings"), sub: "incentru " + m.version });
     // A recommendation opens Settings at the panel it is about.
     const at = { locks: "mlocks", update: "mst", phone: "mphone" }[arg];
@@ -465,7 +495,7 @@
     const addrs = api("GET", "/api/machine/addresses").catch(() => null);
     return el("div", { class: "cols" },
       el("div", { class: "w-wide stack" }, morePanel(), languagePanel(me), checklistPanel(advice), statusPanel(m), locksPanel(locks, trial)),
-      el("aside", { class: "w-side stack" }, pausePanel(), runningPanel(m), phonePanel(m, addrs), addressPanel(m, addrs), notifyPanel(m), demoPanel(demo), setupPanel()));
+      el("aside", { class: "w-side stack" }, pausePanel(), runningPanel(m), phonePanel(m, addrs), addressPanel(m, addrs), notifyPanel(m), summaryPanel(sm), demoPanel(demo), setupPanel()));
   }
 
   window.Screens.settings = { render };

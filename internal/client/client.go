@@ -569,12 +569,12 @@ type ApprovalSummary struct {
 	Action     string    `json:"action,omitempty"`
 	Requested  time.Time `json:"requested"`
 	// AIToolName is AITool as people know it.
-	AIToolName string    `json:"ai_tool_name,omitempty"`
+	AIToolName string `json:"ai_tool_name,omitempty"`
 	// Routine is the name of the routine that asks, when a routine does.
-	Routine string `json:"routine,omitempty"`
-	Expires    time.Time `json:"expires"`
-	Decided    time.Time `json:"decided,omitzero"`
-	State      string    `json:"state"`
+	Routine string    `json:"routine,omitempty"`
+	Expires time.Time `json:"expires"`
+	Decided time.Time `json:"decided,omitzero"`
+	State   string    `json:"state"`
 	// Names are up to three of the real values the change names, in the order it names them,
 	// for a pending change listed by ApprovalsNamed.
 	Names []string `json:"names,omitempty"`
