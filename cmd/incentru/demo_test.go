@@ -34,7 +34,7 @@ func TestDemoAnswersThroughMCPWithPlaceholders(t *testing.T) {
 	defer cancel()
 	var mu sync.Mutex
 	var received []string
-	if _, err := startDemo(ctx, store, directory, "", getenv, "127.0.0.1:0", "127.0.0.1:0", func(line string) {
+	if _, err := startDemo(ctx, store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, nil, func(line string) {
 		mu.Lock()
 		defer mu.Unlock()
 		received = append(received, line)
@@ -109,7 +109,7 @@ func TestDemoHoldsBackATicketsNote(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	if _, err := startDemo(ctx, store, directory, "", getenv, "127.0.0.1:0", "127.0.0.1:0", func(string) {}); err != nil {
+	if _, err := startDemo(ctx, store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, nil, func(string) {}); err != nil {
 		t.Fatal(err)
 	}
 	read := func() string {
@@ -145,7 +145,7 @@ func TestDemoSendsHelpArticles(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	if _, err := startDemo(ctx, store, directory, "", getenv, "127.0.0.1:0", "127.0.0.1:0", func(string) {}); err != nil {
+	if _, err := startDemo(ctx, store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, nil, func(string) {}); err != nil {
 		t.Fatal(err)
 	}
 	withStdin(t, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`+"\n"+
@@ -184,7 +184,7 @@ func TestDemoKeepsValuesInTheSystemTheyCameFrom(t *testing.T) {
 	defer cancel()
 	var mu sync.Mutex
 	var received []string
-	if _, err := startDemo(ctx, store, directory, "", getenv, "127.0.0.1:0", "127.0.0.1:0", func(line string) {
+	if _, err := startDemo(ctx, store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, nil, func(line string) {
 		mu.Lock()
 		defer mu.Unlock()
 		received = append(received, line)
@@ -273,7 +273,7 @@ func demoSession(t *testing.T) (map[string]string, func() string) {
 	t.Cleanup(cancel)
 	var mu sync.Mutex
 	var received []string
-	if _, err := startDemo(ctx, store, directory, "", getenv, "127.0.0.1:0", "127.0.0.1:0", func(line string) {
+	if _, err := startDemo(ctx, store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, nil, func(line string) {
 		mu.Lock()
 		defer mu.Unlock()
 		received = append(received, line)
@@ -499,7 +499,7 @@ func TestDemoCatalogueShowsACustomFieldsEvidence(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	if _, err := startDemo(ctx, store, directory, "", getenv, "127.0.0.1:0", "127.0.0.1:0", func(string) {}); err != nil {
+	if _, err := startDemo(ctx, store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, nil, func(string) {}); err != nil {
 		t.Fatal(err)
 	}
 	withStdin(t, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}

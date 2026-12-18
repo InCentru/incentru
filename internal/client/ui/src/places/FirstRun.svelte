@@ -192,7 +192,7 @@
             <span class="name">{t("Quick start")}</span><span class="hint">{t("3 questions, about 2 minutes. You can change everything later.")}</span>
           </button>
           <button type="button" class="choice" disabled={!!busy} onclick={madeUp}>
-            <span class="name">{busy === "company" ? t("Working…") : t("Try it on a made-up company first")}</span><span class="hint">{t("Invented people and tickets. Nothing real is touched.")}</span>
+            <span class="name">{busy === "company" ? t("Working…") : t("Try it on a made-up company first")}</span><span class="hint">{t("Invented people, tickets, a website and a shop. Nothing real is touched.")}</span>
           </button>
           <a class="choice" href="#data/import">
             <span class="name">{t("Bring my setup from another computer")}</span><span class="hint">{t("Open the file you saved, with its passphrase.")}</span>

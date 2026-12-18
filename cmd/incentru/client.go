@@ -384,7 +384,7 @@ type nodeOps struct {
 	server    bool
 	base      context.Context // the Client's own; what it starts runs until it is done
 	demo      clientDemo
-	demoAddrs [2]string // where the sample systems listen, when not where `incentru demo` has them
+	demoAddrs [3]string // where the sample systems listen, when not where `incentru demo` has them
 
 	// restart stops the Client so that it starts again into a staged release; nil cannot.
 	restart func()

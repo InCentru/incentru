@@ -145,7 +145,31 @@ func plainMap(v any) map[string]any {
 	return m
 }
 
+// withCA trusts the connection's own certificate authority (ca_cert), when it has one, as well as
+// the usual ones.
+func (w Website) withCA(conn map[string]any) (Website, error) {
+	ca := strings.TrimSpace(str(conn["ca_cert"]))
+	if ca == "" {
+		return w, nil
+	}
+	pool := w.RootCAs
+	if pool != nil {
+		pool = pool.Clone()
+	} else if pool, _ = x509.SystemCertPool(); pool == nil {
+		pool = x509.NewCertPool()
+	}
+	if !pool.AppendCertsFromPEM([]byte(ca)) {
+		return w, invalidf("the connection's ca_cert holds no PEM certificate")
+	}
+	w.RootCAs = pool
+	return w, nil
+}
+
 func (w Website) Invoke(ctx context.Context, call Call) (map[string]any, error) {
+	w, err := w.withCA(call.Connection)
+	if err != nil {
+		return nil, err
+	}
 	in := call.Input
 	if in == nil {
 		in = map[string]any{}
@@ -223,6 +247,10 @@ func (w Website) domainAction(ctx context.Context, ss []site) map[string]any {
 
 // Test checks that every address answers and reads its certificate.
 func (w Website) Test(ctx context.Context, conn map[string]any) (map[string]any, error) {
+	w, err := w.withCA(conn)
+	if err != nil {
+		return nil, err
+	}
 	ss, err := sites(conn, nil)
 	if err != nil {
 		return nil, err

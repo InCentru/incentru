@@ -6,7 +6,7 @@ the InCentru Client in the browser, and starts it in the background when it is n
 
 | Command | What it does |
 |---|---|
-| `demo` | Start Example Org's sample directory and helpdesk API on this machine and add them as connections. See [Try it in two minutes](../README.md#try-it-in-two-minutes). |
+| `demo` | Start Example Org's sample directory, helpdesk API, website and online shop on this machine and add them as connections. The website is at `https://127.0.0.1:10443`; `--site-address` changes it. See [Try it in two minutes](../README.md#try-it-in-two-minutes). |
 | `up` | Enrol if needed, then run. Not enrolled and with no setup key, it runs on its own, without InCentru Cloud. |
 | `connection list\|add\|set\|show\|remove\|test` | Keep connections on this node itself. `add` and `set` take `--outside-content[=true\|false\|default]`, whether the connection holds text that people outside an AI session write; `show` prints `outside_content` and `outside_content_default`. See [Connections](connections.md#on-its-own-without-incentru-cloud) and [Outside content](connections.md#outside-content). |
 | `connection catalogue <name> [--json] [--refresh]` | List every field a connection can return, with what it holds, what decided it and why. `--refresh` reads the system's schema first. See [Connections](connections.md#field-catalogue). |

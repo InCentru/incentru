@@ -1634,6 +1634,7 @@ Key `website`, builtin module, version 1.0.0, published by incentru. Capabilitie
 | `addresses` (Website addresses) | text | required | One or more addresses, such as example.org or https://shop.example.org. Put each on its own line, or separate them with commas. |
 | `pages` (Pages to watch for changes) | text | advanced | Pages whose content you want to hear about when it changes, one per line, such as https://example.org/prices. Leave empty to watch none. |
 | `link_limit` (Pages to check for broken links) | integer | advanced | How many pages of each site are read when looking for broken links. 50 when empty. |
+| `ca_cert` (Certificate authority) | text | advanced | A PEM certificate authority to trust, for a site whose certificate a private authority signed, such as a site inside your company. Empty uses the usual authorities. |
 
 **Actions**
 

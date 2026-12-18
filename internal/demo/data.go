@@ -1,8 +1,9 @@
 // Copyright 2026 The InCentru owners
 // SPDX-License-Identifier: Apache-2.0
 
-// Package demo holds the sample systems `incentru demo` starts: an LDAP directory and a helpdesk
-// HTTP API for Example Org, a company with invented people, both held in memory.
+// Package demo holds the sample systems `incentru demo` starts for Example Org, a company with
+// invented people: an LDAP directory, a helpdesk HTTP API and a WordPress website with a
+// WooCommerce shop, all held in memory.
 package demo
 
 import "strings"

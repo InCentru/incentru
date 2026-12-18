@@ -29,6 +29,7 @@ const demoLines = 200
 const (
 	demoDirectoryAddress = "127.0.0.1:10389"
 	demoAPIAddress       = "127.0.0.1:10080"
+	demoSiteAddress      = "127.0.0.1:10443"
 )
 
 // clientDemo is the demo the Client runs: the sample systems, their stop and their last requests.
@@ -58,11 +59,13 @@ func (d *clientDemo) stop() {
 	d.sys, d.cancel = nil, nil
 }
 
-func (o *nodeOps) demoAddresses() (string, string) {
+// demoAddresses are where the sample systems listen, and how the integrations the demo website
+// needs are installed: from the marketplace, except when the addresses are set for tests.
+func (o *nodeOps) demoAddresses() (demoAddresses, demoInstall) {
 	if o.demoAddrs[0] != "" {
-		return o.demoAddrs[0], o.demoAddrs[1]
+		return demoAddresses{o.demoAddrs[0], o.demoAddrs[1], o.demoAddrs[2]}, nil
 	}
-	return demoDirectoryAddress, demoAPIAddress
+	return demoAddresses{demoDirectoryAddress, demoAPIAddress, demoSiteAddress}, marketInstall(o.directory, o.getenv)
 }
 
 func (o *nodeOps) Demo(ctx context.Context) (client.DemoView, error) {
@@ -74,10 +77,11 @@ func (o *nodeOps) Demo(ctx context.Context) (client.DemoView, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	v := client.DemoView{DirectoryName: demoDirectoryName, APIName: demoAPIName, Problem: d.problem,
-		Connections: data.Find(demoDirectoryName) >= 0 || data.Find(demoAPIName) >= 0,
+		Connections: len(demoNames(data)) > 0,
 		Lines:       append([]client.DemoLine{}, d.lines...)}
 	if d.sys != nil {
 		v.Running, v.DirectoryAddress, v.APIAddress = true, d.sys.directoryAddress, d.sys.apiAddress
+		v.SiteAddress, v.Notice = d.sys.siteAddress, d.sys.notice
 	}
 	return v, nil
 }
@@ -111,8 +115,8 @@ func (o *nodeOps) startDemo(ctx context.Context) error {
 		base = context.Background()
 	}
 	runCtx, cancel := context.WithCancel(base)
-	dirAddr, apiAddr := o.demoAddresses()
-	sys, err := startDemo(runCtx, store, o.directory, o.locksFile, o.getenv, dirAddr, apiAddr, d.log)
+	addrs, install := o.demoAddresses()
+	sys, err := startDemo(runCtx, store, o.directory, o.locksFile, o.getenv, addrs, install, d.log)
 	if err != nil {
 		cancel()
 		if errors.Is(err, syscall.EADDRINUSE) {
@@ -145,7 +149,7 @@ func (o *nodeOps) startDemo(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	for _, name := range []string{demoDirectoryName, demoAPIName} {
+	for _, name := range demoNames(data) {
 		c := data.Connections[data.Find(name)]
 		r, err := o.test(ctx, store, data, c)
 		if err != nil {
@@ -178,12 +182,14 @@ func (o *nodeOps) RemoveDemo(ctx context.Context) (client.DemoView, error) {
 	if err != nil {
 		return client.DemoView{}, err
 	}
+	names := demoNames(data)
 	if _, err := removeDemoConnections(store, data, o.directory); err != nil {
 		return client.DemoView{}, problem(err)
 	}
 	o.mu.Lock()
-	delete(o.tests, demoDirectoryName)
-	delete(o.tests, demoAPIName)
+	for _, name := range names {
+		delete(o.tests, name)
+	}
 	o.mu.Unlock()
 	o.demo.mu.Lock()
 	o.demo.lines = nil

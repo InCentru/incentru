@@ -127,7 +127,7 @@ func TestRecommendationsShowANewerRelease(t *testing.T) {
 
 func TestRecommendationsOnTheDemo(t *testing.T) {
 	ops := adviceOps(t)
-	ops.base, ops.demoAddrs = t.Context(), [2]string{"127.0.0.1:0", "127.0.0.1:0"}
+	ops.base, ops.demoAddrs = t.Context(), [3]string{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}
 	if _, err := ops.StartDemo(context.Background()); err != nil {
 		t.Fatal(err)
 	}
