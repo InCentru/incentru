@@ -29,7 +29,7 @@
         <Mark url={s.connector ? logoOf(s.title) : undefined} label={s.title} />
         <h3>{s.title}</h3>
       </div>
-      {#if s.problem}<p class="quiet">{t("Some of it could not be read.")} {s.problem}</p>{/if}
+      {#if s.problem}<p class="quiet">{s.problem}</p>{/if}
       {#if s.figures.length}
         <dl class="figures">
           {#each s.figures as f, j (j)}
