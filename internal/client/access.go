@@ -44,6 +44,31 @@ var scopeRoutes = map[string][]string{
 	},
 }
 
+// ScopeDevice is the scope of an app paired with this server, which reaches it over the
+// pairing listener. It may do what the Client offers except what acts on the server machine
+// itself or needs someone at its screen: deviceDenied lists those.
+const ScopeDevice = "device"
+
+// deviceDenied are the API requests a paired app may not make, as "METHOD /path" like
+// scopeRoutes; any path under /api/server and /api/servers is refused too, so a server is never
+// a hop to another one.
+var deviceDenied = []string{
+	// Launch-key routes, for incentru processes on the server.
+	"POST /api/session", "POST /api/link", "POST /api/stop", "GET /api/app", "POST /api/app/approve",
+	// The server's program, addresses and desktop.
+	"POST /api/machine/update", "PUT /api/machine/address", "POST /api/machine/address/link",
+	"DELETE /api/machine/address/sessions", "PUT /api/machine/background", "PUT /api/machine/notify",
+	"PUT /api/node",
+	// AI tools and local models set up on the server's own disk.
+	"POST /api/mcp/setup", "POST /api/local-model/setup", "DELETE /api/local-model/setup",
+	// Signing in to a system sends the browser back to the machine it started on.
+	"POST /api/sign-in/start", "POST /api/sign-in/finish", "GET /api/sign-in/{id}",
+	// The server's membership of InCentru Cloud and its keys.
+	"POST /api/join", "POST /api/leave", "POST /api/recover", "POST /api/trust",
+	// Everything the server keeps, at once.
+	"POST /api/data/export", "POST /api/data/import", "POST /api/data/delete",
+}
+
 // allows reports whether a session of scope may make the API request method p.
 func allows(scope, method, p string) bool {
 	if scope == "" {
@@ -52,8 +77,19 @@ func allows(scope, method, p string) bool {
 	if p != path.Clean(p) {
 		return false
 	}
+	if scope == ScopeDevice {
+		if p == "/api/server" || p == "/api/servers" || strings.HasPrefix(p, "/api/server/") || strings.HasPrefix(p, "/api/servers/") {
+			return false
+		}
+		return !matchesAny(deviceDenied, method, p)
+	}
+	return matchesAny(scopeRoutes[scope], method, p)
+}
+
+// matchesAny reports whether the API request method p is one of routes.
+func matchesAny(routes []string, method, p string) bool {
 	got := strings.Split(strings.TrimPrefix(p, "/"), "/")
-	for _, route := range scopeRoutes[scope] {
+	for _, route := range routes {
 		m, pattern, _ := strings.Cut(route, " ")
 		if m == method && segmentsMatch(strings.Split(strings.TrimPrefix(pattern, "/"), "/"), got) {
 			return true

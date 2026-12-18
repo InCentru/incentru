@@ -2652,5 +2652,16 @@
  "with names": "cu nume",
  "without names": "fara nume",
  "Your copies": "Copiile tale",
- "Your text": "Textul tău"
+ "Your text": "Textul tău",
+ "Do this on the computer the app runs on.": "Fă asta pe calculatorul pe care rulează aplicația.",
+ "That code didn't work. Make a new one on the server and try again.": "Codul nu a mers. Fă unul nou pe server și încearcă din nou.",
+ "There is no such server.": "Nu există un astfel de server.",
+ "This incentru connects to no servers.": "Acest incentru nu se conectează la servere.",
+ "What answers at that address is not the server the code came from.": "Ce răspunde la adresa aceea nu este serverul de la care vine codul.",
+ "Can't reach %s from this computer. Check that it is on and on the same network.": "%s nu poate fi accesat de pe acest calculator. Verifică dacă este pornit și în aceeași rețea.",
+ "Type the server's address, such as 192.168.1.20.": "Scrie adresa serverului, de exemplu 192.168.1.20.",
+ "This needs the incentru service on this machine.": "Pentru asta e nevoie de serviciul incentru pe acest calculator.",
+ "The code has 16 letters and digits, such as 7KQ2-M4XD-9PRT-3HWN.": "Codul are 16 litere și cifre, de exemplu 7KQ2-M4XD-9PRT-3HWN.",
+ "Can't reach that address from this computer.": "Adresa aceea nu poate fi accesată de pe acest calculator.",
+ "Do this on the server's own screen.": "Fă asta direct pe server."
 }
