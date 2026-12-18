@@ -6,7 +6,9 @@ package main
 import (
 	"context"
 	"errors"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -121,7 +123,36 @@ func taskSummary(ctx context.Context, d tasks.Def) client.TaskSummary {
 	for _, p := range d.Parts {
 		s.Steps += len(p.Task.Steps)
 	}
+	for _, in := range d.Inputs {
+		if contract.IsIndexKind(in.Type) && !slices.Contains(s.Picks, in.Type) {
+			s.Picks = append(s.Picks, in.Type)
+		}
+	}
+	if !d.Recipe && len(d.Parts) == 1 {
+		s.Fits = d.Parts[0].Task.Fits
+	}
 	return s
+}
+
+// about are the people and things a plan was given, in the order of their input keys. A person
+// typed in rather than picked has no id, and is left out.
+func about(p *tasks.Plan) []client.TaskAbout {
+	var out []client.TaskAbout
+	for _, key := range slices.Sorted(maps.Keys(p.Kinds)) {
+		v, _ := p.Inputs[key].(map[string]any)
+		title, _ := v["title"].(string)
+		a := client.TaskAbout{Kind: p.Kinds[key], Title: title}
+		if a.Kind == "person" {
+			a.ID, _ = v["person"].(string)
+		} else {
+			a.ID, _ = v["id"].(string)
+			a.System, _ = v["system"].(string)
+		}
+		if a.ID != "" {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 func (o *nodeOps) Tasks(ctx context.Context, system string) ([]client.TaskSummary, error) {
@@ -333,7 +364,7 @@ func (o *nodeOps) runView(ctx context.Context, r *tasks.Run) client.TaskRun {
 	changes, systems := r.Plan.Changes()
 	v := client.TaskRun{ID: r.ID, Task: r.Plan.Task, Title: o.taskTitle(ctx, r.Plan), State: r.State,
 		Summary: changesSummary(ctx, changes, systems), At: r.At, Started: r.Started, Finished: r.Finished,
-		Late: r.Late, Systems: o.systemViews(ctx, r.Plan), Results: o.shownViews(ctx, r.Plan)}
+		Late: r.Late, Systems: o.systemViews(ctx, r.Plan), Results: o.shownViews(ctx, r.Plan), About: about(r.Plan)}
 	switch {
 	case r.By.AITool != "":
 		v.By = aitools.DisplayName(r.By.AITool)

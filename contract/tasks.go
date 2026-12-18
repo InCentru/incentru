@@ -18,6 +18,9 @@ import (
 // recipes, families or descriptions.
 const TasksLanguage = 6
 
+// FitsLanguage is the declarative language version a module needs for a task's fits.
+const FitsLanguage = 8
+
 // Task is something a person commonly wants done in the system. It is a request they paste
 // into their AI tool, steps incentru runs without one, or both.
 type Task struct {
@@ -41,6 +44,10 @@ type Task struct {
 	Inputs []TaskInput `json:"inputs,omitempty"`
 	// Steps are the actions incentru runs, in order, without an AI tool.
 	Steps []Step `json:"steps,omitempty"`
+	// Fits names the states of an account the task is for, from AccountStates, such as "off"
+	// for a task that turns an account back on. The app offers the task on an account in one
+	// of these states.
+	Fits []string `json:"fits,omitempty"`
 }
 
 // TaskInput is one thing a person fills in before a task runs.
@@ -123,6 +130,9 @@ var StepScope = []string{"input", "steps", "conn", "item", "out", "before"}
 var (
 	// TaskFamilies are the kinds of work a task belongs to.
 	TaskFamilies = []string{"website", "shop", "people", "files", "helpdesk", "messages", "devices", "reports"}
+	// AccountStates are the states of an account a task can fit: "off" is turned off or
+	// suspended, "two_step_off" signs in without a second step.
+	AccountStates = []string{"off", "two_step_off"}
 	// InputTypes are the types of a task input other than a kind from the index.
 	InputTypes = []string{"text", "long_text", "number", "yes_no", "date", "datetime", "list", "choice", "period", "password"}
 	// PeriodOptions are the periods a period input offers. Its value is {from, to}.
@@ -244,6 +254,11 @@ func checkTasks(m Module) error {
 			return fmt.Errorf("task %q: the request is longer than %d characters", t.Key, MaxTaskRequest)
 		case t.Family != "" && !slices.Contains(TaskFamilies, t.Family):
 			return fmt.Errorf("task %q: the family is one of %s", t.Key, strings.Join(TaskFamilies, ", "))
+		}
+		for _, f := range t.Fits {
+			if !slices.Contains(AccountStates, f) {
+				return fmt.Errorf("task %q: fits names one of %s", t.Key, strings.Join(AccountStates, ", "))
+			}
 		}
 		seen[t.Key] = true
 		if rest := strings.ReplaceAll(t.Request, TaskPlaceholder, ""); strings.ContainsAny(rest, "{}") {

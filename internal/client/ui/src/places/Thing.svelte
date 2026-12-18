@@ -3,12 +3,12 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { get } from "../lib/api";
   import { t, tn } from "../lib/i18n";
-  import { app } from "../lib/store.svelte";
+  import { answers, app, ask } from "../lib/store.svelte";
   import { number } from "../lib/things";
-  import type { ThingView } from "../lib/types";
+  import type { FindItem, TaskRun, ThingView } from "../lib/types";
   import { when } from "../lib/when";
   import Back from "../parts/Back.svelte";
   import Facts from "../parts/Facts.svelte";
@@ -19,6 +19,8 @@
   import Points from "../parts/Points.svelte";
   import Rows from "../parts/Rows.svelte";
   import Section from "../parts/Section.svelte";
+  import TaskButtons from "../parts/TaskButtons.svelte";
+  import { fitting, runsAbout } from "./fits";
 
   let thing = $state.raw<ThingView | null>(null);
   let error = $state("");
@@ -46,6 +48,16 @@
     untrack(() => load(want));
   });
 
+  let runs = $state.raw<TaskRun[]>([]);
+  onMount(() => {
+    ask("tasks", "/api/tasks").catch(() => {});
+    get<TaskRun[] | null>("/api/runs").then((r) => (runs = r || []), () => {});
+  });
+  const fits = $derived(thing ? fitting(answers().tasks || [], thing.kind, [thing.system]) : []);
+  const done = $derived(
+    thing ? runsAbout(runs, (a) => a.kind === thing?.kind && a.id === thing?.id && a.system === thing?.system) : [],
+  );
+
   const above = $derived(thing ? [thing.label, thing.system, number(thing)].filter(Boolean).join(" · ") : undefined);
   const facts = $derived.by(() => {
     if (!thing) return [];
@@ -71,7 +83,9 @@
 
 {#if thing}
   {@const it = thing}
+  {@const me: FindItem = { kind: it.kind, id: it.id, ref: it.ref, title: it.title, system: it.system, state: it.state }}
   {#key it.ref}
+    <TaskButtons {fits} item={me} />
     {#if facts.length}<div class="facts"><Facts {facts} /></div>{/if}
     {#each it.links as link, i (i)}
       <Section id={`link-${i}`} title={link.label}>
@@ -85,7 +99,7 @@
       </Section>
     {/each}
     <Points things={it.things} onall={() => load(it.ref, 200)} />
-    <Lately noticed={it.noticed} />
+    <Lately noticed={it.noticed} runs={done} />
   {/key}
 {/if}
 

@@ -67,3 +67,22 @@ func TestRecipesAreWellFormed(t *testing.T) {
 		}
 	}
 }
+
+func TestParseReadsWhichAccountStatesATaskFits(t *testing.T) {
+	raw := `{"key":"x","language":8,` + taskActions + `,"tasks":[
+		{"key":"unlock","title":"Unlock an account","fits":["off"],"inputs":[{"key":"who","label":"Who","type":"person","required":true}],
+			"steps":[{"key":"on","title":"Turn on the account","action":"enable","input":{"id":"input.who.id"}}]}]}`
+	m, err := Parse([]byte(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if need, what := m.LanguageNeeded(); need != FitsLanguage || what != "fits" || m.Tasks[0].Fits[0] != "off" {
+		t.Fatalf("language needed: %d %q, fits %v", need, what, m.Tasks[0].Fits)
+	}
+	if _, err := Parse([]byte(strings.Replace(raw, `"language":8,`, `"language":7,`, 1))); err == nil || !strings.Contains(err.Error(), `fits needs "language": 8`) {
+		t.Fatalf("language 7: %v", err)
+	}
+	if _, err := Parse([]byte(strings.Replace(raw, `["off"]`, `["locked"]`, 1))); err == nil || !strings.Contains(err.Error(), "fits names one of off, two_step_off") {
+		t.Fatalf("unknown state: %v", err)
+	}
+}

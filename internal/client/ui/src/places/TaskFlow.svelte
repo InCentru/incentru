@@ -6,6 +6,7 @@
   import { onDestroy, onMount, tick } from "svelte";
   import { get, post } from "../lib/api";
   import { setDraft } from "../lib/draft";
+  import { takePicked } from "../lib/picked";
   import { t, tn } from "../lib/i18n";
   import { to } from "../lib/router";
   import { app, toast } from "../lib/store.svelte";
@@ -42,10 +43,14 @@
   let top = $state<HTMLElement>();
 
   onMount(async () => {
+    const picked = takePicked(id);
     try {
       form = await get<TaskForm>(`/api/tasks/${encodeURIComponent(id)}`);
       app.title = form.title;
       for (const i of form.inputs) if (i.default !== undefined && !i.pick) values[i.key] = i.default;
+      // Started from a person's or a thing's page: the first input of its kind is them.
+      const slot = picked && form.inputs.find((i) => i.pick === picked.kind);
+      if (picked && slot) values[slot.key] = picked;
       for (const s of form.steps_by_system) {
         systemsOn[s.system] = true;
         for (const st of s.steps) stepsOn[st.id] = st.on;

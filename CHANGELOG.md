@@ -4,6 +4,16 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- The page of a person or a thing shows the tasks that fit them as buttons, such as "Set a new
+  password" or "Someone is leaving": the tasks that ask for a person or for that kind of thing, on
+  a system they are in. A button opens the task with them already filled in. An account that is
+  turned off gets the task that turns it back on, on its own card, and that task comes first.
+  "What happened lately" also lists the tasks run from the app for them.
+
+- A task in a connector can say which states of an account it is for, with `"fits": ["off"]` or
+  `["two_step_off"]` (declarative language 8). The built-in directory connector has a new task,
+  "Turn an account back on", for accounts that are turned off.
+
 - The app (window, menu bar or tray icon, notifications with an Approve button, `incentru://`
   links) ships with every install. On macOS, `InCentru.app` in the dmg opens it and
   `incentru://` links open it. On Linux, the deb and rpm packages and the AppImage include it,

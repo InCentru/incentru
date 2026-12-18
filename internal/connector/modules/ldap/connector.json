@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "language": 6,
+  "language": 8,
   "kind": "builtin",
   "key": "ldap",
   "name": "LDAP and Active Directory",
@@ -144,6 +144,9 @@
     {"key": "unlock", "title": "Unlock an account", "family": "people", "request": "In {system}, unlock the account of Jane Doe and tell me when it's done.", "actions": ["search", "unlock"],
      "inputs": [{"key": "person", "label": "Whose account", "type": "person", "required": true}],
      "steps": [{"key": "unlock", "title": "Unlock the account", "action": "unlock", "input": {"dn": "input.person.id"}}]},
+    {"key": "turn_on", "title": "Turn an account back on", "family": "people", "fits": ["off"],
+     "inputs": [{"key": "person", "label": "Whose account", "type": "person", "required": true}],
+     "steps": [{"key": "on", "title": "Turn on the account", "action": "enable", "input": {"dn": "input.person.id"}}]},
     {"key": "inactive", "title": "Find accounts nobody uses", "request": "In {system}, list the accounts that haven't signed in for 90 days, with when each last signed in.", "actions": ["search"]},
     {"key": "group_members", "title": "See who is in a group", "request": "In {system}, who is in the Finance group?", "actions": ["search"]},
     {"key": "leaver", "title": "Disable the account of someone who left", "request": "In {system}, disable the account of John Smith, who has left Example Org, and remove them from their groups.", "actions": ["search", "disable", "group_remove_member"]},
@@ -536,6 +539,8 @@
     "ro": {
       "Whose account": "Contul cui",
       "Unlock the account": "Deblochează contul",
+      "Turn an account back on": "Pornește din nou un cont",
+      "Turn on the account": "Pornește contul",
       "Set a new password": "Setează o parolă nouă",
       "New password": "Parola nouă",
       "Give it to them in person or by phone, never by email.": "Dă-i-o personal sau la telefon, niciodată prin e-mail.",

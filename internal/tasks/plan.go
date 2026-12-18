@@ -63,6 +63,8 @@ type Plan struct {
 	Report bool `json:"report,omitempty"`
 	// Passwords are the keys of the inputs that are passwords.
 	Passwords []string `json:"passwords,omitempty"`
+	// Kinds are the index kinds of the inputs that pick a person or a thing, by key.
+	Kinds map[string]string `json:"kinds,omitempty"`
 
 	by By
 }
@@ -237,8 +239,14 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 	}
 	p := &Plan{ID: newID(), Task: d.ID, Title: d.Title, Created: now, Expires: now.Add(PlanTTL), Inputs: checked, by: req.By}
 	for _, in := range d.Inputs {
-		if in.Type == "password" {
+		switch {
+		case in.Type == "password":
 			p.Passwords = append(p.Passwords, in.Key)
+		case contract.IsIndexKind(in.Type):
+			if p.Kinds == nil {
+				p.Kinds = map[string]string{}
+			}
+			p.Kinds[in.Key] = in.Type
 		}
 	}
 	jobs := &previews{}
