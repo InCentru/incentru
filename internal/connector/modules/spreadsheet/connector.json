@@ -561,5 +561,41 @@
       },
       "says": "{count} spreadsheets changed on {system}"
     }
-  ]
+  ],
+  "translations": {
+    "ro": {
+      "Read CSV and Excel files on this computer, find rows, and save lists and reports as new files.": "Citește fișiere CSV și Excel de pe acest calculator, găsește rânduri și salvează liste și rapoarte ca fișiere noi.",
+      "Where your spreadsheets are": "Unde sunt tabelele tale",
+      "A spreadsheet, or a folder of them. In your file manager, right-click the file or folder and copy its path (on a Mac, hold Option and choose Copy as Pathname; on Windows, hold Shift, right-click and choose Copy as path), then paste it here.": "Un tabel sau un folder cu tabele. În managerul tău de fișiere, dă clic dreapta pe fișier sau pe folder și copiază-i calea (pe Mac, ține apăsat Option și alege Copy as Pathname; pe Windows, ține apăsat Shift, dă clic dreapta și alege Copy as path), apoi lipește-o aici.",
+      "~/Documents/Prices.xlsx": "~/Documents/Prices.xlsx",
+      "Where to save lists and reports": "Unde se salvează listele și rapoartele",
+      "The folder new lists and reports are saved in. When empty, they are saved next to your spreadsheets.": "Folderul în care se salvează listele și rapoartele noi. Dacă e gol, se salvează lângă tabelele tale.",
+      "~/Documents/Reports": "~/Documents/Reports",
+      "Spreadsheets that list people": "Tabele care listează persoane",
+      "The files or sheets that list people, such as Staff.xlsx or Contacts, one per line. When empty, any sheet with an email column lists people.": "Fișierele sau foile care listează persoane, de exemplu Staff.xlsx sau Contacts, câte una pe rând. Dacă e gol, orice foaie cu o coloană de email listează persoane.",
+      "Choose one spreadsheet, or a folder that holds them. incentru reads .xlsx, .xlsm, .csv and .tsv files.": "Alege un tabel sau un folder care conține tabele. incentru citește fișiere .xlsx, .xlsm, .csv și .tsv.",
+      "Only the files in the folder itself are read, not those in folders inside it.": "Se citesc doar fișierele din folderul ales, nu și cele din folderele din interiorul lui.",
+      "incentru never changes your spreadsheets. When you ask for a list or a report, it is saved as a new file.": "incentru nu îți schimbă niciodată tabelele. Când ceri o listă sau un raport, acestea se salvează ca fișier nou.",
+      "When incentru runs as a service, it must be allowed to open the folder: a folder in your own Documents may be closed to it.": "Când incentru rulează ca serviciu, trebuie să aibă voie să deschidă folderul: un folder din Documentele tale poate fi închis pentru el.",
+      "See what's in the spreadsheets": "Vezi ce conțin tabelele",
+      "Using {system}, tell me which spreadsheets there are, their sheets and columns, and how many rows each holds.": "Folosind {system}, spune-mi ce tabele există, ce foi și coloane au și câte rânduri conține fiecare.",
+      "List the spreadsheets": "Listează tabelele",
+      "Find a row": "Găsește un rând",
+      "Using {system}, find the rows that mention a word I give you and show them as a table.": "Folosind {system}, găsește rândurile care conțin un cuvânt pe care ți-l dau și arată-le într-un tabel.",
+      "What to look for": "Ce să cauți",
+      "Find the rows": "Găsește rândurile",
+      "Save a list": "Salvează o listă",
+      "Using {system}, make a list of the rows I describe and save it as a new spreadsheet.": "Folosind {system}, fă o listă cu rândurile pe care le descriu și salveaz-o ca tabel nou.",
+      "List people and things": "Listează persoane și lucruri",
+      "Read rows": "Citește rândurile",
+      "Save a list or report": "Salvează o listă sau un raport",
+      "Watch: spreadsheets changed": "Urmărire: tabele schimbate",
+      "People in spreadsheets": "Persoane din tabele",
+      "Spreadsheet": "Tabel",
+      "Spreadsheet rows": "Rânduri de tabel",
+      "Sheet": "Foaie",
+      "Spreadsheets changed": "Tabele schimbate",
+      "{count} spreadsheets changed on {system}": "{count} tabele schimbate pe {system}"
+    }
+  }
 }

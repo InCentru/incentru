@@ -18,6 +18,7 @@ integrations from the marketplace: see [Integrations](integrations.md).
 | [Discord](#discord) | `discord` | declarative | chat | Post messages to a Discord channel. |
 | [Echo](#echo) | `echo` | builtin | utility | Your AI can send a message and get it back, to check that a connection and a flow work. |
 | [Entra ID](#entra_id) | `entra_id` | declarative | identity | Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences. |
+| [File storage](#files) | `files` | builtin | documents | See what's in a file server, cloud storage or a folder: sizes, old and large files, whether the newest backup is there, and upload reports. |
 | [Freshdesk](#freshdesk) | `freshdesk` | declarative | helpdesk | Find and read Freshdesk tickets, contacts and help articles, reply to customers and update tickets. |
 | [Gitea](#gitea) | `gitea` | declarative | code | Find, add and suspend Gitea users, manage teams and organisation members, and open issues. |
 | [GitHub](#github) | `github` | declarative | code | Invite and remove people in your GitHub organisation, manage teams, and open and comment on issues. |
@@ -29,6 +30,7 @@ integrations from the marketplace: see [Integrations](integrations.md).
 | [Keycloak](#keycloak) | `keycloak` | declarative | identity | Find, add, change and turn off Keycloak users, set passwords, and manage their groups and roles. |
 | [LDAP and Active Directory](#ldap) | `ldap` | builtin | directory | Your AI can look up and change people, groups and passwords in Active Directory or another LDAP directory. |
 | [The model](#llm) | `llm` | declarative | ai | Your AI can ask another language model, such as one running on this computer, and see which models it offers. |
+| [Mailbox](#mailbox) | `mailbox` | builtin | mail | Count, find and read mail in a mailbox (IMAP), and turn messages from a form or a supplier into lists. Reads only, unless you allow changes. |
 | [Matrix](#matrix) | `matrix` | declarative | chat | Send messages to Matrix rooms, invite or remove people, and add or deactivate users on a Synapse server. |
 | [Mattermost](#mattermost) | `mattermost` | declarative | chat | Post messages in Mattermost, see channels, add or remove channel members, and manage user accounts. |
 | [Microsoft Teams](#microsoft_teams) | `microsoft_teams` | declarative | chat | Post messages to a Microsoft Teams channel. |
@@ -44,6 +46,7 @@ integrations from the marketplace: see [Integrations](integrations.md).
 | [Slack](#slack) | `slack` | declarative | chat | Send Slack messages, find people by email, and create channels and change who is in them. |
 | [SMTP mail](#smtp) | `smtp` | builtin | mail | Your AI can send email through your mail server, from the address you choose. |
 | [Snipe-IT](#snipe_it) | `snipe_it` | declarative | assets | Find assets in Snipe-IT, check them out to people and back in, and manage people. |
+| [Spreadsheets](#spreadsheet) | `spreadsheet` | builtin | database | Read CSV and Excel files on this computer, find rows, and save lists and reports as new files. |
 | [SQL database](#sql) | `sql` | builtin | database | Your AI can read and change data in a PostgreSQL, MySQL or SQL Server database. |
 | [Website](#website) | `website` | builtin | website | See whether your websites are up, when their certificate and domain run out, and find broken links. Needs only the address. |
 | [Zendesk](#zendesk) | `zendesk` | declarative | helpdesk | Create, read and update Zendesk tickets, and find, add and suspend users. |
@@ -244,6 +247,54 @@ Key `entra_id`, declarative module, version 1.1.0, published by incentru. Capabi
 - personal: `displayname`, `group`, `groups`, `jobtitle`, `mail`, `user`, `userprincipalname`, `users`
 - identifier: `group_id`, `id`, `sku_id`, `skuid`, `skupartnumber`, `skus`, `user_id`
 - organisational: `accountenabled`, `assigned`, `changed`, `consumed`, `deleted`, `removed`
+- recommended preset for new connections: `hide-people`
+
+<a id="files"></a>
+
+## File storage
+
+See what's in a file server, cloud storage or a folder: sizes, old and large files, whether the newest backup is there, and upload reports.
+
+Key `files`, builtin module, version 1.0.0, published by incentru. Capabilities: test.
+
+**Setup**
+
+1. Give the address of the files: a file server (sftp://), web storage such as Nextcloud (https://), S3 storage (s3://) or a folder on this computer.
+2. Sign in with a user that may read the files. To upload reports, it must also be allowed to write.
+3. incentru never deletes or changes files that are there. It only uploads new files when you ask.
+
+**Connection fields**
+
+| Field | Type | | What it is |
+|---|---|---|---|
+| `address` (Where the files are) | string | required | One of these: a file server, such as sftp://files.example.org/srv/backups; web storage (WebDAV, such as Nextcloud), such as https://cloud.example.org/remote.php/dav/files/alex/; S3 storage, such as s3://example-backups/daily; or a folder on this computer, such as /srv/backups or ~/Backups. |
+| `username` (User name, or for S3 storage the access key ID) | string |  | Leave empty for a folder on this computer. |
+| `password` (Password or app password, or for S3 storage the secret access key) | string | secret | If your storage offers app passwords, make one for incentru rather than giving your own password. Leave empty for a folder on this computer. |
+| `private_key` (Private key (SFTP)) | text | secret, advanced | To sign in to a file server with a key instead of a password, paste the whole private key, from -----BEGIN to -----END. If the key has a passphrase, put it in the password field. |
+| `host_key` (Server key (SFTP)) | string | advanced | The file server's key fingerprint, starting with SHA256:. When empty, incentru trusts the key it sees the first time and refuses the server if its key changes later. |
+| `endpoint` (Storage address (S3)) | string | advanced | For S3 storage other than Amazon's, the address your provider gives, such as https://storage.example.org. Leave empty for Amazon S3. |
+| `region` (Region (S3)) | string | advanced | The bucket's region, such as eu-central-1. Leave empty when your provider doesn't name one. |
+| `backup_folder` (Backup folder) | string | advanced | The folder your backups are saved in, inside the address above, such as daily. incentru checks that the newest file in it is recent. |
+| `backup_pattern` (Backup file names) | string | advanced | Which files in the backup folder are backups, with * for any letters, such as *.tar.gz. When empty, every file is. |
+| `backup_hours` (Hours before a backup is old) | integer | advanced | How old the newest backup may be before incentru tells you. 26 when empty, so a daily backup that runs a little late is not reported. |
+
+**Actions**
+
+| Action | | What it does |
+|---|---|---|
+| `large_files` (Find large files) | reads | Finds the files of a size or more, largest first. |
+| `latest_backup` (Look at the newest backup) | reads | Finds the newest file in the backup folder and tells how old it is, whether that is recent enough, and whether it is less than half the size of the one before. |
+| `list` (List files) | reads | Lists the files and folders in a folder, with their sizes and when they last changed, or every file under it. |
+| `old_files` (Find old files) | reads | Finds the files not changed for a number of days, oldest first. |
+| `upload` (Upload a file) | changes | Uploads text as a new file, such as a report. A file that is already there is replaced only when asked. |
+| `usage` (Count files and space) | reads | Counts the files and folders under a folder and the space they take. Stops counting after 100,000. |
+| `watch_backup_old` (Watch: backup missing or old) | reads | Finds whether the newest backup is missing, older than it should be, or much smaller than the one before. |
+| `watch_new_files` (Watch: new files) | reads | Finds the files added since the last check. The first check only notes what is there. |
+
+**Privacy defaults** on this connector's connections
+
+- identifier: `folder`, `name`, `path`
+- organisational: `age_hours`, `bytes`, `count`, `entries`, `files`, `first_check`, `folders`, `found`, `items`, `modified`, `more`, `newest`, `partial`, `previous_size`, `recent`, `says`, `size_text`, `size`, `smaller_than_previous`
 - recommended preset for new connections: `hide-people`
 
 <a id="freshdesk"></a>
@@ -785,6 +836,61 @@ Key `llm`, declarative module, version 1.0.0, published by incentru. Capabilitie
 
 - text: `content`, `tool_calls`
 - organisational: `finish_reason`, `model`, `models`, `usage`
+
+<a id="mailbox"></a>
+
+## Mailbox
+
+Count, find and read mail in a mailbox (IMAP), and turn messages from a form or a supplier into lists. Reads only, unless you allow changes.
+
+Key `mailbox`, builtin module, version 1.0.0, published by incentru. Capabilities: test.
+
+**Setup**
+
+1. Give the incoming mail server, the address you sign in with and the password. Your mail provider's help pages list the IMAP server.
+2. If your account has two-step sign-in, make an app password for incentru and use it here.
+3. incentru only reads mail unless you turn on Allow changes, and it never deletes anything. Reading a message leaves it unread.
+4. Mailboxes that only allow a Microsoft or Google sign-in, with no app password, can't be reached this way.
+
+**Connection fields**
+
+| Field | Type | | What it is |
+|---|---|---|---|
+| `host` (Incoming mail server (IMAP)) | string | required | The address of your mail service's incoming (IMAP) server. Your mail provider's help pages give it, often as imap. followed by the provider's domain. |
+| `username` (Email address or user name) | string | required | What you sign in to the mailbox with, usually the email address. |
+| `password` (Password or app password) | string | required, secret | Many mail services ask for an app password for programs like incentru: make one in your account's security settings and paste it here. It stays on this computer. |
+| `port` (Port) | integer | advanced | 993 when empty, or 143 with STARTTLS. Change it only if your provider says so. |
+| `security` (Encryption) | select | advanced | How the connection is encrypted. Mail is never read over an unencrypted connection. |
+| `folder` (Folder) | string | advanced | The folder incentru reads when you don't name one. INBOX when empty. |
+| `allow_changes` (Let incentru mark messages read and move them) | boolean | advanced | Off: incentru only reads, and reading leaves messages unread. On: it may also mark messages read and move them to another folder. It never deletes mail. |
+| `watch_for` (New mail to watch for) | text | advanced | Words in the sender or subject the New mail watch looks for, such as a supplier's name or Order form, one per line. When empty, it tells you of all new mail. |
+
+**Actions**
+
+| Action | | What it does |
+|---|---|---|
+| `attachment_rows` (Read a spreadsheet attachment) | reads | Reads the rows of a CSV or Excel file attached to a message, such as a supplier's price list. |
+| `count` (Count messages) | reads | Counts the messages in a folder that match: by sender, recipient, subject, dates or unread. |
+| `find` (Find messages) | reads | Finds messages in a folder, newest first, with their date, sender, subject, size and number of attachments. Reads no message text. |
+| `folders` (List folders) | reads | Lists the mailbox's folders with how many messages each holds and how many are unread. |
+| `mark_read` (Mark messages read) | changes | Marks messages read. Works only when the connection allows changes. |
+| `move` (Move messages) | changes | Moves messages to another folder. Works only when the connection allows changes and the server can move messages in one step. |
+| `read` (Read a message) | reads | Reads one message's text, as plain text, and lists its attachments. The message stays unread. |
+| `records` (Read form messages) | reads | Reads the messages that match and gives the "Name: value" lines of each, such as those a website's contact form sends. |
+| `watch_new` (Watch: new mail) | reads | Finds the messages that arrived since the last check, from the senders or with the words the connection watches for. The first check only notes what is there. |
+
+**Privacy defaults** on this connector's connections
+
+- personal: `cc`, `from_email`, `from`, `to`
+- identifier: `name`
+- text: `subject`, `text`
+- organisational: `amount`, `attachment`, `attachments`, `brand`, `category`, `color`, `colour`, `columns`, `cost`, `count`, `currency`, `date`, `discount`, `fields`, `first_check`, `folder`, `folders`, `found`, `id`, `in stock`, `items`, `messages`, `model`, `more`, `price`, `prices`, `product`, `qty`, `quantity`, `row`, `rows`, `says`, `sheet`, `size`, `sku`, `stock`, `tax`, `text_cut`, `total`, `type`, `unit price`, `unit`, `unread`, `values`, `vat`, `weight`
+- `cc` hides behind a `email` placeholder
+- `from` hides behind a `name` placeholder
+- `from_email` hides behind a `email` placeholder
+- `to` hides behind a `email` placeholder
+- holds text people outside an AI session can write
+- recommended preset for new connections: `hide-people`
 
 <a id="matrix"></a>
 
@@ -1412,6 +1518,49 @@ Key `snipe_it`, declarative module, version 1.1.0, published by incentru. Capabi
 - identifier: `asset_id`, `asset_tag`, `assigned_to_id`, `serial`, `user_id`, `username`
 - organisational: `assets_count`, `assigned_type`, `can_sign_in`, `checked_in`, `checked_out`, `found`, `model`, `next_offset`, `was_checked_out`
 - recommended preset for new connections: `hide-personal`
+
+<a id="spreadsheet"></a>
+
+## Spreadsheets
+
+Read CSV and Excel files on this computer, find rows, and save lists and reports as new files.
+
+Key `spreadsheet`, builtin module, version 1.0.0, published by incentru. Capabilities: test, classify.
+
+**Setup**
+
+1. Choose one spreadsheet, or a folder that holds them. incentru reads .xlsx, .xlsm, .csv and .tsv files.
+2. Only the files in the folder itself are read, not those in folders inside it.
+3. incentru never changes your spreadsheets. When you ask for a list or a report, it is saved as a new file.
+4. When incentru runs as a service, it must be allowed to open the folder: a folder in your own Documents may be closed to it.
+
+**Connection fields**
+
+| Field | Type | | What it is |
+|---|---|---|---|
+| `path` (Where your spreadsheets are) | string | required | A spreadsheet, or a folder of them. In your file manager, right-click the file or folder and copy its path (on a Mac, hold Option and choose Copy as Pathname; on Windows, hold Shift, right-click and choose Copy as path), then paste it here. |
+| `save_folder` (Where to save lists and reports) | string | advanced | The folder new lists and reports are saved in. When empty, they are saved next to your spreadsheets. |
+| `people` (Spreadsheets that list people) | text | advanced | The files or sheets that list people, such as Staff.xlsx or Contacts, one per line. When empty, any sheet with an email column lists people. |
+
+**Actions**
+
+| Action | | What it does |
+|---|---|---|
+| `files` (List the spreadsheets) | reads | Lists the spreadsheets, each with its size, when it last changed, and its sheets with their columns and how many rows they hold. Reads no cells but the column names. |
+| `records` (List people and things) | reads | Lists the people in sheets with an email column, or in the sheets the connection names, and the other sheets' rows by a title. |
+| `rows` (Read rows) | reads | Reads the rows of a sheet. Picks rows whose columns hold given values (exact, ignoring case), or rows with a word in any cell, and only the columns asked for. |
+| `save` (Save a list or report) | changes | Saves rows as a new spreadsheet in the folder for lists and reports. A name ending in .csv makes a CSV file, anything else an Excel workbook. A file that is already there is replaced only when asked. |
+| `watch_changed` (Watch: spreadsheets changed) | reads | Finds the spreadsheets added or changed since the last check. The first check only notes what is there. |
+
+**Privacy defaults** on this connector's connections
+
+- personal: `email`, `name`
+- identifier: `id`
+- text: `title`
+- organisational: `amount`, `brand`, `category`, `change`, `color`, `colour`, `columns`, `cost`, `count`, `currency`, `discount`, `file`, `files`, `first_check`, `folder`, `format`, `found`, `in stock`, `items`, `model`, `modified`, `more`, `people`, `price`, `prices`, `problem`, `product`, `qty`, `quantity`, `row`, `rows`, `says`, `sheet`, `sheets`, `size_text`, `size`, `sku`, `stock`, `tax`, `things`, `total`, `unit price`, `unit`, `values`, `vat`, `weight`
+- `email` hides behind a `email` placeholder
+- `name` hides behind a `name` placeholder
+- recommended preset for new connections: `hide-people`
 
 <a id="sql"></a>
 

@@ -4,6 +4,24 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- New Spreadsheets connector: incentru reads the CSV and Excel files in a file or folder on your
+  computer, so your AI tool can find rows in price lists, stock lists and lists of people, and save
+  lists and reports as new spreadsheets. It never changes a spreadsheet you already have. Each cell
+  is masked by its column: prices and quantities are shown, emails and names get placeholders, and
+  other columns stay hidden until you say what they hold. See
+  [Spreadsheets](docs/spreadsheets.md).
+
+- New File storage connector for file servers (SFTP), web storage such as Nextcloud (WebDAV), S3
+  storage and folders on your computer: what is there, how much space it takes, old and large
+  files, and whether the newest backup is there, recent and of the usual size. It uploads reports
+  and deletes nothing. The Morning check now also says when a backup is missing or old. See
+  [File storage](docs/file-storage.md).
+
+- New Mailbox connector for mail over IMAP: count, find and read messages, turn form messages into
+  a table, and read a spreadsheet sent as an attachment. It only reads, and leaves messages unread,
+  unless you allow it to mark messages read and move them; it never deletes mail. See
+  [Mailboxes](docs/mailboxes.md).
+
 - The incentru app starts with a quick start in three questions: what you look after, signing in
   to each of those systems, and whether you use an AI tool, with "No, not now" first. Then it runs
   the first checks and says what they found. You can also try it on a made-up company or bring

@@ -28,7 +28,9 @@ incentru up        # with no setup key and no enrolment: runs on its own
 ```
 
 A website needs only its address: `incentru connection add website --name example-org --set
-addresses=example.org`. See [Website checks](website-checks.md).
+addresses=example.org`. See [Website checks](website-checks.md). Spreadsheets, file storage and
+mailboxes have pages of their own: [Spreadsheets](spreadsheets.md), [File storage](file-storage.md)
+and [Mailboxes](mailboxes.md).
 
 - On a terminal, `incentru connection add` with nothing else asks for the connector, the name and
   each field the connector needs (secrets without echo), then tests the connection.

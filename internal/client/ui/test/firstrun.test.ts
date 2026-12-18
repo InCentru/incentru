@@ -10,16 +10,19 @@ const connectors = [
   { key: "google_workspace", name: "Google Workspace", category: "directory" },
   { key: "zendesk", name: "Zendesk", category: "helpdesk" },
   { key: "desk", name: "Desk", category: "helpdesk" },
+  { key: "files", name: "File storage", category: "documents" },
+  { key: "nextcloud", name: "Nextcloud", category: "documents" },
 ];
 
 test("each kind picked becomes a sign-in, with the systems that fit it", () => {
-  const got = steps(["help", "google", "site", "devices", "other"], connectors);
+  const got = steps(["help", "google", "site", "devices", "other", "files"], connectors);
   expect(got.map((s) => [s.kind.key, s.options.map((o) => o.key)])).toEqual([
     ["site", ["website"]],
     ["google", ["google_workspace"]],
+    ["files", ["nextcloud", "files"]],
     ["help", ["zendesk", "desk"]],
   ]);
-  expect(nextLine(got.slice(1))).toBe("Next: Google Workspace and A helpdesk. You can also add them later from Systems.");
+  expect(nextLine(got.slice(1))).toBe("Next: Google Workspace, Shared files and A helpdesk. You can also add them later from Systems.");
   expect(nextLine([])).toBe("");
   expect(signedLine("google", [{ label: "People", n: 214 }, { label: "Shared drives", n: 3 }])).toBe("google is connected. Found 214 people and 3 shared drives.");
 });

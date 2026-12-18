@@ -2585,5 +2585,14 @@
  "Not kept": "Nu se păstrează",
  "Google Workspace": "Google Workspace",
  "Microsoft 365": "Microsoft 365",
- "30 days": "30 de zile"
+ "30 days": "30 de zile",
+ "Delete the new file.": "Șterge fișierul nou.",
+ "A file it replaces can't be brought back.": "Un fișier pe care îl înlocuiește nu mai poate fi recuperat.",
+ "File": "Fișier",
+ "Rows": "Rânduri",
+ "Size": "Dimensiune",
+ "Marked read": "Marcate ca citite",
+ "Move to": "Mută în",
+ "Mark them unread again in your mail program.": "Marchează-le din nou ca necitite în programul tău de email.",
+ "Move them back in your mail program.": "Mută-le înapoi în programul tău de email."
 }
