@@ -510,6 +510,40 @@ language it is in. See [Translations](connector-language.md#translations) for th
 can keep a list of them on the machine for Find, a person's page and noticed changes. Any kind of
 module can have one. See [Index](connector-language.md#index) for the format.
 
+## Watches
+
+`watches` says what is worth telling a person about that incentru can look for in the system, such
+as paid orders that have not shipped. [Routines](routines.md) run them: on a schedule, as part of
+the morning check, or as soon as the index notices a change. A watch finds items, and the person
+reads one sentence about them. Watches need `"language": 7`; a module may have 16.
+
+```json
+"watches": [
+  {"key": "not_shipped", "title": "Paid orders not shipped", "topic": "orders_not_shipped",
+   "read": {"action": "orders_to_ship", "input": {"status": "'processing'"},
+            "items": "out.orders.filter(o, o.age_days >= 2)"},
+   "says": "{count} paid orders haven't shipped in 2 days", "fix": "complete_shipped"},
+  {"key": "paid", "title": "Paid orders", "topic": "paid_order",
+   "index": {"kind": "order", "changes": ["added", "state_changed"], "if": "item.state == 'processing'"},
+   "says": "{count} new paid orders"}
+]
+```
+
+| Key | What it is |
+|---|---|
+| `key` | Lower-case letters, digits and `_`, unique in the module. |
+| `title` | What the watch looks for, in a few words (at most 60 characters). Translatable. |
+| `topic` | Optional. What it is about: `site_down`, `site_expiring`, `dns_changed`, `broken_links`, `orders_not_shipped`, `paid_order`, `low_stock`, `new_admin`, `public_files` or `person_leaving`. The ready-made routines pick watches by topic, so a watch with a topic joins them on every connection of the module. |
+| `read` | Find the items with a read-only action: `action`, its `input` (each value CEL, with `conn` bound), `items` (a CEL list over `out`; `out.items` when left out) and `when` (a CEL bool over `out` and `items`: it found something; `size(items) > 0` when left out). |
+| `index` | Or find them in the index incentru keeps: `kind` (one of the kinds the module's index lists), `changes` (kinds of noticed change: `added`, `removed`, `state_changed`, `fact_changed`, `turned_off`, `turned_on`, `admin_given`, `admin_taken`, `groups_changed`, `roles_changed`) and `if` (a CEL bool over `item`: `{id, title, state, facts}`, the facts by label). With `changes`, the watch finds records that changed so, and a routine can start at once; without them it finds the records there are now. |
+| `says` | The sentence the person reads, at most 120 characters. `{count}` is the number of items and `{system}` the connection's name; nothing else is filled in, so no value read from the system reaches the sentence. Translatable. |
+| `fix` | Optional. The key of a task of the module, or of a ready-made task, that deals with what was found. |
+
+Give exactly one of `read` and `index`. The check refuses a watch whose action changes something,
+an unknown topic or change, and a sentence with other placeholders, and compiles every expression.
+Expressions may use `fact(item, "Total")` (a fact's value, or `""`) and `amount("740.00 EUR")` (the
+first number in a text, here `740.0`).
+
 ## What the check checks
 
 `incentru connector check <dir>` reads the module, and runs its fixtures in `tests/*.json` against a

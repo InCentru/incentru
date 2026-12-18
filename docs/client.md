@@ -33,12 +33,15 @@ appears, it carries its mark: the logo, a neutral glyph or its initials (see [Lo
 - **Tasks** is the place for everyday jobs in your systems. Once you use an AI tool, it lists the ready
   requests your systems' integrations bring (see [Tasks](connector-contract.md#tasks)), each with
   a Copy button to paste it into your AI tool; a request that changes something says you approve it
-  first when every change waits for approval.
+  first when every change waits for approval. [Routines](routines.md) run tasks and checks by
+  themselves; the app's menu says when the next one runs, and a change a routine asks for waits
+  in **Waiting for you** like any other, under the routine's name.
 - **Activity** has three parts, as buttons at the top: **Everything** (every request AI tools made),
   **Waiting for you** (the Approvals screen) and **AI conversations** (the Sessions screen). The
   menu shows on Activity how many changes wait.
 - **Settings** has its parts at the top too: **This computer**, **What your AI may see** (the Privacy
-  page), **AI tools**, **Your data** and **InCentru Cloud**.
+  page), **AI tools**, **Your data** and **InCentru Cloud**. **This computer** also sets the
+  morning summary: an email of what your routines found and did, with names replaced.
 
 Home draws at once from what it showed last time, then brings itself up to date. What it keeps for
 that, in your browser, is the names and state of your systems, what the checks said, and counts:

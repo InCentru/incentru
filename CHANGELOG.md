@@ -4,6 +4,24 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- Routines: incentru watches your systems and tells you, or acts after your OK, without anyone
+  asking. A routine runs on a schedule, when incentru notices a change in a system, or when a
+  check finds something new; it checks, tells you, runs a task or saves a list with people's
+  details replaced. Five are ready-made and turn on with one switch: the morning check (website
+  up and certificate valid, orders shipping, no new admins, no files open to anyone), "Update the
+  website safely" on Mondays, "Big orders to Slack", "When someone leaves" and the monthly report
+  by email. A routine that would change something waits for your OK in the app, the tray, a
+  notification or your phone, unless you turn that off for it; locks always apply. A run missed
+  while the computer slept runs once, with a note. Every run shows in Activity, the app's menu
+  says when the next one runs, and Settings has a morning summary by email with names replaced.
+  On servers, `incentru routines` lists, turns on and off, runs and approves them, and routines
+  can be written as files. See [Routines](docs/routines.md).
+
+- Connectors can describe watches (declarative language 7): what is worth telling a person about,
+  found with a read-only action or in the index, with one sentence to say and the task that fixes
+  it. The website module's four watches are among them. See
+  [Watches](docs/connector-contract.md#watches).
+
 - You can run tasks without an AI tool. A task is a job done in your systems in a few steps, such
   as "Someone is leaving", "Refund an order", "Update the website safely", "Send an announcement"
   or "Make a report", or any single action of a connection. You fill in a short form, see a preview
