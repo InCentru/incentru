@@ -78,6 +78,85 @@ func TestVerify(t *testing.T) {
 	}
 }
 
+func manifestJSON(t *testing.T, schema, name string) []byte {
+	t.Helper()
+	sum := sha256.Sum256([]byte(name))
+	m, err := json.Marshal(Manifest{Schema: schema, Version: "1.2.3", Files: []File{{OS: "linux", Arch: "amd64",
+		Name: name, SHA256: hex.EncodeToString(sum[:]), Size: 10}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+func TestDesktopManifest(t *testing.T) {
+	pub, priv, _ := ed25519.GenerateKey(nil)
+	keys := map[string]ed25519.PublicKey{KeyID(pub): pub}
+
+	dm := manifestJSON(t, DesktopSchema, "incentru-tray_linux_amd64")
+	dsig, err := SignDesktop(priv, dm)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m, err := VerifyDesktop(dm, dsig, keys); err != nil || m.Version != "1.2.3" || len(m.Files) != 1 {
+		t.Fatalf("VerifyDesktop = %v, %v", m, err)
+	}
+	if _, err := Verify(dm, dsig, keys); err == nil {
+		t.Error("a desktop manifest passed Verify")
+	}
+
+	mm := manifestJSON(t, Schema, "incentru_linux_amd64")
+	msig, err := Sign(priv, mm)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Verify(mm, msig, keys); err != nil {
+		t.Fatalf("Verify = %v", err)
+	}
+	if _, err := VerifyDesktop(mm, msig, keys); err == nil {
+		t.Error("a main manifest passed VerifyDesktop")
+	}
+
+	// Changing the schema field to the other schema, and signing it with the other context.
+	swapped := bytes.Replace(dm, []byte(DesktopSchema), []byte(Schema), 1)
+	if _, err := Verify(swapped, dsig, keys); err == nil {
+		t.Error("a desktop signature covered a manifest relabelled as main")
+	}
+	if s, _ := Sign(priv, swapped); true {
+		if _, err := Verify(swapped, s, keys); err == nil {
+			t.Error("a relabelled manifest with tray entries passed Verify")
+		}
+		if _, err := VerifyDesktop(swapped, s, keys); err == nil {
+			t.Error("a main-signed relabelled manifest passed VerifyDesktop")
+		}
+	}
+	swapped = bytes.Replace(mm, []byte(Schema), []byte(DesktopSchema), 1)
+	if _, err := VerifyDesktop(swapped, msig, keys); err == nil {
+		t.Error("a main signature covered a manifest relabelled as desktop")
+	}
+	if s, _ := SignDesktop(priv, swapped); true {
+		if _, err := VerifyDesktop(swapped, s, keys); err == nil {
+			t.Error("a relabelled manifest with main entries passed VerifyDesktop")
+		}
+	}
+}
+
+func TestManifestRefusesWrongEntryName(t *testing.T) {
+	pub, priv, _ := ed25519.GenerateKey(nil)
+	keys := map[string]ed25519.PublicKey{KeyID(pub): pub}
+
+	m := manifestJSON(t, DesktopSchema, "incentru_linux_amd64")
+	sig, _ := SignDesktop(priv, m)
+	if _, err := VerifyDesktop(m, sig, keys); err == nil {
+		t.Error("a desktop manifest accepted a main build name")
+	}
+	m = manifestJSON(t, Schema, "incentru-tray_linux_amd64")
+	sig, _ = Sign(priv, m)
+	if _, err := Verify(m, sig, keys); err == nil {
+		t.Error("a main manifest accepted a tray build name")
+	}
+}
+
 func TestNewer(t *testing.T) {
 	order := []string{"0.0.0-dev", "0.0.0-main.5", "0.0.0-main.12", "0.1.0", "v0.1.1"}
 	for i := 1; i < len(order); i++ {

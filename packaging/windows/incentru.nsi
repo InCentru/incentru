@@ -26,8 +26,11 @@ ManifestDPIAware true
 !define PRODUCT "InCentru"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\InCentru"
 !define RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
-; The Run value the Client's Settings switch also uses.
+; The Run value the app's Settings switch also writes, with the same command line.
 !define RUN_VALUE "incentru-client"
+; The app registers its incentru:// links and notification name itself when it starts.
+!define LINKS_KEY "Software\Classes\incentru"
+!define NOTIFY_KEY "Software\Classes\AppUserModelId\InCentru.App"
 
 Name "${PRODUCT}"
 OutFile "${OUTFILE}"
@@ -49,7 +52,7 @@ VIAddVersionKey "LegalCopyright" "Licensed under the Apache License 2.0"
 !define MUI_UNWELCOMEFINISHPAGE_BITMAP "${SIDEBAR}"
 
 !define MUI_WELCOMEPAGE_TITLE "Install InCentru"
-!define MUI_WELCOMEPAGE_TEXT "InCentru lets your AI tool work on your systems, such as your website or your helpdesk, without seeing their data or your passwords.$\r$\n$\r$\nIt installs for you only and doesn't need an administrator.$\r$\n$\r$\nClick Next to continue."
+!define MUI_WELCOMEPAGE_TEXT "InCentru lets your AI tool work on your systems, such as your website or your helpdesk, without seeing their data or your passwords.$\r$\n$\r$\nIt installs for you only and doesn't need an administrator.$\r$\n$\r$\nIf Windows SmartScreen stops the setup or the app, click More info, then Run anyway.$\r$\n$\r$\nClick Next to continue."
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_LICENSEPAGE_TEXT_TOP "InCentru is free software under the Apache License 2.0."
 !define MUI_LICENSEPAGE_BUTTON "&Next >"
@@ -140,7 +143,7 @@ Section "InCentru"
     CreateShortcut "$DESKTOP\InCentru.lnk" "$INSTDIR\incentru-tray.exe" "--open" "$INSTDIR\incentru-tray.exe" 0
   ${EndIf}
   ${If} $StartAtSignIn == ${BST_CHECKED}
-    WriteRegStr HKCU "${RUN_KEY}" "${RUN_VALUE}" '"$INSTDIR\incentru-tray.exe"'
+    WriteRegStr HKCU "${RUN_KEY}" "${RUN_VALUE}" '"$INSTDIR\incentru-tray.exe" --background'
   ${Else}
     DeleteRegValue HKCU "${RUN_KEY}" "${RUN_VALUE}"
   ${EndIf}
@@ -182,6 +185,12 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\InCentru.lnk"
   Delete "$DESKTOP\InCentru.lnk"
   DeleteRegValue HKCU "${RUN_KEY}" "${RUN_VALUE}"
+  DeleteRegKey HKCU "${LINKS_KEY}"
+  DeleteRegKey HKCU "${NOTIFY_KEY}"
+  ; The app's window position and its pages' data go; the connections and settings stay.
+  Delete "$APPDATA\incentru\desktop.json"
+  Delete "$APPDATA\incentru\window.json"
+  RMDir /r "$APPDATA\incentru\webview"
   System::Call 'Kernel32::SetEnvironmentVariable(t "INCENTRU_INSTDIR", t "$INSTDIR") i'
   nsExec::Exec `powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$d=$$env:INCENTRU_INSTDIR; $$p=[Environment]::GetEnvironmentVariable('Path','User'); if ($$p) { [Environment]::SetEnvironmentVariable('Path', ((($$p -split ';') | Where-Object { $$_ -and $$_ -ne $$d }) -join ';'), 'User') }"`
   Pop $0

@@ -18,6 +18,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"sync"
 	"time"
 
@@ -155,6 +156,7 @@ func (a *app) ready(first request) {
 	}
 
 	update.RemoveOld(a.incentru) // the build the last update replaced, no longer running
+	update.RemoveOld(a.self)
 	a.syncSignIn()
 	a.registerDesktop()
 	a.start()
@@ -486,14 +488,45 @@ func (a *app) wait(cmd *exec.Cmd) {
 	if quitting {
 		return
 	}
-	if code != 0 && code != restartCode {
+	if code != 0 && code != restartCode && code != appUpdatedCode {
 		log.Printf("the Client exited with code %d", code)
+	}
+	if n.replace {
+		a.handOver()
+		return
 	}
 	if n.again {
 		time.Sleep(n.wait)
 		a.start()
 	}
 	a.draw()
+}
+
+// handOver starts the new build of the app the Client put in place of this one, and quits. The
+// new build waits for this process to exit, then runs the Client; it opens the window on the
+// update page when this one had it open.
+func (a *app) handOver() {
+	a.mu.Lock()
+	opened := a.winPort != 0
+	a.quitting = true
+	a.mu.Unlock()
+	args := []string{"--after", strconv.Itoa(os.Getpid()), "--background"}
+	if opened {
+		args = []string{"--after", strconv.Itoa(os.Getpid()), "--page", "settings/update"}
+	}
+	cmd := detach(hidden(exec.Command(a.self, args...)))
+	if err := cmd.Start(); err != nil {
+		log.Printf("the app's new version cannot start: %v", err)
+		a.mu.Lock()
+		a.quitting = false
+		a.mu.Unlock()
+		a.start()
+		a.draw()
+		return
+	}
+	_ = cmd.Process.Release()
+	a.win.quit()
+	systray.Quit()
 }
 
 // quit stops the Client and then the app.

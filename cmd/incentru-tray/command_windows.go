@@ -15,3 +15,6 @@ func hidden(cmd *exec.Cmd) *exec.Cmd {
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: createNoWindow, HideWindow: true}
 	return cmd
 }
+
+// detach is cmd: a program Windows starts outlives the one that started it.
+func detach(cmd *exec.Cmd) *exec.Cmd { return cmd }

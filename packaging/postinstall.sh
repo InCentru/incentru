@@ -9,6 +9,9 @@ fi
 install -d -m 0700 -o incentru -g incentru /var/lib/incentru
 chmod 0600 /etc/incentru/incentru.env
 
+# Register the incentru:// link handler with the desktop.
+command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database -q /usr/share/applications || true
+
 command -v systemctl >/dev/null 2>&1 || exit 0
 systemctl daemon-reload || true
 if grep -q '^INCENTRU_SETUP_KEY=.' /etc/incentru/incentru.env ||

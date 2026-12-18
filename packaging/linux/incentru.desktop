@@ -1,9 +1,12 @@
 [Desktop Entry]
 Type=Application
-Name=InCentru
-Comment=Let your AI tool work on your systems without seeing their data
-Exec=incentru app
+Name=incentru
+GenericName=AI access to your systems
+Comment=Lets your AI tool work with your systems without seeing their data
+Exec=incentru-tray %u
 Icon=incentru
 Terminal=false
-Categories=Utility;
-StartupNotify=false
+Categories=Utility;Network;
+MimeType=x-scheme-handler/incentru;
+StartupWMClass=incentru
+StartupNotify=true

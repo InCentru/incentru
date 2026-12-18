@@ -234,3 +234,24 @@ func TestDesktopQuote(t *testing.T) {
 		}
 	}
 }
+
+func TestTrayBesideFollowsASymlinkedBinary(t *testing.T) {
+	bundle := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bundle, "incentru"), nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	tray := filepath.Join(bundle, "incentru-tray")
+	if err := os.WriteFile(tray, nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	link := filepath.Join(bin, "incentru")
+	if err := os.Symlink(filepath.Join(bundle, "incentru"), link); err != nil {
+		t.Skip("no symlinks here")
+	}
+	got, ok := TrayBeside(link)
+	want, _ := filepath.EvalSymlinks(tray)
+	if !ok || got != want {
+		t.Fatalf("TrayBeside(%q) = %q, %v; want %q", link, got, ok, want)
+	}
+}

@@ -1,0 +1,61 @@
+#!/bin/sh
+# Copyright 2026 The InCentru owners
+# SPDX-License-Identifier: Apache-2.0
+#
+# Entry point of the AppImage. It installs incentru and incentru-tray into ~/.local/bin when they
+# are missing there or older than the bundled ones, then opens the app from there. The installed
+# copies keep themselves up to date afterwards.
+set -eu
+
+here=${APPDIR:-$(dirname "$(readlink -f "$0")")}
+bin=${HOME:?}/.local/bin
+
+# version_of prints the version of the incentru program at $1, or nothing.
+version_of() {
+	"$1" version 2>/dev/null | awk 'NR == 1 { print $2 }'
+}
+
+# newer succeeds when version $1 is later than version $2 (a leading "v" and any
+# "-suffix" such as a pre-release tag are ignored for the comparison, except that a
+# release is later than its own pre-release).
+newer() {
+	[ "$1" != "$2" ] || return 1
+	a=${1#v}
+	b=${2#v}
+	[ "$a" != "$b" ] || return 1
+	first=$(printf '%s\n%s\n' "${a%%-*}" "${b%%-*}" | sort -V | tail -n 1)
+	if [ "${a%%-*}" = "${b%%-*}" ]; then
+		# Same numbers: the one without a pre-release tag is later.
+		[ "$a" = "${a%%-*}" ]
+		return
+	fi
+	[ "$first" = "${a%%-*}" ]
+}
+
+# install_one copies the bundled program $1 into the bin directory unless the installed one
+# is the same or later.
+install_one() {
+	src=$here/usr/bin/$1
+	dst=$bin/$1
+	[ -x "$src" ] || return 0
+	if [ -x "$dst" ]; then
+		have=$(version_of "$dst")
+		want=$(version_of "$src")
+		if [ -n "$have" ] && ! newer "$want" "$have"; then
+			return 0
+		fi
+	fi
+	tmp=$bin/.$1.$$
+	cp "$src" "$tmp"
+	chmod 0755 "$tmp"
+	mv -f "$tmp" "$dst"
+}
+
+mkdir -p "$bin"
+install_one incentru
+install_one incentru-tray
+
+if "$bin/incentru-tray" --check >/dev/null 2>&1; then
+	exec "$bin/incentru-tray" "$@"
+fi
+exec "$bin/incentru" app
