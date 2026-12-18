@@ -5,6 +5,11 @@ no key to find: it looks at the site the way a visitor does. It tells you, in pl
 whether the site answers, when its certificate and its domain run out, which DNS records it has
 and which links on it are broken.
 
+## Try it on Example Org first
+
+Run `incentru demo`, or press **Start Example Org** in the Client. Then use the `demo-website`
+connection: it checks Example Org's made-up website, including a certificate that runs out soon.
+
 ## Add a website
 
 In the InCentru Client, choose **Add a system**, then **Any website**, and type the address, such
@@ -28,6 +33,10 @@ works
 
 An address without `https://` is read as `https://`. Add `http://` in front to check a site that
 has no https at all.
+
+If a private authority signed the site's certificate, as it often does for a site inside a
+company, open **Advanced** and paste that authority's certificate (PEM) into **Certificate
+authority** (`ca_cert`). incentru then trusts it for this connection.
 
 ## What it checks
 

@@ -124,8 +124,10 @@ The pages in more detail:
   ago." A stopped system says why in a sentence and has the button that fixes it, such as **Sign in
   to Zendesk** or **Try again**; **Why did this happen?** explains the check. Where the system signs
   in through its own page, **Sign in to …** signs in again at once, and everything that waited
-  carries on. At the foot, **Start Example Org** starts a made-up company (a staff directory and a
-  helpdesk, all invented, on this computer) to try things on.
+  carries on. At the foot, **Start Example Org** starts a made-up company (a staff directory, a
+  helpdesk, a WordPress website and a WooCommerce shop, all invented, on this computer) to try
+  things on. If the WordPress and shop integrations are not installed, it downloads them from the
+  marketplace first; if that fails, the rest still starts and it says so.
 - **Add a system** asks "What do you want to add?" with a search field and chips for each family:
   Websites and shops; Mail, files and calendars; Helpdesk and chat; Devices; Payments and invoices;
   Code; Databases and spreadsheets. A chip shows only when it has something in it. **Any website**
@@ -406,7 +408,7 @@ While you have no system, Home offers the first run (`#start`), and **Finish set
 Home until it is done or skipped. It asks you to choose:
 
 - **Quick start**: three questions, about 2 minutes.
-- **Try it on a made-up company first**: starts the demo's sample directory and helpdesk with
+- **Try it on a made-up company first**: starts the demo's sample directory, helpdesk, website and shop with
   invented people, so you can try incentru before connecting anything of yours.
 - **Bring my setup from another computer**: see [Your data](#your-data).
 

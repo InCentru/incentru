@@ -25,7 +25,7 @@ func findField(fields []client.FieldClass, conn, field string) (client.FieldClas
 
 func TestClientPrivacyPerConnection(t *testing.T) {
 	ops := testOps(t, nil)
-	ops.base, ops.demoAddrs = t.Context(), [2]string{"127.0.0.1:0", "127.0.0.1:0"}
+	ops.base, ops.demoAddrs = t.Context(), [3]string{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}
 	ctx := context.Background()
 	if _, err := ops.StartDemo(ctx); err != nil {
 		t.Fatal(err)
@@ -57,7 +57,7 @@ func TestClientPrivacyPerConnection(t *testing.T) {
 			helpdesk = c
 		}
 	}
-	if !slices.Equal(names, []string{demoDirectoryName, demoAPIName, "helpdesk"}) {
+	if !slices.Equal(names, []string{demoDirectoryName, demoAPIName, demoSiteName, "helpdesk"}) {
 		t.Fatalf("connections %v", names)
 	}
 	if helpdesk.Connector != "freshdesk" || helpdesk.ConnectorName == "" || !strings.HasSuffix(helpdesk.Logo, "/logo.svg") ||
@@ -162,7 +162,7 @@ func TestMovingSettingsIntoEachSystemNeverLoosens(t *testing.T) {
 
 func TestClientPresets(t *testing.T) {
 	ops := testOps(t, nil)
-	ops.base, ops.demoAddrs = t.Context(), [2]string{"127.0.0.1:0", "127.0.0.1:0"}
+	ops.base, ops.demoAddrs = t.Context(), [3]string{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}
 	ctx := context.Background()
 	if _, err := ops.StartDemo(ctx); err != nil {
 		t.Fatal(err)
@@ -212,6 +212,9 @@ func TestClientPresets(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, c := range v.Connections {
+		if c.Name == demoSiteName {
+			continue // the website's checks read no people, and keep their own setting
+		}
 		want := "hide-people"
 		if c.Name == demoDirectoryName {
 			want = "show-everything"

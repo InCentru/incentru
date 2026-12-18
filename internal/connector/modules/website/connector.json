@@ -37,6 +37,13 @@
         "max": 500,
         "help": "How many pages of each site are read when looking for broken links. 50 when empty.",
         "placeholder": "50"
+      },
+      {
+        "key": "ca_cert",
+        "type": "text",
+        "group": "advanced",
+        "label": "Certificate authority",
+        "help": "A PEM certificate authority to trust, for a site whose certificate a private authority signed, such as a site inside your company. Empty uses the usual authorities."
       }
     ],
     "setup": [
@@ -908,6 +915,8 @@
       "Pages to watch for changes": "Pagini urmărite pentru schimbări",
       "Pages whose content you want to hear about when it changes, one per line, such as https://example.org/prices. Leave empty to watch none.": "Paginile despre care vrei să afli când li se schimbă conținutul, câte una pe rând, de exemplu https://example.org/prices. Lasă gol ca să nu urmărești nicio pagină.",
       "Pages to check for broken links": "Pagini verificate pentru linkuri stricate",
+      "Certificate authority": "Autoritate de certificare",
+      "A PEM certificate authority to trust, for a site whose certificate a private authority signed, such as a site inside your company. Empty uses the usual authorities.": "O autoritate de certificare PEM în care să aibă încredere, pentru un site al cărui certificat l-a semnat o autoritate privată, cum ar fi un site din interiorul companiei. Gol folosește autoritățile obișnuite.",
       "How many pages of each site are read when looking for broken links. 50 when empty.": "Câte pagini din fiecare site sunt citite când se caută linkuri stricate. Dacă e gol, 50.",
       "50": "50",
       "Type the address of your website, the way you would in a browser.": "Scrie adresa site-ului tău, așa cum ai scrie-o în browser.",

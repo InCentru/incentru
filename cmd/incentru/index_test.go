@@ -26,7 +26,7 @@ func startIndexedDemo(t *testing.T) (map[string]string, string) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	if _, err := startDemo(ctx, store, directory, "", getenv, "127.0.0.1:0", "127.0.0.1:0", func(string) {}); err != nil {
+	if _, err := startDemo(ctx, store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, nil, func(string) {}); err != nil {
 		t.Fatal(err)
 	}
 	if code, out, errOut := invoke(t, env, "index", "refresh"); code != 0 {

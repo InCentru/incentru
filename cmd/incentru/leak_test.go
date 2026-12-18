@@ -232,7 +232,7 @@ func leakSession(t *testing.T) (map[string]string, *demoSystems, func() string) 
 	t.Cleanup(cancel)
 	var mu sync.Mutex
 	var lines []string
-	systems, err := startDemo(ctx, store, directory, "", getenv, "127.0.0.1:0", "127.0.0.1:0", func(line string) {
+	systems, err := startDemo(ctx, store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, nil, func(line string) {
 		mu.Lock()
 		defer mu.Unlock()
 		lines = append(lines, line)
@@ -461,6 +461,9 @@ func (ai *aiSide) finish() {
 	}
 }
 
+// websiteTool reports whether name is a tool of the demo website's checks, which hold no people.
+func websiteTool(name string) bool { return strings.HasPrefix(name, "read_"+demoSiteName+"__") }
+
 // checkCoverage fails for a tool the session did not call, did not see succeed, or did not run as a
 // dry run when it takes one.
 func (ai *aiSide) checkCoverage() {
@@ -472,6 +475,8 @@ func (ai *aiSide) checkCoverage() {
 	sort.Strings(names)
 	for _, name := range names {
 		switch {
+		case websiteTool(name):
+			// The website's checks read only its public pages and certificate; TestDemoWebsite drives them.
 		case ai.calls[name] == 0:
 			ai.t.Errorf("%s is never called: drive it in driveEveryTool", name)
 		case ai.ok[name] == 0:

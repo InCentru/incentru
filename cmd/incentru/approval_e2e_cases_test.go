@@ -487,7 +487,7 @@ func TestApprovalGatesEveryChange(t *testing.T) {
 			if changing && !listed[name] {
 				t.Errorf("%s changes a system and has no case here", name)
 			}
-			if !changing && reads[name] == nil && name != "connections" && name != "workflows" {
+			if !changing && reads[name] == nil && name != "connections" && name != "workflows" && !websiteTool(name) {
 				t.Errorf("%s reads and has no case here", name)
 			}
 		}

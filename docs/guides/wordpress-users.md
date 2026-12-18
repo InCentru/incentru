@@ -7,6 +7,8 @@ until you approve it.
 
 This takes about ten minutes.
 
+Try it on Example Org first: run `incentru demo` and use the `demo-wordpress` connection.
+
 ## What you need
 
 - A WordPress site, version 5.6 or newer, and an administrator account on it.

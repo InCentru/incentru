@@ -24,6 +24,7 @@
     running: boolean;
     connections: boolean;
     problem?: string;
+    notice?: string;
   }
 
   const oneButton = (c?: Connector) => !!c?.sign_in && canSignIn();
@@ -142,7 +143,8 @@
   <section class="company" aria-labelledby="company">
     <div>
       <h2 id="company">{t("Try things on a made-up company")}</h2>
-      <p>{t("Example Org: a staff directory and a helpdesk, all invented, on this computer. Nothing real changes.")}</p>
+      <p>{t("Example Org: a staff directory, a helpdesk, a website and an online shop, all invented, on this computer. Nothing real changes.")}</p>
+      {#if demo.notice}<p>{t(demo.notice)}</p>{/if}
       {#if demo.problem}<ErrorBox text={demo.problem} />{/if}
       {#if failed.company}<ErrorBox text={failed.company} />{/if}
     </div>

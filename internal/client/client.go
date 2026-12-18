@@ -537,14 +537,17 @@ type ToolSetupResult struct {
 // DemoView is the sample systems of the demo. Lines are the requests they received, oldest
 // first: what each system really receives, which the model never sees.
 type DemoView struct {
-	Running          bool       `json:"running"`
-	DirectoryAddress string     `json:"directory_address,omitempty"`
-	APIAddress       string     `json:"api_address,omitempty"`
-	DirectoryName    string     `json:"directory_name"`
-	APIName          string     `json:"api_name"`
-	Connections      bool       `json:"connections"`
-	Problem          string     `json:"problem,omitempty"`
-	Lines            []DemoLine `json:"lines"`
+	Running          bool   `json:"running"`
+	DirectoryAddress string `json:"directory_address,omitempty"`
+	APIAddress       string `json:"api_address,omitempty"`
+	SiteAddress      string `json:"site_address,omitempty"`
+	DirectoryName    string `json:"directory_name"`
+	APIName          string `json:"api_name"`
+	Connections      bool   `json:"connections"`
+	Problem          string `json:"problem,omitempty"`
+	// Notice says, in plain words, what the running demo left out, if anything.
+	Notice string     `json:"notice,omitempty"`
+	Lines  []DemoLine `json:"lines"`
 }
 
 // DemoLine is one request a sample system received.

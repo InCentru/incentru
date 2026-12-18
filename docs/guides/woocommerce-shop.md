@@ -7,6 +7,8 @@ changes in your shop until you approve it.
 
 This takes about ten minutes.
 
+Try it on Example Org first: run `incentru demo` and use the `demo-shop` connection.
+
 ## What you need
 
 - A WooCommerce shop with a secure address (one that starts with `https://`), and an account on

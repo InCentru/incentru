@@ -46,8 +46,10 @@ local. It's a single program, and it needs no account.
 
 ## Try it in two minutes
 
-Example Org is a made-up company with a staff directory and a helpdesk that incentru runs on your
-computer, so you can try everything without touching your own systems.
+Example Org is a made-up company with a staff directory, a helpdesk, a website and an online shop
+(WordPress and WooCommerce) that incentru runs on your computer, so you can try everything without
+touching your own systems. Everything is invented and kept in memory, and nothing leaves your
+computer.
 
 1. Install incentru. No terminal needed:
    - Windows: [`incentru_setup_windows_amd64.exe`](https://github.com/InCentru/incentru/releases/latest/download/incentru_setup_windows_amd64.exe), then run it.
@@ -82,10 +84,16 @@ computer, so you can try everything without touching your own systems.
    > department and show me the plan. Once I approve, set the managers and add a note to each
    > ticket saying who now owns it.
 
+   Or ask about the website and the shop: "When does Example Org's certificate run out?", "Which
+   comments on Example Org's website look like spam?" or "How did the shop do this month compared
+   with last month?"
+
 The model finds the two people, plans their managers and waits for your yes, all without knowing
 who they are. Its answers link to the Client, where the session reads as a chat with the real
 names, and where you approve each change before it runs. Stop the demo with Ctrl-C, and remove its
-connections with `incentru demo --remove`.
+connections with `incentru demo --remove`. The WordPress and shop parts need their integrations;
+if they are not installed, the demo downloads them from the marketplace first (only the
+integrations, none of the demo's data).
 
 ## Servers and Cloud
 

@@ -4,6 +4,18 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- Example Org now has a website and an online shop to try. `incentru demo`, or **Start Example
+  Org** in the Client, also starts an invented WordPress site with a WooCommerce shop on this
+  computer, with three more connections: `demo-website`, `demo-wordpress` and `demo-shop`. Ask your
+  AI tool when the certificate runs out, which comments look like spam, which orders are waiting to
+  ship, or how the shop did this month compared with last month. The WordPress and shop parts need
+  their integrations; the demo downloads them from the marketplace if they are missing, and starts
+  without them, saying so, if that fails. `incentru demo --remove` removes all the demo
+  connections.
+
+- The website connection has a new advanced field, **Certificate authority**, for a site whose
+  certificate a private authority signed.
+
 - Reports from several systems, without an AI tool: the Monthly report, the Weekly helpdesk report
   and the Website report put a few numbers and short lists from each of your systems on one page,
   each number compared with the period before ("was 98 · +22 (+22%)"). A part appears once its

@@ -12,21 +12,22 @@ import (
 
 func TestClientRunsTheDemo(t *testing.T) {
 	ops := testOps(t, nil)
-	ops.base, ops.demoAddrs = t.Context(), [2]string{"127.0.0.1:0", "127.0.0.1:0"}
+	ops.base, ops.demoAddrs = t.Context(), [3]string{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}
 	ctx := context.Background()
 	v, err := ops.StartDemo(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer ops.demo.stop()
-	if !v.Running || !v.Connections || v.DirectoryAddress == "" || v.APIAddress == "" {
+	if !v.Running || !v.Connections || v.DirectoryAddress == "" || v.APIAddress == "" || v.SiteAddress == "" ||
+		v.Notice != demoMissingIntegrations {
 		t.Fatalf("started: %+v", v)
 	}
-	// The connection tests reached both systems, and the Client shows what they received.
+	// The connection tests reached the systems, and the Client shows what they received.
 	if len(v.Lines) == 0 {
 		t.Fatal("no request shown")
 	}
-	for _, name := range []string{demoDirectoryName, demoAPIName} {
+	for _, name := range []string{demoDirectoryName, demoAPIName, demoSiteName} {
 		d, err := ops.Connection(ctx, name)
 		if err != nil || d.LastTest == nil || !d.LastTest.Works {
 			t.Fatalf("%s: %+v %v", name, d.LastTest, err)
@@ -61,7 +62,7 @@ func TestClientDemoPortInUse(t *testing.T) {
 	}
 	defer l.Close()
 	ops := testOps(t, nil)
-	ops.base, ops.demoAddrs = t.Context(), [2]string{l.Addr().String(), "127.0.0.1:0"}
+	ops.base, ops.demoAddrs = t.Context(), [3]string{l.Addr().String(), "127.0.0.1:0", "127.0.0.1:0"}
 	_, err = ops.StartDemo(context.Background())
 	wantProblem(t, err, http.StatusConflict)
 	if demoOn(ops.directory) {
