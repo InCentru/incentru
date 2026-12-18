@@ -144,3 +144,29 @@ func TestListAndCountOneSystem(t *testing.T) {
 		t.Fatalf("kinds = %+v", kinds)
 	}
 }
+
+func TestSearchGroupsAKindListedTwiceByLabel(t *testing.T) {
+	code := &Snapshot{Conn: "c3", ConnName: "Code", Labels: map[string]string{"issue": "Issues"},
+		Entries: []SnapshotEntry{{Kind: "issue", Label: "Issues"}, {Kind: "issue", Label: "Merge requests"}},
+		Records: []Record{{Kind: "issue", ID: "1", Title: "Fix the login page"},
+			{Kind: "issue", Entry: "Merge requests", ID: "1", Title: "Fix the login page for good"}}}
+	s := NewSearcher([]*Snapshot{code}, nil)
+	groups := s.Search("login", Options{})
+	if len(groups) != 2 || groups[0].Label == groups[1].Label {
+		t.Fatalf("groups: %+v", groups)
+	}
+	kinds := s.Kinds("Code")
+	if len(kinds) != 2 || kinds[0].Count != 1 || kinds[1].Count != 1 {
+		t.Fatalf("kinds: %+v", kinds)
+	}
+	a, b := EntryRef("c3", "issue", "", "1"), EntryRef("c3", "issue", "Merge requests", "1")
+	if _, _, r := s.Thing(a); r == nil || r.Entry != "" {
+		t.Fatalf("first entry: %+v", r)
+	}
+	if _, _, r := s.Thing(b); r == nil || r.Entry != "Merge requests" {
+		t.Fatalf("second entry: %+v", r)
+	}
+	if s.ThingByID("c3", "issue", "1") != a {
+		t.Fatal("a link should find the first entry's record")
+	}
+}

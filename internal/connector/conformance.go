@@ -388,14 +388,19 @@ func findAction(c Connector, key string) (Action, bool) {
 }
 
 // Coverage lists which of the module's actions and operations the fixtures and live scenarios
-// call. The operations test and discover count when the module has them.
+// call; an index fixture calls its entry's action. The operations test and discover count when
+// the module has them.
 func Coverage(fsys fs.FS, m *Module) (covered, missing []string) {
 	called := map[string]bool{}
 	fixtures, _ := fs.Glob(fsys, "tests/*.json")
 	for _, name := range fixtures {
 		var f fixture
 		if raw, err := fs.ReadFile(fsys, name); err == nil && json.Unmarshal(raw, &f) == nil {
-			called[callName(f.Op, f.Action)] = true
+			if k := indexEntry(m, f.Index); k != nil {
+				called[k.Action] = true
+			} else {
+				called[callName(f.Op, f.Action)] = true
+			}
 		}
 	}
 	live, _ := fs.Glob(fsys, LiveGlob)

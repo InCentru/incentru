@@ -23,7 +23,11 @@ type Index struct {
 	Kinds []IndexKind `json:"kinds"`
 }
 
-// IndexKind is one kind of thing and the read action that lists it, page by page.
+// IndexKind is one kind of thing and the read action that lists it, page by page. A kind other
+// than person and group may be listed more than once, each entry with its own label, such as
+// issues and merge requests: things are then told apart by entry as well as by id. The first
+// entry of a kind should stay first, since a thing of a later entry is known by that entry's
+// label.
 type IndexKind struct {
 	// Kind is one of IndexKinds.
 	Kind string `json:"kind"`
@@ -142,6 +146,8 @@ func (m *Module) checkIndex() error {
 		}
 		return nil
 	}
+	type entry struct{ kind, label string }
+	seen := map[entry]bool{}
 	for i := range x.Kinds {
 		k := &x.Kinds[i]
 		where := fmt.Sprintf("index.kinds.%d", i)
@@ -151,6 +157,13 @@ func (m *Module) checkIndex() error {
 		if k.Label == "" || k.Rows == "" {
 			return fmt.Errorf("%s: label and rows are required", where)
 		}
+		if seen[entry{k.Kind, k.Label}] {
+			return fmt.Errorf("%s: %s %q is listed twice: give each entry its own label", where, k.Kind, k.Label)
+		}
+		if (k.Kind == "person" || k.Kind == "group") && slices.ContainsFunc(x.Kinds[:i], func(o IndexKind) bool { return o.Kind == k.Kind }) {
+			return fmt.Errorf("%s: a module lists people once and groups once", where)
+		}
+		seen[entry{k.Kind, k.Label}] = true
 		if err := readAction(where, k.Action); err != nil {
 			return err
 		}

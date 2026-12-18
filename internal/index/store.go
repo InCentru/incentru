@@ -158,6 +158,16 @@ type Status struct {
 	Error    string    `json:"error,omitempty"`
 	Partial  bool      `json:"partial,omitempty"`
 	Limit    int       `json:"limit,omitempty"`
+	// Unread are the entries the system refused to list in the last refresh that worked.
+	Unread []UnreadKind `json:"unread,omitempty"`
+}
+
+// UnreadKind is an index entry the system refused to list: incentru may not read it there.
+type UnreadKind struct {
+	Kind  string `json:"kind"`
+	Label string `json:"label"`
+	// Code is permission_denied or not_found.
+	Code string `json:"code"`
 }
 
 // States a connection's indexing can be in.

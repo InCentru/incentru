@@ -58,6 +58,8 @@
  "%s and %d more": "%s și încă %d",
  "%s and %s": "%s și %s",
  "%s answers.": "%s răspunde.",
+ "The system has no %s.": "Sistemul nu are %s.",
+ "incentru may not read %s in this system.": "incentru nu are voie să citească %s în acest sistem.",
  "%s are connected.": {
   "one": "%s este conectat.",
   "few": "%s sunt conectate.",

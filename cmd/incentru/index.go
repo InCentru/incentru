@@ -59,8 +59,17 @@ func indexConns(directory, locksFile string, getenv func(string) string) func() 
 		var out []index.Conn
 		for _, c := range data.Connections {
 			ic := index.Conn{ID: c.ID, Name: c.Name, Connector: c.Connector, Config: plainConfig(c.Config)}
-			if m := registry.Module(c.Connector); m != nil && m.Index != nil {
-				ic.Spec = m.Index
+			if m := registry.Module(c.Connector); m != nil {
+				// A setting that is not set reads as its default, or null, so an expression can
+				// ask whether it is present.
+				for _, f := range m.Connection.Fields {
+					if _, set := ic.Config[f.Key]; !set && !f.Secret {
+						ic.Config[f.Key] = f.Default
+					}
+				}
+				if m.Index != nil {
+					ic.Spec = m.Index
+				}
 			}
 			if s := c.Index; s != nil {
 				ic.Off, ic.Limit = s.Off, s.Limit
@@ -72,6 +81,14 @@ func indexConns(directory, locksFile string, getenv func(string) string) func() 
 		}
 		return out, nil
 	}
+}
+
+// unreadText says in plain words that incentru may not read an index entry.
+func unreadText(u index.UnreadKind) string {
+	if u.Code == "not_found" {
+		return "the system has no " + u.Label
+	}
+	return "incentru may not read " + u.Label + " in this system"
 }
 
 // plainConfig is a connection's settings without its secrets.
@@ -124,7 +141,8 @@ func indexRead(directory, locksFile string, getenv func(string) string) func(con
 			return nil, err
 		}
 		if f := r.GetFailed(); f != nil {
-			return nil, errors.New(f.GetError().GetMessage())
+			// The code tells the refresh a list the connection may not read from other failures.
+			return nil, &connector.Error{Code: f.GetError().GetCode(), Message: f.GetError().GetMessage()}
 		}
 		if r.GetSucceeded() == nil {
 			return nil, errors.New("the system did not answer")
@@ -339,6 +357,9 @@ func indexStatus(directory, locksFile string, getenv func(string) string, asJSON
 		fmt.Fprintf(w, "%s\t%s\t%d\t%d\t%d\t%s\n", s.Name, state, s.People, s.Groups, s.Records, last)
 		if s.State == index.StateFailed && s.Error != "" {
 			fmt.Fprintf(w, "\t%s\t\t\t\t\n", s.Error)
+		}
+		for _, u := range s.Unread {
+			fmt.Fprintf(w, "\t%s\t\t\t\t\n", unreadText(u))
 		}
 	}
 	w.Flush()

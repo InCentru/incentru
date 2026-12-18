@@ -113,7 +113,7 @@ func (c *checker) declarativeFixtures(fsys fs.FS) {
 		c.errorf(contract.File, "%v", err)
 		return
 	}
-	c.fixtures(context.Background(), fsys, conn)
+	c.fixtures(context.Background(), fsys, conn, loaded)
 }
 
 // Failed reports whether problems hold an error.

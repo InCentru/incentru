@@ -99,6 +99,8 @@ export interface IndexSystem {
   last?: string;
   error?: string;
   kinds?: KindCount[];
+  /** What the last refresh could not read, in plain words. */
+  notes?: string[];
 }
 
 export interface IndexView {

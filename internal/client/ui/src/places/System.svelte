@@ -244,6 +244,9 @@
           </button>
         {/each}
       </div>
+      {#each list.notes || [] as note (note)}
+        <p class="note">{note}</p>
+      {/each}
     </Section>
   {/if}
 

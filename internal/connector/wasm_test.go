@@ -379,7 +379,7 @@ func TestWasmFixtures(t *testing.T) {
 		`{"op": "test", ` + conn + `, "responses": [{"path": "/api", "status": 204}], "expect": {"output": {"status": 204}}}`: "",
 		`{"action": "echo", "input": {"a": 1}, ` + conn + `, "expect": {"output": {"input": {"a": 2}}}}`:                      "output.input is",
 	} {
-		got := runFixture(t.Context(), w, fixture(raw))
+		got := runFixture(t.Context(), w, nil, fixture(raw))
 		if want == "" && got != "" || !strings.Contains(got, want) {
 			t.Errorf("%s:\n got %q, want %q", raw, got, want)
 		}

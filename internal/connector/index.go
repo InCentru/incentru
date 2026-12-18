@@ -160,7 +160,9 @@ func list(ctx context.Context, action string, inputs map[string]string, rows str
 			return errors.New("index: rows is not a list")
 		}
 		more, err := page(items)
-		if err != nil || !more || next == nil || len(items) == 0 {
+		// A page may hold no rows while the list goes on, as when an action filters each page: only
+		// an empty or repeated token ends the list.
+		if err != nil || !more || next == nil {
 			return err
 		}
 		nv, err := evaluate(next.Value, map[string]any{"conn": conn, "out": out})

@@ -57,7 +57,11 @@ type Group struct {
 // device and the like.
 type Record struct {
 	// Kind is one of contract.IndexKinds.
-	Kind  string `json:"kind"`
+	Kind string `json:"kind"`
+	// Entry is the label of the index entry the record came from when the module lists its kind
+	// more than once and that entry is not the first of its kind; it is "" otherwise. A record is
+	// known by its kind, entry and id.
+	Entry string `json:"entry,omitempty"`
 	ID    string `json:"id"`
 	Title string `json:"title,omitempty"`
 	State string `json:"state,omitempty"`
@@ -107,8 +111,54 @@ type Snapshot struct {
 	Accounts []Account `json:"accounts,omitempty"`
 	Groups   []Group   `json:"groups,omitempty"`
 	Records  []Record  `json:"records,omitempty"`
-	// Labels name each kind as the connector does, such as "Tickets".
+	// Labels name each kind as the connector does, such as "Tickets": the label of its first
+	// entry when the module lists a kind more than once.
 	Labels map[string]string `json:"labels,omitempty"`
+	// Entries are the module's index entries, in order, with whether this refresh could read them.
+	Entries []SnapshotEntry `json:"entries,omitempty"`
+}
+
+// SnapshotEntry is one entry of the module's index section.
+type SnapshotEntry struct {
+	Kind  string `json:"kind"`
+	Label string `json:"label"`
+	// Unread is the error code, permission_denied or not_found, with which the system refused
+	// this entry's list. The entry then keeps what the previous snapshot had of it.
+	Unread string `json:"unread,omitempty"`
+}
+
+// EntryLabel is the label of the entry a record of kind came from: entry itself, or the kind's
+// label for the first entry of a kind.
+func (s *Snapshot) EntryLabel(kind, entry string) string {
+	if entry != "" {
+		return entry
+	}
+	return s.Labels[kind]
+}
+
+// lists says whether the snapshot listed the entry (kind, entry).
+func (s *Snapshot) lists(kind, entry string) bool {
+	if len(s.Entries) == 0 {
+		_, ok := s.Labels[kind]
+		return ok && entry == ""
+	}
+	return s.entry(kind, entry) != nil
+}
+
+// entry is the snapshot's entry (kind, entry), or nil.
+func (s *Snapshot) entry(kind, entry string) *SnapshotEntry {
+	first := true
+	for i := range s.Entries {
+		e := &s.Entries[i]
+		if e.Kind != kind {
+			continue
+		}
+		if (first && entry == "") || (!first && e.Label == entry) {
+			return e
+		}
+		first = false
+	}
+	return nil
 }
 
 // Size is how many entries the snapshot holds.
