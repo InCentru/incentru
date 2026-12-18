@@ -18,6 +18,7 @@
   import PageHeader from "../parts/PageHeader.svelte";
   import Points from "../parts/Points.svelte";
   import Rows from "../parts/Rows.svelte";
+  import SaveCopy from "../parts/SaveCopy.svelte";
   import Section from "../parts/Section.svelte";
   import TaskButtons from "../parts/TaskButtons.svelte";
   import { fitting, runsAbout } from "./fits";
@@ -100,6 +101,9 @@
     {/each}
     <Points things={it.things} onall={() => load(it.ref, 200)} />
     <Lately noticed={it.noticed} runs={done} />
+    <Section id="copy" title={t("Send it to someone")}>
+      <SaveCopy source={{ thing: it.ref }} label={t("Save a copy without names")} line={t("Need to send this to someone? Save a copy with names, email addresses and other details replaced. Only this computer can put them back.")} />
+    </Section>
   {/key}
 {/if}
 

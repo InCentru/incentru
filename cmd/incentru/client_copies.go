@@ -254,7 +254,7 @@ func (o *nodeOps) thingCopy(ctx context.Context, cs *copyState, m *copies.Masker
 		rec["name"], rec["email"] = v.Title, v.Detail
 		delete(rec, "title")
 	}
-	fields := [][2]string{{"kind", i18n.Tc(ctx, "Kind")}, {"id", i18n.Tc(ctx, "ID")}, {"title", i18n.Tc(ctx, "Title")},
+	fields := [][2]string{{"kind", i18n.Tc(ctx, "Kind")}, {"id", i18n.Tc(ctx, "ID")}, {"title", i18n.Tc(ctx, "Name or title")},
 		{"name", i18n.Tc(ctx, "Name")}, {"email", i18n.Tc(ctx, "Email address")}, {"state", i18n.Tc(ctx, "State")},
 		{"created", i18n.Tc(ctx, "Created")}, {"updated", i18n.Tc(ctx, "Updated")}, {"url", i18n.Tc(ctx, "Link")}}
 	for _, f := range v.Facts {
@@ -276,7 +276,7 @@ func (o *nodeOps) thingCopy(ctx context.Context, cs *copyState, m *copies.Masker
 		details.Rows = append(details.Rows, []string{f[1], cells[f[0]]})
 	}
 	c.Sheet.Sections = append(c.Sheet.Sections, details)
-	linked := copies.Section{Title: i18n.Tc(ctx, "Linked"), Columns: []string{i18n.Tc(ctx, "Kind"), i18n.Tc(ctx, "Title")}}
+	linked := copies.Section{Title: i18n.Tc(ctx, "Linked"), Columns: []string{i18n.Tc(ctx, "Kind"), i18n.Tc(ctx, "Name or title")}}
 	for _, l := range v.Links {
 		for _, it := range l.Items {
 			title := m.Text(it.Title)
@@ -343,7 +343,7 @@ func (o *nodeOps) findCopy(ctx context.Context, cs *copyState, m *copies.Masker,
 				add(map[string]any{"id": h.Group.ID, "name": h.Group.Name, "email": h.Group.Email}, h.Snap)
 			case h.Record != nil:
 				cols.add("id", i18n.Tc(ctx, "ID"))
-				cols.add("title", i18n.Tc(ctx, "Title"))
+				cols.add("title", i18n.Tc(ctx, "Name or title"))
 				cols.add("state", i18n.Tc(ctx, "State"))
 				r := h.Record
 				add(map[string]any{"id": r.ID, "title": r.Title, "state": r.State}, h.Snap)
@@ -394,7 +394,7 @@ func counts(ctx context.Context, replaced map[string]int, texts int) []client.Co
 
 // labels returns the column labels of the fields named.
 func fieldLabels(ctx context.Context, fields []string) []string {
-	known := map[string]string{"system": i18n.Tc(ctx, "System"), "kind": i18n.Tc(ctx, "Kind"), "title": i18n.Tc(ctx, "Title"),
+	known := map[string]string{"system": i18n.Tc(ctx, "System"), "kind": i18n.Tc(ctx, "Kind"), "title": i18n.Tc(ctx, "Name or title"),
 		"state": i18n.Tc(ctx, "State"), "created": i18n.Tc(ctx, "Created"), "updated": i18n.Tc(ctx, "Updated"),
 		"url": i18n.Tc(ctx, "Link")}
 	for _, f := range accountFields(ctx) {

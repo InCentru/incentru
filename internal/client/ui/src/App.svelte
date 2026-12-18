@@ -13,6 +13,7 @@
   import Rail from "./parts/Rail.svelte";
   import Toast from "./parts/Toast.svelte";
   import AddSystem from "./places/AddSystem.svelte";
+  import CopySafely from "./places/CopySafely.svelte";
   import Find from "./places/Find.svelte";
   import Home from "./places/Home.svelte";
   import OldScreen from "./places/OldScreen.svelte";
@@ -77,6 +78,7 @@
       {:else if app.route.name === "find"}<Find />
       {:else if app.route.name === "person"}<Person />
       {:else if app.route.name === "thing"}<Thing />
+      {:else if app.route.name === "copy"}<CopySafely />
       {:else if app.route.name === "tasks"}<Tasks />
       {:else if app.route.name === "task"}{#key app.route.arg}<TaskFlow />{/key}
       {:else if app.route.name === "run"}{#key app.route.arg}<Run />{/key}

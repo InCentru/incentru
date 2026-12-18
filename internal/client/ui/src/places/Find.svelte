@@ -18,6 +18,7 @@
   import PageHeader from "../parts/PageHeader.svelte";
   import Rows from "../parts/Rows.svelte";
   import SearchField from "../parts/SearchField.svelte";
+  import SaveCopy from "../parts/SaveCopy.svelte";
   import Section from "../parts/Section.svelte";
 
   const EACH = 10; // of each kind in Everything
@@ -209,6 +210,10 @@
     {:else}
       {#if browsed}<p class="note">{t("Nothing is listed here yet.")}</p>{/if}
     {/each}
+    {#if listed.length}
+      {@const src = { find: { q: "", systems: [finding.system], kinds: finding.label ? listed.map((g) => g.kind) : [] } }}
+      {#key JSON.stringify(src)}<SaveCopy source={src} label={t("Save these results without names")} />{/key}
+    {/if}
   {:else if finding.text && finding.all}
     {#each shown as group (group.key)}
       <Section id={`kind-${groups.indexOf(group)}`} title={title(group)}>
@@ -220,6 +225,10 @@
     {:else}
       <p class="note">{t("Nothing found for “{text}”.", { text: finding.asked || finding.text })}</p>
     {/each}
+    {#if total}
+      {@const src = { find: { q: finding.asked, kinds: finding.chip ? shown.map((g) => g.kind) : [] } }}
+      {#key JSON.stringify(src)}<SaveCopy source={src} label={t("Save these results without names")} />{/key}
+    {/if}
   {:else if !finding.text && !first.length}
     <Empty icon="find" title={t("Find anyone or anything")}>
       {t("Type a name, an email address or a few words from a title, such as an order, a page, a file or a ticket.")}

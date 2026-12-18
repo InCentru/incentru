@@ -24,6 +24,7 @@
   import OpenIn from "../parts/OpenIn.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import Points from "../parts/Points.svelte";
+  import SaveCopy from "../parts/SaveCopy.svelte";
   import Section from "../parts/Section.svelte";
   import TaskButtons from "../parts/TaskButtons.svelte";
   import { fitting, forAccount, runsAbout, states } from "./fits";
@@ -187,6 +188,9 @@
 
     <Points things={who.things} links onall={() => load(who.id, 200)} />
     <Lately noticed={who.noticed} runs={done} />
+    <Section id="copy" title={t("Send it to someone")}>
+      <SaveCopy source={{ person: who.id }} label={t("Save a copy without names")} line={t("Need to send this to someone? Save a copy with names, email addresses and other details replaced. Only this computer can put them back.")} />
+    </Section>
   {/key}
 {/if}
 
