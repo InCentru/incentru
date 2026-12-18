@@ -20,6 +20,7 @@
   import SearchField from "../parts/SearchField.svelte";
   import Section from "../parts/Section.svelte";
   import Tile from "../parts/Tile.svelte";
+  import { onServer } from "../lib/target.svelte";
   import { homeView } from "./home";
 
   let now = $state(new Date());
@@ -144,7 +145,11 @@
 {#if view.empty}
   <section class="start" aria-labelledby="start">
     <h2 id="start">{t("Look after all your systems from one place.")}</h2>
-    <p>{t("Find people, fix accounts and get told when something needs you. Your sign-ins and data stay on this computer. It works with or without an AI tool.")}</p>
+    {#if onServer()}
+      <p>{t("Find people, fix accounts and get told when something needs you. Your sign-ins and data stay on this server. It works with or without an AI tool.")}</p>
+    {:else}
+      <p>{t("Find people, fix accounts and get told when something needs you. Your sign-ins and data stay on this computer. It works with or without an AI tool.")}</p>
+    {/if}
     <div class="choices">
       <Tile href="#start" title={t("Quick start")}>
         {#snippet picture()}<IconBox name="start" />{/snippet}
