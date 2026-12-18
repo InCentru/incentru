@@ -42,7 +42,6 @@
       delete errors.overview;
       if (o.approvals_pending) load("approvals", "/api/approvals?names=1");
       else keep({ approvals: undefined });
-      if (o.ai_used) load("connectors", "/api/connectors");
     } catch (e) {
       errors.overview = (e as Error).message;
     }
@@ -51,6 +50,7 @@
     now = new Date();
     loadOverview();
     load("connections", "/api/connections");
+    load("tasks", "/api/tasks");
     load("index", "/api/index");
     load("activity", "/api/activity?days=1");
     // Testing the systems can take seconds: the last answer stays on the screen until then.

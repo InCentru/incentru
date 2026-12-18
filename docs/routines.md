@@ -16,6 +16,24 @@ A routine has four parts:
 - **Ask me first**: a routine that would change something waits for your OK. You can turn that
   off for a routine you trust.
 
+## In the app
+
+**Tasks → Runs by itself** lists your routines, each with a switch, when it runs and what it did
+last, and the ready-made routines with a button to turn each on. **New routine** opens the editor
+in the four parts above:
+
+- **When**: pick a schedule, a change (one a system watches for, such as a person marked as
+  leaving, or "something new", "something turned off" and the like in a system and kind you pick),
+  or the checks to run and how often.
+- **Only if**: for a change or a check, a detail of the thing that changed, such as "Total is at
+  least 500". A condition written in a routine file is kept as written.
+- **Do**: add, remove and reorder the steps. A task step takes fixed values, or, for a change,
+  the thing that changed.
+- **Ask me first**: on unless you turn it off.
+
+A routine's page also runs it now, shows its recent runs and deletes it. A routine written in a
+file shows there but changes only in its file.
+
 ## Ready-made routines
 
 Each turns on with one switch, and is offered when your systems can do what it needs.

@@ -20,6 +20,10 @@
   import SetUp from "./places/SetUp.svelte";
   import System from "./places/System.svelte";
   import Systems from "./places/Systems.svelte";
+  import RoutineEditor from "./places/Routine.svelte";
+  import Routines from "./places/Routines.svelte";
+  import Run from "./places/Run.svelte";
+  import TaskFlow from "./places/TaskFlow.svelte";
   import Tasks from "./places/Tasks.svelte";
   import Thing from "./places/Thing.svelte";
 
@@ -34,6 +38,10 @@
     void app.route.name;
     chips?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" });
   });
+
+  // The chip for routines says how many are on, as the tray does.
+  const chip = (name: string, label: string) =>
+    name === "routines" && app.routinesOn ? `${t(label)} · ${app.routinesOn}` : t(label);
 
   function keys(e: KeyboardEvent) {
     if (app.phase !== "in" || phone() || e.key.toLowerCase() !== "k" || e.ctrlKey === e.metaKey || e.altKey || e.shiftKey) return;
@@ -62,7 +70,7 @@
       {#if overview()?.paused && !phone()}<PausedBar />{/if}
       {#if parts}
         <nav class="parts" bind:this={chips} aria-label={t(SCREENS[screen.place].title)}>
-          {#each parts as part (part.name)}<Chip label={t(part.label)} href={`#${part.name}`} on={part.name === app.route.name} />{/each}
+          {#each parts as part (part.name)}<Chip label={chip(part.name, part.label)} href={`#${part.name}`} on={part.name === app.route.name || (part.name === "tasks" && (app.route.name === "task" || app.route.name === "run")) || (part.name === "routines" && app.route.name === "routine")} />{/each}
         </nav>
       {/if}
       {#if app.route.name === "home"}<Home />
@@ -70,6 +78,10 @@
       {:else if app.route.name === "person"}<Person />
       {:else if app.route.name === "thing"}<Thing />
       {:else if app.route.name === "tasks"}<Tasks />
+      {:else if app.route.name === "task"}{#key app.route.arg}<TaskFlow />{/key}
+      {:else if app.route.name === "run"}{#key app.route.arg}<Run />{/key}
+      {:else if app.route.name === "routines"}<Routines />
+      {:else if app.route.name === "routine"}{#key app.route.arg}<RoutineEditor />{/key}
       {:else if app.route.name === "systems"}<Systems />
       {:else if app.route.name === "connections"}<System />
       {:else if app.route.name === "connect" && app.route.arg}<SetUp />

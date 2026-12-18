@@ -308,6 +308,11 @@ func readyRoutines(ctx context.Context, lang string, e *routines.Engine, te *tas
 		if !r.Available {
 			r.Needs = i18n.T(lang, "None of your systems offers what this needs yet.")
 		}
+		for _, d := range rr.Routine.Do {
+			if d.Task != nil && r.Task == "" {
+				r.Task = d.Task.ID
+			}
+		}
 		for _, it := range items {
 			if it.Ready == rr.Key {
 				r.On, r.ID = it.On, it.ID

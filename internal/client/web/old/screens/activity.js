@@ -57,7 +57,9 @@
       el("span", { class: "faint t125 mono" }, ago(e.time)),
       el("span", { class: "who" }, el("span", { class: "mono t13" }, e.tool), (e.connection || e.action) ? el("span", { class: "mute t125" }, "  ", what) : null),
       tags.map((tag) => el("span", { class: "tag" }, tag)),
-      counts.length ? el("span", { class: "faint t125" }, counts.join(", ")) : null);
+      counts.length ? el("span", { class: "faint t125" }, counts.join(", ")) : null,
+      // A step of a task links to the task's run, where it can be seen whole and undone.
+      e.run ? el("a", { class: "t125", href: "#run/" + encodeURIComponent(e.run) }, t("See the task")) : null);
   }
 
   async function render(arg, ctx) {

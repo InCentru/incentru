@@ -10,7 +10,7 @@
   import { canSignIn, openWindow, signIn } from "../lib/signin";
   import { answers, app, ask, browse, keep, refreshOverview, toast } from "../lib/store.svelte";
   import type { ConnectionDetail, ConnectorInfo, TestResult as Result } from "../lib/systemtypes";
-  import type { Health, IndexView } from "../lib/types";
+  import type { Health, IndexView, TaskSummary } from "../lib/types";
   import { when } from "../lib/when";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
@@ -37,6 +37,7 @@
   let detail = $state<ConnectionDetail | null>(null);
   let connector = $state<ConnectorInfo | null>(null);
   let advice = $state<Advice[]>([]);
+  let tasks = $state.raw<TaskSummary[]>([]);
   let error = $state("");
 
   async function load(who: string) {
@@ -56,6 +57,7 @@
     ask("index", "/api/index").catch(() => {});
     ask("connections", "/api/connections").catch(() => {});
     if (!answers().health) ask("health", "/api/health").catch(() => {});
+    get<TaskSummary[] | null>(`/api/tasks?system=${encodeURIComponent(who)}`).then((k) => (tasks = k || []), () => (tasks = []));
     get<{ items: Advice[] | null }>("/api/recommendations")
       .then((r) => (advice = (r.items || []).filter((a) => a.subject === who && !a.dismissed)), () => (advice = []));
   }
@@ -223,11 +225,11 @@
     <div><Button disabled={!!busy} onclick={check}>{busy === "check" ? t("Checking…") : t("Check now")}</Button></div>
   </Section>
 
-  {#if connector?.tasks?.length}
+  {#if tasks.length}
     <Section id="todo" title={t("Things to do here")} more={{ label: t("All tasks"), href: to("tasks", name) }}>
       <ul class="tasks">
-        {#each connector.tasks as task (task.key)}
-          <li><a href={to("tasks", name)}><span>{task.title}</span>{#if task.changes}<span class="note">{t("Changes something: waits for your OK")}</span>{/if}</a></li>
+        {#each tasks as task (task.id)}
+          <li><a href={to("task", task.id)}><span>{task.title}</span>{#if task.changes}<span class="note">{t("Changes something: waits for your OK")}</span>{/if}</a></li>
         {/each}
       </ul>
     </Section>

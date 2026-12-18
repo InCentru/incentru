@@ -22,7 +22,7 @@ test("Home draws from what was kept, without the people", () => {
   expect(v.title).toBe("Good morning. 2 things need you.");
   expect(v.needs[0]).toMatchObject({ title: "1 change waits for your OK", lines: [] });
   expect(v.systems[0].words).toBe("Working · 214 people");
-  expect(v.jobs[0].title).toBe("Unlock an account");
+  expect(v.jobs[0].title).toBe("Someone is leaving");
 });
 
 test("a field an answer gains is not kept", () => {

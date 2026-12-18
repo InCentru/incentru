@@ -24,6 +24,10 @@ from `incentru tasks list` on a server.
 
 ## Running a task
 
+In the app, open **Tasks**. "Do it now" lists the tasks your systems offer, grouped by the kind of
+work (website, shop, people and access, files, helpdesk, messages, devices, reports), and the
+tasks run lately. A system's own page lists the tasks that run there. A task opens in four steps:
+
 1. **Fill in the form.** Where the task needs a person or a thing, such as an order, a page or a
    file, you pick it from the list incentru keeps of your systems ([Find people and
    things](find.md)). Other inputs are text, numbers, dates, choices or a period. A password you
@@ -35,7 +39,13 @@ from `incentru tasks list` on a server.
    look, so the preview can use what they find. A change that depends on a later step says "worked
    out when it runs".
 4. **Say OK.** The task runs step by step and shows each step's result as it goes. A task that only
-   reads is a report: its results show at once.
+   reads is a report: its results show at once, and you can save them as a file.
+
+When it is done, **Make it a routine** sets incentru to do the same by itself: it turns on the
+ready-made routine that runs this task, or opens a new routine that runs it every week with the
+same inputs, which you can change before saving. Every run has its own page, with each step's
+result, **Undo** for each step that can be undone, and, for a run planned for later, a button to
+cancel it.
 
 ## Undoing
 

@@ -25,7 +25,9 @@ func TestClientTurnsOnAReadyRoutine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.ContainsFunc(ready, func(r client.ReadyRoutine) bool { return r.Key == "someone_leaving" && !r.On }) {
+	if !slices.ContainsFunc(ready, func(r client.ReadyRoutine) bool {
+		return r.Key == "someone_leaving" && !r.On && r.Task == "recipe:someone_leaving"
+	}) {
 		t.Fatalf("ready: %+v", ready)
 	}
 	s, err := ops.SaveRoutine(ctx, client.RoutineSave{Ready: "someone_leaving"})

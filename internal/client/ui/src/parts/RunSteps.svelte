@@ -1,0 +1,59 @@
+<!--
+  Copyright 2026 The InCentru owners
+  SPDX-License-Identifier: Apache-2.0
+-->
+<script lang="ts">
+  import { t, tn } from "../lib/i18n";
+  import type { TaskSystemView } from "../lib/types";
+  import { when } from "../lib/when";
+  import { dot, stateWords } from "../places/tasks";
+  import Button from "./Button.svelte";
+  import Dot from "./Dot.svelte";
+  import Shown from "./Shown.svelte";
+
+  /** What each step of a run did, system by system, with an undo for each step that allows it. */
+  let { systems, onundo }: { systems: TaskSystemView[] | null; onundo?: (step: string) => void } = $props();
+
+  const shown = $derived((systems || []).filter((s) => !s.off && !s.left_out));
+</script>
+
+<div class="systems">
+  {#each shown as sys (sys.system)}
+    <section class="panel" aria-label={sys.system}>
+      <h3>{sys.system}</h3>
+      <ul>
+        {#each (sys.steps || []).filter((s) => s.on && !s.skipped) as step (step.id)}
+          {@const items = step.items?.length ? step.items : [{ id: step.id, state: step.state, can_undo: false }]}
+          {#each items as item (item.id)}
+            {@const state = item.state || step.state}
+            <li>
+              <div class="what">
+                <span>{item.preview?.summary || step.title}</span>
+                {#if item.message}<span class="note">{item.message}</span>{/if}
+                {#each item.problems || [] as p, i (i)}<span class="note">{p}</span>{/each}
+                {#if state === "pending" && item.due}<span class="note">{t("Runs {when}", { when: when(item.due) })}</span>{/if}
+                {#if state === "pending" && !item.due && step.wait_days}<span class="note">{tn(step.wait_days, "After {n} day", "After {n} days")}</span>{/if}
+                {#if item.shown}<Shown shown={item.shown} />{/if}
+              </div>
+              {#if state && state !== "read"}<span class="state"><Dot state={dot(state)} />{stateWords(state)}</span>{/if}
+            </li>
+          {/each}
+          {#if onundo && step.can_undo}
+            <li class="undo"><Button kind="quiet" onclick={() => onundo(step.id)}>{t("Undo: {step}", { step: step.title })}</Button></li>
+          {/if}
+        {/each}
+      </ul>
+    </section>
+  {/each}
+</div>
+
+<style>
+  .systems{display:flex;flex-direction:column;gap:14px}
+  h3{font-size:17px;font-weight:600}
+  ul{display:flex;flex-direction:column}
+  li{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px 20px;padding:12px 0;border-top:1px solid var(--border)}
+  li.undo{justify-content:flex-start;border-top:0;padding-top:0}
+  .what{flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}
+  .note{color:var(--text-2);font-size:14px}
+  .state{display:inline-flex;align-items:center;gap:8px;font-size:15px;white-space:nowrap}
+</style>
