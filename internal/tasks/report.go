@@ -347,7 +347,8 @@ func signed(f float64) string {
 // peopleSection counts the people who joined and left in the period and the period before,
 // from the changes the index noticed in every system.
 func (e *Engine) peopleSection(p, before Period) *Section {
-	sec := &Section{Family: "people", Title: "People", Note: "From the changes incentru noticed in your systems."}
+	sec := &Section{Family: "people", Title: i18n.F("People").Key,
+		Note: i18n.F("From the changes incentru noticed in your systems.").Key}
 	type count struct {
 		joined, left, off int
 		who               [2][][]string
@@ -403,12 +404,12 @@ func (e *Engine) peopleSection(p, before Period) *Section {
 		return f
 	}
 	sec.Figures = []*Figure{
-		fig("People who joined", now.joined, was.joined),
-		fig("People who left", now.left, was.left),
-		fig("Accounts turned off", now.off, was.off),
+		fig(i18n.F("People who joined").Key, now.joined, was.joined),
+		fig(i18n.F("People who left").Key, now.left, was.left),
+		fig(i18n.F("Accounts turned off").Key, now.off, was.off),
 	}
-	for i, label := range []string{"Who joined", "Who left"} {
-		l := &List{Label: label, Columns: []string{"Name", "System", "Date"}, Rows: now.who[i]}
+	for i, label := range []string{i18n.F("Who joined").Key, i18n.F("Who left").Key} {
+		l := &List{Label: label, Columns: []string{i18n.F("Name").Key, i18n.F("System").Key, i18n.F("Date").Key}, Rows: now.who[i]}
 		if len(l.Rows) > ReportRows {
 			l.More = len(l.Rows) - ReportRows
 			l.Rows = l.Rows[:ReportRows]
@@ -418,9 +419,9 @@ func (e *Engine) peopleSection(p, before Period) *Section {
 	return sec
 }
 
-// months are the names of the months, for a period's words.
-var months = []string{"January", "February", "March", "April", "May", "June", "July", "August",
-	"September", "October", "November", "December"}
+// months are the names of the months, for a period's words. Each is written as a message so
+// its translation is found.
+var months = []string{i18n.F("January").Key, i18n.F("February").Key, i18n.F("March").Key, i18n.F("April").Key, i18n.F("May").Key, i18n.F("June").Key, i18n.F("July").Key, i18n.F("August").Key, i18n.F("September").Key, i18n.F("October").Key, i18n.F("November").Key, i18n.F("December").Key}
 
 // PeriodWords says a period in words: "1–30 November 2026", "28 October – 3 November 2026".
 func PeriodWords(lang string, p Period) string {

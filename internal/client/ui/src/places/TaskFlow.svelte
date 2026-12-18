@@ -335,7 +335,7 @@
           </Button>
         {/if}
       </div>
-      {#if plan.page}<p class="quiet">{t("Names and email addresses in the file are replaced. You can put them back on this computer from Copies.")}</p>{/if}
+      {#if plan.page}<p class="quiet">{t("Names and email addresses in the file are replaced. You can put them back on this computer from Copy safely.")}</p>{/if}
     </section>
   {:else if step === 3 && run}
     <section class="panel">

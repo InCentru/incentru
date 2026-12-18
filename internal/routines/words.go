@@ -197,7 +197,7 @@ func (e *Engine) runText(lang string, run *Run, fs []found) string {
 	if run.Page != nil {
 		b.WriteString("\n" + run.Page.Text(lang, nil))
 		if run.attach {
-			b.WriteString("\n" + i18n.T(lang, "The report is attached as a PDF. Names and email addresses in it are replaced; you can put them back on the computer that made it, from Copies.") + "\n")
+			b.WriteString("\n" + i18n.T(lang, "The report is attached as a PDF. Names and email addresses in it are replaced; you can put them back on the computer that made it, from Copy safely.") + "\n")
 		}
 	}
 	for _, s := range run.Report {
