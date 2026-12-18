@@ -541,6 +541,19 @@ func (s *Site) setOrderStatus(o *order, status string) {
 	s.log("shop: order %d is now %s", o.ID, status)
 }
 
+// knownStatus says whether slug is an order status the shop has; empty means no change.
+func knownStatus(slug string) bool {
+	if slug == "" {
+		return true
+	}
+	for _, st := range statusNames {
+		if st.slug == slug {
+			return true
+		}
+	}
+	return false
+}
+
 func statusName(slug string) string {
 	for _, st := range statusNames {
 		if st.slug == slug {
@@ -600,6 +613,11 @@ func (s *Site) shopOrders(w http.ResponseWriter, r *http.Request, rest []string)
 					"message": "Invalid ID.", "data": map[string]any{"status": 400}}})
 				continue
 			}
+			if !knownStatus(str(m["status"])) {
+				out = append(out, map[string]any{"id": id, "error": map[string]any{"code": "rest_invalid_param",
+					"message": "Invalid parameter(s): status", "data": map[string]any{"status": 400}}})
+				continue
+			}
 			s.setOrderStatus(o, str(m["status"]))
 			out = append(out, o.show())
 		}
@@ -618,6 +636,10 @@ func (s *Site) shopOrders(w http.ResponseWriter, r *http.Request, rest []string)
 		body, err := readBody(r)
 		if err != nil {
 			wpError(w, http.StatusBadRequest, "rest_invalid_json", "The request body is not valid JSON.")
+			return
+		}
+		if !knownStatus(str(body["status"])) {
+			wpError(w, http.StatusBadRequest, "rest_invalid_param", "Invalid parameter(s): status")
 			return
 		}
 		s.setOrderStatus(o, str(body["status"]))
@@ -987,6 +1009,10 @@ func (s *Site) salesRange(r *http.Request) (time.Time, time.Time) {
 	}
 	if t, ok := parseWPDate(r.URL.Query().Get("date_max")); ok {
 		to = t
+	}
+	// The report has a row per day, so a range is kept to a few years.
+	if earliest := to.AddDate(-3, 0, 0); from.Before(earliest) {
+		from = earliest
 	}
 	return from, time.Date(to.Year(), to.Month(), to.Day(), 23, 59, 59, 0, time.UTC)
 }
