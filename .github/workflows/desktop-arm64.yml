@@ -1,0 +1,23 @@
+# Every `uses:` is pinned to a full commit SHA; the trailing comment records the version.
+#
+# The release builds the incentru app for linux/arm64 in an Ubuntu 22.04 container under QEMU,
+# which takes long, so it runs here only when the app's build scripts change, and on request.
+name: Linux arm64 app
+
+on:
+  pull_request:
+    paths: ["packaging/desktop/**", ".github/workflows/desktop-arm64.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1  # v4.4.0
+      - run: packaging/desktop/build-tray-linux.sh 0.0.0-ci arm64 "$RUNNER_TEMP/incentru-tray_linux_arm64"
+      - run: file "$RUNNER_TEMP/incentru-tray_linux_arm64" | grep -q 'ARM aarch64'
