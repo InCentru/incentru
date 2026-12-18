@@ -2675,43 +2675,43 @@
   },
   {
     "key": "zendesk",
-    "version": "1.1.0",
+    "version": "1.5.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "zendesk",
-      "version": "1.1.0",
+      "version": "1.5.0",
       "name": "Zendesk",
       "kind": "declarative",
       "contract": 1,
-      "language": 1,
+      "language": 4,
       "category": "helpdesk",
-      "description": "Create, read and update Zendesk tickets, and find, add and suspend users.",
+      "description": "Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "zendesk/v1.1.0",
-        "commit": "4f4d3ea5e865a3fbc0aa7a7813a62ff73df550ce"
+        "tag": "zendesk/v1.5.0",
+        "commit": "245fc1731386c15d1263eaebb1405af782493192"
       },
       "bundle": {
-        "name": "zendesk-1.1.0.tar.gz",
-        "sha256": "ee7581757a59aebe9ecfb1f8a04b3ddec1d81966858d9522a54700413d34f0f1",
-        "size": 6192
+        "name": "zendesk-1.5.0.tar.gz",
+        "sha256": "f836f39308e60238b097e606fe39fdd45d3ac91814ca91008cda4e74290487ac",
+        "size": 20592
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "8df4cae38e5395741391a844f91829be46bb0fa6e7af2d9147d1195a2f49aa12",
-          "size": 811
+          "sha256": "03df1f835406be79b687e077bb24f52b1b8ec23192c1833fb9d4d085538cd2f1",
+          "size": 2014
         },
         {
           "path": "README.md",
-          "sha256": "0e2fc4ad02add317c5e8a7e1ce67e3ee827bfc90e47264c4778fba8bf90ef6ce",
-          "size": 2919
+          "sha256": "07a5e9b4c22258c7328ea00cc02cb5d5e7cc12ed6f4c0b15e09eeb185d281e6e",
+          "size": 6689
         },
         {
           "path": "connector.json",
-          "sha256": "07abe0a4367ffffb414527e0da729c3f93335b282e6ae5d5992c761287f77945",
-          "size": 16273
+          "sha256": "3aff619ea7ecf074844b549d4a91851434897f6eb9d4918b9577823b0569e21c",
+          "size": 84622
         },
         {
           "path": "logo.svg",
@@ -2719,52 +2719,172 @@
           "size": 312
         },
         {
+          "path": "tests/apply_macro.json",
+          "sha256": "b50ae385b2c6ca57ac213cb94a80b37e85dd6cad0b1102c6965f4f38547159aa",
+          "size": 1137
+        },
+        {
+          "path": "tests/archive_article.json",
+          "sha256": "6947b6818e29490496f78519f9a55bf4010031e47e3ce206d43d306021f20383",
+          "size": 870
+        },
+        {
+          "path": "tests/assign_tickets.json",
+          "sha256": "c36f5ae08c8b002326f31e2cf33240af725940a4246ce5d070256aec50c6702c",
+          "size": 1668
+        },
+        {
+          "path": "tests/assign_tickets_end_user.json",
+          "sha256": "efeeb1abe29d3156a852af63e86d072eff35b2e181f1b9a3061795cc7086af90",
+          "size": 863
+        },
+        {
+          "path": "tests/assign_tickets_unknown_group.json",
+          "sha256": "221cf1811c4e6203157f695d9300b1afe2fde90e0dc527161b9b7946e5b170f9",
+          "size": 763
+        },
+        {
+          "path": "tests/close_solved_tickets.json",
+          "sha256": "84f181dca55a95880ef18e1e6318a80102ffb1fad697b47885283273639bfad2",
+          "size": 2116
+        },
+        {
           "path": "tests/create_ticket.json",
-          "sha256": "b1716169b7d0a1c4105e8c9012fe20562b65cfb48f046a16f002df4c47d3d33a",
-          "size": 881
+          "sha256": "4f7d6e4918d16d8781f6936ff9b1a759302c5e99e1c066dd102d4a1f2e9efafd",
+          "size": 1109
         },
         {
           "path": "tests/create_user.json",
-          "sha256": "3a5ae839293ad9a8e5cde4cf6033d12ee785ba8daeac3a62ffcfc1e84e4f51b4",
-          "size": 640
+          "sha256": "1a631b91c60bae066cc0ef456c0fd53e672b97704abb518eb4518add80632ff3",
+          "size": 868
         },
         {
           "path": "tests/find_user.json",
-          "sha256": "61012933ced9c5bddea9e8a30f12b0220b3b5443056fd35774278b3f6a264238",
-          "size": 710
+          "sha256": "76f0dc67e76cdb0d0d0234ccc1be0bf02a1ac0323d3c0bc55a0eb98cfed5e3e1",
+          "size": 938
+        },
+        {
+          "path": "tests/get_article.json",
+          "sha256": "460492482dd2c878e8e87e4579af39263d938dbf0c3f32cb1c00e2c5f0a88d6a",
+          "size": 1072
+        },
+        {
+          "path": "tests/get_job.json",
+          "sha256": "e2da6582af16ca3486792d3851d166f0bf154353bb7ba063e3799ce3e6ada785",
+          "size": 1365
         },
         {
           "path": "tests/get_ticket.json",
-          "sha256": "47426774e7fe3e19efccc76ecb5a6f471d64770f089f80f140a549286d19ef25",
-          "size": 1150
+          "sha256": "b456a9b40766968ab17f310d2e26b7348f90eeb117bfb13dcedf5904f76f8f56",
+          "size": 1378
         },
         {
           "path": "tests/get_ticket_not_found.json",
-          "sha256": "4f1e33bc5f915e4c6a13be1b347fd0aa4798a8c19d59dfc5a29b0ab6efdf42db",
-          "size": 468
+          "sha256": "7d395d5d5d7c518158c0da19a4f57d1a9c048785a519e89524f16b18160ede59",
+          "size": 696
+        },
+        {
+          "path": "tests/list_groups.json",
+          "sha256": "4ba89d258c501e0138cb13bfcb329b5c49dfea41a7e0babd3ca1d3ab7d183fc8",
+          "size": 985
+        },
+        {
+          "path": "tests/list_macros.json",
+          "sha256": "decee4bef03e9d45faca1999e2035ed93b46e7afb1d535aabd500e95fcbc29a5",
+          "size": 1057
+        },
+        {
+          "path": "tests/list_views.json",
+          "sha256": "48811aa1e14964174b23660e6af7569c921d94dffee679d7e31d3611df66a874",
+          "size": 1013
+        },
+        {
+          "path": "tests/merge_tickets.json",
+          "sha256": "92f0df9464eac84dd22611fd70e86bc80809e57fbb736dadfea4b2b9d243039f",
+          "size": 1533
+        },
+        {
+          "path": "tests/merge_tickets_into_itself.json",
+          "sha256": "ebb11c1d9c95ba994c17420df90547c77c91b43e5371b359572b19e8c1759017",
+          "size": 552
+        },
+        {
+          "path": "tests/satisfaction_ratings.json",
+          "sha256": "2261264edb772ba9f5dc1fa72b87813d5dfd70004292986ab1074ad56e139269",
+          "size": 1368
+        },
+        {
+          "path": "tests/satisfaction_ratings_not_enabled.json",
+          "sha256": "345a08d6d5d447952e386c9952634fd652bdc3311bd723b099e56ef16e2a95c3",
+          "size": 715
+        },
+        {
+          "path": "tests/search_articles.json",
+          "sha256": "8824ea2b6c62428e88fa301432bf77c57d3251f5f58317fb2afdd28eff550200",
+          "size": 1215
+        },
+        {
+          "path": "tests/search_articles_no_help_center.json",
+          "sha256": "6e66fa6396b4cf52c5f95c52fa11c8fe8d74265df0355c2452fbba40e4796c0a",
+          "size": 670
+        },
+        {
+          "path": "tests/search_tickets.json",
+          "sha256": "63a157dd253dfde33e96610db0a84c904fdd42129130034a25e105150f18f1ba",
+          "size": 2308
         },
         {
           "path": "tests/suspend_user.json",
-          "sha256": "b1066ac73aa8e316e892c1fa390264c6e39169e4010a28c7d3ba2a6fcfd2f1ec",
-          "size": 494
+          "sha256": "94cb920623cd409d3c74e6117d4be3d5ba52596d320f5adcd77d0ef1f983f928",
+          "size": 722
+        },
+        {
+          "path": "tests/tag_tickets.json",
+          "sha256": "3dc4efc15c3fb3928746eaab5a88f8177c90ad8159a7df00c6dfa14bfa062b41",
+          "size": 1045
         },
         {
           "path": "tests/test.json",
+          "sha256": "007c1b55ad80ffa119f2388aead4170deaa117a78cdcdf3113907d2b87987655",
+          "size": 735
+        },
+        {
+          "path": "tests/test_api_token.json",
           "sha256": "098524829c05aae0dfc6631ae56181a073255df4a55155fa4687750f17d6518b",
           "size": 507
         },
         {
+          "path": "tests/test_client_refused.json",
+          "sha256": "0eb1f1fafddd8c317069535105473fbb54488324a91317da4cc80632867e07c8",
+          "size": 546
+        },
+        {
+          "path": "tests/test_no_credentials.json",
+          "sha256": "4ce82b88ad736431bf55fa87fdda164406ececbbe23323ebf353b7bb054e21b2",
+          "size": 143
+        },
+        {
           "path": "tests/unsuspend_user.json",
-          "sha256": "d14816396ac5fec4068f0b9e407da15cba21292f01065e369ae18429ba1e6dfb",
-          "size": 498
+          "sha256": "18e28b50167673532fb8ae6cb5daa8ecdd72935729b5b532bc72445fb31271a9",
+          "size": 726
+        },
+        {
+          "path": "tests/untag_tickets.json",
+          "sha256": "a7b010d2f42e200f2b316e0e794b27e3273e39e3efb23317bb46a55c00436ffe",
+          "size": 1026
         },
         {
           "path": "tests/update_ticket.json",
-          "sha256": "9465c41804abf0e4e4a95f1c11dc13fdfd35be0862ed44e824240d0a9a3975de",
-          "size": 618
+          "sha256": "69ef85d41946cc5d86ee15ace91527046a9ad160e80eda33778deb0afd5efcb2",
+          "size": 846
+        },
+        {
+          "path": "tests/view_tickets.json",
+          "sha256": "e74be60e86406967cf17ede4aa6bfea0feadcd8530cfaed3751e27acb5caaab1",
+          "size": 1561
         }
       ],
-      "digest": "07abe0a4367ffffb414527e0da729c3f93335b282e6ae5d5992c761287f77945",
+      "digest": "3aff619ea7ecf074844b549d4a91851434897f6eb9d4918b9577823b0569e21c",
       "compatibility": {
         "system": "Zendesk",
         "results": [
@@ -2772,16 +2892,16 @@
             "api": "v2",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-10",
-            "incentru": "v0.3.1-0.20261210034715-8a4c41f09b73"
+            "date": "2026-12-14",
+            "incentru": "v0.3.1-0.20261210204733-e7aecf3e194f"
           }
         ]
       },
-      "released": "2026-12-10T08:38:04Z"
+      "released": "2026-12-16T19:17:13Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "2UF334FmGuN0A+taP1bJumhGnt5xJ8Q9LxEh7CLrHgDiyvGI7kUOQgkJO/2VSb3nd07qmXz5YuhqbcmNQTyeCg=="
+      "signature": "3PQRueD6wBictaNPleKAd6QR0HD7E2yeO+k9JcENvgGWvGDFsksyXb5pPYGmGpR7RRADGW8Mn4sgOFkZXPuNAA=="
     }
   }
 ]
