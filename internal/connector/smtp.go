@@ -9,6 +9,7 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -124,20 +125,96 @@ func message(conn, in map[string]any) ([]byte, string, []string, error) {
 	}
 	fmt.Fprintf(&b, "Subject: %s\r\nDate: %s\r\nMIME-Version: 1.0\r\n",
 		mime.QEncoding.Encode("utf-8", subject), time.Now().Format(time.RFC1123Z))
+	files, err := attachments(in["attachments"])
+	if err != nil {
+		return nil, "", nil, err
+	}
+	if len(files) > 0 {
+		mixed := boundaryString()
+		fmt.Fprintf(&b, "Content-Type: multipart/mixed; boundary=%q\r\n\r\n--%s\r\n", mixed, mixed)
+		body(&b, in)
+		for _, f := range files {
+			fmt.Fprintf(&b, "\r\n--%s\r\nContent-Type: %s\r\nContent-Transfer-Encoding: base64\r\n"+
+				"Content-Disposition: attachment; filename=%q\r\n\r\n", mixed, f.kind, mime.QEncoding.Encode("utf-8", f.name))
+			enc := base64.StdEncoding.EncodeToString(f.data)
+			for len(enc) > 76 {
+				b.WriteString(enc[:76] + "\r\n")
+				enc = enc[76:]
+			}
+			b.WriteString(enc + "\r\n")
+		}
+		fmt.Fprintf(&b, "--%s--\r\n", mixed)
+	} else {
+		body(&b, in)
+	}
+	return b.Bytes(), sender.Address, append(to, cc...), nil
+}
+
+// body writes the message's text, and its HTML beside it when given, with their headers.
+func body(b *bytes.Buffer, in map[string]any) {
 	text := str(in["body"])
 	if html := str(in["body_html"]); html != "" {
 		bound := boundaryString()
-		fmt.Fprintf(&b, "Content-Type: multipart/alternative; boundary=%q\r\n\r\n", bound)
+		fmt.Fprintf(b, "Content-Type: multipart/alternative; boundary=%q\r\n\r\n", bound)
 		for _, part := range []struct{ kind, body string }{{"plain", text}, {"html", html}} {
-			fmt.Fprintf(&b, "--%s\r\nContent-Type: text/%s; charset=utf-8\r\n"+
+			fmt.Fprintf(b, "--%s\r\nContent-Type: text/%s; charset=utf-8\r\n"+
 				"Content-Transfer-Encoding: quoted-printable\r\n\r\n%s\r\n", bound, part.kind, qp(part.body))
 		}
-		fmt.Fprintf(&b, "--%s--\r\n", bound)
-	} else {
-		fmt.Fprintf(&b, "Content-Type: text/plain; charset=utf-8\r\n"+
-			"Content-Transfer-Encoding: quoted-printable\r\n\r\n%s\r\n", qp(text))
+		fmt.Fprintf(b, "--%s--\r\n", bound)
+		return
 	}
-	return b.Bytes(), sender.Address, append(to, cc...), nil
+	fmt.Fprintf(b, "Content-Type: text/plain; charset=utf-8\r\n"+
+		"Content-Transfer-Encoding: quoted-printable\r\n\r\n%s\r\n", qp(text))
+}
+
+// The most files a message may carry, and their size in all.
+const (
+	maxAttachments     = 5
+	maxAttachmentBytes = 10 << 20
+)
+
+type attachment struct {
+	name, kind string
+	data       []byte
+}
+
+// attachments reads the files to attach: each {name, content_type, data} with data in base64.
+func attachments(v any) ([]attachment, error) {
+	list, _ := v.([]any)
+	if v != nil && list == nil {
+		return nil, invalidf("'attachments' is a list of files")
+	}
+	if len(list) > maxAttachments {
+		return nil, invalidf("a message carries at most %d files", maxAttachments)
+	}
+	var out []attachment
+	total := 0
+	for _, x := range list {
+		m, _ := x.(map[string]any)
+		name, err := headerValue(m["name"], "name")
+		if err != nil || name == "" {
+			return nil, invalidf("every file to attach needs a name")
+		}
+		kind, err := headerValue(m["content_type"], "content_type")
+		if err != nil {
+			return nil, err
+		}
+		if kind == "" {
+			kind = "application/octet-stream"
+		}
+		if _, _, err := mime.ParseMediaType(kind); err != nil {
+			return nil, invalidf("the file %s has a content_type that is not a media type", name)
+		}
+		data, err := base64.StdEncoding.DecodeString(str(m["data"]))
+		if err != nil {
+			return nil, invalidf("the file %s: data is not base64", name)
+		}
+		if total += len(data); total > maxAttachmentBytes {
+			return nil, invalidf("the files to attach are larger than %d MB in all", maxAttachmentBytes>>20)
+		}
+		out = append(out, attachment{name, kind, data})
+	}
+	return out, nil
 }
 
 func envelopeAddress(a string) string {

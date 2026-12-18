@@ -5,10 +5,15 @@ package connector
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
+	"io"
+	"mime"
+	"mime/multipart"
 	"net"
 	"net/http"
+	"net/mail"
 	"net/url"
 	"os"
 	"strconv"
@@ -144,5 +149,36 @@ func TestSMTPTestReportsTheRelayAndTheLogin(t *testing.T) {
 	if len(checks) != 2 || checks[0].(map[string]any)["detail"] != "127.0.0.1:"+portText+", over an encrypted connection" ||
 		checks[1].(map[string]any)["title"] != "Signed in as mailer" {
 		t.Fatalf("checks: %v", checks)
+	}
+}
+
+func TestSMTPMessageCarriesAttachments(t *testing.T) {
+	raw, _, _, err := message(map[string]any{"from_address": "it@example.org"}, map[string]any{
+		"to": "a@example.org", "subject": "Report", "body": "See the file.",
+		"attachments": []any{map[string]any{"name": "report.pdf", "content_type": "application/pdf", "data": "JVBERi0xLjQK"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	msg, err := mail.ReadMessage(bytes.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, params, _ := mime.ParseMediaType(msg.Header.Get("Content-Type"))
+	r := multipart.NewReader(msg.Body, params["boundary"])
+	var parts []string
+	for {
+		p, err := r.NextPart()
+		if err != nil {
+			break
+		}
+		body, _ := io.ReadAll(p)
+		parts = append(parts, p.Header.Get("Content-Type")+" "+p.FileName()+" "+strings.TrimSpace(string(body)))
+	}
+	if len(parts) != 2 || !strings.Contains(parts[0], "See the file.") || parts[1] != "application/pdf report.pdf JVBERi0xLjQK" {
+		t.Fatalf("parts: %q", parts)
+	}
+	if _, _, _, err := message(map[string]any{"from_address": "it@example.org"}, map[string]any{
+		"to": "a@example.org", "attachments": []any{map[string]any{"name": "x", "data": "not base64!"}}}); err == nil {
+		t.Error("data that is not base64 was sent")
 	}
 }

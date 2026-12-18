@@ -112,7 +112,21 @@
           },
           "subject": {"type": "string", "description": "the subject line, on one line"},
           "body": {"type": "string", "description": "the plain-text body"},
-          "body_html": {"type": "string", "description": "an HTML body, sent beside the plain text when given"}
+          "body_html": {"type": "string", "description": "an HTML body, sent beside the plain text when given"},
+          "attachments": {
+            "type": "array",
+            "maxItems": 5,
+            "description": "files to attach, at most 5 and 10 MB in all",
+            "items": {
+              "type": "object",
+              "required": ["name", "data"],
+              "properties": {
+                "name": {"type": "string", "description": "the file's name, such as report.pdf"},
+                "content_type": {"type": "string", "description": "the file's media type, such as application/pdf"},
+                "data": {"type": "string", "description": "the file's content in base64"}
+              }
+            }
+          }
         },
         "required": ["to"]
       },
