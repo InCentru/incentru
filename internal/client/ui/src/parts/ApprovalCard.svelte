@@ -37,7 +37,7 @@
   const left = $derived(minutesLeft(change.expires));
   const shown = $derived(detail || change);
   const rows = $derived(detail?.preview?.rows || []);
-  const why = $derived(detail?.why || change.why || (change.routine ? t("The routine {name} asked", { name: change.routine }) : ""));
+  const why = $derived(detail?.why || change.why || "");
   const undo = $derived(detail?.preview?.undo_how || "");
 
   async function choose(choice: "approve" | "reject") {
@@ -80,7 +80,7 @@
         {#each (detail?.steps || []).slice(0, SHOWN) as s, i (i)}
           <div class="box"><span class="label">{t("Step {n}", { n: i + 1 })}</span><span class="value">{s.summary}</span></div>
         {/each}
-        {#if why}<div class="box"><span class="label">{change.routine && !detail?.why ? t("Asked by") : t("Why your AI tool asked")}</span><span class="why">{why}</span></div>{/if}
+        {#if why}<div class="box"><span class="label">{change.routine ? t("Why the routine asked") : t("Why your AI tool asked")}</span><span class="why">{why}</span></div>{/if}
       </div>
     {/if}
     {#if rows.length > SHOWN || (detail?.steps?.length || 0) > SHOWN}

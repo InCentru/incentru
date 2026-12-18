@@ -5,7 +5,7 @@
 <script lang="ts">
   import { copyText } from "../lib/copies";
   import { t } from "../lib/i18n";
-  import type { Block, Inline } from "../lib/markdown";
+  import type { Block, Inline, Item } from "../lib/markdown";
   import { fillWith, rich, type Lookup } from "../lib/sessions";
 
   /** The blocks of a Markdown text. With look, each placeholder shows its real value. */
@@ -38,10 +38,22 @@
   {/each}
 {/snippet}
 
+{#snippet items(list: Item[])}
+        {#each list as it, ii (ii)}
+          <li class:task={it.checked !== undefined}>
+            {#if it.checked !== undefined}<input type="checkbox" checked={it.checked} disabled />{/if}
+            {#if it.inline}{@render inl(it.inline)}{:else if it.blocks}{@render blk(it.blocks)}{/if}
+          </li>
+        {/each}
+      {/snippet}
+
 {#snippet blk(list: Block[])}
   {#each list as b, i (i)}
     {#if b.k === "p"}<p>{@render inl(b.kids)}</p>
-    {:else if b.k === "h"}<svelte:element this={"h" + Math.min(b.level + 2, 6)} class={"h h" + b.level}>{@render inl(b.kids)}</svelte:element>
+    {:else if b.k === "h" && b.level <= 1}<h3 class="h h1">{@render inl(b.kids)}</h3>
+    {:else if b.k === "h" && b.level === 2}<h4 class="h h2">{@render inl(b.kids)}</h4>
+    {:else if b.k === "h" && b.level === 3}<h5 class="h h3">{@render inl(b.kids)}</h5>
+    {:else if b.k === "h"}<h6 class={"h h" + b.level}>{@render inl(b.kids)}</h6>
     {:else if b.k === "hr"}<hr />
     {:else if b.k === "quote"}<blockquote>{@render blk(b.kids)}</blockquote>
     {:else if b.k === "code"}
@@ -62,14 +74,8 @@
         </table>
       </div>
     {:else}
-      <svelte:element this={b.ordered ? "ol" : "ul"} class="list" start={b.ordered && b.start !== 1 ? b.start : null}>
-        {#each b.items as it, ii (ii)}
-          <li class:task={it.checked !== undefined}>
-            {#if it.checked !== undefined}<input type="checkbox" checked={it.checked} disabled />{/if}
-            {#if it.inline}{@render inl(it.inline)}{:else if it.blocks}{@render blk(it.blocks)}{/if}
-          </li>
-        {/each}
-      </svelte:element>
+      {#if b.ordered}<ol class="list" start={b.start !== 1 ? b.start : null}>{@render items(b.items)}</ol>
+      {:else}<ul class="list">{@render items(b.items)}</ul>{/if}
     {/if}
   {/each}
 {/snippet}

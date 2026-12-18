@@ -51,7 +51,7 @@ Some systems add their own settings, such as **Ticket text** for a helpdesk (see
 
 ## Fix it from a conversation
 
-After your AI has worked with a system, open the conversation in **Activity**, under **AI conversations**, and open **What your
+After your AI has worked with a system, open **Activity**, click **Read it** on the AI session, and open **What your
 AI saw**. It lists every detail your AI got from each system, and how it got it.
 
 - Under **Worth a look**, incentru suggests details you may want to treat differently. Click

@@ -8,7 +8,7 @@
   import { onDestroy, onMount } from "svelte";
   import { api, get, put } from "../lib/api";
   import { decide, type Approval, type ApprovalList } from "../lib/approvals";
-  import { t, tn } from "../lib/i18n";
+  import { N_, t, tn } from "../lib/i18n";
   import { phone } from "../lib/session";
   import { app, toast } from "../lib/store.svelte";
   import type { Noticed, RoutineRun, TaskRun } from "../lib/types";
@@ -33,20 +33,20 @@
   /** The chips' names in the address. */
   const ADDRESS: Record<Chip, string> = { all: "", waiting: "waiting", you: "you", routine: "routines", ai: "ai", noticed: "noticed" };
   const LABELS: Record<Chip, string> = {
-    all: "Everything",
-    waiting: "Waiting for you",
-    you: "By you",
-    routine: "By routines",
-    ai: "By AI tools",
-    noticed: "Noticed in systems",
+    all: N_("Everything"),
+    waiting: N_("Waiting for you"),
+    you: N_("By you"),
+    routine: N_("By routines"),
+    ai: N_("By AI tools"),
+    noticed: N_("Noticed in systems"),
   };
   const REACH = [2, 7, 30];
   const EXPANDED = 10;
   const KEEP: [number, string][] = [
-    [0, "Off"],
-    [1, "1 hour"],
-    [24, "1 day"],
-    [168, "1 week"],
+    [0, N_("Off")],
+    [1, N_("1 hour")],
+    [24, N_("1 day")],
+    [168, N_("1 week")],
   ];
 
   function chipOf(): Chip {
@@ -212,12 +212,12 @@
   }
 
   const empty: Record<Chip, string> = {
-    all: "Nothing happened in this time. What you, your routines and your AI tools do shows here.",
-    waiting: "Nothing waits for you. When an AI tool or a routine asks to change something, it shows here first.",
-    you: "You ran no tasks in this time.",
-    routine: "No routine ran in this time.",
-    ai: "Your AI tools asked for nothing in this time.",
-    noticed: "No changes noticed in your systems in this time.",
+    all: N_("Nothing happened in this time. What you, your routines and your AI tools do shows here."),
+    waiting: N_("Nothing waits for you. When an AI tool or a routine asks to change something, it shows here first."),
+    you: N_("You ran no tasks in this time."),
+    routine: N_("No routine ran in this time."),
+    ai: N_("Your AI tools asked for nothing in this time."),
+    noticed: N_("No changes noticed in your systems in this time."),
   };
 
   const broken = $derived((log?.records || []).filter((r) => !r.intact));

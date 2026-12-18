@@ -59,7 +59,7 @@ each with a Copy button. Use the name you gave your site in incentru:
 - *In My Site, give Jordan Example's account a new temporary password.*
 
 Your AI answers with stand-ins, for example "`[name 3]` and `[name 7]` signed up within a minute
-of each other and have never logged in". To see who they are, open **Activity**, then **AI conversations**, in incentru: the
+of each other and have never logged in". To see who they are, open **Activity** in incentru and click **Read it** on the AI session: the
 conversation shows the same answer with the real names filled in. Only you, at this computer, see
 them.
 
@@ -68,7 +68,7 @@ them.
 When your AI asks to change something, such as a role, a password or removing an account,
 incentru holds the change. Home shows it under **Waiting for you**, in one sentence with the real
 names. Click **Approve** to let it happen. To see each value before and after, or to stop it,
-click **Details**, then **Reject…**.
+click **See the details**, then **Decline…**.
 
 ![A change waiting for approval](../images/approvals-detail.png)
 

@@ -164,7 +164,7 @@ encrypts its secrets on your computer and tests it. See [Connectors](docs/connec
 them all at [marketplace.incentru.com](https://marketplace.incentru.com).
 
 <p align="center">
-  <img src="docs/images/client.png" width="880" alt="The InCentru Client's Sessions screen, showing an AI session on Example Org's demo helpdesk and directory: the notes the AI added to two tickets, with the real names Omar Haddad, Jonas Berg, Priya Nair and Daniel Mensah next to the placeholders such as [name 4] the AI saw.">
+  <img src="docs/images/client.png" width="880" alt="The InCentru Client's Activity screen, showing an AI session on Example Org's demo helpdesk and directory: the notes the AI added to two tickets, with the real names Omar Haddad, Jonas Berg, Priya Nair and Daniel Mensah next to the placeholders such as [name 4] the AI saw.">
   <br>
   <sub>The InCentru Client on the demo: each call the AI made, with the real values next to the placeholders it saw.</sub>
 </p>
