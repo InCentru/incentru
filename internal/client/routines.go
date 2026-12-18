@@ -1,0 +1,207 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package client
+
+import (
+	"context"
+	"net/http"
+	"time"
+
+	"github.com/InCentru/incentru/contract"
+)
+
+// RoutineOps are what the Client asks of routines: checks on a schedule, and "when this
+// happens, do that".
+type RoutineOps interface {
+	Routines(ctx context.Context) ([]RoutineSummary, error)
+	Routine(ctx context.Context, id string) (RoutineDetail, error)
+	// SaveRoutine keeps a routine made in the app, or turns a ready-made one on.
+	SaveRoutine(ctx context.Context, in RoutineSave) (RoutineSummary, error)
+	SetRoutineOn(ctx context.Context, id string, on bool) (RoutineSummary, error)
+	// RunRoutine runs a routine now, whatever starts it otherwise.
+	RunRoutine(ctx context.Context, id string) (RoutineRun, error)
+	DeleteRoutine(ctx context.Context, id string) error
+	// RoutineRuns are the kept runs of a routine, or of all when id is "", newest first.
+	RoutineRuns(ctx context.Context, id string) ([]RoutineRun, error)
+	RoutineRun(ctx context.Context, id string) (RoutineRun, error)
+	ReadyRoutines(ctx context.Context) ([]ReadyRoutine, error)
+	// Watches are what the person's systems can be watched for.
+	Watches(ctx context.Context) ([]WatchInfo, error)
+	// RoutineList is the path of a list a routine saved.
+	RoutineList(ctx context.Context, name string) (string, error)
+	SummarySettings(ctx context.Context) (SummarySettings, error)
+	SetSummarySettings(ctx context.Context, in SummarySettings) (SummarySettings, error)
+}
+
+// RoutineSummary is one routine in the list, its sentences in the person's language.
+type RoutineSummary struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Ready string `json:"ready,omitempty"`
+	On    bool   `json:"on"`
+	// Ask says a change it makes waits for the person's OK.
+	Ask bool `json:"ask"`
+	// Starts is how it starts: schedule, change or found.
+	Starts string `json:"starts"`
+	// When says when it runs: "Every day at 08:00".
+	When string `json:"when"`
+	// Last says when it last ran and what came of it; LastState is that run's state.
+	Last      string    `json:"last"`
+	LastState string    `json:"last_state,omitempty"`
+	Next      time.Time `json:"next,omitzero"`
+	// File is the file it is written in, when it is; such a routine changes in its file.
+	File    string `json:"file,omitempty"`
+	Problem string `json:"problem,omitempty"`
+}
+
+// RoutineDetail is a routine as it is written, and its recent runs.
+type RoutineDetail struct {
+	RoutineSummary
+	Routine contract.Routine `json:"routine"`
+	Runs    []RoutineRun     `json:"runs"`
+}
+
+// RoutineSave is a routine to keep, or Ready with Inputs: a ready-made routine to turn on.
+type RoutineSave struct {
+	Routine *contract.Routine `json:"routine,omitempty"`
+	Ready   string            `json:"ready,omitempty"`
+	Inputs  map[string]any    `json:"inputs,omitempty"`
+	// AskFirst, with Ready, turns asking first on or off.
+	AskFirst *bool `json:"ask_first,omitempty"`
+}
+
+// RoutineRun is one run of a routine, in words.
+type RoutineRun struct {
+	ID       string    `json:"id"`
+	Routine  string    `json:"routine"`
+	Name     string    `json:"name"`
+	Trigger  string    `json:"trigger"`
+	Started  time.Time `json:"started"`
+	Finished time.Time `json:"finished,omitzero"`
+	Late     bool      `json:"late,omitempty"`
+	Note     string    `json:"note,omitempty"`
+	// Headline is the run's result in one sentence.
+	Headline   string           `json:"headline"`
+	State      string           `json:"state"`
+	StateWords string           `json:"state_words"`
+	Found      []RoutineFinding `json:"found,omitempty"`
+	Did        []string         `json:"did,omitempty"`
+	TaskRun    string           `json:"task_run,omitempty"`
+	ApprovalID string           `json:"approval_id,omitempty"`
+	List       string           `json:"list,omitempty"`
+}
+
+// RoutineFinding is what one watch found on one system: a sentence, and a few of the items'
+// titles with people's details replaced.
+type RoutineFinding struct {
+	System string   `json:"system"`
+	Says   string   `json:"says"`
+	Count  int      `json:"count"`
+	Items  []string `json:"items,omitempty"`
+	Fix    string   `json:"fix,omitempty"`
+}
+
+// ReadyRoutine is a ready-made routine, turned on with one switch.
+type ReadyRoutine struct {
+	Key         string                  `json:"key"`
+	Name        string                  `json:"name"`
+	Description string                  `json:"description"`
+	Inputs      []contract.RoutineInput `json:"inputs,omitempty"`
+	// Available says the person's systems offer what it needs; Needs says what is missing.
+	Available bool   `json:"available"`
+	Needs     string `json:"needs,omitempty"`
+	// On says it is turned on, as the routine ID.
+	On bool   `json:"on"`
+	ID string `json:"id,omitempty"`
+}
+
+// WatchInfo is something a system can be watched for.
+type WatchInfo struct {
+	Ref    string `json:"ref"`
+	System string `json:"system,omitempty"`
+	Title  string `json:"title"`
+	Topic  string `json:"topic,omitempty"`
+	Change bool   `json:"change,omitempty"`
+}
+
+// SummarySettings are the email summary's settings, and the email connections to choose from.
+type SummarySettings struct {
+	On          bool                `json:"on"`
+	At          string              `json:"at"`
+	Connection  string              `json:"connection"`
+	To          []string            `json:"to"`
+	Connections []SummaryConnection `json:"connections,omitempty"`
+}
+
+// SummaryConnection is an email connection the summary can go through.
+type SummaryConnection struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+func (s *Server) routineRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/routines", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() ([]RoutineSummary, error) { return s.ops.Routines(r.Context()) }))
+	})
+	mux.HandleFunc("GET /api/routines/ready", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() ([]ReadyRoutine, error) { return s.ops.ReadyRoutines(r.Context()) }))
+	})
+	mux.HandleFunc("GET /api/routines/runs", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() ([]RoutineRun, error) { return s.ops.RoutineRuns(r.Context(), "") }))
+	})
+	mux.HandleFunc("GET /api/routines/runs/{run}", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (RoutineRun, error) { return s.ops.RoutineRun(r.Context(), r.PathValue("run")) }))
+	})
+	mux.HandleFunc("GET /api/routines/lists/{name}", func(w http.ResponseWriter, r *http.Request) {
+		path, err := s.ops.RoutineList(r.Context(), r.PathValue("name"))
+		if err != nil {
+			answer(w, s, result{err: err})
+			return
+		}
+		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+		w.Header().Set("Content-Disposition", `attachment; filename="`+r.PathValue("name")+`"`)
+		http.ServeFile(w, r, path)
+	})
+	mux.HandleFunc("GET /api/routines/{id}", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (RoutineDetail, error) { return s.ops.Routine(r.Context(), r.PathValue("id")) }))
+	})
+	mux.HandleFunc("POST /api/routines", func(w http.ResponseWriter, r *http.Request) {
+		var in RoutineSave
+		if !decode(w, r, &in) {
+			return
+		}
+		answer(w, s, call(func() (RoutineSummary, error) { return s.ops.SaveRoutine(r.Context(), in) }))
+	})
+	mux.HandleFunc("PUT /api/routines/{id}/on", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			On bool `json:"on"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		answer(w, s, call(func() (RoutineSummary, error) { return s.ops.SetRoutineOn(r.Context(), r.PathValue("id"), in.On) }))
+	})
+	mux.HandleFunc("POST /api/routines/{id}/run", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (RoutineRun, error) { return s.ops.RunRoutine(r.Context(), r.PathValue("id")) }))
+	})
+	mux.HandleFunc("GET /api/routines/{id}/runs", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() ([]RoutineRun, error) { return s.ops.RoutineRuns(r.Context(), r.PathValue("id")) }))
+	})
+	mux.HandleFunc("DELETE /api/routines/{id}", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (struct{}, error) { return struct{}{}, s.ops.DeleteRoutine(r.Context(), r.PathValue("id")) }))
+	})
+	mux.HandleFunc("GET /api/watches", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() ([]WatchInfo, error) { return s.ops.Watches(r.Context()) }))
+	})
+	mux.HandleFunc("GET /api/settings/summary", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (SummarySettings, error) { return s.ops.SummarySettings(r.Context()) }))
+	})
+	mux.HandleFunc("PUT /api/settings/summary", func(w http.ResponseWriter, r *http.Request) {
+		var in SummarySettings
+		if !decode(w, r, &in) {
+			return
+		}
+		answer(w, s, call(func() (SummarySettings, error) { return s.ops.SetSummarySettings(r.Context(), in) }))
+	})
+}

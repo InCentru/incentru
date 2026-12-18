@@ -29,6 +29,7 @@ import (
 type Ops interface {
 	IndexOps
 	TaskOps
+	RoutineOps
 	Overview(ctx context.Context) (Overview, error)
 	Connectors(ctx context.Context) ([]ConnectorInfo, error)
 	Connections(ctx context.Context) ([]ConnectionView, error)

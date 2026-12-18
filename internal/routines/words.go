@@ -136,7 +136,24 @@ func When(lang string, t, now time.Time) string {
 	return i18n.T(lang, "%s at %s", t.Format("2006-01-02"), clock)
 }
 
-// says is a finding's sentence in the language.
+// Says is a finding's sentence in the language.
+func (e *Engine) Says(lang string, f Finding) string { return e.says(lang, f) }
+
+// WatchTitle is a watch's title in the language.
+func (e *Engine) WatchTitle(lang string, w WatchInfo) string {
+	if w.Key == NewAdmins {
+		return newAdminsTitle.In(lang, nil)
+	}
+	for _, c := range e.conns() {
+		if m := c.Module(); m != nil && c.ID == w.Conn {
+			if tr := m.Translations[lang][w.Title]; tr != "" {
+				return tr
+			}
+		}
+	}
+	return w.Title
+}
+
 func (e *Engine) says(lang string, f Finding) string {
 	text := f.Template
 	switch {
