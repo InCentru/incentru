@@ -57,3 +57,8 @@ func SecretValue(s string) bool { return secretShapes.MatchString(s) }
 
 // HideSecrets returns text with each value shaped like a secret replaced by Withheld.
 func HideSecrets(text string) string { return secretShapes.ReplaceAllLiteralString(text, Withheld) }
+
+// ReplaceSecrets returns text with each value shaped like a secret replaced by with.
+func ReplaceSecrets(text, with string) string {
+	return secretShapes.ReplaceAllLiteralString(text, with)
+}

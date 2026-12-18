@@ -426,6 +426,10 @@ func (s *Server) guard(next http.Handler) http.Handler {
 					limit = maxOpenAPIBody // an API's whole description
 				case "/api/data/import":
 					limit = maxImportBody // a whole setup file
+				case "/api/copies/open":
+					limit = maxCopyFile // a file to open
+				case "/api/copies/text", "/api/copies/names-back":
+					limit = maxCopyTextBody // a pasted text
 				}
 				r.Body = http.MaxBytesReader(w, r.Body, limit)
 			}

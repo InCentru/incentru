@@ -19,9 +19,11 @@ import (
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/copies"
 	"github.com/InCentru/incentru/internal/fileutil"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/index"
+	"github.com/InCentru/incentru/internal/masking"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -789,9 +791,13 @@ func (e *Engine) saveList(r contract.Routine, run *Run, l contract.DoList, fs []
 		}
 		table = append(table, line)
 	}
-	masked, _ := e.cfg.Mask(table).([]any)
 	dir := filepath.Join(e.cfg.State, ListsDir)
 	name := fmt.Sprintf("%s-%s.csv", l.Name, run.Started.Format("2006-01-02"))
+	if e.cfg.Env != nil {
+		e.listCopy(run, l.Name, name, dir, cols, table)
+		return
+	}
+	masked, _ := e.cfg.Mask(table).([]any)
 	var b strings.Builder
 	w := csv.NewWriter(&b)
 	_ = w.Write(cols)
@@ -813,6 +819,47 @@ func (e *Engine) saveList(r contract.Routine, run *Run, l contract.DoList, fs []
 		}
 	}
 	run.Did = append(run.Did, i18n.F("Could not save the list."))
+}
+
+// listCopy saves a list with people's details replaced as a copy, which can put them back: the
+// names, email addresses and logins of the people the index knows and every detail shaped like
+// an email address, a phone number, an IBAN or a personal numeric code get stand-ins such as
+// "[name 1]".
+func (e *Engine) listCopy(run *Run, listName, name, dir string, cols []string, table []any) {
+	var st *index.Store
+	if e.cfg.Index != nil {
+		st = e.cfg.Index()
+	}
+	sc := copies.NewScanner(copies.KnownPeople(st))
+	tab := masking.NewTable()
+	sec := copies.Section{Columns: cols, Rows: make([][]string, 0, len(table))}
+	for _, line := range table {
+		cells, _ := line.([]any)
+		row := make([]string, len(cells))
+		for i, c := range cells {
+			row[i] = sc.Scan(fmt.Sprint(c), tab)
+		}
+		sec.Rows = append(sec.Rows, row)
+	}
+	sheet := &copies.Sheet{Title: fmt.Sprintf("%s, %s", listName, run.Started.Format("2006-01-02")), Sections: []copies.Section{sec}}
+	c := &copies.Copy{ID: copies.NewID(), Made: e.cfg.Now(), Title: sheet.Title, Kind: copies.KindList, Format: copies.CSV,
+		Table: tab.Map(), Sheet: sheet, Replaced: sheet.Replaced()}
+	b, err := copies.File(copies.CSV, sheet, c.ID, copies.Labels{})
+	if err == nil {
+		c.Hashes = []string{copies.Hash(b)}
+		err = copies.NewStore(e.cfg.State, e.cfg.Env).Save(c)
+	}
+	if err == nil {
+		if err = os.MkdirAll(dir, 0o700); err == nil {
+			err = fileutil.WriteAtomic(dir, name, b, 0o600)
+		}
+	}
+	if err != nil {
+		run.Did = append(run.Did, i18n.F("Could not save the list."))
+		return
+	}
+	run.List, run.ListCopy = name, c.ID
+	run.Did = append(run.Did, i18n.F("Saved a list of %s rows with people's details replaced.", i18n.V(fmt.Sprint(len(sec.Rows)))))
 }
 
 // ListPath is the path of a saved list, or an error when there is none by the name.

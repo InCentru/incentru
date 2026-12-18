@@ -6,6 +6,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -59,7 +60,12 @@ const pageScript = `(function () {
     try { url = new URL(a.href, location.href); } catch (e) { return false; }
     if (a.hasAttribute("download") && blobs[url.href]) {
       var name = a.getAttribute("download") || "incentru.txt";
-      blobs[url.href].text().then(function (text) { post({ save: { name: name, text: text } }); });
+      var reader = new FileReader();
+      reader.onload = function () {
+        var d = String(reader.result);
+        post({ save: { name: name, data: d.slice(d.indexOf(",") + 1) } });
+      };
+      reader.readAsDataURL(blobs[url.href]);
       return true;
     }
     if (url.protocol === "blob:" || url.protocol === "javascript:") return false;
@@ -88,11 +94,12 @@ type pageMessage struct {
 	SignIn bool   `json:"signIn"`
 	Save   *struct {
 		Name string `json:"name"`
-		Text string `json:"text"`
+		// Data is the file's bytes as base64.
+		Data string `json:"data"`
 	} `json:"save"`
 }
 
-// maxPageMessage is the largest message read from the page: a whole setup file.
+// maxPageMessage is the largest message read from the page: a whole file it saves, as base64.
 const maxPageMessage = 32 << 20
 
 // fromPage carries out what the page script sent.
@@ -107,7 +114,12 @@ func (a *app) fromPage(raw string) {
 	case m.SignIn:
 		a.signIn()
 	case m.Save != nil:
-		path, err := saveDownload(downloadsDir(), m.Save.Name, m.Save.Text)
+		data, err := base64.StdEncoding.DecodeString(m.Save.Data)
+		if err != nil {
+			log.Printf("the file could not be read: %v", err)
+			return
+		}
+		path, err := saveDownload(downloadsDir(), m.Save.Name, data)
 		if err != nil {
 			log.Printf("the file could not be saved: %v", err)
 			return
@@ -129,8 +141,8 @@ func openOutside(raw string) {
 
 var unsafeName = regexp.MustCompile(`[^A-Za-z0-9._ -]+`)
 
-// saveDownload writes text to a new file in dir named as the page asked, made safe.
-func saveDownload(dir, name, text string) (string, error) {
+// saveDownload writes data to a new file in dir named as the page asked, made safe.
+func saveDownload(dir, name string, data []byte) (string, error) {
 	name = strings.Trim(unsafeName.ReplaceAllString(filepath.Base(name), "-"), ". ")
 	if len(name) > 100 {
 		name = name[len(name)-100:]
@@ -155,7 +167,7 @@ func saveDownload(dir, name, text string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		_, err = f.WriteString(text)
+		_, err = f.Write(data)
 		if cerr := f.Close(); err == nil {
 			err = cerr
 		}

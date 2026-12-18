@@ -301,6 +301,7 @@ func (s *Server) routes() http.Handler {
 	s.indexRoutes(mux)
 	s.taskRoutes(mux)
 	s.routineRoutes(mux)
+	s.copyRoutes(mux)
 	mux.HandleFunc("GET /api/connections/{name}", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (ConnectionDetail, error) { return s.ops.Connection(r.Context(), r.PathValue("name")) }))
 	})

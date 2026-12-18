@@ -96,9 +96,11 @@ type Run struct {
 	// TaskRun is the task run it started; ApprovalID the change waiting for the person's OK.
 	TaskRun    string `json:"task_run,omitempty"`
 	ApprovalID string `json:"approval_id,omitempty"`
-	// List is the file name of the list it saved.
-	List  string `json:"list,omitempty"`
-	State string `json:"state"`
+	// List is the file name of the list it saved; ListCopy the copy that can put the names in it
+	// back.
+	List     string `json:"list,omitempty"`
+	ListCopy string `json:"list_copy,omitempty"`
+	State    string `json:"state"`
 	// Report is what a report the run made shows, people's details replaced.
 	Report []*tasks.Shown `json:"report,omitempty"`
 	// Summary says the run goes into the next email summary.

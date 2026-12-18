@@ -26,6 +26,7 @@ export function jobs(a: Answers): Job[] {
   return [
     ...tasks,
     { key: "find", title: t("Find a person or thing"), line: t("In all your systems at once"), href: "#find", icon: "find" },
+    { key: "copy", title: t("Copy safely"), line: t("Text for any AI chat, email or forum, without names"), href: "#copy", icon: "copy" },
     { key: "add", title: t("Add a system"), line: t("A website, a shop, a helpdesk and more"), href: "#connect", icon: "plug" },
     { key: "check", title: t("Check your systems"), line: t("See that each one still works"), href: "#systems", icon: "check" },
   ];

@@ -156,9 +156,9 @@ func (s Settings) classRule(class Class, conn string) (rule, from string) {
 // FromEverySystem or FromLevel.
 func (s Settings) ClassRuleOn(class Class, conn string) (rule, from string) {
 	if r, from := s.classRule(class, conn); r != "" {
-		return r, from
+		return s.forCopy(r, class), from
 	}
-	return ruleAt(s.Level, class), FromLevel
+	return s.forCopy(ruleAt(s.Level, class), class), FromLevel
 }
 
 // PresetOn tells which preset the settings follow on connection conn ("" for every connection).

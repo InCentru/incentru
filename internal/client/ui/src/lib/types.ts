@@ -458,6 +458,8 @@ export interface RoutineRun {
   task_run?: string;
   approval_id?: string;
   list?: string;
+  /** list_copy saves the list again, in other formats, and puts the names back. */
+  list_copy?: string;
 }
 
 export interface RoutineDetail extends RoutineSummary {
@@ -493,4 +495,72 @@ export interface WatchInfo {
   title: string;
   topic?: string;
   change?: boolean;
+}
+
+/** CopySource names what a copy without names is made of. */
+export interface CopySource {
+  person?: string;
+  thing?: string;
+  find?: { q: string; kinds?: string[]; systems?: string[] };
+  list?: string;
+}
+
+/** CopyCount is how many details of one kind a copy replaces, in words. */
+export interface CopyCount {
+  kind: string;
+  count: number;
+  words: string;
+}
+
+export interface CopyTable {
+  title?: string;
+  columns: string[];
+  rows: string[][];
+}
+
+export interface CopyPreview {
+  title: string;
+  replaced: CopyCount[];
+  left_out: string[];
+  kept: string[];
+  sample: CopyTable;
+}
+
+/** CopyFile is a file to save, its bytes as base64. */
+export interface CopyFile {
+  copy?: string;
+  name: string;
+  type: string;
+  data: string;
+}
+
+export interface CopySummary {
+  id: string;
+  title: string;
+  kind: "page" | "list" | "text";
+  format?: string;
+  made: string;
+  replaced: CopyCount[];
+}
+
+export interface SafeText {
+  copy: string;
+  text: string;
+  replaced: CopyCount[];
+}
+
+export interface NamesBack {
+  copy: string;
+  text: string;
+  filled: number;
+  unknown: string[];
+}
+
+export interface CopyOpened {
+  copy: string;
+  title: string;
+  sections: CopyTable[];
+  filled: number;
+  unknown: string[];
+  file?: CopyFile;
 }

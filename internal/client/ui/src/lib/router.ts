@@ -23,6 +23,7 @@ export const SCREENS: Record<string, Screen> = {
   // name who or what the page shows.
   person: { place: "find", title: N_("Person") },
   thing: { place: "find", title: N_("Details") },
+  copy: { place: "home", title: N_("Copy safely") },
   tasks: { place: "tasks", title: N_("Tasks") },
   task: { place: "tasks", title: N_("Task") },
   run: { place: "tasks", title: N_("Task") },

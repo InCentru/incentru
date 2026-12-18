@@ -22,6 +22,10 @@ Masking is on by default at level `masked`; InCentru Cloud can change the settin
 `INCENTRU_MASKING_FLOOR` when it is set. Field names (object keys) are never masked, so data used as a
 key is sent as it is.
 
+Masking also makes the copies you save to send to someone, with stricter rules: a copy never
+holds a person's detail as written, whatever an AI tool may see (see
+[Share without names](share-without-names.md)).
+
 ## What your AI may see
 
 You choose what the AI may see with a preset. Each one says what happens to four kinds of field:

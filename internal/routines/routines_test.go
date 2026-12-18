@@ -17,6 +17,7 @@ import (
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/copies"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
@@ -317,6 +318,9 @@ func TestAFoundRoutineTellsOnlyWhatIsNew(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := w.idx.Save(&index.Snapshot{Conn: "c1", Accounts: []index.Account{{ID: "u1", Name: "Mei Chen"}}}); err != nil {
+		t.Fatal(err)
+	}
 	w.tick()
 	w.set(now.Add(2 * time.Hour))
 	w.tick()
@@ -329,8 +333,16 @@ func TestAFoundRoutineTellsOnlyWhatIsNew(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(path)
-	if !strings.Contains(string(b), "[Person 1]") || strings.Contains(string(b), "Mei Chen") {
+	if !strings.Contains(string(b), "[name 1]") || strings.Contains(string(b), "Mei Chen") {
 		t.Fatalf("list: %s", b)
+	}
+	// The list is a copy, which puts the names back.
+	c, err := copies.NewStore(w.dir, w.e.cfg.Env).Load(runs[0].ListCopy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o, err := copies.Open(b, []*copies.Copy{c}); err != nil || !strings.Contains(o.Back.Sections[0].Rows[0][2], "Mei Chen") {
+		t.Fatalf("opened: %+v %v", o, err)
 	}
 	// What the summary says has stand-ins too.
 	st, _ := w.e.st.state()

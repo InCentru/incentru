@@ -11,6 +11,8 @@ Other systems' marks are trademarks of their owners.
 The disposable email domain list (internal/masking/disposable_domains.txt) comes from
 disposable-email-domains (https://github.com/disposable-email-domains/disposable-email-domains),
 CC0-1.0.
+The IBM Plex Sans fonts (internal/copies/fonts) are Copyright 2017 IBM Corp., licensed under the
+SIL Open Font License 1.1 (internal/copies/fonts/OFL.txt).
 The Windows app includes the Microsoft WebView2 loader, under this licence:
 
 Copyright (C) Microsoft Corporation. All rights reserved.

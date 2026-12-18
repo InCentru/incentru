@@ -411,3 +411,9 @@ func (w *profiler) value(field string, v any) {
 	f.counted++
 	f.distinct[text] = struct{}{}
 }
+
+// ValidIBAN reports whether s is an IBAN with a right check number. Spaces are allowed.
+func ValidIBAN(s string) bool { return validIBAN(s) }
+
+// ValidCNP reports whether s is a Romanian personal numeric code with a right control digit.
+func ValidCNP(s string) bool { return validCNP(s) }
