@@ -49,7 +49,7 @@ func (e *Engine) summary(ctx context.Context, v *indexView, now time.Time) {
 			now.Format("15:04"), sum.Next.Format("15:04")) + "\n\n" + body
 	}
 	run := &Run{ID: newRunID(), Name: i18n.T(lang, "Email summary"), Started: now}
-	err = e.email(ctx, run, cfg.To, i18n.T(lang, "incentru summary, %s", now.Format("2006-01-02")), body)
+	err = e.email(ctx, run, cfg.To, i18n.T(lang, "incentru summary, %s", now.Format("2006-01-02")), body, nil)
 	if err != nil {
 		e.cfg.Log.Warn("the email summary could not be sent", "error", err)
 	}

@@ -5,6 +5,7 @@ package routines
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/csv"
 	"encoding/json"
 	"errors"
@@ -414,7 +415,11 @@ func (e *Engine) task(ctx context.Context, r contract.Routine, run *Run, d contr
 		run.Did = append(run.Did, i18n.F("Made %s.", title))
 		run.Summary = true
 		vars["report"] = reportOf(p)
-		run.Report = e.maskReport(p.Results())
+		if page := e.cfg.Tasks.Report(ctx, p); page != nil {
+			e.reportPage(run, page)
+		} else {
+			run.Report = e.maskReport(p.Results())
+		}
 		return true
 	}
 	if changes > 0 && e.asks(r) {
@@ -503,6 +508,41 @@ func (e *Engine) maskReport(shown []*tasks.Shown) []*tasks.Shown {
 		out = append(out, c)
 	}
 	return out
+}
+
+// reportPage keeps a report's page with people's details replaced, and saves it as a PDF copy
+// that can put them back.
+func (e *Engine) reportPage(run *Run, page *tasks.Report) {
+	var st *index.Store
+	if e.cfg.Index != nil {
+		st = e.cfg.Index()
+	}
+	lang := e.cfg.Lang()
+	masked, c := page.Masked(lang, copies.KnownPeople(st), e.cfg.Now())
+	run.Page = masked
+	if e.cfg.Env == nil {
+		return
+	}
+	c.Format = copies.PDF
+	b, err := copies.File(copies.PDF, c.Sheet, c.ID, reportLabels(lang))
+	if err == nil {
+		c.Hashes = []string{copies.Hash(b)}
+		err = copies.NewStore(e.cfg.State, e.cfg.Env).Save(c)
+	}
+	if err != nil {
+		run.Did = append(run.Did, i18n.F("Could not save the report as a PDF."))
+		return
+	}
+	run.ReportCopy = c.ID
+	run.reportPDF = b
+}
+
+// reportLabels are the words a report's PDF says about itself.
+func reportLabels(lang string) copies.Labels {
+	return copies.Labels{
+		Footer: i18n.T(lang, "Some details in this copy are replaced by stand-ins such as [name 1]. Only the computer that made it can put them back."),
+		Page:   i18n.T(lang, "Page %d of %d"),
+	}
 }
 
 func bindingOf(p *tasks.Plan) string {
@@ -655,8 +695,14 @@ func (e *Engine) tell(ctx context.Context, r contract.Routine, run *Run, t contr
 	}
 	if t.Email {
 		to := e.recipients(r, t.To)
+		run.attach = len(run.reportPDF) > 0 && e.canAttach()
 		body := e.runText(lang, run, fs)
-		if err := e.email(ctx, run, to, r.Name, body); err != nil {
+		var files []any
+		if run.attach {
+			files = append(files, map[string]any{"name": copies.Slug(run.Page.Title) + "-" + run.Page.Period.From + ".pdf",
+				"content_type": "application/pdf", "data": base64.StdEncoding.EncodeToString(run.reportPDF)})
+		}
+		if err := e.email(ctx, run, to, r.Name, body, files); err != nil {
 			run.Did = append(run.Did, i18n.F("Could not send the email: %s", i18n.V(err.Error())))
 		} else {
 			run.Did = append(run.Did, i18n.F("Sent it by email."))
@@ -698,7 +744,26 @@ func splitAddresses(s string) []string {
 
 // email sends a plain-text email through the summary's email connection, as a task of one
 // action the routine runs: the owner's locks apply.
-func (e *Engine) email(ctx context.Context, run *Run, to []string, subject, body string) error {
+// canAttach says whether the summary's email connection can attach files to a message.
+func (e *Engine) canAttach() bool {
+	if e.cfg.Summary == nil {
+		return false
+	}
+	id := e.cfg.Summary().Connection
+	for _, c := range e.conns() {
+		if c.ID != id && c.Name != id {
+			continue
+		}
+		if m := c.Module(); m != nil && m.Actions["send"] != nil {
+			props, _ := m.Actions["send"].InputSchema["properties"].(map[string]any)
+			return props["attachments"] != nil
+		}
+	}
+	return false
+}
+
+// files, when given, are attached if the connection's send action takes attachments.
+func (e *Engine) email(ctx context.Context, run *Run, to []string, subject, body string, files []any) error {
 	if e.cfg.Summary == nil || e.cfg.Summary().Connection == "" {
 		return errors.New("no email connection is chosen for the summary")
 	}
@@ -706,6 +771,10 @@ func (e *Engine) email(ctx context.Context, run *Run, to []string, subject, body
 		return errors.New("no address to send it to")
 	}
 	conn := e.cfg.Summary().Connection
+	inputs := map[string]any{"to": strings.Join(to, ", "), "subject": subject, "body": body}
+	if len(files) > 0 && e.canAttach() {
+		inputs["attachments"] = files
+	}
 	for _, c := range e.conns() {
 		if c.ID == conn {
 			conn = c.Name
@@ -713,7 +782,7 @@ func (e *Engine) email(ctx context.Context, run *Run, to []string, subject, body
 	}
 	by := tasks.By{Tool: activity.RoutineTool, RoutineRun: run.ID, Routine: run.Name}
 	p, err := e.cfg.Tasks.Plan(ctx, tasks.PrefixAction+conn+":send",
-		tasks.Request{Inputs: map[string]any{"to": strings.Join(to, ", "), "subject": subject, "body": body}, By: by}, nil)
+		tasks.Request{Inputs: inputs, By: by}, nil)
 	if err != nil {
 		return err
 	}
