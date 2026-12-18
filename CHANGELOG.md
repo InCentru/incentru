@@ -4,6 +4,20 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- Share without names: a person's page, a thing's page and the results of a search can be saved
+  as a spreadsheet, CSV or PDF with people's names, email addresses, phone numbers and other
+  details replaced by stand-ins such as `[name 1]`. The app shows what will be replaced before
+  saving. What each stand-in stands for stays on this computer, encrypted, so opening the copy
+  later, or a spreadsheet someone sent back, shows the names again. The new **Copy safely** page,
+  from Home, does the same with any pasted text and puts the names back in the answer, for any AI
+  chat, email or forum, with no AI tool set up. See [Share without names](docs/share-without-names.md).
+
+- A routine's list now replaces people's details with `[name 1]`, `[email 1]` and the like instead
+  of `[person 1]`, and keeps what they stand for, so **Copy safely** can put the names back. The
+  routine's page saves the same list as a spreadsheet or PDF too.
+
+- The app window saves files of any kind, such as a spreadsheet, not only text.
+
 - Undoing a task no longer takes away what a step found already in place: when the system says a
   step changed nothing, such as adding someone to a group they are already in, the step shows
   "Nothing changed: it was already so." and undo leaves it alone. The built-in LDAP connector

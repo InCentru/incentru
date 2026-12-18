@@ -25,6 +25,10 @@ turned off, or signs in without a second step, also gets the task meant for that
 offers one. A system that offers no task for them shows no button. **What happened lately** lists
 the changes noticed in the systems and the tasks run from the app for this person or thing.
 
+To send a page or a list of results to someone, **Save a copy without names** saves it as a
+spreadsheet, CSV or PDF with people's details replaced by stand-ins that only this computer can
+put back (see [Share without names](share-without-names.md)).
+
 **Open in** takes you to the account or thing in its own system, when the system says where it is.
 
 While a system is being looked through for the first time, Find says so and shows more by itself when

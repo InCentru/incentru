@@ -190,8 +190,10 @@ func (o *nodeOps) personCopy(ctx context.Context, cs *copyState, m *copies.Maske
 	var rows []map[string]string
 	for _, a := range v.Accounts {
 		rec := map[string]any{"id": a.ID, "name": a.Name, "email": a.Email, "login": a.Login, "off": !a.On,
-			"admin": a.Admin, "groups": strs(a.Groups), "roles": strs(a.Roles), "two_step": a.TwoStep,
-			"last_sign_in": when(a.LastSignIn)}
+			"admin": a.Admin, "groups": strs(a.Groups), "roles": strs(a.Roles), "last_sign_in": when(a.LastSignIn)}
+		if a.TwoStep != nil {
+			rec["two_step"] = *a.TwoStep
+		}
 		for _, f := range a.Facts {
 			k := factKey(f.Label)
 			if _, taken := rec[k]; k == "" || taken {

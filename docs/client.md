@@ -29,7 +29,10 @@ appears, it carries its mark: the logo, a neutral glyph or its initials (see [Lo
 
   ![Home, with a change that waits and two systems](images/home-approval.png)
 - **Find** looks for people and things in all your systems at once, and shows them by kind. Each
-  person, group and thing has a page of its own (see [Find people and things](find.md)).
+  person, group and thing has a page of its own (see [Find people and things](find.md)). A page or
+  a list of results can be saved without names, to send to someone (see
+  [Share without names](share-without-names.md)). **Copy safely**, from Home, does the same with
+  any text you paste, for any chat, email or forum, and puts the names back in the answer.
 - **Tasks** is the place for everyday jobs in your systems. Once you use an AI tool, it lists the ready
   requests your systems' integrations bring (see [Tasks](connector-contract.md#tasks)), each with
   a Copy button to paste it into your AI tool; a request that changes something says you approve it
