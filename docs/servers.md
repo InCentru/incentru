@@ -20,6 +20,7 @@ It installs incentru as a service, starts it and starts it again after a restart
 | Runs as | the `incentru` system user | a named user: `--user NAME`, or the user who ran `sudo` | LocalService |
 | Systems and settings | `/var/lib/incentru` | `/Library/Application Support/incentru` | `%ProgramData%\incentru` |
 | Service settings | `/etc/incentru/incentru.env` | `incentru.env` in the state folder | `incentru.env` in the state folder |
+| Lock file (`--locks-file`) | `/etc/incentru/locks.json` | `/etc/incentru/locks.json` | `%ProgramFiles%\incentru\locks.json` |
 | Messages | the journal | `/Library/Logs/incentru/server.log` | `%ProgramData%\incentru\logs\server.log` |
 
 Options:
