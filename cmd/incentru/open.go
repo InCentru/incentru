@@ -68,6 +68,7 @@ func headlessText(installed bool) string {
 	if installed {
 		return `incentru runs as a service on this machine.
 
+  ` + asAdmin("incentru server pair") + `     connect the incentru app on your computer to it
   ` + asAdmin("incentru server status") + `   what it looks after, and whether it runs
   ` + asAdmin("incentru server logs") + `     its latest messages
   ` + asAdmin("incentru apply -f FILE") + `   add systems and routines from a file
@@ -79,6 +80,8 @@ Run 'incentru help' for the commands.
 it runs your routines day and night, and a team can share it.
 
   ` + asAdmin("incentru server install") + `   run incentru as a service on this machine
+  ` + asAdmin("incentru server pair") + `      then connect the incentru app on your computer to it
+                                (in the app: Settings, Server and team, Connect to a server)
 
 To open this machine's own incentru through an SSH tunnel instead, run 'incentru client --no-browser'.
 Run 'incentru help' for the commands.
@@ -165,6 +168,12 @@ func callClient(ctx context.Context, dir, path string, out any) error {
 
 // clientRequest makes a request with the launch key to the Client running on dir.
 func clientRequest(ctx context.Context, dir, method, path string, out any) error {
+	return clientSend(ctx, dir, method, path, struct{}{}, out)
+}
+
+// clientSend makes a request with the launch key to the Client running on dir, sending in as
+// JSON unless the method is GET.
+func clientSend(ctx context.Context, dir, method, path string, in, out any) error {
 	port, key, ok := client.ReadClient(dir)
 	if !ok || key == "" {
 		return errors.New("no Client is running")
@@ -173,7 +182,11 @@ func clientRequest(ctx context.Context, dir, method, path string, out any) error
 	defer cancel()
 	var body io.Reader
 	if method != http.MethodGet {
-		body = bytes.NewReader([]byte("{}"))
+		raw, err := json.Marshal(in)
+		if err != nil {
+			return err
+		}
+		body = bytes.NewReader(raw)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, fmt.Sprintf("http://127.0.0.1:%d%s", port, path), body)
 	if err != nil {

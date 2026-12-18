@@ -24,7 +24,7 @@ const maxLen = 512
 var Screens = map[string]bool{
 	"home": true, "find": true, "tasks": true, "systems": true, "approvals": true, "connections": true, "connect": true, "sessions": true,
 	"activity": true, "settings": true, "privacy": true, "health": true, "data": true,
-	"ai-tools": true, "cloud": true, "start": true,
+	"ai-tools": true, "cloud": true, "start": true, "server": true,
 }
 
 var (

@@ -2663,5 +2663,11 @@
  "This needs the incentru service on this machine.": "Pentru asta e nevoie de serviciul incentru pe acest calculator.",
  "The code has 16 letters and digits, such as 7KQ2-M4XD-9PRT-3HWN.": "Codul are 16 litere și cifre, de exemplu 7KQ2-M4XD-9PRT-3HWN.",
  "Can't reach that address from this computer.": "Adresa aceea nu poate fi accesată de pe acest calculator.",
- "Do this on the server's own screen.": "Fă asta direct pe server."
+ "Do this on the server's own screen.": "Fă asta direct pe server.",
+ "%s: a change waits for your OK": "%s: o modificare așteaptă acordul tău",
+ "%d changes on servers wait for your OK": {
+  "one": "%d modificare de pe un server așteaptă acordul tău",
+  "few": "%d modificări de pe servere așteaptă acordul tău",
+  "other": "%d de modificări de pe servere așteaptă acordul tău"
+ }
 }

@@ -5,6 +5,7 @@ package client
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net"
@@ -320,4 +321,79 @@ func (s *Server) proxy(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(resp.StatusCode)
 	_, _ = io.Copy(w, resp.Body)
+}
+
+// WatchServers asks each paired server every minute for the changes that wait for approval
+// there, and notifies about each new one with the server's name. The app's count of what needs
+// the owner includes them.
+func (s *Server) WatchServers(ctx context.Context, every time.Duration, notify func(Notice) error) {
+	if s.servers == nil {
+		return
+	}
+	seen := map[string]bool{}
+	first := true
+	tick := time.NewTicker(every)
+	defer tick.Stop()
+	for {
+		waiting := 0
+		for _, p := range s.servers.List() {
+			changes, err := s.serverApprovals(ctx, p)
+			if err != nil {
+				continue
+			}
+			for _, c := range changes {
+				if c.State != "pending" {
+					continue
+				}
+				waiting++
+				key := p.ID + "/" + c.ID
+				if seen[key] {
+					continue
+				}
+				seen[key] = true
+				if first {
+					continue
+				}
+				lang := s.ops.Language(ctx)
+				summary := c.Summary
+				if summary == "" {
+					summary = AskText(c, lang)
+				}
+				_ = notify(Notice{
+					ID: "server-" + key, Title: i18n.T(lang, "%s: a change waits for your OK", p.Name),
+					Body: CleanText(summary), Route: "server",
+				})
+			}
+		}
+		s.serverWaiting.Store(int64(waiting))
+		first = false
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
+}
+
+func (s *Server) serverApprovals(ctx context.Context, p pairing.PairedServer) ([]ApprovalSummary, error) {
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+p.Address+"/api/approvals", nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := s.serverClient(p).Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, errors.New(resp.Status)
+	}
+	var v ApprovalsView
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&v); err != nil {
+		return nil, err
+	}
+	s.servers.Seen(p.ID, s.now())
+	return v.Changes, nil
 }

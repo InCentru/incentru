@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/InCentru/incentru/internal/i18n"
@@ -96,6 +97,8 @@ type Server struct {
 	servers    *pairing.Servers
 	appName    string
 	serverHTTP sync.Map // *http.Client to each paired server, by id and fingerprint
+	// serverWaiting counts the changes waiting for approval on the paired servers.
+	serverWaiting atomic.Int64
 
 	hostMu sync.Mutex
 	host   string       // the other address the Client listens on, or ""
