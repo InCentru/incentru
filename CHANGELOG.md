@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- The app finds incentru servers on the local network: **Connect to a server** lists them, so
+  you choose one and type only the pairing code. Servers answer multicast DNS on UDP port 5353;
+  `server install --no-discovery` turns that off. The code still proves which server answers.
 - Watches can use the time they run: `now` in a watch's `read` (`input`, `items`, `when`) and in
   `index.if`, and `day(...)` to turn a time into a date such as `2026-12-17`: `day(now, -1)` is
   yesterday. Routines and tasks can use `day(...)` too.
