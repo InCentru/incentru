@@ -4,6 +4,7 @@
 package contract
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -152,10 +153,14 @@ type Action struct {
 }
 
 // Undo is an action's "undo" key: the key of another action of the module that undoes it (a
-// JSON string), or false when it cannot be undone.
+// JSON string), an object {"action": key, "input": {field: CEL}} that also says how the undo's
+// input is built, or false when it cannot be undone.
 type Undo struct {
 	// Action is the key of the action that undoes this one.
 	Action string
+	// Input maps each input field of the undo action to a CEL expression over the step's input,
+	// its out and before. Without it the undo gets the step's own input.
+	Input map[string]string
 	// Never is set when the action cannot be undone.
 	Never bool
 }
@@ -163,13 +168,27 @@ type Undo struct {
 // IsZero says the key is not there.
 func (u Undo) IsZero() bool { return u.Action == "" && !u.Never }
 
-// UnmarshalJSON reads a string or false.
+// UnmarshalJSON reads a string, an {action, input} object or false.
 func (u *Undo) UnmarshalJSON(b []byte) error {
 	var v any
 	if err := json.Unmarshal(b, &v); err != nil {
 		return err
 	}
 	switch v := v.(type) {
+	case map[string]any:
+		var o struct {
+			Action string            `json:"action"`
+			Input  map[string]string `json:"input"`
+		}
+		d := json.NewDecoder(bytes.NewReader(b))
+		d.DisallowUnknownFields()
+		if err := d.Decode(&o); err != nil {
+			return fmt.Errorf("undo as an object is {\"action\": key, \"input\": {field: expression}}: %w", err)
+		}
+		if o.Action == "" {
+			return errors.New("undo needs \"action\": the key of the action that undoes this one")
+		}
+		*u = Undo{Action: o.Action, Input: o.Input}
 	case string:
 		if v == "" {
 			return errors.New("undo names an action: give its key, or false")
@@ -190,6 +209,12 @@ func (u *Undo) UnmarshalJSON(b []byte) error {
 func (u Undo) MarshalJSON() ([]byte, error) {
 	if u.Never {
 		return []byte("false"), nil
+	}
+	if len(u.Input) > 0 {
+		return json.Marshal(struct {
+			Action string            `json:"action"`
+			Input  map[string]string `json:"input"`
+		}{u.Action, u.Input})
 	}
 	return json.Marshal(u.Action)
 }
@@ -342,6 +367,11 @@ type NamedAction struct {
 // LanguageNeeded is the oldest language version the module's keys are in, and the first key
 // that needs it ("" when language 1 is enough).
 func (m *Module) LanguageNeeded() (int, string) {
+	for _, op := range m.Operations() {
+		if len(op.Action.Undo.Input) > 0 {
+			return UndoInputLanguage, "undo input"
+		}
+	}
 	for _, t := range m.Tasks {
 		if len(t.Fits) > 0 {
 			return FitsLanguage, "fits"

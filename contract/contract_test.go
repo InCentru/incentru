@@ -6,6 +6,7 @@ package contract
 import (
 	"encoding/json"
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -23,6 +24,8 @@ func TestParseReadsEveryLanguageVersion(t *testing.T) {
 		`{"key":"x","kind":"declarative","language":5,"base_url":"conn.base","actions":{"list":{"read_only":true}},
 			"index":{"kinds":[{"kind":"order","label":"Orders","action":"list","rows":"out.rows","fields":{"id":"row.id","title":"row.number"},
 			"facts":[{"label":"Total","value":"row.total"}],"links":[{"label":"Customer","kind":"person","value":"row.email"}]}]}}`,
+		`{"key":"x","kind":"declarative","language":9,"base_url":"conn.base","actions":{
+			"create":{"undo":{"action":"delete","input":{"id":"out.id"}}},"delete":{}}}`,
 	} {
 		if _, err := Parse([]byte(raw)); err != nil {
 			t.Errorf("%s: %v", raw, err)
@@ -31,12 +34,12 @@ func TestParseReadsEveryLanguageVersion(t *testing.T) {
 }
 
 func TestParseRefusesANewerLanguageWithAVersionError(t *testing.T) {
-	_, err := Parse([]byte(`{"key":"x","kind":"declarative","language":9,"base_url":"conn.base","stream":{"a":1}}`))
+	_, err := Parse([]byte(`{"key":"x","kind":"declarative","language":10,"base_url":"conn.base","stream":{"a":1}}`))
 	var ve *VersionError
-	if !errors.As(err, &ve) || ve.Version != 9 || ve.Min != MinLanguage || ve.Max != LanguageVersion {
+	if !errors.As(err, &ve) || ve.Version != 10 || ve.Min != MinLanguage || ve.Max != LanguageVersion {
 		t.Fatalf("err: %v", err)
 	}
-	if want := "the module is written in declarative language 9, and this incentru reads declarative languages 1 to 8: update incentru to run it"; err.Error() != want {
+	if want := "the module is written in declarative language 10, and this incentru reads declarative languages 1 to 9: update incentru to run it"; err.Error() != want {
 		t.Fatalf("message: %q", err.Error())
 	}
 	if _, err := Parse([]byte(`{"contract":2,"key":"x","new":true}`)); !errors.As(err, &ve) {
@@ -235,12 +238,22 @@ func TestUndoKeepsItsJSONForm(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.Actions["a"].Undo != (Undo{Action: "b"}) || m.Actions["b"].Undo != (Undo{Never: true}) || !m.Actions["c"].Undo.IsZero() {
+	if !reflect.DeepEqual(m.Actions["a"].Undo, Undo{Action: "b"}) || !reflect.DeepEqual(m.Actions["b"].Undo, Undo{Never: true}) ||
+		!m.Actions["c"].Undo.IsZero() {
 		t.Fatalf("undo: %+v", m.Actions)
 	}
 	out, err := json.Marshal(m.Actions)
 	if err != nil || !strings.Contains(string(out), `"a":{"undo":"b"}`) || !strings.Contains(string(out), `"b":{"undo":false}`) ||
 		strings.Contains(string(out), `"c":{"undo"`) {
+		t.Fatalf("%s %v", out, err)
+	}
+	m, err = Parse([]byte(`{"key":"x","kind":"declarative","language":9,"base_url":"conn.base",
+		"actions":{"create":{"undo":{"action":"delete","input":{"id":"out.id"}}},"delete":{}}}`))
+	if err != nil || !reflect.DeepEqual(m.Actions["create"].Undo, Undo{Action: "delete", Input: map[string]string{"id": "out.id"}}) {
+		t.Fatalf("%+v %v", m, err)
+	}
+	out, err = json.Marshal(m.Actions["create"])
+	if err != nil || !strings.Contains(string(out), `"undo":{"action":"delete","input":{"id":"out.id"}}`) {
 		t.Fatalf("%s %v", out, err)
 	}
 }
@@ -270,6 +283,9 @@ func TestParseRefusesBadUndoAndPreviewKeys(t *testing.T) {
 		`undo is the key`:                                     `"language":3,"actions":{"a":{"undo":true}}`,
 		`always_approve needs "language": 3`:                  `"language":2,"actions":{"a":{"always_approve":true}}`,
 		`always_approve is for actions that change something`: `"language":3,"actions":{"a":{"read_only":true,"always_approve":true}}`,
+		`undo input needs "language": 9`:                      `"language":8,"actions":{"a":{"undo":{"action":"b","input":{"id":"out.id"}}},"b":{}}`,
+		`undo needs "action"`:                                 `"language":9,"actions":{"a":{"undo":{"input":{"id":"out.id"}}}}`,
+		`unknown field`:                                       `"language":9,"actions":{"a":{"undo":{"action":"b","what":1}},"b":{}}`,
 	} {
 		_, err := Parse([]byte(`{"key":"x","kind":"declarative","base_url":"conn.base",` + actions + `}`))
 		if err == nil || !strings.Contains(err.Error(), want) {

@@ -35,7 +35,8 @@
         5,
         6,
         7,
-        8
+        8,
+        9
       ]
     },
     "host": {
@@ -1488,11 +1489,30 @@
       "additionalProperties": false
     },
     "Undo": {
-      "description": "Which action undoes this one: the key of another action of the module, or false when nothing does. Language 3; not for read_only actions.",
+      "description": "Which action undoes this one: the key of another action of the module, an object {action, input} whose input maps each field of the undo action to a CEL expression over the step's input, out and before (language 9), or false when nothing does. Language 3; not for read_only actions.",
       "oneOf": [
         {
           "type": "string",
           "minLength": 1
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "minLength": 1
+            },
+            "input": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "additionalProperties": false
         },
         {
           "const": false

@@ -4,6 +4,15 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- Undoing a task no longer takes away what a step found already in place: when the system says a
+  step changed nothing, such as adding someone to a group they are already in, the step shows
+  "Nothing changed: it was already so." and undo leaves it alone. The built-in LDAP connector
+  says so for group changes.
+
+- An action's `undo` can say how the undo's input is built from what the action returned, such
+  as deleting the account it created by the new id (connector language 9). Undo also no longer
+  stops at a password the run does not keep when the undo action does not take that field.
+
 - A task input of type `group` now finds the group in the system's index by its id, email or
   name, and gives its title and link. Such an input used to show as not found.
 

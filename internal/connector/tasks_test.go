@@ -28,6 +28,22 @@ func TestCheckTasksFindsBrokenSteps(t *testing.T) {
 			t.Errorf("want %q in:\n%s", want, all)
 		}
 	}
+	m, err = contract.Parse([]byte(`{"key":"x","language":9,"actions":{
+		"create":{"undo":{"action":"delete","input":{"name":"out.name +"}}},
+		"delete":{"input_schema":{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got = nil
+	for _, p := range CheckTasks(m) {
+		got = append(got, p.String())
+	}
+	all = strings.Join(got, "\n")
+	for _, want := range []string{"actions.create.undo.input.name", `gives the action "delete" no "id"`} {
+		if !strings.Contains(all, want) {
+			t.Errorf("want %q in:\n%s", want, all)
+		}
+	}
 	if v, err := EvalTask("steps.find.out.id + '-' + input.who.email", map[string]any{
 		"steps": map[string]any{"find": map[string]any{"out": map[string]any{"id": "7"}}},
 		"input": map[string]any{"who": map[string]any{"email": "jonas@example.org"}},

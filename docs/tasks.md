@@ -53,7 +53,9 @@ cancel it.
 
 Each step that can be undone can be undone for 30 days: one step, or all of them, newest first. In
 the Client, open the run and choose Undo. On a server, use `incentru tasks undo`. A step that
-cannot be taken back, such as a sent message, says so in the preview.
+cannot be taken back, such as a sent message, says so in the preview. A step that found the
+system already as asked, such as someone already in a group, changed nothing and has nothing to
+undo: undoing the run leaves it as it was.
 
 ## Running later
 

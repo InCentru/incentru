@@ -22,7 +22,7 @@ import (
 	"github.com/InCentru/incentru/internal/secrets"
 )
 
-const testModule = `{"contract":1,"key":"dir","name":"Example Directory","kind":"builtin","version":"1","language":6,
+const testModule = `{"contract":1,"key":"dir","name":"Example Directory","kind":"builtin","version":"1","language":9,
 "actions":{
   "find":{"read_only":true},
   "status":{"read_only":true},
@@ -35,7 +35,13 @@ const testModule = `{"contract":1,"key":"dir","name":"Example Directory","kind":
   "update":{},
   "restore":{},
   "set_password":{"undo":false},
-  "delete":{"undo":false}
+  "delete":{"undo":false},
+  "create_user":{"undo":{"action":"delete_user","input":{"id":"out.id"}}},
+  "delete_user":{"undo":false,"input_schema":{"type":"object","properties":{"id":{"type":"string"}}}},
+  "invite":{"undo":"uninvite"},
+  "uninvite":{"input_schema":{"type":"object","properties":{"email":{"type":"string"}}}},
+  "grant":{"undo":"revoke"},
+  "revoke":{}
 },
 "tasks":[
   {"key":"leaving","title":"Turn off the account","family":"people","inputs":[
@@ -59,6 +65,13 @@ const testModule = `{"contract":1,"key":"dir","name":"Example Directory","kind":
      {"key":"find","title":"Find the account","action":"find","input":{"q":"input.who"}},
      {"key":"off","title":"Turn off the account","action":"disable","input":{"id":"steps.find.out.id"}},
      {"key":"note","title":"Note it","action":"update","when":"steps.off.ok","input":{"id":"steps.find.out.id"}}]},
+  {"key":"join","title":"Add an account","inputs":[{"key":"who","label":"Who","type":"text","required":true},
+     {"key":"password","label":"Password","type":"password","required":true}],
+   "steps":[
+     {"key":"create","title":"Create the account","action":"create_user","input":{"name":"input.who","password":"input.password"}},
+     {"key":"invite","title":"Invite","action":"invite","input":{"email":"input.who","password":"input.password"}},
+     {"key":"staff","title":"Add to staff","action":"grant","input":{"group":"'staff'","member":"input.who"}},
+     {"key":"admins","title":"Add to admins","action":"grant","input":{"group":"'admins'","member":"input.who"}}]},
   {"key":"count","title":"Count accounts","recipe":"report","steps":[
      {"key":"list","title":"List accounts","action":"list","show":{"label":"Accounts","rows":"out.items","columns":[{"label":"Name","value":"row.name"}]}}]}
 ]}`
@@ -87,6 +100,8 @@ type fake struct {
 	outs    map[string]any
 	entries []activity.Entry
 	now     time.Time
+	// outFor, when set, gives the output of a call that is not a dry run.
+	outFor func(action string) any
 }
 
 func (f *fake) run(_ context.Context, t *agentv2.Task) (*agentv2.Result, string) {
@@ -96,6 +111,11 @@ func (f *fake) run(_ context.Context, t *agentv2.Task) (*agentv2.Result, string)
 	f.mu.Lock()
 	f.calls = append(f.calls, call{inv.GetAction(), in, t.GetDryRun()})
 	out := f.outs[inv.GetAction()]
+	if f.outFor != nil && !t.GetDryRun() {
+		if o := f.outFor(inv.GetAction()); o != nil {
+			out = o
+		}
+	}
 	f.mu.Unlock()
 	if out == nil {
 		out = map[string]any{}
@@ -350,5 +370,66 @@ func TestStoredRunsWaitScheduleAndKeepNoPassword(t *testing.T) {
 	}
 	if r = wait(t, e, r.ID); r.State != RunDone || !slices.Equal(f.changes(), []string{`delete {"id":"u1"}`}) {
 		t.Fatalf("after the wait: %s %v", r.State, f.changes())
+	}
+}
+
+func TestUndoUsesTheCreatedIDAndLeavesWhatWasAlreadySo(t *testing.T) {
+	env, err := secrets.NewEnvelope(secrets.NewOrgKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	e, f := newEngine(t, NewStore(dir, env))
+	ctx := context.Background()
+	f.outs["create_user"] = map[string]any{"id": "new-7"}
+	// The person is already in staff: the system says it changed nothing.
+	grants := 0
+	p, err := e.Plan(ctx, "task:directory:join", Request{Inputs: map[string]any{"who": "ana", "password": "Tr1cky-Secret"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.mu.Lock()
+	f.outFor = func(action string) any {
+		if action == "grant" {
+			grants++
+			if grants == 1 {
+				return map[string]any{"changed": false}
+			}
+			return map[string]any{"changed": true}
+		}
+		return nil
+	}
+	f.mu.Unlock()
+	r, err := e.Start(ctx, p.ID, By{}, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r = wait(t, e, r.ID); r.State != RunDone {
+		t.Fatalf("join: %s", r.State)
+	}
+
+	// Undo from a fresh start, where the stored run no longer holds the password.
+	e2, f2 := newEngine(t, NewStore(dir, env))
+	steps, _, err := e2.Undo(ctx, r.ID, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{`revoke {"group":"admins","member":"ana"}`, `uninvite {"email":"ana"}`, `delete_user {"id":"new-7"}`}
+	if got := f2.changes(); !slices.Equal(got, want) {
+		t.Fatalf("undo: %v %+v", got, steps)
+	}
+	r, _ = e2.Get(r.ID)
+	if r.State != RunUndone {
+		t.Fatalf("after undo: %s", r.State)
+	}
+	for _, s := range r.Plan.Systems {
+		for _, st := range s.Steps {
+			if st.Title == "Add to staff" && (!st.Items[0].Unchanged || st.Items[0].CanUndo() || st.State != StateDone) {
+				t.Fatalf("unchanged step: %+v %+v", st, st.Items[0])
+			}
+			if st.Title == "Create the account" && st.State != StateUndone {
+				t.Fatalf("created step: %+v", st)
+			}
+		}
 	}
 }

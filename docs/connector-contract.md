@@ -463,8 +463,16 @@ Expressions read:
 | `out` | the step's own output, in `expect` and `undo` |
 
 A step that is not `undo`-able in the task can still be taken back: when its action declares
-`"undo": "<key>"`, that action undoes it, with the input the step sent. An `undo` must name an action
-that changes something, and a step whose action says `"undo": false` has none.
+`"undo": "<key>"`, that action undoes it, with the input the step sent, or with the input the
+action's `{"action", "input"}` undo builds from the step's `input`, `out` and `before` (language
+9). An `undo` must name an action that changes something, and a step whose action says
+`"undo": false` has none. A password the run no longer keeps is left out of the undo's input when
+the undo action's `input_schema` does not list that field, so it does not stop the undo.
+
+An action that changes something may return `"changed": false` when the system already was as
+asked, such as adding someone to a group they are already in. incentru then keeps no undo for that
+step, and the step shows "Nothing changed: it was already so.": undoing the task leaves the system
+as it was before the task ran.
 
 Before anything changes, incentru runs the reads that come before the first change, and shows a
 preview of every step's change. A step that depends on an earlier one is shown as "worked out when
