@@ -160,7 +160,7 @@ system answered 401 or 403) or `not_found`, the refresh goes on with the other e
 entry keeps what the last refresh found and nothing of it is seen as removed, and
 `incentru index status` and the Client's page of the system say that incentru may not read it
 (or that the system has none, for `not_found`). When every entry is refused, the refresh fails,
-since the connection's credentials are wrong. Any other error fails the refresh as before.
+since the connection's credentials are wrong. Any other error fails the refresh.
 
 A plain 404 is a permanent error. For a feature some systems do not have, let the request accept
 the 404 and give `not_found` with a [check](#checks) in its `after`:

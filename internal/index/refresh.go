@@ -207,7 +207,9 @@ func (r *Refresher) refreshOne(ctx context.Context, c Conn) error {
 		}
 		next.Entries = append(next.Entries, SnapshotEntry{Kind: k.Kind, Label: k.Label})
 		var since time.Time
-		incremental := !full && k.Since != nil
+		// An entry the previous refresh did not read is listed whole, so nothing that changed
+		// meanwhile is missed.
+		incremental := !full && k.Since != nil && entryRead(prev, k.Kind, entry)
 		if incremental {
 			since = prev.At.Add(-overlap)
 		}

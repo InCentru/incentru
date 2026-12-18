@@ -6,6 +6,7 @@ package index
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -118,10 +119,43 @@ func TestRefreshListsAKindTwiceAndKeepsWhatItMayNotRead(t *testing.T) {
 		t.Fatalf("every kind refused: %+v", st)
 	}
 
-	// Any other error fails the refresh as before.
+	// Any other error fails the refresh.
 	fail = map[string]agentv2.ErrorCode{"merges": agentv2.ErrorCode_ERROR_CODE_TRANSIENT}
 	if st := refresh(); st.State != StateFailed {
 		t.Fatalf("a transient error: %+v", st)
+	}
+}
+
+func TestRefreshListsAnEntryWholeAfterItWasRefused(t *testing.T) {
+	s := testStore(t)
+	spec := &contract.Index{Kinds: []contract.IndexKind{
+		{Kind: "issue", Label: "Issues", Action: "issues", Rows: "out.rows", Since: &contract.IndexSince{Input: "since"},
+			Fields: map[string]string{"id": "row.id"}},
+		{Kind: "product", Label: "Products", Action: "products", Rows: "out.rows", Fields: map[string]string{"id": "row.id"}}}}
+	refused, sinces := false, []bool{}
+	now := time.Now().UTC()
+	r := &Refresher{Store: s, Activity: t.TempDir(), Now: func() time.Time { return now },
+		Conns: func() ([]Conn, error) { return []Conn{{ID: "c1", Name: "Code", Connector: "code", Spec: spec}}, nil },
+		Read: func(_ context.Context, _ Conn, action string, in map[string]any) (map[string]any, error) {
+			if action == "issues" {
+				if refused {
+					return nil, &connector.Error{Code: agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED, Message: "refused"}
+				}
+				_, ok := in["since"]
+				sinces = append(sinces, ok)
+			}
+			return map[string]any{"rows": []any{map[string]any{"id": "1"}}}, nil
+		}}
+	for _, refuse := range []bool{false, false, true, false, false} {
+		refused = refuse
+		now = now.Add(10 * time.Minute) // within fullEvery: incremental where it can be
+		if err := r.Refresh(context.Background(), ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Full, incremental, (refused), whole again after the refusal, incremental.
+	if want := []bool{false, true, false, true}; !slices.Equal(sinces, want) {
+		t.Fatalf("since given: %v, want %v", sinces, want)
 	}
 }
 

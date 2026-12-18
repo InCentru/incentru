@@ -199,7 +199,7 @@ func Diff(prev, next *Snapshot, full bool, now time.Time) []Event {
 	if full {
 		for i := range prev.Records {
 			r := &prev.Records[i]
-			if read(next, r.Kind, r.Entry) && !seen[key{r.Kind, r.Entry, r.ID}] {
+			if entryRead(next, r.Kind, r.Entry) && !seen[key{r.Kind, r.Entry, r.ID}] {
 				ev(Removed, EventItem{Kind: r.Kind, Entry: r.Entry, ID: r.ID, Title: r.Title}, Event{})
 			}
 		}
@@ -207,8 +207,8 @@ func Diff(prev, next *Snapshot, full bool, now time.Time) []Event {
 	return out
 }
 
-// read says whether s listed the entry (kind, entry) and could read it.
-func read(s *Snapshot, kind, entry string) bool {
+// entryRead says whether s listed the entry (kind, entry) and could read it.
+func entryRead(s *Snapshot, kind, entry string) bool {
 	if !s.lists(kind, entry) {
 		return false
 	}
