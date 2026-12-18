@@ -168,6 +168,9 @@ func period(v any, now time.Time) (map[string]any, bool) {
 		from, to = first, now
 	case "last_month":
 		from, to = first.AddDate(0, -1, 0), first.AddDate(0, 0, -1)
+	case "last_week":
+		monday := time.Date(now.Year(), now.Month(), now.Day()-(int(now.Weekday())+6)%7, 0, 0, 0, 0, now.Location())
+		from, to = monday.AddDate(0, 0, -7), monday.AddDate(0, 0, -1)
 	case "last_7_days":
 		from, to = now.AddDate(0, 0, -7), now
 	case "last_30_days":

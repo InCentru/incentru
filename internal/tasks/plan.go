@@ -67,6 +67,9 @@ type Plan struct {
 	Kinds map[string]string `json:"kinds,omitempty"`
 
 	by By
+	// req and prepare are what the plan was made with, so a report can plan the period before.
+	req     Request
+	prepare Prepare
 }
 
 // System is the task's steps on one connection.
@@ -239,7 +242,8 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 	if e.cfg.Index != nil {
 		searcher, _ = e.cfg.Index()
 	}
-	p := &Plan{ID: newID(), Task: d.ID, Title: d.Title, Created: now, Expires: now.Add(PlanTTL), Inputs: checked, by: req.By}
+	p := &Plan{ID: newID(), Task: d.ID, Title: d.Title, Created: now, Expires: now.Add(PlanTTL), Inputs: checked, by: req.By,
+		req: req, prepare: prepare}
 	for _, in := range d.Inputs {
 		switch {
 		case in.Type == "password":
@@ -303,6 +307,7 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 	for k, old := range e.plans {
 		if now.After(old.Expires) {
 			delete(e.plans, k)
+			delete(e.reports, k)
 		}
 	}
 	e.plans[p.ID] = p

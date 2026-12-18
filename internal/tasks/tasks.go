@@ -64,6 +64,9 @@ type Config struct {
 	Activity func(activity.Entry)
 	// Index, when set, returns the index's searcher, which binds people and records.
 	Index func() (*index.Searcher, error)
+	// Events, when set, returns the changes the index noticed from from on and before to,
+	// incentru's own included: a report's People section counts them.
+	Events func(from, to time.Time) []index.Event
 	// Store keeps runs. Nil keeps them in memory only, and a run cannot be scheduled.
 	Store *Store
 	// ReadOnly, when set, says whether the owner's read_only lock is on: steps that change
@@ -85,6 +88,8 @@ type Engine struct {
 
 	mu    sync.Mutex
 	plans map[string]*Plan
+	// reports are the report pages made of plans, by plan id.
+	reports map[string]*Report
 	// snaps are runs as last saved: those running in this process, and every run when there is
 	// no store. A reader gets a copy, never the run a goroutine is changing.
 	snaps  map[string][]byte
@@ -100,7 +105,7 @@ func New(cfg Config) *Engine {
 	if cfg.Log == nil {
 		cfg.Log = slog.New(slog.DiscardHandler)
 	}
-	return &Engine{cfg: cfg, plans: map[string]*Plan{}, snaps: map[string][]byte{}, active: map[string]bool{}}
+	return &Engine{cfg: cfg, plans: map[string]*Plan{}, reports: map[string]*Report{}, snaps: map[string][]byte{}, active: map[string]bool{}}
 }
 
 // The prefixes of a task's id.
@@ -185,7 +190,7 @@ func (e *Engine) List(ctx context.Context) ([]Def, error) {
 	}
 	var out []Def
 	for _, r := range contract.Recipes() {
-		if d := recipeDef(r, cs); len(d.Parts) > 0 {
+		if d := recipeDef(r, cs); len(d.Parts) > 0 || e.peopleReport(r) {
 			out = append(out, d)
 		}
 	}
@@ -212,7 +217,7 @@ func (e *Engine) Def(ctx context.Context, id string) (Def, error) {
 	switch {
 	case strings.HasPrefix(id, PrefixRecipe):
 		if r := contract.Recipe(strings.TrimPrefix(id, PrefixRecipe)); r != nil {
-			if d := recipeDef(*r, cs); len(d.Parts) > 0 {
+			if d := recipeDef(*r, cs); len(d.Parts) > 0 || e.peopleReport(*r) {
 				return d, nil
 			}
 		}
@@ -242,12 +247,21 @@ func (e *Engine) Def(ctx context.Context, id string) (Def, error) {
 func recipeDef(r contract.Task, cs []Conn) Def {
 	d := Def{ID: PrefixRecipe + r.Key, Title: r.Title, Description: r.Description, Family: r.Family,
 		Recipe: true, Inputs: r.Inputs}
+	// A ready-made report gathers the tasks that join the recipe report, of its sections.
+	joins := r.Key
+	if contract.IsReport(r.Key) {
+		joins = contract.RecipeReport
+	}
 	for _, c := range cs {
 		if m := c.Module(); m != nil {
 			for _, t := range m.Tasks {
-				if t.Recipe == r.Key && len(t.Steps) > 0 {
-					d.Parts = append(d.Parts, Part{Conn: c, Task: t})
+				if t.Recipe != joins || len(t.Steps) == 0 {
+					continue
 				}
+				if len(r.Sections) > 0 && !slices.Contains(r.Sections, contract.SectionFamily(t, m)) {
+					continue
+				}
+				d.Parts = append(d.Parts, Part{Conn: c, Task: t})
 			}
 		}
 	}

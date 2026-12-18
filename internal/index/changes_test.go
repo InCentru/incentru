@@ -62,7 +62,7 @@ func TestDiffNoticesChangesOfEveryKind(t *testing.T) {
 	}
 }
 
-func TestKeepDropsChangesIncentruMade(t *testing.T) {
+func TestKeepMarksChangesIncentruMade(t *testing.T) {
 	s := testStore(t)
 	prev, next := pair()
 	start := time.Now().Add(-time.Minute)
@@ -70,15 +70,30 @@ func TestKeepDropsChangesIncentruMade(t *testing.T) {
 		t.Fatal(err)
 	}
 	log := []activity.Entry{{Time: time.Now(), Connection: "Shop", Action: "ship_order", Change: true, OK: true}}
-	kept := kinds(s.Keep(Diff(prev, next, true, time.Now()), "Shop", log, start))
+	var notOwn []Event
+	for _, e := range s.Keep(Diff(prev, next, true, time.Now()), "Shop", log, start) {
+		if !e.Own {
+			notOwn = append(notOwn, e)
+		}
+	}
+	kept := kinds(notOwn)
 	if kept["order state_changed"]+kept["order fact_changed"] != 0 || kept["person admin_given"] != 1 {
 		t.Fatalf("kept: %v", kept)
 	}
 	if err := s.Record(s.Keep(Diff(prev, next, true, time.Now()), "Shop", log, start)); err != nil {
 		t.Fatal(err)
 	}
-	if evs := s.Events(start); len(evs) == 0 || evs[0].ConnName != "Shop" {
+	evs := s.Events(start)
+	if len(evs) == 0 || evs[0].ConnName != "Shop" {
 		t.Fatalf("events: %v", evs)
+	}
+	for _, e := range evs {
+		if e.Own {
+			t.Errorf("Events gave incentru's own change %v", e)
+		}
+	}
+	if all := s.AllEvents(start, time.Time{}); len(all) <= len(evs) {
+		t.Errorf("AllEvents %d, Events %d: incentru's own changes are kept", len(all), len(evs))
 	}
 }
 
