@@ -110,6 +110,7 @@ var compiled = map[string]func() Connector{
 	"secret":  func() Connector { return Secret{} },
 	"smtp":    func() Connector { return NewSMTP() },
 	"website": func() Connector { return NewWebsite() },
+	"spreadsheet": func() Connector { return NewSpreadsheet() },
 	"sql":     func() Connector { return NewSQL() },
 }
 

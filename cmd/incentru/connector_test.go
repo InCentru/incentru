@@ -32,7 +32,7 @@ func TestConnectorCheck(t *testing.T) {
 		t.Fatalf("language too low: %d %q", code, out)
 	}
 	code, out, _ = invoke(t, nil, "connector", "check")
-	if code != 0 || strings.Count(out, "\nok ")+1 != 34 || strings.Contains(out, "warning") {
+	if code != 0 || strings.Count(out, "\nok ")+1 != 37 || strings.Contains(out, "warning") {
 		t.Fatalf("bundled: %d %q", code, out)
 	}
 }

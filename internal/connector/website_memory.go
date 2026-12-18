@@ -3,19 +3,7 @@
 
 package connector
 
-import (
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
-	"errors"
-	"io/fs"
-	"os"
-	"path/filepath"
-	"time"
-
-	"github.com/InCentru/incentru/internal/fileutil"
-	"github.com/InCentru/incentru/internal/statedir"
-)
+import "time"
 
 // siteMemory is what the website checks remember of one site or page between runs. It is kept in
 // website/<16 hex digits>.json in the state directory, readable by its owner only.
@@ -35,38 +23,14 @@ type pageMark struct {
 	Since time.Time `json:"since"`
 }
 
-func (w Website) memoryDir() string {
-	dir := w.Dir
-	if dir == "" {
-		dir = statedir.Find("", os.Getenv)
-	}
-	return filepath.Join(dir, "website")
-}
-
-func memoryName(key string) string {
-	sum := sha256.Sum256([]byte(key))
-	return hex.EncodeToString(sum[:])[:16] + ".json"
-}
-
 // recall reads what is remembered under key; nothing remembered is an empty memory.
 func (w Website) recall(key string) siteMemory {
 	var m siteMemory
-	b, err := os.ReadFile(filepath.Join(w.memoryDir(), memoryName(key)))
-	if err == nil {
-		_ = json.Unmarshal(b, &m)
-	}
+	recallJSON(w.Dir, "website", key, &m)
 	return m
 }
 
 // remember writes m under key.
 func (w Website) remember(key string, m siteMemory) error {
-	dir := w.memoryDir()
-	if err := os.MkdirAll(dir, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
-		return err
-	}
-	b, err := json.Marshal(m)
-	if err != nil {
-		return err
-	}
-	return fileutil.WriteAtomic(dir, memoryName(key), b, 0o600)
+	return rememberJSON(w.Dir, "website", key, m)
 }

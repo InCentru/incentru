@@ -1,0 +1,565 @@
+{
+  "contract": 1,
+  "language": 7,
+  "kind": "builtin",
+  "key": "spreadsheet",
+  "name": "Spreadsheets",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "database",
+  "description": "Read CSV and Excel files on this computer, find rows, and save lists and reports as new files.",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/spreadsheets.md",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "path",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "label": "Where your spreadsheets are",
+        "help": "A spreadsheet, or a folder of them. In your file manager, right-click the file or folder and copy its path (on a Mac, hold Option and choose Copy as Pathname; on Windows, hold Shift, right-click and choose Copy as path), then paste it here.",
+        "placeholder": "~/Documents/Prices.xlsx"
+      },
+      {
+        "key": "save_folder",
+        "type": "string",
+        "group": "advanced",
+        "label": "Where to save lists and reports",
+        "help": "The folder new lists and reports are saved in. When empty, they are saved next to your spreadsheets.",
+        "placeholder": "~/Documents/Reports"
+      },
+      {
+        "key": "people",
+        "type": "text",
+        "group": "advanced",
+        "label": "Spreadsheets that list people",
+        "help": "The files or sheets that list people, such as Staff.xlsx or Contacts, one per line. When empty, any sheet with an email column lists people."
+      }
+    ],
+    "setup": [
+      "Choose one spreadsheet, or a folder that holds them. incentru reads .xlsx, .xlsm, .csv and .tsv files.",
+      "Only the files in the folder itself are read, not those in folders inside it.",
+      "incentru never changes your spreadsheets. When you ask for a list or a report, it is saved as a new file.",
+      "When incentru runs as a service, it must be allowed to open the folder: a folder in your own Documents may be closed to it."
+    ]
+  },
+  "capabilities": [
+    "test",
+    "classify"
+  ],
+  "privacy": {
+    "preset": "hide-people",
+    "outside_content": false,
+    "classes": {
+      "amount": "organisational",
+      "brand": "organisational",
+      "category": "organisational",
+      "change": "organisational",
+      "color": "organisational",
+      "colour": "organisational",
+      "columns": "organisational",
+      "cost": "organisational",
+      "count": "organisational",
+      "currency": "organisational",
+      "discount": "organisational",
+      "email": "personal",
+      "file": "organisational",
+      "files": "organisational",
+      "first_check": "organisational",
+      "folder": "organisational",
+      "format": "organisational",
+      "found": "organisational",
+      "id": "identifier",
+      "in stock": "organisational",
+      "items": "organisational",
+      "model": "organisational",
+      "modified": "organisational",
+      "more": "organisational",
+      "name": "personal",
+      "people": "organisational",
+      "price": "organisational",
+      "prices": "organisational",
+      "problem": "organisational",
+      "product": "organisational",
+      "qty": "organisational",
+      "quantity": "organisational",
+      "row": "organisational",
+      "rows": "organisational",
+      "says": "organisational",
+      "sheet": "organisational",
+      "sheets": "organisational",
+      "size": "organisational",
+      "size_text": "organisational",
+      "sku": "organisational",
+      "stock": "organisational",
+      "tax": "organisational",
+      "things": "organisational",
+      "title": "text",
+      "total": "organisational",
+      "unit": "organisational",
+      "unit price": "organisational",
+      "values": "organisational",
+      "vat": "organisational",
+      "weight": "organisational"
+    },
+    "kinds": {
+      "email": "email",
+      "name": "name"
+    }
+  },
+  "tasks": [
+    {
+      "key": "contents",
+      "title": "See what's in the spreadsheets",
+      "family": "reports",
+      "request": "Using {system}, tell me which spreadsheets there are, their sheets and columns, and how many rows each holds.",
+      "actions": [
+        "files"
+      ],
+      "steps": [
+        {
+          "key": "files",
+          "title": "List the spreadsheets",
+          "action": "files"
+        }
+      ]
+    },
+    {
+      "key": "find",
+      "title": "Find a row",
+      "family": "reports",
+      "request": "Using {system}, find the rows that mention a word I give you and show them as a table.",
+      "actions": [
+        "files",
+        "rows"
+      ],
+      "inputs": [
+        {
+          "key": "text",
+          "label": "What to look for",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "rows",
+          "title": "Find the rows",
+          "action": "rows",
+          "input": {
+            "search": "input.text"
+          }
+        }
+      ]
+    },
+    {
+      "key": "save_list",
+      "title": "Save a list",
+      "family": "reports",
+      "request": "Using {system}, make a list of the rows I describe and save it as a new spreadsheet.",
+      "actions": [
+        "files",
+        "rows",
+        "save"
+      ]
+    }
+  ],
+  "actions": {
+    "files": {
+      "title": "List the spreadsheets",
+      "description": "Lists the spreadsheets, each with its size, when it last changed, and its sheets with their columns and how many rows they hold. Reads no cells but the column names.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "file": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "integer"
+                },
+                "size_text": {
+                  "type": "string"
+                },
+                "modified": {
+                  "type": "string"
+                },
+                "problem": {
+                  "type": "string"
+                },
+                "sheets": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "sheet": {
+                        "type": "string"
+                      },
+                      "rows": {
+                        "type": "integer"
+                      },
+                      "columns": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    },
+    "rows": {
+      "title": "Read rows",
+      "description": "Reads the rows of a sheet. Picks rows whose columns hold given values (exact, ignoring case), or rows with a word in any cell, and only the columns asked for.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "the name of a spreadsheet, such as Prices.xlsx; may be left out when there is only one"
+          },
+          "sheet": {
+            "type": "string",
+            "description": "the name of a sheet in the spreadsheet; the first one when empty"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "the columns to give; all when empty"
+          },
+          "match": {
+            "type": "object",
+            "description": "column name to the value it must hold, such as {\"Country\": \"Spain\"}"
+          },
+          "search": {
+            "type": "string",
+            "description": "text that one of the row's cells must hold"
+          },
+          "offset": {
+            "type": "integer",
+            "description": "how many matching rows to skip"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "how many rows to give, up to 1000; 100 when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "sheet": {
+            "type": "string"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "row": {
+                  "type": "integer",
+                  "description": "the row's number in the spreadsheet"
+                },
+                "values": {
+                  "type": "object",
+                  "description": "each column's cell, by column name"
+                }
+              }
+            }
+          },
+          "total": {
+            "type": "integer",
+            "description": "how many rows match"
+          },
+          "more": {
+            "type": "boolean",
+            "description": "true when more rows match than are given"
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    },
+    "records": {
+      "title": "List people and things",
+      "description": "Lists the people in sheets with an email column, or in the sheets the connection names, and the other sheets' rows by a title.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "description": "how many rows to give in all; 5000 when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "file": {
+                  "type": "string"
+                },
+                "sheet": {
+                  "type": "string"
+                },
+                "row": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "things": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "file": {
+                  "type": "string"
+                },
+                "sheet": {
+                  "type": "string"
+                },
+                "row": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "save": {
+      "title": "Save a list or report",
+      "description": "Saves rows as a new spreadsheet in the folder for lists and reports. A name ending in .csv makes a CSV file, anything else an Excel workbook. A file that is already there is replaced only when asked.",
+      "read_only": false,
+      "input_schema": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "the new file's name, such as Customers in Spain.xlsx"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "the column names"
+          },
+          "rows": {
+            "type": "array",
+            "items": {},
+            "description": "the rows, each a list of cells in the order of the columns, or an object of column name to cell"
+          },
+          "sheets": {
+            "type": "array",
+            "description": "several sheets instead of columns and rows, for a workbook",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sheet": {
+                  "type": "string"
+                },
+                "columns": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "rows": {
+                  "type": "array",
+                  "items": {}
+                }
+              }
+            }
+          },
+          "replace": {
+            "type": "boolean",
+            "description": "replace a file of the same name"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "integer"
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    },
+    "watch_changed": {
+      "title": "Watch: spreadsheets changed",
+      "description": "Finds the spreadsheets added or changed since the last check. The first check only notes what is there.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "first_check": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "file": {
+                  "type": "string"
+                },
+                "change": {
+                  "type": "string"
+                },
+                "modified": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    }
+  },
+  "index": {
+    "kinds": [
+      {
+        "kind": "person",
+        "label": "People in spreadsheets",
+        "action": "records",
+        "rows": "get(out, 'people', [])",
+        "fields": {
+          "id": "row.id",
+          "title": "row.name",
+          "email": "row.email"
+        },
+        "facts": [
+          {
+            "label": "Spreadsheet",
+            "value": "row.file"
+          }
+        ]
+      },
+      {
+        "kind": "other",
+        "label": "Spreadsheet rows",
+        "action": "records",
+        "rows": "get(out, 'things', [])",
+        "fields": {
+          "id": "row.id",
+          "title": "row.title"
+        },
+        "facts": [
+          {
+            "label": "Sheet",
+            "value": "row.file + ' / ' + row.sheet"
+          }
+        ]
+      }
+    ]
+  },
+  "watches": [
+    {
+      "key": "changed",
+      "title": "Spreadsheets changed",
+      "read": {
+        "action": "watch_changed",
+        "when": "out.found"
+      },
+      "says": "{count} spreadsheets changed on {system}"
+    }
+  ]
+}
