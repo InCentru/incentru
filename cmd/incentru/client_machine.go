@@ -185,7 +185,7 @@ func (o *nodeOps) ApplyUpdate(reqCtx context.Context) (client.UpdateResult, erro
 	}
 	ctx, cancel := context.WithTimeout(parent, stageTimeout)
 	defer cancel()
-	v, err := stageLatest(ctx, o.directory, o.locksFile, o.getenv, o.log)
+	v, rel, err := stageRelease(ctx, o.directory, o.locksFile, o.getenv, o.log)
 	if err != nil {
 		return client.UpdateResult{}, err
 	}
@@ -196,6 +196,13 @@ func (o *nodeOps) ApplyUpdate(reqCtx context.Context) (client.UpdateResult, erro
 		if err := swapInstalled(o.directory, v, o.getenv); err != nil {
 			return client.UpdateResult{}, err
 		}
+	}
+	// The app that runs this Client moves to the same version; incentru's update stands when it
+	// cannot.
+	if done, err := updateTray(ctx, rel, v, o.directory, o.getenv, o.log); err != nil {
+		o.log.Warn("the app keeps its version", "problem", err)
+	} else if done && o.trayUpdated != nil {
+		o.trayUpdated.Store(true)
 	}
 	r := client.UpdateResult{Version: v, Note: i18n.Tc(reqCtx, "Restart your AI tool to use the new version.")}
 	if o.restart != nil {
