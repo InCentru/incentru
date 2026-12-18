@@ -202,9 +202,16 @@ install_tray() {
 
 bundle=
 tray=
+# The dmg is checked against checksums.txt only, which is no stronger than the plain binary's check
+# without OpenSSL 3. Where the release's signature can be checked, or must be, the plain binary is
+# installed instead.
 if [ "$os" = darwin ] && [ -z "$service" ] && [ "$(id -u)" -ne 0 ] &&
 	[ -z "${SSH_CONNECTION:-}${SSH_TTY:-}" ] && command -v hdiutil >/dev/null; then
-	install_mac_app || bundle=
+	if [ -z "$can_verify" ] && [ -z "${INCENTRU_REQUIRE_SIGNATURE:-}" ]; then
+		install_mac_app || bundle=
+	else
+		echo "For the app, open ${base}/incentru_macos.dmg and drag InCentru.app to Applications."
+	fi
 fi
 if [ -z "$bundle" ]; then
 	install_binary

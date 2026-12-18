@@ -49,7 +49,9 @@ with an **Approve** button, and it opens `incentru://` links. Each system instal
   also installs the app beside `incentru`, after checking it against the release's signed
   `desktop-manifest.json`, and starts it. On a Mac (not over SSH, not as root, without a setup
   key) it installs `InCentru.app` from the dmg into `/Applications`, or `~/Applications`, and links
-  `incentru` to the copy inside it. Servers get only `incentru`.
+  `incentru` to the copy inside it. The dmg is checked against `checksums.txt` only, so where the
+  script can check the release's signature (OpenSSL 3), or `INCENTRU_REQUIRE_SIGNATURE` is set, it
+  installs the signed plain binary instead and leaves the dmg to you. Servers get only `incentru`.
 
 When the app runs the Client and you choose **Update** in Settings, it updates itself to the same
 version, checked against the release's signed desktop manifest, and restarts. An app installed by
