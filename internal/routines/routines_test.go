@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -41,8 +42,8 @@ const shopModule = `{"contract":1,"key":"shop","name":"Example Shop","kind":"bui
   {"key":"announce","title":"Post it","recipe":"announcement","steps":[{"key":"post","title":"Post","action":"post","input":{"text":"input.message"}}]}],
 "watches":[
   {"key":"not_shipped","title":"Paid orders not shipped","topic":"orders_not_shipped",
-   "read":{"action":"orders","items":"out.orders.filter(o, o.age_days >= 2)"},"says":"{count} paid orders haven't shipped in 2 days","fix":"ship"},
-  {"key":"paid","title":"Paid orders","topic":"paid_order","index":{"kind":"order","changes":["added"]},"says":"{count} new paid orders"}]}`
+   "read":{"action":"orders","input":{"since":"day(now, -1)"},"items":"out.orders.filter(o, o.age_days >= 2)"},"says":"{count} paid orders haven't shipped in 2 days","fix":"ship"},
+  {"key":"paid","title":"Paid orders","topic":"paid_order","index":{"kind":"order","changes":["added"],"if":"day(now) != ''"},"says":"{count} new paid orders"}]}`
 
 type fakeConn struct{ m *contract.Module }
 
@@ -317,6 +318,11 @@ func TestAskFirstOffRunsAtOnceUnlessALockAsks(t *testing.T) {
 	if got := w.changes(); len(got) != 2 {
 		t.Fatalf("shipped: %v", got)
 	}
+	read := `orders {"since":"` + now.AddDate(0, 0, -1).Format(time.DateOnly) + `"}`
+	if w.mu.Lock(); !slices.Contains(w.calls, read) {
+		t.Errorf("the watch read with %v, want %s", w.calls, read)
+	}
+	w.mu.Unlock()
 	w.askAll = true
 	run, err = w.e.RunNow(context.Background(), r.ID)
 	if err != nil || run.State != StateWaiting {

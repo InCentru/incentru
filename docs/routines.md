@@ -40,7 +40,8 @@ Each turns on with one switch, and is offered when your systems can do what it n
 
 | Routine | What it does |
 |---|---|
-| Morning check | Every day at 08:00: is the website up and its certificate valid, are paid orders shipping, are there new admins, are files open to anyone, are backups recent. It tells you what it found, and "All fine" when nothing. |
+| Morning check | Every day at 08:00: is the website up and its certificate valid, are paid orders shipping, are there new admins, are files open to anyone, are backups recent, and are sign-ins, storage, tickets, customer ratings, automatic runs, security and monitoring alerts and incidents in order. It tells you what it found, and "All fine" when nothing. |
+| Weekly tidy-up | Mondays at 08:30: accounts without 2-step sign-in or unused for 90 days, paid seats nobody uses, pull requests left untouched, warranties ending and audits due. It tells you what it found. |
 | Update the website safely | On Mondays at 06:00: back up the website, update it and check it still works. Waits for your OK. |
 | Big orders to Slack | When an order over an amount (500 unless you choose) is paid, posts it to the messaging connection you choose. Waits for your OK unless you turn that off. |
 | When someone leaves | When someone is marked as leaving in your HR system, prepares "Someone is leaving" for them and waits for your OK. |
@@ -129,7 +130,7 @@ without a restart. A routine from a file can be turned on and off, but is change
 |---|---|
 | `name` | What you call it. |
 | `when` | Exactly one of: `schedule` with `every` (`day`, `weekdays`, `week`, `month` or `hours`), `at` ("08:00"), `days` for a week (`mon` to `sun`), `day` for a month (1 to 31; a shorter month uses its last day) and `hours` for every few hours; `change` with `watch` (a topic, or `<connection>:<watch>`) or with `systems`, `kinds` and `changes`; `found` with `watches` and `every` (such as `1h`, at least `15m`). |
-| `if` | Optional. A CEL condition over `event`, `item`, `found`, `input` and `now`. `fact(item, "Total")` is one of a record's facts and `amount(...)` the number in a text. |
+| `if` | Optional. A CEL condition over `event`, `item`, `found`, `input` and `now`. `fact(item, "Total")` is one of a record's facts, `amount(...)` the number in a text and `day(now, -1)` yesterday's date, such as `2026-12-17`. |
 | `do` | A list; each entry is one of `check` (`watches`: topics or `<connection>:<watch>`), `tell` (`here`, `summary`, `email`, and `to` for the email's addresses), `task` (`id`: `recipe:<key>`, `task:<connection>:<key>` or `action:<connection>:<action>`; `input`: each input as CEL; `systems`: the only connections it runs on) and `list` (`name`, and `from`: `found` or `index` with `kinds`, `systems` and `text`). |
 | `ask_first` | Optional. `false` lets a change go ahead without your OK, unless a lock asks for one. |
 

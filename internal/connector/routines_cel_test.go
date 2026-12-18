@@ -18,3 +18,22 @@ func TestRoutineExpressions(t *testing.T) {
 		t.Fatalf("got %v, %v", got, err)
 	}
 }
+
+func TestDay(t *testing.T) {
+	vars := map[string]any{"now": "2026-12-01T00:30:00+02:00"}
+	for expr, want := range map[string]string{
+		`day("2026-12-18T09:30:00+02:00")`: "2026-12-18",
+		`day(now, -1)`:                     "2026-11-30",
+		`day("2026-12-18", 30)`:            "2027-01-17",
+		`day(timestamp("2026-12-18T01:00:00Z") - duration("24h"))`: "2026-12-17",
+		`day(timestamp(now), 1)`:                                   "2026-12-01",
+	} {
+		got, err := EvalTask(expr, vars)
+		if err != nil || got != want {
+			t.Errorf("%s = %v, %v; want %s", expr, got, err, want)
+		}
+	}
+	if _, err := EvalTask(`day("nonsense")`, vars); err == nil {
+		t.Error(`day("nonsense") gave no error`)
+	}
+}

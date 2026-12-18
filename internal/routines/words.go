@@ -29,6 +29,20 @@ var (
 		"public_files":       i18n.F("When files are open to anyone"),
 		"person_leaving":     i18n.F("When someone is marked as leaving"),
 		"backup_old":         i18n.F("When the newest backup is missing or old"),
+		"no_two_step":        i18n.F("When accounts have no 2-step sign-in"),
+		"unused_accounts":    i18n.F("When accounts go unused for 90 days"),
+		"sign_in_expiring":   i18n.F("When a sign-in secret, token or certificate is about to run out"),
+		"storage_full":       i18n.F("When storage is nearly full"),
+		"tickets_waiting":    i18n.F("When tickets wait over a day"),
+		"unhappy_customers":  i18n.F("When customers rate support badly"),
+		"runs_failing":       i18n.F("When automatic runs or pipelines fail"),
+		"security_alerts":    i18n.F("When a security problem is found in code"),
+		"stale_changes":      i18n.F("When pull requests sit untouched"),
+		"warranty_ending":    i18n.F("When warranties are about to end"),
+		"audit_due":          i18n.F("When audits are due"),
+		"unused_licences":    i18n.F("When paid licences or seats go unused"),
+		"incidents_open":     i18n.F("When incidents are open"),
+		"alerts_firing":      i18n.F("When monitoring alerts fire"),
 	}
 )
 

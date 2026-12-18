@@ -178,7 +178,7 @@ func (e *Engine) changed(ctx context.Context, r contract.Routine, s state, v *in
 			cursor = ev.Time
 		}
 		item := v.eventItem(ev)
-		ok := len(ws) > 0 && slices.ContainsFunc(ws, func(w watch) bool { return w.matches(ev, item) })
+		ok := len(ws) > 0 && slices.ContainsFunc(ws, func(w watch) bool { return w.matches(ev, item, now.Format(time.RFC3339)) })
 		if c.Watch == "" {
 			ok = (len(c.Systems) == 0 || slices.Contains(c.Systems, ev.Conn) || slices.Contains(c.Systems, ev.ConnName)) &&
 				(len(c.Kinds) == 0 || slices.Contains(c.Kinds, ev.Item.Kind)) &&

@@ -2,13 +2,27 @@
   {
     "key": "morning_check",
     "name": "Morning check",
-    "description": "Every morning: is the website up and its certificate valid, are orders shipping, are there new admins, are files open to anyone, are backups recent.",
-    "needs": ["site_down", "site_expiring", "orders_not_shipped", "new_admin", "public_files", "backup_old"],
+    "description": "Every morning: is the website up and its certificate valid, are orders shipping, are there new admins, are files open to anyone, are backups recent, and are sign-ins, storage, tickets, customer ratings, runs, alerts and incidents in order.",
+    "needs": ["site_down", "site_expiring", "orders_not_shipped", "new_admin", "public_files", "backup_old", "sign_in_expiring", "storage_full", "tickets_waiting", "unhappy_customers", "runs_failing", "security_alerts", "incidents_open", "alerts_firing"],
     "routine": {
       "name": "Morning check",
       "when": {"schedule": {"every": "day", "at": "08:00"}},
       "do": [
-        {"check": {"watches": ["site_down", "site_expiring", "orders_not_shipped", "new_admin", "public_files", "backup_old"]}},
+        {"check": {"watches": ["site_down", "site_expiring", "orders_not_shipped", "new_admin", "public_files", "backup_old", "sign_in_expiring", "storage_full", "tickets_waiting", "unhappy_customers", "runs_failing", "security_alerts", "incidents_open", "alerts_firing"]}},
+        {"tell": {"here": true, "summary": true}}
+      ]
+    }
+  },
+  {
+    "key": "weekly_tidy_up",
+    "name": "Weekly tidy-up",
+    "description": "On Monday morning: accounts without 2-step sign-in or unused, paid seats nobody uses, pull requests left untouched, warranties and audits coming up.",
+    "needs": ["no_two_step", "unused_accounts", "unused_licences", "stale_changes", "warranty_ending", "audit_due"],
+    "routine": {
+      "name": "Weekly tidy-up",
+      "when": {"schedule": {"every": "week", "days": ["mon"], "at": "08:30"}},
+      "do": [
+        {"check": {"watches": ["no_two_step", "unused_accounts", "unused_licences", "stale_changes", "warranty_ending", "audit_due"]}},
         {"tell": {"here": true, "summary": true}}
       ]
     }

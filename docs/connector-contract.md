@@ -558,16 +558,55 @@ reads one sentence about them. Watches need `"language": 7`; a module may have 1
 |---|---|
 | `key` | Lower-case letters, digits and `_`, unique in the module. |
 | `title` | What the watch looks for, in a few words (at most 60 characters). Translatable. |
-| `topic` | Optional. What it is about: `site_down`, `site_expiring`, `dns_changed`, `broken_links`, `orders_not_shipped`, `paid_order`, `low_stock`, `new_admin`, `public_files`, `person_leaving` or `backup_old`. The ready-made routines pick watches by topic, so a watch with a topic joins them on every connection of the module. |
-| `read` | Find the items with a read-only action: `action`, its `input` (each value CEL, with `conn` bound), `items` (a CEL list over `out`; `out.items` when left out) and `when` (a CEL bool over `out` and `items`: it found something; `size(items) > 0` when left out). |
-| `index` | Or find them in the index incentru keeps: `kind` (one of the kinds the module's index lists), `changes` (kinds of noticed change: `added`, `removed`, `state_changed`, `fact_changed`, `turned_off`, `turned_on`, `admin_given`, `admin_taken`, `groups_changed`, `roles_changed`) and `if` (a CEL bool over `item`: `{id, title, state, facts}`, the facts by label). With `changes`, the watch finds records that changed so, and a routine can start at once; without them it finds the records there are now. |
+| `topic` | Optional. What it is about, one of the topics below. The ready-made routines pick watches by topic, so a watch with a topic joins them on every connection of the module. |
+| `read` | Find the items with a read-only action: `action`, its `input` (each value CEL, with `conn` and `now` bound), `items` (a CEL list over `out`; `out.items` when left out) and `when` (a CEL bool over `out` and `items`: it found something; `size(items) > 0` when left out). |
+| `index` | Or find them in the index incentru keeps: `kind` (one of the kinds the module's index lists), `changes` (kinds of noticed change: `added`, `removed`, `state_changed`, `fact_changed`, `turned_off`, `turned_on`, `admin_given`, `admin_taken`, `groups_changed`, `roles_changed`) and `if` (a CEL bool over `item`: `{id, title, state, facts}`, the facts by label, and `now`). With `changes`, the watch finds records that changed so, and a routine can start at once; without them it finds the records there are now. |
 | `says` | The sentence the person reads, at most 120 characters. `{count}` is the number of items and `{system}` the connection's name; nothing else is filled in, so no value read from the system reaches the sentence. Translatable. |
 | `fix` | Optional. The key of a task of the module, or of a ready-made task, that deals with what was found. |
 
 Give exactly one of `read` and `index`. The check refuses a watch whose action changes something,
 an unknown topic or change, and a sentence with other placeholders, and compiles every expression.
 Expressions may use `fact(item, "Total")` (a fact's value, or `""`) and `amount("740.00 EUR")` (the
-first number in a text, here `740.0`).
+first number in a text, here `740.0`). `now` is the time the watch runs, as RFC 3339 text such as
+`2026-12-18T08:00:00+01:00`, and `timestamp(now)` gives it as a time to compute with. `day(...)`
+gives the calendar day of a time as text such as `2026-12-17`, for inputs that take a date:
+`day(now, -1)` is yesterday, `day(now, 30)` the day 30 days from now, and
+`day(timestamp(now) - duration("12h"))` the day 12 hours ago, in UTC. A time given as text keeps
+its own offset, and a date such as `2026-12-01` is that day.
+
+```json
+"read": {"action": "failing_runs", "input": {"since": "day(now, -1)"}}
+```
+
+The topics:
+
+| Topic | What it means |
+|---|---|
+| `site_down` | When a website stops answering |
+| `site_expiring` | When a certificate or domain is about to run out |
+| `dns_changed` | When DNS records change |
+| `broken_links` | When new broken links appear |
+| `orders_not_shipped` | When paid orders have not shipped |
+| `paid_order` | When an order is paid |
+| `low_stock` | When stock runs low |
+| `new_admin` | When someone becomes an admin |
+| `public_files` | When files are open to anyone |
+| `person_leaving` | When someone is marked as leaving |
+| `backup_old` | When the newest backup is missing or old |
+| `no_two_step` | When accounts have no 2-step sign-in |
+| `unused_accounts` | When accounts go unused for 90 days |
+| `sign_in_expiring` | When a sign-in secret, token or certificate is about to run out |
+| `storage_full` | When storage is nearly full |
+| `tickets_waiting` | When tickets wait over a day |
+| `unhappy_customers` | When customers rate support badly |
+| `runs_failing` | When automatic runs or pipelines fail |
+| `security_alerts` | When a security problem is found in code |
+| `stale_changes` | When pull requests sit untouched |
+| `warranty_ending` | When warranties are about to end |
+| `audit_due` | When audits are due |
+| `unused_licences` | When paid licences or seats go unused |
+| `incidents_open` | When incidents are open |
+| `alerts_firing` | When monitoring alerts fire |
 
 ## What the check checks
 

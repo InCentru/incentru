@@ -4,6 +4,17 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- Watches can use the time they run: `now` in a watch's `read` (`input`, `items`, `when`) and in
+  `index.if`, and `day(...)` to turn a time into a date such as `2026-12-17`: `day(now, -1)` is
+  yesterday. Routines and tasks can use `day(...)` too.
+- Fourteen more watch topics: `no_two_step`, `unused_accounts`, `sign_in_expiring`,
+  `storage_full`, `tickets_waiting`, `unhappy_customers`, `runs_failing`, `security_alerts`,
+  `stale_changes`, `warranty_ending`, `audit_due`, `unused_licences`, `incidents_open` and
+  `alerts_firing`.
+- The Morning check also looks at sign-ins about to run out, storage, waiting tickets, customer
+  ratings, failing runs, security and monitoring alerts and open incidents. A new ready-made
+  routine, Weekly tidy-up, looks on Monday mornings for accounts without 2-step sign-in or unused,
+  paid seats nobody uses, pull requests left untouched, and warranties and audits coming up.
 - `connector check` refuses a table column that reads `item` in a step without `each`; a column
   reads its row as `row`, and the connector contract now says so.
 

@@ -36,7 +36,8 @@ type Watch struct {
 }
 
 // WatchRead finds a watch's items with a read-only action. Every value is a CEL expression;
-// conn is the connection's settings and out the action's output.
+// conn is the connection's settings, out the action's output and now the time the watch runs,
+// as RFC 3339 text: day(now, -1) is yesterday as a date such as 2026-12-17.
 type WatchRead struct {
 	// Action is the key of a read-only action of the module.
 	Action string `json:"action"`
@@ -50,7 +51,7 @@ type WatchRead struct {
 }
 
 // WatchIndex finds a watch's items in the index. If is a CEL bool over item, a record of the
-// kind with {id, title, state, facts}.
+// kind with {id, title, state, facts}, and now, the time the watch runs as RFC 3339 text.
 type WatchIndex struct {
 	// Kind is one of the kinds the module's index lists.
 	Kind string `json:"kind"`
@@ -63,7 +64,10 @@ type WatchIndex struct {
 var (
 	// WatchTopics are what a watch may be about.
 	WatchTopics = []string{"site_down", "site_expiring", "dns_changed", "broken_links", "orders_not_shipped",
-		"paid_order", "low_stock", "new_admin", "public_files", "person_leaving", "backup_old"}
+		"paid_order", "low_stock", "new_admin", "public_files", "person_leaving", "backup_old", "no_two_step",
+		"unused_accounts", "sign_in_expiring", "storage_full", "tickets_waiting", "unhappy_customers",
+		"runs_failing", "security_alerts", "stale_changes", "warranty_ending", "audit_due", "unused_licences",
+		"incidents_open", "alerts_firing"}
 	// IndexChanges are the kinds of change the index notices.
 	IndexChanges = []string{"added", "removed", "state_changed", "fact_changed", "turned_off", "turned_on",
 		"admin_given", "admin_taken", "groups_changed", "roles_changed"}
