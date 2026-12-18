@@ -21,8 +21,8 @@ root=$(cd "$here/../.." && pwd)
 
 case $goos/$goarch in
 linux/amd64 | linux/arm64) ;;
-darwin/amd64) export CC="clang -arch x86_64" MACOSX_DEPLOYMENT_TARGET=11.0 ;;
-darwin/arm64) export CC="clang -arch arm64" MACOSX_DEPLOYMENT_TARGET=11.0 ;;
+darwin/amd64) export CC="clang -arch x86_64" MACOSX_DEPLOYMENT_TARGET=13.0 ;;
+darwin/arm64) export CC="clang -arch arm64" MACOSX_DEPLOYMENT_TARGET=13.0 ;;
 *)
 	echo "$0: no app build for $goos/$goarch" >&2
 	exit 2
