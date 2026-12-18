@@ -1,0 +1,902 @@
+{
+  "contract": 1,
+  "language": 7,
+  "kind": "builtin",
+  "key": "mailbox",
+  "name": "Mailbox",
+  "version": "1.0.0",
+  "publisher": "incentru",
+  "category": "mail",
+  "description": "Count, find and read mail in a mailbox (IMAP), and turn messages from a form or a supplier into lists. Reads only, unless you allow changes.",
+  "docs": "https://github.com/InCentru/incentru/blob/main/docs/mailboxes.md",
+  "logo": "logo.svg",
+  "connection": {
+    "fields": [
+      {
+        "key": "host",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "label": "Incoming mail server (IMAP)",
+        "help": "The address of your mail service's incoming (IMAP) server. Your mail provider's help pages give it, often as imap. followed by the provider's domain.",
+        "placeholder": "imap.example.org"
+      },
+      {
+        "key": "username",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "label": "Email address or user name",
+        "help": "What you sign in to the mailbox with, usually the email address.",
+        "placeholder": "office@example.org"
+      },
+      {
+        "key": "password",
+        "type": "string",
+        "secret": true,
+        "required": true,
+        "group": "simple",
+        "label": "Password or app password",
+        "help": "Many mail services ask for an app password for programs like incentru: make one in your account's security settings and paste it here. It stays on this computer."
+      },
+      {
+        "key": "port",
+        "type": "integer",
+        "group": "advanced",
+        "min": 1,
+        "max": 65535,
+        "label": "Port",
+        "help": "993 when empty, or 143 with STARTTLS. Change it only if your provider says so.",
+        "placeholder": "993"
+      },
+      {
+        "key": "security",
+        "type": "select",
+        "group": "advanced",
+        "default": "tls",
+        "label": "Encryption",
+        "help": "How the connection is encrypted. Mail is never read over an unencrypted connection.",
+        "options": [
+          {
+            "value": "tls",
+            "label": "TLS (port 993)"
+          },
+          {
+            "value": "starttls",
+            "label": "STARTTLS (port 143)"
+          }
+        ]
+      },
+      {
+        "key": "folder",
+        "type": "string",
+        "group": "advanced",
+        "label": "Folder",
+        "help": "The folder incentru reads when you don't name one. INBOX when empty.",
+        "placeholder": "INBOX"
+      },
+      {
+        "key": "allow_changes",
+        "type": "boolean",
+        "group": "advanced",
+        "default": false,
+        "label": "Let incentru mark messages read and move them",
+        "help": "Off: incentru only reads, and reading leaves messages unread. On: it may also mark messages read and move them to another folder. It never deletes mail."
+      },
+      {
+        "key": "watch_for",
+        "type": "text",
+        "group": "advanced",
+        "label": "New mail to watch for",
+        "help": "Words in the sender or subject the New mail watch looks for, such as a supplier's name or Order form, one per line. When empty, it tells you of all new mail."
+      }
+    ],
+    "setup": [
+      "Give the incoming mail server, the address you sign in with and the password. Your mail provider's help pages list the IMAP server.",
+      "If your account has two-step sign-in, make an app password for incentru and use it here.",
+      "incentru only reads mail unless you turn on Allow changes, and it never deletes anything. Reading a message leaves it unread.",
+      "Mailboxes that only allow a Microsoft or Google sign-in, with no app password, can't be reached this way."
+    ]
+  },
+  "capabilities": [
+    "test"
+  ],
+  "privacy": {
+    "preset": "hide-people",
+    "outside_content": true,
+    "classes": {
+      "amount": "organisational",
+      "attachment": "organisational",
+      "attachments": "organisational",
+      "brand": "organisational",
+      "category": "organisational",
+      "cc": "personal",
+      "color": "organisational",
+      "colour": "organisational",
+      "columns": "organisational",
+      "cost": "organisational",
+      "count": "organisational",
+      "currency": "organisational",
+      "date": "organisational",
+      "discount": "organisational",
+      "fields": "organisational",
+      "first_check": "organisational",
+      "folder": "organisational",
+      "folders": "organisational",
+      "found": "organisational",
+      "from": "personal",
+      "from_email": "personal",
+      "id": "organisational",
+      "in stock": "organisational",
+      "items": "organisational",
+      "messages": "organisational",
+      "model": "organisational",
+      "more": "organisational",
+      "name": "identifier",
+      "price": "organisational",
+      "prices": "organisational",
+      "product": "organisational",
+      "qty": "organisational",
+      "quantity": "organisational",
+      "row": "organisational",
+      "rows": "organisational",
+      "says": "organisational",
+      "sheet": "organisational",
+      "size": "organisational",
+      "sku": "organisational",
+      "stock": "organisational",
+      "subject": "text",
+      "tax": "organisational",
+      "text": "text",
+      "text_cut": "organisational",
+      "to": "personal",
+      "total": "organisational",
+      "type": "organisational",
+      "unit": "organisational",
+      "unit price": "organisational",
+      "unread": "organisational",
+      "values": "organisational",
+      "vat": "organisational",
+      "weight": "organisational"
+    },
+    "kinds": {
+      "from": "name",
+      "from_email": "email",
+      "to": "email",
+      "cc": "email"
+    }
+  },
+  "tasks": [
+    {
+      "key": "unread",
+      "title": "How much unread mail?",
+      "family": "messages",
+      "request": "Using {system}, tell me how many unread messages there are and who sent most of them.",
+      "actions": [
+        "count",
+        "find"
+      ],
+      "steps": [
+        {
+          "key": "count",
+          "title": "Count unread mail",
+          "action": "count",
+          "input": {
+            "unread": "true"
+          }
+        }
+      ]
+    },
+    {
+      "key": "from_someone",
+      "title": "Find mail from someone",
+      "family": "messages",
+      "request": "Using {system}, find the messages from a sender I name and list them with their dates and subjects.",
+      "actions": [
+        "find"
+      ],
+      "inputs": [
+        {
+          "key": "text",
+          "label": "Name or address of the sender",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the messages",
+          "action": "find",
+          "input": {
+            "from": "input.text"
+          }
+        }
+      ]
+    },
+    {
+      "key": "forms",
+      "title": "List this week's form messages as a table",
+      "family": "messages",
+      "request": "Using {system}, read this week's messages from my website's form and list what each one asks for as a table.",
+      "actions": [
+        "find",
+        "records"
+      ]
+    }
+  ],
+  "actions": {
+    "folders": {
+      "title": "List folders",
+      "description": "Lists the mailbox's folders with how many messages each holds and how many are unread.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "folders": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "folder": {
+                  "type": "string"
+                },
+                "messages": {
+                  "type": "integer"
+                },
+                "unread": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    },
+    "count": {
+      "title": "Count messages",
+      "description": "Counts the messages in a folder that match: by sender, recipient, subject, dates or unread.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string",
+            "description": "the folder, such as INBOX or Archive; the connection's folder when empty"
+          },
+          "from": {
+            "type": "string",
+            "description": "words in the sender's name or address"
+          },
+          "to": {
+            "type": "string",
+            "description": "words in the recipients' names or addresses"
+          },
+          "subject": {
+            "type": "string",
+            "description": "words in the subject"
+          },
+          "since": {
+            "type": "string",
+            "description": "only messages from this day on, such as 2026-03-01"
+          },
+          "before": {
+            "type": "string",
+            "description": "only messages before this day"
+          },
+          "days": {
+            "type": "integer",
+            "description": "only messages from the last number of days"
+          },
+          "unread": {
+            "type": "boolean",
+            "description": "only unread messages"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    },
+    "find": {
+      "title": "Find messages",
+      "description": "Finds messages in a folder, newest first, with their date, sender, subject, size and number of attachments. Reads no message text.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string",
+            "description": "the folder, such as INBOX or Archive; the connection's folder when empty"
+          },
+          "from": {
+            "type": "string",
+            "description": "words in the sender's name or address"
+          },
+          "to": {
+            "type": "string",
+            "description": "words in the recipients' names or addresses"
+          },
+          "subject": {
+            "type": "string",
+            "description": "words in the subject"
+          },
+          "since": {
+            "type": "string",
+            "description": "only messages from this day on, such as 2026-03-01"
+          },
+          "before": {
+            "type": "string",
+            "description": "only messages before this day"
+          },
+          "days": {
+            "type": "integer",
+            "description": "only messages from the last number of days"
+          },
+          "unread": {
+            "type": "boolean",
+            "description": "only unread messages"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "how many to give, up to 1000; 25 when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": "string"
+                },
+                "from_email": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "integer"
+                },
+                "unread": {
+                  "type": "boolean"
+                },
+                "attachments": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    },
+    "read": {
+      "title": "Read a message",
+      "description": "Reads one message's text, as plain text, and lists its attachments. The message stays unread.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "the message's id, as find gives it"
+          },
+          "folder": {
+            "type": "string",
+            "description": "the folder, such as INBOX or Archive; the connection's folder when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "from_email": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "unread": {
+            "type": "boolean"
+          },
+          "cc": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "text_cut": {
+            "type": "boolean"
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "records": {
+      "title": "Read form messages",
+      "description": "Reads the messages that match and gives the \"Name: value\" lines of each, such as those a website's contact form sends.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string",
+            "description": "the folder, such as INBOX or Archive; the connection's folder when empty"
+          },
+          "from": {
+            "type": "string",
+            "description": "words in the sender's name or address"
+          },
+          "to": {
+            "type": "string",
+            "description": "words in the recipients' names or addresses"
+          },
+          "subject": {
+            "type": "string",
+            "description": "words in the subject"
+          },
+          "since": {
+            "type": "string",
+            "description": "only messages from this day on, such as 2026-03-01"
+          },
+          "before": {
+            "type": "string",
+            "description": "only messages before this day"
+          },
+          "days": {
+            "type": "integer",
+            "description": "only messages from the last number of days"
+          },
+          "unread": {
+            "type": "boolean",
+            "description": "only unread messages"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "how many messages to read, up to 200; 50 when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": "string"
+                },
+                "from_email": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "integer"
+                },
+                "unread": {
+                  "type": "boolean"
+                },
+                "attachments": {
+                  "type": "integer"
+                },
+                "fields": {
+                  "type": "object",
+                  "description": "each line's name to its value"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    },
+    "attachment_rows": {
+      "title": "Read a spreadsheet attachment",
+      "description": "Reads the rows of a CSV or Excel file attached to a message, such as a supplier's price list.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "the message's id, as find gives it"
+          },
+          "folder": {
+            "type": "string",
+            "description": "the folder, such as INBOX or Archive; the connection's folder when empty"
+          },
+          "attachment": {
+            "type": "string",
+            "description": "the attachment's name; the first spreadsheet when empty"
+          },
+          "sheet": {
+            "type": "string",
+            "description": "the sheet; the first when empty"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "the columns to give; all when empty"
+          },
+          "match": {
+            "type": "object",
+            "description": "column name to the value it must hold"
+          },
+          "search": {
+            "type": "string",
+            "description": "text one of the row's cells must hold"
+          },
+          "offset": {
+            "type": "integer",
+            "description": "how many matching rows to skip"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "how many rows to give, up to 1000; 100 when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "attachment": {
+            "type": "string"
+          },
+          "sheet": {
+            "type": "string"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "row": {
+                  "type": "integer",
+                  "description": "the row's number in the spreadsheet"
+                },
+                "values": {
+                  "type": "object",
+                  "description": "each column's cell, by column name"
+                }
+              }
+            }
+          },
+          "total": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    },
+    "mark_read": {
+      "title": "Mark messages read",
+      "description": "Marks messages read. Works only when the connection allows changes.",
+      "read_only": false,
+      "input_schema": {
+        "type": "object",
+        "required": [
+          "ids"
+        ],
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "the ids of the messages, as find gives them"
+          },
+          "folder": {
+            "type": "string",
+            "description": "the folder, such as INBOX or Archive; the connection's folder when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    },
+    "move": {
+      "title": "Move messages",
+      "description": "Moves messages to another folder. Works only when the connection allows changes and the server can move messages in one step.",
+      "read_only": false,
+      "input_schema": {
+        "type": "object",
+        "required": [
+          "ids",
+          "to"
+        ],
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "the ids of the messages, as find gives them"
+          },
+          "folder": {
+            "type": "string",
+            "description": "the folder, such as INBOX or Archive; the connection's folder when empty"
+          },
+          "to": {
+            "type": "string",
+            "description": "the folder to move them to, such as Archive"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    },
+    "watch_new": {
+      "title": "Watch: new mail",
+      "description": "Finds the messages that arrived since the last check, from the senders or with the words the connection watches for. The first check only notes what is there.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string"
+          },
+          "found": {
+            "type": "boolean"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "first_check": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": "string"
+                },
+                "from_email": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "integer"
+                },
+                "unread": {
+                  "type": "boolean"
+                },
+                "attachments": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    }
+  },
+  "index": {
+    "kinds": [
+      {
+        "kind": "message",
+        "label": "Messages",
+        "action": "find",
+        "input": {
+          "days": "30",
+          "limit": "1000"
+        },
+        "rows": "get(out, 'messages', [])",
+        "fields": {
+          "id": "row.id",
+          "title": "get(row, 'subject', '')",
+          "created": "row.date",
+          "state": "row.unread ? 'unread' : 'read'"
+        },
+        "links": [
+          {
+            "label": "From",
+            "kind": "person",
+            "value": "get(row, 'from_email', '')"
+          }
+        ]
+      }
+    ]
+  },
+  "watches": [
+    {
+      "key": "new_mail",
+      "title": "New mail",
+      "read": {
+        "action": "watch_new",
+        "when": "out.found"
+      },
+      "says": "{count} new messages on {system}"
+    }
+  ]
+}

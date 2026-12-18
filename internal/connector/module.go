@@ -112,6 +112,7 @@ var compiled = map[string]func() Connector{
 	"website":     func() Connector { return NewWebsite() },
 	"spreadsheet": func() Connector { return NewSpreadsheet() },
 	"files":       func() Connector { return NewFiles() },
+	"mailbox":     func() Connector { return NewMailbox() },
 	"sql":         func() Connector { return NewSQL() },
 }
 
