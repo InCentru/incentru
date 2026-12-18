@@ -8,7 +8,7 @@
 
 import { lang } from "./i18n";
 import { elsewhere, phone } from "./session";
-import type { Activity, Approvals, Connection, Connector, Fix, Health, HealthItem, IndexView, Overview } from "./types";
+import type { Activity, Approvals, Connection, Connector, Fix, Health, HealthItem, IndexView, Overview, TaskSummary } from "./types";
 
 /** Answers are the parts of Home, each from its own request and each missing until it arrives. */
 export interface Answers {
@@ -18,6 +18,8 @@ export interface Answers {
   index?: IndexView;
   activity?: Activity;
   connectors?: Connector[];
+  /** The tasks the systems offer: their names and the systems they run on. */
+  tasks?: TaskSummary[];
   /** Holds people's names: in memory only. */
   approvals?: Approvals;
 }
@@ -53,6 +55,9 @@ export function keepable(a: Answers): Answers {
     connectors: a.connectors?.filter((c) => used.has(c.key)).map((c) => ({
       key: c.key, name: c.name, logo: c.logo, description: c.description, sign_in: c.sign_in, sign_in_fields: c.sign_in_fields,
       tasks: (c.tasks || []).map((k) => ({ key: k.key, title: k.title, request: "" })),
+    })),
+    tasks: a.tasks?.map((k) => ({
+      id: k.id, title: k.title, family: k.family, systems: k.systems, changes: k.changes, report: k.report, steps: k.steps,
     })),
   };
 }

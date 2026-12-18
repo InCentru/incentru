@@ -24,6 +24,10 @@ test("each address shows its screen", () => {
   expect(shown("#machine/update")).toEqual(["settings", "update", "#settings/update"]);
   expect(shown("#sessions/abcd2345/12")).toEqual(["sessions", "abcd2345/12", "#sessions/abcd2345/12"]);
   expect(shown("#find/50%")).toEqual(["find", "50%", "#find"]);
+  expect(shown("#task/recipe%3Asomeone_leaving")).toEqual(["task", "recipe:someone_leaving", "#task/recipe%3Asomeone_leaving"]);
+  expect(shown("#run/0a1b2c3d")).toEqual(["run", "0a1b2c3d", "#run/0a1b2c3d"]);
+  expect(shown("#routine/new")).toEqual(["routine", "new", "#routine/new"]);
+  expect(shown("#routines")).toEqual(["routines", null, "#routines"]);
 });
 
 test("a phone sees only the waiting changes", () => {

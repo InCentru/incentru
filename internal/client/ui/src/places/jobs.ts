@@ -16,24 +16,15 @@ export interface Job {
   icon: IconName;
 }
 
-const SHOWN = 6;
+const TASKS = 3;
 
-/** ready are the requests the connected systems offer to copy into an AI tool, one system after the other. */
-function ready(a: Answers): Job[] {
-  if (!a.overview?.ai_used) return [];
-  const byKey = new Map((a.connectors || []).map((c) => [c.key, c]));
-  const lists = (a.connections || []).map((c) =>
-    (byKey.get(c.connector)?.tasks || []).map((k): Job => ({
-      key: `${c.name}/${k.key}`, title: k.title, line: c.name, href: to("tasks", c.name), icon: "task",
-    })));
-  const out: Job[] = [];
-  for (let i = 0; lists.some((l) => i < l.length); i++) out.push(...lists.flatMap((l) => l[i] || []));
-  return out;
-}
-
+/** jobs are a few of the tasks the systems offer, then finding, adding and checking systems. */
 export function jobs(a: Answers): Job[] {
+  const tasks = (a.tasks || []).slice(0, TASKS).map((k): Job => ({
+    key: k.id, title: k.title, line: (k.systems || []).join(", "), href: to("task", k.id), icon: "task",
+  }));
   return [
-    ...ready(a).slice(0, SHOWN - 3),
+    ...tasks,
     { key: "find", title: t("Find a person or thing"), line: t("In all your systems at once"), href: "#find", icon: "find" },
     { key: "add", title: t("Add a system"), line: t("A website, a shop, a helpdesk and more"), href: "#connect", icon: "plug" },
     { key: "check", title: t("Check your systems"), line: t("See that each one still works"), href: "#systems", icon: "check" },

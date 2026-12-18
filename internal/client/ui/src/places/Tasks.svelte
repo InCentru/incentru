@@ -4,92 +4,102 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
+  import { get } from "../lib/api";
   import { t } from "../lib/i18n";
-  import { answers, ask, refreshOverview, toast } from "../lib/store.svelte";
-  import type { Connector } from "../lib/types";
+  import { to } from "../lib/router";
+  import { answers, app, ask, refreshOverview } from "../lib/store.svelte";
+  import type { RoutineSummary, TaskRun } from "../lib/types";
+  import { when } from "../lib/when";
   import Button from "../parts/Button.svelte";
+  import Dot from "../parts/Dot.svelte";
   import Empty from "../parts/Empty.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
-  import Mark from "../parts/Mark.svelte";
+  import Icon from "../parts/Icon.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
-  import { toolName } from "./home";
+  import Section from "../parts/Section.svelte";
+  import { dot, groups, stateWords } from "./tasks";
 
-  // The cache keeps no requests, so the connectors count only once they are asked for anew.
-  let connectors = $state.raw<Connector[]>([]);
+  const LATELY = 5;
+  let runs = $state.raw<TaskRun[]>([]);
   let error = $state("");
+  let loaded = $state(false);
   onMount(async () => {
+    refreshOverview().catch(() => {});
+    get<RoutineSummary[] | null>("/api/routines").then((r) => (app.routinesOn = (r || []).filter((x) => x.on).length), () => {});
+    get<TaskRun[] | null>("/api/runs").then((r) => (runs = (r || []).slice(0, LATELY)), () => {});
     try {
-      const o = await refreshOverview();
-      if (!o.ai_used) return;
-      [, connectors] = await Promise.all([ask("connections", "/api/connections"), ask("connectors", "/api/connectors")]);
+      await ask("tasks", "/api/tasks");
     } catch (e) {
       error = (e as Error).message;
     }
+    loaded = true;
   });
 
-  const tool = $derived(toolName(answers().overview?.ai_tool));
-  const groups = $derived(
-    (answers().connections || []).map((c) => {
-      const info = connectors.find((x) => x.key === c.connector);
-      return {
-        name: c.name, connector: c.connector, logo: c.logo || info?.logo,
-        requests: (info?.tasks || []).map((k) => ({ ...k, request: k.request.replaceAll("{system}", c.name) })),
-      };
-    }).filter((g) => g.requests.length),
-  );
-
-  async function copy(e: MouseEvent, text: string) {
-    const row = (e.currentTarget as HTMLElement).closest("li")?.querySelector("p");
-    try {
-      await navigator.clipboard.writeText(text);
-      toast(t("Copied. Paste it into {tool}.", { tool }));
-    } catch {
-      if (row) getSelection()?.selectAllChildren(row);
-      toast(t("Copying was blocked. The text is selected: press Ctrl+C."), true);
-    }
-  }
+  const system = $derived(app.route.arg);
+  const shown = $derived(groups(answers().tasks || [], system));
+  const none = $derived(answers().overview?.connections === 0);
+  const runLine = (r: TaskRun) =>
+    r.state === "scheduled" && r.at ? t("Runs {when}", { when: new Date(r.at).toLocaleString() }) : [stateWords(r.state), when(r.finished || r.started)].filter(Boolean).join(" · ");
 </script>
 
-<PageHeader title={t("Tasks")} line={t("Everyday jobs in your systems, each one a few clicks.")} />
-
-<Empty icon="task" title={t("Tasks will appear here")}>
-  {t("A task is a job incentru does for you, such as turning off an account or checking who can open shared files. It will show what changes before it does anything.")}
-</Empty>
+<PageHeader title={t("Tasks")} line={t("Everyday jobs in a few clicks, no AI needed. Each one shows what will change and waits for your OK.")} />
 
 {#if error}<ErrorBox text={error} />{/if}
 
-{#if groups.length}
-  <section aria-labelledby="ask">
-    <h2 id="ask">{t("Things you can ask your AI tool")}</h2>
-    <p class="note">{t("Copy a request and paste it into {tool}. Change the names to your own.", { tool })}</p>
-    {#each groups as group (group.name)}
-      <div class="group">
-        <h3><Mark url={group.logo} label={group.connector} />{group.name}</h3>
-        <ul>
-          {#each group.requests as request (request.key)}
-            <li>
-              <div class="what">
-                <strong>{request.title}</strong>
-                <p>{request.request}</p>
-                {#if request.changes && answers().overview?.approve_changes}<span class="note">{t("Changes something: you approve it first.")}</span>{/if}
-              </div>
-              <Button onclick={(e) => copy(e, request.request)}>{t("Copy")}</Button>
-            </li>
-          {/each}
-        </ul>
-      </div>
-    {/each}
-  </section>
+{#if none}
+  <Empty icon="task" title={t("Tasks will appear here")}>
+    {t("Each system you add brings its own tasks, such as turning off an account or refunding an order. Each one shows what will change before it does anything.")}
+    {#snippet buttons()}<Button kind="primary" size="large" href="#connect">{t("Add a system")}</Button>{/snippet}
+  </Empty>
+{:else}
+  {#if system}
+    <p class="filter">{t("Tasks for {system}", { system })} · <a href="#tasks">{t("Show all")}</a></p>
+  {/if}
+  {#each shown as group (group.key)}
+    <section class="group" aria-labelledby={"g-" + group.key}>
+      <h2 id={"g-" + group.key}>{group.title}</h2>
+      <ul class="tiles">
+        {#each group.tasks as task (task.id)}
+          <li><a class="tile" href={to("task", task.id)}>
+            <span class="name">{task.title}</span>
+            {#if task.line}<span class="line">{task.line}</span>{/if}
+            <Icon name="start" size={18} />
+          </a></li>
+        {/each}
+      </ul>
+    </section>
+  {:else}
+    {#if loaded && !error}<p class="quiet">{system ? t("{system} offers no tasks yet.", { system }) : t("Your systems offer no tasks yet.")}</p>{/if}
+  {/each}
+  <p class="quiet">{t("Each system you add brings its own tasks.")} <a href="#connect">{t("Add a system")}</a></p>
+  {#if answers().overview?.ai_used}<p class="quiet">{t("Your AI tool can run these tasks too, under the same approvals.")}</p>{/if}
+{/if}
+
+{#if runs.length}
+  <Section id="lately" title={t("Done lately")}>
+    <ul class="runs">
+      {#each runs as r (r.id)}
+        <li><a href={to("run", r.id)}>
+          <span class="name">{r.title}</span>
+          <span class="line"><Dot state={dot(r.state)} />{runLine(r)}</span>
+        </a></li>
+      {/each}
+    </ul>
+  </Section>
 {/if}
 
 <style>
-  section{display:flex;flex-direction:column;gap:14px}
+  .filter{font-size:16px}
+  .group{display:flex;flex-direction:column;gap:12px}
   h2{font-size:20px;font-weight:600}
-  .note{color:var(--text-2);font-size:15px}
-  .group{border:1px solid var(--border);border-radius:16px;background:var(--surface)}
-  h3{display:flex;align-items:center;gap:12px;padding:16px 20px;font-size:17px;font-weight:600}
-  li{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:16px 20px;border-top:1px solid var(--border)}
-  .what{flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}
-  .what strong{font-weight:500}
-  .what p{color:var(--text-2);font-size:15px}
+  .tiles{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
+  .tile{position:relative;display:flex;flex-direction:column;justify-content:center;gap:4px;height:100%;min-height:76px;padding:14px 48px 14px 20px;border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text);text-decoration:none}
+  .tile:hover{border-color:var(--border-strong);background:var(--tile-over)}
+  .tile :global(svg){position:absolute;right:18px;top:50%;translate:0 -50%;color:var(--text-2)}
+  .name{font-size:17px;font-weight:500}
+  .line{display:flex;align-items:center;gap:8px;color:var(--text-2);font-size:15px}
+  .runs{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+  .runs li + li{border-top:1px solid var(--border)}
+  .runs a{display:flex;flex-direction:column;gap:2px;min-height:64px;justify-content:center;padding:12px 24px;color:var(--text);text-decoration:none}
+  .runs a:hover{background:var(--tile-over)}
 </style>

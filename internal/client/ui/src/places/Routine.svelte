@@ -1,0 +1,419 @@
+<!--
+  Copyright 2026 The InCentru owners
+  SPDX-License-Identifier: Apache-2.0
+-->
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { api, get, post, put } from "../lib/api";
+  import { takeDraft } from "../lib/draft";
+  import { N_, t } from "../lib/i18n";
+  import { blank, toModel, toRoutine, type Model } from "../lib/routine";
+  import { to } from "../lib/router";
+  import { answers, app, ask, refreshOverview, toast } from "../lib/store.svelte";
+  import type { Do, RoutineDetail, RoutineRun, RoutineSummary, TaskSummary, WatchInfo } from "../lib/types";
+  import { when as ago } from "../lib/when";
+  import Button from "../parts/Button.svelte";
+  import Dot from "../parts/Dot.svelte";
+  import DoTask from "../parts/DoTask.svelte";
+  import ErrorBox from "../parts/ErrorBox.svelte";
+  import Icon from "../parts/Icon.svelte";
+  import PageHeader from "../parts/PageHeader.svelte";
+  import Section from "../parts/Section.svelte";
+  import Switch from "../parts/Switch.svelte";
+  import { dot } from "./tasks";
+
+  const id = app.route.arg === "new" ? "" : app.route.arg || "";
+  let model = $state<Model>();
+  let detail = $state.raw<RoutineDetail>();
+  let watches = $state.raw<WatchInfo[]>([]);
+  let tasks = $state.raw<TaskSummary[]>([]);
+  let error = $state("");
+  let busy = $state(false);
+  let ran = $state.raw<RoutineRun>();
+  let deleting = $state(false);
+
+  onMount(async () => {
+    refreshOverview().catch(() => {});
+    ask("connections", "/api/connections").catch(() => {});
+    get<WatchInfo[] | null>("/api/watches").then((w) => (watches = w || []), () => {});
+    ask("tasks", "/api/tasks").then((k) => (tasks = k), () => {});
+    try {
+      if (id) {
+        detail = await get<RoutineDetail>(`/api/routines/${encodeURIComponent(id)}`);
+        model = toModel(detail.routine);
+        app.title = detail.name;
+      } else {
+        model = toModel(takeDraft() || blank());
+      }
+    } catch (e) {
+      error = (e as Error).message;
+    }
+  });
+
+  const readOnly = $derived(!!detail?.file);
+  const hasItem = $derived(model?.when === "change" || model?.when === "found");
+  const changeWatches = $derived(watches.filter((w) => w.change));
+  const foundWatches = $derived(watches.filter((w) => !w.change));
+  const systems = $derived((answers().connections || []).map((c) => c.name));
+  const watchName = (w: WatchInfo) => (w.system ? `${w.title} · ${w.system}` : w.title);
+
+  const EVERY: [string, string][] = [["day", N_("Every day")], ["weekdays", N_("On weekdays")], ["week", N_("On these days")], ["month", N_("Every month")], ["hours", N_("Every few hours")]];
+  const DAYS: [string, string][] = [["mon", N_("Mon")], ["tue", N_("Tue")], ["wed", N_("Wed")], ["thu", N_("Thu")], ["fri", N_("Fri")], ["sat", N_("Sat")], ["sun", N_("Sun")]];
+  const OFTEN: [string, string][] = [["15m", N_("Every 15 minutes")], ["1h", N_("Every hour")], ["4h", N_("Every 4 hours")], ["24h", N_("Once a day")]];
+  const CHANGES: [string, string][] = [
+    ["added", N_("Something new appears")], ["removed", N_("Something is removed")], ["state_changed", N_("Its state changes")],
+    ["fact_changed", N_("One of its details changes")], ["turned_off", N_("Something is turned off")], ["turned_on", N_("Something is turned on")],
+    ["admin_given", N_("Someone becomes an admin")], ["admin_taken", N_("Someone is no longer an admin")],
+    ["groups_changed", N_("Someone's groups change")], ["roles_changed", N_("Someone's roles change")],
+  ];
+  const KINDS: [string, string][] = [
+    ["person", N_("People")], ["group", N_("Groups")], ["page", N_("Pages")], ["post", N_("Posts")], ["comment", N_("Comments")],
+    ["order", N_("Orders")], ["product", N_("Products")], ["ticket", N_("Tickets")], ["issue", N_("Issues")], ["task", N_("To-dos")],
+    ["file", N_("Files")], ["device", N_("Devices")], ["licence", N_("Licences")], ["plugin", N_("Plugins")], ["site", N_("Websites")],
+    ["domain", N_("Domains")], ["dns_record", N_("DNS records")], ["message", N_("Messages")], ["event", N_("Events")], ["other", N_("Other things")],
+  ];
+  const OPS: [string, string][] = [["over", N_("is at least")], ["under", N_("is at most")], ["is", N_("is")], ["contains", N_("contains")]];
+  const KIND_OF_DO: Record<string, string> = { check: N_("Check"), tell: N_("Tell me"), task: N_("Run a task"), list: N_("Save a list") };
+
+  const kindOf = (d: Do) => (d.check ? "check" : d.tell ? "tell" : d.task ? "task" : "list");
+  const toggle = (list: string[], v: string, on: boolean) => (on ? [...new Set([...list, v])] : list.filter((x) => x !== v));
+
+  function add(kind: string) {
+    if (!model) return;
+    const d: Do = kind === "check" ? { check: { watches: [] } } : kind === "tell" ? { tell: { here: true } } : kind === "task" ? { task: { id: "" } } : { list: { name: "", from: hasItem ? "found" : "index" } };
+    model.do.push(d);
+  }
+  function move(i: number, by: number) {
+    if (!model) return;
+    const j = i + by;
+    if (j < 0 || j >= model.do.length) return;
+    [model.do[i], model.do[j]] = [model.do[j], model.do[i]];
+  }
+
+  const problem = $derived.by(() => {
+    if (!model) return "";
+    if (!model.name.trim()) return t("Give the routine a name.");
+    if (model.when === "found" && !model.found.watches.length) return t("Pick at least one check under When.");
+    if (model.when === "schedule" && model.schedule.every === "week" && !model.schedule.days.length) return t("Pick at least one day.");
+    if (!model.do.length) return t("Add at least one thing to do.");
+    if (model.do.some((d) => d.task && !d.task.id)) return t("Choose the task to run.");
+    if (model.do.some((d) => d.list && !d.list.name.trim())) return t("Give the list a name.");
+    return "";
+  });
+
+  async function save() {
+    if (!model || problem) return;
+    busy = true;
+    error = "";
+    try {
+      const saved = await post<RoutineSummary>("/api/routines", { routine: toRoutine($state.snapshot(model) as Model) });
+      toast(id ? t("Saved.") : t("{name} is on.", { name: saved.name }));
+      location.hash = to("routine", saved.id);
+      if (id === saved.id) detail = await get<RoutineDetail>(`/api/routines/${encodeURIComponent(id)}`);
+    } catch (e) {
+      error = (e as Error).message;
+    } finally {
+      busy = false;
+    }
+  }
+  async function flip(on: boolean) {
+    if (!detail) return;
+    try {
+      const s = await put<RoutineSummary>(`/api/routines/${encodeURIComponent(detail.id)}/on`, { on });
+      detail = { ...detail, ...s };
+    } catch (e) {
+      toast((e as Error).message, true);
+    }
+  }
+  async function runNow() {
+    if (!detail) return;
+    busy = true;
+    try {
+      ran = await post<RoutineRun>(`/api/routines/${encodeURIComponent(detail.id)}/run`);
+      detail = await get<RoutineDetail>(`/api/routines/${encodeURIComponent(detail.id)}`);
+    } catch (e) {
+      error = (e as Error).message;
+    } finally {
+      busy = false;
+    }
+  }
+  async function remove() {
+    if (!detail) return;
+    try {
+      await api("DELETE", `/api/routines/${encodeURIComponent(detail.id)}`);
+      toast(t("{name} is deleted.", { name: detail.name }));
+      location.hash = "#routines";
+    } catch (e) {
+      error = (e as Error).message;
+    }
+  }
+  const runHref = (r: RoutineRun) => (r.task_run ? to("run", r.task_run) : r.approval_id ? to("approvals", r.approval_id) : "");
+</script>
+
+<a class="back" href="#routines"><Icon name="back" size={18} />{t("All routines")}</a>
+
+{#if model}
+  <PageHeader title={id ? model.name || t("Routine") : t("New routine")}
+    line={readOnly ? t("This routine is written in a file on this computer. Change it there.") : t("Say when it starts, what it does, and whether it asks you first.")} />
+
+  {#if detail}
+    <div class="buttons">
+      <div class="switch"><Switch label={detail.name} on={detail.on} onchange={flip} /><span>{detail.on ? t("On") : t("Off")}</span></div>
+      <Button disabled={busy} onclick={runNow}>{t("Run it now")}</Button>
+      {#if !readOnly}<Button kind="quiet" onclick={() => (deleting = true)}>{t("Delete")}</Button>{/if}
+    </div>
+    {#if detail.problem}<p class="problem"><Dot state="bad" />{detail.problem}</p>{/if}
+    {#if ran}<p class="problem"><Dot state={dot(ran.state)} />{ran.headline}</p>{/if}
+    {#if deleting}
+      <div class="confirm" role="group" aria-label={t("Delete")}>
+        <p>{t("Delete {name}? It stops running. What it did stays in Activity.", { name: detail.name })}</p>
+        <div class="buttons"><Button onclick={() => (deleting = false)}>{t("Keep it")}</Button><Button kind="primary" onclick={remove}>{t("Delete it")}</Button></div>
+      </div>
+    {/if}
+  {/if}
+
+  {#if error}<ErrorBox text={error} />{/if}
+
+  <fieldset class="editor" disabled={readOnly}>
+    <div class="panel">
+      <label class="name" for="name">{t("Name")}</label>
+      <input class="in" id="name" bind:value={model.name} placeholder={t("Such as Morning check")} />
+    </div>
+
+    <section class="panel" aria-labelledby="when">
+      <h2 id="when"><span class="n">1</span>{t("When")}</h2>
+      <div class="radios">
+        <label><input type="radio" name="when" value="schedule" bind:group={model.when} />{t("On a schedule")}</label>
+        <label><input type="radio" name="when" value="change" bind:group={model.when} />{t("When something changes")}</label>
+        <label><input type="radio" name="when" value="found" bind:group={model.when} />{t("When a check finds something")}</label>
+      </div>
+      {#if model.when === "schedule"}
+        <div class="row">
+          <select class="in" aria-label={t("How often")} bind:value={model.schedule.every}>
+            {#each EVERY as [v, l] (v)}<option value={v}>{t(l)}</option>{/each}
+          </select>
+          {#if model.schedule.every === "month"}
+            <label class="inline">{t("on day")}
+              <select class="in small" bind:value={model.schedule.day}>{#each Array.from({ length: 31 }, (_, i) => i + 1) as d (d)}<option value={d}>{d}</option>{/each}</select>
+            </label>
+          {/if}
+          {#if model.schedule.every === "hours"}
+            <label class="inline">{t("every")}<input class="in small" type="number" min="1" max="24" bind:value={model.schedule.hours} />{t("hours")}</label>
+          {:else}
+            <label class="inline">{t("at")}<input class="in small" type="time" bind:value={model.schedule.at} /></label>
+          {/if}
+        </div>
+        {#if model.schedule.every === "week"}
+          <div class="days" role="group" aria-label={t("Days")}>
+            {#each DAYS as [v, l] (v)}
+              <label class:on={model.schedule.days.includes(v)}><input class="sr" type="checkbox" checked={model.schedule.days.includes(v)}
+                onchange={(e) => (model!.schedule.days = toggle(model!.schedule.days, v, e.currentTarget.checked))} />{t(l)}</label>
+            {/each}
+          </div>
+        {/if}
+      {:else if model.when === "change"}
+        <div class="field">
+          <label for="change">{t("What changes")}</label>
+          <select class="in" id="change" bind:value={model.change.watch}>
+            <option value="">{t("Something in a system")}</option>
+            {#each changeWatches as w (w.ref)}<option value={w.ref}>{watchName(w)}</option>{/each}
+          </select>
+        </div>
+        {#if !model.change.watch}
+          <div class="row">
+            <select class="in" aria-label={t("What happens")} value={model.change.changes[0] || ""} onchange={(e) => (model!.change.changes = e.currentTarget.value ? [e.currentTarget.value] : [])}>
+              <option value="">{t("Anything changes")}</option>
+              {#each CHANGES as [v, l] (v)}<option value={v}>{t(l)}</option>{/each}
+            </select>
+            <label class="inline">{t("in")}
+              <select class="in" value={model.change.systems[0] || ""} onchange={(e) => (model!.change.systems = e.currentTarget.value ? [e.currentTarget.value] : [])}>
+                <option value="">{t("any system")}</option>
+                {#each systems as s (s)}<option value={s}>{s}</option>{/each}
+              </select>
+            </label>
+            <label class="inline">{t("among")}
+              <select class="in" value={model.change.kinds[0] || ""} onchange={(e) => (model!.change.kinds = e.currentTarget.value ? [e.currentTarget.value] : [])}>
+                <option value="">{t("everything")}</option>
+                {#each KINDS as [v, l] (v)}<option value={v}>{t(l)}</option>{/each}
+              </select>
+            </label>
+          </div>
+        {/if}
+      {:else}
+        <fieldset class="checks">
+          <legend>{t("Which checks")}</legend>
+          {#each foundWatches as w (w.ref)}
+            <label><input type="checkbox" checked={model.found.watches.includes(w.ref)}
+              onchange={(e) => (model!.found.watches = toggle(model!.found.watches, w.ref, e.currentTarget.checked))} />{watchName(w)}</label>
+          {:else}
+            <p class="quiet">{t("Your systems offer no checks yet.")}</p>
+          {/each}
+        </fieldset>
+        <label class="inline">{t("How often")}
+          <select class="in" bind:value={model.found.every}>{#each OFTEN as [v, l] (v)}<option value={v}>{t(l)}</option>{/each}</select>
+        </label>
+      {/if}
+    </section>
+
+    {#if hasItem || model.only.kind === "raw"}
+      <section class="panel" aria-labelledby="only">
+        <h2 id="only"><span class="n">2</span>{t("Only if")}</h2>
+        {#if model.only.kind === "raw"}
+          <p>{t("A condition written by hand:")}</p>
+          <code>{model.only.text}</code>
+          <div class="buttons">
+            <span class="quiet">{t("It is kept as it is.")}</span>
+            <Button kind="quiet" onclick={() => (model!.only = { kind: "none" })}>{t("Remove it")}</Button>
+          </div>
+        {:else}
+          <div class="radios">
+            <label><input type="radio" name="only" checked={model.only.kind === "none"} onchange={() => (model!.only = { kind: "none" })} />{t("Always")}</label>
+            <label><input type="radio" name="only" checked={model.only.kind === "rule"} onchange={() => (model!.only = { kind: "rule", fact: "", op: "over", value: "" })} />{t("Only when a detail matches")}</label>
+          </div>
+          {#if model.only.kind === "rule"}
+            <div class="row">
+              <input class="in" aria-label={t("Detail")} placeholder={t("A detail, such as Total")} bind:value={model.only.fact} />
+              <select class="in" aria-label={t("How it compares")} bind:value={model.only.op}>{#each OPS as [v, l] (v)}<option value={v}>{t(l)}</option>{/each}</select>
+              <input class="in" aria-label={t("Value")} type={model.only.op === "over" || model.only.op === "under" ? "number" : "text"} bind:value={model.only.value} />
+            </div>
+          {/if}
+        {/if}
+      </section>
+    {/if}
+
+    <section class="panel" aria-labelledby="do">
+      <h2 id="do"><span class="n">{hasItem || model.only.kind === "raw" ? 3 : 2}</span>{t("Do")}</h2>
+      <ol class="dos">
+        {#each model.do as d, i (i)}
+          <li>
+            <div class="do-head">
+              <strong>{i + 1}. {t(KIND_OF_DO[kindOf(d)])}</strong>
+              <div class="buttons">
+                <Button kind="quiet" disabled={i === 0} onclick={() => move(i, -1)}>{t("Move up")}</Button>
+                <Button kind="quiet" disabled={i === model.do.length - 1} onclick={() => move(i, 1)}>{t("Move down")}</Button>
+                <Button kind="quiet" onclick={() => model!.do.splice(i, 1)}>{t("Remove")}</Button>
+              </div>
+            </div>
+            {#if d.check}
+              <fieldset class="checks">
+                <legend class="sr">{t("Which checks")}</legend>
+                {#each foundWatches as w (w.ref)}
+                  <label><input type="checkbox" checked={d.check.watches.includes(w.ref)}
+                    onchange={(e) => (d.check!.watches = toggle(d.check!.watches, w.ref, e.currentTarget.checked))} />{watchName(w)}</label>
+                {:else}
+                  <p class="quiet">{t("Your systems offer no checks yet.")}</p>
+                {/each}
+              </fieldset>
+            {:else if d.tell}
+              <div class="checks">
+                <label><input type="checkbox" bind:checked={d.tell.here} />{t("Here, in the app")}</label>
+                <label><input type="checkbox" bind:checked={d.tell.summary} />{t("In the morning summary")}</label>
+                <label><input type="checkbox" bind:checked={d.tell.email} />{t("By email")}</label>
+                {#if d.tell.email}
+                  <input class="in" aria-label={t("Email addresses")} placeholder={t("Addresses, separated by commas. Empty: the summary's addresses.")}
+                    value={(d.tell.to || []).join(", ")} onchange={(e) => (d.tell!.to = e.currentTarget.value.split(/[,;\s]+/).filter(Boolean))} />
+                {/if}
+              </div>
+            {:else if d.task}
+              <DoTask bind:task={d.task} {tasks} {hasItem} n={i} />
+            {:else if d.list}
+              <div class="row">
+                <input class="in" aria-label={t("List name")} placeholder={t("List name")} bind:value={d.list.name} />
+                <select class="in" aria-label={t("What goes in it")} bind:value={d.list.from}>
+                  <option value="found">{t("What the checks found")}</option>
+                  <option value="index">{t("Things in your systems")}</option>
+                </select>
+              </div>
+              {#if d.list.from === "index"}
+                <div class="row">
+                  <select class="in" aria-label={t("Kind")} value={d.list.kinds?.[0] || ""} onchange={(e) => (d.list!.kinds = e.currentTarget.value ? [e.currentTarget.value] : undefined)}>
+                    <option value="">{t("everything")}</option>
+                    {#each KINDS as [v, l] (v)}<option value={v}>{t(l)}</option>{/each}
+                  </select>
+                  <select class="in" aria-label={t("System")} value={d.list.systems?.[0] || ""} onchange={(e) => (d.list!.systems = e.currentTarget.value ? [e.currentTarget.value] : undefined)}>
+                    <option value="">{t("any system")}</option>
+                    {#each systems as s (s)}<option value={s}>{s}</option>{/each}
+                  </select>
+                  <input class="in" aria-label={t("Words to look for")} placeholder={t("Words to look for")} bind:value={d.list.text} />
+                </div>
+              {/if}
+              <p class="quiet">{t("People's details are replaced by stand-ins in the list.")}</p>
+            {/if}
+          </li>
+        {/each}
+      </ol>
+      <div class="buttons">
+        <span class="quiet">{t("Add:")}</span>
+        {#each Object.entries(KIND_OF_DO) as [k, l] (k)}<Button onclick={() => add(k)}>{t(l)}</Button>{/each}
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="ask">
+      <h2 id="ask"><span class="n">{hasItem || model.only.kind === "raw" ? 4 : 3}</span>{t("Ask me first")}</h2>
+      <div class="switch"><Switch label={t("Ask me first")} bind:on={model.ask} /><span>{model.ask ? t("Changes wait for your OK.") : t("Changes are made without asking.")}</span></div>
+      {#if answers().overview?.approve_changes && !model.ask}<p class="quiet">{t("You asked to approve every change, so it will still ask you.")}</p>{/if}
+    </section>
+
+    {#if !readOnly}
+      <div class="buttons">
+        <Button kind="primary" size="large" disabled={busy || !!problem} onclick={save}>{id ? t("Save") : t("Save and turn on")}</Button>
+        {#if problem}<span class="quiet">{problem}</span>{/if}
+      </div>
+    {/if}
+  </fieldset>
+
+  {#if detail?.runs?.length}
+    <Section id="runs" title={t("Lately")}>
+      <ul class="runs">
+        {#each detail.runs as r (r.id)}
+          {@const href = runHref(r)}
+          <li>
+            <svelte:element this={href ? "a" : "div"} {href} class="run">
+              <span>{r.headline}</span>
+              <span class="quiet"><Dot state={dot(r.state)} />{r.state_words} · {ago(r.started)}</span>
+            </svelte:element>
+          </li>
+        {/each}
+      </ul>
+    </Section>
+  {/if}
+{:else if error}
+  <PageHeader title={t("This routine is not here")} line={t("It may have been deleted.")} />
+  <ErrorBox text={error} />
+{/if}
+
+<style>
+  .back{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;color:var(--text-2);font-size:15px;text-decoration:none}
+  .back:hover{color:var(--text)}
+  .editor{display:flex;flex-direction:column;gap:20px;margin:0;padding:0;border:0;min-width:0}
+  .editor:disabled{opacity:.75}
+  h2{display:flex;align-items:center;gap:12px;font-size:19px;font-weight:600}
+  .n{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--surface-2);font-size:15px}
+  .name{font-weight:500}
+  .field{display:flex;flex-direction:column;gap:8px;max-width:560px}
+  .field label{font-weight:500}
+  .radios,.checks{display:flex;flex-direction:column;gap:12px;margin:0;padding:0;border:0}
+  .radios label,.checks label{display:flex;align-items:center;gap:12px;font-size:16px;cursor:pointer}
+  .checks legend{margin-bottom:10px;font-weight:500}
+  .row{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+  .row .in{flex:1 1 200px;width:auto;min-width:0}
+  .inline{display:flex;align-items:center;gap:10px;white-space:nowrap}
+  .inline .in{width:auto}
+  .small{max-width:140px}
+  .days{display:flex;flex-wrap:wrap;gap:8px}
+  .days label{display:grid;place-items:center;min-width:64px;height:44px;padding:0 14px;border:1px solid var(--border-strong);border-radius:22px;cursor:pointer}
+  .days label.on{border-color:var(--primary);background:var(--primary);color:var(--on-primary);font-weight:600}
+  .days label:focus-within{outline:2px solid var(--focus);outline-offset:2px}
+  .dos{display:flex;flex-direction:column;gap:14px}
+  .dos > li{display:flex;flex-direction:column;gap:14px;padding:18px 20px;border:1px solid var(--border);border-radius:14px}
+  .do-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+  .switch{display:flex;align-items:center;gap:12px;min-height:48px}
+  code{font-family:var(--mono);font-size:14px;overflow-wrap:anywhere}
+  .problem{display:flex;align-items:center;gap:8px}
+  .confirm{display:flex;flex-direction:column;gap:12px;padding:18px 20px;border:1px solid var(--border-strong);border-radius:14px;background:var(--surface-2)}
+  .runs{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+  .runs li + li{border-top:1px solid var(--border)}
+  .run{display:flex;flex-direction:column;gap:2px;padding:12px 24px;color:var(--text);text-decoration:none}
+  a.run:hover{background:var(--tile-over)}
+  .run .quiet{display:flex;align-items:center;gap:8px}
+</style>

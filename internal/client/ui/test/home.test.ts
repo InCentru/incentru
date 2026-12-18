@@ -38,9 +38,9 @@ test("nothing is claimed before it is known", () => {
   expect(homeView(quiet, new Date(2026, 0, 5, 20)).title).toBe("Good evening. Nothing needs you right now.");
 });
 
-test("without an AI tool, only what works without one is offered", () => {
+test("the systems' tasks come first, with or without an AI tool", () => {
   const a = example();
-  expect(homeView(a, morning).jobs.map((j) => j.title)).toContain("Unlock an account");
   a.overview.ai_used = false;
-  expect(homeView(a, morning).jobs.map((j) => j.key)).toEqual(["find", "add", "check"]);
+  expect(homeView(a, morning).jobs.map((j) => j.href)).toEqual(["#task/recipe%3Asomeone_leaving", "#find", "#connect", "#systems"]);
+  expect(homeView({ ...a, tasks: undefined }, morning).jobs.map((j) => j.key)).toEqual(["find", "add", "check"]);
 });

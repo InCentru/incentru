@@ -24,6 +24,10 @@ export const SCREENS: Record<string, Screen> = {
   person: { place: "find", title: N_("Person") },
   thing: { place: "find", title: N_("Details") },
   tasks: { place: "tasks", title: N_("Tasks") },
+  task: { place: "tasks", title: N_("Task") },
+  run: { place: "tasks", title: N_("Task") },
+  routines: { place: "tasks", title: N_("Routines") },
+  routine: { place: "tasks", title: N_("Routine") },
   activity: { place: "activity", title: N_("Activity"), old: "activity" },
   approvals: { place: "activity", title: N_("Approvals"), old: "approvals" },
   sessions: { place: "activity", title: N_("AI conversations"), old: "sessions" },
@@ -44,6 +48,10 @@ const MOVED: Record<string, string> = { "what-ai-sees": "privacy", machine: "set
 
 /** PARTS are the chips above the screens of a place that has several. */
 export const PARTS: Partial<Record<Place, { name: string; label: string }[]>> = {
+  tasks: [
+    { name: "tasks", label: N_("Do it now") },
+    { name: "routines", label: N_("Runs by itself") },
+  ],
   activity: [
     { name: "activity", label: N_("Everything") },
     { name: "approvals", label: N_("Waiting for you") },

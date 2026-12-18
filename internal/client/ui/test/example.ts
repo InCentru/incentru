@@ -22,5 +22,8 @@ export const example = (): Required<Answers> => ({
   index: { systems: [{ system: "Staff", state: "idle", people: 214, things: 0 }, { system: "Helpdesk", state: "idle", people: 0, things: 9 }] },
   activity: { today: { tools: [{ tool: "Example AI", requests: 5, changes: 1 }, { tool: "incentru", requests: 3, changes: 0 }] } },
   connectors: [{ key: "ldap", name: "LDAP", tasks: [{ key: "unlock", title: "Unlock an account", request: "In {system}, unlock Jonas Berg." }] }],
+  tasks: [
+    { id: "recipe:someone_leaving", title: "Someone is leaving", family: "people", systems: ["Staff", "Helpdesk"], changes: true, report: false, steps: 3 },
+  ],
   approvals: { on: true, changes: [{ id: "abcd2345", ai_tool: "example", ai_tool_name: "Example AI", state: "pending", connection: "Staff", summary: "Turn off Priya Nair in Staff" }] },
 });

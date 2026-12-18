@@ -207,3 +207,276 @@ export interface ThingView {
   things: Pointing[];
   noticed: Noticed[];
 }
+
+/** TaskSummary is a task the connected systems offer: a ready-made one, or one system's own. */
+export interface TaskSummary {
+  id: string;
+  title: string;
+  description?: string;
+  family?: string;
+  systems: string[] | null;
+  joins?: string;
+  changes: boolean;
+  report: boolean;
+  steps: number;
+}
+
+export interface TaskOption {
+  value: string;
+  label: string;
+}
+
+/** TaskInput is one thing a task asks for. pick is the kind it picks from Find, when it picks one. */
+export interface TaskInput {
+  key: string;
+  label: string;
+  help?: string;
+  type: string;
+  required: boolean;
+  default?: unknown;
+  options?: TaskOption[];
+  pick?: string;
+}
+
+export interface TaskFormStep {
+  id: string;
+  title: string;
+  optional: boolean;
+  on: boolean;
+  changes: boolean;
+  undo?: string;
+  wait_days?: number;
+}
+
+export interface TaskFormSystem {
+  system: string;
+  steps: TaskFormStep[];
+}
+
+export interface TaskForm extends TaskSummary {
+  inputs: TaskInput[];
+  steps_by_system: TaskFormSystem[];
+  can_schedule: boolean;
+}
+
+export interface PreviewRow {
+  field: string;
+  before?: string;
+  after?: string;
+  has_before?: boolean;
+}
+
+/** Preview is what one change does: what it touches, each value now and after, and its undo. */
+export interface Preview {
+  summary?: string;
+  target?: string;
+  rows?: PreviewRow[];
+  read_failed?: boolean;
+  undo?: string;
+  undo_how?: string;
+}
+
+/** TaskShown is what a step found: one value, or a table with how many rows were left out. */
+export interface TaskShown {
+  label: string;
+  value?: string;
+  columns?: string[];
+  rows?: string[][];
+  more?: number;
+}
+
+export interface TaskItemView {
+  id: string;
+  state?: string;
+  preview?: Preview;
+  problems?: string[];
+  message?: string;
+  shown?: TaskShown;
+  due?: string;
+  can_undo: boolean;
+}
+
+export interface TaskStepView {
+  id: string;
+  title: string;
+  state?: string;
+  changes: boolean;
+  optional: boolean;
+  on: boolean;
+  later?: boolean;
+  skipped?: boolean;
+  blocked?: string;
+  undo?: string;
+  wait_days?: number;
+  items: TaskItemView[] | null;
+  can_undo: boolean;
+}
+
+export interface TaskSystemView {
+  system: string;
+  left_out?: string;
+  off?: boolean;
+  steps: TaskStepView[] | null;
+}
+
+/** TaskPlan is a checked task, ready to run until expires. */
+export interface TaskPlan {
+  id: string;
+  task: string;
+  title: string;
+  summary: string;
+  changes: number;
+  report: boolean;
+  expires: string;
+  systems: TaskSystemView[] | null;
+  blocked?: string[];
+  results?: TaskShown[];
+}
+
+/** TaskRun is a task that runs, ran, or waits for its time. */
+export interface TaskRun {
+  id: string;
+  task: string;
+  title: string;
+  state: string;
+  summary: string;
+  by: string;
+  at?: string;
+  started?: string;
+  finished?: string;
+  late?: boolean;
+  systems: TaskSystemView[] | null;
+  results?: TaskShown[];
+  can_undo: boolean;
+}
+
+export interface TaskUndoStep {
+  id: string;
+  system: string;
+  title: string;
+  preview?: Preview;
+  ok: boolean;
+  message?: string;
+}
+
+export interface TaskUndo {
+  steps: TaskUndoStep[] | null;
+  run: TaskRun;
+}
+
+export interface Schedule {
+  every: string;
+  at?: string;
+  days?: string[];
+  day?: number;
+  hours?: number;
+}
+
+export interface WhenChange {
+  systems?: string[];
+  kinds?: string[];
+  changes?: string[];
+  watch?: string;
+}
+
+export interface WhenFound {
+  watches: string[];
+  every?: string;
+}
+
+export interface Do {
+  check?: { watches: string[] };
+  tell?: { here?: boolean; summary?: boolean; email?: boolean; to?: string[] };
+  task?: { id: string; input?: Record<string, string>; systems?: string[] };
+  list?: { name: string; from: string; kinds?: string[]; systems?: string[]; text?: string };
+}
+
+/** Routine is a routine as it is saved: when it starts, only if what, what it does. */
+export interface Routine {
+  id?: string;
+  name: string;
+  ready?: string;
+  inputs?: Record<string, unknown>;
+  when: { schedule?: Schedule; change?: WhenChange; found?: WhenFound };
+  if?: string;
+  do: Do[];
+  ask_first?: boolean;
+}
+
+export interface RoutineSummary {
+  id: string;
+  name: string;
+  ready?: string;
+  on: boolean;
+  ask: boolean;
+  starts: string;
+  when: string;
+  last: string;
+  last_state?: string;
+  next?: string;
+  next_words?: string;
+  file?: string;
+  problem?: string;
+}
+
+export interface RoutineFinding {
+  system: string;
+  says: string;
+  count: number;
+  items?: string[];
+  fix?: string;
+}
+
+export interface RoutineRun {
+  id: string;
+  routine: string;
+  name: string;
+  trigger: string;
+  started: string;
+  finished?: string;
+  late?: boolean;
+  note?: string;
+  headline: string;
+  state: string;
+  state_words: string;
+  found?: RoutineFinding[];
+  did?: string[];
+  task_run?: string;
+  approval_id?: string;
+  list?: string;
+}
+
+export interface RoutineDetail extends RoutineSummary {
+  routine: Routine;
+  runs: RoutineRun[] | null;
+}
+
+export interface RoutineInput {
+  key: string;
+  label: string;
+  help?: string;
+  type: string;
+  family?: string;
+  required?: boolean;
+  default?: unknown;
+}
+
+export interface ReadyRoutine {
+  key: string;
+  name: string;
+  description: string;
+  inputs?: RoutineInput[];
+  available: boolean;
+  needs?: string;
+  on: boolean;
+  id?: string;
+  task?: string;
+}
+
+export interface WatchInfo {
+  ref: string;
+  system?: string;
+  title: string;
+  topic?: string;
+  change?: boolean;
+}

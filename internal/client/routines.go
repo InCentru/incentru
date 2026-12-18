@@ -117,6 +117,8 @@ type ReadyRoutine struct {
 	// On says it is turned on, as the routine ID.
 	On bool   `json:"on"`
 	ID string `json:"id,omitempty"`
+	// Task is the task it runs, when it runs one, such as "recipe:someone_leaving".
+	Task string `json:"task,omitempty"`
 }
 
 // WatchInfo is something a system can be watched for.

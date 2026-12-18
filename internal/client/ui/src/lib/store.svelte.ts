@@ -21,6 +21,8 @@ export const app = $state({
   routeId: 0,
   /** The title the screen shows, for the window's title. */
   title: "",
+  /** How many routines are on, for the chip that leads to them, once known. */
+  routinesOn: undefined as number | undefined,
   toast: null as { text: string; bad: boolean } | null,
 });
 

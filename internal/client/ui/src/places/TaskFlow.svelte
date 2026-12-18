@@ -1,0 +1,372 @@
+<!--
+  Copyright 2026 The InCentru owners
+  SPDX-License-Identifier: Apache-2.0
+-->
+<script lang="ts">
+  import { onDestroy, onMount, tick } from "svelte";
+  import { get, post } from "../lib/api";
+  import { setDraft } from "../lib/draft";
+  import { t } from "../lib/i18n";
+  import { to } from "../lib/router";
+  import { app, toast } from "../lib/store.svelte";
+  import type { FindItem, ReadyRoutine, TaskForm, TaskInput, TaskPlan, TaskRun, TaskUndo } from "../lib/types";
+  import Button from "../parts/Button.svelte";
+  import Dot from "../parts/Dot.svelte";
+  import ErrorBox from "../parts/ErrorBox.svelte";
+  import Icon from "../parts/Icon.svelte";
+  import Input from "../parts/Input.svelte";
+  import PageHeader from "../parts/PageHeader.svelte";
+  import RunSteps from "../parts/RunSteps.svelte";
+  import Shown from "../parts/Shown.svelte";
+  import Steps from "../parts/Steps.svelte";
+  import { changes, count, over, routineFrom, undoable } from "./tasks";
+
+  const id = app.route.arg || "";
+  let form = $state.raw<TaskForm>();
+  let missing = $state(false);
+  let error = $state("");
+  let busy = $state(false);
+  let step = $state(0);
+
+  let values = $state<Record<string, unknown>>({});
+  let later = $state(false);
+  let at = $state("");
+  let stepsOn = $state<Record<string, boolean>>({});
+  let systemsOn = $state<Record<string, boolean>>({});
+  let plan = $state.raw<TaskPlan>();
+  let checkedAgain = $state(false);
+  let run = $state.raw<TaskRun>();
+  let undo = $state.raw<TaskUndo>();
+  let undone = $state.raw<TaskUndo>();
+  let ready = $state.raw<ReadyRoutine>();
+  let top = $state<HTMLElement>();
+
+  onMount(async () => {
+    try {
+      form = await get<TaskForm>(`/api/tasks/${encodeURIComponent(id)}`);
+      app.title = form.title;
+      for (const i of form.inputs) if (i.default !== undefined && !i.pick) values[i.key] = i.default;
+      for (const s of form.steps_by_system) {
+        systemsOn[s.system] = true;
+        for (const st of s.steps) stepsOn[st.id] = st.on;
+      }
+    } catch (e) {
+      missing = true;
+      error = (e as Error).message;
+    }
+    get<ReadyRoutine[] | null>("/api/routines/ready").then((r) => (ready = (r || []).find((x) => x.task === id && x.available)), () => {});
+  });
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  onDestroy(() => clearTimeout(timer));
+
+  const who = $derived(form?.inputs.some((i) => i.pick === "person"));
+  const labels = $derived([who ? t("Who") : t("Details"), t("What happens"), t("Check"), t("Done")]);
+  const filled = (i: TaskInput) => {
+    const v = values[i.key];
+    return v !== undefined && v !== null && String(v).trim() !== "";
+  };
+  const canGoOn = $derived(!!form && form.inputs.every((i) => !i.required || filled(i)) && (!later || !!at));
+  const several = $derived((form?.steps_by_system.length || 0) > 1);
+  const rows = $derived(plan ? changes(plan.systems) : []);
+  const whenText = $derived(at ? new Date(at).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" }) : "");
+
+  /** sent is what the Client is sent for an input: a picked person or thing as the task reads it. */
+  function sent(i: TaskInput): unknown {
+    const v = values[i.key];
+    if (!i.pick || !v || typeof v !== "object") return v;
+    const item = v as FindItem;
+    return i.pick === "person" ? { person: item.id, title: item.title } : { id: item.id, system: item.system, title: item.title };
+  }
+  const inputs = () => Object.fromEntries((form?.inputs || []).filter(filled).map((i) => [i.key, sent(i)]));
+
+  async function show(n: number) {
+    step = n;
+    error = "";
+    await tick();
+    top?.scrollIntoView({ block: "start" });
+  }
+
+  async function check(): Promise<boolean> {
+    busy = true;
+    error = "";
+    try {
+      plan = await post<TaskPlan>(`/api/tasks/${encodeURIComponent(id)}/preview`, { inputs: inputs(), steps: stepsOn, systems: systemsOn });
+      return true;
+    } catch (e) {
+      error = (e as Error).message;
+      return false;
+    } finally {
+      busy = false;
+    }
+  }
+  async function toCheck() {
+    if (await check()) show(2);
+  }
+
+  async function start() {
+    if (!plan) return;
+    busy = true;
+    error = "";
+    try {
+      // A plan is kept for 30 minutes: an older one is checked again first.
+      if (new Date(plan.expires).getTime() <= Date.now()) {
+        if (!(await check())) return;
+        checkedAgain = true;
+        busy = true;
+        if (rows.length || plan.blocked?.length) return;
+      }
+      run = await post<TaskRun>("/api/tasks/run", { plan: plan.id, at: later && at ? new Date(at).toISOString() : undefined });
+      show(3);
+      follow();
+    } catch (e) {
+      error = (e as Error).message;
+    } finally {
+      busy = false;
+    }
+  }
+
+  // While steps run, the run is read again until it is over; a step waiting for an OK is read less often.
+  function follow() {
+    clearTimeout(timer);
+    if (!run || over(run) || run.state === "scheduled") return;
+    timer = setTimeout(async () => {
+      try {
+        run = await get<TaskRun>(`/api/runs/${encodeURIComponent(run!.id)}`);
+      } catch {
+        /* tried again next time */
+      }
+      follow();
+    }, run.state === "waiting" ? 5000 : 1500);
+  }
+
+  async function askUndo() {
+    if (!run) return;
+    busy = true;
+    try {
+      undo = await post<TaskUndo>(`/api/runs/${encodeURIComponent(run.id)}/undo`, { preview: true });
+    } catch (e) {
+      error = (e as Error).message;
+    } finally {
+      busy = false;
+    }
+  }
+  async function doUndo(steps: string[] = []) {
+    if (!run) return;
+    busy = true;
+    try {
+      undone = await post<TaskUndo>(`/api/runs/${encodeURIComponent(run.id)}/undo`, { steps });
+      run = undone.run;
+      undo = undefined;
+    } catch (e) {
+      error = (e as Error).message;
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function routine() {
+    if (!form) return;
+    if (ready && !ready.on && !(ready.inputs || []).some((i) => i.required && i.default === undefined)) {
+      try {
+        await post("/api/routines", { ready: ready.key, ask_first: true });
+        toast(t("{name} is on. It will ask you before it changes anything.", { name: ready.name }));
+        location.hash = "#routines";
+      } catch (e) {
+        error = (e as Error).message;
+      }
+      return;
+    }
+    if (ready?.on && ready.id) {
+      location.hash = to("routine", ready.id);
+      return;
+    }
+    if (ready) {
+      location.hash = "#routines";
+      return;
+    }
+    setDraft(routineFrom(form, inputs()));
+    location.hash = to("routine", "new");
+  }
+
+  /** save writes the report's tables to a file the person keeps. */
+  function save() {
+    const csv = (cells: string[]) => cells.map((c) => `"${String(c ?? "").replaceAll('"', '""')}"`).join(",");
+    const parts = (plan?.results || []).map((r) =>
+      r.columns?.length ? [csv([r.label]), csv(r.columns), ...(r.rows || []).map(csv)].join("\n") : [csv([r.label]), csv([r.value || ""])].join("\n"));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([parts.join("\n\n")], { type: "text/csv" }));
+    a.download = `${(form?.title || "report").replace(/[^\p{L}\p{N} _-]+/gu, "")}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+</script>
+
+{#if missing}
+  <PageHeader title={t("This task is not here")} line={t("The system that offered it may be gone, or no longer offers it.")} />
+  <ErrorBox text={error} />
+  <div class="buttons"><Button href="#tasks">{t("All tasks")}</Button></div>
+{:else if form}
+  <div class="top" bind:this={top}>
+    <a class="back" href="#tasks"><Icon name="back" size={18} />{t("All tasks")}</a>
+    <PageHeader title={form.title} line={form.description || (form.changes ? t("Nothing changes until you say yes.") : "")} />
+    <Steps steps={labels} now={step} />
+  </div>
+
+  {#if error}<ErrorBox text={error} />{/if}
+
+  {#if step === 0}
+    <section class="panel">
+      {#if form.inputs.length}
+        {#each form.inputs as input (input.key)}
+          <Input {input} id={"in-" + input.key} bind:value={values[input.key]} />
+        {/each}
+      {:else}
+        <p class="quiet">{t("This task needs nothing from you. Go on to see what it will do.")}</p>
+      {/if}
+      {#if form.can_schedule}
+        <fieldset>
+          <legend>{t("When?")}</legend>
+          <label class="choice"><input type="radio" name="when" checked={!later} onchange={() => (later = false)} />{t("Now")}</label>
+          <label class="choice"><input type="radio" name="when" checked={later} onchange={() => (later = true)} />{t("Later: pick a date and time")}</label>
+          {#if later}<input class="in at" type="datetime-local" bind:value={at} aria-label={t("Date and time")} />{/if}
+        </fieldset>
+      {/if}
+      <div class="buttons"><Button kind="primary" size="large" disabled={!canGoOn} onclick={() => show(1)}>{t("Next")}</Button></div>
+    </section>
+  {:else if step === 1}
+    <section class="panel">
+      <h2>{t("What should happen?")}</h2>
+      {#each form.steps_by_system as sys (sys.system)}
+        <fieldset class="system">
+          {#if several}
+            <label class="choice head"><input type="checkbox" bind:checked={systemsOn[sys.system]} />{sys.system}</label>
+          {:else}
+            <legend class="head">{sys.system}</legend>
+          {/if}
+          {#each sys.steps as st (st.id)}
+            <label class="choice" class:off={several && !systemsOn[sys.system]}>
+              <input type="checkbox" bind:checked={stepsOn[st.id]} disabled={!st.optional || (several && !systemsOn[sys.system])} />
+              <span class="what">
+                <span>{st.title}</span>
+                {#if st.wait_days}<span class="note">{t("After {n} days", { n: st.wait_days })}</span>{/if}
+                {#if st.changes && st.undo === "no"}<span class="note">{t("Can't be undone")}</span>{/if}
+              </span>
+            </label>
+          {/each}
+        </fieldset>
+      {/each}
+      <div class="buttons">
+        <Button onclick={() => show(0)}>{t("Back")}</Button>
+        <Button kind="primary" size="large" disabled={busy} onclick={toCheck}>{form.report ? t("Next: see the results") : t("Next: check the changes")}</Button>
+      </div>
+    </section>
+  {:else if step === 2 && plan}
+    <section class="panel">
+      <h2>{plan.report ? plan.summary || t("Here is what incentru found.") : plan.summary || count(plan)}</h2>
+      {#if checkedAgain}<p class="quiet">{t("The preview was older than 30 minutes, so incentru checked again.")}</p>{/if}
+      {#if plan.report}
+        {#each plan.results || [] as r, i (i)}<Shown shown={r} />{/each}
+      {:else}
+        <p class="quiet">{t("Nothing has changed yet. incentru checked each one with the system first.")}</p>
+        {#if rows.length}
+          <div class="scroll">
+            <table>
+              <thead><tr><th scope="col">{t("System")}</th><th scope="col">{t("What")}</th><th scope="col">{t("Now")}</th><th scope="col">{t("After")}</th></tr></thead>
+              <tbody>
+                {#each rows as r, i (i)}
+                  <tr>
+                    <td>{r.system}</td>
+                    <td>{r.what}{#if r.problem}<span class="problem"><Dot state="warn" />{r.problem}</span>{/if}</td>
+                    <td>{r.now}</td>
+                    <td>{r.after}</td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        {:else}
+          <p>{t("Nothing needs to change.")}</p>
+        {/if}
+        {#each plan.results || [] as r, i (i)}<Shown shown={r} />{/each}
+      {/if}
+      {#each plan.blocked || [] as b, i (i)}<p class="problem"><Dot state="bad" />{b}</p>{/each}
+      {#each (plan.systems || []).filter((s) => s.left_out) as s (s.system)}<p class="quiet">{s.system}: {s.left_out}</p>{/each}
+      {#if !plan.report && undoable(plan.systems)}<p class="quiet">{t("You can undo each change from Activity for 30 days.")}</p>{/if}
+      <div class="buttons">
+        <Button onclick={() => show(1)}>{t("Back")}</Button>
+        {#if plan.report}
+          {#if plan.results?.length}<Button onclick={save}>{t("Save as a file")}</Button>{/if}
+          <Button onclick={routine}>{t("Make it a routine")}</Button>
+          <Button kind="primary" size="large" href="#tasks">{t("Done")}</Button>
+        {:else}
+          <Button kind="primary" size="large" disabled={busy || !!plan.blocked?.length || !plan.changes} onclick={start}>
+            {later && at ? t("Schedule for {when}", { when: whenText }) : t("Make the {n} changes", { n: plan.changes })}
+          </Button>
+        {/if}
+      </div>
+    </section>
+  {:else if step === 3 && run}
+    <section class="panel">
+      <h2>
+        {#if run.state === "scheduled"}{t("Planned for {when}.", { when: whenText || new Date(run.at || "").toLocaleString() })}
+        {:else if run.state === "running"}{t("Working on it…")}
+        {:else if run.state === "waiting"}{t("Some changes wait for your OK.")}
+        {:else if run.state === "failed"}{t("Some changes didn't work.")}
+        {:else if run.state === "undone"}{t("Undone.")}
+        {:else}{t("Done.")} {run.summary}{/if}
+      </h2>
+      {#if run.state === "waiting"}<p><a href="#approvals">{t("See what waits for your OK")}</a></p>{/if}
+      <RunSteps systems={run.systems} />
+      {#each run.results || [] as r, i (i)}<Shown shown={r} />{/each}
+      {#if undo}
+        <div class="confirm" role="group" aria-label={t("Undo")}>
+          <h3>{t("Undo will do this:")}</h3>
+          <ul>{#each undo.steps || [] as s (s.id)}<li>{s.system} · {s.preview?.summary || s.title}{#if s.message} <span class="quiet">{s.message}</span>{/if}</li>{/each}</ul>
+          <div class="buttons">
+            <Button onclick={() => (undo = undefined)}>{t("Keep the changes")}</Button>
+            <Button kind="primary" disabled={busy} onclick={() => doUndo()}>{t("Undo them")}</Button>
+          </div>
+        </div>
+      {/if}
+      {#if undone}
+        <ul class="undone">{#each undone.steps || [] as s (s.id)}<li><Dot state={s.ok ? "ok" : "bad"} />{s.system} · {s.title}: {s.ok ? t("Undone") : s.message || t("Couldn't undo it")}</li>{/each}</ul>
+      {/if}
+      {#if over(run) && run.state !== "undone"}
+        <p class="quiet">{ready && !ready.on ? t("Next time, should incentru prepare this by itself? It will still ask you first.") : t("Should incentru do this by itself next time? It will still ask you first.")}</p>
+      {/if}
+      <div class="buttons">
+        {#if over(run) && run.state !== "undone"}<Button onclick={routine}>{t("Make it a routine")}</Button>{/if}
+        {#if run.can_undo && !undo}<Button disabled={busy} onclick={askUndo}>{t("Undo all {n}", { n: plan?.changes || "" })}</Button>{/if}
+        {#if run.state === "scheduled"}<Button href={to("run", run.id)}>{t("See or cancel it")}</Button>{/if}
+        <Button kind="primary" size="large" href="#home">{t("Back to Home")}</Button>
+      </div>
+    </section>
+  {/if}
+{/if}
+
+<style>
+  .top{display:flex;flex-direction:column;gap:22px;scroll-margin-top:24px}
+  .back{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;color:var(--text-2);font-size:15px;text-decoration:none}
+  .back:hover{color:var(--text)}
+  h2{font-size:20px;font-weight:600}
+  h3{font-size:16px;font-weight:600}
+  fieldset{display:flex;flex-direction:column;gap:12px;margin:0;padding:0;border:0}
+  legend{margin-bottom:12px;font-size:16px;font-weight:500}
+  .system{padding:18px 20px;border:1px solid var(--border);border-radius:14px}
+  .head{font-weight:600}
+  .choice{display:flex;align-items:flex-start;gap:14px;font-size:16px;cursor:pointer}
+  .choice.off{opacity:.55}
+  .what{display:flex;flex-direction:column;gap:2px}
+  .note{color:var(--text-2);font-size:14px}
+  .at{max-width:320px}
+  .scroll{overflow-x:auto;border:1px solid var(--border);border-radius:12px}
+  table{width:100%;border-collapse:collapse;font-size:15px}
+  th,td{padding:12px 16px;text-align:left;vertical-align:top;border-top:1px solid var(--border);overflow-wrap:anywhere}
+  th{border-top:0;color:var(--text-2);font-weight:500;background:var(--surface-2)}
+  .problem{display:flex;align-items:center;gap:8px;margin-top:4px;color:var(--text-2);font-size:14px}
+  .confirm{display:flex;flex-direction:column;gap:12px;padding:18px 20px;border:1px solid var(--border-strong);border-radius:14px;background:var(--surface-2)}
+  .confirm ul{display:flex;flex-direction:column;gap:6px;padding-left:4px}
+  .undone{display:flex;flex-direction:column;gap:8px}
+  .undone li{display:flex;align-items:center;gap:8px}
+</style>
