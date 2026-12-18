@@ -272,6 +272,9 @@ func (o *nodeOps) planView(ctx context.Context, p *tasks.Plan) client.TaskPlan {
 		v.Blocked = append(v.Blocked, b.In(lang, nil))
 	}
 	v.Results = o.shownViews(ctx, p)
+	if e, err := o.taskEngine(); err == nil && p.Report {
+		v.Page = reportView(lang, e.Report(ctx, p), o.moduleOf)
+	}
 	return v
 }
 

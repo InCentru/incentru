@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/InCentru/incentru/internal/activity"
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -251,6 +252,14 @@ func tasksRun(ctx context.Context, e *tasks.Engine, id string, req tasks.Request
 	p, err := e.Plan(ctx, id, req, nil)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
+	}
+	if page := e.Report(ctx, p); page != nil {
+		// A report with a period is a page of figures compared with the period before.
+		if asJSON {
+			return printJSON(stdout, stderr, map[string]any{"plan": p, "page": page})
+		}
+		fmt.Fprint(stdout, page.Text(i18n.English, nil))
+		return 0
 	}
 	printPlan(stdout, p)
 	if b := p.Blocked(); len(b) > 0 {

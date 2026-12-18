@@ -127,7 +127,8 @@ func routineSummary(lang string, e *routines.Engine, it routines.Item) client.Ro
 func routineRun(lang string, e *routines.Engine, r *routines.Run) client.RoutineRun {
 	out := client.RoutineRun{ID: r.ID, Routine: r.Routine, Name: r.Name, Trigger: r.Trigger, Started: r.Started,
 		Finished: r.Finished, Late: r.Late, Headline: e.Headline(lang, r), State: r.State,
-		StateWords: routines.StateWords(r.State).In(lang, nil), TaskRun: r.TaskRun, ApprovalID: r.ApprovalID, List: r.List, ListCopy: r.ListCopy}
+		StateWords: routines.StateWords(r.State).In(lang, nil), TaskRun: r.TaskRun, ApprovalID: r.ApprovalID, List: r.List, ListCopy: r.ListCopy,
+		Page: reportView(lang, r.Page, nil), ReportCopy: r.ReportCopy}
 	if r.Note != nil {
 		out.Note = r.Note.In(lang, nil)
 	}

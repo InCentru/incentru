@@ -123,6 +123,9 @@ type TaskPlan struct {
 	// Blocked says why some steps cannot run on this computer; the plan cannot run then.
 	Blocked []string    `json:"blocked,omitempty"`
 	Results []TaskShown `json:"results,omitempty"`
+	// Page is the report's page, for a report with a period: figures compared with the period
+	// before.
+	Page *ReportPage `json:"page,omitempty"`
 }
 
 // TaskSystemView is a plan's or a run's steps on one system.

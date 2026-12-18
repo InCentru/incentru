@@ -22,6 +22,7 @@ import (
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/masking"
+	"github.com/InCentru/incentru/internal/tasks"
 )
 
 // maxCopyHits is the most hits of each kind a copy of a search holds.
@@ -105,6 +106,8 @@ func (o *nodeOps) makeCopy(ctx context.Context, cs *copyState, src client.CopySo
 	out := &made{copy: c, masker: m}
 	var err error
 	switch {
+	case src.Report != "":
+		return o.reportCopy(ctx, cs, src, source)
 	case src.Person != "":
 		out.what = i18n.Tc(ctx, "person")
 		err = o.personCopy(ctx, cs, m, c, src.Person)
@@ -123,6 +126,25 @@ func (o *nodeOps) makeCopy(ctx context.Context, cs *copyState, src client.CopySo
 	c.Table = m.Map()
 	c.Replaced = c.Sheet.Replaced()
 	return out, nil
+}
+
+// reportCopy is a copy of a report's page, while its plan is kept: each section's figures in
+// the period and the period before, and its lists, with people's details replaced.
+func (o *nodeOps) reportCopy(ctx context.Context, cs *copyState, src client.CopySource, source []byte) (*made, error) {
+	e, err := o.taskEngine()
+	if err != nil {
+		return nil, err
+	}
+	page, err := e.ReportOf(ctx, src.Report)
+	if errors.Is(err, tasks.ErrNotFound) {
+		return nil, client.Problemf(http.StatusNotFound, "This report is too old, make it again.")
+	}
+	if err != nil {
+		return nil, err
+	}
+	_, c := page.Masked(i18n.From(ctx), cs.words, time.Now())
+	c.Source = source
+	return &made{copy: c, what: i18n.Tc(ctx, "report")}, nil
 }
 
 var notWord = regexp.MustCompile(`[^\p{L}\p{N}]+`)
