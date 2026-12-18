@@ -1,0 +1,375 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package routines
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/activity"
+	"github.com/InCentru/incentru/internal/approval"
+	"github.com/InCentru/incentru/internal/connector"
+	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/index"
+	"github.com/InCentru/incentru/internal/local"
+	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/secrets"
+	"github.com/InCentru/incentru/internal/tasks"
+)
+
+const shopModule = `{"contract":1,"key":"shop","name":"Example Shop","kind":"builtin","version":"1","language":7,
+"actions":{"orders":{"read_only":true},"list_orders":{"read_only":true},"ship":{},"post":{}},
+"index":{"kinds":[{"kind":"order","label":"Orders","action":"list_orders","rows":"out.orders","fields":{"id":"row.id","title":"row.number"}}]},
+"tasks":[
+  {"key":"ship","title":"Mark orders shipped","family":"shop","inputs":[{"key":"ids","label":"Orders","type":"list"}],
+   "steps":[{"key":"ship","title":"Mark shipped","action":"ship","each":"input.ids","input":{"id":"item"}}]},
+  {"key":"announce","title":"Post it","recipe":"announcement","steps":[{"key":"post","title":"Post","action":"post","input":{"text":"input.message"}}]}],
+"watches":[
+  {"key":"not_shipped","title":"Paid orders not shipped","topic":"orders_not_shipped",
+   "read":{"action":"orders","items":"out.orders.filter(o, o.age_days >= 2)"},"says":"{count} paid orders haven't shipped in 2 days","fix":"ship"},
+  {"key":"paid","title":"Paid orders","topic":"paid_order","index":{"kind":"order","changes":["added"]},"says":"{count} new paid orders"}]}`
+
+type fakeConn struct{ m *contract.Module }
+
+func (f fakeConn) Manifest() connector.Manifest {
+	var as []connector.Action
+	for k, a := range f.m.Actions {
+		as = append(as, connector.Action{Key: k, ReadOnly: a.ReadOnly})
+	}
+	return connector.Manifest{Key: f.m.Key, Actions: as}
+}
+func (f fakeConn) Invoke(context.Context, connector.Call) (map[string]any, error) { return nil, nil }
+func (f fakeConn) Module() *contract.Module                                       { return f.m }
+
+type world struct {
+	t       *testing.T
+	e       *Engine
+	tasks   *tasks.Engine
+	ap      *approval.Store
+	idx     *index.Store
+	mu      sync.Mutex
+	now     time.Time
+	calls   []string
+	notes   []Notice
+	entries []activity.Entry
+	askAll  bool
+	dir     string
+}
+
+func (w *world) clock() time.Time {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.now
+}
+
+func (w *world) set(t time.Time) {
+	w.mu.Lock()
+	w.now = t
+	w.mu.Unlock()
+}
+
+func (w *world) run(_ context.Context, t *agentv2.Task) (*agentv2.Result, string) {
+	inv := t.GetInvoke()
+	w.mu.Lock()
+	if !t.GetDryRun() {
+		w.calls = append(w.calls, inv.GetAction()+" "+string(inv.GetInputJson()))
+	}
+	w.mu.Unlock()
+	out := map[string]any{}
+	if inv.GetAction() == "orders" {
+		out["orders"] = []any{map[string]any{"id": "1041", "title": "Order 1041 for Mei Chen", "age_days": 3},
+			map[string]any{"id": "1042", "title": "Order 1042", "age_days": 4}, map[string]any{"id": "1043", "title": "Order 1043", "age_days": 0}}
+	}
+	raw, _ := json.Marshal(out)
+	return &agentv2.Result{Outcome: &agentv2.Result_Succeeded{Succeeded: &agentv2.Succeeded{OutputJson: raw}}}, ""
+}
+
+func (w *world) changes() []string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	var out []string
+	for _, c := range w.calls {
+		if !strings.HasPrefix(c, "orders ") {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+func newWorld(t *testing.T, now time.Time) *world {
+	t.Helper()
+	m, err := contract.Parse([]byte(shopModule))
+	if err != nil {
+		t.Fatal(err)
+	}
+	env, err := secrets.NewEnvelope(secrets.NewOrgKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := &world{t: t, now: now, dir: t.TempDir()}
+	conn := tasks.Conn{Connection: local.Connection{ID: "c1", Name: "Example Shop", Connector: "shop"}, C: fakeConn{m}}
+	record := func(en activity.Entry) {
+		w.mu.Lock()
+		w.entries = append(w.entries, en)
+		w.mu.Unlock()
+	}
+	w.tasks = tasks.New(tasks.Config{Conns: func() ([]tasks.Conn, error) { return []tasks.Conn{conn}, nil }, Run: w.run,
+		Activity: record, Store: tasks.NewStore(w.dir, env), Now: w.clock})
+	if w.ap, err = approval.New(w.dir, env, w.clock); err != nil {
+		t.Fatal(err)
+	}
+	w.idx = index.NewStore(w.dir, env)
+	w.e = New(Config{State: w.dir, Files: []string{filepath.Join(w.dir, FilesDir)}, Env: env, Tasks: w.tasks,
+		Index: func() *index.Store { return w.idx }, Approvals: w.ap, AskAlways: func() bool { return w.askAll },
+		Notify: func(n Notice) {
+			w.mu.Lock()
+			w.notes = append(w.notes, n)
+			w.mu.Unlock()
+		},
+		Activity: record,
+		Mask: func(v any) any {
+			raw, _ := json.Marshal(v)
+			var out any
+			_ = json.Unmarshal([]byte(strings.ReplaceAll(string(raw), "Mei Chen", "[Person 1]")), &out)
+			return out
+		},
+		Summary: func() Summary {
+			return Summary{On: true, At: "08:30", Connection: "c1", To: []string{"owner@example.org"}}
+		},
+		Now: w.clock})
+	return w
+}
+
+func (w *world) tick() {
+	w.t.Helper()
+	if err := w.e.Tick(context.Background()); err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+func TestNextKeepsTheClockAcrossMonthsAndDaylightSaving(t *testing.T) {
+	bucharest, err := time.LoadLocation("Europe/Bucharest")
+	if err != nil {
+		t.Skip(err)
+	}
+	// Clocks go forward on 29 March 2026: 08:00 stays 08:00.
+	from := time.Date(2026, 3, 28, 9, 0, 0, 0, bucharest)
+	if got := Next(contract.Schedule{Every: "day", At: "08:00"}, from); got.Hour() != 8 || got.Day() != 29 {
+		t.Fatalf("day: %v", got)
+	}
+	// The 31st in a 30-day month is its last day.
+	if got := Next(contract.Schedule{Every: "month", Day: 31, At: "09:00"}, time.Date(2026, 4, 2, 0, 0, 0, 0, bucharest)); got.Day() != 30 || got.Month() != time.April {
+		t.Fatalf("month: %v", got)
+	}
+	if got := Next(contract.Schedule{Every: "week", Days: []string{"mon"}, At: "06:00"}, time.Date(2026, 12, 18, 7, 0, 0, 0, bucharest)); got.Weekday() != time.Monday || got.Day() != 21 {
+		t.Fatalf("week: %v", got)
+	}
+	if got := Next(contract.Schedule{Every: "weekdays", At: "08:00"}, time.Date(2026, 12, 18, 9, 0, 0, 0, bucharest)); got.Weekday() != time.Monday {
+		t.Fatalf("weekdays: %v", got)
+	}
+}
+
+func TestMorningCheckRunsOnceAndOnceLateAfterSleep(t *testing.T) {
+	day := time.Date(2026, 12, 14, 7, 0, 0, 0, time.Local)
+	w := newWorld(t, day)
+	r, err := w.e.FromReady("morning_check", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.tick()
+	if runs := w.e.Runs(r.ID); len(runs) != 0 {
+		t.Fatalf("ran early: %+v", runs)
+	}
+	w.set(day.Add(time.Hour + 30*time.Second))
+	w.tick()
+	w.tick()
+	runs := w.e.Runs(r.ID)
+	if len(runs) != 1 || runs[0].Late || len(runs[0].Found) != 1 || runs[0].Found[0].Count != 2 {
+		t.Fatalf("runs: %+v", runs)
+	}
+	if got := w.e.Headline(i18n.English, runs[0]); got != "2 paid orders haven't shipped in 2 days" {
+		t.Fatalf("headline: %q", got)
+	}
+	if items := runs[0].Found[0].Items; len(items) != 2 || items[0] != "Order 1041 for [Person 1]" {
+		t.Fatalf("items: %v", items)
+	}
+	if len(w.notes) != 1 || !strings.Contains(w.notes[0].Body, "2 paid orders") {
+		t.Fatalf("notices: %+v", w.notes)
+	}
+	// Asleep through two mornings: one run, late, with a note.
+	w.set(day.Add(3*24*time.Hour + 3*time.Hour))
+	w.tick()
+	w.tick()
+	runs = w.e.Runs(r.ID)
+	if len(runs) != 2 || !runs[0].Late || runs[0].Note == nil || !strings.Contains(runs[0].Note.English(), "instead of 08:00") {
+		t.Fatalf("late: %+v", runs[0])
+	}
+	if it, _ := w.e.Get(r.ID); it.Next.Hour() != 8 || !it.Next.After(w.clock()) {
+		t.Fatalf("next: %v", it.Next)
+	}
+}
+
+// paid notices a paid order in the index, at at.
+func (w *world) paid(id, total string, at time.Time) {
+	w.t.Helper()
+	if err := w.idx.Save(&index.Snapshot{Conn: "c1", ConnName: "Example Shop", Connector: "shop", At: at,
+		Records: []index.Record{{Kind: "order", ID: id, Title: "Order " + id, State: "processing",
+			Facts: []index.Fact{{Label: "Total", Value: total}}}}}); err != nil {
+		w.t.Fatal(err)
+	}
+	if err := w.idx.Record([]index.Event{{ID: "e" + id, Time: at, Conn: "c1", ConnName: "Example Shop", Kind: index.Added,
+		Item: index.EventItem{Kind: "order", ID: id, Title: "Order " + id}}}); err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+func TestABigOrderWaitsForAnOKThenPosts(t *testing.T) {
+	now := time.Now().Truncate(time.Second)
+	w := newWorld(t, now)
+	r, err := w.e.FromReady("big_orders", map[string]any{"amount": 500, "post_to": "c1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.paid("1050", "120.00 EUR", now.Add(time.Second))
+	w.paid("1051", "740.00 EUR", now.Add(2*time.Second))
+	w.set(now.Add(5 * time.Second))
+	w.tick()
+	runs := w.e.Runs(r.ID)
+	if len(runs) != 1 || runs[0].State != StateWaiting || runs[0].ApprovalID == "" {
+		t.Fatalf("runs: %+v", runs)
+	}
+	if len(w.changes()) != 0 {
+		t.Fatalf("changed before the OK: %v", w.changes())
+	}
+	c, err := w.ap.Find(runs[0].ApprovalID)
+	if err != nil || c.Routine != "Big orders to Slack" || !c.Expires.After(now.Add(23*time.Hour)) {
+		t.Fatalf("approval: %+v %v", c, err)
+	}
+	if _, err := w.ap.Decide(c.ID, true, ""); err != nil {
+		t.Fatal(err)
+	}
+	w.tick()
+	run, _ := w.e.Run(runs[0].ID)
+	if run.State != StateDone || run.TaskRun == "" {
+		t.Fatalf("after the OK: %+v", run)
+	}
+	tr, err := w.tasks.Wait(context.Background(), run.TaskRun)
+	if err != nil || tr.State != tasks.RunDone {
+		t.Fatalf("task: %+v %v", tr, err)
+	}
+	if got := w.changes(); len(got) != 1 || !strings.Contains(got[0], "Order 1051, 740.00 EUR") {
+		t.Fatalf("posted: %v", got)
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	marked := false
+	for _, en := range w.entries {
+		if en.Action == "post" && en.Routine == "Big orders to Slack" && en.RoutineRun == run.ID && en.Tool == activity.RoutineTool {
+			marked = true
+		}
+	}
+	if !marked {
+		t.Fatalf("activity: %+v", w.entries)
+	}
+}
+
+func TestAskFirstOffRunsAtOnceUnlessALockAsks(t *testing.T) {
+	now := time.Now().Truncate(time.Second)
+	w := newWorld(t, now)
+	no := false
+	r, err := w.e.Save(contract.Routine{Name: "Ship the old ones", AskFirst: &no,
+		When: contract.When{Schedule: &contract.Schedule{Every: "hours", Hours: 1}},
+		Do: []contract.Do{{Check: &contract.DoCheck{Watches: []string{"orders_not_shipped"}}},
+			{Task: &contract.DoTask{ID: "task:Example Shop:ship", Input: map[string]string{"ids": "found[0].items.map(i, i.id)"}}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run, err := w.e.RunNow(context.Background(), r.ID)
+	if err != nil || run.State != StateDone || run.TaskRun == "" {
+		t.Fatalf("run: %+v %v", run, err)
+	}
+	if _, err := w.tasks.Wait(context.Background(), run.TaskRun); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.changes(); len(got) != 2 {
+		t.Fatalf("shipped: %v", got)
+	}
+	w.askAll = true
+	run, err = w.e.RunNow(context.Background(), r.ID)
+	if err != nil || run.State != StateWaiting {
+		t.Fatalf("with the lock: %+v %v", run, err)
+	}
+}
+
+func TestAFoundRoutineTellsOnlyWhatIsNew(t *testing.T) {
+	now := time.Date(2026, 12, 14, 7, 0, 0, 0, time.Local)
+	w := newWorld(t, now)
+	r, err := w.e.Save(contract.Routine{Name: "Late orders", When: contract.When{Found: &contract.WhenFound{Watches: []string{"c1:not_shipped"}}},
+		Do: []contract.Do{{Tell: &contract.DoTell{Here: true}}, {List: &contract.DoList{Name: "late-orders", From: "found"}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.tick()
+	w.set(now.Add(2 * time.Hour))
+	w.tick()
+	runs := w.e.Runs(r.ID)
+	if len(runs) != 1 || len(w.notes) != 1 || runs[0].List == "" {
+		t.Fatalf("runs: %+v notes: %+v", runs, w.notes)
+	}
+	path, err := w.e.ListPath(runs[0].List)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(path)
+	if !strings.Contains(string(b), "[Person 1]") || strings.Contains(string(b), "Mei Chen") {
+		t.Fatalf("list: %s", b)
+	}
+	// What the summary says has stand-ins too.
+	st, _ := w.e.st.state()
+	st.Summary.Runs = []string{runs[0].ID}
+	if body := w.e.SummaryText(i18n.English, st.Summary, w.clock()); !strings.Contains(body, "[Person 1]") || strings.Contains(body, "Mei Chen") {
+		t.Fatalf("summary: %s", body)
+	}
+}
+
+func TestRoutinesFromFilesAndBadOnes(t *testing.T) {
+	w := newWorld(t, time.Now())
+	dir := filepath.Join(w.dir, FilesDir)
+	_ = os.MkdirAll(dir, 0o700)
+	_ = os.WriteFile(filepath.Join(dir, "nightly.json"), []byte(`{"name":"Nightly check","when":{"schedule":{"every":"day","at":"02:00"}},
+		"do":[{"check":{"watches":["site_down"]}},{"tell":{"summary":true}}]}`), 0o600)
+	_ = os.WriteFile(filepath.Join(dir, "broken.json"), []byte(`{"name":"Broken","when":{},"do":[]}`), 0o600)
+	items, err := w.e.List()
+	if err != nil || len(items) != 2 {
+		t.Fatalf("items: %+v %v", items, err)
+	}
+	for _, it := range items {
+		switch it.ID {
+		case "nightly":
+			if !it.On || it.File == "" || it.Problem != "" || WhenWords(it.Routine).English() != "Every day at 02:00" {
+				t.Fatalf("nightly: %+v", it)
+			}
+		case "broken":
+			if it.On || it.Problem == "" {
+				t.Fatalf("broken: %+v", it)
+			}
+		}
+	}
+	if err := w.e.SetOn("nightly", false); err != nil {
+		t.Fatal(err)
+	}
+	if it, _ := w.e.Get("nightly"); it.On {
+		t.Fatal("still on")
+	}
+	if err := w.e.Delete("nightly"); err != ErrFromFile {
+		t.Fatalf("delete: %v", err)
+	}
+}
