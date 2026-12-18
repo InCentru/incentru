@@ -1881,7 +1881,21 @@
             "new_admin",
             "public_files",
             "person_leaving",
-            "backup_old"
+            "backup_old",
+            "no_two_step",
+            "unused_accounts",
+            "sign_in_expiring",
+            "storage_full",
+            "tickets_waiting",
+            "unhappy_customers",
+            "runs_failing",
+            "security_alerts",
+            "stale_changes",
+            "warranty_ending",
+            "audit_due",
+            "unused_licences",
+            "incidents_open",
+            "alerts_firing"
           ],
           "description": "What the watch is about; ready-made routines pick watches by topic."
         },
@@ -1919,7 +1933,7 @@
           "type": "object",
           "additionalProperties": {
             "type": "string",
-            "description": "A CEL expression."
+            "description": "A CEL expression, with conn and now (the time the watch runs, RFC 3339 text) bound."
           }
         },
         "items": {
@@ -1963,7 +1977,7 @@
         },
         "if": {
           "type": "string",
-          "description": "A CEL bool over item: {id, title, state, facts}."
+          "description": "A CEL bool over item: {id, title, state, facts}, and now: the time the watch runs, RFC 3339 text."
         }
       },
       "required": [

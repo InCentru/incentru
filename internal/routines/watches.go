@@ -192,7 +192,7 @@ func eventMap(ev index.Event) map[string]any {
 }
 
 // matches says the event is one the watch's index part finds.
-func (w watch) matches(ev index.Event, item map[string]any) bool {
+func (w watch) matches(ev index.Event, item map[string]any, now string) bool {
 	x := w.w.Index
 	if x == nil || ev.Item.Kind != x.Kind || !slices.Contains(x.Changes, ev.Kind) {
 		return false
@@ -200,7 +200,7 @@ func (w watch) matches(ev index.Event, item map[string]any) bool {
 	if w.conn.ID != "" && ev.Conn != w.conn.ID {
 		return false
 	}
-	return holds(x.If, map[string]any{"item": item})
+	return holds(x.If, map[string]any{"item": item, "now": now})
 }
 
 // holds evaluates a CEL bool; an empty expression holds, and one that fails does not.
@@ -227,11 +227,13 @@ func withScope(vars map[string]any) map[string]any {
 }
 
 // run runs a watch: with its read action, or in the index (changes since the view's start,
-// or what is there now). It gives one finding per system.
+// or what is there now). It gives one finding per system. Its expressions see now, the time it
+// runs as RFC 3339 text.
 func (e *Engine) runWatch(ctx context.Context, w watch, v *indexView, by tasks.By) ([]found, error) {
+	now := e.cfg.Now().Format(time.RFC3339)
 	switch {
 	case w.w.Read != nil:
-		f, err := e.readWatch(ctx, w, by)
+		f, err := e.readWatch(ctx, w, now, by)
 		if err != nil || f == nil {
 			return nil, err
 		}
@@ -241,7 +243,7 @@ func (e *Engine) runWatch(ctx context.Context, w watch, v *indexView, by tasks.B
 		var order []string
 		for _, ev := range v.events {
 			item := v.eventItem(ev)
-			if !w.matches(ev, item) {
+			if !w.matches(ev, item, now) {
 				continue
 			}
 			f := per[ev.Conn]
@@ -266,7 +268,7 @@ func (e *Engine) runWatch(ctx context.Context, w watch, v *indexView, by tasks.B
 		f := found{Finding: Finding{System: w.conn.Name, Conn: w.conn.ID}}
 		for _, r := range s.Records {
 			item := recordItem(r, w.conn.Name)
-			if r.Kind == w.w.Index.Kind && holds(w.w.Index.If, map[string]any{"item": item}) {
+			if r.Kind == w.w.Index.Kind && holds(w.w.Index.If, map[string]any{"item": item, "now": now}) {
 				f.items = append(f.items, item)
 				f.keys = append(f.keys, r.Kind+"/"+r.ID+"/"+r.State)
 			}
@@ -278,9 +280,9 @@ func (e *Engine) runWatch(ctx context.Context, w watch, v *indexView, by tasks.B
 	}
 }
 
-func (e *Engine) readWatch(ctx context.Context, w watch, by tasks.By) (*found, error) {
+func (e *Engine) readWatch(ctx context.Context, w watch, now string, by tasks.By) (*found, error) {
 	r := w.w.Read
-	vars := withScope(map[string]any{"conn": tasks.Settings(w.conn)})
+	vars := withScope(map[string]any{"conn": tasks.Settings(w.conn), "now": now})
 	input := map[string]any{}
 	for _, k := range sortedKeys(r.Input) {
 		x, err := connector.EvalTask(r.Input[k], vars)

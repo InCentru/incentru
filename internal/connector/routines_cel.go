@@ -4,23 +4,27 @@
 package connector
 
 import (
+	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"cel.dev/cel-go/cel"
 	"cel.dev/cel-go/common/types"
 	"cel.dev/cel-go/common/types/ref"
 )
 
-// routineLib adds what a routine's expressions see to the expression language:
+// routineLib adds what a routine's and a watch's expressions see to the expression language:
 //
 //   - event: the change that started the routine, {kind, system, item};
 //   - found: what the routine's checks found, a list of {watch, system, count, says, items};
 //   - items: the items a watch's read gives;
-//   - now: the time the routine runs, as RFC 3339 text;
+//   - now: the time the routine or watch runs, as RFC 3339 text;
 //   - fact(item, label): the value of one of a record's facts, or "";
-//   - amount(text): the first number in a text such as "740.00 EUR", or 0.
+//   - amount(text): the first number in a text such as "740.00 EUR", or 0;
+//   - day(time) and day(time, days): the calendar day of a time as text such as "2026-12-17",
+//     moved by a number of days: day(now, -1) is yesterday.
 type routineLib struct{}
 
 func (routineLib) CompileOptions() []cel.EnvOption {
@@ -38,7 +42,43 @@ func (routineLib) CompileOptions() []cel.EnvOption {
 			cel.UnaryBinding(func(v ref.Val) ref.Val {
 				return types.Double(Amount(scalarText(native(v))))
 			}))),
+		cel.Function("day",
+			cel.Overload("day_string", []*cel.Type{cel.StringType}, cel.StringType,
+				cel.UnaryBinding(func(v ref.Val) ref.Val { return dayVal(v, 0) })),
+			cel.Overload("day_string_int", []*cel.Type{cel.StringType, cel.IntType}, cel.StringType,
+				cel.BinaryBinding(func(v, n ref.Val) ref.Val { return dayVal(v, int(n.(types.Int))) })),
+			cel.Overload("day_timestamp", []*cel.Type{cel.TimestampType}, cel.StringType,
+				cel.UnaryBinding(func(v ref.Val) ref.Val { return dayVal(v, 0) })),
+			cel.Overload("day_timestamp_int", []*cel.Type{cel.TimestampType, cel.IntType}, cel.StringType,
+				cel.BinaryBinding(func(v, n ref.Val) ref.Val { return dayVal(v, int(n.(types.Int))) }))),
 	}
+}
+
+func dayVal(v ref.Val, days int) ref.Val {
+	var t time.Time
+	switch v := v.(type) {
+	case types.String:
+		var err error
+		if t, err = parseDay(string(v)); err != nil {
+			return types.NewErr("%v", err)
+		}
+	case types.Timestamp:
+		t = v.Time.UTC()
+	default:
+		return types.NewErr("day: want a time, got %s", v.Type().TypeName())
+	}
+	return types.String(t.AddDate(0, 0, days).Format(time.DateOnly))
+}
+
+// parseDay reads an RFC 3339 time, keeping its own offset, or a date such as 2026-12-17.
+func parseDay(s string) (time.Time, error) {
+	if t, err := time.Parse(time.RFC3339, s); err == nil {
+		return t, nil
+	}
+	if t, err := time.Parse(time.DateOnly, s); err == nil {
+		return t, nil
+	}
+	return time.Time{}, fmt.Errorf("day: %q is not a time such as 2026-12-17T08:00:00Z or a date such as 2026-12-17", s)
 }
 
 func (routineLib) ProgramOptions() []cel.ProgramOption { return nil }
