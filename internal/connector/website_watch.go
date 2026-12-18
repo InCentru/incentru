@@ -124,6 +124,7 @@ func (w Website) watchDown(ctx context.Context, ss []site) map[string]any {
 	var says []string
 	for _, s := range ss {
 		st := w.status(ctx, s)
+		w.noteCheck(s, st)
 		if !st.Up {
 			items = append(items, plain(st))
 			says = append(says, st.Says[0])

@@ -212,8 +212,9 @@ func (e *Engine) ReportOf(ctx context.Context, planID string) (*Report, error) {
 	return nil, fmt.Errorf("report %q: %w", planID, ErrNotFound)
 }
 
-// sections turns each system's reads into figures and lists: a value is a figure, a table of
-// one row a figure per column, a longer or empty table a list.
+// sections turns each system's reads into figures and lists: a value is a figure, a table made
+// of one object (its rows are a list written out, such as [out]) a figure per column, any other
+// table a list.
 func sections(p *Plan) []*Section {
 	var out []*Section
 	for _, s := range p.Systems {
@@ -241,7 +242,7 @@ func sections(p *Plan) []*Section {
 				switch {
 				case sh.Columns == nil:
 					sec.Figures = append(sec.Figures, &Figure{Label: sh.Label, Value: sh.Value, key: base})
-				case len(sh.Rows) == 1 && sh.More == 0:
+				case len(sh.Rows) == 1 && sh.More == 0 && oneObject(s.Spec, st.Key):
 					for j, c := range sh.Columns {
 						v := ""
 						if j < len(sh.Rows[0]) {
@@ -263,6 +264,16 @@ func sections(p *Plan) []*Section {
 		out = append(out, sec)
 	}
 	return out
+}
+
+// oneObject says whether the step's show makes its rows from a list written out, such as [out].
+func oneObject(t contract.Task, step string) bool {
+	for _, cs := range t.Steps {
+		if cs.Key == step && cs.Show != nil {
+			return strings.HasPrefix(strings.TrimSpace(cs.Show.Rows), "[")
+		}
+	}
+	return false
 }
 
 // compare sets each figure's value in the period before, and the change.

@@ -1645,6 +1645,7 @@ Key `website`, builtin module, version 1.0.0, published by incentru. Capabilitie
 | `domain` (Read the domain registration) | reads | Asks the domain's registry (over RDAP) when the domain of each website was registered, when its registration runs out and with which registrar. Some registries do not publish this. |
 | `page_changes` (Check pages for changes) | reads | Reads each chosen page and tells whether its visible text changed since the last check, then remembers it for the next one. The first check of a page only remembers it. |
 | `status` (Check that a website is up) | reads | Requests each website and tells whether it answers, with its status code, how long it took and the address it ends on after redirects. Also tells whether the plain http address moves visitors to https. |
+| `uptime` (Tell how often a website was up) | reads | Tells, for a period, how often each website answered incentru's checks, how fast it answered on average and when it did not answer. It counts the checks incentru made itself, so turn on the routine that tells you when a website is down to have them all day. |
 | `watch_dns_changed` (Watch: DNS records changed) | reads | Finds the DNS records added or removed since this watch last ran, then remembers the records for the next run. The first run only remembers them. A dry run moves the watch on too. |
 | `watch_down` (Watch: website down) | reads | Finds the websites that do not answer, or answer with a server error. |
 | `watch_expiring` (Watch: certificate or domain running out) | reads | Finds certificates and domain registrations that run out within the days given, and certificates browsers would not accept. |
@@ -1652,7 +1653,7 @@ Key `website`, builtin module, version 1.0.0, published by incentru. Capabilitie
 
 **Privacy defaults** on this connector's connections
 
-- organisational: `added`, `address`, `broken`, `certificates`, `change`, `changed`, `changes`, `checked`, `could_not_read`, `count`, `covers_host`, `covers`, `days_left`, `domain`, `domains`, `expires`, `final_url`, `first_check`, `found_on`, `found`, `host`, `https_redirect`, `issuer`, `items`, `known`, `last_changed`, `links_checked`, `new`, `pages_checked`, `pages`, `records`, `registered`, `registrar`, `removed`, `says`, `seconds`, `since`, `sites`, `status`, `stopped`, `trusted`, `type`, `up`, `url`, `valid_from`, `value`, `what`
+- organisational: `added`, `address`, `average_seconds`, `broken`, `certificates`, `change`, `changed`, `changes`, `checked`, `checks`, `could_not_read`, `count`, `covers_host`, `covers`, `days_left`, `domain`, `domains`, `down`, `expires`, `final_url`, `first_check`, `found_on`, `found`, `from`, `host`, `https_redirect`, `issuer`, `items`, `known`, `last_changed`, `links_checked`, `minutes`, `new`, `outages`, `pages_checked`, `pages`, `records`, `registered`, `registrar`, `removed`, `says`, `seconds`, `since`, `sites`, `status`, `stopped`, `to`, `trusted`, `type`, `up_percent`, `up`, `url`, `valid_from`, `value`, `what`
 - recommended preset for new connections: `hide-personal`
 
 <a id="zendesk"></a>
