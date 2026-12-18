@@ -579,7 +579,7 @@ func (e *Engine) goOn(ctx context.Context) {
 			run.State = StateDeclined
 			run.Did = append(run.Did, i18n.F("You said no: nothing was changed."))
 			e.finishRun(run, foundOf(run))
-		case c.State == approval.Pending && c.Expired(now):
+		case c.Expired(now):
 			run.State = StateExpired
 			run.Did = append(run.Did, i18n.F("Nobody said OK in time: nothing was changed."))
 			e.finishRun(run, foundOf(run))
@@ -602,6 +602,9 @@ func (e *Engine) goOn(ctx context.Context) {
 				continue
 			}
 			if _, err := e.cfg.Approvals.Use(Session, c.ID); err != nil {
+				run.State = StateExpired
+				run.Did = append(run.Did, i18n.F("Nobody said OK in time: nothing was changed."))
+				e.finishRun(run, foundOf(run))
 				continue
 			}
 			run.State, run.Waiting = "", nil

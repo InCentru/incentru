@@ -42,7 +42,8 @@ var english = map[string]string{
 	"details": "See details", "nothing": "Nothing needs you right now.", "starting": "incentru is starting…",
 	"stopped": "incentru stopped. Choose Open incentru to try again.", "open_n": "Open",
 	"approved": "Approved. Your AI tool can go ahead once.", "paused": "AI access is paused",
-	"hide": "Hide incentru", "edit": "Edit", "undo": "Undo", "redo": "Redo", "cut": "Cut", "copy": "Copy",
+	"approved_routine": "Approved. The routine goes ahead now.",
+	"hide":             "Hide incentru", "edit": "Edit", "undo": "Undo", "redo": "Redo", "cut": "Cut", "copy": "Copy",
 	"paste": "Paste", "select_all": "Select all", "window": "Window", "close": "Close window",
 }
 

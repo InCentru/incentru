@@ -24,6 +24,7 @@
     const ms = new Date(expires).getTime() - Date.now();
     if (ms <= 0) return t("expired");
     const min = Math.ceil(ms / 60000);
+    if (min > 90) return tn(Math.round(min / 60), "{n} hour left", "{n} hours left");
     return tn(min, "{n} minute left", "{n} minutes left");
   }
 

@@ -49,7 +49,11 @@ func StandIns(st *index.Store) func(v any) any {
 		}
 		var known *regexp.Regexp
 		if len(parts) > 0 {
-			known = regexp.MustCompile(`(?i)\b(?:` + strings.Join(parts, "|") + `)\b`)
+			var err error
+			if known, err = regexp.Compile(`(?i)\b(?:` + strings.Join(parts, "|") + `)\b`); err != nil {
+				// Too many people to match at once: hide every text rather than show a name.
+				return hideAll(v)
+			}
 		}
 		given := map[int]int{}
 		emails := map[string]int{}
@@ -92,4 +96,28 @@ func StandIns(st *index.Store) func(v any) any {
 		}
 		return walk(v)
 	}
+}
+
+// hideAll replaces every text in v with a stand-in.
+func hideAll(v any) any {
+	switch t := v.(type) {
+	case string:
+		if t == "" {
+			return t
+		}
+		return "[hidden]"
+	case []any:
+		out := make([]any, len(t))
+		for i, e := range t {
+			out[i] = hideAll(e)
+		}
+		return out
+	case map[string]any:
+		out := make(map[string]any, len(t))
+		for k, e := range t {
+			out[k] = hideAll(e)
+		}
+		return out
+	}
+	return v
 }

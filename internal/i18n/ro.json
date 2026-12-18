@@ -1774,6 +1774,11 @@
   "few": "{n} minute",
   "other": "{n} de minute"
  },
+ "{n} hours left": {
+  "one": "{n} oră rămasă",
+  "few": "{n} ore rămase",
+  "other": "{n} de ore rămase"
+ },
  "{n} minutes left": {
   "one": "{n} minut rămas",
   "few": "{n} minute rămase",
