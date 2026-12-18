@@ -59,6 +59,8 @@ var Categories = map[string]string{
 	"website":    "Websites",
 	"shop":       "Shops",
 	"payments":   "Payments",
+	"crm":        "CRM",
+	"accounting": "Accounting",
 	"ai":         "AI",
 	"utility":    "Utilities",
 }

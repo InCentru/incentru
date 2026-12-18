@@ -112,7 +112,8 @@ export const FAMILIES: Family[] = [
   { key: "mail", label: N_("Mail, files and calendars"), categories: ["mail", "documents", "directory"] },
   { key: "help", label: N_("Helpdesk and chat"), categories: ["helpdesk", "chat"] },
   { key: "devices", label: N_("Devices"), categories: ["assets"] },
-  { key: "pay", label: N_("Payments and invoices"), categories: ["payments"] },
+  { key: "crm", label: N_("Customers and sales"), categories: ["crm"] },
+  { key: "pay", label: N_("Payments and accounting"), categories: ["payments", "accounting"] },
   { key: "code", label: N_("Code"), categories: ["code", "issues"] },
   { key: "data", label: N_("Databases and spreadsheets"), categories: ["database"] },
 ];
