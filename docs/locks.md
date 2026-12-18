@@ -86,7 +86,7 @@ moves to `lock-refusals.jsonl.1` at 1 MiB), and a `LockRefused` message to InCen
 lines are numbered and linked like the activity log's; see [Checking the records](client.md#checking-the-records).
 `incentru status` prints a `locks:` line with what is in force.
 
-`incentru service install --locks-file PATH` (or `INCENTRU_LOCKS` holding the JSON, which `install.sh`
+`incentru server install --locks-file PATH` (or `INCENTRU_LOCKS` holding the JSON, which `install.sh`
 passes on) validates the file and writes it to `/etc/incentru/locks.json`; without either, an
 existing lock file is kept. With Helm, set `locks` in the values (the same JSON as a YAML map); the chart
 mounts it read-only at that path.
