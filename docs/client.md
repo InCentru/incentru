@@ -129,8 +129,8 @@ The pages in more detail:
   things on. If the WordPress and shop integrations are not installed, it downloads them from the
   marketplace first; if that fails, the rest still starts and it says so.
 - **Add a system** asks "What do you want to add?" with a search field and chips for each family:
-  Websites and shops; Mail, files and calendars; Helpdesk and chat; Devices; Payments and invoices;
-  Code; Databases and spreadsheets. A chip shows only when it has something in it. **Any website**
+  Websites and shops; Mail, files and calendars; Helpdesk and chat; Devices; Customers and sales;
+  Payments and accounting; Code; Databases and spreadsheets. A chip shows only when it has something in it. **Any website**
   comes first and needs only an address: incentru then checks that it answers and that its
   security certificate is valid. A system that signs in through its own page has a **Sign in with
   …** button: one press opens its sign-in page (in the incentru app, in your browser), and once you

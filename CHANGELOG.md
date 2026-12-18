@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- Integrations can be of two more kinds: `crm` (contacts, companies and deals) and `accounting`
+  (invoices and bills). Add a system shows them under "Customers and sales" and "Payments and
+  accounting".
 - The index keeps going when a connection may not read one kind of thing, such as apps that need
   a permission the connection was not given: that kind keeps what the last refresh found, and
   `incentru index status` and the Client's page of the system say that incentru may not read it.

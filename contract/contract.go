@@ -65,7 +65,8 @@ var Kinds = []string{KindBuiltin, KindDeclarative, KindWasm}
 
 // Categories are the values a module's category may take.
 var Categories = []string{"directory", "identity", "database", "helpdesk", "issues", "chat", "code", "mail",
-	"http", "alerts", "monitoring", "assets", "hr", "documents", "website", "shop", "payments", "ai", "utility"}
+	"http", "alerts", "monitoring", "assets", "hr", "documents", "website", "shop", "payments", "crm",
+	"accounting", "ai", "utility"}
 
 // Presets are the keys of incentru's privacy presets, strictest first: what the AI may see.
 // hide-everything sends no values; hide-people hides personal details, identifiers and free text;

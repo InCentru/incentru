@@ -48,7 +48,7 @@ versions it reads.
 | `name` | yes | the system's name as people know it, such as `Example Helpdesk` |
 | `version` | yes | the module's own semantic version, such as `1.2.0` |
 | `publisher` | yes | who publishes the module |
-| `category` | yes | one of `directory`, `identity`, `database`, `helpdesk`, `issues`, `chat`, `code`, `mail`, `http`, `alerts`, `monitoring`, `assets`, `hr`, `documents`, `ai`, `utility`, `website`, `shop` |
+| `category` | yes | one of `directory`, `identity`, `database`, `helpdesk`, `issues`, `chat`, `code`, `mail`, `http`, `alerts`, `monitoring`, `assets`, `hr`, `documents`, `ai`, `utility`, `website`, `shop`, `payments`, `crm`, `accounting` |
 | `description` | yes | one line, at most 140 characters |
 | `docs` | no | an https link to the module's documentation |
 | `logo` | yes | the path of an SVG file inside the module's directory |
@@ -269,7 +269,7 @@ otherwise the Client offers it with "Use the recommended settings". Recommended 
 
 | Category | Recommended |
 |---|---|
-| directory, identity, hr, database, helpdesk, chat, mail, shop | `hide-people` |
+| directory, identity, hr, database, helpdesk, chat, mail, shop, payments, crm, accounting | `hide-people` |
 | issues, code, monitoring, alerts, assets | `hide-personal` |
 | website | `hide-people`, with `defaults` showing the text of public posts and pages (`real`) |
 | documents | `hide-people`, with a control for page and article text defaulting to `record` |
