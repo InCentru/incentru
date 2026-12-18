@@ -443,7 +443,19 @@ func envFileValue(key string) string {
 	return ""
 }
 
-// discoveryOn reports whether the installed server lets apps on the local network find it.
+// discoveryOn reports whether the installed server lets apps on the local network find it:
+// not when that is turned off, nor when it listens for apps on a loopback address only.
 func discoveryOn(stateDir string) bool {
-	return cmp.Or(withSettings(stateDir, os.Getenv)("INCENTRU_PAIR_DISCOVERY"), envFileValue("INCENTRU_PAIR_DISCOVERY")) != "off"
+	get := func(k string) string { return cmp.Or(withSettings(stateDir, os.Getenv)(k), envFileValue(k)) }
+	if get("INCENTRU_PAIR_DISCOVERY") == "off" {
+		return false
+	}
+	host, _, err := net.SplitHostPort(get("INCENTRU_PAIR_LISTEN"))
+	if err != nil {
+		return true
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return !ip.IsLoopback()
+	}
+	return host != "localhost"
 }
