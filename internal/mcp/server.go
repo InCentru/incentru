@@ -605,7 +605,7 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 		e.Action = t.name
 		if conn, err := s.find(args); err == nil {
 			c, _ := s.cfg.Registry.Get(conn.Connector)
-			s.reach(&e, conn, c)
+			s.reach(&e, conn, c, "")
 		}
 		out, err = s.connectionOp(ctx, t.name, args)
 	case toolShow:
@@ -626,7 +626,7 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 	default:
 		e.Connection, e.Action = t.conn.Name, t.action.Key
 		e.DryRun, _ = args["dry_run"].(bool)
-		s.reach(&e, t.conn, t.c)
+		s.reach(&e, t.conn, t.c, t.action.Key)
 		if t.blocked != "" {
 			out = refuse(t.blocked)
 		} else {
@@ -669,15 +669,16 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 	return out, err
 }
 
-// reach notes on e the hosts a call on conn connects to. The connection's fields hold secrets;
-// only the hosts are taken from them.
-func (s *server) reach(e *activity.Entry, conn *local.Connection, c connector.Connector) {
+// reach notes on e the hosts a call of action on conn connects to; action is "" for a call that
+// is not one of the connector's actions. The connection's fields hold secrets; only the hosts are
+// taken from them.
+func (s *server) reach(e *activity.Entry, conn *local.Connection, c connector.Connector, action string) {
 	e.Reach = true
 	if c == nil {
 		e.HostsUnknown = true
 		return
 	}
-	e.Hosts = connector.Reaches(c, conn.Config)
+	e.Hosts = connector.ReachesAction(c, conn.Config, action)
 	e.HostsUnknown = e.Hosts == nil
 }
 
