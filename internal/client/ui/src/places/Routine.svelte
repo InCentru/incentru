@@ -18,6 +18,7 @@
   import ErrorBox from "../parts/ErrorBox.svelte";
   import Icon from "../parts/Icon.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
+  import SaveCopy from "../parts/SaveCopy.svelte";
   import Section from "../parts/Section.svelte";
   import Switch from "../parts/Switch.svelte";
   import { dot } from "./tasks";
@@ -373,6 +374,7 @@
               <span class="quiet"><Dot state={dot(r.state)} />{r.state_words} · {ago(r.started)}</span>
             {/snippet}
             {#if href}<a {href} class="run">{@render inside()}</a>{:else}<div class="run">{@render inside()}</div>{/if}
+            {#if r.list_copy}<div class="list"><SaveCopy source={{ list: r.list_copy }} label={t("Save a copy without names")} /></div>{/if}
           </li>
         {/each}
       </ul>
@@ -414,6 +416,7 @@
   .confirm{display:flex;flex-direction:column;gap:12px;padding:18px 20px;border:1px solid var(--border-strong);border-radius:14px;background:var(--surface-2)}
   .runs{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
   .runs li + li{border-top:1px solid var(--border)}
+  .list{padding:0 24px 16px}
   .run{display:flex;flex-direction:column;gap:2px;padding:12px 24px;color:var(--text);text-decoration:none}
   a.run:hover{background:var(--tile-over)}
   .run .quiet{display:flex;align-items:center;gap:8px}

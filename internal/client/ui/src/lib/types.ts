@@ -458,6 +458,8 @@ export interface RoutineRun {
   task_run?: string;
   approval_id?: string;
   list?: string;
+  /** list_copy saves the list again, in other formats, and puts the names back. */
+  list_copy?: string;
 }
 
 export interface RoutineDetail extends RoutineSummary {

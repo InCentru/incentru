@@ -93,6 +93,8 @@ type RoutineRun struct {
 	TaskRun    string           `json:"task_run,omitempty"`
 	ApprovalID string           `json:"approval_id,omitempty"`
 	List       string           `json:"list,omitempty"`
+	// ListCopy is the copy of the list, which can save it in other formats and put the names back.
+	ListCopy string `json:"list_copy,omitempty"`
 }
 
 // RoutineFinding is what one watch found on one system: a sentence, and a few of the items'
