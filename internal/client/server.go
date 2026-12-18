@@ -96,11 +96,11 @@ type Server struct {
 	notices  notices  // notifications for the incentru app
 	problems problems // what the app's menu lists beside the changes
 
-	pair       *pairing.Server
-	pairLn     net.Listener // the listener for paired apps, or nil
-	discover   bool         // announce the pairing listener on the local network
+	pair     *pairing.Server
+	pairLn   net.Listener // the listener for paired apps, or nil
+	discover bool         // announce the pairing listener on the local network
 	// browse looks for servers on the local network.
-	browse func(context.Context, time.Duration) ([]discovery.Found, error)
+	browse     func(context.Context, time.Duration) ([]discovery.Found, error)
 	serverName string
 	servers    *pairing.Servers
 	appName    string
