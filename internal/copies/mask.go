@@ -4,6 +4,7 @@
 package copies
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"sort"
@@ -18,6 +19,8 @@ type Masker struct {
 	Scanner  *Scanner
 	Table    *masking.Table
 	Report   masking.Report
+	// Yes and No are how a cell writes true and false: "yes" and "no" when empty.
+	Yes, No string
 }
 
 // NewMasker returns a masker with a new table, under s made strict for a copy (masking.Settings
@@ -37,6 +40,10 @@ func (m *Masker) Record(rec map[string]any, conn string) map[string]string {
 	masked, _ := out.(map[string]any)
 	cells := make(map[string]string, len(masked))
 	for k, v := range masked {
+		if b, ok := v.(bool); ok {
+			cells[k] = cmp.Or(map[bool]string{true: m.Yes, false: m.No}[b], Cell(b))
+			continue
+		}
 		cells[k] = m.Text(Cell(v))
 	}
 	return cells

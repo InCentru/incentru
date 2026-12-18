@@ -64,10 +64,12 @@ var unsafeName = regexp.MustCompile(`[^\p{L}\p{N}]+`)
 // FileName returns a file name for a copy of what, made at made: "person-without-names-2026-01-31.csv".
 // what and withoutNames are words, never a value from the copy.
 func FileName(what, withoutNames, format string, made time.Time) string {
-	slug := func(s string) string {
-		return strings.Trim(unsafeName.ReplaceAllString(strings.ToLower(s), "-"), "-")
-	}
-	return fmt.Sprintf("%s-%s-%s.%s", slug(what), slug(withoutNames), made.Format("2006-01-02"), format)
+	return fmt.Sprintf("%s-%s-%s.%s", Slug(what), Slug(withoutNames), made.Format("2006-01-02"), format)
+}
+
+// Slug returns words for a file name: lower case, with a dash between words.
+func Slug(s string) string {
+	return strings.Trim(unsafeName.ReplaceAllString(strings.ToLower(s), "-"), "-")
 }
 
 const bom = "\ufeff"
