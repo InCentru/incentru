@@ -4,6 +4,18 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- The app (window, menu bar or tray icon, notifications with an Approve button, `incentru://`
+  links) ships with every install. On macOS, `InCentru.app` in the dmg opens it and
+  `incentru://` links open it. On Linux, the deb and rpm packages and the AppImage include it,
+  and the install script adds it on a desktop session; it needs WebKitGTK 4.1 for its window,
+  and without it `incentru app` opens the Client in the browser. On Windows the setup includes it
+  and the uninstaller removes it but keeps your connections and settings. Unsigned builds need
+  a first-open step on Windows and macOS; see [Install](docs/install.md#the-app).
+
+- The app updates itself together with `incentru` when you update from Settings, checked against
+  the release's signed desktop manifest, and restarts. Apps installed by a package, or signed
+  macOS apps, are updated by the package or as a whole.
+
 - The app's Tasks page runs tasks and routines without an AI tool. "Do it now" groups the tasks
   your systems offer by the kind of work; each opens in four steps (who or what, what happens, a
   check of every change before and after, done) and ends with undo and "Make it a routine". Each
