@@ -211,6 +211,12 @@ func runApply(ctx context.Context, args []string, stdin io.Reader, stdout, stder
 	}
 
 	if *prune {
+		// Saving a system above wrote the store again: prune what is there now.
+		if store != nil && !*dry {
+			if data, err = store.Load(); err != nil {
+				return complain(stderr, 1, "%v", err)
+			}
+		}
 		for _, name := range slices.Clone(done.Systems) {
 			if slices.ContainsFunc(file.Systems, func(s applyfile.System) bool { return s.Name == name }) {
 				continue

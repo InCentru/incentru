@@ -114,7 +114,7 @@ type Options struct {
 	// Env holds further settings for the environment file, such as INCENTRU_SLOTS.
 	Env map[string]string
 	// Locks, when set, is written as the owner's lock file, root-owned so the agent's user
-	// cannot change it. Unset keeps the file a previous install wrote.
+	// cannot change it. Unset keeps the existing file.
 	Locks []byte
 	// User is the account the service runs as on macOS, which must not be root.
 	User string

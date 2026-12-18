@@ -29,7 +29,7 @@ func createWindowsService(binary string, args []string) error {
 	}
 	s, err := m.OpenService(WindowsName)
 	if err == nil {
-		// A reinstall: stop the old one, then take the new binary and settings.
+		// The service exists: stop it, then give it the new binary and settings.
 		stopWindowsService(s)
 		old, err := s.Config()
 		if err == nil {

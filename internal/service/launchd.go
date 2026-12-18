@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // Paths a macOS install uses.
@@ -131,7 +132,17 @@ func installLaunchd(s System, o Options) (Result, error) {
 	if err := s.Run("launchctl", "enable", "system/"+MacLabel); err != nil {
 		return Result{}, fmt.Errorf("launchctl enable: %w", err)
 	}
-	if err := s.Run("launchctl", "bootstrap", "system", MacPlistPath); err != nil {
+	// bootout returns before a running service has quite stopped, and bootstrap fails until it
+	// has: try a few times.
+	for try := 0; try < 5; try++ {
+		if try > 0 {
+			time.Sleep(time.Second)
+		}
+		if err = s.Run("launchctl", "bootstrap", "system", MacPlistPath); err == nil {
+			break
+		}
+	}
+	if err != nil {
 		return Result{}, fmt.Errorf("launchctl bootstrap: %w", err)
 	}
 	return Result{Mode: modeOf(env, s.path(MacStateDir)), Started: true}, nil
