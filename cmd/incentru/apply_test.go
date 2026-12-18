@@ -83,4 +83,13 @@ func TestApplyPruneRemovesWhatItCreated(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(env["INCENTRU_STATE_DIR"], "routines.d", "nightly-check.json")); err == nil {
 		t.Fatal("the routine file is still there")
 	}
+
+	// One run that adds a system and prunes another keeps the one it added.
+	code, out, errOut = runApplyTest(t, env, "systems:\n  - {name: other, type: echo, secrets: {prefix: {env: DEMO_PREFIX}}}\n", "--prune")
+	if code != 0 || !strings.Contains(out, "system other: added") || !strings.Contains(out, "system demo: removed") {
+		t.Fatalf("%d %q %q", code, out, errOut)
+	}
+	if code, out, _ = runApplyTest(t, env, "systems:\n  - {name: other, type: echo, secrets: {prefix: {env: DEMO_PREFIX}}}\n"); !strings.Contains(out, "system other: unchanged") {
+		t.Fatalf("the added system was pruned: %d %q", code, out)
+	}
 }

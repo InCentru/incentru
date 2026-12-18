@@ -8,8 +8,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   service (systemd on Linux, a LaunchDaemon on macOS, a Windows service) and starts it, with no
   account, so routines run day and night. `incentru server status` says whether it runs and what
   it looks after, `incentru server logs` shows its messages, and `incentru server uninstall`
-  removes it. With `--setup-key` it joins InCentru Cloud, as `incentru service install` did;
-  that command still works.
+  removes it. With `--setup-key` it joins InCentru Cloud. `incentru service install` does the
+  same as `server install`.
 
 - `incentru apply -f FILE` adds and changes systems and routines described in a YAML or JSON
   file, for configuration management. Secrets come only from environment variables or files,

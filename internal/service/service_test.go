@@ -126,12 +126,15 @@ func TestInstallOnWindowsSharesTheStateWithTheServiceOnly(t *testing.T) {
 	windowsCreate = func(binary string, args []string) error { gotArgs = args; return nil }
 	t.Cleanup(func() { windowsCreate = createWindowsService })
 	res, err := Install(System{Root: root, GOOS: "windows", Run: r.run}, Options{
-		Binary: `C:\Program Files\incentru\incentru.exe`, SetupKey: "inc_example"})
+		Binary: `C:\Program Files\incentru\incentru.exe`, SetupKey: "inc_example", Locks: []byte(`{"org_key":"hold"}`)})
 	if err != nil || !res.Started || res.Mode != Cloud {
 		t.Fatalf("Install = %+v, %v", res, err)
 	}
-	if strings.Join(gotArgs, " ") != "server run --state-dir "+WindowsStateDir() {
+	if strings.Join(gotArgs, " ") != "server run --state-dir "+WindowsStateDir()+" --locks-file "+WindowsLocksFile() {
 		t.Fatalf("service args = %v", gotArgs)
+	}
+	if b, err := os.ReadFile(filepath.Join(root, WindowsLocksFile())); err != nil || !strings.Contains(string(b), "hold") {
+		t.Fatalf("lock file: %q, %v", b, err)
 	}
 	joined := strings.Join(r.calls, "\n")
 	if !strings.Contains(joined, "/inheritance:r") || !strings.Contains(joined, sidLocalService+":(OI)(CI)F") {

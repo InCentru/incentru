@@ -34,9 +34,24 @@ func WindowsLogFile() string {
 	return filepath.Join(WindowsStateDir(), "logs", "server.log")
 }
 
-// WindowsArgs are the arguments the Windows service starts the binary with.
-func WindowsArgs() []string {
-	return []string{"server", "run", "--state-dir", WindowsStateDir()}
+// WindowsLocksFile is where the owner's lock file goes on Windows: in Program Files, which only
+// administrators change, so the service cannot change it.
+func WindowsLocksFile() string {
+	base := os.Getenv("ProgramFiles")
+	if base == "" {
+		base = `C:\Program Files`
+	}
+	return filepath.Join(base, "incentru", "locks.json")
+}
+
+// WindowsArgs are the arguments the Windows service starts the binary with; withLocks adds the
+// lock file.
+func WindowsArgs(withLocks bool) []string {
+	args := []string{"server", "run", "--state-dir", WindowsStateDir()}
+	if withLocks {
+		args = append(args, "--locks-file", WindowsLocksFile())
+	}
+	return args
 }
 
 // The Windows service manager, replaced in tests; on other systems these fail with
@@ -59,7 +74,11 @@ func installWindows(s System, o Options) (Result, error) {
 		return Result{}, err
 	}
 	if o.Locks != nil {
-		if err := os.WriteFile(filepath.Join(dir, "locks.json"), o.Locks, 0o644); err != nil {
+		file := s.path(WindowsLocksFile())
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			return Result{}, err
+		}
+		if err := os.WriteFile(file, o.Locks, 0o644); err != nil {
 			return Result{}, err
 		}
 	}
@@ -67,7 +86,7 @@ func installWindows(s System, o Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	if err := windowsCreate(o.Binary, WindowsArgs()); err != nil {
+	if err := windowsCreate(o.Binary, WindowsArgs(o.Locks != nil || exists(s.path(WindowsLocksFile())))); err != nil {
 		return Result{}, err
 	}
 	return Result{Mode: modeOf(env, dir), Started: true}, nil
@@ -91,3 +110,9 @@ func statusWindows(System) (State, error) {
 }
 
 var errNotInstalled = errors.New("the service is not installed")
+
+// exists reports whether there is a file at path.
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
