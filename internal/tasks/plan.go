@@ -135,6 +135,8 @@ type Item struct {
 	// UndoAction and UndoInput undo the item once it ran.
 	UndoAction string         `json:"undo_action,omitempty"`
 	UndoInput  map[string]any `json:"undo_input,omitempty"`
+	// Unchanged is set when the action said it changed nothing, so there is nothing to undo.
+	Unchanged bool `json:"unchanged,omitempty"`
 }
 
 // Shown is what a step that reads shows: one value, or a table.

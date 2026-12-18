@@ -21,6 +21,10 @@ const TasksLanguage = 6
 // FitsLanguage is the declarative language version a module needs for a task's fits.
 const FitsLanguage = 8
 
+// UndoInputLanguage is the declarative language version a module needs for an action's undo
+// that says how its input is built.
+const UndoInputLanguage = 9
+
 // Task is something a person commonly wants done in the system. It is a request they paste
 // into their AI tool, steps incentru runs without one, or both.
 type Task struct {

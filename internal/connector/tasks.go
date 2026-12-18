@@ -15,7 +15,8 @@ import (
 var PickFields = []string{"id", "email", "login"}
 
 // CheckTasks checks the steps of a module's tasks beyond what Parse refuses: every expression
-// compiles, every required input of a step's action is mapped, and the x-kind and x-field of
+// compiles, every required input of a step's action (and of an action's undo that builds its
+// input) is mapped, and the x-kind and x-field of
 // every action's input schema name a kind and a value incentru knows.
 func CheckTasks(m *Module) []Problem {
 	c := &checker{}
@@ -49,6 +50,17 @@ func CheckTasks(m *Module) []Problem {
 		}
 	}
 	for _, key := range slices.Sorted(maps.Keys(m.Actions)) {
+		if u := m.Actions[key].Undo; len(u.Input) > 0 {
+			where := "actions." + key + ".undo"
+			for _, f := range slices.Sorted(maps.Keys(u.Input)) {
+				if _, err := program(u.Input[f]); err != nil {
+					c.errorf(where+".input."+f, "%q does not compile: %v", u.Input[f], err)
+				}
+			}
+			if target := m.Actions[u.Action]; target != nil {
+				c.stepInput(where, u.Action, target, u.Input)
+			}
+		}
 		props, _ := m.Actions[key].InputSchema["properties"].(map[string]any)
 		for _, name := range slices.Sorted(maps.Keys(props)) {
 			p, _ := props[name].(map[string]any)

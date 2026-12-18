@@ -473,6 +473,12 @@ func (e *Engine) runStep(ctx context.Context, r *Run, s *System, st *Step, cs co
 			}
 		}
 		if st.Changes {
+			if it.State == StateDone && saysUnchanged(out) {
+				// The system already was as asked: there is nothing to undo, and undoing the
+				// task must leave it as it was before.
+				it.Unchanged, it.Note = true, note(i18n.F("Nothing changed: it was already so."))
+				continue
+			}
 			if e.cfg.Changed != nil {
 				e.cfg.Changed(s.Conn)
 			}
@@ -488,29 +494,63 @@ func (e *Engine) runStep(ctx context.Context, r *Run, s *System, st *Step, cs co
 	return failed
 }
 
+// saysUnchanged says an action's output reports that it changed nothing: "changed" is false.
+func saysUnchanged(out any) bool {
+	m, ok := out.(map[string]any)
+	return ok && m["changed"] == false
+}
+
 // undoFor is the action and input that undo an item that ran: the step's undo, or the undo its
-// action declares, with the input the step sent.
+// action declares. Their input is built from the step's input, out and before when they say how,
+// or else is the input the step sent.
 func undoFor(s *System, cs contract.Step, it *Item, e *Engine) (string, map[string]any) {
 	m := s.conn.Module()
 	if m == nil {
 		return "", nil
 	}
-	if cs.Undo != nil {
-		if len(cs.Undo.Input) == 0 {
-			return cs.Undo.Action, it.Input
+	build := func(action string, exprs map[string]string) (string, map[string]any) {
+		if len(exprs) == 0 {
+			return action, it.Input
 		}
 		vars := map[string]any{"input": it.Input, "out": it.Out, "before": it.Before, "steps": map[string]any{},
 			"conn": settings(s.conn), "item": it.Item}
-		in, err := evalInput(cs.Undo.Input, vars)
+		in, err := evalInput(exprs, vars)
 		if err != nil {
 			return "", nil
 		}
-		return cs.Undo.Action, in
+		return action, in
+	}
+	if cs.Undo != nil {
+		return build(cs.Undo.Action, cs.Undo.Input)
 	}
 	if a := m.Actions[cs.Action]; a != nil && a.Undo.Action != "" {
-		return a.Undo.Action, it.Input
+		return build(a.Undo.Action, a.Undo.Input)
 	}
 	return "", nil
+}
+
+// undoInput is the input an undo sends: the recorded one, without the fields whose password the
+// run no longer keeps when the undo action's schema does not take them.
+func undoInput(s *System, it *Item) map[string]any {
+	in := it.UndoInput
+	if !hasRedacted(in) || s.conn.Module() == nil {
+		return in
+	}
+	a := s.conn.Module().Actions[it.UndoAction]
+	if a == nil {
+		return in
+	}
+	props, ok := a.InputSchema["properties"].(map[string]any)
+	if !ok {
+		return in
+	}
+	out := make(map[string]any, len(in))
+	for k, v := range in {
+		if _, takes := props[k]; takes || !hasRedacted(v) {
+			out[k] = v
+		}
+	}
+	return out
 }
 
 func (e *Engine) stopSystem(s *System, why i18n.Msg) {
@@ -627,14 +667,15 @@ func (e *Engine) Undo(ctx context.Context, id string, ids []string, previewOnly 
 			}
 		}
 		u := UndoStep{ID: t.it.ID, Conn: t.s.Conn, Title: t.st.Title}
-		if hasRedacted(t.it.UndoInput) {
+		in := undoInput(t.s, t.it)
+		if hasRedacted(in) {
 			// The undo needs a password the run no longer keeps.
 			u.Note = note(i18n.F("This step needs a password to be undone. Undo it in the system itself."))
 			out = append(out, u)
 			continue
 		}
 		if previewOnly {
-			plan := preview.For(preview.Change{Connector: t.s.conn.C, Connection: t.s.Conn, Action: t.it.UndoAction, Input: t.it.UndoInput})
+			plan := preview.For(preview.Change{Connector: t.s.conn.C, Connection: t.s.Conn, Action: t.it.UndoAction, Input: in})
 			var before map[string]any
 			failed := false
 			if plan.Read != "" {
@@ -644,7 +685,7 @@ func (e *Engine) Undo(ctx context.Context, id string, ids []string, previewOnly 
 			out = append(out, u)
 			continue
 		}
-		_, msg := e.call(ctx, t.s, t.it.UndoInput, t.it.UndoAction, false,
+		_, msg := e.call(ctx, t.s, in, t.it.UndoAction, false,
 			callInfo{task: r.Plan.Task, run: r.ID, step: t.it.ID, by: r.By, undo: true})
 		u.OK, u.Message = msg == "", msg
 		if u.OK {
@@ -664,14 +705,15 @@ func (e *Engine) Undo(ctx context.Context, id string, ids []string, previewOnly 
 	}
 	if !slices.ContainsFunc(r.Plan.Systems, func(s *System) bool {
 		return slices.ContainsFunc(s.Steps, func(st *Step) bool {
-			return slices.ContainsFunc(st.Items, func(it *Item) bool { return it.State == StateDone && st.Changes })
+			return slices.ContainsFunc(st.Items, func(it *Item) bool { return it.State == StateDone && st.Changes && !it.Unchanged })
 		})
 	}) && r.Over() {
 		r.State = RunUndone
 	}
 	for _, s := range r.Plan.Systems {
 		for _, st := range s.Steps {
-			if st.Changes && len(st.Items) > 0 && !slices.ContainsFunc(st.Items, func(it *Item) bool { return it.State != StateUndone }) {
+			if st.Changes && slices.ContainsFunc(st.Items, func(it *Item) bool { return it.State == StateUndone }) &&
+				!slices.ContainsFunc(st.Items, func(it *Item) bool { return it.State != StateUndone && !it.Unchanged }) {
 				st.State = StateUndone
 			}
 		}

@@ -18,6 +18,8 @@ contract](connector-contract.md) describes the rest of the file.
 | 5 | Language 4, plus [`index`](#index): the kinds of things the system holds, so incentru can list them on the machine. |
 | 6 | Language 5, plus the task keys `description`, `family`, `recipe`, `inputs` and `steps`: jobs done in several steps, with inputs a person fills in, and the `steps` expression variable. See [Tasks](connector-contract.md#tasks). |
 | 7 | Language 6, plus [`watches`](connector-contract.md#watches): what is worth telling a person about, which routines look for. |
+| 8 | Language 7, plus the task key `fits`: the states of an account a task is for, such as an account that is turned off. See [Tasks](connector-contract.md#tasks). |
+| 9 | Language 8, plus `undo` as `{"action": …, "input": {…}}`: an undo whose input is built from what the action returned, such as the id of what it created. |
 
 incentru reads every language version it has shipped. A module that uses a language 2 key must say
 `"language": 2`; otherwise it is refused:
@@ -30,7 +32,7 @@ A module written in a newer language than the incentru that reads it is refused 
 it needs:
 
 ```text
-the module is written in declarative language 9, and this incentru reads declarative languages 1 to 8: update incentru to run it (this is incentru 0.4.0)
+the module is written in declarative language 10, and this incentru reads declarative languages 1 to 9: update incentru to run it (this is incentru 0.4.0)
 ```
 
 Write a module in the lowest language that has what it needs, so that older incentru releases can
@@ -195,8 +197,14 @@ runs, and whether it can be undone. Language 3; all three keys are optional and 
 | Key | What it is |
 |---|---|
 | `preview` | `{read, input, target, rows}`, below |
-| `undo` | the key of another action of the module that undoes this one, or `false` when nothing does |
+| `undo` | the key of another action of the module that undoes this one, or `false` when nothing does. That action gets the input the step sent; to build its input another way, give `{"action": "<key>", "input": {"<field>": "<expression>"}}`, where each expression can read `input`, `out` (what the action returned) and `before` (language 9) |
 | `undo_note` | a plain sentence for people: how to undo it, or why it cannot be. Without it, incentru says `Run "<that action's title>" to undo it.` or `This can't be undone.` |
+
+An action that creates something usually returns the new id, which its undo needs:
+
+```json
+"create_user": {"undo": {"action": "delete_user", "input": {"user_id": "out.id"}}}
+```
 
 A `preview` has these keys, each optional except that `input` needs `read`:
 
