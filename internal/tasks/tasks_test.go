@@ -54,6 +54,11 @@ const testModule = `{"contract":1,"key":"dir","name":"Example Directory","kind":
   {"key":"reset","title":"Reset a password","inputs":[{"key":"who","label":"Who","type":"text","required":true},
      {"key":"password","label":"New password","type":"password","required":true}],
    "steps":[{"key":"set","title":"Set the password","action":"set_password","input":{"id":"input.who","password":"input.password"}}]},
+  {"key":"follow","title":"Turn off and note it","inputs":[{"key":"who","label":"Who","type":"text","required":true}],
+   "steps":[
+     {"key":"find","title":"Find the account","action":"find","input":{"q":"input.who"}},
+     {"key":"off","title":"Turn off the account","action":"disable","input":{"id":"steps.find.out.id"}},
+     {"key":"note","title":"Note it","action":"update","when":"steps.off.ok","input":{"id":"steps.find.out.id"}}]},
   {"key":"count","title":"Count accounts","recipe":"report","steps":[
      {"key":"list","title":"List accounts","action":"list","show":{"label":"Accounts","rows":"out.items","columns":[{"label":"Name","value":"row.name"}]}}]}
 ]}`
@@ -215,6 +220,25 @@ func TestPlanShowsChangesAndTheRunDoesExactlyThem(t *testing.T) {
 	r, _ = e.Get(r.ID)
 	if r.State != RunUndone {
 		t.Fatalf("after undo: %s", r.State)
+	}
+}
+
+func TestALaterStepSeesAReadFromThePlan(t *testing.T) {
+	e, f := newEngine(t, nil)
+	ctx := context.Background()
+	p, err := e.Plan(ctx, "task:directory:follow", Request{Inputs: map[string]any{"who": "jonas"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := e.Start(ctx, p.ID, By{}, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r = wait(t, e, r.ID)
+	want := []string{`disable {"id":"u1"}`, `update {"id":"u1"}`}
+	if got := f.changes(); r.State != RunDone || !slices.Equal(got, want) {
+		b, _ := json.MarshalIndent(r, "", " ")
+		t.Fatalf("%s: %v\n%s", r.State, got, b)
 	}
 }
 

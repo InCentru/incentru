@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- A task step that waits for an earlier change can now use what an earlier reading step found.
+  Such a step used to fail with "no such key" when it named both.
+
 - The page of a person or a thing shows the tasks that fit them as buttons, such as "Set a new
   password" or "Someone is leaving": the tasks that ask for a person or for that kind of thing, on
   a system they are in. A button opens the task with them already filled in. An account that is

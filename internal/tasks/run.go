@@ -371,9 +371,7 @@ func (e *Engine) runSystem(ctx context.Context, r *Run, s *System, failedBefore 
 				failed = true
 			}
 		}
-		if st.State != StateRead {
-			results[st.Key] = doneResult(specs, st)
-		}
+		results[st.Key] = doneResult(specs, st)
 		s.Next = i + 1
 		_ = e.save(r)
 	}
