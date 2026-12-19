@@ -12,6 +12,7 @@ Install the app, open it and answer three questions.
 - [The app](client.md): Home, Find, Tasks, Activity, Systems and Settings, and the first run.
 - [Connections](connections.md): add a system and keep its sign-in on your computer.
 - [Guides](guides/README.md): step by step, from the app, with no terminal.
+- [Translate the app](translate.md): add or correct a language.
 
 ## Using it without AI
 
@@ -31,7 +32,6 @@ Let an AI tool work on your systems while it only sees placeholders.
 - [AI tools](ai-tools.md): connect any tool that speaks MCP, and approve its changes.
 - [Masking](masking.md): what becomes a placeholder, and how to change it.
 - [Locks and local policy](locks.md): what an AI tool may never do.
-- [Translate](translate.md).
 - [Choose what your AI sees](guides/choose-what-your-ai-sees.md): a guide with no terminal.
 
 ## Servers and Cloud

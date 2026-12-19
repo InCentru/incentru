@@ -17,7 +17,7 @@ the incentru app in the browser, and starts it in the background when it is not 
 | `connector schema` | Print the JSON Schema of `connector.json`, for editors. See [The declarative language](connector-language.md#editor-support). |
 | `client` | Open the incentru app, a local dashboard on 127.0.0.1. See [The incentru app](client.md). |
 | `client --stop` | Stop the running app. |
-| `app [--no-open] [--page <page>]` | Open incentru the way the desktop icon does. Where the incentru app is installed beside `incentru`, it opens the app's window; otherwise it starts the app, in the background at every sign-in unless turned off in Settings, and opens it in the browser. `--no-open` only starts it; `--page` opens a page, such as `settings/update` or `approvals/<id>`. See [The incentru app](client.md#the-incentru-app). |
+| `app [--no-open] [--page <page>]` | Open incentru the way the desktop icon does. Where the incentru app is installed beside `incentru`, it opens the app's window; otherwise it starts the app, in the background at every sign-in unless turned off in Settings, and opens it in the browser. `--no-open` only starts it; `--page` opens a page, such as `settings/update` or `approvals/<id>`. See [The incentru app](client.md#its-own-window). |
 | `pause` | Pause AI access: AI tools can call no action and get a message that InCentru is paused. See [Pause AI access](client.md#pause-ai-access). |
 | `resume` | End the pause. |
 | `mcp` | Serve this node's connections to AI tools over MCP, on stdin and stdout. See [AI tools](ai-tools.md). |

@@ -100,12 +100,14 @@ Settings, **Run the first questions again**, opens the questions once more; it o
 changes nothing that is already set up. While the demo runs or its connections are kept, Settings has
 Stop and Remove for it. The demo starts again with the app until it is stopped.
 
+## The pages in detail
+
 Home draws at once from what it showed last time, then brings itself up to date. What it keeps for
 that, in your browser, is the names and state of your systems, what the checks said, and counts:
 never a person's name, what a change does or anything found in a system. A phone, or a browser on
 another device, keeps nothing.
 
-The pages in more detail:
+The other pages:
 
 - **Activity**: one list, newest first, grouped by day (Today, Yesterday, then dates).
   - **Waiting for you** are cards at the top of the list. The menu shows how many wait, and so does
@@ -283,27 +285,6 @@ The pages in more detail:
 It is not InCentru Cloud and runs no actions. Nothing else starts it (`up`, the service and the Helm
 chart never do).
 
-## Language
-
-The app shows its text in your computer's language when it speaks it: English and Romanian
-today. To choose another one, open Settings and pick it in the **Language** row; the choice is kept on
-this computer, and desktop notifications use it too.
-
-Some text stays as it comes: the names of your systems, what an integration calls its fields and
-tasks, and messages that a system or your AI tool writes. To add a language, see
-[Translating the app](translate.md).
-
-## Accessibility
-
-- Everything works with the keyboard. Press Tab from the top of a page to find **Skip to the main
-  content**; when you open another page, focus moves to its title.
-- Buttons, fields and icons have names that screen readers read out, and problems are announced
-  when they happen.
-- Text and controls keep enough contrast in the light and the dark theme.
-- When your computer asks for less motion, the app stops its animations.
-
-If something in the app is hard to use with a keyboard or a screen reader, please open an issue.
-
 ## Tasks and routines
 
 **Tasks** has two parts. **Do it now** holds the jobs your systems offer, grouped by the kind of
@@ -319,7 +300,7 @@ Activity pages, the top of the systems gallery, a small
 **Guide** link on the systems they cover and on those systems' setup, the Privacy page while no
 system is connected, and **Help** in Settings. They open on the web in a new tab.
 
-## The incentru app
+## Its own window
 
 Installed as an app (`incentru-tray`, beside `incentru`), incentru opens in a window of its own
 instead of a browser tab: one window, which keeps its size for next time. Closing it hides it;
@@ -456,12 +437,33 @@ incentru remembers your choice.
 Without the app, opening incentru from the apps starts the app in the background at every
 sign-in, and the switch under **Running in the background** turns that off. `incentru app` does what the desktop icon does: where the app is installed, it opens the app.
 
+## Language
+
+The app shows its text in your computer's language when it speaks it: English and Romanian
+today. To choose another one, open Settings and pick it in the **Language** row; the choice is kept on
+this computer, and desktop notifications use it too.
+
+Some text stays as it comes: the names of your systems, what an integration calls its fields and
+tasks, and messages that a system or your AI tool writes. To add a language, see
+[Translating the app](translate.md).
+
+## Accessibility
+
+- Everything works with the keyboard. Press Tab from the top of a page to find **Skip to the main
+  content**; when you open another page, focus moves to its title.
+- Buttons, fields and icons have names that screen readers read out, and problems are announced
+  when they happen.
+- Text and controls keep enough contrast in the light and the dark theme.
+- When your computer asks for less motion, the app stops its animations.
+
+If something in the app is hard to use with a keyboard or a screen reader, please open an issue.
+
 ## With an AI tool
 
 Everything below applies once an AI tool works on your systems through incentru. Without one, the app
 needs none of it.
 
-## Recommendations
+### Recommendations
 
 The app checks how this machine is set up and recommends the next step where it matters: on
 Activity while there is no AI session, on the page of the system concerned and on Privacy, and as
@@ -487,7 +489,7 @@ A connector module can add its own, about one of its connection settings
 machine remembers it in its settings. The
 checks look only at this machine's settings, locks and files: they connect to nothing.
 
-## Reveals
+### Reveals
 
 The AI model gets placeholders and never a value. The person at the machine can still see what the
 AI tool found or proposes, with the real values, in the app.
@@ -569,7 +571,7 @@ and written to `reveal/<session id>/` in the state directory (files 0600, direct
 The app shows values only from what AI tools received as placeholders; it does not read
 connections' data itself.
 
-### What your AI saw
+#### What your AI saw
 
 At the top of each session, "What your AI saw" says how many details the AI got from each system,
 how many were hidden and how many were never sent, field by field. For each call, `incentru mcp`
@@ -651,7 +653,7 @@ Its protections:
 - No cross-origin access: no CORS headers, requests from other origins are refused, and the API takes
   JSON with the session in an `Authorization` header only. A strict Content-Security-Policy applies.
 
-### Opening it from another device
+#### Opening it from another device
 
 On the Notifications screen (Settings, Notifications), Open from another device takes one IP address this machine has on another
 network, such as a private network or a VLAN. The app then also listens there, on the same
@@ -660,7 +662,7 @@ device" gives a one-time link for that address, which works once within 10 minut
 network who gets a link sees what the app shows, and the connection is not encrypted, so use a
 network you trust, or forward the port over SSH as below.
 
-### Approve from your phone
+#### Approve from your phone
 
 On the Notifications screen, Approve from your phone lets a phone on the same network approve or decline the
 changes waiting for you, and nothing else:
@@ -695,7 +697,7 @@ pass `--state-dir`. Joining an organisation enrols the node; restart `incentru u
 `sudo systemctl restart incentru`) to connect. On an enrolled node, InCentru Cloud's settings
 take the place of the local ones while the node runs.
 
-### Checking the records
+#### Checking the records
 
 Each line of `activity.log` and `lock-refusals.jsonl` carries `seq`, its entry number counted from
 the record's first entry (it carries on in the new file when the record moves to `.1`), and `prev`,

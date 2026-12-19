@@ -53,7 +53,7 @@ with an **Approve** button, and it opens `incentru://` links. Each system instal
   script can check the release's signature (OpenSSL 3), or `INCENTRU_REQUIRE_SIGNATURE` is set, it
   installs the signed plain binary instead and leaves the dmg to you. Servers get only `incentru`; to run it there as a service, see [Servers and Cloud](servers.md).
 
-When the app runs the app and you choose **Update** in Settings, it updates itself to the same
+When you choose **Update** in Settings, it updates itself to the same
 version, checked against the release's signed desktop manifest, and restarts. An app installed by
 a deb or rpm package, or a developer-signed macOS app, is updated by the package or as a whole
 instead.

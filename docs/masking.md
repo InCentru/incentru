@@ -322,7 +322,7 @@ The easiest way is the app: open **Privacy**, find **Summaries written on this c
 click **Download and turn on summaries**. The app looks for [Ollama](https://ollama.com) or LM
 Studio (with its local server on) on this computer and suggests a model that suits its memory:
 Gemma 3 1B (about 0.8 GB), or Gemma 3 4B (about 3.3 GB) on a computer with 12 GB of memory or more.
-"Choose another model" offers both. The app downloads the model, the app tries it on an invented
+"Choose another model" offers both. The app downloads the model, tries it on an invented
 text and then sends free text to your AI as a summary on every system. If this computer's minimum
 does not allow summaries, the model is kept and free text stays hidden. Nothing about the texts
 leaves the computer: the app runs the model on it.
