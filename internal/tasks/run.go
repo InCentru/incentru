@@ -82,7 +82,8 @@ func (r *Run) Over() bool {
 	return !slices.Contains([]string{RunScheduled, RunRunning, RunWaiting}, r.State)
 }
 
-// stale is how long a running run may go without being saved before it is taken as stopped.
+// stale is how long a running run may go without being saved before Due checks whether the
+// process running it is still there.
 const stale = 10 * time.Minute
 
 // Errors of Start, Undo and Cancel.
@@ -116,6 +117,37 @@ func (e *Engine) release(id string) {
 	e.mu.Lock()
 	delete(e.active, id)
 	e.mu.Unlock()
+}
+
+// hold takes the run's hold in the store, kept while this process runs the run's steps.
+func (e *Engine) hold(id string) (func(), error) {
+	if e.cfg.Store == nil {
+		return func() {}, nil
+	}
+	return e.cfg.Store.Hold(id)
+}
+
+// pending reads a run that Cancel or Undo is to change. A run that may still be started by Due
+// is read again under the due lock, which is then kept until done is called, so that no other
+// process starts it in the meantime. A run another process is running gives ErrRunning, and a
+// due lock that stays taken gives ErrBusy.
+func (e *Engine) pending(id string) (r *Run, done func(), err error) {
+	r, err = e.Get(id)
+	if err != nil || r.Over() || e.cfg.Store == nil {
+		return r, func() {}, err
+	}
+	unlock, err := e.cfg.Store.Lock(5 * time.Second)
+	if err != nil {
+		return nil, nil, err
+	}
+	if r, err = e.cfg.Store.Load(id); err == nil && r.State == RunRunning {
+		err = ErrRunning
+	}
+	if err != nil {
+		unlock()
+		return nil, nil, err
+	}
+	return r, unlock, nil
 }
 
 // Start runs the plan exactly as it was shown: now, in the background, or at at when at is
@@ -160,11 +192,20 @@ func (e *Engine) Start(ctx context.Context, planID string, by By, at time.Time) 
 		e.active[r.ID] = true
 	}
 	e.mu.Unlock()
-	b, err := json.Marshal(r)
+	unhold := func() {}
+	var err error
+	if !later {
+		unhold, err = e.hold(r.ID)
+	}
+	var b []byte
+	if err == nil {
+		b, err = json.Marshal(r)
+	}
 	if err == nil {
 		err = e.save(r)
 	}
 	if err != nil {
+		unhold()
 		e.release(r.ID)
 		return nil, err
 	}
@@ -172,9 +213,7 @@ func (e *Engine) Start(ctx context.Context, planID string, by By, at time.Time) 
 		var c Run
 		return &c, json.Unmarshal(b, &c)
 	}
-	if !later {
-		go e.execute(context.WithoutCancel(ctx), r, false)
-	}
+	go e.execute(context.WithoutCancel(ctx), r, false, unhold)
 	return e.Get(r.ID)
 }
 
@@ -260,8 +299,9 @@ func (e *Engine) save(r *Run) error {
 	return e.cfg.Store.Save(r)
 }
 
-// execute runs the run's steps from where it stands, until it is over or waits.
-func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool) {
+// execute runs the run's steps from where it stands, until it is over or waits. unhold lets go
+// of the run's hold once its last state is saved.
+func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool, unhold func()) {
 	defer func() {
 		e.mu.Lock()
 		delete(e.active, r.ID)
@@ -269,6 +309,7 @@ func (e *Engine) execute(ctx context.Context, r *Run, scheduled bool) {
 			delete(e.snaps, r.ID)
 		}
 		e.mu.Unlock()
+		unhold()
 	}()
 	now := e.cfg.Now()
 	if r.Started.IsZero() {
@@ -586,10 +627,16 @@ func (e *Engine) Cancel(id string) (*Run, error) {
 		return nil, ErrRunning
 	}
 	defer e.release(id)
-	r, err := e.Get(id)
-	if err != nil {
+	r, done, err := e.pending(id)
+	switch {
+	case errors.Is(err, ErrRunning):
+		return nil, ErrNotPending
+	case errors.Is(err, ErrBusy):
+		return nil, ErrRunning
+	case err != nil:
 		return nil, err
 	}
+	defer done()
 	if r.State != RunScheduled && r.State != RunWaiting {
 		return nil, ErrNotPending
 	}
@@ -629,7 +676,20 @@ func (e *Engine) Undo(ctx context.Context, id string, ids []string, previewOnly 
 		return nil, nil, ErrRunning
 	}
 	defer e.release(id)
-	r, err := e.Get(id)
+	var r *Run
+	var err error
+	if previewOnly {
+		r, err = e.Get(id)
+	} else {
+		var done func()
+		r, done, err = e.pending(id)
+		if err == nil {
+			defer done()
+		}
+		if errors.Is(err, ErrBusy) {
+			err = ErrRunning
+		}
+	}
 	if err != nil {
 		return nil, nil, err
 	}
@@ -731,7 +791,7 @@ func (e *Engine) Due(ctx context.Context) error {
 	if e.cfg.Store == nil {
 		return nil
 	}
-	unlock, err := e.cfg.Store.Lock()
+	unlock, err := e.cfg.Store.Lock(0)
 	if err != nil {
 		if errors.Is(err, ErrBusy) {
 			return nil
@@ -758,7 +818,7 @@ func (e *Engine) Due(ctx context.Context) error {
 			continue
 		case r.State == RunRunning && now.Sub(r.Beat) > stale:
 			e.release(r.ID)
-			e.stopped(r)
+			e.stopIfGone(r.ID)
 		case r.Over() && !r.Finished.IsZero() && now.Sub(r.Finished) > UndoFor:
 			_ = e.cfg.Store.Delete(r.ID)
 		}
@@ -767,15 +827,37 @@ func (e *Engine) Due(ctx context.Context) error {
 	return nil
 }
 
-// begin starts a run Due claimed. It is saved as running before Due lets go of its lock, so
-// another process does not start it too.
+// begin starts a run Due claimed. It is held and saved as running before Due lets go of its
+// lock, so another process does not start it too or take it as stopped.
 func (e *Engine) begin(ctx context.Context, r *Run) {
-	r.State = RunRunning
-	if err := e.save(r); err != nil {
+	unhold, err := e.hold(r.ID)
+	if err != nil {
 		e.release(r.ID)
 		return
 	}
-	go e.execute(context.WithoutCancel(ctx), r, true)
+	r.State = RunRunning
+	if err := e.save(r); err != nil {
+		unhold()
+		e.release(r.ID)
+		return
+	}
+	go e.execute(context.WithoutCancel(ctx), r, true, unhold)
+}
+
+// stopIfGone marks a run saved as running as stopped when no process holds it any more. A run
+// whose step takes long is held by its process and left alone, however old its last save.
+func (e *Engine) stopIfGone(id string) {
+	unhold, err := e.cfg.Store.Hold(id)
+	if err != nil {
+		return
+	}
+	defer unhold()
+	// The process may have saved the run's last state just before it let go.
+	r, err := e.cfg.Store.Load(id)
+	if err != nil || r.State != RunRunning {
+		return
+	}
+	e.stopped(r)
 }
 
 func waitOver(r *Run, now time.Time) bool {
@@ -824,34 +906,59 @@ func (r *Run) forgetPasswords() {
 			delete(s.Bound, k)
 		}
 	}
-	r.Plan.redactItems(values)
+	r.Plan.redactValues(values)
 	r.Plan.Passwords = nil
 }
 
-// redactItems replaces the values in everything the plan's items hold.
-func (p *Plan) redactItems(values []string) {
+// redactValues replaces the values wherever the plan holds what a person typed or a step
+// worked out: its inputs, titles and items.
+func (p *Plan) redactValues(values []string) {
 	if len(values) == 0 {
 		return
 	}
+	p.Title = redactString(p.Title, values)
+	for k, v := range p.Inputs {
+		p.Inputs[k] = redact(v, values)
+	}
 	for _, s := range p.Systems {
+		for k, v := range s.Bound {
+			s.Bound[k] = redact(v, values)
+		}
 		for _, st := range s.Steps {
+			st.Title = redactString(st.Title, values)
 			for i, it := range st.Items {
-				b, err := json.Marshal(it)
-				if err != nil {
-					continue
-				}
-				var v any
-				if json.Unmarshal(b, &v) != nil {
-					continue
-				}
-				b, _ = json.Marshal(redact(v, values))
-				var clean Item
-				if json.Unmarshal(b, &clean) == nil {
-					st.Items[i] = &clean
-				}
+				st.Items[i] = it.redacted(values)
 			}
 		}
 	}
+}
+
+// itemFrame are the item fields incentru itself sets, which never hold a value.
+var itemFrame = []string{"id", "state", "due", "started", "ended", "undo_action", "unchanged"}
+
+// redacted returns the item with the values replaced in everything but its frame.
+func (it *Item) redacted(values []string) *Item {
+	b, err := json.Marshal(it)
+	if err != nil {
+		return it
+	}
+	var m map[string]any
+	if json.Unmarshal(b, &m) != nil {
+		return it
+	}
+	for k, v := range m {
+		if !slices.Contains(itemFrame, k) {
+			m[k] = redact(v, values)
+		}
+	}
+	if b, err = json.Marshal(m); err != nil {
+		return it
+	}
+	var clean Item
+	if json.Unmarshal(b, &clean) != nil {
+		return it
+	}
+	return &clean
 }
 
 func (r *Run) passwords() []string { return r.Plan.passwordValues() }
@@ -863,20 +970,20 @@ func (p *Plan) passwordValues() []string {
 			out = append(out, s)
 		}
 	}
+	// The longest first, so that no part of one is left where a shorter one was inside it.
+	slices.SortFunc(out, func(a, b string) int { return len(b) - len(a) })
 	return out
 }
 
 // Redacted stands for a password a run no longer keeps.
 const Redacted = "(password)"
 
-// redact replaces every string equal to one of values with Redacted.
+// redact replaces each of values with Redacted wherever it appears in a string v holds, such
+// as a password built into a URL. Map keys are kept.
 func redact(v any, values []string) any {
 	switch x := v.(type) {
 	case string:
-		if slices.Contains(values, x) {
-			return Redacted
-		}
-		return x
+		return redactString(x, values)
 	case map[string]any:
 		if x == nil {
 			return x
@@ -896,10 +1003,20 @@ func redact(v any, values []string) any {
 	return v
 }
 
+func redactString(s string, values []string) string {
+	for _, v := range values {
+		if v != "" {
+			s = strings.ReplaceAll(s, v, Redacted)
+		}
+	}
+	return s
+}
+
+// hasRedacted says a password was taken out somewhere in v.
 func hasRedacted(v any) bool {
 	switch x := v.(type) {
 	case string:
-		return x == Redacted
+		return strings.Contains(x, Redacted)
 	case map[string]any:
 		for _, y := range x {
 			if hasRedacted(y) {

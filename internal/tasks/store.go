@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/InCentru/incentru/internal/fileutil"
 	"github.com/InCentru/incentru/internal/secrets"
@@ -20,8 +21,8 @@ import (
 // Dir is the tasks' directory in the state directory; runs are in its runs directory.
 const Dir = "tasks"
 
-// ErrBusy is returned by Store.Lock while another process starts due runs.
-var ErrBusy = errors.New("another incentru is starting the due runs")
+// ErrBusy is returned by Store.Lock and Store.Hold while another process holds the lock.
+var ErrBusy = errors.New("another incentru is working on the task runs")
 
 // Store keeps runs on the machine, each in its own file, sealed under the local key. A run's
 // passwords are never written.
@@ -51,11 +52,12 @@ func (s *Store) Save(r *Run) error {
 		return err
 	}
 	if values := r.passwords(); len(values) > 0 {
-		var v any
-		if err := json.Unmarshal(raw, &v); err != nil {
+		var c Run
+		if err := json.Unmarshal(raw, &c); err != nil {
 			return err
 		}
-		if raw, err = json.Marshal(redact(v, values)); err != nil {
+		c.Plan.redactValues(values)
+		if raw, err = json.Marshal(&c); err != nil {
 			return err
 		}
 	}
@@ -123,6 +125,7 @@ func (s *Store) Delete(id string) error {
 	if !runID.MatchString(id) {
 		return nil
 	}
+	_ = os.Remove(s.holdPath(id))
 	err := os.Remove(filepath.Join(s.dir(), id))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
@@ -130,14 +133,41 @@ func (s *Store) Delete(id string) error {
 	return err
 }
 
-// Lock takes the lock for starting due runs without waiting, or returns ErrBusy.
-func (s *Store) Lock() (func(), error) {
+// Lock takes the lock for starting due runs, waiting for it at most wait, or returns ErrBusy.
+// A run that is scheduled or waits changes only under this lock, so that no two processes
+// start it or one cancels it while another starts it.
+func (s *Store) Lock(wait time.Duration) (func(), error) {
 	if err := os.MkdirAll(filepath.Join(s.State, Dir), 0o700); err != nil {
 		return nil, err
 	}
-	unlock, err := fileutil.TryLock(filepath.Join(s.State, Dir, "due.lock"))
-	if errors.Is(err, fileutil.ErrLocked) {
-		return nil, ErrBusy
+	return tryLock(filepath.Join(s.State, Dir, "due.lock"), wait)
+}
+
+func (s *Store) holdPath(id string) string { return filepath.Join(s.dir(), id+".lock") }
+
+// Hold takes the lock a process keeps on a run while it runs the run's steps, without waiting,
+// or returns ErrBusy. The system releases it when the process ends, so a run whose lock is free
+// is not being run by any process.
+func (s *Store) Hold(id string) (func(), error) {
+	if !runID.MatchString(id) {
+		return nil, fmt.Errorf("bad run id %q", id)
 	}
-	return unlock, err
+	if err := os.MkdirAll(s.dir(), 0o700); err != nil {
+		return nil, err
+	}
+	return tryLock(s.holdPath(id), 0)
+}
+
+func tryLock(path string, wait time.Duration) (func(), error) {
+	deadline := time.Now().Add(wait)
+	for {
+		unlock, err := fileutil.TryLock(path)
+		if !errors.Is(err, fileutil.ErrLocked) {
+			return unlock, err
+		}
+		if time.Now().After(deadline) {
+			return nil, ErrBusy
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 }
