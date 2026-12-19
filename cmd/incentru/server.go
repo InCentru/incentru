@@ -38,6 +38,7 @@ incentru.
   pair        Show a one-time code that connects the incentru app on your computer
   apps        List the apps paired with this server
   unpair      Disconnect an app: unpair NAME
+  relay       Let paired apps reach this server from anywhere: relay KEY, or relay off
   uninstall   Stop and remove the service (keeps its systems and settings unless --purge)
   run         Run the service in this terminal; the service manager runs this
 `
@@ -65,6 +66,8 @@ func runServer(ctx context.Context, args []string, stdout, stderr io.Writer, get
 		return serverApps(ctx, args[1:], stdout, stderr)
 	case "unpair":
 		return serverUnpair(ctx, args[1:], stdout, stderr)
+	case "relay":
+		return serverRelay(ctx, args[1:], stdout, stderr)
 	case "help", "-h", "--help":
 		fmt.Fprint(stdout, serverUsage)
 		return 0
@@ -330,6 +333,10 @@ func serverStatus(ctx context.Context, args []string, stdout, stderr io.Writer) 
 					fmt.Fprintln(stdout, "  Nearby apps:  find this server on the local network")
 				} else {
 					fmt.Fprintln(stdout, "  Nearby apps:  type this server's address")
+				}
+				var rv client.RelayView
+				if err := clientRequest(ctx, st.StateDir, "GET", "/api/server/relay", &rv); err == nil {
+					fmt.Fprintf(stdout, "  Relay:        %s\n", relayLine(rv))
 				}
 			}
 		} else if !isAdmin() {

@@ -65,6 +65,7 @@ Commands:
 
 Servers and Cloud:
   server      Run incentru as a service on a server: install, status, logs, uninstall
+  relay       Run a relay, through which apps reach their servers from other networks
   apply       Add systems and routines described in a file (-f FILE), for configuration management
   up          Enrol with a setup key if needed, then run; with no key and no enrolment, run
               on its own, without InCentru Cloud
@@ -147,6 +148,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		return runUp(ctx, args[1:], stderr, getenv)
 	case "server":
 		return runServer(ctx, args[1:], stdout, stderr, getenv)
+	case "relay":
+		return runRelay(ctx, args[1:], stdout, stderr, getenv)
 	case "apply":
 		return runApply(ctx, args[1:], stdin, stdout, stderr, getenv)
 	case "service":
