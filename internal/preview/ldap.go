@@ -122,11 +122,15 @@ func accountRow(before map[string]any, now func(map[string][]string) (i18n.Msg, 
 	return []connector.PreviewRow{row}
 }
 
-func locked(attrs map[string][]string) (i18n.Msg, bool) {
+func isLocked(attrs map[string][]string) bool {
 	if v := attrs["lockouttime"]; len(v) > 0 && v[0] != "0" {
-		return i18n.F("locked"), true
+		return true
 	}
-	if len(attrs["pwdaccountlockedtime"]) > 0 {
+	return len(attrs["pwdaccountlockedtime"]) > 0
+}
+
+func locked(attrs map[string][]string) (i18n.Msg, bool) {
+	if isLocked(attrs) {
 		return i18n.F("locked"), true
 	}
 	return i18n.F("not locked"), true
@@ -166,7 +170,11 @@ func ldapPlan(action string, in map[string]any) (*connector.PreviewPlan, func(i1
 		read, input := readEntry(dn, []string{"lockoutTime", "pwdAccountLockedTime"})
 		return withUndo(&connector.PreviewPlan{Read: read, ReadInput: input, Undo: connector.UndoYes,
 				Build: named(func(_ map[string][]string, before map[string]any) []connector.PreviewRow {
-					return accountRow(before, locked, i18n.F("unlocked"))
+					after := i18n.F("unlocked")
+					if !isLocked(entryAttrs(before)) {
+						after = i18n.F("not locked") // nothing to unlock
+					}
+					return accountRow(before, locked, after)
 				}, dn)}, i18n.F("Turn the account off if it should not be used.")),
 			func(t i18n.Msg) i18n.Msg { return i18n.F("Unlock %s’s account", t) }
 	case "enable", "disable":

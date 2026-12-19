@@ -273,7 +273,7 @@ func TestApproveChangesWording(t *testing.T) {
 	}
 	for _, raw := range got[2]["result"].(map[string]any)["tools"].([]any) {
 		tl := raw.(map[string]any)
-		if tl["name"] == "crm__remove" && !strings.Contains(tl["description"].(string), "approves it in the incentru Client") {
+		if tl["name"] == "crm__remove" && !strings.Contains(tl["description"].(string), "approves it in the app") {
 			t.Fatalf("description %s", tl["description"])
 		}
 	}
@@ -350,7 +350,7 @@ func TestAlwaysApproveHoldsAChangeWithTheLockOff(t *testing.T) {
 
 	for _, tl := range got[2]["result"].(map[string]any)["tools"].([]any) {
 		if tl := tl.(map[string]any); tl["name"] == "crm__remove" &&
-			!strings.Contains(tl["description"].(string), "it runs only once the user approves it in the incentru Client") {
+			!strings.Contains(tl["description"].(string), "it runs only once the user approves it in the app") {
 			t.Fatalf("description %s", tl["description"])
 		}
 	}
@@ -364,7 +364,7 @@ func TestAlwaysApproveHoldsAChangeWithTheLockOff(t *testing.T) {
 		}
 	}
 	if text, isErr := resultText(t, got[6]); !isErr || !strings.Contains(text, "Not run yet: the integration marks this change "+
-		"as one that always waits until the user approves it in the incentru Client") {
+		"as one that always waits until the user approves it in the app") {
 		t.Fatalf("held answer: %s", text)
 	}
 	if text, isErr := resultText(t, got[7]); isErr {

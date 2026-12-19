@@ -221,7 +221,7 @@
       <section>
         {#if here && connector}
           <div class="words">
-            <h1>{t("Sign in to {system}", { system: t(here.kind.name) })}</h1>
+            <h1>{t("Sign in to {system}", { system: t(here.kind.inSentence ?? here.kind.name) })}</h1>
             <p>{t("incentru keeps the sign-in encrypted on this computer and never sends it anywhere else.")}</p>
           </div>
           {#if s.signed[here.kind.key]}

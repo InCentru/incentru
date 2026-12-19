@@ -623,7 +623,7 @@ const Guide = `## Systems reached through incentru
 - ` + "`connections`, `test_connection`, `discover`, `search`" + ` and every tool whose name starts with
   ` + "`read_`" + ` only read. The other tools change a system: run them with ` + "`dry_run`" + ` first, show
   the user what would change, and make the change only after they agree.
-- When a result ends with a link to the incentru Client, offer it to the user (for example: open
+- When a result ends with a link to the app, offer it to the user (for example: open
   the 3 people in the Client). There they see the result with the real values, on their machine;
   the Client runs in the background, and ` + "`incentru`" + ` opens it. To show the user a plan, a
   table or an answer with the real values, write it with the placeholders, call ` + "`show_user`" + ` and

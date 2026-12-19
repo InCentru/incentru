@@ -210,7 +210,7 @@ func (s *server) runWorkflow(ctx context.Context, c *orgapi.Client, args map[str
 			return answer, nil
 		}
 		if approvalID != "" && !s.useApproval(s.callHash(toolRunWorkflow, "", w.Name, bound), approvalID) {
-			return refuse("Not run: the user's approval in the incentru Client was already used or expired; " +
+			return refuse("Not run: the user's approval in the app was already used or expired; " +
 				"call again to ask anew. Nothing was started."), nil
 		}
 	}
