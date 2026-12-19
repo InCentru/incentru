@@ -9,8 +9,8 @@ The node keeps its identity and keys in `/var/lib/incentru` (or the directory gi
 exist, it uses `incentru` in the user's config directory instead (`~/.config/incentru` on
 Linux). Protect that directory like any other credential store.
 
-It also holds `activity.log`, `client.json` (the port a running Client listens on, so links from AI
-tools point at it) and `reveal/` (what the Client shows with real values; see [Reveals](client.md#reveals)).
+It also holds `activity.log`, `client.json` (the port a running app listens on, so links from AI
+tools point at it) and `reveal/` (what the app shows with real values; see [Reveals](client.md#reveals)).
 `activity.log.lock` and `lock-refusals.jsonl.lock` are empty files that let one process at a time
 add to those records.
 
@@ -48,7 +48,7 @@ and [Mailboxes](mailboxes.md).
   locks as `up`.
 - `settings masking` sets what the node hands to a model, never looser than `masking_floor`.
 - Enrolling keeps the local connections and settings. Nothing is imported to InCentru Cloud until
-  the owner chooses which, in the Client (run `incentru`; it asks right after joining) or
+  the owner chooses which, in the app (run `incentru`; it asks right after joining) or
   with `incentru connection import (--all | <name>...)` (`--decline` keeps them local only;
   `--personal=false` says they use a service account rather than your own credentials). `up` then
   opens each chosen secret with the local key, encrypts it to the node's own key and sends it;
@@ -86,13 +86,13 @@ helpdesk yourself.
   `--outside-content=false` unmarks it and `--outside-content=default` goes back to the connector's
   default. `incentru connection show <name>` prints `outside_content` (`true` or `false`, the value
   in force) and `outside_content_default` (`true` when the value is the connector's default).
-- In the Client, the connection's Settings has a "Holds outside content" checkbox.
+- In the app, the connection's Settings has a "Holds outside content" checkbox.
 - A connection brought in from an organisation cannot be changed here; its connector's default
   applies.
 - The `connections` tool that AI tools call lists `"outside_content": true` on such connections.
 
 Once an `incentru mcp` session reads free text from such a connection as written (rule `real` or
-`record`) or as a summary, every change in that session waits for your approval in the Client, even
+`record`) or as a summary, every change in that session waits for your approval in the app, even
 with the `approve_changes` lock off. Free text held back as its placeholder does not count, because
 the model never reads it. Reads and dry runs run at once. The hold lasts for that `incentru mcp`
 process. If the change cannot be kept for approval on this machine, it is refused. See

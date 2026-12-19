@@ -26,10 +26,10 @@ it prints the snippet to paste instead. A file that is the tool's own user store
 `--command` sets the binary's path (default: its absolute path), and `--state-dir` and `--locks-file`
 are passed on to the server.
 
-Without a terminal, the Client's first-run setup does the same: it finds the tools installed on
+Without a terminal, the app's first-run setup does the same: it finds the tools installed on
 this computer (by their program or their folder, so a folder left behind by an uninstalled tool
 also counts), adds incentru to one with a click, and says how to restart it.
-Later, Health on the Client's Home page notices when a tool's settings point to an older copy of
+Later, Health on the app's Home page notices when a tool's settings point to an older copy of
 incentru, for example after it moved, and **Fix it** writes them again. Tools that add incentru with
 their own command (Claude Code, VS Code) link to the AI tools page instead.
 
@@ -50,7 +50,7 @@ that support tool calling.
 ## Tools and masking
 
 The tools are `connections`, `test_connection`, `discover`, `search`, `find`, `show_user` (see
-[Reveals](client.md#reveals) in the Client page), `tasks`, `run_task`, `task_result` (see [Tasks](#tasks)), one per action and, once set up, the
+[Reveals](client.md#reveals) in the app page), `tasks`, `run_task`, `task_result` (see [Tasks](#tasks)), one per action and, once set up, the
 organisation's workflow tools (see [The organisation's workflows](#the-organisations-workflows)). An
 action that only reads (`read_only` in its manifest) is `read_<connection>__<action>` and carries
 MCP's read-only hint; every other action is `<connection>__<action>` and is marked destructive, so a
@@ -78,7 +78,7 @@ A task is a job done in your systems in a few steps ([Tasks](tasks.md)). Three t
   It only reads.
 - `run_task` runs one: the task, its inputs, which optional steps are on or off, `dry_run`, and `at`
   to run it later. With `dry_run` it only previews. A task that changes something waits for the
-  person's approval in the Client under the same rules as any other change: one approval lists the
+  person's approval in the app under the same rules as any other change: one approval lists the
   change of every step, then the AI tool calls `run_task` again with the same input and the task
   runs once. A task that only reads runs at once.
 - `task_result` reads a run: its steps and their outputs, masked as every read is. It only reads.
@@ -93,8 +93,8 @@ calls the action tools one at a time instead.
 
 The `approve_changes` lock is on until you turn it off (Settings, Ask me before every change). With it on, a
 change is not run when the AI tool asks. incentru keeps it and answers "not run yet" with a link to
-the Client (`http://127.0.0.1:<port>/#approvals/<id>`), holding no values or placeholders. The link
-opens the change in the Client's Activity list, where the person approves or declines it. After an approval the AI tool calls the
+the app (`http://127.0.0.1:<port>/#approvals/<id>`), holding no values or placeholders. The link
+opens the change in the app's Activity list, where the person approves or declines it. After an approval the AI tool calls the
 same tool again with exactly the same input, and it runs once; a different input, a second call or a
 call after the AI tool restarts (a new `incentru mcp` session) needs a new approval. A declined change
 answers that it was rejected. A change waits 10 minutes for a decision, an approval 10 minutes to be
@@ -123,7 +123,7 @@ Asking needs the person's API token for InCentru Cloud (see [The organisation's
 workflows](#the-organisations-workflows)). Without one, the change tools are left out and a call to one is
 refused. A change is also refused, never run, when the rule cannot be read or InCentru Cloud cannot be
 reached. With the `approve_changes` lock on as well, both apply: the person approves the change in the
-Client first, then an approver in InCentru Cloud.
+app first, then an approver in InCentru Cloud.
 
 A connection can describe what its system offers, its endpoints, objects and fields, so the model does
 not have to guess them: `incentru connection set <name> --description TEXT` (or `--description-file
@@ -131,7 +131,7 @@ PATH`, or `--openapi PATH` for a summary of an OpenAPI or Swagger document). The
 model as written, in the connection's tools and as `about` in `connections`, so it must not hold data or
 secrets.
 
-A result that hid values carries a link to that call in the Client, where the person sees it with the
+A result that hid values carries a link to that call in the app, where the person sees it with the
 real values; the AI tool is told to offer the link, and to use `show_user` for a plan it writes with
 placeholders. The model never gets a value. `no_reveal` switches this off.
 
@@ -148,7 +148,7 @@ state directory, or pass `--state-dir`.
 
 With the node enrolled in InCentru Cloud and a person's API token set up, the server also offers `workflows` (the
 organisation's workflows that person may run, with their inputs), `run_workflow` and `run_result`. Set
-them in the Client's InCentru Cloud screen (Workflows from your AI tool), or on a server:
+them in the app's InCentru Cloud screen (Workflows from your AI tool), or on a server:
 
 ```sh
 incentru settings workflows --token-stdin < token.txt          # enrolled: its InCentru Cloud

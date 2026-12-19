@@ -6,7 +6,7 @@ incentru never changes a spreadsheet you already have.
 
 ## Add your spreadsheets
 
-In the InCentru Client, choose **Add a system**, then **Spreadsheets**. In **Where your
+In the incentru app, choose **Add a system**, then **Spreadsheets**. In **Where your
 spreadsheets are**, paste the path of one spreadsheet, or of a folder that holds several.
 
 To copy a path:
@@ -82,7 +82,7 @@ as Price, Quantity, Stock, SKU, Product or Currency, reach your AI tool as they 
 names get placeholders. Any other column is hidden at first, because incentru can't tell what it
 holds.
 
-To let your AI see a column, open **What fields hold** in the Client: it lists the columns of your
+To let your AI see a column, open **What fields hold** in the app: it lists the columns of your
 spreadsheets before any row is read. Or, on the command line:
 
 ```sh

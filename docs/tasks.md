@@ -5,6 +5,12 @@ order". incentru shows you every change first, makes the changes one step at a t
 and can undo them for 30 days. You can run a task yourself, with no AI tool, or an AI tool can run
 it for you under the same approvals.
 
+![Tasks: everyday jobs in a few clicks](images/app-tasks.png)
+
+Before a task changes anything, its last step lists each change and waits for your OK:
+
+![A task at its check step](images/app-task-preview.png)
+
 ## Where tasks come from
 
 - **Ready-made tasks** that incentru comes with. Each one uses whichever of your systems can do the
@@ -20,7 +26,7 @@ it for you under the same approvals.
 - **A connector's own tasks**, such as "Unlock an account" for LDAP and Active Directory.
 - **Any single action** of a connection, as a form made from what the action asks for.
 
-A task is offered only for the systems you have added. Tasks are on the Client's Tasks page, or
+A task is offered only for the systems you have added. Tasks are on the app's Tasks page, or
 from `incentru tasks list` on a server.
 
 ## Running a task
@@ -55,7 +61,7 @@ cancel it.
 ## Undoing
 
 Each step that can be undone can be undone for 30 days: one step, or all of them, newest first. In
-the Client, open the run and choose Undo. On a server, use `incentru tasks undo`. A step that
+the app, open the run and choose Undo. On a server, use `incentru tasks undo`. A step that
 cannot be taken back, such as a sent message, says so in the preview. A step that found the
 system already as asked, such as someone already in a group, changed nothing and has nothing to
 undo: undoing the run leaves it as it was.
@@ -63,7 +69,7 @@ undo: undoing the run leaves it as it was.
 ## Running later
 
 You can choose a time for a run, and some steps wait some days before they run, for example a check
-a day after the change. Scheduled runs and waiting steps run while the desktop app (the Client) or
+a day after the change. Scheduled runs and waiting steps run while the desktop app (the app) or
 `incentru up` is running. A run missed because the computer was off runs once when it is back, and is
 marked as late. A task that asks for a password runs at once and cannot be scheduled.
 
@@ -85,7 +91,7 @@ the read-only lock on, a step that changes something is blocked), and every step
 ## AI tools
 
 AI tools get three tools: `tasks` to see what can run, `run_task` to run one, and `task_result` to
-read the result. A task that changes something waits for your approval in the Client, under the same
+read the result. A task that changes something waits for your approval in the app, under the same
 rules as any other change. One approval lists the change of every step. See
 [AI tools](ai-tools.md#tasks).
 

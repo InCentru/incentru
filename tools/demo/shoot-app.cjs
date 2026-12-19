@@ -1,0 +1,79 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+// Takes the screenshots of the app that the README and docs/client.md show, on `incentru demo`:
+// the places, a person's page, a task at its check step, and the three first-run questions.
+//
+// Usage: node shoot-app.cjs <client link> <out dir>
+// Start the demo with `incentru demo --directory-address 127.0.0.1:0 --api-address 127.0.0.1:0`
+// and the app with `incentru client -no-browser -port 0`, which prints the link.
+// CHROME may name a Chrome or Chromium to use instead of Playwright's own.
+const { chromium } = require("playwright");
+
+const [link, dir] = process.argv.slice(2);
+
+(async () => {
+  const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 1280, height: 860 },
+      deviceScaleFactor: 2,
+      colorScheme: "dark",
+    });
+    const origin = new URL(link).origin;
+    await page.goto(link); // the link signs this browser in once
+    await page.waitForSelector(".rail");
+    const open = async (hash, ready) => {
+      await page.goto(origin + "/#" + hash);
+      await page.reload(); // the same address again would not draw the page anew
+      await page.waitForSelector(ready || "main h1, main h2");
+      await page.waitForTimeout(1200); // let the logos load
+    };
+    const shot = (name, opts = {}) => page.screenshot({ path: `${dir}/${name}.png`, ...opts });
+
+    await open("home", "#systems");
+    await shot("app-home");
+
+    // Find: type the name; the result list appears below the field.
+    await open("find");
+    await page.getByRole("searchbox").or(page.locator("input[type=search], input[type=text]")).first().fill("Priya Nair");
+    await page.waitForTimeout(1500);
+    await shot("app-find");
+    await page.locator("main a", { hasText: "Priya Nair" }).first().click();
+    await page.waitForTimeout(1500);
+    await shot("app-person", { fullPage: true });
+
+    // From the person's page a task starts with the person already chosen; go on to its check step.
+    await page.getByRole("link", { name: "Unlock an account" }).or(page.getByRole("button", { name: "Unlock an account" })).first().click();
+    await page.waitForTimeout(1000);
+    const next = page.locator("main button.primary, main button", { hasText: /^Next/ });
+    for (let i = 0; i < 2; i++) {
+      await next.first().click();
+      await page.waitForTimeout(1500);
+    }
+    await shot("app-task-preview");
+
+    await open("tasks");
+    await shot("app-tasks");
+
+    await open("activity");
+    await shot("app-activity");
+    await open("systems");
+    await shot("app-systems", { fullPage: true });
+    await open("settings");
+    await shot("app-settings", { fullPage: true });
+
+    // The first run, with nothing saved in this browser yet.
+    await open("start/quick", "h1");
+    await page.locator("button.tile", { hasText: "A website" }).click();
+    await shot("first-run-what");
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await page.waitForTimeout(1000);
+    await shot("first-run-sign-in");
+    await page.getByRole("button", { name: "Skip for now" }).click();
+    await page.waitForTimeout(800);
+    await shot("first-run-ai");
+  } finally {
+    await browser.close();
+  }
+})();

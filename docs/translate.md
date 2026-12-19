@@ -1,6 +1,6 @@
-# Translating the Client
+# Translating the app
 
-The Client's text is written in English, and the English text is also the key to its
+The app's text is written in English, and the English text is also the key to its
 translation. A language is one file, `internal/i18n/<code>.json`, that maps each English text to
 the same text in that language. English needs no file.
 
@@ -12,10 +12,10 @@ the same text in that language. English needs no file.
    it is not like English (one thing, or any other number).
 3. Add the language, written in itself, to `NAMES` in `internal/client/ui/src/lib/i18n.ts` and to the small
    table in `internal/client/web/signed-in.js`.
-4. Check that the Client's fonts cover its letters. The fonts hold the Latin and extended Latin
+4. Check that the app's fonts cover its letters. The fonts hold the Latin and extended Latin
    letters; another script needs its font files in `internal/client/web/fonts` and an
    `@font-face` rule in `internal/client/ui/src/app.css`.
-5. Build the Client, as [Changing the Client](../CONTRIBUTING.md#changing-the-client) describes, when
+5. Build the app, as [Changing the app](../CONTRIBUTING.md#changing-the-client) describes, when
    you changed a file in `internal/client/ui`.
 6. Run `go test ./internal/client/ ./internal/i18n/`. The tests fail on a text that has no
    translation yet, on a translation whose English text is no longer used, and on a translation
@@ -23,7 +23,7 @@ the same text in that language. English needs no file.
 
 ## How a text looks
 
-- `{name}` is filled in by the Client: a person's name, a system, a number. Keep every
+- `{name}` is filled in by the app: a person's name, a system, a number. Keep every
   placeholder, in the place your language needs it.
 - `%s`, `%d` and `%q` are the same, in texts that come from the Go code. If your language needs
   them in another order, number them: `%[2]s … %[1]s`.
@@ -41,18 +41,18 @@ the same text in that language. English needs no file.
 Write for someone who has never opened a terminal: short sentences, the words people use every
 day, and "you" as a friend would say it. Keep `incentru`, `InCentru Cloud` and the names of AI
 tools and systems as they are. Use the same word for the same thing on every screen; the Romanian
-file is a good place to see which words the Client uses.
+file is a good place to see which words the app uses.
 
-## Writing new text in the Client
+## Writing new text in the app
 
-- In the Client's sources (`internal/client/ui/src`), wrap every text a person reads in `t("…")`:
+- In the app's sources (`internal/client/ui/src`), wrap every text a person reads in `t("…")`:
   `<h2>{t("Your systems")}</h2>`, `placeholder={t("…")}`. A text about a number of things goes in
   `tn(n, "{n} thing", "{n} things")`, and a sentence with a link or bold word inside in
   `<Rich parts={tx("Open {page} to …", { page })} />`, where `page` is a snippet. Write the English in
   double quotes; the tests find it that way, and fail on a text that is not wrapped.
 - Never build a sentence from pieces. One whole sentence is one text, so a translation can put
   its words in its own order.
-- In Go, text the Client shows goes through `client.Problemf`, or `i18n.Tc(ctx, …)` with the
+- In Go, text the app shows goes through `client.Problemf`, or `i18n.Tc(ctx, …)` with the
   request's context.
 
 ## Integrations

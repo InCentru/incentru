@@ -7,7 +7,7 @@ changes, and it never deletes mail. Sending mail is done with the SMTP connector
 
 ## Add a mailbox
 
-In the InCentru Client, choose **Add a system**, then **Mailbox**, and give:
+In the incentru app, choose **Add a system**, then **Mailbox**, and give:
 
 - **Incoming mail server (IMAP)**: your mail provider's help pages list it, often `imap.` followed
   by the provider's domain, such as `imap.example.org`.

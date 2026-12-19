@@ -70,7 +70,7 @@ copy. The fields:
 | `seq` | The entry's number, counted from the log's first entry. |
 | `prev` | SHA-256 (hex) of the previous line's exact bytes, without its newline. Entry 1 has none. |
 | `time` | When the call was made (RFC 3339). |
-| `tool` | The AI tool's name, as it reported it. `incentru Client` for actions taken in the Client. |
+| `tool` | The AI tool's name, as it reported it. `incentru Client` for actions taken in the app. |
 | `connection`, `action` | The connection and action called. |
 | `change` | Set when the action changes something. |
 | `dry_run` | Set when a change was only checked, not sent. |
@@ -86,7 +86,7 @@ copy. The fields:
 | `carried` | Groups of placeholders filled in with values from other connections: `from` (connection names), `kind`, `n`, and `stopped` when incentru refused to fill them in. |
 | `approval` | On a change that waits for approval: `requested`, `approved`, `rejected` or `expired`. |
 | `approval_id` | The held change's id. |
-| `approval_by` | `organisation` for an approval in InCentru Cloud; empty for the person in the Client. |
+| `approval_by` | `organisation` for an approval in InCentru Cloud; empty for the person in the app. |
 
 Fields that are empty or zero are left out. An alert has instead `alert` (`"chain"`), `time`,
 `host`, `seq` and `after` when they apply, and `problem`.

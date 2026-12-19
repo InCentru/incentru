@@ -5,9 +5,9 @@
 <h1 align="center">InCentru</h1>
 
 <p align="center">
-  <strong>AI does the work. Only you see the data.</strong><br>
-  Your AI tool can unlock accounts, answer tickets and look people up in your systems.<br>
-  <b>incentru</b> gives it placeholders like <code>[name 1]</code> and keeps the real people on your computer.
+  <strong>Look after your systems from one app. Only you see the data.</strong><br>
+  Find anyone across your systems, do everyday jobs from a form, and get told when something needs you.<br>
+  Use it with an AI tool if you like, and the AI only gets placeholders like <code>[name 1]</code>.
   Open source under Apache 2.0.
 </p>
 
@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="#try-it-in-two-minutes">Try it</a> ·
+  <a href="#get-the-app">Get the app</a> ·
   <a href="https://incentru.com">Website</a> ·
   <a href="https://marketplace.incentru.com">Integrations</a> ·
   <a href="https://incentru.com/docs/cli/">Docs</a> ·
@@ -26,80 +26,99 @@
 </p>
 
 <p align="center">
+  <img src="docs/images/app-home.png" width="880" alt="The incentru app's Home: a search field, the everyday jobs such as Someone is leaving and Monthly report, and the systems it looks after, each with its state.">
+</p>
+
+If you look after systems for other people (accounts, a website, a shop, a helpdesk), incentru is
+one app for all of it. Search a name and see that person in every system. Do the everyday jobs from
+a form that shows what will change, waits for your OK and can undo it. Switch on routines that run
+by themselves and tell you when something needs you. Save a copy of a page without names, to send
+to someone.
+
+Your sign-ins and your data stay on your computer. You don't need an AI tool, and it needs no
+account. If you use one, incentru lets it work on your systems while it only sees placeholders
+instead of people (see [With an AI tool](#with-an-ai-tool)).
+
+## Get the app
+
+Download it, open it, and answer three questions: what you look after, sign in to each system, and
+whether you use an AI tool ("No, not now" is fine).
+
+- Windows: [`incentru_setup_windows_amd64.exe`](https://github.com/InCentru/incentru/releases/latest/download/incentru_setup_windows_amd64.exe), then run it.
+- macOS: [`incentru_macos.dmg`](https://github.com/InCentru/incentru/releases/latest/download/incentru_macos.dmg), then drag InCentru to Applications.
+- Linux: [`incentru_linux_amd64.deb`](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.deb) or [`.rpm`](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.rpm), then open InCentru from your apps.
+
+Not ready to connect your own systems? Choose **Try it on a made-up company first**. Example Org
+has a staff directory, a helpdesk, a website and an online shop, all invented and kept in memory on
+your computer, so you can try everything without touching anything real.
+
+<p align="center">
+  <img src="docs/images/first-run-what.png" width="640" alt="The first question: What do you look after? Tiles for a website, an online shop, Google Workspace, Microsoft 365, shared files, a helpdesk and more.">
+</p>
+
+Things to try on Example Org, with no AI tool:
+
+1. **Find** a person. Type "Priya Nair": her page shows her account in each system.
+2. **Do a job.** On her page choose **Unlock an account**. The last step lists what will change and
+   waits for your OK. You can undo it from Activity for 30 days.
+3. **Switch on a routine**, such as a monthly report, from Tasks, **Runs by itself**.
+4. **Save a copy without names** of her page, to send to someone.
+
+<p align="center">
+  <img src="docs/images/app-task-preview.png" width="880" alt="Unlock an account, at its check step: one change in demo-directory, Priya Nair's account from not locked to unlocked, with the button Make the 1 changes.">
+</p>
+
+Stop the demo from **Systems**, **Stop Example Org**. The website and shop
+parts need their integrations; the app downloads them from the marketplace the first time (only
+the integrations, none of the demo's data).
+
+## On a server
+
+To run routines day and night, or to share one incentru with a team, install it on a server:
+
+```sh
+curl -fsSL https://get.incentru.com | sh
+sudo incentru server install
+```
+
+The script checks the download against the signed release before it installs it. Then connect the
+app on your computer: **Settings**, **Run on a server**, **Connect to a server** (it finds servers on your network).
+Or join InCentru Cloud with one line. See [Servers](docs/servers.md), [Install](docs/install.md)
+and [InCentru Cloud](docs/cloud.md).
+
+## With an AI tool
+
+Optional. incentru is a standard MCP server, so it works with any AI tool that speaks MCP and any
+model, hosted or local. The app sets it up: answer "yes" to the AI-tool question on the first run,
+or open **Settings**, **Your AI tools**. It adds incentru to the tool's settings for you.
+
+From a terminal, `incentru setup <id> --write` does the same, with the id from the
+[table below](#works-with-the-ai-tool-you-already-use):
+
+```sh
+incentru setup cursor --write
+```
+
+Then ask your AI tool:
+
+> Find everyone with an open helpdesk ticket but no manager, suggest a manager from the same
+> department and show me the plan. Once I approve, set the managers and add a note to each
+> ticket saying who now owns it.
+
+The model finds the people, plans their managers and waits for your yes, all without knowing who
+they are. In the app, the session reads as a chat with the real names, and you approve each change
+there before it runs. Most IT requests are the same few jobs, and an AI tool could do them, but to
+do it, it reads every name, email and message it touches and sends them to whoever runs the model.
+incentru does the lookups and the changes itself and gives the AI placeholders instead of people.
+
+<p align="center">
   <picture>
     <source srcset="docs/images/lens-hero.svg" type="image/svg+xml">
     <img src="docs/images/lens-hero.png" width="880" alt="A Monday morning in IT as an AI tool sees it: an AI session, five helpdesk tickets and a staff directory where every person is a placeholder such as [name 1] and every message is held back. A glass lens moves over it, magnifies what is under it and shows the same view with the real people: Priya Nair, locked out after getting a new phone, Jonas Berg, Omar Haddad, and two changes waiting for approval.">
   </picture>
   <br>
-  <sub>The lens is the InCentru Client, on your computer: the only place the real names appear.</sub>
+  <sub>The lens is the incentru app, on your computer: the only place the real names appear.</sub>
 </p>
-
-Most IT requests are the same few jobs: someone is locked out, a ticket needs an owner, a new
-starter needs accounts. An AI tool could do most of that, but to do it, it reads every name, email
-and message it touches, and sends them to whoever runs the model.
-
-incentru sits between your AI tool and your systems, on your own computer. It does the lookups and
-the changes itself and gives the AI placeholders instead of people. The AI can still find, compare
-and plan. You follow each session in the InCentru Client with the real names, and nothing changes
-until you approve it there. It works with any AI tool that speaks MCP and any model, hosted or
-local. It's a single program, and it needs no account.
-
-## Try it in two minutes
-
-Example Org is a made-up company with a staff directory, a helpdesk, a website and an online shop
-(WordPress and WooCommerce) that incentru runs on your computer, so you can try everything without
-touching your own systems. Everything is invented and kept in memory, and nothing leaves your
-computer.
-
-1. Install incentru. No terminal needed:
-   - Windows: [`incentru_setup_windows_amd64.exe`](https://github.com/InCentru/incentru/releases/latest/download/incentru_setup_windows_amd64.exe), then run it.
-   - macOS: [`incentru_macos.dmg`](https://github.com/InCentru/incentru/releases/latest/download/incentru_macos.dmg), then drag InCentru to Applications.
-   - Linux: [`incentru_linux_amd64.deb`](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.deb) or [`.rpm`](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.rpm), then open InCentru from your apps.
-
-   Or in a terminal, where the script checks the download against the signed release before it
-   installs it. Other ways to install are in [More](#more).
-
-   ```sh
-   curl -fsSL https://get.incentru.com | sh
-   ```
-
-2. Start the demo and leave it running. It prints what each system receives.
-
-   ```sh
-   incentru demo
-   ```
-
-   You can also run `incentru` and choose **Start the demo** in the Client's Setup screen.
-
-3. In another terminal, connect your AI tool once, with its id from the
-   [table below](#works-with-the-ai-tool-you-already-use):
-
-   ```sh
-   incentru setup cursor --write
-   ```
-
-4. Ask your AI tool:
-
-   > Find everyone with an open helpdesk ticket but no manager, suggest a manager from the same
-   > department and show me the plan. Once I approve, set the managers and add a note to each
-   > ticket saying who now owns it.
-
-   Or ask about the website and the shop: "When does Example Org's certificate run out?", "Which
-   comments on Example Org's website look like spam?" or "How did the shop do this month compared
-   with last month?"
-
-The model finds the two people, plans their managers and waits for your yes, all without knowing
-who they are. Its answers link to the Client, where the session reads as a chat with the real
-names, and where you approve each change before it runs. Stop the demo with Ctrl-C, and remove its
-connections with `incentru demo --remove`. The WordPress and shop parts need their integrations;
-if they are not installed, the demo downloads them from the marketplace first (only the
-integrations, none of the demo's data).
-
-## Servers and Cloud
-
-To run routines day and night, or to share one incentru with a team, install it on a server with
-`sudo incentru server install`, then connect the app on your computer with
-`sudo incentru server pair`. Or join InCentru Cloud. See [Servers and Cloud](docs/servers.md).
 
 ## What the AI sees, and what you see
 
@@ -126,18 +145,18 @@ and the [security model](docs/security-model.md) lists what the model can still 
 <p align="center">
   <picture>
     <source srcset="docs/images/lens-approve.svg" type="image/svg+xml">
-    <img src="docs/images/lens-approve.png" width="880" alt="The lens rests on two changes the AI asked for. Outside it the AI's view reads &quot;2 changes waiting for approval&quot;, &quot;Unlock [name 1] in the directory&quot; and &quot;The AI can't approve these itself.&quot; Inside it, the Client reads &quot;2 changes wait for you&quot;, &quot;Unlock Priya Nair in the directory&quot;, &quot;Reply on ticket 6 in the helpdesk&quot;, with the buttons Look closer and Approve.">
+    <img src="docs/images/lens-approve.png" width="880" alt="The lens rests on two changes the AI asked for. Outside it the AI's view reads &quot;2 changes waiting for approval&quot;, &quot;Unlock [name 1] in the directory&quot; and &quot;The AI can't approve these itself.&quot; Inside it, the app reads &quot;2 changes wait for you&quot;, &quot;Unlock Priya Nair in the directory&quot;, &quot;Reply on ticket 6 in the helpdesk&quot;, with the buttons Look closer and Approve.">
   </picture>
 </p>
 
-Every change the AI asks for waits in the Client, written out with the real names, whatever the AI
+Every change the AI asks for waits in the app, written out with the real names, whatever the AI
 tool is set to. The AI can't approve it for you. This starts on; you can switch it off in the
-Client, under Settings, Your own locks. See [Approving changes](docs/ai-tools.md#approving-changes)
+app, under Settings, **Ask me before every change**. See [Approving changes](docs/ai-tools.md#approving-changes)
 and [Locks](docs/locks.md).
 
 ## Works with the AI tool you already use
 
-incentru is a standard MCP server, so it works with any MCP client and any model. `incentru setup
+Any MCP client works, with any model. `incentru setup
 <id>` prints the settings for a tool, and `--write` adds them to the tool's config.
 
 | Tool | Setup |
@@ -176,9 +195,9 @@ encrypts its secrets on your computer and tests it. See [Connectors](docs/connec
 them all at [marketplace.incentru.com](https://marketplace.incentru.com).
 
 <p align="center">
-  <img src="docs/images/client.png" width="880" alt="The InCentru Client's Activity screen, showing an AI session on Example Org's demo helpdesk and directory: the notes the AI added to two tickets, with the real names Omar Haddad, Jonas Berg, Priya Nair and Daniel Mensah next to the placeholders such as [name 4] the AI saw.">
+  <img src="docs/images/client.png" width="880" alt="The incentru app's Activity screen, showing an AI session on Example Org's demo helpdesk and directory: the notes the AI added to two tickets, with the real names Omar Haddad, Jonas Berg, Priya Nair and Daniel Mensah next to the placeholders such as [name 4] the AI saw.">
   <br>
-  <sub>The InCentru Client on the demo: each call the AI made, with the real values next to the placeholders it saw.</sub>
+  <sub>The incentru app on the demo: each call the AI made, with the real values next to the placeholders it saw.</sub>
 </p>
 
 ## How it works
@@ -187,7 +206,7 @@ them all at [marketplace.incentru.com](https://marketplace.incentru.com).
 flowchart LR
     ai["Your AI tool<br/>any model"] <-->|"placeholders such as #91;name 2#93;"| inc["incentru<br/>on your machine"]
     inc <-->|"the real values"| sys[("Your systems")]
-    inc -->|"the real values, for you"| client["InCentru Client<br/>in your browser"]
+    inc -->|"the real values, for you"| client["The incentru app<br/>on your computer"]
 ```
 
 The AI tool only ever talks to incentru. incentru signs in to your systems, reads and changes
@@ -199,20 +218,23 @@ them, and every request, change and refusal goes into a record that shows if any
 
 ## More
 
-- **Guides.** Step-by-step guides for everyday tasks, with no terminal: manage WordPress users,
-  unlock a Google Workspace account, answer helpdesk tickets without sharing customer names, and
-  choose what your AI may see. See [Guides](docs/guides/README.md).
-- **Install.** A one-line script, Homebrew (`brew install incentru/tap/incentru`), deb and rpm
-  packages, a Windows setup, a macOS disk image, the container image `ghcr.io/incentru/incentru`, or `go install`.
-  One program, no account. See [Install](docs/install.md), which also shows how to verify a release.
+- **Using the app.** [The app](docs/client.md), [Find people and things](docs/find.md),
+  [Tasks](docs/tasks.md), [Routines](docs/routines.md), [Share without names](docs/share-without-names.md)
+  and [Guides](docs/guides/README.md): step-by-step guides with no terminal, such as managing
+  WordPress users or unlocking a Google Workspace account.
+- **AI tools.** [AI tools](docs/ai-tools.md), [Masking](docs/masking.md) and
+  [Locks and local policy](docs/locks.md).
+- **Servers and Cloud.** [Servers](docs/servers.md), [Secrets and org keys](docs/secrets.md) and the
+  [command reference](docs/commands.md).
+- **Install.** The app above, a one-line script, Homebrew (`brew install incentru/tap/incentru`),
+  deb and rpm packages, the container image `ghcr.io/incentru/incentru`, or `go install`. One
+  program, no account. See [Install](docs/install.md), which also shows how to verify a release.
 - **Write your own integration.** Describe an API in one file, or write it in any language that
   compiles to WebAssembly, starting from the
   [connector template](https://github.com/InCentru/connector-template). See
   [Write a connector](docs/write-a-connector.md), [the declarative language](docs/connector-language.md),
   [WebAssembly connectors](docs/wasm-connectors.md) and [Integrations](docs/integrations.md).
-- **Setting up.** [Connections](docs/connections.md), [AI tools](docs/ai-tools.md),
-  [the InCentru Client](docs/client.md), [Locks and local policy](docs/locks.md),
-  [Secrets and org keys](docs/secrets.md) and the [command reference](docs/commands.md).
+- **All the docs** are listed in [docs/README.md](docs/README.md).
 - **Security.** What stays on your computer, what is signed and what incentru doesn't protect
   against: the [security model](docs/security-model.md). Report problems privately, as described
   in [SECURITY.md](SECURITY.md).

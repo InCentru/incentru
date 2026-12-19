@@ -3,7 +3,7 @@
 A routine is something incentru does by itself: a check on a schedule, such as every morning, or
 "when this happens, do that", such as posting big orders to a channel. Routines work with or
 without an AI tool, and without an account: they run on your computer, in the incentru app or
-the Client running in the background, and on a server under `incentru up`.
+the app running in the background, and on a server under `incentru up`.
 
 A routine has four parts:
 
@@ -70,7 +70,7 @@ A scheduled routine that was due while the computer slept, or while incentru was
 once when it can, with a note: "Ran at 09:12 instead of 08:00 because the computer was asleep or
 incentru was not running." It never runs once for each time it missed.
 
-When the Client and `incentru up` both run on one machine, they share the work: each routine runs
+When the app and `incentru up` both run on one machine, they share the work: each routine runs
 once.
 
 ## What you are told

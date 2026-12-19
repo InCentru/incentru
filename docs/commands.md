@@ -1,12 +1,12 @@
 # Commands
 
 Every incentru command, with what it does and where to read more. Run on its own, `incentru` opens
-the InCentru Client in the browser, and starts it in the background when it is not running.
+the incentru app in the browser, and starts it in the background when it is not running.
 `incentru <command> -h` lists a command's options.
 
 | Command | What it does |
 |---|---|
-| `demo` | Start Example Org's sample directory, helpdesk API, website and online shop on this machine and add them as connections. The website is at `https://127.0.0.1:10443`; `--site-address` changes it. See [Try it in two minutes](../README.md#try-it-in-two-minutes). |
+| `demo` | Start Example Org's sample directory, helpdesk API, website and online shop on this machine and add them as connections. The website is at `https://127.0.0.1:10443`; `--site-address` changes it. See [Try it in two minutes](../README.md#get-the-app). |
 | `up` | Enrol if needed, then run. Not enrolled and with no setup key, it runs on its own, without InCentru Cloud. |
 | `connection list\|add\|set\|show\|remove\|test` | Keep connections on this node itself. `add` and `set` take `--outside-content[=true\|false\|default]`, whether the connection holds text that people outside an AI session write; `show` prints `outside_content` and `outside_content_default`. See [Connections](connections.md#on-its-own-without-incentru-cloud) and [Outside content](connections.md#outside-content). |
 | `connection catalogue <name> [--json] [--refresh]` | List every field a connection can return, with what it holds, what decided it and why. `--refresh` reads the system's schema first. See [Connections](connections.md#field-catalogue). |
@@ -15,28 +15,28 @@ the InCentru Client in the browser, and starts it in the background when it is n
 | `connector list` | List the connectors, with their kind, category, version and capabilities: those bundled with incentru, and the installed integrations, marked not verified. See [Connectors](connectors.md). |
 | `integrations search\|install\|update\|list\|remove` | Search the marketplace, install a signed integration (`<key>[@<version>]`, a downloaded `<file>.tar.gz`, or `--dev <dir>` for a module you are writing), see the updates on offer and install them (`update <key>`, `--all`), list what is installed and remove one. incentru checks a marketplace integration's signature and files when it installs it and every time it loads it; one from a folder is not verified. `INCENTRU_INTEGRATIONS_URL` points at a mirror of the index. See [Integrations](integrations.md). |
 | `connector schema` | Print the JSON Schema of `connector.json`, for editors. See [The declarative language](connector-language.md#editor-support). |
-| `client` | Open the InCentru Client, a local dashboard on 127.0.0.1. See [The InCentru Client](client.md). |
-| `client --stop` | Stop the running Client. |
-| `app [--no-open] [--page <page>]` | Open incentru the way the desktop icon does. Where the incentru app is installed beside `incentru`, it opens the app's window; otherwise it starts the Client, in the background at every sign-in unless turned off in Settings, and opens it in the browser. `--no-open` only starts it; `--page` opens a page, such as `settings/update` or `approvals/<id>`. See [The incentru app](client.md#the-incentru-app). |
+| `client` | Open the incentru app, a local dashboard on 127.0.0.1. See [The incentru app](client.md). |
+| `client --stop` | Stop the running app. |
+| `app [--no-open] [--page <page>]` | Open incentru the way the desktop icon does. Where the incentru app is installed beside `incentru`, it opens the app's window; otherwise it starts the app, in the background at every sign-in unless turned off in Settings, and opens it in the browser. `--no-open` only starts it; `--page` opens a page, such as `settings/update` or `approvals/<id>`. See [The incentru app](client.md#its-own-window). |
 | `pause` | Pause AI access: AI tools can call no action and get a message that InCentru is paused. See [Pause AI access](client.md#pause-ai-access). |
 | `resume` | End the pause. |
 | `mcp` | Serve this node's connections to AI tools over MCP, on stdin and stdout. See [AI tools](ai-tools.md). |
 | `setup [tool]` | List AI tools, or print (`--write`: add) the MCP configuration for one. See [AI tools](ai-tools.md). |
 | `instructions` | Print a short guide for an AI tool's rules file (`--write`: put it in the file). See [AI tools](ai-tools.md). |
-| `settings [masking\|history\|reveal\|workflows]` | Show or change this node's own settings, such as masking, how long reveals are kept and the organisation's workflows. See [Connections](connections.md#on-its-own-without-incentru-cloud), [The InCentru Client](client.md) and [AI tools](ai-tools.md#the-organisations-workflows). |
+| `settings [masking\|history\|reveal\|workflows]` | Show or change this node's own settings, such as masking, how long reveals are kept and the organisation's workflows. See [Connections](connections.md#on-its-own-without-incentru-cloud), [The incentru app](client.md) and [AI tools](ai-tools.md#the-organisations-workflows). |
 | `data [show]` | Show what incentru keeps on this computer, how much room each part takes and how long it stays. See [Your data](client.md#your-data). |
 | `data export <file>` | Save the connections with their passwords, your settings and own locks to a file encrypted with a passphrase (asked twice, or `--passphrase-file`). |
 | `data import <file>` | Bring a setup file in: systems already here stay as they are, settings come only to a computer with no systems yet. `--preview` only shows what would change. |
 | `data delete --yes` | Delete everything incentru keeps on this computer, the activity record included. Refused while the computer is in an organisation. |
 | `index status [--json]` | Show where the list of people and other things kept from each system stands: up to date, refreshing, off, or the reason it could not refresh, with counts and the last refresh. See [Find people and things](find.md). |
-| `index refresh [<system>]` | Refresh the list now, for every system or the one named. When the Client or `incentru up` is refreshing already, it says so and leaves it to them. |
+| `index refresh [<system>]` | Refresh the list now, for every system or the one named. When the app or `incentru up` is refreshing already, it says so and leaves it to them. |
 | `index off\|on <system>` | Keep a system out of the list, and forget what was kept from it, or put it back. |
-| `routines list\|show\|ready\|on\|off\|run\|runs\|approve\|decline\|check` | Routines: checks on a schedule, and "when this happens, do that". `list` your routines with when they run and their last run, `ready` the ready-made ones, `on <routine>` turns one on (a ready-made one by its key, such as `on morning_check`, with `--input key=value` for what it asks), `off`, `run <routine>` runs one now, `runs [<routine>]` lists recent runs, `approve <run>` and `decline <run>` decide a change a run waits for, and `check <file>` checks a routine written as a file. `--json` prints JSON. Routines run while the Client or `incentru up` runs. See [Routines](routines.md). |
-| `tasks list\|show\|run\|runs\|undo\|cancel` | Run tasks, jobs done in your systems in a few steps, without an AI tool: `list` and `show` the tasks, `run <task> --input key=value` shows every change, asks, then runs the steps (`--step <id>=on\|off` turns an optional step on or off, `--at <time>` runs later, `--yes` skips the question), `runs` lists recent and scheduled runs, `undo <run> [--step <id>]` takes changes back for 30 days, and `cancel <run>` cancels a scheduled run. Scheduled runs and steps that wait days run while the Client or `incentru up` runs. See [Tasks](tasks.md). |
+| `routines list\|show\|ready\|on\|off\|run\|runs\|approve\|decline\|check` | Routines: checks on a schedule, and "when this happens, do that". `list` your routines with when they run and their last run, `ready` the ready-made ones, `on <routine>` turns one on (a ready-made one by its key, such as `on morning_check`, with `--input key=value` for what it asks), `off`, `run <routine>` runs one now, `runs [<routine>]` lists recent runs, `approve <run>` and `decline <run>` decide a change a run waits for, and `check <file>` checks a routine written as a file. `--json` prints JSON. Routines run while the app or `incentru up` runs. See [Routines](routines.md). |
+| `tasks list\|show\|run\|runs\|undo\|cancel` | Run tasks, jobs done in your systems in a few steps, without an AI tool: `list` and `show` the tasks, `run <task> --input key=value` shows every change, asks, then runs the steps (`--step <id>=on\|off` turns an optional step on or off, `--at <time>` runs later, `--yes` skips the question), `runs` lists recent and scheduled runs, `undo <run> [--step <id>]` takes changes back for 30 days, and `cancel <run>` cancels a scheduled run. Scheduled runs and steps that wait days run while the app or `incentru up` runs. See [Tasks](tasks.md). |
 | `activity check` | Check that the activity log and the lock refusal record were not changed, and print their heads. `activity verify` is the same. See [Checking the records](client.md#checking-the-records). |
 | `activity export` | Write the activity log for a SIEM, as JSON lines or CEF, to a file or a syslog server (TLS, TCP or UDP); `--follow` keeps sending new entries. See [Sending the activity log to a SIEM](siem.md). |
 | `locks try` | Show which recorded AI calls a lock or a flow would have refused, or keep trying locks from now on (`--from-now`). See [Trying a lock first](locks.md#trying-a-lock-first). |
-| `locks --approve-changes` | Turn on the `approve_changes` lock, beside `--read-only`: every change an AI tool asks for waits for your approval in the Client. See [Locks](locks.md). |
+| `locks --approve-changes` | Turn on the `approve_changes` lock, beside `--read-only`: every change an AI tool asks for waits for your approval in the app. See [Locks](locks.md). |
 | `locks trial` | Show what the locks being tried would have refused so far; `--turn-on` or `--stop` ends the trial. |
 | `update [--check]` | Install the latest signed release for your user, in the state directory; `--check` only says whether one is out. See [Updates](cloud.md#updates). |
 | `trust` | Pin this node to the administrators' keys, by the fingerprint the console shows. See [Secrets and org keys](secrets.md). |
@@ -52,7 +52,7 @@ the InCentru Client in the browser, and starts it in the background when it is n
 ## The incentru app
 
 `incentru-tray` is the incentru app: its window, the icon near the clock and the notifications. It
-runs the Client itself. With no options it opens the window, starting what is needed first; a
+runs the app itself. With no options it opens the window, starting what is needed first; a
 second start hands what it was asked to the app that runs already.
 
 | Option | What it does |
@@ -60,7 +60,7 @@ second start hands what it was asked to the app that runs already.
 | `--background` | Start without opening the window, as at sign-in. |
 | `--page <page>` | Open the window at a page, such as `approvals` or `settings/update`. |
 | `--link <incentru://…>` | Open an `incentru://` link; the system passes links this way. |
-| `--quit` | Stop the Client and quit the app. |
+| `--quit` | Stop the app and quit the app. |
 | `--check` | Exit with 0 when this computer can show the window. |
 
 To build it with its window, cgo and the `desktop` build tag are needed:

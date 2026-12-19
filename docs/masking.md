@@ -41,10 +41,10 @@ You choose what the AI may see with a preset. Each one says what happens to four
 with the names of the people its record holds replaced by their placeholders. Passwords and keys are
 never sent, whatever you choose.
 
-![The four presets in the Client](images/privacy-presets.png)
+![The four presets in the app](images/privacy-presets.png)
 
 **One choice for every system, another for one system.** The preset you choose for every system
-applies to each system that has no choice of its own. In the Client's Privacy screen, pick a system
+applies to each system that has no choice of its own. In the app's Privacy screen, pick a system
 and choose a preset for it, or "Same as every system". Below the preset, each kind of field has a
 toggle with a short reason under it, so you can change one kind of field for that system alone,
 such as showing the text of a public website's posts.
@@ -54,7 +54,7 @@ such as showing the text of a public website's posts.
 **Recommended for the kind of system.** A connector can recommend settings for its kind of system:
 for a website, that posts and pages are shown while the people who wrote them stay hidden. A new
 connection gets them while your settings for every system are the ones incentru starts with (Hide
-people, nothing changed); otherwise it follows your settings for every system, and the Client offers
+people, nothing changed); otherwise it follows your settings for every system, and the app offers
 "Use the recommended settings". A connector can never recommend Show everything, nor show personal
 details or passwords. The machine's minimum still applies.
 
@@ -71,7 +71,7 @@ key is never sent; else the field's own choice (the strictest, if several); else
 kind of field on that system; else the one for every system. The machine's minimum then makes it
 stricter where it has to.
 
-A field's own choice can also be made from a session in the Client: [What your AI saw](client.md#what-your-ai-saw)
+A field's own choice can also be made from a session in the app: [What your AI saw](client.md#what-your-ai-saw)
 shows what the AI got of each field in that session and offers "Always hide this" and "Fine to
 share" for one system or for every system.
 
@@ -150,7 +150,7 @@ source shown as "decided by" is the first of these that gives that class:
    `email` validation is personal with email placeholders. Microsoft Entra ID lists the user
    properties incentru knows and the directory extension properties (that needs the
    Directory.Read.All permission; without it only the known properties are listed). An OpenAPI or
-   Swagger document given with `--openapi` (or in the Client) makes each property marked
+   Swagger document given with `--openapi` (or in the app) makes each property marked
    `format: password` or `writeOnly` a credential and `format: email` personal with email
    placeholders. SQL databases (PostgreSQL, MySQL and MariaDB, SQL Server) list every column with
    its data type and comment, and class none from the type. The schema is read when the
@@ -164,7 +164,7 @@ source shown as "decided by" is the first of these that gives that class:
    personal. Each connector's defaults are listed in [Connectors](connectors.md);
    [the connector contract](connector-contract.md#privacy) describes the format.
 3. **you** (decided by "you"): `incentru settings masking --class field=class[@connection]`
-   (repeatable; `--clear-classes` removes them), or What fields hold in the Client. Without a
+   (repeatable; `--clear-classes` removes them), or What fields hold in the app. Without a
    connection, the class applies on every connection. Your choice for a field switches signals 4 and
    5 off for that field on that connection: that is the review.
 4. **its values** (decided by "values"): see [Values are read on this machine](#values-are-read-on-this-machine).
@@ -218,7 +218,7 @@ A connection's first inventory starts its baseline. A field first seen more than
 baseline, for example after the system's schema changed, is new. The built-in plain and free-text
 lists do not apply to a new field, so it is hidden as personal until you say what it holds (the
 reason reads "new since the first inventory: hidden until you review it"). Fields that the connector
-module or the connection's settings list are never new. The Client marks new fields "new" and the
+module or the connection's settings list are never new. The app marks new fields "new" and the
 catalogue command marks them "(new)" and prints the `incentru settings masking --class
 field=class@<connection>` line that reviews them.
 
@@ -249,13 +249,13 @@ values hold no email address (at least 5 read, none matched) gets `value` instea
 
 ### One system at a time
 
-An exception or a class can be for one connection or for every connection. The Client's Privacy
+An exception or a class can be for one connection or for every connection. The app's Privacy
 screen sets them one system at a time: each field of a system shows the rule in force, what decides
 it (the level, your choice for the system, a setting for every system, the machine's minimum or a
 credential) and the rules a choice for that system can give it. The strictest exception that names
 a field decides, so a choice for one system never loosens a setting for every system: such a rule
 is turned off there. Settings for every system still work from `incentru settings masking` and
-apply on top. "Move them into each system" in the Client gives every connection the same exception
+apply on top. "Move them into each system" in the app gives every connection the same exception
 or class choice and removes the setting for every system; a field listed as identifying nobody
 becomes organisational only on the connections where it is organisational today, so no field is
 sent more openly afterwards. A connection added after the move gets none of these settings: it
@@ -297,7 +297,7 @@ rules:
 - **Real**: the text is sent as written, as at level `real`.
 
 Set a rule with `incentru settings masking --exception note=record` (or `note=summary`,
-`note=real`), or per system in the Client's Privacy screen. From strictest to loosest the
+`note=real`), or per system in the app's Privacy screen. From strictest to loosest the
 rules are never, placeholder, summary, names hidden and real. Summary and names hidden are looser
 than a placeholder, so a masking floor of `masked` or `layout` turns them back into a placeholder.
 `activity.log` counts the texts held back and how many of them went with a summary.
@@ -318,16 +318,16 @@ some scripts look.
 
 ### A local model for summaries
 
-The easiest way is the Client: open **Privacy**, find **Summaries written on this computer**, and
-click **Download and turn on summaries**. The Client looks for [Ollama](https://ollama.com) or LM
+The easiest way is the app: open **Privacy**, find **Summaries written on this computer**, and
+click **Download and turn on summaries**. The app looks for [Ollama](https://ollama.com) or LM
 Studio (with its local server on) on this computer and suggests a model that suits its memory:
 Gemma 3 1B (about 0.8 GB), or Gemma 3 4B (about 3.3 GB) on a computer with 12 GB of memory or more.
-"Choose another model" offers both. The app downloads the model, the Client tries it on an invented
+"Choose another model" offers both. The app downloads the model, tries it on an invented
 text and then sends free text to your AI as a summary on every system. If this computer's minimum
 does not allow summaries, the model is kept and free text stays hidden. Nothing about the texts
 leaves the computer: the app runs the model on it.
 
-![The Client suggests a model that suits this computer](images/client-local-model-suggestion.png)
+![The app suggests a model that suits this computer](images/client-local-model-suggestion.png)
 
 ![Summaries are on, with the summary of an invented text](images/client-local-model-done.png)
 
@@ -339,7 +339,7 @@ server, LM Studio or vLLM. Set it with
 incentru settings local-model --url http://127.0.0.1:11434/v1 --model <a small instruct model>
 ```
 
-or under Free text in the Client's Privacy screen. Add `--key-stdin` if the server wants an API
+or under Free text in the app's Privacy screen. Add `--key-stdin` if the server wants an API
 key; the key is encrypted under the local key. Saving tries the model on an invented text first and
 refuses one that does not answer; `--test` tries the one set and prints what the AI would get and how
 long it took. `incentru up` and `incentru mcp` read the setting when they start. Only this machine
@@ -425,7 +425,7 @@ incentru connection set directory --remove-flow helpdesk        # stop that flow
 incentru connection show directory                              # "sends" and "receives" list the flows
 ```
 
-The Client's Privacy screen shows the same flows under Between systems, and the `connections`
+The app's Privacy screen shows the same flows under Between systems, and the `connections`
 tool lists them for the model. `incentru demo` lets the sample directory send emails and names to the
 sample helpdesk, and nothing else. Flows apply to placeholders only: a value sent as it is (level `real`, a
 plain field or a `real` exception) is already in the model's hands.

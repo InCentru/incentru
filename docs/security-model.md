@@ -15,7 +15,7 @@ applied per field and per connection, not by looking for patterns in text.
 |---|---|---|
 | The AI tool, its model and the model's provider | Tool and connection names, descriptions, field names, placeholders, plain fields, counts | Credentials, secret-shaped fields, masked values |
 | The machine `incentru` runs on | Everything: encrypted secrets and the key that opens them, the values behind placeholders | — |
-| The person at the machine, in the Client | The real values behind what AI sessions received | Values the AI sessions never touched; secrets |
+| The person at the machine, in the app | The real values behind what AI sessions received | Values the AI sessions never touched; secrets |
 | Your systems | Their own data, what the model writes, placeholders filled in from that system | Another system's hidden values, unless a flow allows it |
 | InCentru Cloud, when `incentru` is enrolled | Settings it sends, encrypted blobs, run details such as counts and durations | Secrets, the org key or the run's data in clear |
 
@@ -36,7 +36,7 @@ They receive:
   language, such as `{"text": "[text 1]", "characters": 57, "language": "en"}`.
 - Lists longer than `--rows` (default 20) in compact form: the count, the field names and the first
   `--rows` rows, masked.
-- Links to the Client, which hold a session id and a call number and nothing else.
+- Links to the app, which hold a session id and a call number and nothing else.
 
 A field whose name says it holds secret material (a password, a token, a credential, an API key) is
 never sent at any level, and neither is any credential a connection uses: secrets are opened on the
@@ -66,7 +66,7 @@ The state directory (`/var/lib/incentru`, or `~/.config/incentru` for a user) ho
 - `lock-trial.json`: locks being tried. A trial is only replayed from `activity.log`; nothing that
   runs AI calls reads it, so it never changes what is enforced.
 - `history/`, when enrolled: the run's data encrypted under the org key, which is held in memory only.
-- `client.json`: the Client's port and its launch key (0600).
+- `client.json`: the app's port and its launch key (0600).
 
 A setup file saved with `incentru data export` or **Your data → Save your setup** leaves the state
 directory on purpose. Its content is encrypted with AES-256-GCM under a key made from the
@@ -81,14 +81,14 @@ copied `history/` without the org key reveals nothing.
 
 ### The person at the machine
 
-The Client shows the real values behind what AI sessions received, so a person can check what the AI
+The app shows the real values behind what AI sessions received, so a person can check what the AI
 tool found or proposes. It listens on 127.0.0.1 only. A browser signs in with a one-time link that
-works for 10 minutes; `incentru` asks the running Client for one with the launch key in `client.json`,
-so only the account that owns the state directory (or root) can open the Client. A signed-in browser
+works for 10 minutes; `incentru` asks the running app for one with the launch key in `client.json`,
+so only the account that owns the state directory (or root) can open the app. A signed-in browser
 stays signed in until it goes 30 days unused, and `incentru client --uninstall` signs every browser
 out. The links AI sessions carry open nothing without a signed-in browser.
 
-The Client never shows a secret's value. The `no_reveal` lock keeps nothing for it and deletes what
+The app never shows a secret's value. The `no_reveal` lock keeps nothing for it and deletes what
 was kept.
 
 ### Your systems
@@ -233,7 +233,7 @@ What the system itself wrote (an HTTP API's response body, an LDAP server's diag
 matched DN, a database's message, a manifest's `error:` text about an answer) is held back. A JSON
 body is sent masked, its keys kept and its values placeholders, as an answer is; other text is
 replaced by a sentence saying it was held back, and the full message is kept for the person to read
-in the Client, with a link in the answer. At level `real`, when no floor is stricter and no exception
+in the app, with a link in the answer. At level `real`, when no floor is stricter and no exception
 hides a field, text that is not JSON is sent as it is. A value the model typed into the call itself, such as a DN in its input, can
 still come back in the part `incentru` writes.
 
@@ -268,7 +268,7 @@ still come back in the part `incentru` writes.
   an MCP client that respects that asks you before it runs one. Whether it asks is up to the client:
   one set to run tools on its own, or a program that talks to `incentru mcp` directly, has its changes
   carried out, unless the `approve_changes` lock is on: then incentru holds every change until you
-  approve it in the Client (see Approving changes below). The `read_only` lock removes the tools that
+  approve it in the app (see Approving changes below). The `read_only` lock removes the tools that
   change things, the `connectors` and `egress` locks and flows limit where a change can go, and the
   activity log records every change.
 - **Instructions inside the data.** A ticket, an issue comment, a help article, a chat message or a
@@ -287,8 +287,8 @@ still come back in the part `incentru` writes.
   - A connection can be marked as holding outside content: text that people outside the AI session can
     write (helpdesks, issue trackers, wikis, chat, mail). The connectors for such systems mark their
     connections by default; `incentru connection set <name> --outside-content[=false|default]` or the
-    Client changes it. Once an `incentru mcp` session has read free text from such a connection as written
-    or as a summary, every change in that session waits for the person's approval in the Client, as with
+    app changes it. Once an `incentru mcp` session has read free text from such a connection as written
+    or as a summary, every change in that session waits for the person's approval in the app, as with
     `approve_changes`, even when that lock is off. The approval lists what the session read (connection,
     tool, input and time) so the person can check the change is one they asked for. Reads and dry runs
     still run at once.
@@ -309,25 +309,25 @@ still come back in the part `incentru` writes.
     keeps its own context, including what it read, in a new session that holds nothing yet. Keep
     `approve_changes` on to hold every change in every session.
   - After you approve a change, it runs as approved: read what it does before approving it; a dry run
-    shows it with the real values in the Client.
+    shows it with the real values in the app.
   - Removing joiners and variation selectors changes how some emoji and some scripts (Persian, many
     Indic scripts) look in text sent as written.
 - **Approving changes.** With the `approve_changes` lock on, no change an AI tool asks for through
-  `incentru mcp` runs until a person approves it in the Client: every non-read tool, the change half of an
+  `incentru mcp` runs until a person approves it in the app: every non-read tool, the change half of an
   HTTP connection and `run_workflow`. incentru keeps the change sealed under the machine's local key and
-  answers the AI tool that it has not run, with a link and no values or placeholders. The Client shows
+  answers the AI tool that it has not run, with a link and no values or placeholders. The app shows
   the change with the real values (placeholders only under `no_reveal`). An approval is bound to the AI
   session, the tool, the connection, the action and the input with values filled in; it is used once, and
   a change waits 10 minutes for a decision and an approval 10 minutes to be used. Reads and dry runs run
   at once. If approvals cannot be kept (the local key or state directory cannot be used), every change is
-  refused. The Client takes a decision only from a browser session signed in through a one-time link,
-  on the Client's own address: requests from other sites get 403 and other host names 421. The Client
+  refused. The app takes a decision only from a browser session signed in through a one-time link,
+  on the app's own address: requests from other sites get 403 and other host names 421. The app
   and every `incentru mcp` take a file lock while they read or change the kept changes, so a change is
   decided once, used once, and never both approved and expired. The activity log records requested,
   approved, rejected and expired with counts and names, never values. The `approve_changes` lock does
   not cover tasks InCentru Cloud sends to a node started with `incentru up`, which have their own
   approvals. An AI tool with a shell running as the same user can do what that user can, including
-  opening the Client; run it as another user or on another machine. Without the `approve_changes`
+  opening the app; run it as another user or on another machine. Without the `approve_changes`
   lock, the AI tool decides whether to ask, except in a session that read outside content (see
   above) and for an action its module marks `always_approve` (a change that cannot be taken back,
   such as a refund): such a change waits for approval whatever the locks say. Like the lock,
@@ -362,7 +362,7 @@ tested in [`internal/masking/`](../internal/masking/).
 The approval claims are checked by [`cmd/incentru/approval_e2e_test.go`](../cmd/incentru/approval_e2e_test.go)
 and [`approval_e2e_cases_test.go`](../cmd/incentru/approval_e2e_cases_test.go). They run `incentru mcp` as
 a process of its own, driven over stdio by a plain JSON-RPC client against the sample directory and
-helpdesk, approve through the Client's HTTP API, and fail if a change reaches a system it should not.
+helpdesk, approve through the app's HTTP API, and fail if a change reaches a system it should not.
 Each claim and the test that checks it:
 
 - A change is held, answered without values or placeholders, and reaches no system:
@@ -373,14 +373,14 @@ Each claim and the test that checks it:
   `TestApprovalDoesNotCarryToANewSession`.
 - A change waits 10 minutes for a decision and an approval 10 minutes to be used: `TestApprovalExpires`.
 - Two identical calls at once with one approval run once: `TestApprovalTwoIdenticalCallsAtOnceRunOnce`.
-- The Client and every `incentru mcp` see one state: `TestStoreAcrossProcesses` in
+- The app and every `incentru mcp` see one state: `TestStoreAcrossProcesses` in
   [`internal/approval/process_test.go`](../internal/approval/process_test.go) decides, uses, adds and
   expires the same changes from several processes at once; `TestApprovalClientDecisionsDoNotRace` sends
   two decisions on one change at once.
 - A change sealed for one session or id, or edited, is not an approval:
   `TestApprovalRefusesATamperedOrMovedChange`.
 - If approvals cannot be kept, every change is refused: `TestApprovalFailsClosedWhenItCannotKeepChanges`.
-- The Client takes a decision only from its own signed-in page: `TestApprovalClientAPIRefusesStrangers`.
+- The app takes a decision only from its own signed-in page: `TestApprovalClientAPIRefusesStrangers`.
 - Every non-read tool, the change half of an HTTP connection with each changing method, `run_workflow`,
   and a real run however `dry_run` is written, are held; reads and dry runs run at once:
   `TestApprovalGatesEveryChange`.

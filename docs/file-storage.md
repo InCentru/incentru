@@ -7,7 +7,7 @@ never deletes or changes the files that are there.
 
 ## Add your file storage
 
-In the InCentru Client, choose **Add a system**, then **File storage**. In **Where the files are**,
+In the incentru app, choose **Add a system**, then **File storage**. In **Where the files are**,
 give one of these:
 
 | Your files are in | Address | Sign in with |

@@ -42,7 +42,7 @@ run it.
 
 A module's text is written in English. `translations` carries it in other languages: one catalog
 per language code, each mapping an English text of the module to the same text in that language.
-The Client shows the translation for the language it is in, and the English text where a catalog
+The app shows the translation for the language it is in, and the English text where a catalog
 has none.
 
 ```json
@@ -62,7 +62,7 @@ has none.
   catalog: the module's own text is the English.
 - A translation is never empty, and it keeps the `{…}` placeholders of its English text, such as
   `{system}` and `{name}`, in any order.
-- What is translated is the text a person reads in the Client: `description`; each connection
+- What is translated is the text a person reads in the app: `description`; each connection
   field's `label`, `help`, `where`, `placeholder`, `link` label and option labels; the `setup`
   steps; the `problems` titles and fixes; the `sign_in` label; the privacy controls' `title` and
   `help`; the recommendations' `message` and `action`; the tasks' `title` and `request`; each
@@ -158,7 +158,7 @@ Some kinds need a permission that not every connection has, such as an app regis
 permission or an optional scope. When an entry's list fails with `permission_denied` (the
 system answered 401 or 403) or `not_found`, the refresh goes on with the other entries: the
 entry keeps what the last refresh found and nothing of it is seen as removed, and
-`incentru index status` and the Client's page of the system say that incentru may not read it
+`incentru index status` and the app's page of the system say that incentru may not read it
 (or that the system has none, for `not_found`). When every entry is refused, the refresh fails,
 since the connection's credentials are wrong. Any other error fails the refresh.
 
@@ -204,7 +204,7 @@ Header names in `headers` are lower case. Beside CEL's own functions, expression
 ## Changes that always wait for approval
 
 An action that changes something can carry `"always_approve": true`: every call an AI tool makes of
-it waits until the user approves it in the Client, whatever the owner's locks say, even with
+it waits until the user approves it in the app, whatever the owner's locks say, even with
 `approve_changes` off. Use it for changes that cannot be taken back, such as a payment or a refund.
 Dry runs still run at once. Language 3; not for a `read_only` action. The key belongs to the
 connector contract, so a wasm module's action can carry it too.
@@ -500,7 +500,7 @@ login.
 When the provider returns a new refresh token, incentru uses it for every later refresh. For a
 connection kept on the machine (see [Connections](connections.md)), it also saves the new token
 into the connection, encrypted like the one it replaces, so a restart, another `incentru` command
-or the Client goes on with it. A token changed in the connection in the meantime is not
+or the app goes on with it. A token changed in the connection in the meantime is not
 overwritten. A connection from InCentru Cloud keeps the new token in memory while incentru
 runs; for a provider that refuses a refresh token once it has been used, update that connection's
 token after a restart.

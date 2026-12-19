@@ -56,12 +56,12 @@ versions it reads.
 
 **The logo** is at most 16 KiB of well-formed SVG with a `viewBox`. It has no `<script>`,
 `<foreignObject>` or `<image>`, no event attributes (`onload`, ...) and no links outside itself
-(every `href` starts with `#`). The Client serves it with a policy that lets it load nothing.
+(every `href` starts with `#`). The app serves it with a policy that lets it load nothing.
 
-The Client draws the logo in one colour, the text colour of the light or dark theme, from its shape:
+The app draws the logo in one colour, the text colour of the light or dark theme, from its shape:
 whatever is opaque is drawn. So draw it in a single colour on a transparent background, at about
 24×24. If a brand's guidelines don't let you use its mark to name the system, draw a neutral glyph
-or show initials. A logo that contains text is shown as the system's initials in the Client's own
+or show initials. A logo that contains text is shown as the system's initials in the app's own
 font, since text in an image can't use it. [Logos](logos.md) lists the marks the built-in connectors
 use.
 
@@ -100,7 +100,7 @@ and the least rights the actions need.
 
 ### Problems
 
-When a connection's test fails, the Client and `incentru connection test` say in plain words what
+When a connection's test fails, the app and `incentru connection test` say in plain words what
 went wrong and how to fix it. incentru has an explanation for each kind of failure; `problems`
 replaces its title, its fix or both with words that fit the system. `{name}` becomes the
 module's name.
@@ -157,7 +157,7 @@ sign-in page must be reachable from the app's computer and the token address fro
 
 The token response is read on the machine and the token stored encrypted there, as a typed one
 would be: the browser only holds a reference to it until the connection is saved. The sign-in is
-offered when the Client is opened on the computer incentru runs on; elsewhere the form asks for
+offered when the app is opened on the computer incentru runs on; elsewhere the form asks for
 the token.
 
 ## Actions
@@ -183,7 +183,7 @@ runs](connector-language.md#showing-a-change-before-it-runs).
 |---|---|
 | `title`, `description` | what the action does, for people and AI tools |
 | `read_only` | the action only reads. Actions that change the target wait for approval where the owner asks for it, and are skipped in a dry run |
-| `always_approve` | every change the action makes waits for the user's approval in the Client, whatever the owner's locks say: for changes that cannot be taken back. Not for a `read_only` action; a declarative module needs language 3 (see [Changes that always wait for approval](connector-language.md#changes-that-always-wait-for-approval)) |
+| `always_approve` | every change the action makes waits for the user's approval in the app, whatever the owner's locks say: for changes that cannot be taken back. Not for a `read_only` action; a declarative module needs language 3 (see [Changes that always wait for approval](connector-language.md#changes-that-always-wait-for-approval)) |
 | `input_schema` | a JSON Schema object describing the input; AI tools get it as the tool's input. Every name in `required` is described in `properties` |
 | `output_schema` | a JSON Schema object describing the output |
 | `classes` | what the output's fields hold, by lower-case name (see [Privacy](#privacy)) |
@@ -201,7 +201,7 @@ operations. `$schema` may name a JSON Schema for editors; incentru ignores it. E
 ## Capabilities
 
 Besides its actions a connector may have optional operations. A module lists the ones it has in
-`capabilities`, and the Client shows them:
+`capabilities`, and the app shows them:
 
 | Capability | What it does |
 |---|---|
@@ -244,7 +244,7 @@ builtin module has what its Go code implements, and the check compares the two.
 - **`outside_content`** says the system holds text that people outside an AI session can write,
   such as tickets and messages; a connection can say otherwise.
 - **`controls`** are choices the owner makes for a group of fields at once, on each connection,
-  shown above the connection's fields in the Client's Privacy screen. `key` is lower-case and
+  shown above the connection's fields in the app's Privacy screen. `key` is lower-case and
   unique in the module; `title` and `help` are what the owner reads; `fields` are lower-case
   output fields; `rules` are the rules offered, in order, from `never` (left out), `standin` (a
   placeholder), `hints` (a placeholder with facts that name nobody, for personal details and
@@ -265,7 +265,7 @@ builtin module has what its Go code implements, and the check compares the two.
 - A control's **`default`** is the rule recommended for it, one of its `rules`.
 
 A new connection gets the recommendation while the owner's settings for every system are untouched;
-otherwise the Client offers it with "Use the recommended settings". Recommended per kind of system
+otherwise the app offers it with "Use the recommended settings". Recommended per kind of system
 (`category`):
 
 | Category | Recommended |
@@ -279,7 +279,7 @@ A module's classes and kinds apply **on its own connections only**. A field's cl
 
 1. what the system's schema says, where the connector can read it (`classify`);
 2. the connector's module, on its own connections;
-3. you, in the Client or with `incentru settings masking --class`;
+3. you, in the app or with `incentru settings masking --class`;
 4. values profiled on this machine;
 5. an optional local model's reading of the field's name and description;
 6. incentru's defaults, on every connection: secret-shaped names are credentials, the default plain
@@ -325,8 +325,8 @@ the two to agree.
 
 ## Recommendations
 
-`recommendations` are next steps the Client suggests on a connection of the module, each when one
-of the connection's settings is in a given state. The Client shows them with its own
+`recommendations` are next steps the app suggests on a connection of the module, each when one
+of the connection's settings is in a given state. The app shows them with its own
 recommendations, on the connection's page and in the Checklist in Settings, with a button that
 opens the connection.
 
@@ -342,7 +342,7 @@ opens the connection.
 | Key | What it is |
 |---|---|
 | `key` | names the recommendation, lower case and unique in the module |
-| `message` | what the owner reads: one short sentence, what to do and why; the Client puts the connection's name before it |
+| `message` | what the owner reads: one short sentence, what to do and why; the app puts the connection's name before it |
 | `action` | the button's label; `Open the system` when left out |
 | `field` | the key of a setting in `connection.fields` |
 | `when` | `empty` (the setting has no value), `set` (it has one) or `equals` (it is `value`) |
@@ -355,12 +355,12 @@ recommendation.
 
 `tasks` are jobs people commonly want done in the system. A task is one of two things, or both:
 
-- a **request**: text the person copies into their AI tool. The Client lists requests on Tasks for
+- a **request**: text the person copies into their AI tool. The app lists requests on Tasks for
   each connection of the module, with a button that copies them. A task with only a request is a
   suggestion; incentru does not run it.
 - **steps**: actions incentru runs itself, one after the other, after showing the person every
   change and getting their OK. The person fills in the task's inputs first. Tasks with steps are
-  run from the Client, from `incentru tasks`, or by an AI tool through `run_task`, always under the
+  run from the app, from `incentru tasks`, or by an AI tool through `run_task`, always under the
   owner's locks and approvals (see [Tasks](tasks.md)).
 
 A task needs a request, steps or both. Tasks with `inputs`, `steps`, `recipe`, `description` or
@@ -404,17 +404,17 @@ A task needs a request, steps or both. Tasks with `inputs`, `steps`, `recipe`, `
 | `key` | names the task: lower-case letters, digits and `_`, unique in the module |
 | `title` | what the person wants, in a few words; at most 60 characters |
 | `description` | one sentence on what the task does; at most 140 characters |
-| `family` | where the Client groups it: `website`, `shop`, `people`, `files`, `helpdesk`, `messages`, `devices` or `reports` |
+| `family` | where the app groups it: `website`, `shop`, `people`, `files`, `helpdesk`, `messages`, `devices` or `reports` |
 | `recipe` | the key of a ready-made task this one joins (see [Recipes](#recipes)) |
 | `request` | the text that is copied; at most 400 characters. `{system}` is replaced by the connection's name, and no other `{...}` is allowed. Optional when the task has steps |
-| `actions` | the keys of the actions the request uses. When one of them changes something, the Client says the change waits for approval |
+| `actions` | the keys of the actions the request uses. When one of them changes something, the app says the change waits for approval |
 | `inputs` | what the person fills in; at most 8 |
 | `steps` | what incentru runs; at most 16 |
 | `fits` | the states of an account the task is for: `off` (turned off or suspended) or `two_step_off` (signs in without a second step). Needs `"language": 8` |
 
 A module has at most 24 tasks.
 
-On the page of a person or a thing, the Client offers the tasks that have an input of its kind and
+On the page of a person or a thing, the app offers the tasks that have an input of its kind and
 run on a system it is in, with that input already filled in. A task with `fits` is also offered on
 the person's account in this system when the account is in one of those states, such as
 `"fits": ["off"]` on a task that turns an account back on.
@@ -482,7 +482,7 @@ it runs".
 ### Recipes
 
 A recipe is a ready-made task that incentru ships, with its own title, inputs and place in the
-Client: `update_website` (Update the website safely), `refund_order` (Refund an order),
+app: `update_website` (Update the website safely), `refund_order` (Refund an order),
 `someone_leaving` (Someone is leaving), `announcement` (Send an announcement) and `report` (Monthly
 report). A module joins one with `recipe`, and contributes the steps that do that job in its system.
 Incentru puts the steps of every connection that joined into one task, and asks the recipe's inputs
@@ -527,7 +527,7 @@ sent: `id`, `email` or `login`; `email` for people, `id` for other kinds).
 
 ## Translations
 
-`translations` carries the module's text in other languages, and the Client shows it in the
+`translations` carries the module's text in other languages, and the app shows it in the
 language it is in. See [Translations](connector-language.md#translations) for the format.
 
 ## Index

@@ -1,0 +1,57 @@
+# incentru docs
+
+incentru is an app for looking after your systems: find anyone across them, do everyday jobs from
+a form, and get told when something needs you. AI tools are optional. These pages are grouped by
+what you want to do.
+
+## Desktop app
+
+Install the app, open it and answer three questions.
+
+- [Install](install.md#the-app): download the app for Windows, macOS or Linux.
+- [The app](client.md): Home, Find, Tasks, Activity, Systems and Settings, and the first run.
+- [Connections](connections.md): add a system and keep its sign-in on your computer.
+- [Guides](guides/README.md): step by step, from the app, with no terminal.
+- [Translate the app](translate.md): add or correct a language.
+
+## Using it without AI
+
+Everything here works with no AI tool and no account.
+
+- [Find people and things](find.md): search every system at once.
+- [Tasks](tasks.md): everyday jobs that show what will change and wait for your OK.
+- [Routines](routines.md): tasks and checks that run by themselves.
+- [Share without names](share-without-names.md): a copy of a page or some text, for anyone.
+- [Reports](reports.md), [Website checks](website-checks.md), [Spreadsheets](spreadsheets.md),
+  [File storage](file-storage.md) and [Mailboxes](mailboxes.md).
+
+## AI tools
+
+Let an AI tool work on your systems while it only sees placeholders.
+
+- [AI tools](ai-tools.md): connect any tool that speaks MCP, and approve its changes.
+- [Masking](masking.md): what becomes a placeholder, and how to change it.
+- [Locks and local policy](locks.md): what an AI tool may never do.
+- [Choose what your AI sees](guides/choose-what-your-ai-sees.md): a guide with no terminal.
+
+## Servers and Cloud
+
+For routines that run day and night, and for teams.
+
+- [Servers](servers.md): install incentru on a server and connect the app to it.
+- [InCentru Cloud](cloud.md): one place for many machines.
+- [Install with a terminal](install.md#with-a-terminal) and the [command reference](commands.md).
+- [Secrets and org keys](secrets.md) and [Sending records to a SIEM](siem.md).
+
+## Integrations and connectors
+
+- [Integrations](integrations.md) and [Integration releases](integration-releases.md).
+- [Connectors](connectors.md), [Write a connector](write-a-connector.md),
+  [The connector language](connector-language.md), [The connector contract](connector-contract.md)
+  and [WebAssembly connectors](wasm-connectors.md).
+- [Logos](logos.md).
+
+## Security
+
+- [The security model](security-model.md): what stays on your computer and what the model can
+  still learn.
