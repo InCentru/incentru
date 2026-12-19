@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 1,
+  "language": 4,
   "key": "gitlab",
   "name": "GitLab",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "incentru",
   "category": "code",
   "description": "Find GitLab users, block or unblock them, manage group members, and open and comment on issues.",
@@ -398,5 +398,48 @@
         "block_user"
       ]
     }
-  ]
+  ],
+  "translations": {
+    "ro": {
+      "Find GitLab users, block or unblock them, manage group members, and open and comment on issues.": "Găsește utilizatori GitLab, blochează-i sau deblochează-i, gestionează membrii grupurilor și deschide și comentează probleme.",
+      "GitLab address": "Adresa GitLab",
+      "The address of your GitLab server, as you open it in your browser.": "Adresa serverului tău GitLab, așa cum o deschizi în browser.",
+      "https://gitlab.example.org": "https://gitlab.example.org",
+      "Access token": "Token de acces",
+      "A personal access token for the account incentru acts as, with the api scope. You can revoke it at any time on the same page.": "Un token personal de acces pentru contul în numele căruia acționează incentru, cu scope-ul api. Îl poți revoca oricând, pe aceeași pagină.",
+      "Your avatar → Edit profile → Access → Personal access tokens → Generate token → Legacy token: type incentru as the name, tick api and click Generate token.": "Avatarul tău → Edit profile → Access → Personal access tokens → Generate token → Legacy token: scrie incentru ca nume, bifează api și apasă Generate token.",
+      "Open access tokens in GitLab": "Deschide access tokens în GitLab",
+      "Timeout (seconds)": "Timp de așteptare (secunde)",
+      "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
+      "Verify the TLS certificate": "Verifică certificatul TLS",
+      "Leave on. Turn off only for a test system that uses a certificate it made itself.": "Lasă pornit. Oprește doar pentru un sistem de test care folosește un certificat creat de el însuși.",
+      "CA certificate": "Certificat CA",
+      "A PEM certificate authority to trust, for a server whose certificate is signed by a private authority.": "O autoritate de certificare PEM în care să ai încredere, pentru un server al cărui certificat este semnat de o autoritate privată.",
+      "Sign in to GitLab as the user incentru acts as: an account made for incentru, or a service account.": "Conectează-te în GitLab ca utilizatorul în numele căruia acționează incentru: un cont creat pentru incentru sau un cont de serviciu.",
+      "Open your avatar → Edit profile → Access → Personal access tokens, then Generate token → Legacy token.": "Deschide avatarul tău → Edit profile → Access → Personal access tokens, apoi Generate token → Legacy token.",
+      "Type incentru as the name, tick the api scope and click Generate token.": "Scrie incentru ca nume, bifează scope-ul api și apasă Generate token.",
+      "Copy the token: GitLab shows it only once. Paste it here with the address of your GitLab server.": "Copiază tokenul: GitLab îl arată o singură dată. Lipește-l aici împreună cu adresa serverului tău GitLab.",
+      "Blocking users and changing group members need an account that is an administrator or an owner of the group.": "Pentru blocarea utilizatorilor și schimbarea membrilor unui grup ai nevoie de un cont care este administrator sau proprietar al grupului.",
+      "GitLab did not accept the token, or the account lacks the rights.": "GitLab nu a acceptat tokenul sau contul nu are drepturile necesare.",
+      "Check that the token has not expired or been revoked under Edit profile → Access → Personal access tokens, and that it has the api scope. Blocking users and changing group members also need an administrator or an owner of the group.": "Verifică dacă tokenul nu a expirat și nu a fost revocat în Edit profile → Access → Personal access tokens și dacă are scope-ul api. Pentru blocarea utilizatorilor și schimbarea membrilor unui grup ai nevoie și de un administrator sau de un proprietar al grupului.",
+      "A setting is missing.": "Lipsește o setare.",
+      "Give the address of your GitLab server and an access token.": "Scrie adresa serverului tău GitLab și un token de acces.",
+      "This address does not answer as a GitLab server.": "Această adresă nu răspunde ca un server GitLab.",
+      "Check the address of your GitLab server: it is the one you open in your browser, without anything after the host name.": "Verifică adresa serverului tău GitLab: este cea pe care o deschizi în browser, fără nimic după numele gazdei.",
+      "See who has access to a group": "Vezi cine are acces la un grup",
+      "In {system}, list the members of the example-org group with their access level.": "În {system}, listează membrii grupului example-org cu nivelul lor de acces.",
+      "Add someone to a group": "Adaugă pe cineva într-un grup",
+      "In {system}, add the user jordan to the example-org group as a Developer.": "În {system}, adaugă utilizatorul jordan în grupul example-org ca Developer.",
+      "Block someone who left": "Blochează pe cineva care a plecat",
+      "In {system}, block the user sam, who has left, so they can no longer sign in.": "În {system}, blochează utilizatorul sam, care a plecat, ca să nu se mai poată autentifica.",
+      "Comment on an issue": "Comentează la o problemă",
+      "Add to a group": "Adaugă într-un grup",
+      "Block a user": "Blochează un utilizator",
+      "Create an issue": "Creează o problemă",
+      "Find a user": "Găsește un utilizator",
+      "List group members": "Listează membrii grupului",
+      "Remove from a group": "Scoate dintr-un grup",
+      "Unblock a user": "Deblochează un utilizator"
+    }
+  }
 }

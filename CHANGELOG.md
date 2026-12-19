@@ -4,6 +4,7 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- The bundled integrations are updated to their latest releases and show in Romanian.
 - The README and the docs lead with the desktop app: download it, answer three questions, and use
   it with or without an AI tool. The command line is under On a server. The docs have an index
   grouped by what you want to do, and new screenshots of the app.

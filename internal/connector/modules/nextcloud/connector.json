@@ -1,13 +1,13 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 1,
+  "language": 4,
   "key": "nextcloud",
   "name": "Nextcloud",
-  "version": "1.1.0",
+  "version": "1.3.0",
   "publisher": "incentru",
   "category": "documents",
-  "description": "Find, add, change, turn off and delete Nextcloud accounts, and manage who is in which group.",
+  "description": "Manage Nextcloud accounts, groups, apps and your shares, and check the server, storage per person and folder sizes.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#nextcloud",
   "logo": "logo.svg",
   "connection": {
@@ -425,6 +425,1059 @@
         }
       ],
       "output": "{'group_id': input.group_id, 'created': true}"
+    },
+    "server_status": {
+      "title": "Check the server",
+      "description": "Gives the Nextcloud version and whether an update is out, free disk space, how many people have accounts and were active, how many files and shares there are (public links included, for everyone), and which apps have updates. Needs the Monitoring app (serverinfo), which Nextcloud turns on by default.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "update_available": {
+            "type": "boolean"
+          },
+          "free_space_gb": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "accounts": {
+            "type": "integer"
+          },
+          "disabled_accounts": {
+            "type": "integer"
+          },
+          "active_last_day": {
+            "type": "integer"
+          },
+          "active_last_month": {
+            "type": "integer"
+          },
+          "files": {
+            "type": "integer"
+          },
+          "shares": {
+            "type": "integer"
+          },
+          "public_links": {
+            "type": "integer"
+          },
+          "unprotected_public_links": {
+            "type": "integer"
+          },
+          "apps_installed": {
+            "type": "integer"
+          },
+          "apps_with_updates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "php_version": {
+            "type": "string"
+          },
+          "database": {
+            "type": "string"
+          }
+        }
+      },
+      "classes": {
+        "version": "organisational",
+        "update_available": "organisational",
+        "free_space_gb": "organisational",
+        "accounts": "organisational",
+        "disabled_accounts": "organisational",
+        "active_last_day": "organisational",
+        "active_last_month": "organisational",
+        "files": "organisational",
+        "shares": "organisational",
+        "public_links": "organisational",
+        "unprotected_public_links": "organisational",
+        "apps_installed": "organisational",
+        "apps_with_updates": "organisational",
+        "php_version": "organisational",
+        "database": "organisational"
+      },
+      "vars": [
+        {
+          "name": "root",
+          "expr": "'/ocs/v2.php/apps/serverinfo/api/v1'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "info",
+          "method": "GET",
+          "path": "'/info'",
+          "query": {
+            "skipApps": "'false'",
+            "skipUpdate": "'false'"
+          },
+          "ok_status": [
+            404
+          ],
+          "after": [
+            {
+              "if": "r.info.status == 404",
+              "code": "not_found",
+              "error": "'The Monitoring app (serverinfo) is turned off: turn it on under Apps in Nextcloud.'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(d, obj(get(r.info.body, 'ocs.data')), cel.bind(n, obj(get(d, 'nextcloud')), {'version': text(get(n, 'system.version')), 'update_available': get(n, 'system.update.available') == true, 'free_space_gb': type(get(n, 'system.freespace')) == int || type(get(n, 'system.freespace')) == double ? dyn(math.round(double(get(n, 'system.freespace')) / 10737418.24) / 100.0) : null, 'accounts': int(first([get(n, 'storage.num_users'), 0])), 'disabled_accounts': int(first([get(n, 'storage.num_disabled_users'), 0])), 'active_last_day': int(first([get(d, 'activeUsers.last24hours'), 0])), 'active_last_month': int(first([get(d, 'activeUsers.last1month'), 0])), 'files': int(first([get(n, 'storage.num_files'), 0])), 'shares': int(first([get(n, 'shares.num_shares'), 0])), 'public_links': int(first([get(n, 'shares.num_shares_link'), 0])), 'unprotected_public_links': int(first([get(n, 'shares.num_shares_link_no_password'), 0])), 'apps_installed': int(first([get(n, 'system.apps.num_installed'), 0])), 'apps_with_updates': type(get(n, 'system.apps.app_updates')) == map ? get(n, 'system.apps.app_updates').map(k, k).sort() : [], 'php_version': text(get(d, 'server.php.version')), 'database': joinPresent([get(d, 'server.database.type'), get(d, 'server.database.version')], ' ')}))"
+    },
+    "list_apps": {
+      "title": "List apps",
+      "description": "Lists the installed apps and whether each is turned on. Updating apps is not in Nextcloud's API: Check the server says which have updates, and an administrator installs them under Apps.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "apps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "app": {
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "enabled_count": {
+            "type": "integer"
+          },
+          "disabled_count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "apps": "organisational",
+        "app": "organisational",
+        "enabled": "organisational",
+        "enabled_count": "organisational",
+        "disabled_count": "organisational"
+      },
+      "requests": [
+        {
+          "name": "on",
+          "method": "GET",
+          "path": "'/apps'",
+          "query": {
+            "filter": "'enabled'"
+          }
+        },
+        {
+          "name": "off",
+          "method": "GET",
+          "path": "'/apps'",
+          "query": {
+            "filter": "'disabled'"
+          }
+        }
+      ],
+      "output": "cel.bind(on, get(r.on.body, 'ocs.data.apps', []), cel.bind(off, get(r.off.body, 'ocs.data.apps', []), {'apps': on.map(a, {'app': a, 'enabled': true}) + off.map(a, {'app': a, 'enabled': false}), 'enabled_count': size(on), 'disabled_count': size(off)}))"
+    },
+    "enable_app": {
+      "title": "Turn an app on",
+      "description": "Turns an installed app on for everyone. An app that is not installed is downloaded from the Nextcloud app store first.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "type": "string",
+            "description": "the app's id, from List apps, such as calendar"
+          }
+        },
+        "required": [
+          "app"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "classes": {
+        "app": "organisational",
+        "enabled": "organisational"
+      },
+      "require": [
+        "app"
+      ],
+      "checks": [
+        {
+          "if": "!text(input.app).matches('^[a-z0-9_]+$')",
+          "error": "'Give the app id as List apps gives it, such as calendar.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "change",
+          "method": "POST",
+          "path": "'/apps/' + seg(text(input.app))"
+        }
+      ],
+      "output": "{'app': text(input.app), 'enabled': true}",
+      "preview": {
+        "read": "list_apps",
+        "input": "{}",
+        "target": "text(input.app)",
+        "rows": "cel.bind(a, before == null ? [] : before.apps.filter(x, x.app == input.app), [{'field': 'App', 'before': size(a) == 0 ? 'not installed' : (a[0].enabled ? 'on' : 'off'), 'after': 'on'}])"
+      },
+      "undo": "disable_app"
+    },
+    "disable_app": {
+      "title": "Turn an app off",
+      "description": "Turns an app off for everyone; its data and settings stay.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "type": "string",
+            "description": "the app's id, from List apps, such as calendar"
+          }
+        },
+        "required": [
+          "app"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "classes": {
+        "app": "organisational",
+        "enabled": "organisational"
+      },
+      "require": [
+        "app"
+      ],
+      "checks": [
+        {
+          "if": "!text(input.app).matches('^[a-z0-9_]+$')",
+          "error": "'Give the app id as List apps gives it, such as calendar.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "change",
+          "method": "DELETE",
+          "path": "'/apps/' + seg(text(input.app))"
+        }
+      ],
+      "output": "{'app': text(input.app), 'enabled': false}",
+      "preview": {
+        "read": "list_apps",
+        "input": "{}",
+        "target": "text(input.app)",
+        "rows": "cel.bind(a, before == null ? [] : before.apps.filter(x, x.app == input.app), [{'field': 'App', 'before': size(a) == 0 ? 'not installed' : (a[0].enabled ? 'on' : 'off'), 'after': 'off'}])"
+      },
+      "undo": "enable_app"
+    },
+    "quota_usage": {
+      "title": "Check storage per person",
+      "description": "Gives how much storage each person uses and their quota (null when they have none), largest first. It looks at the first max accounts in Nextcloud's order; more is true when there are others it did not look at.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "min_percent": {
+            "type": "integer",
+            "description": "only people using at least this percentage of their quota; everyone when 0 or empty",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "max": {
+            "type": "integer",
+            "description": "how many people to look at; 200 when empty",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "used_gb": {
+                  "type": "number"
+                },
+                "quota_gb": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "percent": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "classes": {
+        "people": "organisational",
+        "user_id": "identifier",
+        "display_name": "personal",
+        "used_gb": "organisational",
+        "quota_gb": "organisational",
+        "percent": "organisational",
+        "count": "organisational",
+        "more": "organisational"
+      },
+      "defaults": {
+        "min_percent": 0,
+        "max": 200
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/users'",
+          "query": {
+            "limit": "int(input.max)"
+          }
+        },
+        {
+          "name": "users",
+          "for_each": "get(r.list.body, 'ocs.data.users', [])",
+          "max_items": 1000,
+          "concurrency": 8,
+          "method": "GET",
+          "path": "'/users/' + seg(text(item))",
+          "optional": true
+        }
+      ],
+      "output": "cel.bind(ps, r.users.filter(x, type(get(x.body, 'ocs.data')) == map).map(x, cel.bind(u, obj(get(x.body, 'ocs.data')), cel.bind(q, obj(get(u, 'quota')), {'user_id': text(get(u, 'id', x.item)), 'display_name': text(get(u, 'displayname')), 'used_gb': math.round(double(first([get(q, 'used'), 0])) / 10737418.24) / 100.0, 'quota_gb': double(first([get(q, 'quota'), -3])) > 0.0 ? dyn(math.round(double(get(q, 'quota')) / 10737418.24) / 100.0) : null, 'percent': double(first([get(q, 'quota'), -3])) > 0.0 ? dyn(double(first([get(q, 'relative'), 0]))) : null}))).filter(p, int(input.min_percent) == 0 || (p.percent != null && double(p.percent) >= double(input.min_percent))).sortBy(p, -double(p.used_gb)), {'people': ps, 'count': size(ps), 'more': size(get(r.list.body, 'ocs.data.users', [])) >= int(input.max)})"
+    },
+    "list_shares": {
+      "title": "List my shares",
+      "description": "Lists what the connection's account shares, or what is shared with it: with people, groups, by email or as public links. Nextcloud shows nobody else's shares, even to an administrator; Check the server counts everyone's shares and public links.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "only the shares of this file or folder, such as /Documents/plan.odt; all when empty"
+          },
+          "shared_with_me": {
+            "type": "boolean",
+            "description": "true lists what others share with the account instead"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "shares": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "share_id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "item_type": {
+                  "type": "string"
+                },
+                "owner": {
+                  "type": "string"
+                },
+                "shared_with": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "shared_with_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "can_edit": {
+                  "type": "boolean"
+                },
+                "expires": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "link": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "link_protected": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "created": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "public_links": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "share_id": "identifier",
+        "kind": "organisational",
+        "path": "text",
+        "item_type": "organisational",
+        "owner": "identifier",
+        "shared_with": "identifier",
+        "shared_with_name": "personal",
+        "can_edit": "organisational",
+        "expires": "organisational",
+        "link": "identifier",
+        "link_protected": "organisational",
+        "created": "organisational",
+        "shares": "organisational",
+        "count": "organisational",
+        "public_links": "organisational"
+      },
+      "defaults": {
+        "path": "",
+        "shared_with_me": false
+      },
+      "vars": [
+        {
+          "name": "root",
+          "expr": "'/ocs/v2.php/apps/files_sharing/api/v1'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/shares'",
+          "query": {
+            "path": "text(input.path)",
+            "shared_with_me": "input.shared_with_me == true ? 'true' : ''",
+            "reshares": "input.shared_with_me == true ? '' : 'true'"
+          },
+          "ok_status": [
+            404
+          ],
+          "after": [
+            {
+              "if": "r.list.status == 404",
+              "code": "not_found",
+              "error": "'There is no file or folder ' + text(input.path) + '.'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(ss, objects(get(r.list.body, 'ocs.data', [])).map(s, {'share_id': text(get(s, 'id')), 'kind': first([get({'0': 'person', '1': 'group', '3': 'public link', '4': 'email', '6': 'other server', '7': 'circle', '10': 'Talk conversation'}, text(get(s, 'share_type'))), text(get(s, 'share_type'))]), 'path': get(s, 'path'), 'item_type': get(s, 'item_type'), 'owner': get(s, 'uid_owner'), 'shared_with': int(first([get(s, 'share_type'), 0])) == 3 ? null : get(s, 'share_with'), 'shared_with_name': int(first([get(s, 'share_type'), 0])) == 3 ? null : get(s, 'share_with_displayname'), 'can_edit': (int(first([get(s, 'permissions'), 1])) / 2) % 2 == 1, 'expires': text(get(s, 'expiration')) == '' ? null : dyn(text(get(s, 'expiration')).substring(0, 10)), 'link': get(s, 'url'), 'link_protected': int(first([get(s, 'share_type'), 0])) == 3 ? dyn(present(get(s, 'password')) || present(get(s, 'share_with'))) : null, 'created': get(s, 'stime')}), {'shares': ss, 'count': size(ss), 'public_links': size(ss.filter(s, s.kind == 'public link'))})"
+    },
+    "get_share": {
+      "title": "Read a share",
+      "description": "Gives one share of the connection's account.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "share_id": {
+            "type": "string",
+            "description": "the share's id, from List my shares"
+          }
+        },
+        "required": [
+          "share_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "share_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "item_type": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "string"
+          },
+          "shared_with": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "shared_with_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "can_edit": {
+            "type": "boolean"
+          },
+          "expires": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "link": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "link_protected": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "created": {
+            "type": "integer"
+          },
+          "found": {
+            "type": "boolean"
+          }
+        }
+      },
+      "classes": {
+        "share_id": "identifier",
+        "kind": "organisational",
+        "path": "text",
+        "item_type": "organisational",
+        "owner": "identifier",
+        "shared_with": "identifier",
+        "shared_with_name": "personal",
+        "can_edit": "organisational",
+        "expires": "organisational",
+        "link": "identifier",
+        "link_protected": "organisational",
+        "created": "organisational",
+        "found": "organisational"
+      },
+      "require": [
+        "share_id"
+      ],
+      "vars": [
+        {
+          "name": "root",
+          "expr": "'/ocs/v2.php/apps/files_sharing/api/v1'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/shares/' + seg(text(input.share_id))",
+          "ok_status": [
+            404
+          ]
+        }
+      ],
+      "output": "cel.bind(l, r.get.status == 404 ? [] : objects(get(r.get.body, 'ocs.data', [])), size(l) == 0 ? {'found': false, 'share_id': text(input.share_id)} : cel.bind(s, l[0], merge({'found': true}, {'share_id': text(get(s, 'id')), 'kind': first([get({'0': 'person', '1': 'group', '3': 'public link', '4': 'email', '6': 'other server', '7': 'circle', '10': 'Talk conversation'}, text(get(s, 'share_type'))), text(get(s, 'share_type'))]), 'path': get(s, 'path'), 'item_type': get(s, 'item_type'), 'owner': get(s, 'uid_owner'), 'shared_with': int(first([get(s, 'share_type'), 0])) == 3 ? null : get(s, 'share_with'), 'shared_with_name': int(first([get(s, 'share_type'), 0])) == 3 ? null : get(s, 'share_with_displayname'), 'can_edit': (int(first([get(s, 'permissions'), 1])) / 2) % 2 == 1, 'expires': text(get(s, 'expiration')) == '' ? null : dyn(text(get(s, 'expiration')).substring(0, 10)), 'link': get(s, 'url'), 'link_protected': int(first([get(s, 'share_type'), 0])) == 3 ? dyn(present(get(s, 'password')) || present(get(s, 'share_with'))) : null, 'created': get(s, 'stime')})))"
+    },
+    "create_share_link": {
+      "title": "Make a public link",
+      "description": "Makes a read-only public link to a file or folder of the connection's account, optionally with a password and a last day. Anyone with the link can open it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the file or folder, such as /Documents/plan.odt"
+          },
+          "password": {
+            "type": "string",
+            "description": "a password people must type to open the link; none when empty"
+          },
+          "expires": {
+            "type": "string",
+            "description": "the last day the link works, a date such as 2026-12-31; never when empty, unless Nextcloud's sharing settings set one"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "share_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "item_type": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "string"
+          },
+          "shared_with": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "shared_with_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "can_edit": {
+            "type": "boolean"
+          },
+          "expires": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "link": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "link_protected": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "created": {
+            "type": "boolean"
+          }
+        }
+      },
+      "classes": {
+        "share_id": "identifier",
+        "kind": "organisational",
+        "path": "text",
+        "item_type": "organisational",
+        "owner": "identifier",
+        "shared_with": "identifier",
+        "shared_with_name": "personal",
+        "can_edit": "organisational",
+        "expires": "organisational",
+        "link": "identifier",
+        "link_protected": "organisational",
+        "created": "organisational"
+      },
+      "require": [
+        "path"
+      ],
+      "defaults": {
+        "password": "",
+        "expires": ""
+      },
+      "checks": [
+        {
+          "if": "text(input.expires) != '' && !text(input.expires).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give the last day as a date, such as 2026-12-31.'"
+        }
+      ],
+      "vars": [
+        {
+          "name": "root",
+          "expr": "'/ocs/v2.php/apps/files_sharing/api/v1'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/shares'",
+          "json": "compact({'path': text(input.path), 'shareType': 3, 'permissions': 1, 'password': text(input.password) != '' ? dyn(text(input.password)) : null, 'expireDate': text(input.expires) != '' ? dyn(text(input.expires)) : null})"
+        }
+      ],
+      "output": "cel.bind(s, obj(get(r.create.body, 'ocs.data')), merge({'share_id': text(get(s, 'id')), 'kind': first([get({'0': 'person', '1': 'group', '3': 'public link', '4': 'email', '6': 'other server', '7': 'circle', '10': 'Talk conversation'}, text(get(s, 'share_type'))), text(get(s, 'share_type'))]), 'path': get(s, 'path'), 'item_type': get(s, 'item_type'), 'owner': get(s, 'uid_owner'), 'shared_with': int(first([get(s, 'share_type'), 0])) == 3 ? null : get(s, 'share_with'), 'shared_with_name': int(first([get(s, 'share_type'), 0])) == 3 ? null : get(s, 'share_with_displayname'), 'can_edit': (int(first([get(s, 'permissions'), 1])) / 2) % 2 == 1, 'expires': text(get(s, 'expiration')) == '' ? null : dyn(text(get(s, 'expiration')).substring(0, 10)), 'link': get(s, 'url'), 'link_protected': int(first([get(s, 'share_type'), 0])) == 3 ? dyn(present(get(s, 'password')) || present(get(s, 'share_with'))) : null, 'created': get(s, 'stime')}, {'created': true}))",
+      "preview": {
+        "target": "text(input.path)",
+        "rows": "[[{'field': 'Public link', 'before': '', 'after': 'read only'}], text(input.password) != '' ? [{'field': 'Password', 'before': '', 'after': 'yes'}] : [], text(input.expires) != '' ? [{'field': 'Last day', 'before': '', 'after': text(input.expires)}] : []].flatten()"
+      },
+      "undo": "remove_share"
+    },
+    "set_share_expiry": {
+      "title": "Change when a share ends",
+      "description": "Sets the last day a share works, or removes it when never is true. Nextcloud's sharing settings may require a last day for public links.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "share_id": {
+            "type": "string",
+            "description": "the share's id, from List my shares"
+          },
+          "expires": {
+            "type": "string",
+            "description": "the last day, a date such as 2026-12-31"
+          },
+          "never": {
+            "type": "boolean",
+            "description": "true removes the last day"
+          }
+        },
+        "required": [
+          "share_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "share_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "item_type": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "string"
+          },
+          "shared_with": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "shared_with_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "can_edit": {
+            "type": "boolean"
+          },
+          "expires": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "link": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "link_protected": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "created": {
+            "type": "integer"
+          },
+          "updated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "classes": {
+        "share_id": "identifier",
+        "kind": "organisational",
+        "path": "text",
+        "item_type": "organisational",
+        "owner": "identifier",
+        "shared_with": "identifier",
+        "shared_with_name": "personal",
+        "can_edit": "organisational",
+        "expires": "organisational",
+        "link": "identifier",
+        "link_protected": "organisational",
+        "created": "organisational",
+        "updated": "organisational"
+      },
+      "require": [
+        "share_id"
+      ],
+      "defaults": {
+        "expires": "",
+        "never": false
+      },
+      "checks": [
+        {
+          "if": "(text(input.expires) == '') == (input.never != true)",
+          "error": "'Give either the last day or never: true.'"
+        },
+        {
+          "if": "text(input.expires) != '' && !text(input.expires).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give the last day as a date, such as 2026-12-31.'"
+        }
+      ],
+      "vars": [
+        {
+          "name": "root",
+          "expr": "'/ocs/v2.php/apps/files_sharing/api/v1'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "update",
+          "method": "PUT",
+          "path": "'/shares/' + seg(text(input.share_id))",
+          "json": "{'expireDate': text(input.expires)}"
+        }
+      ],
+      "output": "cel.bind(s, obj(get(r.update.body, 'ocs.data')), merge({'share_id': text(get(s, 'id')), 'kind': first([get({'0': 'person', '1': 'group', '3': 'public link', '4': 'email', '6': 'other server', '7': 'circle', '10': 'Talk conversation'}, text(get(s, 'share_type'))), text(get(s, 'share_type'))]), 'path': get(s, 'path'), 'item_type': get(s, 'item_type'), 'owner': get(s, 'uid_owner'), 'shared_with': int(first([get(s, 'share_type'), 0])) == 3 ? null : get(s, 'share_with'), 'shared_with_name': int(first([get(s, 'share_type'), 0])) == 3 ? null : get(s, 'share_with_displayname'), 'can_edit': (int(first([get(s, 'permissions'), 1])) / 2) % 2 == 1, 'expires': text(get(s, 'expiration')) == '' ? null : dyn(text(get(s, 'expiration')).substring(0, 10)), 'link': get(s, 'url'), 'link_protected': int(first([get(s, 'share_type'), 0])) == 3 ? dyn(present(get(s, 'password')) || present(get(s, 'share_with'))) : null, 'created': get(s, 'stime')}, {'updated': true}))",
+      "preview": {
+        "read": "get_share",
+        "input": "{'share_id': input.share_id}",
+        "target": "before == null ? text(input.share_id) : text(before.path)",
+        "rows": "[{'field': 'Last day', 'before': before == null || before.expires == null ? 'never' : text(before.expires), 'after': input.never == true ? 'never' : text(input.expires)}]"
+      },
+      "undo_note": "To undo it, set the share's last day back to what it was."
+    },
+    "remove_share": {
+      "title": "Stop sharing",
+      "description": "Removes a share: the people or the link lose access. The file or folder itself stays.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "share_id": {
+            "type": "string",
+            "description": "the share's id, from List my shares"
+          }
+        },
+        "required": [
+          "share_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "share_id": {
+            "type": "string"
+          },
+          "removed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "classes": {
+        "share_id": "identifier",
+        "removed": "organisational"
+      },
+      "require": [
+        "share_id"
+      ],
+      "vars": [
+        {
+          "name": "root",
+          "expr": "'/ocs/v2.php/apps/files_sharing/api/v1'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "remove",
+          "method": "DELETE",
+          "path": "'/shares/' + seg(text(input.share_id))",
+          "ok_status": [
+            404
+          ],
+          "after": [
+            {
+              "if": "r.remove.status == 404",
+              "code": "not_found",
+              "error": "'There is no share ' + text(input.share_id) + '.'"
+            }
+          ]
+        }
+      ],
+      "output": "{'share_id': text(input.share_id), 'removed': true}",
+      "preview": {
+        "read": "get_share",
+        "input": "{'share_id': input.share_id}",
+        "target": "before == null ? text(input.share_id) : text(before.path)",
+        "rows": "[{'field': 'Share', 'before': before == null ? '' : text(before.kind), 'after': 'removed'}]"
+      },
+      "undo": false,
+      "always_approve": true,
+      "undo_note": "A link can't be brought back: a new one has a new address. Share the file again to give access back."
+    },
+    "list_folder": {
+      "title": "List a folder",
+      "description": "Lists the files and folders in a folder of the connection's account, with their sizes (a folder's size includes everything in it).",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the folder, such as /Documents; the top folder when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "is_folder": {
+                  "type": "boolean"
+                },
+                "size_mb": {
+                  "type": "number"
+                },
+                "content_type": {
+                  "type": "string"
+                },
+                "modified": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "folder_size_mb": {
+            "type": "number"
+          }
+        }
+      },
+      "classes": {
+        "entries": "organisational",
+        "name": "text",
+        "is_folder": "organisational",
+        "size_mb": "organisational",
+        "content_type": "organisational",
+        "modified": "organisational",
+        "count": "organisational",
+        "folder_size_mb": "organisational"
+      },
+      "defaults": {
+        "path": ""
+      },
+      "checks": [
+        {
+          "if": "text(input.path).split('/').exists(p, p == '..')",
+          "error": "'Give the folder without .. in it.'"
+        }
+      ],
+      "vars": [
+        {
+          "name": "root",
+          "expr": "'/remote.php/dav'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "PROPFIND",
+          "path": "'/files/' + seg(text(conn.username)) + text(input.path).split('/').filter(p, p != '').map(p, '/' + seg(p)).join('') + '/'",
+          "headers": {
+            "Depth": "'1'"
+          },
+          "content_type": "application/xml",
+          "body": "'<?xml version=\"1.0\"?><d:propfind xmlns:d=\"DAV:\" xmlns:oc=\"http://owncloud.org/ns\"><d:prop><d:displayname/><d:getlastmodified/><d:resourcetype/><d:getcontenttype/><oc:size/></d:prop></d:propfind>'",
+          "response": "xml",
+          "ok_status": [
+            404
+          ],
+          "after": [
+            {
+              "if": "r.list.status == 404",
+              "code": "not_found",
+              "error": "'There is no folder ' + text(input.path) + '.'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(rs, asList(get(r.list.body, 'multistatus.response')).map(x, cel.bind(p, first(asList(get(x, 'propstat')).filter(s, text(get(s, 'status')).contains(' 200 ')).map(s, obj(get(s, 'prop')))), {'href': text(get(x, 'href')), 'name': text(get(p, 'displayname')), 'is_folder': text(get(x, 'href')).endsWith('/'), 'size_mb': math.round(double(first([get(p, 'size'), '0'])) / 10485.76) / 100.0, 'content_type': text(get(p, 'getcontenttype')), 'modified': text(get(p, 'getlastmodified'))})), {'entries': rs.filter(e, e.href != rs[0].href).map(e, {'name': e.name, 'is_folder': e.is_folder, 'size_mb': e.size_mb, 'content_type': e.content_type, 'modified': e.modified}), 'count': size(rs) - 1, 'folder_size_mb': size(rs) > 0 ? rs[0].size_mb : 0.0})"
     }
   },
   "checks": [
@@ -437,7 +1490,7 @@
       "error": "'A Nextcloud connection needs the username and password of an admin account'"
     }
   ],
-  "base_url": "trimRight(text(conn.base_url), '/') + '/ocs/v2.php/cloud'",
+  "base_url": "trimRight(text(conn.base_url), '/') + text(get(v, 'root', '/ocs/v2.php/cloud'))",
   "timeout_s": "first([conn.timeout_s, 30])",
   "verify_tls": "conn.verify_tls != false",
   "ca_cert": "type(conn.ca_cert) == string ? conn.ca_cert : ''",
@@ -476,5 +1529,78 @@
         "disable_user"
       ]
     }
-  ]
+  ],
+  "translations": {
+    "ro": {
+      "Manage Nextcloud accounts, groups, apps and your shares, and check the server, storage per person and folder sizes.": "Administrează conturile, grupurile, aplicațiile și partajările tale din Nextcloud și verifică serverul, spațiul folosit de fiecare persoană și dimensiunile dosarelor.",
+      "Server address": "Adresa serverului",
+      "The address you open Nextcloud at in your browser, without anything after the host name.": "Adresa la care deschizi Nextcloud în browser, fără nimic după numele gazdei.",
+      "https://files.example.org": "https://files.example.org",
+      "Username": "Nume de utilizator",
+      "The username of an administrator account, or of a subadmin for the groups it manages. incentru acts as this account.": "Numele de utilizator al unui cont de administrator sau al unui subadmin pentru grupurile pe care le gestionează. incentru acționează ca acest cont.",
+      "incentru": "incentru",
+      "App password": "Parolă de aplicație",
+      "A password Nextcloud makes for incentru, separate from the account password. You can remove it later under the same Security page. The account password also works, but does not if two-factor sign-in is on.": "O parolă pe care Nextcloud o creează pentru incentru, separată de parola contului. O poți elimina mai târziu din aceeași pagină Security. Merge și parola contului, dar nu dacă autentificarea în doi pași este activată.",
+      "Profile picture (top right) → Personal settings → Security: at the bottom, type incentru as the app name and click Create new app password.": "Profile picture (top right) → Personal settings → Security: jos, scrie incentru ca nume de aplicație și apasă Create new app password.",
+      "xxxxx-xxxxx-xxxxx-xxxxx-xxxxx": "xxxxx-xxxxx-xxxxx-xxxxx-xxxxx",
+      "Make one in Nextcloud": "Creează una în Nextcloud",
+      "Timeout (seconds)": "Timp de așteptare (secunde)",
+      "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
+      "Verify TLS certificate": "Verifică certificatul TLS",
+      "Leave on. Turn off only for a test system that uses a certificate it made itself.": "Lasă pornit. Oprește doar pentru un sistem de test care folosește un certificat creat de el însuși.",
+      "CA certificate": "Certificat CA",
+      "A PEM certificate authority to trust, for a server whose certificate a private authority signed. Empty uses the system authorities.": "O autoritate de certificare PEM în care să ai încredere, pentru un server al cărui certificat a fost semnat de o autoritate privată. Dacă o lași goală, se folosesc autoritățile din sistem.",
+      "Create a Nextcloud account for incentru and add it to the admin group, or make it a subadmin of the groups it should manage.": "Creează un cont Nextcloud pentru incentru și adaugă-l în grupul admin sau fă-l subadmin al grupurilor pe care trebuie să le gestioneze.",
+      "Sign in as that account, click the profile picture at the top right and open Personal settings → Security.": "Autentifică-te cu acel cont, apasă poza de profil din dreapta sus și deschide Personal settings → Security.",
+      "At the bottom of the list of devices and sessions, type incentru as the app name and click Create new app password.": "Jos, sub lista de dispozitive și sesiuni, scrie incentru ca nume de aplicație și apasă Create new app password.",
+      "Copy the password straight away, because Nextcloud shows it only once. Paste it here with the username and your server's address.": "Copiază parola imediat, pentru că Nextcloud o arată o singură dată. Lipește-o aici împreună cu numele de utilizator și adresa serverului tău.",
+      "Nextcloud did not accept the username and password, or the account may not do this.": "Nextcloud nu a acceptat numele de utilizator și parola sau este posibil ca contul să nu aibă voie să facă asta.",
+      "Make a new app password under Personal settings → Security and paste it here with the account's username. For managing users or groups the account must be an administrator, or a subadmin of those groups.": "Creează o nouă parolă de aplicație în Personal settings → Security și lipește-o aici împreună cu numele de utilizator al contului. Pentru gestionarea utilizatorilor sau a grupurilor, contul trebuie să fie administrator sau subadmin al acelor grupuri.",
+      "This address doesn't answer as a Nextcloud server.": "Această adresă nu răspunde ca un server Nextcloud.",
+      "Use the address you open Nextcloud at, such as https://files.example.org. If Nextcloud lives in a sub-folder, include it in the address.": "Folosește adresa la care deschizi Nextcloud, de exemplu https://files.example.org. Dacă Nextcloud se află într-un subfolder, include-l în adresă.",
+      "See who is in a group": "Vezi cine face parte dintr-un grup",
+      "In {system}, list the members of the Sales group.": "În {system}, listează membrii grupului Sales.",
+      "Create an account": "Creează un cont",
+      "In {system}, create an account for Jordan Example with the email jordan@example.org and add it to the Sales group. Let Nextcloud email them a link to set a password.": "În {system}, creează un cont pentru Jordan Example cu adresa de e-mail jordan@example.org și adaugă-l în grupul Sales. Lasă Nextcloud să-i trimită prin e-mail un link pentru setarea parolei.",
+      "Turn off someone who left": "Oprește pe cineva care a plecat",
+      "In {system}, disable the account of Sam Example, who has left. Keep their files.": "În {system}, dezactivează contul lui Sam Example, care a plecat. Păstrează-i fișierele.",
+      "Add a person to a group": "Adaugă o persoană într-un grup",
+      "Create a group": "Creează un grup",
+      "Create a person": "Creează o persoană",
+      "Delete a person": "Șterge o persoană",
+      "Disable a person": "Dezactivează o persoană",
+      "Enable a person": "Activează o persoană",
+      "Find people": "Găsește persoane",
+      "Get a person": "Obține o persoană",
+      "List the members of a group": "Listează membrii unui grup",
+      "List groups": "Listează grupurile",
+      "Remove a person from a group": "Elimină o persoană dintr-un grup",
+      "Change a person": "Modifică o persoană",
+      "Make a public link": "Creează un link public",
+      "Public link": "Link public",
+      "read only": "doar citire",
+      "Password": "Parolă",
+      "yes": "da",
+      "Last day": "Ultima zi",
+      "Turn an app off": "Oprește o aplicație",
+      "App": "Aplicație",
+      "not installed": "neinstalată",
+      "on": "pornită",
+      "off": "oprită",
+      "Turn an app on": "Pornește o aplicație",
+      "Read a share": "Citește o partajare",
+      "List apps": "Listează aplicațiile",
+      "List a folder": "Listează un dosar",
+      "List my shares": "Listează partajările mele",
+      "Check storage per person": "Verifică spațiul folosit de fiecare persoană",
+      "Stop sharing": "Oprește partajarea",
+      "A link can't be brought back: a new one has a new address. Share the file again to give access back.": "Un link nu poate fi readus: unul nou are altă adresă. Partajează din nou fișierul pentru a reda accesul.",
+      "Share": "Partajare",
+      "removed": "eliminată",
+      "Check the server": "Verifică serverul",
+      "Change when a share ends": "Schimbă când se încheie o partajare",
+      "To undo it, set the share's last day back to what it was.": "Pentru a anula, pune la loc ultima zi a partajării, cea de dinainte.",
+      "never": "niciodată"
+    }
+  }
 }

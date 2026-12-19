@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 1,
+  "language": 4,
   "key": "gitea",
   "name": "Gitea",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "incentru",
   "category": "code",
   "description": "Find, add and suspend Gitea users, manage teams and organisation members, and open issues.",
@@ -562,5 +562,54 @@
         "suspend_user"
       ]
     }
-  ]
+  ],
+  "translations": {
+    "ro": {
+      "Find, add and suspend Gitea users, manage teams and organisation members, and open issues.": "Găsește, adaugă și suspendă utilizatori Gitea, gestionează echipe și membri ai organizației și deschide probleme.",
+      "Server address": "Adresa serverului",
+      "The address of your Gitea server, as you open it in your browser. Leave out /api/v1.": "Adresa serverului tău Gitea, așa cum o deschizi în browser. Nu scrie /api/v1.",
+      "https://git.example.org": "https://git.example.org",
+      "Access token": "Token de acces",
+      "An access token of the Gitea user incentru acts as. You can delete it at any time on the same page.": "Un token de acces al utilizatorului Gitea în numele căruia acționează incentru. Îl poți șterge oricând, pe aceeași pagină.",
+      "Your avatar → Settings → Applications → Manage Access Tokens → Generate New Token: type incentru as the name, choose the permissions and click Generate Token.": "Avatarul tău → Settings → Applications → Manage Access Tokens → Generate New Token: scrie incentru ca nume, alege permisiunile și apasă Generate Token.",
+      "Open Applications in Gitea": "Deschide Applications în Gitea",
+      "Default organisation": "Organizația implicită",
+      "The organisation the team and member actions use when none is named. It is the name in the organisation's address on your server.": "Organizația folosită de acțiunile cu echipe și membri când nu este numită alta. Este numele din adresa organizației pe serverul tău.",
+      "example-org": "example-org",
+      "Timeout (seconds)": "Timp de așteptare (secunde)",
+      "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
+      "Verify the TLS certificate": "Verifică certificatul TLS",
+      "Leave on. Turn off only for a test system that uses a certificate it made itself.": "Lasă pornit. Oprește doar pentru un sistem de test care folosește un certificat creat de el însuși.",
+      "CA certificate": "Certificat CA",
+      "A PEM certificate authority to trust, when the server certificate is signed by a private authority.": "O autoritate de certificare PEM în care să ai încredere, când certificatul serverului este semnat de o autoritate privată.",
+      "-----BEGIN CERTIFICATE-----": "-----BEGIN CERTIFICATE-----",
+      "Sign in to Gitea as the user incentru acts as: an account made for incentru. Make it a site administrator if it should create, suspend or delete users; otherwise an owner of the organisation is enough for teams.": "Conectează-te în Gitea ca utilizatorul în numele căruia acționează incentru: un cont creat pentru incentru. Fă-l administrator de site dacă trebuie să creeze, să suspende sau să șteargă utilizatori; altfel, pentru echipe este de ajuns să fie proprietar al organizației.",
+      "Open your avatar → Settings → Applications.": "Deschide avatarul tău → Settings → Applications.",
+      "Under Manage Access Tokens, type incentru as the token name and choose the permissions: user and organization for managing users and organisations, issue for opening issues. Choose Read and Write for each; for managing users also choose admin.": "Sub Manage Access Tokens, scrie incentru ca nume al tokenului și alege permisiunile: user și organization pentru gestionarea utilizatorilor și organizațiilor, issue pentru deschiderea problemelor. Alege Read and Write pentru fiecare; pentru gestionarea utilizatorilor alege și admin.",
+      "Click Generate Token and copy it: Gitea shows it only once. Paste it here with the address of your server.": "Apasă Generate Token și copiază tokenul: Gitea îl arată o singură dată. Lipește-l aici împreună cu adresa serverului tău.",
+      "Gitea did not accept the token, or it lacks a permission.": "Gitea nu a acceptat tokenul sau îi lipsește o permisiune.",
+      "Check that the token has not been deleted under Settings → Applications, and make a new one if needed. Check it has the permissions for what you ask of it (user, organization, issue, and admin for managing users); a user who is not a site administrator cannot create, suspend or delete users.": "Verifică dacă tokenul nu a fost șters în Settings → Applications și fă unul nou dacă e nevoie. Verifică dacă are permisiunile pentru ce îi ceri (user, organization, issue și admin pentru gestionarea utilizatorilor); un utilizator care nu este administrator de site nu poate crea, suspenda sau șterge utilizatori.",
+      "A setting is missing.": "Lipsește o setare.",
+      "Give the address of your Gitea server and an access token.": "Scrie adresa serverului tău Gitea și un token de acces.",
+      "This address does not answer as a Gitea server.": "Această adresă nu răspunde ca un server Gitea.",
+      "Check the address of your Gitea server: use the one you open in your browser, without /api/v1.": "Verifică adresa serverului tău Gitea: folosește-o pe cea pe care o deschizi în browser, fără /api/v1.",
+      "See who is in each team": "Vezi cine face parte din fiecare echipă",
+      "In {system}, list the teams of the Example Org organisation and who is in each one.": "În {system}, listează echipele organizației Example Org și cine este în fiecare.",
+      "Add someone to a team": "Adaugă pe cineva într-o echipă",
+      "In {system}, add the user jordan to the Developers team of the Example Org organisation.": "În {system}, adaugă utilizatorul jordan în echipa Developers a organizației Example Org.",
+      "Suspend someone who left": "Suspendă pe cineva care a plecat",
+      "In {system}, suspend the account of the user sam, who has left. Don't delete anything.": "În {system}, suspendă contul utilizatorului sam, care a plecat. Nu șterge nimic.",
+      "Add a user to a team": "Adaugă un utilizator într-o echipă",
+      "Create an issue": "Creează o problemă",
+      "Create a user": "Creează un utilizator",
+      "Delete a user": "Șterge un utilizator",
+      "Find a user": "Găsește un utilizator",
+      "List organisation members": "Listează membrii organizației",
+      "List teams": "Listează echipele",
+      "Remove a user from a team": "Scoate un utilizator dintr-o echipă",
+      "Search users": "Caută utilizatori",
+      "Suspend a user": "Suspendă un utilizator",
+      "Unsuspend a user": "Reactivează un utilizator suspendat"
+    }
+  }
 }

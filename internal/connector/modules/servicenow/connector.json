@@ -1,13 +1,13 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 1,
+  "language": 4,
   "key": "servicenow",
   "name": "ServiceNow",
-  "version": "1.1.0",
+  "version": "1.3.0",
   "publisher": "incentru",
   "category": "helpdesk",
-  "description": "Open and update ServiceNow incidents, look up records in any table, and manage user accounts.",
+  "description": "Open and update ServiceNow incidents, update records in bulk, see breached SLAs and survey answers, query any table and manage users.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#servicenow",
   "logo": "logo.svg",
   "connection": {
@@ -413,6 +413,395 @@
         }
       ],
       "output": "{'sys_id': input.sys_id, 'active': false}"
+    },
+    "update_records": {
+      "title": "Update several records",
+      "description": "Assigns up to 100 records of one table, such as incidents, problems or catalog tasks, to a person or group, or changes their state or priority, or adds a work note to each. Names are given as ServiceNow shows them, such as Beth Example or Service Desk. ServiceNow may work out an incident's priority from its impact and urgency instead, and resolving or closing may need close notes; the result shows the values each record ended with.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "table": {
+            "type": "string",
+            "description": "the table, such as incident, problem, change_request or sc_task; incident when empty"
+          },
+          "sys_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 100,
+            "description": "the records' sys_ids, from Query a table or List breached SLAs; at most 100"
+          },
+          "assigned_to": {
+            "type": "string",
+            "description": "the person to assign them to, by name or user name"
+          },
+          "assignment_group": {
+            "type": "string",
+            "description": "the group to assign them to, by name"
+          },
+          "state": {
+            "type": "string",
+            "description": "the new state, such as In Progress or Resolved"
+          },
+          "priority": {
+            "type": "string",
+            "description": "the new priority, such as 2 - High"
+          },
+          "work_notes": {
+            "type": "string",
+            "description": "a note for the support team, added to each record"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "updated": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sys_id": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "assigned_to": {
+                  "type": "string"
+                },
+                "assignment_group": {
+                  "type": "string"
+                },
+                "priority": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sys_id": {
+                  "type": "string"
+                },
+                "error": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "updated": "organisational",
+        "failed": "organisational",
+        "sys_id": "identifier",
+        "number": "identifier",
+        "state": "organisational",
+        "assigned_to": "personal",
+        "assignment_group": "organisational",
+        "priority": "organisational",
+        "error": "text",
+        "count": "organisational"
+      },
+      "defaults": {
+        "table": "incident",
+        "assigned_to": "",
+        "assignment_group": "",
+        "state": "",
+        "priority": "",
+        "work_notes": ""
+      },
+      "checks": [
+        {
+          "if": "type(input.sys_ids) != list || size(input.sys_ids) == 0 || size(input.sys_ids) > 100",
+          "error": "'Give between 1 and 100 sys_ids.'"
+        },
+        {
+          "if": "!text(input.table).matches('^[a-z0-9_]+$')",
+          "error": "'Give the table by its name, such as incident.'"
+        },
+        {
+          "if": "input.sys_ids.exists(i, !text(i).matches('^[0-9a-f]{32}$'))",
+          "error": "'A sys_id is 32 letters and digits, from Query a table.'"
+        },
+        {
+          "if": "[input.assigned_to, input.assignment_group, input.state, input.priority, input.work_notes].all(x, text(x) == '')",
+          "error": "'Say what to change: the person, the group, the state, the priority or a work note.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "update",
+          "for_each": "input.sys_ids",
+          "max_items": 100,
+          "concurrency": 4,
+          "method": "PATCH",
+          "path": "'/table/' + seg(text(input.table)) + '/' + seg(text(item))",
+          "query": {
+            "sysparm_input_display_value": "'true'",
+            "sysparm_display_value": "'true'",
+            "sysparm_exclude_reference_link": "'true'",
+            "sysparm_fields": "'sys_id,number,state,assigned_to,assignment_group,priority'"
+          },
+          "json": "compact({'assigned_to': text(input.assigned_to) != '' ? dyn(text(input.assigned_to)) : null, 'assignment_group': text(input.assignment_group) != '' ? dyn(text(input.assignment_group)) : null, 'state': text(input.state) != '' ? dyn(text(input.state)) : null, 'priority': text(input.priority) != '' ? dyn(text(input.priority)) : null, 'work_notes': text(input.work_notes) != '' ? dyn(text(input.work_notes)) : null})",
+          "ok_if": "true",
+          "optional": true
+        }
+      ],
+      "output": "cel.bind(ok, r.update.filter(x, type(get(x.body, 'result')) == map), {'updated': ok.map(x, {'sys_id': text(get(x.body, 'result.sys_id')), 'number': text(get(x.body, 'result.number')), 'state': text(get(x.body, 'result.state')), 'assigned_to': text(get(x.body, 'result.assigned_to')), 'assignment_group': text(get(x.body, 'result.assignment_group')), 'priority': text(get(x.body, 'result.priority'))}), 'failed': r.update.filter(x, type(get(x.body, 'result')) != map).map(x, {'sys_id': text(x.item), 'error': text(first([get(x.body, 'error.message'), get(x.body, 'error.detail'), 'status ' + string(x.status)]))}) + input.sys_ids.filter(i, !r.update.exists(x, text(x.item) == text(i))).map(i, {'sys_id': text(i), 'error': 'no answer from ServiceNow'}), 'count': size(ok)})",
+      "preview": {
+        "target": "string(size(input.sys_ids)) + ' records'",
+        "rows": "[text(input.assigned_to) != '' ? [{'field': 'Assigned to', 'before': '', 'after': text(input.assigned_to)}] : [], text(input.assignment_group) != '' ? [{'field': 'Assignment group', 'before': '', 'after': text(input.assignment_group)}] : [], text(input.state) != '' ? [{'field': 'State', 'before': '', 'after': text(input.state)}] : [], text(input.priority) != '' ? [{'field': 'Priority', 'before': '', 'after': text(input.priority)}] : [], text(input.work_notes) != '' ? [{'field': 'Work note', 'before': '', 'after': text(input.work_notes)}] : []].flatten()"
+      },
+      "undo_note": "To undo it, change the records back; a record's history shows its earlier values when its table is audited, as incidents are by default. A work note stays."
+    },
+    "breached_slas": {
+      "title": "List breached SLAs",
+      "description": "Lists the SLAs that are breached and still running, oldest deadline first, with the record they belong to, who it is assigned to, the deadline in UTC and how much of the SLA's time has been used, over 100 percent once breached.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "table": {
+            "type": "string",
+            "description": "only records of this table, such as incident; all when empty"
+          },
+          "assignment_group": {
+            "type": "string",
+            "description": "only records assigned to this group, by name; all when empty"
+          },
+          "max": {
+            "type": "integer",
+            "description": "the most to list; 100 when empty",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "slas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sys_id": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "string"
+                },
+                "table": {
+                  "type": "string"
+                },
+                "short_description": {
+                  "type": "string"
+                },
+                "assigned_to": {
+                  "type": "string"
+                },
+                "assignment_group": {
+                  "type": "string"
+                },
+                "priority": {
+                  "type": "string"
+                },
+                "sla": {
+                  "type": "string"
+                },
+                "deadline": {
+                  "type": "string"
+                },
+                "elapsed_percent": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "classes": {
+        "slas": "organisational",
+        "sys_id": "identifier",
+        "number": "identifier",
+        "table": "organisational",
+        "short_description": "text",
+        "assigned_to": "personal",
+        "assignment_group": "organisational",
+        "priority": "organisational",
+        "sla": "organisational",
+        "deadline": "organisational",
+        "elapsed_percent": "organisational",
+        "count": "organisational",
+        "more": "organisational"
+      },
+      "defaults": {
+        "table": "",
+        "assignment_group": "",
+        "max": 100
+      },
+      "checks": [
+        {
+          "if": "!text(input.table).matches('^[a-z0-9_]*$')",
+          "error": "'Give the table by its name, such as incident.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/table/task_sla'",
+          "query": {
+            "sysparm_display_value": "'all'",
+            "sysparm_exclude_reference_link": "'true'",
+            "sysparm_query": "joinPresent(['has_breached=true', 'stage=in_progress', text(input.table) != '' ? 'task.sys_class_name=' + text(input.table) : '', text(input.assignment_group) != '' ? 'task.assignment_group.name=' + regexReplace(text(input.assignment_group), '[\\\\^=]', '') : '', 'ORDERBYplanned_end_time'], '^')",
+            "sysparm_fields": "'task.sys_id,task.number,task.sys_class_name,task.short_description,task.assigned_to,task.assignment_group,task.priority,sla,planned_end_time,business_percentage'",
+            "sysparm_limit": "page.size",
+            "sysparm_offset": "page.offset"
+          },
+          "paginate": {
+            "type": "offset",
+            "items": "objects(get(resp.body, 'result', []))",
+            "size": "int(input.max) < 100 ? int(input.max) : 100",
+            "limit": "int(input.max)"
+          }
+        }
+      ],
+      "output": "{'slas': r.list.items.map(x, {'sys_id': text(('task.sys_id' in x ? get(x['task.sys_id'], 'value') : null)), 'number': text(('task.number' in x ? get(x['task.number'], 'display_value') : null)), 'table': text(('task.sys_class_name' in x ? get(x['task.sys_class_name'], 'value') : null)), 'short_description': text(('task.short_description' in x ? get(x['task.short_description'], 'display_value') : null)), 'assigned_to': text(('task.assigned_to' in x ? get(x['task.assigned_to'], 'display_value') : null)), 'assignment_group': text(('task.assignment_group' in x ? get(x['task.assignment_group'], 'display_value') : null)), 'priority': text(('task.priority' in x ? get(x['task.priority'], 'display_value') : null)), 'sla': text(get(x, 'sla.display_value')), 'deadline': text(get(x, 'planned_end_time.value')), 'elapsed_percent': text(get(x, 'business_percentage.value'))}), 'count': size(r.list.items), 'more': r.list.more}"
+    },
+    "survey_results": {
+      "title": "List survey answers",
+      "description": "Lists answers to ServiceNow surveys, such as the customer satisfaction survey, newest first: the question, the answer and the record the survey was about.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "survey": {
+            "type": "string",
+            "description": "only answers to this survey, by name, such as Customer Satisfaction Survey; all when empty"
+          },
+          "since": {
+            "type": "string",
+            "description": "only answers given on or after this day, a date such as 2026-12-01; all when empty"
+          },
+          "max": {
+            "type": "integer",
+            "description": "the most to list; 100 when empty",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "answers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "survey": {
+                  "type": "string"
+                },
+                "question": {
+                  "type": "string"
+                },
+                "answer": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                },
+                "about": {
+                  "type": "string"
+                },
+                "taken": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "classes": {
+        "answers": "organisational",
+        "survey": "organisational",
+        "question": "organisational",
+        "answer": "text",
+        "value": "organisational",
+        "about": "identifier",
+        "taken": "organisational",
+        "count": "organisational",
+        "more": "organisational"
+      },
+      "defaults": {
+        "survey": "",
+        "since": "",
+        "max": 100
+      },
+      "checks": [
+        {
+          "if": "text(input.since) != '' && !text(input.since).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give since as a date, such as 2026-12-01.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/table/asmt_metric_result'",
+          "query": {
+            "sysparm_display_value": "'true'",
+            "sysparm_exclude_reference_link": "'true'",
+            "sysparm_query": "joinPresent([text(input.survey) != '' ? 'metric_type.name=' + regexReplace(text(input.survey), '[\\\\^=]', '') : '', text(input.since) != '' ? 'sys_created_on>=' + text(input.since) + ' 00:00:00' : '', 'ORDERBYDESCsys_created_on'], '^')",
+            "sysparm_fields": "'metric_type,metric,string_value,actual_value,instance.trigger_id,sys_created_on'",
+            "sysparm_limit": "page.size",
+            "sysparm_offset": "page.offset"
+          },
+          "ok_status": [
+            403
+          ],
+          "after": [
+            {
+              "if": "r.list.status == 403",
+              "code": "permission_denied",
+              "error": "'ServiceNow refused to list survey answers: the account needs the assessment_admin or survey_reader role.'"
+            }
+          ],
+          "paginate": {
+            "type": "offset",
+            "items": "resp.status == 403 ? [] : objects(get(resp.body, 'result', []))",
+            "size": "int(input.max) < 100 ? int(input.max) : 100",
+            "limit": "int(input.max)"
+          }
+        }
+      ],
+      "output": "{'answers': r.list.items.map(x, {'survey': text(get(x, 'metric_type')), 'question': text(get(x, 'metric')), 'answer': text(get(x, 'string_value')), 'value': text(get(x, 'actual_value')), 'about': text(('instance.trigger_id' in x ? x['instance.trigger_id'] : null)), 'taken': text(get(x, 'sys_created_on'))}), 'count': size(r.list.items), 'more': r.list.more}"
     }
   },
   "checks": [
@@ -487,5 +876,61 @@
         "deactivate_user"
       ]
     }
-  ]
+  ],
+  "translations": {
+    "ro": {
+      "Open and update ServiceNow incidents, update records in bulk, see breached SLAs and survey answers, query any table and manage users.": "Deschide și actualizează incidente ServiceNow, actualizează înregistrări în bloc, vezi SLA-urile depășite și răspunsurile la sondaje, interoghează orice tabel și administrează utilizatori.",
+      "Instance address": "Adresa instanței",
+      "The address of your ServiceNow instance, as you open it in a browser.": "Adresa instanței tale ServiceNow, așa cum o deschizi în browser.",
+      "https://example.service-now.com": "https://example.service-now.com",
+      "User name": "Nume de utilizator",
+      "The user name of the account incentru signs in as. Use a separate account made for this, not a person's own.": "Numele de utilizator al contului cu care se autentifică incentru. Folosește un cont separat, făcut pentru asta, nu contul unei persoane.",
+      "incentru.integration": "incentru.integration",
+      "Password": "Parolă",
+      "The password of that account. Leave empty if you sign in with OAuth.": "Parola acelui cont. Lasă gol dacă te autentifici cu OAuth.",
+      "OAuth client ID": "OAuth client ID",
+      "Only to sign in with OAuth: the client ID of the OAuth application you registered in your instance.": "Doar pentru autentificarea cu OAuth: client ID-ul aplicației OAuth pe care ai înregistrat-o în instanța ta.",
+      "All → System OAuth → Application Registry → New → Create an OAuth API endpoint for external clients: the Client ID is shown on the form after you submit it.": "All → System OAuth → Application Registry → New → Create an OAuth API endpoint for external clients: Client ID apare în formular după ce îl trimiți.",
+      "OAuth client secret": "OAuth client secret",
+      "The client secret of the same OAuth application.": "Client secret al aceleiași aplicații OAuth.",
+      "All → System OAuth → Application Registry → open your application → Client Secret": "All → System OAuth → Application Registry → deschide aplicația ta → Client Secret",
+      "Timeout (seconds)": "Timp de așteptare (secunde)",
+      "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
+      "Sign in to ServiceNow as an administrator.": "Autentifică-te în ServiceNow ca administrator.",
+      "Open All → User Administration → Users and click New. Make a user for incentru with a user name and a password, and click Submit.": "Deschide All → User Administration → Users și apasă New. Creează un utilizator pentru incentru cu nume de utilizator și parolă și apasă Submit.",
+      "Give that user the roles it needs: access to read the tables you query (the test reads the User table), itil to create and update incidents, and user_admin to change users if you use the user actions.": "Dă-i acelui utilizator rolurile de care are nevoie: acces la citirea tabelelor pe care le interoghezi (testul citește tabelul User), itil pentru a crea și actualiza incidente și user_admin pentru a modifica utilizatori, dacă folosești acțiunile pentru utilizatori.",
+      "Paste your instance address, the user name and the password here.": "Lipește aici adresa instanței, numele de utilizator și parola.",
+      "To sign in with OAuth instead, open All → System OAuth → Application Registry, click New, choose Create an OAuth API endpoint for external clients, give it a name and click Submit. Paste its client ID and client secret here as well.": "Ca să te autentifici cu OAuth în schimb, deschide All → System OAuth → Application Registry, apasă New, alege Create an OAuth API endpoint for external clients, dă-i un nume și apasă Submit. Lipește aici și ID-ul și secretul clientului.",
+      "ServiceNow did not accept the sign-in, or the account may not read the User table.": "ServiceNow nu a acceptat autentificarea sau este posibil ca contul să nu poată citi tabelul User.",
+      "Check the user name and password, and that the user is not locked out or inactive under All → User Administration → Users. If you use OAuth, check the application under All → System OAuth → Application Registry is active and the client ID and secret match. If the sign-in is right, give the user the roles it needs under Roles on its record.": "Verifică numele de utilizator și parola și că utilizatorul nu este blocat sau inactiv în All → User Administration → Users. Dacă folosești OAuth, verifică în All → System OAuth → Application Registry că aplicația este activă și că client ID-ul și secretul se potrivesc. Dacă autentificarea este corectă, dă-i utilizatorului rolurile de care are nevoie, în Roles din înregistrarea lui.",
+      "The instance address is not valid.": "Adresa instanței nu este validă.",
+      "Give the address starting with https://, with nothing after the host name.": "Scrie adresa începând cu https://, fără nimic după numele gazdei.",
+      "This address does not answer as a ServiceNow instance.": "Această adresă nu răspunde ca o instanță ServiceNow.",
+      "Check the instance address: it is the one you open ServiceNow at, such as https://example.service-now.com. A hibernating developer instance must be woken first.": "Verifică adresa instanței: este cea la care deschizi ServiceNow, de exemplu https://example.service-now.com. O instanță de dezvoltare aflată în hibernare trebuie trezită mai întâi.",
+      "Summarise open incidents": "Rezumă incidentele deschise",
+      "In {system}, summarise the open incidents with the highest priority and say which have nobody assigned.": "În {system}, rezumă incidentele deschise cu cea mai mare prioritate și spune-mi care nu au pe nimeni alocat.",
+      "Summarise today's incidents": "Rezumă incidentele de azi",
+      "In {system}, summarise the incidents opened today and what they are about.": "În {system}, rezumă incidentele deschise azi și despre ce sunt.",
+      "Report a problem": "Raportează o problemă",
+      "In {system}, open an incident saying the printer on the second floor doesn't print, reported by jordan@example.org.": "În {system}, deschide un incident care spune că imprimanta de la etajul al doilea nu printează, raportat de jordan@example.org.",
+      "Deactivate someone who left": "Dezactivează pe cineva care a plecat",
+      "In {system}, deactivate the account of sam@example.org, who has left.": "În {system}, dezactivează contul lui sam@example.org, care a plecat.",
+      "Create an incident": "Creează un incident",
+      "Create a user": "Creează un utilizator",
+      "Deactivate a user": "Dezactivează un utilizator",
+      "Find a user": "Găsește un utilizator",
+      "Get a record": "Obține o înregistrare",
+      "Query a table": "Interoghează un tabel",
+      "Update an incident": "Actualizează un incident",
+      "List breached SLAs": "Listează SLA-urile depășite",
+      "List survey answers": "Listează răspunsurile la sondaje",
+      "Update several records": "Actualizează mai multe înregistrări",
+      "To undo it, change the records back; a record's history shows its earlier values when its table is audited, as incidents are by default. A work note stays.": "Ca să anulezi, schimbă înregistrările înapoi; istoricul unei înregistrări arată valorile anterioare când tabelul ei este auditat, cum sunt incidentele în mod implicit. Nota de lucru rămâne.",
+      "Assigned to": "Alocat lui",
+      "Assignment group": "Grup de alocare",
+      "State": "Stare",
+      "Priority": "Prioritate",
+      "Work note": "Notă de lucru"
+    }
+  }
 }

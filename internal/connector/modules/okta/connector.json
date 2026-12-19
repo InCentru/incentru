@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 2,
+  "language": 4,
   "key": "okta",
   "name": "Okta",
-  "version": "1.1.0",
+  "version": "1.3.2",
   "publisher": "incentru",
   "category": "identity",
   "description": "Find, add, change, suspend and delete people in Okta, reset passwords, and manage group members.",
@@ -234,7 +234,12 @@
           "json": "present(input.password) ? {'profile': v.profile, 'credentials': {'password': {'value': input.password}}} : {'profile': v.profile}"
         }
       ],
-      "output": "{'user_id': text(get(obj(r.create.body), 'id', '')), 'user': obj(r.create.body), 'created': true}"
+      "output": "{'user_id': text(get(obj(r.create.body), 'id', '')), 'user': obj(r.create.body), 'created': true}",
+      "preview": {
+        "target": "present(input.login) ? text(input.login) : text(input.email)",
+        "rows": "[{'field': 'Name', 'before': '', 'after': (text(input.first_name) + ' ' + text(input.last_name)).trim()}, {'field': 'Email', 'before': '', 'after': text(input.email)}, {'field': 'Status', 'before': '', 'after': input.activate == false ? 'staged' : 'active'}]"
+      },
+      "undo": "delete_user"
     },
     "update_user": {
       "title": "Update a user",
@@ -261,7 +266,14 @@
         }
       ],
       "requests": [{"method": "POST", "path": "'/users/' + seg(input.user_id)", "json": "input.changes"}],
-      "output": "{'user_id': input.user_id, 'updated': true}"
+      "output": "{'user_id': input.user_id, 'updated': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.profile.firstName')) + ' ' + text(get(before, 'user.profile.lastName'))).trim()), cel.bind(e, text(get(before, 'user.profile.login', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "input.changes == null ? [] : input.changes.map(k, k).sort().map(k, type(input.changes[k]) == map && !(k == 'credentials') ? input.changes[k].map(s, s).sort().map(s, s == 'password' ? {'field': k + '.' + s, 'after': 'changed'} : {'field': k + '.' + s, 'before': (type(get(before, 'user.' + k + '.' + s)) == map || (type(get(before, 'user.' + k + '.' + s)) == list && get(before, 'user.' + k + '.' + s).exists(e, type(e) == map)) ? '(several values)' : get(before, 'user.' + k + '.' + s)), 'after': (type(input.changes[k][s]) == map || (type(input.changes[k][s]) == list && input.changes[k][s].exists(e, type(e) == map)) ? '(several values)' : input.changes[k][s])}) : [k == 'password' || k == 'credentials' ? {'field': k, 'after': 'changed'} : {'field': k, 'before': (type(get(before, 'user.' + k)) == map || (type(get(before, 'user.' + k)) == list && get(before, 'user.' + k).exists(e, type(e) == map)) ? '(several values)' : get(before, 'user.' + k)), 'after': (type(input.changes[k]) == map || (type(input.changes[k]) == list && input.changes[k].exists(e, type(e) == map)) ? '(several values)' : input.changes[k])}]).flatten()"
+      },
+      "undo_note": "Update the user again with the earlier values to undo it."
     },
     "activate_user": {
       "title": "Activate a user",
@@ -281,7 +293,14 @@
           "query": {"sendEmail": "'false'"}
         }
       ],
-      "output": "{'user_id': input.user_id, 'activated': true}"
+      "output": "{'user_id': input.user_id, 'activated': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.profile.firstName')) + ' ' + text(get(before, 'user.profile.lastName'))).trim()), cel.bind(e, text(get(before, 'user.profile.login', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Status', 'before': before == null ? '' : cel.bind(s, text(get(before, 'user.status')), cel.bind(w, {'ACTIVE': 'active', 'SUSPENDED': 'suspended', 'DEPROVISIONED': 'deactivated', 'STAGED': 'staged', 'PROVISIONED': 'waiting for activation', 'LOCKED_OUT': 'locked out', 'RECOVERY': 'in password recovery', 'PASSWORD_EXPIRED': 'password expired'}, s in w ? w[s] : s.lowerAscii())), 'after': 'active'}]"
+      },
+      "undo": "deactivate_user"
     },
     "suspend_user": {
       "title": "Suspend a user",
@@ -295,7 +314,14 @@
       "classes": {"user_id": "identifier", "suspended": "organisational"},
       "require": ["user_id"],
       "requests": [{"method": "POST", "path": "'/users/' + seg(input.user_id) + '/lifecycle/suspend'"}],
-      "output": "{'user_id': input.user_id, 'suspended': true}"
+      "output": "{'user_id': input.user_id, 'suspended': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.profile.firstName')) + ' ' + text(get(before, 'user.profile.lastName'))).trim()), cel.bind(e, text(get(before, 'user.profile.login', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Status', 'before': before == null ? '' : cel.bind(s, text(get(before, 'user.status')), cel.bind(w, {'ACTIVE': 'active', 'SUSPENDED': 'suspended', 'DEPROVISIONED': 'deactivated', 'STAGED': 'staged', 'PROVISIONED': 'waiting for activation', 'LOCKED_OUT': 'locked out', 'RECOVERY': 'in password recovery', 'PASSWORD_EXPIRED': 'password expired'}, s in w ? w[s] : s.lowerAscii())), 'after': 'suspended'}]"
+      },
+      "undo": "unsuspend_user"
     },
     "unsuspend_user": {
       "title": "Unsuspend a user",
@@ -309,7 +335,14 @@
       "classes": {"user_id": "identifier", "suspended": "organisational"},
       "require": ["user_id"],
       "requests": [{"method": "POST", "path": "'/users/' + seg(input.user_id) + '/lifecycle/unsuspend'"}],
-      "output": "{'user_id': input.user_id, 'suspended': false}"
+      "output": "{'user_id': input.user_id, 'suspended': false}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.profile.firstName')) + ' ' + text(get(before, 'user.profile.lastName'))).trim()), cel.bind(e, text(get(before, 'user.profile.login', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Status', 'before': before == null ? '' : cel.bind(s, text(get(before, 'user.status')), cel.bind(w, {'ACTIVE': 'active', 'SUSPENDED': 'suspended', 'DEPROVISIONED': 'deactivated', 'STAGED': 'staged', 'PROVISIONED': 'waiting for activation', 'LOCKED_OUT': 'locked out', 'RECOVERY': 'in password recovery', 'PASSWORD_EXPIRED': 'password expired'}, s in w ? w[s] : s.lowerAscii())), 'after': 'active'}]"
+      },
+      "undo": "suspend_user"
     },
     "deactivate_user": {
       "title": "Deactivate a user",
@@ -329,7 +362,15 @@
           "query": {"sendEmail": "'false'"}
         }
       ],
-      "output": "{'user_id': input.user_id, 'deactivated': true}"
+      "output": "{'user_id': input.user_id, 'deactivated': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.profile.firstName')) + ' ' + text(get(before, 'user.profile.lastName'))).trim()), cel.bind(e, text(get(before, 'user.profile.login', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Status', 'before': before == null ? '' : cel.bind(s, text(get(before, 'user.status')), cel.bind(w, {'ACTIVE': 'active', 'SUSPENDED': 'suspended', 'DEPROVISIONED': 'deactivated', 'STAGED': 'staged', 'PROVISIONED': 'waiting for activation', 'LOCKED_OUT': 'locked out', 'RECOVERY': 'in password recovery', 'PASSWORD_EXPIRED': 'password expired'}, s in w ? w[s] : s.lowerAscii())), 'after': 'deactivated'}]"
+      },
+      "undo": "activate_user",
+      "undo_note": "Run \"Activate a user\" to bring them back; app assignments Okta removed when deactivating are not given back."
     },
     "delete_user": {
       "title": "Delete a user",
@@ -351,7 +392,15 @@
         },
         {"method": "DELETE", "path": "'/users/' + seg(input.user_id)"}
       ],
-      "output": "{'user_id': input.user_id, 'deleted': true}"
+      "output": "{'user_id': input.user_id, 'deleted': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.profile.firstName')) + ' ' + text(get(before, 'user.profile.lastName'))).trim()), cel.bind(e, text(get(before, 'user.profile.login', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Status', 'before': before == null ? '' : cel.bind(s, text(get(before, 'user.status')), cel.bind(w, {'ACTIVE': 'active', 'SUSPENDED': 'suspended', 'DEPROVISIONED': 'deactivated', 'STAGED': 'staged', 'PROVISIONED': 'waiting for activation', 'LOCKED_OUT': 'locked out', 'RECOVERY': 'in password recovery', 'PASSWORD_EXPIRED': 'password expired'}, s in w ? w[s] : s.lowerAscii())), 'after': 'deleted'}]"
+      },
+      "undo": false,
+      "undo_note": "Okta removes a deleted user for good."
     },
     "set_password": {
       "title": "Set a password",
@@ -381,7 +430,15 @@
           "json": "{'credentials': {'password': {'value': input.password}}}"
         }
       ],
-      "output": "{'user_id': input.user_id, 'ok': true}"
+      "output": "{'user_id': input.user_id, 'ok': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text((text(get(before, 'user.profile.firstName')) + ' ' + text(get(before, 'user.profile.lastName'))).trim()), cel.bind(e, text(get(before, 'user.profile.login', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Password', 'after': 'changed'}]"
+      },
+      "undo": false,
+      "undo_note": "The earlier password can't be set back."
     },
     "list_groups": {
       "title": "List groups",
@@ -464,7 +521,14 @@
       "classes": {"group_id": "identifier", "user_id": "identifier", "changed": "organisational"},
       "require": ["group_id", "user_id"],
       "requests": [{"method": "PUT", "path": "'/groups/' + seg(input.group_id) + '/users/' + seg(input.user_id)"}],
-      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': true}"
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': true}",
+      "preview": {
+        "read": "get_group",
+        "input": "{'group_id': input.group_id}",
+        "target": "text(input.user_id)",
+        "rows": "[{'field': 'Group', 'before': '', 'after': text(get(before, 'group.profile.name', input.group_id))}]"
+      },
+      "undo": "group_remove_member"
     },
     "group_remove_member": {
       "title": "Remove a group member",
@@ -491,7 +555,14 @@
           "ok_status": [404]
         }
       ],
-      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': r.remove.status != 404.0}"
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': r.remove.status != 404.0}",
+      "preview": {
+        "read": "get_group",
+        "input": "{'group_id': input.group_id}",
+        "target": "text(input.user_id)",
+        "rows": "[{'field': 'Group', 'before': text(get(before, 'group.profile.name', input.group_id)), 'after': ''}]"
+      },
+      "undo": "group_add_member"
     }
   },
   "checks": [{"if": "!present(conn.org_url)", "error": "'Okta connection requires org_url'"}],
@@ -576,5 +647,78 @@
         "deactivate_user"
       ]
     }
-  ]
+  ],
+  "translations": {
+    "ro": {
+      "Find, add, change, suspend and delete people in Okta, reset passwords, and manage group members.": "Caută, adaugă, modifică, suspendă și șterge persoane în Okta, resetează parole și gestionează membrii grupurilor.",
+      "Okta address": "Adresa Okta",
+      "The address of your Okta organisation, such as https://example.okta.com. Use the address without -admin in it.": "Adresa organizației tale Okta, de exemplu https://example.okta.com. Folosește adresa fără -admin în ea.",
+      "https://example.okta.com": "https://example.okta.com",
+      "API token": "Token API",
+      "A token made in the Okta Admin Console. It acts with the rights of the administrator who made it. Use it, or the app client ID and secret below.": "Un token creat în Okta Admin Console. Acționează cu drepturile administratorului care l-a creat. Folosește-l pe el sau ID-ul și secretul clientului aplicației de mai jos.",
+      "Admin Console → Security → API → Tokens → Create token: give it a name, click Create token and copy the value, which is shown only once.": "Admin Console → Security → API → Tokens → Create token: dă-i un nume, apasă Create token și copiază valoarea, care se arată o singură dată.",
+      "Client ID": "Client ID",
+      "The client ID of an API Services app in Okta. Use it with the client secret instead of an API token.": "ID-ul clientului unei aplicații API Services din Okta. Folosește-l împreună cu secretul clientului, în locul unui token API.",
+      "Applications → Applications → your app → General → Client Credentials": "Applications → Applications → aplicația ta → General → Client Credentials",
+      "Client secret": "Client secret",
+      "The client secret of the same app.": "Secretul clientului aceleiași aplicații.",
+      "Scopes": "Scopes",
+      "The permissions requested for the app, separated by spaces. Leave as it is unless you granted the app different Okta API scopes.": "Permisiunile cerute pentru aplicație, separate prin spații. Lasă-le cum sunt, decât dacă i-ai dat aplicației alte scope-uri Okta API.",
+      "okta.users.manage okta.groups.manage okta.users.read okta.groups.read": "okta.users.manage okta.groups.manage okta.users.read okta.groups.read",
+      "Timeout (seconds)": "Timp de așteptare (secunde)",
+      "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
+      "Sign in to the Okta Admin Console as an administrator.": "Conectează-te la Okta Admin Console ca administrator.",
+      "Either make an API token: Security → API → Tokens → Create token. The token acts with the rights of the administrator who made it, so that administrator needs a role that can manage users and groups, such as a group administrator for the groups concerned.": "Fie creează un token API: Security → API → Tokens → Create token. Tokenul acționează cu drepturile administratorului care l-a creat, așa că acel administrator are nevoie de un rol care poate gestiona utilizatori și grupuri, cum ar fi administrator de grup pentru grupurile în cauză.",
+      "Or make an app: Applications → Applications → Create App Integration → API Services. Under Admin Roles give it a role that can manage users and groups, then open the Okta API Scopes tab and grant okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage.": "Fie creează o aplicație: Applications → Applications → Create App Integration → API Services. La Admin Roles dă-i un rol care poate gestiona utilizatori și grupuri, apoi deschide fila Okta API Scopes și acordă okta.users.read, okta.users.manage, okta.groups.read și okta.groups.manage.",
+      "Paste your Okta address and either the token or the app's client ID and client secret here.": "Lipește aici adresa ta Okta și fie tokenul, fie ID-ul și secretul clientului aplicației.",
+      "Okta did not accept the token or the app, or it may not do this.": "Okta nu a acceptat tokenul sau aplicația, sau nu are voie să facă asta.",
+      "For a token: make a new one under Security → API → Tokens, and check that the administrator who made it has a role that can manage users and groups. For an app: check the client ID and secret, and that the Okta API Scopes tab lists okta.users.read, okta.users.manage, okta.groups.read and okta.groups.manage as granted. Only a super administrator can grant scopes.": "Pentru un token: creează unul nou la Security → API → Tokens și verifică dacă administratorul care l-a creat are un rol care poate gestiona utilizatori și grupuri. Pentru o aplicație: verifică ID-ul și secretul clientului și dacă fila Okta API Scopes listează okta.users.read, okta.users.manage, okta.groups.read și okta.groups.manage ca acordate. Doar un super administrator poate acorda scope-uri.",
+      "A setting is missing.": "Lipsește o setare.",
+      "Give your Okta address and either an API token or a client ID with its client secret.": "Scrie adresa ta Okta și fie un token API, fie un ID de client cu secretul lui.",
+      "This address does not answer as an Okta organisation.": "Această adresă nu răspunde ca o organizație Okta.",
+      "Check the Okta address. It looks like https://example.okta.com, without -admin and without a path.": "Verifică adresa Okta. Arată ca https://example.okta.com, fără -admin și fără cale.",
+      "Find accounts never activated": "Găsește conturile care nu au fost niciodată activate",
+      "In {system}, list the users whose account was never activated or is still waiting for them to set it up. Don't change anything yet.": "În {system}, listează utilizatorii al căror cont nu a fost niciodată activat sau încă așteaptă să și-l configureze. Nu schimba nimic încă.",
+      "Set a new password for someone": "Setează o parolă nouă pentru cineva",
+      "In {system}, give jordan@example.org a new temporary password and tell me what it is.": "În {system}, dă-i lui jordan@example.org o parolă temporară nouă și spune-mi care este.",
+      "Let a suspended person back in": "Lasă din nou înăuntru o persoană suspendată",
+      "In {system}, unsuspend jordan@example.org so they can sign in again.": "În {system}, anulează suspendarea lui jordan@example.org ca să se poată conecta din nou.",
+      "Deactivate someone who left": "Dezactivează pe cineva care a plecat",
+      "In {system}, deactivate sam@example.org, who has left, and remove them from their groups.": "În {system}, dezactivează-l pe sam@example.org, care a plecat, și scoate-l din grupurile lui.",
+      "Activate a user": "Activează un utilizator",
+      "Create a user": "Creează un utilizator",
+      "Deactivate a user": "Dezactivează un utilizator",
+      "Run \"Activate a user\" to bring them back; app assignments Okta removed when deactivating are not given back.": "Rulează \"Activează un utilizator\" ca să-l aduci înapoi; atribuirile de aplicații pe care Okta le-a eliminat la dezactivare nu se restabilesc.",
+      "Delete a user": "Șterge un utilizator",
+      "Okta removes a deleted user for good.": "Okta elimină definitiv un utilizator șters.",
+      "Get a group": "Obține un grup",
+      "Get a user": "Obține un utilizator",
+      "Add a group member": "Adaugă un membru într-un grup",
+      "Remove a group member": "Elimină un membru dintr-un grup",
+      "List groups": "Listează grupurile",
+      "List users": "Listează utilizatorii",
+      "Set a password": "Setează o parolă",
+      "The earlier password can't be set back.": "Parola anterioară nu poate fi pusă la loc.",
+      "Suspend a user": "Suspendă un utilizator",
+      "Unsuspend a user": "Reactivează un utilizator suspendat",
+      "Update a user": "Actualizează un utilizator",
+      "Update the user again with the earlier values to undo it.": "Actualizează din nou utilizatorul cu valorile anterioare ca să anulezi modificarea.",
+      "Status": "Stare",
+      "active": "activ",
+      "suspended": "suspendat",
+      "deactivated": "dezactivat",
+      "staged": "pregătit",
+      "waiting for activation": "în așteptarea activării",
+      "locked out": "blocat",
+      "in password recovery": "în recuperarea parolei",
+      "password expired": "parolă expirată",
+      "Name": "Nume",
+      "Email": "E-mail",
+      "deleted": "șters",
+      "Group": "Grup",
+      "Password": "Parolă",
+      "changed": "schimbată",
+      "(several values)": "(mai multe valori)"
+    }
+  }
 }

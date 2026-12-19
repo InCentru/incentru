@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 1,
+  "language": 4,
   "key": "bamboohr",
   "name": "BambooHR",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "incentru",
   "category": "hr",
   "description": "Look up employees and see who joined, left or changed since a date.",
@@ -305,5 +305,42 @@
         "get_employee"
       ]
     }
-  ]
+  ],
+  "translations": {
+    "ro": {
+      "Look up employees and see who joined, left or changed since a date.": "Caută angajați și vezi cine s-a angajat, a plecat sau s-a schimbat de la o dată încoace.",
+      "Company domain": "Domeniul companiei",
+      "The first part of your BambooHR address, before .bamboohr.com.": "Prima parte a adresei tale BambooHR, înainte de .bamboohr.com.",
+      "The address you sign in to BambooHR at: https://<company domain>.bamboohr.com": "Adresa la care te conectezi în BambooHR: https://<company domain>.bamboohr.com",
+      "example": "example",
+      "API key": "Cheie API",
+      "A key that lets incentru act as one BambooHR user, with the same access that user has.": "O cheie care îi permite lui incentru să acționeze ca un utilizator BambooHR, cu același acces pe care îl are acel utilizator.",
+      "Your name (lower left) → API Keys → Add New Key: give it a name and click Generate Key.": "Numele tău (stânga jos) → API Keys → Add New Key: dă-i un nume și apasă Generate Key.",
+      "API address": "Adresa API",
+      "Only when BambooHR gives your company another API address. Leave as it is otherwise.": "Doar când BambooHR îi dă companiei tale o altă adresă API. Altfel, las-o cum este.",
+      "https://api.bamboohr.com": "https://api.bamboohr.com",
+      "Timeout (seconds)": "Timp de așteptare (secunde)",
+      "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
+      "Sign in to BambooHR as the user incentru should act as, or make a user for it first.": "Conectează-te în BambooHR ca utilizatorul în numele căruia trebuie să acționeze incentru sau creează mai întâi un utilizator pentru el.",
+      "Check that user's access level can see the employee fields the actions read. A key can see only what its user can see.": "Verifică dacă nivelul de acces al acelui utilizator vede câmpurile de angajat pe care le citesc acțiunile. O cheie vede doar ce vede utilizatorul ei.",
+      "Click your name in the lower left corner, choose API Keys and add a new key. Copy it.": "Apasă pe numele tău în colțul din stânga jos, alege API Keys și adaugă o cheie nouă. Copiaz-o.",
+      "Paste your company domain and the key here.": "Lipește aici domeniul companiei și cheia.",
+      "BambooHR did not accept the API key, or the user may not do this.": "BambooHR nu a acceptat cheia API sau poate utilizatorul nu are voie să facă asta.",
+      "Make a new key under your name → API Keys while signed in as that user. If the key is right, the user's access level may be too low: ask a BambooHR administrator to widen it. BambooHR also blocks API access for a while after repeated wrong keys; wait a little and try again.": "Creează o cheie nouă din meniul cu numele tău → API Keys, conectat ca acel utilizator. Dacă cheia este bună, nivelul de acces al utilizatorului poate fi prea mic: roagă un administrator BambooHR să îl mărească. BambooHR blochează și accesul API o vreme după mai multe chei greșite; așteaptă puțin și încearcă din nou.",
+      "The company domain is not valid.": "Domeniul companiei nu este valid.",
+      "Give only the first part of your BambooHR address, such as example, not the whole address.": "Scrie doar prima parte a adresei tale BambooHR, de exemplu example, nu adresa întreagă.",
+      "This company domain does not answer as a BambooHR account.": "Acest domeniu de companie nu răspunde ca un cont BambooHR.",
+      "Check the company domain: it is the part before .bamboohr.com in the address you sign in at.": "Verifică domeniul companiei: este partea dinaintea .bamboohr.com din adresa la care te conectezi.",
+      "See who joined or left this month": "Vezi cine s-a angajat sau a plecat luna asta",
+      "In {system}, tell me who joined the company, changed jobs or left since the start of this month.": "În {system}, spune-mi cine s-a angajat în companie, și-a schimbat postul sau a plecat de la începutul lunii acesteia.",
+      "List the people in a department": "Listează persoanele dintr-un departament",
+      "In {system}, list everyone in the Sales department with their job title and who they report to.": "În {system}, listează pe toți cei din departamentul Sales, cu funcția lor și cu cine raportează.",
+      "Look up a colleague": "Caută un coleg",
+      "In {system}, find the employee with the email jordan@example.org and tell me their job title, department and manager.": "În {system}, găsește angajatul cu e-mailul jordan@example.org și spune-mi funcția, departamentul și managerul lui.",
+      "List changed employees": "Listează angajații modificați",
+      "Find an employee by email": "Găsește un angajat după e-mail",
+      "Get an employee": "Obține un angajat",
+      "List employees": "Listează angajații"
+    }
+  }
 }

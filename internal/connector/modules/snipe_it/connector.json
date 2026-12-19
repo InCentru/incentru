@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 1,
+  "language": 4,
   "key": "snipe_it",
   "name": "Snipe-IT",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "incentru",
   "category": "assets",
   "description": "Find assets in Snipe-IT, check them out to people and back in, and manage people.",
@@ -504,5 +504,46 @@
         "check_out_asset"
       ]
     }
-  ]
+  ],
+  "translations": {
+    "ro": {
+      "Find assets in Snipe-IT, check them out to people and back in, and manage people.": "Găsește active în Snipe-IT, predă-le persoanelor și primește-le înapoi și gestionează persoanele.",
+      "Server address": "Adresa serverului",
+      "The address of your Snipe-IT server, without anything after the host name.": "Adresa serverului tău Snipe-IT, fără nimic după numele gazdei.",
+      "https://assets.example.org": "https://assets.example.org",
+      "API token": "Token API",
+      "A personal token Snipe-IT makes for a user. incentru uses it to work with Snipe-IT as that user.": "Un token personal pe care Snipe-IT îl creează pentru un utilizator. incentru îl folosește ca să lucreze în Snipe-IT ca acel utilizator.",
+      "Your name (top right) → Manage API Keys → Create New Token: type incentru as the name and click Create.": "Meniul cu numele tău (dreapta sus) → Manage API Keys → Create New Token: scrie incentru ca nume și apasă Create.",
+      "Paste the token here": "Lipește tokenul aici",
+      "Make one in Snipe-IT": "Creează unul în Snipe-IT",
+      "Timeout (seconds)": "Timp de așteptare (secunde)",
+      "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
+      "Verify TLS certificate": "Verifică certificatul TLS",
+      "Leave on. Turn off only for a test system that uses a certificate it made itself.": "Lasă pornit. Oprește doar pentru un sistem de test care folosește un certificat creat de el însuși.",
+      "CA certificate": "Certificat CA",
+      "A PEM certificate authority to trust, for a server whose certificate a private authority signed. Empty uses the system authorities.": "O autoritate de certificare PEM în care să ai încredere, pentru un server al cărui certificat a fost semnat de o autoritate privată. Dacă o lași goală, se folosesc autoritățile din sistem.",
+      "Sign in to Snipe-IT as an administrator and create a user for incentru under Admin → People. Give it permission to view and check out assets, and to create and edit users if incentru should do that.": "Autentifică-te în Snipe-IT ca administrator și creează un utilizator pentru incentru în Admin → People. Dă-i permisiunea de a vedea și de a preda active și, dacă incentru trebuie să facă asta, de a crea și edita utilizatori.",
+      "Sign in as that user, click the name at the top right and choose Manage API Keys.": "Autentifică-te cu acel utilizator, apasă numele din dreapta sus și alege Manage API Keys.",
+      "Click Create New Token, type incentru as the name and click Create.": "Apasă Create New Token, scrie incentru ca nume și apasă Create.",
+      "Copy the token straight away, because Snipe-IT shows it only once. Paste it here with your server's address.": "Copiază tokenul imediat, pentru că Snipe-IT îl arată o singură dată. Lipește-l aici împreună cu adresa serverului tău.",
+      "Snipe-IT did not accept the token, or the user may not do this.": "Snipe-IT nu a acceptat tokenul sau este posibil ca utilizatorul să nu aibă voie să facă asta.",
+      "Make a new token under your name → Manage API Keys and paste it here. Check that the user is active and has the permissions for what incentru should do, such as viewing and checking out assets or editing users.": "Creează un token nou din meniul cu numele tău → Manage API Keys și lipește-l aici. Verifică dacă utilizatorul este activ și are permisiunile pentru ce trebuie să facă incentru, cum ar fi vizualizarea și predarea activelor sau editarea utilizatorilor.",
+      "This address doesn't answer as a Snipe-IT server.": "Această adresă nu răspunde ca un server Snipe-IT.",
+      "Use the address you open Snipe-IT at, such as https://assets.example.org, without /api.": "Folosește adresa la care deschizi Snipe-IT, de exemplu https://assets.example.org, fără /api.",
+      "See what someone has": "Vezi ce are cineva",
+      "In {system}, list the assets checked out to jordan@example.org.": "În {system}, listează activele predate lui jordan@example.org.",
+      "Collect equipment from someone who left": "Preia echipamentele de la cineva care a plecat",
+      "In {system}, check in everything checked out to sam@example.org, who has left, and stop them from signing in.": "În {system}, primește înapoi tot ce a fost predat lui sam@example.org, care a plecat, și oprește-i autentificarea.",
+      "Hand out a laptop": "Dă un laptop",
+      "In {system}, check out the laptop with asset tag LAP-0042 to jordan@example.org.": "În {system}, predă laptopul cu eticheta de activ LAP-0042 lui jordan@example.org.",
+      "Check in an asset": "Primește un activ înapoi",
+      "Check out an asset": "Predă un activ",
+      "Create a person": "Creează o persoană",
+      "Find an asset": "Găsește un activ",
+      "Find a person": "Găsește o persoană",
+      "List assets": "Listează activele",
+      "List the assets of a person": "Listează activele unei persoane",
+      "Allow or block sign-in": "Permite sau blochează autentificarea"
+    }
+  }
 }

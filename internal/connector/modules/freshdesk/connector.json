@@ -1,13 +1,13 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 1,
+  "language": 4,
   "key": "freshdesk",
   "name": "Freshdesk",
-  "version": "1.1.0",
+  "version": "1.4.0",
   "publisher": "incentru",
   "category": "helpdesk",
-  "description": "Find and read Freshdesk tickets, contacts and help articles, reply to customers and update tickets.",
+  "description": "Find and read Freshdesk tickets, contacts and help articles, reply to customers, update tickets in bulk and see overdue tickets and ratings.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#freshdesk",
   "logo": "logo.svg",
   "connection": {
@@ -660,7 +660,15 @@
           "json": "compact({'body': input.body.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;').replace('\\n', '<br>'), 'private': truthy(input.private), 'notify_emails': type(input.notify_emails) == string ? dyn(input.notify_emails.split(',').map(e, e.trim()).filter(e, e != '')) : input.notify_emails})"
         }
       ],
-      "output": "{'ticket_id': input.ticket_id, 'note_id': text(get(r.note.body, 'id', '')), 'private': get(r.note.body, 'private', truthy(input.private)), 'created': true}"
+      "output": "{'ticket_id': input.ticket_id, 'note_id': text(get(r.note.body, 'id', '')), 'private': get(r.note.body, 'private', truthy(input.private)), 'created': true}",
+      "preview": {
+        "read": "get_ticket",
+        "input": "{'ticket_id': input.ticket_id}",
+        "target": "before == null ? 'Ticket ' + text(input.ticket_id) : 'Ticket ' + text(get(before, 'ticket_id', input.ticket_id)) + ': ' + text(get(before, 'subject'))",
+        "rows": "[{'field': 'Note', 'after': input.private == false ? 'public note' : 'private note'}]"
+      },
+      "undo": false,
+      "undo_note": "Delete the note in Freshdesk to undo it; anyone it notified has already been emailed."
     },
     "reply_to_ticket": {
       "title": "Reply to a ticket",
@@ -699,7 +707,15 @@
           "json": "compact({'body': input.body.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;').replace('\\n', '<br>'), 'from_email': input.from_email, 'cc_emails': type(input.cc_emails) == string ? dyn(input.cc_emails.split(',').map(e, e.trim()).filter(e, e != '')) : input.cc_emails})"
         }
       ],
-      "output": "{'ticket_id': input.ticket_id, 'reply_id': text(get(r.reply.body, 'id', '')), 'sent': true}"
+      "output": "{'ticket_id': input.ticket_id, 'reply_id': text(get(r.reply.body, 'id', '')), 'sent': true}",
+      "preview": {
+        "read": "get_ticket",
+        "input": "{'ticket_id': input.ticket_id}",
+        "target": "before == null ? 'Ticket ' + text(input.ticket_id) : 'Ticket ' + text(get(before, 'ticket_id', input.ticket_id)) + ': ' + text(get(before, 'subject'))",
+        "rows": "[{'field': 'Reply', 'after': 'emailed to the requester'}]"
+      },
+      "undo": false,
+      "undo_note": "A reply is emailed to the requester and can't be taken back."
     },
     "update_ticket": {
       "title": "Update a ticket",
@@ -776,7 +792,577 @@
           "json": "cel.bind(sn, {'open': 2, 'pending': 3, 'resolved': 4, 'closed': 5}, cel.bind(pn, {'low': 1, 'medium': 2, 'high': 3, 'urgent': 4}, compact({'status': present(input.status) ? dyn(v.status in sn ? sn[v.status] : int(v.status)) : null, 'priority': present(input.priority) ? dyn(v.priority in pn ? pn[v.priority] : int(v.priority)) : null, 'responder_id': present(input.responder_id) ? dyn(int(text(input.responder_id).trim())) : null, 'group_id': present(input.group_id) ? dyn(int(text(input.group_id).trim())) : null})))"
         }
       ],
-      "output": "cel.bind(st, {'2': 'open', '3': 'pending', '4': 'resolved', '5': 'closed'}, cel.bind(pr, {'1': 'low', '2': 'medium', '3': 'high', '4': 'urgent'}, cel.bind(t, obj(r.update.body), {'ticket_id': input.ticket_id, 'status': cel.bind(s, text(get(t, 'status', '')), s in st ? st[s] : s), 'priority': cel.bind(p, text(get(t, 'priority', '')), p in pr ? pr[p] : p), 'responder_id': present(get(t, 'responder_id')) ? dyn(text(t.responder_id)) : null, 'group_id': present(get(t, 'group_id')) ? dyn(text(t.group_id)) : null, 'updated': true})))"
+      "output": "cel.bind(st, {'2': 'open', '3': 'pending', '4': 'resolved', '5': 'closed'}, cel.bind(pr, {'1': 'low', '2': 'medium', '3': 'high', '4': 'urgent'}, cel.bind(t, obj(r.update.body), {'ticket_id': input.ticket_id, 'status': cel.bind(s, text(get(t, 'status', '')), s in st ? st[s] : s), 'priority': cel.bind(p, text(get(t, 'priority', '')), p in pr ? pr[p] : p), 'responder_id': present(get(t, 'responder_id')) ? dyn(text(t.responder_id)) : null, 'group_id': present(get(t, 'group_id')) ? dyn(text(t.group_id)) : null, 'updated': true})))",
+      "preview": {
+        "read": "get_ticket",
+        "input": "{'ticket_id': input.ticket_id}",
+        "target": "before == null ? 'Ticket ' + text(input.ticket_id) : 'Ticket ' + text(get(before, 'ticket_id', input.ticket_id)) + ': ' + text(get(before, 'subject'))",
+        "rows": "(present(input.status) ? [{'field': 'Status', 'before': text(get(before, 'status')), 'after': text(input.status)}] : []) + (present(input.priority) ? [{'field': 'Priority', 'before': text(get(before, 'priority')), 'after': text(input.priority)}] : []) + (present(input.responder_id) ? [{'field': 'Agent', 'before': text(get(before, 'responder_id')), 'after': text(input.responder_id)}] : []) + (present(input.group_id) ? [{'field': 'Group', 'before': text(get(before, 'group_id')), 'after': text(input.group_id)}] : [])"
+      },
+      "undo_note": "Change the fields back to undo it."
+    },
+    "list_agents": {
+      "title": "List agents",
+      "description": "Lists the helpdesk's agents with their id, email and whether they are available, to assign tickets to.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "max": {
+            "type": "integer",
+            "description": "the most to list; 100 when empty",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "agents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "agent_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "available": {
+                  "type": "boolean"
+                },
+                "occasional": {
+                  "type": "boolean"
+                },
+                "group_ids": {
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "agents": "organisational",
+        "agent_id": "identifier",
+        "name": "personal",
+        "email": "personal",
+        "available": "organisational",
+        "occasional": "organisational",
+        "group_ids": "identifier",
+        "count": "organisational"
+      },
+      "defaults": {
+        "max": 100
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/agents'",
+          "query": {
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "paginate": {
+            "type": "page",
+            "items": "objects(resp.body)",
+            "size": "100",
+            "limit": "int(input.max)"
+          }
+        }
+      ],
+      "output": "{'agents': r.list.items.map(a, {'agent_id': text(get(a, 'id', '')), 'name': get(a, 'contact.name'), 'email': get(a, 'contact.email'), 'available': get(a, 'available') == true, 'occasional': get(a, 'occasional') == true, 'group_ids': get(a, 'group_ids', []).map(g, text(g))}), 'count': size(r.list.items)}"
+    },
+    "list_groups": {
+      "title": "List groups",
+      "description": "Lists the agent groups tickets can be assigned to.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "max": {
+            "type": "integer",
+            "description": "the most to list; 100 when empty",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "group_id": {
+                  "type": "string"
+                },
+                "group": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "agent_ids": {
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "groups": "organisational",
+        "group_id": "identifier",
+        "group": "organisational",
+        "agent_ids": "identifier",
+        "count": "organisational"
+      },
+      "defaults": {
+        "max": 100
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/groups'",
+          "query": {
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "paginate": {
+            "type": "page",
+            "items": "objects(resp.body)",
+            "size": "100",
+            "limit": "int(input.max)"
+          }
+        }
+      ],
+      "output": "{'groups': r.list.items.map(g, {'group_id': text(get(g, 'id', '')), 'group': get(g, 'name'), 'description': text(get(g, 'description')), 'agent_ids': get(g, 'agent_ids', []).map(x, text(x))}), 'count': size(r.list.items)}"
+    },
+    "update_tickets": {
+      "title": "Update several tickets",
+      "description": "Assigns up to 100 tickets to an agent or group, or changes their status or priority, in one go. Freshdesk does it in the background: the result is a job; Check a background job says when it is done. Freshdesk may email requesters about a status change, as it does when an agent makes it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "ticket_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 1,
+            "maxItems": 100,
+            "description": "the ticket ids, from List tickets or Search tickets; at most 100"
+          },
+          "responder_id": {
+            "type": "string",
+            "description": "the agent to assign, from List agents"
+          },
+          "group_id": {
+            "type": "string",
+            "description": "the group to assign, from List groups"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "",
+              "open",
+              "pending",
+              "resolved",
+              "closed"
+            ],
+            "description": "the new status"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "",
+              "low",
+              "medium",
+              "high",
+              "urgent"
+            ],
+            "description": "the new priority"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string"
+          },
+          "tickets": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "job_id": "identifier",
+        "tickets": "organisational"
+      },
+      "defaults": {
+        "responder_id": "",
+        "group_id": "",
+        "status": "",
+        "priority": ""
+      },
+      "checks": [
+        {
+          "if": "type(input.ticket_ids) != list || size(input.ticket_ids) == 0 || size(input.ticket_ids) > 100",
+          "error": "'Give between 1 and 100 ticket ids.'"
+        },
+        {
+          "if": "text(input.responder_id) == '' && text(input.group_id) == '' && text(input.status) == '' && text(input.priority) == ''",
+          "error": "'Say what to change: the agent, the group, the status or the priority.'"
+        },
+        {
+          "if": "!text(input.responder_id).matches('^[0-9]*$') || !text(input.group_id).matches('^[0-9]*$')",
+          "error": "'The agent and the group are numbers, from List agents and List groups.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "update",
+          "method": "POST",
+          "path": "'/tickets/bulk_update'",
+          "json": "{'bulk_action': {'ids': input.ticket_ids.map(i, int(i)), 'properties': compact({'responder_id': text(input.responder_id) != '' ? dyn(int(text(input.responder_id))) : null, 'group_id': text(input.group_id) != '' ? dyn(int(text(input.group_id))) : null, 'status': text(input.status) != '' ? dyn({'open': 2, 'pending': 3, 'resolved': 4, 'closed': 5}[text(input.status)]) : null, 'priority': text(input.priority) != '' ? dyn({'low': 1, 'medium': 2, 'high': 3, 'urgent': 4}[text(input.priority)]) : null})}}"
+        }
+      ],
+      "output": "{'job_id': text(get(r.update.body, 'job_id')), 'tickets': size(input.ticket_ids)}",
+      "preview": {
+        "target": "string(size(input.ticket_ids)) + ' tickets'",
+        "rows": "[text(input.responder_id) != '' ? [{'field': 'Agent', 'before': '', 'after': text(input.responder_id)}] : [], text(input.group_id) != '' ? [{'field': 'Group', 'before': '', 'after': text(input.group_id)}] : [], text(input.status) != '' ? [{'field': 'Status', 'before': '', 'after': text(input.status)}] : [], text(input.priority) != '' ? [{'field': 'Priority', 'before': '', 'after': text(input.priority)}] : []].flatten()"
+      },
+      "undo_note": "To undo it, change the tickets back; each ticket's activity in Freshdesk shows what it was before. Emails Freshdesk sent can't be taken back."
+    },
+    "get_job": {
+      "title": "Check a background job",
+      "description": "Says whether a job Freshdesk runs in the background, such as updating several tickets, is done, and which tickets failed.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "the job's id, from Update several tickets"
+          }
+        },
+        "required": [
+          "job_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "progress": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "failed": {
+            "type": "array"
+          }
+        }
+      },
+      "classes": {
+        "job_id": "identifier",
+        "status": "organisational",
+        "progress": "organisational",
+        "failed": "organisational",
+        "ticket_id": "identifier",
+        "message": "text"
+      },
+      "require": [
+        "job_id"
+      ],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/jobs/' + seg(text(input.job_id))",
+          "ok_status": [
+            404
+          ],
+          "after": [
+            {
+              "if": "r.get.status == 404",
+              "code": "not_found",
+              "error": "'There is no job ' + text(input.job_id) + '.'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(j, obj(r.get.body), {'job_id': text(get(j, 'id', input.job_id)), 'status': text(get(j, 'status')), 'progress': get(j, 'progress'), 'failed': objects(get(j, 'data', [])).filter(x, get(x, 'success') == false).map(x, {'ticket_id': text(get(x, 'id', '')), 'message': text(first([get(x, 'message'), toJSON(get(x, 'errors'))]))})})"
+    },
+    "overdue_tickets": {
+      "title": "List overdue tickets",
+      "description": "Lists open and pending tickets whose resolution, or first response, is due on or before a day. Give today's date to see what is overdue or due today. Freshdesk search finds at most 300 tickets.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "before": {
+            "type": "string",
+            "description": "tickets due on or before this day, a date such as 2026-12-14"
+          },
+          "first_response": {
+            "type": "boolean",
+            "description": "true looks at the first response due date instead of the resolution due date; Freshdesk keeps that date, so tickets already answered are listed too"
+          },
+          "max": {
+            "type": "integer",
+            "description": "the most to list; 100 when empty",
+            "minimum": 1,
+            "maximum": 300
+          }
+        },
+        "required": [
+          "before"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "tickets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ticket_id": {
+                  "type": "string"
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "priority": {
+                  "type": "string"
+                },
+                "responder_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "group_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "due_by": {
+                  "type": "string"
+                },
+                "first_response_due_by": {
+                  "type": "string"
+                },
+                "updated_at": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "tickets": "organisational",
+        "ticket_id": "identifier",
+        "subject": "text",
+        "status": "organisational",
+        "priority": "organisational",
+        "responder_id": "identifier",
+        "group_id": "identifier",
+        "due_by": "organisational",
+        "first_response_due_by": "organisational",
+        "updated_at": "organisational",
+        "count": "organisational",
+        "total": "organisational"
+      },
+      "require": [
+        "before"
+      ],
+      "defaults": {
+        "first_response": false,
+        "max": 100
+      },
+      "checks": [
+        {
+          "if": "!text(input.before).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give before as a date, such as 2026-12-14.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "search",
+          "method": "GET",
+          "path": "'/search/tickets'",
+          "query": {
+            "query": "'\"(status:2 OR status:3) AND ' + (input.first_response == true ? 'fr_due_by' : 'due_by') + \":<'\" + text(input.before) + \"'\\\"\"",
+            "page": "page.number"
+          },
+          "paginate": {
+            "type": "page",
+            "items": "objects(get(resp.body, 'results', []))",
+            "size": "30",
+            "limit": "int(input.max)",
+            "max_pages": 10
+          }
+        }
+      ],
+      "output": "cel.bind(st, {'2': 'open', '3': 'pending', '4': 'resolved', '5': 'closed'}, cel.bind(pr, {'1': 'low', '2': 'medium', '3': 'high', '4': 'urgent'}, {'tickets': r.search.items.map(t, {'ticket_id': text(get(t, 'id', '')), 'subject': get(t, 'subject'), 'status': cel.bind(s, text(get(t, 'status', '')), s in st ? st[s] : s), 'priority': cel.bind(p, text(get(t, 'priority', '')), p in pr ? pr[p] : p), 'responder_id': present(get(t, 'responder_id')) ? dyn(text(t.responder_id)) : null, 'group_id': present(get(t, 'group_id')) ? dyn(text(t.group_id)) : null, 'due_by': get(t, 'due_by'), 'first_response_due_by': get(t, 'fr_due_by'), 'updated_at': get(t, 'updated_at')}), 'count': size(r.search.items), 'total': int(first([get(r.search.body, 'total'), size(r.search.items)]))}))"
+    },
+    "satisfaction_ratings": {
+      "title": "List satisfaction ratings",
+      "description": "Lists the satisfaction survey answers customers gave, with their feedback. Needs a Freshdesk plan with satisfaction surveys.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "description": "only ratings given on or after this day, a date such as 2026-12-01; the last 30 days when empty"
+          },
+          "max": {
+            "type": "integer",
+            "description": "the most to list; 100 when empty",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "ratings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "rating_id": {
+                  "type": "string"
+                },
+                "ticket_id": {
+                  "type": "string"
+                },
+                "agent_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "group_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "rating": {
+                  "type": "string"
+                },
+                "feedback": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "happy": {
+            "type": "integer"
+          },
+          "unhappy": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "ratings": "organisational",
+        "rating_id": "identifier",
+        "ticket_id": "identifier",
+        "agent_id": "identifier",
+        "group_id": "identifier",
+        "rating": "organisational",
+        "feedback": "text",
+        "created_at": "organisational",
+        "count": "organisational",
+        "happy": "organisational",
+        "unhappy": "organisational"
+      },
+      "defaults": {
+        "since": "",
+        "max": 100
+      },
+      "checks": [
+        {
+          "if": "text(input.since) != '' && !text(input.since).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give since as a date, such as 2026-12-01.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/surveys/satisfaction_ratings'",
+          "query": {
+            "created_since": "text(input.since) == '' ? '' : text(input.since) + 'T00:00:00Z'",
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "ok_status": [
+            403,
+            404
+          ],
+          "after": [
+            {
+              "if": "r.list.status == 403 || r.list.status == 404",
+              "code": "permission_denied",
+              "error": "'Freshdesk refused to list satisfaction ratings: the plan must include satisfaction surveys, and the API key must belong to an administrator or a supervisor.'"
+            }
+          ],
+          "paginate": {
+            "type": "page",
+            "items": "resp.status >= 400 ? [] : objects(resp.body)",
+            "size": "100",
+            "limit": "int(input.max)"
+          }
+        }
+      ],
+      "output": "cel.bind(lb, {'103': 'extremely happy', '102': 'very happy', '101': 'happy', '100': 'neutral', '-101': 'unhappy', '-102': 'very unhappy', '-103': 'extremely unhappy'}, cel.bind(rs, r.list.items.map(x, cel.bind(v, type(get(x, 'ratings')) == map && size(get(x, 'ratings')) > 0 ? text(get(x, 'ratings')[get(x, 'ratings').map(k, k)[0]]) : '', {'rating_id': text(get(x, 'id', '')), 'ticket_id': text(get(x, 'ticket_id', '')), 'agent_id': present(get(x, 'agent_id')) ? dyn(text(x.agent_id)) : null, 'group_id': present(get(x, 'group_id')) ? dyn(text(x.group_id)) : null, 'rating': v in lb ? lb[v] : v, 'feedback': text(get(x, 'feedback')), 'created_at': get(x, 'created_at')})), {'ratings': rs, 'count': size(rs), 'happy': size(rs.filter(x, x.rating.endsWith('happy') && !x.rating.endsWith('unhappy'))), 'unhappy': size(rs.filter(x, x.rating.endsWith('unhappy')))}))"
     }
   },
   "checks": [
@@ -839,5 +1425,69 @@
         "get_ticket"
       ]
     }
-  ]
+  ],
+  "translations": {
+    "ro": {
+      "Find and read Freshdesk tickets, contacts and help articles, reply to customers, update tickets in bulk and see overdue tickets and ratings.": "Găsește și citește tichete, contacte și articole de ajutor din Freshdesk, răspunde clienților, actualizează tichete în bloc și vezi tichetele întârziate și evaluările.",
+      "Helpdesk address": "Adresa serviciului de asistență",
+      "The address you open your Freshdesk helpdesk at.": "Adresa la care deschizi serviciul tău de asistență Freshdesk.",
+      "https://example.freshdesk.com": "https://example.freshdesk.com",
+      "API key": "Cheie API",
+      "The key that lets incentru act as one Freshdesk agent. Take it from that agent's own profile.": "Cheia care lasă incentru să acționeze ca un agent Freshdesk. Ia-o din profilul acelui agent.",
+      "Your profile picture (top right) → Profile Settings → API Key, in the right-hand pane.": "Poza ta de profil (dreapta sus) → Profile Settings → API Key, în panoul din dreapta.",
+      "Timeout (seconds)": "Timp de așteptare (secunde)",
+      "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
+      "Sign in to Freshdesk as the agent incentru should act as, or make an agent for it first.": "Conectează-te în Freshdesk ca agentul în numele căruia să acționeze incentru sau creează mai întâi un agent pentru el.",
+      "Check the agent's role can view tickets, contacts and solution articles, and can add notes and replies and edit tickets if you use those actions.": "Verifică dacă rolul agentului poate vedea tichete, contacte și articole din Solutions și, dacă folosești aceste acțiuni, dacă poate adăuga note și răspunsuri și edita tichete.",
+      "Click your profile picture in the top right, choose Profile Settings and copy the API Key from the right-hand pane.": "Apasă pe poza ta de profil din dreapta sus, alege Profile Settings și copiază API Key din panoul din dreapta.",
+      "Paste your helpdesk address and the key here.": "Lipește aici adresa serviciului de asistență și cheia.",
+      "Freshdesk did not accept the API key, or the agent may not do this.": "Freshdesk nu a acceptat cheia API sau agentul nu are voie să facă asta.",
+      "Copy the key again from Profile Settings while signed in as that agent; a key stops working if the agent is deactivated. If the key is right, give the agent's role more rights. The Sprout plan has no API key.": "Copiază din nou cheia din Profile Settings, conectat ca acel agent; o cheie nu mai funcționează dacă agentul este dezactivat. Dacă cheia este corectă, dă rolului agentului mai multe drepturi. Planul Sprout nu are cheie API.",
+      "The helpdesk address is not valid.": "Adresa serviciului de asistență nu este validă.",
+      "Give the address starting with https://, such as https://example.freshdesk.com.": "Scrie adresa care începe cu https://, de exemplu https://example.freshdesk.com.",
+      "This address does not answer as a Freshdesk helpdesk.": "Această adresă nu răspunde ca un serviciu de asistență Freshdesk.",
+      "Check the helpdesk address: it is https:// followed by your subdomain and .freshdesk.com.": "Verifică adresa serviciului de asistență: este https:// urmat de subdomeniul tău și .freshdesk.com.",
+      "Help articles": "Articole de ajutor",
+      "How your AI reads your knowledge-base articles. Your team writes them for customers, so your AI reads them with names hidden unless you choose otherwise.": "Cum citește AI-ul tău articolele din baza de cunoștințe. Echipa ta le scrie pentru clienți, așa că AI-ul le citește cu numele ascunse, dacă nu alegi altfel.",
+      "Ticket text": "Textul tichetului",
+      "How your AI reads what people write in tickets. Anyone can write one and they often name other people, so your AI gets a short summary written by a model you run, not the text, unless you choose otherwise.": "Cum citește AI-ul tău ce scriu oamenii în tichete. Oricine poate scrie unul și adesea apar nume de oameni, așa că AI-ul tău primește un scurt rezumat scris de un model pe care îl rulezi tu, nu textul, dacă nu alegi altfel.",
+      "Answer open tickets": "Răspunde la tichetele deschise",
+      "In {system}, go through the open tickets, draft a reply to each from our knowledge base and show me the drafts before sending anything.": "În {system}, parcurge tichetele deschise, scrie câte un răspuns pentru fiecare pe baza bazei noastre de cunoștințe și arată-mi ciornele înainte să trimiți ceva.",
+      "Summarise today's tickets": "Rezumă tichetele de azi",
+      "In {system}, summarise the tickets that came in today: what people asked about and which ones look urgent.": "În {system}, rezumă tichetele primite azi: despre ce au întrebat oamenii și care par urgente.",
+      "Find tickets nobody has picked up": "Găsește tichetele pe care nu le-a luat nimeni",
+      "In {system}, list the open tickets that have no agent yet, oldest first.": "În {system}, listează tichetele deschise care nu au încă niciun agent, începând cu cele mai vechi.",
+      "Check a customer's history": "Verifică istoricul unui client",
+      "In {system}, find the contact jordan@example.org and summarise their tickets from the last three months.": "În {system}, găsește contactul jordan@example.org și rezumă tichetele lui din ultimele trei luni.",
+      "Add a note to a ticket": "Adaugă o notă la un tichet",
+      "Delete the note in Freshdesk to undo it; anyone it notified has already been emailed.": "Șterge nota din Freshdesk ca s-o anulezi; cei notificați au primit deja un e-mail.",
+      "Find contacts": "Găsește contacte",
+      "Get an article": "Obține un articol",
+      "Get a contact": "Obține un contact",
+      "Get a ticket": "Obține un tichet",
+      "List tickets": "Listează tichetele",
+      "Reply to a ticket": "Răspunde la un tichet",
+      "A reply is emailed to the requester and can't be taken back.": "Răspunsul este trimis prin e-mail solicitantului și nu poate fi retras.",
+      "Search articles": "Caută articole",
+      "Search tickets": "Caută tichete",
+      "Update a ticket": "Actualizează un tichet",
+      "Change the fields back to undo it.": "Pune câmpurile înapoi ca să anulezi.",
+      "Note": "Notă",
+      "public note": "notă publică",
+      "private note": "notă privată",
+      "Reply": "Răspuns",
+      "emailed to the requester": "trimis solicitantului pe e-mail",
+      "Status": "Stare",
+      "Priority": "Prioritate",
+      "Agent": "Agent",
+      "Group": "Grup",
+      "List agents": "Listează agenții",
+      "List groups": "Listează grupurile",
+      "Update several tickets": "Actualizează mai multe tichete",
+      "Check a background job": "Verifică o sarcină din fundal",
+      "List overdue tickets": "Listează tichetele întârziate",
+      "List satisfaction ratings": "Listează evaluările de satisfacție",
+      "To undo it, change the tickets back; each ticket's activity in Freshdesk shows what it was before. Emails Freshdesk sent can't be taken back.": "Pentru a anula, schimbă tichetele înapoi; activitatea fiecărui tichet din Freshdesk arată cum era înainte. E-mailurile trimise de Freshdesk nu pot fi retrase."
+    }
+  }
 }

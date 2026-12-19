@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 1,
+  "language": 4,
   "key": "ntfy",
   "name": "ntfy",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "incentru",
   "category": "alerts",
   "description": "Send push notifications to phones and computers through ntfy.",
@@ -203,5 +203,44 @@
         "send_notification"
       ]
     }
-  ]
+  ],
+  "translations": {
+    "ro": {
+      "Send push notifications to phones and computers through ntfy.": "Trimite notificări push pe telefoane și computere prin ntfy.",
+      "Server address": "Adresa serverului",
+      "The address of your ntfy server. Leave as it is to use the public ntfy.sh; only change it for your own server.": "Adresa serverului tău ntfy. Lasă-o cum este ca să folosești ntfy.sh public; schimbă-o doar pentru propriul server.",
+      "https://ntfy.example.org": "https://ntfy.example.org",
+      "Access token": "Token de acces",
+      "A token of the ntfy user to publish as. Use it, or a username and password, when the topic is protected. Leave empty for open topics.": "Un token al utilizatorului ntfy în numele căruia publici. Folosește-l, sau un nume de utilizator și o parolă, când topicul este protejat. Lasă gol pentru topicuri deschise.",
+      "Sign in to the ntfy web app → Account → Access tokens → Create access token.": "Conectează-te în aplicația web ntfy → Account → Access tokens → Create access token.",
+      "tk_example": "tk_example",
+      "Open your ntfy account": "Deschide contul tău ntfy",
+      "Username": "Nume de utilizator",
+      "The ntfy user to publish as, with the password. Leave both empty for open topics or when you use a token.": "Utilizatorul ntfy în numele căruia publici, cu parola lui. Lasă ambele goale pentru topicuri deschise sau când folosești un token.",
+      "ada": "ada",
+      "Password": "Parolă",
+      "The password of that ntfy user.": "Parola acelui utilizator ntfy.",
+      "Timeout (seconds)": "Timp de așteptare (secunde)",
+      "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
+      "Check the TLS certificate": "Verifică certificatul TLS",
+      "Leave on. Turn off only for a test system that uses a certificate it made itself.": "Lasă pornit. Oprește doar pentru un sistem de test care folosește un certificat creat de el însuși.",
+      "CA certificate": "Certificat CA",
+      "A PEM certificate of the authority that signed the server certificate, when it is not a public one.": "Un certificat PEM al autorității care a semnat certificatul serverului, când acesta nu este public.",
+      "-----BEGIN CERTIFICATE-----": "-----BEGIN CERTIFICATE-----",
+      "Open topics need no sign-in: leave the token, username and password empty.": "Topicurile deschise nu cer autentificare: lasă goale tokenul, numele de utilizator și parola.",
+      "For a protected topic, use a ntfy user for incentru. On your own server, an administrator adds users with the ntfy user command.": "Pentru un topic protejat, folosește un utilizator ntfy pentru incentru. Pe propriul server, un administrator adaugă utilizatori cu comanda ntfy user.",
+      "Give that user write-only access to the topics incentru should publish to.": "Dă-i acelui utilizator acces doar de scriere la topicurile în care trebuie să publice incentru.",
+      "Sign in to the ntfy web app as that user, open Account, and under Access tokens click Create access token. Copy it, because ntfy shows it only once.": "Conectează-te în aplicația web ntfy ca acel utilizator, deschide Account și, la Access tokens, apasă Create access token. Copiază-l, pentru că ntfy îl arată o singură dată.",
+      "Paste the token here, or enter the username and password instead. Leave the server address as it is for ntfy.sh.": "Lipește tokenul aici sau introdu în schimb numele de utilizator și parola. Lasă adresa serverului cum este pentru ntfy.sh.",
+      "ntfy did not accept the sign-in, or the user may not publish.": "ntfy nu a acceptat autentificarea sau este posibil ca utilizatorul să nu aibă voie să publice.",
+      "Check the token, or the username and password. Make a new token under Account → Access tokens if needed, and check the user has write access to the topic.": "Verifică tokenul sau numele de utilizator și parola. Creează un token nou la Account → Access tokens dacă e nevoie și verifică dacă utilizatorul are acces de scriere la topic.",
+      "This address doesn't answer as a ntfy server.": "Această adresă nu răspunde ca un server ntfy.",
+      "Use the address of your ntfy server, such as https://ntfy.example.org, or leave https://ntfy.sh for the public one.": "Folosește adresa serverului tău ntfy, de exemplu https://ntfy.example.org, sau lasă https://ntfy.sh pentru cel public.",
+      "Send an urgent notification": "Trimite o notificare urgentă",
+      "Send a high-priority notification to {system} with the title \"Backup failed\" saying last night's backup did not finish.": "Trimite în {system} o notificare cu prioritate mare, cu titlul \"Backup failed\", care spune că backupul de azi-noapte nu s-a terminat.",
+      "Send a reminder": "Trimite o reamintire",
+      "Send a notification to {system} reminding me to renew the example.org domain this week.": "Trimite în {system} o notificare care îmi amintește să reînnoiesc săptămâna asta domeniul example.org.",
+      "Send a notification": "Trimite o notificare"
+    }
+  }
 }

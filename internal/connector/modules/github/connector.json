@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 1,
+  "language": 4,
   "key": "github",
   "name": "GitHub",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "incentru",
   "category": "code",
   "description": "Invite and remove people in your GitHub organisation, manage teams, and open and comment on issues.",
@@ -428,5 +428,47 @@
         "remove_member"
       ]
     }
-  ]
+  ],
+  "translations": {
+    "ro": {
+      "Invite and remove people in your GitHub organisation, manage teams, and open and comment on issues.": "Invită și elimină persoane din organizația ta GitHub, gestionează echipe și deschide și comentează probleme.",
+      "Access token (classic)": "Token de acces (classic)",
+      "A personal access token made for the account incentru acts as. It lets incentru manage the organisation's members and teams and work with issues. You can delete it at any time on the same page.": "Un token personal de acces creat pentru contul în numele căruia acționează incentru. Lasă incentru să gestioneze membrii și echipele organizației și să lucreze cu probleme. Îl poți șterge oricând, pe aceeași pagină.",
+      "Your profile picture → Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token → Generate new token (classic): type incentru as the note, tick admin:org and repo, then click Generate token.": "Poza ta de profil → Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token → Generate new token (classic): scrie incentru ca notă, bifează admin:org și repo, apoi apasă Generate token.",
+      "Make one in GitHub": "Creează unul în GitHub",
+      "Organisation": "Organizația",
+      "The name of your organisation, as it appears in its address: github.com/<name>.": "Numele organizației tale, așa cum apare în adresa ei: github.com/<name>.",
+      "example-org": "example-org",
+      "API address": "Adresa API",
+      "Only for GitHub Enterprise Server: the address of its API. Leave as it is for github.com.": "Doar pentru GitHub Enterprise Server: adresa API-ului lui. Lasă-o așa cum este pentru github.com.",
+      "https://github.example.org/api/v3": "https://github.example.org/api/v3",
+      "Timeout (seconds)": "Timp de așteptare (secunde)",
+      "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
+      "Sign in to GitHub with an account that is an owner of the organisation, or make a separate account for incentru and ask an owner to make it one.": "Conectează-te în GitHub cu un cont care este proprietar al organizației sau creează un cont separat pentru incentru și roagă un proprietar să-l facă proprietar.",
+      "Open your profile picture → Settings → Developer settings → Personal access tokens → Tokens (classic) and click Generate new token (classic).": "Deschide poza ta de profil → Settings → Developer settings → Personal access tokens → Tokens (classic) și apasă Generate new token (classic).",
+      "Type incentru as the note and tick admin:org (to manage members and teams) and repo (to open and comment on issues).": "Scrie incentru ca notă și bifează admin:org (pentru gestionarea membrilor și echipelor) și repo (pentru deschiderea și comentarea problemelor).",
+      "Click Generate token and copy it: GitHub shows it only once. Paste it here with the organisation name.": "Apasă Generate token și copiază tokenul: GitHub îl arată o singură dată. Lipește-l aici împreună cu numele organizației.",
+      "If the organisation uses SAML single sign-on, open the token in your list of tokens and click Configure SSO, then Authorize next to the organisation.": "Dacă organizația folosește SAML single sign-on, deschide tokenul în lista ta de tokenuri și apasă Configure SSO, apoi Authorize lângă organizație.",
+      "GitHub did not accept the token, or it lacks a permission.": "GitHub nu a acceptat tokenul sau îi lipsește o permisiune.",
+      "Check that the token has not expired or been deleted under Settings → Developer settings → Personal access tokens, and that it has the admin:org and repo scopes. The account must be an owner of the organisation. If the organisation uses SAML single sign-on, authorise the token for it with Configure SSO.": "Verifică dacă tokenul nu a expirat și nu a fost șters în Settings → Developer settings → Personal access tokens și dacă are scope-urile admin:org și repo. Contul trebuie să fie proprietar al organizației. Dacă organizația folosește SAML single sign-on, autorizează tokenul pentru ea cu Configure SSO.",
+      "A setting is missing.": "Lipsește o setare.",
+      "Give an access token and the name of your organisation.": "Scrie un token de acces și numele organizației tale.",
+      "GitHub cannot find this organisation.": "GitHub nu găsește această organizație.",
+      "Check the organisation name: it is the part after github.com/ in its address. A token that cannot see the organisation gives the same answer; if you use GitHub Enterprise Server, also check the API address.": "Verifică numele organizației: este partea de după github.com/ din adresa ei. Un token care nu vede organizația dă același răspuns; dacă folosești GitHub Enterprise Server, verifică și adresa API.",
+      "See who has access": "Vezi cine are acces",
+      "In {system}, list the organisation's members and the teams each one is in.": "În {system}, listează membrii organizației și echipele din care face parte fiecare.",
+      "Invite someone": "Invită pe cineva",
+      "In {system}, invite jordan@example.org to the organisation and add them to the developers team.": "În {system}, invită jordan@example.org în organizație și adaugă-l în echipa developers.",
+      "Remove someone who left": "Elimină pe cineva care a plecat",
+      "In {system}, remove the user sam-example from the organisation.": "În {system}, elimină utilizatorul sam-example din organizație.",
+      "Add to a team": "Adaugă într-o echipă",
+      "Comment on an issue": "Comentează la o problemă",
+      "Create an issue": "Creează o problemă",
+      "Invite a member": "Invită un membru",
+      "List members": "Listează membrii",
+      "List teams": "Listează echipele",
+      "Remove from a team": "Scoate dintr-o echipă",
+      "Remove a member": "Elimină un membru"
+    }
+  }
 }
