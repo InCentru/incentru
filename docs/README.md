@@ -39,6 +39,7 @@ Let an AI tool work on your systems while it only sees placeholders.
 For routines that run day and night, and for teams.
 
 - [Servers](servers.md): install incentru on a server and connect the app to it.
+- [Run your own relay](relay.md): let apps reach a server from other networks.
 - [InCentru Cloud](cloud.md): one place for many machines.
 - [Install with a terminal](install.md#with-a-terminal) and the [command reference](commands.md).
 - [Secrets and org keys](secrets.md) and [Sending records to a SIEM](siem.md).

@@ -4,6 +4,7 @@
 package pairing
 
 import (
+	"cmp"
 	"context"
 	"crypto/hmac"
 	"crypto/tls"
@@ -43,9 +44,11 @@ type Server struct {
 	path string // the paired apps' file
 	now  func() time.Time
 
-	mu   sync.Mutex
-	code *pending
-	apps []App
+	mu       sync.Mutex
+	code     *pending
+	apps     []App
+	onChange func()
+	relayURL func() string
 }
 
 type pending struct {
@@ -75,6 +78,20 @@ func OpenServer(dir, name string) (*Server, error) {
 
 // Fingerprint is the server key's fingerprint, which the app pins.
 func (s *Server) Fingerprint() string { return s.id.Fingerprint }
+
+// Identity is the server's key.
+func (s *Server) Identity() Identity { return s.id }
+
+// AppFingerprints are the fingerprints of the paired apps' keys.
+func (s *Server) AppFingerprints() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]string, len(s.apps))
+	for i, a := range s.apps {
+		out[i] = a.Fingerprint
+	}
+	return out
+}
 
 // TLSConfig is the configuration of the listener for apps: TLS 1.3 only, with the server's key,
 // asking every app for its certificate. Any certificate passes the handshake: whether it belongs
@@ -110,6 +127,40 @@ type PairRequest struct {
 type PairAnswer struct {
 	Name  string `json:"name"`
 	Proof []byte `json:"proof"`
+	// Relay is the URL of the relay that reaches the server from other networks, or "".
+	Relay string `json:"relay,omitempty"`
+}
+
+// RelayHeader is the header on every answer to a paired app that names the relay the server is
+// reachable through, or RelayNone.
+const RelayHeader = "Incentru-Relay"
+
+// RelayNone is RelayHeader's value when the server is reachable through no relay.
+const RelayNone = "none"
+
+// OnChange makes f run after an app is paired or unpaired.
+func (s *Server) OnChange(f func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.onChange = f
+}
+
+// SetRelayURL makes f give the URL of the relay the server is reachable through ("" for none),
+// which paired apps are told.
+func (s *Server) SetRelayURL(f func() string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.relayURL = f
+}
+
+func (s *Server) relay() string {
+	s.mu.Lock()
+	f := s.relayURL
+	s.mu.Unlock()
+	if f == nil {
+		return ""
+	}
+	return f()
 }
 
 // Pair checks an app's proof of the code on the connection r came on. The code is spent by this
@@ -140,6 +191,9 @@ func (s *Server) Pair(r *http.Request, in PairRequest, serverName string) (PairA
 		return PairAnswer{}, err
 	}
 	s.apps = apps
+	if s.onChange != nil {
+		go s.onChange()
+	}
 	return PairAnswer{Name: serverName, Proof: proof(code.key, serverContext, b)}, nil
 }
 
@@ -203,6 +257,9 @@ func (s *Server) Unpair(name string) (bool, error) {
 		return false, err
 	}
 	s.apps = apps
+	if s.onChange != nil {
+		go s.onChange()
+	}
 	return true, nil
 }
 
@@ -259,6 +316,7 @@ func (s *Server) Handler(name func() string, next http.Handler) http.Handler {
 				return
 			}
 			answer, err := s.Pair(r, in, name())
+			answer.Relay = s.relay()
 			switch {
 			case errors.Is(err, ErrCode):
 				writeError(w, http.StatusForbidden, "That code didn't work. Make a new one on the server and try again.")
@@ -276,6 +334,7 @@ func (s *Server) Handler(name func() string, next http.Handler) http.Handler {
 			writeError(w, http.StatusUnauthorized, "This app is not paired with this server.")
 			return
 		}
+		w.Header().Set(RelayHeader, cmp.Or(s.relay(), RelayNone))
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), appKey{}, app)))
 	})
 }

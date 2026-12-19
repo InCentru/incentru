@@ -16,6 +16,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 )
 
@@ -30,6 +32,8 @@ var ErrNotServer = errors.New("what answers at that address is not the server")
 type Paired struct {
 	Name        string
 	Fingerprint string
+	// Relay is the URL of the relay that reaches the server from other networks, or "".
+	Relay string
 }
 
 // Pair pairs the app, with its identity, with the server at address using code. When want is
@@ -111,7 +115,8 @@ func Pair(ctx context.Context, app Identity, appName, address, code, want string
 	if !hmac.Equal(answer.Proof, proof(key, serverContext, b)) {
 		return Paired{}, ErrNotServer
 	}
-	return Paired{Name: cleanName(answer.Name), Fingerprint: fp}, nil
+	relay, _ := RelayURL(answer.Relay)
+	return Paired{Name: cleanName(answer.Name), Fingerprint: fp, Relay: relay}, nil
 }
 
 func checkPinned(raw [][]byte, want string) error {
@@ -126,8 +131,13 @@ func checkPinned(raw [][]byte, want string) error {
 }
 
 // Transport is an HTTP transport to a paired server: mutual TLS 1.3 with the app's key, which
-// accepts only the server key pinned as fingerprint.
-func Transport(app Identity, fingerprint string) *http.Transport {
+// accepts only the server key pinned as fingerprint. When dial is set, it makes every connection
+// in place of a TCP connection to the request's address; TLS runs over it just the same.
+func Transport(app Identity, fingerprint string, dial func(ctx context.Context) (net.Conn, error)) *http.Transport {
+	dialContext := (&net.Dialer{Timeout: 10 * time.Second}).DialContext
+	if dial != nil {
+		dialContext = func(ctx context.Context, _, _ string) (net.Conn, error) { return dial(ctx) }
+	}
 	return &http.Transport{
 		TLSClientConfig: &tls.Config{
 			MinVersion:         tls.VersionTLS13,
@@ -137,10 +147,30 @@ func Transport(app Identity, fingerprint string) *http.Transport {
 				return checkPinned(raw, fingerprint)
 			},
 		},
-		DialContext:         (&net.Dialer{Timeout: 10 * time.Second}).DialContext,
+		DialContext:         dialContext,
 		TLSHandshakeTimeout: 10 * time.Second,
 		IdleConnTimeout:     90 * time.Second,
 		MaxIdleConnsPerHost: 4,
 		ForceAttemptHTTP2:   false,
 	}
+}
+
+// RelayURL checks the URL of a relay: https, or http to a loopback address only. It gives the
+// URL without a trailing slash, and false when it is not one the app may use.
+func RelayURL(raw string) (string, bool) {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return "", false
+	}
+	switch u.Scheme {
+	case "https":
+	case "http":
+		ip := net.ParseIP(u.Hostname())
+		if u.Hostname() != "localhost" && (ip == nil || !ip.IsLoopback()) {
+			return "", false
+		}
+	default:
+		return "", false
+	}
+	return strings.TrimSuffix(u.String(), "/"), true
 }

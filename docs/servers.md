@@ -98,9 +98,36 @@ sudo incentru apply -f servers.yaml
 - `--prune` also removes the systems and routines an earlier apply added that the file no longer lists. Anything you added another way stays.
 - `--state-dir DIR` applies to another folder. Run as an administrator on a machine with the service installed, `apply` works in the service's folder.
 
+## Reach a server from anywhere
+
+By default, apps reach a server only on its local network. A relay lets paired apps reach it from other networks too.
+
+You need a relay key, which starts with `inr_`. It comes from InCentru Cloud, or from whoever runs your own relay: see [Run your own relay](relay.md). A relay key is not a setup key (`inc_`), which makes the machine a node of InCentru Cloud. Treat a relay key like a password.
+
+On the server, run this as an administrator (on Windows, in a terminal opened as administrator, without `sudo`):
+
+```sh
+sudo incentru server relay inr_...
+```
+
+It checks the key with the relay, saves it and prints: "Apps paired with this server can now reach it from anywhere, through relay.example.org. The relay passes on encrypted traffic it can't read." The service keeps connected to the relay and reconnects by itself. The key is kept in `server/relay.json` in the state folder, readable only by the service.
+
+```sh
+sudo incentru server relay       # whether the relay is on, and whether it is connected
+sudo incentru server relay off   # apps reach this server only on the same network again
+```
+
+`incentru server status` also shows a `Relay:` line.
+
+Apps need nothing. The server tells each paired app which relay it uses, on pairing and on every answer. The app tries the server's address on the local network first, for 3 seconds, then the relay. After the direct address fails, it tries the relay first for five minutes. In the app, the server's row reads "Connected over the internet" when it is reached through the relay. Under **Details**, **Reachable** reads "From anywhere, through relay.example.org" or "Only on the same network as the server".
+
+Pairing still needs the same network: the server refuses pairing through a relay. Only apps already paired with the server get through the relay, and `server unpair NAME` stops an app at once, there and through the relay.
+
+The app and the server run the same mutual TLS 1.3 over the relay as on the local network, so the relay can't read or change what passes. It sees who connects and when, not what is said. See [A relay](security-model.md#a-relay).
+
 ## Firewalls
 
-Apps connect to the server on TCP port 7438, or the port you gave with `--listen`. Open it for the computers your team uses. Without a setup key, the server connects out only to the systems it looks after; with one, it also connects to InCentru Cloud. Apps reach a server directly, on the local network.
+Apps connect to the server on TCP port 7438, or the port you gave with `--listen`. Open it for the computers your team uses. Without a setup key, the server connects out only to the systems it looks after; with one, it also connects to InCentru Cloud. Apps reach a server directly, on the local network. A server that uses a relay also connects out to it over HTTPS (port 443), and needs no open port for that.
 
 To be found, the server answers multicast DNS queries on UDP port 5353 (the same service printers and file shares use). Apps on another network, over a VPN, or a server in a container on a bridge network can't find it this way: type its address there.
 

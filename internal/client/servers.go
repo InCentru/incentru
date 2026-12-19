@@ -14,10 +14,12 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/pairing"
+	"github.com/InCentru/incentru/internal/relay"
 )
 
 // PairCode is what `incentru server pair` shows: the code, until when it works, and how an app
@@ -40,6 +42,10 @@ type ServerView struct {
 	LastSeen    *time.Time `json:"last_seen,omitempty"`
 	// Reachable says the server answered just now.
 	Reachable bool `json:"reachable"`
+	// Via is how the app last reached the server: "direct" on the same network, or "relay".
+	Via string `json:"via,omitempty"`
+	// Relay is the host of the relay the server is reachable through from other networks, or "".
+	Relay string `json:"relay,omitempty"`
 }
 
 // ServersView is the Server and team screen.
@@ -60,6 +66,7 @@ func innerPath(p string) string {
 }
 
 func (s *Server) serverRoutes(mux *http.ServeMux) {
+	s.relayRoutes(mux)
 	// On a server: `incentru server pair`, `server apps` and `server unpair` ask with the launch key.
 	mux.HandleFunc("POST /api/server/pair-code", func(w http.ResponseWriter, r *http.Request) {
 		if !s.launcher(r) || s.pair == nil {
@@ -160,7 +167,7 @@ func (s *Server) serverRoutes(mux *http.ServeMux) {
 			fail(w, http.StatusInternalServerError, err.Error())
 			return
 		}
-		reply(w, viewOf(entry, true))
+		reply(w, viewOf(entry, true, "direct"))
 	})
 	mux.HandleFunc("DELETE /api/servers/{id}", func(w http.ResponseWriter, r *http.Request) {
 		if !s.fullSession(w, r) {
@@ -215,9 +222,15 @@ func serverAddress(typed string) (string, bool) {
 	return net.JoinHostPort(host, port), true
 }
 
-func viewOf(p pairing.PairedServer, reachable bool) ServerView {
+func viewOf(p pairing.PairedServer, reachable bool, via string) ServerView {
 	v := ServerView{ID: p.ID, Name: p.Name, Address: p.Address, Fingerprint: pairing.ShowFingerprint(p.Fingerprint),
 		Paired: p.Paired, Reachable: reachable}
+	if reachable {
+		v.Via = via
+	}
+	if u, err := url.Parse(p.Relay); err == nil && p.Relay != "" {
+		v.Relay = u.Host
+	}
 	if !p.LastSeen.IsZero() {
 		seen := p.LastSeen
 		v.LastSeen = &seen
@@ -233,7 +246,12 @@ func (s *Server) serversView(ctx context.Context) ServersView {
 	for i, p := range list {
 		go func() {
 			defer func() { done <- struct{}{} }()
-			ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+			wait := 4 * time.Second
+			if p.Relay != "" {
+				// Time for the direct attempt and then the relay.
+				wait = directTimeout + relay.DialTimeout
+			}
+			ctx, cancel := context.WithTimeout(ctx, wait)
 			defer cancel()
 			req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+p.Address+"/api/me", nil)
 			reachable := false
@@ -247,7 +265,7 @@ func (s *Server) serversView(ctx context.Context) ServersView {
 				s.servers.Seen(p.ID, s.now())
 				p, _ = s.servers.Get(p.ID)
 			}
-			out.Servers[i] = viewOf(p, reachable)
+			out.Servers[i] = viewOf(p, reachable, s.pathOf(p.ID).last())
 		}()
 	}
 	for range list {
@@ -256,21 +274,134 @@ func (s *Server) serversView(ctx context.Context) ServersView {
 	return out
 }
 
-// serverClient is the HTTP client to a paired server, over mutual TLS with its pinned key.
+// serverClient is the HTTP client to a paired server, over mutual TLS with its pinned key: on
+// the same network, or through the relay the server named.
 func (s *Server) serverClient(p pairing.PairedServer) *http.Client {
-	key := p.ID + " " + p.Fingerprint
+	key := p.ID + " " + p.Fingerprint + " " + p.Address + " " + p.Relay
 	if c, ok := s.serverHTTP.Load(key); ok {
 		return c.(*http.Client)
 	}
+	dial := func(ctx context.Context) (net.Conn, error) { return s.dialServer(ctx, p) }
 	c := &http.Client{
-		Transport: pairing.Transport(s.servers.Identity(), p.Fingerprint),
-		Timeout:   90 * time.Second,
+		Transport: &relayNews{
+			next: pairing.Transport(s.servers.Identity(), p.Fingerprint, dial),
+			id:   p.ID, servers: s.servers,
+		},
+		Timeout: 90 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
 		},
 	}
-	actual, _ := s.serverHTTP.LoadOrStore(key, c)
+	actual, loaded := s.serverHTTP.LoadOrStore(key, c)
+	if !loaded {
+		// Drop the clients for the server's earlier address or relay.
+		s.serverHTTP.Range(func(k, _ any) bool {
+			if k != key && strings.HasPrefix(k.(string), p.ID+" ") {
+				s.serverHTTP.Delete(k)
+			}
+			return true
+		})
+	}
 	return actual.(*http.Client)
+}
+
+// directTimeout is how long the app tries a server's address on the local network before the
+// relay.
+const directTimeout = 3 * time.Second
+
+// relayFirstFor is how long after a failed direct attempt the app tries the relay first.
+const relayFirstFor = 5 * time.Minute
+
+// serverPath is how the app reaches a paired server.
+type serverPath struct {
+	mu         sync.Mutex
+	via        string
+	relayFirst time.Time // until then, try the relay first
+}
+
+func (sp *serverPath) last() string {
+	sp.mu.Lock()
+	defer sp.mu.Unlock()
+	return sp.via
+}
+
+func (s *Server) pathOf(id string) *serverPath {
+	sp, _ := s.serverPaths.LoadOrStore(id, &serverPath{})
+	return sp.(*serverPath)
+}
+
+// dialServer connects to a paired server: at its address on the local network, then through
+// its relay when it named one. After the address fails, the relay is tried first for a while,
+// so that an app away from the office does not wait for the address every time.
+func (s *Server) dialServer(ctx context.Context, p pairing.PairedServer) (net.Conn, error) {
+	sp := s.pathOf(p.ID)
+	direct := func() (net.Conn, error) {
+		return (&net.Dialer{Timeout: directTimeout}).DialContext(ctx, "tcp", p.Address)
+	}
+	viaRelay := func() (net.Conn, error) {
+		return relay.Dial(ctx, p.Relay, s.servers.Identity(), p.Fingerprint, nil)
+	}
+	took := func(via string, c net.Conn) (net.Conn, error) {
+		sp.mu.Lock()
+		sp.via = via
+		if via == "direct" {
+			sp.relayFirst = time.Time{}
+		}
+		sp.mu.Unlock()
+		return c, nil
+	}
+	if p.Relay == "" {
+		c, err := direct()
+		if err != nil {
+			return nil, err
+		}
+		return took("direct", c)
+	}
+	sp.mu.Lock()
+	relayFirst := s.now().Before(sp.relayFirst)
+	sp.mu.Unlock()
+	if relayFirst {
+		if c, err := viaRelay(); err == nil {
+			return took("relay", c)
+		}
+	}
+	c, err := direct()
+	if err == nil {
+		return took("direct", c)
+	}
+	if relayFirst {
+		return nil, err
+	}
+	sp.mu.Lock()
+	sp.relayFirst = s.now().Add(relayFirstFor)
+	sp.mu.Unlock()
+	c, rerr := viaRelay()
+	if rerr != nil {
+		return nil, errors.Join(err, rerr)
+	}
+	return took("relay", c)
+}
+
+// relayNews records the relay a paired server names on its answers. Only answers over TLS with
+// the server's pinned key reach it, so no one else can point the app at a relay.
+type relayNews struct {
+	next    http.RoundTripper
+	id      string
+	servers *pairing.Servers
+}
+
+func (rn *relayNews) RoundTrip(req *http.Request) (*http.Response, error) {
+	resp, err := rn.next.RoundTrip(req)
+	if err != nil {
+		return nil, err
+	}
+	if v := resp.Header.Get(pairing.RelayHeader); v != "" {
+		if v == pairing.RelayNone {
+			v = ""
+		}
+		rn.servers.SetRelay(rn.id, v)
+	}
+	return resp, nil
 }
 
 // proxyHeaders are the headers of a request the app passes on to a paired server; nothing else,

@@ -52,7 +52,7 @@ func newApp(t *testing.T) *Servers {
 
 func get(t *testing.T, app Identity, fingerprint, address string) (int, string) {
 	t.Helper()
-	c := &http.Client{Transport: Transport(app, fingerprint), Timeout: 5 * time.Second}
+	c := &http.Client{Transport: Transport(app, fingerprint, nil), Timeout: 5 * time.Second}
 	resp, err := c.Get("https://" + address + "/api/me")
 	if err != nil {
 		return 0, err.Error()

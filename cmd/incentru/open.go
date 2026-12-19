@@ -174,11 +174,24 @@ func clientRequest(ctx context.Context, dir, method, path string, out any) error
 // clientSend makes a request with the launch key to the Client running on dir, sending in as
 // JSON unless the method is GET.
 func clientSend(ctx context.Context, dir, method, path string, in, out any) error {
+	return clientSendWithin(ctx, 2*time.Second, dir, method, path, in, out)
+}
+
+// clientError is the Client's answer to a request it did not do, with its words.
+type clientError struct {
+	Status  string
+	Message string
+}
+
+func (e *clientError) Error() string { return "the Client answered " + e.Status }
+
+// clientSendWithin is clientSend, waiting up to wait for the answer.
+func clientSendWithin(ctx context.Context, wait time.Duration, dir, method, path string, in, out any) error {
 	port, key, ok := client.ReadClient(dir)
 	if !ok || key == "" {
 		return errors.New("no Client is running")
 	}
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 	var body io.Reader
 	if method != http.MethodGet {
@@ -200,7 +213,11 @@ func clientSend(ctx context.Context, dir, method, path string, in, out any) erro
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("the Client answered %s", resp.Status)
+		var body struct {
+			Error string `json:"error"`
+		}
+		_ = json.NewDecoder(io.LimitReader(resp.Body, 16<<10)).Decode(&body)
+		return &clientError{Status: resp.Status, Message: body.Error}
 	}
 	if out == nil {
 		return nil
