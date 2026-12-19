@@ -2013,6 +2013,8 @@
  "Stopped by a lock": "Oprit de o blocare",
  "Sundays": "Duminica",
  "%s waits for your OK.": "%s așteaptă aprobarea ta.",
+ "No changes": "Nicio modificare",
+ "%s: worked out when it runs": "%s: se stabilește când rulează",
  "The changes are different now, so the routine asks again.": "Modificările sunt altele acum, așa că rutina cere din nou.",
  "The morning summary goes by email at {time}": "Rezumatul de dimineață se trimite prin e-mail la {time}",
  "The morning summary is off": "Rezumatul de dimineață este oprit",

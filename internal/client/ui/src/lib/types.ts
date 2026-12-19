@@ -58,6 +58,8 @@ export interface Change {
   id: string;
   ai_tool: string;
   ai_tool_name?: string;
+  /** The routine that asks, when a routine does. */
+  routine?: string;
   connection?: string;
   state: string;
   summary?: string;

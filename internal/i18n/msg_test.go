@@ -32,6 +32,12 @@ func TestMsgIsShownInEachLanguage(t *testing.T) {
 	if err := json.Unmarshal(b, &back); err != nil || back.In("ro", module) != m.In("ro", module) {
 		t.Fatalf("read back: %s %v", b, err)
 	}
+	if got := P(1, "%d change", "%d changes").English(); got != "1 change" {
+		t.Fatalf("one thing: %q", got)
+	}
+	if got := P(3, "%d change", "%d changes").Map(strings.ToUpper).English(); got != "3 changes" {
+		t.Fatalf("Map loses the count: %q", got)
+	}
 	if !V("x").Plain() || F("nothing").Plain() || M("x").Plain() {
 		t.Fatal("Plain")
 	}
