@@ -131,7 +131,8 @@ module's name.
 `sign_in` lets a person connect by signing in on the system's own page instead of pasting a token
 (OAuth 2.0 authorization code with PKCE). Register incentru with the system as a public (desktop
 or installed) app that may send the browser back to `http://127.0.0.1` on any port, and to
-`http://localhost` if the system tells them apart.
+`http://localhost` if the system tells them apart. When the app signs in through a paired server, the
+sign-in page must be reachable from the app's computer and the token address from the server.
 
 ```json
 "sign_in": {

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -26,11 +27,17 @@ import (
 // app, not yet paired with it.
 func serverAndApp(t *testing.T) (server *Server, app *harness) {
 	t.Helper()
+	return serverAndAppWith(t, fakeOps{})
+}
+
+// serverAndAppWith is serverAndApp with the server's node.
+func serverAndAppWith(t *testing.T, ops Ops) (server *Server, app *harness) {
+	t.Helper()
 	ps, err := pairing.OpenServer(t.TempDir(), "office-server")
 	if err != nil {
 		t.Fatal(err)
 	}
-	server, err = Start(Config{Ops: fakeOps{}, Pair: ps, PairListen: "127.0.0.1:0", ServerName: "Office server"})
+	server, err = Start(Config{Ops: ops, Pair: ps, PairListen: "127.0.0.1:0", ServerName: "Office server"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,9 +76,9 @@ func pairCode(t *testing.T, server *Server) PairCode {
 	return out
 }
 
-func TestTheAppPairsWithAServerAndSeesItsData(t *testing.T) {
-	server, app := serverAndApp(t)
-	full := map[string]string{"Authorization": "Bearer " + app.session()}
+// pair pairs app with server through the app's API, with the session full.
+func pair(t *testing.T, server *Server, app *harness, full map[string]string) ServerView {
+	t.Helper()
 	code := pairCode(t, server)
 	if code.Port != server.PairAddress().(*net.TCPAddr).Port || code.Name != "Office server" {
 		t.Fatalf("code = %+v", code)
@@ -85,8 +92,15 @@ func TestTheAppPairsWithAServerAndSeesItsData(t *testing.T) {
 	if apps := server.pair.Apps(); len(apps) != 1 || apps[0].Name != "Alex's laptop" {
 		t.Fatalf("server apps = %+v", apps)
 	}
+	return paired
+}
 
-	w = app.do("GET", "/api/servers/"+paired.ID+"/api/overview", "", full)
+func TestTheAppPairsWithAServerAndSeesItsData(t *testing.T) {
+	server, app := serverAndApp(t)
+	full := map[string]string{"Authorization": "Bearer " + app.session()}
+	paired := pair(t, server, app, full)
+
+	w := app.do("GET", "/api/servers/"+paired.ID+"/api/overview", "", full)
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"version":"test"`) {
 		t.Fatalf("overview through the app: %d %s", w.Code, w.Body)
 	}
@@ -210,5 +224,80 @@ func TestTheAppListsServersOnTheLocalNetwork(t *testing.T) {
 	// A server does not look for other servers.
 	if got := server.nearbyServers(context.Background()); len(got) != 0 {
 		t.Fatalf("a server found %+v", got)
+	}
+}
+
+func TestSignInThroughAServerKeepsTheTokenOnTheServer(t *testing.T) {
+	var challenge string
+	auth := fakeAuthorization(t, &challenge)
+	saved, tested := &ConnectionEdit{}, &ConnectionEdit{}
+	server, app := serverAndAppWith(t, signInOps{server: auth.URL, saved: saved, tested: tested})
+	full := map[string]string{"Authorization": "Bearer " + app.session()}
+	on := "/api/servers/" + pair(t, server, app, full).ID
+
+	start := func() SignInStarted {
+		t.Helper()
+		w := app.do("POST", on+"/api/sign-in/start", `{"connector":"example"}`, full)
+		var st SignInStarted
+		if json.Unmarshal(w.Body.Bytes(), &st); w.Code != 200 || st.State == "" {
+			t.Fatalf("start: %d %s", w.Code, w.Body)
+		}
+		u, err := url.Parse(st.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The browser comes back to the app's computer, not to the server.
+		if got := u.Query().Get("redirect_uri"); got != "http://"+app.host+"/signed-in" {
+			t.Fatalf("comes back to %q", got)
+		}
+		challenge = u.Query().Get("code_challenge")
+		return st
+	}
+
+	st := start()
+	if w := app.do("GET", "/signed-in?state="+st.State+"&code=good-code", "", nil); w.Code != 200 {
+		t.Fatalf("signed-in page: %d", w.Code)
+	}
+	w := app.do("GET", "/api/sign-in/"+st.State, "", full)
+	var back SignInBack
+	if json.Unmarshal(w.Body.Bytes(), &back); back.Code != "good-code" {
+		t.Fatalf("what came back, asked of the app: %d %s", w.Code, w.Body)
+	}
+	w = app.do("POST", on+"/api/sign-in/finish", `{"state":"`+st.State+`","code":"good-code"}`, full)
+	var done SignedIn
+	if json.Unmarshal(w.Body.Bytes(), &done); w.Code != 200 || done.Handle == "" ||
+		strings.Contains(w.Body.String(), "rt-secret") || strings.Contains(w.Body.String(), "at-1") {
+		t.Fatalf("finish: %d %s", w.Code, w.Body)
+	}
+	body := `{"name":"example","connector":"example","sign_in":"` + done.Handle + `"}`
+	if w := app.do("POST", on+"/api/connections", body, full); w.Code != 200 || saved.Secrets["token"] != "rt-secret" {
+		t.Fatalf("save on the server: %d %s %+v", w.Code, w.Body, saved)
+	}
+	app.s.mu.Lock()
+	onApp := len(app.s.signedIn) + len(app.s.signIns)
+	app.s.mu.Unlock()
+	if onApp != 0 {
+		t.Fatal("the app keeps a sign-in of the server's")
+	}
+
+	// What the paired app signed in to serves only it, not a session on the server.
+	st = start()
+	w = app.do("POST", on+"/api/sign-in/finish", `{"state":"`+st.State+`","code":"good-code"}`, full)
+	json.Unmarshal(w.Body.Bytes(), &done)
+	if err := server.applySignIn(&ConnectionEdit{SignIn: done.Handle}, ""); err == nil {
+		t.Fatal("a session on the server used the app's sign-in")
+	}
+	st = start()
+	if _, err := server.finishSignIn(context.Background(), SignInFinish{State: st.State, Code: "good-code"}, ""); err == nil {
+		t.Fatal("a session on the server finished the app's sign-in")
+	}
+
+	for _, host := range []string{"127.0.0.1:80/x?y", "127.0.0.1:0", "127.0.0.1:+80", "192.0.2.7:1", "127.0.0.1"} {
+		if loopback(host) {
+			t.Fatalf("%q counts as this computer", host)
+		}
+	}
+	if !loopback("127.0.0.1:8080") || !loopback("[::1]:1") || !loopback("localhost:65535") {
+		t.Fatal("this computer's address is refused")
 	}
 }

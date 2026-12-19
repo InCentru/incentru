@@ -296,6 +296,19 @@ func (s *Server) proxy(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, i18n.Tc(r.Context(), "There is no such server."))
 		return
 	}
+	signIn := r.Method == http.MethodPost && inner == "/api/sign-in/start"
+	if signIn {
+		// The system's sign-in sends the browser back to this app, which must be opened on
+		// this computer for that.
+		if !loopback(r.Host) {
+			fail(w, http.StatusBadRequest, "Signing in works when the Client is opened on this computer. Paste a key or password instead.")
+			return
+		}
+		if s.signInsAwayFull() {
+			fail(w, http.StatusTooManyRequests, "Too many sign-ins are open. Finish one or wait a few minutes.")
+			return
+		}
+	}
 	target := url.URL{Scheme: "https", Host: p.Address, Path: inner, RawQuery: r.URL.RawQuery}
 	var body io.Reader
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -310,6 +323,9 @@ func (s *Server) proxy(w http.ResponseWriter, r *http.Request) {
 		if v := r.Header.Get(h); v != "" {
 			out.Header.Set(h, v)
 		}
+	}
+	if signIn {
+		out.Header.Set(signInHostHeader, r.Host)
 	}
 	resp, err := s.serverClient(p).Do(out)
 	if err != nil {
@@ -328,6 +344,21 @@ func (s *Server) proxy(w http.ResponseWriter, r *http.Request) {
 	}
 	// What a server answers is data, never a page of this app: a browser runs nothing in it.
 	w.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'")
+	if signIn && resp.StatusCode == http.StatusOK {
+		// Note the sign-in, so this app's /signed-in keeps what the system sends back for it.
+		b, err := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
+		var started SignInStarted
+		if err != nil || json.Unmarshal(b, &started) != nil || started.State == "" {
+			w.Header().Del("Content-Length")
+			fail(w, http.StatusBadGateway, i18n.Tc(r.Context(), "Can't reach %s from this computer. Check that it is on and on the same network.", p.Name))
+			return
+		}
+		s.noteSignInAway(started.State)
+		w.Header().Set("Content-Length", strconv.Itoa(len(b)))
+		w.WriteHeader(resp.StatusCode)
+		_, _ = w.Write(b)
+		return
+	}
 	w.WriteHeader(resp.StatusCode)
 	_, _ = io.Copy(w, resp.Body)
 }

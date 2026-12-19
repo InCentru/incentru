@@ -4,6 +4,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- The app can sign in to a system with one button while it shows a server. The server keeps
+  the keys; only a one-time code passes through your computer.
 - The app finds incentru servers on the local network: **Connect to a server** lists them, so
   you choose one and type only the pairing code. Servers answer multicast DNS on UDP port 5353;
   `server install --no-discovery` turns that off. The code still proves which server answers.

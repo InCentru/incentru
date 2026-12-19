@@ -16,8 +16,11 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/InCentru/incentru/internal/pairing"
 )
 
 // Signing in to a system through its own page, instead of pasting a token: OAuth 2.0
@@ -33,6 +36,16 @@ import (
 //     is all the browser gets.
 //  4. Testing or saving the connection with that handle puts the tokens into the connection's
 //     fields, secrets sealed like typed ones. A successful save uses the handle up.
+//
+// While the app shows a paired server, the server does steps 1, 3 and 4 and the app's
+// computer does step 2. The app passes the start on with its own address in the
+// Incentru-Sign-In-Host header; the server keeps the state and the verifier and makes the
+// system send the browser back to /signed-in on the app's computer, which must be a loopback
+// address. The app notes the state it passed on, so its /signed-in keeps what comes back for
+// it. The form then posts the code to the server, which exchanges it and keeps the tokens.
+// Only the code passes through the app's computer: it works once, and only with the verifier,
+// which stays on the server. The tokens never reach the app. Only the paired app that started
+// a sign-in can finish it and use its handle.
 
 const (
 	// signInWait is how long a started sign-in may take to finish.
@@ -48,6 +61,9 @@ const (
 	maxTokenBody = 1 << 16
 	// signedInPath is the page the system's sign-in sends the browser back to.
 	signedInPath = "/signed-in"
+	// signInHostHeader carries, from the app to a paired server, the app's own address, which
+	// the system's sign-in sends the browser back to.
+	signInHostHeader = "Incentru-Sign-In-Host"
 )
 
 // SignInSetup is a connector's sign-in, with its placeholders filled from the connection's
@@ -109,7 +125,7 @@ func (s *Server) noteSignInBack(q url.Values) {
 	now := s.now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if p, ok := s.signIns[b.State]; !ok || now.After(p.expires) {
+	if !s.knownSignIn(b.State, now) {
 		return
 	}
 	if s.signInBack == nil {
@@ -124,7 +140,7 @@ func (s *Server) signInBackFor(state string) (SignInBack, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for k := range s.signInBack {
-		if p, ok := s.signIns[k]; !ok || now.After(p.expires) {
+		if !s.knownSignIn(k, now) {
 			delete(s.signInBack, k)
 		}
 	}
@@ -132,16 +148,71 @@ func (s *Server) signInBackFor(state string) (SignInBack, bool) {
 	return b, ok
 }
 
+// knownSignIn says whether state names a sign-in, started here or on a paired server through
+// this app, that has not run out of time. s.mu must be held.
+func (s *Server) knownSignIn(state string, now time.Time) bool {
+	if p, ok := s.signIns[state]; ok && !now.After(p.expires) {
+		return true
+	}
+	if until, ok := s.signInsAway[state]; ok && !now.After(until) {
+		return true
+	}
+	return false
+}
+
+// noteSignInAway records a sign-in this app started on a paired server, so /signed-in keeps
+// what comes back for it.
+func (s *Server) noteSignInAway(state string) {
+	if state == "" || len(state) > 256 {
+		return
+	}
+	now := s.now()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.signInsAway == nil {
+		s.signInsAway = map[string]time.Time{}
+	}
+	s.signInsAway[state] = now.Add(signInWait)
+}
+
+// signInsAwayFull drops the sign-ins started on paired servers that ran out of time, and says
+// whether as many as allowed are still open.
+func (s *Server) signInsAwayFull() bool {
+	now := s.now()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for k, until := range s.signInsAway {
+		if now.After(until) {
+			delete(s.signInsAway, k)
+		}
+	}
+	return len(s.signInsAway) >= maxSignIns
+}
+
+// signInBy names who started a sign-in made by r: "" for a session on this machine, or the
+// paired app that asked. A sign-in and its tokens serve only who started it.
+func signInBy(r *http.Request) string {
+	if requestScope(r) != ScopeDevice {
+		return ""
+	}
+	if a, ok := pairing.AppOf(r); ok && a.Fingerprint != "" {
+		return "app " + a.Fingerprint
+	}
+	return "app ?"
+}
+
 type pendingSignIn struct {
 	setup    SignInSetup
 	verifier string
 	redirect string
+	by       string
 	expires  time.Time
 }
 
 type signedInTokens struct {
 	set     map[string]any
 	secrets map[string]string
+	by      string
 	expires time.Time
 }
 
@@ -152,10 +223,13 @@ func randomToken(n int) string {
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
-// loopback says whether host (with its port) is this computer.
+// loopback says whether host, with its port, is this computer.
 func loopback(host string) bool {
-	h, _, err := net.SplitHostPort(host)
-	if err != nil {
+	h, port, err := net.SplitHostPort(host)
+	if err != nil || port == "" || strings.Trim(port, "0123456789") != "" {
+		return false
+	}
+	if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
 		return false
 	}
 	if strings.EqualFold(h, "localhost") {
@@ -166,8 +240,8 @@ func loopback(host string) bool {
 }
 
 // startSignIn makes the sign-in page's address for setup, with the browser coming back to
-// host.
-func (s *Server) startSignIn(setup SignInSetup, host string) (SignInStarted, error) {
+// host. by names who starts it, as signInBy does.
+func (s *Server) startSignIn(setup SignInSetup, host, by string) (SignInStarted, error) {
 	if !loopback(host) {
 		return SignInStarted{}, Problemf(http.StatusBadRequest, "Signing in works when the Client is opened on this computer. Paste a key or password instead.")
 	}
@@ -206,18 +280,21 @@ func (s *Server) startSignIn(setup SignInSetup, host string) (SignInStarted, err
 	if s.signIns == nil {
 		s.signIns = map[string]pendingSignIn{}
 	}
-	s.signIns[state] = pendingSignIn{setup: setup, verifier: verifier, redirect: redirect, expires: now.Add(signInWait)}
+	s.signIns[state] = pendingSignIn{setup: setup, verifier: verifier, redirect: redirect, by: by, expires: now.Add(signInWait)}
 	return SignInStarted{URL: u.String(), State: state}, nil
 }
 
-// finishSignIn exchanges the code of the sign-in with state f.State, and keeps the tokens.
-func (s *Server) finishSignIn(ctx context.Context, f SignInFinish) (SignedIn, error) {
+// finishSignIn exchanges the code of the sign-in with state f.State, which by started, and
+// keeps the tokens for by.
+func (s *Server) finishSignIn(ctx context.Context, f SignInFinish, by string) (SignedIn, error) {
 	now := s.now()
 	s.mu.Lock()
 	p, ok := s.signIns[f.State]
-	delete(s.signIns, f.State)
+	if ok && p.by == by {
+		delete(s.signIns, f.State)
+	}
 	s.mu.Unlock()
-	if !ok || f.State == "" || now.After(p.expires) {
+	if !ok || f.State == "" || p.by != by || now.After(p.expires) {
 		return SignedIn{}, Problemf(http.StatusBadRequest, "This sign-in is not known or took too long. Sign in again.")
 	}
 	if f.Code == "" {
@@ -264,7 +341,7 @@ func (s *Server) finishSignIn(ctx context.Context, f SignInFinish) (SignedIn, er
 	if values["access_token"] == "" && values["refresh_token"] == "" {
 		return SignedIn{}, Problemf(http.StatusBadGateway, "The sign-in did not finish: the system gave no key.")
 	}
-	t := signedInTokens{set: map[string]any{}, secrets: map[string]string{}, expires: now.Add(signInKeep)}
+	t := signedInTokens{set: map[string]any{}, secrets: map[string]string{}, by: by, expires: now.Add(signInKeep)}
 	for from, field := range p.setup.Store {
 		v := values[from]
 		if v == "" {
@@ -322,8 +399,9 @@ func tokenResponse(contentType string, body []byte) (map[string]string, error) {
 	return out, nil
 }
 
-// applySignIn puts the tokens of the finished sign-in edit names into edit.
-func (s *Server) applySignIn(edit *ConnectionEdit) error {
+// applySignIn puts the tokens of the finished sign-in edit names into edit, when by finished
+// it.
+func (s *Server) applySignIn(edit *ConnectionEdit, by string) error {
 	if edit.SignIn == "" {
 		return nil
 	}
@@ -331,7 +409,7 @@ func (s *Server) applySignIn(edit *ConnectionEdit) error {
 	t, ok := s.signedIn[edit.SignIn]
 	s.mu.Unlock()
 	edit.SignIn = ""
-	if !ok || s.now().After(t.expires) {
+	if !ok || t.by != by || s.now().After(t.expires) {
 		return Problemf(http.StatusBadRequest, "The sign-in is no longer valid. Sign in again.")
 	}
 	if edit.Secrets == nil {

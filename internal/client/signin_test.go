@@ -142,7 +142,7 @@ func TestSignInKeepsTheTokenOnThisMachine(t *testing.T) {
 
 	// The sign-in is offered only on this computer's address.
 	other := map[string]string{"Authorization": auth2["Authorization"], "Host": "192.0.2.7:1"}
-	if _, err := h.s.startSignIn(SignInSetup{AuthorizeURL: auth.URL + "/authorize"}, other["Host"]); err == nil {
+	if _, err := h.s.startSignIn(SignInSetup{AuthorizeURL: auth.URL + "/authorize"}, other["Host"], ""); err == nil {
 		t.Fatal("started a sign-in coming back to another address")
 	}
 }
