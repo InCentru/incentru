@@ -319,6 +319,9 @@ func TestStoredRunsWaitScheduleAndKeepNoPassword(t *testing.T) {
 	}
 	files, _ := filepath.Glob(filepath.Join(dir, Dir, "runs", "*"))
 	for _, name := range files {
+		if strings.HasSuffix(name, ".lock") {
+			continue
+		}
 		b, _ := os.ReadFile(name)
 		_, plain, err := env.Get(strings.TrimSpace(string(b)))
 		if err != nil || strings.Contains(plain, "Tr1cky-Secret") {

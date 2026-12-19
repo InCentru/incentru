@@ -4,6 +4,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- Task runs hold up better when more than one incentru runs on the computer: cancelling a
+  scheduled run can no longer clash with another incentru starting it, a step that takes longer
+  than ten minutes is no longer marked as stopped while it still runs, and a password a step
+  builds into a longer value, such as a web address, is taken out of the saved run too.
 - The bundled integrations are updated to their latest releases and show in Romanian.
 - The README and the docs lead with the desktop app: download it, answer three questions, and use
   it with or without an AI tool. The command line is under On a server. The docs have an index
