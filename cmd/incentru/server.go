@@ -326,8 +326,11 @@ func serverStatus(ctx context.Context, args []string, stdout, stderr io.Writer) 
 			default:
 				fmt.Fprintf(stdout, "  Waiting:      %d things need you\n", app.Needs.Count)
 			}
-			if app.NextRoutine != nil {
-				fmt.Fprintf(stdout, "  Routines:     %s\n", app.NextRoutine.Text)
+			var rs []client.RoutineSummary
+			if err := clientRequest(ctx, st.StateDir, "GET", "/api/routines", &rs); err == nil {
+				if line := routinesLine(rs); line != "" {
+					fmt.Fprintf(stdout, "  Routines:     %s\n", line)
+				}
 			}
 			if apps, err := pairedApps(ctx, st.StateDir); err == nil {
 				listen := cmp.Or(withSettings(st.StateDir, os.Getenv)("INCENTRU_PAIR_LISTEN"), envFileValue("INCENTRU_PAIR_LISTEN"),
@@ -469,4 +472,28 @@ func discoveryOn(stateDir string) bool {
 		return !ip.IsLoopback()
 	}
 	return host != "localhost"
+}
+
+// routinesLine says how many routines are on and when the next scheduled one runs, such as
+// "2 on, next tomorrow at 08:00"; empty when none is on.
+func routinesLine(rs []client.RoutineSummary) string {
+	on := 0
+	var next *client.RoutineSummary
+	for i, r := range rs {
+		if !r.On {
+			continue
+		}
+		on++
+		if r.NextWords != "" && (next == nil || r.Next.Before(next.Next)) {
+			next = &rs[i]
+		}
+	}
+	if on == 0 {
+		return ""
+	}
+	line := fmt.Sprintf("%d on", on)
+	if next != nil {
+		line += ", next " + next.NextWords
+	}
+	return line
 }

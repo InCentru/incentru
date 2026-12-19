@@ -11,8 +11,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/InCentru/incentru/internal/client"
+	"github.com/InCentru/incentru/internal/local"
 )
 
 func TestClientTurnsOnAReadyRoutine(t *testing.T) {
@@ -63,5 +65,46 @@ func TestRoutinesCommandTurnsOnTheMorningCheck(t *testing.T) {
 	var list []client.RoutineSummary
 	if err := json.Unmarshal(out.Bytes(), &list); err != nil || len(list) != 1 || list[0].When != "Every day at 08:00" || !list[0].On {
 		t.Fatalf("list: %v %s", err, out.String())
+	}
+}
+
+func TestRoutinesRunOnceTheMachineHasAKey(t *testing.T) {
+	directory := t.TempDir()
+	if err := os.Chmod(directory, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	getenv := func(string) string { return "" }
+	ops := &nodeOps{directory: directory, explicitDir: true, getenv: getenv, log: quietLog()}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	if _, err := ops.Routines(ctx); err != nil {
+		t.Fatal(err)
+	}
+	store, err := local.Open(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Key(); err != nil {
+		t.Fatal(err)
+	}
+	s, err := ops.SaveRoutine(ctx, client.RoutineSave{Ready: "morning_check"})
+	if err != nil || !s.On {
+		t.Fatalf("saved: %v %+v", err, s)
+	}
+	go ops.runRoutines(ctx, func(client.Notice) error { return nil })
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		list, err := ops.Routines(ctx)
+		if err == nil && len(list) == 1 && list[0].NextWords != "" {
+			if line := routinesLine(list); !strings.HasPrefix(line, "1 on, next ") {
+				t.Fatalf("status line: %q", line)
+			}
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("no next run: %v %+v", err, list)
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
 }

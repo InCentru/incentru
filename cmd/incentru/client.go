@@ -374,6 +374,8 @@ type nodeOps struct {
 	tasksMu  sync.Mutex
 	tasks    *tasks.Engine
 	routines *routines.Engine
+	// routinesKeyed says routines was made with the local key, so it can run routines.
+	routinesKeyed bool
 	// notify tells the person on the desktop; nil until the Client starts.
 	notify func(client.Notice) error
 	// movedPort is the port the Client opened on because another program held the usual one.
