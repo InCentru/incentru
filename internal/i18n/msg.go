@@ -8,11 +8,16 @@ package i18n
 //   - with Module, Key: a text of a connection's module, which the module's own translations
 //     may translate;
 //   - otherwise Key: a format of this catalog, with %s holes filled by Args in order.
+//
+// With One set, Key and One are a catalog text about Count things (see N): One for one thing,
+// Key for any other number, each with a %d hole for Count.
 type Msg struct {
 	Key    string `json:"key,omitempty"`
 	Module bool   `json:"module,omitempty"`
 	Value  string `json:"value,omitempty"`
 	Args   []Msg  `json:"args,omitempty"`
+	One    string `json:"one,omitempty"`
+	Count  int    `json:"count,omitempty"`
 }
 
 // V is text shown as it is.
@@ -20,6 +25,10 @@ func V(s string) Msg { return Msg{Value: s} }
 
 // F is the catalog format format, its %s holes filled by args.
 func F(format string, args ...Msg) Msg { return Msg{Key: format, Args: args} }
+
+// P is the catalog text about n things, one for one thing and other for any other number, each
+// with a %d hole for n.
+func P(n int, one, other string) Msg { return Msg{Key: other, One: one, Count: n} }
 
 // M is a text of a connection's module.
 func M(text string) Msg { return Msg{Key: text, Module: true} }
@@ -34,6 +43,8 @@ func (m Msg) In(lang string, module func(string) string) string {
 			return m.Key
 		}
 		return module(m.Key)
+	case m.One != "":
+		return N(lang, m.Count, m.One, m.Key, m.Count)
 	}
 	if len(m.Args) == 0 {
 		return T(lang, m.Key)
@@ -60,7 +71,7 @@ func (m Msg) Map(f func(string) string) Msg {
 	case m.Module:
 		return Msg{Key: f(m.Key), Module: true}
 	}
-	out := Msg{Key: m.Key}
+	out := Msg{Key: m.Key, One: m.One, Count: m.Count}
 	if len(m.Args) > 0 {
 		out.Args = make([]Msg, len(m.Args))
 		for i, a := range m.Args {

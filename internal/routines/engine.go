@@ -436,7 +436,7 @@ func (e *Engine) start(ctx context.Context, r contract.Routine, run *Run, p *tas
 		return false
 	}
 	run.TaskRun = tr.ID
-	run.Did = append(run.Did, i18n.F("Started %s: %s.", title, i18n.V(p.Summary())))
+	run.Did = append(run.Did, i18n.F("Started %s: %s.", title, p.SummaryMsg()))
 	return true
 }
 
@@ -552,15 +552,17 @@ func bindingOf(p *tasks.Plan) string {
 
 // ask keeps the plan's changes for the person's OK.
 func (e *Engine) ask(r contract.Routine, run *Run, id string, title i18n.Msg, p *tasks.Plan, req tasks.Request, vars map[string]any, at int) bool {
+	summary := i18n.F("%s: %s", title, p.SummaryMsg())
 	c := approval.Change{Session: Session, Tool: activity.RoutineTool, Task: title.English(), Routine: r.Name, RoutineRun: run.ID,
-		Preview: &approval.Preview{Summary: title.English() + ": " + p.Summary()}}
+		Preview: &approval.Preview{Summary: summary.English(), SummaryMsg: &summary}}
 	for _, sys := range p.Systems {
 		for _, st := range sys.Steps {
 			if !st.Changes || !st.On || st.Skipped {
 				continue
 			}
 			if len(st.Items) == 0 {
-				c.Steps = append(c.Steps, approval.Preview{Summary: st.Title + ": worked out when it runs"})
+				later := i18n.F("%s: worked out when it runs", i18n.M(st.Title))
+				c.Steps = append(c.Steps, approval.Preview{Summary: later.English(), SummaryMsg: &later})
 			}
 			for _, it := range st.Items {
 				if it.Preview != nil {

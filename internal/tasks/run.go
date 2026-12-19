@@ -1030,17 +1030,13 @@ func hasRedacted(v any) bool {
 }
 
 // Summary is "5 changes in 3 systems" in English; the Client says it in the person's language.
-func (p *Plan) Summary() string {
+func (p *Plan) Summary() string { return p.SummaryMsg().English() }
+
+// SummaryMsg is Summary in a form any language can be made from.
+func (p *Plan) SummaryMsg() i18n.Msg {
 	n, systems := p.Changes()
 	if n == 0 {
-		return "No changes"
+		return i18n.F("No changes")
 	}
-	return strings.TrimSpace(fmt.Sprintf("%d %s in %d %s", n, plural(n, "change", "changes"), systems, plural(systems, "system", "systems")))
-}
-
-func plural(n int, one, other string) string {
-	if n == 1 {
-		return one
-	}
-	return other
+	return i18n.F("%s in %s", i18n.P(n, "%d change", "%d changes"), i18n.P(systems, "%d system", "%d systems"))
 }

@@ -135,9 +135,9 @@ func shortName(name string) string {
 	return name
 }
 
-// previewIn puts a change's preview in the request's language: its sentence, rows and undo note
-// from the forms the preview keeps them in, with the words of the connection's module translated
-// by the module. Each connection's module is looked up once.
+// previewIn puts a change's preview and its steps' previews in the request's language: their
+// sentences, rows and undo notes from the forms the previews keep them in, with the words of the
+// connection's module translated by the module. Each connection's module is looked up once.
 func (o *nodeOps) previewIn(ctx context.Context, inForce locks.Locks) func(approval.Change) approval.Change {
 	lang := i18n.From(ctx)
 	var (
@@ -169,7 +169,15 @@ func (o *nodeOps) previewIn(ctx context.Context, inForce locks.Locks) func(appro
 		return f
 	}
 	return func(c approval.Change) approval.Change {
-		c.Preview = translatePreview(c.Preview, lang, module(c.Connection))
+		m := module(c.Connection)
+		c.Preview = translatePreview(c.Preview, lang, m)
+		if len(c.Steps) > 0 {
+			steps := make([]approval.Preview, len(c.Steps))
+			for i := range c.Steps {
+				steps[i] = *translatePreview(&c.Steps[i], lang, m)
+			}
+			c.Steps = steps
+		}
 		return c
 	}
 }

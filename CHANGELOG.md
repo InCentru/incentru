@@ -4,6 +4,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- On Home, a change a routine asks for names the routine instead of "your AI tool", and its
+  summary, and the summaries of its steps, show in the app's language.
 - Task runs hold up better when more than one incentru runs on the computer: cancelling a
   scheduled run can no longer clash with another incentru starting it, a step that takes longer
   than ten minutes is no longer marked as stopped while it still runs, and a password a step

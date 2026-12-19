@@ -269,6 +269,10 @@ func TestABigOrderWaitsForAnOKThenPosts(t *testing.T) {
 	if err != nil || c.Routine != "Big orders to Slack" || !c.Expires.After(now.Add(23*time.Hour)) {
 		t.Fatalf("approval: %+v %v", c, err)
 	}
+	if p := c.Preview; p == nil || p.SummaryMsg == nil || p.SummaryMsg.In("ro", nil) == p.Summary ||
+		!strings.Contains(p.SummaryMsg.In("ro", nil), "1 modificare în 1 sistem") {
+		t.Fatalf("the summary has no Romanian form: %+v", p)
+	}
 	if _, err := w.ap.Decide(c.ID, true, ""); err != nil {
 		t.Fatal(err)
 	}

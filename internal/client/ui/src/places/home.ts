@@ -54,7 +54,7 @@ function waiting(a: Answers): { count: number; need: Need | null } {
   if (!count) return { count, need: null };
   const lines = changes.slice(0, SHOWN_CHANGES).map((c) => {
     const summary = c.summary || t("A change in {system}", { system: c.connection || "incentru" });
-    return t("{summary} · {tool} asked", { summary, tool: toolName(c.ai_tool_name || c.ai_tool) });
+    return t("{summary} · {tool} asked", { summary, tool: c.routine || toolName(c.ai_tool_name || c.ai_tool) });
   });
   if (changes.length > SHOWN_CHANGES) lines.push(tn(changes.length - SHOWN_CHANGES, "and {n} more", "and {n} more"));
   return {
