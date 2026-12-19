@@ -66,6 +66,25 @@ You can also choose **Disconnect** in the app. Either way, the app can no longer
 
 A paired app can't do everything on the server. Do these on the server itself, or with `incentru apply`: update it, change its addresses, set up AI tools or a local model on it, join or leave InCentru Cloud, and export, import or delete all its data.
 
+### Apps that only approve
+
+Several people can pair their apps with one server. Someone who only needs to decide the changes waiting for approval can have an app that does just that:
+
+```sh
+sudo incentru server pair --approve-only
+```
+
+An app paired with that code sees only the changes waiting for approval on the server, and approves or rejects them. It can't see the server's systems, tasks, routines or activity, and the server refuses anything else it asks. To change what an app may do later:
+
+```sh
+sudo incentru server rights "Front desk" approve
+sudo incentru server rights "Front desk" full
+```
+
+The new rights apply from the app's next request. `server apps` lists each app's rights. Apps paired without `--approve-only` have full rights.
+
+The server records which app approved or rejected each change: Activity says "approved from Front desk", and the change shows **Decided from**. A change decided on the server itself names no app. The activity log keeps the app's name and its key's fingerprint (`app`, `app_key`), so two apps paired under the same name are told apart; [SIEM export](siem.md) sends them too.
+
 Signing in to a system with one button works from a paired app too. The system's page opens in the browser on the app's computer, and the server finishes the sign-in and keeps the keys. Only a one-time code passes through the app's computer, and it is useless without a secret that never leaves the server. The app must be opened on its own computer (`127.0.0.1`), and the system's sign-in page must be reachable from there; otherwise paste a key instead.
 
 ## Describe systems and routines in a file

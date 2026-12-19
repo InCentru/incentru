@@ -5,11 +5,11 @@
 <script lang="ts">
   // One change that waits for a person's OK: what it does, the values now and after, why it was
   // asked for, and Approve or Decline. Compact, it shows one line and a Review button.
+  import { approvalsOnly } from "../lib/target.svelte";
   import { onMount } from "svelte";
   import { get } from "../lib/api";
   import { decide, minutesLeft, sentence, who, type Approval, type ApprovalDetail } from "../lib/approvals";
   import { t, tn } from "../lib/i18n";
-  import { phone } from "../lib/session";
   import { toast } from "../lib/store.svelte";
 
   let { change, compact = false, ondone }: { change: Approval; compact?: boolean; ondone?: () => void } = $props();
@@ -106,7 +106,7 @@
       <div class="buttons">
         <button type="button" class="first big" disabled={busy || !left} onclick={() => choose("approve")}>{t("Approve")}</button>
         <button type="button" class="second big" disabled={busy || !left} onclick={() => (declining = true)}>{t("Decline")}</button>
-        {#if !phone()}<a class="link" href={"#approvals/" + encodeURIComponent(change.id)}>{t("See the details")}</a>{/if}
+        {#if !approvalsOnly()}<a class="link" href={"#approvals/" + encodeURIComponent(change.id)}>{t("See the details")}</a>{/if}
       </div>
     {/if}
   {/if}

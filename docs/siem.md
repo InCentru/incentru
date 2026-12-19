@@ -87,6 +87,8 @@ copy. The fields:
 | `approval` | On a change that waits for approval: `requested`, `approved`, `rejected` or `expired`. |
 | `approval_id` | The held change's id. |
 | `approval_by` | `organisation` for an approval in InCentru Cloud; empty for the person in the app. |
+| `app` | The name of the app paired with the server that asked for the call or made the decision; empty for what was done on the server itself. |
+| `app_key` | That app's key fingerprint, which tells apart two apps paired under the same name. |
 
 Fields that are empty or zero are left out. An alert has instead `alert` (`"chain"`), `time`,
 `host`, `seq` and `after` when they apply, and `problem`.

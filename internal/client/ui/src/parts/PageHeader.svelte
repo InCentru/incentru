@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { onServer } from "../lib/target.svelte";
+  import { onServer, serverApprovesOnly } from "../lib/target.svelte";
   import ServerBar from "./ServerBar.svelte";
   /** Every screen's title, with one plain line that says what the screen is for. */
   let { title, line, above, picture, children }: { title: string; line?: string; above?: string; picture?: Snippet; children?: Snippet } = $props();
@@ -19,7 +19,8 @@
   </div>
   {@render children?.()}
 </header>
-{#if onServer()}<ServerBar />{/if}
+<!-- While only the approvals of a server are shown, the app draws the bar above every screen. -->
+{#if onServer() && !serverApprovesOnly()}<ServerBar />{/if}
 
 <style>
   header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 24px}

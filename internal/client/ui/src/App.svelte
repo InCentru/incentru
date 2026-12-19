@@ -5,14 +5,14 @@
 <script lang="ts">
   import { t } from "./lib/i18n";
   import { PARTS, SCREENS } from "./lib/router";
-  import { phone } from "./lib/session";
   import { app, overview, search } from "./lib/store.svelte";
-  import { onServer } from "./lib/target.svelte";
+  import { approvalsOnly, onServer, serverApprovesOnly } from "./lib/target.svelte";
   import Chip from "./parts/Chip.svelte";
   import Gate from "./parts/Gate.svelte";
   import HereOnly from "./parts/HereOnly.svelte";
   import PausedBar from "./parts/PausedBar.svelte";
   import Rail from "./parts/Rail.svelte";
+  import ServerBar from "./parts/ServerBar.svelte";
   import Toast from "./parts/Toast.svelte";
   import Activity from "./places/Activity.svelte";
   import AITools from "./places/AITools.svelte";
@@ -43,8 +43,8 @@
   import Thing from "./places/Thing.svelte";
 
   const screen = $derived(SCREENS[app.route.name]);
-  const parts = $derived(phone() ? undefined : PARTS[screen.place]);
-  const waiting = $derived(phone() ? 0 : overview()?.approvals_pending || 0);
+  const parts = $derived(approvalsOnly() ? undefined : PARTS[screen.place]);
+  const waiting = $derived(approvalsOnly() ? 0 : overview()?.approvals_pending || 0);
   let main = $state<HTMLElement>();
 
   // On a narrow screen the chips scroll sideways: the one for this screen must be in sight.
@@ -59,7 +59,7 @@
     name === "routines" && app.routinesOn ? `${t(label)} · ${app.routinesOn}` : t(label);
 
   function keys(e: KeyboardEvent) {
-    if (app.phase !== "in" || phone() || e.key.toLowerCase() !== "k" || e.ctrlKey === e.metaKey || e.altKey || e.shiftKey) return;
+    if (app.phase !== "in" || approvalsOnly() || e.key.toLowerCase() !== "k" || e.ctrlKey === e.metaKey || e.altKey || e.shiftKey) return;
     e.preventDefault();
     search();
   }
@@ -82,9 +82,10 @@
 {:else if app.phase === "in"}
   <div class="app">
     <a class="skip" href="#main" onclick={skip}>{t("Skip to the main content")}</a>
-    {#if !phone()}<Rail />{/if}
+    {#if !approvalsOnly()}<Rail />{/if}
     <main id="main" tabindex="-1" bind:this={main}>
-      {#if overview()?.paused && !phone()}<PausedBar />{/if}
+      {#if serverApprovesOnly()}<ServerBar />{/if}
+      {#if overview()?.paused && !approvalsOnly()}<PausedBar />{/if}
       {#if parts}
         <nav class="parts" bind:this={chips} aria-label={t(SCREENS[screen.place].title)}>
           {#each parts as part (part.name)}<Chip label={chip(part.name, part.label)} href={`#${part.name}`} on={part.name === app.route.name || (part.name === "tasks" && (app.route.name === "task" || app.route.name === "run")) || (part.name === "routines" && app.route.name === "routine")} />{/each}

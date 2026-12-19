@@ -36,6 +36,8 @@ export interface Entry {
   approval?: string;
   approval_id?: string;
   approval_by?: string;
+  /** The app paired with the server that asked for the call or made the decision. */
+  app?: string;
   task?: string;
   run?: string;
   routine?: string;
@@ -340,7 +342,14 @@ export function requestWords(e: Entry): { what: string; tags: string[]; counts: 
   const approval = (
     e.approval_by
       ? { requested: t("held for the organisation's approval"), approved: t("approved in InCentru Cloud"), rejected: t("rejected in InCentru Cloud"), expired: t("approval expired") }
-      : { requested: t("held for your approval"), approved: t("approved"), rejected: t("rejected"), expired: t("approval expired") }
+      : e.app
+        ? {
+            requested: t("held for your approval"),
+            approved: t("approved from {app}", { app: e.app }),
+            rejected: t("rejected from {app}", { app: e.app }),
+            expired: t("approval expired"),
+          }
+        : { requested: t("held for your approval"), approved: t("approved"), rejected: t("rejected"), expired: t("approval expired") }
   )[e.approval || ""];
   if (approval) tags.push(approval);
   if (!e.ok && !["requested", "rejected", "expired"].includes(e.approval || "")) tags.push(t("failed"));

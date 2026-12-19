@@ -3,12 +3,12 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
+  import { approvalsOnly } from "../lib/target.svelte";
   import { onMount } from "svelte";
   import { get } from "../lib/api";
   import { decide, minutesLeft, sentence, who } from "../lib/approvals";
   import type { ApprovalDetail } from "../lib/approvals";
   import { t, tn } from "../lib/i18n";
-  import { phone } from "../lib/session";
   import { app, toast } from "../lib/store.svelte";
   import type { Preview } from "../lib/types";
   import { when } from "../lib/when";
@@ -126,7 +126,7 @@
   {/if}
 {/snippet}
 
-<a class="back" href={phone() ? "#approvals" : "#activity"}><Icon name="back" size={18} />{phone() ? t("Waiting for you") : t("All activity")}</a>
+<a class="back" href={approvalsOnly() ? "#approvals" : "#activity"}><Icon name="back" size={18} />{approvalsOnly() ? t("Waiting for you") : t("All activity")}</a>
 
 {#if d}
   {@const c = d}
@@ -139,6 +139,7 @@
     {#if c.state === "pending"}<div><dt>{t("Time left to decide")}</dt><dd>{left(c.expires)}</dd></div>{/if}
     {#if c.state === "approved" && !c.routine}<div><dt>{t("Time left for your AI tool")}</dt><dd>{left(c.expires)}</dd></div>{/if}
     <div><dt>{t("State")}</dt><dd>{stateWords[c.state] || c.state}</dd></div>
+    {#if c.decided_by}<div><dt>{t("Decided from")}</dt><dd>{c.decided_by}</dd></div>{/if}
   </dl>
 
   {#if c.why}
@@ -225,7 +226,7 @@
       ? t("Shown with the actual names and details. Only you see them; your AI tool doesn’t.")
       : t("This computer keeps no names or details for changes, so stand-ins are shown.")}
   </p>
-  {#if c.session && !phone()}
+  {#if c.session && !approvalsOnly()}
     <p><a href={"#sessions/" + c.session + "/" + (c.n ?? 0)}>{t("See the conversation")}</a></p>
   {/if}
   <p class="quiet">{t("Opening a change notes in the activity log that you saw its details (how many, never which).")} {t("An approval holds for this exact change only.")}</p>

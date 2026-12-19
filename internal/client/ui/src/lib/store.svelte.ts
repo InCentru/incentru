@@ -9,8 +9,7 @@ import { get, post, put } from "./api";
 import * as cache from "./cache";
 import { t } from "./i18n";
 import { parse, SCREENS, type Route } from "./router";
-import { phone } from "./session";
-import { choose, viewing, type Chosen, type PairedServer } from "./target.svelte";
+import { approvalsOnly, choose, viewing, type Chosen, type PairedServer } from "./target.svelte";
 import type { FindGroup, FindResult, Overview } from "./types";
 
 export const app = $state({
@@ -91,7 +90,7 @@ export function view(server: Chosen): void {
   held = cache.load();
   finding.clear();
   app.routinesOn = undefined;
-  if (location.hash === "#home") redraw();
+  if (location.hash === "#home") void go();
   else location.hash = "#home";
 }
 
@@ -106,13 +105,16 @@ export async function loadServers(): Promise<PairedServer[]> {
 
 /** listed keeps the paired servers as the server answered with them. */
 export function listed(servers: PairedServer[]): PairedServer[] {
+  const before = approvalsOnly();
   viewing.servers = servers;
   const shown = viewing.server;
   if (shown) {
     const still = servers.find((s) => s.id === shown.id);
     if (!still) view(null);
-    else if (still.name !== shown.name) choose(still);
+    else if (still.name !== shown.name || still.rights !== shown.rights) choose(still);
   }
+  // The server may have given this app other rights: show the screens they allow.
+  if (approvalsOnly() !== before) void go();
   return servers;
 }
 
@@ -133,7 +135,7 @@ export const refreshOverview = (): Promise<Overview> => ask("overview", "/api/ov
 /** go shows the screen at the window's address. */
 export async function go(): Promise<void> {
   const before = app.route.hash;
-  const next = parse(location.hash, phone());
+  const next = parse(location.hash, approvalsOnly());
   if (next.hash !== location.hash) history.replaceState(null, "", location.pathname + next.hash);
   if (next.name === "find" && next.arg !== null) {
     finding.text = next.arg;
