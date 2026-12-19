@@ -14,6 +14,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
@@ -21,6 +22,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/InCentru/incentru/internal/discovery"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/pairing"
 )
@@ -50,6 +52,9 @@ type Config struct {
 	// for paired apps.
 	Pair       *pairing.Server
 	PairListen string
+	// PairDiscovery, on a server, lets apps on the local network find it: it answers multicast
+	// DNS queries for its name and pairing port.
+	PairDiscovery bool
 	// ServerName is the name a paired app shows for this server.
 	ServerName string
 	// Servers, in the app, are the servers it is paired with.
@@ -91,8 +96,11 @@ type Server struct {
 	notices  notices  // notifications for the incentru app
 	problems problems // what the app's menu lists beside the changes
 
-	pair       *pairing.Server
-	pairLn     net.Listener // the listener for paired apps, or nil
+	pair     *pairing.Server
+	pairLn   net.Listener // the listener for paired apps, or nil
+	discover bool         // announce the pairing listener on the local network
+	// browse looks for servers on the local network.
+	browse     func(context.Context, time.Duration) ([]discovery.Found, error)
 	serverName string
 	servers    *pairing.Servers
 	appName    string
@@ -132,7 +140,7 @@ func Start(cfg Config) (*Server, error) {
 		ops: cfg.Ops, log: cfg.Log, now: cfg.Now, ln: ln, port: ln.Addr().(*net.TCPAddr).Port,
 		key: key, stateDir: cfg.StateDir, stop: make(chan struct{}),
 		links: map[string]link{}, sessions: map[string]*session{},
-		pair: cfg.Pair, serverName: cfg.ServerName, servers: cfg.Servers, appName: cfg.AppName,
+		pair: cfg.Pair, discover: cfg.PairDiscovery, browse: discovery.Browse, serverName: cfg.ServerName, servers: cfg.Servers, appName: cfg.AppName,
 	}
 	s.loadSessions()
 	if s.first, err = s.newLink(""); err != nil {
@@ -187,28 +195,12 @@ func CheckHost(host string) error {
 	return nil
 }
 
-// sharedSpace is 100.64.0.0/10, the shared address space of RFC 6598, which carrier networks
-// and private overlay networks hand out.
-var sharedSpace = net.IPNet{IP: net.IPv4(100, 64, 0, 0).To4(), Mask: net.CIDRMask(10, 32)}
-
-// virtualBridges are the name prefixes of the network interfaces that container and virtual
-// machine software makes on Linux: other devices on the network cannot reach their addresses.
-var virtualBridges = []string{"docker", "br-", "veth", "virbr", "cni", "podman", "lxcbr", "lxdbr"}
-
 // PrivateAddresses are this machine's private IPv4 addresses (RFC 1918 and 100.64.0.0/10) on
 // the network interfaces that are up and running, sorted: the addresses a device on the same
 // network can reach it at. Container and virtual machine bridges are left out.
 func PrivateAddresses() []string {
-	ifaces, err := net.Interfaces()
-	if err != nil {
-		return []string{}
-	}
 	var addrs []net.Addr
-	for _, i := range ifaces {
-		if i.Flags&net.FlagUp == 0 || i.Flags&net.FlagRunning == 0 || i.Flags&net.FlagLoopback != 0 ||
-			slices.ContainsFunc(virtualBridges, func(p string) bool { return strings.HasPrefix(i.Name, p) }) {
-			continue
-		}
+	for _, i := range discovery.LANInterfaces() {
 		a, err := i.Addrs()
 		if err == nil {
 			addrs = append(addrs, a...)
@@ -230,7 +222,7 @@ func privateIPv4(addrs []net.Addr) []string {
 			ip = v.IP
 		}
 		ip4 := ip.To4()
-		if ip4 == nil || !(ip4.IsPrivate() || sharedSpace.Contains(ip4)) {
+		if a, ok := netip.AddrFromSlice(ip4); !ok || !discovery.IsPrivate(a) {
 			continue
 		}
 		if s := ip4.String(); !seen[s] {
@@ -348,6 +340,7 @@ func (s *Server) Serve(ctx context.Context) error {
 			ErrorLog:          slog.NewLogLogger(s.log.Handler(), slog.LevelError),
 		}
 		go func() { _ = apps.Serve(s.pairLn) }()
+		s.announce(ctx)
 	}
 	select {
 	case err := <-done:
@@ -366,6 +359,39 @@ func (s *Server) Serve(ctx context.Context) error {
 	err := s.srv.Shutdown(shut)
 	<-done
 	return err
+}
+
+// announce lets apps on the local network find the pairing listener until ctx is done or the
+// Client stops. A listener on a loopback address is not announced.
+func (s *Server) announce(ctx context.Context) {
+	if !s.discover {
+		return
+	}
+	tcp, ok := s.pairLn.Addr().(*net.TCPAddr)
+	if !ok {
+		return
+	}
+	a := discovery.Announcement{Name: s.serverName, Key: s.pair.Fingerprint(), Port: tcp.Port}
+	if ip, ok := netip.AddrFromSlice(tcp.IP); ok && !ip.IsUnspecified() {
+		if ip = ip.Unmap(); ip.IsLoopback() || !ip.Is4() {
+			return
+		}
+		a.IP = ip
+	}
+	actx, cancel := context.WithCancel(ctx)
+	go func() {
+		select {
+		case <-s.stop:
+			cancel()
+		case <-actx.Done():
+		}
+	}()
+	go func() {
+		defer cancel()
+		if err := discovery.Announce(actx, a, s.log); err != nil {
+			s.log.Warn("apps on the local network cannot find this server; they type its address instead", "error", err)
+		}
+	}()
 }
 
 // PairAddress is the address the server listens on for paired apps, or nil.

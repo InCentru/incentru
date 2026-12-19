@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -108,6 +109,12 @@ func (s *Server) serverRoutes(mux *http.ServeMux) {
 			return
 		}
 		reply(w, s.serversView(r.Context()))
+	})
+	mux.HandleFunc("GET /api/servers/nearby", func(w http.ResponseWriter, r *http.Request) {
+		if !s.fullSession(w, r) {
+			return
+		}
+		reply(w, map[string]any{"servers": s.nearbyServers(r.Context())})
 	})
 	mux.HandleFunc("POST /api/servers/pair", func(w http.ResponseWriter, r *http.Request) {
 		if !s.fullSession(w, r) {
@@ -398,4 +405,32 @@ func (s *Server) serverApprovals(ctx context.Context, p pairing.PairedServer) ([
 	}
 	s.servers.Seen(p.ID, s.now())
 	return v.Changes, nil
+}
+
+// NearbyServer is an incentru server found on the local network. Its address is only a hint
+// for the form: pairing still checks the server with the code.
+type NearbyServer struct {
+	Name    string `json:"name"`
+	Address string `json:"address"`
+	Paired  bool   `json:"paired"` // this app is already paired with it
+}
+
+// nearbyServers looks for servers on the local network. A server, and an app that cannot
+// pair, lists none; a search that fails lists none too, so the form just asks for the address.
+func (s *Server) nearbyServers(ctx context.Context) []NearbyServer {
+	out := []NearbyServer{}
+	if s.pair != nil || s.servers == nil || s.browse == nil {
+		return out
+	}
+	found, err := s.browse(ctx, 1500*time.Millisecond)
+	if err != nil {
+		s.log.Warn("cannot look for servers on the local network", "error", err)
+		return out
+	}
+	paired := s.servers.List()
+	for _, f := range found {
+		out = append(out, NearbyServer{Name: f.Name, Address: f.Address,
+			Paired: slices.ContainsFunc(paired, func(p pairing.PairedServer) bool { return pairing.SameFingerprint(p.Fingerprint, f.Key) })})
+	}
+	return out
 }

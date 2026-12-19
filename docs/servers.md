@@ -27,6 +27,7 @@ Options:
 
 - `--name NAME`: what to call the server. The default is the machine's name.
 - `--listen ADDRESS`: the address and port apps connect on. The default is `:7438`. It is saved as `INCENTRU_PAIR_LISTEN`.
+- `--no-discovery`: don't let apps on the local network find the server; they type its address instead. It is saved as `INCENTRU_PAIR_DISCOVERY=off`.
 - `--user NAME`: macOS only, the user the service runs as.
 - `--locks-file FILE`: a [lock file](locks.md) for the service.
 - `--setup-key KEY` or `--setup-key-file FILE`: join InCentru Cloud, as described [below](#join-incentru-cloud-instead).
@@ -48,7 +49,9 @@ sudo incentru server pair
 
 It prints a code of 16 characters, the addresses the server can be reached on, and a link. The code works once, for 10 minutes. `--qr` also shows the link as a QR code. It also prints the server's key.
 
-In the app on your computer, open **Settings**, **Server and team**, **Connect to a server**. Type the server's address and the code, or paste the link into the address box. Check that the key under **Details** is the one the server printed.
+In the app on your computer, open **Settings**, **Server and team**, **Connect to a server**. The app lists the servers it finds on the local network under **On this network**: choose yours and type the code. If it isn't listed, type the server's address and the code, or paste the link into the address box. Check that the key under **Details** is the one the server printed.
+
+A server found on the network only fills in the address. The code still proves which server answers, so another machine that claims the server's name can't pair in its place. A server listening only on a loopback address is never listed.
 
 The app then has a switch at the top of the rail. Switch to the server to see its Home, Find, Tasks, Systems, Routines and Activity, including the changes waiting for approval. What you do there runs on the server. The real values appear only in the app, never on the server's terminal, and the AI never sees them. When a routine on the server waits for approval, the app tells you.
 
@@ -96,6 +99,8 @@ sudo incentru apply -f servers.yaml
 ## Firewalls
 
 Apps connect to the server on TCP port 7438, or the port you gave with `--listen`. Open it for the computers your team uses. Without a setup key, the server connects out only to the systems it looks after; with one, it also connects to InCentru Cloud. Apps reach a server directly, on the local network.
+
+To be found, the server answers multicast DNS queries on UDP port 5353 (the same service printers and file shares use). Apps on another network, over a VPN, or a server in a container on a bridge network can't find it this way: type its address there.
 
 ## How pairing protects the connection
 
