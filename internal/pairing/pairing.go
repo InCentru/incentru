@@ -182,6 +182,10 @@ func SameFingerprint(a, b string) bool {
 	return na != "" && hmac.Equal([]byte(na), []byte(nb))
 }
 
+// NormalFingerprint is a fingerprint as Fingerprint writes it, from one written in any case,
+// with or without spaces and dashes.
+func NormalFingerprint(s string) string { return normalFingerprint(s) }
+
 func normalFingerprint(s string) string {
 	var b strings.Builder
 	for _, r := range strings.ToUpper(s) {

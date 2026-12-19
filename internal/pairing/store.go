@@ -31,6 +31,8 @@ type PairedServer struct {
 	Paired      time.Time `json:"paired"`
 	// LastSeen is when the server last answered, or zero.
 	LastSeen time.Time `json:"last_seen,omitzero"`
+	// Relay is the URL of the relay the server said it is reachable through, or "".
+	Relay string `json:"relay,omitempty"`
 }
 
 // Servers is the app's side: its key and the servers it is paired with.
@@ -89,7 +91,7 @@ func (s *Servers) Get(id string) (PairedServer, bool) {
 func (s *Servers) Add(p Paired, address string, now time.Time) (PairedServer, error) {
 	entry := PairedServer{
 		ID: strings.ToLower(p.Fingerprint[:16]), Name: p.Name, Address: address,
-		Fingerprint: p.Fingerprint, Paired: now.UTC(), LastSeen: now.UTC(),
+		Fingerprint: p.Fingerprint, Paired: now.UTC(), LastSeen: now.UTC(), Relay: p.Relay,
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -134,6 +136,34 @@ func (s *Servers) Seen(id string, now time.Time) {
 			return
 		}
 	}
+}
+
+// SetRelay records the relay the server with that id said it is reachable through: a URL that
+// RelayURL accepts, or "" for none. Anything else is ignored. It reports whether it changed.
+func (s *Servers) SetRelay(id, relay string) bool {
+	if relay != "" {
+		var ok bool
+		if relay, ok = RelayURL(relay); !ok {
+			return false
+		}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.list {
+		if s.list[i].ID == id {
+			if s.list[i].Relay == relay {
+				return false
+			}
+			list := slices.Clone(s.list)
+			list[i].Relay = relay
+			if s.save(list) != nil {
+				return false
+			}
+			s.list = list
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Servers) save(list []PairedServer) error {

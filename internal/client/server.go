@@ -25,6 +25,7 @@ import (
 	"github.com/InCentru/incentru/internal/discovery"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/pairing"
+	"github.com/InCentru/incentru/internal/relay"
 )
 
 // LinkLifetime is how long the one-time link works when nobody opens it.
@@ -99,6 +100,12 @@ type Server struct {
 
 	pair     *pairing.Server
 	pairLn   net.Listener // the listener for paired apps, or nil
+	// relayFwd gives the relayed listener the connections of the current relay, relayLn.
+	relayFwd *forwardListener
+	relayMu  sync.Mutex
+	relayLn  *relay.Listener
+	// serverPaths records how the app last reached each paired server, by id.
+	serverPaths sync.Map
 	discover bool         // announce the pairing listener on the local network
 	// browse looks for servers on the local network.
 	browse     func(context.Context, time.Duration) ([]discovery.Found, error)
@@ -169,6 +176,14 @@ func Start(cfg Config) (*Server, error) {
 			return nil, fmt.Errorf("the server cannot listen for apps on %s: %w", addr, err)
 		}
 		s.pairLn = tls.NewListener(pl, cfg.Pair.TLSConfig())
+		s.relayFwd = newForwardListener()
+		cfg.Pair.SetRelayURL(s.relayURL)
+		cfg.Pair.OnChange(func() {
+			if ln := s.currentRelay(); ln != nil {
+				ln.AppsChanged()
+			}
+		})
+		s.loadRelay()
 	}
 	if cfg.Host != "" {
 		if err := s.SetHost(cfg.Host); err != nil {
@@ -329,24 +344,33 @@ func (s *Server) Handler() http.Handler { return s.handler }
 func (s *Server) Serve(ctx context.Context) error {
 	done := make(chan error, 1)
 	go func() { done <- s.srv.Serve(s.ln) }()
-	var apps *http.Server
+	var apps, relayed *http.Server
 	if s.pairLn != nil {
-		apps = &http.Server{
-			Handler:           s.pair.Handler(func() string { return s.serverName }, s.deviceGuard(s.routes())),
-			ReadHeaderTimeout: 10 * time.Second,
-			ReadTimeout:       60 * time.Second,
-			WriteTimeout:      120 * time.Second,
-			IdleTimeout:       90 * time.Second,
-			MaxHeaderBytes:    16 << 10,
-			ErrorLog:          slog.NewLogLogger(s.log.Handler(), slog.LevelError),
+		handler := s.pair.Handler(func() string { return s.serverName }, s.deviceGuard(s.routes()))
+		appServer := func(h http.Handler) *http.Server {
+			return &http.Server{
+				Handler:           h,
+				ReadHeaderTimeout: 10 * time.Second,
+				ReadTimeout:       60 * time.Second,
+				WriteTimeout:      120 * time.Second,
+				IdleTimeout:       90 * time.Second,
+				MaxHeaderBytes:    16 << 10,
+				ErrorLog:          slog.NewLogLogger(s.log.Handler(), slog.LevelError),
+			}
 		}
+		apps = appServer(handler)
 		go func() { _ = apps.Serve(s.pairLn) }()
+		// Apps on other networks come through the relay, over the same TLS with pinned keys.
+		relayed = appServer(relayedHandler(handler))
+		go func() { _ = relayed.Serve(tls.NewListener(s.relayFwd, s.pair.TLSConfig())) }()
 		s.announce(ctx)
 	}
+	defer s.stopRelay()
 	select {
 	case err := <-done:
 		if apps != nil {
 			apps.Close()
+			relayed.Close()
 		}
 		return err
 	case <-ctx.Done():
@@ -356,6 +380,7 @@ func (s *Server) Serve(ctx context.Context) error {
 	defer cancel()
 	if apps != nil {
 		_ = apps.Shutdown(shut)
+		_ = relayed.Shutdown(shut)
 	}
 	err := s.srv.Shutdown(shut)
 	<-done
@@ -434,6 +459,7 @@ var keyless = map[string]bool{
 	"POST /api/session": true, "POST /api/link": true, "POST /api/stop": true,
 	"GET /api/app": true, "POST /api/app/approve": true,
 	"POST /api/server/pair-code": true, "GET /api/server/apps": true, "POST /api/server/unpair": true,
+	"GET /api/server/relay": true, "POST /api/server/relay": true, "DELETE /api/server/relay": true,
 }
 
 // langWriter carries the language of the request it answers, so errors are written in it.
