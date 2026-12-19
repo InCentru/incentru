@@ -1,8 +1,8 @@
 # Guides
 
-Step-by-step guides for everyday tasks, written for people who have never used a terminal. Each
-one takes a few minutes and works with any AI tool: Claude, ChatGPT, Cursor, VS Code or a model
-on your own computer.
+Step-by-step guides for everyday tasks, done from the incentru app, written for people who have never
+used a terminal. Each one takes a few minutes. The ones that use an AI tool work with any: Claude,
+ChatGPT, Cursor, VS Code or a model on your own computer.
 
 - [Manage your WordPress users with your AI, safely](wordpress-users.md): find spam accounts,
   change roles and reset passwords by asking your AI, without it seeing anyone's email address.
@@ -17,12 +17,13 @@ on your own computer.
 
 ## Before you start
 
-All guides assume incentru is installed and open in your browser. If it isn't yet:
+All guides assume the app is installed and open. If it isn't yet:
 
-1. Download incentru for your computer from the [install page](../install.md#download) and open
+1. Download the app for your computer from the [install page](../install.md#download) and open
    the file. No terminal is needed.
-2. incentru opens in your browser with a short setup. On the first step, **Your AI tool**, click
-   the AI tool you use. incentru adds itself to it and tells you how to restart the tool.
+2. The app asks three questions: what you look after, sign in to each system, and whether you use
+   an AI tool. If you do, click it on the last question: incentru adds itself to it and tells you
+   how to restart the tool. If you don't, choose "No, not now".
 3. Come back to the guide you want.
 
 You can stop every AI tool at any moment: open **Settings** and, under **Pause AI access**, click

@@ -1,12 +1,15 @@
-# The InCentru Client
+# The incentru app
 
-What the InCentru Client, the local dashboard, shows and how it handles real values.
+The desktop app: what it shows, and how it handles real values.
 
-The Client is the app you look after your systems with, and where you see what AI tools did in them,
-with the real values filled in. It works with or without an AI tool. Run `incentru` on its own to
-open it. The menu has five places, and Settings at the bottom: **Home**, **Find**, **Tasks**,
-**Activity** and **Systems**. Wherever a system or an AI tool
+The app is the way to look after your systems with incentru, with or without an AI tool. It opens in
+its own window and sits in the tray (the menu bar on a Mac), starts when you sign in to your
+computer, updates itself and tells you when something needs you. Where an AI tool has worked in your
+systems, it also shows that work with the real values filled in. The app has five places, and Settings at the bottom:
+**Home**, **Find**, **Tasks**, **Activity** and **Systems**. Wherever a system or an AI tool
 appears, it carries its mark: the logo, a neutral glyph or its initials (see [Logos](logos.md)).
+
+![Home, on the demo](images/app-home.png)
 
 - **Home** opens with what matters now:
   - The search field: type a name or a few words and press Enter to look in every system at once.
@@ -22,8 +25,8 @@ appears, it carries its mark: the logo, a neutral glyph or its initials (see [Lo
   - What your AI tools did today, with a link to Activity.
 
   With no system yet, Home offers three ways to start: **Quick start** (the first-run setup,
-  described below), a made-up company to try incentru on, or the setup you saved on another
-  computer.
+  see [First run](#first-run)), a made-up company to try incentru on, or the setup you saved on
+  another computer.
 
   ![Home with no system yet](images/guide-home-start.png)
 
@@ -45,6 +48,57 @@ appears, it carries its mark: the logo, a neutral glyph or its initials (see [Lo
   The menu shows on Activity how many changes wait. See Activity below.
 - **Settings** is one page of groups of rows, each row with its value in words (see below).
   Every screen opened from Settings has a **Settings** link at the top to come back.
+
+![Find: Priya Nair in the demo directory](images/app-find.png)
+
+![A person's page: their account in each system, and the jobs you can do](images/app-person.png)
+
+![Tasks: everyday jobs in a few clicks](images/app-tasks.png)
+
+![A task at its check step: what changes, before anything does](images/app-task-preview.png)
+
+![Activity](images/app-activity.png)
+
+![Systems](images/app-systems.png)
+
+![Settings](images/app-settings.png)
+
+## First run
+
+The first time you open the app, and while you have no system, it offers to set itself up (`#start`).
+**Finish setup** stays at the bottom of Home until it is done or skipped. It asks you to choose:
+
+- **Quick start**: three questions, about 2 minutes.
+- **Try it on a made-up company first**: starts the demo's sample directory, helpdesk, website and shop with
+  invented people, so you can try incentru before connecting anything of yours.
+- **Bring my setup from another computer**: see [Your data](#your-data).
+
+Quick start (`#start/quick`) asks:
+
+1. **What do you look after?** Tiles for a website, an online shop, Google Workspace, Microsoft 365,
+   shared files, a helpdesk, laptops and devices, or something else. Pick any number.
+
+   ![What do you look after?](images/first-run-what.png)
+
+2. **Sign in to each system you picked**, one at a time, with **Skip for now** on each. Sign-ins are
+   encrypted on this computer and are never sent anywhere else.
+
+   ![Sign in to a system](images/first-run-sign-in.png)
+
+3. **Do you use an AI tool?** "No, not now" comes first and is chosen to begin with: everything in
+   the app works without AI. Below it are the AI tools found on this computer (Claude Desktop,
+   Claude Code, Cursor, VS Code, Codex, Gemini CLI, LM Studio) and "Another AI tool", with the text
+   to paste.
+
+   ![Do you use an AI tool?](images/first-run-ai.png)
+
+Finish adds incentru to the tool you picked, as `incentru setup <id> --write` does, and says how to
+restart the tool so it sees incentru. Then **You're set** turns on and runs the ready checks that
+need no answers, and lists what they and the health check found.
+
+Settings, **Run the first questions again**, opens the questions once more; it only adds, and
+changes nothing that is already set up. While the demo runs or its connections are kept, Settings has
+Stop and Remove for it. The demo starts again with the app until it is stopped.
 
 Home draws at once from what it showed last time, then brings itself up to date. What it keeps for
 that, in your browser, is the names and state of your systems, what the checks said, and counts:
@@ -215,13 +269,13 @@ The pages in more detail:
     your own.
   - **Telling you**: **Notifications** and **Morning summary** (an email of what your routines found
     and did, with names replaced) both open the Notifications screen, which also has approving
-    from a phone and opening the Client from another device (see below).
+    from a phone and opening the app from another device (see below).
   - **Server and team**: **Run on a server**, and **InCentru Cloud**.
   - **Your data**: **Back up or move**, and **What incentru keeps** (see [Your data](#your-data)).
   - **This app**: **Language** (a list in the row), **Start when I sign in** (a switch, in the
     desktop app only), **Updates** (checks, and offers **Install the update**), **Help** (opens
     Health and help) and **Run the first questions again**. On a machine that joined an
-    organisation, also the system service (installing it needs an administrator, so the Client shows
+    organisation, also the system service (installing it needs an administrator, so the app shows
     the command). Stop and Remove for the demo show while it is kept.
 - **InCentru Cloud** (from Settings): InCentru Cloud is not open yet. The screen says what it will add, with links
   to its page and its waitlist.
@@ -231,13 +285,13 @@ chart never do).
 
 ## Language
 
-The Client shows its text in your computer's language when it speaks it: English and Romanian
+The app shows its text in your computer's language when it speaks it: English and Romanian
 today. To choose another one, open Settings and pick it in the **Language** row; the choice is kept on
 this computer, and desktop notifications use it too.
 
 Some text stays as it comes: the names of your systems, what an integration calls its fields and
 tasks, and messages that a system or your AI tool writes. To add a language, see
-[Translating the Client](translate.md).
+[Translating the app](translate.md).
 
 ## Accessibility
 
@@ -246,9 +300,9 @@ tasks, and messages that a system or your AI tool writes. To add a language, see
 - Buttons, fields and icons have names that screen readers read out, and problems are announced
   when they happen.
 - Text and controls keep enough contrast in the light and the dark theme.
-- When your computer asks for less motion, the Client stops its animations.
+- When your computer asks for less motion, the app stops its animations.
 
-If something in the Client is hard to use with a keyboard or a screen reader, please open an issue.
+If something in the app is hard to use with a keyboard or a screen reader, please open an issue.
 
 ## Tasks and routines
 
@@ -260,7 +314,7 @@ See [Tasks](tasks.md) and [Routines](routines.md).
 
 ## Guides
 
-Step-by-step [guides](guides/README.md) for everyday tasks open from the Client: the empty Systems and
+Step-by-step [guides](guides/README.md) for everyday tasks open from the app: the empty Systems and
 Activity pages, the top of the systems gallery, a small
 **Guide** link on the systems they cover and on those systems' setup, the Privacy page while no
 system is connected, and **Help** in Settings. They open on the web in a new tab.
@@ -290,12 +344,12 @@ The app shows the notifications (see Activity above), with **Approve** for a sin
 
 `incentru://` links open the app at a page: `incentru://approvals/<id>`, `incentru://find`,
 `incentru://settings` and so on, or `incentru://open`. Links from AI tools' answers and from notifications are of this
-kind once the app has run on this computer, and the Client's address otherwise. A link only ever
+kind once the app has run on this computer, and the app's address otherwise. A link only ever
 opens a page; nothing in a link can approve a change, except the notification's own Approve
 button, which works once, for that change, within 30 minutes.
 
 On Linux the window needs GTK 3 and WebKitGTK 4.1 (`libwebkit2gtk-4.1-0` on Debian and Ubuntu,
-`webkit2gtk4.1` on Fedora); without them `incentru app` opens the Client in the browser. Where the
+`webkit2gtk4.1` on Fedora); without them `incentru app` opens the app in the browser. Where the
 desktop shows no tray icons (GNOME without the AppIndicator extension), the window and the
 notifications still work. On Windows the window uses WebView2, which comes with Windows 10 and 11.
 
@@ -303,7 +357,7 @@ notifications still work. On Windows the window uses WebView2, which comes with 
 
 While AI access is paused, AI tools can run no action: they get a message that InCentru is paused.
 Turn it on with the **Pause AI access** switch in Settings (under AI tools), the app's menu, or
-`incentru pause`; `incentru resume` ends it. While it lasts, every Client page shows a notice with
+`incentru pause`; `incentru resume` ends it. While it lasts, every app page shows a notice with
 a Resume button.
 
 ## Your data
@@ -347,7 +401,7 @@ The same works from a terminal with `incentru data export <file>` and `incentru 
 
 **Delete everything** removes everything incentru keeps on this computer, the activity record
 included, after you tick "I understand this can't be undone". Your AI tools stay set up to use
-incentru, and the open Client stays open. AI access is paused while the files go; an AI tool
+incentru, and the open app stays open. AI access is paused while the files go; an AI tool
 that calls right after starts a new activity record. On a computer in an organisation, leave the
 organisation first: it keeps track of the activity record, so a deleted record would look like a
 changed one. When the system service holds the state directory, only an administrator can delete
@@ -361,7 +415,7 @@ exclamation mark when something needs you.
 - **incentru**: it runs, and which version. It also says when AI access is paused, when this
   computer's clock is more than five minutes off (sign-ins and secure connections fail then), when
   phone access is off because another program uses its address, and when another program used
-  incentru's usual port so the Client opened on another one.
+  incentru's usual port so the app opened on another one.
 - **AI tools**: which tools are connected, and which have used incentru. It spots a tool that isn't
   connected yet and a tool whose settings point to an older copy of incentru.
 - **Your systems**: whether each system answers. It tells a system it can't reach (switched off, or
@@ -399,44 +453,17 @@ incentru remembers your choice.
 
 ![Start incentru when you sign in, in Settings](images/app-start-at-sign-in.png)
 
-Without the app, opening incentru from the apps starts the Client in the background at every
+Without the app, opening incentru from the apps starts the app in the background at every
 sign-in, and the switch under **Running in the background** turns that off. `incentru app` does what the desktop icon does: where the app is installed, it opens the app.
 
-## First run
+## With an AI tool
 
-While you have no system, Home offers the first run (`#start`), and **Finish setup** stays at the bottom of
-Home until it is done or skipped. It asks you to choose:
-
-- **Quick start**: three questions, about 2 minutes.
-- **Try it on a made-up company first**: starts the demo's sample directory, helpdesk, website and shop with
-  invented people, so you can try incentru before connecting anything of yours.
-- **Bring my setup from another computer**: see [Your data](#your-data).
-
-Quick start (`#start/quick`) asks:
-
-1. **What do you look after?** Tiles for a website, an online shop, Google Workspace, Microsoft 365,
-   shared files, a helpdesk, laptops and devices, or something else. Pick any number.
-2. **Sign in to each system you picked**, one at a time, with **Skip for now** on each.
-3. **Do you use an AI tool?** "No, not now" comes first and is chosen to begin with. Below it are the
-   AI tools found on this computer (Claude Desktop, Claude Code, Cursor, VS Code, Codex, Gemini CLI,
-   LM Studio) and "Another AI tool", with the text to paste.
-
-Finish adds incentru to the tool you picked, as `incentru setup <id> --write` does, and says how to
-restart the tool so it sees incentru. Then **You're set** turns on and runs the ready checks that
-need no answers, and lists what they and the health check found.
-
-Settings, **Run the first questions again**, opens the questions once more; it only adds, and
-changes nothing that is already set up. While the demo runs or its connections are kept, Settings has
-Stop and Remove for it. The demo starts again with the Client until it is stopped.
-
-![Your AI tool](images/first-run-tool.png)
-![Your first system](images/first-run-system.png)
-![What your AI may see](images/first-run-privacy.png)
-![Your first request](images/first-run-request.png)
+Everything below applies once an AI tool works on your systems through incentru. Without one, the app
+needs none of it.
 
 ## Recommendations
 
-The Client checks how this machine is set up and recommends the next step where it matters: on
+The app checks how this machine is set up and recommends the next step where it matters: on
 Activity while there is no AI session, on the page of the system concerned and on Privacy, and as
 advice on each system's page. Each recommendation has one
 button that opens the fix. It recommends:
@@ -444,7 +471,7 @@ button that opens the fix. It recommends:
 | When | Button opens |
 |---|---|
 | there is no connection | Add a system |
-| a connection failed its last test (tests run while the Client runs) | the connection |
+| a connection failed its last test (tests run while the app runs) | the connection |
 | no AI tool has used incentru and none has it in its settings | Your AI tools |
 | incentru does not know a connection's fields yet: nothing read its schema or results, and it was not tested | the connection |
 | a connection has new fields nobody reviewed | Privacy, at that connection |
@@ -463,7 +490,7 @@ checks look only at this machine's settings, locks and files: they connect to no
 ## Reveals
 
 The AI model gets placeholders and never a value. The person at the machine can still see what the
-AI tool found or proposes, with the real values, in the Client.
+AI tool found or proposes, with the real values, in the app.
 
 Each `incentru mcp` process is one AI session. Every call in it is kept on this machine, including
 calls that held no placeholder, calls that were refused, held for approval or failed: the call as the
@@ -473,12 +500,12 @@ Each line is encrypted (AES-GCM) with the machine's local key (`local.key`), bou
 and written to `reveal/<session id>/` in the state directory (files 0600, directories 0700).
 
 - **Links.** A result that hid values carries a second text part with a link to that call in the
-  Client, such as `http://127.0.0.1:7437/#sessions/xhnyje4d/1`, and the AI tool is told to offer it
+  app, such as `http://127.0.0.1:7437/#sessions/xhnyje4d/1`, and the AI tool is told to offer it
   to the person. A dry run of a change says the person can check the change with the real values
   before approving it. The link holds only a session id and a call number: it means nothing on
-  another machine and opens nothing without a Client session.
+  another machine and opens nothing without an app session.
 - **`show_user`.** A read-only tool, listed only while reveals are on. It takes `text` (up to 32 KiB,
-  with placeholders) and an optional `title`, keeps the text for the Client and returns only a link.
+  with placeholders) and an optional `title`, keeps the text for the app and returns only a link.
   An AI tool uses it to put a plan such as "Set [name 1]'s manager to [name 2]." in front of the
   person with the real names.
 - **Activity** lists kept sessions as rows, newest first (AI tool, when it started, the
@@ -498,7 +525,7 @@ and written to `reveal/<session id>/` in the state directory (files 0600, direct
   with the real values: nothing else on the screen is raw JSON. "Read a text from the AI tool" fills
   in any pasted text that holds placeholders with that session's values. Each session can be
   refreshed or cleared.
-- **Chats.** For AI tools that keep their chats on this machine, the Client can show a session as
+- **Chats.** For AI tools that keep their chats on this machine, the app can show a session as
   the whole chat: your messages, the AI's replies, and each incentru call as its timeline entry,
   with the real values filled in. It reads these tools' own chat files:
 
@@ -510,10 +537,10 @@ and written to `reveal/<session id>/` in the state directory (files 0600, direct
   | VS Code (GitHub Copilot Chat and other chat agents) | `vscode` | `User/workspaceStorage/*/chatSessions` and `User/globalStorage/emptyWindowChatSessions` in VS Code's and VS Code Insiders' user data folder (`~/.config/Code`, `~/Library/Application Support/Code`, `%APPDATA%\Code`) |
   | Cursor | `cursor` | the database `User/globalStorage/state.vscdb` in Cursor's user data folder, opened read-only |
 
-  It is off until you allow it, for each tool: in a session of that tool the Client asks once
+  It is off until you allow it, for each tool: in a session of that tool the app asks once
   ("Show chats from …", or "Not now"), **AI sessions on this computer** has a checkbox per tool, and
   `incentru settings reveal --chats claude-code=on,codex=off` sets it, after which `incentru
-  settings` names the tools on its `reveals:` line. The Client runs as you, so it reads the same
+  settings` names the tools on its `reveals:` line. The app runs as you, so it reads the same
   folders, unless you set a variable such as `CLAUDE_CONFIG_DIR` only in your shell. It reads them
   only when you open a session: they are never changed, copied or sent anywhere, and the chat
   names the file it came from. The AI tool is known by the name its MCP client gives
@@ -521,25 +548,25 @@ and written to `reveal/<session id>/` in the state directory (files 0600, direct
   A chat is shown only when it is certainly the session's: its incentru calls (the AI tools name
   them after the MCP server, such as `mcp__incentru__search` or `mcp_incentru_search`, so the
   server must be set up under the name `incentru`) are the session's calls, with the same input,
-  in the same order and within two minutes of each other, and the Client links in the answers name
+  in the same order and within two minutes of each other, and the app links in the answers name
   the session. When no chat fits, or more than one chat or session does, the session shows as the
   timeline. One session can span several chats (after `/clear`), shown in order; calls of the
   session that are in no chat, such as a subagent's, show with "Not in this chat". A placeholder
   in a message is filled in only when this session gave it out by then; others stay as they are.
-  These chat files are the tools' own and change between versions: what the Client cannot read
+  These chat files are the tools' own and change between versions: what the app cannot read
   shows as the timeline. Other AI tools, and chats in a web browser, show the timeline.
 - **Keep time.** 24 hours by default. `incentru settings reveal --keep-hours N` sets it (0 to 720; 0
   switches reveals off and deletes what is kept), `incentru settings reveal --clear` deletes
   everything kept, and `incentru settings` prints a `reveals:` line (`kept 24 hours` or `off`).
-  Expired files are deleted when `incentru mcp` starts and by the Client.
+  Expired files are deleted when `incentru mcp` starts and by the app.
 - **Record.** Every reveal is written to `activity.log` as an entry for the tool "incentru Client",
   with `"reveal":"session"` (a session was opened), `"reveal":"chat"` (a session was shown as its
   chat) or `"reveal":"text"` (a pasted text was filled in)
   and `"revealed": N`, the number of distinct values shown, never the values. These entries do not
-  count as AI requests in the Client's figures for today.
+  count as AI requests in the app's figures for today.
 - **Lock.** The `no_reveal` lock (see [Locks](locks.md#locks)) switches reveals off for the machine's owner.
 
-The Client shows values only from what AI tools received as placeholders; it does not read
+The app shows values only from what AI tools received as placeholders; it does not read
 connections' data itself.
 
 ### What your AI saw
@@ -585,30 +612,30 @@ applies from the AI's next session.
 `incentru mcp` keeps a log of what AI tools ask, `activity.log` in the state directory: the tool's
 name, the connection and action, whether it was a change, and how many values were hidden. It holds
 names and counts only, never inputs, results or values, and moves to `activity.log.1` at 1 MiB. The
-Client's counts come from it. Each line is numbered and holds the SHA-256 of the line before it; see
+app's counts come from it. Each line is numbered and holds the SHA-256 of the line before it; see
 [Checking the records](#checking-the-records).
 
 ```sh
-incentru                        # opens the Client, starting it in the background if needed
+incentru                        # opens the app, starting it in the background if needed
 incentru client --install       # runs it in the background for you, from now on and at sign-in
 incentru client --uninstall     # stops and removes it, and signs every browser out
 incentru client                 # runs it in this terminal, until Ctrl-C
 incentru client --no-browser --port 8765
 ```
 
-The install script and `incentru setup <tool> --write` set the Client up to run in the background
+The install script and `incentru setup <tool> --write` set the app up to run in the background
 for your user: a systemd user service on Linux (`systemctl --user status incentru-client`), a launch
 node on macOS, and a sign-in entry on Windows. Where there is no such service manager, `incentru`
-starts the Client when it is needed, as do the AI sessions' links, and it keeps running until the
+starts the app when it is needed, as do the AI sessions' links, and it keeps running until the
 machine restarts. `incentru client --background` is the command the service runs: no browser and no
-link printed. The Client never runs as root, and `incentru up` never starts it.
+link printed. The app never runs as root, and `incentru up` never starts it.
 
 It listens on 127.0.0.1:7437 by default; `--port N` chooses another and `--port 0` a free one. If a
-Client already runs for the same state directory, `incentru client` opens that one instead. While
+app already runs for the same state directory, `incentru client` opens that one instead. While
 it runs it records its port and a launch key in `client.json` in the state directory (readable by
 you only), so the links AI tools hand out point at it and `incentru` can ask it for a new link.
 The browser keeps its session in localStorage, so a link opened in another tab is signed in, and the
-Client keeps the sessions (as SHA-256 hashes, in `client-sessions.json`) across restarts, updates
+app keeps the sessions (as SHA-256 hashes, in `client-sessions.json`) across restarts, updates
 and reboots. A session ends after 30 days without use; `incentru client --uninstall` ends them all.
 A link opened without a session is remembered and opened once a one-time link has been used.
 
@@ -627,10 +654,10 @@ Its protections:
 ### Opening it from another device
 
 On the Notifications screen (Settings, Notifications), Open from another device takes one IP address this machine has on another
-network, such as a private network or a VLAN. The Client then also listens there, on the same
+network, such as a private network or a VLAN. The app then also listens there, on the same
 port, at once and after every restart; leave the address empty to stop. "Make a link for another
 device" gives a one-time link for that address, which works once within 10 minutes. Anyone on that
-network who gets a link sees what the Client shows, and the connection is not encrypted, so use a
+network who gets a link sees what the app shows, and the connection is not encrypted, so use a
 network you trust, or forward the port over SSH as below.
 
 ### Approve from your phone
@@ -649,7 +676,7 @@ changes waiting for you, and nothing else:
 ![The approvals page on a phone](images/approvals-phone.png)
 
 The phone can only see and decide changes waiting for approval. It cannot open your conversations,
-your systems, Settings or anything else in the Client, and the Client refuses every other request
+your systems, Settings or anything else in the app, and the app refuses every other request
 from it. It stays signed in for 7 days without use. The Notifications screen shows how many phones can approve;
 "Sign them all out" signs every one of them out and leaves the browsers on your computer signed in.
 
@@ -687,7 +714,7 @@ lock-refusals  no entries
 ```
 
 When an entry does not fit, the command names it and the entry before it, by time, tool and
-connection, and exits 1. `--json` prints the same as JSON. The Client's Activity screen says whether
+connection, and exits 1. `--json` prints the same as JSON. The app's Activity screen says whether
 the record is intact.
 
 On its own, the check cannot see a change to the last entry, the newest entries removed, the older

@@ -6,9 +6,11 @@ files and devices. With it you can find anyone or anything across every system a
 person's accounts and things together, and see what changed in your systems without anyone
 telling you.
 
-## Find in the Client
+## Find in the app
 
-Open **Find**, or press Ctrl K (⌘K on a Mac) anywhere in the Client, and type a name, an email
+![Find: a search for Priya Nair in the demo](images/app-find.png)
+
+Open **Find**, or press Ctrl K (⌘K on a Mac) anywhere in the app, and type a name, an email
 address or a few words from a title. People come first, then every other kind of thing. The buttons
 under the search field show one kind only, such as tickets or orders.
 
@@ -34,7 +36,7 @@ put back (see [Share without names](share-without-names.md)).
 While a system is being looked through for the first time, Find says so and shows more by itself when
 it is done. **Look through them now** starts it at once.
 
-What you search for stays in the Client's memory: it is not in the page's address. The pages of
+What you search for stays in the app's memory: it is not in the page's address. The pages of
 people and things have addresses and window titles without names, so your browser's history holds
 none.
 
@@ -63,10 +65,10 @@ a system the value may not be carried to is left out of that search.
 
 ## How it stays current
 
-While the Client or `incentru up` runs, incentru looks through each system every 15 minutes, and
-whenever you ask (`incentru index refresh`, or the Client). Where a system can say what changed
+While the app or `incentru up` runs, incentru looks through each system every 15 minutes, and
+whenever you ask (`incentru index refresh`, or the app). Where a system can say what changed
 since a time, incentru asks only for that, and reads everything again every two hours. Only one
-refresh runs at a time, even with the Client and `incentru up` on the same computer.
+refresh runs at a time, even with the app and `incentru up` on the same computer.
 
 Each system keeps at most 50,000 things by default. You can change the limit, or turn a system's
 list off; turning it off forgets what was kept from it:

@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- The README and the docs lead with the desktop app: download it, answer three questions, and use
+  it with or without an AI tool. The command line is under On a server. The docs have an index
+  grouped by what you want to do, and new screenshots of the app.
 - The app can sign in to a system with one button while it shows a server. The server keeps
   the keys; only a one-time code passes through your computer.
 - The app finds incentru servers on the local network: **Connect to a server** lists them, so

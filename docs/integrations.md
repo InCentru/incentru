@@ -23,7 +23,7 @@ tested against.
 newer release needs a newer incentru, it says so. A running node uses the integration once it
 restarts; AI tools use it the next time they start incentru.
 
-In the Client, **Add a connection** shows the marketplace's integrations in the same gallery as
+In the app, **Add a connection** shows the marketplace's integrations in the same gallery as
 the systems on this computer. One that is not installed is marked **Available**, with an Install
 button; one with a newer release says **Update available**, with an Update button. Install runs
 every check below and then opens the integration's settings. When an install fails, the card
@@ -50,7 +50,7 @@ Nothing is written until every check passes. The module's files are then written
 release document.
 
 Every time incentru loads an integration (when a node starts, when an AI tool starts incentru,
-when the Client lists connectors), it checks the signature of that release document again and
+when the app lists connectors), it checks the signature of that release document again and
 that the files on disk are exactly the ones it lists, byte for byte. An integration that fails is
 left out, with a message, and never used as unverified. Install it again, or remove it.
 
@@ -63,7 +63,7 @@ left out, with a message, and never used as unverified. Install it again, or rem
 | folder (`install --dev`) | not verified | the module check, at install only |
 
 `incentru connector list` marks a connector installed from a folder as not verified, and the
-Client marks it "Not checked". The `connectors` lock applies to integrations as to any
+app marks it "Not checked". The `connectors` lock applies to integrations as to any
 connector: an install says so when the lock leaves the integration out.
 
 ## Versions stay until you change them
@@ -79,13 +79,13 @@ incentru integrations list              # what is installed, and any update or w
 ```
 
 `list` never uses the network: it compares with the index this machine last fetched. In the
-Client, a connector with an update on offer shows it in the gallery, and its page has an
+app, a connector with an update on offer shows it in the gallery, and its page has an
 "Update to" button.
 
 When a version installed here is withdrawn, incentru says so: `incentru up` logs a warning with
 the reason and the command to update, at start from the index this machine last fetched and
 then once a day from the marketplace (a machine with nothing installed from the marketplace makes
-no such requests), and the Client recommends updating or removing it. `list` shows the reason too.
+no such requests), and the app recommends updating or removing it. `list` shows the reason too.
 
 Installing a marketplace release of a connector that also ships with incentru (a newer Keycloak
 integration, say) puts the release in place of the bundled copy, whatever their versions.
@@ -95,7 +95,7 @@ Removing it brings the bundled copy back, so connections that use it keep workin
 
 A release lists the system versions it was tested against. When a connection's test reports the
 version of the system it reached (a connector's `test` returns `system_version`), `incentru
-connection test` and the Client's Test compare it with that list: "tested with Keycloak 26.0.4
+connection test` and the app's Test compare it with that list: "tested with Keycloak 26.0.4
 (pass)", the closest tested version, or "not among the versions release 1.3.0 was tested with".
 For a connector that ships with incentru, the comparison uses the matching release in the index
 this machine last fetched.
@@ -112,7 +112,7 @@ on: remove those connections first.
 ## Without the network
 
 - Installed and bundled integrations work offline.
-- `search` and the Client use the index this machine last fetched when the marketplace cannot be
+- `search` and the app use the index this machine last fetched when the marketplace cannot be
   reached, and say so.
 - To install on a machine that cannot reach the marketplace, copy a release's three files to it
   and install the bundle:

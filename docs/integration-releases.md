@@ -125,7 +125,7 @@ list or whose hash differs.
 - A release that should no longer be installed is marked `"withdrawn": {"reason": "...", "date":
   "..."}`. It stays listed, and `latest` names the newest release that is not withdrawn.
 - `logo` is the SVG logo of the newest release, read from its bundle when the index is written.
-  The Client shows it, as an image only, for integrations that are not installed yet. It passes
+  The app shows it, as an image only, for integrations that are not installed yet. It passes
   the same logo checks as a module's own logo.
 - A release is never replaced: a fix is a new version.
 

@@ -7,7 +7,7 @@ until you approve it.
 
 This takes about ten minutes.
 
-Try it on Example Org first: press **Start Example Org** in the Client (or run `incentru demo`),
+Try it on Example Org first: press **Start Example Org** in the app (or run `incentru demo`),
 then use the `demo-wordpress` connection.
 
 ## What you need

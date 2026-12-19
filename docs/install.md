@@ -1,11 +1,11 @@
 # Install
 
-How to install incentru, build it from source and check that a release is genuine.
+How to install the app, install incentru on a server, build it from source and check that a release is genuine.
 
 ## Download
 
-No terminal needed. Download the file for your system, open it and follow the steps. InCentru
-starts and opens in your browser.
+No terminal needed. Download the file for your system, open it and follow the steps. The app
+opens, and asks three questions to set itself up.
 
 - **Windows:** download [`incentru_setup_windows_amd64.exe`](https://github.com/InCentru/incentru/releases/latest/download/incentru_setup_windows_amd64.exe)
   (or [`incentru_setup_windows_arm64.exe`](https://github.com/InCentru/incentru/releases/latest/download/incentru_setup_windows_arm64.exe)
@@ -38,7 +38,7 @@ with an **Approve** button, and it opens `incentru://` links. Each system instal
 - **Linux packages:** the deb and rpm put `incentru-tray` in `/usr/bin`, with an apps-menu entry
   that handles `incentru://` links. They recommend GTK 3 and WebKitGTK 4.1 (`libwebkit2gtk-4.1-0`
   on Debian and Ubuntu, `webkit2gtk4.1` on Fedora) but don't require them. Without WebKitGTK the
-  app can't open its window, and `incentru app` opens the Client in your browser instead. GNOME
+  app can't open its window, and `incentru app` opens the app in your browser instead. GNOME
   shows the tray icon only with the AppIndicator extension; the window and notifications work
   without it.
 - **Linux AppImage:** [`incentru_linux_amd64.AppImage`](https://github.com/InCentru/incentru/releases/latest/download/incentru_linux_amd64.AppImage)
@@ -53,16 +53,19 @@ with an **Approve** button, and it opens `incentru://` links. Each system instal
   script can check the release's signature (OpenSSL 3), or `INCENTRU_REQUIRE_SIGNATURE` is set, it
   installs the signed plain binary instead and leaves the dmg to you. Servers get only `incentru`; to run it there as a service, see [Servers and Cloud](servers.md).
 
-When the app runs the Client and you choose **Update** in Settings, it updates itself to the same
+When the app runs the app and you choose **Update** in Settings, it updates itself to the same
 version, checked against the release's signed desktop manifest, and restarts. An app installed by
 a deb or rpm package, or a developer-signed macOS app, is updated by the package or as a whole
 instead.
 
 Opened from the apps, InCentru starts in the background every time you sign in, unless you turn
-that off in Settings ([The InCentru Client](client.md#starting-at-sign-in)). Every download is
+that off in Settings ([The incentru app](client.md#starting-at-sign-in)). Every download is
 listed in the release's signed `checksums.txt` ([Verifying a release](#verifying-a-release)).
 
 ## With a terminal
+
+This is also how you install incentru on a server (see [Servers](servers.md)); on your own computer
+the app above is enough.
 
 `incentru` is one static binary for Linux, macOS and Windows, on amd64 and arm64. Every release
 file is on the [releases page](https://github.com/InCentru/incentru/releases) and is listed in its

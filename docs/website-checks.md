@@ -7,12 +7,12 @@ and which links on it are broken.
 
 ## Try it on Example Org first
 
-Run `incentru demo`, or press **Start Example Org** in the Client. Then use the `demo-website`
+Run `incentru demo`, or press **Start Example Org** in the app. Then use the `demo-website`
 connection: it checks Example Org's made-up website, including a certificate that runs out soon.
 
 ## Add a website
 
-In the InCentru Client, choose **Add a system**, then **Any website**, and type the address, such
+In the incentru app, choose **Add a system**, then **Any website**, and type the address, such
 as `example.org`. You can add several websites to one system: put each address on its own line, or
 separate them with commas.
 

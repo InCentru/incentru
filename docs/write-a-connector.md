@@ -40,7 +40,7 @@ and no links out.
 
 ## 2. The connection form
 
-Say what a connection needs, so that the Client can draw the form and `incentru connection add` can
+Say what a connection needs, so that the app can draw the form and `incentru connection add` can
 ask for it:
 
 ```json
@@ -195,13 +195,13 @@ containers, never records. It is worth adding because:
 - incentru learns the fields and can class them before any record is read, so you see what a
   connection holds, and set its classes, before the first AI call;
 - an AI tool learns the system's shape without reading records, so it reads less;
-- it feeds the connection's field catalogue in the Client.
+- it feeds the connection's field catalogue in the app.
 
 ### Tasks
 
 Add a few `tasks`: the jobs people most often want done in the system, such as "Unlock an
 account". A task can be a request, written in the words they would type into their AI tool, and the
-Client offers it on Tasks, ready to copy. It can also have inputs and steps, which incentru runs
+app offers it on Tasks, ready to copy. It can also have inputs and steps, which incentru runs
 itself after showing every change and getting the person's OK, and can undo. Some tasks join a
 ready-made task such as "Someone is leaving". See [Tasks](connector-contract.md#tasks).
 

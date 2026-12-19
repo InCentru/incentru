@@ -1,6 +1,6 @@
 # Logos
 
-The Client shows a mark next to each connection and each AI tool. It draws every mark in one colour,
+The app shows a mark next to each connection and each AI tool. It draws every mark in one colour,
 the text colour of the light or dark theme, so the marks stay quiet and follow the theme.
 
 A system gets its brand mark only where its owner's guidelines allow the mark to name the system, in
@@ -51,7 +51,7 @@ module ships its own logo; see [the connector contract](connector-contract.md).
 
 ## AI tools
 
-The Client recognises an AI tool by the id or name it gives when it connects, trying the most
+The app recognises an AI tool by the id or name it gives when it connects, trying the most
 specific pattern first.
 
 | Tool | Matches | Mark | Source (Simple Icons slug) | Guidelines |
