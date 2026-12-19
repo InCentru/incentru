@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- Routines run on a machine that had no systems when incentru started, once the first one is
+  added, without a restart. `incentru server status` shows how many routines are on and when the
+  next one runs.
 - A server records which paired app approved or rejected each change, and shows it in Activity
   and on the change. The activity log and the SIEM export carry the app's name too.
 - An app can be paired to only approve changes: `sudo incentru server pair --approve-only`. It

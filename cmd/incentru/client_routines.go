@@ -23,16 +23,24 @@ import (
 // routineEngine is the Client's routine engine, made on first use with the Client's task
 // engine. notify is how it tells the person; it is set once the Client starts its loop.
 func (o *nodeOps) routineEngine() (*routines.Engine, error) {
+	r, _, err := o.keyedRoutineEngine()
+	return r, err
+}
+
+// keyedRoutineEngine is routineEngine, and whether it holds the local key and so can run
+// routines. An engine made before the machine had a key is made again once it has one.
+func (o *nodeOps) keyedRoutineEngine() (*routines.Engine, bool, error) {
 	o.tasksMu.Lock()
-	r := o.routines
+	r, keyed := o.routines, o.routinesKeyed
 	o.tasksMu.Unlock()
-	if r != nil {
-		return r, nil
+	if r != nil && (keyed || !hasLocalKey(o.directory)) {
+		return r, keyed, nil
 	}
 	te, err := o.taskEngine()
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
+	keyed = hasLocalKey(o.directory)
 	r, err = newRoutineEngine(o.directory, o.locksFile, o.getenv, o.log, te, func(n routines.Notice) {
 		o.tasksMu.Lock()
 		notify := o.notify
@@ -44,27 +52,44 @@ func (o *nodeOps) routineEngine() (*routines.Engine, error) {
 		}
 	})
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	o.tasksMu.Lock()
 	defer o.tasksMu.Unlock()
-	if o.routines == nil {
-		o.routines = r
+	if o.routines == nil || (keyed && !o.routinesKeyed) {
+		o.routines, o.routinesKeyed = r, keyed
 	}
-	return o.routines, nil
+	return o.routines, o.routinesKeyed, nil
 }
 
-// runRoutines runs the routines while the Client runs, telling the person with notify.
+// hasLocalKey says the state folder holds the local key.
+func hasLocalKey(directory string) bool {
+	store, err := local.Open(directory)
+	return err == nil && store.HasKey()
+}
+
+// runRoutines runs the routines while the Client runs, telling the person with notify. On a
+// machine with no local key yet, it waits for one: routines run on what the key opens.
 func (o *nodeOps) runRoutines(ctx context.Context, notify func(client.Notice) error) {
 	o.tasksMu.Lock()
 	o.notify = notify
 	o.tasksMu.Unlock()
-	e, err := o.routineEngine()
-	if err != nil {
-		o.log.Warn("routines cannot run here", "error", err)
-		return
+	for {
+		e, keyed, err := o.keyedRoutineEngine()
+		if err != nil {
+			o.log.Warn("routines cannot run here", "error", err)
+			return
+		}
+		if keyed {
+			e.Loop(ctx)
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(10 * time.Second):
+		}
 	}
-	e.Loop(ctx)
 }
 
 // kickRoutines makes the routines look again soon, such as after a change they asked for
