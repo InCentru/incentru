@@ -694,7 +694,7 @@ Key `keycloak`, declarative module, version 1.1.0, published by incentru. Capabi
 1. Sign in to the Keycloak admin console. Choose either a client with a secret (preferred) or an admin user; fill in one of the two, not both.
 2. For a client: open Clients in the realm you want to manage and create a client for incentru. Turn on Client authentication and Service accounts roles.
 3. Open the client's Service accounts roles tab and assign the realm-management roles manage-users and view-users. Also add query-groups and view-realm if the actions need to list groups and roles.
-4. Open the client's Credentials tab and copy the app Secret.
+4. Open the client's Credentials tab and copy the Client Secret.
 5. Paste the server address, the realm name, the client ID and the client secret here. If you use an admin user instead, give its username and password and leave the client secret empty.
 
 **Connection fields**
