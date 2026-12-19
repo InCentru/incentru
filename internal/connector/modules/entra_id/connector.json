@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 1,
+  "language": 4,
   "key": "entra_id",
   "name": "Entra ID",
-  "version": "1.1.0",
+  "version": "1.3.1",
   "publisher": "incentru",
   "category": "identity",
   "description": "Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.",
@@ -213,7 +213,12 @@
           "json": "merge({'accountEnabled': truthy(input.enabled), 'displayName': input.display_name, 'userPrincipalName': input.user_principal_name, 'mailNickname': input.mail_nickname, 'passwordProfile': {'password': input.password, 'forceChangePasswordNextSignIn': truthy(input.force_change_password)}}, obj(input.fields))"
         }
       ],
-      "output": "{'user_id': text(get(obj(r.create.body), 'id', '')), 'user': obj(r.create.body), 'created': true}"
+      "output": "{'user_id': text(get(obj(r.create.body), 'id', '')), 'user': obj(r.create.body), 'created': true}",
+      "preview": {
+        "target": "text(input.user_principal_name)",
+        "rows": "[{'field': 'Name', 'before': '', 'after': text(input.display_name)}, {'field': 'Sign-in', 'before': '', 'after': input.enabled == false ? 'blocked' : 'allowed'}]"
+      },
+      "undo": "delete_user"
     },
     "update_user": {
       "title": "Update a user",
@@ -237,7 +242,14 @@
         }
       ],
       "requests": [{"method": "PATCH", "path": "'/users/' + seg(input.user_id)", "json": "input.changes"}],
-      "output": "{'user_id': input.user_id, 'updated': true}"
+      "output": "{'user_id': input.user_id, 'updated': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(get(before, 'user.displayName')), cel.bind(e, text(get(before, 'user.userPrincipalName', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "input.changes == null ? [] : input.changes.map(k, k).sort().map(k, type(input.changes[k]) == map && !(k == 'passwordProfile') ? input.changes[k].map(s, s).sort().map(s, s == 'password' ? {'field': k + '.' + s, 'after': 'changed'} : {'field': k + '.' + s, 'before': (type(get(before, 'user.' + k + '.' + s)) == map || (type(get(before, 'user.' + k + '.' + s)) == list && get(before, 'user.' + k + '.' + s).exists(e, type(e) == map)) ? '(several values)' : get(before, 'user.' + k + '.' + s)), 'after': (type(input.changes[k][s]) == map || (type(input.changes[k][s]) == list && input.changes[k][s].exists(e, type(e) == map)) ? '(several values)' : input.changes[k][s])}) : [k == 'password' || k == 'passwordProfile' ? {'field': k, 'after': 'changed'} : {'field': k, 'before': (type(get(before, 'user.' + k)) == map || (type(get(before, 'user.' + k)) == list && get(before, 'user.' + k).exists(e, type(e) == map)) ? '(several values)' : get(before, 'user.' + k)), 'after': (type(input.changes[k]) == map || (type(input.changes[k]) == list && input.changes[k].exists(e, type(e) == map)) ? '(several values)' : input.changes[k])}]).flatten()"
+      },
+      "undo_note": "Update the user again with the earlier values to undo it."
     },
     "enable_user": {
       "title": "Enable a user",
@@ -251,7 +263,14 @@
       "classes": {"user_id": "identifier"},
       "require": ["user_id"],
       "requests": [{"method": "PATCH", "path": "'/users/' + seg(input.user_id)", "json": "{'accountEnabled': true}"}],
-      "output": "{'user_id': input.user_id, 'enabled': true}"
+      "output": "{'user_id': input.user_id, 'enabled': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(get(before, 'user.displayName')), cel.bind(e, text(get(before, 'user.userPrincipalName', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[cel.bind(e, get(before, 'user.accountEnabled'), e == true || e == false ? {'field': 'Sign-in', 'before': e == true ? 'allowed' : 'blocked', 'after': 'allowed'} : {'field': 'Sign-in', 'after': 'allowed'})]"
+      },
+      "undo": "disable_user"
     },
     "disable_user": {
       "title": "Disable a user",
@@ -265,7 +284,14 @@
       "classes": {"user_id": "identifier"},
       "require": ["user_id"],
       "requests": [{"method": "PATCH", "path": "'/users/' + seg(input.user_id)", "json": "{'accountEnabled': false}"}],
-      "output": "{'user_id': input.user_id, 'enabled': false}"
+      "output": "{'user_id': input.user_id, 'enabled': false}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(get(before, 'user.displayName')), cel.bind(e, text(get(before, 'user.userPrincipalName', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[cel.bind(e, get(before, 'user.accountEnabled'), e == true || e == false ? {'field': 'Sign-in', 'before': e == true ? 'allowed' : 'blocked', 'after': 'blocked'} : {'field': 'Sign-in', 'after': 'blocked'})]"
+      },
+      "undo": "enable_user"
     },
     "delete_user": {
       "title": "Delete a user",
@@ -279,7 +305,15 @@
       "classes": {"user_id": "identifier", "deleted": "organisational"},
       "require": ["user_id"],
       "requests": [{"method": "DELETE", "path": "'/users/' + seg(input.user_id)"}],
-      "output": "{'user_id': input.user_id, 'deleted': true}"
+      "output": "{'user_id': input.user_id, 'deleted': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(get(before, 'user.displayName')), cel.bind(e, text(get(before, 'user.userPrincipalName', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Account', 'before': 'exists', 'after': 'deleted'}]"
+      },
+      "undo": false,
+      "undo_note": "Entra ID keeps a deleted user for 30 days; an administrator can restore it from Deleted users in that time."
     },
     "set_password": {
       "title": "Set a password",
@@ -310,7 +344,15 @@
           "json": "{'passwordProfile': {'password': input.password, 'forceChangePasswordNextSignIn': truthy(input.force_change_password)}}"
         }
       ],
-      "output": "{'user_id': input.user_id, 'ok': true}"
+      "output": "{'user_id': input.user_id, 'ok': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(get(before, 'user.displayName')), cel.bind(e, text(get(before, 'user.userPrincipalName', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Password', 'after': 'changed'}] + (input.force_change_password == true ? [{'field': 'New password at next sign-in', 'after': 'asked for'}] : [])"
+      },
+      "undo": false,
+      "undo_note": "The earlier password can't be set back."
     },
     "list_groups": {
       "title": "List groups",
@@ -407,7 +449,14 @@
           "ok_if": "resp.status == 400.0 && text(get(resp, 'body.error.message', '')).lowerAscii().contains('already exist')"
         }
       ],
-      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': r.add.status < 300.0}"
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': r.add.status < 300.0}",
+      "preview": {
+        "read": "get_group",
+        "input": "{'group_id': input.group_id}",
+        "target": "text(input.user_id)",
+        "rows": "[{'field': 'Group', 'before': '', 'after': text(get(before, 'group.displayName', input.group_id))}]"
+      },
+      "undo": "group_remove_member"
     },
     "group_remove_member": {
       "title": "Remove a group member",
@@ -434,7 +483,14 @@
           "ok_status": [404]
         }
       ],
-      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': r.remove.status != 404.0}"
+      "output": "{'group_id': input.group_id, 'user_id': input.user_id, 'changed': r.remove.status != 404.0}",
+      "preview": {
+        "read": "get_group",
+        "input": "{'group_id': input.group_id}",
+        "target": "text(input.user_id)",
+        "rows": "[{'field': 'Group', 'before': text(get(before, 'group.displayName', input.group_id)), 'after': ''}]"
+      },
+      "undo": "group_add_member"
     },
     "list_licenses": {
       "title": "List licences",
@@ -493,7 +549,14 @@
           "json": "{'addLicenses': [{'skuId': input.sku_id, 'disabledPlans': []}], 'removeLicenses': []}"
         }
       ],
-      "output": "{'user_id': input.user_id, 'sku_id': input.sku_id, 'assigned': true}"
+      "output": "{'user_id': input.user_id, 'sku_id': input.sku_id, 'assigned': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(get(before, 'user.displayName')), cel.bind(e, text(get(before, 'user.userPrincipalName', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Licence', 'before': '', 'after': text(input.sku_id)}]"
+      },
+      "undo": "remove_license"
     },
     "remove_license": {
       "title": "Remove a licence",
@@ -519,7 +582,14 @@
           "json": "{'addLicenses': [], 'removeLicenses': [input.sku_id]}"
         }
       ],
-      "output": "{'user_id': input.user_id, 'sku_id': input.sku_id, 'removed': true}"
+      "output": "{'user_id': input.user_id, 'sku_id': input.sku_id, 'removed': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_id': input.user_id}",
+        "target": "before == null ? text(input.user_id) : cel.bind(n, text(get(before, 'user.displayName')), cel.bind(e, text(get(before, 'user.userPrincipalName', input.user_id)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Licence', 'before': text(input.sku_id), 'after': ''}]"
+      },
+      "undo": "assign_license"
     }
   },
   "checks": [{"if": "!truthy(conn.tenant_id)", "error": "'Entra ID connection requires tenant_id'"}],
@@ -636,5 +706,79 @@
         "remove_license"
       ]
     }
-  ]
+  ],
+  "translations": {
+    "ro": {
+      "Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.": "Găsește și adaugă persoane în Microsoft Entra ID, pornește sau oprește conturi, schimbă grupurile lor și dă licențe.",
+      "Directory (tenant) ID": "Directory (tenant) ID",
+      "The ID of your Microsoft Entra directory. It is shown on the overview page of the app you registered.": "ID-ul directorului tău Microsoft Entra. Îl găsești pe pagina Overview a aplicației pe care ai înregistrat-o.",
+      "Microsoft Entra admin center → Entra ID → App registrations → your app → Overview → Directory (tenant) ID": "Microsoft Entra admin center → Entra ID → App registrations → aplicația ta → Overview → Directory (tenant) ID",
+      "00000000-0000-0000-0000-000000000000": "00000000-0000-0000-0000-000000000000",
+      "Application (client) ID": "Application (client) ID",
+      "The ID of the app you registered for incentru to sign in as.": "ID-ul aplicației înregistrate de tine, ca incentru să se autentifice cu ea.",
+      "Microsoft Entra admin center → Entra ID → App registrations → your app → Overview → Application (client) ID": "Microsoft Entra admin center → Entra ID → App registrations → aplicația ta → Overview → Application (client) ID",
+      "Client secret": "Client secret",
+      "A secret made for that app. Copy its Value, not its Secret ID. The value is shown only once, and the secret expires on the date you chose.": "Un secret creat pentru acea aplicație. Copiază Value, nu Secret ID. Valoarea se arată o singură dată, iar secretul expiră la data aleasă de tine.",
+      "App registrations → your app → Certificates & secrets → Client secrets → New client secret: add a description, choose when it expires, click Add, then copy the Value.": "App registrations → aplicația ta → Certificates & secrets → Client secrets → New client secret: adaugă o descriere, alege când expiră, apasă Add, apoi copiază Value.",
+      "Sign-in address": "Adresa de autentificare",
+      "Only for a national or sovereign cloud. Leave as it is for the public cloud.": "Doar pentru un cloud național sau suveran. Lasă-o așa cum este pentru cloudul public.",
+      "https://login.microsoftonline.com": "https://login.microsoftonline.com",
+      "Microsoft Graph address": "Adresa Microsoft Graph",
+      "https://graph.microsoft.com/v1.0": "https://graph.microsoft.com/v1.0",
+      "Timeout (seconds)": "Timp de așteptare (secunde)",
+      "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
+      "Sign in to the Microsoft Entra admin center as an administrator who can register applications.": "Conectează-te în Microsoft Entra admin center ca administrator care poate înregistra aplicații.",
+      "Open Entra ID → App registrations → New registration, name it incentru, and click Register. Copy the Application (client) ID and the Directory (tenant) ID from the Overview page.": "Deschide Entra ID → App registrations → New registration, dă-i numele incentru și apasă Register. Copiază Application (client) ID și Directory (tenant) ID de pe pagina Overview.",
+      "Open Certificates & secrets → Client secrets → New client secret, click Add and copy the Value.": "Deschide Certificates & secrets → Client secrets → New client secret, apasă Add și copiază Value.",
+      "Open API permissions → Add a permission → Microsoft Graph → Application permissions and add User.ReadWrite.All for the user actions, Group.ReadWrite.All for groups, and Organization.Read.All for licences.": "Deschide API permissions → Add a permission → Microsoft Graph → Application permissions și adaugă User.ReadWrite.All pentru acțiunile cu utilizatori, Group.ReadWrite.All pentru grupuri și Organization.Read.All pentru licențe.",
+      "Click Grant admin consent for your organisation. Resetting passwords or disabling administrators also needs a directory role for the app, such as User Administrator.": "Apasă Grant admin consent for your organisation. Pentru resetarea parolelor sau dezactivarea administratorilor, aplicația are nevoie și de un rol în director, precum User Administrator.",
+      "Paste the tenant ID, the client ID and the secret value here.": "Lipește aici ID-ul tenantului, ID-ul clientului și valoarea secretului.",
+      "Microsoft did not accept the sign-in, or the app is not allowed to do this.": "Microsoft nu a acceptat autentificarea sau aplicația nu are voie să facă asta.",
+      "Check that the client secret has not expired, and that you pasted its Value and not its Secret ID (App registrations → your app → Certificates & secrets). Then open API permissions and click Grant admin consent for your organisation; every permission should show Granted.": "Verifică dacă secretul clientului nu a expirat și dacă ai lipit Value, nu Secret ID (App registrations → aplicația ta → Certificates & secrets). Apoi deschide API permissions și apasă Grant admin consent for your organisation; fiecare permisiune trebuie să arate Granted.",
+      "A setting is missing.": "Lipsește o setare.",
+      "Give the Directory (tenant) ID, the Application (client) ID and the client secret. The two IDs look like 00000000-0000-0000-0000-000000000000.": "Scrie Directory (tenant) ID, Application (client) ID și secretul clientului. Cele două ID-uri arată ca 00000000-0000-0000-0000-000000000000.",
+      "Microsoft does not know this directory or app.": "Microsoft nu cunoaște acest director sau această aplicație.",
+      "Check the Directory (tenant) ID and the Application (client) ID on the Overview page of the app registration.": "Verifică Directory (tenant) ID și Application (client) ID pe pagina Overview a aplicației înregistrate.",
+      "Find accounts that are turned off": "Găsește conturile oprite",
+      "In {system}, list the accounts that can't sign in, with their job title. Don't change anything yet.": "În {system}, listează conturile care nu se pot autentifica, cu funcția lor. Nu schimba nimic deocamdată.",
+      "Check unused licences": "Verifică licențele nefolosite",
+      "In {system}, show each licence plan we pay for, how many are in use and how many are free.": "În {system}, arată fiecare plan de licență pe care îl plătim, câte sunt folosite și câte sunt libere.",
+      "Set a new password for someone": "Setează o parolă nouă pentru cineva",
+      "In {system}, give Jordan Example a new temporary password that they must change when they next sign in, and tell me what it is.": "În {system}, dă-i lui Jordan Example o parolă temporară nouă, pe care trebuie s-o schimbe la următoarea autentificare, și spune-mi care este.",
+      "Turn off the account of someone who left": "Oprește contul cuiva care a plecat",
+      "In {system}, stop Sam Example from signing in, remove them from their groups and take back their licences.": "În {system}, nu-l mai lăsa pe Sam Example să se autentifice, scoate-l din grupurile lui și ia-i înapoi licențele.",
+      "Assign a licence": "Atribuie o licență",
+      "Create a user": "Creează un utilizator",
+      "Delete a user": "Șterge un utilizator",
+      "Entra ID keeps a deleted user for 30 days; an administrator can restore it from Deleted users in that time.": "Entra ID păstrează un utilizator șters 30 de zile; în acest timp, un administrator îl poate restaura din Deleted users.",
+      "Disable a user": "Dezactivează un utilizator",
+      "Enable a user": "Activează un utilizator",
+      "Get a group": "Obține un grup",
+      "Get a user": "Obține un utilizator",
+      "Add a group member": "Adaugă un membru într-un grup",
+      "Remove a group member": "Elimină un membru dintr-un grup",
+      "List groups": "Listează grupurile",
+      "List licences": "Listează licențele",
+      "List users": "Listează utilizatorii",
+      "Remove a licence": "Elimină o licență",
+      "Set a password": "Setează o parolă",
+      "The earlier password can't be set back.": "Parola anterioară nu poate fi pusă la loc.",
+      "Update a user": "Actualizează un utilizator",
+      "Update the user again with the earlier values to undo it.": "Actualizează din nou utilizatorul cu valorile anterioare ca să anulezi modificarea.",
+      "Licence": "Licență",
+      "Name": "Nume",
+      "Sign-in": "Autentificare",
+      "blocked": "blocată",
+      "allowed": "permisă",
+      "Account": "Cont",
+      "exists": "există",
+      "deleted": "șters",
+      "Group": "Grup",
+      "Password": "Parolă",
+      "changed": "schimbată",
+      "New password at next sign-in": "Parolă nouă la următoarea autentificare",
+      "asked for": "cerută",
+      "(several values)": "(mai multe valori)"
+    }
+  }
 }

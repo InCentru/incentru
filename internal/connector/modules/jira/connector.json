@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 1,
+  "language": 4,
   "key": "jira",
   "name": "Jira",
-  "version": "1.1.0",
+  "version": "1.3.2",
   "publisher": "incentru",
   "category": "issues",
   "description": "Create, find and read Jira issues, comment on them, assign them and move them along.",
@@ -113,7 +113,12 @@
           "json": "{'fields': compact({'project': {'key': input.project_key}, 'summary': input.summary, 'issuetype': {'name': text(input.issue_type)}, 'description': input.description, 'labels': input.labels, 'assignee': present(input.assignee_account_id) ? dyn({'accountId': text(input.assignee_account_id)}) : null})}"
         }
       ],
-      "output": "{'key': get(r.create.body, 'key'), 'id': get(r.create.body, 'id'), 'url': trimRight(text(conn.base_url), '/') + '/browse/' + text(get(r.create.body, 'key', '')), 'created': true}"
+      "output": "{'key': get(r.create.body, 'key'), 'id': get(r.create.body, 'id'), 'url': trimRight(text(conn.base_url), '/') + '/browse/' + text(get(r.create.body, 'key', '')), 'created': true}",
+      "preview": {
+        "target": "text(input.project_key) + ': ' + text(input.summary)",
+        "rows": "[{'field': 'Type', 'before': '', 'after': text(input.issue_type)}] + (present(input.assignee_account_id) ? [{'field': 'Assignee', 'before': '', 'after': text(input.assignee_account_id)}] : [])"
+      },
+      "undo_note": "Delete the issue in Jira to undo it."
     },
     "get_issue": {
       "title": "Get an issue",
@@ -187,7 +192,15 @@
           "json": "{'body': input.body}"
         }
       ],
-      "output": "{'issue_key': input.issue_key, 'comment_id': get(r.comment.body, 'id'), 'created': true}"
+      "output": "{'issue_key': input.issue_key, 'comment_id': get(r.comment.body, 'id'), 'created': true}",
+      "preview": {
+        "read": "get_issue",
+        "input": "{'issue_key': input.issue_key}",
+        "target": "before == null ? text(input.issue_key) : text(get(before, 'key', input.issue_key)) + ': ' + text(get(before, 'summary'))",
+        "rows": "[{'field': 'Comment', 'after': 'added'}]"
+      },
+      "undo": false,
+      "undo_note": "You can delete the comment in Jira, but people watching the issue may already have been notified."
     },
     "list_transitions": {
       "title": "List transitions",
@@ -253,7 +266,14 @@
           "json": "{'transition': {'id': text(get(objects(get(r.t.body, 'transitions', [])).filter(t, text(get(t, 'id')) == text(input.transition) || text(get(t, 'name')).lowerAscii() == text(input.transition).lowerAscii())[0], 'id'))}}"
         }
       ],
-      "output": "{'issue_key': input.issue_key, 'transitioned': true}"
+      "output": "{'issue_key': input.issue_key, 'transitioned': true}",
+      "preview": {
+        "read": "get_issue",
+        "input": "{'issue_key': input.issue_key}",
+        "target": "before == null ? text(input.issue_key) : text(get(before, 'key', input.issue_key)) + ': ' + text(get(before, 'summary'))",
+        "rows": "[{'field': 'Status', 'before': text(get(before, 'status')), 'after': cel.bind(t, text(input.transition), t.matches('^[0-9]+$') ? 'transition ' + t : t)}]"
+      },
+      "undo_note": "Move the issue back to its earlier status to undo it, if the workflow allows that move."
     },
     "search_issues": {
       "title": "Search issues",
@@ -332,7 +352,14 @@
           "json": "{'accountId': present(input.account_id) ? dyn(text(input.account_id)) : null}"
         }
       ],
-      "output": "{'issue_key': input.issue_key, 'assigned': present(input.account_id)}"
+      "output": "{'issue_key': input.issue_key, 'assigned': present(input.account_id)}",
+      "preview": {
+        "read": "get_issue",
+        "input": "{'issue_key': input.issue_key}",
+        "target": "before == null ? text(input.issue_key) : text(get(before, 'key', input.issue_key)) + ': ' + text(get(before, 'summary'))",
+        "rows": "[{'field': 'Assignee', 'before': before == null ? '' : text(get(before, 'assignee', 'Unassigned')), 'after': present(input.account_id) ? text(input.account_id) : 'Unassigned'}]"
+      },
+      "undo_note": "Assign the issue back to undo it."
     },
     "find_user": {
       "title": "Find a person",
@@ -424,5 +451,56 @@
         "find_user"
       ]
     }
-  ]
+  ],
+  "translations": {
+    "ro": {
+      "Create, find and read Jira issues, comment on them, assign them and move them along.": "Creează, caută și citește tichete Jira, comentează-le, atribuie-le și mută-le mai departe.",
+      "Site address": "Adresa site-ului",
+      "The address you open your Jira site at.": "Adresa la care deschizi site-ul tău Jira.",
+      "https://example.atlassian.net": "https://example.atlassian.net",
+      "Account email": "E-mailul contului",
+      "The email address of the Atlassian account incentru acts as.": "Adresa de e-mail a contului Atlassian în numele căruia acționează incentru.",
+      "ada@example.org": "ada@example.org",
+      "API token": "Token API",
+      "An API token of that account. It is used instead of a password. You can revoke it at any time on the same page.": "Un token API al acelui cont. Se folosește în locul parolei. Îl poți revoca oricând, pe aceeași pagină.",
+      "Your Atlassian account → Security → Create and manage API tokens → Create API token: type incentru as the name, choose when it expires and click Create.": "Contul tău Atlassian → Security → Create and manage API tokens → Create API token: scrie incentru ca nume, alege când expiră și apasă Create.",
+      "Open API tokens in Atlassian": "Deschide API tokens în Atlassian",
+      "Timeout (seconds)": "Timp de așteptare (secunde)",
+      "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
+      "Use an Atlassian account for incentru, or create one, and give it access to the projects incentru should work with, with permission to browse, create and edit issues, add comments, assign and transition issues.": "Folosește un cont Atlassian pentru incentru sau creează unul și dă-i acces la proiectele cu care trebuie să lucreze incentru, cu drept de a răsfoi, crea și edita tichete, de a adăuga comentarii, de a atribui tichete și de a le muta între stări.",
+      "Signed in as that account, open https://id.atlassian.com/manage-profile/security/api-tokens (Security → Create and manage API tokens).": "Conectat cu acel cont, deschide https://id.atlassian.com/manage-profile/security/api-tokens (Security → Create and manage API tokens).",
+      "Click Create API token, type incentru as the name, choose when it expires and click Create.": "Apasă Create API token, scrie incentru ca nume, alege când expiră și apasă Create.",
+      "Copy the token: Atlassian shows it only once. Paste it here with the account email and the address of your Jira site.": "Copiază tokenul: Atlassian îl arată o singură dată. Lipește-l aici, împreună cu adresa de e-mail a contului și adresa site-ului tău Jira.",
+      "Jira did not accept the email and token, or the account lacks the rights.": "Jira nu a acceptat adresa de e-mail și tokenul sau contul nu are drepturile necesare.",
+      "Check that the email is the one of the Atlassian account that made the token, and that the token has not expired or been revoked under Security → Create and manage API tokens. Make a new one if needed. In Jira, the account also needs access to the projects incentru works with.": "Verifică dacă adresa de e-mail este cea a contului Atlassian care a creat tokenul și dacă tokenul nu a expirat și nu a fost revocat, la Security → Create and manage API tokens. Dacă e nevoie, creează unul nou. În Jira, contul are nevoie și de acces la proiectele cu care lucrează incentru.",
+      "A setting is missing or not in the right form.": "O setare lipsește sau nu are forma corectă.",
+      "The site address must start with https:// and look like https://example.atlassian.net. Give the account email and an API token too.": "Adresa site-ului trebuie să înceapă cu https:// și să arate ca https://example.atlassian.net. Scrie și adresa de e-mail a contului și un token API.",
+      "This address does not answer as a Jira site.": "Această adresă nu răspunde ca un site Jira.",
+      "Use the address you open Jira at, like https://example.atlassian.net, with nothing after the name.": "Folosește adresa la care deschizi Jira, de exemplu https://example.atlassian.net, fără nimic după nume.",
+      "Summarise my open issues": "Rezumă tichetele mele deschise",
+      "In {system}, list the issues assigned to me that are not done, with their priority, and tell me which to start with.": "În {system}, listează tichetele atribuite mie care nu sunt terminate, cu prioritatea lor, și spune-mi cu care să încep.",
+      "Summarise today's new issues": "Rezumă tichetele noi de azi",
+      "In {system}, summarise the issues created today and point out the urgent ones.": "În {system}, rezumă tichetele create azi și arată-mi-le pe cele urgente.",
+      "Assign issues nobody has picked up": "Atribuie tichetele pe care nu le-a luat nimeni",
+      "In {system}, list the open issues in the EX project that have no assignee. Suggest who should take each, but don't assign anything yet.": "În {system}, listează tichetele deschise din proiectul EX care nu au nicio persoană atribuită. Propune cine ar trebui să preia fiecare, dar nu atribui nimic încă.",
+      "Add a comment": "Adaugă un comentariu",
+      "You can delete the comment in Jira, but people watching the issue may already have been notified.": "Poți șterge comentariul în Jira, dar persoanele care urmăresc tichetul pot fi deja notificate.",
+      "Assign an issue": "Atribuie un tichet",
+      "Assign the issue back to undo it.": "Atribuie tichetul înapoi ca să anulezi acțiunea.",
+      "Create an issue": "Creează un tichet",
+      "Delete the issue in Jira to undo it.": "Șterge tichetul în Jira ca să anulezi acțiunea.",
+      "Find a person": "Găsește o persoană",
+      "Get an issue": "Obține un tichet",
+      "List transitions": "Listează tranzițiile",
+      "Search issues": "Caută tichete",
+      "Move an issue": "Mută un tichet",
+      "Move the issue back to its earlier status to undo it, if the workflow allows that move.": "Mută tichetul înapoi în starea de dinainte ca să anulezi acțiunea, dacă fluxul de lucru permite această mutare.",
+      "Comment": "Comentariu",
+      "added": "adăugat",
+      "Assignee": "Responsabil",
+      "Unassigned": "Neatribuit",
+      "Type": "Tip",
+      "Status": "Stare"
+    }
+  }
 }

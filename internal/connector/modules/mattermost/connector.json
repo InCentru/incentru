@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 1,
+  "language": 4,
   "key": "mattermost",
   "name": "Mattermost",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "incentru",
   "category": "chat",
   "description": "Post messages in Mattermost, see channels, add or remove channel members, and manage user accounts.",
@@ -354,5 +354,48 @@
         "deactivate_user"
       ]
     }
-  ]
+  ],
+  "translations": {
+    "ro": {
+      "Post messages in Mattermost, see channels, add or remove channel members, and manage user accounts.": "Postează mesaje în Mattermost, vezi canalele, adaugă sau scoate membri din canale și gestionează conturi de utilizator.",
+      "Server address": "Adresa serverului",
+      "The address you open Mattermost at in your browser, without anything after the host name.": "Adresa la care deschizi Mattermost în browser, fără nimic după numele gazdei.",
+      "https://chat.example.org": "https://chat.example.org",
+      "Personal access token": "Token de acces personal",
+      "A token Mattermost makes for a user or a bot account. incentru acts as that account, with its rights.": "Un token pe care Mattermost îl creează pentru un utilizator sau un cont de bot. incentru acționează ca acel cont, cu drepturile lui.",
+      "Profile picture → Profile → Security → Personal Access Tokens → Create Token: type incentru as the description and click Save. For a bot account, use Product menu → Integrations → Bot Accounts → Add Bot Account instead.": "Profile picture → Profile → Security → Personal Access Tokens → Create Token: scrie incentru ca descriere și apasă Save. Pentru un cont de bot, folosește în schimb Product menu → Integrations → Bot Accounts → Add Bot Account.",
+      "Paste the token here": "Lipește tokenul aici",
+      "Timeout (seconds)": "Timp de așteptare (secunde)",
+      "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
+      "Check the TLS certificate": "Verifică certificatul TLS",
+      "Leave on. Turn off only for a test system that uses a certificate it made itself.": "Lasă pornit. Oprește doar pentru un sistem de test care folosește un certificat creat de el însuși.",
+      "CA certificate": "Certificat CA",
+      "The PEM certificate of the authority that signed the server certificate, when it is not a public one.": "Certificatul PEM al autorității care a semnat certificatul serverului, când acesta nu este public.",
+      "-----BEGIN CERTIFICATE-----": "-----BEGIN CERTIFICATE-----",
+      "Ask a Mattermost system administrator to open System Console → Integrations → Integration Management and turn on personal access tokens. To use a bot account, they also open System Console → Integrations → Bot Accounts and turn on Enable Bot Account Creation.": "Cere unui administrator de sistem Mattermost să deschidă System Console → Integrations → Integration Management și să pornească tokenurile personale de acces. Ca să folosești un cont de bot, el deschide și System Console → Integrations → Bot Accounts și pornește Enable Bot Account Creation.",
+      "Choose the account incentru acts as: a bot account (Product menu → Integrations → Bot Accounts → Add Bot Account), or a user you made for incentru.": "Alege contul în numele căruia acționează incentru: un cont de bot (Product menu → Integrations → Bot Accounts → Add Bot Account) sau un utilizator creat pentru incentru.",
+      "For actions on users, give the account the System Admin role. For posting and reading channels, add it to those channels, or give it the post:channels or post:all role.": "Pentru acțiuni asupra utilizatorilor, dă contului rolul System Admin. Pentru postare și citirea canalelor, adaugă-l în acele canale sau dă-i rolul post:channels sau post:all.",
+      "If you use a user rather than a bot, a system administrator opens System Console → User Management → Users, picks the user, chooses Manage Roles and ticks Allow this account to generate personal access tokens.": "Dacă folosești un utilizator, nu un bot, un administrator de sistem deschide System Console → User Management → Users, alege utilizatorul, alege Manage Roles și bifează Allow this account to generate personal access tokens.",
+      "Create the token: signed in as that user, open Profile → Security → Personal Access Tokens → Create Token, type incentru as the description and click Save. A bot account shows its token when you create it.": "Creează tokenul: conectat ca acel utilizator, deschide Profile → Security → Personal Access Tokens → Create Token, scrie incentru ca descriere și apasă Save. Un cont de bot își arată tokenul când îl creezi.",
+      "Copy the token straight away, because Mattermost shows it only once. Paste it here with your server's address.": "Copiază tokenul imediat, pentru că Mattermost îl arată o singură dată. Lipește-l aici, împreună cu adresa serverului tău.",
+      "Mattermost did not accept the token, or the account may not do this.": "Mattermost nu a acceptat tokenul sau contul nu are voie să facă asta.",
+      "Make a new token under Profile → Security → Personal Access Tokens and paste it here. If you made it just now, check that a system administrator turned on personal access tokens in System Console → Integrations → Integration Management, and that the account is active. For user actions the account needs the System Admin role; for posting it must be a member of the channel.": "Creează un token nou la Profile → Security → Personal Access Tokens și lipește-l aici. Dacă l-ai creat chiar acum, verifică dacă un administrator de sistem a pornit tokenurile personale de acces în System Console → Integrations → Integration Management și dacă contul este activ. Pentru acțiuni asupra utilizatorilor, contul are nevoie de rolul System Admin; pentru postare, trebuie să fie membru al canalului.",
+      "This address doesn't answer as a Mattermost server.": "Această adresă nu răspunde ca un server Mattermost.",
+      "Use the address you open Mattermost at in your browser, such as https://chat.example.org, without /api or a team name after it.": "Folosește adresa la care deschizi Mattermost în browser, de exemplu https://chat.example.org, fără /api sau numele unei echipe după ea.",
+      "Post an announcement": "Postează un anunț",
+      "In {system}, post a message to the town-square channel saying the office is closed on Friday.": "În {system}, postează în canalul town-square un mesaj în care spui că biroul este închis vineri.",
+      "Add someone to a channel": "Adaugă pe cineva într-un canal",
+      "In {system}, add jordan@example.org to the support channel.": "În {system}, adaugă-l pe jordan@example.org în canalul support.",
+      "Deactivate someone who left": "Dezactivează pe cineva care a plecat",
+      "In {system}, deactivate the account of sam@example.org, who has left. Keep their posts.": "În {system}, dezactivează contul lui sam@example.org, care a plecat. Păstrează postările lui.",
+      "Activate a user": "Activează un utilizator",
+      "Add a user to a channel": "Adaugă un utilizator într-un canal",
+      "Create a user": "Creează un utilizator",
+      "Deactivate a user": "Dezactivează un utilizator",
+      "Find a user by email": "Găsește un utilizator după e-mail",
+      "List channels": "Listează canalele",
+      "Post a message": "Postează un mesaj",
+      "Remove a user from a channel": "Scoate un utilizator dintr-un canal"
+    }
+  }
 }

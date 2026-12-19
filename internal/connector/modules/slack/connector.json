@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 1,
+  "language": 4,
   "key": "slack",
   "name": "Slack",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "incentru",
   "category": "chat",
   "description": "Send Slack messages, find people by email, and create channels and change who is in them.",
@@ -378,5 +378,41 @@
         "invite_to_channel"
       ]
     }
-  ]
+  ],
+  "translations": {
+    "ro": {
+      "Send Slack messages, find people by email, and create channels and change who is in them.": "Trimite mesaje Slack, găsește oameni după e-mail și creează canale și schimbă cine face parte din ele.",
+      "Bot User OAuth Token": "Bot User OAuth Token",
+      "The token Slack gives your app's bot when you install the app. It starts with xoxb-.": "Tokenul pe care Slack îl dă botului aplicației tale când instalezi aplicația. Începe cu xoxb-.",
+      "Your app → OAuth & Permissions → OAuth Tokens → Bot User OAuth Token": "Aplicația ta → OAuth & Permissions → OAuth Tokens → Bot User OAuth Token",
+      "xoxb-...": "xoxb-...",
+      "Open your Slack apps": "Deschide aplicațiile tale Slack",
+      "API address": "Adresa API",
+      "Only when Slack gives your workspace another address for its API. Leave as it is otherwise.": "Doar dacă Slack dă spațiului tău de lucru o altă adresă pentru API. Altfel lasă-o cum este.",
+      "https://slack.com/api": "https://slack.com/api",
+      "Timeout (seconds)": "Timp de așteptare (secunde)",
+      "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
+      "Open your Slack apps and create an app for your workspace (Create New App → From scratch).": "Deschide aplicațiile tale Slack și creează o aplicație pentru spațiul tău de lucru (Create New App → From scratch).",
+      "Open OAuth & Permissions → Scopes → Bot Token Scopes → Add an OAuth Scope. Add chat:write to send messages, users:read.email to find people, channels:read (and groups:read for private channels) to list channels, and channels:manage (groups:write for private channels) to create channels and change members.": "Deschide OAuth & Permissions → Scopes → Bot Token Scopes → Add an OAuth Scope. Adaugă chat:write pentru a trimite mesaje, users:read.email pentru a găsi oameni, channels:read (și groups:read pentru canalele private) pentru a lista canalele și channels:manage (groups:write pentru canalele private) pentru a crea canale și a schimba membrii.",
+      "Click Install to Workspace (Reinstall after any change to the scopes) and allow it.": "Apasă Install to Workspace (Reinstall după orice schimbare a scope-urilor) și permite.",
+      "Copy the Bot User OAuth Token from OAuth & Permissions and paste it here.": "Copiază Bot User OAuth Token din OAuth & Permissions și lipește-l aici.",
+      "In Slack, invite the bot to the channels it should post in or manage.": "În Slack, invită botul în canalele în care trebuie să posteze sau pe care trebuie să le gestioneze.",
+      "Slack did not accept the token, or the app lacks a permission.": "Slack nu a acceptat tokenul sau aplicației îi lipsește o permisiune.",
+      "Copy the Bot User OAuth Token again from OAuth & Permissions; it starts with xoxb-. If Slack says a scope is missing, add it under Scopes → Bot Token Scopes and reinstall the app to the workspace, then copy the token again.": "Copiază din nou Bot User OAuth Token din OAuth & Permissions; începe cu xoxb-. Dacă Slack spune că lipsește un scope, adaugă-l în Scopes → Bot Token Scopes și reinstalează aplicația în spațiul de lucru, apoi copiază din nou tokenul.",
+      "A setting is missing.": "Lipsește o setare.",
+      "Give the Bot User OAuth Token, which starts with xoxb-.": "Scrie Bot User OAuth Token, care începe cu xoxb-.",
+      "Post an announcement": "Postează un anunț",
+      "In {system}, post a message to the general channel saying the office is closed on Friday.": "În {system}, postează un mesaj în canalul general care spune că biroul este închis vineri.",
+      "Add someone to a channel": "Adaugă pe cineva într-un canal",
+      "In {system}, add jordan@example.org to the support channel.": "În {system}, adaugă-l pe jordan@example.org în canalul support.",
+      "Start a project channel": "Începe un canal de proiect",
+      "In {system}, create a private channel called project-website and add jordan@example.org and sam@example.org to it.": "În {system}, creează un canal privat numit project-website și adaugă-i pe jordan@example.org și sam@example.org.",
+      "Create a channel": "Creează un canal",
+      "Find a user by email": "Găsește un utilizator după e-mail",
+      "Invite to a channel": "Invită într-un canal",
+      "List channels": "Listează canalele",
+      "Remove from a channel": "Elimină dintr-un canal",
+      "Send a message": "Trimite un mesaj"
+    }
+  }
 }

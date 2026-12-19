@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 1,
+  "language": 4,
   "key": "matrix",
   "name": "Matrix",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "incentru",
   "category": "chat",
   "description": "Send messages to Matrix rooms, invite or remove people, and add or deactivate users on a Synapse server.",
@@ -568,5 +568,51 @@
         "deactivate_user"
       ]
     }
-  ]
+  ],
+  "translations": {
+    "ro": {
+      "Send messages to Matrix rooms, invite or remove people, and add or deactivate users on a Synapse server.": "Trimite mesaje în camere Matrix, invită sau scoate persoane și adaugă sau dezactivează utilizatori pe un server Synapse.",
+      "Homeserver address": "Adresa homeserver-ului",
+      "The address of your Matrix homeserver, as clients connect to it.": "Adresa homeserver-ului tău Matrix, așa cum se conectează clienții la el.",
+      "https://matrix.example.org": "https://matrix.example.org",
+      "Access token": "Token de acces",
+      "The access token of the Matrix user incentru acts as. Keep it secret: it works like that user's password.": "Tokenul de acces al utilizatorului Matrix în numele căruia acționează incentru. Ține-l secret: funcționează ca parola acelui utilizator.",
+      "Settings → Help & About → Access Token: scroll to the bottom of the page and expand it. In Element, open Settings from your profile picture. Do not sign out of that session afterwards, or the token stops working.": "Settings → Help & About → Access Token: derulează până jos pe pagină și extinde-l. În Element, deschide Settings din poza ta de profil. Nu te deconecta după aceea din acea sesiune, altfel tokenul nu mai funcționează.",
+      "Server name": "Numele serverului",
+      "The part after the colon in your Matrix IDs. It lets actions accept a short user name such as ada instead of @ada:example.org.": "Partea de după două puncte din ID-urile tale Matrix. Le permite acțiunilor să accepte un nume scurt de utilizator, cum ar fi ada, în loc de @ada:example.org.",
+      "example.org": "example.org",
+      "Timeout (seconds)": "Timp de așteptare (secunde)",
+      "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
+      "Verify the TLS certificate": "Verifică certificatul TLS",
+      "Leave on. Turn off only for a test system that uses a certificate it made itself.": "Lasă pornit. Oprește doar pentru un sistem de test care folosește un certificat creat de el însuși.",
+      "CA certificate": "Certificat CA",
+      "A PEM certificate authority to trust, when the server certificate is signed by a private authority.": "O autoritate de certificare PEM în care să ai încredere, când certificatul serverului este semnat de o autoritate privată.",
+      "-----BEGIN CERTIFICATE-----": "-----BEGIN CERTIFICATE-----",
+      "Create a Matrix user for incentru. Make it a server administrator (Synapse) if it should manage users or add people to rooms.": "Creează un utilizator Matrix pentru incentru. Fă-l administrator al serverului (Synapse) dacă trebuie să gestioneze utilizatori sau să adauge persoane în camere.",
+      "Sign in as that user in a Matrix client such as Element, open Settings → Help & About, scroll to the bottom, expand Access Token and copy it. Do not sign out of that session afterwards.": "Conectează-te cu acel utilizator într-un client Matrix, cum ar fi Element, deschide Settings → Help & About, derulează până jos, extinde Access Token și copiază-l. Nu te deconecta după aceea din acea sesiune.",
+      "Invite the user to the rooms it should send messages to or manage.": "Invită utilizatorul în camerele în care trebuie să trimită mesaje sau pe care trebuie să le gestioneze.",
+      "Paste the homeserver address, the token and the server name here.": "Lipește aici adresa homeserver-ului, tokenul și numele serverului.",
+      "The homeserver did not accept the token, or the account is not a server administrator.": "Homeserver-ul nu a acceptat tokenul sau contul nu este administrator al serverului.",
+      "Copy the access token again from Settings → Help & About while signed in as the right user; signing out of that session makes it stop working. To manage users or add people to rooms the account must be a Synapse server administrator, which is set on the server rather than in the client.": "Copiază din nou tokenul de acces din Settings → Help & About, conectat cu utilizatorul potrivit; dacă te deconectezi din acea sesiune, tokenul nu mai funcționează. Ca să gestioneze utilizatori sau să adauge persoane în camere, contul trebuie să fie administrator al serverului Synapse, ceea ce se setează pe server, nu în client.",
+      "A setting is missing.": "Lipsește o setare.",
+      "Give the homeserver address and the access token.": "Scrie adresa homeserver-ului și tokenul de acces.",
+      "This address does not answer as a Matrix homeserver.": "Această adresă nu răspunde ca un homeserver Matrix.",
+      "Check the homeserver address, the one your Matrix client connects to, which can differ from the domain in people's IDs.": "Verifică adresa homeserver-ului, cea la care se conectează clientul tău Matrix, care poate fi diferită de domeniul din ID-urile persoanelor.",
+      "Post an announcement": "Postează un anunț",
+      "In {system}, send a message to the room #general:example.org saying the office is closed on Friday.": "În {system}, trimite un mesaj în camera #general:example.org în care spui că biroul este închis vineri.",
+      "See who is in a room": "Vezi cine este într-o cameră",
+      "In {system}, list who is in the room #support:example.org.": "În {system}, listează cine este în camera #support:example.org.",
+      "Deactivate someone who left": "Dezactivează pe cineva care a plecat",
+      "In {system}, deactivate the user @sam:example.org, who has left.": "În {system}, dezactivează utilizatorul @sam:example.org, care a plecat.",
+      "Add a user to a room": "Adaugă un utilizator într-o cameră",
+      "Create a user": "Creează un utilizator",
+      "Deactivate a user": "Dezactivează un utilizator",
+      "Get a user": "Obține un utilizator",
+      "Invite a user to a room": "Invită un utilizator într-o cameră",
+      "List room members": "Listează membrii unei camere",
+      "List users": "Listează utilizatorii",
+      "Remove a user from a room": "Scoate un utilizator dintr-o cameră",
+      "Send a message": "Trimite un mesaj"
+    }
+  }
 }

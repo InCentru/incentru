@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 1,
+  "language": 4,
   "key": "microsoft_teams",
   "name": "Microsoft Teams",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "publisher": "incentru",
   "category": "chat",
   "description": "Post messages to a Microsoft Teams channel.",
@@ -118,5 +118,27 @@
         "send_message"
       ]
     }
-  ]
+  ],
+  "translations": {
+    "ro": {
+      "Post messages to a Microsoft Teams channel.": "Postează mesaje într-un canal Microsoft Teams.",
+      "Workflow address": "Adresa workflow-ului",
+      "The address of a Teams workflow that posts to one channel when it receives a webhook request. Anyone who has it can post to that channel, so keep it private.": "Adresa unui workflow Teams care postează într-un singur canal când primește o cerere webhook. Oricine o are poate posta în acel canal, așa că păstrează-o privată.",
+      "Workflows → Send webhook alerts to a channel: choose the team and channel, click Save, then copy the webhook address shown on the workflow's page.": "Workflows → Send webhook alerts to a channel: alege echipa și canalul, apasă Save, apoi copiază adresa webhook afișată pe pagina workflow-ului.",
+      "https://example.webhook.office.com/workflows/abc123/triggers/manual/paths/invoke": "https://example.webhook.office.com/workflows/abc123/triggers/manual/paths/invoke",
+      "Timeout (seconds)": "Timp de așteptare (secunde)",
+      "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
+      "In Teams, open the Workflows app.": "În Teams, deschide aplicația Workflows.",
+      "Choose the template Send webhook alerts to a channel.": "Alege șablonul Send webhook alerts to a channel.",
+      "Choose the team and channel that should receive the messages and click Save.": "Alege echipa și canalul care să primească mesajele și apasă Save.",
+      "Copy the webhook address shown on the workflow's page and paste it here.": "Copiază adresa webhook afișată pe pagina workflow-ului și lipește-o aici.",
+      "This does not look like a Teams workflow address.": "Aceasta nu seamănă cu o adresă de workflow Teams.",
+      "Paste the whole webhook address the workflow shows after you save it, starting with https://. Addresses from the retired Office 365 connectors no longer work.": "Lipește adresa webhook întreagă pe care o arată workflow-ul după ce îl salvezi, începând cu https://. Adresele de la conectorii Office 365 retrași nu mai funcționează.",
+      "Post an announcement": "Postează un anunț",
+      "Post a message to {system} with the title \"Office closed\" saying the office is closed on Friday and we answer again on Monday.": "Postează în {system} un mesaj cu titlul \"Office closed\" care spune că biroul este închis vineri și că răspundem din nou luni.",
+      "Announce planned maintenance": "Anunță o mentenanță planificată",
+      "Post a message to {system} saying the shared drive is offline on Saturday from 8:00 to 10:00, with a link to https://status.example.org.": "Postează în {system} un mesaj care spune că discul comun este offline sâmbătă între 8:00 și 10:00, cu un link către https://status.example.org.",
+      "Send a message": "Trimite un mesaj"
+    }
+  }
 }

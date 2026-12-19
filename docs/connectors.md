@@ -19,7 +19,7 @@ integrations from the marketplace: see [Integrations](integrations.md).
 | [Echo](#echo) | `echo` | builtin | utility | Your AI can send a message and get it back, to check that a connection and a flow work. |
 | [Entra ID](#entra_id) | `entra_id` | declarative | identity | Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences. |
 | [File storage](#files) | `files` | builtin | documents | See what's in a file server, cloud storage or a folder: sizes, old and large files, whether the newest backup is there, and upload reports. |
-| [Freshdesk](#freshdesk) | `freshdesk` | declarative | helpdesk | Find and read Freshdesk tickets, contacts and help articles, reply to customers and update tickets. |
+| [Freshdesk](#freshdesk) | `freshdesk` | declarative | helpdesk | Find and read Freshdesk tickets, contacts and help articles, reply to customers, update tickets in bulk and see overdue tickets and ratings. |
 | [Gitea](#gitea) | `gitea` | declarative | code | Find, add and suspend Gitea users, manage teams and organisation members, and open issues. |
 | [GitHub](#github) | `github` | declarative | code | Invite and remove people in your GitHub organisation, manage teams, and open and comment on issues. |
 | [GitLab](#gitlab) | `gitlab` | declarative | code | Find GitLab users, block or unblock them, manage group members, and open and comment on issues. |
@@ -34,7 +34,7 @@ integrations from the marketplace: see [Integrations](integrations.md).
 | [Matrix](#matrix) | `matrix` | declarative | chat | Send messages to Matrix rooms, invite or remove people, and add or deactivate users on a Synapse server. |
 | [Mattermost](#mattermost) | `mattermost` | declarative | chat | Post messages in Mattermost, see channels, add or remove channel members, and manage user accounts. |
 | [Microsoft Teams](#microsoft_teams) | `microsoft_teams` | declarative | chat | Post messages to a Microsoft Teams channel. |
-| [Nextcloud](#nextcloud) | `nextcloud` | declarative | documents | Find, add, change, turn off and delete Nextcloud accounts, and manage who is in which group. |
+| [Nextcloud](#nextcloud) | `nextcloud` | declarative | documents | Manage Nextcloud accounts, groups, apps and your shares, and check the server, storage per person and folder sizes. |
 | [No-op](#noop) | `noop` | builtin | utility | A step that does nothing and reports success, to stand in for a real one while you try out a flow. |
 | [ntfy](#ntfy) | `ntfy` | declarative | alerts | Send push notifications to phones and computers through ntfy. |
 | [Okta](#okta) | `okta` | declarative | identity | Find, add, change, suspend and delete people in Okta, reset passwords, and manage group members. |
@@ -42,7 +42,7 @@ integrations from the marketplace: see [Integrations](integrations.md).
 | [Redmine](#redmine) | `redmine` | declarative | issues | Create and update Redmine issues, manage users and who is in each project, and list projects. |
 | [SCIM](#scim) | `scim` | declarative | identity | Your AI can find, add, turn on and off, and remove users, and manage group members, in any system with a SCIM 2.0 API. |
 | [Password generator](#secret) | `secret` | builtin | utility | Your AI can make a new random password on this computer without ever seeing it. |
-| [ServiceNow](#servicenow) | `servicenow` | declarative | helpdesk | Open and update ServiceNow incidents, look up records in any table, and manage user accounts. |
+| [ServiceNow](#servicenow) | `servicenow` | declarative | helpdesk | Open and update ServiceNow incidents, update records in bulk, see breached SLAs and survey answers, query any table and manage users. |
 | [Slack](#slack) | `slack` | declarative | chat | Send Slack messages, find people by email, and create channels and change who is in them. |
 | [SMTP mail](#smtp) | `smtp` | builtin | mail | Your AI can send email through your mail server, from the address you choose. |
 | [Snipe-IT](#snipe_it) | `snipe_it` | declarative | assets | Find assets in Snipe-IT, check them out to people and back in, and manage people. |
@@ -57,7 +57,7 @@ integrations from the marketplace: see [Integrations](integrations.md).
 
 Look up employees and see who joined, left or changed since a date.
 
-Key `bamboohr`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
+Key `bamboohr`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -97,7 +97,7 @@ Key `bamboohr`, declarative module, version 1.1.0, published by incentru. Capabi
 
 Search your Confluence pages and read any page as plain text.
 
-Key `confluence`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
+Key `confluence`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -140,7 +140,7 @@ Key `confluence`, declarative module, version 1.1.0, published by incentru. Capa
 
 Post messages to a Discord channel.
 
-Key `discord`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
+Key `discord`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -199,7 +199,7 @@ Key `echo`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 
 Find and add people in Microsoft Entra ID, switch accounts on or off, change their groups and give out licences.
 
-Key `entra_id`, declarative module, version 1.1.0, published by incentru. Capabilities: test, discover, classify, search.
+Key `entra_id`, declarative module, version 1.3.1, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
@@ -301,9 +301,9 @@ Key `files`, builtin module, version 1.0.0, published by incentru. Capabilities:
 
 ## Freshdesk
 
-Find and read Freshdesk tickets, contacts and help articles, reply to customers and update tickets.
+Find and read Freshdesk tickets, contacts and help articles, reply to customers, update tickets in bulk and see overdue tickets and ratings.
 
-Key `freshdesk`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
+Key `freshdesk`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -328,19 +328,25 @@ Key `freshdesk`, declarative module, version 1.1.0, published by incentru. Capab
 | `find_contacts` (Find contacts) | reads | Finds contacts by email, phone or mobile number, or by the start of a name. |
 | `get_article` (Get an article) | reads | Reads a knowledge base article as text, in parts of up to 6000 characters. |
 | `get_contact` (Get a contact) | reads | Reads one contact's details: names, emails, phones, job title and custom fields. |
+| `get_job` (Check a background job) | reads | Says whether a job Freshdesk runs in the background, such as updating several tickets, is done, and which tickets failed. |
 | `get_ticket` (Get a ticket) | reads | Reads one ticket with its requester and a page of its conversation: replies and notes. |
+| `list_agents` (List agents) | reads | Lists the helpdesk's agents with their id, email and whether they are available, to assign tickets to. |
+| `list_groups` (List groups) | reads | Lists the agent groups tickets can be assigned to. |
 | `list_tickets` (List tickets) | reads | Lists tickets, newest first by default, optionally narrowed by a filter, a requester, a company or a time. |
+| `overdue_tickets` (List overdue tickets) | reads | Lists open and pending tickets whose resolution, or first response, is due on or before a day. Give today's date to see what is overdue or due today. Freshdesk search finds at most 300 tickets. |
 | `reply_to_ticket` (Reply to a ticket) | changes | Sends a reply on a ticket, which the requester receives by email. |
+| `satisfaction_ratings` (List satisfaction ratings) | reads | Lists the satisfaction survey answers customers gave, with their feedback. Needs a Freshdesk plan with satisfaction surveys. |
 | `search_articles` (Search articles) | reads | Searches the knowledge base for articles; drafts are left out unless asked for. |
 | `search_tickets` (Search tickets) | reads | Finds tickets with a Freshdesk search query, up to 10 pages of 30. |
 | `update_ticket` (Update a ticket) | changes | Changes the status, priority, assigned agent or group of a ticket. |
+| `update_tickets` (Update several tickets) | changes | Assigns up to 100 tickets to an agent or group, or changes their status or priority, in one go. Freshdesk does it in the background: the result is a job; Check a background job says when it is done. Freshdesk may email requesters about a status change, as it does when an agent makes it. |
 
 **Privacy defaults** on this connector's connections
 
 - personal: `custom_fields`, `email`, `from_email`, `job_title`, `language`, `mobile`, `name`, `other_emails`, `phone`, `requester_email`, `requester_mobile`, `requester_name`, `requester_phone`, `time_zone`, `to_emails`
-- identifier: `article_id`, `author_id`, `category_id`, `company_id`, `contact_id`, `conversation_id`, `folder_id`, `group_id`, `note_id`, `reply_id`, `requester_id`, `responder_id`, `ticket_id`, `unique_external_id`
-- text: `article_text`, `article_title`, `article_url`, `body`, `description`, `subject`, `tags`
-- organisational: `due_by`, `found`, `incoming`, `more_conversations`, `more_parts`, `next_page`, `part`, `priority`, `private`, `sent`, `source`, `status`
+- identifier: `agent_id`, `agent_ids`, `article_id`, `author_id`, `category_id`, `company_id`, `contact_id`, `conversation_id`, `folder_id`, `group_id`, `group_ids`, `job_id`, `note_id`, `rating_id`, `reply_id`, `requester_id`, `responder_id`, `ticket_id`, `unique_external_id`
+- text: `article_text`, `article_title`, `article_url`, `body`, `description`, `feedback`, `message`, `subject`, `tags`
+- organisational: `agents`, `available`, `count`, `created_at`, `due_by`, `failed`, `first_response_due_by`, `found`, `group`, `groups`, `happy`, `incoming`, `more_conversations`, `more_parts`, `next_page`, `occasional`, `part`, `priority`, `private`, `progress`, `rating`, `ratings`, `sent`, `source`, `status`, `tickets`, `total`, `unhappy`, `updated_at`
 - holds text people outside an AI session can write
 - privacy control **Help articles** (`articles`): sets `article_title`, `article_text`, `article_url` to one of standin, summary, record, real; recommended: record
 - privacy control **Ticket text** (`ticket_text`): sets `subject`, `description`, `body` to one of standin, summary, record, real; recommended: summary
@@ -352,7 +358,7 @@ Key `freshdesk`, declarative module, version 1.1.0, published by incentru. Capab
 
 Find, add and suspend Gitea users, manage teams and organisation members, and open issues.
 
-Key `gitea`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
+Key `gitea`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -402,7 +408,7 @@ Key `gitea`, declarative module, version 1.1.0, published by incentru. Capabilit
 
 Invite and remove people in your GitHub organisation, manage teams, and open and comment on issues.
 
-Key `github`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
+Key `github`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -448,7 +454,7 @@ Key `github`, declarative module, version 1.1.0, published by incentru. Capabili
 
 Find GitLab users, block or unblock them, manage group members, and open and comment on issues.
 
-Key `gitlab`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
+Key `gitlab`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -551,7 +557,7 @@ Key `google_workspace`, declarative module, version 1.2.0, published by incentru
 
 Find and add people in Grafana, set their roles, turn off or remove accounts, and manage teams.
 
-Key `grafana`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
+Key `grafana`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -641,7 +647,7 @@ Key `http`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 
 Create, find and read Jira issues, comment on them, assign them and move them along.
 
-Key `jira`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
+Key `jira`, declarative module, version 1.3.2, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -687,7 +693,7 @@ Key `jira`, declarative module, version 1.1.0, published by incentru. Capabiliti
 
 Find, add, change and turn off Keycloak users, set passwords, and manage their groups and roles.
 
-Key `keycloak`, declarative module, version 1.1.0, published by incentru. Capabilities: test, discover, classify, search.
+Key `keycloak`, declarative module, version 1.3.1, published by incentru. Capabilities: test, discover, classify, search.
 
 **Setup**
 
@@ -898,7 +904,7 @@ Key `mailbox`, builtin module, version 1.0.0, published by incentru. Capabilitie
 
 Send messages to Matrix rooms, invite or remove people, and add or deactivate users on a Synapse server.
 
-Key `matrix`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
+Key `matrix`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -946,7 +952,7 @@ Key `matrix`, declarative module, version 1.1.0, published by incentru. Capabili
 
 Post messages in Mattermost, see channels, add or remove channel members, and manage user accounts.
 
-Key `mattermost`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
+Key `mattermost`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -995,7 +1001,7 @@ Key `mattermost`, declarative module, version 1.1.0, published by incentru. Capa
 
 Post messages to a Microsoft Teams channel.
 
-Key `microsoft_teams`, declarative module, version 1.2.0, published by incentru. Capabilities: none.
+Key `microsoft_teams`, declarative module, version 1.3.0, published by incentru. Capabilities: none.
 
 **Setup**
 
@@ -1027,9 +1033,9 @@ Key `microsoft_teams`, declarative module, version 1.2.0, published by incentru.
 
 ## Nextcloud
 
-Find, add, change, turn off and delete Nextcloud accounts, and manage who is in which group.
+Manage Nextcloud accounts, groups, apps and your shares, and check the server, storage per person and folder sizes.
 
-Key `nextcloud`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
+Key `nextcloud`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -1055,22 +1061,34 @@ Key `nextcloud`, declarative module, version 1.1.0, published by incentru. Capab
 |---|---|---|
 | `add_to_group` (Add a person to a group) | changes | Adds an account to a group. |
 | `create_group` (Create a group) | changes | Creates a group. |
+| `create_share_link` (Make a public link) | changes | Makes a read-only public link to a file or folder of the connection's account, optionally with a password and a last day. Anyone with the link can open it. |
 | `create_user` (Create a person) | changes | Creates an account. Give a password, or an email address for Nextcloud to send a link to set one. |
 | `delete_user` (Delete a person) | changes | Deletes an account and its files. |
+| `disable_app` (Turn an app off) | changes | Turns an app off for everyone; its data and settings stay. |
 | `disable_user` (Disable a person) | changes | Disables an account so the person cannot sign in. Their files are kept. |
+| `enable_app` (Turn an app on) | changes | Turns an installed app on for everyone. An app that is not installed is downloaded from the Nextcloud app store first. |
 | `enable_user` (Enable a person) | changes | Enables a disabled account. |
 | `find_users` (Find people) | reads | Lists the accounts matching a search text, a page at a time. |
+| `get_share` (Read a share) | reads | Gives one share of the connection's account. |
 | `get_user` (Get a person) | reads | Reads one person's account: name, email, state, groups and last login. |
+| `list_apps` (List apps) | reads | Lists the installed apps and whether each is turned on. Updating apps is not in Nextcloud's API: Check the server says which have updates, and an administrator installs them under Apps. |
+| `list_folder` (List a folder) | reads | Lists the files and folders in a folder of the connection's account, with their sizes (a folder's size includes everything in it). |
 | `list_group_members` (List the members of a group) | reads | Lists the account ids in a group. |
 | `list_groups` (List groups) | reads | Lists the groups matching a search text, a page at a time. |
+| `list_shares` (List my shares) | reads | Lists what the connection's account shares, or what is shared with it: with people, groups, by email or as public links. Nextcloud shows nobody else's shares, even to an administrator; Check the server counts everyone's shares and public links. |
+| `quota_usage` (Check storage per person) | reads | Gives how much storage each person uses and their quota (null when they have none), largest first. It looks at the first max accounts in Nextcloud's order; more is true when there are others it did not look at. |
 | `remove_from_group` (Remove a person from a group) | changes | Removes an account from a group. |
+| `remove_share` (Stop sharing) | changes | Removes a share: the people or the link lose access. The file or folder itself stays. |
+| `server_status` (Check the server) | reads | Gives the Nextcloud version and whether an update is out, free disk space, how many people have accounts and were active, how many files and shares there are (public links included, for everyone), and which apps have updates. Needs the Monitoring app (serverinfo), which Nextcloud turns on by default. |
+| `set_share_expiry` (Change when a share ends) | changes | Sets the last day a share works, or removes it when never is true. Nextcloud's sharing settings may require a last day for public links. |
 | `update_user` (Change a person) | changes | Changes an account's display name, email address or storage quota. |
 
 **Privacy defaults** on this connector's connections
 
-- personal: `display_name`, `email`, `last_login`
-- identifier: `group_id`, `groups`, `members`, `user_id`
-- organisational: `added`, `deleted`, `found`, `next_offset`, `removed`
+- personal: `display_name`, `email`, `last_login`, `shared_with_name`
+- identifier: `group_id`, `groups`, `link`, `members`, `owner`, `share_id`, `shared_with`, `user_id`
+- text: `name`, `path`
+- organisational: `accounts`, `active_last_day`, `active_last_month`, `added`, `app`, `apps_installed`, `apps_with_updates`, `apps`, `can_edit`, `content_type`, `count`, `created`, `database`, `deleted`, `disabled_accounts`, `disabled_count`, `enabled_count`, `enabled`, `entries`, `expires`, `files`, `folder_size_mb`, `found`, `free_space_gb`, `is_folder`, `item_type`, `kind`, `link_protected`, `modified`, `more`, `next_offset`, `people`, `percent`, `php_version`, `public_links`, `quota_gb`, `removed`, `shares`, `size_mb`, `unprotected_public_links`, `update_available`, `updated`, `used_gb`, `version`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 
@@ -1098,7 +1116,7 @@ Key `noop`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 
 Send push notifications to phones and computers through ntfy.
 
-Key `ntfy`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
+Key `ntfy`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -1138,7 +1156,7 @@ Key `ntfy`, declarative module, version 1.1.0, published by incentru. Capabiliti
 
 Find, add, change, suspend and delete people in Okta, reset passwords, and manage group members.
 
-Key `okta`, declarative module, version 1.1.0, published by incentru. Capabilities: test, discover, search.
+Key `okta`, declarative module, version 1.3.2, published by incentru. Capabilities: test, discover, search.
 
 **Setup**
 
@@ -1191,7 +1209,7 @@ Key `okta`, declarative module, version 1.1.0, published by incentru. Capabiliti
 
 Raise PagerDuty alerts for the people on call, then acknowledge or resolve them.
 
-Key `pagerduty`, declarative module, version 1.1.0, published by incentru. Capabilities: none.
+Key `pagerduty`, declarative module, version 1.2.0, published by incentru. Capabilities: none.
 
 **Setup**
 
@@ -1229,7 +1247,7 @@ Key `pagerduty`, declarative module, version 1.1.0, published by incentru. Capab
 
 Create and update Redmine issues, manage users and who is in each project, and list projects.
 
-Key `redmine`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
+Key `redmine`, declarative module, version 1.2.1, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -1348,9 +1366,9 @@ Key `secret`, builtin module, version 1.0.0, published by incentru. Capabilities
 
 ## ServiceNow
 
-Open and update ServiceNow incidents, look up records in any table, and manage user accounts.
+Open and update ServiceNow incidents, update records in bulk, see breached SLAs and survey answers, query any table and manage users.
 
-Key `servicenow`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
+Key `servicenow`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -1375,20 +1393,23 @@ Key `servicenow`, declarative module, version 1.1.0, published by incentru. Capa
 
 | Action | | What it does |
 |---|---|---|
+| `breached_slas` (List breached SLAs) | reads | Lists the SLAs that are breached and still running, oldest deadline first, with the record they belong to, who it is assigned to, the deadline in UTC and how much of the SLA's time has been used, over 100 percent once breached. |
 | `create_incident` (Create an incident) | changes | Opens a new incident. |
 | `create_user` (Create a user) | changes | Creates an active user account. |
 | `deactivate_user` (Deactivate a user) | changes | Deactivates a user account and locks it out. |
 | `find_user` (Find a user) | reads | Finds a user by user name or email address. |
 | `get_record` (Get a record) | reads | Reads one record of any table by its sys_id, with reference fields shown as readable values. |
 | `query_table` (Query a table) | reads | Lists records of any table that match an encoded query, a page at a time. |
+| `survey_results` (List survey answers) | reads | Lists answers to ServiceNow surveys, such as the customer satisfaction survey, newest first: the question, the answer and the record the survey was about. |
 | `update_incident` (Update an incident) | changes | Changes the state of an incident, adds a work note or a comment, or assigns it. |
+| `update_records` (Update several records) | changes | Assigns up to 100 records of one table, such as incidents, problems or catalog tasks, to a person or group, or changes their state or priority, or adds a work note to each. Names are given as ServiceNow shows them, such as Beth Example or Service Desk. ServiceNow may work out an incident's priority from its impact and urgency instead, and resolving or closing may need close notes; the result shows the values each record ended with. |
 
 **Privacy defaults** on this connector's connections
 
-- personal: `email`, `first_name`, `last_name`, `record`, `records`, `title`
-- identifier: `next_offset`, `number`, `sys_id`, `user_name`
-- text: `close_notes`, `comments`, `description`, `short_description`, `work_notes`
-- organisational: `found`
+- personal: `assigned_to`, `email`, `first_name`, `last_name`, `record`, `records`, `title`
+- identifier: `about`, `next_offset`, `number`, `sys_id`, `user_name`
+- text: `answer`, `close_notes`, `comments`, `description`, `error`, `short_description`, `work_notes`
+- organisational: `answers`, `assignment_group`, `count`, `deadline`, `elapsed_percent`, `failed`, `found`, `more`, `priority`, `question`, `sla`, `slas`, `state`, `survey`, `table`, `taken`, `updated`, `value`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 - recommended for text fields: summary (Anyone can raise a ticket and tickets often name other people, so your AI gets a short summary written by a model you run, not the text.)
@@ -1399,7 +1420,7 @@ Key `servicenow`, declarative module, version 1.1.0, published by incentru. Capa
 
 Send Slack messages, find people by email, and create channels and change who is in them.
 
-Key `slack`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
+Key `slack`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -1480,7 +1501,7 @@ Key `smtp`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 
 Find assets in Snipe-IT, check them out to people and back in, and manage people.
 
-Key `snipe_it`, declarative module, version 1.1.0, published by incentru. Capabilities: test.
+Key `snipe_it`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
 
 **Setup**
 

@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 1,
+  "language": 4,
   "key": "redmine",
   "name": "Redmine",
-  "version": "1.1.0",
+  "version": "1.2.1",
   "publisher": "incentru",
   "category": "issues",
   "description": "Create and update Redmine issues, manage users and who is in each project, and list projects.",
@@ -521,5 +521,52 @@
         "unlock_user"
       ]
     }
-  ]
+  ],
+  "translations": {
+    "ro": {
+      "Create and update Redmine issues, manage users and who is in each project, and list projects.": "Creează și actualizează tichete Redmine, gestionează utilizatorii și cine face parte din fiecare proiect și listează proiectele.",
+      "Server address": "Adresa serverului",
+      "The address of your Redmine server, without a path after the host name.": "Adresa serverului tău Redmine, fără cale după numele gazdei.",
+      "https://redmine.example.org": "https://redmine.example.org",
+      "API access key": "Cheie de acces API",
+      "The key Redmine gives each user for programs that act as that user. incentru uses it to work with Redmine as that user.": "Cheia pe care Redmine o dă fiecărui utilizator pentru programele care acționează ca acel utilizator. incentru o folosește ca să lucreze în Redmine ca acel utilizator.",
+      "My account (top right) → API access key, in the right-hand column: click Show.": "My account (top right) → API access key, în coloana din dreapta: apasă Show.",
+      "Paste the key here": "Lipește cheia aici",
+      "Open My account in Redmine": "Deschide My account în Redmine",
+      "Timeout (seconds)": "Timp de așteptare (secunde)",
+      "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
+      "Verify the TLS certificate": "Verifică certificatul TLS",
+      "Leave on. Turn off only for a test system that uses a certificate it made itself.": "Lasă pornit. Oprește doar pentru un sistem de test care folosește un certificat creat de el însuși.",
+      "CA certificate": "Certificat CA",
+      "A PEM certificate authority to trust, when the server certificate is signed by a private authority.": "O autoritate de certificare PEM în care să ai încredere, când certificatul serverului este semnat de o autoritate privată.",
+      "-----BEGIN CERTIFICATE-----": "-----BEGIN CERTIFICATE-----",
+      "Sign in to Redmine as an administrator and open Administration → Settings → API. Tick Enable REST web service and click Save.": "Autentifică-te în Redmine ca administrator și deschide Administration → Settings → API. Bifează Enable REST web service și apasă Save.",
+      "Create a Redmine user for incentru under Administration → Users. Make it an administrator if incentru should manage users; otherwise add it as a member of the projects it works in.": "Creează un utilizator Redmine pentru incentru în Administration → Users. Fă-l administrator dacă incentru trebuie să gestioneze utilizatori; altfel adaugă-l ca membru în proiectele în care lucrează.",
+      "Sign in as that user and open My account.": "Autentifică-te cu acel utilizator și deschide My account.",
+      "In the right-hand column, under API access key, click Show and copy the key.": "În coloana din dreapta, sub API access key, apasă Show și copiază cheia.",
+      "Paste the key here with your server's address.": "Lipește cheia aici împreună cu adresa serverului tău.",
+      "Redmine did not accept the key, or the user may not do this.": "Redmine nu a acceptat cheia sau este posibil ca utilizatorul să nu aibă voie să facă asta.",
+      "Open My account as the user incentru acts as, click Show under API access key and paste the key again. If the key is right, check under Administration → Settings → API that Enable REST web service is ticked. For managing users the account must be an administrator; otherwise it must be a member of the project.": "Deschide My account ca utilizatorul cu care acționează incentru, apasă Show sub API access key și lipește din nou cheia. Dacă cheia este corectă, verifică în Administration → Settings → API că Enable REST web service este bifat. Pentru gestionarea utilizatorilor, contul trebuie să fie administrator; altfel trebuie să fie membru al proiectului.",
+      "This address doesn't answer as a Redmine server.": "Această adresă nu răspunde ca un server Redmine.",
+      "Use the address you open Redmine at, such as https://redmine.example.org. If Redmine lives in a sub-folder, include it in the address.": "Folosește adresa la care deschizi Redmine, de exemplu https://redmine.example.org. Dacă Redmine se află într-un subfolder, include-l în adresă.",
+      "List the projects": "Listează proiectele",
+      "In {system}, list the projects with a one-line description of each.": "În {system}, listează proiectele cu o descriere de o linie pentru fiecare.",
+      "Report a problem": "Raportează o problemă",
+      "In {system}, create an issue in the Website project saying the contact form doesn't send, with high priority.": "În {system}, creează un tichet în proiectul Website care spune că formularul de contact nu trimite, cu prioritate mare.",
+      "Lock someone who left": "Blochează pe cineva care a plecat",
+      "In {system}, lock the account of sam@example.org, who has left.": "În {system}, blochează contul lui sam@example.org, care a plecat.",
+      "Let a locked person back in": "Lasă din nou înăuntru o persoană blocată",
+      "In {system}, unlock the account of jordan@example.org.": "În {system}, deblochează contul lui jordan@example.org.",
+      "Add a project member": "Adaugă un membru într-un proiect",
+      "Create an issue": "Creează un tichet",
+      "Create a user": "Creează un utilizator",
+      "Find a user": "Găsește un utilizator",
+      "Get an issue": "Obține un tichet",
+      "List projects": "Listează proiectele",
+      "Lock a user": "Blochează un utilizator",
+      "Remove a project member": "Elimină un membru dintr-un proiect",
+      "Unlock a user": "Deblochează un utilizator",
+      "Update an issue": "Actualizează un tichet"
+    }
+  }
 }

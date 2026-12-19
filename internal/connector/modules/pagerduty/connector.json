@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 1,
+  "language": 4,
   "key": "pagerduty",
   "name": "PagerDuty",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "incentru",
   "category": "alerts",
   "description": "Raise PagerDuty alerts for the people on call, then acknowledge or resolve them.",
@@ -191,5 +191,32 @@
         "resolve_alert"
       ]
     }
-  ]
+  ],
+  "translations": {
+    "ro": {
+      "Raise PagerDuty alerts for the people on call, then acknowledge or resolve them.": "Declanșează alerte PagerDuty pentru persoanele de gardă, apoi confirmă-le sau rezolvă-le.",
+      "Integration key": "Cheie de integrare",
+      "The key of an Events API V2 integration on one PagerDuty service. It lets incentru send alerts to that service only.": "Cheia unei integrări Events API V2 de pe un singur serviciu PagerDuty. Îi permite lui incentru să trimită alerte doar către acel serviciu.",
+      "Services → Service Directory → your service → Integrations → Add another integration → Events API V2 → Add; then click the new integration to see its Integration Key.": "Services → Service Directory → serviciul tău → Integrations → Add another integration → Events API V2 → Add; apoi apasă pe integrarea nouă ca să vezi Integration Key.",
+      "0123456789abcdef0123456789abcdef": "0123456789abcdef0123456789abcdef",
+      "Events address": "Adresa pentru evenimente",
+      "Only when PagerDuty gives your account another events address. Leave as it is otherwise.": "Doar dacă PagerDuty îți dă pentru cont o altă adresă pentru evenimente. Altfel lasă-o cum este.",
+      "https://events.pagerduty.com": "https://events.pagerduty.com",
+      "Timeout (seconds)": "Timp de așteptare (secunde)",
+      "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
+      "Sign in to PagerDuty and open Services → Service Directory.": "Autentifică-te în PagerDuty și deschide Services → Service Directory.",
+      "Open the service that should receive the alerts, or create one.": "Deschide serviciul care trebuie să primească alertele sau creează unul.",
+      "On its Integrations tab click Add another integration, choose Events API V2 and click Add.": "În fila Integrations apasă Add another integration, alege Events API V2 și apasă Add.",
+      "Click the new integration, copy its Integration Key and paste it here.": "Apasă pe integrarea nouă, copiază Integration Key și lipește-o aici.",
+      "This is not a PagerDuty integration key.": "Aceasta nu este o cheie de integrare PagerDuty.",
+      "Copy the Integration Key of an Events API V2 integration, not an API access key or a Slack or email address. Find it under Services → Service Directory → your service → Integrations.": "Copiază Integration Key a unei integrări Events API V2, nu o cheie de acces API și nici o adresă Slack sau de e-mail. O găsești în Services → Service Directory → serviciul tău → Integrations.",
+      "Raise an alert": "Declanșează o alertă",
+      "In {system}, open an alert saying the example.org website is down, with the dedup key website-down.": "În {system}, deschide o alertă care spune că site-ul example.org nu funcționează, cu cheia de deduplicare website-down.",
+      "Close an alert": "Închide o alertă",
+      "In {system}, resolve the alert with the dedup key website-down; the website is back.": "În {system}, rezolvă alerta cu cheia de deduplicare website-down; site-ul funcționează din nou.",
+      "Acknowledge an alert": "Confirmă o alertă",
+      "Resolve an alert": "Rezolvă o alertă",
+      "Trigger an alert": "Declanșează o alertă"
+    }
+  }
 }
