@@ -512,7 +512,7 @@ func TestOrgRuleAfterTheUsersApproval(t *testing.T) {
 		},
 		cp.set(func(f *fakeApprovals) { f.status = orgApproved }),
 		call(5, "crm__remove", removeAnn))
-	if text, isErr := resultText(t, got[3]); !isErr || !strings.Contains(text, "incentru Client") || len(cp.posts) > 1 {
+	if text, isErr := resultText(t, got[3]); !isErr || !strings.Contains(text, "the app") || len(cp.posts) > 1 {
 		t.Fatalf("held for the user first: %s", text)
 	}
 	if text, isErr := resultText(t, got[4]); !isErr || !strings.Contains(text, "https://console.example/approvals/req-1") {

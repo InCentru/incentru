@@ -71,7 +71,7 @@
 </script>
 
 <svelte:head>
-  <title>{(waiting ? `(${waiting}) ` : "") + (app.title && app.phase === "in" ? `${app.title} · ` : "") + t("incentru Client")}</title>
+  <title>{(waiting ? `(${waiting}) ` : "") + (app.title && app.phase === "in" ? `${app.title} · ` : "") + "incentru"}</title>
 </svelte:head>
 <svelte:window onkeydown={keys} />
 

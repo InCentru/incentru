@@ -80,16 +80,16 @@ func (s *server) callHash(tool, conn, action string, filled []byte) string {
 func (s *server) hold(tool, conn, action string, input any, filled []byte, fill func(*approval.Change)) (map[string]any, string) {
 	st := s.cfg.Approvals
 	reads, readsMore := s.sessionReads()
-	why := "on this machine every change waits until the user approves it in the incentru Client"
+	why := "on this machine every change waits until the user approves it in the app"
 	switch {
 	case s.holds():
 	case len(reads) > 0:
 		why = "this session read text from " + readConnections(reads) + " that people outside this " +
 			"conversation can write, so on this machine every change in it waits until the user approves " +
-			"it in the incentru Client"
+			"it in the app"
 	default:
 		why = "the integration marks this change as one that always waits until the user approves it in " +
-			"the incentru Client"
+			"the app"
 	}
 	if st == nil {
 		r := textResult("Not run: "+why+", but this machine cannot keep changes for approval here, so "+
@@ -109,12 +109,12 @@ func (s *server) hold(tool, conn, action string, input any, filled []byte, fill 
 			case approval.Pending:
 				if !c.Expired(time.Now()) {
 					return s.approvalAnswer(activity.ApprovalRequested, id,
-						fmt.Sprintf("Still not run: this change waits for the user's approval in the incentru Client%s. "+
+						fmt.Sprintf("Still not run: this change waits for the user's approval in the app%s. "+
 							"Once they approve it, call %s again with exactly the same input, in this session.", s.where(id), tool)), ""
 				}
 			case approval.Rejected:
 				delete(s.heldCalls, key)
-				text := "Not run: the user rejected this change in the incentru Client. Do not try it again unless they ask."
+				text := "Not run: the user rejected this change in the app. Do not try it again unless they ask."
 				if c.Reason != "" {
 					text += " Their reason: " + cut(s.table.HideKnown(c.Reason), maxComment, "…")
 				}

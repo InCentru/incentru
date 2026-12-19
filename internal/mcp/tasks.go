@@ -22,7 +22,7 @@ import (
 )
 
 // The tools for tasks: ready-made tasks and a system's own tasks of several steps, which run the
-// same way as from the incentru Client.
+// same way as from the app.
 const (
 	toolTasks      = "tasks"
 	toolRunTask    = "run_task"
@@ -272,7 +272,7 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 			return answer, nil
 		}
 		if !s.useApproval(s.callHash(toolRunTask, "", id, raw), approvalID) {
-			return refuse("Not run: the user's approval in the incentru Client was already used or expired; " +
+			return refuse("Not run: the user's approval in the app was already used or expired; " +
 				"call again to ask anew. Nothing was changed."), nil
 		}
 	}

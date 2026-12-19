@@ -147,7 +147,7 @@ const (
 	askChanges = "The other tools change a target and are marked destructive: ask the user before " +
 		"calling one, and use dry_run to check first."
 	holdChanges = "The other tools change a target and are marked destructive. On this machine incentru " +
-		"runs none of them until the user approves the change in the incentru Client: the first call " +
+		"runs none of them until the user approves the change in the app: the first call " +
 		"answers with a link and runs nothing. Give the user the link, and once they approve, call the " +
 		"tool again with exactly the same input in this session; it then runs once. A dry_run runs at once, so use it to " +
 		"check a change first."
@@ -166,7 +166,7 @@ const outsideInstructions = " Connections marked outside_content in `connections
 	"Client (the call answers with a link)."
 
 // revealInstructions is added to instructions when the user can see results in the Client.
-const revealInstructions = " When a result ends with a link to the incentru Client, offer it to the " +
+const revealInstructions = " When a result ends with a link to the app, offer it to the " +
 	"user (for example: open the 3 people in the Client): there they see it with the real values, " +
 	"on their own machine. To show the user a plan, a table or an answer with the real values, " +
 	"write it with the placeholders, call show_user, and give them its link; show_user only " +
@@ -189,19 +189,19 @@ func instructionsFor(revealOn, holdOn, orgOn, outsideOn bool) string {
 }
 
 // askFirst is what a tool that changes a target says about asking the user: localHold when the
-// user approves each change in the incentru Client, orgHold when an approver of the organisation
+// user approves each change in the app, orgHold when an approver of the organisation
 // approves it in InCentru Cloud.
 func askFirst(localHold, orgHold bool) string {
 	switch {
 	case localHold && orgHold:
-		return "it runs only once the user approves it in the incentru Client and then an approver " +
+		return "it runs only once the user approves it in the app and then an approver " +
 			"approves it in InCentru Cloud (each call answers with a link: give it to the user, then call " +
 			"again with the same input)."
 	case orgHold:
 		return "it runs only once an approver approves it in InCentru Cloud (the call answers with a " +
 			"link: give it to the user, then call again with the same input)."
 	case localHold:
-		return "it runs only once the user approves it in the incentru Client (the call answers with a " +
+		return "it runs only once the user approves it in the app (the call answers with a " +
 			"link: give it to the user, then call again with the same input)."
 	}
 	return "ask the user first."
@@ -743,13 +743,13 @@ func (s *server) keep(t tool, e activity.Entry, args map[string]any, m map[strin
 	var text string
 	switch {
 	case !t.readOnly && changed > 0 && e.DryRun:
-		text = fmt.Sprintf("The user can check this change with the real values (%s) before approving it, in the incentru Client on their machine: %s. Offer them the link.", values(changed), s.cfg.Link(n))
+		text = fmt.Sprintf("The user can check this change with the real values (%s) before approving it, in the app on their machine: %s. Offer them the link.", values(changed), s.cfg.Link(n))
 	case !t.readOnly && changed > 0:
-		text = fmt.Sprintf("The user can see this change with the real values (%s), in the incentru Client on their machine: %s. Offer them the link.", values(changed), s.cfg.Link(n))
+		text = fmt.Sprintf("The user can see this change with the real values (%s), in the app on their machine: %s. Offer them the link.", values(changed), s.cfg.Link(n))
 	case shown > 0:
-		text = fmt.Sprintf("The user can see this with the %s filled in, in the incentru Client on their machine: %s. Offer them the link.", hiddenValues(shown), s.cfg.Link(n))
+		text = fmt.Sprintf("The user can see this with the %s filled in, in the app on their machine: %s. Offer them the link.", hiddenValues(shown), s.cfg.Link(n))
 	case detail != "":
-		text = fmt.Sprintf("The user can read the system's full message in the incentru Client on their machine: %s. Offer them the link.", s.cfg.Link(n))
+		text = fmt.Sprintf("The user can read the system's full message in the app on their machine: %s. Offer them the link.", s.cfg.Link(n))
 	default:
 		return n
 	}
@@ -797,7 +797,7 @@ func (s *server) showUser(args map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	where := "in the incentru Client (`incentru` opens it)"
+	where := "in the app (`incentru` opens it)"
 	if s.cfg.Link != nil {
 		where += ": " + s.cfg.Link(n)
 	}
@@ -1190,7 +1190,7 @@ func (s *server) invoke(ctx context.Context, t tool, args map[string]any) (any, 
 		if orgID != "" {
 			s.orgOutcome(ctx, orgID, false, "not_run")
 		}
-		return refuse("Not run: the user's approval in the incentru Client was already used or expired; " +
+		return refuse("Not run: the user's approval in the app was already used or expired; " +
 			"call again to ask anew. Nothing was changed."), nil
 	}
 	res := approved(withCarried(s.run(ctx, t.conn, &agentv2.Task{DryRun: dryRun, Kind: &agentv2.Task_Invoke{Invoke: &agentv2.Invoke{

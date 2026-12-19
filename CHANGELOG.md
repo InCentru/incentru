@@ -4,6 +4,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- Wording fixes in the app: it is "the app" in what the AI tool is told and in the window title,
+  the check step reads "Make the change" for one change, an account that is not locked no longer
+  shows as going from "not locked" to "unlocked", and the first-run sign-in title no longer has a
+  capital letter in the middle ("Sign in to a website").
 - Routines run on a machine that had no systems when incentru started, once the first one is
   added, without a restart. `incentru server status` shows how many routines are on and when the
   next one runs.

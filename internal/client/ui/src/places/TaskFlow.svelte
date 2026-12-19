@@ -331,7 +331,7 @@
           <Button kind="primary" size="large" href="#tasks">{t("Done")}</Button>
         {:else}
           <Button kind="primary" size="large" disabled={busy || !!plan.blocked?.length || !plan.changes} onclick={start}>
-            {later && at ? t("Schedule for {when}", { when: whenText }) : t("Make the {n} changes", { n: plan.changes })}
+            {later && at ? t("Schedule for {when}", { when: whenText }) : tn(plan.changes, "Make the change", "Make the {n} changes")}
           </Button>
         {/if}
       </div>

@@ -116,7 +116,7 @@ func sourceNote(r readInfo, first bool) string {
 	}
 	if first {
 		text += " Because this session has now read such text, every change in it waits for the " +
-			"user's approval in the incentru Client."
+			"user's approval in the app."
 	}
 	return text
 }
