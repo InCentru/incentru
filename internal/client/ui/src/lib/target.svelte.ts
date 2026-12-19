@@ -18,6 +18,10 @@ export interface PairedServer {
   paired: string;
   last_seen?: string;
   reachable: boolean;
+  /** How the app last reached the server: "direct" on the same network, or "relay". */
+  via?: string;
+  /** The host of the relay that reaches the server from other networks, when it has one. */
+  relay?: string;
 }
 
 /** Chosen is the server shown, or null for this computer. */

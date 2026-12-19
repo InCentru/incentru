@@ -41,7 +41,7 @@
   onMount(load);
 
   const status = (s: PairedServer) =>
-    s.reachable ? t("Connected") : s.last_seen ? t("Can't reach it, last seen {when}", { when: when(s.last_seen) }) : t("Can't reach it");
+    s.reachable ? (s.via === "relay" ? t("Connected over the internet") : t("Connected")) : s.last_seen ? t("Can't reach it, last seen {when}", { when: when(s.last_seen) }) : t("Can't reach it");
 
   async function disconnect(s: PairedServer) {
     if (!confirm(t("Disconnect from {name}? This app stops reaching it. Nothing changes on the server, and you can connect again with a new code.", { name: s.name }))) return;
@@ -259,9 +259,16 @@
         {#each viewing.servers as s (s.id)}
           <div class="detail">
             <strong>{s.name}</strong>
-            <Facts facts={[{ label: t("Address"), value: s.address }, { label: t("Server's key"), value: s.fingerprint }]} />
+            <Facts facts={[
+              { label: t("Address"), value: s.address },
+              { label: t("Reachable"), value: s.relay ? t("From anywhere, through {host}", { host: s.relay }) : t("Only on the same network as the server") },
+              { label: t("Server's key"), value: s.fingerprint },
+            ]} />
           </div>
         {/each}
+        {#if viewing.servers.some((s) => !s.relay)}
+          <p class="quiet">{t("Whoever looks after a server can make it reachable from anywhere, through a relay that passes on encrypted traffic it can't read.")}</p>
+        {/if}
         <p class="quiet">{t("This key should match the one the server shows. If they differ, disconnect and tell whoever looks after the server.")}</p>
       </div>
     </details>

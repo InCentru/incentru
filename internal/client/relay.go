@@ -17,6 +17,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/pairing"
 	"github.com/InCentru/incentru/internal/relay"
 )
@@ -204,16 +205,18 @@ func (s *Server) relayRoutes(mux *http.ServeMux) {
 		if err := relay.Check(ctx, s.relayOptions(key)); err != nil {
 			var no *relay.Refused
 			if errors.As(err, &no) {
-				fail(w, http.StatusForbidden, "The relay refused this key: "+no.Message)
+				fail(w, http.StatusForbidden, i18n.Tc(r.Context(), "The relay refused this key: %s", no.Message))
 				return
 			}
 			fail(w, http.StatusBadGateway, sentence(err.Error()))
 			return
 		}
-		raw, _ := json.MarshalIndent(relayFileBody{Key: key.String()}, "", "  ")
-		if err := writeSecret(s.relayPath(), raw); err != nil {
-			fail(w, http.StatusInternalServerError, err.Error())
-			return
+		if s.stateDir != "" {
+			raw, _ := json.MarshalIndent(relayFileBody{Key: key.String()}, "", "  ")
+			if err := writeSecret(s.relayPath(), raw); err != nil {
+				fail(w, http.StatusInternalServerError, err.Error())
+				return
+			}
 		}
 		s.startRelay(key)
 		reply(w, s.relayView())
@@ -224,9 +227,11 @@ func (s *Server) relayRoutes(mux *http.ServeMux) {
 			return
 		}
 		s.stopRelay()
-		if err := os.Remove(s.relayPath()); err != nil && !errors.Is(err, os.ErrNotExist) {
-			fail(w, http.StatusInternalServerError, err.Error())
-			return
+		if s.stateDir != "" {
+			if err := os.Remove(s.relayPath()); err != nil && !errors.Is(err, os.ErrNotExist) {
+				fail(w, http.StatusInternalServerError, err.Error())
+				return
+			}
 		}
 		reply(w, s.relayView())
 	})
