@@ -87,6 +87,8 @@ copy. The fields:
 | `approval` | On a change that waits for approval: `requested`, `approved`, `rejected` or `expired`. |
 | `approval_id` | The held change's id. |
 | `approval_by` | `organisation` for an approval in InCentru Cloud; empty for the person in the app. |
+| `app` | The name of the app paired with the server that asked for the call or made the decision; empty for what was done on the server itself. |
+| `app_key` | That app's key fingerprint, which tells apart two apps paired under the same name. |
 
 Fields that are empty or zero are left out. An alert has instead `alert` (`"chain"`), `time`,
 `host`, `seq` and `after` when they apply, and `problem`.
@@ -142,6 +144,8 @@ An entry gets the first signature in the table that fits it. The extension's key
 | `cs5` (`hosts`) | The hosts the connection reaches, comma-separated. |
 | `cs6` (`approval`) | The approval's state. |
 | `externalId` | The held change's id. |
+| `suser` | The name of the app paired with the server that asked for the call or made the decision. |
+| `suid` | That app's key fingerprint. |
 | `flexString1` (`carried_from`) | The connections that values filled in on the call came from, comma-separated. |
 | `flexString2` (`reveal`) | What values were shown for. |
 | `msg` | On an alert: the problem, in words. |

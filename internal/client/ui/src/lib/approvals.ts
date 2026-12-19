@@ -21,6 +21,8 @@ export interface Approval {
   routine?: string;
   expires: string;
   decided?: string;
+  /** The app paired with the server that decided the change, when one did. */
+  decided_by?: string;
   /** pending, approved, rejected, used or expired. */
   state: string;
   names?: string[];

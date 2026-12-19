@@ -265,7 +265,7 @@ func (s *Server) routes() http.Handler {
 				return SignInStarted{}, err
 			}
 			back := r.Host
-			if requestScope(r) == ScopeDevice {
+			if fromApp(r) {
 				// A paired app's own address, which the browser comes back to.
 				back = r.Header.Get(signInHostHeader)
 			}
@@ -847,7 +847,7 @@ func (s *Server) routes() http.Handler {
 		}
 		// A paired app may not set up AI tools or this machine's other address: those act on
 		// the server machine itself, as the routes deviceDenied lists do.
-		if requestScope(r) == ScopeDevice {
+		if fromApp(r) {
 			switch in.Action {
 			case health.ActionSetUpAI, health.ActionUpdateAITool, health.ActionRetryPhone:
 				fail(w, http.StatusForbidden, "Do this on the server itself.")

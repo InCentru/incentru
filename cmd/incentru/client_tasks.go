@@ -391,7 +391,9 @@ func (o *nodeOps) RunTask(ctx context.Context, plan string, at time.Time) (clien
 	if err != nil {
 		return client.TaskRun{}, err
 	}
-	r, err := e.Start(o.runCtx(ctx), plan, tasks.By{Tool: activity.ClientTool}, at)
+	by := tasks.By{Tool: activity.ClientTool}
+	by.App, by.AppKey = appBy(ctx) // read before runCtx, which may not carry the request's values
+	r, err := e.Start(o.runCtx(ctx), plan, by, at)
 	if err != nil {
 		return client.TaskRun{}, taskProblem(ctx, err)
 	}
@@ -431,7 +433,8 @@ func (o *nodeOps) UndoTaskRun(ctx context.Context, id string, steps []string, pr
 	if err != nil {
 		return client.TaskUndo{}, err
 	}
-	done, r, err := e.Undo(ctx, id, steps, preview)
+	app, appKey := appBy(ctx)
+	done, r, err := e.Undo(tasks.UndoneBy(ctx, app, appKey), id, steps, preview)
 	if err != nil {
 		return client.TaskUndo{}, taskProblem(ctx, err)
 	}

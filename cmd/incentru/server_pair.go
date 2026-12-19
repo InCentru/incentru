@@ -46,6 +46,7 @@ func serverPair(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	flags := flag.NewFlagSet("server pair", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	showQR := flags.Bool("qr", false, "also show the pairing link as a QR code")
+	approveOnly := flags.Bool("approve-only", false, "let the app only see and decide the changes waiting for approval")
 	if code, ok := parseFlags(flags, args); !ok {
 		return code
 	}
@@ -53,8 +54,12 @@ func serverPair(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if !ok {
 		return code
 	}
+	rights := "full"
+	if *approveOnly {
+		rights = pairing.RightsApprove
+	}
 	var pc client.PairCode
-	if err := clientRequest(ctx, dir, http.MethodPost, "/api/server/pair-code", &pc); err != nil {
+	if err := clientSend(ctx, dir, http.MethodPost, "/api/server/pair-code", map[string]string{"rights": rights}, &pc); err != nil {
 		if strings.Contains(err.Error(), "401") {
 			return complain(stderr, 1, "this service runs as a node of InCentru Cloud: apps reach it through InCentru Cloud")
 		}
@@ -85,6 +90,9 @@ func serverPair(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		fmt.Fprintf(stdout, "%s one of these addresses and the code: %s.\n", and, strings.Join(shown, ", "))
 	}
 	fmt.Fprintln(stdout, "The code works once, for 10 minutes.")
+	if *approveOnly {
+		fmt.Fprintln(stdout, "This app will only be able to see and decide changes.")
+	}
 	if len(addresses) > 0 {
 		link := pairLink(net.JoinHostPort(addresses[0], strconv.Itoa(pc.Port)), pc.Code, pc.Fingerprint)
 		fmt.Fprintf(stdout, "\nOr paste this link into the address box:\n    %s\n", link)
@@ -188,7 +196,49 @@ func serverApps(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return 0
 	}
 	for _, a := range apps {
-		fmt.Fprintf(stdout, "%s  (paired %s)\n", a.Name, a.Paired.Local().Format("2 Jan 2006 15:04"))
+		rights := "full"
+		if a.ApprovesOnly() {
+			rights = "approves only"
+		}
+		fmt.Fprintf(stdout, "%s  (%s, paired %s)\n", a.Name, rights, a.Paired.Local().Format("2 Jan 2006 15:04"))
+	}
+	return 0
+}
+
+// serverRights is `incentru server rights NAME approve|full`.
+func serverRights(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("server rights", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	words := flags.Args()
+	if len(words) < 2 {
+		return complain(stderr, 2, "give the app's name, as 'server apps' lists it, then approve or full")
+	}
+	name, given := strings.Join(words[:len(words)-1], " "), words[len(words)-1]
+	rights, err := pairing.ParseRights(given)
+	if err != nil || given == "" {
+		return complain(stderr, 2, "the rights are approve (only see and decide changes) or full, not %q", given)
+	}
+	dir, code, ok := serviceDir("server rights", stderr)
+	if !ok {
+		return code
+	}
+	var out struct {
+		Changed bool `json:"changed"`
+	}
+	body := map[string]string{"name": name, "rights": pairing.App{Rights: rights}.RightsName()}
+	if err := clientSend(ctx, dir, http.MethodPost, "/api/server/rights", body, &out); err != nil {
+		return complain(stderr, 1, "the service does not answer (%v)", err)
+	}
+	if !out.Changed {
+		return complain(stderr, 1, "no app named %q is paired with this server", name)
+	}
+	if rights == pairing.RightsApprove {
+		fmt.Fprintf(stdout, "%s can now only see and decide changes on this server.\n", name)
+	} else {
+		fmt.Fprintf(stdout, "%s can now do everything on this server.\n", name)
 	}
 	return 0
 }

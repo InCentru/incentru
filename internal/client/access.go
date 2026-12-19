@@ -44,10 +44,16 @@ var scopeRoutes = map[string][]string{
 	},
 }
 
+func init() { scopeRoutes[ScopeDeviceApprovals] = scopeRoutes[ScopeApprovals] }
+
 // ScopeDevice is the scope of an app paired with this server, which reaches it over the
 // pairing listener. It may do what the Client offers except what acts on the server machine
 // itself or needs someone at its screen: deviceDenied lists those.
 const ScopeDevice = "device"
+
+// ScopeDeviceApprovals is the scope of an app paired with this server that may only see and
+// decide the changes waiting for approval (pairing.RightsApprove).
+const ScopeDeviceApprovals = "device-approvals"
 
 // deviceDenied are the API requests a paired app may not make, as "METHOD /path" like
 // scopeRoutes; any path under /api/server and /api/servers is refused too, so a server is never

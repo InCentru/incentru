@@ -159,6 +159,9 @@ func (f Format) Entry(line []byte, host string) Event {
 	ext.label("cs5", "hosts", strings.Join(e.Hosts, ","))
 	ext.label("cs6", "approval", e.Approval)
 	ext.add("externalId", e.ApprovalID)
+	// The app paired with the server that asked for the entry's call or decision.
+	ext.add("suser", e.App)
+	ext.add("suid", e.AppKey)
 	var from []string
 	seen := map[string]bool{}
 	for _, c := range e.Carried {

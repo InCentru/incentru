@@ -32,6 +32,19 @@ type By struct {
 	// run's id, when a routine did.
 	Routine    string `json:"routine,omitempty"`
 	RoutineRun string `json:"routine_run,omitempty"`
+	// App and AppKey are the name and key fingerprint of the app paired with the server that
+	// started the run, when one did.
+	App    string `json:"app,omitempty"`
+	AppKey string `json:"app_key,omitempty"`
+}
+
+// undoKey holds, in Undo's context, the paired app that asks for the undo.
+type undoKey struct{}
+
+// UndoneBy is ctx telling Undo that the app paired with the server named app, with key
+// fingerprint key, asks for the undo. Without it, the undo is recorded as done on the server.
+func UndoneBy(ctx context.Context, app, key string) context.Context {
+	return context.WithValue(ctx, undoKey{}, [2]string{app, key})
 }
 
 func (b By) tool() string {
@@ -46,7 +59,8 @@ const activityPreviewTool = activity.PreviewTool
 
 func activityEntry(now time.Time, tool, conn, action string, change, ok bool, info callInfo) activity.Entry {
 	return activity.Entry{Time: now, Tool: tool, Connection: conn, Action: action, Change: change, OK: ok,
-		Task: info.task, Run: info.run, Step: info.step, Undo: info.undo, Routine: info.by.Routine, RoutineRun: info.by.RoutineRun}
+		Task: info.task, Run: info.run, Step: info.step, Undo: info.undo, Routine: info.by.Routine, RoutineRun: info.by.RoutineRun,
+		App: info.by.App, AppKey: info.by.AppKey}
 }
 
 // Run is a plan being run, or run.
@@ -745,8 +759,11 @@ func (e *Engine) Undo(ctx context.Context, id string, ids []string, previewOnly 
 			out = append(out, u)
 			continue
 		}
+		by := r.By
+		who, _ := ctx.Value(undoKey{}).([2]string)
+		by.App, by.AppKey = who[0], who[1]
 		_, msg := e.call(ctx, t.s, in, t.it.UndoAction, false,
-			callInfo{task: r.Plan.Task, run: r.ID, step: t.it.ID, by: r.By, undo: true})
+			callInfo{task: r.Plan.Task, run: r.ID, step: t.it.ID, by: by, undo: true})
 		u.OK, u.Message = msg == "", msg
 		if u.OK {
 			t.it.State = StateUndone

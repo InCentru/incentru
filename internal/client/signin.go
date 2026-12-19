@@ -192,7 +192,7 @@ func (s *Server) signInsAwayFull() bool {
 // signInBy names who started a sign-in made by r: "" for a session on this machine, or the
 // paired app that asked. A sign-in and its tokens serve only who started it.
 func signInBy(r *http.Request) string {
-	if requestScope(r) != ScopeDevice {
+	if !fromApp(r) {
 		return ""
 	}
 	if a, ok := pairing.AppOf(r); ok && a.Fingerprint != "" {

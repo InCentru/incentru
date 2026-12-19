@@ -22,10 +22,12 @@ export interface PairedServer {
   via?: string;
   /** The host of the relay that reaches the server from other networks, when it has one. */
   relay?: string;
+  /** "approve" when the server lets this app only see and decide changes. */
+  rights?: string;
 }
 
 /** Chosen is the server shown, or null for this computer. */
-export type Chosen = { id: string; name: string } | null;
+export type Chosen = { id: string; name: string; rights?: string } | null;
 
 // The choice lasts as long as the window: a new window starts on this computer.
 const KEY = "incentru.server";
@@ -33,7 +35,9 @@ const KEY = "incentru.server";
 function read(): Chosen {
   try {
     const v = JSON.parse(sessionStorage.getItem(KEY) || "null");
-    return v && typeof v.id === "string" && typeof v.name === "string" ? { id: v.id, name: v.name } : null;
+    return v && typeof v.id === "string" && typeof v.name === "string"
+      ? { id: v.id, name: v.name, rights: typeof v.rights === "string" ? v.rights : undefined }
+      : null;
   } catch {
     return null;
   }
@@ -48,12 +52,25 @@ export const viewing = $state({
 /** onServer says a server is shown rather than this computer. */
 export const onServer = () => viewing.server !== null && !phone();
 
+/**
+ * serverApprovesOnly says the server shown lets this app only see and decide changes, so the app
+ * shows only those screens. The server enforces this itself; this only shapes the screens.
+ */
+export const serverApprovesOnly = () => {
+  const shown = viewing.server;
+  if (!shown || phone()) return false;
+  return (viewing.servers.find((s) => s.id === shown.id)?.rights ?? shown.rights) === "approve";
+};
+
+/** approvalsOnly says the app shows only the changes waiting for approval and their details. */
+export const approvalsOnly = () => phone() || serverApprovesOnly();
+
 /** ON_SERVER is what a button says it can't do while a server is shown. */
 export const ON_SERVER = N_("Do this on the server itself.");
 
 /** choose shows a server, or this computer when server is null. */
 export function choose(server: Chosen): void {
-  viewing.server = server && { id: server.id, name: server.name };
+  viewing.server = server && { id: server.id, name: server.name, rights: server.rights };
   try {
     if (server) sessionStorage.setItem(KEY, JSON.stringify(viewing.server));
     else sessionStorage.removeItem(KEY);

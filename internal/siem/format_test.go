@@ -99,3 +99,12 @@ func TestAlert(t *testing.T) {
 		t.Fatalf("jsonl: %+v %v", j, err)
 	}
 }
+
+func TestCEFNamesThePairedApp(t *testing.T) {
+	line := `{"seq":3,"time":"2026-12-01T10:00:00Z","tool":"incentru Client","ok":true,"change":true,` +
+		`"approval":"approved","approval_id":"c1","app":"Front desk","app_key":"ab12"}`
+	got := string(CEF.Entry([]byte(line), "host-1").Data)
+	if !strings.Contains(got, " suser=Front desk suid=ab12") {
+		t.Fatalf("got %s", got)
+	}
+}

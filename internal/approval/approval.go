@@ -119,6 +119,10 @@ type Change struct {
 	Steps []Preview `json:"steps,omitempty"`
 	// Reason is what the person wrote when they rejected the change, for the AI tool to read.
 	Reason string `json:"reason,omitempty"`
+	// DecidedBy and DecidedByKey are set when an app paired with the server decided the change:
+	// the app's name and its key's fingerprint. Both are empty when it was decided on the server.
+	DecidedBy    string `json:"decided_by,omitempty"`
+	DecidedByKey string `json:"decided_by_key,omitempty"`
 	// Routine is set when a routine asks: the routine's name. RoutineRun is the routine run's id.
 	Routine    string `json:"routine,omitempty"`
 	RoutineRun string `json:"routine_run,omitempty"`
@@ -362,6 +366,17 @@ func (s *Store) Find(id string) (Change, error) {
 // Decide approves or rejects the pending change id. An approval may then be used for Expiry. A
 // rejection keeps reason, trimmed and cut to MaxReason characters, for the AI tool to read.
 func (s *Store) Decide(id string, approve bool, reason string) (Change, error) {
+	return s.DecideAs(id, approve, reason, Decider{})
+}
+
+// Decider is who decides a change: an app paired with the server, by its name and its key's
+// fingerprint, or nobody named (the zero Decider) for the server itself.
+type Decider struct {
+	App, AppKey string
+}
+
+// DecideAs is Decide, recording who decided on the change.
+func (s *Store) DecideAs(id string, approve bool, reason string, by Decider) (Change, error) {
 	unlock, err := s.lock()
 	if err != nil {
 		return Change{}, err
@@ -379,6 +394,7 @@ func (s *Store) Decide(id string, approve bool, reason string) (Change, error) {
 		return c, ErrExpired
 	}
 	c.Decided, c.State = now, Rejected
+	c.DecidedBy, c.DecidedByKey = by.App, by.AppKey
 	if !approve {
 		c.Reason = cutReason(reason)
 	}

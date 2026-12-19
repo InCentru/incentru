@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { expect, test } from "vitest";
-import { counts, days, pick, rows, type Entry } from "../src/places/activity";
+import { counts, days, pick, requestWords, rows, type Entry } from "../src/places/activity";
 import type { RoutineRun, TaskRun } from "../src/lib/types";
 
 const run = (id: string, by_kind: TaskRun["by_kind"], finished: string, can_undo = false): TaskRun => ({
@@ -66,4 +66,10 @@ test("chips pick their rows and count them, and rows fall into days", () => {
   expect(pick(list, "all")).toHaveLength(2);
   expect(counts(list, 2)).toMatchObject({ all: 2, waiting: 2, you: 1, ai: 1, routine: 0, noticed: 0 });
   expect(days(list, new Date("2026-03-10T18:00:00Z")).map((d) => d.label)).toEqual(["Today", "Yesterday"]);
+});
+
+test("a decision made from a paired app names the app", () => {
+  const e: Entry = { time: "2026-03-10T07:05:00Z", tool: "incentru Client", ok: true, change: true, approval: "approved", app: "Front desk" };
+  expect(requestWords(e).tags).toContain("approved from Front desk");
+  expect(requestWords({ ...e, app: undefined }).tags).toContain("approved");
 });

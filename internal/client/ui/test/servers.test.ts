@@ -6,7 +6,7 @@ import { apiText, get, post } from "../src/lib/api";
 import { codeComplete, formatCode, readPairLink } from "../src/lib/pairing";
 import { setScope } from "../src/lib/session";
 import { listed } from "../src/lib/store.svelte";
-import { choose, onServer, routed, viewing } from "../src/lib/target.svelte";
+import { approvalsOnly, choose, onServer, routed, viewing } from "../src/lib/target.svelte";
 
 const asked: string[] = [];
 
@@ -91,4 +91,18 @@ test("a pasted pairing link fills the address, code and key", () => {
   expect(readPairLink("192.168.0.101")).toBeNull();
   expect(readPairLink("incentru://pair?code=7KQ2")).toBeNull();
   expect(readPairLink("https://example.org/pair?address=x")).toBeNull();
+});
+
+test("a server that lets this app only approve shows only the approvals", () => {
+  location.hash = "#systems";
+  const server = { id: "srv1", name: "Office server", address: "10.0.0.1:7438", fingerprint: "ABCD", paired: "", reachable: true };
+  choose(server);
+  listed([server]);
+  expect(approvalsOnly()).toBe(false);
+  listed([{ ...server, rights: "approve" }]);
+  expect(approvalsOnly()).toBe(true);
+  expect(viewing.server?.rights).toBe("approve");
+  expect(location.hash).toBe("#approvals");
+  choose(null);
+  expect(approvalsOnly()).toBe(false);
 });

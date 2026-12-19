@@ -5,11 +5,11 @@
 <script lang="ts">
   // Activity: the changes that wait for you, then everything incentru did and noticed, newest
   // first, with chips to show one kind. On a paired phone it shows only the changes that wait.
+  import { approvalsOnly } from "../lib/target.svelte";
   import { onDestroy, onMount } from "svelte";
   import { api, get, put } from "../lib/api";
   import { decide, type Approval, type ApprovalList } from "../lib/approvals";
   import { N_, t, tn } from "../lib/i18n";
-  import { phone } from "../lib/session";
   import { app, toast } from "../lib/store.svelte";
   import type { Noticed, RoutineRun, TaskRun } from "../lib/types";
   import ApprovalCard from "../parts/ApprovalCard.svelte";
@@ -81,7 +81,7 @@
   });
   const all = $derived(
     rows({
-      approvals: phone() ? approvals.filter((a) => a.decided && sameDay(a.decided)) : approvals,
+      approvals: approvalsOnly() ? approvals.filter((a) => a.decided && sameDay(a.decided)) : approvals,
       runs,
       routineRuns,
       log,
@@ -116,7 +116,7 @@
     const since = new Date(Date.now() - span * 86400000).toISOString();
     const problems: string[] = [];
     const a = get<ApprovalList>("/api/approvals?names=1");
-    if (phone()) {
+    if (approvalsOnly()) {
       settled((await Promise.allSettled([a]))[0], (v) => (approvals = v.changes || []), problems);
     } else {
       const got = await Promise.allSettled([
@@ -235,13 +235,13 @@
 <header class="head">
   <h1>{t("Activity")}</h1>
   <p>
-    {phone()
+    {approvalsOnly()
       ? t("The changes that wait for your OK, and what you decided today.")
       : t("Everything incentru did, and changes it noticed in your systems. Kept on this computer.")}
   </p>
 </header>
 
-{#if !phone()}
+{#if !approvalsOnly()}
   <div class="chips" role="group" aria-label={t("Show")}>
     {#each CHIPS as c (c)}
       <button type="button" aria-pressed={chip === c} class:on={chip === c} onclick={() => choose(c)}>
@@ -281,7 +281,7 @@
               {#if r.undoRun}<button type="button" class="second" onclick={() => (undoing = undoing === r.undoRun ? "" : r.undoRun!)}>{t("Undo")}</button>{/if}
               {#if r.requests}
                 <button type="button" class="second" aria-expanded={opened === r.key} onclick={() => act(r)}>{r.action?.label}</button>
-              {:else if r.action && !phone()}
+              {:else if r.action && !approvalsOnly()}
                 <a class="second" href={r.action.href}>{r.action.label}</a>
               {/if}
             </span>
@@ -307,12 +307,12 @@
   {#if loaded && !shown.length && !(chip === "all" && cards.length)}
     <p class="empty">{t(empty[chip])}</p>
   {/if}
-  {#if loaded && !phone() && reach < REACH.length - 1}
+  {#if loaded && !approvalsOnly() && reach < REACH.length - 1}
     <div><button type="button" class="second" onclick={older}>{t("Show older")}</button></div>
   {/if}
 {/if}
 
-{#if !phone() && sessions && !sessions.locked}
+{#if !approvalsOnly() && sessions && !sessions.locked}
   <details class="sessions" id="ai-sessions">
     <summary>{t("AI sessions on this computer")}</summary>
     <div class="body">
@@ -335,9 +335,9 @@
   </details>
 {/if}
 
-{#if !phone() && sessions?.locked}
+{#if !approvalsOnly() && sessions?.locked}
   <p class="quiet">{t("The owner of this computer switched this off. AI tools still work with stand-ins; nothing they received is kept here, and the Client doesn't show your real details.")}</p>
-{:else if !phone() && sessions}
+{:else if !approvalsOnly() && sessions}
   <p class="quiet">
     {sessions.keep_hours
       ? t("AI sessions keep what your AI tool saw for {time}, so you can read its answers with the real names.", { time: keepLabel(sessions.keep_hours) })

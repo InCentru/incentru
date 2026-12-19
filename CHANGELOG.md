@@ -4,6 +4,12 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- A server records which paired app approved or rejected each change, and shows it in Activity
+  and on the change. The activity log and the SIEM export carry the app's name too.
+- An app can be paired to only approve changes: `sudo incentru server pair --approve-only`. It
+  sees only the changes waiting for approval, and the server refuses anything else it asks.
+  `sudo incentru server rights NAME approve|full` changes what a paired app may do, and
+  `server apps` lists each app's rights.
 - Apps reach a paired server from other networks through a relay, either InCentru Cloud's or your
   own, which you run with `incentru relay`. On the server, run `sudo incentru server relay <key>`.
   The traffic is encrypted from the app to the server with the keys pinned at pairing, so the relay

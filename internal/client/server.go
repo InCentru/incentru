@@ -429,7 +429,9 @@ func (s *Server) PairAddress() net.Addr {
 }
 
 // deviceGuard lets a paired app, which the pairing listener let through, reach the API routes
-// its scope allows. No browser is involved: the app's key stands for the session.
+// its scope allows: ScopeDeviceApprovals when the app may only approve changes (or, failing
+// closed, when no paired app is known for the request), ScopeDevice otherwise. No browser is
+// involved: the app's key stands for the session.
 func (s *Server) deviceGuard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
@@ -441,11 +443,19 @@ func (s *Server) deviceGuard(next http.Handler) http.Handler {
 		}
 		r = r.WithContext(i18n.WithLang(r.Context(), lang))
 		w = &langWriter{ResponseWriter: w, lang: lang}
-		if !strings.HasPrefix(r.URL.Path, "/api/") || !allows(ScopeDevice, r.Method, r.URL.Path) {
-			fail(w, http.StatusForbidden, "Do this on the server itself.")
+		scope := ScopeDevice
+		if app, ok := pairing.AppOf(r); !ok || app.ApprovesOnly() {
+			scope = ScopeDeviceApprovals
+		}
+		if !strings.HasPrefix(r.URL.Path, "/api/") || !allows(scope, r.Method, r.URL.Path) {
+			if scope == ScopeDeviceApprovals {
+				fail(w, http.StatusForbidden, "This app may only approve changes on this server.")
+			} else {
+				fail(w, http.StatusForbidden, "Do this on the server itself.")
+			}
 			return
 		}
-		r = r.WithContext(context.WithValue(r.Context(), scopeKey{}, ScopeDevice))
+		r = r.WithContext(context.WithValue(r.Context(), scopeKey{}, scope))
 		if !checkBody(w, r) {
 			return
 		}
@@ -460,6 +470,7 @@ var keyless = map[string]bool{
 	"GET /api/app": true, "POST /api/app/approve": true,
 	"POST /api/server/pair-code": true, "GET /api/server/apps": true, "POST /api/server/unpair": true,
 	"GET /api/server/relay": true, "POST /api/server/relay": true, "DELETE /api/server/relay": true,
+	"POST /api/server/rights": true,
 }
 
 // langWriter carries the language of the request it answers, so errors are written in it.
@@ -485,6 +496,12 @@ type scopeKey struct{}
 func requestScope(r *http.Request) string {
 	v, _ := r.Context().Value(scopeKey{}).(string)
 	return v
+}
+
+// fromApp reports whether r came from an app paired with this server, whatever its rights.
+func fromApp(r *http.Request) bool {
+	scope := requestScope(r)
+	return scope == ScopeDevice || scope == ScopeDeviceApprovals
 }
 
 // guard applies the Client's protections to every request: the Host must be this listener (no
