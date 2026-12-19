@@ -33,14 +33,17 @@ it can't read; pairing still needs the same network.
   incentru server relay           say how this server stands with its relay
 `)
 	}
-	if code, ok := parseFlags(flags, args); !ok {
-		return code
+	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
 	}
 	if flags.NArg() > 1 {
 		flags.Usage()
 		return 2
 	}
-	dir, code, ok := serviceDir("server relay", stderr)
+	dir, code, ok := relayServiceDir("server relay", stderr)
 	if !ok {
 		return code
 	}
@@ -68,6 +71,9 @@ it can't read; pairing still needs the same network.
 		return 0
 	}
 }
+
+// relayServiceDir finds the installed service's state directory; tests point it elsewhere.
+var relayServiceDir = serviceDir
 
 func relayFailed(stderr io.Writer, err error) int {
 	var cerr *clientError
