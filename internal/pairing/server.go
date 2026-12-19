@@ -163,7 +163,6 @@ func (s *Server) relay() string {
 	return f()
 }
 
-
 // Pair checks an app's proof of the code on the connection r came on. The code is spent by this
 // attempt whether it works or not. On success the app's key is pinned under its name and the
 // server's proof returned.

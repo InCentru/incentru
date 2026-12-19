@@ -98,15 +98,15 @@ type Server struct {
 	notices  notices  // notifications for the incentru app
 	problems problems // what the app's menu lists beside the changes
 
-	pair     *pairing.Server
-	pairLn   net.Listener // the listener for paired apps, or nil
+	pair   *pairing.Server
+	pairLn net.Listener // the listener for paired apps, or nil
 	// relayFwd gives the relayed listener the connections of the current relay, relayLn.
 	relayFwd *forwardListener
 	relayMu  sync.Mutex
 	relayLn  *relay.Listener
 	// serverPaths records how the app last reached each paired server, by id.
 	serverPaths sync.Map
-	discover bool         // announce the pairing listener on the local network
+	discover    bool // announce the pairing listener on the local network
 	// browse looks for servers on the local network.
 	browse     func(context.Context, time.Duration) ([]discovery.Found, error)
 	serverName string
