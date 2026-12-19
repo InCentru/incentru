@@ -224,7 +224,7 @@ func (s *Server) routes() http.Handler {
 		defer s.write.Unlock()
 		answer(w, s, call(func() (ConnectionView, error) {
 			handle := edit.SignIn
-			if err := s.applySignIn(&edit); err != nil {
+			if err := s.applySignIn(&edit, signInBy(r)); err != nil {
 				return ConnectionView{}, err
 			}
 			v, err := s.ops.SaveConnection(r.Context(), edit)
@@ -244,7 +244,7 @@ func (s *Server) routes() http.Handler {
 		defer s.write.Unlock()
 		answer(w, s, call(func() (ConnectionView, error) {
 			handle := edit.SignIn
-			if err := s.applySignIn(&edit); err != nil {
+			if err := s.applySignIn(&edit, signInBy(r)); err != nil {
 				return ConnectionView{}, err
 			}
 			v, err := s.ops.SaveConnection(r.Context(), edit)
@@ -264,7 +264,12 @@ func (s *Server) routes() http.Handler {
 			if err != nil {
 				return SignInStarted{}, err
 			}
-			return s.startSignIn(setup, r.Host)
+			back := r.Host
+			if requestScope(r) == ScopeDevice {
+				// A paired app's own address, which the browser comes back to.
+				back = r.Header.Get(signInHostHeader)
+			}
+			return s.startSignIn(setup, back, signInBy(r))
 		}))
 	})
 	mux.HandleFunc("POST /api/sign-in/finish", func(w http.ResponseWriter, r *http.Request) {
@@ -272,7 +277,7 @@ func (s *Server) routes() http.Handler {
 		if !decode(w, r, &f) {
 			return
 		}
-		answer(w, s, call(func() (SignedIn, error) { return s.finishSignIn(r.Context(), f) }))
+		answer(w, s, call(func() (SignedIn, error) { return s.finishSignIn(r.Context(), f, signInBy(r)) }))
 	})
 	mux.HandleFunc("GET "+signedInPath, func(w http.ResponseWriter, r *http.Request) {
 		s.noteSignInBack(r.URL.Query())
@@ -313,7 +318,7 @@ func (s *Server) routes() http.Handler {
 		}
 		edit.New = true
 		answer(w, s, call(func() (TestResult, error) {
-			if err := s.applySignIn(&edit); err != nil {
+			if err := s.applySignIn(&edit, signInBy(r)); err != nil {
 				return TestResult{}, err
 			}
 			return s.ops.TestDraft(r.Context(), edit)

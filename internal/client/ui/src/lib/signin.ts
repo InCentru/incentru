@@ -3,10 +3,11 @@
 
 // Signing in through a system's own page instead of pasting an access key. incentru prepares the
 // sign-in and takes what the page sends back; the browser only ever holds a reference to it.
+// While a server is chosen, the server prepares the sign-in, finishes it and keeps what it
+// gives; this computer only receives the browser coming back from the system's page.
 
-import { ApiError, get, post } from "./api";
+import { ApiError, getHere, post } from "./api";
 import { t } from "./i18n";
-import { ON_SERVER, onServer } from "./target.svelte";
 
 interface Started {
   url: string;
@@ -49,8 +50,6 @@ export async function signIn(
     win?.close();
     throw e;
   };
-  // The system's page sends the browser back to the machine the sign-in started on.
-  if (onServer()) return fail(new ApiError(t(ON_SERVER)));
   let started: Started;
   try {
     started = await post<Started>("/api/sign-in/start", { connector, connection, set });
@@ -80,7 +79,8 @@ export async function signIn(
         return;
       }
       try {
-        const r = await get<Back>("/api/sign-in/" + encodeURIComponent(started.state));
+        // The browser comes back to this computer, also while a server is chosen.
+        const r = await getHere<Back>("/api/sign-in/" + encodeURIComponent(started.state));
         if (!r.waiting) {
           end(() => resolve(r));
           return;

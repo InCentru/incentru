@@ -21,21 +21,22 @@ export const onSignedOut = (fn: () => void) => {
 
 const headers = () => ({ Authorization: "Bearer " + getSession(), "Accept-Language": lang() });
 
-async function send(path: string, init: RequestInit): Promise<Response> {
+async function send(path: string, init: RequestInit, here = false): Promise<Response> {
   try {
-    return await fetch(routed(path), init);
+    return await fetch(here ? path : routed(path), init);
   } catch (e) {
     throw new ApiError(`${t("Can't reach incentru. Is it still running?")} ${(e as Error).message}`);
   }
 }
 
-export async function api<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
+/** api asks the Client, or the chosen server through it; here asks the Client on this computer even while a server is chosen. */
+export async function api<T = unknown>(method: string, path: string, body?: unknown, here = false): Promise<T> {
   const init: RequestInit = { method, headers: headers() };
   if (method !== "GET") {
     init.headers = { ...headers(), "Content-Type": "application/json" };
     init.body = JSON.stringify(body ?? {});
   }
-  const res = await send(path, init);
+  const res = await send(path, init, here);
   let data = null;
   try {
     data = await res.json();
@@ -55,6 +56,8 @@ export async function api<T = unknown>(method: string, path: string, body?: unkn
 }
 
 export const get = <T>(path: string) => api<T>("GET", path);
+/** getHere asks the Client on this computer, never a chosen server. */
+export const getHere = <T>(path: string) => api<T>("GET", path, undefined, true);
 export const post = <T>(path: string, body?: unknown) => api<T>("POST", path, body);
 export const put = <T>(path: string, body?: unknown) => api<T>("PUT", path, body);
 

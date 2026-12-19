@@ -61,8 +61,8 @@ var deviceDenied = []string{
 	"PUT /api/node",
 	// AI tools and local models set up on the server's own disk.
 	"POST /api/mcp/setup", "POST /api/local-model/setup", "DELETE /api/local-model/setup",
-	// Signing in to a system sends the browser back to the machine it started on.
-	"POST /api/sign-in/start", "POST /api/sign-in/finish", "GET /api/sign-in/{id}",
+	// What a system's sign-in sends back lands on the app's computer, not here.
+	"GET /api/sign-in/{id}",
 	// The server's membership of InCentru Cloud and its keys.
 	"POST /api/join", "POST /api/leave", "POST /api/recover", "POST /api/trust",
 	// Everything the server keeps, at once.

@@ -64,7 +64,9 @@ sudo incentru server unpair "Priya's laptop"
 
 You can also choose **Disconnect** in the app. Either way, the app can no longer reach the server from its next request.
 
-A paired app can't do everything on the server. Do these on the server itself, or with `incentru apply`: update it, change its addresses, set up AI tools or a local model on it, sign in to a system with one button, join or leave InCentru Cloud, and export, import or delete all its data.
+A paired app can't do everything on the server. Do these on the server itself, or with `incentru apply`: update it, change its addresses, set up AI tools or a local model on it, join or leave InCentru Cloud, and export, import or delete all its data.
+
+Signing in to a system with one button works from a paired app too. The system's page opens in the browser on the app's computer, and the server finishes the sign-in and keeps the keys. Only a one-time code passes through the app's computer, and it is useless without a secret that never leaves the server. The app must be opened on its own computer (`127.0.0.1`), and the system's sign-in page must be reachable from there; otherwise paste a key instead.
 
 ## Describe systems and routines in a file
 
