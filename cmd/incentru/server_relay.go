@@ -26,7 +26,8 @@ func serverRelay(ctx context.Context, args []string, stdout, stderr io.Writer) i
 
 Let the apps paired with this server reach it from anywhere, through a relay. Get a relay key
 from InCentru Cloud or from whoever runs your own relay. The relay passes on encrypted traffic
-it can't read; pairing still needs the same network.
+it can't read; pairing still needs the same network. Apps paired earlier learn of the relay
+the next time they reach this server on its own network.
 
   incentru server relay inr_...   use the relay of this key
   incentru server relay off       reach this server only on its own network again
@@ -68,6 +69,7 @@ it can't read; pairing still needs the same network.
 		}
 		fmt.Fprintf(stdout, "Apps paired with this server can now reach it from anywhere, through %s.\n", rv.Host)
 		fmt.Fprintln(stdout, "The relay passes on encrypted traffic it can't read.")
+		fmt.Fprintln(stdout, "Apps paired earlier learn of the relay the next time they reach this server on its own network.")
 		return 0
 	}
 }

@@ -33,18 +33,7 @@ func serverAndApp(t *testing.T) (server *Server, app *harness) {
 // serverAndAppWith is serverAndApp with the server's node.
 func serverAndAppWith(t *testing.T, ops Ops) (server *Server, app *harness) {
 	t.Helper()
-	ps, err := pairing.OpenServer(t.TempDir(), "office-server")
-	if err != nil {
-		t.Fatal(err)
-	}
-	server, err = Start(Config{Ops: ops, Pair: ps, PairListen: "127.0.0.1:0", ServerName: "Office server"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	go server.Serve(ctx)
-	t.Cleanup(cancel)
-
+	server = startPairServer(t, "Office server", ops)
 	servers, err := pairing.OpenServers(t.TempDir(), "laptop")
 	if err != nil {
 		t.Fatal(err)
@@ -57,6 +46,23 @@ func serverAndAppWith(t *testing.T, ops Ops) (server *Server, app *harness) {
 	t.Cleanup(func() { s.ln.Close() })
 	app.s, app.host = s, fmt.Sprintf("127.0.0.1:%d", s.port)
 	return server, app
+}
+
+// startPairServer starts a Client as a server with that name, listening for apps on loopback.
+func startPairServer(t *testing.T, name string, ops Ops) *Server {
+	t.Helper()
+	ps, err := pairing.OpenServer(t.TempDir(), strings.ReplaceAll(strings.ToLower(name), " ", "-"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server, err := Start(Config{Ops: ops, Pair: ps, PairListen: "127.0.0.1:0", ServerName: name})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	go server.Serve(ctx)
+	t.Cleanup(cancel)
+	return server
 }
 
 func pairCode(t *testing.T, server *Server) PairCode {
@@ -80,13 +86,13 @@ func pairCode(t *testing.T, server *Server) PairCode {
 func pair(t *testing.T, server *Server, app *harness, full map[string]string) ServerView {
 	t.Helper()
 	code := pairCode(t, server)
-	if code.Port != server.PairAddress().(*net.TCPAddr).Port || code.Name != "Office server" {
+	if code.Port != server.PairAddress().(*net.TCPAddr).Port || code.Name != server.serverName {
 		t.Fatalf("code = %+v", code)
 	}
 	body := fmt.Sprintf(`{"address":"127.0.0.1:%d","code":%q,"key":%q}`, code.Port, pairing.ShowCode(code.Code), code.Fingerprint)
 	w := app.do("POST", "/api/servers/pair", body, full)
 	var paired ServerView
-	if json.Unmarshal(w.Body.Bytes(), &paired); w.Code != 200 || paired.Name != "Office server" || !paired.Reachable {
+	if json.Unmarshal(w.Body.Bytes(), &paired); w.Code != 200 || paired.Name != server.serverName || !paired.Reachable {
 		t.Fatalf("pair: %d %s", w.Code, w.Body)
 	}
 	if apps := server.pair.Apps(); len(apps) != 1 || apps[0].Name != "Alex's laptop" {

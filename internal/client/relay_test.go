@@ -128,6 +128,66 @@ func TestAnAppReachesItsServerThroughTheRelay(t *testing.T) {
 	waitUntil(t, "the server to connect again", func() bool { return server.relayView().Connected })
 }
 
+// moveAway makes the paired server's address answer no more, and forgets its relay, as for an
+// app paired before the relay was turned on.
+func moveAway(t *testing.T, app *harness, id string) {
+	t.Helper()
+	p, _ := app.s.servers.Get(id)
+	if _, err := app.s.servers.Add(pairing.Paired{Name: p.Name, Fingerprint: p.Fingerprint}, "127.0.0.1:1", app.now); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAnAppFindsAServersRelayThroughAnotherServer(t *testing.T) {
+	relayURL, key := startRelay(t)
+	server, app := serverAndApp(t)
+	second := startPairServer(t, "Lab server", fakeOps{})
+	full := map[string]string{"Authorization": "Bearer " + app.session()}
+	pair(t, server, app, full)
+	lab := pair(t, second, app, full)
+	body := fmt.Sprintf(`{"key":%q}`, key.String())
+	for _, s := range []*Server{server, second} {
+		if code, v := serverRelay(t, s, "POST", body, true); code != 200 || !v.On {
+			t.Fatalf("turn on: %d %+v", code, v)
+		}
+		waitUntil(t, "the server to connect", func() bool { return s.relayView().Connected })
+	}
+	if w := app.do("GET", "/api/servers", "", full); w.Code != 200 {
+		t.Fatalf("servers: %d", w.Code)
+	}
+
+	moveAway(t, app, lab.ID)
+	if w := app.do("GET", "/api/servers/"+lab.ID+"/api/overview", "", full); w.Code != 200 {
+		t.Fatalf("overview through the other server's relay: %d %s", w.Code, w.Body)
+	}
+	if p, _ := app.s.servers.Get(lab.ID); p.Relay != relayURL {
+		t.Fatalf("the app's relay for the server = %q", p.Relay)
+	}
+	w := app.do("GET", "/api/servers", "", full)
+	var view ServersView
+	_ = json.Unmarshal(w.Body.Bytes(), &view)
+	for _, v := range view.Servers {
+		if v.ID == lab.ID && v.Via != "relay" {
+			t.Fatalf("servers: %s", w.Body)
+		}
+	}
+}
+
+func TestAnAppThatKnowsNoRelaySaysHowToLearnIt(t *testing.T) {
+	_, key := startRelay(t)
+	server, app := serverAndApp(t)
+	full := map[string]string{"Authorization": "Bearer " + app.session()}
+	paired := pair(t, server, app, full)
+	if code, _ := serverRelay(t, server, "POST", fmt.Sprintf(`{"key":%q}`, key.String()), true); code != 200 {
+		t.Fatalf("turn on: %d", code)
+	}
+	moveAway(t, app, paired.ID)
+	w := app.do("GET", "/api/servers/"+paired.ID+"/api/overview", "", full)
+	if w.Code != http.StatusBadGateway || !strings.Contains(w.Body.String(), "open this app once on that network") {
+		t.Fatalf("overview: %d %s", w.Code, w.Body)
+	}
+}
+
 func TestARelayKeyTheRelayRefusesIsNotSaved(t *testing.T) {
 	_, key := startRelay(t)
 	server, _ := serverAndApp(t)
