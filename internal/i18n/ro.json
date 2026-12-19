@@ -59,6 +59,7 @@
  "%s and %s": "%s și %s",
  "%s answers.": "%s răspunde.",
  "The system has no %s.": "Sistemul nu are %s.",
+ "This app may only approve changes on this server.": "Această aplicație poate doar să aprobe modificări pe acest server.",
  "incentru may not read %s in this system.": "incentru nu are voie să citească %s în acest sistem.",
  "%s are connected.": {
   "one": "%s este conectat.",

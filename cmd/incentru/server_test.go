@@ -27,6 +27,12 @@ func TestServerCommandsAndTheirMistakes(t *testing.T) {
 	if code, _, errOut := invoke(t, nil, "server", "status", "now"); code != 2 || !strings.Contains(errOut, "options only") {
 		t.Fatalf("status now: %d %q", code, errOut)
 	}
+	if code, _, errOut := invoke(t, nil, "server", "rights", "Front desk"); code != 2 || !strings.Contains(errOut, "approve or full") {
+		t.Fatalf("rights without rights: %d %q", code, errOut)
+	}
+	if code, _, errOut := invoke(t, nil, "server", "rights", "Front", "desk", "admin"); code != 2 || !strings.Contains(errOut, `not "admin"`) {
+		t.Fatalf("unknown rights: %d %q", code, errOut)
+	}
 	if code, _, errOut := invoke(t, nil, "service", "status"); code != 2 || !strings.Contains(errOut, "server <command>") {
 		t.Fatalf("service status: %d %q", code, errOut)
 	}

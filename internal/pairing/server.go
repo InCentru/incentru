@@ -35,6 +35,43 @@ type App struct {
 	Name        string    `json:"name"`
 	Fingerprint string    `json:"fingerprint"`
 	Paired      time.Time `json:"paired"`
+	// Rights is what the app may do on the server: RightsFull ("") or RightsApprove.
+	Rights string `json:"rights,omitempty"`
+}
+
+// The rights a paired app can have.
+const (
+	// RightsFull lets the app do everything the server's own screens can, except manage the
+	// server's pairing and relay.
+	RightsFull = ""
+	// RightsApprove lets the app only see and decide the changes waiting for approval.
+	RightsApprove = "approve"
+)
+
+// ErrRights is the answer to rights that are neither RightsFull nor RightsApprove.
+var ErrRights = errors.New(`rights must be "full" or "approve"`)
+
+// ParseRights reads rights as a person or a request gives them: "", "full" or "approve".
+func ParseRights(v string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "", "full":
+		return RightsFull, nil
+	case RightsApprove:
+		return RightsApprove, nil
+	}
+	return "", ErrRights
+}
+
+// ApprovesOnly reports whether the app may only see and decide changes. Rights the server
+// doesn't know count as approve only, so that an odd value in the apps' file grants nothing more.
+func (a App) ApprovesOnly() bool { return a.Rights != RightsFull }
+
+// RightsName is the app's rights as RightsHeader gives them: "full" or "approve".
+func (a App) RightsName() string {
+	if a.ApprovesOnly() {
+		return RightsApprove
+	}
+	return "full"
 }
 
 // Server is the server's side of pairing: its key, the code it shows, and the apps paired with
@@ -54,6 +91,7 @@ type Server struct {
 type pending struct {
 	key     [32]byte
 	expires time.Time
+	rights  string
 }
 
 // OpenServer reads the server's key and paired apps from dir/server, making a key on first use.
@@ -104,8 +142,12 @@ func (s *Server) TLSConfig() *tls.Config {
 	}
 }
 
-// NewCode makes a new pairing code, replacing the one there was. Only its hash is kept.
-func (s *Server) NewCode() (code string, expires time.Time, err error) {
+// NewCode makes a new pairing code, replacing the one there was. The app that pairs with it gets
+// rights (RightsFull or RightsApprove). Only the code's hash is kept.
+func (s *Server) NewCode(rights string) (code string, expires time.Time, err error) {
+	if rights != RightsFull && rights != RightsApprove {
+		return "", time.Time{}, ErrRights
+	}
 	code, err = NewCode()
 	if err != nil {
 		return "", time.Time{}, err
@@ -113,7 +155,7 @@ func (s *Server) NewCode() (code string, expires time.Time, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	expires = s.now().Add(CodeLife)
-	s.code = &pending{key: codeKey(code), expires: expires}
+	s.code = &pending{key: codeKey(code), expires: expires, rights: rights}
 	return code, expires, nil
 }
 
@@ -138,7 +180,12 @@ const RelayHeader = "Incentru-Relay"
 // RelayNone is RelayHeader's value when the server is reachable through no relay.
 const RelayNone = "none"
 
-// OnChange makes f run after an app is paired or unpaired.
+// RightsHeader is the header on every answer to a paired app that gives its rights on the server:
+// "full" or "approve". It only shapes the app's screens: the server checks the rights itself on
+// every request.
+const RightsHeader = "Incentru-Rights"
+
+// OnChange makes f run after an app is paired, unpaired or given other rights.
 func (s *Server) OnChange(f func()) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -186,7 +233,7 @@ func (s *Server) Pair(r *http.Request, in PairRequest, serverName string) (PairA
 		return PairAnswer{}, ErrCode
 	}
 	apps := slices.DeleteFunc(slices.Clone(s.apps), func(a App) bool { return a.Fingerprint == fp })
-	apps = append(apps, App{Name: uniqueName(apps, cleanName(in.Name)), Fingerprint: fp, Paired: s.now().UTC()})
+	apps = append(apps, App{Name: uniqueName(apps, cleanName(in.Name)), Fingerprint: fp, Paired: s.now().UTC(), Rights: code.rights})
 	if err := s.save(apps); err != nil {
 		return PairAnswer{}, err
 	}
@@ -263,6 +310,30 @@ func (s *Server) Unpair(name string) (bool, error) {
 	return true, nil
 }
 
+// SetRights gives the app of that name other rights (RightsFull or RightsApprove), from its next
+// request on. It reports false when no app has the name.
+func (s *Server) SetRights(name, rights string) (bool, error) {
+	if rights != RightsFull && rights != RightsApprove {
+		return false, ErrRights
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := slices.IndexFunc(s.apps, func(a App) bool { return a.Name == name })
+	if i < 0 {
+		return false, nil
+	}
+	apps := slices.Clone(s.apps)
+	apps[i].Rights = rights
+	if err := s.save(apps); err != nil {
+		return false, err
+	}
+	s.apps = apps
+	if s.onChange != nil {
+		go s.onChange()
+	}
+	return true, nil
+}
+
 func (s *Server) save(apps []App) error {
 	raw, err := json.MarshalIndent(apps, "", "  ")
 	if err != nil {
@@ -278,9 +349,17 @@ const pairLimit = 10
 type appKey struct{}
 
 // AppOf is the paired app that made r, when Handler let it through.
-func AppOf(r *http.Request) (App, bool) {
-	a, ok := r.Context().Value(appKey{}).(App)
+func AppOf(r *http.Request) (App, bool) { return AppFrom(r.Context()) }
+
+// AppFrom is the paired app whose request ctx comes from, when Handler let it through.
+func AppFrom(ctx context.Context) (App, bool) {
+	a, ok := ctx.Value(appKey{}).(App)
 	return a, ok
+}
+
+// WithApp is ctx carrying app as the paired app that made the request, as Handler sets it.
+func WithApp(ctx context.Context, app App) context.Context {
+	return context.WithValue(ctx, appKey{}, app)
 }
 
 // Handler serves the listener for apps: POST /pair to anyone, a few times a minute, and every
@@ -335,7 +414,8 @@ func (s *Server) Handler(name func() string, next http.Handler) http.Handler {
 			return
 		}
 		w.Header().Set(RelayHeader, cmp.Or(s.relay(), RelayNone))
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), appKey{}, app)))
+		w.Header().Set(RightsHeader, app.RightsName())
+		next.ServeHTTP(w, r.WithContext(WithApp(r.Context(), app)))
 	})
 }
 

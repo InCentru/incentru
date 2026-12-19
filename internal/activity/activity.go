@@ -76,6 +76,11 @@ type Entry struct {
 	// ApprovalBy says who approves: empty for the person in the Client, ApprovalByOrg for an
 	// approver of the organisation in InCentru Cloud.
 	ApprovalBy string `json:"approval_by,omitempty"`
+	// App and AppKey are set on an entry made at the request of an app paired with the server:
+	// the app's name and its key's fingerprint, which tells two apps paired under the same name
+	// apart. Both are empty for what was done on the server itself.
+	App    string `json:"app,omitempty"`
+	AppKey string `json:"app_key,omitempty"`
 	// Task, Run and Step are set on a call made by a task run: the task's id, the run's id and
 	// the step's id in the run. Undo is set when the call undid that step.
 	Task string `json:"task,omitempty"`
@@ -141,6 +146,7 @@ func (r *Recorder) Record(e Entry) error {
 	e.Tool = ToolName(e.Tool)
 	e.Connection, e.Action = clip(e.Connection), clip(e.Action)
 	e.Approval, e.ApprovalID, e.ApprovalBy = clip(e.Approval), clip(e.ApprovalID), clip(e.ApprovalBy)
+	e.App, e.AppKey = clip(e.App), clip(e.AppKey)
 	if len(e.Hosts) > maxHosts {
 		e.Hosts = e.Hosts[:maxHosts]
 	}

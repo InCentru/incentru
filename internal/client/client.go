@@ -579,6 +579,9 @@ type ApprovalSummary struct {
 	Expires time.Time `json:"expires"`
 	Decided time.Time `json:"decided,omitzero"`
 	State   string    `json:"state"`
+	// DecidedBy is the name of the app paired with the server that decided the change, or ""
+	// when it was decided on the server.
+	DecidedBy string `json:"decided_by,omitempty"`
 	// Names are up to three of the real values the change names, in the order it names them,
 	// for a pending change listed by ApprovalsNamed.
 	Names []string `json:"names,omitempty"`

@@ -33,6 +33,9 @@ type PairedServer struct {
 	LastSeen time.Time `json:"last_seen,omitzero"`
 	// Relay is the URL of the relay the server said it is reachable through, or "".
 	Relay string `json:"relay,omitempty"`
+	// Rights is what the server last said this app may do on it (RightsHeader): RightsFull ("")
+	// or RightsApprove. It only shapes the app's screens; the server enforces the rights itself.
+	Rights string `json:"rights,omitempty"`
 }
 
 // Servers is the app's side: its key and the servers it is paired with.
@@ -156,6 +159,35 @@ func (s *Servers) SetRelay(id, relay string) bool {
 			}
 			list := slices.Clone(s.list)
 			list[i].Relay = relay
+			if s.save(list) != nil {
+				return false
+			}
+			s.list = list
+			return true
+		}
+	}
+	return false
+}
+
+// SetRights records the rights the server with that id said this app has, as RightsHeader gives
+// them: "full" or "approve". Anything else is ignored. It reports whether it changed.
+func (s *Servers) SetRights(id, rights string) bool {
+	switch rights {
+	case "full":
+		rights = RightsFull
+	case RightsApprove:
+	default:
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.list {
+		if s.list[i].ID == id {
+			if s.list[i].Rights == rights {
+				return false
+			}
+			list := slices.Clone(s.list)
+			list[i].Rights = rights
 			if s.save(list) != nil {
 				return false
 			}

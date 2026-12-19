@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -305,5 +306,67 @@ func TestSignInThroughAServerKeepsTheTokenOnTheServer(t *testing.T) {
 	}
 	if !loopback("127.0.0.1:8080") || !loopback("[::1]:1") || !loopback("localhost:65535") {
 		t.Fatal("this computer's address is refused")
+	}
+}
+
+// serverPost makes a launch-key request to server's own API, as the incentru CLI on it does.
+func serverPost(t *testing.T, server *Server, path, body string) (int, string) {
+	t.Helper()
+	req, _ := http.NewRequest("POST", fmt.Sprintf("http://127.0.0.1:%d%s", server.Port(), path), strings.NewReader(body))
+	req.Header.Set("Authorization", "Bearer "+server.Key())
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, string(b)
+}
+
+func TestAnAppPairedToApproveOnlyReachesTheApprovals(t *testing.T) {
+	server, app := serverAndAppWith(t, approvalsOps{})
+	full := map[string]string{"Authorization": "Bearer " + app.session()}
+	if status, _ := serverPost(t, server, "/api/server/pair-code", `{"rights":"admin"}`); status != http.StatusBadRequest {
+		t.Fatalf("a code with unknown rights: %d", status)
+	}
+	status, body := serverPost(t, server, "/api/server/pair-code", `{"rights":"approve"}`)
+	var code PairCode
+	if json.Unmarshal([]byte(body), &code); status != 200 {
+		t.Fatalf("pair code: %d %s", status, body)
+	}
+	w := app.do("POST", "/api/servers/pair", fmt.Sprintf(`{"address":"127.0.0.1:%d","code":%q,"key":%q}`,
+		code.Port, pairing.ShowCode(code.Code), code.Fingerprint), full)
+	var paired ServerView
+	if json.Unmarshal(w.Body.Bytes(), &paired); w.Code != 200 {
+		t.Fatalf("pair: %d %s", w.Code, w.Body)
+	}
+	base := "/api/servers/" + paired.ID
+
+	if w := app.do("GET", base+"/api/approvals", "", full); w.Code != 200 {
+		t.Fatalf("approvals: %d %s", w.Code, w.Body)
+	}
+	for _, r := range [][2]string{{"GET", "/api/overview"}, {"POST", "/api/tasks/run"}, {"GET", "/api/activity"}, {"GET", "/api/connections"}} {
+		w := app.do(r[0], base+r[1], "{}", full)
+		if w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "only approve changes") {
+			t.Fatalf("an approve-only app made %s %s: %d %s", r[0], r[1], w.Code, w.Body)
+		}
+	}
+	if w := app.do("GET", "/api/servers", "", full); !strings.Contains(w.Body.String(), `"rights":"approve"`) {
+		t.Fatalf("the app does not show its rights: %s", w.Body)
+	}
+
+	// New rights take effect on the app's next request.
+	if status, body := serverPost(t, server, "/api/server/rights", `{"name":"Alex's laptop","rights":"full"}`); status != 200 || !strings.Contains(body, `"changed":true`) {
+		t.Fatalf("rights: %d %s", status, body)
+	}
+	if status, body := serverPost(t, server, "/api/server/rights", `{"name":"Nobody","rights":"full"}`); status != 200 || !strings.Contains(body, `"changed":false`) {
+		t.Fatalf("rights for an app that isn't paired: %d %s", status, body)
+	}
+	if w := app.do("GET", base+"/api/overview", "", full); w.Code != 200 {
+		t.Fatalf("overview with full rights: %d %s", w.Code, w.Body)
+	}
+	if w := app.do("GET", "/api/servers", "", full); strings.Contains(w.Body.String(), `"rights"`) {
+		t.Fatalf("the app still shows approve only: %s", w.Body)
 	}
 }

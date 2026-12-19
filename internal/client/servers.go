@@ -47,6 +47,9 @@ type ServerView struct {
 	Via string `json:"via,omitempty"`
 	// Relay is the host of the relay the server is reachable through from other networks, or "".
 	Relay string `json:"relay,omitempty"`
+	// Rights is "approve" when the server lets this app only see and decide changes, "" when it
+	// lets it do everything.
+	Rights string `json:"rights,omitempty"`
 }
 
 // ServersView is the Server and team screen.
@@ -68,13 +71,27 @@ func innerPath(p string) string {
 
 func (s *Server) serverRoutes(mux *http.ServeMux) {
 	s.relayRoutes(mux)
-	// On a server: `incentru server pair`, `server apps` and `server unpair` ask with the launch key.
+	// On a server: `incentru server pair`, `server apps`, `server rights` and `server unpair` ask
+	// with the launch key.
 	mux.HandleFunc("POST /api/server/pair-code", func(w http.ResponseWriter, r *http.Request) {
 		if !s.launcher(r) || s.pair == nil {
 			fail(w, http.StatusUnauthorized, "This needs the incentru service on this machine.")
 			return
 		}
-		code, expires, err := s.pair.NewCode()
+		// An empty body asks for a code that pairs an app with full rights.
+		var in struct {
+			Rights string `json:"rights"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil && !errors.Is(err, io.EOF) {
+			fail(w, http.StatusBadRequest, "The request could not be read.")
+			return
+		}
+		rights, err := pairing.ParseRights(in.Rights)
+		if err != nil {
+			fail(w, http.StatusBadRequest, `Rights must be "full" or "approve".`)
+			return
+		}
+		code, expires, err := s.pair.NewCode(rights)
 		if err != nil {
 			fail(w, http.StatusInternalServerError, err.Error())
 			return
@@ -109,6 +126,30 @@ func (s *Server) serverRoutes(mux *http.ServeMux) {
 			return
 		}
 		reply(w, map[string]bool{"removed": ok})
+	})
+	mux.HandleFunc("POST /api/server/rights", func(w http.ResponseWriter, r *http.Request) {
+		if !s.launcher(r) || s.pair == nil {
+			fail(w, http.StatusUnauthorized, "This needs the incentru service on this machine.")
+			return
+		}
+		var in struct {
+			Name   string `json:"name"`
+			Rights string `json:"rights"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		rights, err := pairing.ParseRights(in.Rights)
+		if err != nil {
+			fail(w, http.StatusBadRequest, `Rights must be "full" or "approve".`)
+			return
+		}
+		ok, err := s.pair.SetRights(in.Name, rights)
+		if err != nil {
+			fail(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		reply(w, map[string]bool{"changed": ok})
 	})
 
 	// In the app: the servers it is paired with, pairing, and what it asks them.
@@ -225,7 +266,7 @@ func serverAddress(typed string) (string, bool) {
 
 func viewOf(p pairing.PairedServer, reachable bool, via string) ServerView {
 	v := ServerView{ID: p.ID, Name: p.Name, Address: p.Address, Fingerprint: pairing.ShowFingerprint(p.Fingerprint),
-		Paired: p.Paired, Reachable: reachable}
+		Paired: p.Paired, Reachable: reachable, Rights: p.Rights}
 	if reachable {
 		v.Via = via
 	}
@@ -471,8 +512,9 @@ func unreachable(ctx context.Context, p pairing.PairedServer) string {
 	return i18n.Tc(ctx, "Can't reach %s from this computer. Check that it is on and on the same network. If it has a relay now, open this app once on that network so it learns of it.", p.Name)
 }
 
-// relayNews records the relay a paired server names on its answers. Only answers over TLS with
-// the server's pinned key reach it, so no one else can point the app at a relay.
+// relayNews records the relay a paired server names on its answers, and the rights it gives this
+// app. Only answers over TLS with the server's pinned key reach it, so no one else can point the
+// app at a relay.
 type relayNews struct {
 	next    http.RoundTripper
 	id      string
@@ -489,6 +531,9 @@ func (rn *relayNews) RoundTrip(req *http.Request) (*http.Response, error) {
 			v = ""
 		}
 		rn.servers.SetRelay(rn.id, v)
+	}
+	if v := resp.Header.Get(pairing.RightsHeader); v != "" {
+		rn.servers.SetRights(rn.id, v)
 	}
 	return resp, nil
 }

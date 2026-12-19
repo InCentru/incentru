@@ -142,6 +142,8 @@ An entry gets the first signature in the table that fits it. The extension's key
 | `cs5` (`hosts`) | The hosts the connection reaches, comma-separated. |
 | `cs6` (`approval`) | The approval's state. |
 | `externalId` | The held change's id. |
+| `suser` | The name of the app paired with the server that asked for the call or made the decision. |
+| `suid` | That app's key fingerprint. |
 | `flexString1` (`carried_from`) | The connections that values filled in on the call came from, comma-separated. |
 | `flexString2` (`reveal`) | What values were shown for. |
 | `msg` | On an alert: the problem, in words. |

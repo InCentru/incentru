@@ -35,8 +35,10 @@ incentru.
   install     Install and start the service (needs an administrator)
   status      Say whether the service runs, and what it looks after
   logs        Show the service's latest messages; -f keeps showing new ones
-  pair        Show a one-time code that connects the incentru app on your computer
-  apps        List the apps paired with this server
+  pair        Show a one-time code that connects the incentru app on your computer;
+              --approve-only lets that app only see and decide changes
+  apps        List the apps paired with this server, with their rights
+  rights      Change what an app may do: rights NAME approve, or rights NAME full
   unpair      Disconnect an app: unpair NAME
   relay       Let paired apps reach this server from anywhere: relay KEY, or relay off
   uninstall   Stop and remove the service (keeps its systems and settings unless --purge)
@@ -66,6 +68,8 @@ func runServer(ctx context.Context, args []string, stdout, stderr io.Writer, get
 		return serverApps(ctx, args[1:], stdout, stderr)
 	case "unpair":
 		return serverUnpair(ctx, args[1:], stdout, stderr)
+	case "rights":
+		return serverRights(ctx, args[1:], stdout, stderr)
 	case "relay":
 		return serverRelay(ctx, args[1:], stdout, stderr)
 	case "help", "-h", "--help":

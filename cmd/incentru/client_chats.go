@@ -126,7 +126,7 @@ func (o *nodeOps) SessionChat(ctx context.Context, id string) (client.SessionCha
 		}
 	}
 	v.Values = len(shown)
-	o.recordReveal("chat", "", v.Values)
+	o.recordReveal(ctx, "chat", "", v.Values)
 	return v, nil
 }
 

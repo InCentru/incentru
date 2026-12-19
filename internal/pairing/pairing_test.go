@@ -65,7 +65,7 @@ func get(t *testing.T, app Identity, fingerprint, address string) (int, string) 
 func TestPairThenTalkOverPinnedKeys(t *testing.T) {
 	s, app := newServer(t), newApp(t)
 	address := listen(t, s)
-	code, _, err := s.NewCode()
+	code, _, err := s.NewCode("")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestPairThenTalkOverPinnedKeys(t *testing.T) {
 
 	// A second computer with the same name pairs beside the first under a name of its own.
 	other := newApp(t)
-	code, _, err = s.NewCode()
+	code, _, err = s.NewCode("")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func TestTheAppRefusesAServerWithAnotherKey(t *testing.T) {
 	if code, _ := get(t, app.Identity(), other.Fingerprint(), address); code != 0 {
 		t.Fatalf("the app talked to a server with another key: %d", code)
 	}
-	code, _, _ := s.NewCode()
+	code, _, _ := s.NewCode("")
 	if _, err := Pair(context.Background(), app.Identity(), "laptop", address, code, other.Fingerprint()); !errors.Is(err, ErrNotServer) {
 		t.Fatalf("pairing with the wrong key = %v", err)
 	}
@@ -138,7 +138,7 @@ func TestTheAppRefusesAServerWithAnotherKey(t *testing.T) {
 func TestAWrongCodeFailsAndSpendsTheCode(t *testing.T) {
 	s, app := newServer(t), newApp(t)
 	address := listen(t, s)
-	code, _, _ := s.NewCode()
+	code, _, _ := s.NewCode("")
 	wrong, _ := NewCode()
 	if _, err := Pair(context.Background(), app.Identity(), "laptop", address, wrong, ""); !errors.Is(err, ErrCode) {
 		t.Fatalf("wrong code = %v", err)
@@ -154,7 +154,7 @@ func TestAWrongCodeFailsAndSpendsTheCode(t *testing.T) {
 func TestAnExpiredCodeFails(t *testing.T) {
 	s, app := newServer(t), newApp(t)
 	address := listen(t, s)
-	code, _, _ := s.NewCode()
+	code, _, _ := s.NewCode("")
 	s.mu.Lock()
 	s.now = func() time.Time { return time.Now().Add(CodeLife + time.Second) }
 	s.mu.Unlock()
@@ -197,7 +197,7 @@ func TestARelayInTheMiddleCannotPair(t *testing.T) {
 			}()
 		}
 	}()
-	code, _, _ := s.NewCode()
+	code, _, _ := s.NewCode("")
 	if _, err := Pair(context.Background(), app.Identity(), "laptop", ln.Addr().String(), code, ""); err == nil {
 		t.Fatal("paired through a relay")
 	}
@@ -222,5 +222,66 @@ func TestCodesAreReadAsTyped(t *testing.T) {
 	}
 	if _, ok := NormalCode("ABCD-EFGH"); ok {
 		t.Fatal("a short code was taken")
+	}
+}
+
+func TestAnAppPairedToApproveKeepsItsRights(t *testing.T) {
+	dir := t.TempDir()
+	s, err := OpenServer(dir, "office-server")
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := newApp(t)
+	address := listen(t, s)
+	if _, _, err := s.NewCode("everything"); !errors.Is(err, ErrRights) {
+		t.Fatalf("a code with unknown rights: %v", err)
+	}
+	code, _, err := s.NewCode(RightsApprove)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Pair(context.Background(), app.Identity(), "Front desk", address, code, s.Fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	if apps := s.Apps(); len(apps) != 1 || apps[0].Rights != RightsApprove || !apps[0].ApprovesOnly() {
+		t.Fatalf("apps = %+v", apps)
+	}
+
+	if ok, err := s.SetRights("Front desk", RightsFull); !ok || err != nil {
+		t.Fatalf("set rights = %v, %v", ok, err)
+	}
+	if ok, _ := s.SetRights("Nobody", RightsFull); ok {
+		t.Fatal("rights were set on an app that isn't paired")
+	}
+	again, err := OpenServer(dir, "office-server")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if apps := again.Apps(); len(apps) != 1 || apps[0].ApprovesOnly() || apps[0].RightsName() != "full" {
+		t.Fatalf("the rights were not kept: %+v", apps)
+	}
+}
+
+func TestRightsTheServerDoesNotKnowApproveOnly(t *testing.T) {
+	if !(App{Rights: "admin"}).ApprovesOnly() || (App{}).ApprovesOnly() {
+		t.Fatal("unknown rights must count as approve only, and no rights as full")
+	}
+	for in, want := range map[string]string{"": RightsFull, "full": RightsFull, " Approve ": RightsApprove} {
+		if got, err := ParseRights(in); err != nil || got != want {
+			t.Fatalf("ParseRights(%q) = %q, %v", in, got, err)
+		}
+	}
+	if _, err := ParseRights("admin"); err == nil {
+		t.Fatal("unknown rights were accepted")
+	}
+}
+
+func TestTheAppTravelsInTheContext(t *testing.T) {
+	if _, ok := AppFrom(context.Background()); ok {
+		t.Fatal("an empty context carried an app")
+	}
+	want := App{Name: "Front desk", Fingerprint: "ab12"}
+	if got, ok := AppFrom(WithApp(context.Background(), want)); !ok || got != want {
+		t.Fatalf("got %+v, %v", got, ok)
 	}
 }

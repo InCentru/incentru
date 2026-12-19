@@ -60,7 +60,7 @@ func newFixture(t *testing.T) *fixture {
 	}
 	f.direct = ln.Addr().String()
 	serveApps(t, f.server, ln)
-	code, _, err := f.server.NewCode()
+	code, _, err := f.server.NewCode("")
 	if err != nil {
 		t.Fatal(err)
 	}

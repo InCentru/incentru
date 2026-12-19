@@ -67,7 +67,7 @@ func (o *nodeOps) recordActivity(e activity.Entry) {
 // previewIn).
 func approvalSummary(c approval.Change, lang string) client.ApprovalSummary {
 	s := client.ApprovalSummary{ID: c.ID, AITool: c.AITool, Tool: c.Tool, Connection: c.Connection,
-		Action: c.Action, Requested: c.Requested, Expires: c.Expires, Decided: c.Decided, State: c.State,
+		Action: c.Action, Requested: c.Requested, Expires: c.Expires, Decided: c.Decided, State: c.State, DecidedBy: c.DecidedBy,
 		AIToolName: aitools.DisplayName(c.AITool), Routine: c.Routine, Why: c.Why}
 	if p := c.Preview; p != nil {
 		s.Summary, s.Undo = p.Summary, p.Undo
@@ -306,7 +306,7 @@ func (o *nodeOps) ApprovalsNamed(ctx context.Context) (client.ApprovalsView, err
 			// The list is read again every few seconds: the values a change shows are recorded
 			// the first time this Client shows them.
 			if shown > 0 && o.firstListed(c.ID) {
-				o.recordReveal("approval", c.Connection, shown)
+				o.recordReveal(ctx, "approval", c.Connection, shown)
 			}
 		}
 		v.Changes = append(v.Changes, s)
@@ -371,7 +371,7 @@ func (o *nodeOps) Approval(ctx context.Context, id string) (client.ApprovalDetai
 	d := approvalDetail(o.previewIn(ctx, inForce)(c), inForce, i18n.From(ctx))
 	d.Session, d.N = o.approvalCall(id)
 	if d.Filled > 0 {
-		o.recordReveal("approval", c.Connection, d.Filled)
+		o.recordReveal(ctx, "approval", c.Connection, d.Filled)
 	}
 	return d, nil
 }
@@ -408,7 +408,8 @@ func (o *nodeOps) DecideApproval(ctx context.Context, id string, approve bool, r
 	if st == nil {
 		return client.ApprovalDetail{}, errNoChange
 	}
-	c, err := st.Decide(id, approve, reason)
+	app, appKey := appBy(ctx)
+	c, err := st.DecideAs(id, approve, reason, approval.Decider{App: app, AppKey: appKey})
 	switch {
 	case errors.Is(err, approval.ErrNotFound):
 		return client.ApprovalDetail{}, errNoChange
@@ -425,7 +426,7 @@ func (o *nodeOps) DecideApproval(ctx context.Context, id string, approve bool, r
 		state = activity.ApprovalApproved
 	}
 	o.recordActivity(activity.Entry{Time: time.Now(), Tool: activity.ClientTool, Connection: c.Connection, Action: c.Action,
-		Change: true, OK: true, Approval: state, ApprovalID: c.ID})
+		Change: true, OK: true, Approval: state, ApprovalID: c.ID, App: app, AppKey: appKey})
 	if c.Routine != "" {
 		o.kickRoutines()
 	}

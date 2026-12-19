@@ -1134,10 +1134,20 @@ func (o *nodeOps) openSession(id string) (reveal.Session, error) {
 	return s, err
 }
 
+// appBy is the name and key fingerprint of the paired app whose request ctx comes from, or
+// empty strings when the request was made on the server itself.
+func appBy(ctx context.Context) (name, key string) {
+	if a, ok := pairing.AppFrom(ctx); ok {
+		return a.Name, a.Fingerprint
+	}
+	return "", ""
+}
+
 // recordReveal notes in the activity log that the person was shown n values; never which.
-func (o *nodeOps) recordReveal(kind, connection string, n int) {
+func (o *nodeOps) recordReveal(ctx context.Context, kind, connection string, n int) {
 	e := activity.Entry{Time: time.Now(), Tool: activity.ClientTool, Action: "reveal", Connection: connection,
 		OK: true, Reveal: kind, Revealed: n}
+	e.App, e.AppKey = appBy(ctx)
 	if err := (&activity.Recorder{Dir: o.directory}).Record(e); err != nil {
 		o.log.Warn("the activity log cannot be written", "error", err)
 	}
@@ -1187,7 +1197,7 @@ func (o *nodeOps) Session(ctx context.Context, id string) (client.SessionDetail,
 		d.Lines = append(d.Lines, c)
 	}
 	d.Values = len(shown)
-	o.recordReveal("session", "", d.Values)
+	o.recordReveal(ctx, "session", "", d.Values)
 	return d, nil
 }
 
@@ -1209,7 +1219,7 @@ func (o *nodeOps) RevealText(ctx context.Context, id, text string) (client.Revea
 	if unknown == nil {
 		unknown = []string{}
 	}
-	o.recordReveal("text", "", filled)
+	o.recordReveal(ctx, "text", "", filled)
 	return client.RevealedText{Text: out, Filled: filled, Unknown: unknown}, nil
 }
 

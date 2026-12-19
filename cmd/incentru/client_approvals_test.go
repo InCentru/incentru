@@ -17,6 +17,7 @@ import (
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/pairing"
 	"github.com/InCentru/incentru/internal/preview"
 	"github.com/InCentru/incentru/internal/reveal"
 )
@@ -98,6 +99,38 @@ func TestClientListsShowsAndDecidesAChange(t *testing.T) {
 	raw, _ := os.ReadFile(filepath.Join(ops.directory, activity.File))
 	if strings.Contains(string(raw), "uid=") {
 		t.Fatal("a value reached the activity log")
+	}
+}
+
+func TestADecisionNamesThePairedAppThatMadeIt(t *testing.T) {
+	ops := testOps(t, map[string]string{"INCENTRU_APPROVE_CHANGES": "true"})
+	fromApp := pairing.WithApp(context.Background(), pairing.App{Name: "Front desk", Fingerprint: "ab12"})
+	c := heldChange(t, ops)
+	d, err := ops.DecideApproval(fromApp, c.ID, false, "not today")
+	if err != nil || d.DecidedBy != "Front desk" {
+		t.Fatalf("decided from an app: %+v %v", d, err)
+	}
+	if d, err := ops.Approval(context.Background(), c.ID); err != nil || d.DecidedBy != "Front desk" {
+		t.Fatalf("detail: %+v %v", d, err)
+	}
+	other := heldChange(t, ops)
+	if d, err := ops.DecideApproval(context.Background(), other.ID, true, ""); err != nil || d.DecidedBy != "" {
+		t.Fatalf("decided on the server: %+v %v", d, err)
+	}
+
+	entries, err := activity.Read(ops.directory, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decisions []activity.Entry
+	for _, e := range entries {
+		if e.Approval == activity.ApprovalRejected || e.Approval == activity.ApprovalApproved {
+			decisions = append(decisions, e)
+		}
+	}
+	if len(decisions) != 2 || decisions[0].App != "Front desk" || decisions[0].AppKey != "ab12" ||
+		decisions[1].App != "" || decisions[1].AppKey != "" {
+		t.Fatalf("decisions %+v", decisions)
 	}
 }
 
