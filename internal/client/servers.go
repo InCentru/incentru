@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -247,7 +248,7 @@ func (s *Server) serversView(ctx context.Context) ServersView {
 		go func() {
 			defer func() { done <- struct{}{} }()
 			wait := 4 * time.Second
-			if p.Relay != "" {
+			if p.Relay != "" || len(s.knownRelays(p)) > 0 {
 				// Time for the direct attempt and then the relay.
 				wait = directTimeout + relay.DialTimeout
 			}
@@ -330,16 +331,95 @@ func (s *Server) pathOf(id string) *serverPath {
 	return sp.(*serverPath)
 }
 
+// knownRelays are the relays the app may try for a paired server that has not named one, or
+// whose own relay fails: those its other paired servers named, and this computer's own server
+// relay. People usually put all their servers on one relay, so an app that knows any of them
+// finds the rest. Trying one is safe: the relay only passes bytes, the app checks the server's
+// pinned key over it, and the relay lets through only the apps the server allows. What a relay
+// learns is that this app asked for that server's fingerprint.
+func (s *Server) knownRelays(p pairing.PairedServer) []string {
+	seen := map[string]bool{"": true, p.Relay: true}
+	var out []string
+	add := func(u string) {
+		if !seen[u] {
+			seen[u] = true
+			out = append(out, u)
+		}
+	}
+	for _, o := range s.servers.List() {
+		if o.ID != p.ID {
+			add(o.Relay)
+		}
+	}
+	add(s.relayURL())
+	sort.Strings(out)
+	return out
+}
+
+// dialRelays connects to a paired server through any of the relays, all tried at once; the
+// first to connect wins and the others are closed.
+func (s *Server) dialRelays(ctx context.Context, p pairing.PairedServer, urls []string) (net.Conn, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	type result struct {
+		c   net.Conn
+		err error
+	}
+	results := make(chan result, len(urls))
+	for _, u := range urls {
+		go func() {
+			c, err := relay.Dial(ctx, u, s.servers.Identity(), p.Fingerprint, nil)
+			results <- result{c, err}
+		}()
+	}
+	var errs []error
+	for i := range urls {
+		r := <-results
+		if r.err == nil {
+			if left := len(urls) - i - 1; left > 0 {
+				go func() {
+					for range left {
+						if r := <-results; r.c != nil {
+							r.c.Close()
+						}
+					}
+				}()
+			}
+			return r.c, nil
+		}
+		errs = append(errs, r.err)
+	}
+	return nil, errors.Join(errs...)
+}
+
 // dialServer connects to a paired server: at its address on the local network, then through
-// its relay when it named one. After the address fails, the relay is tried first for a while,
-// so that an app away from the office does not wait for the address every time.
+// the relay it named, or the relays the app knows of when it named none or that one fails.
+// After the address fails, the relays are tried first for a while, so that an app away from
+// the office does not wait for the address every time. A relay found this way is recorded only
+// when the server itself names it on its answer (relayNews).
 func (s *Server) dialServer(ctx context.Context, p pairing.PairedServer) (net.Conn, error) {
 	sp := s.pathOf(p.ID)
 	direct := func() (net.Conn, error) {
 		return (&net.Dialer{Timeout: directTimeout}).DialContext(ctx, "tcp", p.Address)
 	}
+	others := s.knownRelays(p)
 	viaRelay := func() (net.Conn, error) {
-		return relay.Dial(ctx, p.Relay, s.servers.Identity(), p.Fingerprint, nil)
+		var errs []error
+		if p.Relay != "" {
+			c, err := relay.Dial(ctx, p.Relay, s.servers.Identity(), p.Fingerprint, nil)
+			if err == nil {
+				return c, nil
+			}
+			errs = append(errs, err)
+		}
+		if len(others) > 0 {
+			c, err := s.dialRelays(ctx, p, others)
+			if err == nil {
+				return c, nil
+			}
+			errs = append(errs, err)
+		}
+		return nil, errors.Join(errs...)
 	}
 	took := func(via string, c net.Conn) (net.Conn, error) {
 		sp.mu.Lock()
@@ -350,7 +430,7 @@ func (s *Server) dialServer(ctx context.Context, p pairing.PairedServer) (net.Co
 		sp.mu.Unlock()
 		return c, nil
 	}
-	if p.Relay == "" {
+	if p.Relay == "" && len(others) == 0 {
 		c, err := direct()
 		if err != nil {
 			return nil, err
@@ -380,6 +460,15 @@ func (s *Server) dialServer(ctx context.Context, p pairing.PairedServer) (net.Co
 		return nil, errors.Join(err, rerr)
 	}
 	return took("relay", c)
+}
+
+// unreachable is the error shown when the app reaches a paired server neither directly nor
+// through a relay.
+func unreachable(ctx context.Context, p pairing.PairedServer) string {
+	if p.Relay != "" {
+		return i18n.Tc(ctx, "Can't reach %s from this computer, on this network or through its relay. Check that it is on.", p.Name)
+	}
+	return i18n.Tc(ctx, "Can't reach %s from this computer. Check that it is on and on the same network. If it has a relay now, open this app once on that network so it learns of it.", p.Name)
 }
 
 // relayNews records the relay a paired server names on its answers. Only answers over TLS with
@@ -463,7 +552,7 @@ func (s *Server) proxy(w http.ResponseWriter, r *http.Request) {
 		if r.Context().Err() != nil {
 			return
 		}
-		fail(w, http.StatusBadGateway, i18n.Tc(r.Context(), "Can't reach %s from this computer. Check that it is on and on the same network.", p.Name))
+		fail(w, http.StatusBadGateway, unreachable(r.Context(), p))
 		return
 	}
 	defer resp.Body.Close()
@@ -481,7 +570,7 @@ func (s *Server) proxy(w http.ResponseWriter, r *http.Request) {
 		var started SignInStarted
 		if err != nil || json.Unmarshal(b, &started) != nil || started.State == "" {
 			w.Header().Del("Content-Length")
-			fail(w, http.StatusBadGateway, i18n.Tc(r.Context(), "Can't reach %s from this computer. Check that it is on and on the same network.", p.Name))
+			fail(w, http.StatusBadGateway, unreachable(r.Context(), p))
 			return
 		}
 		s.noteSignInAway(started.State)

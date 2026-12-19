@@ -7,7 +7,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - Apps reach a paired server from other networks through a relay, either InCentru Cloud's or your
   own, which you run with `incentru relay`. On the server, run `sudo incentru server relay <key>`.
   The traffic is encrypted from the app to the server with the keys pinned at pairing, so the relay
-  can't read it. Pairing still needs the same network.
+  can't read it. Pairing still needs the same network. An app paired before the relay was turned
+  on finds it through another of its servers on the same relay, or learns it the next time it
+  reaches the server on its own network.
 - On Home, a change a routine asks for names the routine instead of "your AI tool", and its
   summary, and the summaries of its steps, show in the app's language.
 - Task runs hold up better when more than one incentru runs on the computer: cancelling a
