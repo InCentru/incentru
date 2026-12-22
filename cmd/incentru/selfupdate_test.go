@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/update"
 	"github.com/InCentru/incentru/internal/version"
 )
@@ -233,5 +234,31 @@ func TestOldBaseIsAReleaseThatRunsItselfForAITools(t *testing.T) {
 		if _, old := oldBase(out); old != want {
 			t.Errorf("%q: old %v, want %v", out, old, want)
 		}
+	}
+}
+
+func TestUpdateSummaryFollowsAPinnedVersion(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("self-update runs on Linux")
+	}
+	env := standaloneEnv(t)
+	getenv := func(k string) string { return env[k] }
+	dir := env["INCENTRU_STATE_DIR"]
+	releases := filepath.Join(dir, update.Dir)
+	if err := os.MkdirAll(releases, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	state := `{"current":"999.0.0","confirmed":true}`
+	if err := os.WriteFile(filepath.Join(releases, "state.json"), []byte(state), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := updateSummary(i18n.English, dir, getenv); !strings.Contains(got, "release 999.0.0 runs") {
+		t.Fatalf("staged: %q", got)
+	}
+	if err := os.WriteFile(env["INCENTRU_LOCKS_FILE"], []byte(`{"pinned_version":"0.3.0"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := updateSummary(i18n.English, dir, getenv); !strings.HasPrefix(got, "the installed build") {
+		t.Fatalf("pinned: %q", got)
 	}
 }

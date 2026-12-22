@@ -637,7 +637,13 @@ func updateSummary(lang, directory string, getenv func(string) string) string {
 	}
 	installed := i18n.T(lang, "the installed build %s runs", version.Version)
 	line := installed
+	pin := ""
+	if l, err := mergedLocks("", directory, getenv); err == nil {
+		pin = l.PinnedVersion
+	}
 	switch base := getenv(update.BaseEnv); {
+	case pin != "" && pin != st.Current:
+		// The owner pinned another version, so the installed build runs, not the staged one.
 	case base != "" && st.Current == version.Version:
 		line = i18n.T(lang, "release %s runs from the state directory (installed program %s)", st.Current, base)
 	case update.Newer(st.Current, version.Version):
