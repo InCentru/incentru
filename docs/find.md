@@ -75,8 +75,8 @@ list off; turning it off forgets what was kept from it:
 
 ```sh
 incentru index status
-incentru index off demo-api
-incentru index on demo-api
+incentru index off helpdesk
+incentru index on helpdesk
 ```
 
 ## How people are matched

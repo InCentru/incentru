@@ -76,7 +76,7 @@ func (o *nodeOps) Demo(ctx context.Context) (client.DemoView, error) {
 	d := &o.demo
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	v := client.DemoView{DirectoryName: demoDirectoryName, APIName: demoAPIName, Problem: d.problem,
+	v := client.DemoView{DirectoryName: demoName(data, "directory"), APIName: demoName(data, "helpdesk"), Problem: d.problem,
 		Connections: len(demoNames(data)) > 0,
 		Lines:       append([]client.DemoLine{}, d.lines...)}
 	if d.sys != nil {

@@ -31,17 +31,20 @@ const demoUsage = `Usage: incentru demo [options]
 
 Start Example Org's sample systems on this machine: an LDAP directory, a helpdesk API and a
 website with an online shop, all invented. They are added as the local connections
-demo-directory, demo-api, demo-website, demo-wordpress and demo-shop, with fresh credentials
+staff-directory, helpdesk, website, website-admin and shop, with fresh credentials
 encrypted on this machine, and run until you stop this command (Ctrl-C). No account is needed and
 none of the demo's data leaves the machine. The InCentru Client (run "incentru") starts and stops
 the same demo with a button.
 
-The website runs WordPress with a WooCommerce shop. demo-wordpress and demo-shop reach it through
+The website runs WordPress with a WooCommerce shop. website-admin and shop reach it through
 the wordpress and woocommerce integrations, which come with incentru.
 
 When the sample WebAssembly connectors in examples/wasm are installed (incentru integrations
-install --dev), the demo also adds demo-helpdesk-go and demo-helpdesk-rust, which reach the same
+install --dev), the demo also adds helpdesk-go and helpdesk-rust, which reach the same
 helpdesk through them.
+
+A name you already use for something else is never taken over: the demo's connection gets the
+next free name (helpdesk-2, for example).
 
 Then connect your AI tool with "incentru setup <tool>", and ask it: who in Example Org
 has no manager?
@@ -51,16 +54,68 @@ Options:
 
 // The demo's connection names.
 const (
-	demoDirectoryName = "demo-directory"
-	demoAPIName       = "demo-api"
-	demoSiteName      = "demo-website"
-	demoWordPressName = "demo-wordpress"
-	demoShopName      = "demo-shop"
+	demoDirectoryName = "staff-directory"
+	demoAPIName       = "helpdesk"
+	demoSiteName      = "website"
+	demoWordPressName = "website-admin"
+	demoShopName      = "shop"
 )
 
+// demoRole is one sample system the demo reaches: the role it has, the connection name it gets by
+// default, and the name an earlier version gave it. A machine where the demo already ran keeps
+// its connections' names, so their settings, history and AI tool permissions stay valid.
+type demoRole struct{ role, name, earlier, connector string }
+
+// demoRoles are the demo's roles in the order the demo adds them.
+var demoRoles = []demoRole{
+	{"directory", demoDirectoryName, "demo-directory", "ldap"},
+	{"helpdesk", demoAPIName, "demo-api", "http"},
+	{"website", demoSiteName, "demo-website", "website"},
+	{"wordpress", demoWordPressName, "demo-wordpress", "wordpress"},
+	{"shop", demoShopName, "demo-shop", "woocommerce"},
+	{"helpdesk-go", "helpdesk-go", "demo-helpdesk-go", "example_helpdesk_go"},
+	{"helpdesk-rust", "helpdesk-rust", "demo-helpdesk-rust", "example_helpdesk_rust"},
+}
+
+// demoRoleFor is the role with the key given.
+func demoRoleFor(role string) demoRole {
+	for _, r := range demoRoles {
+		if r.role == role {
+			return r
+		}
+	}
+	panic("unknown demo role " + role)
+}
+
+// demoName is the name of the connection that has the role in data: the one the demo added for it,
+// else one an earlier version added, else the role's own name when it is free, else the next free
+// name after it.
+func demoName(data local.Data, role string) string {
+	r := demoRoleFor(role)
+	if c, ok := demoConnectionFor(data, r); ok {
+		return c.Name
+	}
+	return freeName(data, r.name)
+}
+
+// demoConnectionFor is the connection in data that is the demo's for the role.
+func demoConnectionFor(data local.Data, r demoRole) (local.Connection, bool) {
+	for _, c := range data.Connections {
+		if c.Demo == r.role {
+			return c, true
+		}
+	}
+	for _, c := range data.Connections {
+		if c.Demo == "" && c.Name == r.earlier && c.Connector == r.connector {
+			return c, true
+		}
+	}
+	return local.Connection{}, false
+}
+
 // demoSiteIntegrations are the marketplace integrations that reach the demo website's WordPress and
-// shop, by connector key, with the connection the demo adds for each.
-var demoSiteIntegrations = [][2]string{{"wordpress", demoWordPressName}, {"woocommerce", demoShopName}}
+// shop, by connector key, with the role of the connection the demo adds for each.
+var demoSiteIntegrations = [][2]string{{"wordpress", "wordpress"}, {"woocommerce", "shop"}}
 
 // demoMissingIntegrations says what the demo leaves out when the integrations for its website could
 // not be installed. It is written in English and shown in the Client's language.
@@ -82,27 +137,20 @@ func marketInstall(directory string, getenv func(string) string) demoInstall {
 
 // demoNames are the demo connections in data, in the order the demo adds them.
 func demoNames(data local.Data) []string {
-	all := []string{demoDirectoryName, demoAPIName, demoSiteName}
-	for _, si := range demoSiteIntegrations {
-		all = append(all, si[1])
-	}
-	for _, ck := range slices.Sorted(maps.Keys(demoSamples)) {
-		all = append(all, demoSamples[ck])
-	}
 	var out []string
-	for _, n := range all {
-		if data.Find(n) >= 0 {
-			out = append(out, n)
+	for _, r := range demoRoles {
+		if c, ok := demoConnectionFor(data, r); ok {
+			out = append(out, c.Name)
 		}
 	}
 	return out
 }
 
-// demoSamples are the sample WebAssembly connectors for the demo helpdesk, by connector key, and
-// the connections the demo adds for those installed (incentru integrations install --dev).
+// demoSamples are the sample WebAssembly connectors for the demo helpdesk, by connector key, with
+// the role of the connection the demo adds for those installed (incentru integrations install --dev).
 var demoSamples = map[string]string{
-	"example_helpdesk_go":   "demo-helpdesk-go",
-	"example_helpdesk_rust": "demo-helpdesk-rust",
+	"example_helpdesk_go":   "helpdesk-go",
+	"example_helpdesk_rust": "helpdesk-rust",
 }
 
 // demoSystems are the running sample systems and the connections that reach them.
@@ -156,25 +204,25 @@ func startDemo(ctx context.Context, store *local.Store, directory, locksFile str
 		return nil, err
 	}
 	conns := []demoConnection{
-		{demoDirectoryName, "ldap", demo.DirectoryDescription, fieldChanges{
+		{"directory", demoName(data, "directory"), "ldap", demo.DirectoryDescription, fieldChanges{
 			plain: map[string]any{"uri": "ldap://" + s.directoryAddress, "bind_dn": demo.AdminDN,
 				"base_dn": demo.BaseDN, "directory_type": "openldap"},
 			secrets: []secretValue{{"bind_password", password}}}},
-		{demoAPIName, "http", demo.APIDescription, fieldChanges{
+		{"helpdesk", demoName(data, "helpdesk"), "http", demo.APIDescription, fieldChanges{
 			plain:   map[string]any{"base_url": "http://" + s.apiAddress, "auth_type": "api_key"},
 			secrets: []secretValue{{"api_key", key}}}},
-		{demoSiteName, "website", demo.SiteDescription, fieldChanges{
+		{"website", demoName(data, "website"), "website", demo.SiteDescription, fieldChanges{
 			plain: map[string]any{"addresses": siteURL, "link_limit": 20, "pages": siteURL + "/delivery/",
 				"ca_cert": site.CertPEM()}}},
 	}
-	helpdesks := []string{demoAPIName}
+	helpdesks := []string{demoName(data, "helpdesk")}
 	known := knownConnectors(directory, nil)
 	for _, ck := range slices.Sorted(maps.Keys(demoSamples)) {
 		if src := known.Source(ck); src != "" && src != connector.SourceBundled {
-			conns = append(conns, demoConnection{demoSamples[ck], ck, demo.APIDescription, fieldChanges{
+			conns = append(conns, demoConnection{demoSamples[ck], demoName(data, demoSamples[ck]), ck, demo.APIDescription, fieldChanges{
 				plain:   map[string]any{"base_url": "http://" + s.apiAddress},
 				secrets: []secretValue{{"api_key", key}}}})
-			helpdesks = append(helpdesks, demoSamples[ck])
+			helpdesks = append(helpdesks, demoName(data, demoSamples[ck]))
 		}
 	}
 	missing := false
@@ -201,7 +249,7 @@ func startDemo(ctx context.Context, store *local.Store, directory, locksFile str
 		} else {
 			ch.secrets = []secretValue{{"consumer_key", consumerKey}, {"consumer_secret", consumerSecret}}
 		}
-		conns = append(conns, demoConnection{si[1], si[0], demo.SiteDescription, ch})
+		conns = append(conns, demoConnection{si[1], demoName(data, si[1]), si[0], demo.SiteDescription, ch})
 	}
 	if missing {
 		s.notice = demoMissingIntegrations
@@ -216,10 +264,6 @@ func startDemo(ctx context.Context, store *local.Store, directory, locksFile str
 		i := data.Find(want.name)
 		if i >= 0 {
 			c = data.Connections[i]
-			if c.Connector != want.connector {
-				return nil, fmt.Errorf("a local connection called %s exists already and is not the demo's; "+
-					"remove it first (incentru connection remove %s)", want.name, want.name)
-			}
 			if err := ic.refuseImported(c); err != nil {
 				return nil, err
 			}
@@ -232,12 +276,13 @@ func startDemo(ctx context.Context, store *local.Store, directory, locksFile str
 			return nil, err
 		}
 		c.Description = want.about
-		if want.name == demoAPIName {
+		c.Demo = want.role
+		if want.role == "helpdesk" {
 			// The generic http connector cannot know the helpdesk's tickets; the connection says how
 			// to list them, so Find and a person's page show them.
 			c.Index = &local.IndexSettings{Spec: demoHelpdeskIndex}
 		}
-		if (slices.Contains(helpdesks, want.name) || want.name == demoWordPressName || want.name == demoShopName) &&
+		if (slices.Contains(helpdesks, want.name) || want.role == "wordpress" || want.role == "shop") &&
 			c.OutsideContent == nil {
 			// Helpdesk tickets are written by the people who raise them, and the website's comments,
 			// order notes and reviews by its visitors and customers.
@@ -253,7 +298,7 @@ func startDemo(ctx context.Context, store *local.Store, directory, locksFile str
 	// The directory may send emails and names to the helpdesks, so a ticket can be opened for a
 	// person found there and a note can name them; every other value stays in the system it
 	// came from.
-	from := data.Connections[data.Find(demoDirectoryName)].ID
+	from := data.Connections[data.Find(demoName(data, "directory"))].ID
 	if data.Settings.Masking == nil {
 		data.Settings.Masking = &local.Masking{Level: masking.Masked}
 	}
@@ -267,7 +312,7 @@ func startDemo(ctx context.Context, store *local.Store, directory, locksFile str
 			}
 		}
 		// The helpdesk's help articles are sample text written for readers, so they go to the model
-		// with names hidden, as "incentru settings masking --articles demo-api" sets.
+		// with names hidden, as "incentru settings masking --articles helpdesk" sets.
 		for _, f := range articleFields {
 			if !slices.ContainsFunc(data.Settings.Masking.Exceptions, func(e local.Exception) bool { return e.ConnectionID == to && e.Field == f }) {
 				data.Settings.Masking.Exceptions = append(data.Settings.Masking.Exceptions, local.Exception{Field: f, Rule: masking.Record, ConnectionID: to})
@@ -302,8 +347,8 @@ func removeDemoConnections(store *local.Store, data local.Data, directory string
 
 // demoConnection is a connection the demo adds.
 type demoConnection struct {
-	name, connector, about string
-	ch                     fieldChanges
+	role, name, connector, about string
+	ch                           fieldChanges
 }
 
 func randomHex(n int) string {
@@ -391,10 +436,11 @@ func runDemo(ctx context.Context, args []string, stdout, stderr io.Writer, geten
 		}
 	}
 
+	dirName, apiName, siteName := demoName(data, "directory"), demoName(data, "helpdesk"), demoName(data, "website")
 	shop := "  " + s.notice + "\n"
 	if s.notice == "" {
 		shop = fmt.Sprintf("  %-15s its WordPress (pages, posts, comments, plugins)\n  %-15s its online shop (orders, products, refunds)\n",
-			demoWordPressName, demoShopName)
+			demoName(data, "wordpress"), demoName(data, "shop"))
 	}
 	fmt.Fprintf(stdout, `Example Org's sample systems are running on this machine, with invented people:
   %-15s an LDAP directory at ldap://%s
@@ -425,8 +471,8 @@ connection show %s"), and every other value stays where it is. The helpdesk's he
 are sample text, so they go to the model as written, names hidden ("incentru settings"). What
 each system really receives is printed below. Stop with Ctrl-C; "incentru demo --remove" removes the demo connections.
 
-`, demoDirectoryName, s.directoryAddress, demoAPIName, s.apiAddress, demoSiteName, s.siteAddress, shop, directory,
-		demoDirectoryName, demoAPIName, demoDirectoryName)
+`, dirName, s.directoryAddress, apiName, s.apiAddress, siteName, s.siteAddress, shop, directory,
+		dirName, apiName, dirName)
 
 	select {
 	case <-ctx.Done():

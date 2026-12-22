@@ -12,7 +12,7 @@
   import { canSignIn, openWindow } from "../lib/signin";
   import { refreshOverview } from "../lib/store.svelte";
   import type { ConnectorInfo, TestResult as Result } from "../lib/systemtypes";
-  import { freeName, NAME, WEBSITE } from "../places/systems";
+  import { freeName, NAME, siteName, WEBSITE } from "../places/systems";
   import Button from "./Button.svelte";
   import ErrorBox from "./ErrorBox.svelte";
   import SystemForm from "./SystemForm.svelte";
@@ -44,13 +44,13 @@
 
   const hostName = (v: string) => {
     try {
-      return new URL(fullAddress(v)).hostname.replace(/^www\./, "");
+      return new URL(fullAddress(v)).hostname.replace(/^\[|\]$/g, "");
     } catch {
       return "";
     }
   };
   // The name a website gets follows its address until the person changes it.
-  const shownName = $derived(website && !naming ? freeName(hostName(address) || "website", taken) : name);
+  const shownName = $derived(website && !naming ? freeName(siteName(hostName(address)), taken) : name);
 
   function nameProblem(): string {
     const v = shownName.trim();

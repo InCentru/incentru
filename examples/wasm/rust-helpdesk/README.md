@@ -25,5 +25,5 @@ incentru integrations install --dev .
 incentru demo
 ```
 
-`incentru demo` then adds the connection `demo-helpdesk-rust`. See
+`incentru demo` then adds the connection `helpdesk-rust`. See
 [WebAssembly connectors](../../../docs/wasm-connectors.md).

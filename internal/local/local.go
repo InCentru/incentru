@@ -71,6 +71,10 @@ type Connection struct {
 	// OutsideContent says whether the system holds text that people outside an AI session can
 	// write (tickets, issues, comments, articles, mail). Nil means the connector's default.
 	OutsideContent *bool `json:"outside_content,omitempty"`
+	// Demo is the sample system this connection reaches when "incentru demo" added it ("directory",
+	// "helpdesk", "website", "wordpress", "shop", "helpdesk-go" or "helpdesk-rust"); empty for every
+	// other connection.
+	Demo string `json:"demo,omitempty"`
 	// Index is how the connection's system is indexed on this machine; nil is the default.
 	Index *IndexSettings `json:"index,omitempty"`
 }

@@ -38,7 +38,7 @@ func waitRun(t *testing.T, ops *nodeOps, id string) client.TaskRun {
 func lockedTime(t *testing.T, ops *nodeOps) bool {
 	t.Helper()
 	ctx := context.Background()
-	plan, err := ops.PreviewTask(ctx, "action:demo-directory:search", client.TaskRequest{Inputs: map[string]any{
+	plan, err := ops.PreviewTask(ctx, "action:staff-directory:search", client.TaskRequest{Inputs: map[string]any{
 		"filter": "(uid=jonas.berg)", "attributes": "pwdAccountLockedTime"}})
 	if err != nil {
 		t.Fatal(err)
@@ -84,7 +84,7 @@ func TestClientRunsSomeoneIsLeavingOnTheDemoDirectory(t *testing.T) {
 		t.Fatalf("plan: %+v", plan)
 	}
 	off := plan.Systems[0].Steps[0]
-	if off.ID != "demo-directory/off" || len(off.Items) != 1 || off.Items[0].Preview == nil || off.Items[0].Preview.Summary == "" {
+	if off.ID != "staff-directory/off" || len(off.Items) != 1 || off.Items[0].Preview == nil || off.Items[0].Preview.Summary == "" {
 		t.Fatalf("turn off: %+v", off)
 	}
 	if lockedTime(t, ops) {
@@ -111,7 +111,7 @@ func TestClientRunsSomeoneIsLeavingOnTheDemoDirectory(t *testing.T) {
 		t.Fatalf("activity: %+v", entries)
 	}
 
-	undo, err := ops.UndoTaskRun(ctx, run.ID, []string{"demo-directory/off"}, false)
+	undo, err := ops.UndoTaskRun(ctx, run.ID, []string{"staff-directory/off"}, false)
 	if err != nil || len(undo.Steps) != 1 || !undo.Steps[0].OK {
 		t.Fatalf("undo: %v %+v", err, undo)
 	}
@@ -122,11 +122,11 @@ func TestClientRunsSomeoneIsLeavingOnTheDemoDirectory(t *testing.T) {
 
 func TestTasksCommandRunsAStepOnTheDemoDirectory(t *testing.T) {
 	env, _ := startIndexedDemo(t)
-	if code, out, errOut := invoke(t, env, "tasks", "list"); code != 0 || !strings.Contains(out, "task:demo-directory:unlock") {
+	if code, out, errOut := invoke(t, env, "tasks", "list"); code != 0 || !strings.Contains(out, "task:staff-directory:unlock") {
 		t.Fatalf("list: %d %s%s", code, out, errOut)
 	}
-	code, out, errOut := invoke(t, env, "tasks", "run", "task:demo-directory:unlock", "--input", "person=jonas.berg@example.org", "--yes")
-	if code != 0 || !strings.Contains(out, "1 change in 1 system") || !strings.Contains(out, "demo-directory/unlock: done") {
+	code, out, errOut := invoke(t, env, "tasks", "run", "task:staff-directory:unlock", "--input", "person=jonas.berg@example.org", "--yes")
+	if code != 0 || !strings.Contains(out, "1 change in 1 system") || !strings.Contains(out, "staff-directory/unlock: done") {
 		t.Fatalf("run: %d %s%s", code, out, errOut)
 	}
 	if code, out, _ := invoke(t, env, "tasks", "runs"); code != 0 || !strings.Contains(out, "Unlock an account") {

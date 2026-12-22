@@ -28,5 +28,5 @@ incentru integrations install --dev .
 incentru demo
 ```
 
-`incentru demo` then adds the connection `demo-helpdesk-go`. See
+`incentru demo` then adds the connection `helpdesk-go`. See
 [WebAssembly connectors](../../../docs/wasm-connectors.md).

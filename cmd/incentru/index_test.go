@@ -38,7 +38,7 @@ func startIndexedDemo(t *testing.T) (map[string]string, string) {
 func TestIndexListsTheDemoSystems(t *testing.T) {
 	env, directory := startIndexedDemo(t)
 	code, out, errOut := invoke(t, env, "index", "status")
-	if code != 0 || !strings.Contains(out, "demo-directory") || !strings.Contains(out, "up to date") {
+	if code != 0 || !strings.Contains(out, "staff-directory") || !strings.Contains(out, "up to date") {
 		t.Fatalf("status: %d %s%s", code, out, errOut)
 	}
 	st, err := openIndex(directory)
@@ -84,15 +84,15 @@ func TestClientFindsAPersonWithTheirTickets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(p.Accounts) != 1 || p.Accounts[0].System != "demo-directory" || len(p.Things) != 1 {
+	if len(p.Accounts) != 1 || p.Accounts[0].System != "staff-directory" || len(p.Things) != 1 {
 		t.Fatalf("person: %+v", p)
 	}
-	if th := p.Things[0]; th.System != "demo-api" || th.Label != "Tickets" || th.Link != "Requester" || th.Count == 0 ||
+	if th := p.Things[0]; th.System != "helpdesk" || th.Label != "Tickets" || th.Link != "Requester" || th.Count == 0 ||
 		th.Items[0].Title == "" {
 		t.Fatalf("tickets: %+v", th)
 	}
 	ticket, err := ops.Thing(ctx, p.Things[0].Items[0].Ref, 0)
-	if err != nil || ticket.Label != "Tickets" || ticket.System != "demo-api" || ticket.Title != p.Things[0].Items[0].Title {
+	if err != nil || ticket.Label != "Tickets" || ticket.System != "helpdesk" || ticket.Title != p.Things[0].Items[0].Title {
 		t.Fatalf("ticket: %v %+v", err, ticket)
 	}
 	if len(ticket.Links) == 0 || ticket.Links[0].Label != "Requester" || len(ticket.Links[0].Items) != 1 || ticket.Links[0].Items[0].ID != mei.ID {
@@ -103,18 +103,18 @@ func TestClientFindsAPersonWithTheirTickets(t *testing.T) {
 		t.Fatalf("status: %v %+v", err, v)
 	}
 	for _, s := range v.Systems {
-		if s.System == "demo-api" && (s.Things == 0 || s.Words != "Up to date.") {
-			t.Fatalf("demo-api: %+v", s)
+		if s.System == "helpdesk" && (s.Things == 0 || s.Words != "Up to date.") {
+			t.Fatalf("helpdesk: %+v", s)
 		}
-		if s.System == "demo-api" && !slices.ContainsFunc(s.Kinds, func(k client.KindCount) bool {
+		if s.System == "helpdesk" && !slices.ContainsFunc(s.Kinds, func(k client.KindCount) bool {
 			return k.Kind == "ticket" && k.Label == "Tickets" && k.Count > 0
 		}) {
-			t.Fatalf("demo-api kinds: %+v", s.Kinds)
+			t.Fatalf("helpdesk kinds: %+v", s.Kinds)
 		}
 	}
-	tickets, err := ops.Find(ctx, "", []string{"ticket"}, []string{"demo-api"}, 0)
-	if err != nil || len(tickets.Groups) != 1 || tickets.Groups[0].Items[0].System != "demo-api" {
-		t.Fatalf("the tickets in demo-api: %v %+v", err, tickets)
+	tickets, err := ops.Find(ctx, "", []string{"ticket"}, []string{"helpdesk"}, 0)
+	if err != nil || len(tickets.Groups) != 1 || tickets.Groups[0].Items[0].System != "helpdesk" {
+		t.Fatalf("the tickets in helpdesk: %v %+v", err, tickets)
 	}
 }
 
@@ -197,7 +197,7 @@ func TestFindToolAnswersWithPlaceholders(t *testing.T) {
 			t.Fatalf("find sent %q: %s", raw, out)
 		}
 	}
-	if !strings.Contains(out, `demo-directory`) || !strings.Contains(out, `[email `) || !strings.Contains(out, `\"kind\":\"ticket\"`) {
+	if !strings.Contains(out, `staff-directory`) || !strings.Contains(out, `[email `) || !strings.Contains(out, `\"kind\":\"ticket\"`) {
 		t.Fatalf("find: %s", out)
 	}
 }

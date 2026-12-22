@@ -31,7 +31,7 @@ func TestClientPrivacyPerConnection(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer ops.demo.stop()
-	if _, err := ops.SaveConnection(ctx, client.ConnectionEdit{New: true, Name: "helpdesk", Connector: "freshdesk",
+	if _, err := ops.SaveConnection(ctx, client.ConnectionEdit{New: true, Name: "support", Connector: "freshdesk",
 		Set: map[string]any{"base_url": "https://helpdesk.example.org"}, Secrets: map[string]string{"api_key": "k"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -53,11 +53,11 @@ func TestClientPrivacyPerConnection(t *testing.T) {
 	var helpdesk client.PrivacyConnection
 	for _, c := range v.Connections {
 		names = append(names, c.Name)
-		if c.Name == "helpdesk" {
+		if c.Name == "support" {
 			helpdesk = c
 		}
 	}
-	if !slices.Equal(names, []string{demoDirectoryName, demoAPIName, demoSiteName, "helpdesk"}) {
+	if !slices.Equal(names, []string{demoDirectoryName, demoAPIName, demoSiteName, "support"}) {
 		t.Fatalf("connections %v", names)
 	}
 	if helpdesk.Connector != "freshdesk" || helpdesk.ConnectorName == "" || !strings.HasSuffix(helpdesk.Logo, "/logo.svg") ||
@@ -67,12 +67,12 @@ func TestClientPrivacyPerConnection(t *testing.T) {
 
 	// A choice for one connection changes that connection alone.
 	edit := client.MaskingEdit{Level: v.Level, Plain: v.Plain, Classes: v.Classes,
-		Exceptions: append(slices.Clone(v.Exceptions), client.Exception{Field: "subject", Rule: "never", Connection: "helpdesk"})}
+		Exceptions: append(slices.Clone(v.Exceptions), client.Exception{Field: "subject", Rule: "never", Connection: "support"})}
 	v, err = ops.SetMasking(ctx, edit)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f, _ := findField(v.Fields, "helpdesk", "subject"); f.Rule != "never" || f.RuleBy != "connection" {
+	if f, _ := findField(v.Fields, "support", "subject"); f.Rule != "never" || f.RuleBy != "connection" {
 		t.Fatalf("subject on helpdesk: %+v", f)
 	}
 	if f, ok := findField(v.Fields, demoAPIName, "subject"); ok && f.Rule == "never" {
@@ -80,7 +80,7 @@ func TestClientPrivacyPerConnection(t *testing.T) {
 	}
 
 	// The preview masks the example as coming from the chosen connection.
-	edit.Exceptions = append(edit.Exceptions, client.Exception{Field: client.ExampleText, Rule: "real", Connection: "helpdesk"})
+	edit.Exceptions = append(edit.Exceptions, client.Exception{Field: client.ExampleText, Rule: "real", Connection: "support"})
 	textRule := func(p client.Preview) string {
 		for _, c := range p.Texts {
 			if c.Field == client.ExampleText {
@@ -89,7 +89,7 @@ func TestClientPrivacyPerConnection(t *testing.T) {
 		}
 		return ""
 	}
-	edit.Connection = "helpdesk"
+	edit.Connection = "support"
 	p, err := ops.MaskingPreview(ctx, edit)
 	if err != nil || textRule(p) != "real" {
 		t.Fatalf("preview for helpdesk: %s %v", textRule(p), err)

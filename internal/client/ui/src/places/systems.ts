@@ -230,6 +230,14 @@ export function pickable(all: Pick[], query: string, family: string): Pick[] {
 /** NAME is what a system's name may be. */
 export const NAME = /^[a-z0-9][a-z0-9_-]{0,62}$/;
 
+/** siteName is the name suggested for a website: its host without www., or "website" when the host is an
+ * IP address or localhost, which say nothing a person would read. */
+export function siteName(host: string): string {
+  const h = host.replace(/^www\./, "");
+  if (!h || h === "localhost" || /^\d{1,3}(\.\d{1,3}){3}$/.test(h) || h.includes(":")) return "website";
+  return h;
+}
+
 /** freeName is key, or key-2, key-3… when a system already has that name. */
 export function freeName(key: string, taken: string[]): string {
   const base = key.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^[^a-z0-9]+/, "").slice(0, 60) || "system";

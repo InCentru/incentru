@@ -153,7 +153,7 @@ func TestRecommendationsOnTheDemo(t *testing.T) {
 	defer ops.demo.stop()
 	// The sample directory signs in as its administrator, and nothing locks it to reading.
 	open, _ := recommended(t, ops)
-	if want := []string{"no-ai-tool", "approve-changes-off", "read-only-admin:demo-directory"}; !slices.Equal(open, want) {
+	if want := []string{"no-ai-tool", "approve-changes-off", "read-only-admin:staff-directory"}; !slices.Equal(open, want) {
 		t.Fatalf("got %v, want %v", open, want)
 	}
 }

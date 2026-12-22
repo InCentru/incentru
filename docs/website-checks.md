@@ -7,7 +7,7 @@ and which links on it are broken.
 
 ## Try it on Example Org first
 
-Run `incentru demo`, or press **Start Example Org** in the app. Then use the `demo-website`
+Run `incentru demo`, or press **Start Example Org** in the app. Then use the `website`
 connection: it checks Example Org's made-up website, including a certificate that runs out soon.
 
 ## Add a website
