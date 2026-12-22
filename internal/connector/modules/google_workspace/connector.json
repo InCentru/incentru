@@ -1,13 +1,13 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 1,
+  "language": 8,
   "key": "google_workspace",
   "name": "Google Workspace",
-  "version": "1.2.0",
+  "version": "1.14.0",
   "publisher": "incentru",
   "category": "directory",
-  "description": "Find, add and suspend people in Google Workspace, move them between organisational units and change their groups.",
+  "description": "Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#google_workspace",
   "logo": "logo.svg",
   "connection": {
@@ -86,6 +86,7 @@
       "Open the service account, go to Keys → Add key → Create new key → JSON, and save the file. Turn on the Admin SDK API for the project.",
       "On the service account, find its client ID (under Show advanced settings, Domain-wide delegation) and note it.",
       "Sign in to the Google Admin console as a super administrator. Open Security → Access and data control → API controls → Manage Domain Wide Delegation → Add new. Paste the client ID and the Directory API scopes for users, groups, group members and organisational units.",
+      "For files, mail settings, rooms and group settings, add these scopes to the same client ID, only those you need: https://www.googleapis.com/auth/drive (files and shared drives), https://www.googleapis.com/auth/admin.reports.audit.readonly (files shared outside), https://www.googleapis.com/auth/admin.reports.usage.readonly (storage), https://www.googleapis.com/auth/admin.datatransfer (giving files to someone), https://www.googleapis.com/auth/gmail.settings.basic and https://www.googleapis.com/auth/gmail.settings.sharing (forwarding, delegates, out-of-office), https://www.googleapis.com/auth/admin.directory.resource.calendar (rooms) and https://www.googleapis.com/auth/apps.groups.settings (group settings). Turn on the Drive, Gmail, Admin SDK and Groups Settings APIs for the project.",
       "Choose an administrator account for incentru to act as. It needs the user and group management privileges for the actions you use.",
       "Paste the key and the administrator's email address here."
     ],
@@ -137,7 +138,9 @@
                 "lastLoginTime": {"type": "string"},
                 "id": {"type": "string"},
                 "suspended": {"type": "boolean"},
-                "isAdmin": {"type": "boolean"}
+                "isAdmin": {"type": "boolean"},
+                "isEnrolledIn2Sv": {"type": "boolean"},
+                "creationTime": {"type": "string"}
               }
             }
           },
@@ -156,6 +159,8 @@
         "id": "identifier",
         "suspended": "organisational",
         "isadmin": "organisational",
+        "isenrolledin2sv": "organisational",
+        "creationtime": "personal",
         "next_page_token": "credential"
       },
       "defaults": {"max_results": 200, "page_token": null, "query": null, "org_unit_path": null},
@@ -180,7 +185,7 @@
           }
         }
       ],
-      "output": "cel.bind(users, objects(get(r.list.body, 'users', [])), {'users': users, 'rows': users.map(u, {'primaryEmail': get(u, 'primaryEmail'), 'fullName': get(u, 'name.fullName'), 'givenName': get(u, 'name.givenName'), 'familyName': get(u, 'name.familyName'), 'orgUnitPath': get(u, 'orgUnitPath'), 'suspended': get(u, 'suspended', false), 'isAdmin': get(u, 'isAdmin', false), 'lastLoginTime': get(u, 'lastLoginTime'), 'id': get(u, 'id')}), 'next_page_token': get(r.list.body, 'nextPageToken'), 'count': size(users)})"
+      "output": "cel.bind(users, objects(get(r.list.body, 'users', [])), {'users': users, 'rows': users.map(u, {'primaryEmail': get(u, 'primaryEmail'), 'fullName': get(u, 'name.fullName'), 'givenName': get(u, 'name.givenName'), 'familyName': get(u, 'name.familyName'), 'orgUnitPath': get(u, 'orgUnitPath'), 'suspended': get(u, 'suspended', false), 'isAdmin': get(u, 'isAdmin', false), 'lastLoginTime': get(u, 'lastLoginTime'), 'id': get(u, 'id'), 'isEnrolledIn2Sv': get(u, 'isEnrolledIn2Sv', false), 'creationTime': get(u, 'creationTime')}), 'next_page_token': get(r.list.body, 'nextPageToken'), 'count': size(users)})"
     },
     "get_user": {
       "title": "Get a user",
@@ -231,7 +236,12 @@
           "json": "merge(merge(merge({'primaryEmail': input.primary_email, 'name': {'givenName': input.given_name, 'familyName': input.family_name}}, truthy(input.password) ? {'password': input.password, 'changePasswordAtNextLogin': truthy(input.change_password_at_next_login)} : {}), truthy(input.org_unit_path) ? {'orgUnitPath': input.org_unit_path} : {}), obj(input.fields))"
         }
       ],
-      "output": "{'user': obj(r.create.body), 'created': true}"
+      "output": "{'user': obj(r.create.body), 'created': true}",
+      "preview": {
+        "target": "text(input.primary_email)",
+        "rows": "[{'field': 'Name', 'before': '', 'after': text(input.given_name) + ' ' + text(input.family_name)}] + (present(input.org_unit_path) ? [{'field': 'Organisational unit', 'before': '', 'after': text(input.org_unit_path)}] : [])"
+      },
+      "undo": "delete_user"
     },
     "update_user": {
       "title": "Update a user",
@@ -262,7 +272,14 @@
           "json": "input.changes"
         }
       ],
-      "output": "{'user': obj(r.patch.body), 'updated': true}"
+      "output": "{'user': obj(r.patch.body), 'updated': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_key': input.user_key}",
+        "target": "before == null ? text(input.user_key) : cel.bind(n, text(get(before, 'user.name.fullName')), cel.bind(e, text(get(before, 'user.primaryEmail', input.user_key)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "input.changes == null ? [] : input.changes.map(k, k).sort().map(k, type(input.changes[k]) == map ? input.changes[k].map(s, s).sort().map(s, s == 'password' ? {'field': k + '.' + s, 'after': 'changed'} : {'field': k + '.' + s, 'before': (type(get(before, 'user.' + k + '.' + s)) == map || (type(get(before, 'user.' + k + '.' + s)) == list && get(before, 'user.' + k + '.' + s).exists(e, type(e) == map)) ? '(several values)' : get(before, 'user.' + k + '.' + s)), 'after': (type(input.changes[k][s]) == map || (type(input.changes[k][s]) == list && input.changes[k][s].exists(e, type(e) == map)) ? '(several values)' : input.changes[k][s])}) : [k == 'password' ? {'field': k, 'after': 'changed'} : {'field': k, 'before': (type(get(before, 'user.' + k)) == map || (type(get(before, 'user.' + k)) == list && get(before, 'user.' + k).exists(e, type(e) == map)) ? '(several values)' : get(before, 'user.' + k)), 'after': (type(input.changes[k]) == map || (type(input.changes[k]) == list && input.changes[k].exists(e, type(e) == map)) ? '(several values)' : input.changes[k])}]).flatten()"
+      },
+      "undo_note": "Update the user again with the earlier values to undo it."
     },
     "suspend_user": {
       "title": "Suspend a user",
@@ -276,7 +293,14 @@
       "classes": {"user_key": "identifier", "suspended": "organisational"},
       "require": ["user_key"],
       "requests": [{"method": "PATCH", "path": "'/users/' + seg(input.user_key)", "json": "{'suspended': true}"}],
-      "output": "{'user_key': input.user_key, 'suspended': true}"
+      "output": "{'user_key': input.user_key, 'suspended': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_key': input.user_key}",
+        "target": "before == null ? text(input.user_key) : cel.bind(n, text(get(before, 'user.name.fullName')), cel.bind(e, text(get(before, 'user.primaryEmail', input.user_key)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Account', 'before': before == null ? '' : (get(before, 'user.suspended', false) == true ? 'suspended' : 'active'), 'after': 'suspended'}]"
+      },
+      "undo": "unsuspend_user"
     },
     "unsuspend_user": {
       "title": "Unsuspend a user",
@@ -290,7 +314,14 @@
       "classes": {"user_key": "identifier", "suspended": "organisational"},
       "require": ["user_key"],
       "requests": [{"method": "PATCH", "path": "'/users/' + seg(input.user_key)", "json": "{'suspended': false}"}],
-      "output": "{'user_key': input.user_key, 'suspended': false}"
+      "output": "{'user_key': input.user_key, 'suspended': false}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_key': input.user_key}",
+        "target": "before == null ? text(input.user_key) : cel.bind(n, text(get(before, 'user.name.fullName')), cel.bind(e, text(get(before, 'user.primaryEmail', input.user_key)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Account', 'before': before == null ? '' : (get(before, 'user.suspended', false) == true ? 'suspended' : 'active'), 'after': 'active'}]"
+      },
+      "undo": "suspend_user"
     },
     "delete_user": {
       "title": "Delete a user",
@@ -304,7 +335,15 @@
       "classes": {"user_key": "identifier", "deleted": "organisational"},
       "require": ["user_key"],
       "requests": [{"method": "DELETE", "path": "'/users/' + seg(input.user_key)"}],
-      "output": "{'user_key': input.user_key, 'deleted': true}"
+      "output": "{'user_key': input.user_key, 'deleted': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_key': input.user_key}",
+        "target": "before == null ? text(input.user_key) : cel.bind(n, text(get(before, 'user.name.fullName')), cel.bind(e, text(get(before, 'user.primaryEmail', input.user_key)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Account', 'before': 'exists', 'after': 'deleted'}]"
+      },
+      "undo": false,
+      "undo_note": "Google Workspace keeps a deleted user for 20 days; an administrator can restore it in the Admin console in that time."
     },
     "set_password": {
       "title": "Set a password",
@@ -335,7 +374,15 @@
           "json": "{'password': input.password, 'changePasswordAtNextLogin': truthy(input.change_password_at_next_login)}"
         }
       ],
-      "output": "{'user_key': input.user_key, 'ok': true}"
+      "output": "{'user_key': input.user_key, 'ok': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_key': input.user_key}",
+        "target": "before == null ? text(input.user_key) : cel.bind(n, text(get(before, 'user.name.fullName')), cel.bind(e, text(get(before, 'user.primaryEmail', input.user_key)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Password', 'after': 'changed'}] + (input.change_password_at_next_login == true ? [{'field': 'New password at next sign-in', 'after': 'asked for'}] : [])"
+      },
+      "undo": false,
+      "undo_note": "The earlier password can't be set back."
     },
     "move_user": {
       "title": "Move a user",
@@ -361,7 +408,14 @@
           "json": "{'orgUnitPath': input.org_unit_path}"
         }
       ],
-      "output": "{'user_key': input.user_key, 'org_unit_path': input.org_unit_path, 'moved': true}"
+      "output": "{'user_key': input.user_key, 'org_unit_path': input.org_unit_path, 'moved': true}",
+      "preview": {
+        "read": "get_user",
+        "input": "{'user_key': input.user_key}",
+        "target": "before == null ? text(input.user_key) : cel.bind(n, text(get(before, 'user.name.fullName')), cel.bind(e, text(get(before, 'user.primaryEmail', input.user_key)), n == '' ? e : n + ' (' + e + ')'))",
+        "rows": "[{'field': 'Organisational unit', 'before': text(get(before, 'user.orgUnitPath')), 'after': text(input.org_unit_path)}]"
+      },
+      "undo_note": "Move the user back to their earlier organisational unit to undo it."
     },
     "list_groups": {
       "title": "List groups",
@@ -426,6 +480,63 @@
       ],
       "output": "cel.bind(groups, objects(get(r.list.body, 'groups', [])), {'groups': groups, 'rows': groups.map(g, {'email': get(g, 'email'), 'name': get(g, 'name'), 'description': get(g, 'description'), 'directMembersCount': get(g, 'directMembersCount'), 'id': get(g, 'id')}), 'next_page_token': get(r.list.body, 'nextPageToken'), 'count': size(groups)})"
     },
+    "list_group_members": {
+      "title": "List who is in a group",
+      "description": "Lists the members of a group with their role (owner, manager or member). Long lists come in pages: pass next_page_token as page_token to get the next page.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "group_key": {"type": "string", "description": "the group's email address or unique ID"},
+          "max_results": {"type": "integer", "description": "how many members to return at most; 200 by default, which is the most Google allows"},
+          "page_token": {"type": "string", "description": "the next_page_token of the previous page"}
+        },
+        "required": ["group_key"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "group_key": {"type": "string"},
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "email": {"type": "string"},
+                "role": {"type": "string"},
+                "type": {"type": "string"},
+                "status": {"type": "string"},
+                "id": {"type": "string"}
+              }
+            }
+          },
+          "next_page_token": {"type": "string"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "group_key": "identifier",
+        "members": "personal",
+        "email": "personal",
+        "role": "organisational",
+        "type": "organisational",
+        "status": "organisational",
+        "id": "identifier",
+        "next_page_token": "credential",
+        "count": "organisational"
+      },
+      "require": ["group_key"],
+      "defaults": {"max_results": 200, "page_token": null},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/groups/' + seg(input.group_key) + '/members'",
+          "query": {"maxResults": "int(input.max_results)", "pageToken": "input.page_token"}
+        }
+      ],
+      "output": "cel.bind(members, objects(get(r.list.body, 'members', [])), {'group_key': input.group_key, 'members': members.map(m, {'email': get(m, 'email'), 'role': get(m, 'role'), 'type': get(m, 'type'), 'status': get(m, 'status'), 'id': get(m, 'id')}), 'next_page_token': get(r.list.body, 'nextPageToken'), 'count': size(members)})"
+    },
     "get_group": {
       "title": "Get a group",
       "description": "Reads one group's record.",
@@ -469,7 +580,14 @@
           "ok_status": [409]
         }
       ],
-      "output": "{'group_key': input.group_key, 'member_key': input.member_key, 'changed': r.add.status != 409.0}"
+      "output": "{'group_key': input.group_key, 'member_key': input.member_key, 'changed': r.add.status != 409.0}",
+      "preview": {
+        "read": "get_group",
+        "input": "{'group_key': input.group_key}",
+        "target": "text(input.member_key)",
+        "rows": "[{'field': 'Group', 'before': '', 'after': text(get(before, 'group.name', input.group_key))}, {'field': 'Role', 'before': '', 'after': text(input.role)}]"
+      },
+      "undo": "group_remove_member"
     },
     "group_remove_member": {
       "title": "Remove a group member",
@@ -496,7 +614,15 @@
           "ok_status": [404]
         }
       ],
-      "output": "{'group_key': input.group_key, 'member_key': input.member_key, 'changed': r.remove.status != 404.0}"
+      "output": "{'group_key': input.group_key, 'member_key': input.member_key, 'changed': r.remove.status != 404.0}",
+      "preview": {
+        "read": "get_group",
+        "input": "{'group_key': input.group_key}",
+        "target": "text(input.member_key)",
+        "rows": "[{'field': 'Group', 'before': text(get(before, 'group.name', input.group_key)), 'after': ''}]"
+      },
+      "undo": "group_add_member",
+      "undo_note": "Add them to the group again, with the role they had, to undo it."
     },
     "list_org_units": {
       "title": "List organisational units",
@@ -541,6 +667,1606 @@
         }
       ],
       "output": "cel.bind(ous, objects(get(r.list.body, 'organizationUnits', [])), {'org_units': ous, 'rows': ous.map(o, {'orgUnitPath': get(o, 'orgUnitPath'), 'name': get(o, 'name'), 'description': get(o, 'description')}), 'count': size(ous)})"
+    },
+    "find_shared_files": {
+      "title": "Find files shared outside the organisation",
+      "description": "Lists files whose sharing was changed to anyone with the link, public on the web, or people outside the organisation, from Google's Drive audit log (it keeps about six months). Shows the latest such change per file; check a file's current shares with list_file_shares. Needs the admin.reports.audit.readonly scope delegated.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "description": "only changes on or after this day, such as 2026-11-01; empty means as far back as the log goes"
+          },
+          "owner": {"type": "string", "description": "only files of this person: their email address"},
+          "max_events": {"type": "integer", "description": "how many audit events to read at most; 1000 by default"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "file_id": {"type": "string"},
+                "title": {"type": "string"},
+                "type": {"type": "string"},
+                "owner": {"type": "string"},
+                "visibility": {"type": "string"},
+                "shared_with": {"type": "string"},
+                "changed_by": {"type": "string"},
+                "changed_at": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "more": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "files": "personal",
+        "file_id": "identifier",
+        "title": "text",
+        "type": "organisational",
+        "owner": "personal",
+        "visibility": "organisational",
+        "shared_with": "personal",
+        "changed_by": "personal",
+        "changed_at": "organisational",
+        "count": "organisational",
+        "more": "organisational"
+      },
+      "defaults": {"since": null, "owner": null, "max_events": 1000},
+      "checks": [
+        {
+          "if": "truthy(input.since) && !matches(text(input.since), '^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'since must be a day such as 2026-11-01'"
+        }
+      ],
+      "vars": [
+        {"name": "api", "expr": "'admin'"},
+        {"name": "scope", "expr": "'https://www.googleapis.com/auth/admin.reports.audit.readonly'"}
+      ],
+      "requests": [
+        {
+          "name": "visibility",
+          "method": "GET",
+          "path": "'/reports/v1/activity/users/' + (truthy(input.owner) ? seg(input.owner) : 'all') + '/applications/drive'",
+          "query": {
+            "eventName": "'change_document_visibility'",
+            "startTime": "truthy(input.since) ? dyn(text(input.since) + 'T00:00:00Z') : null",
+            "maxResults": "page.size",
+            "pageToken": "page.cursor"
+          },
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(get(resp.body, 'items', []))",
+            "next": "get(resp.body, 'nextPageToken')",
+            "size": "1000",
+            "limit": "int(input.max_events)"
+          }
+        },
+        {
+          "name": "access",
+          "method": "GET",
+          "path": "'/reports/v1/activity/users/' + (truthy(input.owner) ? seg(input.owner) : 'all') + '/applications/drive'",
+          "query": {
+            "eventName": "'change_user_access'",
+            "startTime": "truthy(input.since) ? dyn(text(input.since) + 'T00:00:00Z') : null",
+            "maxResults": "page.size",
+            "pageToken": "page.cursor"
+          },
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(get(resp.body, 'items', []))",
+            "next": "get(resp.body, 'nextPageToken')",
+            "size": "1000",
+            "limit": "int(input.max_events)"
+          }
+        }
+      ],
+      "output": "cel.bind(events, (r.visibility.items + r.access.items).map(i, objects(get(i, 'events', [])).map(e, {'file_id': text(first(objects(get(e, 'parameters', [])).filter(p, p.name == 'doc_id').map(p, first([get(p, 'value'), get(p, 'boolValue'), get(p, 'intValue')])))), 'title': text(first(objects(get(e, 'parameters', [])).filter(p, p.name == 'doc_title').map(p, first([get(p, 'value'), get(p, 'boolValue'), get(p, 'intValue')])))), 'type': text(first(objects(get(e, 'parameters', [])).filter(p, p.name == 'doc_type').map(p, first([get(p, 'value'), get(p, 'boolValue'), get(p, 'intValue')])))), 'owner': text(first(objects(get(e, 'parameters', [])).filter(p, p.name == 'owner').map(p, first([get(p, 'value'), get(p, 'boolValue'), get(p, 'intValue')])))), 'visibility': text(first(objects(get(e, 'parameters', [])).filter(p, p.name == 'visibility').map(p, first([get(p, 'value'), get(p, 'boolValue'), get(p, 'intValue')])))), 'shared_with': text(first(objects(get(e, 'parameters', [])).filter(p, p.name == 'target_user').map(p, first([get(p, 'value'), get(p, 'boolValue'), get(p, 'intValue')])))), 'changed_by': text(get(i, 'actor.email')), 'changed_at': text(get(i, 'id.time'))})).flatten().filter(f, f.file_id != '' && f.visibility in ['people_with_link', 'public_on_the_web', 'shared_externally']).sortBy(f, f.changed_at).reverse(), cel.bind(files, uniqueBy(events, 'file_id'), {'files': files, 'count': size(files), 'more': r.visibility.more || r.access.more}))"
+    },
+    "list_file_shares": {
+      "title": "Show who can open a file",
+      "description": "Shows a Drive file's name and owner and everyone it is shared with: people, groups, the whole domain, or anyone with the link. Opens the file as owner. Needs the drive scope delegated.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "file_id": {"type": "string", "description": "the file's ID, from find_shared_files or the file's link"},
+          "owner": {
+            "type": "string",
+            "description": "the email address of the person who owns the file; the file is opened as them"
+          }
+        },
+        "required": ["file_id", "owner"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "file_id": {"type": "string"},
+          "file_name": {"type": "string"},
+          "type": {"type": "string"},
+          "link": {"type": "string"},
+          "owners": {"type": "array", "items": {"type": "string"}},
+          "shares": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "permission_id": {"type": "string"},
+                "type": {"type": "string"},
+                "role": {"type": "string"},
+                "email": {"type": "string"},
+                "domain": {"type": "string"},
+                "name": {"type": "string"},
+                "discoverable": {"type": "boolean"},
+                "expires": {"type": "string"},
+                "who": {"type": "string"}
+              }
+            }
+          }
+        }
+      },
+      "classes": {
+        "file_id": "identifier",
+        "file_name": "text",
+        "link": "identifier",
+        "owners": "personal",
+        "shares": "personal",
+        "permission_id": "identifier",
+        "type": "organisational",
+        "role": "organisational",
+        "email": "personal",
+        "domain": "organisational",
+        "name": "personal",
+        "discoverable": "organisational",
+        "expires": "organisational",
+        "who": "personal"
+      },
+      "require": ["file_id", "owner"],
+      "checks": [
+        {
+          "if": "!text(input.owner).contains('@')",
+          "error": "'owner must be an email address, such as ada@example.org'"
+        }
+      ],
+      "vars": [
+        {"name": "api", "expr": "'drive'"},
+        {"name": "scope", "expr": "'https://www.googleapis.com/auth/drive'"},
+        {"name": "as", "expr": "text(input.owner)"}
+      ],
+      "requests": [
+        {
+          "name": "file",
+          "method": "GET",
+          "path": "'/files/' + seg(input.file_id)",
+          "query": {"supportsAllDrives": "'true'", "fields": "'id,name,mimeType,webViewLink,owners(emailAddress)'"}
+        },
+        {
+          "name": "perms",
+          "method": "GET",
+          "path": "'/files/' + seg(input.file_id) + '/permissions'",
+          "query": {
+            "supportsAllDrives": "'true'",
+            "fields": "'nextPageToken,permissions(id,type,role,emailAddress,domain,displayName,allowFileDiscovery,expirationTime,deleted)'",
+            "pageSize": "100",
+            "pageToken": "page.cursor"
+          },
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(get(resp.body, 'permissions', []))",
+            "next": "get(resp.body, 'nextPageToken')"
+          }
+        }
+      ],
+      "output": "{'file_id': text(get(r.file.body, 'id', input.file_id)), 'file_name': get(r.file.body, 'name'), 'type': get(r.file.body, 'mimeType'), 'link': get(r.file.body, 'webViewLink'), 'owners': objects(get(r.file.body, 'owners', [])).map(o, text(get(o, 'emailAddress'))), 'shares': r.perms.items.filter(p, get(p, 'deleted') != true).map(p, {'permission_id': get(p, 'id'), 'type': get(p, 'type'), 'role': get(p, 'role'), 'email': get(p, 'emailAddress'), 'domain': get(p, 'domain'), 'name': get(p, 'displayName'), 'discoverable': get(p, 'allowFileDiscovery'), 'expires': get(p, 'expirationTime'), 'who': get(p, 'type') == 'anyone' ? 'anyone with the link' : (get(p, 'type') == 'domain' ? 'everyone at ' + text(get(p, 'domain')) : text(get(p, 'emailAddress')))})}"
+    },
+    "change_file_share": {
+      "title": "Change what someone can do with a file",
+      "description": "Changes one share of a Drive file to view, comment or edit. With domain_only, replaces a link that anyone can open with a link that only people in the domain can open, keeping its role. Get the permission_id from list_file_shares. Opens the file as owner.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "file_id": {"type": "string", "description": "the file's ID"},
+          "owner": {
+            "type": "string",
+            "description": "the email address of the person who owns the file; the file is opened as them"
+          },
+          "permission_id": {"type": "string", "description": "the share's permission_id, from list_file_shares"},
+          "role": {
+            "type": "string",
+            "description": "reader (can view), commenter (can comment) or writer (can edit); keeps the current role when empty"
+          },
+          "domain_only": {
+            "type": "boolean",
+            "description": "true to turn a link anyone can open into one only people in the domain can open"
+          },
+          "domain": {
+            "type": "string",
+            "description": "the domain for domain_only; the connection's domain, or the owner's, by default"
+          }
+        },
+        "required": ["file_id", "owner", "permission_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "file_id": {"type": "string"},
+          "permission_id": {"type": "string"},
+          "role": {"type": "string"},
+          "domain_only": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "file_id": "identifier",
+        "permission_id": "identifier",
+        "role": "organisational",
+        "domain_only": "organisational"
+      },
+      "defaults": {"role": null, "domain_only": false, "domain": null},
+      "require": ["file_id", "owner", "permission_id"],
+      "checks": [
+        {
+          "if": "!text(input.owner).contains('@')",
+          "error": "'owner must be an email address, such as ada@example.org'"
+        },
+        {
+          "if": "truthy(input.role) && !(input.role in ['reader', 'commenter', 'writer'])",
+          "error": "'role must be reader, commenter or writer'"
+        },
+        {"if": "!truthy(input.role) && input.domain_only != true", "error": "'Give a role, or domain_only'"}
+      ],
+      "vars": [
+        {"name": "api", "expr": "'drive'"},
+        {"name": "scope", "expr": "'https://www.googleapis.com/auth/drive'"},
+        {"name": "as", "expr": "text(input.owner)"},
+        {
+          "name": "domain",
+          "expr": "text(first([input.domain, conn.domain, text(input.owner).split('@')[1]]))"
+        }
+      ],
+      "requests": [
+        {
+          "name": "perm",
+          "method": "GET",
+          "path": "'/files/' + seg(input.file_id) + '/permissions/' + seg(input.permission_id)",
+          "query": {"supportsAllDrives": "'true'", "fields": "'id,type,role'"},
+          "after": [
+            {
+              "if": "input.domain_only == true && get(r.perm.body, 'type') != 'anyone'",
+              "error": "'domain_only works only on a link that anyone can open'"
+            }
+          ]
+        },
+        {
+          "name": "add",
+          "when": "input.domain_only == true",
+          "method": "POST",
+          "path": "'/files/' + seg(input.file_id) + '/permissions'",
+          "query": {"supportsAllDrives": "'true'", "sendNotificationEmail": "'false'"},
+          "json": "{'type': 'domain', 'domain': v.domain, 'role': first([input.role, get(r.perm.body, 'role')]), 'allowFileDiscovery': false}"
+        },
+        {
+          "name": "drop",
+          "when": "input.domain_only == true",
+          "method": "DELETE",
+          "path": "'/files/' + seg(input.file_id) + '/permissions/' + seg(input.permission_id)",
+          "query": {"supportsAllDrives": "'true'"}
+        },
+        {
+          "name": "patch",
+          "when": "input.domain_only != true",
+          "method": "PATCH",
+          "path": "'/files/' + seg(input.file_id) + '/permissions/' + seg(input.permission_id)",
+          "query": {"supportsAllDrives": "'true'"},
+          "json": "{'role': input.role}"
+        }
+      ],
+      "output": "{'file_id': input.file_id, 'permission_id': input.domain_only == true ? text(get(r.add.body, 'id')) : input.permission_id, 'role': text(first([input.role, get(r.perm.body, 'role')])), 'domain_only': input.domain_only == true}",
+      "preview": {
+        "read": "list_file_shares",
+        "input": "{'file_id': input.file_id, 'owner': input.owner}",
+        "target": "text(get(before, 'file_name', input.file_id))",
+        "rows": "cel.bind(p, cel.bind(p, objects(get(before, 'shares', [])).filter(s, s.permission_id == input.permission_id), size(p) == 0 ? {} : p[0]), (truthy(input.role) ? [{'field': truthy(get(p, 'who')) ? text(get(p, 'who')) : 'Share', 'before': text(get({'reader': 'can view', 'commenter': 'can comment', 'writer': 'can edit', 'fileOrganizer': 'can organise', 'organizer': 'manager', 'owner': 'owner'}, text(get(p, 'role', '')), get(p, 'role', ''))), 'after': text(get({'reader': 'can view', 'commenter': 'can comment', 'writer': 'can edit', 'fileOrganizer': 'can organise', 'organizer': 'manager', 'owner': 'owner'}, text(input.role), input.role))}] : []) + (input.domain_only == true ? [{'field': 'Who can open the link', 'before': 'anyone with the link', 'after': 'people in the domain'}] : []))"
+      },
+      "undo_note": "Change the share back to its earlier role to undo it. A link limited to the domain can be opened to anyone again in Drive."
+    },
+    "remove_file_share": {
+      "title": "Stop sharing a file with someone",
+      "description": "Removes one share of a Drive file: a person, a group, the domain, or the link anyone can open. Get the permission_id from list_file_shares. Opens the file as owner.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "file_id": {"type": "string", "description": "the file's ID"},
+          "owner": {
+            "type": "string",
+            "description": "the email address of the person who owns the file; the file is opened as them"
+          },
+          "permission_id": {"type": "string", "description": "the share's permission_id, from list_file_shares"}
+        },
+        "required": ["file_id", "owner", "permission_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"file_id": {"type": "string"}, "permission_id": {"type": "string"}, "removed": {"type": "boolean"}}
+      },
+      "classes": {"file_id": "identifier", "permission_id": "identifier", "removed": "organisational"},
+      "require": ["file_id", "owner", "permission_id"],
+      "checks": [
+        {
+          "if": "!text(input.owner).contains('@')",
+          "error": "'owner must be an email address, such as ada@example.org'"
+        }
+      ],
+      "vars": [
+        {"name": "api", "expr": "'drive'"},
+        {"name": "scope", "expr": "'https://www.googleapis.com/auth/drive'"},
+        {"name": "as", "expr": "text(input.owner)"}
+      ],
+      "requests": [
+        {
+          "method": "DELETE",
+          "path": "'/files/' + seg(input.file_id) + '/permissions/' + seg(input.permission_id)",
+          "query": {"supportsAllDrives": "'true'"}
+        }
+      ],
+      "output": "{'file_id': input.file_id, 'permission_id': input.permission_id, 'removed': true}",
+      "preview": {
+        "read": "list_file_shares",
+        "input": "{'file_id': input.file_id, 'owner': input.owner}",
+        "target": "text(get(before, 'file_name', input.file_id))",
+        "rows": "cel.bind(p, cel.bind(p, objects(get(before, 'shares', [])).filter(s, s.permission_id == input.permission_id), size(p) == 0 ? {} : p[0]), [{'field': text(get(p, 'who', input.permission_id)), 'before': text(get({'reader': 'can view', 'commenter': 'can comment', 'writer': 'can edit', 'fileOrganizer': 'can organise', 'organizer': 'manager', 'owner': 'owner'}, text(get(p, 'role', '')), get(p, 'role', ''))), 'after': 'no access'}])"
+      },
+      "undo": false,
+      "undo_note": "The owner can share the file again in Drive."
+    },
+    "transfer_files": {
+      "title": "Give a person's files to someone else",
+      "description": "Moves the ownership of every Drive file one person owns to another person, through Google's data transfer (as when someone leaves). Google does the transfer in the background; follow it with get_transfer. Needs the admin.datatransfer scope delegated.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "from_user": {"type": "string", "description": "the email address of the person whose files move"},
+          "to_user": {"type": "string", "description": "the email address of the person who receives them"},
+          "include_private": {"type": "boolean", "description": "true to move files nobody else can open too; true by default"}
+        },
+        "required": ["from_user", "to_user"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "transfer_id": {"type": "string"},
+          "status": {"type": "string"},
+          "from_user": {"type": "string"},
+          "to_user": {"type": "string"}
+        }
+      },
+      "classes": {
+        "transfer_id": "identifier",
+        "status": "organisational",
+        "from_user": "personal",
+        "to_user": "personal"
+      },
+      "defaults": {"include_private": true},
+      "require": ["from_user", "to_user"],
+      "checks": [
+        {
+          "if": "!text(input.from_user).contains('@')",
+          "error": "'from_user must be an email address, such as ada@example.org'"
+        },
+        {
+          "if": "!text(input.to_user).contains('@')",
+          "error": "'to_user must be an email address, such as ada@example.org'"
+        },
+        {
+          "if": "(text(input.from_user)).lowerAscii() == (text(input.to_user)).lowerAscii()",
+          "error": "'from_user and to_user must be different people'"
+        }
+      ],
+      "vars": [
+        {"name": "api", "expr": "'admin'"},
+        {
+          "name": "scope",
+          "expr": "'https://www.googleapis.com/auth/admin.datatransfer https://www.googleapis.com/auth/admin.directory.user'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "from",
+          "method": "GET",
+          "path": "'/directory/v1/users/' + seg(input.from_user)",
+          "query": {"fields": "'id,primaryEmail'"}
+        },
+        {
+          "name": "to",
+          "method": "GET",
+          "path": "'/directory/v1/users/' + seg(input.to_user)",
+          "query": {"fields": "'id,primaryEmail'"}
+        },
+        {
+          "name": "apps",
+          "method": "GET",
+          "path": "'/datatransfer/v1/applications'",
+          "after": [
+            {
+              "if": "!objects(get(r.apps.body, 'applications', [])).exists(a, get(a, 'name') == 'Drive and Docs')",
+              "error": "'Google offered no Drive and Docs transfer for this account'"
+            }
+          ]
+        },
+        {
+          "name": "transfer",
+          "method": "POST",
+          "path": "'/datatransfer/v1/transfers'",
+          "json": "{'oldOwnerUserId': r.from.body.id, 'newOwnerUserId': r.to.body.id, 'applicationDataTransfers': [{'applicationId': objects(r.apps.body.applications).filter(a, get(a, 'name') == 'Drive and Docs')[0].id, 'applicationTransferParams': [{'key': 'PRIVACY_LEVEL', 'value': input.include_private == false ? ['SHARED'] : ['PRIVATE', 'SHARED']}]}]}"
+        }
+      ],
+      "output": "{'transfer_id': text(get(r.transfer.body, 'id')), 'status': text(get(r.transfer.body, 'overallTransferStatusCode')), 'from_user': input.from_user, 'to_user': input.to_user}",
+      "preview": {
+        "target": "text(input.from_user)",
+        "rows": "[{'field': 'Owner of their Drive files', 'before': text(input.from_user), 'after': text(input.to_user)}]"
+      },
+      "always_approve": true,
+      "undo": false,
+      "undo_note": "The files can only be given back by transferring them again, from the new owner."
+    },
+    "get_transfer": {
+      "title": "Check a file transfer",
+      "description": "Shows how far a data transfer started by transfer_files has got.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"transfer_id": {"type": "string", "description": "the transfer_id transfer_files returned"}},
+        "required": ["transfer_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"transfer_id": {"type": "string"}, "status": {"type": "string"}, "requested": {"type": "string"}}
+      },
+      "classes": {"transfer_id": "identifier", "status": "organisational", "requested": "organisational"},
+      "require": ["transfer_id"],
+      "vars": [
+        {"name": "api", "expr": "'admin'"},
+        {
+          "name": "scope",
+          "expr": "'https://www.googleapis.com/auth/admin.datatransfer https://www.googleapis.com/auth/admin.directory.user'"
+        }
+      ],
+      "requests": [{"name": "get", "method": "GET", "path": "'/datatransfer/v1/transfers/' + seg(input.transfer_id)"}],
+      "output": "{'transfer_id': input.transfer_id, 'status': text(get(r.get.body, 'overallTransferStatusCode')), 'requested': text(get(r.get.body, 'requestTime'))}"
+    },
+    "list_shared_drives": {
+      "title": "List shared drives",
+      "description": "Lists the organisation's shared drives, with their IDs and who may open their files. Needs the drive scope delegated.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string", "description": "only drives whose name contains this"},
+          "max_results": {"type": "integer", "description": "how many drives to return at most; 200 by default"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "drives": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "drive_id": {"type": "string"},
+                "drive_title": {"type": "string"},
+                "created": {"type": "string"},
+                "hidden": {"type": "boolean"},
+                "organisation_only": {"type": "boolean", "description": "only people in the organisation may be members or open its files"},
+                "members_only": {"type": "boolean", "description": "only members may open its files"},
+                "copy_needs_writer": {"type": "boolean", "description": "readers and commenters may not copy, print or download"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "more": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "drives": "organisational",
+        "drive_id": "identifier",
+        "drive_title": "organisational",
+        "created": "organisational",
+        "hidden": "organisational", "organisation_only": "organisational", "members_only": "organisational", "copy_needs_writer": "organisational",
+        "count": "organisational",
+        "more": "organisational"
+      },
+      "defaults": {"name": null, "max_results": 200},
+      "vars": [
+        {"name": "api", "expr": "'drive'"},
+        {"name": "scope", "expr": "'https://www.googleapis.com/auth/drive'"}
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/drives'",
+          "query": {
+            "useDomainAdminAccess": "'true'",
+            "q": "truthy(input.name) ? dyn(\"name contains '\" + text(input.name).replace(\"'\", '').replace('\\\\', '') + \"'\") : null",
+            "fields": "'nextPageToken,drives(id,name,createdTime,hidden,restrictions)'",
+            "pageSize": "page.size",
+            "pageToken": "page.cursor"
+          },
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(get(resp.body, 'drives', []))",
+            "next": "get(resp.body, 'nextPageToken')",
+            "size": "100",
+            "limit": "int(input.max_results)"
+          }
+        }
+      ],
+      "output": "cel.bind(drives, r.list.items.map(d, {'drive_id': get(d, 'id'), 'drive_title': get(d, 'name'), 'created': get(d, 'createdTime'), 'hidden': get(d, 'hidden', false), 'organisation_only': get(d, 'restrictions.domainUsersOnly', false), 'members_only': get(d, 'restrictions.driveMembersOnly', false), 'copy_needs_writer': get(d, 'restrictions.copyRequiresWriterPermission', false)}), {'drives': drives, 'count': size(drives), 'more': r.list.more})"
+    },
+    "list_shared_drive_members": {
+      "title": "List who is in a shared drive",
+      "description": "Lists the members of a shared drive and their roles: organizer (manager), fileOrganizer (content manager), writer, commenter, reader.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "drive_id": {"type": "string", "description": "the shared drive's drive_id, from list_shared_drives"}
+        },
+        "required": ["drive_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "drive_id": {"type": "string"},
+          "drive_title": {"type": "string"},
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "permission_id": {"type": "string"},
+                "type": {"type": "string"},
+                "role": {"type": "string"},
+                "email": {"type": "string"},
+                "domain": {"type": "string"},
+                "name": {"type": "string"},
+                "discoverable": {"type": "boolean"},
+                "expires": {"type": "string"},
+                "who": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "drive_id": "identifier",
+        "drive_title": "organisational",
+        "members": "personal",
+        "count": "organisational",
+        "permission_id": "identifier",
+        "type": "organisational",
+        "role": "organisational",
+        "email": "personal",
+        "domain": "organisational",
+        "name": "personal",
+        "discoverable": "organisational",
+        "expires": "organisational",
+        "who": "personal"
+      },
+      "require": ["drive_id"],
+      "vars": [
+        {"name": "api", "expr": "'drive'"},
+        {"name": "scope", "expr": "'https://www.googleapis.com/auth/drive'"}
+      ],
+      "requests": [
+        {
+          "name": "drive",
+          "method": "GET",
+          "path": "'/drives/' + seg(input.drive_id)",
+          "query": {"useDomainAdminAccess": "'true'", "fields": "'id,name'"}
+        },
+        {
+          "name": "perms",
+          "method": "GET",
+          "path": "'/files/' + seg(input.drive_id) + '/permissions'",
+          "query": {
+            "supportsAllDrives": "'true'",
+            "useDomainAdminAccess": "'true'",
+            "fields": "'nextPageToken,permissions(id,type,role,emailAddress,domain,displayName,allowFileDiscovery,expirationTime,deleted)'",
+            "pageSize": "100",
+            "pageToken": "page.cursor"
+          },
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(get(resp.body, 'permissions', []))",
+            "next": "get(resp.body, 'nextPageToken')"
+          }
+        }
+      ],
+      "output": "cel.bind(members, r.perms.items.map(p, {'permission_id': get(p, 'id'), 'type': get(p, 'type'), 'role': get(p, 'role'), 'email': get(p, 'emailAddress'), 'domain': get(p, 'domain'), 'name': get(p, 'displayName'), 'discoverable': get(p, 'allowFileDiscovery'), 'expires': get(p, 'expirationTime'), 'who': get(p, 'type') == 'anyone' ? 'anyone with the link' : (get(p, 'type') == 'domain' ? 'everyone at ' + text(get(p, 'domain')) : text(get(p, 'emailAddress')))}), {'drive_id': input.drive_id, 'drive_title': get(r.drive.body, 'name'), 'members': members, 'count': size(members)})"
+    },
+    "add_shared_drive_member": {
+      "title": "Add someone to a shared drive",
+      "description": "Adds a person or group to a shared drive with a role: organizer (manager), fileOrganizer (content manager), writer (contributor), commenter or reader. Does not send them an email.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "drive_id": {"type": "string", "description": "the shared drive's drive_id"},
+          "email": {"type": "string", "description": "the person's or group's email address"},
+          "role": {
+            "type": "string",
+            "description": "organizer, fileOrganizer, writer, commenter or reader; writer by default"
+          },
+          "group": {"type": "boolean", "description": "true when email is a group's"}
+        },
+        "required": ["drive_id", "email"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "drive_id": {"type": "string"},
+          "email": {"type": "string"},
+          "role": {"type": "string"},
+          "permission_id": {"type": "string"}
+        }
+      },
+      "classes": {"drive_id": "identifier", "email": "personal", "role": "organisational", "permission_id": "identifier"},
+      "defaults": {"role": "writer", "group": false},
+      "require": ["drive_id", "email"],
+      "checks": [
+        {
+          "if": "!text(input.email).contains('@')",
+          "error": "'email must be an email address, such as ada@example.org'"
+        },
+        {
+          "if": "!(input.role in ['organizer', 'fileOrganizer', 'writer', 'commenter', 'reader'])",
+          "error": "'role must be organizer, fileOrganizer, writer, commenter or reader'"
+        }
+      ],
+      "vars": [
+        {"name": "api", "expr": "'drive'"},
+        {"name": "scope", "expr": "'https://www.googleapis.com/auth/drive'"}
+      ],
+      "requests": [
+        {
+          "name": "add",
+          "method": "POST",
+          "path": "'/files/' + seg(input.drive_id) + '/permissions'",
+          "query": {
+            "supportsAllDrives": "'true'",
+            "useDomainAdminAccess": "'true'",
+            "sendNotificationEmail": "'false'"
+          },
+          "json": "{'type': input.group == true ? 'group' : 'user', 'role': input.role, 'emailAddress': input.email}"
+        }
+      ],
+      "output": "{'drive_id': input.drive_id, 'email': input.email, 'role': input.role, 'permission_id': text(get(r.add.body, 'id'))}",
+      "preview": {
+        "read": "list_shared_drive_members",
+        "input": "{'drive_id': input.drive_id}",
+        "target": "text(get(before, 'drive_title', input.drive_id))",
+        "rows": "[{'field': text(input.email), 'before': cel.bind(m, objects(get(before, 'members', [])).filter(p, (text(get(p, 'email'))).lowerAscii() == (text(input.email)).lowerAscii()), size(m) == 0 ? '' : text(get({'organizer': 'manager', 'fileOrganizer': 'content manager', 'writer': 'contributor', 'commenter': 'commenter', 'reader': 'viewer'}, text(m[0].role), m[0].role))), 'after': text(get({'organizer': 'manager', 'fileOrganizer': 'content manager', 'writer': 'contributor', 'commenter': 'commenter', 'reader': 'viewer'}, text(input.role), input.role))}]"
+      },
+      "undo": "remove_shared_drive_member"
+    },
+    "remove_shared_drive_member": {
+      "title": "Remove someone from a shared drive",
+      "description": "Removes a person or group from a shared drive. They lose access to its files unless they are shared with them another way.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "drive_id": {"type": "string", "description": "the shared drive's drive_id"},
+          "email": {"type": "string", "description": "the person's or group's email address"}
+        },
+        "required": ["drive_id", "email"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"drive_id": {"type": "string"}, "email": {"type": "string"}, "removed": {"type": "boolean"}}
+      },
+      "classes": {"drive_id": "identifier", "email": "personal", "removed": "organisational"},
+      "require": ["drive_id", "email"],
+      "checks": [
+        {
+          "if": "!text(input.email).contains('@')",
+          "error": "'email must be an email address, such as ada@example.org'"
+        }
+      ],
+      "vars": [
+        {"name": "api", "expr": "'drive'"},
+        {"name": "scope", "expr": "'https://www.googleapis.com/auth/drive'"}
+      ],
+      "requests": [
+        {
+          "name": "perms",
+          "method": "GET",
+          "path": "'/files/' + seg(input.drive_id) + '/permissions'",
+          "query": {
+            "supportsAllDrives": "'true'",
+            "useDomainAdminAccess": "'true'",
+            "fields": "'nextPageToken,permissions(id,type,role,emailAddress,domain,displayName,allowFileDiscovery,expirationTime,deleted)'",
+            "pageSize": "100",
+            "pageToken": "page.cursor"
+          },
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(get(resp.body, 'permissions', []))",
+            "next": "get(resp.body, 'nextPageToken')"
+          },
+          "after": [
+            {
+              "if": "!r.perms.items.exists(p, (text(get(p, 'emailAddress'))).lowerAscii() == (text(input.email)).lowerAscii())",
+              "code": "not_found",
+              "error": "text(input.email) + ' is not a member of this shared drive'"
+            }
+          ]
+        },
+        {
+          "name": "drop",
+          "method": "DELETE",
+          "path": "'/files/' + seg(input.drive_id) + '/permissions/' + seg(r.perms.items.filter(p, (text(get(p, 'emailAddress'))).lowerAscii() == (text(input.email)).lowerAscii())[0].id)",
+          "query": {"supportsAllDrives": "'true'", "useDomainAdminAccess": "'true'"}
+        }
+      ],
+      "output": "{'drive_id': input.drive_id, 'email': input.email, 'removed': true}",
+      "preview": {
+        "read": "list_shared_drive_members",
+        "input": "{'drive_id': input.drive_id}",
+        "target": "text(get(before, 'drive_title', input.drive_id))",
+        "rows": "[{'field': text(input.email), 'before': cel.bind(m, objects(get(before, 'members', [])).filter(p, (text(get(p, 'email'))).lowerAscii() == (text(input.email)).lowerAscii()), size(m) == 0 ? '' : text(get({'organizer': 'manager', 'fileOrganizer': 'content manager', 'writer': 'contributor', 'commenter': 'commenter', 'reader': 'viewer'}, text(m[0].role), m[0].role))), 'after': 'no access'}]"
+      },
+      "undo": "add_shared_drive_member"
+    },
+    "storage_per_person": {
+      "title": "Show how much storage each person uses",
+      "description": "Shows, for each person (or one person), the storage used in all, in Drive and in Gmail, in MB, on a given day. Google fills in a day's figures two to three days later; an empty result with a warning means the day is not ready yet, so try an earlier day. Needs the admin.reports.usage.readonly scope delegated.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "date": {"type": "string", "description": "the day, such as 2026-11-28; at least three days ago"},
+          "user": {"type": "string", "description": "only this person: their email address"},
+          "max_results": {"type": "integer", "description": "how many people to return at most; 1000 by default"}
+        },
+        "required": ["date"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "email": {"type": "string"},
+                "used_mb": {"type": "integer"},
+                "drive_mb": {"type": "integer"},
+                "messages_mb": {"type": "integer"},
+                "quota_mb": {"type": "integer"}
+              }
+            }
+          },
+          "date": {"type": "string"},
+          "warnings": {"type": "array", "items": {"type": "string"}},
+          "count": {"type": "integer"},
+          "more": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "people": "personal",
+        "email": "personal",
+        "used_mb": "organisational",
+        "drive_mb": "organisational",
+        "messages_mb": "organisational",
+        "quota_mb": "organisational",
+        "date": "organisational",
+        "warnings": "text",
+        "count": "organisational",
+        "more": "organisational"
+      },
+      "defaults": {"user": null, "max_results": 1000},
+      "require": ["date"],
+      "checks": [
+        {
+          "if": "!matches(text(input.date), '^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'date must be a day such as 2026-11-28'"
+        }
+      ],
+      "vars": [
+        {"name": "api", "expr": "'admin'"},
+        {"name": "scope", "expr": "'https://www.googleapis.com/auth/admin.reports.usage.readonly'"}
+      ],
+      "requests": [
+        {
+          "name": "usage",
+          "method": "GET",
+          "path": "'/reports/v1/usage/users/' + (truthy(input.user) ? seg(input.user) : 'all') + '/dates/' + seg(input.date)",
+          "query": {
+            "parameters": "'accounts:used_quota_in_mb,accounts:drive_used_quota_in_mb,accounts:gmail_used_quota_in_mb,accounts:total_quota_in_mb'",
+            "maxResults": "page.size",
+            "pageToken": "page.cursor"
+          },
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(get(resp.body, 'usageReports', []))",
+            "next": "get(resp.body, 'nextPageToken')",
+            "size": "1000",
+            "limit": "int(input.max_results)"
+          }
+        }
+      ],
+      "output": "cel.bind(people, r.usage.items.map(u, {'email': text(get(u, 'entity.userEmail')), 'used_mb': int(first([first(objects(get(u, 'parameters', [])).filter(p, p.name == 'accounts:used_quota_in_mb').map(p, get(p, 'intValue'))), 0])), 'drive_mb': int(first([first(objects(get(u, 'parameters', [])).filter(p, p.name == 'accounts:drive_used_quota_in_mb').map(p, get(p, 'intValue'))), 0])), 'messages_mb': int(first([first(objects(get(u, 'parameters', [])).filter(p, p.name == 'accounts:gmail_used_quota_in_mb').map(p, get(p, 'intValue'))), 0])), 'quota_mb': int(first([first(objects(get(u, 'parameters', [])).filter(p, p.name == 'accounts:total_quota_in_mb').map(p, get(p, 'intValue'))), 0]))}).sortBy(p, -p.used_mb), {'people': people, 'date': input.date, 'warnings': objects(get(r.usage.body, 'warnings', [])).map(w, text(get(w, 'message'))), 'count': size(people), 'more': r.usage.more})"
+    },
+    "get_mail_settings": {
+      "title": "Show a person's mail forwarding, delegates and out-of-office",
+      "description": "Shows a person's Gmail automatic forwarding, the forwarding addresses they added, who has access to their mailbox (delegates) and their out-of-office reply. Needs the gmail.settings.basic and gmail.settings.sharing scopes delegated.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"user": {"type": "string", "description": "the person's email address"}},
+        "required": ["user"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "user": {"type": "string"},
+          "forwarding": {
+            "type": "object",
+            "properties": {"enabled": {"type": "boolean"}, "to": {"type": "string"}, "keep": {"type": "string"}}
+          },
+          "forwarding_addresses": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"email": {"type": "string"}, "status": {"type": "string"}}}
+          },
+          "delegates": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"email": {"type": "string"}, "status": {"type": "string"}}}
+          },
+          "out_of_office": {
+            "type": "object",
+            "properties": {
+              "enabled": {"type": "boolean"},
+              "subject": {"type": "string"},
+              "message": {"type": "string"},
+              "start": {"type": "string"},
+              "end": {"type": "string"},
+              "only_domain": {"type": "boolean"}
+            }
+          }
+        }
+      },
+      "classes": {
+        "user": "personal",
+        "forwarding": "personal",
+        "enabled": "organisational",
+        "to": "personal",
+        "keep": "organisational",
+        "forwarding_addresses": "personal",
+        "email": "personal",
+        "status": "organisational",
+        "delegates": "personal",
+        "out_of_office": "text",
+        "subject": "text",
+        "message": "text",
+        "start": "organisational",
+        "end": "organisational",
+        "only_domain": "organisational"
+      },
+      "require": ["user"],
+      "checks": [
+        {
+          "if": "!text(input.user).contains('@')",
+          "error": "'user must be an email address, such as ada@example.org'"
+        }
+      ],
+      "vars": [
+        {"name": "api", "expr": "'gmail'"},
+        {
+          "name": "scope",
+          "expr": "'https://www.googleapis.com/auth/gmail.settings.basic https://www.googleapis.com/auth/gmail.settings.sharing'"
+        },
+        {"name": "as", "expr": "text(input.user)"}
+      ],
+      "requests": [
+        {"name": "fwd", "method": "GET", "path": "'/users/me/settings/autoForwarding'"},
+        {"name": "addrs", "method": "GET", "path": "'/users/me/settings/forwardingAddresses'"},
+        {"name": "delegates", "method": "GET", "path": "'/users/me/settings/delegates'"},
+        {"name": "vacation", "method": "GET", "path": "'/users/me/settings/vacation'"}
+      ],
+      "output": "cel.bind(vac, obj(r.vacation.body), {'user': input.user, 'forwarding': {'enabled': get(r.fwd.body, 'enabled', false) == true, 'to': text(get(r.fwd.body, 'emailAddress')), 'keep': text(get(r.fwd.body, 'disposition'))}, 'forwarding_addresses': objects(get(r.addrs.body, 'forwardingAddresses', [])).map(a, {'email': text(get(a, 'forwardingEmail')), 'status': text(get(a, 'verificationStatus'))}), 'delegates': objects(get(r.delegates.body, 'delegates', [])).map(d, {'email': text(get(d, 'delegateEmail')), 'status': text(get(d, 'verificationStatus'))}), 'out_of_office': {'enabled': get(vac, 'enableAutoReply', false) == true, 'subject': text(get(vac, 'responseSubject')), 'message': text(first([get(vac, 'responseBodyPlainText'), htmlText(text(get(vac, 'responseBodyHtml')))])), 'start': truthy(get(vac, 'startTime')) ? string(timestamp(int(text(vac.startTime)) / 1000)) : '', 'end': truthy(get(vac, 'endTime')) ? string(timestamp(int(text(vac.endTime)) / 1000)) : '', 'only_domain': get(vac, 'restrictToDomain', false) == true}})"
+    },
+    "turn_off_forwarding": {
+      "title": "Turn off a person's mail forwarding",
+      "description": "Stops Gmail from forwarding a person's new mail automatically to another address. The forwarding address stays in their settings.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"user": {"type": "string", "description": "the person's email address"}},
+        "required": ["user"]
+      },
+      "output_schema": {"type": "object", "properties": {"user": {"type": "string"}, "forwarding_on": {"type": "boolean"}}},
+      "classes": {"user": "personal", "forwarding_on": "organisational"},
+      "require": ["user"],
+      "checks": [
+        {
+          "if": "!text(input.user).contains('@')",
+          "error": "'user must be an email address, such as ada@example.org'"
+        }
+      ],
+      "vars": [
+        {"name": "api", "expr": "'gmail'"},
+        {
+          "name": "scope",
+          "expr": "'https://www.googleapis.com/auth/gmail.settings.basic https://www.googleapis.com/auth/gmail.settings.sharing'"
+        },
+        {"name": "as", "expr": "text(input.user)"}
+      ],
+      "requests": [{"method": "PUT", "path": "'/users/me/settings/autoForwarding'", "json": "{'enabled': false}"}],
+      "output": "{'user': input.user, 'forwarding_on': false}",
+      "preview": {
+        "read": "get_mail_settings",
+        "input": "{'user': input.user}",
+        "target": "text(input.user)",
+        "rows": "[{'field': 'Forwarding', 'before': get(before, 'forwarding.enabled', false) == true ? 'on, to ' + text(get(before, 'forwarding.to')) : 'off', 'after': 'off'}]"
+      },
+      "undo": false,
+      "undo_note": "The person can turn forwarding on again in Gmail's settings."
+    },
+    "add_mail_delegate": {
+      "title": "Give someone access to a person's mailbox",
+      "description": "Makes delegate able to read, send and delete mail in user's Gmail mailbox. Both must be in the organisation.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {"type": "string", "description": "the email address of the person whose mailbox it is"},
+          "delegate": {"type": "string", "description": "the email address of the person who gets access"}
+        },
+        "required": ["user", "delegate"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"user": {"type": "string"}, "delegate": {"type": "string"}, "status": {"type": "string"}}
+      },
+      "classes": {"user": "personal", "delegate": "personal", "status": "organisational"},
+      "require": ["user", "delegate"],
+      "checks": [
+        {
+          "if": "!text(input.user).contains('@')",
+          "error": "'user must be an email address, such as ada@example.org'"
+        },
+        {
+          "if": "!text(input.delegate).contains('@')",
+          "error": "'delegate must be an email address, such as ada@example.org'"
+        }
+      ],
+      "vars": [
+        {"name": "api", "expr": "'gmail'"},
+        {
+          "name": "scope",
+          "expr": "'https://www.googleapis.com/auth/gmail.settings.basic https://www.googleapis.com/auth/gmail.settings.sharing'"
+        },
+        {"name": "as", "expr": "text(input.user)"}
+      ],
+      "requests": [
+        {
+          "name": "add",
+          "method": "POST",
+          "path": "'/users/me/settings/delegates'",
+          "json": "{'delegateEmail': input.delegate}"
+        }
+      ],
+      "output": "{'user': input.user, 'delegate': input.delegate, 'status': text(get(r.add.body, 'verificationStatus'))}",
+      "preview": {
+        "target": "text(input.user)",
+        "rows": "[{'field': 'Mailbox access', 'before': '', 'after': text(input.delegate)}]"
+      },
+      "undo": "remove_mail_delegate"
+    },
+    "remove_mail_delegate": {
+      "title": "Take away someone's access to a person's mailbox",
+      "description": "Removes a delegate from a person's Gmail mailbox.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {"type": "string", "description": "the email address of the person whose mailbox it is"},
+          "delegate": {"type": "string", "description": "the delegate's email address"}
+        },
+        "required": ["user", "delegate"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {"user": {"type": "string"}, "delegate": {"type": "string"}, "removed": {"type": "boolean"}}
+      },
+      "classes": {"user": "personal", "delegate": "personal", "removed": "organisational"},
+      "require": ["user", "delegate"],
+      "checks": [
+        {
+          "if": "!text(input.user).contains('@')",
+          "error": "'user must be an email address, such as ada@example.org'"
+        },
+        {
+          "if": "!text(input.delegate).contains('@')",
+          "error": "'delegate must be an email address, such as ada@example.org'"
+        }
+      ],
+      "vars": [
+        {"name": "api", "expr": "'gmail'"},
+        {
+          "name": "scope",
+          "expr": "'https://www.googleapis.com/auth/gmail.settings.basic https://www.googleapis.com/auth/gmail.settings.sharing'"
+        },
+        {"name": "as", "expr": "text(input.user)"}
+      ],
+      "requests": [{"method": "DELETE", "path": "'/users/me/settings/delegates/' + seg(input.delegate)"}],
+      "output": "{'user': input.user, 'delegate': input.delegate, 'removed': true}",
+      "preview": {
+        "target": "text(input.user)",
+        "rows": "[{'field': 'Mailbox access', 'before': text(input.delegate), 'after': ''}]"
+      },
+      "undo": "add_mail_delegate"
+    },
+    "set_out_of_office": {
+      "title": "Turn a person's out-of-office reply on or off",
+      "description": "Turns a person's Gmail out-of-office reply on, with a subject, a message and optional first and last days, or off.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {"type": "string", "description": "the person's email address"},
+          "on": {"type": "boolean", "description": "true to turn the reply on, false to turn it off"},
+          "subject": {"type": "string", "description": "the reply's subject"},
+          "message": {"type": "string", "description": "the reply's text"},
+          "start": {"type": "string", "description": "the first day, such as 2026-12-22; from now when empty"},
+          "end": {"type": "string", "description": "the last day, such as 2027-01-02; until turned off when empty"},
+          "only_domain": {"type": "boolean", "description": "true to answer only people in the organisation"}
+        },
+        "required": ["user"]
+      },
+      "output_schema": {"type": "object", "properties": {"user": {"type": "string"}, "on": {"type": "boolean"}}},
+      "classes": {"user": "personal", "on": "organisational"},
+      "defaults": {"subject": null, "message": null, "start": null, "end": null, "only_domain": false},
+      "require": ["user"],
+      "checks": [
+        {
+          "if": "!text(input.user).contains('@')",
+          "error": "'user must be an email address, such as ada@example.org'"
+        },
+        {"if": "type(input.on) != bool", "error": "'on must be true or false'"},
+        {"if": "input.on == true && !truthy(input.message)", "error": "'Give the message of the reply'"},
+        {
+          "if": "(truthy(input.start) && !matches(text(input.start), '^[0-9]{4}-[0-9]{2}-[0-9]{2}$')) || (truthy(input.end) && !matches(text(input.end), '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))",
+          "error": "'start and end must be days such as 2026-12-22'"
+        }
+      ],
+      "vars": [
+        {"name": "api", "expr": "'gmail'"},
+        {
+          "name": "scope",
+          "expr": "'https://www.googleapis.com/auth/gmail.settings.basic https://www.googleapis.com/auth/gmail.settings.sharing'"
+        },
+        {"name": "as", "expr": "text(input.user)"}
+      ],
+      "requests": [
+        {
+          "method": "PUT",
+          "path": "'/users/me/settings/vacation'",
+          "json": "input.on == true ? compact({'enableAutoReply': true, 'responseSubject': input.subject, 'responseBodyPlainText': input.message, 'restrictToDomain': input.only_domain == true, 'startTime': truthy(input.start) ? dyn(string(int(timestamp(text(input.start) + 'T00:00:00Z')) * 1000)) : null, 'endTime': truthy(input.end) ? dyn(string(int(timestamp(text(input.end) + 'T23:59:59Z')) * 1000)) : null}) : {'enableAutoReply': false}"
+        }
+      ],
+      "output": "{'user': input.user, 'on': input.on == true}",
+      "preview": {
+        "read": "get_mail_settings",
+        "input": "{'user': input.user}",
+        "target": "text(input.user)",
+        "rows": "[{'field': 'Out-of-office reply', 'before': get(before, 'out_of_office.enabled', false) == true ? 'on' : 'off', 'after': input.on == true ? 'on' : 'off'}] + (input.on == true ? [{'field': 'Message', 'before': text(get(before, 'out_of_office.message')), 'after': text(input.message)}] : [])"
+      },
+      "undo_note": "Set the reply again as it was, or turn it off, to undo it."
+    },
+    "list_rooms": {
+      "title": "List rooms and other bookable resources",
+      "description": "Lists the rooms and other calendar resources people can book, with their capacity, building and floor. Needs the admin.directory.resource.calendar scope delegated.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "a resource search, such as \"resourceName:Meeting*\" or \"capacity>=8\""
+          },
+          "max_results": {"type": "integer", "description": "how many to return at most; 500 by default"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "rooms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "room_id": {"type": "string"},
+                "room_title": {"type": "string"},
+                "calendar": {"type": "string"},
+                "category": {"type": "string"},
+                "type": {"type": "string"},
+                "capacity": {"type": "integer"},
+                "building_id": {"type": "string"},
+                "floor": {"type": "string"},
+                "description": {"type": "string"}
+              }
+            }
+          },
+          "count": {"type": "integer"},
+          "more": {"type": "boolean"}
+        }
+      },
+      "classes": {
+        "rooms": "organisational",
+        "count": "organisational",
+        "more": "organisational",
+        "room_id": "identifier",
+        "room_title": "organisational",
+        "calendar": "organisational",
+        "category": "organisational",
+        "type": "organisational",
+        "capacity": "organisational",
+        "building_id": "organisational",
+        "floor": "organisational",
+        "description": "text"
+      },
+      "defaults": {"query": null, "max_results": 500},
+      "vars": [{"name": "scope", "expr": "'https://www.googleapis.com/auth/admin.directory.resource.calendar'"}],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/customer/' + seg(first([conn.customer_id, 'my_customer'])) + '/resources/calendars'",
+          "query": {
+            "query": "truthy(input.query) ? input.query : null",
+            "maxResults": "page.size",
+            "pageToken": "page.cursor"
+          },
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(get(resp.body, 'items', []))",
+            "next": "get(resp.body, 'nextPageToken')",
+            "size": "500",
+            "limit": "int(input.max_results)"
+          }
+        }
+      ],
+      "output": "cel.bind(rooms, r.list.items.map(x, {'room_id': get(x, 'resourceId'), 'room_title': get(x, 'resourceName'), 'calendar': get(x, 'resourceEmail'), 'category': get(x, 'resourceCategory'), 'type': get(x, 'resourceType'), 'capacity': get(x, 'capacity'), 'building_id': get(x, 'buildingId'), 'floor': get(x, 'floorName'), 'description': get(x, 'resourceDescription')}), {'rooms': rooms, 'count': size(rooms), 'more': r.list.more})"
+    },
+    "get_room": {
+      "title": "Show a room",
+      "description": "Shows one room or other calendar resource.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"room_id": {"type": "string", "description": "the room's room_id, from list_rooms"}},
+        "required": ["room_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "room": {
+            "type": "object",
+            "properties": {
+              "room_id": {"type": "string"},
+              "room_title": {"type": "string"},
+              "calendar": {"type": "string"},
+              "category": {"type": "string"},
+              "type": {"type": "string"},
+              "capacity": {"type": "integer"},
+              "building_id": {"type": "string"},
+              "floor": {"type": "string"},
+              "description": {"type": "string"}
+            }
+          }
+        }
+      },
+      "classes": {
+        "room": "organisational",
+        "room_id": "identifier",
+        "room_title": "organisational",
+        "calendar": "organisational",
+        "category": "organisational",
+        "type": "organisational",
+        "capacity": "organisational",
+        "building_id": "organisational",
+        "floor": "organisational",
+        "description": "text"
+      },
+      "require": ["room_id"],
+      "vars": [{"name": "scope", "expr": "'https://www.googleapis.com/auth/admin.directory.resource.calendar'"}],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/customer/' + seg(first([conn.customer_id, 'my_customer'])) + '/resources/calendars' + '/' + seg(input.room_id)"
+        }
+      ],
+      "output": "cel.bind(x, obj(r.get.body), {'room': {'room_id': get(x, 'resourceId'), 'room_title': get(x, 'resourceName'), 'calendar': get(x, 'resourceEmail'), 'category': get(x, 'resourceCategory'), 'type': get(x, 'resourceType'), 'capacity': get(x, 'capacity'), 'building_id': get(x, 'buildingId'), 'floor': get(x, 'floorName'), 'description': get(x, 'resourceDescription')}})"
+    },
+    "create_room": {
+      "title": "Add a room",
+      "description": "Adds a room people can book in Google Calendar.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "room_id": {"type": "string", "description": "a short unique ID for the room; made from the name when empty"},
+          "name": {"type": "string", "description": "the room's name, such as Meeting room 2"},
+          "capacity": {"type": "integer", "description": "how many people it seats"},
+          "building_id": {"type": "string", "description": "the building's ID, from the Admin console"},
+          "floor": {"type": "string", "description": "the floor's name, such as 2; needs building_id"},
+          "type": {"type": "string", "description": "a kind of room, such as Conference room or Projector"},
+          "description": {"type": "string", "description": "a note people see when they book it"}
+        },
+        "required": ["name"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "room": {
+            "type": "object",
+            "properties": {
+              "room_id": {"type": "string"},
+              "room_title": {"type": "string"},
+              "calendar": {"type": "string"},
+              "category": {"type": "string"},
+              "type": {"type": "string"},
+              "capacity": {"type": "integer"},
+              "building_id": {"type": "string"},
+              "floor": {"type": "string"},
+              "description": {"type": "string"}
+            }
+          }
+        }
+      },
+      "classes": {
+        "room": "organisational",
+        "room_id": "identifier",
+        "room_title": "organisational",
+        "calendar": "organisational",
+        "category": "organisational",
+        "type": "organisational",
+        "capacity": "organisational",
+        "building_id": "organisational",
+        "floor": "organisational",
+        "description": "text"
+      },
+      "defaults": {
+        "room_id": null,
+        "capacity": null,
+        "building_id": null,
+        "floor": null,
+        "type": null,
+        "description": null
+      },
+      "require": ["name"],
+      "vars": [
+        {"name": "scope", "expr": "'https://www.googleapis.com/auth/admin.directory.resource.calendar'"},
+        {
+          "name": "id",
+          "expr": "truthy(input.room_id) ? text(input.room_id) : regexReplace((text(input.name)).lowerAscii(), '[^a-z0-9]+', '-')"
+        }
+      ],
+      "requests": [
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/customer/' + seg(first([conn.customer_id, 'my_customer'])) + '/resources/calendars'",
+          "json": "merge(compact({'resourceName': input.name, 'capacity': input.capacity, 'buildingId': input.building_id, 'floorName': input.floor, 'resourceType': input.type, 'resourceDescription': input.description}), {'resourceId': v.id, 'resourceCategory': 'CONFERENCE_ROOM'})"
+        }
+      ],
+      "output": "cel.bind(x, obj(r.create.body), {'room': {'room_id': get(x, 'resourceId'), 'room_title': get(x, 'resourceName'), 'calendar': get(x, 'resourceEmail'), 'category': get(x, 'resourceCategory'), 'type': get(x, 'resourceType'), 'capacity': get(x, 'capacity'), 'building_id': get(x, 'buildingId'), 'floor': get(x, 'floorName'), 'description': get(x, 'resourceDescription')}})",
+      "preview": {
+        "target": "text(input.name)",
+        "rows": "[{'field': 'Room', 'before': '', 'after': text(input.name)}] + (truthy(input.capacity) ? [{'field': 'Seats', 'before': '', 'after': text(input.capacity)}] : [])"
+      },
+      "undo": "delete_room"
+    },
+    "update_room": {
+      "title": "Change a room",
+      "description": "Changes a room's name, capacity, building, floor, kind or description. Only the values given change.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "room_id": {"type": "string", "description": "the room's room_id"},
+          "name": {"type": "string", "description": "the room's name, such as Meeting room 2"},
+          "capacity": {"type": "integer", "description": "how many people it seats"},
+          "building_id": {"type": "string", "description": "the building's ID, from the Admin console"},
+          "floor": {"type": "string", "description": "the floor's name, such as 2; needs building_id"},
+          "type": {"type": "string", "description": "a kind of room, such as Conference room or Projector"},
+          "description": {"type": "string", "description": "a note people see when they book it"}
+        },
+        "required": ["room_id"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "room": {
+            "type": "object",
+            "properties": {
+              "room_id": {"type": "string"},
+              "room_title": {"type": "string"},
+              "calendar": {"type": "string"},
+              "category": {"type": "string"},
+              "type": {"type": "string"},
+              "capacity": {"type": "integer"},
+              "building_id": {"type": "string"},
+              "floor": {"type": "string"},
+              "description": {"type": "string"}
+            }
+          }
+        }
+      },
+      "classes": {
+        "room": "organisational",
+        "room_id": "identifier",
+        "room_title": "organisational",
+        "calendar": "organisational",
+        "category": "organisational",
+        "type": "organisational",
+        "capacity": "organisational",
+        "building_id": "organisational",
+        "floor": "organisational",
+        "description": "text"
+      },
+      "defaults": {"name": null, "capacity": null, "building_id": null, "floor": null, "type": null, "description": null},
+      "require": ["room_id"],
+      "checks": [
+        {
+          "if": "size(compact({'resourceName': input.name, 'capacity': input.capacity, 'buildingId': input.building_id, 'floorName': input.floor, 'resourceType': input.type, 'resourceDescription': input.description})) == 0",
+          "error": "'Give at least one value to change'"
+        }
+      ],
+      "vars": [{"name": "scope", "expr": "'https://www.googleapis.com/auth/admin.directory.resource.calendar'"}],
+      "requests": [
+        {
+          "name": "update",
+          "method": "PATCH",
+          "path": "'/customer/' + seg(first([conn.customer_id, 'my_customer'])) + '/resources/calendars' + '/' + seg(input.room_id)",
+          "json": "compact({'resourceName': input.name, 'capacity': input.capacity, 'buildingId': input.building_id, 'floorName': input.floor, 'resourceType': input.type, 'resourceDescription': input.description})"
+        }
+      ],
+      "output": "cel.bind(x, obj(r.update.body), {'room': {'room_id': get(x, 'resourceId'), 'room_title': get(x, 'resourceName'), 'calendar': get(x, 'resourceEmail'), 'category': get(x, 'resourceCategory'), 'type': get(x, 'resourceType'), 'capacity': get(x, 'capacity'), 'building_id': get(x, 'buildingId'), 'floor': get(x, 'floorName'), 'description': get(x, 'resourceDescription')}})",
+      "preview": {
+        "read": "get_room",
+        "input": "{'room_id': input.room_id}",
+        "target": "text(get(before, 'room.room_title', input.room_id))",
+        "rows": "(truthy(input.name) ? [{'field': 'Name', 'before': text(get(before, 'room.room_title')), 'after': text(input.name)}] : []) + (truthy(input.capacity) ? [{'field': 'Seats', 'before': text(get(before, 'room.capacity')), 'after': text(input.capacity)}] : []) + (truthy(input.building_id) ? [{'field': 'Building', 'before': text(get(before, 'room.building_id')), 'after': text(input.building_id)}] : []) + (truthy(input.floor) ? [{'field': 'Floor', 'before': text(get(before, 'room.floor')), 'after': text(input.floor)}] : []) + (truthy(input.type) ? [{'field': 'Kind', 'before': text(get(before, 'room.type')), 'after': text(input.type)}] : []) + (truthy(input.description) ? [{'field': 'Description', 'before': text(get(before, 'room.description')), 'after': text(input.description)}] : [])"
+      },
+      "undo_note": "Change the room again with the earlier values to undo it."
+    },
+    "delete_room": {
+      "title": "Delete a room",
+      "description": "Deletes a room or other calendar resource. Bookings of it are lost.",
+      "input_schema": {
+        "type": "object",
+        "properties": {"room_id": {"type": "string", "description": "the room's room_id"}},
+        "required": ["room_id"]
+      },
+      "output_schema": {"type": "object", "properties": {"room_id": {"type": "string"}, "deleted": {"type": "boolean"}}},
+      "classes": {"room_id": "identifier", "deleted": "organisational"},
+      "require": ["room_id"],
+      "vars": [{"name": "scope", "expr": "'https://www.googleapis.com/auth/admin.directory.resource.calendar'"}],
+      "requests": [
+        {
+          "method": "DELETE",
+          "path": "'/customer/' + seg(first([conn.customer_id, 'my_customer'])) + '/resources/calendars' + '/' + seg(input.room_id)"
+        }
+      ],
+      "output": "{'room_id': input.room_id, 'deleted': true}",
+      "preview": {
+        "read": "get_room",
+        "input": "{'room_id': input.room_id}",
+        "target": "text(get(before, 'room.room_title', input.room_id))",
+        "rows": "[{'field': 'Room', 'before': 'exists', 'after': 'deleted'}]"
+      },
+      "undo": false,
+      "undo_note": "A deleted room can be added again, but its bookings are gone."
+    },
+    "get_group_settings": {
+      "title": "Show a group's settings",
+      "description": "Shows who may post to a group, who may join it, who can see its members and posts, and whether people outside the organisation may be members. Needs the apps.groups.settings scope delegated.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {"group": {"type": "string", "description": "the group's email address"}},
+        "required": ["group"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "who_can_post": {"type": "string"},
+          "who_can_join": {"type": "string"},
+          "who_can_view_members": {"type": "string"},
+          "who_can_view_posts": {"type": "string"},
+          "outside_members_allowed": {"type": "boolean"},
+          "name": {"type": "string"},
+          "email": {"type": "string"}
+        }
+      },
+      "classes": {
+        "who_can_post": "organisational",
+        "who_can_join": "organisational",
+        "who_can_view_members": "organisational",
+        "who_can_view_posts": "organisational",
+        "outside_members_allowed": "organisational",
+        "name": "personal",
+        "email": "personal"
+      },
+      "require": ["group"],
+      "checks": [
+        {
+          "if": "!text(input.group).contains('@')",
+          "error": "'group must be an email address, such as ada@example.org'"
+        }
+      ],
+      "vars": [
+        {"name": "api", "expr": "'groups'"},
+        {"name": "scope", "expr": "'https://www.googleapis.com/auth/apps.groups.settings'"}
+      ],
+      "requests": [{"name": "get", "method": "GET", "path": "'/' + seg(input.group)", "query": {"alt": "'json'"}}],
+      "output": "cel.bind(g, obj(r.get.body), {'email': text(get(g, 'email', input.group)), 'name': text(get(g, 'name')), 'who_can_post': text(get(g, 'whoCanPostMessage')), 'who_can_join': text(get(g, 'whoCanJoin')), 'who_can_view_members': text(get(g, 'whoCanViewMembership')), 'who_can_view_posts': text(get(g, 'whoCanViewGroup')), 'outside_members_allowed': text(get(g, 'allowExternalMembers')) == 'true'})"
+    },
+    "update_group_settings": {
+      "title": "Change who can post to or join a group",
+      "description": "Changes who may post to a group, who may join it, who can see its members and posts, and whether people outside the organisation may be members. Only the values given change.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "group": {"type": "string", "description": "the group's email address"},
+          "who_can_post": {
+            "type": "string",
+            "description": "ANYONE_CAN_POST, ALL_IN_DOMAIN_CAN_POST, ALL_MEMBERS_CAN_POST, ALL_MANAGERS_CAN_POST, ALL_OWNERS_CAN_POST or NONE_CAN_POST"
+          },
+          "who_can_join": {
+            "type": "string",
+            "description": "ANYONE_CAN_JOIN, ALL_IN_DOMAIN_CAN_JOIN, INVITED_CAN_JOIN or CAN_REQUEST_TO_JOIN"
+          },
+          "who_can_view_members": {
+            "type": "string",
+            "description": "ALL_IN_DOMAIN_CAN_VIEW, ALL_MEMBERS_CAN_VIEW, ALL_MANAGERS_CAN_VIEW or ALL_OWNERS_CAN_VIEW"
+          },
+          "who_can_view_posts": {
+            "type": "string",
+            "description": "ANYONE_CAN_VIEW, ALL_IN_DOMAIN_CAN_VIEW, ALL_MEMBERS_CAN_VIEW, ALL_MANAGERS_CAN_VIEW or ALL_OWNERS_CAN_VIEW"
+          },
+          "outside_members_allowed": {"type": "boolean", "description": "true to let people outside the organisation be members"}
+        },
+        "required": ["group"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "who_can_post": {"type": "string"},
+          "who_can_join": {"type": "string"},
+          "who_can_view_members": {"type": "string"},
+          "who_can_view_posts": {"type": "string"},
+          "outside_members_allowed": {"type": "boolean"},
+          "name": {"type": "string"},
+          "email": {"type": "string"}
+        }
+      },
+      "classes": {
+        "who_can_post": "organisational",
+        "who_can_join": "organisational",
+        "who_can_view_members": "organisational",
+        "who_can_view_posts": "organisational",
+        "outside_members_allowed": "organisational",
+        "name": "personal",
+        "email": "personal"
+      },
+      "defaults": {
+        "who_can_post": null,
+        "who_can_join": null,
+        "who_can_view_members": null,
+        "who_can_view_posts": null,
+        "outside_members_allowed": null
+      },
+      "require": ["group"],
+      "checks": [
+        {
+          "if": "!text(input.group).contains('@')",
+          "error": "'group must be an email address, such as ada@example.org'"
+        },
+        {
+          "if": "size(compact({'whoCanPostMessage': input.who_can_post, 'whoCanJoin': input.who_can_join, 'whoCanViewMembership': input.who_can_view_members, 'whoCanViewGroup': input.who_can_view_posts, 'allowExternalMembers': type(input.outside_members_allowed) == bool ? dyn(string(input.outside_members_allowed)) : null})) == 0",
+          "error": "'Give at least one setting to change'"
+        }
+      ],
+      "vars": [
+        {"name": "api", "expr": "'groups'"},
+        {"name": "scope", "expr": "'https://www.googleapis.com/auth/apps.groups.settings'"}
+      ],
+      "requests": [
+        {
+          "name": "get",
+          "method": "PATCH",
+          "path": "'/' + seg(input.group)",
+          "query": {"alt": "'json'"},
+          "json": "compact({'whoCanPostMessage': input.who_can_post, 'whoCanJoin': input.who_can_join, 'whoCanViewMembership': input.who_can_view_members, 'whoCanViewGroup': input.who_can_view_posts, 'allowExternalMembers': type(input.outside_members_allowed) == bool ? dyn(string(input.outside_members_allowed)) : null})"
+        }
+      ],
+      "output": "cel.bind(g, obj(r.get.body), {'email': text(get(g, 'email', input.group)), 'name': text(get(g, 'name')), 'who_can_post': text(get(g, 'whoCanPostMessage')), 'who_can_join': text(get(g, 'whoCanJoin')), 'who_can_view_members': text(get(g, 'whoCanViewMembership')), 'who_can_view_posts': text(get(g, 'whoCanViewGroup')), 'outside_members_allowed': text(get(g, 'allowExternalMembers')) == 'true'})",
+      "preview": {
+        "read": "get_group_settings",
+        "input": "{'group': input.group}",
+        "target": "text(get(before, 'name', input.group))",
+        "rows": "(truthy(input.who_can_post) ? [{'field': 'Who can post', 'before': text(get(before, 'who_can_post')).startsWith('ANYONE') ? 'anyone' : (text(get(before, 'who_can_post')).startsWith('ALL_IN_DOMAIN') ? 'everyone in the organisation' : (text(get(before, 'who_can_post')).startsWith('ALL_MEMBERS') ? 'members' : (text(get(before, 'who_can_post')).startsWith('ALL_MANAGERS') ? 'managers and owners' : (text(get(before, 'who_can_post')).startsWith('ALL_OWNERS') ? 'owners' : (text(get(before, 'who_can_post')).startsWith('NONE') ? 'nobody' : (text(get(before, 'who_can_post')).endsWith('INVITED_CAN_JOIN') ? 'invited people' : (text(get(before, 'who_can_post')).endsWith('CAN_REQUEST_TO_JOIN') ? 'people who ask and are accepted' : (text(get(before, 'who_can_post')))))))))), 'after': text(input.who_can_post).startsWith('ANYONE') ? 'anyone' : (text(input.who_can_post).startsWith('ALL_IN_DOMAIN') ? 'everyone in the organisation' : (text(input.who_can_post).startsWith('ALL_MEMBERS') ? 'members' : (text(input.who_can_post).startsWith('ALL_MANAGERS') ? 'managers and owners' : (text(input.who_can_post).startsWith('ALL_OWNERS') ? 'owners' : (text(input.who_can_post).startsWith('NONE') ? 'nobody' : (text(input.who_can_post).endsWith('INVITED_CAN_JOIN') ? 'invited people' : (text(input.who_can_post).endsWith('CAN_REQUEST_TO_JOIN') ? 'people who ask and are accepted' : (text(input.who_can_post)))))))))}] : []) + (truthy(input.who_can_join) ? [{'field': 'Who can join', 'before': text(get(before, 'who_can_join')).startsWith('ANYONE') ? 'anyone' : (text(get(before, 'who_can_join')).startsWith('ALL_IN_DOMAIN') ? 'everyone in the organisation' : (text(get(before, 'who_can_join')).startsWith('ALL_MEMBERS') ? 'members' : (text(get(before, 'who_can_join')).startsWith('ALL_MANAGERS') ? 'managers and owners' : (text(get(before, 'who_can_join')).startsWith('ALL_OWNERS') ? 'owners' : (text(get(before, 'who_can_join')).startsWith('NONE') ? 'nobody' : (text(get(before, 'who_can_join')).endsWith('INVITED_CAN_JOIN') ? 'invited people' : (text(get(before, 'who_can_join')).endsWith('CAN_REQUEST_TO_JOIN') ? 'people who ask and are accepted' : (text(get(before, 'who_can_join')))))))))), 'after': text(input.who_can_join).startsWith('ANYONE') ? 'anyone' : (text(input.who_can_join).startsWith('ALL_IN_DOMAIN') ? 'everyone in the organisation' : (text(input.who_can_join).startsWith('ALL_MEMBERS') ? 'members' : (text(input.who_can_join).startsWith('ALL_MANAGERS') ? 'managers and owners' : (text(input.who_can_join).startsWith('ALL_OWNERS') ? 'owners' : (text(input.who_can_join).startsWith('NONE') ? 'nobody' : (text(input.who_can_join).endsWith('INVITED_CAN_JOIN') ? 'invited people' : (text(input.who_can_join).endsWith('CAN_REQUEST_TO_JOIN') ? 'people who ask and are accepted' : (text(input.who_can_join)))))))))}] : []) + (truthy(input.who_can_view_members) ? [{'field': 'Who can see the members', 'before': text(get(before, 'who_can_view_members')).startsWith('ANYONE') ? 'anyone' : (text(get(before, 'who_can_view_members')).startsWith('ALL_IN_DOMAIN') ? 'everyone in the organisation' : (text(get(before, 'who_can_view_members')).startsWith('ALL_MEMBERS') ? 'members' : (text(get(before, 'who_can_view_members')).startsWith('ALL_MANAGERS') ? 'managers and owners' : (text(get(before, 'who_can_view_members')).startsWith('ALL_OWNERS') ? 'owners' : (text(get(before, 'who_can_view_members')).startsWith('NONE') ? 'nobody' : (text(get(before, 'who_can_view_members')).endsWith('INVITED_CAN_JOIN') ? 'invited people' : (text(get(before, 'who_can_view_members')).endsWith('CAN_REQUEST_TO_JOIN') ? 'people who ask and are accepted' : (text(get(before, 'who_can_view_members')))))))))), 'after': text(input.who_can_view_members).startsWith('ANYONE') ? 'anyone' : (text(input.who_can_view_members).startsWith('ALL_IN_DOMAIN') ? 'everyone in the organisation' : (text(input.who_can_view_members).startsWith('ALL_MEMBERS') ? 'members' : (text(input.who_can_view_members).startsWith('ALL_MANAGERS') ? 'managers and owners' : (text(input.who_can_view_members).startsWith('ALL_OWNERS') ? 'owners' : (text(input.who_can_view_members).startsWith('NONE') ? 'nobody' : (text(input.who_can_view_members).endsWith('INVITED_CAN_JOIN') ? 'invited people' : (text(input.who_can_view_members).endsWith('CAN_REQUEST_TO_JOIN') ? 'people who ask and are accepted' : (text(input.who_can_view_members)))))))))}] : []) + (truthy(input.who_can_view_posts) ? [{'field': 'Who can read the posts', 'before': text(get(before, 'who_can_view_posts')).startsWith('ANYONE') ? 'anyone' : (text(get(before, 'who_can_view_posts')).startsWith('ALL_IN_DOMAIN') ? 'everyone in the organisation' : (text(get(before, 'who_can_view_posts')).startsWith('ALL_MEMBERS') ? 'members' : (text(get(before, 'who_can_view_posts')).startsWith('ALL_MANAGERS') ? 'managers and owners' : (text(get(before, 'who_can_view_posts')).startsWith('ALL_OWNERS') ? 'owners' : (text(get(before, 'who_can_view_posts')).startsWith('NONE') ? 'nobody' : (text(get(before, 'who_can_view_posts')).endsWith('INVITED_CAN_JOIN') ? 'invited people' : (text(get(before, 'who_can_view_posts')).endsWith('CAN_REQUEST_TO_JOIN') ? 'people who ask and are accepted' : (text(get(before, 'who_can_view_posts')))))))))), 'after': text(input.who_can_view_posts).startsWith('ANYONE') ? 'anyone' : (text(input.who_can_view_posts).startsWith('ALL_IN_DOMAIN') ? 'everyone in the organisation' : (text(input.who_can_view_posts).startsWith('ALL_MEMBERS') ? 'members' : (text(input.who_can_view_posts).startsWith('ALL_MANAGERS') ? 'managers and owners' : (text(input.who_can_view_posts).startsWith('ALL_OWNERS') ? 'owners' : (text(input.who_can_view_posts).startsWith('NONE') ? 'nobody' : (text(input.who_can_view_posts).endsWith('INVITED_CAN_JOIN') ? 'invited people' : (text(input.who_can_view_posts).endsWith('CAN_REQUEST_TO_JOIN') ? 'people who ask and are accepted' : (text(input.who_can_view_posts)))))))))}] : []) + (type(input.outside_members_allowed) == bool ? [{'field': 'Outside members', 'before': get(before, 'outside_members_allowed', false) == true ? 'allowed' : 'not allowed', 'after': input.outside_members_allowed ? 'allowed' : 'not allowed'}] : [])"
+      },
+      "undo_note": "Change the settings again to the earlier values to undo it."
+    },
+    "find_outside_members": {
+      "title": "Find group members from outside the organisation",
+      "description": "Lists a group's members whose email address is not in the organisation's domains.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "group": {"type": "string", "description": "the group's email address or unique ID"},
+          "domains": {
+            "type": "string",
+            "description": "the organisation's domains, separated by commas; the connection's domain, or the administrator's, by default"
+          }
+        },
+        "required": ["group"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "group": {"type": "string"},
+          "outside": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"email": {"type": "string"}, "role": {"type": "string"}, "type": {"type": "string"}}
+            }
+          },
+          "count": {"type": "integer"},
+          "member_count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "group": "personal",
+        "outside": "personal",
+        "email": "personal",
+        "role": "organisational",
+        "type": "organisational",
+        "count": "organisational",
+        "member_count": "organisational"
+      },
+      "defaults": {"domains": null},
+      "require": ["group"],
+      "vars": [
+        {
+          "name": "domains",
+          "expr": "text(first([input.domains, conn.domain, text(conn.subject).split('@')[1]])).split(',').map(d, (d.trim()).lowerAscii())"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/groups/' + seg(input.group) + '/members'",
+          "query": {"maxResults": "200", "pageToken": "page.cursor"},
+          "paginate": {
+            "type": "cursor",
+            "items": "objects(get(resp.body, 'members', []))",
+            "next": "get(resp.body, 'nextPageToken')",
+            "limit": "5000"
+          }
+        }
+      ],
+      "output": "cel.bind(out, r.list.items.filter(m, get(m, 'type') != 'CUSTOMER' && text(get(m, 'email')).contains('@') && !((text(m.email).split('@')[1]).lowerAscii() in v.domains)).map(m, {'email': text(m.email), 'role': text(get(m, 'role')), 'type': text(get(m, 'type'))}), {'group': input.group, 'outside': out, 'count': size(out), 'member_count': size(r.list.items)})"
     }
   },
   "checks": [
@@ -549,15 +2275,15 @@
       "error": "'Google Workspace connection requires service_account_json and subject'"
     }
   ],
-  "base_url": "trimRight(text(first([conn.base_url, 'https://admin.googleapis.com/admin/directory/v1'])), '/')",
+  "base_url": "cel.bind(dir, trimRight(text(first([conn.base_url, 'https://admin.googleapis.com/admin/directory/v1'])), '/'), cel.bind(api, text(get(v, 'api', '')), api == '' ? dir : (dir == 'https://admin.googleapis.com/admin/directory/v1' ? {'drive': 'https://www.googleapis.com', 'gmail': 'https://gmail.googleapis.com', 'admin': 'https://admin.googleapis.com', 'groups': 'https://www.googleapis.com'}[api] : origin(dir)) + {'drive': '/drive/v3', 'gmail': '/gmail/v1', 'admin': '/admin', 'groups': '/groups/v1/groups'}[api]))",
   "timeout_s": "first([conn.timeout_s, 30])",
   "auth": [
     {
       "type": "jwt_bearer",
       "token_url": "trimRight(text(first([conn.auth_url, 'https://oauth2.googleapis.com/token'])), '/')",
       "service_account": "type(conn.service_account_json) == string ? conn.service_account_json : toJSON(conn.service_account_json)",
-      "subject": "text(conn.subject)",
-      "scope": "'https://www.googleapis.com/auth/admin.directory.user https://www.googleapis.com/auth/admin.directory.group https://www.googleapis.com/auth/admin.directory.group.member https://www.googleapis.com/auth/admin.directory.orgunit'"
+      "subject": "text(first([get(v, 'as'), conn.subject]))",
+      "scope": "text(get(v, 'scope', 'https://www.googleapis.com/auth/admin.directory.user https://www.googleapis.com/auth/admin.directory.group https://www.googleapis.com/auth/admin.directory.group.member https://www.googleapis.com/auth/admin.directory.orgunit'))"
     }
   ],
   "error_message": "type(get(body, 'error.message')) == string ? body.error.message : (type(get(body, 'error')) == string ? body.error : '')",
@@ -665,6 +2391,35 @@
       "actions": [
         "get_user",
         "set_password"
+      ],
+      "description": "Give someone a new password; Google asks them to choose their own when they next sign in.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose account",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "password",
+          "label": "New password",
+          "help": "Give it to them in person or by phone, never by email.",
+          "type": "password",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "set",
+          "title": "Set the new password",
+          "action": "set_password",
+          "input": {
+            "user_key": "input.person.id",
+            "password": "input.password",
+            "change_password_at_next_login": "true"
+          }
+        }
       ]
     },
     {
@@ -686,6 +2441,754 @@
         "list_org_units",
         "list_users"
       ]
+    },
+    {
+      "key": "public_files",
+      "title": "Find files anyone can open",
+      "request": "In {system}, list the files shared with anyone who has the link or with people outside the organisation since 2026-11-01, with their owners. Don't change anything yet.",
+      "actions": [
+        "find_shared_files",
+        "list_file_shares"
+      ],
+      "description": "List the files shared by link or with people outside the organisation, and turn off the links if you choose.",
+      "family": "files",
+      "inputs": [
+        {
+          "key": "since",
+          "label": "Changed since",
+          "type": "date",
+          "help": "Leave it empty to look as far back as Google keeps the record."
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the shared files",
+          "action": "find_shared_files",
+          "input": {
+            "since": "input.since"
+          },
+          "show": {
+            "label": "Shared files",
+            "rows": "out.files",
+            "columns": [
+              {
+                "label": "File",
+                "value": "row.title"
+              },
+              {
+                "label": "Owner",
+                "value": "row.owner"
+              },
+              {
+                "label": "Who can open it",
+                "value": "text(get({'people_with_link': 'anyone with the link', 'public_on_the_web': 'anyone on the web', 'shared_externally': 'people outside the organisation'}, row.visibility, row.visibility))"
+              },
+              {
+                "label": "Shared with",
+                "value": "row.shared_with"
+              },
+              {
+                "label": "Changed",
+                "value": "row.changed_at"
+              }
+            ]
+          }
+        },
+        {
+          "key": "shares",
+          "title": "Look up the links on each file",
+          "action": "list_file_shares",
+          "each": "cel.bind(l, steps.find.out.files.filter(f, f.visibility in ['people_with_link', 'public_on_the_web']), l.slice(0, math.least([size(l), 200])))",
+          "input": {
+            "file_id": "item.file_id",
+            "owner": "item.owner"
+          }
+        },
+        {
+          "key": "remove",
+          "title": "Turn off the link on each file",
+          "action": "remove_file_share",
+          "optional": true,
+          "off": true,
+          "each": "steps.shares.out.map(o, o.shares.filter(s, s.type == 'anyone').map(s, {'file_id': o.file_id, 'owner': text(first(o.owners)), 'permission_id': s.permission_id})).flatten()",
+          "input": {
+            "file_id": "item.file_id",
+            "owner": "item.owner",
+            "permission_id": "item.permission_id"
+          }
+        }
+      ]
+    },
+    {
+      "key": "leaver_files",
+      "title": "Hand over the files of someone who left",
+      "request": "In {system}, give sam@example.org's Drive files to jordan@example.org and turn off any forwarding on Sam's mailbox.",
+      "actions": [
+        "get_mail_settings",
+        "turn_off_forwarding",
+        "transfer_files",
+        "get_transfer"
+      ],
+      "description": "Give every Drive file one person owns to a colleague, for example when they leave.",
+      "family": "files",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose files",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "colleague",
+          "label": "Who gets them",
+          "type": "person",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "transfer",
+          "title": "Give their files to the colleague",
+          "action": "transfer_files",
+          "when": "input.person.found && input.colleague.found",
+          "input": {
+            "from_user": "input.person.email",
+            "to_user": "input.colleague.email"
+          }
+        },
+        {
+          "key": "forwarding",
+          "title": "Turn off forwarding on their mailbox",
+          "action": "turn_off_forwarding",
+          "optional": true,
+          "off": true,
+          "when": "input.person.found",
+          "input": {
+            "user": "input.person.email"
+          }
+        }
+      ]
+    },
+    {
+      "key": "out_of_office",
+      "title": "Set someone's out-of-office reply",
+      "request": "In {system}, turn on an out-of-office reply for ada@example.org from 2026-12-22 to 2027-01-02 saying Ada is away and to write to team@example.org.",
+      "actions": [
+        "get_mail_settings",
+        "set_out_of_office"
+      ]
+    },
+    {
+      "key": "leaving",
+      "title": "Suspend their Google account",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "suspend",
+          "title": "Suspend their account",
+          "action": "suspend_user",
+          "when": "input.person.found",
+          "input": {
+            "user_key": "input.person.id"
+          }
+        },
+        {
+          "key": "groups",
+          "title": "Remove them from their groups",
+          "action": "group_remove_member",
+          "optional": true,
+          "when": "input.person.found",
+          "each": "input.person.groups",
+          "input": {
+            "group_key": "item",
+            "member_key": "input.person.email"
+          }
+        },
+        {
+          "key": "files",
+          "title": "Give their Drive files to who takes over",
+          "action": "transfer_files",
+          "optional": true,
+          "off": true,
+          "when": "input.person.found && input.successor.found",
+          "input": {
+            "from_user": "input.person.email",
+            "to_user": "input.successor.email"
+          }
+        }
+      ]
+    },
+    {
+      "key": "add_person",
+      "title": "Add a person",
+      "description": "Create a Google account for someone new and, if you choose, add them to a group.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "given_name",
+          "label": "First name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "family_name",
+          "label": "Last name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "email",
+          "label": "Their new email address",
+          "help": "Such as ada@example.org.",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "password",
+          "label": "Password for the first sign-in",
+          "help": "They choose their own when they first sign in. Give it to them in person or by phone, never by email.",
+          "type": "password",
+          "required": true
+        },
+        {
+          "key": "group",
+          "label": "Add them to a group",
+          "type": "group"
+        }
+      ],
+      "steps": [
+        {
+          "key": "create",
+          "title": "Create the account",
+          "action": "create_user",
+          "input": {
+            "primary_email": "input.email",
+            "given_name": "input.given_name",
+            "family_name": "input.family_name",
+            "password": "input.password",
+            "change_password_at_next_login": "true"
+          },
+          "undo": {
+            "action": "delete_user",
+            "input": {
+              "user_key": "input.primary_email"
+            }
+          }
+        },
+        {
+          "key": "group",
+          "title": "Add them to the group",
+          "action": "group_add_member",
+          "when": "input.group.id != ''",
+          "input": {
+            "group_key": "input.group.id",
+            "member_key": "input.email"
+          }
+        }
+      ]
+    },
+    {
+      "key": "unlock",
+      "title": "Turn a suspended account back on",
+      "fits": ["off"],
+      "description": "Let someone whose account is suspended sign in again.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose account",
+          "type": "person",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "unsuspend",
+          "title": "Turn the account back on",
+          "action": "unsuspend_user",
+          "input": {
+            "user_key": "input.person.id"
+          }
+        }
+      ]
+    },
+    {
+      "key": "change_groups",
+      "title": "Change someone's groups",
+      "description": "Add someone to a group, take them out of another, or both.",
+      "family": "people",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose groups",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "add_to",
+          "label": "Add them to",
+          "type": "group"
+        },
+        {
+          "key": "remove_from",
+          "label": "Take them out of",
+          "type": "group"
+        }
+      ],
+      "steps": [
+        {
+          "key": "add",
+          "title": "Add them to the group",
+          "action": "group_add_member",
+          "when": "input.add_to.id != ''",
+          "input": {
+            "group_key": "input.add_to.id",
+            "member_key": "input.person.email"
+          }
+        },
+        {
+          "key": "remove",
+          "title": "Take them out of the group",
+          "action": "group_remove_member",
+          "when": "input.remove_from.id != ''",
+          "input": {
+            "group_key": "input.remove_from.id",
+            "member_key": "input.person.email"
+          }
+        }
+      ]
+    },
+    {
+      "key": "storage",
+      "title": "See who uses the most storage",
+      "description": "List how much storage each person uses in Drive and Gmail on a given day, most first.",
+      "family": "files",
+      "inputs": [
+        {
+          "key": "date",
+          "label": "Which day",
+          "type": "date",
+          "required": true,
+          "help": "Pick a day at least three days ago: Google adds each day's figures two to three days later."
+        }
+      ],
+      "steps": [
+        {
+          "key": "usage",
+          "title": "Read the storage used",
+          "action": "storage_per_person",
+          "input": {
+            "date": "input.date"
+          },
+          "show": {
+            "label": "Storage used, in MB",
+            "rows": "out.people.sortBy(p, -p.used_mb)",
+            "columns": [
+              {
+                "label": "Person",
+                "value": "row.email"
+              },
+              {
+                "label": "In all",
+                "value": "row.used_mb"
+              },
+              {
+                "label": "Drive",
+                "value": "row.drive_mb"
+              },
+              {
+                "label": "Gmail",
+                "value": "row.messages_mb"
+              },
+              {
+                "label": "Allowed",
+                "value": "row.quota_mb"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "translations": {
+    "ro": {
+      "Accounts without 2-step sign-in": "Conturi fără conectare în doi pași",
+      "Accounts in {system} that sign in without 2-step verification: {count}": "Conturi din {system} care se conectează fără verificare în doi pași: {count}",
+      "Files anyone can open": "Fișiere pe care le poate deschide oricine",
+      "Files in {system} that anyone with the link can open: {count}": "Fișiere din {system} pe care le poate deschide oricine are linkul: {count}",
+      "New admins": "Administratori noi",
+      "People made admins in {system}: {count}": "Persoane care au primit drepturi de administrator în {system}: {count}",
+      "Service account key": "Cheia contului de serviciu",
+      "The JSON key file of a service account that has domain-wide delegation. Open the file and paste all of it.": "Fișierul cu cheia JSON al unui cont de serviciu care are delegare la nivel de domeniu. Deschide fișierul și lipește tot conținutul lui.",
+      "Google Cloud console → IAM & Admin → Service Accounts → your service account → Keys → Add key → Create new key → JSON → Create": "Google Cloud console → IAM & Admin → Service Accounts → contul tău de serviciu → Keys → Add key → Create new key → JSON → Create",
+      "{\"type\": \"service_account\", ...}": "{\"type\": \"service_account\", ...}",
+      "Open service accounts in Google Cloud": "Deschide conturile de serviciu în Google Cloud",
+      "Administrator to act as": "Administratorul în numele căruia acționează",
+      "The email address of the Google Workspace administrator the service account acts for.": "Adresa de e-mail a administratorului Google Workspace în numele căruia acționează contul de serviciu.",
+      "admin@example.org": "admin@example.org",
+      "Customer ID": "Customer ID",
+      "The ID of your Google Workspace account. Leave it as my_customer to use the account of the administrator above.": "ID-ul contului tău Google Workspace. Lasă my_customer ca să folosești contul administratorului de mai sus.",
+      "Admin console → Account → Account settings → Profile → Customer ID": "Admin console → Account → Account settings → Profile → Customer ID",
+      "C01234567": "C01234567",
+      "Domain": "Domeniu",
+      "Limits user and group lists to one domain of the account. Empty means all domains.": "Limitează listele de utilizatori și de grupuri la un singur domeniu al contului. Gol înseamnă toate domeniile.",
+      "example.org": "example.org",
+      "Directory address": "Adresa directorului",
+      "Only to reach the Google Workspace directory through a proxy or a test server. Leave as it is otherwise.": "Doar pentru a ajunge la directorul Google Workspace printr-un proxy sau un server de test. Altfel, lasă-l cum este.",
+      "https://admin.googleapis.com/admin/directory/v1": "https://admin.googleapis.com/admin/directory/v1",
+      "Token address": "Adresa tokenului",
+      "Only for a key that names no token address (token_uri), to get tokens through a proxy or a test server. Leave as it is otherwise.": "Doar pentru o cheie care nu are o adresă de token (token_uri), ca să obții tokenuri printr-un proxy sau un server de test. Altfel, lasă-l cum este.",
+      "https://oauth2.googleapis.com/token": "https://oauth2.googleapis.com/token",
+      "Timeout (seconds)": "Timp de așteptare (secunde)",
+      "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
+      "In the Google Cloud console, choose or create a project, then open IAM & Admin → Service Accounts → Create service account.": "În Google Cloud console, alege sau creează un proiect, apoi deschide IAM & Admin → Service Accounts → Create service account.",
+      "Open the service account, go to Keys → Add key → Create new key → JSON, and save the file. Turn on the Admin SDK API for the project.": "Deschide contul de serviciu, mergi la Keys → Add key → Create new key → JSON și salvează fișierul. Pornește Admin SDK API pentru proiect.",
+      "On the service account, find its client ID (under Show advanced settings, Domain-wide delegation) and note it.": "La contul de serviciu, găsește ID-ul lui de client (sub Show advanced settings, Domain-wide delegation) și notează-l.",
+      "Sign in to the Google Admin console as a super administrator. Open Security → Access and data control → API controls → Manage Domain Wide Delegation → Add new. Paste the client ID and the Directory API scopes for users, groups, group members and organisational units.": "Conectează-te la Google Admin console ca super administrator. Deschide Security → Access and data control → API controls → Manage Domain Wide Delegation → Add new. Lipește ID-ul clientului și scope-urile Directory API pentru utilizatori, grupuri, membri de grup și unități organizaționale.",
+      "Choose an administrator account for incentru to act as. It needs the user and group management privileges for the actions you use.": "Alege un cont de administrator în numele căruia să acționeze incentru. Are nevoie de privilegiile de gestionare a utilizatorilor și grupurilor pentru acțiunile pe care le folosești.",
+      "Paste the key and the administrator's email address here.": "Lipește aici cheia și adresa de e-mail a administratorului.",
+      "Google did not accept the key, or the administrator may not do this.": "Google nu a acceptat cheia sau administratorul nu are voie să facă asta.",
+      "Check that Manage Domain Wide Delegation (Admin console → Security → Access and data control → API controls) lists the service account's client ID with the Directory API scopes; changes can take a few minutes to apply. Check that the administrator to act as has the user and group management privileges, and that the Admin SDK API is turned on in the Cloud project.": "Verifică dacă Manage Domain Wide Delegation (Admin console → Security → Access and data control → API controls) listează ID-ul clientului contului de serviciu cu scope-urile Directory API; modificările pot dura câteva minute până se aplică. Verifică dacă administratorul în numele căruia se acționează are privilegiile de gestionare a utilizatorilor și grupurilor și dacă Admin SDK API este pornit în proiectul Cloud.",
+      "A setting is missing or the key is not complete.": "O setare lipsește sau cheia nu este completă.",
+      "Paste the whole JSON key file, including the opening and closing braces, and give the administrator's email address.": "Lipește tot fișierul cu cheia JSON, inclusiv acoladele de la început și de la sfârșit, și scrie adresa de e-mail a administratorului.",
+      "Google could not find the administrator, customer ID or domain.": "Google nu a găsit administratorul, Customer ID-ul sau domeniul.",
+      "Check the administrator's email address (Admin console → Directory → Users), the Customer ID (Account → Account settings → Profile), and the domain. Leave the customer ID as my_customer if unsure.": "Verifică adresa de e-mail a administratorului (Admin console → Directory → Users), Customer ID (Account → Account settings → Profile) și domeniul. Dacă nu ești sigur, lasă Customer ID ca my_customer.",
+      "Find accounts nobody uses": "Găsește conturile pe care nu le folosește nimeni",
+      "In {system}, list the users who have never signed in or haven't signed in for 90 days. Don't change anything yet.": "În {system}, listează utilizatorii care nu s-au conectat niciodată sau nu s-au mai conectat de 90 de zile. Nu schimba nimic încă.",
+      "Set a new password for someone": "Setează o parolă nouă pentru cineva",
+      "In {system}, give jordan@example.org a new temporary password and tell me what it is.": "În {system}, dă-i lui jordan@example.org o parolă temporară nouă și spune-mi care este.",
+      "Suspend someone who left": "Suspendă pe cineva care a plecat",
+      "In {system}, suspend sam@example.org, who has left, and remove them from their groups.": "În {system}, suspendă-l pe sam@example.org, care a plecat, și scoate-l din grupurile lui.",
+      "List the people in a department": "Listează persoanele dintr-un departament",
+      "In {system}, list the users in the Sales organisational unit with their email and when they last signed in.": "În {system}, listează utilizatorii din unitatea organizațională Sales, cu adresa de e-mail și data ultimei conectări.",
+      "Create a user": "Creează un utilizator",
+      "Delete a user": "Șterge un utilizator",
+      "Google Workspace keeps a deleted user for 20 days; an administrator can restore it in the Admin console in that time.": "Google Workspace păstrează un utilizator șters timp de 20 de zile; în acest interval, un administrator îl poate restaura din Admin console.",
+      "Get a group": "Obține un grup",
+      "Get a user": "Obține un utilizator",
+      "Add a group member": "Adaugă un membru într-un grup",
+      "Remove a group member": "Elimină un membru dintr-un grup",
+      "Add them to the group again, with the role they had, to undo it.": "Adaugă-l din nou în grup, cu rolul pe care îl avea, ca să anulezi acțiunea.",
+      "List groups": "Listează grupurile",
+      "List who is in a group": "Listează membrii unui grup",
+      "People": "Persoane",
+      "Groups": "Grupuri",
+      "Members": "Membri",
+      "List organisational units": "Listează unitățile organizaționale",
+      "List users": "Listează utilizatorii",
+      "Move a user": "Mută un utilizator",
+      "Move the user back to their earlier organisational unit to undo it.": "Mută utilizatorul înapoi în unitatea organizațională de dinainte ca să anulezi acțiunea.",
+      "Set a password": "Setează o parolă",
+      "The earlier password can't be set back.": "Parola anterioară nu poate fi pusă la loc.",
+      "Suspend a user": "Suspendă un utilizator",
+      "Unsuspend a user": "Reactivează un utilizator suspendat",
+      "Update a user": "Actualizează un utilizator",
+      "Update the user again with the earlier values to undo it.": "Actualizează din nou utilizatorul cu valorile anterioare ca să anulezi modificarea.",
+      "Name": "Nume",
+      "Organisational unit": "Unitate organizațională",
+      "Account": "Cont",
+      "exists": "există",
+      "deleted": "șters",
+      "Group": "Grup",
+      "Role": "Rol",
+      "Password": "Parolă",
+      "changed": "schimbată",
+      "New password at next sign-in": "Parolă nouă la următoarea autentificare",
+      "asked for": "cerută",
+      "suspended": "suspendat",
+      "active": "activ",
+      "(several values)": "(mai multe valori)",
+      "Add a room": "Adaugă o sală",
+      "Add someone to a shared drive": "Adaugă pe cineva într-un drive partajat",
+      "A deleted room can be added again, but its bookings are gone.": "O sală ștearsă poate fi adăugată din nou, dar rezervările ei se pierd.",
+      "allowed": "permis",
+      "anyone with the link": "oricine are linkul",
+      "can comment": "poate comenta",
+      "can edit": "poate edita",
+      "can organise": "poate organiza",
+      "can view": "poate vedea",
+      "Change a room": "Schimbă o sală",
+      "Change the room again with the earlier values to undo it.": "Schimbă sala din nou cu valorile de dinainte ca să anulezi.",
+      "Change the settings again to the earlier values to undo it.": "Schimbă setările din nou la valorile de dinainte ca să anulezi.",
+      "Change the share back to its earlier role to undo it. A link limited to the domain can be opened to anyone again in Drive.": "Readu partajarea la rolul de dinainte ca să anulezi. Un link limitat la domeniu poate fi deschis din nou pentru oricine în Drive.",
+      "Change what someone can do with a file": "Schimbă ce poate face cineva cu un fișier",
+      "Change who can post to or join a group": "Schimbă cine poate posta într-un grup sau i se poate alătura",
+      "Check a file transfer": "Verifică un transfer de fișiere",
+      "commenter": "comentator",
+      "content manager": "administrator de conținut",
+      "contributor": "colaborator",
+      "Delete a room": "Șterge o sală",
+      "Find files anyone can open": "Găsește fișierele pe care le poate deschide oricine",
+      "Find files shared outside the organisation": "Găsește fișierele partajate în afara organizației",
+      "Find group members from outside the organisation": "Găsește membrii grupurilor din afara organizației",
+      "For files, mail settings, rooms and group settings, add these scopes to the same client ID, only those you need: https://www.googleapis.com/auth/drive (files and shared drives), https://www.googleapis.com/auth/admin.reports.audit.readonly (files shared outside), https://www.googleapis.com/auth/admin.reports.usage.readonly (storage), https://www.googleapis.com/auth/admin.datatransfer (giving files to someone), https://www.googleapis.com/auth/gmail.settings.basic and https://www.googleapis.com/auth/gmail.settings.sharing (forwarding, delegates, out-of-office), https://www.googleapis.com/auth/admin.directory.resource.calendar (rooms) and https://www.googleapis.com/auth/apps.groups.settings (group settings). Turn on the Drive, Gmail, Admin SDK and Groups Settings APIs for the project.": "Pentru fișiere, setări de e-mail, săli și setări de grup, adaugă aceste scope-uri la același ID de client, doar pe cele de care ai nevoie: https://www.googleapis.com/auth/drive (fișiere și drive-uri partajate), https://www.googleapis.com/auth/admin.reports.audit.readonly (fișiere partajate în afară), https://www.googleapis.com/auth/admin.reports.usage.readonly (spațiu de stocare), https://www.googleapis.com/auth/admin.datatransfer (predarea fișierelor altcuiva), https://www.googleapis.com/auth/gmail.settings.basic și https://www.googleapis.com/auth/gmail.settings.sharing (redirecționare, delegați, răspuns automat de absență), https://www.googleapis.com/auth/admin.directory.resource.calendar (săli) și https://www.googleapis.com/auth/apps.groups.settings (setări de grup). Activează pentru proiect API-urile Drive, Gmail, Admin SDK și Groups Settings.",
+      "Forwarding": "Redirecționare",
+      "Give a person's files to someone else": "Dă fișierele unei persoane altcuiva",
+      "Give someone access to a person's mailbox": "Dă cuiva acces la căsuța de e-mail a unei persoane",
+      "Hand over the files of someone who left": "Predă fișierele cuiva care a plecat",
+      "In {system}, give sam@example.org's Drive files to jordan@example.org and turn off any forwarding on Sam's mailbox.": "În {system}, dă fișierele din Drive ale lui sam@example.org lui jordan@example.org și oprește orice redirecționare din căsuța lui Sam.",
+      "In {system}, list the files shared with anyone who has the link or with people outside the organisation since 2026-11-01, with their owners. Don't change anything yet.": "În {system}, listează fișierele partajate cu oricine are linkul sau cu persoane din afara organizației din 2026-11-01 încoace, cu proprietarii lor. Nu schimba încă nimic.",
+      "In {system}, turn on an out-of-office reply for ada@example.org from 2026-12-22 to 2027-01-02 saying Ada is away and to write to team@example.org.": "În {system}, pornește un răspuns automat de absență pentru ada@example.org între 2026-12-22 și 2027-01-02, care spune că lipsește și că oamenii pot scrie la team@example.org.",
+      "List rooms and other bookable resources": "Listează sălile și celelalte resurse care se pot rezerva",
+      "List shared drives": "Listează drive-urile partajate",
+      "List who is in a shared drive": "Listează cine are acces la un drive partajat",
+      "Mailbox access": "Acces la căsuța de e-mail",
+      "Manage people, groups, shared files, mail settings and rooms in Google Workspace, from accounts to files shared outside the organisation.": "Gestionează persoane, grupuri, fișiere partajate, setări de e-mail și săli în Google Workspace, de la conturi la fișierele partajate în afara organizației.",
+      "manager": "administrator",
+      "Message": "Mesaj",
+      "no access": "fără acces",
+      "not allowed": "nepermis",
+      "off": "oprit",
+      "on": "pornit",
+      "Out-of-office reply": "Răspuns automat de absență",
+      "Outside members": "Membri din afară",
+      "owner": "proprietar",
+      "Owner of their Drive files": "Proprietarul fișierelor lor din Drive",
+      "people in the domain": "persoanele din domeniu",
+      "Remove someone from a shared drive": "Scoate pe cineva dintr-un drive partajat",
+      "Room": "Sală",
+      "Seats": "Locuri",
+      "Set someone's out-of-office reply": "Setează răspunsul automat de absență al cuiva",
+      "Set the reply again as it was, or turn it off, to undo it.": "Setează răspunsul din nou cum era, sau oprește-l, ca să anulezi.",
+      "Show a group's settings": "Arată setările unui grup",
+      "Show a person's mail forwarding, delegates and out-of-office": "Arată redirecționarea e-mailului, delegații și răspunsul de absență ale unei persoane",
+      "Show a room": "Arată o sală",
+      "Show how much storage each person uses": "Arată cât spațiu de stocare folosește fiecare persoană",
+      "Show who can open a file": "Arată cine poate deschide un fișier",
+      "Stop sharing a file with someone": "Oprește partajarea unui fișier cu cineva",
+      "Take away someone's access to a person's mailbox": "Ia cuiva accesul la căsuța de e-mail a unei persoane",
+      "The files can only be given back by transferring them again, from the new owner.": "Fișierele pot fi date înapoi doar printr-un nou transfer, de la noul proprietar.",
+      "The owner can share the file again in Drive.": "Proprietarul poate partaja fișierul din nou în Drive.",
+      "The person can turn forwarding on again in Gmail's settings.": "Persoana poate porni din nou redirecționarea din setările Gmail.",
+      "Turn a person's out-of-office reply on or off": "Pornește sau oprește răspunsul automat de absență al unei persoane",
+      "Turn off a person's mail forwarding": "Oprește redirecționarea e-mailului unei persoane",
+      "viewer": "cititor",
+      "Who can open the link": "Cine poate deschide linkul",
+      "Building": "Clădire",
+      "Floor": "Etaj",
+      "Kind": "Tip",
+      "Description": "Descriere",
+      "Who can post": "Cine poate posta",
+      "Who can join": "Cine se poate alătura",
+      "Who can see the members": "Cine poate vedea membrii",
+      "Who can read the posts": "Cine poate citi postările",
+      "anyone": "oricine",
+      "everyone in the organisation": "toată lumea din organizație",
+      "members": "membrii",
+      "managers and owners": "administratorii și proprietarii",
+      "owners": "proprietarii",
+      "nobody": "nimeni",
+      "invited people": "persoanele invitate",
+      "people who ask and are accepted": "persoanele care cer și sunt acceptate",
+      "Share": "Partajare",
+      "Give someone a new password; Google asks them to choose their own when they next sign in.": "Dă cuiva o parolă nouă; Google îi cere să-și aleagă propria parolă la următoarea conectare.",
+      "Whose account": "Contul cui",
+      "New password": "Parola nouă",
+      "Give it to them in person or by phone, never by email.": "Spune-i-o personal sau la telefon, niciodată prin email.",
+      "Set the new password": "Setează parola nouă",
+      "List the files shared by link or with people outside the organisation, and turn off the links if you choose.": "Listează fișierele partajate prin link sau cu persoane din afara organizației și, dacă vrei, dezactivează linkurile.",
+      "Changed since": "Schimbate din",
+      "Leave it empty to look as far back as Google keeps the record.": "Lasă gol ca să cauți cât de departe în trecut păstrează Google evidența.",
+      "Find the shared files": "Găsește fișierele partajate",
+      "Shared files": "Fișiere partajate",
+      "File": "Fișier",
+      "Owner": "Proprietar",
+      "Who can open it": "Cine îl poate deschide",
+      "Shared with": "Partajat cu",
+      "Changed": "Schimbat",
+      "Look up the links on each file": "Verifică linkurile fiecărui fișier",
+      "Turn off the link on each file": "Dezactivează linkul fiecărui fișier",
+      "Give every Drive file one person owns to a colleague, for example when they leave.": "Dă unui coleg toate fișierele Drive ale unei persoane, de exemplu când pleacă.",
+      "Whose files": "Fișierele cui",
+      "Who gets them": "Cine le primește",
+      "Give their files to the colleague": "Dă fișierele lor colegului",
+      "Turn off forwarding on their mailbox": "Oprește redirecționarea din căsuța lor de email",
+      "Suspend their Google account": "Suspendă-le contul Google",
+      "Suspend their account": "Suspendă-le contul",
+      "Remove them from their groups": "Scoate-i din grupurile lor",
+      "Give their Drive files to who takes over": "Dă fișierele lor Drive celui care preia",
+      "Add a person": "Adaugă o persoană",
+      "Create a Google account for someone new and, if you choose, add them to a group.": "Creează un cont Google pentru cineva nou și, dacă vrei, adaugă-l într-un grup.",
+      "First name": "Prenume",
+      "Last name": "Nume",
+      "Their new email address": "Noua lor adresă de email",
+      "Such as ada@example.org.": "De exemplu ada@example.org.",
+      "Password for the first sign-in": "Parola pentru prima conectare",
+      "They choose their own when they first sign in. Give it to them in person or by phone, never by email.": "La prima conectare își aleg propria parolă. Spune-i-o personal sau la telefon, niciodată prin email.",
+      "Add them to a group": "Adaugă-i într-un grup",
+      "Create the account": "Creează contul",
+      "Add them to the group": "Adaugă-i în grup",
+      "Turn a suspended account back on": "Reactivează un cont suspendat",
+      "Let someone whose account is suspended sign in again.": "Permite cuiva cu contul suspendat să se conecteze din nou.",
+      "Turn the account back on": "Reactivează contul",
+      "Change someone's groups": "Schimbă grupurile cuiva",
+      "Add someone to a group, take them out of another, or both.": "Adaugă pe cineva într-un grup, scoate-l din altul sau amândouă.",
+      "Whose groups": "Grupurile cui",
+      "Add them to": "Adaugă-i în",
+      "Take them out of": "Scoate-i din",
+      "Take them out of the group": "Scoate-i din grup",
+      "See who uses the most storage": "Vezi cine folosește cel mai mult spațiu",
+      "List how much storage each person uses in Drive and Gmail on a given day, most first.": "Listează cât spațiu folosește fiecare persoană în Drive și Gmail într-o anumită zi, de la cel mai mult.",
+      "Which day": "Ce zi",
+      "Pick a day at least three days ago: Google adds each day's figures two to three days later.": "Alege o zi de acum cel puțin trei zile: Google adaugă cifrele fiecărei zile după două-trei zile.",
+      "Read the storage used": "Citește spațiul folosit",
+      "Storage used, in MB": "Spațiu folosit, în MB",
+      "Person": "Persoană",
+      "In all": "În total",
+      "Drive": "Drive",
+      "Gmail": "Gmail",
+      "Allowed": "Permis",
+      "Shared drives": "Drive-uri partajate",
+      "Outside members allowed": "Membri din afară permiși",
+      "Only members open files": "Doar membrii deschid fișierele",
+      "Readers may copy and download": "Cititorii pot copia și descărca",
+      "Hidden": "Ascuns",
+      "Accounts unused for 90 days": "Conturi nefolosite de 90 de zile",
+      "Accounts in {system} that haven't been used for 90 days: {count}": "Conturi din {system} care nu au fost folosite de 90 de zile: {count}",
+      "Storage nearly full": "Spațiu de stocare aproape plin",
+      "People in {system} who have used over 90% of their storage: {count}": "Persoane din {system} care au folosit peste 90% din spațiul de stocare: {count}"
+    }
+  },
+  "index": {
+    "kinds": [
+      {
+        "kind": "person",
+        "label": "People",
+        "action": "list_users",
+        "input": {"max_results": "500"},
+        "rows": "out.rows",
+        "next": {"input": "page_token", "value": "out.next_page_token"},
+        "fields": {
+          "id": "row.id",
+          "title": "truthy(row.fullName) ? row.fullName : row.primaryEmail",
+          "email": "row.primaryEmail",
+          "off": "row.suspended",
+          "admin": "row.isAdmin",
+          "two_step": "row.isEnrolledIn2Sv",
+          "last_sign_in": "row.lastLoginTime",
+          "created": "row.creationTime"
+        },
+        "facts": [{"label": "Organisational unit", "value": "row.orgUnitPath"}]
+      },
+      {
+        "kind": "group",
+        "label": "Groups",
+        "action": "list_groups",
+        "input": {"max_results": "200"},
+        "rows": "out.rows",
+        "next": {"input": "page_token", "value": "out.next_page_token"},
+        "fields": {"id": "row.id", "title": "row.name", "email": "row.email"},
+        "facts": [{"label": "Members", "value": "row.directMembersCount"}],
+        "members": {
+          "action": "list_group_members",
+          "input": {"group_key": "group.id", "max_results": "200"},
+          "rows": "out.members",
+          "next": {"input": "page_token", "value": "out.next_page_token"},
+          "member": "row.email"
+        }
+      },
+      {
+        "kind": "other",
+        "label": "Shared drives",
+        "action": "list_shared_drives",
+        "input": {
+          "max_results": "10000"
+        },
+        "rows": "out.drives",
+        "fields": {
+          "id": "row.drive_id",
+          "title": "row.drive_title",
+          "created": "row.created",
+          "url": "'https://drive.google.com/drive/folders/' + row.drive_id"
+        },
+        "facts": [
+          {
+            "label": "Outside members allowed",
+            "value": "row.organisation_only ? 'no' : 'yes'"
+          },
+          {
+            "label": "Only members open files",
+            "value": "row.members_only ? 'yes' : 'no'"
+          },
+          {
+            "label": "Readers may copy and download",
+            "value": "row.copy_needs_writer ? 'no' : 'yes'"
+          },
+          {
+            "label": "Hidden",
+            "value": "row.hidden ? 'yes' : 'no'"
+          }
+        ]
+      }
+    ]
+  },
+  "watches": [
+    {
+      "key": "new_admin",
+      "title": "New admins",
+      "topic": "new_admin",
+      "index": {
+        "kind": "person",
+        "changes": [
+          "admin_given"
+        ]
+      },
+      "says": "People made admins in {system}: {count}"
+    },
+    {
+      "key": "no_two_step",
+      "title": "Accounts without 2-step sign-in",
+      "topic": "no_two_step",
+      "read": {
+        "action": "list_users",
+        "input": {
+          "max_results": "500"
+        },
+        "items": "out.rows.filter(u, !u.isEnrolledIn2Sv && !u.suspended).map(u, {'id': string(u.id), 'title': string(u.primaryEmail)})"
+      },
+      "says": "Accounts in {system} that sign in without 2-step verification: {count}"
+    },
+    {
+      "key": "public_files",
+      "title": "Files anyone can open",
+      "topic": "public_files",
+      "read": {
+        "action": "find_shared_files",
+        "input": {},
+        "items": "out.files.filter(f, f.visibility in ['people_with_link', 'public_on_the_web']).map(f, {'id': f.file_id, 'title': text(f.title) != '' ? text(f.title) : f.file_id})"
+      },
+      "says": "Files in {system} that anyone with the link can open: {count}",
+      "fix": "public_files"
+    },
+    {
+      "key": "unused_accounts",
+      "title": "Accounts unused for 90 days",
+      "topic": "unused_accounts",
+      "read": {
+        "action": "list_users",
+        "input": {
+          "max_results": "500"
+        },
+        "items": "out.rows.filter(u, !u.suspended && text(u.lastLoginTime) < day(now, -90) && text(u.creationTime) < day(now, -90)).map(u, {'id': string(u.id), 'title': text(u.primaryEmail)})"
+      },
+      "says": "Accounts in {system} that haven't been used for 90 days: {count}",
+      "fix": "never_signed_in"
+    },
+    {
+      "key": "storage_full",
+      "title": "Storage nearly full",
+      "topic": "storage_full",
+      "read": {
+        "action": "storage_per_person",
+        "input": {
+          "date": "day(now, -3)",
+          "max_results": "1000"
+        },
+        "items": "out.people.filter(p, double(p.quota_mb) > 0.0 && double(p.used_mb) * 10.0 >= double(p.quota_mb) * 9.0).map(p, {'id': text(p.email), 'title': text(p.email)})"
+      },
+      "says": "People in {system} who have used over 90% of their storage: {count}",
+      "fix": "storage"
     }
   ]
 }
