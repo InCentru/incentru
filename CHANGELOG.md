@@ -4,6 +4,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- The bundled Google Workspace integration is version 1.14.0. Besides people and groups, it
+  manages shared drives and file shares, finds files shared outside the organisation, shows and
+  changes mail forwarding, delegates and out-of-office replies, and manages rooms. The new parts
+  need extra scopes on the service account: see the setup steps in docs/connectors.md.
 - Example Org's sample systems are called staff-directory, helpdesk, website, website-admin and
   shop. A machine that already ran the demo keeps the names it has. A name you use for something
   else is never taken over: the demo's system gets the next free name (helpdesk-2).
