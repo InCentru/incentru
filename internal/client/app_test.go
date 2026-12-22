@@ -35,9 +35,18 @@ func (appOps) Health(context.Context, HealthLocal, bool) (health.View, error) {
 	}}}}, nil
 }
 
-func newAppHarness(t *testing.T) *harness {
+// foundOps also has a routine that found something and told of it here.
+type foundOps struct{ appOps }
+
+func (foundOps) Routines(context.Context) ([]RoutineSummary, error) {
+	return []RoutineSummary{{ID: "morning-check", Name: "Morning check", On: true, Unseen: "0123456789abcdef"}}, nil
+}
+
+func newAppHarness(t *testing.T) *harness { return newAppHarnessWith(t, appOps{}) }
+
+func newAppHarnessWith(t *testing.T, ops Ops) *harness {
 	h := &harness{t: t, now: time.Now()}
-	s, err := Start(Config{Ops: appOps{}, Now: func() time.Time { return h.now }})
+	s, err := Start(Config{Ops: ops, Now: func() time.Time { return h.now }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,5 +184,20 @@ func TestAppLinkOpensTheAppOnceInstalled(t *testing.T) {
 	}
 	if got := AppLink(dir, 7437, "approvals/aaaaaaaa"); got != "http://127.0.0.1:7437/#approvals/aaaaaaaa" {
 		t.Fatalf("with the app removed: %s", got)
+	}
+}
+
+func TestAppStateCountsWhatRoutinesFound(t *testing.T) {
+	h := newAppHarnessWith(t, foundOps{})
+	w := h.do("GET", "/api/app", "", map[string]string{"Authorization": "Bearer " + h.s.Key()})
+	var st AppState
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &st) != nil {
+		t.Fatalf("app state: %d %s", w.Code, w.Body)
+	}
+	if st.Needs.Count != 4 || st.Labels["needs"] != "4 things need you" {
+		t.Fatalf("app state: %+v", st)
+	}
+	if len(st.Needs.More) != 3 || st.Needs.More[1] != (AppItem{Text: "Morning check found something", Route: "home"}) {
+		t.Fatalf("more: %+v", st.Needs.More)
 	}
 }

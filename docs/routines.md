@@ -77,7 +77,8 @@ once.
 
 Every run lands in Activity: which routine, and what it found or did, in a sentence. A routine
 that tells you "here" shows a notification on this computer; you can turn notifications off in
-Settings.
+Settings. What it found also waits on Home, under **Needs you**, and counts in the app's menu,
+until you press **Got it**. A later run that finds nothing takes it off by itself.
 
 The morning summary is an email of everything your routines found and did since the last one,
 the changes that wait for your OK and how many changes incentru noticed. Set it up in Settings:

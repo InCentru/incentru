@@ -215,6 +215,8 @@ type Item struct {
 	Ask  bool      `json:"ask"`
 	Next time.Time `json:"next,omitzero"`
 	Last *Run      `json:"last,omitempty"`
+	// Unseen is the run whose findings the person was told of here and hasn't marked as seen.
+	Unseen string `json:"unseen,omitempty"`
 }
 
 // List is every routine: those made in the app, then those written as files.
@@ -236,6 +238,9 @@ func (e *Engine) List() ([]Item, error) {
 			if it.Last != nil {
 				it.Last.Waiting = nil
 			}
+		}
+		if s.Told != "" && e.st.hasRun(s.Told) {
+			it.Unseen = s.Told
 		}
 		out = append(out, it)
 	}
@@ -264,6 +269,45 @@ func (e *Engine) Get(id string) (Item, error) {
 		}
 	}
 	return Item{}, fmt.Errorf("routine %q: %w", id, ErrNotFound)
+}
+
+// Unseen are the runs whose findings the person was told of here and hasn't marked as
+// seen, one per routine, newest first.
+func (e *Engine) Unseen() ([]*Run, error) {
+	items, err := e.List()
+	if err != nil {
+		return nil, err
+	}
+	var out []*Run
+	for _, it := range items {
+		if it.Unseen == "" {
+			continue
+		}
+		r, err := e.st.run(it.Unseen)
+		if err != nil {
+			continue
+		}
+		r.Waiting = nil
+		out = append(out, r)
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Started.After(out[j].Started) })
+	return out, nil
+}
+
+// Seen marks the run's findings as seen. A run already seen, or replaced by a newer one,
+// is left as it is.
+func (e *Engine) Seen(runID string) error {
+	if !runPattern.MatchString(runID) {
+		return fmt.Errorf("run %q: %w", runID, ErrNotFound)
+	}
+	return e.st.update(func(sf *stateFile) error {
+		for _, s := range sf.Routines {
+			if s != nil && s.Told == runID {
+				s.Told = ""
+			}
+		}
+		return nil
+	})
 }
 
 // asks says a change the routine makes waits for an OK.

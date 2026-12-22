@@ -6,6 +6,7 @@ package routines
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -462,5 +463,62 @@ func TestAMonthlyReportIsEmailedWithStandInsAndAPDF(t *testing.T) {
 	}
 	if strings.Contains(sent, "Mei Chen") {
 		t.Error("the email names a person")
+	}
+}
+
+func TestWhatARoutineToldOfHereStaysUntilSeen(t *testing.T) {
+	now := time.Date(2026, 12, 14, 7, 0, 0, 0, time.Local)
+	w := newWorld(t, now)
+	here, err := w.e.Save(contract.Routine{Name: "Late orders", When: contract.When{Found: &contract.WhenFound{Watches: []string{"c1:not_shipped"}}},
+		Do: []contract.Do{{Tell: &contract.DoTell{Here: true}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	summary, err := w.e.Save(contract.Routine{Name: "Late orders by summary", When: contract.When{Found: &contract.WhenFound{Watches: []string{"c1:not_shipped"}}},
+		Do: []contract.Do{{Tell: &contract.DoTell{Summary: true}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.idx.Save(&index.Snapshot{Conn: "c1", Accounts: []index.Account{{ID: "u1", Name: "Mei Chen"}}}); err != nil {
+		t.Fatal(err)
+	}
+	w.tick()
+	w.set(now.Add(2 * time.Hour))
+	w.tick()
+	runs := w.e.Runs(here.ID)
+	if len(runs) != 1 {
+		t.Fatalf("runs: %+v", runs)
+	}
+	unseen := func() map[string]string {
+		items, err := w.e.List()
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]string{}
+		for _, it := range items {
+			out[it.ID] = it.Unseen
+		}
+		return out
+	}
+	if u := unseen(); u[here.ID] != runs[0].ID || u[summary.ID] != "" {
+		t.Fatalf("unseen: %+v", u)
+	}
+	if got, err := w.e.Unseen(); err != nil || len(got) != 1 || got[0].ID != runs[0].ID || len(got[0].Found) == 0 {
+		t.Fatalf("unseen runs: %+v %v", got, err)
+	}
+	if err := w.e.Seen("0123456789abcdef"); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.e.Seen("../state"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a bad id: %v", err)
+	}
+	if u := unseen(); u[here.ID] != runs[0].ID {
+		t.Fatalf("another run was marked as seen: %+v", u)
+	}
+	if err := w.e.Seen(runs[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := w.e.Unseen(); err != nil || len(got) != 0 || unseen()[here.ID] != "" {
+		t.Fatalf("after seen: %+v %v", got, err)
 	}
 }

@@ -60,6 +60,8 @@ type state struct {
 	Seen []string `json:"seen,omitempty"`
 	// Last is the last run's id.
 	Last string `json:"last,omitempty"`
+	// Told is the run whose findings the person was told of here and hasn't marked as seen.
+	Told string `json:"told,omitempty"`
 }
 
 // summaryState is what incentru remembers of the email summary.
@@ -244,6 +246,15 @@ func (s *store) saveRun(r *Run) error {
 		return err
 	}
 	return fileutil.WriteAtomic(filepath.Join(s.dir, "runs"), r.ID, []byte(ref), 0o600)
+}
+
+// hasRun says the run is kept.
+func (s *store) hasRun(id string) bool {
+	if !runPattern.MatchString(id) {
+		return false
+	}
+	_, err := os.Stat(filepath.Join(s.dir, "runs", id))
+	return err == nil
 }
 
 func (s *store) run(id string) (*Run, error) {

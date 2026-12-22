@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- When a routine that tells you "here" finds something, Home shows it under **Needs you** and the
+  app's menu counts it, until you press **Got it**. The card opens the system it is about, or the
+  routine. The routine's notification opens Home.
 - **Updating from 0.3.0.** Everything set up with 0.3.0 carries over as it is: systems and their
   secrets, masking rules, settings, your own locks, changes waiting for approval, AI sessions, the
   activity record and the signed-in browser. AI tools keep working with the settings 0.3.0 wrote

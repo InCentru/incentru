@@ -25,6 +25,11 @@ type RoutineOps interface {
 	// RoutineRuns are the kept runs of a routine, or of all when id is "", newest first.
 	RoutineRuns(ctx context.Context, id string) ([]RoutineRun, error)
 	RoutineRun(ctx context.Context, id string) (RoutineRun, error)
+	// UnseenRoutineRuns are the runs whose findings the person was told of here and hasn't
+	// marked as seen, one per routine, newest first.
+	UnseenRoutineRuns(ctx context.Context) ([]RoutineRun, error)
+	// SeeRoutineRun marks a run's findings as seen.
+	SeeRoutineRun(ctx context.Context, id string) error
 	ReadyRoutines(ctx context.Context) ([]ReadyRoutine, error)
 	// Watches are what the person's systems can be watched for.
 	Watches(ctx context.Context) ([]WatchInfo, error)
@@ -56,6 +61,8 @@ type RoutineSummary struct {
 	// File is the file it is written in, when it is; such a routine changes in its file.
 	File    string `json:"file,omitempty"`
 	Problem string `json:"problem,omitempty"`
+	// Unseen is the run whose findings the person was told of here and hasn't marked as seen.
+	Unseen string `json:"unseen,omitempty"`
 }
 
 // RoutineDetail is a routine as it is written, and its recent runs.
@@ -160,6 +167,18 @@ func (s *Server) routineRoutes(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("GET /api/routine-runs", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() ([]RoutineRun, error) { return s.ops.RoutineRuns(r.Context(), "") }))
+	})
+	mux.HandleFunc("GET /api/routine-findings", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() ([]RoutineRun, error) {
+			runs, err := s.ops.UnseenRoutineRuns(r.Context())
+			if runs == nil {
+				runs = []RoutineRun{}
+			}
+			return runs, err
+		}))
+	})
+	mux.HandleFunc("POST /api/routine-runs/{run}/seen", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() (struct{}, error) { return struct{}{}, s.ops.SeeRoutineRun(r.Context(), r.PathValue("run")) }))
 	})
 	mux.HandleFunc("GET /api/routine-runs/{run}", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (RoutineRun, error) { return s.ops.RoutineRun(r.Context(), r.PathValue("run")) }))

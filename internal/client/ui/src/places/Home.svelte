@@ -54,6 +54,7 @@
     load("tasks", "/api/tasks");
     load("index", "/api/index");
     load("activity", "/api/activity?days=1");
+    load("findings", "/api/routine-findings");
     // Testing the systems can take seconds: the last answer stays on the screen until then.
     load("health", "/api/health");
   }
@@ -92,6 +93,18 @@
     busy = "";
   }
 
+  async function gotIt(key: string, run: string) {
+    busy = key;
+    delete failed[key];
+    try {
+      await post(`/api/routine-runs/${encodeURIComponent(run)}/seen`);
+      keep({ findings: (answers().findings || []).filter((r) => r.id !== run) });
+    } catch (e) {
+      failed[key] = (e as Error).message;
+    }
+    busy = "";
+  }
+
   async function tryMadeUp() {
     busy = "company";
     delete failed.company;
@@ -116,7 +129,7 @@
 {/snippet}
 
 {#snippet needs()}
-  {#if view.needs.length || errors.overview || errors.health || errors.approvals}
+  {#if view.needs.length || errors.overview || errors.health || errors.approvals || errors.findings}
     <Section id="needs" title={t("Needs you")}>
       {#each view.needs as need (need.key)}
         <Card title={need.title}>
@@ -129,10 +142,16 @@
             {#if need.button}<Button kind="primary" href={need.button.href}>{need.button.label}</Button>{/if}
             {#if need.item?.fix}{@render fixButton(need.key, need.item, need.item.fix, true)}{/if}
             {#if need.item?.more}{@render fixButton(need.key, need.item, need.item.more, false)}{/if}
+            {#if need.seen}
+              {@const run = need.seen}
+              <Button kind="secondary" disabled={!!busy} onclick={() => gotIt(need.key, run)}>
+                {busy === need.key ? t("Working…") : t("Got it")}
+              </Button>
+            {/if}
           {/snippet}
         </Card>
       {/each}
-      {#each new Set([errors.overview, errors.approvals, errors.health].filter((e) => e !== undefined)) as text (text)}
+      {#each new Set([errors.overview, errors.approvals, errors.findings, errors.health].filter((e) => e !== undefined)) as text (text)}
         <ErrorBox {text} />
       {/each}
     </Section>

@@ -2690,5 +2690,10 @@
  "No AI tool is connected, so there is nothing to pause.": "Niciun instrument AI nu este conectat, deci nu ai ce pune pe pauză.",
  "%s doesn't accept incentru's sign-in. Sign in again and everything that waited carries on.": "%s nu acceptă conectarea incentru. Conectează-te din nou și tot ce aștepta continuă.",
  "Add it anyway": "Adaugă-l oricum",
- "Example Org is already running in another copy of incentru on this computer. Stop it there first, then try again.": "Example Org rulează deja într-o altă copie incentru pe acest computer. Oprește-o acolo, apoi încearcă din nou."
+ "Example Org is already running in another copy of incentru on this computer. Stop it there first, then try again.": "Example Org rulează deja într-o altă copie incentru pe acest computer. Oprește-o acolo, apoi încearcă din nou.",
+ "%s found something": "%s a găsit ceva",
+ "{routine} found something": "{routine} a găsit ceva",
+ "Open {system}": "Deschide {system}",
+ "See the routine": "Vezi rutina",
+ "Got it": "Am înțeles"
 }

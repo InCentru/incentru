@@ -695,6 +695,17 @@ func (e *Engine) tell(ctx context.Context, r contract.Routine, run *Run, t contr
 		e.notify(Notice{ID: "routine-" + run.ID, Title: r.Name, Body: strings.Join(lines, "\n"), Run: run.ID})
 		run.Did = append(run.Did, i18n.F("Told you here."))
 	}
+	if t.Here {
+		// Home shows the findings until the person marks them as seen; a run that found
+		// nothing means there is nothing left to show.
+		e.setState(run.Routine, func(x *state) {
+			if len(fs) > 0 {
+				x.Told = run.ID
+			} else {
+				x.Told = ""
+			}
+		})
+	}
 	if t.Email {
 		to := e.recipients(r, t.To)
 		run.attach = len(run.reportPDF) > 0 && e.canAttach()

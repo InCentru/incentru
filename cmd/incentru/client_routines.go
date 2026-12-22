@@ -46,7 +46,7 @@ func (o *nodeOps) keyedRoutineEngine() (*routines.Engine, bool, error) {
 		notify := o.notify
 		o.tasksMu.Unlock()
 		if notify != nil {
-			if err := notify(client.Notice{ID: n.ID, Title: n.Title, Body: n.Body, Route: "tasks"}); err != nil {
+			if err := notify(client.Notice{ID: n.ID, Title: n.Title, Body: n.Body, Route: "home"}); err != nil {
 				o.log.Warn("the desktop notification could not be shown", "error", err)
 			}
 		}
@@ -131,7 +131,7 @@ func readyName(lang string, r contract.Routine) string {
 func routineSummary(lang string, e *routines.Engine, it routines.Item) client.RoutineSummary {
 	s := client.RoutineSummary{ID: it.ID, Name: readyName(lang, it.Routine), Ready: it.Ready, On: it.On, Ask: it.Ask,
 		When: routines.WhenWords(it.Routine).In(lang, nil), Last: e.LastWords(lang, it.Last), Next: it.Next,
-		File: it.File, Problem: it.Problem}
+		File: it.File, Problem: it.Problem, Unseen: it.Unseen}
 	switch {
 	case it.When.Schedule != nil:
 		s.Starts = "schedule"
@@ -287,6 +287,30 @@ func (o *nodeOps) RoutineRun(ctx context.Context, id string) (client.RoutineRun,
 		return client.RoutineRun{}, routineProblem(err)
 	}
 	return routineRun(i18n.From(ctx), e, r), nil
+}
+
+func (o *nodeOps) UnseenRoutineRuns(ctx context.Context) ([]client.RoutineRun, error) {
+	e, err := o.routineEngine()
+	if err != nil {
+		return nil, err
+	}
+	runs, err := e.Unseen()
+	if err != nil {
+		return nil, err
+	}
+	out := []client.RoutineRun{}
+	for _, r := range runs {
+		out = append(out, routineRun(i18n.From(ctx), e, r))
+	}
+	return out, nil
+}
+
+func (o *nodeOps) SeeRoutineRun(ctx context.Context, id string) error {
+	e, err := o.routineEngine()
+	if err != nil {
+		return err
+	}
+	return routineProblem(e.Seen(id))
 }
 
 func (o *nodeOps) ReadyRoutines(ctx context.Context) ([]client.ReadyRoutine, error) {
