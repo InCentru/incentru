@@ -4,6 +4,23 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- Tasks started from a person's page find that person on a new computer too. Before the first
+  system was added, the task engine could not read the list of people, so the check step showed
+  an internal number and an error instead of the person.
+- Adding a system checks it first. When the sign-in or address is wrong, the form stays with the
+  reason and how to fix it, and "Add it anyway" adds it as it is.
+- "AI on" and "your AI tools made N requests" count only what an AI tool did, not the tasks and
+  routines you run in the app.
+- A routine's summary reads right for one ("Certificates or domains on Example that run out soon:
+  1"), and a system's line says "Websites: 1 and domains: 1".
+- Smaller fixes for people new to the app: Home no longer repeats Find as a button under the search
+  field; the website step of the first questions asks only for the address and says so; a report's
+  figures line up under their labels; the period "Last week" has a name; Copy safely leads back
+  to Home; an AI tool's unreadable settings file is not called something that needs you; Settings
+  doesn't offer to pause AI when no AI tool is connected; the activity log's check reads in plain
+  words; undo lists only what couldn't be undone; the person picker in tasks works with the arrow
+  keys; and built-in systems are described by what they do, not by what an AI can do with them.
+
 - Wording fixes in the app: it is "the app" in what the AI tool is told and in the window title,
   the check step reads "Make the change" for one change, an account that is not locked no longer
   shows as going from "not locked" to "unlocked", and the first-run sign-in title no longer has a

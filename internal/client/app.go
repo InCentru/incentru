@@ -227,10 +227,11 @@ func (s *Server) findProblems(ctx context.Context) ([]AppItem, bool) {
 	return out, true
 }
 
-// notNeeded are the checks that are no reason to call the person: an AI tool is optional, a first
-// system is offered on Home, and pausing was their own choice, shown on every page. Home leaves
-// out the same ones (ui/src/places/home.ts), so both show the same number.
-var notNeeded = map[string]bool{"ai-none": true, "system-none": true, "paused": true}
+// notNeeded are the checks that are no reason to call the person: an AI tool is optional (also
+// one whose settings file incentru can't read), a first system is offered on Home, and pausing was
+// their own choice, shown on every page. Home leaves out the same ones (ui/src/places/home.ts), so
+// both show the same number.
+var notNeeded = map[string]bool{"ai-none": true, "ai-unreadable": true, "system-none": true, "paused": true}
 
 // problemsWait is how long the app's menu waits for the problems before it shows the last ones
 // found.

@@ -25,10 +25,10 @@ integrations from the marketplace: see [Integrations](integrations.md).
 | [GitLab](#gitlab) | `gitlab` | declarative | code | Find GitLab users, block or unblock them, manage group members, and open and comment on issues. |
 | [Google Workspace](#google_workspace) | `google_workspace` | declarative | directory | Find, add and suspend people in Google Workspace, move them between organisational units and change their groups. |
 | [Grafana](#grafana) | `grafana` | declarative | monitoring | Find and add people in Grafana, set their roles, turn off or remove accounts, and manage teams. |
-| [HTTP API](#http) | `http` | builtin | http | Your AI can call a web service's API, while the sign-in details stay on this computer. |
+| [HTTP API](#http) | `http` | builtin | http | Call a web service's API, while the sign-in details stay on this computer. |
 | [Jira](#jira) | `jira` | declarative | issues | Create, find and read Jira issues, comment on them, assign them and move them along. |
 | [Keycloak](#keycloak) | `keycloak` | declarative | identity | Find, add, change and turn off Keycloak users, set passwords, and manage their groups and roles. |
-| [LDAP and Active Directory](#ldap) | `ldap` | builtin | directory | Your AI can look up and change people, groups and passwords in Active Directory or another LDAP directory. |
+| [LDAP and Active Directory](#ldap) | `ldap` | builtin | directory | Look up and change people, groups and passwords in Active Directory or another LDAP directory. |
 | [The model](#llm) | `llm` | declarative | ai | Your AI can ask another language model, such as one running on this computer, and see which models it offers. |
 | [Mailbox](#mailbox) | `mailbox` | builtin | mail | Count, find and read mail in a mailbox (IMAP), and turn messages from a form or a supplier into lists. Reads only, unless you allow changes. |
 | [Matrix](#matrix) | `matrix` | declarative | chat | Send messages to Matrix rooms, invite or remove people, and add or deactivate users on a Synapse server. |
@@ -40,14 +40,14 @@ integrations from the marketplace: see [Integrations](integrations.md).
 | [Okta](#okta) | `okta` | declarative | identity | Find, add, change, suspend and delete people in Okta, reset passwords, and manage group members. |
 | [PagerDuty](#pagerduty) | `pagerduty` | declarative | alerts | Raise PagerDuty alerts for the people on call, then acknowledge or resolve them. |
 | [Redmine](#redmine) | `redmine` | declarative | issues | Create and update Redmine issues, manage users and who is in each project, and list projects. |
-| [SCIM](#scim) | `scim` | declarative | identity | Your AI can find, add, turn on and off, and remove users, and manage group members, in any system with a SCIM 2.0 API. |
+| [SCIM](#scim) | `scim` | declarative | identity | Find, add, turn on and off, and remove users, and manage group members, in any system with a SCIM 2.0 API. |
 | [Password generator](#secret) | `secret` | builtin | utility | Your AI can make a new random password on this computer without ever seeing it. |
 | [ServiceNow](#servicenow) | `servicenow` | declarative | helpdesk | Open and update ServiceNow incidents, update records in bulk, see breached SLAs and survey answers, query any table and manage users. |
 | [Slack](#slack) | `slack` | declarative | chat | Send Slack messages, find people by email, and create channels and change who is in them. |
-| [SMTP mail](#smtp) | `smtp` | builtin | mail | Your AI can send email through your mail server, from the address you choose. |
+| [SMTP mail](#smtp) | `smtp` | builtin | mail | Send email through your mail server, from the address you choose. |
 | [Snipe-IT](#snipe_it) | `snipe_it` | declarative | assets | Find assets in Snipe-IT, check them out to people and back in, and manage people. |
 | [Spreadsheets](#spreadsheet) | `spreadsheet` | builtin | database | Read CSV and Excel files on this computer, find rows, and save lists and reports as new files. |
-| [SQL database](#sql) | `sql` | builtin | database | Your AI can read and change data in a PostgreSQL, MySQL or SQL Server database. |
+| [SQL database](#sql) | `sql` | builtin | database | Read and change data in a PostgreSQL, MySQL or SQL Server database. |
 | [Website](#website) | `website` | builtin | website | See whether your websites are up, when their certificate and domain run out, and find broken links. Needs only the address. |
 | [Zendesk](#zendesk) | `zendesk` | declarative | helpdesk | Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users. |
 
@@ -606,7 +606,7 @@ Key `grafana`, declarative module, version 1.3.0, published by incentru. Capabil
 
 ## HTTP API
 
-Your AI can call a web service's API, while the sign-in details stay on this computer.
+Call a web service's API, while the sign-in details stay on this computer.
 
 Key `http`, builtin module, version 1.0.0, published by incentru. Capabilities: test, poll.
 
@@ -751,7 +751,7 @@ Key `keycloak`, declarative module, version 1.3.1, published by incentru. Capabi
 
 ## LDAP and Active Directory
 
-Your AI can look up and change people, groups and passwords in Active Directory or another LDAP directory.
+Look up and change people, groups and passwords in Active Directory or another LDAP directory.
 
 Key `ldap`, builtin module, version 1.0.0, published by incentru. Capabilities: test, discover, classify, search.
 
@@ -1295,7 +1295,7 @@ Key `redmine`, declarative module, version 1.2.1, published by incentru. Capabil
 
 ## SCIM
 
-Your AI can find, add, turn on and off, and remove users, and manage group members, in any system with a SCIM 2.0 API.
+Find, add, turn on and off, and remove users, and manage group members, in any system with a SCIM 2.0 API.
 
 Key `scim`, declarative module, version 1.0.0, published by incentru. Capabilities: test, classify.
 
@@ -1462,7 +1462,7 @@ Key `slack`, declarative module, version 1.2.0, published by incentru. Capabilit
 
 ## SMTP mail
 
-Your AI can send email through your mail server, from the address you choose.
+Send email through your mail server, from the address you choose.
 
 Key `smtp`, builtin module, version 1.0.0, published by incentru. Capabilities: test.
 
@@ -1587,7 +1587,7 @@ Key `spreadsheet`, builtin module, version 1.0.0, published by incentru. Capabil
 
 ## SQL database
 
-Your AI can read and change data in a PostgreSQL, MySQL or SQL Server database.
+Read and change data in a PostgreSQL, MySQL or SQL Server database.
 
 Key `sql`, builtin module, version 1.0.0, published by incentru. Capabilities: test, discover, classify.
 

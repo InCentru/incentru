@@ -20,7 +20,7 @@ test("a working system says what it holds", () => {
   const a = example();
   a.index!.systems![0].kinds = [{ kind: "person", label: "People", count: 214 }, { kind: "group", label: "Groups", count: 3 }];
   a.index!.systems![0].last = new Date(2026, 0, 5, 8, 58).toISOString();
-  expect(cards(a, () => false, now)[0]).toMatchObject({ state: "Working", line: "214 people and 3 groups. Listed 2 minutes ago." });
+  expect(cards(a, () => false, now)[0]).toMatchObject({ state: "Working", line: "People: 214 and groups: 3. Listed 2 minutes ago." });
 });
 
 const connectors = [

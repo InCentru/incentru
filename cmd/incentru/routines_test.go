@@ -108,3 +108,32 @@ func TestRoutinesRunOnceTheMachineHasAKey(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 }
+
+func TestTasksFindPeopleOnceTheMachineHasAKey(t *testing.T) {
+	directory := t.TempDir()
+	if err := os.Chmod(directory, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	ops := &nodeOps{directory: directory, explicitDir: true, getenv: func(string) string { return "" }, log: quietLog()}
+	before, err := ops.taskEngine()
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := local.Open(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Key(); err != nil {
+		t.Fatal(err)
+	}
+	after, err := ops.taskEngine()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after == before || !ops.tasksKeyed {
+		t.Fatal("the engine made before the key was kept")
+	}
+	if again, _ := ops.taskEngine(); again != after {
+		t.Fatal("the keyed engine was made again")
+	}
+}

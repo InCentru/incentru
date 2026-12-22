@@ -7,7 +7,7 @@
   "version": "1.0.0",
   "publisher": "incentru",
   "category": "database",
-  "description": "Your AI can read and change data in a PostgreSQL, MySQL or SQL Server database.",
+  "description": "Read and change data in a PostgreSQL, MySQL or SQL Server database.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#sql",
   "logo": "logo.svg",
   "connection": {
@@ -322,7 +322,7 @@
   },
   "translations": {
     "ro": {
-      "Your AI can read and change data in a PostgreSQL, MySQL or SQL Server database.": "AI-ul tău poate citi și modifica date într-o bază de date PostgreSQL, MySQL sau SQL Server.",
+      "Read and change data in a PostgreSQL, MySQL or SQL Server database.": "Citește și modifică date într-o bază de date PostgreSQL, MySQL sau SQL Server.",
       "Server address": "Adresa serverului",
       "The name or address of the computer that runs the database, for example db.example.org. Your hosting provider or IT administrator can tell you.": "Numele sau adresa computerului pe care rulează baza de date, de exemplu db.example.org. Furnizorul tău de hosting sau administratorul IT îți poate spune.",
       "Your hosting control panel → Databases (look for \"Host\" or \"Server\"). WordPress sites: the DB_HOST line in wp-config.php.": "Panoul de control al hostingului → Databases (caută „Host” sau „Server”). Site-uri WordPress: linia DB_HOST din wp-config.php.",

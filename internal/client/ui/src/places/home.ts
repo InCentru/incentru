@@ -3,7 +3,7 @@
 
 // What Home shows, worked out from the Client's answers. Nothing here draws or asks for anything.
 
-import { OWN, type Answers } from "../lib/cache";
+import { isOwn, type Answers } from "../lib/cache";
 import { t, tn } from "../lib/i18n";
 import { to } from "../lib/router";
 import type { HealthItem } from "../lib/types";
@@ -34,10 +34,11 @@ export interface HomeView {
   unfinished: boolean;
 }
 
-// These checks are no reason to call the person: an AI tool is optional, a first system is offered
-// below, and pausing was their own choice, shown on every screen. The tray leaves out the same
-// ones (notNeeded in internal/client/app.go), so both show the same number.
-const NOT_NEEDED = new Set(["ai-none", "system-none", "paused"]);
+// These checks are no reason to call the person: an AI tool is optional (also one whose settings
+// file incentru can't read), a first system is offered below, and pausing was their own choice,
+// shown on every screen. The tray leaves out the same ones (notNeeded in internal/client/app.go),
+// so both show the same number.
+const NOT_NEEDED = new Set(["ai-none", "ai-unreadable", "system-none", "paused"]);
 
 const SHOWN_CHANGES = 3;
 
@@ -90,7 +91,7 @@ function greeting(now: Date, n: number | null): string {
 
 function today(a: Answers): string {
   if (!a.activity) return "";
-  const tools = (a.activity.today.tools || []).filter((x) => x.tool !== OWN);
+  const tools = (a.activity.today.tools || []).filter((x) => !isOwn(x.tool));
   const requests = tools.reduce((n, x) => n + x.requests, 0);
   const changes = tools.reduce((n, x) => n + x.changes, 0);
   if (!requests) return t("Nothing has happened yet today.");

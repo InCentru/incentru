@@ -7,7 +7,7 @@
   "version": "1.0.0",
   "publisher": "incentru",
   "category": "directory",
-  "description": "Your AI can look up and change people, groups and passwords in Active Directory or another LDAP directory.",
+  "description": "Look up and change people, groups and passwords in Active Directory or another LDAP directory.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#ldap",
   "logo": "logo.svg",
   "connection": {
@@ -552,7 +552,7 @@
       "Groups": "Grupuri",
       "Job title": "Funcție",
       "People": "Persoane",
-      "Your AI can look up and change people, groups and passwords in Active Directory or another LDAP directory.": "AI-ul tău poate căuta și modifica persoane, grupuri și parole în Active Directory sau în alt director LDAP.",
+      "Look up and change people, groups and passwords in Active Directory or another LDAP directory.": "Caută și modifică persoane, grupuri și parole în Active Directory sau în alt director LDAP.",
       "Directory address": "Adresa directorului",
       "The address of your directory server. Use ldaps:// followed by the server name for a protected connection (port 636), or ldap:// for a plain one (port 389). The port is added for you when you leave it out. Your IT administrator can tell you the server name.": "Adresa serverului tău de director. Folosește ldaps:// urmat de numele serverului pentru o conexiune protejată (portul 636), sau ldap:// pentru una simplă (portul 389). Portul se adaugă singur dacă nu îl scrii. Administratorul tău IT îți poate spune numele serverului.",
       "ldaps://ldap.example.org:636": "ldaps://ldap.example.org:636",

@@ -896,7 +896,7 @@
         "action": "watch_new",
         "when": "out.found"
       },
-      "says": "{count} new messages on {system}"
+      "says": "New messages on {system}: {count}"
     }
   ],
   "translations": {
@@ -949,7 +949,7 @@
       "Messages": "Mesaje",
       "From": "De la",
       "New mail": "Emailuri noi",
-      "{count} new messages on {system}": "{count} mesaje noi pe {system}"
+      "New messages on {system}: {count}": "Mesaje noi pe {system}: {count}"
     }
   }
 }

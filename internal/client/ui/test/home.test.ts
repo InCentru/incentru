@@ -41,8 +41,8 @@ test("nothing is claimed before it is known", () => {
 test("the systems' tasks come first, with or without an AI tool", () => {
   const a = example();
   a.overview.ai_used = false;
-  expect(homeView(a, morning).jobs.map((j) => j.href)).toEqual(["#task/recipe%3Asomeone_leaving", "#find", "#copy", "#connect", "#systems"]);
-  expect(homeView({ ...a, tasks: undefined }, morning).jobs.map((j) => j.key)).toEqual(["find", "copy", "add", "check"]);
+  expect(homeView(a, morning).jobs.map((j) => j.href)).toEqual(["#task/recipe%3Asomeone_leaving", "#copy", "#connect", "#systems"]);
+  expect(homeView({ ...a, tasks: undefined }, morning).jobs.map((j) => j.key)).toEqual(["copy", "add", "check"]);
 });
 
 test("a change a routine asks for names the routine", () => {

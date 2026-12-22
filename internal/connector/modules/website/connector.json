@@ -873,7 +873,7 @@
         "action": "watch_down",
         "when": "out.found"
       },
-      "says": "{count} websites on {system} don't answer"
+      "says": "Websites on {system} that don't answer: {count}"
     },
     {
       "key": "expiring",
@@ -883,7 +883,7 @@
         "action": "watch_expiring",
         "when": "out.found"
       },
-      "says": "{count} certificates or domains on {system} run out soon"
+      "says": "Certificates or domains on {system} that run out soon: {count}"
     },
     {
       "key": "dns_changed",
@@ -903,7 +903,7 @@
         "action": "watch_new_broken_links",
         "when": "out.found"
       },
-      "says": "{count} new broken links on {system}"
+      "says": "New broken links on {system}: {count}"
     }
   ],
   "translations": {
@@ -947,10 +947,10 @@
       "Certificate or domain running out": "Certificat sau domeniu care expiră",
       "DNS records changed": "Înregistrări DNS schimbate",
       "New broken links": "Linkuri stricate noi",
-      "{count} websites on {system} don't answer": "{count} site-uri de pe {system} nu răspund",
-      "{count} certificates or domains on {system} run out soon": "{count} certificate sau domenii de pe {system} expiră curând",
+      "Websites on {system} that don't answer: {count}": "Site-uri de pe {system} care nu răspund: {count}",
+      "Certificates or domains on {system} that run out soon: {count}": "Certificate sau domenii de pe {system} care expiră curând: {count}",
       "DNS records changed on {system}": "S-au schimbat înregistrări DNS pe {system}",
-      "{count} new broken links on {system}": "{count} linkuri stricate noi pe {system}",
+      "New broken links on {system}: {count}": "Linkuri stricate noi pe {system}: {count}",
       "Tell how often a website was up": "Spune cât de des a funcționat un site",
       "Website uptime": "Funcționarea site-ului",
       "How often the website answered and how fast, from incentru's own checks.": "Cât de des a răspuns site-ul și cât de repede, din verificările făcute de incentru.",

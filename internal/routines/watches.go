@@ -52,7 +52,7 @@ func (w watch) ref() string {
 
 var newAdmins = contract.Watch{Key: NewAdmins, Title: "New admins", Topic: "new_admin",
 	Index: &contract.WatchIndex{Kind: index.KindPerson, Changes: []string{index.AdminGiven}},
-	Says:  "{count} people became admins on {system}"}
+	Says:  "People who became admins on {system}: {count}"}
 
 // Watches are the watches the person's connections offer, and incentru's own.
 func (e *Engine) Watches() []WatchInfo {

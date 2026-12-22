@@ -34,6 +34,8 @@
   let naming = $state(false);
   let address = $state("");
   let result = $state<Result | null>(null);
+  // anyway is set once a check before adding failed: the next press adds the system as it is.
+  let anyway = $state(false);
   let busy = $state("");
   let problem = $state("");
 
@@ -93,7 +95,9 @@
   }
 
   // add signs in first when the system signs in with a button and nothing was pasted, so one
-  // press is enough; then it saves the system, checks it and shows its page.
+  // press is enough; then it checks what was typed. When that works, or the person asks to add it
+  // anyway, it saves the system, checks it and shows its page; otherwise the form stays with the
+  // reason, so a wrong key is fixed here rather than on a red page.
   async function add() {
     const d = website ? null : form!.draft();
     if (oneButton && d && !d.sign_in && !Object.keys(d.secrets).length) {
@@ -108,6 +112,15 @@
     busy = "add";
     problem = "";
     try {
+      if (!anyway) {
+        const first = await post<Result>("/api/connections/test", body()).catch(() => null);
+        if (first && !first.works) {
+          result = first;
+          anyway = true;
+          busy = "";
+          return;
+        }
+      }
       const saved = await post<{ name?: string }>("/api/connections", body());
       const as = saved?.name || shownName;
       const tested = await post<Result>(`/api/connections/${encodeURIComponent(as)}/test`, {}).catch(() => undefined);
@@ -124,10 +137,10 @@
   {#if website}
     <label class="field">
       <span class="label">{t("The website's address")}</span>
-      <input class="input" type="url" inputmode="url" bind:value={address} placeholder={t("example.org")} autocomplete="off" spellcheck="false" />
+      <input class="input" type="url" inputmode="url" bind:value={address} oninput={() => { result = null; anyway = false; }} placeholder={t("example.org")} autocomplete="off" spellcheck="false" />
     </label>
   {:else}
-    {#key connector}<SystemForm bind:this={form} {connector} mode="new" name={shownName} onchange={() => (result = null)} />{/key}
+    {#key connector}<SystemForm bind:this={form} {connector} mode="new" name={shownName} onchange={() => { result = null; anyway = false; }} />{/key}
   {/if}
 
   <details class="more" open={naming} ontoggle={(e) => (naming = (e.currentTarget as HTMLDetailsElement).open || naming)}>
@@ -143,8 +156,8 @@
   {#if problem}<ErrorBox text={problem} />{/if}
 
   <div class="buttons">
-    <Button kind="primary" size="large" disabled={!!busy} onclick={add}>
-      {busy === "add" ? t("Working…") : oneButton && !website ? connector.sign_in || t("Add {system}", { system: title }) : t("Add {system}", { system: title })}
+    <Button kind={anyway ? "secondary" : "primary"} size="large" disabled={!!busy} onclick={add}>
+      {busy === "add" ? t("Working…") : anyway ? t("Add it anyway") : oneButton && !website ? connector.sign_in || t("Add {system}", { system: title }) : t("Add {system}", { system: title })}
     </Button>
     <Button disabled={!!busy} onclick={check}>{busy === "check" ? t("Checking…") : t("Check it")}</Button>
   </div>

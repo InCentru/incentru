@@ -26,14 +26,17 @@ import (
 func (o *nodeOps) taskEngine() (*tasks.Engine, error) {
 	o.tasksMu.Lock()
 	defer o.tasksMu.Unlock()
-	if o.tasks != nil {
+	if o.tasks != nil && (o.tasksKeyed || !hasLocalKey(o.directory)) {
 		return o.tasks, nil
 	}
+	// An engine made before the machine had a key cannot find people or keep scheduled runs: it is
+	// made again once the key is there.
+	keyed := hasLocalKey(o.directory)
 	e, err := newTaskEngine(o.directory, o.locksFile, o.getenv, o.log, o.taskFinished)
 	if err != nil {
 		return nil, err
 	}
-	o.tasks = e
+	o.tasks, o.tasksKeyed = e, keyed
 	return e, nil
 }
 
@@ -238,6 +241,8 @@ func periodLabel(ctx context.Context, key string) string {
 		return i18n.Tc(ctx, "This month")
 	case "last_month":
 		return i18n.Tc(ctx, "Last month")
+	case "last_week":
+		return i18n.Tc(ctx, "Last week")
 	case "last_7_days":
 		return i18n.Tc(ctx, "The last 7 days")
 	case "last_30_days":

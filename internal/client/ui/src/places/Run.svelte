@@ -108,8 +108,9 @@
       </div>
     </div>
   {/if}
-  {#if undone}
-    <ul class="undone">{#each undone.steps || [] as s (s.id)}<li><Dot state={s.ok ? "ok" : "bad"} />{s.system} · {s.title}: {s.ok ? t("Undone") : s.message || t("Couldn't undo it")}</li>{/each}</ul>
+  <!-- The steps above already say which were undone: only what could not be undone is repeated here. -->
+  {#if undone?.steps?.some((s) => !s.ok)}
+    <ul class="undone">{#each undone.steps.filter((s) => !s.ok) as s (s.id)}<li><Dot state="bad" />{s.system} · {s.title}: {s.message || t("Couldn't undo it")}</li>{/each}</ul>
   {/if}
 
   <div class="buttons">

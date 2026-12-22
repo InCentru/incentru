@@ -7,7 +7,7 @@
   "version": "1.0.0",
   "publisher": "incentru",
   "category": "http",
-  "description": "Your AI can call a web service's API, while the sign-in details stay on this computer.",
+  "description": "Call a web service's API, while the sign-in details stay on this computer.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#http",
   "logo": "logo.svg",
   "connection": {
@@ -168,7 +168,7 @@
   },
   "translations": {
     "ro": {
-      "Your AI can call a web service's API, while the sign-in details stay on this computer.": "AI-ul tău poate apela API-ul unui serviciu web, în timp ce datele de autentificare rămân pe acest computer.",
+      "Call a web service's API, while the sign-in details stay on this computer.": "Apelează API-ul unui serviciu web, în timp ce datele de autentificare rămân pe acest computer.",
       "Address of the API": "Adresa API-ului",
       "The web address that all requests start from, for example https://api.example.org/v1. Requests cannot go outside it. The system's developer or API documentation lists it.": "Adresa web de la care pornesc toate cererile, de exemplu https://api.example.org/v1. Cererile nu pot ieși din ea. O găsești în documentația pentru dezvoltatori sau API a sistemului.",
       "The system's settings or developer pages → API (look for \"API address\", \"endpoint\" or \"base URL\").": "Setările sistemului sau paginile pentru dezvoltatori → API (caută „API address”, „endpoint” sau „base URL”).",

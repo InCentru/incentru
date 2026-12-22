@@ -59,7 +59,8 @@
     if (!answers().health) ask("health", "/api/health").catch(() => {});
     get<TaskSummary[] | null>(`/api/tasks?system=${encodeURIComponent(who)}`).then((k) => (tasks = k || []), () => (tasks = []));
     get<{ items: Advice[] | null }>("/api/recommendations")
-      .then((r) => (advice = (r.items || []).filter((a) => a.subject === who && !a.dismissed)), () => (advice = []));
+      // Advice that only leads back to this page says nothing the page doesn't already show.
+      .then((r) => (advice = (r.items || []).filter((a) => a.subject === who && !a.dismissed && a.link !== to("connections", who))), () => (advice = []));
   }
   $effect(() => {
     void app.routeId;
@@ -206,7 +207,7 @@
       {#if list}
         <div class="tile">
           <span class="label">{t("List of what's here")}</span>
-          <span class="value">{list.words || list.state}</span>
+          <span class="value" class:sentence={(list.words || list.state).length > 24}>{list.words || list.state}</span>
           {#if list.last}<span class="note">{t("Listed {when}", { when: when(list.last) })}</span>{/if}
         </div>
       {/if}
@@ -361,6 +362,7 @@
   .label{font-size:14px;color:var(--text-2)}
   .label::first-letter{text-transform:uppercase}
   .value{font-size:22px;font-weight:600;overflow-wrap:anywhere}
+  .value.sentence{font-size:16px;font-weight:500;line-height:1.4}
   .note{font-size:14px;color:var(--text-2)}
   .checks{list-style:none;display:flex;flex-direction:column;gap:8px}
   .checks li{display:flex;align-items:center;gap:10px}

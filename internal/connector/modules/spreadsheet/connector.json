@@ -559,7 +559,7 @@
         "action": "watch_changed",
         "when": "out.found"
       },
-      "says": "{count} spreadsheets changed on {system}"
+      "says": "Spreadsheets changed on {system}: {count}"
     }
   ],
   "translations": {
@@ -595,7 +595,7 @@
       "Spreadsheet rows": "Rânduri de tabel",
       "Sheet": "Foaie",
       "Spreadsheets changed": "Tabele schimbate",
-      "{count} spreadsheets changed on {system}": "{count} tabele schimbate pe {system}"
+      "Spreadsheets changed on {system}: {count}": "Tabele schimbate pe {system}: {count}"
     }
   }
 }

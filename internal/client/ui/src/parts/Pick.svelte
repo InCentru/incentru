@@ -46,6 +46,25 @@
     looked = false;
   }
   const where = (i: FindItem) => [i.detail, (i.systems || (i.system ? [i.system] : [])).join(", ")].filter(Boolean).join(" · ");
+
+  let list = $state<HTMLUListElement>();
+
+  /** keys lets the arrow keys move between the field and what was found, and Enter in the field
+   * choose the first one found. */
+  function keys(e: KeyboardEvent) {
+    const buttons = [...(list?.querySelectorAll("button") || [])];
+    if (!buttons.length) return;
+    const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const next = at + (e.key === "ArrowDown" ? 1 : -1);
+      if (next < 0) (at >= 0 ? list?.previousElementSibling as HTMLElement | null : null)?.focus();
+      else buttons[Math.min(next, buttons.length - 1)].focus();
+    } else if (e.key === "Enter" && at < 0) {
+      e.preventDefault();
+      choose(found[0]);
+    }
+  }
 </script>
 
 {#if value}
@@ -56,11 +75,11 @@
   </div>
 {:else}
   <input class="in" {id} type="search" autocomplete="off" spellcheck="false" bind:value={text} oninput={typed}
-    placeholder={t("Type a name to search")} aria-label={label} />
+    placeholder={t("Type a name to search")} aria-label={label} onkeydown={keys} />
   {#if found.length}
-    <ul class="found" aria-label={t("Found")}>
+    <ul class="found" aria-label={t("Found")} bind:this={list}>
       {#each found as item (item.kind + item.id)}
-        <li><button type="button" onclick={() => choose(item)}>
+        <li><button type="button" onclick={() => choose(item)} onkeydown={keys}>
           <Initials name={item.title} />
           <span class="who"><strong>{item.title}</strong>{#if where(item)}<span>{where(item)}</span>{/if}</span>
         </button></li>

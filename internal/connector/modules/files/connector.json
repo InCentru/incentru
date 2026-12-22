@@ -761,7 +761,7 @@
         "action": "watch_new_files",
         "when": "out.found"
       },
-      "says": "{count} new files on {system}"
+      "says": "New files on {system}: {count}"
     }
   ],
   "translations": {
@@ -820,7 +820,7 @@
       "Backup missing or old": "Copie de siguranță lipsă sau veche",
       "The newest backup on {system} is missing or old": "Cea mai nouă copie de siguranță de pe {system} lipsește sau e veche",
       "New files": "Fișiere noi",
-      "{count} new files on {system}": "{count} fișiere noi pe {system}"
+      "New files on {system}: {count}": "Fișiere noi pe {system}: {count}"
     }
   }
 }
