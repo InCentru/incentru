@@ -220,3 +220,18 @@ func TestFlagValue(t *testing.T) {
 		t.Fatal(flagValue(args, "state-dir"), flagValue(args, "locks-file"))
 	}
 }
+
+func TestOldBaseIsAReleaseThatRunsItselfForAITools(t *testing.T) {
+	for out, want := range map[string]bool{
+		"incentru 0.3.0 linux/amd64\n":         true,
+		"incentru 0.2.1 darwin/arm64\n":        true,
+		"incentru 0.3.1 linux/amd64\n":         false,
+		"incentru 1.0.0 linux/amd64\n":         false,
+		"incentru 0.0.0-main.90 linux/amd64\n": false,
+		"something else":                       false,
+	} {
+		if _, old := oldBase(out); old != want {
+			t.Errorf("%q: old %v, want %v", out, old, want)
+		}
+	}
+}

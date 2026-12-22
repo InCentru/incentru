@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -294,6 +295,58 @@ func TestDecide(t *testing.T) {
 		if p, _ := Decide(c); p != "" {
 			t.Errorf("%s: ran %q", name, p)
 		}
+	}
+}
+
+func TestChosenRunsOnlyAConfirmedReleaseAndChangesNothing(t *testing.T) {
+	r := newRelease(t, "0.0.0-main.7")
+	dir := t.TempDir()
+	s := Open(dir)
+	l := Launch{StateDir: dir, Self: "/usr/bin/incentru", Version: "0.0.0-dev", Enabled: true, GOOS: "linux", GOARCH: "amd64"}
+	if p := Chosen(l); p != "" {
+		t.Fatalf("nothing staged ran %q", p)
+	}
+	stateFile := filepath.Join(s.Dir, stateFile)
+	stage(t, s, r, "0.0.0-main.7", false)
+	before, _ := os.ReadFile(stateFile)
+	if p := Chosen(l); p != "" {
+		t.Fatalf("an unconfirmed release ran %q", p)
+	}
+	if after, _ := os.ReadFile(stateFile); string(after) != string(before) {
+		t.Fatalf("the update state changed: %s", after)
+	}
+	_, _ = s.Update(func(st *State) bool { st.Confirmed = true; return true })
+	before, _ = os.ReadFile(stateFile)
+	want := s.Binary("0.0.0-main.7")
+	if p := Chosen(l); p != want {
+		t.Fatalf("Chosen = %q, want %q", p, want)
+	}
+	if after, _ := os.ReadFile(stateFile); string(after) != string(before) {
+		t.Fatalf("the update state changed: %s", after)
+	}
+	for name, c := range map[string]Launch{
+		"disabled":         {Enabled: false},
+		"newer base":       {Version: "0.1.0"},
+		"pinned elsewhere": {Pin: "0.0.0-dev"},
+		"staged itself":    {Self: want},
+	} {
+		c.StateDir, c.GOOS, c.GOARCH = dir, "linux", "amd64"
+		if c.Version == "" {
+			c.Version = l.Version
+		}
+		if c.Self == "" {
+			c.Self = l.Self
+		}
+		c.Enabled = c.Enabled || name != "disabled"
+		if p := Chosen(c); p != "" {
+			t.Errorf("%s: ran %q", name, p)
+		}
+	}
+	if err := os.WriteFile(want, append(r.binary, '#'), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if p := Chosen(l); p != "" {
+		t.Fatalf("a damaged release ran %q", p)
 	}
 }
 

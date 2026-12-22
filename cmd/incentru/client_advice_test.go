@@ -5,6 +5,8 @@ package main
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -107,6 +109,23 @@ func TestFirstRunSetupClosesAndOpensAgain(t *testing.T) {
 	}
 	if v, err := ops.SetFirstRun(ctx, true); err != nil || !v.FirstRunClosed {
 		t.Fatalf("closed: %+v %v", v, err)
+	}
+	if v, err := ops.SetFirstRun(ctx, false); err != nil || v.FirstRunClosed {
+		t.Fatalf("opened again: %+v %v", v, err)
+	}
+}
+
+func TestAStoreSavedBeforeTheFirstRunSetupIsPastIt(t *testing.T) {
+	ops, ctx := adviceOps(t), context.Background()
+	if err := os.MkdirAll(ops.directory, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	old := `{"version": 1, "connections": [], "settings": {"history": {"keep_days": 7}}}`
+	if err := os.WriteFile(filepath.Join(ops.directory, "local.json"), []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := ops.Overview(ctx); err != nil || !v.FirstRunClosed {
+		t.Fatalf("set up before the first-run setup: %+v %v", v, err)
 	}
 	if v, err := ops.SetFirstRun(ctx, false); err != nil || v.FirstRunClosed {
 		t.Fatalf("opened again: %+v %v", v, err)

@@ -310,6 +310,15 @@ func (s *Server) launcher(r *http.Request) bool {
 	return ok && subtle.ConstantTimeCompare([]byte(t), []byte(s.key)) == 1
 }
 
+// sessionsOnDisk is the sessions file. Sessions with every right are under "sessions", and
+// sessions of a limited scope under "scoped_sessions". A Client that knows no scopes reads only
+// "sessions", so it never takes a limited session for one with every right; it signs those
+// browsers and apps out instead.
+type sessionsOnDisk struct {
+	Sessions []*session `json:"sessions"`
+	Scoped   []*session `json:"scoped_sessions,omitempty"`
+}
+
 // loadSessions reads the sessions a Client on the same state directory handed out before.
 func (s *Server) loadSessions() {
 	if s.stateDir == "" {
@@ -322,15 +331,13 @@ func (s *Server) loadSessions() {
 		}
 		return
 	}
-	var v struct {
-		Sessions []*session `json:"sessions"`
-	}
+	var v sessionsOnDisk
 	if err := json.Unmarshal(raw, &v); err != nil {
 		s.log.Warn("the Client cannot read its sessions; every browser signs in again", "error", err)
 		return
 	}
 	now := s.now()
-	for _, e := range v.Sessions {
+	for _, e := range append(v.Sessions, v.Scoped...) {
 		if e == nil || len(e.Hash) != sha256.Size*2 || now.Sub(e.Used) > idleLimit(e.Scope) {
 			continue
 		}
@@ -344,11 +351,13 @@ func (s *Server) saveSessions() {
 	if s.stateDir == "" {
 		return
 	}
-	v := struct {
-		Sessions []*session `json:"sessions"`
-	}{Sessions: []*session{}}
+	v := sessionsOnDisk{Sessions: []*session{}}
 	for _, e := range s.sessions {
-		v.Sessions = append(v.Sessions, e)
+		if e.Scope == "" {
+			v.Sessions = append(v.Sessions, e)
+		} else {
+			v.Scoped = append(v.Scoped, e)
+		}
 	}
 	raw, err := json.Marshal(v)
 	if err == nil {

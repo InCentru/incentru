@@ -257,7 +257,9 @@ type Settings struct {
 	Summary *Summary `json:"summary,omitempty"`
 	// Dismissed are the Client's recommendations the owner dismissed, by id.
 	Dismissed []string `json:"dismissed,omitempty"`
-	// FirstRun is "closed" once the owner finished or skipped the Client's first-run setup.
+	// FirstRun is FirstRunOpen while the Client's first-run setup is still to be done, and
+	// "closed" once the owner finished or skipped it. A store that was set up before the Client
+	// had a first-run setup has no value: that owner is past it, so empty counts as closed.
 	FirstRun string `json:"first_run,omitempty"`
 	// BackgroundOff is true once the owner turned the background Client off in the Client, so
 	// opening InCentru from the desktop does not turn it on again.
@@ -479,11 +481,15 @@ func Open(dir string) (*Store, error) {
 // Path returns the file the data is kept in.
 func (s *Store) Path() string { return filepath.Join(s.dir, DataFile) }
 
-// Load reads the data. Nothing saved yet is empty data, not an error.
+// FirstRunOpen is Settings.FirstRun while the Client's first-run setup is still to be done.
+const FirstRunOpen = "open"
+
+// Load reads the data. Nothing saved yet is empty data, not an error, with the first-run setup
+// still to be done.
 func (s *Store) Load() (Data, error) {
 	raw, err := os.ReadFile(s.Path())
 	if errors.Is(err, fs.ErrNotExist) {
-		return Data{Version: fileVersion}, nil
+		return Data{Version: fileVersion, Settings: Settings{FirstRun: FirstRunOpen}}, nil
 	}
 	if err != nil {
 		return Data{}, err

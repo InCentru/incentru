@@ -111,6 +111,30 @@ func Decide(l Launch) (string, error) {
 	return path, nil
 }
 
+// Chosen returns the staged build a short-lived command, such as the `incentru mcp` an AI tool
+// starts, should run instead of the installed one, or "" to run itself. It follows Decide's
+// rules but only reads: it runs only a build that `incentru up` already started and confirmed,
+// counts no starts and never changes the update state, so a build that is still being tried
+// stays with the process that tries it.
+func Chosen(l Launch) string {
+	if l.GOOS == "" {
+		l.GOOS, l.GOARCH = runtime.GOOS, runtime.GOARCH
+	}
+	s := Open(l.StateDir)
+	if within(l.Self, s.Dir) || !l.Enabled {
+		return ""
+	}
+	st, err := s.Load()
+	if err != nil || st.Current == "" || !st.Confirmed || !Newer(st.Current, l.Version) ||
+		(l.Pin != "" && l.Pin != st.Current) {
+		return ""
+	}
+	if check(s, st.Current, l.GOOS, l.GOARCH) != nil {
+		return ""
+	}
+	return s.Binary(st.Current)
+}
+
 // check compares the staged build with its manifest. It catches a damaged file; it is not a
 // trust check, since whoever can write the state directory already holds the node's identity.
 func check(s *Store, v, goos, goarch string) error {
