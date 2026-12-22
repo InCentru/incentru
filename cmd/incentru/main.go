@@ -84,11 +84,12 @@ func main() {
 	var directory string
 	staged := runsStaged[command]
 	if staged {
-		// On a machine that is not enrolled, a release staged by the Client or `incentru update`
-		// runs in place of the installed build. It returns here when there is none.
+		// A staged release runs in place of the installed build: on a machine that is not
+		// enrolled one the Client or `incentru update` staged, on a node the one `incentru up`
+		// confirmed. It returns here when there is none.
 		directory = stateDir(flagValue(args, "state-dir"), os.Getenv)
 		log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
-		standaloneStaged(flagValue(args, "locks-file"), directory, os.Getenv, log)
+		runStaged(flagValue(args, "locks-file"), directory, os.Getenv, log)
 	}
 	code := run(ctx, args, os.Stdout, os.Stderr, os.Getenv)
 	if staged {
@@ -99,7 +100,7 @@ func main() {
 	os.Exit(code)
 }
 
-// runsStaged holds the commands that run a staged release on a machine that is not enrolled.
+// runsStaged holds the commands that run a staged release.
 // The others run the installed build: `version` names the build that answers it, and the
 // commands for nodes and services follow `incentru up`.
 var runsStaged = map[string]bool{"": true, "app": true, "demo": true, "status": true, "client": true, "connection": true,

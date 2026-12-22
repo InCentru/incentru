@@ -1,0 +1,226 @@
+{
+  "connections": {
+    "local-049ddbcae8bee781": {
+      "connector": "ldap",
+      "learned": "2026-12-22T20:55:11.1616147Z",
+      "fields": {
+        "cn": {
+          "from": [
+            "results"
+          ],
+          "first_seen": "2026-12-22T20:54:57.231158595Z",
+          "profile": {
+            "values": 26,
+            "non_empty": 26
+          }
+        },
+        "count": {
+          "from": [
+            "results"
+          ],
+          "first_seen": "2026-12-22T20:54:57.231158595Z",
+          "profile": {
+            "values": 2,
+            "non_empty": 2
+          }
+        },
+        "departmentnumber": {
+          "from": [
+            "results"
+          ],
+          "first_seen": "2026-12-22T20:54:57.236366976Z",
+          "profile": {
+            "values": 2,
+            "non_empty": 2
+          }
+        },
+        "description": {
+          "from": [
+            "results"
+          ],
+          "first_seen": "2026-12-22T20:54:57.236366976Z",
+          "profile": {
+            "values": 2,
+            "non_empty": 2
+          }
+        },
+        "displayname": {
+          "from": [
+            "results"
+          ],
+          "first_seen": "2026-12-22T20:54:57.236366976Z",
+          "profile": {
+            "values": 2,
+            "non_empty": 2
+          }
+        },
+        "dn": {
+          "from": [
+            "results"
+          ],
+          "first_seen": "2026-12-22T20:54:57.231158595Z",
+          "profile": {
+            "values": 27,
+            "non_empty": 27,
+            "profiled": 1
+          }
+        },
+        "givenname": {
+          "from": [
+            "results"
+          ],
+          "first_seen": "2026-12-22T20:54:57.236366976Z",
+          "profile": {
+            "values": 2,
+            "non_empty": 2
+          }
+        },
+        "mail": {
+          "from": [
+            "results"
+          ],
+          "first_seen": "2026-12-22T20:54:57.231158595Z",
+          "profile": {
+            "values": 26,
+            "non_empty": 26,
+            "found": {
+              "email": 26
+            },
+            "profiled": 1
+          }
+        },
+        "modified": {
+          "from": [
+            "results"
+          ],
+          "first_seen": "2026-12-22T20:55:11.162294581Z",
+          "profile": {
+            "values": 1,
+            "non_empty": 1
+          }
+        },
+        "objectclass": {
+          "from": [
+            "results"
+          ],
+          "first_seen": "2026-12-22T20:54:57.236366976Z",
+          "profile": {
+            "values": 8,
+            "non_empty": 8
+          }
+        },
+        "sn": {
+          "from": [
+            "results"
+          ],
+          "first_seen": "2026-12-22T20:54:57.236366976Z",
+          "profile": {
+            "values": 2,
+            "non_empty": 2
+          }
+        },
+        "telephonenumber": {
+          "from": [
+            "results"
+          ],
+          "first_seen": "2026-12-22T20:54:57.231158595Z",
+          "profile": {
+            "values": 26,
+            "non_empty": 26,
+            "found": {
+              "phone": 26
+            }
+          }
+        },
+        "title": {
+          "from": [
+            "results"
+          ],
+          "first_seen": "2026-12-22T20:54:57.231158595Z",
+          "profile": {
+            "values": 27,
+            "non_empty": 27
+          }
+        },
+        "uid": {
+          "from": [
+            "results"
+          ],
+          "first_seen": "2026-12-22T20:54:57.236366976Z",
+          "profile": {
+            "values": 2,
+            "non_empty": 2
+          }
+        }
+      },
+      "baseline": "2026-12-22T20:54:15.181781201Z"
+    },
+    "local-51c56868bd234f09": {
+      "connector": "http",
+      "learned": "0001-01-01T00:00:00Z",
+      "fields": {
+        "content-length": {
+          "from": [
+            "results"
+          ],
+          "first_seen": "2026-12-22T20:54:43.469124069Z",
+          "profile": {
+            "values": 1,
+            "non_empty": 1
+          }
+        },
+        "content-type": {
+          "from": [
+            "results"
+          ],
+          "first_seen": "2026-12-22T20:54:43.469124069Z",
+          "profile": {
+            "values": 1,
+            "non_empty": 1
+          }
+        },
+        "date": {
+          "from": [
+            "results"
+          ],
+          "first_seen": "2026-12-22T20:54:43.469124069Z",
+          "profile": {
+            "values": 1,
+            "non_empty": 1
+          }
+        },
+        "error": {
+          "from": [
+            "results"
+          ],
+          "first_seen": "2026-12-22T20:54:43.469124069Z",
+          "profile": {
+            "values": 1,
+            "non_empty": 1
+          }
+        },
+        "ok": {
+          "from": [
+            "results"
+          ],
+          "first_seen": "2026-12-22T20:54:43.469124069Z",
+          "profile": {
+            "values": 1,
+            "non_empty": 1
+          }
+        },
+        "status": {
+          "from": [
+            "results"
+          ],
+          "first_seen": "2026-12-22T20:54:43.469124069Z",
+          "profile": {
+            "values": 1,
+            "non_empty": 1
+          }
+        }
+      },
+      "baseline": "2026-12-22T20:54:43.469124069Z"
+    }
+  }
+}

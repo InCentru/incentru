@@ -19,6 +19,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/InCentru/incentru/internal/fileutil"
+
 	"github.com/InCentru/incentru/internal/masking"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
@@ -494,9 +496,7 @@ func write(path string, l Locks) error {
 	if err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, append(raw, '\n'), 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	// Each writer has a temporary file of its own, so `incentru up` and an `incentru mcp` that
+	// write the same file at once never rename each other's.
+	return fileutil.WriteAtomic(filepath.Dir(path), filepath.Base(path), append(raw, '\n'), 0o600)
 }

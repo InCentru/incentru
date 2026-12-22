@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "connections": [
+    {
+      "id": "local-049ddbcae8bee781",
+      "name": "demo-directory",
+      "connector": "ldap",
+      "config": {
+        "base_dn": "dc=example,dc=org",
+        "bind_dn": "cn=admin,dc=example,dc=org",
+        "bind_password": {
+          "secret_ref": "incentru-env:v1:eyJjdCI6Ill2NEFHclpNQnc4NFNrbnAxdDhIM3hHTVpDdlRKN3RLN1Y0by1Db2xlSDlaUDBFNUdJeG5rT3dZVjZSeHVBQWUiLCJrIjoiY29ubmVjdGlvbi9sb2NhbC0wNDlkZGJjYWU4YmVlNzgxL2JpbmRfcGFzc3dvcmQiLCJraWQiOiJjOGRmN2U1NzNlNzQxMjQyNzk2ODBjMjQxNzE0NzYxNiIsInZuIjoiRUw2US1IQXZuTW1GeTBONCIsIndkZWsiOiJBV0JlSGZxek9qbVZEV2JZZEVUeWg3aHYtcHV0bnh5WThlUEtxNXVpYkNTTUtWQmxZUXlWbUwtdUtLZDdaN1FmIiwid24iOiJBMGF2SHUwcWJDTWxOamtBIn0="
+        },
+        "directory_type": "openldap",
+        "uri": "ldap://127.0.0.1:21389"
+      },
+      "created": "2026-12-22T20:54:15.169769242Z",
+      "updated": "2026-12-22T20:54:15.169769242Z",
+      "description": "Example Org's staff directory (LDAP), base dc=example,dc=org.\nPeople are inetOrgPerson entries under ou=people,dc=example,dc=org with the attributes uid, cn,\ngivenName, sn, displayName, mail, title, departmentNumber (the department's name, such as\nEngineering), manager (the DN of the person's manager; absent when they have none),\ntelephoneNumber and description. Departments are also groups under ou=groups,dc=example,dc=org.\nPeople without a manager: (\u0026(objectClass=inetOrgPerson)(!(manager=*))).\nPeople in a department: (\u0026(objectClass=inetOrgPerson)(departmentNumber=Engineering)).",
+      "flows": [
+        {
+          "to": "local-7bfba7c49f242402",
+          "kinds": [
+            "email",
+            "name"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "local-7bfba7c49f242402",
+      "name": "demo-api",
+      "connector": "http",
+      "config": {
+        "api_key": {
+          "secret_ref": "incentru-env:v1:eyJjdCI6Inh0QkF5bG1mVmZVNXhYYkRYVGdEWXQ3UmNkYWNHTHBmWFVjYXV4Y1haX09iV2w4QjJsZ2JFZHZSbENweEpER18iLCJrIjoiY29ubmVjdGlvbi9sb2NhbC03YmZiYTdjNDlmMjQyNDAyL2FwaV9rZXkiLCJraWQiOiJjOGRmN2U1NzNlNzQxMjQyNzk2ODBjMjQxNzE0NzYxNiIsInZuIjoiVzNUc2drUjU4SkZuTWpWUyIsIndkZWsiOiJWVnlOV3BTbEJoMU5NSW9XdHI1Vzlad2N3UXFJNzVpY3lpbWZHYng1WFlkYTEyOHV0V041ZDRVZmJadnJJaXZEIiwid24iOiJxZ2d4a3IxWV8xbU9qX05jIn0="
+        },
+        "auth_type": "api_key",
+        "base_url": "http://127.0.0.1:21080"
+      },
+      "created": "2026-12-22T20:54:15.169769242Z",
+      "updated": "2026-12-22T20:54:15.169769242Z",
+      "description": "Example Org's helpdesk. Tickets are raised by people in the company directory.\nA ticket has: id, subject, requester_email (the person who raised it), assignee_email (who works\non it, may be empty), status (open or closed), note (free text) and created.\nGET /tickets lists tickets; filter with the query parameters status=open|closed and\nrequester_email=\u003cemail\u003e.\nGET /tickets/\u003cid\u003e reads one ticket.\nPOST /tickets opens a ticket: JSON {subject, requester_email, assignee_email, note}; subject and\nrequester_email are required.\nPATCH /tickets/\u003cid\u003e changes a ticket: JSON with any of {status, assignee_email, note}; a note\nreplaces the previous one.\nGET /articles?search=\u003cwords\u003e finds help articles: article_id, article_title and article_url.\nGET /articles/\u003cid\u003e reads one help article, with its article_text: the documented fix for a\ncommon problem, to cite in a reply.\nGET / lists the endpoints.",
+      "outside_content": true
+    },
+    {
+      "id": "local-51c56868bd234f09",
+      "name": "notes-api",
+      "connector": "http",
+      "config": {
+        "api_key": {
+          "secret_ref": "incentru-env:v1:eyJjdCI6IjRDYnhlVWRUbW96TGJDem9KaWFaYVYzR19PUEVpMkZfYl83Z2VKN3o2VjdNX3RrSTlmYz0iLCJrIjoiY29ubmVjdGlvbi9sb2NhbC01MWM1Njg2OGJkMjM0ZjA5L2FwaV9rZXkiLCJraWQiOiJjOGRmN2U1NzNlNzQxMjQyNzk2ODBjMjQxNzE0NzYxNiIsInZuIjoiVTdmMV96NVJuM211cUxfUCIsIndkZWsiOiJjbGN3MWpfbjVWbkMwR2FtMUNEQTlIX2ZiQ243b1lla2NQWUFKLXRyTE1sOF9sV1hHdHgyVjRuMkUzWm1lYTY4Iiwid24iOiJVMWZ2S05vMXRjOUt2dnZXIn0="
+        },
+        "auth_type": "api_key",
+        "base_url": "http://127.0.0.1:21080"
+      },
+      "created": "2026-12-22T20:54:25.206673395Z",
+      "updated": "2026-12-22T20:54:25.206673395Z",
+      "description": "Example Org's helpdesk notes, read only"
+    }
+  ],
+  "settings": {
+    "masking": {
+      "level": "masked",
+      "exceptions": [
+        {
+          "field": "article_title",
+          "connection_id": "local-7bfba7c49f242402",
+          "rule": "record"
+        },
+        {
+          "field": "article_text",
+          "connection_id": "local-7bfba7c49f242402",
+          "rule": "record"
+        },
+        {
+          "field": "article_url",
+          "connection_id": "local-7bfba7c49f242402",
+          "rule": "record"
+        },
+        {
+          "field": "telephonenumber",
+          "connection_id": "local-049ddbcae8bee781",
+          "rule": "never"
+        }
+      ],
+      "classes": [
+        {
+          "field": "title",
+          "connection_id": "local-049ddbcae8bee781",
+          "class": "organisational"
+        }
+      ]
+    },
+    "history": {
+      "keep_days": 14
+    },
+    "reveal": {
+      "keep_hours": 48
+    }
+  }
+}

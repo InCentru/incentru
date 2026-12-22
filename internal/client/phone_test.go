@@ -246,6 +246,42 @@ func TestApprovalsSessionsIdleOutSoonerAndKeepTheirScope(t *testing.T) {
 	}
 }
 
+func TestAClientWithoutScopesReadsOnlyFullSessions(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now()
+	a := phoneHarness(t, dir, now)
+	full := a.session()
+	phone := a.phoneSession(full)
+	raw, err := os.ReadFile(filepath.Join(dir, sessionsFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// What a Client that knows no scopes reads from the file.
+	var old struct {
+		Sessions []map[string]any `json:"sessions"`
+	}
+	if err := json.Unmarshal(raw, &old); err != nil {
+		t.Fatal(err)
+	}
+	if len(old.Sessions) != 1 || old.Sessions[0]["hash"] != hash(full) {
+		t.Fatalf("full sessions: %s", raw)
+	}
+	// A limited session listed with the full ones is still read with its scope.
+	var both sessionsOnDisk
+	if err := json.Unmarshal(raw, &both); err != nil || len(both.Scoped) != 1 {
+		t.Fatalf("limited sessions: %s %v", raw, err)
+	}
+	both.Sessions, both.Scoped = append(both.Sessions, both.Scoped...), nil
+	mixed, _ := json.Marshal(both)
+	if err := os.WriteFile(filepath.Join(dir, sessionsFile), mixed, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	b := phoneHarness(t, dir, now.Add(time.Minute))
+	if b.scope(phone) != ScopeApprovals || b.overview(full) != 200 {
+		t.Fatal("sessions listed together lost their scope")
+	}
+}
+
 func TestPrivateIPv4(t *testing.T) {
 	ipnet := func(s string) net.Addr {
 		ip, n, _ := net.ParseCIDR(s)

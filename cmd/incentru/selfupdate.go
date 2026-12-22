@@ -208,13 +208,38 @@ func stageVersion(ctx context.Context, rel *latest, directory, locksFile string,
 	return "", client.Problemf(http.StatusConflict, "Version %s can't be installed now.", v)
 }
 
-// standaloneStaged runs the staged release in place of this process on a machine that is not
-// enrolled, as `incentru up` does on a node. It returns when there is none to run.
-func standaloneStaged(locksFile, directory string, getenv func(string) string, log *slog.Logger) {
+// runStaged runs a staged release in place of this process. On a machine that is not enrolled
+// that is the release the Client or `incentru update` staged, as `incentru up` does on a node.
+// On a node it is only the release `incentru up` updated to, once that release started and was
+// confirmed, so AI tools and these commands get the same masking and connectors as the node. It
+// returns when there is none to run.
+func runStaged(locksFile, directory string, getenv func(string) string, log *slog.Logger) {
 	if enrolled(directory) {
-		return // a node runs a staged release only once `up` has confirmed it
+		runConfirmed(locksFile, directory, getenv, log)
+		return
 	}
 	launchStaged(locksFile, directory, update.StandaloneEnabled(getenv), getenv, log)
+}
+
+// runConfirmed runs the release `incentru up` confirmed on this node. It only reads the update
+// state: a release that is still being tried stays with the `incentru up` that tries it.
+func runConfirmed(locksFile, directory string, getenv func(string) string, log *slog.Logger) {
+	l, err := mergedLocks(locksFile, directory, getenv)
+	if err != nil {
+		return // the command reports it
+	}
+	self, err := os.Executable()
+	if err != nil {
+		return
+	}
+	path := update.Chosen(update.Launch{StateDir: directory, Self: self, Version: version.Version,
+		Pin: l.PinnedVersion, Enabled: update.Enabled(getenv)})
+	if path == "" {
+		return
+	}
+	err = update.Exec(path, os.Args, update.ExecEnv(os.Environ(), self))
+	log.Warn("the release this node runs cannot start; running the installed build",
+		"version", filepath.Base(filepath.Dir(path)), "problem", err)
 }
 
 // confirmStandalone marks the running build good on a machine that is not enrolled, once it has

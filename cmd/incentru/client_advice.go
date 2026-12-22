@@ -58,7 +58,7 @@ func (o *nodeOps) SetFirstRun(ctx context.Context, closed bool) (client.Overview
 	if err != nil {
 		return client.Overview{}, err
 	}
-	data.Settings.FirstRun = ""
+	data.Settings.FirstRun = local.FirstRunOpen
 	if closed {
 		data.Settings.FirstRun = "closed"
 	}

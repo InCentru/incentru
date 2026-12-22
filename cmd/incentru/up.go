@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -244,6 +245,7 @@ func runUp(ctx context.Context, args []string, stderr io.Writer, getenv func(str
 	a := agent.New(cfg)
 	connector.SetRefusalHook(a.RecordRefusal)
 	log.Info("starting", "version", version.Version, "agent_id", state.AgentID, "slots", *slots)
+	go warnOldBase(ctx, getenv, log)
 	go watchWithdrawn(ctx, directory, getenv, log)
 	go control.Serve(ctx, filepath.Join(directory, control.SocketFile), a, log)
 	if err := a.Run(ctx); err != nil {
@@ -260,6 +262,39 @@ func runUp(ctx context.Context, args []string, stderr io.Writer, getenv func(str
 	}
 	log.Info("stopped")
 	return 0
+}
+
+// lastWithoutConfirmed is the last release whose commands run the installed build on a node
+// even after `incentru up` updated it: AI tools that start it get its masking and connectors.
+const lastWithoutConfirmed = "0.3.0"
+
+// warnOldBase says, when this is a staged release and the installed program is a release that
+// does not run it for AI tools and commands, that those still get the installed release.
+func warnOldBase(ctx context.Context, getenv func(string) string, log *slog.Logger) {
+	base := getenv(update.BaseEnv)
+	if base == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, base, "version").Output()
+	if err != nil {
+		return
+	}
+	if v, old := oldBase(string(out)); old {
+		log.Warn(fmt.Sprintf("AI tools and incentru commands on this machine start incentru %s at %s, "+
+			"which does not apply what changed in %s; install %s there too", v, base, version.Version, version.Version))
+	}
+}
+
+// oldBase reads the installed program's `incentru version` and says whether it is a release that
+// runs itself for AI tools and commands instead of the release `incentru up` updated to.
+func oldBase(out string) (string, bool) {
+	f := strings.Fields(out)
+	if len(f) < 2 || f[0] != "incentru" || !update.Valid(f[1]) || strings.Contains(f[1], "-") {
+		return "", false
+	}
+	return f[1], !update.Newer(f[1], lastWithoutConfirmed)
 }
 
 // confirmUptime is how long a staged release runs before it counts as good even without
@@ -602,7 +637,13 @@ func updateSummary(lang, directory string, getenv func(string) string) string {
 	}
 	installed := i18n.T(lang, "the installed build %s runs", version.Version)
 	line := installed
+	pin := ""
+	if l, err := mergedLocks("", directory, getenv); err == nil {
+		pin = l.PinnedVersion
+	}
 	switch base := getenv(update.BaseEnv); {
+	case pin != "" && pin != st.Current:
+		// The owner pinned another version, so the installed build runs, not the staged one.
 	case base != "" && st.Current == version.Version:
 		line = i18n.T(lang, "release %s runs from the state directory (installed program %s)", st.Current, base)
 	case update.Newer(st.Current, version.Version):

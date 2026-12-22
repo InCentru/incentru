@@ -450,7 +450,7 @@ func (o *nodeOps) Overview(ctx context.Context) (client.Overview, error) {
 		ApproveChanges: inForce.ApproveChanges,
 	}
 	v.MaskingChosen = data.Settings.Masking != nil
-	v.FirstRunClosed = data.Settings.FirstRun == "closed"
+	v.FirstRunClosed = data.Settings.FirstRun != local.FirstRunOpen
 	v.Paused = statedir.Paused(o.directory)
 	v.CloudPage, v.Waitlist = cloudPage, cloudWaitlist
 	ap, err := o.Approvals(ctx)

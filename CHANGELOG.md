@@ -4,6 +4,23 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **Updating from 0.3.0.** Everything set up with 0.3.0 carries over as it is: systems and their
+  secrets, masking rules, settings, your own locks, changes waiting for approval, AI sessions, the
+  activity record and the signed-in browser. AI tools keep working with the settings 0.3.0 wrote
+  for them, and the app opens on Home, not on the first-run questions.
+- On a node that InCentru Cloud updates, AI tools and incentru commands run the release the node
+  updated to, once it has started properly. A node installed with 0.3.0 can't do this: until
+  the new version is also installed on that computer (package, install script or `brew upgrade`),
+  AI tools there keep starting 0.3.0, with 0.3.0's tools and masking. The node says so in its log.
+- Going back to 0.3.0 works, but 0.3.0 doesn't apply what it doesn't know: what each system's
+  privacy choice hides ("Hide people"), a pause of AI, and systems added from newer integrations,
+  which it lists but can't run. Apps that may only approve changes have to sign in again. Once
+  0.3.0 saves its settings, it drops those privacy choices and each system's search index
+  settings: after updating again, check each system's privacy in Settings. A release that
+  InCentru Cloud or `incentru update` placed in the state directory keeps running after you
+  reinstall 0.3.0, until you pin a version in the lock file (`pinned_version`) or delete the
+  `releases` folder in the state directory. `incentru status` now says which build runs when a
+  version is pinned.
 - The WordPress and WooCommerce integrations come with incentru, so Example Org's website and
   shop start without a download. The bundled Zendesk (1.11.0), Freshdesk (1.8.0), ServiceNow
   (1.9.0) and Snipe-IT (1.9.0) integrations are their newest releases. Reports
