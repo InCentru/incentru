@@ -360,15 +360,16 @@
           </div>
         </div>
       {/if}
-      {#if undone}
-        <ul class="undone">{#each undone.steps || [] as s (s.id)}<li><Dot state={s.ok ? "ok" : "bad"} />{s.system} · {s.title}: {s.ok ? t("Undone") : s.message || t("Couldn't undo it")}</li>{/each}</ul>
+      <!-- The steps above already say which were undone: only what could not be undone is repeated here. -->
+  {#if undone?.steps?.some((s) => !s.ok)}
+        <ul class="undone">{#each undone.steps.filter((s) => !s.ok) as s (s.id)}<li><Dot state="bad" />{s.system} · {s.title}: {s.message || t("Couldn't undo it")}</li>{/each}</ul>
       {/if}
       {#if over(run) && run.state !== "undone"}
         <p class="quiet">{ready && !ready.on ? t("Next time, should incentru prepare this by itself? It will still ask you first.") : t("Should incentru do this by itself next time? It will still ask you first.")}</p>
       {/if}
       <div class="buttons">
         {#if over(run) && run.state !== "undone"}<Button onclick={routine}>{t("Make it a routine")}</Button>{/if}
-        {#if run.can_undo && !undo}<Button disabled={busy} onclick={askUndo}>{t("Undo all {n}", { n: plan?.changes || "" })}</Button>{/if}
+        {#if run.can_undo && !undo}<Button disabled={busy} onclick={askUndo}>{tn(plan?.changes || 0, "Undo the change", "Undo the {n} changes")}</Button>{/if}
         {#if run.state === "scheduled"}<Button href={to("run", run.id)}>{t("See or cancel it")}</Button>{/if}
         <Button kind="primary" size="large" href="#home">{t("Back to Home")}</Button>
       </div>

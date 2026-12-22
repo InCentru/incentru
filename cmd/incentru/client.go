@@ -374,6 +374,8 @@ type nodeOps struct {
 	tasksMu  sync.Mutex
 	tasks    *tasks.Engine
 	routines *routines.Engine
+	// tasksKeyed says tasks was made with the local key, so it can find people and records.
+	tasksKeyed bool
 	// routinesKeyed says routines was made with the local key, so it can run routines.
 	routinesKeyed bool
 	// notify tells the person on the desktop; nil until the Client starts.
@@ -460,7 +462,7 @@ func (o *nodeOps) Overview(ctx context.Context) (client.Overview, error) {
 			v.ApprovalsPending++
 		}
 	}
-	if fi, err := os.Stat(filepath.Join(o.directory, activity.File)); err == nil && fi.Size() > 0 {
+	if activity.UsedByAI(o.directory) {
 		v.AIUsed = true
 		if t := activity.LastTool(o.directory); t != "" {
 			v.AITool = aitools.DisplayName(t)

@@ -13,7 +13,7 @@ import (
 )
 
 var (
-	newAdminsSays  = i18n.F("{count} people became admins on {system}")
+	newAdminsSays  = i18n.F("People who became admins on {system}: {count}")
 	newAdminsTitle = i18n.F("New admins")
 	dayNames       = map[string]i18n.Msg{"mon": i18n.F("Mondays"), "tue": i18n.F("Tuesdays"), "wed": i18n.F("Wednesdays"),
 		"thu": i18n.F("Thursdays"), "fri": i18n.F("Fridays"), "sat": i18n.F("Saturdays"), "sun": i18n.F("Sundays")}

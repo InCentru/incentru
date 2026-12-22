@@ -129,3 +129,23 @@ func TestDescribeSaysWhoApproves(t *testing.T) {
 		t.Fatalf("%q", got)
 	}
 }
+
+func TestUsedByAI(t *testing.T) {
+	dir := t.TempDir()
+	r := &Recorder{Dir: dir}
+	if err := r.Record(Entry{Tool: ClientTool, Connection: "directory", Action: "disable", Change: true, OK: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Record(Entry{Tool: RoutineTool, Connection: "directory", Action: "search", OK: true}); err != nil {
+		t.Fatal(err)
+	}
+	if UsedByAI(dir) {
+		t.Fatal("a change made in the Client or by a routine counts as AI use")
+	}
+	if err := r.Record(Entry{Tool: "Example Tool", Connection: "directory", Action: "search", OK: true}); err != nil {
+		t.Fatal(err)
+	}
+	if !UsedByAI(dir) || LastTool(dir) != "Example Tool" {
+		t.Fatalf("used %v, last %q", UsedByAI(dir), LastTool(dir))
+	}
+}

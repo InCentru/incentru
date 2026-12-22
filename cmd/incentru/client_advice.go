@@ -8,8 +8,6 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
-	"os"
-	"path/filepath"
 	"slices"
 
 	"github.com/InCentru/incentru/internal/activity"
@@ -84,9 +82,7 @@ func (o *nodeOps) adviceState(data local.Data) (advice.State, []advice.Rule, err
 		UpdateLatest:     o.knownUpdate(),
 		Withdrawn:        withdrawnAdvice(o.directory),
 	}
-	if fi, err := os.Stat(filepath.Join(o.directory, activity.File)); err == nil && fi.Size() > 0 {
-		s.AIUsed = true
-	}
+	s.AIUsed = activity.UsedByAI(o.directory)
 	ms := masking.Default(inForce.MaskingFloor)
 	if data.Settings.Masking != nil {
 		ms = masking.From(data.Settings.Masking.Proto(), inForce.MaskingFloor)

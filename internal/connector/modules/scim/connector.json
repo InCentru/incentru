@@ -7,7 +7,7 @@
   "version": "1.0.0",
   "publisher": "incentru",
   "category": "identity",
-  "description": "Your AI can find, add, turn on and off, and remove users, and manage group members, in any system with a SCIM 2.0 API.",
+  "description": "Find, add, turn on and off, and remove users, and manage group members, in any system with a SCIM 2.0 API.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#scim",
   "logo": "logo.svg",
   "connection": {
@@ -607,7 +607,7 @@
     "ro": {
       "Groups": "Grupuri",
       "People": "Persoane",
-      "Your AI can find, add, turn on and off, and remove users, and manage group members, in any system with a SCIM 2.0 API.": "AI-ul tău poate găsi, adăuga, activa, dezactiva și șterge utilizatori și poate gestiona membrii grupurilor în orice sistem cu API SCIM 2.0.",
+      "Find, add, turn on and off, and remove users, and manage group members, in any system with a SCIM 2.0 API.": "Găsește, adaugă, activează, dezactivează și șterge utilizatori și gestionează membrii grupurilor în orice sistem cu API SCIM 2.0.",
       "SCIM address": "Adresa SCIM",
       "The address of the SCIM API, as the system gives it, usually ending in /scim/v2.": "Adresa API-ului SCIM, așa cum o dă sistemul, de obicei terminată în /scim/v2.",
       "https://example.org/scim/v2": "https://example.org/scim/v2",

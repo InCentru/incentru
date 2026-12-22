@@ -51,7 +51,7 @@ export function keepable(a: Answers): Answers {
       })),
     },
     activity: a.activity && {
-      today: { tools: tools.map((x) => ({ tool: x.tool === OWN ? OWN : "", requests: x.requests, changes: x.changes })) },
+      today: { tools: tools.map((x) => ({ tool: isOwn(x.tool) ? OWN : "", requests: x.requests, changes: x.changes })) },
     },
     connectors: a.connectors?.filter((c) => used.has(c.key)).map((c) => ({
       key: c.key, name: c.name, logo: c.logo, description: c.description, sign_in: c.sign_in, sign_in_fields: c.sign_in_fields,
@@ -65,6 +65,12 @@ export function keepable(a: Answers): Answers {
 
 /** OWN is the name incentru's own requests, such as listing a system, have in the activity. */
 export const OWN = "incentru";
+
+/** isOwn says an activity entry was made by incentru itself: listing a system, a change made in
+ * this app, or a routine, rather than by an AI tool. */
+export function isOwn(tool: string): boolean {
+  return tool === OWN || tool === "incentru Client" || tool === "incentru routine";
+}
 
 // What a server shows stays in memory: the disk keeps only what this computer showed.
 const allowed = () => !phone() && !elsewhere() && !onServer();

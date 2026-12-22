@@ -99,7 +99,7 @@
   <div class="shown">{#each splitStandIns(value) as part, i (i)}{#if part.standIn}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</div>
 {/snippet}
 
-<Back />
+<Back to="#home" label={t("Home")} />
 <PageHeader title={t("Copy safely")} line={t("Paste text with people's details. Get a copy to paste into any chat, email or forum, then paste the answer back to see the names again.")} />
 
 <Section id="safe" title={t("Your text")}>

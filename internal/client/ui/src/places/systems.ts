@@ -71,11 +71,12 @@ export function homeRows(a: Answers): SystemRow[] {
 
 const SHOWN_KINDS = 3;
 
-/** holds says what a system's list holds, such as "214 people, 3 groups and 12 tickets". */
+/** holds says what a system's list holds, such as "People: 214, groups: 3 and tickets: 12". The
+ * count follows the label, which is a plural, so that it also reads right for one. */
 export function holds(list?: IndexSystem): string {
   const kinds = (list?.kinds || []).filter((k) => k.count > 0).slice(0, SHOWN_KINDS);
   if (!kinds.length) return "";
-  const parts = kinds.map((k) => `${k.count.toLocaleString()} ${k.label.toLocaleLowerCase()}`);
+  const parts = kinds.map((k, i) => `${i ? k.label.toLocaleLowerCase() : k.label}: ${k.count.toLocaleString()}`);
   return names(parts);
 }
 

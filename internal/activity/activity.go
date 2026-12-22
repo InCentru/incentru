@@ -305,25 +305,50 @@ func Describe(line []byte) string {
 // LastTool is the Tool of the most recent entry in dir's log that an AI tool made, or "" when
 // there is none. It reads only the end of the log.
 func LastTool(dir string) string {
+	last := ""
+	scanTail(dir, 64<<10, func(e Entry) bool {
+		if byAI(e) && e.Tool != "unknown" {
+			last = e.Tool
+		}
+		return true
+	})
+	return last
+}
+
+// UsedByAI says an entry near the end of dir's log was made by an AI tool, named or not, rather
+// than by the person in the Client, a routine or a preview. It reads at most the last megabyte.
+func UsedByAI(dir string) bool {
+	used := false
+	scanTail(dir, 1<<20, func(e Entry) bool {
+		used = byAI(e)
+		return !used
+	})
+	return used
+}
+
+// byAI says e was made by an AI tool.
+func byAI(e Entry) bool {
+	return e.Tool != "" && e.Tool != ClientTool && e.Tool != PreviewTool && e.Tool != RoutineTool && e.Reveal == ""
+}
+
+// scanTail reads the entries in the last tail bytes of dir's log, in order, while each returns true.
+func scanTail(dir string, tail int64, each func(Entry) bool) {
 	f, err := os.Open(filepath.Join(dir, File))
 	if err != nil {
-		return ""
+		return
 	}
 	defer f.Close()
-	const tail = 64 << 10
 	if fi, err := f.Stat(); err == nil && fi.Size() > tail {
 		if _, err := f.Seek(fi.Size()-tail, io.SeekStart); err != nil {
-			return ""
+			return
 		}
 	}
-	last := ""
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 0, 4096), 64<<10)
 	for sc.Scan() {
 		var e Entry
-		if json.Unmarshal(sc.Bytes(), &e) == nil && e.Tool != "" && e.Tool != ClientTool && e.Tool != PreviewTool && e.Tool != "unknown" && e.Reveal == "" {
-			last = e.Tool
+		if json.Unmarshal(sc.Bytes(), &e) == nil && !each(e) {
+			return
 		}
 	}
-	return last
 }

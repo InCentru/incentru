@@ -74,6 +74,7 @@
   .figures{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px 20px}
   .figure{display:flex;flex-direction:column;gap:2px}
   dt{color:var(--text-2);font-size:14px}
+  dd{margin:0}
   .value{font-size:28px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
   .was{color:var(--text-2);font-size:14px;font-variant-numeric:tabular-nums}
   .list{display:flex;flex-direction:column;gap:8px}

@@ -16,6 +16,7 @@
   import ErrorBox from "../parts/ErrorBox.svelte";
   import Logo from "../parts/Logo.svelte";
   import { aiOptions, doneTitle, findings, KINDS, NO_AI, nextLine, OTHER, OTHER_AI, setupTool, signedLine, steps, type Tool } from "./firstrun";
+  import { WEBSITE } from "./systems";
   import { problems } from "./home";
 
   // Where the person is, kept for this window so a reload comes back to the same question.
@@ -221,8 +222,13 @@
       <section>
         {#if here && connector}
           <div class="words">
-            <h1>{t("Sign in to {system}", { system: t(here.kind.inSentence ?? here.kind.name) })}</h1>
-            <p>{t("incentru keeps the sign-in encrypted on this computer and never sends it anywhere else.")}</p>
+            {#if connector.key === WEBSITE}
+              <h1>{t("Add {system}", { system: t(here.kind.inSentence ?? here.kind.name) })}</h1>
+              <p>{t("Only its address is needed. incentru checks it from this computer, without signing in.")}</p>
+            {:else}
+              <h1>{t("Sign in to {system}", { system: t(here.kind.inSentence ?? here.kind.name) })}</h1>
+              <p>{t("incentru keeps the sign-in encrypted on this computer and never sends it anywhere else.")}</p>
+            {/if}
           </div>
           {#if s.signed[here.kind.key]}
             <div class="said" role="status">

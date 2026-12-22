@@ -100,7 +100,6 @@
  "%s is outside the project folder.": "%s se află în afara folderului proiectului.",
  "%s is removed.": "%s a fost eliminat.",
  "%s is still used by the systems %s. Remove those systems first.": "%s este încă folosit de sistemele %s. Elimină mai întâi acele sisteme.",
- "%s stopped accepting incentru's sign-in. Sign in again and everything that waited carries on.": "%s nu mai acceptă conectarea incentru. Conectează-te din nou și tot ce aștepta continuă.",
  "%s offers no sign-in. Paste a key or password instead.": "%s nu oferă autentificare. Lipește în schimb o cheie sau o parolă.",
  "%s reaches a system on the internet, and actions may connect anywhere. Turn on Only these places and list the addresses they may reach.": "%s ajunge la un sistem de pe internet, iar acțiunile se pot conecta oriunde. Pornește Doar aceste locuri și scrie adresele la care au voie să ajungă.",
  "%s signs in with an administrator account, and the AI can make changes. Turn on Reads only, or use an account with fewer rights.": "%s se autentifică cu un cont de administrator, iar AI-ul poate face modificări. Pornește Doar citire sau folosește un cont cu mai puține drepturi.",
@@ -478,11 +477,6 @@
  "Download and turn on summaries": "Descarcă și pornește rezumatele",
  "Downloading {model}: {done} of {total} GB": "Se descarcă {model}: {done} din {total} GB",
  "Downloads": "Descărcări",
- "Each entry is linked to the one before; the log is intact ({n} entries).": {
-  "one": "Fiecare intrare este legată de cea dinainte; jurnalul este intact ({n} intrare).",
-  "few": "Fiecare intrare este legată de cea dinainte; jurnalul este intact ({n} intrări).",
-  "other": "Fiecare intrare este legată de cea dinainte; jurnalul este intact ({n} de intrări)."
- },
  "Each field": "Fiecare câmp",
  "Each request your AI tool made, never the values.": "Fiecare cerere făcută de instrumentul tău AI, niciodată valorile.",
  "Each system gets the same choice; a field never goes out more openly. A system added afterwards starts from the settings for every system.": "Fiecare sistem primește aceeași alegere; un câmp nu devine niciodată mai vizibil. Un sistem adăugat ulterior pornește de la setările pentru toate sistemele.",
@@ -1008,7 +1002,6 @@
  "The answer had no content.": "Răspunsul nu avea conținut.",
  "The background Client serves the default folder; this Client serves %s.": "Client-ul din fundal folosește folderul implicit; acest Client folosește %s.",
  "The background incentru serves the default folder; this Client serves %s.": "incentru din fundal folosește folderul implicit; acest Client folosește %s.",
- "The demo's ports are in use. Another demo may be running: stop `incentru demo` first.": "Porturile demonstrației sunt ocupate. Poate rulează o altă demonstrație: oprește mai întâi `incentru demo`.",
  "The document %v": "Documentul %v",
  "The download did not finish: %v": "Descărcarea nu s-a terminat: %v",
  "The file holds your systems with their passwords, your privacy choices, your safety rules and the integrations you use. It doesn’t hold AI sessions, the activity record or approvals. Choose a passphrase to lock it.": "Fișierul conține sistemele tale cu parolele lor, alegerile de confidențialitate, regulile de siguranță și integrările pe care le folosești. Nu conține sesiuni AI, registrul de activitate sau aprobări. Alege o parolă lungă ca să-l blochezi.",
@@ -1912,8 +1905,6 @@
  },
  "A website, a shop, a helpdesk and more": "Un site, un magazin, un serviciu de asistență și altele",
  "Check your systems": "Verifică sistemele",
- "Find a person or thing": "Găsește o persoană sau un lucru",
- "In all your systems at once": "În toate sistemele tale deodată",
  "See that each one still works": "Vezi dacă fiecare încă funcționează",
  "Tasks": "Sarcini",
  "Tasks will appear here": "Sarcinile vor apărea aici",
@@ -1965,7 +1956,7 @@
  "Could not save the list.": "Nu am putut salva lista.",
  "Could not send the email: %s": "Nu am putut trimite e-mailul: %s",
  "Could not start %s: %s": "Nu am putut porni %s: %s",
- "{count} people became admins on {system}": "{count} persoane au devenit administratori pe {system}",
+ "People who became admins on {system}: {count}": "Persoane care au devenit administratori pe {system}: {count}",
  "%d changes wait for your OK in the incentru app.": {
   "one": "%d modificare așteaptă aprobarea ta în aplicația incentru.",
   "few": "%d modificări așteaptă aprobarea ta în aplicația incentru.",
@@ -2153,7 +2144,6 @@
  "This routine is written in a file on this computer. Change it there.": "Rutina asta este scrisă într-un fișier de pe acest computer. Modific-o acolo.",
  "When?": "Când?",
  "Once a day": "O dată pe zi",
- "Undo all {n}": "Anulează toate cele {n}",
  "You can undo each change from Activity for 30 days.": "Poți anula fiecare modificare din Activitate timp de 30 de zile.",
  "When something changes": "Când se schimbă ceva",
  "Routines run by themselves: on a schedule, or when something changes in a system. A routine that changes something asks you first, unless you tell it not to.": "Rutinele rulează singure: după un program sau când se schimbă ceva într-un sistem. O rutină care schimbă ceva te întreabă mai întâi, dacă nu îi spui altfel.",
@@ -2688,5 +2678,17 @@
  "When monitoring alerts fire": "Când se declanșează alerte de monitorizare",
  "Weekly tidy-up": "Ordine săptămânală",
  "On Monday morning: accounts without 2-step sign-in or unused, paid seats nobody uses, pull requests left untouched, warranties and audits coming up.": "Luni dimineață: conturi fără autentificare în doi pași sau nefolosite, locuri plătite pe care nu le folosește nimeni, pull request-uri lăsate neatinse, garanții și audituri care se apropie.",
- "Every morning: is the website up and its certificate valid, are orders shipping, are there new admins, are files open to anyone, are backups recent, and are sign-ins, storage, tickets, customer ratings, runs, alerts and incidents in order.": "În fiecare dimineață: site-ul funcționează și certificatul lui este valid, comenzile se expediază, sunt administratori noi, sunt fișiere deschise pentru oricine, backupurile sunt recente și sunt în regulă autentificările, stocarea, tichetele, notele clienților, rulările, alertele și incidentele."
+ "Every morning: is the website up and its certificate valid, are orders shipping, are there new admins, are files open to anyone, are backups recent, and are sign-ins, storage, tickets, customer ratings, runs, alerts and incidents in order.": "În fiecare dimineață: site-ul funcționează și certificatul lui este valid, comenzile se expediază, sunt administratori noi, sunt fișiere deschise pentru oricine, backupurile sunt recente și sunt în regulă autentificările, stocarea, tichetele, notele clienților, rulările, alertele și incidentele.",
+ "Only its address is needed. incentru checks it from this computer, without signing in.": "E nevoie doar de adresă. incentru îl verifică de pe acest computer, fără să se conecteze.",
+ "Checked: nothing in this list has been changed or removed since it was written.": "Verificat: nimic din această listă nu a fost schimbat sau șters de când a fost scris.",
+ "Undo the {n} changes": {
+  "one": "Anulează modificarea",
+  "few": "Anulează cele {n} modificări",
+  "other": "Anulează cele {n} de modificări"
+ },
+ "Last week": "Săptămâna trecută",
+ "No AI tool is connected, so there is nothing to pause.": "Niciun instrument AI nu este conectat, deci nu ai ce pune pe pauză.",
+ "%s doesn't accept incentru's sign-in. Sign in again and everything that waited carries on.": "%s nu acceptă conectarea incentru. Conectează-te din nou și tot ce aștepta continuă.",
+ "Add it anyway": "Adaugă-l oricum",
+ "Example Org is already running in another copy of incentru on this computer. Stop it there first, then try again.": "Example Org rulează deja într-o altă copie incentru pe acest computer. Oprește-o acolo, apoi încearcă din nou."
 }

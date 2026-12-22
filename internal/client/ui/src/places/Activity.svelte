@@ -349,7 +349,7 @@
 {#if broken.length}
   <p class="broken">{broken.map(changedWords).join(" ")}</p>
 {:else if intact?.entries}
-  <p class="quiet small">{tn(intact.entries, "Each entry is linked to the one before; the log is intact ({n} entry).", "Each entry is linked to the one before; the log is intact ({n} entries).")}</p>
+  <p class="quiet small">{t("Checked: nothing in this list has been changed or removed since it was written.")}</p>
 {/if}
 
 <style>

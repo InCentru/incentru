@@ -16,7 +16,7 @@
 
 <div class="field">
   {#if input.type !== "yes_no"}
-    <label for={id}>{input.label}{#if !input.required}<span class="tag"> · {t("optional")}</span>{/if}</label>
+    <label for={id}>{input.label}{#if !input.required}<span class="tag">{"\u00a0· "}{t("optional")}</span>{/if}</label>
   {/if}
   {#if input.pick}
     <Pick {id} kind={input.pick} label={input.label} bind:value={value as FindItem | null} />

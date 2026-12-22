@@ -77,7 +77,8 @@ func TestClientListsShowsAndDecidesAChange(t *testing.T) {
 	if err != nil || d.State != approval.Approved {
 		t.Fatalf("approve: %+v %v", d, err)
 	}
-	if o, err := ops.Overview(ctx); err != nil || o.ApprovalsPending != 0 || !o.AIUsed {
+	// Deciding in the app is not AI use; the AI tool's own requests are.
+	if o, err := ops.Overview(ctx); err != nil || o.ApprovalsPending != 0 || o.AIUsed {
 		t.Fatalf("overview after: %+v %v", o, err)
 	}
 	_, err = ops.DecideApproval(ctx, c.ID, false, "")

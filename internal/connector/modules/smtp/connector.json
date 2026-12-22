@@ -7,7 +7,7 @@
   "version": "1.0.0",
   "publisher": "incentru",
   "category": "mail",
-  "description": "Your AI can send email through your mail server, from the address you choose.",
+  "description": "Send email through your mail server, from the address you choose.",
   "docs": "https://github.com/InCentru/incentru/blob/main/docs/connectors.md#smtp",
   "logo": "logo.svg",
   "connection": {
@@ -139,7 +139,7 @@
   },
   "translations": {
     "ro": {
-      "Your AI can send email through your mail server, from the address you choose.": "AI-ul tău poate trimite email prin serverul tău de email, de la adresa pe care o alegi.",
+      "Send email through your mail server, from the address you choose.": "Trimite email prin serverul tău de email, de la adresa pe care o alegi.",
       "Mail server address": "Adresa serverului de email",
       "The address of the server that sends your mail, for example smtp.example.org (an SMTP server). Your email provider or IT administrator can tell you.": "Adresa serverului care îți trimite emailurile, de exemplu smtp.example.org (un server SMTP). Furnizorul tău de email sau administratorul IT îți poate spune.",
       "Your email provider's help pages or account settings → look for \"SMTP\" or \"outgoing mail server\".": "Paginile de ajutor ale furnizorului de email sau setările contului → caută „SMTP” sau „outgoing mail server”.",

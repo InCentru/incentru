@@ -95,7 +95,9 @@ export function settingsRows(a: SettingsAnswers): SettingsGroup[] {
       key: "pause",
       name: t("Pause AI access"),
       on: paused,
-      value: paused ? t("Paused. AI tools can't use your systems until you turn it back on.") : t("AI is on. Pause it here or from the tray, any time."),
+      value: paused ? t("Paused. AI tools can't use your systems until you turn it back on.")
+        : a.tools && !tools.length ? t("No AI tool is connected, so there is nothing to pause.")
+          : t("AI is on. Pause it here or from the tray, any time."),
     },
   ];
 
