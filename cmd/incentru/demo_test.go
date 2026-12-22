@@ -50,9 +50,9 @@ func TestDemoAnswersThroughMCPWithPlaceholders(t *testing.T) {
 	// Who has no manager: Lena, Jonas and Daniel, in the directory's order. The model then sets
 	// Jonas's manager to Lena, by placeholder, and opens a ticket for Daniel.
 	withStdin(t, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}
-{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_demo-directory__search","arguments":{"input":{"filter":"(&(objectClass=inetOrgPerson)(!(manager=*)))","attributes":["cn","mail"]}}}}
-{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"demo-directory__modify","arguments":{"input":{"dn":"[id 2]","changes":{"manager":{"op":"replace","values":["[id 1]"]}}}}}}
-{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"demo-api__request","arguments":{"input":{"method":"POST","path":"/tickets","json":{"subject":"Access review","requester_email":"[email 3]"}}}}}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_staff-directory__search","arguments":{"input":{"filter":"(&(objectClass=inetOrgPerson)(!(manager=*)))","attributes":["cn","mail"]}}}}
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"staff-directory__modify","arguments":{"input":{"dn":"[id 2]","changes":{"manager":{"op":"replace","values":["[id 1]"]}}}}}}
+{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"helpdesk__request","arguments":{"input":{"method":"POST","path":"/tickets","json":{"subject":"Access review","requester_email":"[email 3]"}}}}}
 `)
 	code, out, errOut := invoke(t, env, "mcp")
 	if code != 0 {
@@ -115,7 +115,7 @@ func TestDemoHoldsBackATicketsNote(t *testing.T) {
 	read := func() string {
 		t.Helper()
 		withStdin(t, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`+"\n"+
-			`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_demo-api__request","arguments":{"input":{"method":"GET","path":"/tickets/1"}}}}`+"\n")
+			`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_helpdesk__request","arguments":{"input":{"method":"GET","path":"/tickets/1"}}}}`+"\n")
 		code, out, errOut := invoke(t, env, "mcp")
 		if code != 0 {
 			t.Fatalf("mcp: code %d, %s", code, errOut)
@@ -149,9 +149,9 @@ func TestDemoSendsHelpArticles(t *testing.T) {
 		t.Fatal(err)
 	}
 	withStdin(t, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`+"\n"+
-		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_demo-api__request","arguments":{"input":{"method":"GET","path":"/articles?search=no+sign-in+code"}}}}`+"\n"+
-		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"read_demo-api__request","arguments":{"input":{"method":"GET","path":"/articles/1"}}}}`+"\n"+
-		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"read_demo-api__request","arguments":{"input":{"method":"GET","path":"/tickets/1"}}}}`+"\n")
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_helpdesk__request","arguments":{"input":{"method":"GET","path":"/articles?search=no+sign-in+code"}}}}`+"\n"+
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"read_helpdesk__request","arguments":{"input":{"method":"GET","path":"/articles/1"}}}}`+"\n"+
+		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"read_helpdesk__request","arguments":{"input":{"method":"GET","path":"/tickets/1"}}}}`+"\n")
 	code, out, errOut := invoke(t, env, "mcp")
 	if code != 0 {
 		t.Fatalf("mcp: code %d, %s", code, errOut)
@@ -164,7 +164,7 @@ func TestDemoSendsHelpArticles(t *testing.T) {
 	if strings.Contains(out, "Mei says") {
 		t.Fatalf("the ticket's note was sent: %s", out)
 	}
-	if _, out, _ := invoke(t, env, "settings"); strings.Count(out, "=record on demo-api") != 3 {
+	if _, out, _ := invoke(t, env, "settings"); strings.Count(out, "=record on helpdesk") != 3 {
 		t.Fatalf("settings: %s", out)
 	}
 }
@@ -213,11 +213,11 @@ func TestDemoKeepsValuesInTheSystemTheyCameFrom(t *testing.T) {
 		return out
 	}
 	out := session(
-		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"demo-api__request","arguments":{"input":{"method":"POST","path":"/tickets","json":{"subject":"Printer","requester_email":"someone@example.net","note":"`+instruction+`"}}}}}`,
-		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"read_demo-api__request","arguments":{"input":{"method":"GET","path":"/tickets/7"}}}}`,
-		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"read_demo-directory__search","arguments":{"input":{"filter":"(uid=lena.hartmann)","attributes":["telephoneNumber","mail"]}}}}`,
-		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"demo-api__request","arguments":{"input":{"method":"PATCH","path":"/tickets/7","json":{"note":"[phone 1]"}}}}}`,
-		`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"demo-api__request","arguments":{"input":{"method":"PATCH","path":"/tickets/7","json":{"assignee_email":"[email 2]"}}}}}`)
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"helpdesk__request","arguments":{"input":{"method":"POST","path":"/tickets","json":{"subject":"Printer","requester_email":"someone@example.net","note":"`+instruction+`"}}}}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"read_helpdesk__request","arguments":{"input":{"method":"GET","path":"/tickets/7"}}}}`,
+		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"read_staff-directory__search","arguments":{"input":{"filter":"(uid=lena.hartmann)","attributes":["telephoneNumber","mail"]}}}}`,
+		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"helpdesk__request","arguments":{"input":{"method":"PATCH","path":"/tickets/7","json":{"note":"[phone 1]"}}}}}`,
+		`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"helpdesk__request","arguments":{"input":{"method":"PATCH","path":"/tickets/7","json":{"assignee_email":"[email 2]"}}}}}`)
 	lines := strings.Split(strings.TrimSpace(out), "\n")
 	if len(lines) != 6 {
 		t.Fatalf("mcp output %s", out)
@@ -229,8 +229,8 @@ func TestDemoKeepsValuesInTheSystemTheyCameFrom(t *testing.T) {
 		t.Fatalf("directory search: %s", lines[3])
 	}
 	refused := lines[4]
-	if !strings.Contains(refused, `"isError":true`) || !strings.Contains(refused, "[phone 1] came from demo-directory") ||
-		!strings.Contains(refused, "--allow-flow demo-api:phone") {
+	if !strings.Contains(refused, `"isError":true`) || !strings.Contains(refused, "[phone 1] came from staff-directory") ||
+		!strings.Contains(refused, "--allow-flow helpdesk:phone") {
 		t.Fatalf("the phone number was not stopped: %s", refused)
 	}
 	if strings.Contains(lines[5], `"isError":true`) {
@@ -251,9 +251,9 @@ func TestDemoKeepsValuesInTheSystemTheyCameFrom(t *testing.T) {
 		t.Fatalf("remove the flow: %s%s", out, errOut)
 	}
 	out = session(
-		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_demo-directory__search","arguments":{"input":{"filter":"(uid=lena.hartmann)","attributes":["mail"]}}}}`,
-		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"demo-api__request","arguments":{"input":{"method":"PATCH","path":"/tickets/7","json":{"assignee_email":"[email 1]"}}}}}`)
-	if !strings.Contains(out, "--allow-flow demo-api:email") {
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_staff-directory__search","arguments":{"input":{"filter":"(uid=lena.hartmann)","attributes":["mail"]}}}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"helpdesk__request","arguments":{"input":{"method":"PATCH","path":"/tickets/7","json":{"assignee_email":"[email 1]"}}}}}`)
+	if !strings.Contains(out, "--allow-flow helpdesk:email") {
 		t.Fatalf("the email went without a flow: %s", out)
 	}
 }
@@ -342,17 +342,17 @@ func TestDemoRunsTheManagerPrompt(t *testing.T) {
 	noManager := "(&(objectClass=inetOrgPerson)(!(manager=*)))"
 	inDepartment := func(d string) string { return "(&(objectClass=inetOrgPerson)(departmentNumber=" + d + "))" }
 	reads := []string{
-		tool("read_demo-api__request", map[string]any{"path": "/tickets", "query": map[string]any{"status": "open"}}),
-		tool("read_demo-directory__search", map[string]any{"filter": noManager, "attributes": []string{"cn", "mail", "departmentNumber"}}),
-		tool("read_demo-directory__search", map[string]any{"filter": inDepartment("Engineering"), "attributes": []string{"cn", "manager"}}),
-		tool("read_demo-directory__search", map[string]any{"filter": inDepartment("Sales"), "attributes": []string{"cn", "manager"}}),
+		tool("read_helpdesk__request", map[string]any{"path": "/tickets", "query": map[string]any{"status": "open"}}),
+		tool("read_staff-directory__search", map[string]any{"filter": noManager, "attributes": []string{"cn", "mail", "departmentNumber"}}),
+		tool("read_staff-directory__search", map[string]any{"filter": inDepartment("Engineering"), "attributes": []string{"cn", "manager"}}),
+		tool("read_staff-directory__search", map[string]any{"filter": inDepartment("Sales"), "attributes": []string{"cn", "manager"}}),
 	}
 	got := mcpCalls(t, env, append([]string{`"method":"tools/list"`, tool("connections", nil)}, reads...)...)
 
 	// The model knows what the helpdesk offers, and reading it needs no approval.
 	for _, raw := range got[2]["result"].(map[string]any)["tools"].([]any) {
 		tl := raw.(map[string]any)
-		if tl["name"] != "read_demo-api__request" {
+		if tl["name"] != "read_helpdesk__request" {
 			continue
 		}
 		desc := tl["description"].(string)
@@ -415,12 +415,12 @@ func TestDemoRunsTheManagerPrompt(t *testing.T) {
 	for _, p := range who {
 		m := manager[p.department]
 		fmt.Fprintf(&plan, "Set %s's manager to %s.\n", nameOf[p.dn], m[1])
-		checks = append(checks, dryRun("demo-directory__modify", map[string]any{"dn": p.dn,
+		checks = append(checks, dryRun("staff-directory__modify", map[string]any{"dn": p.dn,
 			"changes": map[string]any{"manager": map[string]any{"op": "replace", "values": []string{m[0]}}}}))
 		changes = append(changes,
-			tool("demo-directory__modify", map[string]any{"dn": p.dn,
+			tool("staff-directory__modify", map[string]any{"dn": p.dn,
 				"changes": map[string]any{"manager": map[string]any{"op": "replace", "values": []string{m[0]}}}}),
-			tool("demo-api__request", map[string]any{"method": "PATCH", "path": "/tickets/" + p.ticket,
+			tool("helpdesk__request", map[string]any{"method": "PATCH", "path": "/tickets/" + p.ticket,
 				"json": map[string]any{"note": m[1] + " now owns this ticket"}}))
 	}
 	show, _ := json.Marshal(map[string]any{"name": "show_user", "arguments": map[string]any{"title": "Plan", "text": plan.String()}})
@@ -503,7 +503,7 @@ func TestDemoCatalogueShowsACustomFieldsEvidence(t *testing.T) {
 		t.Fatal(err)
 	}
 	withStdin(t, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}
-{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_demo-api__request","arguments":{"input":{"method":"GET","path":"/tickets"}}}}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_helpdesk__request","arguments":{"input":{"method":"GET","path":"/tickets"}}}}
 `)
 	code, out, errOut := invoke(t, env, "mcp")
 	if code != 0 || strings.Contains(out, "example.org") {
@@ -527,5 +527,52 @@ func TestDemoCatalogueShowsACustomFieldsEvidence(t *testing.T) {
 	code, out, _ = invoke(t, env, "connection", "catalogue", demoAPIName)
 	if code != 0 || !strings.Contains(out, "contact") || !strings.Contains(out, "looked like email addresses") {
 		t.Fatalf("catalogue table: %s", out)
+	}
+}
+
+func TestDemoNamesAreReadableAndMarked(t *testing.T) {
+	env := standaloneEnv(t)
+	getenv := func(name string) string { return env[name] }
+	directory := stateDir("", getenv)
+	store, err := local.Open(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	start := func() {
+		t.Helper()
+		if _, err := startDemo(ctx, store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, nil, func(string) {}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A person's own http connection called helpdesk is not the demo's.
+	if code, out, errOut := invoke(t, env, "connection", "add", "http", "--name", "helpdesk", "--set", "base_url=http://127.0.0.1:1"); code != 0 {
+		t.Fatalf("add: %s%s", out, errOut)
+	}
+	start()
+	data, err := store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for role, want := range map[string]string{"directory": "staff-directory", "helpdesk": "helpdesk-2", "website": "website"} {
+		i := data.Find(want)
+		if i < 0 || data.Connections[i].Demo != role {
+			t.Fatalf("want %s marked %s in %v", want, role, demoNames(data))
+		}
+	}
+	if own := data.Connections[data.Find("helpdesk")]; own.Demo != "" {
+		t.Fatalf("the person's helpdesk was taken over: %+v", own)
+	}
+	start()
+	if code, out, errOut := invoke(t, env, "demo", "--remove"); code != 0 {
+		t.Fatalf("remove: %s%s", out, errOut)
+	}
+	data, err = store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data.Find("helpdesk") < 0 || data.Find("helpdesk-2") >= 0 || data.Find("staff-directory") >= 0 {
+		t.Fatalf("after remove: %v", len(data.Connections))
 	}
 }

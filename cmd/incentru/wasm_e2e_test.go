@@ -40,9 +40,9 @@ func sampleDir(t *testing.T, src string, code []byte) string {
 
 func TestWasmSamplesEndToEnd(t *testing.T) {
 	goSample := filepath.Join("..", "..", "examples", "wasm", "go-helpdesk")
-	samples := map[string]string{"demo-helpdesk-go": sampleDir(t, goSample, wasmtest.Build(t, goSample, true))}
+	samples := map[string]string{"helpdesk-go": sampleDir(t, goSample, wasmtest.Build(t, goSample, true))}
 	if dir := os.Getenv("INCENTRU_RUST_SAMPLE"); dir != "" {
-		samples["demo-helpdesk-rust"] = dir
+		samples["helpdesk-rust"] = dir
 	}
 	env := standaloneEnv(t)
 	for _, dir := range samples {
@@ -86,7 +86,7 @@ func TestWasmSamplesEndToEnd(t *testing.T) {
 	})
 	ai := r.mcp()
 
-	a := ai.call("read_demo-helpdesk-go__list_tickets", map[string]any{"input": map[string]any{"status": "open"}})
+	a := ai.call("read_helpdesk-go__list_tickets", map[string]any{"input": map[string]any{"status": "open"}})
 	ran(t, a)
 	if !strings.Contains(a.text, "subject") || strings.Contains(a.text, "@example.org") {
 		t.Fatalf("list_tickets shows the requesters' addresses: %s", a.text)
@@ -95,22 +95,22 @@ func TestWasmSamplesEndToEnd(t *testing.T) {
 	create := map[string]any{"input": map[string]any{"subject": "Printer on the second floor is jammed",
 		"requester_email": "sam.taylor@example.org"}}
 	dry := map[string]any{"dry_run": true, "input": create["input"]}
-	if a := ai.call("demo-helpdesk-go__create_ticket", dry); a.isErr || !strings.Contains(a.text, "dry_run") {
+	if a := ai.call("helpdesk-go__create_ticket", dry); a.isErr || !strings.Contains(a.text, "dry_run") {
 		t.Fatalf("a dry run: %s", a.text)
 	}
 	r.wantWrites(0)
-	id := held(t, ai.call("demo-helpdesk-go__create_ticket", create))
+	id := held(t, ai.call("helpdesk-go__create_ticket", create))
 	r.wantWrites(0)
 	r.approve(id)
-	ran(t, ai.call("demo-helpdesk-go__create_ticket", create))
+	ran(t, ai.call("helpdesk-go__create_ticket", create))
 	r.wantWrites(1)
 
-	if _, ok := samples["demo-helpdesk-rust"]; ok {
-		ran(t, ai.call("read_demo-helpdesk-rust__search_articles", map[string]any{"input": map[string]any{"search": "sign-in"}}))
+	if _, ok := samples["helpdesk-rust"]; ok {
+		ran(t, ai.call("read_helpdesk-rust__search_articles", map[string]any{"input": map[string]any{"search": "sign-in"}}))
 		closeTicket := map[string]any{"input": map[string]any{"id": 2, "note": "Access granted"}}
-		id := held(t, ai.call("demo-helpdesk-rust__close_ticket", closeTicket))
+		id := held(t, ai.call("helpdesk-rust__close_ticket", closeTicket))
 		r.approve(id)
-		ran(t, ai.call("demo-helpdesk-rust__close_ticket", closeTicket))
+		ran(t, ai.call("helpdesk-rust__close_ticket", closeTicket))
 		r.wantWrites(2)
 	}
 	ai.close()
@@ -121,7 +121,7 @@ func TestWasmSamplesEndToEnd(t *testing.T) {
 	}
 	var dryRun, done bool
 	for _, e := range entries {
-		if e.Connection == "demo-helpdesk-go" && e.Action == "create_ticket" {
+		if e.Connection == "helpdesk-go" && e.Action == "create_ticket" {
 			dryRun = dryRun || e.DryRun
 			done = done || (e.OK && !e.DryRun && e.Change)
 		}

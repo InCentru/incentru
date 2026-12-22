@@ -99,8 +99,8 @@ func TestMonthlyReportShowsTheShopAndWordPress(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("run: %d %s%s", code, out, errOut)
 	}
-	for _, want := range []string{"demo-shop\n", "Sales, Orders: ", "Best-selling products:\n",
-		"demo-wordpress\n", "Website, Posts published: ", "Website, Comments: "} {
+	for _, want := range []string{"shop\n", "Sales, Orders: ", "Best-selling products:\n",
+		"website-admin\n", "Website, Posts published: ", "Website, Comments: "} {
 		if !strings.Contains(out, want) {
 			t.Errorf("want %q in\n%s", want, out)
 		}

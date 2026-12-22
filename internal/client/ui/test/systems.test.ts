@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { expect, test } from "vitest";
-import { cards, families, freeName, pickable, picks, WEBSITE } from "../src/places/systems";
+import { cards, families, freeName, siteName, pickable, picks, WEBSITE } from "../src/places/systems";
 import { example } from "./example";
 
 const now = new Date(2026, 0, 5, 9);
@@ -50,4 +50,8 @@ test("the picker filters by family and by words", () => {
 test("a new system gets a name no other has", () => {
   expect(freeName("zendesk", ["zendesk", "zendesk-2"])).toBe("zendesk-3");
   expect(freeName("Example.org", [])).toBe("example-org");
+  expect(siteName("192.168.0.122")).toBe("website");
+  expect(siteName("::1")).toBe("website");
+  expect(siteName("localhost")).toBe("website");
+  expect(siteName("www.example.org")).toBe("example.org");
 });

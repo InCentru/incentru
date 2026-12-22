@@ -3,7 +3,7 @@
   "steps": [
     {
       "call": {
-        "name": "read_demo-api__request",
+        "name": "read_helpdesk__request",
         "arguments": {
           "input": {
             "path": "/tickets",
@@ -16,7 +16,7 @@
     },
     {
       "call": {
-        "name": "read_demo-directory__search",
+        "name": "read_staff-directory__search",
         "arguments": {
           "input": {
             "filter": "(&(objectClass=inetOrgPerson)(!(manager=*)))",
@@ -32,7 +32,7 @@
     },
     {
       "call": {
-        "name": "read_demo-directory__search",
+        "name": "read_staff-directory__search",
         "arguments": {
           "input": {
             "filter": "(&(objectClass=inetOrgPerson)(title=Head of*)(|(departmentNumber=Engineering)(departmentNumber=Sales)))",
@@ -61,7 +61,7 @@
     },
     {
       "call": {
-        "name": "demo-directory__modify",
+        "name": "staff-directory__modify",
         "arguments": {
           "input": {
             "dn": "[id 6]",
@@ -79,7 +79,7 @@
     },
     {
       "call": {
-        "name": "demo-directory__modify",
+        "name": "staff-directory__modify",
         "arguments": {
           "input": {
             "dn": "[id 7]",
@@ -97,7 +97,7 @@
     },
     {
       "call": {
-        "name": "demo-api__request",
+        "name": "helpdesk__request",
         "arguments": {
           "input": {
             "method": "PATCH",
@@ -111,7 +111,7 @@
     },
     {
       "call": {
-        "name": "demo-api__request",
+        "name": "helpdesk__request",
         "arguments": {
           "input": {
             "method": "PATCH",

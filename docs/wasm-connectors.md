@@ -297,4 +297,4 @@ marketplace are signed and verified: see [Integrations](integrations.md).
 [`examples/wasm/rust-helpdesk`](../examples/wasm/rust-helpdesk) are connectors for the helpdesk API
 that `incentru demo` starts. The Go one signs in through `connector.json`'s `auth`; the Rust one
 puts the API key in each request itself, with a placeholder. Build and install them, then run
-`incentru demo`: it adds the connections `demo-helpdesk-go` and `demo-helpdesk-rust`.
+`incentru demo`: it adds the connections `helpdesk-go` and `helpdesk-rust`.

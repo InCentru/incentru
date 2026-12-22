@@ -47,7 +47,7 @@ func transcript(t *testing.T, session string) string {
 		user(t, "u2", 4, []any{map[string]any{"type": "tool_result", "tool_use_id": "t1", "content": `{"connections":[]}`}}),
 		assistant(t, "a3", 5, map[string]any{"type": "tool_use", "id": "t2", "name": "Bash", "input": map[string]any{"command": "ls"}}),
 		user(t, "u3", 6, []any{map[string]any{"type": "tool_result", "tool_use_id": "t2", "content": "x"}}),
-		assistant(t, "a4", 7, map[string]any{"type": "tool_use", "id": "t3", "name": "mcp__incentru__demo-directory__search", "input": map[string]any{"input": map[string]any{"filter": "(!(manager=*))", "size": 10}}}),
+		assistant(t, "a4", 7, map[string]any{"type": "tool_use", "id": "t3", "name": "mcp__incentru__staff-directory__search", "input": map[string]any{"input": map[string]any{"filter": "(!(manager=*))", "size": 10}}}),
 		user(t, "u4", 8, []any{map[string]any{"type": "tool_result", "tool_use_id": "t3", "content": []any{
 			map[string]any{"type": "text", "text": `{"rows":[{"cn":"[name 1]"}]}`},
 			map[string]any{"type": "text", "text": "The user can see this in the incentru Client: http://127.0.0.1:7373/#sessions/" + session + "/2. Offer them the link."}}}}),
@@ -70,7 +70,7 @@ func session(id string, shift time.Duration) reveal.Session {
 	return reveal.Session{ID: id, AITool: "claude-code", Started: t0.Add(shift), Last: t0.Add(9*time.Second + shift),
 		Lines: []reveal.Line{
 			{N: 1, Time: t0.Add(4*time.Second + shift), Kind: reveal.KindCall, Tool: "connections", Input: "{}", Output: `{"connections":[]}`},
-			{N: 2, Time: t0.Add(8*time.Second + shift), Kind: reveal.KindCall, Tool: "demo-directory__search",
+			{N: 2, Time: t0.Add(8*time.Second + shift), Kind: reveal.KindCall, Tool: "staff-directory__search",
 				Input: `{"filter":"(!(manager=*))","size":10}`, Output: `{"rows":[{"cn":"[name 1]"}]}`,
 				Values: map[string]any{"[name 1]": "Ana Pop"}},
 		}}
@@ -88,7 +88,7 @@ func TestClaudeCodeRead(t *testing.T) {
 	if got := strings.Join(kinds, ","); got != "user,call,tool,call,assistant" {
 		t.Fatalf("messages = %s", got)
 	}
-	if len(chat.Calls) != 2 || chat.Calls[1].Tool != "demo-directory__search" || chat.Calls[1].LinkSession != "abcdefgh" ||
+	if len(chat.Calls) != 2 || chat.Calls[1].Tool != "staff-directory__search" || chat.Calls[1].LinkSession != "abcdefgh" ||
 		chat.Calls[1].LinkN != 2 || !strings.Contains(chat.Calls[1].Result, "[name 1]") || chat.Calls[0].Result != `{"connections":[]}` {
 		t.Fatalf("calls = %+v", chat.Calls)
 	}

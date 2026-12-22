@@ -515,7 +515,7 @@ and written to `reveal/<session id>/` in the state directory (files 0600, direct
   keep-for control (Off, 1 hour, 1 day, 1 week) and Delete all. A session reads like the conversation, oldest first: the texts shown with `show_user`
   are the narrative, and each call is one entry in plain words with the real values, such as
   "Read 4 tickets where status is open" with a table of the tickets, "Found 3 people in
-  demo-directory" with the people found and what was looked for, or "Changed Jonas Berg's manager".
+  staff-directory" with the people found and what was looked for, or "Changed Jonas Berg's manager".
   A change shows one row per field with the value before and after: the value the directory held
   just before an LDAP modify, or the value an earlier call of the session read, marked "as read at"
   its time. Its status says whether it was only checked (a dry run, with what the check found), is

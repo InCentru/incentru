@@ -186,13 +186,13 @@ func TestVSCodeLogIndexOutOfRange(t *testing.T) {
 }
 
 func TestToolNames(t *testing.T) {
-	for name, want := range map[string]string{"mcp__incentru__search": "search", "mcp_incentru_demo-api__request": "demo-api__request",
+	for name, want := range map[string]string{"mcp__incentru__search": "search", "mcp_incentru_helpdesk__request": "helpdesk__request",
 		"mcp-incentru-search": "search", "incentru__search": "search", "mcp__other__search": "", "search": ""} {
 		if got, _ := incentruTool(name); got != want {
 			t.Errorf("%s: %q", name, got)
 		}
 	}
-	if !sameTool("demo-directory__se...nager_lookup", "demo-directory__search_by_manager_lookup") || sameTool("x...y", "abc") {
+	if !sameTool("staff-directory__se...nager_lookup", "staff-directory__search_by_manager_lookup") || sameTool("x...y", "abc") {
 		t.Fatal("shortened names")
 	}
 }
