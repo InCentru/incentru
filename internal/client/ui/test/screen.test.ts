@@ -35,11 +35,31 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+test("Got it takes what a routine found off Home", async () => {
+  const a = example();
+  const run = {
+    id: "0123456789abcdef", routine: "morning-check", name: "Morning check", trigger: "schedule", started: "2026-01-05T08:00:00Z",
+    headline: "", state: "found", state_words: "", found: [{ system: "Staff", says: "2 accounts have not signed in for 90 days", count: 2 }],
+  };
+  client({
+    "/api/overview": a.overview, "/api/connections": a.connections, "/api/health": a.health, "/api/index": a.index,
+    "/api/approvals": a.approvals, "/api/routine-findings": [run], "/api/routine-runs/0123456789abcdef/seen": {},
+  });
+  const page = await show();
+  expect(page.textContent).toContain("Morning check found something");
+  const button = [...page.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Got it")!;
+  button.click();
+  await new Promise((ok) => setTimeout(ok, 20));
+  flushSync();
+  expect(asked).toContain("POST /api/routine-runs/0123456789abcdef/seen");
+  expect(page.textContent).not.toContain("Morning check found something");
+});
+
 test("Home shows each part, and one that fails keeps the others", async () => {
   const a = example();
   client({
     "/api/overview": a.overview, "/api/connections": a.connections, "/api/health": a.health,
-    "/api/index": a.index, "/api/approvals": a.approvals, "/api/connectors": a.connectors,
+    "/api/index": a.index, "/api/approvals": a.approvals, "/api/connectors": a.connectors, "/api/routine-findings": [],
   });
   const page = await show();
   expect(page.querySelector("h1")!.textContent).toContain("2 things need you.");

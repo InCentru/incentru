@@ -9,7 +9,7 @@
 import { lang } from "./i18n";
 import { elsewhere, phone } from "./session";
 import { onServer } from "./target.svelte";
-import type { Activity, Approvals, Connection, Connector, Fix, Health, HealthItem, IndexView, Overview, TaskSummary } from "./types";
+import type { Activity, Approvals, Connection, Connector, Fix, Health, HealthItem, IndexView, Overview, RoutineRun, TaskSummary } from "./types";
 
 /** Answers are the parts of Home, each from its own request and each missing until it arrives. */
 export interface Answers {
@@ -23,6 +23,8 @@ export interface Answers {
   tasks?: TaskSummary[];
   /** Holds people's names: in memory only. */
   approvals?: Approvals;
+  /** What routines found and told of here, not yet marked as seen. Says what is in a system: in memory only. */
+  findings?: RoutineRun[];
 }
 
 const KEY = "incentru.screen.v1";

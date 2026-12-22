@@ -26,4 +26,5 @@ export const example = (): Required<Answers> => ({
     { id: "recipe:someone_leaving", title: "Someone is leaving", family: "people", systems: ["Staff", "Helpdesk"], changes: true, report: false, steps: 3 },
   ],
   approvals: { on: true, changes: [{ id: "abcd2345", ai_tool: "example", ai_tool_name: "Example AI", state: "pending", connection: "Staff", summary: "Turn off Priya Nair in Staff" }] },
+  findings: [],
 });

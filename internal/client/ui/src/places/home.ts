@@ -16,9 +16,11 @@ export interface Need {
   dot: "warn" | "bad";
   title: string;
   lines: string[];
-  /** Where its button goes, for the waiting changes; a problem brings its own buttons. */
+  /** Where its button goes, for the waiting changes and what routines found; a problem brings its own buttons. */
   button?: { label: string; href: string };
   item?: HealthItem;
+  /** The routine run whose findings a "Got it" button marks as seen. */
+  seen?: string;
 }
 
 
@@ -36,11 +38,12 @@ export interface HomeView {
 
 // These checks are no reason to call the person: an AI tool is optional (also one whose settings
 // file incentru can't read), a first system is offered below, and pausing was their own choice,
-// shown on every screen. The tray leaves out the same ones (notNeeded in internal/client/app.go),
-// so both show the same number.
+// shown on every screen. The tray leaves out the same ones (notNeeded in internal/client/app.go)
+// and counts what routines found as Home does, so both show the same number.
 const NOT_NEEDED = new Set(["ai-none", "ai-unreadable", "system-none", "paused"]);
 
 const SHOWN_CHANGES = 3;
+const SHOWN_FINDINGS = 3;
 
 export const problems = (a: Answers): HealthItem[] =>
   (a.health?.areas || []).flatMap((r) => r.items || []).filter((i) => i.problem && i.fix && !NOT_NEEDED.has(i.id));
@@ -70,6 +73,27 @@ function waiting(a: Answers): { count: number; need: Need | null } {
         : { label: t("Review them"), href: "#approvals" },
     },
   };
+}
+
+/** routineNeeds are what routines found and told of here, one card per routine, until marked as seen. */
+function routineNeeds(a: Answers): Need[] {
+  return (a.findings || []).map((r) => {
+    const found = r.found || [];
+    const lines = found.slice(0, SHOWN_FINDINGS).map((f) => f.says);
+    if (found.length > SHOWN_FINDINGS) lines.push(tn(found.length - SHOWN_FINDINGS, "and {n} more", "and {n} more"));
+    const systems = new Set(found.map((f) => f.system));
+    const [system] = systems;
+    return {
+      key: `routine:${r.id}`,
+      dot: "warn",
+      title: t("{routine} found something", { routine: r.name }),
+      lines,
+      button: systems.size === 1 && system
+        ? { label: t("Open {system}", { system }), href: to("connections", system) }
+        : { label: t("See the routine"), href: to("routine", r.routine) },
+      seen: r.id,
+    };
+  });
 }
 
 function greeting(now: Date, n: number | null): string {
@@ -102,16 +126,18 @@ function today(a: Answers): string {
 export function homeView(a: Answers, now: Date): HomeView {
   const { count, need } = waiting(a);
   const found = problems(a);
+  const told = routineNeeds(a);
   const o = a.overview;
   const empty = a.connections?.length === 0;
   const needs: Need[] = found.map((i) => ({
     key: `${i.id}/${i.subject || ""}`, dot: i.id.startsWith("system-") ? "bad" : "warn", title: i.text, lines: [], item: i,
   }));
+  needs.unshift(...told);
   if (need) needs.unshift(need);
   // Until the checks answer, "nothing needs you" would be a guess.
   const known = !!o && !!a.health && !empty;
   return {
-    title: greeting(now, needs.length || known ? count + found.length : null),
+    title: greeting(now, needs.length || known ? count + told.length + found.length : null),
     empty,
     needs,
     jobs: jobs(a),

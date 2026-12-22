@@ -41,7 +41,8 @@ appears, it carries its mark: the logo, a neutral glyph or its initials (see [Lo
   a Copy button to paste it into your AI tool; a request that changes something says you approve it
   first when every change waits for approval. [Routines](routines.md) run tasks and checks by
   themselves; the app's menu says when the next one runs, and a change a routine asks for waits
-  in **Waiting for you** like any other, under the routine's name.
+  in **Waiting for you** like any other, under the routine's name. What a routine that tells you
+  "here" found shows on Home under **Needs you** until you press **Got it**.
 - **Activity** is one list of everything that happened, newest first, grouped by day. Buttons at the
   top narrow it: **Everything**, **Waiting for you** (with how many), **By you**, **By routines**,
   **By AI tools** and **Noticed in systems**. **Show older** reaches back 2, then 7, then 30 days.

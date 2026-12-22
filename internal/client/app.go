@@ -55,7 +55,7 @@ type AppState struct {
 }
 
 // AppNeeds are the things that need the owner: changes that wait for approval, newest first,
-// and problems they can fix.
+// what routines found and told of here, and problems they can fix.
 type AppNeeds struct {
 	Count  int        `json:"count"`
 	Newest *AppChange `json:"newest"`
@@ -179,6 +179,24 @@ func (s *Server) appState(ctx context.Context) AppState {
 				Text: i18n.N(lang, n, "%d change on a server waits for your OK", "%d changes on servers wait for your OK", n), Route: "server"})
 		}
 	}
+	if rs, err := s.ops.Routines(ctx); err == nil {
+		var next *RoutineSummary
+		for i, r := range rs {
+			if r.On && r.NextWords != "" && (next == nil || r.Next.Before(next.Next)) {
+				next = &rs[i]
+			}
+			// What a routine found and told of here, as Home shows it until it is marked as seen.
+			if r.Unseen != "" {
+				out.Needs.Count++
+				if len(out.Needs.More) < maxMore {
+					out.Needs.More = append(out.Needs.More, AppItem{Text: i18n.T(lang, "%s found something", CleanText(r.Name)), Route: "home"})
+				}
+			}
+		}
+		if next != nil {
+			out.NextRoutine = &AppItem{Text: i18n.T(lang, "Routines (next: %s)", next.NextWords), Route: "tasks"}
+		}
+	}
 	for _, it := range s.problems.latest(ctx, s.findProblems) {
 		out.Needs.Count++
 		if len(out.Needs.More) < maxMore {
@@ -187,17 +205,6 @@ func (s *Server) appState(ctx context.Context) AppState {
 	}
 	if out.Needs.Count > 0 {
 		out.Labels["needs"] = i18n.N(lang, out.Needs.Count, "%d thing needs you", "%d things need you", out.Needs.Count)
-	}
-	if rs, err := s.ops.Routines(ctx); err == nil {
-		var next *RoutineSummary
-		for i, r := range rs {
-			if r.On && r.NextWords != "" && (next == nil || r.Next.Before(next.Next)) {
-				next = &rs[i]
-			}
-		}
-		if next != nil {
-			out.NextRoutine = &AppItem{Text: i18n.T(lang, "Routines (next: %s)", next.NextWords), Route: "tasks"}
-		}
 	}
 	// Last, so nothing slow stands between taking the notifications and handing them over.
 	out.Notices = s.takeNotices()

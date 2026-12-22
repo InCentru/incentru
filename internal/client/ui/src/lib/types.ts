@@ -495,6 +495,8 @@ export interface RoutineSummary {
   next_words?: string;
   file?: string;
   problem?: string;
+  /** unseen is the run whose findings the person was told of here and hasn't marked as seen. */
+  unseen?: string;
 }
 
 export interface RoutineFinding {

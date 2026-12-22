@@ -50,3 +50,21 @@ test("a change a routine asks for names the routine", () => {
   a.approvals.changes = [{ id: "r1", ai_tool: "", routine: "Nightly cleanup", state: "pending", summary: "Remove old accounts: 2 changes in 1 system" }];
   expect(homeView(a, morning).needs[0].lines).toEqual(["Remove old accounts: 2 changes in 1 system · Nightly cleanup asked"]);
 });
+
+test("what a routine found waits on Home until it is seen", () => {
+  const run = (id: string, found: { system: string; says: string }[]) => ({
+    id, routine: "morning-check", name: "Morning check", trigger: "schedule", started: "2026-01-05T08:00:00Z",
+    headline: "", state: "found", state_words: "", found: found.map((f) => ({ ...f, count: 1 })),
+  });
+  const one = run("0123456789abcdef", [{ system: "Example Website", says: "The certificate of Example Website runs out in 9 days" }]);
+  const v = homeView({ ...example(), findings: [one] }, morning);
+  expect(v.title).toBe("Good morning. 3 things need you.");
+  expect(v.needs.map((n) => n.key)).toEqual(["changes", "routine:0123456789abcdef", "system-signin/Helpdesk"]);
+  expect(v.needs[1]).toMatchObject({
+    dot: "warn", title: "Morning check found something", lines: ["The certificate of Example Website runs out in 9 days"],
+    button: { label: "Open Example Website", href: "#connections/Example%20Website" }, seen: "0123456789abcdef",
+  });
+  const two = run("fedcba9876543210", [{ system: "Staff", says: "a" }, { system: "Helpdesk", says: "b" }]);
+  expect(homeView({ ...example(), findings: [two] }, morning).needs[1].button)
+    .toEqual({ label: "See the routine", href: "#routine/morning-check" });
+});
