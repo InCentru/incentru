@@ -7,7 +7,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - Example Org's sample systems are called staff-directory, helpdesk, website, website-admin and
   shop. A machine that already ran the demo keeps the names it has. A name you use for something
   else is never taken over: the demo's system gets the next free name (helpdesk-2).
-- A website added by its IP address is called website, not its address with dashes.
+- A website added by its IP address or as localhost is suggested the name website, not its address
+  with dashes.
 - When a routine that tells you "here" finds something, Home shows it under **Needs you** and the
   app's menu counts it, until you press **Got it**. The card opens the system it is about, or the
   routine. The routine's notification opens Home.
