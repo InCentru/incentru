@@ -49,6 +49,8 @@ integrations from the marketplace: see [Integrations](integrations.md).
 | [Spreadsheets](#spreadsheet) | `spreadsheet` | builtin | database | Read CSV and Excel files on this computer, find rows, and save lists and reports as new files. |
 | [SQL database](#sql) | `sql` | builtin | database | Read and change data in a PostgreSQL, MySQL or SQL Server database. |
 | [Website](#website) | `website` | builtin | website | See whether your websites are up, when their certificate and domain run out, and find broken links. Needs only the address. |
+| [WooCommerce](#woocommerce) | `woocommerce` | declarative | shop | Look after your WooCommerce shop's orders, shipping, customers, products, stock, coupons and reviews, refund orders and report sales. |
+| [WordPress](#wordpress) | `wordpress` | declarative | website | Manage people, posts, pages, comments, media and plugins on your WordPress site, and check its version and health. |
 | [Zendesk](#zendesk) | `zendesk` | declarative | helpdesk | Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users. |
 
 <a id="bamboohr"></a>
@@ -303,7 +305,7 @@ Key `files`, builtin module, version 1.0.0, published by incentru. Capabilities:
 
 Find and read Freshdesk tickets, contacts and help articles, reply to customers, update tickets in bulk and see overdue tickets and ratings.
 
-Key `freshdesk`, declarative module, version 1.4.0, published by incentru. Capabilities: test.
+Key `freshdesk`, declarative module, version 1.8.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -331,13 +333,17 @@ Key `freshdesk`, declarative module, version 1.4.0, published by incentru. Capab
 | `get_job` (Check a background job) | reads | Says whether a job Freshdesk runs in the background, such as updating several tickets, is done, and which tickets failed. |
 | `get_ticket` (Get a ticket) | reads | Reads one ticket with its requester and a page of its conversation: replies and notes. |
 | `list_agents` (List agents) | reads | Lists the helpdesk's agents with their id, email and whether they are available, to assign tickets to. |
+| `list_articles` (List all articles) | reads | Lists every article of the knowledge base, going through each category and folder, with its status and when it was last updated. |
+| `list_contacts` (List contacts) | reads | Lists the contacts of the helpdesk, a page at a time, with their email address and job title. |
 | `list_groups` (List groups) | reads | Lists the agent groups tickets can be assigned to. |
 | `list_tickets` (List tickets) | reads | Lists tickets, newest first by default, optionally narrowed by a filter, a requester, a company or a time. |
+| `oldest_open_tickets` (List the oldest open tickets) | reads | Lists the open and pending tickets, oldest first, by when they were opened. Freshdesk search returns them in no set order, so this reads up to 300 open and pending tickets and sorts them. |
 | `overdue_tickets` (List overdue tickets) | reads | Lists open and pending tickets whose resolution, or first response, is due on or before a day. Give today's date to see what is overdue or due today. Freshdesk search finds at most 300 tickets. |
 | `reply_to_ticket` (Reply to a ticket) | changes | Sends a reply on a ticket, which the requester receives by email. |
 | `satisfaction_ratings` (List satisfaction ratings) | reads | Lists the satisfaction survey answers customers gave, with their feedback. Needs a Freshdesk plan with satisfaction surveys. |
 | `search_articles` (Search articles) | reads | Searches the knowledge base for articles; drafts are left out unless asked for. |
 | `search_tickets` (Search tickets) | reads | Finds tickets with a Freshdesk search query, up to 10 pages of 30. |
+| `ticket_counts` (Count tickets) | reads | Counts the tickets opened in a period, the resolved or closed tickets last changed in the period, and the open and pending tickets now. Freshdesk search keeps no resolved date, so a resolved ticket changed again later counts in the later period. |
 | `update_ticket` (Update a ticket) | changes | Changes the status, priority, assigned agent or group of a ticket. |
 | `update_tickets` (Update several tickets) | changes | Assigns up to 100 tickets to an agent or group, or changes their status or priority, in one go. Freshdesk does it in the background: the result is a job; Check a background job says when it is done. Freshdesk may email requesters about a status change, as it does when an agent makes it. |
 
@@ -346,7 +352,7 @@ Key `freshdesk`, declarative module, version 1.4.0, published by incentru. Capab
 - personal: `custom_fields`, `email`, `from_email`, `job_title`, `language`, `mobile`, `name`, `other_emails`, `phone`, `requester_email`, `requester_mobile`, `requester_name`, `requester_phone`, `time_zone`, `to_emails`
 - identifier: `agent_id`, `agent_ids`, `article_id`, `author_id`, `category_id`, `company_id`, `contact_id`, `conversation_id`, `folder_id`, `group_id`, `group_ids`, `job_id`, `note_id`, `rating_id`, `reply_id`, `requester_id`, `responder_id`, `ticket_id`, `unique_external_id`
 - text: `article_text`, `article_title`, `article_url`, `body`, `description`, `feedback`, `message`, `subject`, `tags`
-- organisational: `agents`, `available`, `count`, `created_at`, `due_by`, `failed`, `first_response_due_by`, `found`, `group`, `groups`, `happy`, `incoming`, `more_conversations`, `more_parts`, `next_page`, `occasional`, `part`, `priority`, `private`, `progress`, `rating`, `ratings`, `sent`, `source`, `status`, `tickets`, `total`, `unhappy`, `updated_at`
+- organisational: `agents`, `available`, `count`, `created_at`, `due_by`, `failed`, `first_response_due_by`, `found`, `group`, `groups`, `happy`, `incoming`, `more_conversations`, `more_parts`, `next_page`, `occasional`, `opened`, `part`, `priority`, `private`, `progress`, `rating`, `ratings`, `sent`, `solved`, `source`, `status`, `tickets`, `total`, `unhappy`, `updated_at`, `waiting`
 - holds text people outside an AI session can write
 - privacy control **Help articles** (`articles`): sets `article_title`, `article_text`, `article_url` to one of standin, summary, record, real; recommended: record
 - privacy control **Ticket text** (`ticket_text`): sets `subject`, `description`, `body` to one of standin, summary, record, real; recommended: summary
@@ -1368,7 +1374,7 @@ Key `secret`, builtin module, version 1.0.0, published by incentru. Capabilities
 
 Open and update ServiceNow incidents, update records in bulk, see breached SLAs and survey answers, query any table and manage users.
 
-Key `servicenow`, declarative module, version 1.3.0, published by incentru. Capabilities: test.
+Key `servicenow`, declarative module, version 1.9.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -1399,8 +1405,9 @@ Key `servicenow`, declarative module, version 1.3.0, published by incentru. Capa
 | `deactivate_user` (Deactivate a user) | changes | Deactivates a user account and locks it out. |
 | `find_user` (Find a user) | reads | Finds a user by user name or email address. |
 | `get_record` (Get a record) | reads | Reads one record of any table by its sys_id, with reference fields shown as readable values. |
-| `query_table` (Query a table) | reads | Lists records of any table that match an encoded query, a page at a time. |
+| `query_table` (Query a table) | reads | Lists records of any table that match an encoded query, a page at a time, with values as people see them, or as stored. |
 | `survey_results` (List survey answers) | reads | Lists answers to ServiceNow surveys, such as the customer satisfaction survey, newest first: the question, the answer and the record the survey was about. |
+| `ticket_counts` (Count tickets) | reads | Counts the records of a table, incidents by default, opened in a period and resolved in the period, and the records still active now. |
 | `update_incident` (Update an incident) | changes | Changes the state of an incident, adds a work note or a comment, or assigns it. |
 | `update_records` (Update several records) | changes | Assigns up to 100 records of one table, such as incidents, problems or catalog tasks, to a person or group, or changes their state or priority, or adds a work note to each. Names are given as ServiceNow shows them, such as Beth Example or Service Desk. ServiceNow may work out an incident's priority from its impact and urgency instead, and resolving or closing may need close notes; the result shows the values each record ended with. |
 
@@ -1409,7 +1416,7 @@ Key `servicenow`, declarative module, version 1.3.0, published by incentru. Capa
 - personal: `assigned_to`, `email`, `first_name`, `last_name`, `record`, `records`, `title`
 - identifier: `about`, `next_offset`, `number`, `sys_id`, `user_name`
 - text: `answer`, `close_notes`, `comments`, `description`, `error`, `short_description`, `work_notes`
-- organisational: `answers`, `assignment_group`, `count`, `deadline`, `elapsed_percent`, `failed`, `found`, `more`, `priority`, `question`, `sla`, `slas`, `state`, `survey`, `table`, `taken`, `updated`, `value`
+- organisational: `answers`, `assignment_group`, `count`, `deadline`, `elapsed_percent`, `failed`, `found`, `more`, `opened`, `priority`, `question`, `sla`, `slas`, `solved`, `state`, `survey`, `table`, `taken`, `updated`, `value`, `waiting`
 - holds text people outside an AI session can write
 - recommended preset for new connections: `hide-people`
 - recommended for text fields: summary (Anyone can raise a ticket and tickets often name other people, so your AI gets a short summary written by a model you run, not the text.)
@@ -1501,14 +1508,15 @@ Key `smtp`, builtin module, version 1.0.0, published by incentru. Capabilities: 
 
 Find assets in Snipe-IT, check them out to people and back in, and manage people.
 
-Key `snipe_it`, declarative module, version 1.2.0, published by incentru. Capabilities: test.
+Key `snipe_it`, declarative module, version 1.9.0, published by incentru. Capabilities: test.
 
 **Setup**
 
-1. Sign in to Snipe-IT as an administrator and create a user for incentru under Admin → People. Give it permission to view and check out assets, and to create and edit users if incentru should do that.
+1. Sign in to Snipe-IT as an administrator and create a user for incentru under Admin → People. Give it permission to view and check out assets and to view users, and to create and edit users if incentru should do that.
 2. Sign in as that user, click the name at the top right and choose Manage API Keys.
 3. Click Create New Token, type incentru as the name and click Create.
 4. Copy the token straight away, because Snipe-IT shows it only once. Paste it here with your server's address.
+5. To find warranties, audits, licences and consumables and to create assets, also give that user permission to view licences, consumables, models and status labels and to create assets.
 
 **Connection fields**
 
@@ -1524,20 +1532,30 @@ Key `snipe_it`, declarative module, version 1.2.0, published by incentru. Capabi
 
 | Action | | What it does |
 |---|---|---|
+| `asset_moves` (List devices handed out and returned) | reads | Lists the assets checked out and checked in during a period, from the activity report, newest first. It reads the latest moves each way, up to max; more is true when there were more in the period. |
+| `audits_due` (Find assets due for an audit) | reads | Lists the assets whose audit is overdue (the next audit date has passed) or due (it falls within the warning days set in Snipe-IT under Admin → Settings → Notifications), with who has them and where. which picks overdue, due or both. It reads up to 1000 of each; more says that some were left out. |
 | `check_in_asset` (Check in an asset) | changes | Checks an asset back in. Nothing changes if nobody has it. |
 | `check_out_asset` (Check out an asset) | changes | Checks an asset out to a person. |
+| `create_assets` (Create assets) | changes | Creates up to 100 assets, each with an asset tag, a model ID (list_models) and a status ID (list_status_labels), and optionally a name, a serial number, a purchase date and the warranty in months. The asset tag may be empty only when Snipe-IT numbers assets itself (Admin → Settings → Asset Tags). Snipe-IT checks each asset on its own: created lists those it made, failed the others with the reason, such as a tag that is already used. |
 | `create_user` (Create a person) | changes | Creates a person in Snipe-IT who can have assets checked out to them, and optionally sign in. |
 | `find_asset` (Find an asset) | reads | Finds an asset by its tag and returns its model, status and who has it. |
 | `find_user` (Find a person) | reads | Finds the person whose username or email is the one given. |
 | `list_assets` (List assets) | reads | Lists assets, optionally those matching a search text, a page at a time. |
+| `list_licences` (List software licences) | reads | Lists software licences with their seats, how many are free and when they expire, 100 a page. With expires_before it reads up to 2000 licences and keeps those that expire on or before that day, the soonest first. Product keys are left out. |
+| `list_models` (List asset models) | reads | Lists the asset models, such as a laptop model, with their IDs, 100 a page. create_assets needs a model ID. |
+| `list_status_labels` (List status labels) | reads | Lists the status labels an asset can have, such as Ready to Deploy, with their IDs and type: deployable, pending, undeployable or archived. create_assets needs a status ID. |
 | `list_user_assets` (List the assets of a person) | reads | Lists the assets checked out to one person. |
+| `list_users` (List people) | reads | Lists the people in Snipe-IT, a page at a time. |
+| `low_consumables` (Find consumables that are running low) | reads | Lists the consumables, such as toner or cables, with as many or fewer left than their minimum quantity. Consumables without a minimum are not judged: not_judged says how many there are. It reads up to 5000; more says that some were left out. |
 | `set_sign_in` (Allow or block sign-in) | changes | Sets whether a person may sign in to Snipe-IT. |
+| `warranties_ending` (Find warranties that end soon) | reads | Lists the assets whose warranty ends on or before a day, and on or after another when given, the soonest first, at most 500. Without after it includes warranties that have already ended. Assets without a warranty end date (no purchase date or warranty months) are not listed. It reads up to 10000 assets; more says that some were left out. |
 
 **Privacy defaults** on this connector's connections
 
-- personal: `assigned_to`, `email`, `name`
-- identifier: `asset_id`, `asset_tag`, `assigned_to_id`, `serial`, `user_id`, `username`
-- organisational: `assets_count`, `assigned_type`, `can_sign_in`, `checked_in`, `checked_out`, `found`, `model`, `next_offset`, `was_checked_out`
+- personal: `assigned_to`, `assigned_username`, `device`, `email`, `from`, `handed_out`, `last_login`, `name`, `returned`, `to`
+- identifier: `asset_id`, `asset_tag`, `assigned_to_id`, `consumable_id`, `licence_id`, `model_id`, `model_number`, `serial`, `status_id`, `user_id`, `username`
+- text: `reason`
+- organisational: `assets_count`, `assets`, `assigned_type`, `audit`, `can_sign_in`, `category`, `checked_in`, `checked_out`, `consumable`, `count`, `created_at`, `date`, `expires`, `found`, `free`, `handed_out_count`, `label`, `last_audit_date`, `licence`, `location`, `manufacturer`, `minimum`, `model`, `more`, `next_audit_date`, `next_offset`, `not_judged`, `purchase_date`, `remaining`, `returned_count`, `seats`, `supplier`, `terminates`, `total`, `type`, `updated_at`, `warranty_expires`, `was_checked_out`
 - recommended preset for new connections: `hide-personal`
 
 <a id="spreadsheet"></a>
@@ -1678,13 +1696,162 @@ Key `website`, builtin module, version 1.0.0, published by incentru. Capabilitie
 - organisational: `added`, `address`, `average_seconds`, `broken`, `certificates`, `change`, `changed`, `changes`, `checked`, `checks`, `could_not_read`, `count`, `covers_host`, `covers`, `days_left`, `domain`, `domains`, `down`, `expires`, `final_url`, `first_check`, `found_on`, `found`, `from`, `host`, `https_redirect`, `issuer`, `items`, `known`, `last_changed`, `links_checked`, `minutes`, `new`, `outages`, `pages_checked`, `pages`, `records`, `registered`, `registrar`, `removed`, `says`, `seconds`, `since`, `sites`, `status`, `stopped`, `to`, `trusted`, `type`, `up_percent`, `up`, `url`, `valid_from`, `value`, `what`
 - recommended preset for new connections: `hide-personal`
 
+<a id="woocommerce"></a>
+
+## WooCommerce
+
+Look after your WooCommerce shop's orders, shipping, customers, products, stock, coupons and reviews, refund orders and report sales.
+
+Key `woocommerce`, declarative module, version 1.6.0, published by incentru. Capabilities: test.
+
+**Setup**
+
+1. Sign in to WordPress as an administrator or a shop manager.
+2. Open Settings → Permalinks and choose any setting except Plain, then click Save Changes.
+3. Open WooCommerce → Settings → Advanced → REST API and click Add key.
+4. Type incentru as the description, choose your own account as the user, set Permissions to Read/Write, then click Generate API key.
+5. Copy the consumer key and the consumer secret and paste them here with your shop's address. The secret is shown only once.
+6. Your shop's address must start with https:// for WooCommerce to accept the key.
+
+**Connection fields**
+
+| Field | Type | | What it is |
+|---|---|---|---|
+| `base_url` (Shop address) | url | required | The address of your shop's website, as visitors see it. |
+| `consumer_key` (Consumer key) | string | required, secret | Starts with ck_. WooCommerce makes it for incentru, and you can take it back at any time on the same page. |
+| `consumer_secret` (Consumer secret) | string | required, secret | Starts with cs_. WooCommerce shows it only once, next to the consumer key, right after you make the key. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
+| `verify_tls` (Check the site's certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
+| `ca_cert` (Certificate authority) | text | advanced | A PEM certificate authority to trust, for a site whose certificate a private authority signed. Empty uses the usual authorities. |
+
+**Actions**
+
+| Action | | What it does |
+|---|---|---|
+| `add_order_note` (Add a note to an order) | changes | Adds a note to an order. A private note is seen only by the shop's staff; a note to the customer is also emailed to them. |
+| `change_order_status` (Change an order's status) | changes | Moves an order to another status: pending payment, processing, on hold, completed or cancelled. WooCommerce may email the customer about it, as it does when you change the status yourself, and cancelling an order puts its items back in stock. To refund an order, use Refund an order. |
+| `count_orders` (Count orders by status) | reads | Counts the shop's orders in each status: pending payment, processing, on hold, completed, cancelled, refunded and failed. |
+| `create_coupon` (Create a coupon) | changes | Creates a coupon code customers type at checkout. It works as soon as it is created. |
+| `delete_coupon` (Delete a coupon) | changes | Deletes a coupon for good; customers can no longer use its code. |
+| `find_customers` (Find customers) | reads | Lists the customers with an account in the shop, newest first, by a search text or an email. People who bought as guests have no account: find them with Find orders. |
+| `find_orders` (Find orders) | reads | Lists orders, newest first or oldest first, by status, customer, a search text or when they were placed. Give dates yourself: for orders placed more than 3 days ago, give placed_before as the date 3 days back. |
+| `find_products` (Find products) | reads | Lists the shop's products, by a search text, a SKU, a status or whether they are in stock, with their prices and stock. |
+| `get_coupon` (Read a coupon) | reads | Gives one coupon with its discount, limits and expiry date. |
+| `get_customer` (Look at a customer) | reads | Shows one customer: their details and addresses, and their 10 latest orders. |
+| `get_order` (Look at an order) | reads | Shows one order: what was bought, the totals, what was refunded and what is left to refund, the payment method, the customer and their addresses, and the order's notes. |
+| `get_product` (Look at a product) | reads | Shows one product: its prices, stock and categories. For a product with sizes, colours or other options it lists each option with its own price and stock; give variation_id to look at one option. |
+| `get_review` (Read a product review) | reads | Gives one product review with its text, rating and status. |
+| `list_coupons` (List coupons) | reads | Lists the shop's coupons with their discount, expiry date and how often each was used. |
+| `list_reviews` (List product reviews) | reads | Lists product reviews, newest first, by status or product. |
+| `low_stock` (List what is running low) | reads | Lists the published products, and the sizes, colours or other options of products that have them, that are sold out or whose stock is at or below the shop's low-stock amount. |
+| `mark_orders_shipped` (Mark orders as shipped) | changes | Completes up to 100 orders that are waiting to be shipped (status processing); orders in another status are skipped and listed. WooCommerce emails each customer that the order is complete. An optional note is added to each completed order for the shop's staff only, such as a tracking number. |
+| `orders_to_ship` (List orders to ship) | reads | Lists the orders waiting to be shipped (status processing), oldest first, with the shipping name, address and items, how many days each has waited since it was paid, and a packing list that adds up each product across them. |
+| `refund_order` (Refund an order) | changes | Refunds part or all of an order. With return_money true, the payment provider the customer paid with (such as Stripe or PayPal) sends the money back; with false, the refund is only recorded, for money you returned another way. Items are not put back in stock. |
+| `sales_report` (Report sales) | reads | Adds up the shop's sales between two dates: totals, each day's sales and orders, and the best-selling products. |
+| `set_review_status` (Approve, hold or mark a review as spam) | changes | Approves a product review so it shows on the shop, holds it for approval, marks it as spam or moves it to the trash. |
+| `set_stock` (Set how many are in stock) | changes | Sets the number in stock of a product, or of one size, colour or other option of a product, and turns on stock tracking for it. |
+| `update_coupon` (Change a coupon) | changes | Changes a coupon's discount, expiry date or usage limit; what is not given stays as it is. |
+| `update_product` (Change a product's price or status) | changes | Changes the regular price or the sale price of a product, or of one size, colour or other option, ends a sale, or publishes a product, makes it a draft or makes it private. |
+
+**Privacy defaults** on this connector's connections
+
+- personal: `author`, `billing_address`, `company`, `customer_name`, `email`, `phone`, `reviewer_email`, `reviewer`, `shipping_address`, `shipping_name`
+- identifier: `customer_id`, `username`
+- text: `customer_note`, `description`, `note`, `reason`, `review`
+- organisational: `amount`, `categories`, `checked`, `code`, `completed`, `count`, `country`, `coupon_id`, `coupons`, `created_gmt`, `created`, `currency`, `date`, `days`, `deleted`, `discount_total`, `discount_type`, `discounts`, `expires`, `found`, `free_shipping`, `individual_use`, `items_count`, `items`, `label`, `left_to_refund`, `line_id`, `link`, `low_stock_at`, `low`, `manages_stock`, `minimum_spend`, `modified_gmt`, `money_returned`, `more`, `net_sales`, `next_page`, `note_id`, `number`, `ok`, `on_sale`, `order_id`, `orders_count`, `orders`, `packing_list`, `paid`, `paying`, `payment_method`, `placed_gmt`, `placed`, `price`, `product_id`, `product`, `quantity`, `rating`, `refund_id`, `refunded`, `refunds`, `registered_gmt`, `registered`, `regular_price`, `review_id`, `reviews`, `sale_price`, `sales`, `shipped`, `shipping_method`, `shipping_total`, `shipping`, `skipped`, `sku`, `sold_out`, `status`, `stock_status`, `stock`, `tax`, `to_customer`, `top_products`, `total_sales`, `total_tax`, `total`, `type`, `updated`, `usage_limit_per_person`, `usage_limit`, `used`, `variation_id`, `variation`, `verified`, `waiting_days`
+- `author` hides behind a `name` placeholder
+- `billing_address` hides behind a `value` placeholder
+- `company` hides behind a `value` placeholder
+- `customer_name` hides behind a `name` placeholder
+- `email` hides behind a `email` placeholder
+- `phone` hides behind a `phone` placeholder
+- `shipping_address` hides behind a `value` placeholder
+- `shipping_name` hides behind a `name` placeholder
+- holds text people outside an AI session can write
+- privacy control **Order notes and customer messages** (`notes`): sets `customer_note`, `note`, `reason` to one of standin, summary, record, real; recommended: record
+- recommended preset for new connections: `hide-people`
+
+<a id="wordpress"></a>
+
+## WordPress
+
+Manage people, posts, pages, comments, media and plugins on your WordPress site, and check its version and health.
+
+Key `wordpress`, declarative module, version 1.7.0, published by incentru. Capabilities: test.
+
+**Setup**
+
+1. Sign in to WordPress as an administrator.
+2. Open Settings → Permalinks and choose any setting except Plain, then click Save Changes.
+3. Open Users → Profile, scroll to Application Passwords, type incentru as the name and click Add Application Password.
+4. Copy the password WordPress shows: it is shown only once. Paste it here with your username and your site's address.
+5. Your site must use an address that starts with https:// for WordPress to offer application passwords.
+
+**Connection fields**
+
+| Field | Type | | What it is |
+|---|---|---|---|
+| `base_url` (Site address) | url | required | The address of your site, as visitors see it. |
+| `username` (WordPress username) | string | required | The username you sign in to WordPress with. The account must be an administrator. |
+| `app_password` (Application password) | string | required, secret | A password WordPress makes for incentru, separate from the one you sign in with. You can take it back at any time on the same page. |
+| `timeout_s` (Timeout (seconds)) | integer | advanced | How long to wait for an answer before giving up, in seconds. |
+| `verify_tls` (Check the site's certificate) | boolean | advanced | Leave on. Turn off only for a test system that uses a certificate it made itself. |
+| `ca_cert` (Certificate authority) | text | advanced | A PEM certificate authority to trust, for a site whose certificate a private authority signed. Empty uses the usual authorities. |
+
+**Actions**
+
+| Action | | What it does |
+|---|---|---|
+| `approve_comment` (Approve a comment) | changes | Approves a comment, so it shows on the site. |
+| `change_role` (Change someone's role) | changes | Gives a person a new role, which replaces the one they have: administrator, editor, author, contributor or subscriber. |
+| `core_version` (Check the WordPress version) | reads | Gives the WordPress version the site runs, read from its news feed. It is null when the site hides it, which some security plugins do; compare it with the latest release listed at wordpress.org/download/releases. |
+| `create_draft` (Write a draft) | changes | Saves a new post or page as a draft, which nobody sees on the site until it is published. |
+| `create_user` (Add a person) | changes | Creates an account with a role (subscriber when not given). WordPress needs a first password; the person can choose their own with "Lost your password?" on the login page. |
+| `delete_comment` (Delete a comment) | changes | Moves a comment to the trash, where WordPress keeps it for 30 days; permanently true deletes it for good. |
+| `delete_media` (Delete a media file) | changes | Deletes a file from the media library for good, with its resized copies; WordPress keeps no trash for media. Pages that still show it will show a broken image or link. |
+| `find_users` (Find people) | reads | Lists the people with an account on the site, newest first, by a search text or a role. |
+| `get_comment` (Read a comment) | reads | Gives one comment with who wrote it and its status. |
+| `get_media` (Read a media file) | reads | Gives one file of the media library with its size and the post or page it is attached to (0 when none). |
+| `get_post` (Read a post or page) | reads | Gives one post or page with its full text. |
+| `get_user` (Look up a person) | reads | Gives one person's account: username, name, email, roles and when they signed up. |
+| `list_comments` (List comments) | reads | Lists comments, newest first: those waiting for approval unless another status is asked for. |
+| `list_media` (List media files) | reads | Lists the files in the media library, newest first, with their size and the post or page each is attached to (0 when none). Not being attached does not prove a file is unused: a page can show a file it is not attached to. The size is null for files uploaded before WordPress 6.0. |
+| `list_plugins` (List plugins) | reads | Lists the installed plugins with their versions, whether each is turned on, and the WordPress and PHP versions each needs. |
+| `list_posts` (List posts or pages) | reads | Lists posts or pages, newest first, by status or a search text. |
+| `list_themes` (List themes) | reads | Lists the installed themes with their versions, which one is in use, and the WordPress and PHP versions each needs. |
+| `remove_user` (Remove a person) | changes | Deletes a person's account. Their posts and pages go to another person (reassign_to), or are deleted with the account when delete_their_content is true; one of the two is needed. |
+| `reset_password` (Set a new password) | changes | Gives a person's account a new password. Their old password stops working; application passwords keep working. |
+| `schedule_post` (Schedule a post or page) | changes | Sets a post or page to go live by itself at a date and time, in the site's time zone. One already published goes offline until then; a date in the past publishes it now. |
+| `set_plugin_status` (Turn a plugin on or off) | changes | Turns an installed plugin on (active) or off (inactive). Turning one off keeps its settings. |
+| `site_activity` (Count posts and comments) | reads | Counts the posts published and the approved comments written in a period, by the site's time. |
+| `site_health` (Check the site's health) | reads | Runs WordPress's site health checks (automatic updates, HTTPS, reaching WordPress.org, page cache and more) and gives each result: good, recommended or critical. |
+| `spam_comment` (Mark a comment as spam) | changes | Marks a comment as spam, which takes it off the site and helps spot similar ones. |
+| `update_post` (Change a post or page) | changes | Changes the title, text, summary or status of a post or page; what is not given stays as it is. Status publish puts it on the site. |
+
+**Privacy defaults** on this connector's connections
+
+- personal: `author_email`, `author_ip`, `author_name`, `email`, `name`
+- identifier: `reassigned_to`, `user_id`, `username`
+- text: `comment_text`, `content`, `excerpt`, `note`, `title`
+- organisational: `attached_to`, `changed`, `comment_id`, `comments`, `count`, `created`, `critical`, `date_gmt`, `date`, `deleted`, `file_url`, `found`, `good`, `label`, `link`, `made_by`, `media_id`, `mime_type`, `modified_gmt`, `modified`, `more`, `next_page`, `ok`, `permanently`, `plugin_title`, `plugin`, `post_id`, `posts`, `recommended`, `registered`, `removed`, `requires_php`, `requires_wp`, `roles`, `scheduled`, `size_mb`, `status`, `test`, `theme_title`, `theme`, `type`, `updated`, `version`
+- `author_email` hides behind a `email` placeholder
+- `author_ip` hides behind a `value` placeholder
+- `author_name` hides behind a `name` placeholder
+- `email` hides behind a `email` placeholder
+- `name` hides behind a `name` placeholder
+- holds text people outside an AI session can write
+- privacy control **Posts and pages** (`posts`): sets `title`, `content`, `excerpt` to one of standin, record, real; recommended: real
+- privacy control **Comments** (`comments`): sets `comment_text` to one of standin, summary, record, real; recommended: record
+- privacy control **Sign-ups** (`signups`): sets `username`, `email` to one of standin, hints, real
+- recommended preset for new connections: `hide-people`
+
 <a id="zendesk"></a>
 
 ## Zendesk
 
 Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users.
 
-Key `zendesk`, declarative module, version 1.5.0, published by incentru. Capabilities: test.
+Key `zendesk`, declarative module, version 1.11.0, published by incentru. Capabilities: test.
 
 **Setup**
 
@@ -1719,15 +1886,19 @@ Key `zendesk`, declarative module, version 1.5.0, published by incentru. Capabil
 | `get_article` (Read a help article) | reads | Gives one help center article with its text. |
 | `get_job` (Check a background job) | reads | Says whether a job Zendesk runs in the background, such as assigning, tagging or merging tickets, is done, and which tickets failed. |
 | `get_ticket` (Get a ticket) | reads | Reads one ticket with its requester and assignee. |
+| `list_articles` (List all help articles) | reads | Lists the help center articles one page at a time, with whether each is a draft and when it last changed. Use next_after to continue. |
 | `list_groups` (List groups) | reads | Lists the agent groups tickets can be assigned to. |
 | `list_macros` (List macros) | reads | Lists the active macros: saved sets of changes and replies agents apply to tickets. |
+| `list_tickets` (List all tickets) | reads | Lists tickets one page at a time, oldest first, with the status, priority, requester and assignee of each. Use next_after to continue. |
+| `list_users` (List all users) | reads | Lists the people in the account, agents and customers, one page at a time, with their role and whether they are suspended. Use next_after to continue. |
 | `list_views` (List views) | reads | Lists the active ticket views the connection's account can see, such as Your unsolved tickets. |
 | `merge_tickets` (Merge tickets) | changes | Merges up to 5 tickets into another ticket: their comments are copied to it as a private note and they are closed. Merging can't be undone. The result is a job; Check a background job says when it is done. |
 | `satisfaction_ratings` (List satisfaction ratings) | reads | Lists the ratings requesters gave solved tickets, newest first, with their comment and reason. Needs customer satisfaction turned on in Zendesk. |
 | `search_articles` (Search help articles) | reads | Finds help center articles by words in their title or text. |
-| `search_tickets` (Search tickets) | reads | Finds tickets by status, assignee, group, tag, how long since they changed, or a search text, newest change first. Zendesk search finds at most 1000 tickets and may miss tickets changed in the last few minutes. |
+| `search_tickets` (Search tickets) | reads | Finds tickets by status, assignee, group, tag, how long since they changed, or a search text, newest change first or oldest first. Zendesk search finds at most 1000 tickets and may miss tickets changed in the last few minutes. |
 | `suspend_user` (Suspend a user) | changes | Suspends a user so that they can no longer sign in. |
 | `tag_tickets` (Tag tickets) | changes | Adds tags to up to 100 tickets, keeping their other tags. The result is a job; Check a background job says when it is done. |
+| `ticket_counts` (Count tickets) | reads | Counts the tickets opened and the tickets solved in a period, and the tickets not yet solved now. Zendesk search may miss tickets changed in the last few minutes. |
 | `unsuspend_user` (Unsuspend a user) | changes | Lets a suspended user sign in again. |
 | `untag_tickets` (Remove tags from tickets) | changes | Removes tags from up to 100 tickets, keeping their other tags. The result is a job; Check a background job says when it is done. |
 | `update_ticket` (Update a ticket) | changes | Adds a comment to a ticket, or changes its status or priority. |
@@ -1736,9 +1907,9 @@ Key `zendesk`, declarative module, version 1.5.0, published by incentru. Capabil
 **Privacy defaults** on this connector's connections
 
 - personal: `assignee_email`, `assignee_name`, `email`, `name`, `requester_email`, `requester_name`
-- identifier: `assignee_id`, `closing`, `id`, `job_id`, `requester_id`, `ticket_id`, `user_id`
+- identifier: `assignee_id`, `author_id`, `closing`, `id`, `job_id`, `requester_id`, `ticket_id`, `user_id`
 - text: `body`, `changes`, `comment`, `description`, `error`, `message`, `reason`, `snippet`, `subject`, `tags`, `title`
-- organisational: `archived`, `article_id`, `bad`, `draft`, `found`, `good`, `group_id`, `group`, `link`, `locale`, `macro_id`, `more`, `priority`, `progress`, `rating_id`, `replied`, `results`, `role`, `score`, `section_id`, `skipped`, `suspended`, `view_id`
+- organisational: `archived`, `article_id`, `bad`, `draft`, `found`, `good`, `group_id`, `group`, `last_active`, `link`, `locale`, `macro_id`, `more`, `next_after`, `opened`, `priority`, `progress`, `rating_id`, `replied`, `results`, `role`, `score`, `section_id`, `skipped`, `solved`, `status`, `suspended`, `type`, `view_id`, `waiting`
 - holds text people outside an AI session can write
 - privacy control **Ticket text** (`ticket_text`): sets `subject`, `description` to one of standin, summary, record, real; recommended: summary
 - recommended preset for new connections: `hide-people`

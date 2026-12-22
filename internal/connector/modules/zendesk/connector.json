@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 7,
   "key": "zendesk",
   "name": "Zendesk",
-  "version": "1.5.0",
+  "version": "1.11.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users.",
@@ -358,7 +358,7 @@
     },
     "search_tickets": {
       "title": "Search tickets",
-      "description": "Finds tickets by status, assignee, group, tag, how long since they changed, or a search text, newest change first. Zendesk search finds at most 1000 tickets and may miss tickets changed in the last few minutes.",
+      "description": "Finds tickets by status, assignee, group, tag, how long since they changed, or a search text, newest change first or oldest first. Zendesk search finds at most 1000 tickets and may miss tickets changed in the last few minutes.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -403,6 +403,10 @@
             "description": "the most to list; 100 when empty",
             "minimum": 1,
             "maximum": 1000
+          },
+          "oldest_first": {
+            "type": "boolean",
+            "description": "list the oldest tickets first, by when they were opened; newest change first when false"
           }
         }
       },
@@ -487,7 +491,8 @@
         "tag": "",
         "not_updated_days": 0,
         "text": "",
-        "max": 100
+        "max": 100,
+        "oldest_first": false
       },
       "checks": [
         {
@@ -502,8 +507,8 @@
           "path": "'/search'",
           "query": {
             "query": "joinPresent(['type:ticket', text(input.status) == 'unsolved' ? 'status<solved' : (text(input.status) != '' ? 'status:' + text(input.status) : ''), text(input.assignee) == 'none' ? 'assignee:none' : (text(input.assignee) != '' ? 'assignee:\"' + text(input.assignee) + '\"' : ''), text(input.group) != '' ? 'group:\"' + text(input.group) + '\"' : '', text(input.tag) != '' ? 'tags:\"' + text(input.tag) + '\"' : '', int(input.not_updated_days) > 0 ? 'updated<' + string(int(input.not_updated_days)) + 'days' : '', text(input.text)], ' ')",
-            "sort_by": "'updated_at'",
-            "sort_order": "'desc'",
+            "sort_by": "input.oldest_first == true ? 'created_at' : 'updated_at'",
+            "sort_order": "input.oldest_first == true ? 'asc' : 'desc'",
             "per_page": "'100'"
           },
           "paginate": {
@@ -1918,6 +1923,391 @@
         "archived": "organisational",
         "article_id": "organisational"
       }
+    },
+      "list_tickets": {
+        "title": "List all tickets",
+        "description": "Lists tickets one page at a time, oldest first, with the status, priority, requester and assignee of each. Use next_after to continue.",
+        "read_only": true,
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "max": {
+              "type": "integer",
+              "description": "the most tickets to list; 100 when empty",
+              "minimum": 1,
+              "maximum": 10000
+            },
+            "after": {
+              "type": "string",
+              "description": "to continue a list, the next_after of the previous answer"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "properties": {
+            "tickets": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "ticket_id": {
+                    "type": "string"
+                  },
+                  "subject": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "priority": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  },
+                  "requester_id": {
+                    "type": "string"
+                  },
+                  "assignee_id": {
+                    "type": "string"
+                  },
+                  "link": {
+                    "type": "string"
+                  },
+                  "created": {
+                    "type": "string"
+                  },
+                  "updated": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "count": {
+              "type": "integer"
+            },
+            "next_after": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "classes": {
+          "ticket_id": "identifier",
+          "subject": "text",
+          "status": "organisational",
+          "priority": "organisational",
+          "type": "organisational",
+          "requester_id": "identifier",
+          "assignee_id": "identifier",
+          "link": "organisational",
+          "next_after": "organisational"
+        },
+        "defaults": {
+          "max": 100,
+          "after": null
+        },
+        "requests": [
+          {
+            "name": "list",
+            "method": "GET",
+            "path": "'/tickets'",
+            "query": {
+              "page[size]": "page.size",
+              "page[after]": "page.index == 0 ? input.after : page.cursor"
+            },
+            "paginate": {
+              "type": "cursor",
+              "items": "objects(get(resp.body, 'tickets', []))",
+              "next": "get(resp.body, 'meta.has_more') == true ? get(resp.body, 'meta.after_cursor') : null",
+              "size": "math.least(int(input.max), 100)",
+              "limit": "math.least(int(input.max), 10000)"
+            }
+          }
+        ],
+        "output": "{'tickets': r.list.items.map(t, {'ticket_id': text(get(t, 'id', '')), 'subject': get(t, 'subject'), 'status': get(t, 'status'), 'priority': get(t, 'priority'), 'type': get(t, 'type'), 'requester_id': text(get(t, 'requester_id', '')), 'assignee_id': present(get(t, 'assignee_id')) ? dyn(text(t.assignee_id)) : null, 'link': trimRight(text(conn.base_url), '/') + '/agent/tickets/' + text(get(t, 'id', '')), 'created': get(t, 'created_at'), 'updated': get(t, 'updated_at')}), 'count': size(r.list.items), 'next_after': r.list.next}"
+      },
+      "list_users": {
+        "title": "List all users",
+        "description": "Lists the people in the account, agents and customers, one page at a time, with their role and whether they are suspended. Use next_after to continue.",
+        "read_only": true,
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "max": {
+              "type": "integer",
+              "description": "the most users to list; 100 when empty",
+              "minimum": 1,
+              "maximum": 10000
+            },
+            "after": {
+              "type": "string",
+              "description": "to continue a list, the next_after of the previous answer"
+            },
+            "staff_only": {
+              "type": "boolean",
+              "description": "only agents and admins, leaving out end users"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "properties": {
+            "users": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "user_id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string"
+                  },
+                  "role": {
+                    "type": "string"
+                  },
+                  "suspended": {
+                    "type": "boolean"
+                  },
+                  "created": {
+                    "type": "string"
+                  },
+                  "updated": {
+                    "type": "string"
+                  },
+                  "last_active": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "count": {
+              "type": "integer"
+            },
+            "next_after": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "classes": {
+          "user_id": "identifier",
+          "name": "personal",
+          "email": "personal",
+          "last_active": "organisational",
+        "role": "organisational",
+          "suspended": "organisational",
+          "next_after": "organisational"
+        },
+        "defaults": {
+          "max": 100,
+          "after": null,
+          "staff_only": false
+        },
+        "requests": [
+          {
+            "name": "list",
+            "method": "GET",
+            "path": "'/users'",
+            "query": {
+              "page[size]": "page.size",
+              "page[after]": "page.index == 0 ? input.after : page.cursor",
+              "role[]": "input.staff_only == true ? ['agent', 'admin'] : []"
+            },
+            "paginate": {
+              "type": "cursor",
+              "items": "objects(get(resp.body, 'users', []))",
+              "next": "get(resp.body, 'meta.has_more') == true ? get(resp.body, 'meta.after_cursor') : null",
+              "size": "math.least(int(input.max), 100)",
+              "limit": "math.least(int(input.max), 10000)"
+            }
+          }
+        ],
+        "output": "{'users': r.list.items.map(u, {'user_id': text(get(u, 'id', '')), 'name': get(u, 'name'), 'email': get(u, 'email'), 'role': get(u, 'role'), 'suspended': get(u, 'suspended', false), 'created': get(u, 'created_at'), 'updated': get(u, 'updated_at'), 'last_active': get(u, 'last_login_at')}), 'count': size(r.list.items), 'next_after': r.list.next}"
+      },
+      "list_articles": {
+        "title": "List all help articles",
+        "description": "Lists the help center articles one page at a time, with whether each is a draft and when it last changed. Use next_after to continue.",
+        "read_only": true,
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "max": {
+              "type": "integer",
+              "description": "the most help articles to list; 100 when empty",
+              "minimum": 1,
+              "maximum": 10000
+            },
+            "after": {
+              "type": "string",
+              "description": "to continue a list, the next_after of the previous answer"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "properties": {
+            "articles": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "article_id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "link": {
+                    "type": "string"
+                  },
+                  "author_id": {
+                    "type": "string"
+                  },
+                  "draft": {
+                    "type": "boolean"
+                  },
+                  "created": {
+                    "type": "string"
+                  },
+                  "updated": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "count": {
+              "type": "integer"
+            },
+            "next_after": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "classes": {
+          "article_id": "organisational",
+          "title": "text",
+          "link": "organisational",
+          "author_id": "identifier",
+          "draft": "organisational",
+          "next_after": "organisational"
+        },
+        "defaults": {
+          "max": 100,
+          "after": null
+        },
+        "requests": [
+          {
+            "name": "list",
+            "method": "GET",
+            "path": "'/help_center/articles'",
+            "query": {
+              "page[size]": "page.size",
+              "page[after]": "page.index == 0 ? input.after : page.cursor"
+            },
+            "paginate": {
+              "type": "cursor",
+              "items": "resp.status == 404 ? [] : objects(get(resp.body, 'articles', []))",
+              "next": "resp.status == 404 ? null : get(resp.body, 'meta.has_more') == true ? get(resp.body, 'meta.after_cursor') : null",
+              "size": "math.least(int(input.max), 100)",
+              "limit": "math.least(int(input.max), 10000)"
+            },
+            "ok_status": [
+              404
+            ]
+          }
+        ],
+        "output": "{'articles': r.list.items.map(a, {'article_id': text(get(a, 'id', '')), 'title': get(a, 'title'), 'link': get(a, 'html_url'), 'author_id': present(get(a, 'author_id')) ? dyn(text(a.author_id)) : null, 'draft': get(a, 'draft') == true, 'created': get(a, 'created_at'), 'updated': get(a, 'updated_at')}), 'count': size(r.list.items), 'next_after': r.list.next}"
+      },
+    "ticket_counts": {
+      "title": "Count tickets",
+      "description": "Counts the tickets opened and the tickets solved in a period, and the tickets not yet solved now. Zendesk search may miss tickets changed in the last few minutes.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "the first day, a date such as 2026-12-01"
+          },
+          "to": {
+            "type": "string",
+            "description": "the last day, included, a date such as 2026-12-31"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "require": [
+        "from",
+        "to"
+      ],
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "opened": {
+            "type": "integer"
+          },
+          "solved": {
+            "type": "integer"
+          },
+          "waiting": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "opened": "organisational",
+        "solved": "organisational",
+        "waiting": "organisational"
+      },
+      "checks": [
+        {
+          "if": "!text(input.from).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') || !text(input.to).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give from and to as dates, such as 2026-12-01.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "opened",
+          "method": "GET",
+          "path": "'/search/count'",
+          "query": {
+            "query": "'type:ticket created>=' + text(input.from) + ' created<=' + text(input.to)"
+          }
+        },
+        {
+          "name": "solved",
+          "method": "GET",
+          "path": "'/search/count'",
+          "query": {
+            "query": "'type:ticket solved>=' + text(input.from) + ' solved<=' + text(input.to)"
+          }
+        },
+        {
+          "name": "waiting",
+          "method": "GET",
+          "path": "'/search/count'",
+          "query": {
+            "query": "'type:ticket status<solved'"
+          }
+        }
+      ],
+      "output": "{'opened': int(get(r.opened.body, 'count', 0)), 'solved': int(get(r.solved.body, 'count', 0)), 'waiting': int(get(r.waiting.body, 'count', 0))}"
     }
   },
   "checks": [
@@ -1997,6 +2387,50 @@
       "actions": [
         "search_tickets",
         "list_groups"
+      ],
+      "description": "List the unsolved tickets nobody has changed for some days.",
+      "family": "helpdesk",
+      "inputs": [
+        {
+          "key": "days",
+          "label": "Unchanged for at least (days)",
+          "type": "number",
+          "default": 3
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the tickets waiting",
+          "action": "search_tickets",
+          "input": {
+            "status": "'unsolved'",
+            "not_updated_days": "int(input.days)",
+            "max": "100"
+          },
+          "show": {
+            "label": "Tickets waiting",
+            "rows": "out.tickets",
+            "columns": [
+              {
+                "label": "Ticket",
+                "value": "row.ticket_id"
+              },
+              {
+                "label": "Subject",
+                "value": "row.subject"
+              },
+              {
+                "label": "Status",
+                "value": "row.status"
+              },
+              {
+                "label": "Last changed",
+                "value": "row.updated"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -2006,11 +2440,313 @@
       "actions": [
         "satisfaction_ratings",
         "get_ticket"
+      ],
+      "description": "List the bad satisfaction ratings of a period with their comments.",
+      "family": "helpdesk",
+      "inputs": [
+        {
+          "key": "period",
+          "label": "Period",
+          "type": "period",
+          "default": "this_month"
+        }
+      ],
+      "steps": [
+        {
+          "key": "bad",
+          "title": "Find the bad ratings",
+          "action": "satisfaction_ratings",
+          "input": {
+            "score": "'bad'",
+            "since": "input.period.from",
+            "max": "100"
+          },
+          "show": {
+            "label": "Bad ratings",
+            "rows": "out.ratings.filter(r, r.created >= input.period.from && r.created <= input.period.to + 'T23:59:59Z')",
+            "columns": [
+              {
+                "label": "Ticket",
+                "value": "row.ticket_id"
+              },
+              {
+                "label": "Comment",
+                "value": "row.comment"
+              },
+              {
+                "label": "Reason",
+                "value": "row.reason"
+              },
+              {
+                "label": "Date",
+                "value": "row.created"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "hand_over",
+      "title": "Hand someone's tickets to a colleague",
+      "description": "Assign every unsolved ticket of one agent to another, for a holiday or a new role.",
+      "family": "helpdesk",
+      "inputs": [
+        {
+          "key": "from",
+          "label": "Whose tickets",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "to",
+          "label": "Who takes them over",
+          "type": "person",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the tickets assigned to them",
+          "action": "search_tickets",
+          "input": {
+            "assignee": "input.from.email",
+            "status": "'unsolved'",
+            "max": "100"
+          },
+          "show": {
+            "label": "Their unsolved tickets",
+            "rows": "out.tickets",
+            "columns": [
+              {
+                "label": "Ticket",
+                "value": "row.ticket_id"
+              },
+              {
+                "label": "Subject",
+                "value": "row.subject"
+              },
+              {
+                "label": "Status",
+                "value": "row.status"
+              },
+              {
+                "label": "Last changed",
+                "value": "row.updated"
+              }
+            ]
+          }
+        },
+        {
+          "key": "hand_over",
+          "title": "Assign the tickets to who takes over",
+          "action": "assign_tickets",
+          "when": "steps.find.ok && size(steps.find.out.tickets) > 0",
+          "input": {
+            "ticket_ids": "steps.find.out.tickets.map(t, int(t.ticket_id))",
+            "assignee": "input.to.email"
+          }
+        }
+      ]
+    },
+    {
+      "key": "close_solved",
+      "title": "Close solved tickets",
+      "description": "Close the tickets marked solved, so they leave the queues. A closed ticket can't be opened again.",
+      "family": "helpdesk",
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the solved tickets",
+          "action": "search_tickets",
+          "input": {
+            "status": "'solved'",
+            "max": "100"
+          },
+          "show": {
+            "label": "Solved tickets",
+            "rows": "out.tickets",
+            "columns": [
+              {
+                "label": "Ticket",
+                "value": "row.ticket_id"
+              },
+              {
+                "label": "Subject",
+                "value": "row.subject"
+              },
+              {
+                "label": "Status",
+                "value": "row.status"
+              },
+              {
+                "label": "Last changed",
+                "value": "row.updated"
+              }
+            ]
+          }
+        },
+        {
+          "key": "close",
+          "title": "Close them",
+          "action": "close_solved_tickets",
+          "optional": true,
+          "when": "steps.find.ok && size(steps.find.out.tickets) > 0",
+          "input": {
+            "ticket_ids": "steps.find.out.tickets.map(t, int(t.ticket_id))"
+          }
+        }
+      ]
+    },
+    {
+      "key": "leaving",
+      "title": "Hand over their tickets",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the tickets assigned to them",
+          "action": "search_tickets",
+          "input": {
+            "assignee": "input.person.email",
+            "status": "'unsolved'",
+            "max": "100"
+          },
+          "show": {
+            "label": "Their unsolved tickets",
+            "rows": "out.tickets",
+            "columns": [
+              {
+                "label": "Ticket",
+                "value": "row.ticket_id"
+              },
+              {
+                "label": "Subject",
+                "value": "row.subject"
+              },
+              {
+                "label": "Status",
+                "value": "row.status"
+              },
+              {
+                "label": "Last changed",
+                "value": "row.updated"
+              }
+            ]
+          }
+        },
+        {
+          "key": "hand_over",
+          "title": "Assign the tickets to who takes over",
+          "action": "assign_tickets",
+          "when": "input.person.found && input.successor.found && steps.find.ok && size(steps.find.out.tickets) > 0",
+          "input": {
+            "ticket_ids": "steps.find.out.tickets.map(t, int(t.ticket_id))",
+            "assignee": "input.successor.email"
+          }
+        },
+        {
+          "key": "suspend",
+          "title": "Suspend their account",
+          "action": "suspend_user",
+          "optional": true,
+          "when": "input.person.found",
+          "input": {
+            "user_id": "input.person.id"
+          }
+        }
+      ]
+    },
+    {
+      "key": "ratings",
+      "title": "Tickets and satisfaction",
+      "family": "helpdesk",
+      "recipe": "report",
+      "steps": [
+        {
+          "key": "tickets",
+          "title": "Count the tickets",
+          "action": "ticket_counts",
+          "input": {
+            "from": "input.period.from",
+            "to": "input.period.to"
+          },
+          "show": {
+            "label": "Tickets",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Opened",
+                "value": "row.opened"
+              },
+              {
+                "label": "Solved",
+                "value": "row.solved"
+              },
+              {
+                "label": "Waiting now",
+                "value": "row.waiting"
+              }
+            ]
+          }
+        },
+        {
+          "key": "oldest",
+          "title": "Find the oldest open tickets",
+          "action": "search_tickets",
+          "input": {
+            "status": "'unsolved'",
+            "oldest_first": "true",
+            "max": "10"
+          },
+          "show": {
+            "label": "Oldest open tickets",
+            "rows": "out.tickets",
+            "columns": [
+              {
+                "label": "Subject",
+                "value": "row.subject"
+              },
+              {
+                "label": "Waiting since",
+                "value": "row.created"
+              }
+            ]
+          }
+        },
+        {
+          "key": "ratings",
+          "title": "Count the ratings",
+          "action": "satisfaction_ratings",
+          "input": {
+            "since": "input.period.from",
+            "max": "100"
+          },
+          "show": {
+            "label": "Ratings",
+            "rows": "[out.ratings.filter(r, r.created >= input.period.from && r.created <= input.period.to + 'T23:59:59Z')]",
+            "columns": [
+              {
+                "label": "Good",
+                "value": "size(row.filter(r, r.score.startsWith('good')))"
+              },
+              {
+                "label": "Bad",
+                "value": "size(row.filter(r, r.score.startsWith('bad')))"
+              }
+            ]
+          }
+        }
       ]
     }
   ],
   "translations": {
     "ro": {
+      "Tickets waiting over a day": "Tichete care așteaptă de peste o zi",
+      "{count} tickets in {system} have waited over a day for an answer": "{count} tichete din {system} așteaptă un răspuns de peste o zi",
+      "New admins": "Administratori noi",
+      "{count} people were made admins in {system}": "{count} persoane au primit drepturi de administrator în {system}",
       "Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users.": "Caută, atribuie, etichetează, unește și închide tichete Zendesk, aplică macrocomenzi, citește evaluări și articole de ajutor și administrează utilizatori.",
       "Account address": "Adresa contului",
       "The address of your Zendesk account, with no path after it.": "Adresa contului tău Zendesk, fără cale după ea.",
@@ -2107,7 +2843,220 @@
       "Remove tags from tickets": "Elimină etichete de pe tichete",
       "List a view's tickets": "Listează tichetele unei vizualizări",
       "Undoing it removes these tags from every ticket, also from tickets that had them before.": "Anularea șterge aceste etichete de pe fiecare tichet, chiar și de pe tichetele care le aveau dinainte.",
-      "Undoing it adds these tags back to every ticket, also to tickets that did not have them.": "Anularea adaugă din nou aceste etichete pe fiecare tichet, chiar și pe tichetele care nu le aveau."
+      "Undoing it adds these tags back to every ticket, also to tickets that did not have them.": "Anularea adaugă din nou aceste etichete pe fiecare tichet, chiar și pe tichetele care nu le aveau.",
+      "List all tickets": "Listează toate tichetele",
+      "List all users": "Listează toți utilizatorii",
+      "List all help articles": "Listează toate articolele de ajutor",
+      "Customers and agents": "Clienți și agenți",
+      "Tickets": "Tichete",
+      "Articles": "Articole",
+      "Type": "Tip",
+      "Assigned to": "Atribuit lui",
+      "Author": "Autor",
+      "List the unsolved tickets nobody has changed for some days.": "Listează tichetele nerezolvate pe care nu le-a mai schimbat nimeni de câteva zile.",
+      "Unchanged for at least (days)": "Neschimbate de cel puțin (zile)",
+      "Find the tickets waiting": "Găsește tichetele care așteaptă",
+      "Tickets waiting": "Tichete care așteaptă",
+      "Ticket": "Tichet",
+      "Subject": "Subiect",
+      "Last changed": "Ultima schimbare",
+      "List the bad satisfaction ratings of a period with their comments.": "Listează evaluările negative dintr-o perioadă, cu comentariile lor.",
+      "Period": "Perioada",
+      "Find the bad ratings": "Găsește evaluările negative",
+      "Bad ratings": "Evaluări negative",
+      "Reason": "Motiv",
+      "Date": "Data",
+      "Hand someone's tickets to a colleague": "Predă tichetele cuiva unui coleg",
+      "Assign every unsolved ticket of one agent to another, for a holiday or a new role.": "Atribuie toate tichetele nerezolvate ale unui agent altuia, pentru un concediu sau un rol nou.",
+      "Whose tickets": "Tichetele cui",
+      "Who takes them over": "Cine le preia",
+      "Find the tickets assigned to them": "Găsește tichetele atribuite lor",
+      "Their unsolved tickets": "Tichetele lor nerezolvate",
+      "Assign the tickets to who takes over": "Atribuie tichetele celui care preia",
+      "Close the tickets marked solved, so they leave the queues. A closed ticket can't be opened again.": "Închide tichetele marcate ca rezolvate, ca să iasă din cozi. Un tichet închis nu mai poate fi redeschis.",
+      "Find the solved tickets": "Găsește tichetele rezolvate",
+      "Solved tickets": "Tichete rezolvate",
+      "Close them": "Închide-le",
+      "Hand over their tickets": "Predă-le tichetele",
+      "Suspend their account": "Suspendă-le contul",
+      "Count the ratings": "Numără evaluările",
+      "Ratings": "Evaluări",
+      "Good": "Bune",
+      "Bad": "Negative",
+      "Waiting since": "Așteaptă de la",
+      "Oldest open tickets": "Cele mai vechi tichete deschise",
+      "Find the oldest open tickets": "Găsește cele mai vechi tichete deschise",
+      "Waiting now": "În așteptare acum",
+      "Solved": "Rezolvate",
+      "Opened": "Deschise",
+      "Count tickets": "Numără tichetele",
+      "Count the tickets": "Numără tichetele",
+      "Tickets and satisfaction": "Tichete și satisfacție",
+      "Accounts unused for 90 days": "Conturi nefolosite de 90 de zile",
+      "{count} accounts in {system} haven't been used for 90 days": "{count} conturi din {system} nu au fost folosite de 90 de zile",
+      "Bad ratings this week": "Evaluări proaste săptămâna aceasta",
+      "{count} customers rated {system} support badly in the last 7 days": "{count} clienți au evaluat prost asistența din {system} în ultimele 7 zile"
     }
-  }
+  },
+  "index": {
+    "kinds": [
+      {
+        "kind": "person",
+        "label": "Customers and agents",
+        "action": "list_users",
+        "input": {
+          "max": "10000"
+        },
+        "rows": "out.users",
+        "next": {
+          "input": "after",
+          "value": "out.next_after"
+        },
+        "fields": {
+          "id": "row.user_id",
+          "title": "row.name",
+          "email": "row.email",
+          "off": "row.suspended",
+          "admin": "row.role == 'admin'",
+          "roles": "[row.role]",
+          "created": "row.created",
+          "updated": "row.updated",
+          "last_sign_in": "row.last_active"
+        }
+      },
+      {
+        "kind": "ticket",
+        "label": "Tickets",
+        "action": "list_tickets",
+        "input": {
+          "max": "10000"
+        },
+        "rows": "out.tickets",
+        "next": {
+          "input": "after",
+          "value": "out.next_after"
+        },
+        "fields": {
+          "id": "row.ticket_id",
+          "title": "row.subject",
+          "state": "row.status",
+          "open": "!(row.status in ['solved', 'closed'])",
+          "created": "row.created",
+          "updated": "row.updated",
+          "url": "row.link"
+        },
+        "facts": [
+          {
+            "label": "Priority",
+            "value": "row.priority"
+          },
+          {
+            "label": "Type",
+            "value": "row.type"
+          }
+        ],
+        "links": [
+          {
+            "label": "Requester",
+            "kind": "person",
+            "value": "row.requester_id"
+          },
+          {
+            "label": "Assigned to",
+            "kind": "person",
+            "value": "row.assignee_id"
+          }
+        ]
+      },
+      {
+        "kind": "page",
+        "label": "Articles",
+        "action": "list_articles",
+        "input": {
+          "max": "10000"
+        },
+        "rows": "out.articles",
+        "next": {
+          "input": "after",
+          "value": "out.next_after"
+        },
+        "fields": {
+          "id": "row.article_id",
+          "title": "row.title",
+          "state": "row.draft ? 'draft' : 'published'",
+          "open": "row.draft",
+          "created": "row.created",
+          "updated": "row.updated",
+          "url": "row.link"
+        },
+        "links": [
+          {
+            "label": "Author",
+            "kind": "person",
+            "value": "row.author_id"
+          }
+        ]
+      }
+    ]
+  },
+  "watches": [
+    {
+      "key": "new_admin",
+      "title": "New admins",
+      "topic": "new_admin",
+      "index": {
+        "kind": "person",
+        "changes": [
+          "admin_given"
+        ]
+      },
+      "says": "{count} people were made admins in {system}"
+    },
+    {
+      "key": "tickets_waiting",
+      "title": "Tickets waiting over a day",
+      "topic": "tickets_waiting",
+      "read": {
+        "action": "search_tickets",
+        "input": {
+          "status": "'unsolved'",
+          "not_updated_days": "1",
+          "max": "1000"
+        },
+        "items": "out.tickets.filter(t, t.status in ['new', 'open']).map(t, {'id': t.ticket_id, 'title': t.subject})"
+      },
+      "says": "{count} tickets in {system} have waited over a day for an answer",
+      "fix": "stale_tickets"
+    },
+    {
+      "key": "unused_accounts",
+      "title": "Accounts unused for 90 days",
+      "topic": "unused_accounts",
+      "read": {
+        "action": "list_users",
+        "input": {
+          "staff_only": "true",
+          "max": "1000"
+        },
+        "items": "out.users.filter(u, !u.suspended && text(u.last_active) < day(now, -90) && text(u.created) < day(now, -90)).map(u, {'id': text(u.user_id), 'title': text(u.email) != '' ? text(u.email) : text(u.name)})"
+      },
+      "says": "{count} accounts in {system} haven't been used for 90 days"
+    },
+    {
+      "key": "bad_ratings",
+      "title": "Bad ratings this week",
+      "topic": "unhappy_customers",
+      "read": {
+        "action": "satisfaction_ratings",
+        "input": {
+          "score": "'bad'",
+          "since": "day(now, -7)",
+          "max": "100"
+        },
+        "items": "out.ratings.map(r, {'id': text(r.rating_id), 'title': 'Ticket ' + text(r.ticket_id)})"
+      },
+      "says": "{count} customers rated {system} support badly in the last 7 days",
+      "fix": "unhappy_customers"
+    }
+  ]
 }

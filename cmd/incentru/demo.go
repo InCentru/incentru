@@ -37,9 +37,7 @@ none of the demo's data leaves the machine. The InCentru Client (run "incentru")
 the same demo with a button.
 
 The website runs WordPress with a WooCommerce shop. demo-wordpress and demo-shop reach it through
-the wordpress and woocommerce integrations; when those are not installed, the demo downloads them
-from the marketplace first (only the integrations are downloaded; nothing is sent). Without them,
-it starts without those two connections.
+the wordpress and woocommerce integrations, which come with incentru.
 
 When the sample WebAssembly connectors in examples/wasm are installed (incentru integrations
 install --dev), the demo also adds demo-helpdesk-go and demo-helpdesk-rust, which reach the same
@@ -120,8 +118,9 @@ type demoSystems struct {
 
 // startDemo starts the sample systems on the addresses given and points the demo connections at
 // them, with credentials made for this run. Each line of log is a request a system received. The
-// website's WordPress and shop are reached through marketplace integrations: install fetches those
-// not installed yet (nil leaves them out), and the demo starts without them when they can't be had.
+// website's WordPress and shop are reached through the wordpress and woocommerce integrations:
+// install fetches one this build does not have (nil leaves both out), and the demo starts without
+// them when they can't be had.
 func startDemo(ctx context.Context, store *local.Store, directory, locksFile string, getenv func(string) string,
 	addrs demoAddresses, install demoInstall, log func(string)) (*demoSystems, error) {
 	password, key := randomSecret(), randomSecret()
@@ -180,7 +179,11 @@ func startDemo(ctx context.Context, store *local.Store, directory, locksFile str
 	}
 	missing := false
 	for _, si := range demoSiteIntegrations {
-		if known.Source(si[0]) == "" && install != nil {
+		if install == nil {
+			missing = true
+			continue
+		}
+		if known.Source(si[0]) == "" {
 			ictx, cancel := context.WithTimeout(ctx, 30*time.Second)
 			if err := install(ictx, si[0]); err == nil {
 				known = knownConnectors(directory, nil)

@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -76,5 +77,32 @@ func TestTasksCommandPrintsAReportPage(t *testing.T) {
 	code, out, errOut := invoke(t, env, "tasks", "run", "recipe:report", "--input", "period=last_month")
 	if code != 0 || !strings.Contains(out, "Monthly report") || !strings.Contains(out, "compared with") || !strings.Contains(out, "People who joined: 0 (was 0, no change)") {
 		t.Fatalf("run: %d %s%s", code, out, errOut)
+	}
+}
+
+func TestMonthlyReportShowsTheShopAndWordPress(t *testing.T) {
+	env := standaloneEnv(t)
+	getenv := func(name string) string { return env[name] }
+	directory := stateDir("", getenv)
+	store, err := local.Open(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	// The wordpress and woocommerce integrations come with incentru, so nothing is downloaded.
+	install := func(context.Context, string) error { return errors.New("not downloaded") }
+	if _, err := startDemo(ctx, store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, install, func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut := invoke(t, env, "tasks", "run", "recipe:report", "--input", "period=last_month")
+	if code != 0 {
+		t.Fatalf("run: %d %s%s", code, out, errOut)
+	}
+	for _, want := range []string{"demo-shop\n", "Sales, Orders: ", "Best-selling products:\n",
+		"demo-wordpress\n", "Website, Posts published: ", "Website, Comments: "} {
+		if !strings.Contains(out, want) {
+			t.Errorf("want %q in\n%s", want, out)
+		}
 	}
 }

@@ -36,8 +36,7 @@ A key lets incentru use your shop without your password. You can take it back at
 ## 2. Add your shop to incentru
 
 1. In incentru, open **Systems** and click **Add a system**.
-2. Type `WooCommerce` in **Search systems**, and click **Install** on **WooCommerce**. Then click
-   **Set up**.
+2. Type `WooCommerce` in **Search systems**, and click **Set up** on **WooCommerce**.
 3. Fill in the form:
    - **Shop address**: your shop's address as visitors see it, such as `https://shop.example.org`.
    - **Consumer key** and **Consumer secret**: the two values from step 1. incentru stores them

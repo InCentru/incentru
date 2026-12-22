@@ -1,0 +1,3741 @@
+{
+  "contract": 1,
+  "kind": "declarative",
+  "language": 7,
+  "key": "woocommerce",
+  "name": "WooCommerce",
+  "version": "1.6.0",
+  "publisher": "incentru",
+  "category": "shop",
+  "description": "Look after your WooCommerce shop's orders, shipping, customers, products, stock, coupons and reviews, refund orders and report sales.",
+  "logo": "logo.svg",
+  "capabilities": [
+    "test"
+  ],
+  "connection": {
+    "fields": [
+      {
+        "key": "base_url",
+        "label": "Shop address",
+        "type": "url",
+        "required": true,
+        "group": "simple",
+        "help": "The address of your shop's website, as visitors see it.",
+        "placeholder": "https://shop.example.org",
+        "where": "WordPress → Settings → General → Site Address (URL)",
+        "pattern": "^https?://"
+      },
+      {
+        "key": "consumer_key",
+        "label": "Consumer key",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "secret": true,
+        "help": "Starts with ck_. WooCommerce makes it for incentru, and you can take it back at any time on the same page.",
+        "where": "WooCommerce → Settings → Advanced → REST API → Add key",
+        "link": {
+          "label": "Make a key in WooCommerce",
+          "url": "{base_url}/wp-admin/admin.php?page=wc-settings&tab=advanced&section=keys&create-key=1"
+        }
+      },
+      {
+        "key": "consumer_secret",
+        "label": "Consumer secret",
+        "type": "string",
+        "required": true,
+        "group": "simple",
+        "secret": true,
+        "help": "Starts with cs_. WooCommerce shows it only once, next to the consumer key, right after you make the key.",
+        "where": "WooCommerce → Settings → Advanced → REST API, right after you click Generate API key"
+      },
+      {
+        "key": "timeout_s",
+        "label": "Timeout (seconds)",
+        "type": "integer",
+        "group": "advanced",
+        "default": 30,
+        "help": "How long to wait for an answer before giving up, in seconds.",
+        "min": 1,
+        "max": 300
+      },
+      {
+        "key": "verify_tls",
+        "label": "Check the site's certificate",
+        "type": "boolean",
+        "group": "advanced",
+        "default": true,
+        "help": "Leave on. Turn off only for a test system that uses a certificate it made itself."
+      },
+      {
+        "key": "ca_cert",
+        "label": "Certificate authority",
+        "type": "text",
+        "group": "advanced",
+        "help": "A PEM certificate authority to trust, for a site whose certificate a private authority signed. Empty uses the usual authorities."
+      }
+    ],
+    "setup": [
+      "Sign in to WordPress as an administrator or a shop manager.",
+      "Open Settings → Permalinks and choose any setting except Plain, then click Save Changes.",
+      "Open WooCommerce → Settings → Advanced → REST API and click Add key.",
+      "Type incentru as the description, choose your own account as the user, set Permissions to Read/Write, then click Generate API key.",
+      "Copy the consumer key and the consumer secret and paste them here with your shop's address. The secret is shown only once.",
+      "Your shop's address must start with https:// for WooCommerce to accept the key."
+    ],
+    "problems": {
+      "denied": {
+        "title": "WooCommerce did not accept the key, or the account it belongs to can't manage the shop.",
+        "fix": "Check that you copied the whole consumer key (it starts with ck_) and the whole consumer secret (it starts with cs_), and that they are not the wrong way round. If they still don't work, make a new key under WooCommerce → Settings → Advanced → REST API. The key's user must be an administrator or a shop manager. Some hosting companies remove the information incentru signs in with; if yours does, ask them to pass on the Authorization header."
+      },
+      "not_found": {
+        "title": "This address doesn't answer as a WooCommerce shop.",
+        "fix": "Check the shop's address, that WooCommerce is turned on under Plugins, and that Settings → Permalinks is set to anything except Plain."
+      },
+      "invalid": {
+        "title": "A setting is missing.",
+        "fix": "Give your shop's address, and the consumer key and consumer secret of a WooCommerce key."
+      }
+    }
+  },
+  "checks": [
+    {
+      "if": "!present(conn.base_url)",
+      "error": "'Give the address of your shop, such as https://shop.example.org.'"
+    },
+    {
+      "if": "!present(conn.consumer_key)",
+      "error": "'Give the consumer key, made under WooCommerce → Settings → Advanced → REST API.'"
+    },
+    {
+      "if": "!present(conn.consumer_secret)",
+      "error": "'Give the consumer secret, shown next to the consumer key when you made it.'"
+    },
+    {
+      "if": "text(conn.consumer_key).trim().startsWith('cs_') && text(conn.consumer_secret).trim().startsWith('ck_')",
+      "error": "'The consumer key and the consumer secret look the wrong way round: the key starts with ck_ and the secret with cs_.'"
+    },
+    {
+      "if": "!text(conn.consumer_key).trim().startsWith('ck_')",
+      "error": "'The consumer key starts with ck_. Copy the whole key from WooCommerce → Settings → Advanced → REST API.'"
+    },
+    {
+      "if": "!text(conn.consumer_secret).trim().startsWith('cs_')",
+      "error": "'The consumer secret starts with cs_. Copy the whole secret WooCommerce showed when you made the key, or make a new key.'"
+    }
+  ],
+  "base_url": "trimRight(text(conn.base_url), '/') + '/wp-json'",
+  "timeout_s": "first([conn.timeout_s, 30])",
+  "verify_tls": "conn.verify_tls != false",
+  "ca_cert": "type(conn.ca_cert) == string ? conn.ca_cert : ''",
+  "auth": [
+    {
+      "type": "basic",
+      "username": "text(conn.consumer_key).trim()",
+      "password": "text(conn.consumer_secret).trim()"
+    }
+  ],
+  "error_message": "cel.bind(m, get(body, 'message'), type(m) != string ? '' : (text(get(body, 'code')) == 'woocommerce_rest_authentication_error' && m.contains('write permission') ? 'This key can only read. Make a key with Read/Write permission under WooCommerce → Settings → Advanced → REST API.' : htmlText(m)))",
+  "test": {
+    "requests": [
+      {
+        "name": "currency",
+        "method": "GET",
+        "path": "'/wc/v3/settings/general/woocommerce_currency'"
+      }
+    ],
+    "output": "{'ok': true, 'currency': get(r.currency.body, 'value')}"
+  },
+  "actions": {
+    "count_orders": {
+      "title": "Count orders by status",
+      "description": "Counts the shop's orders in each status: pending payment, processing, on hold, completed, cancelled, refunded and failed.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "statuses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "total": {
+            "type": "integer"
+          }
+        }
+      },
+      "requests": [
+        {
+          "name": "totals",
+          "method": "GET",
+          "path": "'/wc/v3/reports/orders/totals'"
+        }
+      ],
+      "output": "cel.bind(s, objects(r.totals.body).map(x, {'status': x.slug, 'label': get(x, 'name'), 'count': int(x.total)}), {'statuses': s, 'total': (size(s) > 0 ? s[0].count : 0) + (size(s) > 1 ? s[1].count : 0) + (size(s) > 2 ? s[2].count : 0) + (size(s) > 3 ? s[3].count : 0) + (size(s) > 4 ? s[4].count : 0) + (size(s) > 5 ? s[5].count : 0) + (size(s) > 6 ? s[6].count : 0) + (size(s) > 7 ? s[7].count : 0) + (size(s) > 8 ? s[8].count : 0) + (size(s) > 9 ? s[9].count : 0) + (size(s) > 10 ? s[10].count : 0) + (size(s) > 11 ? s[11].count : 0)})"
+    },
+    "find_orders": {
+      "title": "Find orders",
+      "description": "Lists orders, newest first or oldest first, by status, customer, a search text or when they were placed. Give dates yourself: for orders placed more than 3 days ago, give placed_before as the date 3 days back.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "only orders in this status; every status when empty",
+            "enum": [
+              "",
+              "pending",
+              "processing",
+              "on-hold",
+              "completed",
+              "cancelled",
+              "refunded",
+              "failed"
+            ]
+          },
+          "search": {
+            "type": "string",
+            "description": "text to look for in the order: a number, a name, an email or a product"
+          },
+          "customer_id": {
+            "type": "integer",
+            "description": "only this customer's orders, from Find customers or an order; 0 or empty for everyone",
+            "minimum": 0
+          },
+          "placed_after": {
+            "type": "string",
+            "description": "only orders placed after this date, such as 2026-12-01 or 2026-12-01T09:00:00"
+          },
+          "placed_before": {
+            "type": "string",
+            "description": "only orders placed before this date, such as 2026-12-07"
+          },
+          "oldest_first": {
+            "type": "boolean",
+            "description": "list the oldest orders first; newest first when false or empty"
+          },
+          "max": {
+            "type": "integer",
+            "description": "the most to list; 50 when empty",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed"
+          },
+          "modified_after": {
+            "type": "string",
+            "description": "only those changed after this date or time, such as 2026-03-01 or 2026-03-01T09:00:00Z"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "orders": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "order_id": {
+                  "type": "integer"
+                },
+                "number": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "placed": {
+                  "type": "string"
+                },
+                "paid": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "customer_id": {
+                  "type": "integer"
+                },
+                "customer_name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "items_count": {
+                  "type": "integer"
+                },
+                "payment_method": {
+                  "type": "string"
+                },
+                "placed_gmt": {
+                  "type": "string"
+                },
+                "modified_gmt": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "next_page": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "the next page to read, null on the last page; only given when page is"
+          }
+        }
+      },
+      "defaults": {
+        "status": "",
+        "search": "",
+        "customer_id": 0,
+        "placed_after": "",
+        "placed_before": "",
+        "oldest_first": false,
+        "max": 50,
+        "page": 0,
+        "modified_after": ""
+      },
+      "checks": [
+        {
+          "if": "text(input.placed_after) != '' && !text(input.placed_after).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}(:[0-9]{2})?)?$')",
+          "error": "'Give placed_after as a date, such as 2026-12-01, or a date and time, such as 2026-12-01T09:00:00.'"
+        },
+        {
+          "if": "text(input.placed_before) != '' && !text(input.placed_before).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}(:[0-9]{2})?)?$')",
+          "error": "'Give placed_before as a date, such as 2026-12-01, or a date and time, such as 2026-12-01T09:00:00.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/wc/v3/orders'",
+          "query": {
+            "status": "text(input.status)",
+            "search": "text(input.search)",
+            "customer": "int(input.customer_id) > 0 ? string(int(input.customer_id)) : ''",
+            "after": "text(input.placed_after) == '' ? '' : (size(text(input.placed_after)) == 10 ? text(input.placed_after) + 'T00:00:00' : text(input.placed_after))",
+            "before": "text(input.placed_before) == '' ? '' : (size(text(input.placed_before)) == 10 ? text(input.placed_before) + 'T00:00:00' : text(input.placed_before))",
+            "orderby": "'date'",
+            "order": "input.oldest_first == true ? 'asc' : 'desc'",
+            "per_page": "page.size",
+            "page": "int(input.page) > 0 ? int(input.page) : page.number",
+            "modified_after": "size(text(input.modified_after)) == 10 ? text(input.modified_after) + 'T00:00:00Z' : text(input.modified_after)",
+            "dates_are_gmt": "text(input.modified_after) != '' ? 'true' : ''"
+          },
+          "ok_if": "resp.status == 400 && text(get(resp.body, 'code')).endsWith('_invalid_page_number')",
+          "paginate": {
+            "type": "page",
+            "items": "resp.status == 400 ? [] : objects(resp.body)",
+            "size": "int(input.page) > 0 ? 100 : (int(input.max) < 100 ? int(input.max) : 100)",
+            "limit": "int(input.page) > 0 ? 100 : int(input.max)"
+          }
+        }
+      ],
+      "output": "{'orders': r.list.items.map(o, {'order_id': o.id, 'number': text(o.number), 'status': o.status, 'placed': get(o, 'date_created'), 'placed_gmt': get(o, 'date_created_gmt'), 'modified_gmt': get(o, 'date_modified_gmt'), 'paid': get(o, 'date_paid'), 'total': get(o, 'total'), 'currency': get(o, 'currency'), 'customer_id': get(o, 'customer_id'), 'customer_name': first([joinPresent([get(o.billing, 'first_name'), get(o.billing, 'last_name')], ' ')]), 'email': first([get(o, 'billing.email')]), 'items_count': size(get(o, 'line_items', [])), 'payment_method': get(o, 'payment_method_title')}), 'count': size(r.list.items), 'more': r.list.more, 'next_page': int(input.page) > 0 ? cel.bind(tp, int(text(get(r.list.headers, 'x-wp-totalpages', '0'))), tp > 0 ? (int(input.page) < tp ? dyn(int(input.page) + 1) : null) : (size(r.list.items) >= 100 ? dyn(int(input.page) + 1) : null)) : null}"
+    },
+    "get_order": {
+      "title": "Look at an order",
+      "description": "Shows one order: what was bought, the totals, what was refunded and what is left to refund, the payment method, the customer and their addresses, and the order's notes.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "integer",
+            "description": "the order's id, from Find orders; on most shops the same as its number",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "order_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "order_id": {
+            "type": "integer"
+          },
+          "number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "placed": {
+            "type": "string"
+          },
+          "paid": {
+            "type": "string"
+          },
+          "completed": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "total": {
+            "type": "string"
+          },
+          "total_tax": {
+            "type": "string"
+          },
+          "shipping_total": {
+            "type": "string"
+          },
+          "discount_total": {
+            "type": "string"
+          },
+          "refunded": {
+            "type": "string"
+          },
+          "left_to_refund": {
+            "type": "string"
+          },
+          "payment_method": {
+            "type": "string"
+          },
+          "customer_id": {
+            "type": "integer"
+          },
+          "customer_name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "company": {
+            "type": "string"
+          },
+          "billing_address": {
+            "type": "string"
+          },
+          "shipping_name": {
+            "type": "string"
+          },
+          "shipping_address": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          },
+          "customer_note": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line_id": {
+                  "type": "integer"
+                },
+                "product_id": {
+                  "type": "integer"
+                },
+                "variation_id": {
+                  "type": "integer"
+                },
+                "product": {
+                  "type": "string"
+                },
+                "sku": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer"
+                },
+                "total": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "refunds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "refund_id": {
+                  "type": "integer"
+                },
+                "amount": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "note_id": {
+                  "type": "integer"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "to_customer": {
+                  "type": "boolean"
+                },
+                "author": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "require": [
+        "order_id"
+      ],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/wc/v3/orders/' + seg(string(int(input.order_id)))",
+          "ok_status": [
+            404
+          ]
+        },
+        {
+          "name": "notes",
+          "method": "GET",
+          "path": "'/wc/v3/orders/' + seg(string(int(input.order_id))) + '/notes'",
+          "when": "r.get.status == 200"
+        }
+      ],
+      "output": "r.get.status == 404 ? {'found': false, 'order_id': int(input.order_id)} : cel.bind(o, r.get.body, cel.bind(refunded, cel.bind(t, get(o, 'refunds', []).map(x, -double(x.total)), (size(t) > 0 ? t[0] : 0.0) + (size(t) > 1 ? t[1] : 0.0) + (size(t) > 2 ? t[2] : 0.0) + (size(t) > 3 ? t[3] : 0.0) + (size(t) > 4 ? t[4] : 0.0) + (size(t) > 5 ? t[5] : 0.0) + (size(t) > 6 ? t[6] : 0.0) + (size(t) > 7 ? t[7] : 0.0) + (size(t) > 8 ? t[8] : 0.0) + (size(t) > 9 ? t[9] : 0.0) + (size(t) > 10 ? t[10] : 0.0) + (size(t) > 11 ? t[11] : 0.0) + (size(t) > 12 ? t[12] : 0.0) + (size(t) > 13 ? t[13] : 0.0) + (size(t) > 14 ? t[14] : 0.0) + (size(t) > 15 ? t[15] : 0.0) + (size(t) > 16 ? t[16] : 0.0) + (size(t) > 17 ? t[17] : 0.0) + (size(t) > 18 ? t[18] : 0.0) + (size(t) > 19 ? t[19] : 0.0) + (size(t) > 20 ? t[20] : 0.0) + (size(t) > 21 ? t[21] : 0.0) + (size(t) > 22 ? t[22] : 0.0) + (size(t) > 23 ? t[23] : 0.0) + (size(t) > 24 ? t[24] : 0.0) + (size(t) > 25 ? t[25] : 0.0) + (size(t) > 26 ? t[26] : 0.0) + (size(t) > 27 ? t[27] : 0.0) + (size(t) > 28 ? t[28] : 0.0) + (size(t) > 29 ? t[29] : 0.0)), {'found': true, 'order_id': o.id, 'number': text(o.number), 'status': o.status, 'placed': get(o, 'date_created'), 'paid': get(o, 'date_paid'), 'completed': get(o, 'date_completed'), 'currency': get(o, 'currency'), 'total': get(o, 'total'), 'total_tax': get(o, 'total_tax'), 'shipping_total': get(o, 'shipping_total'), 'discount_total': get(o, 'discount_total'), 'refunded': '%.2f'.format([refunded]), 'left_to_refund': '%.2f'.format([double(text(o.total)) - refunded]), 'payment_method': get(o, 'payment_method_title'), 'customer_id': get(o, 'customer_id'), 'customer_name': first([joinPresent([get(o.billing, 'first_name'), get(o.billing, 'last_name')], ' ')]), 'email': first([get(o, 'billing.email')]), 'phone': first([get(o, 'billing.phone')]), 'company': first([get(o, 'billing.company')]), 'billing_address': first([joinPresent([get(o.billing, 'address_1'), get(o.billing, 'address_2'), joinPresent([get(o.billing, 'postcode'), get(o.billing, 'city')], ' '), get(o.billing, 'state'), get(o.billing, 'country')], ', ')]), 'shipping_name': first([joinPresent([get(o.shipping, 'first_name'), get(o.shipping, 'last_name')], ' ')]), 'shipping_address': first([joinPresent([get(o.shipping, 'address_1'), get(o.shipping, 'address_2'), joinPresent([get(o.shipping, 'postcode'), get(o.shipping, 'city')], ' '), get(o.shipping, 'state'), get(o.shipping, 'country')], ', ')]), 'country': first([get(o, 'shipping.country'), get(o, 'billing.country')]), 'customer_note': get(o, 'customer_note'), 'items': get(o, 'line_items', []).map(l, {'line_id': l.id, 'product_id': get(l, 'product_id'), 'variation_id': get(l, 'variation_id'), 'product': htmlText(text(get(l, 'name'))), 'sku': get(l, 'sku'), 'quantity': get(l, 'quantity'), 'total': get(l, 'total')}), 'refunds': get(o, 'refunds', []).map(x, {'refund_id': x.id, 'amount': '%.2f'.format([-double(text(x.total))]), 'reason': get(x, 'reason')}), 'notes': objects(r.notes.body).map(n, {'note_id': n.id, 'note': htmlText(text(get(n, 'note'))), 'to_customer': get(n, 'customer_note') == true, 'author': get(n, 'author'), 'date': get(n, 'date_created')})}))"
+    },
+    "change_order_status": {
+      "title": "Change an order's status",
+      "description": "Moves an order to another status: pending payment, processing, on hold, completed or cancelled. WooCommerce may email the customer about it, as it does when you change the status yourself, and cancelling an order puts its items back in stock. To refund an order, use Refund an order.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "integer",
+            "description": "the order's id, from Find orders; on most shops the same as its number",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string",
+            "description": "the new status",
+            "enum": [
+              "pending",
+              "processing",
+              "on-hold",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
+        "required": [
+          "order_id",
+          "status"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "integer"
+          },
+          "number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "order_id",
+        "status"
+      ],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/wc/v3/orders/' + seg(string(int(input.order_id)))",
+          "ok_status": [
+            404
+          ],
+          "after": [
+            {
+              "if": "r.get.status == 404",
+              "code": "not_found",
+              "error": "'There is no order ' + string(input.order_id) + ' in the shop.'"
+            }
+          ]
+        },
+        {
+          "name": "set",
+          "method": "PUT",
+          "path": "'/wc/v3/orders/' + seg(string(int(input.order_id)))",
+          "json": "{'status': text(input.status)}"
+        }
+      ],
+      "output": "{'order_id': r.set.body.id, 'number': text(r.set.body.number), 'status': r.set.body.status}",
+      "preview": {
+        "read": "get_order",
+        "input": "{'order_id': input.order_id}",
+        "target": "before == null ? 'Order ' + string(input.order_id) : 'Order ' + text(before.number) + ': ' + text(before.customer_name)",
+        "rows": "[{'field': 'Status', 'before': before == null ? '' : first([get({'pending': 'Pending payment', 'processing': 'Processing', 'on-hold': 'On hold', 'completed': 'Completed', 'cancelled': 'Cancelled', 'refunded': 'Refunded', 'failed': 'Failed', 'checkout-draft': 'Draft'}, text(before.status)), text(before.status)]), 'after': first([get({'pending': 'Pending payment', 'processing': 'Processing', 'on-hold': 'On hold', 'completed': 'Completed', 'cancelled': 'Cancelled', 'refunded': 'Refunded', 'failed': 'Failed', 'checkout-draft': 'Draft'}, text(input.status)), text(input.status)])}]"
+      },
+      "undo_note": "Change the status back to undo it. An email WooCommerce already sent to the customer can't be taken back."
+    },
+    "add_order_note": {
+      "title": "Add a note to an order",
+      "description": "Adds a note to an order. A private note is seen only by the shop's staff; a note to the customer is also emailed to them.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "integer",
+            "description": "the order's id, from Find orders; on most shops the same as its number",
+            "minimum": 1
+          },
+          "note": {
+            "type": "string",
+            "description": "the note"
+          },
+          "to_customer": {
+            "type": "boolean",
+            "description": "email the note to the customer as well; a private note when false or empty"
+          }
+        },
+        "required": [
+          "order_id",
+          "note"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "note_id": {
+            "type": "integer"
+          },
+          "order_id": {
+            "type": "integer"
+          },
+          "to_customer": {
+            "type": "boolean"
+          },
+          "date": {
+            "type": "string"
+          }
+        }
+      },
+      "defaults": {
+        "to_customer": false
+      },
+      "require": [
+        "order_id",
+        "note"
+      ],
+      "requests": [
+        {
+          "name": "add",
+          "method": "POST",
+          "path": "'/wc/v3/orders/' + seg(string(int(input.order_id))) + '/notes'",
+          "json": "{'note': text(input.note), 'customer_note': input.to_customer == true}"
+        }
+      ],
+      "output": "{'note_id': r.add.body.id, 'order_id': int(input.order_id), 'to_customer': get(r.add.body, 'customer_note') == true, 'date': get(r.add.body, 'date_created')}",
+      "preview": {
+        "read": "get_order",
+        "input": "{'order_id': input.order_id}",
+        "target": "before == null ? 'Order ' + string(input.order_id) : 'Order ' + text(before.number) + ': ' + text(before.customer_name)",
+        "rows": "[{'field': input.to_customer == true ? 'Note emailed to the customer' : 'Private note', 'before': '', 'after': text(input.note)}]"
+      },
+      "undo": false,
+      "undo_note": "You can delete the note on the order's page in WooCommerce. A note emailed to the customer has already been sent."
+    },
+    "refund_order": {
+      "title": "Refund an order",
+      "always_approve": true,
+      "description": "Refunds part or all of an order. With return_money true, the payment provider the customer paid with (such as Stripe or PayPal) sends the money back; with false, the refund is only recorded, for money you returned another way. Items are not put back in stock.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "integer",
+            "description": "the order's id, from Find orders; on most shops the same as its number",
+            "minimum": 1
+          },
+          "amount": {
+            "type": "number",
+            "description": "how much to refund, in the order's currency, such as 12.50; at most what is left to refund",
+            "exclusiveMinimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "description": "why, kept on the order"
+          },
+          "return_money": {
+            "type": "boolean",
+            "description": "always give it: true sends the money back through the payment provider; false only records the refund"
+          }
+        },
+        "required": [
+          "order_id",
+          "amount"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "refund_id": {
+            "type": "integer"
+          },
+          "order_id": {
+            "type": "integer"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "refunded": {
+            "type": "string"
+          },
+          "left_to_refund": {
+            "type": "string"
+          },
+          "money_returned": {
+            "type": "boolean"
+          }
+        }
+      },
+      "defaults": {
+        "reason": ""
+      },
+      "require": [
+        "order_id",
+        "amount"
+      ],
+      "checks": [
+        {
+          "if": "type(get(input, 'return_money')) != bool",
+          "error": "'Say whether to send the money back through the payment provider (return_money true) or only record the refund (return_money false).'"
+        },
+        {
+          "if": "double(input.amount) <= 0.0",
+          "error": "'Give an amount to refund that is more than 0.'"
+        }
+      ],
+      "vars": [
+        {
+          "name": "amount",
+          "expr": "'%.2f'.format([double(input.amount)])"
+        }
+      ],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/wc/v3/orders/' + seg(string(int(input.order_id)))",
+          "ok_status": [
+            404
+          ],
+          "after": [
+            {
+              "if": "r.get.status == 404",
+              "code": "not_found",
+              "error": "'There is no order ' + string(input.order_id) + ' in the shop.'"
+            },
+            {
+              "if": "r.get.body.status in ['pending', 'failed', 'checkout-draft']",
+              "error": "'Order ' + text(r.get.body.number) + ' has not been paid, so there is nothing to refund.'"
+            },
+            {
+              "if": "double(v.amount) > double(text(r.get.body.total)) - (cel.bind(t, get(r.get.body, 'refunds', []).map(x, -double(x.total)), (size(t) > 0 ? t[0] : 0.0) + (size(t) > 1 ? t[1] : 0.0) + (size(t) > 2 ? t[2] : 0.0) + (size(t) > 3 ? t[3] : 0.0) + (size(t) > 4 ? t[4] : 0.0) + (size(t) > 5 ? t[5] : 0.0) + (size(t) > 6 ? t[6] : 0.0) + (size(t) > 7 ? t[7] : 0.0) + (size(t) > 8 ? t[8] : 0.0) + (size(t) > 9 ? t[9] : 0.0) + (size(t) > 10 ? t[10] : 0.0) + (size(t) > 11 ? t[11] : 0.0) + (size(t) > 12 ? t[12] : 0.0) + (size(t) > 13 ? t[13] : 0.0) + (size(t) > 14 ? t[14] : 0.0) + (size(t) > 15 ? t[15] : 0.0) + (size(t) > 16 ? t[16] : 0.0) + (size(t) > 17 ? t[17] : 0.0) + (size(t) > 18 ? t[18] : 0.0) + (size(t) > 19 ? t[19] : 0.0) + (size(t) > 20 ? t[20] : 0.0) + (size(t) > 21 ? t[21] : 0.0) + (size(t) > 22 ? t[22] : 0.0) + (size(t) > 23 ? t[23] : 0.0) + (size(t) > 24 ? t[24] : 0.0) + (size(t) > 25 ? t[25] : 0.0) + (size(t) > 26 ? t[26] : 0.0) + (size(t) > 27 ? t[27] : 0.0) + (size(t) > 28 ? t[28] : 0.0) + (size(t) > 29 ? t[29] : 0.0))) + 0.001",
+              "error": "'Only ' + '%.2f'.format([double(text(r.get.body.total)) - (cel.bind(t, get(r.get.body, 'refunds', []).map(x, -double(x.total)), (size(t) > 0 ? t[0] : 0.0) + (size(t) > 1 ? t[1] : 0.0) + (size(t) > 2 ? t[2] : 0.0) + (size(t) > 3 ? t[3] : 0.0) + (size(t) > 4 ? t[4] : 0.0) + (size(t) > 5 ? t[5] : 0.0) + (size(t) > 6 ? t[6] : 0.0) + (size(t) > 7 ? t[7] : 0.0) + (size(t) > 8 ? t[8] : 0.0) + (size(t) > 9 ? t[9] : 0.0) + (size(t) > 10 ? t[10] : 0.0) + (size(t) > 11 ? t[11] : 0.0) + (size(t) > 12 ? t[12] : 0.0) + (size(t) > 13 ? t[13] : 0.0) + (size(t) > 14 ? t[14] : 0.0) + (size(t) > 15 ? t[15] : 0.0) + (size(t) > 16 ? t[16] : 0.0) + (size(t) > 17 ? t[17] : 0.0) + (size(t) > 18 ? t[18] : 0.0) + (size(t) > 19 ? t[19] : 0.0) + (size(t) > 20 ? t[20] : 0.0) + (size(t) > 21 ? t[21] : 0.0) + (size(t) > 22 ? t[22] : 0.0) + (size(t) > 23 ? t[23] : 0.0) + (size(t) > 24 ? t[24] : 0.0) + (size(t) > 25 ? t[25] : 0.0) + (size(t) > 26 ? t[26] : 0.0) + (size(t) > 27 ? t[27] : 0.0) + (size(t) > 28 ? t[28] : 0.0) + (size(t) > 29 ? t[29] : 0.0)))]) + ' ' + text(r.get.body.currency) + ' is left to refund on order ' + text(r.get.body.number) + '.'"
+            }
+          ]
+        },
+        {
+          "name": "refund",
+          "method": "POST",
+          "path": "'/wc/v3/orders/' + seg(string(int(input.order_id))) + '/refunds'",
+          "json": "{'amount': v.amount, 'reason': text(input.reason), 'api_refund': input.return_money == true, 'api_restock': false}",
+          "ok_if": "resp.status >= 400 && text(get(resp.body, 'code')) == 'woocommerce_rest_cannot_create_order_refund'",
+          "after": [
+            {
+              "if": "r.refund.status >= 400 && input.return_money == true",
+              "code": "permanent",
+              "error": "'The payment provider did not send the money back (' + htmlText(text(get(r.refund.body, 'message'))) + '). Nothing was refunded. Refund it with the provider yourself, then record it here without sending money back.'"
+            },
+            {
+              "if": "r.refund.status >= 400",
+              "code": "permanent",
+              "error": "'WooCommerce did not record the refund: ' + htmlText(text(get(r.refund.body, 'message')))"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(done, (cel.bind(t, get(r.get.body, 'refunds', []).map(x, -double(x.total)), (size(t) > 0 ? t[0] : 0.0) + (size(t) > 1 ? t[1] : 0.0) + (size(t) > 2 ? t[2] : 0.0) + (size(t) > 3 ? t[3] : 0.0) + (size(t) > 4 ? t[4] : 0.0) + (size(t) > 5 ? t[5] : 0.0) + (size(t) > 6 ? t[6] : 0.0) + (size(t) > 7 ? t[7] : 0.0) + (size(t) > 8 ? t[8] : 0.0) + (size(t) > 9 ? t[9] : 0.0) + (size(t) > 10 ? t[10] : 0.0) + (size(t) > 11 ? t[11] : 0.0) + (size(t) > 12 ? t[12] : 0.0) + (size(t) > 13 ? t[13] : 0.0) + (size(t) > 14 ? t[14] : 0.0) + (size(t) > 15 ? t[15] : 0.0) + (size(t) > 16 ? t[16] : 0.0) + (size(t) > 17 ? t[17] : 0.0) + (size(t) > 18 ? t[18] : 0.0) + (size(t) > 19 ? t[19] : 0.0) + (size(t) > 20 ? t[20] : 0.0) + (size(t) > 21 ? t[21] : 0.0) + (size(t) > 22 ? t[22] : 0.0) + (size(t) > 23 ? t[23] : 0.0) + (size(t) > 24 ? t[24] : 0.0) + (size(t) > 25 ? t[25] : 0.0) + (size(t) > 26 ? t[26] : 0.0) + (size(t) > 27 ? t[27] : 0.0) + (size(t) > 28 ? t[28] : 0.0) + (size(t) > 29 ? t[29] : 0.0))) + double(v.amount), {'refund_id': r.refund.body.id, 'order_id': int(input.order_id), 'amount': text(get(r.refund.body, 'amount')), 'refunded': '%.2f'.format([done]), 'left_to_refund': '%.2f'.format([double(text(r.get.body.total)) - done]), 'money_returned': get(r.refund.body, 'refunded_payment') == true})",
+      "preview": {
+        "read": "get_order",
+        "input": "{'order_id': input.order_id}",
+        "target": "before == null ? 'Order ' + string(input.order_id) : 'Order ' + text(before.number) + ': ' + text(before.customer_name)",
+        "rows": "[{'field': 'Refunded', 'before': before == null ? '' : text(before.refunded) + ' ' + text(before.currency), 'after': before == null ? '%.2f'.format([double(input.amount)]) : '%.2f'.format([double(text(before.refunded)) + double(input.amount)]) + ' ' + text(before.currency)}, {'field': 'Money back', 'before': '', 'after': input.return_money == true ? 'through ' + (before == null ? 'the payment provider' : text(before.payment_method)) : 'recorded only, no money is sent'}, {'field': 'Reason', 'before': '', 'after': text(input.reason)}]"
+      },
+      "undo": false,
+      "undo_note": "A refund can't be taken back."
+    },
+    "find_customers": {
+      "title": "Find customers",
+      "description": "Lists the customers with an account in the shop, newest first, by a search text or an email. People who bought as guests have no account: find them with Find orders.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "text to look for in names, usernames and emails; everyone when empty"
+          },
+          "email": {
+            "type": "string",
+            "description": "only the customer with this email"
+          },
+          "max": {
+            "type": "integer",
+            "description": "the most to list; 50 when empty",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "customers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "customer_id": {
+                  "type": "integer"
+                },
+                "username": {
+                  "type": "string"
+                },
+                "customer_name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "phone": {
+                  "type": "string"
+                },
+                "country": {
+                  "type": "string"
+                },
+                "registered": {
+                  "type": "string"
+                },
+                "paying": {
+                  "type": "boolean"
+                },
+                "registered_gmt": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "next_page": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "the next page to read, null on the last page; only given when page is"
+          }
+        }
+      },
+      "defaults": {
+        "search": "",
+        "email": "",
+        "max": 50,
+        "page": 0
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/wc/v3/customers'",
+          "query": {
+            "role": "'all'",
+            "search": "text(input.search)",
+            "email": "text(input.email)",
+            "orderby": "'registered_date'",
+            "order": "'desc'",
+            "per_page": "page.size",
+            "page": "int(input.page) > 0 ? int(input.page) : page.number"
+          },
+          "ok_if": "resp.status == 400 && text(get(resp.body, 'code')).endsWith('_invalid_page_number')",
+          "paginate": {
+            "type": "page",
+            "items": "resp.status == 400 ? [] : objects(resp.body)",
+            "size": "int(input.page) > 0 ? 100 : (int(input.max) < 100 ? int(input.max) : 100)",
+            "limit": "int(input.page) > 0 ? 100 : int(input.max)"
+          }
+        }
+      ],
+      "output": "{'customers': r.list.items.map(c, {'customer_id': c.id, 'username': get(c, 'username'), 'customer_name': first([joinPresent([get(c, 'first_name'), get(c, 'last_name')], ' '), joinPresent([get(c.billing, 'first_name'), get(c.billing, 'last_name')], ' ')]), 'email': first([get(c, 'email')]), 'phone': first([get(c, 'billing.phone')]), 'country': get(c, 'billing.country'), 'registered': get(c, 'date_created'), 'registered_gmt': get(c, 'date_created_gmt'), 'paying': get(c, 'is_paying_customer') == true}), 'count': size(r.list.items), 'more': r.list.more, 'next_page': int(input.page) > 0 ? cel.bind(tp, int(text(get(r.list.headers, 'x-wp-totalpages', '0'))), tp > 0 ? (int(input.page) < tp ? dyn(int(input.page) + 1) : null) : (size(r.list.items) >= 100 ? dyn(int(input.page) + 1) : null)) : null}"
+    },
+    "get_customer": {
+      "title": "Look at a customer",
+      "description": "Shows one customer: their details and addresses, and their 10 latest orders.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "integer",
+            "description": "the customer's id, from Find customers or an order",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "customer_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "customer_id": {
+            "type": "integer"
+          },
+          "username": {
+            "type": "string"
+          },
+          "customer_name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          },
+          "registered": {
+            "type": "string"
+          },
+          "paying": {
+            "type": "boolean"
+          },
+          "company": {
+            "type": "string"
+          },
+          "billing_address": {
+            "type": "string"
+          },
+          "shipping_name": {
+            "type": "string"
+          },
+          "shipping_address": {
+            "type": "string"
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "order_id": {
+                  "type": "integer"
+                },
+                "number": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "placed": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "require": [
+        "customer_id"
+      ],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/wc/v3/customers/' + seg(string(int(input.customer_id)))",
+          "ok_status": [
+            404
+          ]
+        },
+        {
+          "name": "orders",
+          "method": "GET",
+          "path": "'/wc/v3/orders'",
+          "when": "r.get.status == 200",
+          "query": {
+            "customer": "string(int(input.customer_id))",
+            "per_page": "10",
+            "orderby": "'date'",
+            "order": "'desc'"
+          }
+        }
+      ],
+      "output": "r.get.status == 404 ? {'found': false, 'customer_id': int(input.customer_id)} : cel.bind(c, r.get.body, merge(merge({'found': true}, {'customer_id': c.id, 'username': get(c, 'username'), 'customer_name': first([joinPresent([get(c, 'first_name'), get(c, 'last_name')], ' '), joinPresent([get(c.billing, 'first_name'), get(c.billing, 'last_name')], ' ')]), 'email': first([get(c, 'email')]), 'phone': first([get(c, 'billing.phone')]), 'country': get(c, 'billing.country'), 'registered': get(c, 'date_created'), 'paying': get(c, 'is_paying_customer') == true}), {'company': first([get(c, 'billing.company')]), 'billing_address': first([joinPresent([get(c.billing, 'address_1'), get(c.billing, 'address_2'), joinPresent([get(c.billing, 'postcode'), get(c.billing, 'city')], ' '), get(c.billing, 'state'), get(c.billing, 'country')], ', ')]), 'shipping_name': first([joinPresent([get(c.shipping, 'first_name'), get(c.shipping, 'last_name')], ' ')]), 'shipping_address': first([joinPresent([get(c.shipping, 'address_1'), get(c.shipping, 'address_2'), joinPresent([get(c.shipping, 'postcode'), get(c.shipping, 'city')], ' '), get(c.shipping, 'state'), get(c.shipping, 'country')], ', ')]), 'orders': objects(r.orders.body).map(o, {'order_id': o.id, 'number': text(o.number), 'status': o.status, 'placed': get(o, 'date_created'), 'total': get(o, 'total'), 'currency': get(o, 'currency')})}))"
+    },
+    "find_products": {
+      "title": "Find products",
+      "description": "Lists the shop's products, by a search text, a SKU, a status or whether they are in stock, with their prices and stock.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "text to look for in product names; every product when empty"
+          },
+          "sku": {
+            "type": "string",
+            "description": "only the product with this SKU"
+          },
+          "status": {
+            "type": "string",
+            "description": "only products with this status; every status when empty",
+            "enum": [
+              "",
+              "publish",
+              "draft",
+              "pending",
+              "private"
+            ]
+          },
+          "stock_status": {
+            "type": "string",
+            "description": "only products in stock, out of stock or on backorder; all when empty",
+            "enum": [
+              "",
+              "instock",
+              "outofstock",
+              "onbackorder"
+            ]
+          },
+          "max": {
+            "type": "integer",
+            "description": "the most to list; 50 when empty",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed"
+          },
+          "modified_after": {
+            "type": "string",
+            "description": "only those changed after this date or time, such as 2026-03-01 or 2026-03-01T09:00:00Z"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "products": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "product_id": {
+                  "type": "integer"
+                },
+                "product": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "sku": {
+                  "type": "string"
+                },
+                "price": {
+                  "type": "string"
+                },
+                "regular_price": {
+                  "type": "string"
+                },
+                "sale_price": {
+                  "type": "string"
+                },
+                "on_sale": {
+                  "type": "boolean"
+                },
+                "stock_status": {
+                  "type": "string"
+                },
+                "manages_stock": {
+                  "type": "boolean"
+                },
+                "stock": {
+                  "type": "integer"
+                },
+                "total_sales": {
+                  "type": "integer"
+                },
+                "link": {
+                  "type": "string"
+                },
+                "created_gmt": {
+                  "type": "string"
+                },
+                "modified_gmt": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "next_page": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "the next page to read, null on the last page; only given when page is"
+          }
+        }
+      },
+      "defaults": {
+        "search": "",
+        "sku": "",
+        "status": "",
+        "stock_status": "",
+        "max": 50,
+        "page": 0,
+        "modified_after": ""
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/wc/v3/products'",
+          "query": {
+            "search": "text(input.search)",
+            "sku": "text(input.sku)",
+            "status": "text(input.status) != '' ? text(input.status) : 'any'",
+            "stock_status": "text(input.stock_status)",
+            "orderby": "'title'",
+            "order": "'asc'",
+            "per_page": "page.size",
+            "page": "int(input.page) > 0 ? int(input.page) : page.number",
+            "modified_after": "size(text(input.modified_after)) == 10 ? text(input.modified_after) + 'T00:00:00Z' : text(input.modified_after)",
+            "dates_are_gmt": "text(input.modified_after) != '' ? 'true' : ''"
+          },
+          "ok_if": "resp.status == 400 && text(get(resp.body, 'code')).endsWith('_invalid_page_number')",
+          "paginate": {
+            "type": "page",
+            "items": "resp.status == 400 ? [] : objects(resp.body)",
+            "size": "int(input.page) > 0 ? 100 : (int(input.max) < 100 ? int(input.max) : 100)",
+            "limit": "int(input.page) > 0 ? 100 : int(input.max)"
+          }
+        }
+      ],
+      "output": "{'products': r.list.items.map(p, {'product_id': p.id, 'product': htmlText(text(get(p, 'name'))), 'type': get(p, 'type'), 'status': get(p, 'status'), 'sku': get(p, 'sku'), 'price': get(p, 'price'), 'regular_price': get(p, 'regular_price'), 'sale_price': get(p, 'sale_price'), 'on_sale': get(p, 'on_sale') == true, 'stock_status': get(p, 'stock_status'), 'manages_stock': get(p, 'manage_stock') == true, 'stock': get(p, 'stock_quantity'), 'total_sales': get(p, 'total_sales'), 'link': get(p, 'permalink'), 'created_gmt': get(p, 'date_created_gmt'), 'modified_gmt': get(p, 'date_modified_gmt')}), 'count': size(r.list.items), 'more': r.list.more, 'next_page': int(input.page) > 0 ? cel.bind(tp, int(text(get(r.list.headers, 'x-wp-totalpages', '0'))), tp > 0 ? (int(input.page) < tp ? dyn(int(input.page) + 1) : null) : (size(r.list.items) >= 100 ? dyn(int(input.page) + 1) : null)) : null}"
+    },
+    "get_product": {
+      "title": "Look at a product",
+      "description": "Shows one product: its prices, stock and categories. For a product with sizes, colours or other options it lists each option with its own price and stock; give variation_id to look at one option.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "integer",
+            "description": "the product's id, from Find products",
+            "minimum": 1
+          },
+          "variation_id": {
+            "type": "integer",
+            "description": "for a product with sizes, colours or other options: the option's id, from Look at a product; empty for the whole product",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "product_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "product_id": {
+            "type": "integer"
+          },
+          "product": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "price": {
+            "type": "string"
+          },
+          "regular_price": {
+            "type": "string"
+          },
+          "sale_price": {
+            "type": "string"
+          },
+          "on_sale": {
+            "type": "boolean"
+          },
+          "stock_status": {
+            "type": "string"
+          },
+          "manages_stock": {
+            "type": "boolean"
+          },
+          "stock": {
+            "type": "integer"
+          },
+          "total_sales": {
+            "type": "integer"
+          },
+          "link": {
+            "type": "string"
+          },
+          "variation_id": {
+            "type": "integer"
+          },
+          "variation": {
+            "type": "string"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "low_stock_at": {
+            "type": "integer"
+          },
+          "variations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "variation_id": {
+                  "type": "integer"
+                },
+                "variation": {
+                  "type": "string"
+                },
+                "sku": {
+                  "type": "string"
+                },
+                "price": {
+                  "type": "string"
+                },
+                "regular_price": {
+                  "type": "string"
+                },
+                "sale_price": {
+                  "type": "string"
+                },
+                "on_sale": {
+                  "type": "boolean"
+                },
+                "stock_status": {
+                  "type": "string"
+                },
+                "manages_stock": {
+                  "type": "boolean"
+                },
+                "stock": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "defaults": {
+        "variation_id": 0
+      },
+      "require": [
+        "product_id"
+      ],
+      "requests": [
+        {
+          "name": "product",
+          "method": "GET",
+          "path": "'/wc/v3/products/' + seg(string(int(input.product_id)))",
+          "ok_status": [
+            404
+          ]
+        },
+        {
+          "name": "variation",
+          "method": "GET",
+          "path": "'/wc/v3/products/' + seg(string(int(input.product_id))) + '/variations/' + seg(string(int(input.variation_id)))",
+          "when": "r.product.status == 200 && int(input.variation_id) > 0",
+          "ok_status": [
+            404
+          ]
+        },
+        {
+          "name": "variations",
+          "method": "GET",
+          "path": "'/wc/v3/products/' + seg(string(int(input.product_id))) + '/variations'",
+          "when": "r.product.status == 200 && r.product.body.type == 'variable' && int(input.variation_id) == 0",
+          "query": {
+            "per_page": "100",
+            "orderby": "'menu_order'",
+            "order": "'asc'"
+          }
+        }
+      ],
+      "output": "r.product.status == 404 || (int(input.variation_id) > 0 && r.variation.status == 404) ? {'found': false, 'product_id': int(input.product_id), 'variation_id': int(input.variation_id)} : cel.bind(p, r.product.body, cel.bind(v, int(input.variation_id) > 0 ? r.variation.body : null, cel.bind(s, v == null ? p : v, merge(merge({'found': true}, {'product_id': p.id, 'product': htmlText(text(get(p, 'name'))), 'type': get(p, 'type'), 'status': get(p, 'status'), 'sku': get(p, 'sku'), 'price': get(p, 'price'), 'regular_price': get(p, 'regular_price'), 'sale_price': get(p, 'sale_price'), 'on_sale': get(p, 'on_sale') == true, 'stock_status': get(p, 'stock_status'), 'manages_stock': get(p, 'manage_stock') == true, 'stock': get(p, 'stock_quantity'), 'total_sales': get(p, 'total_sales'), 'link': get(p, 'permalink')}), {'variation_id': v == null ? 0 : v.id, 'variation': v == null ? '' : get(v, 'attributes', []).map(a, text(a.name) + ': ' + text(a.option)).join(', '), 'sku': first([get(s, 'sku'), get(p, 'sku')]), 'price': get(s, 'price'), 'regular_price': get(s, 'regular_price'), 'sale_price': get(s, 'sale_price'), 'on_sale': get(s, 'on_sale') == true, 'stock_status': get(s, 'stock_status'), 'manages_stock': get(s, 'manage_stock') == true, 'stock': get(s, 'manage_stock') == true ? get(s, 'stock_quantity') : get(p, 'stock_quantity'), 'categories': get(p, 'categories', []).map(c, htmlText(text(get(c, 'name')))), 'low_stock_at': first([get(s, 'low_stock_amount'), get(p, 'low_stock_amount')]), 'variations': v == null && p.type == 'variable' ? objects(r.variations.body).map(x, {'variation_id': x.id, 'variation': get(x, 'attributes', []).map(a, text(a.name) + ': ' + text(a.option)).join(', '), 'sku': get(x, 'sku'), 'price': get(x, 'price'), 'regular_price': get(x, 'regular_price'), 'sale_price': get(x, 'sale_price'), 'on_sale': get(x, 'on_sale') == true, 'stock_status': get(x, 'stock_status'), 'manages_stock': get(x, 'manage_stock') == true, 'stock': get(x, 'stock_quantity')}) : []}))))"
+    },
+    "low_stock": {
+      "title": "List what is running low",
+      "description": "Lists the published products, and the sizes, colours or other options of products that have them, that are sold out or whose stock is at or below the shop's low-stock amount.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "max_products": {
+            "type": "integer",
+            "description": "the most products to check; 500 when empty",
+            "minimum": 1,
+            "maximum": 5000
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "product_id": {
+                  "type": "integer"
+                },
+                "variation_id": {
+                  "type": "integer"
+                },
+                "product": {
+                  "type": "string"
+                },
+                "variation": {
+                  "type": "string"
+                },
+                "sku": {
+                  "type": "string"
+                },
+                "stock": {
+                  "type": "integer"
+                },
+                "low_stock_at": {
+                  "type": "integer"
+                },
+                "stock_status": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "low": {
+            "type": "integer"
+          },
+          "sold_out": {
+            "type": "integer"
+          },
+          "checked": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "defaults": {
+        "max_products": 500
+      },
+      "requests": [
+        {
+          "name": "threshold",
+          "method": "GET",
+          "path": "'/wc/v3/settings/products/woocommerce_notify_low_stock_amount'"
+        },
+        {
+          "name": "products",
+          "method": "GET",
+          "path": "'/wc/v3/products'",
+          "query": {
+            "status": "'publish'",
+            "orderby": "'title'",
+            "order": "'asc'",
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "ok_if": "resp.status == 400 && text(get(resp.body, 'code')).endsWith('_invalid_page_number')",
+          "paginate": {
+            "type": "page",
+            "items": "resp.status == 400 ? [] : objects(resp.body)",
+            "size": "int(input.max_products) < 100 ? int(input.max_products) : 100",
+            "limit": "int(input.max_products)"
+          }
+        },
+        {
+          "name": "variations",
+          "for_each": "r.products.items.filter(p, p.type == 'variable')",
+          "max_items": 200,
+          "method": "GET",
+          "path": "'/wc/v3/products/' + seg(string(int(item.id))) + '/variations'",
+          "query": {
+            "per_page": "100",
+            "orderby": "'menu_order'",
+            "order": "'asc'"
+          }
+        }
+      ],
+      "output": "cel.bind(threshold, int(double(first([get(r.threshold.body, 'value'), '2']))), cel.bind(simple, r.products.items.filter(p, p.type != 'variable' || get(p, 'manage_stock') == true).map(p, {'product_id': p.id, 'variation_id': 0, 'product': htmlText(text(get(p, 'name'))), 'variation': '', 'sku': get(p, 'sku'), 'stock': get(p, 'stock_quantity'), 'low_stock_at': int(first([get(p, 'low_stock_amount'), threshold])), 'stock_status': get(p, 'stock_status'), 'manages': get(p, 'manage_stock') == true}), cel.bind(options, r.variations.map(x, objects(x.body).map(o, {'product_id': x.item.id, 'variation_id': o.id, 'product': htmlText(text(get(x.item, 'name'))), 'variation': get(o, 'attributes', []).map(a, text(a.name) + ': ' + text(a.option)).join(', '), 'sku': get(o, 'sku'), 'stock': get(o, 'stock_quantity'), 'low_stock_at': int(first([get(o, 'low_stock_amount'), get(x.item, 'low_stock_amount'), threshold])), 'stock_status': get(o, 'stock_status'), 'manages': get(o, 'manage_stock') == true})).flatten(), cel.bind(found, (simple + options).filter(i, i.stock_status == 'outofstock' || (i.manages && i.stock != null && double(i.stock) <= double(i.low_stock_at))), {'items': found.map(i, {'product_id': i.product_id, 'variation_id': i.variation_id, 'product': i.product, 'variation': i.variation, 'sku': i.sku, 'stock': i.stock, 'low_stock_at': i.low_stock_at, 'stock_status': i.stock_status}), 'sold_out': size(found.filter(i, i.stock_status == 'outofstock')), 'low': size(found.filter(i, i.stock_status != 'outofstock')), 'checked': size(r.products.items), 'more': r.products.more}))))"
+    },
+    "set_stock": {
+      "title": "Set how many are in stock",
+      "description": "Sets the number in stock of a product, or of one size, colour or other option of a product, and turns on stock tracking for it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "integer",
+            "description": "the product's id, from Find products",
+            "minimum": 1
+          },
+          "variation_id": {
+            "type": "integer",
+            "description": "for a product with sizes, colours or other options: the option's id, from Look at a product; empty for the whole product",
+            "minimum": 0
+          },
+          "quantity": {
+            "type": "integer",
+            "description": "how many are in stock now",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "product_id",
+          "quantity"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "integer"
+          },
+          "variation_id": {
+            "type": "integer"
+          },
+          "stock": {
+            "type": "integer"
+          },
+          "stock_status": {
+            "type": "string"
+          }
+        }
+      },
+      "defaults": {
+        "variation_id": 0
+      },
+      "require": [
+        "product_id",
+        "quantity"
+      ],
+      "checks": [
+        {
+          "if": "int(input.quantity) < 0",
+          "error": "'Give a stock of 0 or more.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "product",
+          "method": "GET",
+          "path": "'/wc/v3/products/' + seg(string(int(input.product_id)))",
+          "ok_status": [
+            404
+          ],
+          "after": [
+            {
+              "if": "r.product.status == 404",
+              "code": "not_found",
+              "error": "'There is no product ' + string(input.product_id) + ' in the shop.'"
+            },
+            {
+              "if": "r.product.body.type == 'variable' && int(input.variation_id) == 0",
+              "error": "text(get(r.product.body, 'name')) + ' has sizes, colours or other options, and each has its own stock: say which one with variation_id. Look at the product to see them.'"
+            }
+          ]
+        },
+        {
+          "name": "variation",
+          "method": "GET",
+          "path": "'/wc/v3/products/' + seg(string(int(input.product_id))) + '/variations/' + seg(string(int(input.variation_id)))",
+          "when": "r.product.status == 200 && int(input.variation_id) > 0",
+          "ok_status": [
+            404
+          ],
+          "after": [
+            {
+              "if": "int(input.variation_id) > 0 && r.variation.status == 404",
+              "code": "not_found",
+              "error": "'Product ' + string(input.product_id) + ' has no option ' + string(input.variation_id) + '. Look at the product to see its options.'"
+            }
+          ]
+        },
+        {
+          "name": "set",
+          "method": "PUT",
+          "path": "int(input.variation_id) > 0 ? '/wc/v3/products/' + seg(string(int(input.product_id))) + '/variations/' + seg(string(int(input.variation_id))) : '/wc/v3/products/' + seg(string(int(input.product_id)))",
+          "json": "{'manage_stock': true, 'stock_quantity': int(input.quantity)}"
+        }
+      ],
+      "output": "{'product_id': int(input.product_id), 'variation_id': int(input.variation_id), 'stock': get(r.set.body, 'stock_quantity'), 'stock_status': get(r.set.body, 'stock_status')}",
+      "preview": {
+        "read": "get_product",
+        "input": "{'product_id': input.product_id, 'variation_id': input.variation_id}",
+        "target": "before == null ? 'Product ' + string(input.product_id) : text(before.product) + (text(before.variation) != '' ? ' (' + text(before.variation) + ')' : '')",
+        "rows": "[{'field': 'In stock', 'before': before == null || before.found != true || before.manages_stock != true ? 'not tracked' : string(before.stock), 'after': string(int(input.quantity))}]"
+      },
+      "undo_note": "Set the stock back to the number it had to undo it."
+    },
+    "update_product": {
+      "title": "Change a product's price or status",
+      "description": "Changes the regular price or the sale price of a product, or of one size, colour or other option, ends a sale, or publishes a product, makes it a draft or makes it private.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "integer",
+            "description": "the product's id, from Find products",
+            "minimum": 1
+          },
+          "variation_id": {
+            "type": "integer",
+            "description": "for a product with sizes, colours or other options: the option's id, from Look at a product; empty for the whole product",
+            "minimum": 0
+          },
+          "regular_price": {
+            "type": "string",
+            "description": "the new regular price, such as 19.90; unchanged when empty"
+          },
+          "sale_price": {
+            "type": "string",
+            "description": "the new sale price, below the regular price, such as 14.90; unchanged when empty"
+          },
+          "end_sale": {
+            "type": "boolean",
+            "description": "end the sale, so the product sells at its regular price"
+          },
+          "status": {
+            "type": "string",
+            "description": "publish (in the shop), draft (hidden while you work on it) or private (seen only by staff); unchanged when empty",
+            "enum": [
+              "",
+              "publish",
+              "draft",
+              "private"
+            ]
+          }
+        },
+        "required": [
+          "product_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "integer"
+          },
+          "variation_id": {
+            "type": "integer"
+          },
+          "price": {
+            "type": "string"
+          },
+          "regular_price": {
+            "type": "string"
+          },
+          "sale_price": {
+            "type": "string"
+          },
+          "on_sale": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "defaults": {
+        "variation_id": 0,
+        "regular_price": "",
+        "sale_price": "",
+        "end_sale": false,
+        "status": ""
+      },
+      "require": [
+        "product_id"
+      ],
+      "checks": [
+        {
+          "if": "!(text(input.regular_price) != '') && !(text(input.sale_price) != '') && input.end_sale != true && !(text(input.status) != '')",
+          "error": "'Say what to change: the regular price, the sale price, ending the sale or the status.'"
+        },
+        {
+          "if": "(text(input.regular_price) != '') && !text(input.regular_price).matches('^[0-9]+([.][0-9]{1,2})?$')",
+          "error": "'Give the regular price as a number, such as 19.90.'"
+        },
+        {
+          "if": "(text(input.sale_price) != '') && !text(input.sale_price).matches('^[0-9]+([.][0-9]{1,2})?$')",
+          "error": "'Give the sale price as a number, such as 14.90.'"
+        },
+        {
+          "if": "(text(input.sale_price) != '') && input.end_sale == true",
+          "error": "'Give a sale price or end the sale, not both.'"
+        },
+        {
+          "if": "int(input.variation_id) > 0 && (text(input.status) != '')",
+          "error": "'The status belongs to the whole product: leave variation_id empty to change it.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "product",
+          "method": "GET",
+          "path": "'/wc/v3/products/' + seg(string(int(input.product_id)))",
+          "ok_status": [
+            404
+          ],
+          "after": [
+            {
+              "if": "r.product.status == 404",
+              "code": "not_found",
+              "error": "'There is no product ' + string(input.product_id) + ' in the shop.'"
+            },
+            {
+              "if": "r.product.body.type == 'variable' && int(input.variation_id) == 0 && ((text(input.regular_price) != '') || (text(input.sale_price) != '') || input.end_sale == true)",
+              "error": "text(get(r.product.body, 'name')) + ' has sizes, colours or other options, and each has its own price: say which one with variation_id. Look at the product to see them.'"
+            },
+            {
+              "if": "int(input.variation_id) == 0 && (text(input.sale_price) != '') && double(text(input.sale_price)) >= double(first([text(input.regular_price), text(get(r.product.body, 'regular_price')), '0']))",
+              "error": "'The sale price must be below the regular price.'"
+            }
+          ]
+        },
+        {
+          "name": "variation",
+          "method": "GET",
+          "path": "'/wc/v3/products/' + seg(string(int(input.product_id))) + '/variations/' + seg(string(int(input.variation_id)))",
+          "when": "r.product.status == 200 && int(input.variation_id) > 0",
+          "ok_status": [
+            404
+          ],
+          "after": [
+            {
+              "if": "int(input.variation_id) > 0 && r.variation.status == 404",
+              "code": "not_found",
+              "error": "'Product ' + string(input.product_id) + ' has no option ' + string(input.variation_id) + '. Look at the product to see its options.'"
+            },
+            {
+              "if": "int(input.variation_id) > 0 && (text(input.sale_price) != '') && double(text(input.sale_price)) >= double(first([text(input.regular_price), text(get(r.variation.body, 'regular_price')), '0']))",
+              "error": "'The sale price must be below the regular price.'"
+            }
+          ]
+        },
+        {
+          "name": "set",
+          "method": "PUT",
+          "path": "int(input.variation_id) > 0 ? '/wc/v3/products/' + seg(string(int(input.product_id))) + '/variations/' + seg(string(int(input.variation_id))) : '/wc/v3/products/' + seg(string(int(input.product_id)))",
+          "json": "compact({'regular_price': (text(input.regular_price) != '') ? dyn(text(input.regular_price)) : null, 'sale_price': input.end_sale == true ? dyn('') : ((text(input.sale_price) != '') ? dyn(text(input.sale_price)) : null), 'date_on_sale_from': input.end_sale == true ? dyn('') : null, 'date_on_sale_to': input.end_sale == true ? dyn('') : null, 'status': (text(input.status) != '') ? dyn(text(input.status)) : null})"
+        }
+      ],
+      "output": "{'product_id': int(input.product_id), 'variation_id': int(input.variation_id), 'price': get(r.set.body, 'price'), 'regular_price': get(r.set.body, 'regular_price'), 'sale_price': get(r.set.body, 'sale_price'), 'on_sale': get(r.set.body, 'on_sale') == true, 'status': get(r.set.body, 'status')}",
+      "preview": {
+        "read": "get_product",
+        "input": "{'product_id': input.product_id, 'variation_id': input.variation_id}",
+        "target": "before == null ? 'Product ' + string(input.product_id) : text(before.product) + (text(before.variation) != '' ? ' (' + text(before.variation) + ')' : '')",
+        "rows": "[(text(input.regular_price) != '') ? [{'field': 'Regular price', 'before': before == null ? '' : before.regular_price, 'after': text(input.regular_price)}] : [], (text(input.sale_price) != '') ? [{'field': 'Sale price', 'before': before == null ? '' : before.sale_price, 'after': text(input.sale_price)}] : [], input.end_sale == true ? [{'field': 'Sale price', 'before': before == null ? '' : before.sale_price, 'after': 'no sale'}] : [], (text(input.status) != '') ? [{'field': 'Status', 'before': before == null ? '' : first([get({'publish': 'Published', 'draft': 'Draft', 'private': 'Private', 'pending': 'Pending review'}, text(before.status)), text(before.status)]), 'after': first([get({'publish': 'Published', 'draft': 'Draft', 'private': 'Private', 'pending': 'Pending review'}, text(input.status)), text(input.status)])}] : []].flatten()"
+      },
+      "undo_note": "Change the price or status back to undo it."
+    },
+    "list_coupons": {
+      "title": "List coupons",
+      "description": "Lists the shop's coupons with their discount, expiry date and how often each was used.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "text to look for in the code; all when empty"
+          },
+          "max": {
+            "type": "integer",
+            "description": "the most to list; 50 when empty",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "the page to read, 100 at a time, to go through a long list; when empty the first max are listed"
+          },
+          "modified_after": {
+            "type": "string",
+            "description": "only those changed after this date or time, such as 2026-03-01 or 2026-03-01T09:00:00Z"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "coupons": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "coupon_id": {
+                  "type": "integer"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "discount_type": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "string"
+                },
+                "expires": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "used": {
+                  "type": "integer"
+                },
+                "usage_limit": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "usage_limit_per_person": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "minimum_spend": {
+                  "type": "string"
+                },
+                "free_shipping": {
+                  "type": "boolean"
+                },
+                "individual_use": {
+                  "type": "boolean"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "created_gmt": {
+                  "type": "string"
+                },
+                "modified_gmt": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "next_page": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "the next page to read, null on the last page; only given when page is"
+          }
+        }
+      },
+      "defaults": {
+        "search": "",
+        "max": 50,
+        "page": 0,
+        "modified_after": ""
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/wc/v3/coupons'",
+          "query": {
+            "search": "text(input.search)",
+            "per_page": "page.size",
+            "page": "int(input.page) > 0 ? int(input.page) : page.number",
+            "modified_after": "size(text(input.modified_after)) == 10 ? text(input.modified_after) + 'T00:00:00Z' : text(input.modified_after)",
+            "dates_are_gmt": "text(input.modified_after) != '' ? 'true' : ''"
+          },
+          "ok_if": "resp.status == 400 && text(get(resp.body, 'code')).endsWith('_invalid_page_number')",
+          "paginate": {
+            "type": "page",
+            "items": "resp.status == 400 ? [] : objects(resp.body)",
+            "size": "int(input.page) > 0 ? 100 : (int(input.max) < 100 ? int(input.max) : 100)",
+            "limit": "int(input.page) > 0 ? 100 : int(input.max)"
+          }
+        }
+      ],
+      "output": "{'coupons': r.list.items.map(c, {'coupon_id': c.id, 'code': text(get(c, 'code')), 'discount_type': get(c, 'discount_type'), 'amount': get(c, 'amount'), 'expires': get(c, 'date_expires'), 'created_gmt': get(c, 'date_created_gmt'), 'modified_gmt': get(c, 'date_modified_gmt'), 'used': get(c, 'usage_count'), 'usage_limit': get(c, 'usage_limit'), 'usage_limit_per_person': get(c, 'usage_limit_per_user'), 'minimum_spend': get(c, 'minimum_amount'), 'free_shipping': get(c, 'free_shipping') == true, 'individual_use': get(c, 'individual_use') == true, 'description': text(get(c, 'description'))}), 'count': size(r.list.items), 'more': r.list.more, 'next_page': int(input.page) > 0 ? cel.bind(tp, int(text(get(r.list.headers, 'x-wp-totalpages', '0'))), tp > 0 ? (int(input.page) < tp ? dyn(int(input.page) + 1) : null) : (size(r.list.items) >= 100 ? dyn(int(input.page) + 1) : null)) : null}"
+    },
+    "get_coupon": {
+      "title": "Read a coupon",
+      "description": "Gives one coupon with its discount, limits and expiry date.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "coupon_id": {
+            "type": "integer",
+            "description": "the coupon's id, from List coupons",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "coupon_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "coupon_id": {
+            "type": "integer"
+          },
+          "code": {
+            "type": "string"
+          },
+          "discount_type": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "expires": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "used": {
+            "type": "integer"
+          },
+          "usage_limit": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "usage_limit_per_person": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "minimum_spend": {
+            "type": "string"
+          },
+          "free_shipping": {
+            "type": "boolean"
+          },
+          "individual_use": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "coupon_id"
+      ],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/wc/v3/coupons/' + seg(string(int(input.coupon_id)))",
+          "ok_status": [
+            404
+          ]
+        }
+      ],
+      "output": "r.get.status == 404 ? {'found': false, 'coupon_id': int(input.coupon_id)} : cel.bind(c, r.get.body, merge({'found': true}, {'coupon_id': c.id, 'code': text(get(c, 'code')), 'discount_type': get(c, 'discount_type'), 'amount': get(c, 'amount'), 'expires': get(c, 'date_expires'), 'used': get(c, 'usage_count'), 'usage_limit': get(c, 'usage_limit'), 'usage_limit_per_person': get(c, 'usage_limit_per_user'), 'minimum_spend': get(c, 'minimum_amount'), 'free_shipping': get(c, 'free_shipping') == true, 'individual_use': get(c, 'individual_use') == true, 'description': text(get(c, 'description'))}))"
+    },
+    "create_coupon": {
+      "title": "Create a coupon",
+      "description": "Creates a coupon code customers type at checkout. It works as soon as it is created.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "the code customers type, such as SPRING10"
+          },
+          "discount_type": {
+            "type": "string",
+            "enum": [
+              "percent",
+              "fixed_cart",
+              "fixed_product"
+            ],
+            "description": "percent (a percentage off the cart), fixed_cart (an amount off the cart) or fixed_product (an amount off each product); percent when empty"
+          },
+          "amount": {
+            "type": "string",
+            "description": "the discount: a percentage such as 10 for percent, otherwise an amount in the shop's currency such as 5.00"
+          },
+          "expires": {
+            "type": "string",
+            "description": "the last day it can be used, a date such as 2026-12-31; never expires when empty"
+          },
+          "usage_limit": {
+            "type": "integer",
+            "description": "how many times it can be used in all; no limit when 0 or empty",
+            "minimum": 0
+          },
+          "usage_limit_per_person": {
+            "type": "integer",
+            "description": "how many times one customer can use it; no limit when 0 or empty",
+            "minimum": 0
+          },
+          "minimum_spend": {
+            "type": "string",
+            "description": "the smallest cart total it works for, such as 50.00; none when empty"
+          },
+          "free_shipping": {
+            "type": "boolean",
+            "description": "true also gives free shipping, where a free shipping method allows coupons"
+          },
+          "individual_use": {
+            "type": "boolean",
+            "description": "true means it can't be combined with other coupons"
+          },
+          "description": {
+            "type": "string",
+            "description": "a note for the shop's staff; customers don't see it"
+          }
+        },
+        "required": [
+          "code",
+          "amount"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "created": {
+            "type": "boolean"
+          },
+          "coupon_id": {
+            "type": "integer"
+          },
+          "code": {
+            "type": "string"
+          },
+          "discount_type": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "expires": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "used": {
+            "type": "integer"
+          },
+          "usage_limit": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "usage_limit_per_person": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "minimum_spend": {
+            "type": "string"
+          },
+          "free_shipping": {
+            "type": "boolean"
+          },
+          "individual_use": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "code",
+        "amount"
+      ],
+      "defaults": {
+        "discount_type": "percent",
+        "expires": "",
+        "usage_limit": 0,
+        "usage_limit_per_person": 0,
+        "minimum_spend": "",
+        "free_shipping": false,
+        "individual_use": false,
+        "description": ""
+      },
+      "checks": [
+        {
+          "if": "!text(input.amount).matches('^[0-9]+([.][0-9]+)?$')",
+          "error": "'Give the amount as a number, such as 10 or 5.00.'"
+        },
+        {
+          "if": "text(input.expires) != '' && !text(input.expires).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give the expiry as a date, such as 2026-12-31.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "create",
+          "method": "POST",
+          "path": "'/wc/v3/coupons'",
+          "json": "compact({'code': text(input.code).trim(), 'discount_type': text(input.discount_type), 'amount': text(input.amount), 'date_expires': text(input.expires) != '' ? dyn(text(input.expires) + 'T23:59:59') : null, 'usage_limit': int(input.usage_limit) > 0 ? dyn(int(input.usage_limit)) : null, 'usage_limit_per_user': int(input.usage_limit_per_person) > 0 ? dyn(int(input.usage_limit_per_person)) : null, 'minimum_amount': text(input.minimum_spend) != '' ? dyn(text(input.minimum_spend)) : null, 'free_shipping': input.free_shipping == true, 'individual_use': input.individual_use == true, 'description': text(input.description) != '' ? dyn(text(input.description)) : null})"
+        }
+      ],
+      "output": "cel.bind(c, r.create.body, merge({'created': true}, {'coupon_id': c.id, 'code': text(get(c, 'code')), 'discount_type': get(c, 'discount_type'), 'amount': get(c, 'amount'), 'expires': get(c, 'date_expires'), 'used': get(c, 'usage_count'), 'usage_limit': get(c, 'usage_limit'), 'usage_limit_per_person': get(c, 'usage_limit_per_user'), 'minimum_spend': get(c, 'minimum_amount'), 'free_shipping': get(c, 'free_shipping') == true, 'individual_use': get(c, 'individual_use') == true, 'description': text(get(c, 'description'))}))",
+      "preview": {
+        "target": "text(input.code)",
+        "rows": "[[{'field': 'Discount', 'before': '', 'after': text(input.discount_type) == 'percent' ? text(input.amount) + '%' : text(input.amount)}, {'field': 'Type', 'before': '', 'after': first([get({'percent': 'Percentage discount', 'fixed_cart': 'Fixed cart discount', 'fixed_product': 'Fixed product discount'}, text(input.discount_type)), text(input.discount_type)])}], text(input.expires) != '' ? [{'field': 'Expires', 'before': '', 'after': text(input.expires)}] : [], int(input.usage_limit) > 0 ? [{'field': 'Usage limit', 'before': '', 'after': string(int(input.usage_limit))}] : []].flatten()"
+      },
+      "undo": "delete_coupon"
+    },
+    "update_coupon": {
+      "title": "Change a coupon",
+      "description": "Changes a coupon's discount, expiry date or usage limit; what is not given stays as it is.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "coupon_id": {
+            "type": "integer",
+            "description": "the coupon's id, from List coupons",
+            "minimum": 1
+          },
+          "amount": {
+            "type": "string",
+            "description": "the new discount: a percentage such as 10 for percent, otherwise an amount in the shop's currency such as 5.00; unchanged when empty"
+          },
+          "expires": {
+            "type": "string",
+            "description": "the new last day it can be used, a date such as 2026-12-31; unchanged when empty, and no_expiry removes it"
+          },
+          "usage_limit": {
+            "type": "integer",
+            "description": "how many times it can be used in all; 0 removes the limit, and it is unchanged when empty",
+            "minimum": 0
+          },
+          "no_expiry": {
+            "type": "boolean",
+            "description": "true removes the expiry date"
+          }
+        },
+        "required": [
+          "coupon_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "updated": {
+            "type": "boolean"
+          },
+          "coupon_id": {
+            "type": "integer"
+          },
+          "code": {
+            "type": "string"
+          },
+          "discount_type": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "expires": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "used": {
+            "type": "integer"
+          },
+          "usage_limit": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "usage_limit_per_person": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "minimum_spend": {
+            "type": "string"
+          },
+          "free_shipping": {
+            "type": "boolean"
+          },
+          "individual_use": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "coupon_id"
+      ],
+      "defaults": {
+        "amount": "",
+        "expires": "",
+        "usage_limit": -1,
+        "no_expiry": false
+      },
+      "checks": [
+        {
+          "if": "text(input.amount) == '' && text(input.expires) == '' && int(input.usage_limit) < 0 && input.no_expiry != true",
+          "error": "'Say what to change: the amount, the expiry date or the usage limit.'"
+        },
+        {
+          "if": "text(input.amount) != '' && !text(input.amount).matches('^[0-9]+([.][0-9]+)?$')",
+          "error": "'Give the amount as a number, such as 10 or 5.00.'"
+        },
+        {
+          "if": "text(input.expires) != '' && !text(input.expires).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give the expiry as a date, such as 2026-12-31.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "update",
+          "method": "PUT",
+          "path": "'/wc/v3/coupons/' + seg(string(int(input.coupon_id)))",
+          "json": "merge(compact({'amount': text(input.amount) != '' ? dyn(text(input.amount)) : null, 'date_expires': text(input.expires) != '' ? dyn(text(input.expires) + 'T23:59:59') : null, 'usage_limit': int(input.usage_limit) > 0 ? dyn(int(input.usage_limit)) : null}), merge(input.no_expiry == true ? {'date_expires': null} : {}, int(input.usage_limit) == 0 ? {'usage_limit': null} : {}))"
+        }
+      ],
+      "output": "cel.bind(c, r.update.body, merge({'updated': true}, {'coupon_id': c.id, 'code': text(get(c, 'code')), 'discount_type': get(c, 'discount_type'), 'amount': get(c, 'amount'), 'expires': get(c, 'date_expires'), 'used': get(c, 'usage_count'), 'usage_limit': get(c, 'usage_limit'), 'usage_limit_per_person': get(c, 'usage_limit_per_user'), 'minimum_spend': get(c, 'minimum_amount'), 'free_shipping': get(c, 'free_shipping') == true, 'individual_use': get(c, 'individual_use') == true, 'description': text(get(c, 'description'))}))",
+      "preview": {
+        "read": "get_coupon",
+        "input": "{'coupon_id': input.coupon_id}",
+        "target": "before == null ? string(input.coupon_id) : text(before.code)",
+        "rows": "cel.bind(b, before == null ? {} : before, [text(input.amount) != '' ? [{'field': 'Discount', 'before': text(get(b, 'amount')), 'after': text(input.amount)}] : [], text(input.expires) != '' ? [{'field': 'Expires', 'before': text(get(b, 'expires')), 'after': text(input.expires)}] : [], input.no_expiry == true ? [{'field': 'Expires', 'before': text(get(b, 'expires')), 'after': 'never'}] : [], int(input.usage_limit) >= 0 ? [{'field': 'Usage limit', 'before': get(b, 'usage_limit') == null ? 'none' : string(get(b, 'usage_limit')), 'after': int(input.usage_limit) == 0 ? 'none' : string(int(input.usage_limit))}] : []].flatten())"
+      },
+      "undo_note": "To undo it, change the coupon back to its earlier values."
+    },
+    "delete_coupon": {
+      "title": "Delete a coupon",
+      "description": "Deletes a coupon for good; customers can no longer use its code.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "coupon_id": {
+            "type": "integer",
+            "description": "the coupon's id, from List coupons",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "coupon_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "coupon_id": {
+            "type": "integer"
+          },
+          "code": {
+            "type": "string"
+          },
+          "deleted": {
+            "type": "boolean"
+          }
+        }
+      },
+      "require": [
+        "coupon_id"
+      ],
+      "requests": [
+        {
+          "name": "delete",
+          "method": "DELETE",
+          "path": "'/wc/v3/coupons/' + seg(string(int(input.coupon_id)))",
+          "query": {
+            "force": "'true'"
+          }
+        }
+      ],
+      "output": "{'coupon_id': int(input.coupon_id), 'code': text(get(r.delete.body, 'code')), 'deleted': true}",
+      "preview": {
+        "read": "get_coupon",
+        "input": "{'coupon_id': input.coupon_id}",
+        "target": "before == null ? string(input.coupon_id) : text(before.code)",
+        "rows": "[{'field': 'Coupon', 'before': before == null ? '' : text(before.code), 'after': 'deleted for good'}]"
+      },
+      "undo": false,
+      "undo_note": "It can't be brought back: create the coupon again with the same code if it is still needed."
+    },
+    "list_reviews": {
+      "title": "List product reviews",
+      "description": "Lists product reviews, newest first, by status or product.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "",
+              "approved",
+              "hold",
+              "spam",
+              "trash"
+            ],
+            "description": "approved, hold (waiting for approval), spam or trash; approved and waiting when empty"
+          },
+          "product_id": {
+            "type": "integer",
+            "description": "only this product's reviews, from Find products; all when 0 or empty",
+            "minimum": 0
+          },
+          "max": {
+            "type": "integer",
+            "description": "the most to list; 50 when empty",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "reviews": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "review_id": {
+                  "type": "integer"
+                },
+                "product_id": {
+                  "type": "integer"
+                },
+                "product": {
+                  "type": "string"
+                },
+                "reviewer": {
+                  "type": "string"
+                },
+                "reviewer_email": {
+                  "type": "string"
+                },
+                "review": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": "integer"
+                },
+                "verified": {
+                  "type": "boolean"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "defaults": {
+        "status": "",
+        "product_id": 0,
+        "max": 50
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/wc/v3/products/reviews'",
+          "query": {
+            "status": "text(input.status) == '' ? 'all' : text(input.status)",
+            "product": "int(input.product_id) > 0 ? string(int(input.product_id)) : ''",
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "ok_if": "resp.status == 400 && text(get(resp.body, 'code')).endsWith('_invalid_page_number')",
+          "paginate": {
+            "type": "page",
+            "items": "resp.status == 400 ? [] : objects(resp.body)",
+            "size": "int(input.max) < 100 ? int(input.max) : 100",
+            "limit": "int(input.max)"
+          }
+        }
+      ],
+      "output": "{'reviews': r.list.items.map(x, {'review_id': x.id, 'product_id': get(x, 'product_id'), 'product': htmlText(text(get(x, 'product_name'))), 'reviewer': get(x, 'reviewer'), 'reviewer_email': get(x, 'reviewer_email'), 'review': htmlText(text(get(x, 'review'))), 'rating': get(x, 'rating'), 'verified': get(x, 'verified') == true, 'status': get(x, 'status'), 'date': get(x, 'date_created')}), 'count': size(r.list.items), 'more': r.list.more}"
+    },
+    "get_review": {
+      "title": "Read a product review",
+      "description": "Gives one product review with its text, rating and status.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "review_id": {
+            "type": "integer",
+            "description": "the review's id, from List product reviews",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "review_id"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "review_id": {
+            "type": "integer"
+          },
+          "product_id": {
+            "type": "integer"
+          },
+          "product": {
+            "type": "string"
+          },
+          "reviewer": {
+            "type": "string"
+          },
+          "reviewer_email": {
+            "type": "string"
+          },
+          "review": {
+            "type": "string"
+          },
+          "rating": {
+            "type": "integer"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "review_id"
+      ],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/wc/v3/products/reviews/' + seg(string(int(input.review_id)))",
+          "ok_status": [
+            404
+          ]
+        }
+      ],
+      "output": "r.get.status == 404 ? {'found': false, 'review_id': int(input.review_id)} : cel.bind(x, r.get.body, merge({'found': true}, {'review_id': x.id, 'product_id': get(x, 'product_id'), 'product': htmlText(text(get(x, 'product_name'))), 'reviewer': get(x, 'reviewer'), 'reviewer_email': get(x, 'reviewer_email'), 'review': htmlText(text(get(x, 'review'))), 'rating': get(x, 'rating'), 'verified': get(x, 'verified') == true, 'status': get(x, 'status'), 'date': get(x, 'date_created')}))"
+    },
+    "set_review_status": {
+      "title": "Approve, hold or mark a review as spam",
+      "description": "Approves a product review so it shows on the shop, holds it for approval, marks it as spam or moves it to the trash.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "review_id": {
+            "type": "integer",
+            "description": "the review's id, from List product reviews",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "hold",
+              "spam",
+              "trash"
+            ],
+            "description": "approved shows it, hold hides it until approved, spam marks it as spam, trash moves it to the trash"
+          }
+        },
+        "required": [
+          "review_id",
+          "status"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "review_id": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "require": [
+        "review_id",
+        "status"
+      ],
+      "requests": [
+        {
+          "name": "update",
+          "method": "PUT",
+          "path": "'/wc/v3/products/reviews/' + seg(string(int(input.review_id)))",
+          "json": "{'status': text(input.status)}"
+        }
+      ],
+      "output": "{'review_id': int(input.review_id), 'status': text(get(r.update.body, 'status'))}",
+      "preview": {
+        "read": "get_review",
+        "input": "{'review_id': input.review_id}",
+        "target": "before == null ? string(input.review_id) : text(before.product) + ': ' + text(before.reviewer)",
+        "rows": "[{'field': 'Status', 'before': before == null ? '' : first([get({'approved': 'Approved', 'hold': 'Waiting for approval', 'spam': 'Spam', 'trash': 'In the trash'}, text(before.status)), text(before.status)]), 'after': first([get({'approved': 'Approved', 'hold': 'Waiting for approval', 'spam': 'Spam', 'trash': 'In the trash'}, text(input.status)), text(input.status)])}]"
+      },
+      "undo_note": "To undo it, set the review back to its earlier status."
+    },
+    "orders_to_ship": {
+      "title": "List orders to ship",
+      "description": "Lists the orders waiting to be shipped (status processing), oldest first, with the shipping name, address and items, how many days each has waited since it was paid, and a packing list that adds up each product across them.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "order_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "only these orders; all orders in processing when empty",
+            "maxItems": 100
+          },
+          "max": {
+            "type": "integer",
+            "description": "the most orders to list; 100 when empty",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "orders": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "order_id": {
+                  "type": "integer"
+                },
+                "number": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "placed": {
+                  "type": "string"
+                },
+                "waiting_days": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "whole days since the order was paid, by the shop's clock; empty when unknown"
+                },
+                "shipping_name": {
+                  "type": "string"
+                },
+                "shipping_address": {
+                  "type": "string"
+                },
+                "phone": {
+                  "type": "string"
+                },
+                "shipping_method": {
+                  "type": "string"
+                },
+                "customer_note": {
+                  "type": "string"
+                },
+                "items": {
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "packing_list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "product_id": {
+                  "type": "integer"
+                },
+                "variation_id": {
+                  "type": "integer"
+                },
+                "product": {
+                  "type": "string"
+                },
+                "sku": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer"
+                },
+                "orders_count": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "defaults": {
+        "order_ids": [],
+        "max": 100
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/wc/v3/orders'",
+          "query": {
+            "status": "'processing'",
+            "include": "size(input.order_ids) > 0 ? input.order_ids.map(i, string(int(i))).join(',') : ''",
+            "orderby": "'date'",
+            "order": "'asc'",
+            "per_page": "page.size",
+            "page": "page.number"
+          },
+          "ok_if": "resp.status == 400 && text(get(resp.body, 'code')).endsWith('_invalid_page_number')",
+          "paginate": {
+            "type": "page",
+            "items": "resp.status == 400 ? [] : objects(resp.body)",
+            "size": "int(input.max) < 100 ? int(input.max) : 100",
+            "limit": "int(input.max)"
+          }
+        }
+      ],
+      "output": "cel.bind(srv, cel.bind(p, text(get(r.list.headers, 'date')).split(' '), cel.bind(mon, {'Jan': '01', 'Feb': '02', 'Mar': '03', 'Apr': '04', 'May': '05', 'Jun': '06', 'Jul': '07', 'Aug': '08', 'Sep': '09', 'Oct': '10', 'Nov': '11', 'Dec': '12'}, size(p) == 6 && p[1].matches('^[0-9]{1,2}$') && p[2] in mon && p[3].matches('^[0-9]{4}$') && p[4].matches('^[0-9]{2}:[0-9]{2}:[0-9]{2}$') ? dyn(timestamp(p[3] + '-' + mon[p[2]] + '-' + (size(p[1]) == 1 ? '0' : '') + p[1] + 'T' + p[4] + 'Z')) : null)), cel.bind(os, r.list.items, cel.bind(ls, os.map(o, get(o, 'line_items', []).map(l, {'product_id': get(l, 'product_id'), 'variation_id': get(l, 'variation_id'), 'product': htmlText(text(get(l, 'name'))), 'sku': get(l, 'sku'), 'quantity': get(l, 'quantity'), 'k': string(get(l, 'product_id')) + '/' + string(get(l, 'variation_id'))})).flatten(), {'orders': os.map(o, {'order_id': o.id, 'number': text(o.number), 'status': o.status, 'placed': get(o, 'date_created'), 'waiting_days': cel.bind(pd, text(first([get(o, 'date_paid_gmt'), get(o, 'date_created_gmt')])), srv == null || !pd.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$') ? null : dyn((srv - timestamp(pd + 'Z')).getHours() / 24)), 'shipping_name': first([joinPresent([get(o, 'shipping.first_name'), get(o, 'shipping.last_name')], ' '), joinPresent([get(o, 'billing.first_name'), get(o, 'billing.last_name')], ' ')]), 'shipping_address': first([joinPresent([get(o, 'shipping.company'), get(o, 'shipping.address_1'), get(o, 'shipping.address_2'), joinPresent([get(o, 'shipping.postcode'), get(o, 'shipping.city')], ' '), get(o, 'shipping.state'), get(o, 'shipping.country')], ', ')]), 'phone': first([get(o, 'shipping.phone'), get(o, 'billing.phone')]), 'shipping_method': first([joinPresent(get(o, 'shipping_lines', []).map(s, text(get(s, 'method_title'))), ', ')]), 'customer_note': text(get(o, 'customer_note')), 'items': get(o, 'line_items', []).map(l, {'product_id': get(l, 'product_id'), 'variation_id': get(l, 'variation_id'), 'product': htmlText(text(get(l, 'name'))), 'sku': get(l, 'sku'), 'quantity': get(l, 'quantity')})}), 'packing_list': uniqueBy(ls, 'k').map(p, cel.bind(m, ls.filter(l, l.k == p.k), {'product_id': p.product_id, 'variation_id': p.variation_id, 'product': p.product, 'sku': p.sku, 'quantity': size(m.map(l, lists.range(int(l.quantity))).flatten()), 'orders_count': size(m)})), 'count': size(os), 'more': r.list.more})))"
+    },
+    "mark_orders_shipped": {
+      "title": "Mark orders as shipped",
+      "description": "Completes up to 100 orders that are waiting to be shipped (status processing); orders in another status are skipped and listed. WooCommerce emails each customer that the order is complete. An optional note is added to each completed order for the shop's staff only, such as a tracking number.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "order_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "the orders' ids, from List orders to ship",
+            "minItems": 1,
+            "maxItems": 100
+          },
+          "note": {
+            "type": "string",
+            "description": "a private note to add to each order, such as the carrier and tracking number; none when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "shipped": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "order_id": {
+                  "type": "integer"
+                },
+                "number": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "order_id": {
+                  "type": "integer"
+                },
+                "number": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "defaults": {
+        "note": ""
+      },
+      "checks": [
+        {
+          "if": "type(input.order_ids) != list || size(input.order_ids) == 0",
+          "error": "'Give the ids of the orders to mark as shipped.'"
+        },
+        {
+          "if": "size(input.order_ids) > 100",
+          "error": "'Give at most 100 orders at a time.'"
+        }
+      ],
+      "vars": [
+        {
+          "name": "ids",
+          "expr": "input.order_ids.map(i, int(i))"
+        }
+      ],
+      "requests": [
+        {
+          "name": "get",
+          "method": "GET",
+          "path": "'/wc/v3/orders'",
+          "query": {
+            "include": "v.ids.map(i, string(i)).join(',')",
+            "per_page": "'100'"
+          }
+        },
+        {
+          "name": "batch",
+          "when": "size(objects(r.get.body).filter(o, o.status == 'processing')) > 0",
+          "method": "POST",
+          "path": "'/wc/v3/orders/batch'",
+          "json": "{'update': objects(r.get.body).filter(o, o.status == 'processing').map(o, {'id': o.id, 'status': 'completed'})}"
+        },
+        {
+          "name": "notes",
+          "when": "text(input.note) != ''",
+          "for_each": "('batch' in r ? objects(get(r.batch.body, 'update', [])).filter(x, !('error' in x)).map(x, int(x.id)) : [])",
+          "max_items": 100,
+          "method": "POST",
+          "path": "'/wc/v3/orders/' + seg(string(int(item))) + '/notes'",
+          "json": "{'note': text(input.note), 'customer_note': false}"
+        }
+      ],
+      "output": "cel.bind(os, objects(r.get.body), cel.bind(res, 'batch' in r ? objects(get(r.batch.body, 'update', [])) : [], cel.bind(ok, res.filter(x, !('error' in x)).map(x, int(x.id)), cel.bind(done, os.filter(o, int(o.id) in ok), {'shipped': done.map(o, {'order_id': o.id, 'number': text(o.number)}), 'skipped': os.filter(o, !(int(o.id) in ok)).map(o, {'order_id': o.id, 'number': text(o.number), 'status': cel.bind(e, res.filter(x, 'error' in x && int(get(x, 'id', 0)) == int(o.id)), size(e) > 0 ? 'not completed: ' + text(get(e[0], 'error.message')) : o.status)}) + v.ids.filter(i, !os.exists(o, int(o.id) == i)).map(i, {'order_id': i, 'number': '', 'status': 'not found'}), 'count': size(done)}))))",
+      "preview": {
+        "read": "orders_to_ship",
+        "input": "{'order_ids': input.order_ids}",
+        "target": "string(before == null ? size(input.order_ids) : size(before.orders)) + ' orders'",
+        "rows": "before == null ? [] : before.orders.map(o, {'field': text(o.number) + ' ' + text(o.shipping_name), 'before': 'Processing', 'after': 'Completed'})"
+      },
+      "undo_note": "To undo it, use Change an order's status to move each order back to processing. The emails WooCommerce sent to the customers can't be taken back."
+    },
+    "sales_report": {
+      "title": "Report sales",
+      "description": "Adds up the shop's sales between two dates: totals, each day's sales and orders, and the best-selling products.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "the first day, a date such as 2026-12-01"
+          },
+          "to": {
+            "type": "string",
+            "description": "the last day, a date such as 2026-12-31"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "total_sales": {
+            "type": "string"
+          },
+          "net_sales": {
+            "type": "string"
+          },
+          "orders": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "integer"
+          },
+          "refunds": {
+            "type": "string"
+          },
+          "discounts": {
+            "type": "string"
+          },
+          "shipping": {
+            "type": "string"
+          },
+          "tax": {
+            "type": "string"
+          },
+          "days": {
+            "type": "array"
+          },
+          "top_products": {
+            "type": "array"
+          }
+        }
+      },
+      "require": [
+        "from",
+        "to"
+      ],
+      "checks": [
+        {
+          "if": "!text(input.from).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') || !text(input.to).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give both dates as 2026-12-01.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "sales",
+          "method": "GET",
+          "path": "'/wc/v3/reports/sales'",
+          "query": {
+            "date_min": "text(input.from)",
+            "date_max": "text(input.to)"
+          }
+        },
+        {
+          "name": "top",
+          "method": "GET",
+          "path": "'/wc/v3/reports/top_sellers'",
+          "query": {
+            "date_min": "text(input.from)",
+            "date_max": "text(input.to)"
+          }
+        }
+      ],
+      "output": "cel.bind(s, objects(r.sales.body)[0], cel.bind(t, get(s, 'totals', {}), {'total_sales': text(get(s, 'total_sales')), 'net_sales': text(get(s, 'net_sales')), 'orders': int(first([get(s, 'total_orders'), 0])), 'items': int(first([get(s, 'total_items'), 0])), 'refunds': text(get(s, 'total_refunds')), 'discounts': text(get(s, 'total_discount')), 'shipping': text(get(s, 'total_shipping')), 'tax': text(get(s, 'total_tax')), 'days': t.map(d, d).sort().map(d, {'date': d, 'sales': text(get(t[d], 'sales')), 'orders': int(first([get(t[d], 'orders'), 0])), 'items': int(first([get(t[d], 'items'), 0]))}), 'top_products': objects(r.top.body).map(p, {'product_id': get(p, 'product_id'), 'product': htmlText(text(get(p, 'name'))), 'quantity': get(p, 'quantity')})}))"
+    }
+  },
+  "privacy": {
+    "classes": {
+      "customer_name": "personal",
+      "email": "personal",
+      "phone": "personal",
+      "company": "personal",
+      "billing_address": "personal",
+      "shipping_name": "personal",
+      "shipping_address": "personal",
+      "author": "personal",
+      "customer_id": "identifier",
+      "username": "identifier",
+      "customer_note": "text",
+      "note": "text",
+      "reason": "text",
+      "amount": "organisational",
+      "categories": "organisational",
+      "checked": "organisational",
+      "completed": "organisational",
+      "count": "organisational",
+      "country": "organisational",
+      "currency": "organisational",
+      "date": "organisational",
+      "discount_total": "organisational",
+      "found": "organisational",
+      "items_count": "organisational",
+      "label": "organisational",
+      "left_to_refund": "organisational",
+      "line_id": "organisational",
+      "link": "organisational",
+      "low": "organisational",
+      "low_stock_at": "organisational",
+      "manages_stock": "organisational",
+      "money_returned": "organisational",
+      "more": "organisational",
+      "note_id": "organisational",
+      "number": "organisational",
+      "on_sale": "organisational",
+      "order_id": "organisational",
+      "paid": "organisational",
+      "paying": "organisational",
+      "payment_method": "organisational",
+      "placed": "organisational",
+      "price": "organisational",
+      "product": "organisational",
+      "product_id": "organisational",
+      "quantity": "organisational",
+      "refund_id": "organisational",
+      "refunded": "organisational",
+      "registered": "organisational",
+      "regular_price": "organisational",
+      "sale_price": "organisational",
+      "shipping_total": "organisational",
+      "sku": "organisational",
+      "sold_out": "organisational",
+      "status": "organisational",
+      "stock": "organisational",
+      "stock_status": "organisational",
+      "to_customer": "organisational",
+      "total": "organisational",
+      "total_sales": "organisational",
+      "total_tax": "organisational",
+      "type": "organisational",
+      "variation": "organisational",
+      "variation_id": "organisational",
+      "waiting_days": "organisational",
+      "ok": "organisational",
+      "coupon_id": "organisational",
+      "code": "organisational",
+      "discount_type": "organisational",
+      "expires": "organisational",
+      "used": "organisational",
+      "usage_limit": "organisational",
+      "usage_limit_per_person": "organisational",
+      "minimum_spend": "organisational",
+      "free_shipping": "organisational",
+      "individual_use": "organisational",
+      "description": "text",
+      "created": "organisational",
+      "updated": "organisational",
+      "deleted": "organisational",
+      "review_id": "organisational",
+      "reviewer": "personal",
+      "reviewer_email": "personal",
+      "review": "text",
+      "rating": "organisational",
+      "verified": "organisational",
+      "shipping_method": "organisational",
+      "orders_count": "organisational",
+      "shipped": "organisational",
+      "skipped": "organisational",
+      "net_sales": "organisational",
+      "orders": "organisational",
+      "items": "organisational",
+      "refunds": "organisational",
+      "discounts": "organisational",
+      "shipping": "organisational",
+      "tax": "organisational",
+      "sales": "organisational",
+      "days": "organisational",
+      "top_products": "organisational",
+      "packing_list": "organisational",
+      "coupons": "organisational",
+      "reviews": "organisational",
+      "placed_gmt": "organisational",
+      "modified_gmt": "organisational",
+      "created_gmt": "organisational",
+      "registered_gmt": "organisational",
+      "next_page": "organisational"
+    },
+    "kinds": {
+      "customer_name": "name",
+      "shipping_name": "name",
+      "author": "name",
+      "email": "email",
+      "phone": "phone",
+      "billing_address": "value",
+      "shipping_address": "value",
+      "company": "value"
+    },
+    "outside_content": true,
+    "controls": [
+      {
+        "key": "notes",
+        "title": "Order notes and customer messages",
+        "help": "How your AI reads the notes on orders, the messages customers leave at checkout and the reasons given for refunds. Customers write some of them, so the names in them are hidden unless you choose otherwise.",
+        "fields": [
+          "customer_note",
+          "note",
+          "reason"
+        ],
+        "rules": [
+          "standin",
+          "summary",
+          "record",
+          "real"
+        ],
+        "default": "record"
+      }
+    ],
+    "preset": "hide-people"
+  },
+  "tasks": [
+    {
+      "key": "stuck_orders",
+      "title": "Find orders stuck in processing",
+      "request": "In {system}, find the orders that have been in processing for more than 3 days, oldest first, and tell me what is in each one and whether the customer left a note. Don't change anything yet.",
+      "actions": [
+        "find_orders",
+        "get_order"
+      ]
+    },
+    {
+      "key": "low_stock",
+      "title": "See what is running low",
+      "request": "In {system}, list the products that are running low or sold out, with how many are left, so I know what to reorder.",
+      "actions": [
+        "low_stock"
+      ],
+      "description": "List the products that are sold out or running low, with how many are left.",
+      "family": "shop",
+      "steps": [
+        {
+          "key": "low",
+          "title": "Find what is running low",
+          "action": "low_stock",
+          "input": {},
+          "show": {
+            "label": "Running low or sold out",
+            "rows": "out.items",
+            "columns": [
+              {
+                "label": "Product",
+                "value": "row.product"
+              },
+              {
+                "label": "Option",
+                "value": "row.variation"
+              },
+              {
+                "label": "In stock",
+                "value": "row.stock"
+              },
+              {
+                "label": "SKU",
+                "value": "row.sku"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "todays_orders",
+      "title": "Sum up today's orders",
+      "request": "In {system}, sum up today's orders: how many there are, what they add up to, and which still need to be paid or shipped.",
+      "actions": [
+        "find_orders"
+      ]
+    },
+    {
+      "key": "partial_refund",
+      "title": "Refund part of an order",
+      "request": "In {system}, refund 12.50 on order 1001 because an item arrived damaged, and send the money back through the payment method the customer used.",
+      "actions": [
+        "get_order",
+        "refund_order"
+      ]
+    },
+    {
+      "key": "complete_shipped",
+      "title": "Complete orders that have shipped",
+      "request": "In {system}, orders 1001, 1002 and 1003 have shipped: mark them as completed.",
+      "actions": [
+        "get_order",
+        "change_order_status"
+      ]
+    },
+    {
+      "key": "restock",
+      "title": "Update stock after a delivery",
+      "request": "In {system}, a delivery came in: set the stock of Example Mug to 40.",
+      "actions": [
+        "find_products",
+        "set_stock"
+      ],
+      "description": "Set how many of a product you have after a delivery.",
+      "family": "shop",
+      "inputs": [
+        {
+          "key": "product",
+          "label": "Which product",
+          "type": "product",
+          "required": true
+        },
+        {
+          "key": "quantity",
+          "label": "How many you have now",
+          "type": "number",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "stock",
+          "title": "Set the number in stock",
+          "action": "set_stock",
+          "input": {
+            "product_id": "int(input.product.id)",
+            "quantity": "int(input.quantity)"
+          },
+          "undo": {
+            "action": "set_stock",
+            "input": {
+              "product_id": "input.product_id",
+              "quantity": "int(before.stock)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "put_on_sale",
+      "title": "Put a product on sale",
+      "request": "In {system}, put Example Poster on sale at 6.50.",
+      "actions": [
+        "find_products",
+        "update_product"
+      ]
+    },
+    {
+      "key": "customer_orders",
+      "title": "Look up a customer's other orders",
+      "request": "In {system}, look at order 1001 and list the other orders from the same customer, with their status and total.",
+      "actions": [
+        "get_order",
+        "find_orders"
+      ]
+    },
+    {
+      "key": "refund",
+      "title": "Refund the order in the shop",
+      "recipe": "refund_order",
+      "steps": [
+        {
+          "key": "order",
+          "title": "Look up the order",
+          "action": "get_order",
+          "input": {
+            "order_id": "int(input.order.id)"
+          },
+          "show": {
+            "label": "The order",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Order",
+                "value": "row.number"
+              },
+              {
+                "label": "Customer",
+                "value": "row.customer_name"
+              },
+              {
+                "label": "Total",
+                "value": "row.total + ' ' + row.currency"
+              },
+              {
+                "label": "Left to refund",
+                "value": "row.left_to_refund + ' ' + row.currency"
+              }
+            ]
+          }
+        },
+        {
+          "key": "refund",
+          "title": "Send the money back",
+          "action": "refund_order",
+          "when": "input.order.found && steps.order.ok",
+          "input": {
+            "order_id": "int(input.order.id)",
+            "amount": "input.amount > 0.0 ? input.amount : double(steps.order.out.left_to_refund)",
+            "reason": "input.reason",
+            "return_money": "true"
+          }
+        },
+        {
+          "key": "note",
+          "title": "Tell the customer in a note on the order",
+          "action": "add_order_note",
+          "optional": true,
+          "off": true,
+          "input": {
+            "order_id": "int(input.order.id)",
+            "to_customer": "true",
+            "note": "'We have refunded ' + (input.amount > 0.0 ? '%.2f'.format([input.amount]) : steps.order.out.left_to_refund) + ' ' + steps.order.out.currency + ' on order ' + steps.order.out.number + '.' + (input.reason != '' ? ' ' + input.reason : '')"
+          }
+        }
+      ]
+    },
+    {
+      "key": "orders_to_ship",
+      "title": "Ship the orders that are waiting",
+      "description": "See the orders waiting to ship with a packing list, then mark them as shipped. The shop emails each customer.",
+      "family": "shop",
+      "inputs": [
+        {
+          "key": "note",
+          "label": "Note for your staff",
+          "help": "Added to each order, such as a tracking number. Customers don't see it.",
+          "type": "text"
+        }
+      ],
+      "steps": [
+        {
+          "key": "orders",
+          "title": "Find the orders waiting to ship",
+          "action": "orders_to_ship",
+          "input": {
+            "max": "100"
+          },
+          "show": {
+            "label": "Orders waiting to ship",
+            "rows": "out.orders",
+            "columns": [
+              {
+                "label": "Order",
+                "value": "row.number"
+              },
+              {
+                "label": "Ship to",
+                "value": "row.shipping_name"
+              },
+              {
+                "label": "Address",
+                "value": "row.shipping_address"
+              },
+              {
+                "label": "Delivery",
+                "value": "row.shipping_method"
+              },
+              {
+                "label": "Customer's note",
+                "value": "row.customer_note"
+              }
+            ]
+          }
+        },
+        {
+          "key": "packing",
+          "title": "Make the packing list",
+          "action": "orders_to_ship",
+          "input": {
+            "max": "100"
+          },
+          "show": {
+            "label": "Packing list",
+            "rows": "out.packing_list",
+            "columns": [
+              {
+                "label": "Product",
+                "value": "row.product"
+              },
+              {
+                "label": "SKU",
+                "value": "row.sku"
+              },
+              {
+                "label": "How many",
+                "value": "row.quantity"
+              },
+              {
+                "label": "Orders",
+                "value": "row.orders_count"
+              }
+            ]
+          }
+        },
+        {
+          "key": "ship",
+          "title": "Mark them as shipped",
+          "action": "mark_orders_shipped",
+          "optional": true,
+          "off": true,
+          "when": "steps.orders.ok && size(steps.orders.out.orders) > 0",
+          "input": {
+            "order_ids": "steps.orders.out.orders.map(o, o.order_id)",
+            "note": "input.note"
+          }
+        }
+      ]
+    },
+    {
+      "key": "sales",
+      "title": "Shop sales",
+      "family": "shop",
+      "recipe": "report",
+      "steps": [
+        {
+          "key": "sales",
+          "title": "Add up the sales",
+          "action": "sales_report",
+          "input": {
+            "from": "input.period.from",
+            "to": "input.period.to"
+          },
+          "show": {
+            "label": "Sales",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Total sales",
+                "value": "row.total_sales"
+              },
+              {
+                "label": "Net sales",
+                "value": "row.net_sales"
+              },
+              {
+                "label": "Orders",
+                "value": "row.orders"
+              },
+              {
+                "label": "Refunds",
+                "value": "row.refunds"
+              }
+            ]
+          }
+        },
+        {
+          "key": "top",
+          "title": "Find the best-selling products",
+          "action": "sales_report",
+          "input": {
+            "from": "input.period.from",
+            "to": "input.period.to"
+          },
+          "show": {
+            "label": "Best-selling products",
+            "rows": "out.top_products",
+            "columns": [
+              {
+                "label": "Product",
+                "value": "row.product"
+              },
+              {
+                "label": "Sold",
+                "value": "row.quantity"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "translations": {
+    "ro": {
+      "Look after your WooCommerce shop's orders, shipping, customers, products, stock, coupons and reviews, refund orders and report sales.": "Ai grijă de comenzile, livrările, clienții, produsele, stocul, cupoanele și recenziile magazinului tău WooCommerce, rambursează comenzi și vezi rapoarte de vânzări.",
+      "Shop address": "Adresa magazinului",
+      "The address of your shop's website, as visitors see it.": "Adresa site-ului magazinului tău, așa cum o văd vizitatorii.",
+      "WordPress → Settings → General → Site Address (URL)": "WordPress → Settings → General → Site Address (URL)",
+      "https://shop.example.org": "https://shop.example.org",
+      "Consumer key": "Consumer key",
+      "Starts with ck_. WooCommerce makes it for incentru, and you can take it back at any time on the same page.": "Începe cu ck_. WooCommerce o creează pentru incentru, iar tu o poți retrage oricând pe aceeași pagină.",
+      "WooCommerce → Settings → Advanced → REST API → Add key": "WooCommerce → Settings → Advanced → REST API → Add key",
+      "Make a key in WooCommerce": "Creează o cheie în WooCommerce",
+      "Consumer secret": "Consumer secret",
+      "Starts with cs_. WooCommerce shows it only once, next to the consumer key, right after you make the key.": "Începe cu cs_. WooCommerce o arată o singură dată, lângă consumer key, imediat după ce creezi cheia.",
+      "WooCommerce → Settings → Advanced → REST API, right after you click Generate API key": "WooCommerce → Settings → Advanced → REST API, imediat după ce faci clic pe Generate API key",
+      "Timeout (seconds)": "Timp de așteptare (secunde)",
+      "How long to wait for an answer before giving up, in seconds.": "Cât să aștepți un răspuns înainte să renunți, în secunde.",
+      "Check the site's certificate": "Verifică certificatul site-ului",
+      "Leave on. Turn off only for a test system that uses a certificate it made itself.": "Lasă pornit. Oprește doar pentru un sistem de test care folosește un certificat creat de el însuși.",
+      "Certificate authority": "Autoritate de certificare",
+      "A PEM certificate authority to trust, for a site whose certificate a private authority signed. Empty uses the usual authorities.": "O autoritate de certificare PEM în care să ai încredere, pentru un site al cărui certificat a fost semnat de o autoritate privată. Dacă o lași goală, se folosesc autoritățile obișnuite.",
+      "Sign in to WordPress as an administrator or a shop manager.": "Conectează-te în WordPress ca administrator sau ca manager de magazin.",
+      "Open Settings → Permalinks and choose any setting except Plain, then click Save Changes.": "Deschide Settings → Permalinks și alege orice setare în afară de Plain, apoi apasă Save Changes.",
+      "Open WooCommerce → Settings → Advanced → REST API and click Add key.": "Deschide WooCommerce → Settings → Advanced → REST API și fă clic pe Add key.",
+      "Type incentru as the description, choose your own account as the user, set Permissions to Read/Write, then click Generate API key.": "Scrie incentru ca descriere, alege propriul cont ca utilizator, setează Permissions la Read/Write, apoi fă clic pe Generate API key.",
+      "Copy the consumer key and the consumer secret and paste them here with your shop's address. The secret is shown only once.": "Copiază consumer key și consumer secret și lipește-le aici, împreună cu adresa magazinului. Secretul este afișat o singură dată.",
+      "Your shop's address must start with https:// for WooCommerce to accept the key.": "Adresa magazinului trebuie să înceapă cu https:// ca WooCommerce să accepte cheia.",
+      "WooCommerce did not accept the key, or the account it belongs to can't manage the shop.": "WooCommerce nu a acceptat cheia sau contul căruia îi aparține nu poate administra magazinul.",
+      "Check that you copied the whole consumer key (it starts with ck_) and the whole consumer secret (it starts with cs_), and that they are not the wrong way round. If they still don't work, make a new key under WooCommerce → Settings → Advanced → REST API. The key's user must be an administrator or a shop manager. Some hosting companies remove the information incentru signs in with; if yours does, ask them to pass on the Authorization header.": "Verifică dacă ai copiat întregul consumer key (începe cu ck_) și întregul consumer secret (începe cu cs_) și dacă nu sunt puse invers. Dacă tot nu merg, creează o cheie nouă în WooCommerce → Settings → Advanced → REST API. Utilizatorul cheii trebuie să fie administrator sau manager de magazin. Unele companii de hosting elimină informațiile cu care se conectează incentru; dacă a ta o face, roagă-o să transmită antetul Authorization.",
+      "A setting is missing.": "Lipsește o setare.",
+      "Give your shop's address, and the consumer key and consumer secret of a WooCommerce key.": "Dă adresa magazinului, precum și consumer key și consumer secret ale unei chei WooCommerce.",
+      "This address doesn't answer as a WooCommerce shop.": "Această adresă nu răspunde ca un magazin WooCommerce.",
+      "Check the shop's address, that WooCommerce is turned on under Plugins, and that Settings → Permalinks is set to anything except Plain.": "Verifică adresa magazinului, că WooCommerce este pornit la Plugins și că Settings → Permalinks este setat la orice în afară de Plain.",
+      "Order notes and customer messages": "Notițele comenzilor și mesajele clienților",
+      "How your AI reads the notes on orders, the messages customers leave at checkout and the reasons given for refunds. Customers write some of them, so the names in them are hidden unless you choose otherwise.": "Cum citește AI-ul tău notițele de pe comenzi, mesajele lăsate de clienți la finalizarea comenzii și motivele date pentru rambursări. Unele sunt scrise de clienți, așa că numele din ele sunt ascunse, dacă nu alegi altfel.",
+      "Find orders stuck in processing": "Găsește comenzile blocate în procesare",
+      "In {system}, find the orders that have been in processing for more than 3 days, oldest first, and tell me what is in each one and whether the customer left a note. Don't change anything yet.": "În {system}, găsește comenzile care sunt în procesare de mai mult de 3 zile, începând cu cele mai vechi, și spune-mi ce conține fiecare și dacă clientul a lăsat o notiță. Nu modifica nimic deocamdată.",
+      "See what is running low": "Vezi ce se epuizează",
+      "In {system}, list the products that are running low or sold out, with how many are left, so I know what to reorder.": "În {system}, listează produsele care se epuizează sau sunt epuizate, cu câte au mai rămas, ca să știu ce să comand din nou.",
+      "Sum up today's orders": "Rezumă comenzile de azi",
+      "In {system}, sum up today's orders: how many there are, what they add up to, and which still need to be paid or shipped.": "În {system}, rezumă comenzile de azi: câte sunt, la ce sumă ajung și care mai trebuie plătite sau expediate.",
+      "Refund part of an order": "Rambursează o parte dintr-o comandă",
+      "In {system}, refund 12.50 on order 1001 because an item arrived damaged, and send the money back through the payment method the customer used.": "În {system}, rambursează 12.50 din comanda 1001 pentru că un articol a ajuns deteriorat și trimite banii înapoi prin metoda de plată folosită de client.",
+      "Complete orders that have shipped": "Finalizează comenzile expediate",
+      "In {system}, orders 1001, 1002 and 1003 have shipped: mark them as completed.": "În {system}, comenzile 1001, 1002 și 1003 au fost expediate: marchează-le ca finalizate.",
+      "Update stock after a delivery": "Actualizează stocul după o livrare",
+      "In {system}, a delivery came in: set the stock of Example Mug to 40.": "În {system}, a sosit o livrare: setează stocul pentru Example Mug la 40.",
+      "Put a product on sale": "Pune un produs la reducere",
+      "In {system}, put Example Poster on sale at 6.50.": "În {system}, pune Example Poster la reducere, la 6.50.",
+      "Look up a customer's other orders": "Caută celelalte comenzi ale unui client",
+      "In {system}, look at order 1001 and list the other orders from the same customer, with their status and total.": "În {system}, uită-te la comanda 1001 și listează celelalte comenzi ale aceluiași client, cu starea și totalul lor.",
+      "Add a note to an order": "Adaugă o notiță la o comandă",
+      "You can delete the note on the order's page in WooCommerce. A note emailed to the customer has already been sent.": "Poți șterge notița pe pagina comenzii din WooCommerce. Dacă notița a fost trimisă clientului prin e-mail, el a primit-o deja.",
+      "Change an order's status": "Schimbă starea unei comenzi",
+      "Change the status back to undo it. An email WooCommerce already sent to the customer can't be taken back.": "Schimbă starea înapoi ca să anulezi modificarea. Un e-mail trimis deja de WooCommerce clientului nu mai poate fi retras.",
+      "Count orders by status": "Numără comenzile după stare",
+      "Find customers": "Găsește clienți",
+      "Find orders": "Găsește comenzi",
+      "Find products": "Găsește produse",
+      "Look at a customer": "Uită-te la un client",
+      "Look at an order": "Uită-te la o comandă",
+      "Look at a product": "Uită-te la un produs",
+      "List what is running low": "Listează ce se epuizează",
+      "Refund an order": "Rambursează o comandă",
+      "A refund can't be taken back.": "O rambursare nu poate fi anulată.",
+      "Set how many are in stock": "Setează câte sunt în stoc",
+      "Set the stock back to the number it had to undo it.": "Setează stocul înapoi la numărul pe care îl avea, ca să anulezi modificarea.",
+      "Change a product's price or status": "Schimbă prețul sau starea unui produs",
+      "Change the price or status back to undo it.": "Schimbă prețul sau starea înapoi ca să anulezi modificarea.",
+      "Note emailed to the customer": "Notiță trimisă clientului pe e-mail",
+      "Private note": "Notă privată",
+      "Status": "Stare",
+      "Pending payment": "Plată în așteptare",
+      "Processing": "În procesare",
+      "On hold": "În așteptare",
+      "Completed": "Finalizată",
+      "Cancelled": "Anulată",
+      "Refunded": "Rambursată",
+      "Failed": "Eșuată",
+      "Draft": "Ciornă",
+      "Money back": "Bani înapoi",
+      "recorded only, no money is sent": "doar se înregistrează, nu se trimit bani",
+      "Reason": "Motiv",
+      "In stock": "În stoc",
+      "Regular price": "Preț obișnuit",
+      "Sale price": "Preț redus",
+      "Published": "Publicat",
+      "Private": "Privat",
+      "Pending review": "În așteptarea revizuirii",
+      "Create a coupon": "Creează un cupon",
+      "Discount": "Reducere",
+      "Type": "Tip",
+      "Percentage discount": "Reducere procentuală",
+      "Fixed cart discount": "Reducere fixă pe coș",
+      "Fixed product discount": "Reducere fixă pe produs",
+      "Expires": "Expiră",
+      "Usage limit": "Limită de utilizări",
+      "Delete a coupon": "Șterge un cupon",
+      "It can't be brought back: create the coupon again with the same code if it is still needed.": "Nu mai poate fi recuperat: creează din nou cuponul cu același cod dacă mai este nevoie de el.",
+      "Coupon": "Cupon",
+      "deleted for good": "șters definitiv",
+      "Read a coupon": "Citește un cupon",
+      "Read a product review": "Citește o recenzie de produs",
+      "List coupons": "Listează cupoanele",
+      "List product reviews": "Listează recenziile produselor",
+      "Mark orders as shipped": "Marchează comenzile ca expediate",
+      "To undo it, use Change an order's status to move each order back to processing. The emails WooCommerce sent to the customers can't be taken back.": "Ca să anulezi, folosește Schimbă starea unei comenzi ca să muți fiecare comandă înapoi în procesare. E-mailurile trimise deja de WooCommerce clienților nu pot fi retrase.",
+      "List orders to ship": "Listează comenzile de expediat",
+      "Report sales": "Raportează vânzările",
+      "Approve, hold or mark a review as spam": "Aprobă, ține în așteptare sau marchează o recenzie ca spam",
+      "To undo it, set the review back to its earlier status.": "Ca să anulezi, setează recenzia înapoi la starea de dinainte.",
+      "Approved": "Aprobată",
+      "Waiting for approval": "În așteptarea aprobării",
+      "Spam": "Spam",
+      "In the trash": "În coșul de gunoi",
+      "Change a coupon": "Schimbă un cupon",
+      "To undo it, change the coupon back to its earlier values.": "Ca să anulezi, schimbă cuponul înapoi la valorile de dinainte.",
+      "never": "niciodată",
+      "Customers": "Clienți",
+      "Orders": "Comenzi",
+      "Products": "Produse",
+      "Coupons": "Cupoane",
+      "Total": "Total",
+      "Price": "Preț",
+      "Stock status": "Stare stoc",
+      "Stock quantity": "Cantitate în stoc",
+      "Customer": "Client",
+      "Times used": "Utilizări",
+      "no sale": "fără reducere",
+      "not tracked": "nu se urmărește",
+      "none": "nicio limită",
+      "List the products that are sold out or running low, with how many are left.": "Listează produsele epuizate sau pe terminate și câte au mai rămas.",
+      "Find what is running low": "Găsește ce e pe terminate",
+      "Running low or sold out": "Pe terminate sau epuizate",
+      "Product": "Produs",
+      "Option": "Variantă",
+      "SKU": "SKU",
+      "Set how many of a product you have after a delivery.": "Setează câte bucăți ai dintr-un produs după o livrare.",
+      "Which product": "Ce produs",
+      "How many you have now": "Câte ai acum",
+      "Set the number in stock": "Setează numărul din stoc",
+      "Refund the order in the shop": "Rambursează comanda în magazin",
+      "Look up the order": "Caută comanda",
+      "The order": "Comanda",
+      "Order": "Comanda",
+      "Left to refund": "Rămas de rambursat",
+      "Send the money back": "Trimite banii înapoi",
+      "Tell the customer in a note on the order": "Anunță clientul printr-o notă pe comandă",
+      "Ship the orders that are waiting": "Expediază comenzile care așteaptă",
+      "See the orders waiting to ship with a packing list, then mark them as shipped. The shop emails each customer.": "Vezi comenzile care așteaptă expedierea, cu o listă de împachetare, apoi marchează-le ca expediate. Magazinul trimite un e-mail fiecărui client.",
+      "Note for your staff": "Notă pentru echipa ta",
+      "Added to each order, such as a tracking number. Customers don't see it.": "Se adaugă la fiecare comandă, de exemplu un număr de urmărire. Clienții nu o văd.",
+      "Find the orders waiting to ship": "Găsește comenzile care așteaptă expedierea",
+      "Orders waiting to ship": "Comenzi care așteaptă expedierea",
+      "Ship to": "Destinatar",
+      "Address": "Adresă",
+      "Delivery": "Livrare",
+      "Customer's note": "Nota clientului",
+      "Make the packing list": "Fă lista de împachetare",
+      "Packing list": "Listă de împachetare",
+      "How many": "Câte",
+      "Mark them as shipped": "Marchează-le ca expediate",
+      "Shop sales": "Vânzările magazinului",
+      "Add up the sales": "Adună vânzările",
+      "Sales": "Vânzări",
+      "Total sales": "Vânzări totale",
+      "Net sales": "Vânzări nete",
+      "Refunds": "Rambursări",
+      "Paid orders not shipped": "Comenzi plătite neexpediate",
+      "{count} paid orders haven't shipped in 2 days": "{count} comenzi plătite nu au fost expediate de 2 zile",
+      "Paid orders": "Comenzi plătite",
+      "{count} new paid orders": "{count} comenzi plătite noi",
+      "Products running low": "Produse pe terminate",
+      "{count} products are sold out or running low": "{count} produse sunt epuizate sau pe terminate",
+      "Sold": "Vândute",
+      "Best-selling products": "Cele mai vândute produse",
+      "Find the best-selling products": "Găsește cele mai vândute produse"
+    }
+  },
+  "index": {
+    "kinds": [
+      {
+        "kind": "person",
+        "label": "Customers",
+        "action": "find_customers",
+        "input": {
+          "page": "1"
+        },
+        "rows": "out.customers",
+        "next": {
+          "input": "page",
+          "value": "out.next_page"
+        },
+        "fields": {
+          "id": "string(row.customer_id)",
+          "title": "row.customer_name != '' ? row.customer_name : (row.email != '' ? row.email : row.username)",
+          "email": "row.email",
+          "login": "row.username",
+          "created": "row.registered_gmt + 'Z'"
+        }
+      },
+      {
+        "kind": "order",
+        "label": "Orders",
+        "action": "find_orders",
+        "input": {
+          "page": "1"
+        },
+        "rows": "out.orders",
+        "next": {
+          "input": "page",
+          "value": "out.next_page"
+        },
+        "since": {
+          "input": "modified_after",
+          "format": "rfc3339"
+        },
+        "fields": {
+          "id": "string(row.order_id)",
+          "title": "'Order ' + row.number",
+          "state": "row.status",
+          "open": "row.status in ['pending', 'processing', 'on-hold']",
+          "created": "row.placed_gmt + 'Z'",
+          "updated": "row.modified_gmt + 'Z'"
+        },
+        "facts": [
+          {
+            "label": "Status",
+            "value": "row.status"
+          },
+          {
+            "label": "Total",
+            "value": "row.total + ' ' + row.currency"
+          }
+        ],
+        "links": [
+          {
+            "label": "Customer",
+            "kind": "person",
+            "value": "row.email"
+          }
+        ]
+      },
+      {
+        "kind": "product",
+        "label": "Products",
+        "action": "find_products",
+        "input": {
+          "page": "1"
+        },
+        "rows": "out.products",
+        "next": {
+          "input": "page",
+          "value": "out.next_page"
+        },
+        "since": {
+          "input": "modified_after",
+          "format": "rfc3339"
+        },
+        "fields": {
+          "id": "string(row.product_id)",
+          "title": "row.product != '' ? row.product : '(no name)'",
+          "state": "row.status",
+          "created": "row.created_gmt + 'Z'",
+          "updated": "row.modified_gmt + 'Z'",
+          "url": "row.link"
+        },
+        "facts": [
+          {
+            "label": "Price",
+            "value": "row.price"
+          },
+          {
+            "label": "Stock status",
+            "value": "row.stock_status"
+          },
+          {
+            "label": "Stock quantity",
+            "value": "row.manages_stock ? string(row.stock) : 'not tracked'"
+          }
+        ]
+      },
+      {
+        "kind": "other",
+        "label": "Coupons",
+        "action": "list_coupons",
+        "input": {
+          "page": "1"
+        },
+        "rows": "out.coupons",
+        "next": {
+          "input": "page",
+          "value": "out.next_page"
+        },
+        "since": {
+          "input": "modified_after",
+          "format": "rfc3339"
+        },
+        "fields": {
+          "id": "string(row.coupon_id)",
+          "title": "row.code",
+          "created": "row.created_gmt + 'Z'",
+          "updated": "row.modified_gmt + 'Z'"
+        },
+        "facts": [
+          {
+            "label": "Discount",
+            "value": "row.amount + ' (' + row.discount_type + ')'"
+          },
+          {
+            "label": "Times used",
+            "value": "string(row.used)"
+          },
+          {
+            "label": "Expires",
+            "value": "row.expires != null ? row.expires : 'never'"
+          }
+        ]
+      }
+    ]
+  },
+  "watches": [
+    {
+      "key": "orders_not_shipped",
+      "title": "Paid orders not shipped",
+      "topic": "orders_not_shipped",
+      "read": {
+        "action": "orders_to_ship",
+        "input": {
+          "max": "100"
+        },
+        "items": "out.orders.filter(o, o.waiting_days != null && o.waiting_days >= 2).map(o, {'id': string(o.order_id), 'title': 'Order ' + o.number})"
+      },
+      "says": "{count} paid orders haven't shipped in 2 days",
+      "fix": "orders_to_ship"
+    },
+    {
+      "key": "paid_order",
+      "title": "Paid orders",
+      "topic": "paid_order",
+      "index": {
+        "kind": "order",
+        "changes": [
+          "added",
+          "state_changed"
+        ],
+        "if": "item.state == 'processing'"
+      },
+      "says": "{count} new paid orders"
+    },
+    {
+      "key": "low_stock",
+      "title": "Products running low",
+      "topic": "low_stock",
+      "read": {
+        "action": "low_stock",
+        "input": {},
+        "items": "out.items.map(i, {'id': string(i.product_id) + '/' + string(i.variation_id), 'title': i.variation != '' ? i.product + ' - ' + i.variation : i.product})"
+      },
+      "says": "{count} products are sold out or running low",
+      "fix": "restock"
+    }
+  ]
+}
