@@ -32,8 +32,7 @@ security plugin may turn them off. Ask whoever runs your hosting.
 ## 2. Add your site to incentru
 
 1. In incentru, open **Systems** and click **Add a system**.
-2. Type `WordPress` in **Search systems**, and click **Install** on **WordPress**. Then
-   click **Set up**.
+2. Type `WordPress` in **Search systems**, and click **Set up** on **WordPress**.
 3. Fill in the form:
    - **Site address**: your site's address, such as `www.example.org`.
    - **WordPress username**: the name you sign in with. The account must be an administrator.

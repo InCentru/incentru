@@ -182,8 +182,7 @@ The other pages:
   in through its own page, **Sign in to …** signs in again at once, and everything that waited
   carries on. At the foot, **Start Example Org** starts a made-up company (a staff directory, a
   helpdesk, a WordPress website and a WooCommerce shop, all invented, on this computer) to try
-  things on. If the WordPress and shop integrations are not installed, it downloads them from the
-  marketplace first; if that fails, the rest still starts and it says so.
+  things on.
 - **Add a system** asks "What do you want to add?" with a search field and chips for each family:
   Websites and shops; Mail, files and calendars; Helpdesk and chat; Devices; Customers and sales;
   Payments and accounting; Code; Databases and spreadsheets. A chip shows only when it has something in it. **Any website**

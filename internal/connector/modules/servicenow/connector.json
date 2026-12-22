@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 7,
   "key": "servicenow",
   "name": "ServiceNow",
-  "version": "1.3.0",
+  "version": "1.9.0",
   "publisher": "incentru",
   "category": "helpdesk",
   "description": "Open and update ServiceNow incidents, update records in bulk, see breached SLAs and survey answers, query any table and manage users.",
@@ -261,7 +261,7 @@
     },
     "query_table": {
       "title": "Query a table",
-      "description": "Lists records of any table that match an encoded query, a page at a time.",
+      "description": "Lists records of any table that match an encoded query, a page at a time, with values as people see them, or as stored.",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -270,7 +270,8 @@
           "query": {"type": "string", "description": "an encoded query, such as active=true^priority=1"},
           "fields": {"type": "string", "description": "the fields to return, separated by commas; all when empty"},
           "limit": {"type": "integer", "description": "how many records to return; 100 when empty"},
-          "offset": {"type": "integer", "description": "how many records to skip; 0 when empty"}
+          "offset": {"type": "integer", "description": "how many records to skip; 0 when empty"},
+          "display_value": {"type": "string", "description": "true for values as people see them (the default), false for stored values (times in UTC), all for both, each field then an object with display_value and value"}
         },
         "required": ["table"]
       },
@@ -283,12 +284,16 @@
         }
       },
       "classes": {"records": "personal", "next_offset": "identifier"},
-      "defaults": {"query": null, "fields": null, "limit": 100, "offset": 0},
+      "defaults": {"query": null, "fields": null, "limit": 100, "offset": 0, "display_value": "true"},
       "require": ["table"],
       "checks": [
         {
           "if": "!input.table.matches('^[a-z0-9_]+$')",
           "error": "'a table name is lower-case letters, digits and underscores, e.g. incident or sys_user'"
+        },
+        {
+          "if": "!(text(input.display_value) in ['true', 'false', 'all'])",
+          "error": "'display_value is true, false or all'"
         }
       ],
       "requests": [
@@ -301,12 +306,12 @@
             "sysparm_fields": "input.fields",
             "sysparm_limit": "int(input.limit)",
             "sysparm_offset": "int(input.offset)",
-            "sysparm_display_value": "'true'",
+            "sysparm_display_value": "text(input.display_value)",
             "sysparm_exclude_reference_link": "'true'"
           }
         }
       ],
-      "output": "cel.bind(xs, objects(get(r.list.body, 'result')), {'records': xs, 'next_offset': size(xs) >= int(input.limit) ? dyn(int(input.offset) + size(xs)) : null, 'count': size(xs)})"
+      "output": "cel.bind(xs, objects(get(r.list.body, 'result')), {'records': xs, 'next_offset': cel.bind(n, linkNext(r.list, 'sysparm_offset'), present(n) ? dyn(int(text(n))) : (size(xs) >= int(input.limit) ? dyn(int(input.offset) + size(xs)) : null)), 'count': size(xs)})"
     },
     "find_user": {
       "title": "Find a user",
@@ -802,6 +807,101 @@
         }
       ],
       "output": "{'answers': r.list.items.map(x, {'survey': text(get(x, 'metric_type')), 'question': text(get(x, 'metric')), 'answer': text(get(x, 'string_value')), 'value': text(get(x, 'actual_value')), 'about': text(('instance.trigger_id' in x ? x['instance.trigger_id'] : null)), 'taken': text(get(x, 'sys_created_on'))}), 'count': size(r.list.items), 'more': r.list.more}"
+    },
+    "ticket_counts": {
+      "title": "Count tickets",
+      "description": "Counts the records of a table, incidents by default, opened in a period and resolved in the period, and the records still active now.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "the first day, a date such as 2026-12-01"
+          },
+          "to": {
+            "type": "string",
+            "description": "the last day, included, a date such as 2026-12-31"
+          },
+          "table": {
+            "type": "string",
+            "description": "the table to count, such as incident or sc_req_item; incident when empty"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "opened": {
+            "type": "integer"
+          },
+          "solved": {
+            "type": "integer"
+          },
+          "waiting": {
+            "type": "integer"
+          }
+        }
+      },
+      "classes": {
+        "opened": "organisational",
+        "solved": "organisational",
+        "waiting": "organisational"
+      },
+      "defaults": {
+        "table": "incident"
+      },
+      "require": [
+        "from",
+        "to"
+      ],
+      "checks": [
+        {
+          "if": "!text(input.from).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') || !text(input.to).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give from and to as dates, such as 2026-12-01.'"
+        },
+        {
+          "if": "!text(input.table).matches('^[a-z0-9_]+$')",
+          "error": "'a table name is lower-case letters, digits and underscores, e.g. incident or sc_req_item'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "opened",
+          "method": "GET",
+          "path": "'/table/' + seg(input.table)",
+          "query": {
+            "sysparm_query": "'sys_created_onBETWEENjavascript:gs.dateGenerate(\\'' + text(input.from) + '\\',\\'00:00:00\\')@javascript:gs.dateGenerate(\\'' + text(input.to) + '\\',\\'23:59:59\\')'",
+            "sysparm_fields": "'sys_id'",
+            "sysparm_limit": "'1'"
+          }
+        },
+        {
+          "name": "solved",
+          "method": "GET",
+          "path": "'/table/' + seg(input.table)",
+          "query": {
+            "sysparm_query": "'resolved_atBETWEENjavascript:gs.dateGenerate(\\'' + text(input.from) + '\\',\\'00:00:00\\')@javascript:gs.dateGenerate(\\'' + text(input.to) + '\\',\\'23:59:59\\')'",
+            "sysparm_fields": "'sys_id'",
+            "sysparm_limit": "'1'"
+          }
+        },
+        {
+          "name": "waiting",
+          "method": "GET",
+          "path": "'/table/' + seg(input.table)",
+          "query": {
+            "sysparm_query": "'active=true'",
+            "sysparm_fields": "'sys_id'",
+            "sysparm_limit": "'1'"
+          }
+        }
+      ],
+      "output": "{'opened': int(get(r.opened.headers, 'x-total-count', '0')), 'solved': int(get(r.solved.headers, 'x-total-count', '0')), 'waiting': int(get(r.waiting.headers, 'x-total-count', '0'))}"
     }
   },
   "checks": [
@@ -875,10 +975,137 @@
         "find_user",
         "deactivate_user"
       ]
+    },
+    {
+      "key": "leaving",
+      "title": "Hand over their incidents and turn off the account",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the open incidents assigned to them",
+          "action": "query_table",
+          "when": "input.person.found",
+          "input": {
+            "table": "'incident'",
+            "query": "'active=true^assigned_to=' + input.person.id",
+            "fields": "'sys_id,number,short_description,state,priority'",
+            "limit": "100"
+          },
+          "show": {
+            "label": "Their open incidents",
+            "rows": "out.records",
+            "columns": [
+              {
+                "label": "Incident",
+                "value": "row.number"
+              },
+              {
+                "label": "Short description",
+                "value": "row.short_description"
+              },
+              {
+                "label": "State",
+                "value": "row.state"
+              },
+              {
+                "label": "Priority",
+                "value": "row.priority"
+              }
+            ]
+          }
+        },
+        {
+          "key": "hand_over",
+          "title": "Assign the incidents to who takes over",
+          "action": "update_records",
+          "when": "input.person.found && input.successor.found && steps.find.ok && size(steps.find.out.records) > 0",
+          "input": {
+            "table": "'incident'",
+            "sys_ids": "steps.find.out.records.map(r, text(r.sys_id))",
+            "assigned_to": "input.successor.name"
+          }
+        },
+        {
+          "key": "deactivate",
+          "title": "Turn off their account",
+          "action": "deactivate_user",
+          "when": "input.person.found",
+          "input": {
+            "sys_id": "input.person.id"
+          }
+        }
+      ]
+    },
+    {
+      "key": "tickets",
+      "title": "Tickets",
+      "family": "helpdesk",
+      "recipe": "report",
+      "steps": [
+        {
+          "key": "tickets",
+          "title": "Count the tickets",
+          "action": "ticket_counts",
+          "input": {
+            "from": "input.period.from",
+            "to": "input.period.to"
+          },
+          "show": {
+            "label": "Tickets",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Opened",
+                "value": "row.opened"
+              },
+              {
+                "label": "Solved",
+                "value": "row.solved"
+              },
+              {
+                "label": "Waiting now",
+                "value": "row.waiting"
+              }
+            ]
+          }
+        },
+        {
+          "key": "oldest",
+          "title": "Find the oldest open tickets",
+          "action": "query_table",
+          "input": {
+            "table": "'incident'",
+            "query": "'active=true^ORDERBYsys_created_on'",
+            "fields": "'number,short_description,sys_created_on'",
+            "limit": "10"
+          },
+          "show": {
+            "label": "Oldest open tickets",
+            "rows": "out.records",
+            "columns": [
+              {
+                "label": "Ticket",
+                "value": "row.number"
+              },
+              {
+                "label": "Subject",
+                "value": "row.short_description"
+              },
+              {
+                "label": "Waiting since",
+                "value": "row.sys_created_on"
+              }
+            ]
+          }
+        }
+      ]
     }
   ],
   "translations": {
     "ro": {
+      "Tickets past their deadline": "Tichete cu termenul depășit",
+      "{count} tickets in {system} are past their deadline": "{count} tichete din {system} și-au depășit termenul",
       "Open and update ServiceNow incidents, update records in bulk, see breached SLAs and survey answers, query any table and manage users.": "Deschide și actualizează incidente ServiceNow, actualizează înregistrări în bloc, vezi SLA-urile depășite și răspunsurile la sondaje, interoghează orice tabel și administrează utilizatori.",
       "Instance address": "Adresa instanței",
       "The address of your ServiceNow instance, as you open it in a browser.": "Adresa instanței tale ServiceNow, așa cum o deschizi în browser.",
@@ -930,7 +1157,138 @@
       "Assignment group": "Grup de alocare",
       "State": "Stare",
       "Priority": "Prioritate",
-      "Work note": "Notă de lucru"
+      "Work note": "Notă de lucru",
+      "Incidents": "Incidente",
+      "Users": "Utilizatori",
+      "Articles": "Articole",
+      "Caller": "Solicitant",
+      "Hand over their incidents and turn off the account": "Predă-le incidentele și oprește-le contul",
+      "Find the open incidents assigned to them": "Găsește incidentele deschise alocate lor",
+      "Their open incidents": "Incidentele lor deschise",
+      "Incident": "Incident",
+      "Short description": "Descriere scurtă",
+      "Assign the incidents to who takes over": "Alocă incidentele celui care preia",
+      "Turn off their account": "Oprește-le contul",
+      "Subject": "Subiect",
+      "Ticket": "Tichet",
+      "Tickets": "Tichete",
+      "Waiting since": "Așteaptă de la",
+      "Oldest open tickets": "Cele mai vechi tichete deschise",
+      "Find the oldest open tickets": "Găsește cele mai vechi tichete deschise",
+      "Waiting now": "În așteptare acum",
+      "Solved": "Rezolvate",
+      "Opened": "Deschise",
+      "Count the tickets": "Numără tichetele",
+      "Count tickets": "Numără tichetele"
     }
-  }
+  },
+  "index": {
+    "kinds": [
+      {
+        "kind": "person",
+        "label": "Users",
+        "action": "query_table",
+        "input": {
+          "table": "'sys_user'",
+          "query": "'ORDERBYsys_id'",
+          "fields": "'sys_id,name,email,user_name,active,sys_created_on,sys_updated_on'",
+          "limit": "1000",
+          "display_value": "'all'"
+        },
+        "rows": "out.records",
+        "next": {
+          "input": "offset",
+          "value": "out.next_offset"
+        },
+        "fields": {
+          "id": "row.sys_id.value",
+          "title": "row.name.display_value",
+          "email": "row.email.display_value",
+          "login": "row.user_name.display_value",
+          "off": "row.active.value == 'false'",
+          "created": "row.sys_created_on.value.replace(' ', 'T') + 'Z'",
+          "updated": "row.sys_updated_on.value.replace(' ', 'T') + 'Z'"
+        }
+      },
+      {
+        "kind": "ticket",
+        "label": "Incidents",
+        "action": "query_table",
+        "input": {
+          "table": "'incident'",
+          "query": "'ORDERBYsys_id'",
+          "fields": "'sys_id,number,short_description,state,active,priority,caller_id.email,caller_id.user_name,sys_created_on,sys_updated_on'",
+          "limit": "1000",
+          "display_value": "'all'"
+        },
+        "rows": "out.records",
+        "next": {
+          "input": "offset",
+          "value": "out.next_offset"
+        },
+        "fields": {
+          "id": "row.sys_id.value",
+          "title": "row.number.display_value + ': ' + row.short_description.display_value",
+          "state": "row.state.display_value",
+          "open": "row.active.value == 'true'",
+          "created": "row.sys_created_on.value.replace(' ', 'T') + 'Z'",
+          "updated": "row.sys_updated_on.value.replace(' ', 'T') + 'Z'"
+        },
+        "facts": [
+          {
+            "label": "Priority",
+            "value": "row.priority.display_value"
+          }
+        ],
+        "links": [
+          {
+            "label": "Caller",
+            "kind": "person",
+            "value": "first([('caller_id.email' in row ? text(row['caller_id.email'].display_value) : ''), ('caller_id.user_name' in row ? text(row['caller_id.user_name'].display_value) : '')])"
+          }
+        ]
+      },
+      {
+        "kind": "page",
+        "label": "Articles",
+        "action": "query_table",
+        "input": {
+          "table": "'kb_knowledge'",
+          "query": "'ORDERBYsys_id'",
+          "fields": "'sys_id,number,short_description,workflow_state,sys_created_on,sys_updated_on'",
+          "limit": "1000",
+          "display_value": "'all'"
+        },
+        "rows": "out.records",
+        "next": {
+          "input": "offset",
+          "value": "out.next_offset"
+        },
+        "fields": {
+          "id": "row.sys_id.value",
+          "title": "row.short_description.display_value",
+          "state": "row.workflow_state.display_value",
+          "url": "trimRight(text(conn.base_url), '/') + '/kb_view.do?sysparm_article=' + row.number.display_value",
+          "created": "row.sys_created_on.value.replace(' ', 'T') + 'Z'",
+          "updated": "row.sys_updated_on.value.replace(' ', 'T') + 'Z'"
+        }
+      }
+    ]
+  },
+  "watches": [
+    {
+      "key": "sla_breached",
+      "title": "Tickets past their deadline",
+      "topic": "tickets_waiting",
+      "read": {
+        "action": "breached_slas",
+        "input": {
+          "max": "1000"
+        },
+        "items": "uniqueBy(out.slas, 'sys_id').map(s, {'id': s.sys_id, 'title': text(s.short_description) != '' ? text(s.number) + ' ' + text(s.short_description) : text(s.number)})"
+      },
+      "says": "{count} tickets in {system} are past their deadline",
+      "fix": "open_incidents"
+    }
+  ]
 }

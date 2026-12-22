@@ -1,10 +1,10 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 7,
   "key": "snipe_it",
   "name": "Snipe-IT",
-  "version": "1.2.0",
+  "version": "1.9.0",
   "publisher": "incentru",
   "category": "assets",
   "description": "Find assets in Snipe-IT, check them out to people and back in, and manage people.",
@@ -64,10 +64,11 @@
       }
     ],
     "setup": [
-      "Sign in to Snipe-IT as an administrator and create a user for incentru under Admin → People. Give it permission to view and check out assets, and to create and edit users if incentru should do that.",
+      "Sign in to Snipe-IT as an administrator and create a user for incentru under Admin → People. Give it permission to view and check out assets and to view users, and to create and edit users if incentru should do that.",
       "Sign in as that user, click the name at the top right and choose Manage API Keys.",
       "Click Create New Token, type incentru as the name and click Create.",
-      "Copy the token straight away, because Snipe-IT shows it only once. Paste it here with your server's address."
+      "Copy the token straight away, because Snipe-IT shows it only once. Paste it here with your server's address.",
+      "To find warranties, audits, licences and consumables and to create assets, also give that user permission to view licences, consumables, models and status labels and to create assets."
     ],
     "problems": {
       "denied": {
@@ -155,7 +156,12 @@
                 "serial": {"type": "string"},
                 "model": {"type": "string"},
                 "status": {"type": "string"},
-                "assigned_to": {"type": "string"}
+                "assigned_to": {"type": "string"},
+                "assigned_type": {"type": "string"},
+                "assigned_username": {"type": "string"},
+                "warranty_expires": {"type": "string"},
+                "created_at": {"type": "string"},
+                "updated_at": {"type": "string"}
               }
             }
           },
@@ -171,6 +177,11 @@
         "serial": "identifier",
         "model": "organisational",
         "assigned_to": "personal",
+        "assigned_type": "organisational",
+        "assigned_username": "personal",
+        "warranty_expires": "organisational",
+        "created_at": "organisational",
+        "updated_at": "organisational",
         "next_offset": "organisational"
       },
       "defaults": {"query": null, "limit": 100, "offset": 0},
@@ -182,7 +193,7 @@
           "query": {"search": "input.query", "limit": "int(input.limit)", "offset": "int(input.offset)"}
         }
       ],
-      "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'assets': xs.map(a, {'asset_id': text(get(a, 'id', '')), 'asset_tag': get(a, 'asset_tag'), 'name': get(a, 'name'), 'serial': get(a, 'serial'), 'model': get(a, 'model.name'), 'status': get(a, 'status_label.name'), 'assigned_to': get(a, 'assigned_to.name')}), 'total': get(r.list.body, 'total', size(xs)), 'next_offset': int(input.offset) + size(xs) < int(get(r.list.body, 'total', 0)) ? dyn(int(input.offset) + size(xs)) : null, 'count': size(xs)})"
+      "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'assets': xs.map(a, {'asset_id': text(get(a, 'id', '')), 'asset_tag': get(a, 'asset_tag'), 'name': get(a, 'name'), 'serial': get(a, 'serial'), 'model': get(a, 'model.name'), 'status': get(a, 'status_label.name'), 'assigned_to': get(a, 'assigned_to.name'), 'assigned_type': get(a, 'assigned_to.type'), 'assigned_username': get(a, 'assigned_to.username'), 'warranty_expires': get(a, 'warranty_expires.date'), 'created_at': get(a, 'created_at.datetime'), 'updated_at': get(a, 'updated_at.datetime')}), 'total': get(r.list.body, 'total', size(xs)), 'next_offset': int(input.offset) + size(xs) < int(get(r.list.body, 'total', 0)) ? dyn(int(input.offset) + size(xs)) : null, 'count': size(xs)})"
     },
     "find_user": {
       "title": "Find a person",
@@ -414,6 +425,63 @@
       ],
       "output": "{'asset_id': text(r.asset.body.id), 'asset_tag': input.asset_tag, 'checked_in': true, 'was_checked_out': 'checkin' in r}"
     },
+    "list_users": {
+      "title": "List people",
+      "description": "Lists the people in Snipe-IT, a page at a time.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {"type": "integer", "description": "how many people to return; 100 when empty"},
+          "offset": {"type": "integer", "description": "how many people to skip; 0 when empty"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {"type": "string"},
+                "username": {"type": "string"},
+                "email": {"type": "string"},
+                "name": {"type": "string"},
+                "can_sign_in": {"type": "boolean"},
+                "created_at": {"type": "string"},
+                "last_login": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "total": {"type": "integer"},
+          "next_offset": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "user_id": "identifier",
+        "username": "identifier",
+        "email": "personal",
+        "name": "personal",
+        "can_sign_in": "organisational",
+        "created_at": "organisational",
+        "next_offset": "organisational",
+        "last_login": "personal"
+      },
+      "defaults": {"limit": 100, "offset": 0},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/users'",
+          "query": {"limit": "int(input.limit)", "offset": "int(input.offset)"}
+        }
+      ],
+      "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'users': xs.map(u, {'user_id': text(get(u, 'id', '')), 'username': get(u, 'username'), 'email': get(u, 'email'), 'name': get(u, 'name'), 'can_sign_in': get(u, 'activated', false), 'created_at': get(u, 'created_at.datetime'), 'last_login': text(get(u, 'last_login.datetime'))}), 'total': get(r.list.body, 'total', size(xs)), 'next_offset': int(input.offset) + size(xs) < int(get(r.list.body, 'total', 0)) ? dyn(int(input.offset) + size(xs)) : null, 'count': size(xs)})"
+    },
     "list_user_assets": {
       "title": "List the assets of a person",
       "description": "Lists the assets checked out to one person.",
@@ -454,6 +522,603 @@
       "require": ["user_id"],
       "requests": [{"name": "list", "method": "GET", "path": "'/users/' + seg(input.user_id) + '/assets'"}],
       "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'user_id': input.user_id, 'assets': xs.map(a, {'asset_id': text(get(a, 'id', '')), 'asset_tag': get(a, 'asset_tag'), 'name': get(a, 'name'), 'serial': get(a, 'serial'), 'model': get(a, 'model.name')}), 'count': size(xs)})"
+    },
+    "warranties_ending": {
+      "title": "Find warranties that end soon",
+      "description": "Lists the assets whose warranty ends on or before a day, and on or after another when given, the soonest first, at most 500. Without after it includes warranties that have already ended. Assets without a warranty end date (no purchase date or warranty months) are not listed. It reads up to 10000 assets; more says that some were left out.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "before": {"type": "string", "description": "the last day, such as 2026-12-31"},
+          "after": {"type": "string", "description": "the first day, such as 2026-10-01; no lower limit when empty"}
+        },
+        "required": ["before"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "assets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "asset_id": {"type": "string"},
+                "asset_tag": {"type": "string"},
+                "name": {"type": "string"},
+                "model": {"type": "string"},
+                "assigned_to": {"type": "string"},
+                "warranty_expires": {"type": "string"},
+                "purchase_date": {"type": "string"}
+              }
+            }
+          },
+          "more": {"type": "boolean"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "asset_id": "identifier",
+        "asset_tag": "identifier",
+        "name": "personal",
+        "model": "organisational",
+        "assigned_to": "personal",
+        "warranty_expires": "organisational",
+        "purchase_date": "organisational",
+        "more": "organisational",
+        "count": "organisational"
+      },
+      "defaults": {"after": null},
+      "require": ["before"],
+      "checks": [
+        {
+          "if": "!text(input.before).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give before as year-month-day, such as 2026-12-31.'"
+        },
+        {
+          "if": "present(input.after) && !text(input.after).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give after as year-month-day, such as 2026-12-31.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/hardware'",
+          "query": {"limit": "page.size", "offset": "page.offset"},
+          "paginate": {"type": "offset", "items": "objects(get(resp.body, 'rows'))", "size": "500", "limit": "10000"}
+        }
+      ],
+      "output": "cel.bind(xs, r.list.items.filter(a, text(get(a, 'warranty_expires.date', '')) != '' && text(get(a, 'warranty_expires.date')) <= input.before && (!present(input.after) || text(get(a, 'warranty_expires.date')) >= text(input.after))).sortBy(a, text(get(a, 'warranty_expires.date'))), cel.bind(top, xs.size() > 500 ? xs.slice(0, 500) : xs, {'assets': top.map(a, {'asset_id': text(get(a, 'id', '')), 'asset_tag': get(a, 'asset_tag'), 'name': get(a, 'name'), 'model': get(a, 'model.name'), 'assigned_to': get(a, 'assigned_to.name'), 'warranty_expires': get(a, 'warranty_expires.date'), 'purchase_date': get(a, 'purchase_date.date')}), 'more': xs.size() > 500 || r.list.more, 'count': size(top)}))"
+    },
+    "audits_due": {
+      "title": "Find assets due for an audit",
+      "description": "Lists the assets whose audit is overdue (the next audit date has passed) or due (it falls within the warning days set in Snipe-IT under Admin → Settings → Notifications), with who has them and where. which picks overdue, due or both. It reads up to 1000 of each; more says that some were left out.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "which": {
+            "type": "string",
+            "enum": ["overdue", "due", "both"],
+            "description": "overdue, due or both; both when empty"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "assets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "asset_id": {"type": "string"},
+                "asset_tag": {"type": "string"},
+                "name": {"type": "string"},
+                "model": {"type": "string"},
+                "assigned_to": {"type": "string"},
+                "audit": {"type": "string", "description": "overdue or due"},
+                "next_audit_date": {"type": "string"},
+                "last_audit_date": {"type": "string"},
+                "location": {"type": "string"}
+              }
+            }
+          },
+          "more": {"type": "boolean"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "asset_id": "identifier",
+        "asset_tag": "identifier",
+        "name": "personal",
+        "model": "organisational",
+        "assigned_to": "personal",
+        "audit": "organisational",
+        "next_audit_date": "organisational",
+        "last_audit_date": "organisational",
+        "location": "organisational",
+        "more": "organisational",
+        "count": "organisational"
+      },
+      "defaults": {"which": "both"},
+      "checks": [
+        {"if": "!(input.which in ['overdue', 'due', 'both'])", "error": "\"'which' must be overdue, due or both\""}
+      ],
+      "requests": [
+        {
+          "name": "overdue",
+          "method": "GET",
+          "path": "'/hardware/audit/overdue'",
+          "query": {"limit": "page.size", "offset": "page.offset"},
+          "paginate": {"type": "offset", "items": "objects(get(resp.body, 'rows'))", "size": "500", "limit": "1000"},
+          "when": "input.which != 'due'"
+        },
+        {
+          "name": "due",
+          "method": "GET",
+          "path": "'/hardware/audit/due'",
+          "query": {"limit": "page.size", "offset": "page.offset"},
+          "paginate": {"type": "offset", "items": "objects(get(resp.body, 'rows'))", "size": "500", "limit": "1000"},
+          "when": "input.which != 'overdue'"
+        }
+      ],
+      "output": "cel.bind(row, [('overdue' in r ? r.overdue.items.map(a, {'a': a, 'k': 'overdue'}) : []), ('due' in r ? r.due.items.map(a, {'a': a, 'k': 'due'}) : [])], cel.bind(xs, (row[0] + row[1]).map(x, cel.bind(a, x.a, {'asset_id': text(get(a, 'id', '')), 'asset_tag': get(a, 'asset_tag'), 'name': get(a, 'name'), 'model': get(a, 'model.name'), 'assigned_to': get(a, 'assigned_to.name'), 'audit': x.k, 'next_audit_date': get(a, 'next_audit_date.date'), 'last_audit_date': get(a, 'last_audit_date.datetime'), 'location': get(a, 'location.name')})).sortBy(a, text(a.next_audit_date)), {'assets': xs, 'more': ('overdue' in r && r.overdue.more) || ('due' in r && r.due.more), 'count': size(xs)}))"
+    },
+    "list_licences": {
+      "title": "List software licences",
+      "description": "Lists software licences with their seats, how many are free and when they expire, 100 a page. With expires_before it reads up to 2000 licences and keeps those that expire on or before that day, the soonest first. Product keys are left out.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "description": "text to search for in the name and other fields"},
+          "expires_before": {
+            "type": "string",
+            "description": "only licences that expire on or before this day, such as 2026-12-31"
+          },
+          "offset": {"type": "integer", "description": "how many licences to skip; 0 when empty"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "licences": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "licence_id": {"type": "string"},
+                "licence": {"type": "string"},
+                "category": {"type": "string"},
+                "seats": {"type": "integer"},
+                "free": {"type": "integer"},
+                "expires": {"type": "string"},
+                "terminates": {"type": "string"},
+                "manufacturer": {"type": "string"},
+                "supplier": {"type": "string"},
+                "minimum": {"type": "integer"}
+              }
+            }
+          },
+          "next_offset": {"type": "integer"},
+          "more": {"type": "boolean"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "licence_id": "identifier",
+        "licence": "organisational",
+        "category": "organisational",
+        "seats": "organisational",
+        "free": "organisational",
+        "expires": "organisational",
+        "terminates": "organisational",
+        "manufacturer": "organisational",
+        "supplier": "organisational",
+        "minimum": "organisational",
+        "next_offset": "organisational",
+        "more": "organisational",
+        "count": "organisational"
+      },
+      "defaults": {"query": null, "expires_before": null, "offset": 0},
+      "checks": [
+        {
+          "if": "present(input.expires_before) && !text(input.expires_before).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give expires_before as year-month-day, such as 2026-12-31.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/licenses'",
+          "query": {"limit": "page.size", "offset": "int(input.offset) + page.offset", "search": "input.query"},
+          "paginate": {
+            "type": "offset",
+            "items": "objects(get(resp.body, 'rows'))",
+            "size": "500",
+            "limit": "present(input.expires_before) ? 2000 : 100"
+          }
+        }
+      ],
+      "output": "cel.bind(xs, r.list.items.filter(l, !present(input.expires_before) || (text(get(l, 'expiration_date.date', '')) != '' && text(get(l, 'expiration_date.date')) <= text(input.expires_before))), cel.bind(ys, present(input.expires_before) ? xs.sortBy(l, text(get(l, 'expiration_date.date'))) : xs, {'licences': ys.map(l, {'licence_id': text(get(l, 'id', '')), 'licence': get(l, 'name'), 'category': get(l, 'category.name'), 'seats': get(l, 'seats'), 'free': get(l, 'free_seats_count'), 'expires': get(l, 'expiration_date.date'), 'terminates': get(l, 'termination_date.date'), 'manufacturer': get(l, 'manufacturer.name'), 'supplier': get(l, 'supplier.name'), 'minimum': get(l, 'min_amt')}), 'next_offset': !present(input.expires_before) && r.list.more ? dyn(int(input.offset) + size(r.list.items)) : null, 'more': r.list.more, 'count': size(ys)}))"
+    },
+    "low_consumables": {
+      "title": "Find consumables that are running low",
+      "description": "Lists the consumables, such as toner or cables, with as many or fewer left than their minimum quantity. Consumables without a minimum are not judged: not_judged says how many there are. It reads up to 5000; more says that some were left out.",
+      "read_only": true,
+      "input_schema": {"type": "object", "properties": {}},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "consumables": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "consumable_id": {"type": "string"},
+                "consumable": {"type": "string"},
+                "category": {"type": "string"},
+                "location": {"type": "string"},
+                "remaining": {"type": "integer"},
+                "minimum": {"type": "integer"},
+                "total": {"type": "integer"}
+              }
+            }
+          },
+          "not_judged": {"type": "integer"},
+          "more": {"type": "boolean"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "consumable_id": "identifier",
+        "consumable": "organisational",
+        "category": "organisational",
+        "location": "organisational",
+        "remaining": "organisational",
+        "minimum": "organisational",
+        "total": "organisational",
+        "not_judged": "organisational",
+        "more": "organisational",
+        "count": "organisational"
+      },
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/consumables'",
+          "query": {"limit": "page.size", "offset": "page.offset"},
+          "paginate": {"type": "offset", "items": "objects(get(resp.body, 'rows'))", "size": "500", "limit": "5000"}
+        }
+      ],
+      "output": "cel.bind(xs, r.list.items.filter(c, int(first([get(c, 'min_amt'), 0])) > 0 && int(first([get(c, 'remaining'), 0])) <= int(get(c, 'min_amt'))), {'consumables': xs.map(c, {'consumable_id': text(get(c, 'id', '')), 'consumable': get(c, 'name'), 'category': get(c, 'category.name'), 'location': get(c, 'location.name'), 'remaining': get(c, 'remaining'), 'minimum': get(c, 'min_amt'), 'total': get(c, 'qty')}), 'not_judged': size(r.list.items.filter(c, int(first([get(c, 'min_amt'), 0])) <= 0)), 'more': r.list.more, 'count': size(xs)})"
+    },
+    "list_models": {
+      "title": "List asset models",
+      "description": "Lists the asset models, such as a laptop model, with their IDs, 100 a page. create_assets needs a model ID.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "description": "text to search for in the name or model number"},
+          "offset": {"type": "integer", "description": "how many models to skip; 0 when empty"}
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "model_id": {"type": "string"},
+                "model": {"type": "string"},
+                "model_number": {"type": "string"},
+                "category": {"type": "string"},
+                "manufacturer": {"type": "string"},
+                "assets": {"type": "integer"}
+              }
+            }
+          },
+          "next_offset": {"type": "integer"},
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "model_id": "identifier",
+        "model": "organisational",
+        "model_number": "identifier",
+        "category": "organisational",
+        "manufacturer": "organisational",
+        "assets": "organisational",
+        "next_offset": "organisational",
+        "count": "organisational"
+      },
+      "defaults": {"query": null, "offset": 0},
+      "requests": [
+        {
+          "name": "list",
+          "method": "GET",
+          "path": "'/models'",
+          "query": {"search": "input.query", "limit": "100", "offset": "int(input.offset)"}
+        }
+      ],
+      "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'models': xs.map(x, {'model_id': text(get(x, 'id', '')), 'model': get(x, 'name'), 'model_number': get(x, 'model_number'), 'category': get(x, 'category.name'), 'manufacturer': get(x, 'manufacturer.name'), 'assets': get(x, 'assets_count')}), 'next_offset': int(input.offset) + size(xs) < int(get(r.list.body, 'total', 0)) ? dyn(int(input.offset) + size(xs)) : null, 'count': size(xs)})"
+    },
+    "list_status_labels": {
+      "title": "List status labels",
+      "description": "Lists the status labels an asset can have, such as Ready to Deploy, with their IDs and type: deployable, pending, undeployable or archived. create_assets needs a status ID.",
+      "read_only": true,
+      "input_schema": {"type": "object", "properties": {}},
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"status_id": {"type": "string"}, "label": {"type": "string"}, "type": {"type": "string"}}
+            }
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {
+        "status_id": "identifier",
+        "label": "organisational",
+        "type": "organisational",
+        "count": "organisational"
+      },
+      "requests": [{"name": "list", "method": "GET", "path": "'/statuslabels'", "query": {"limit": "500"}}],
+      "output": "cel.bind(xs, objects(get(r.list.body, 'rows')), {'labels': xs.map(x, {'status_id': text(get(x, 'id', '')), 'label': get(x, 'name'), 'type': get(x, 'type')}), 'count': size(xs)})"
+    },
+    "create_assets": {
+      "title": "Create assets",
+      "description": "Creates up to 100 assets, each with an asset tag, a model ID (list_models) and a status ID (list_status_labels), and optionally a name, a serial number, a purchase date and the warranty in months. The asset tag may be empty only when Snipe-IT numbers assets itself (Admin → Settings → Asset Tags). Snipe-IT checks each asset on its own: created lists those it made, failed the others with the reason, such as a tag that is already used.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "assets": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "properties": {
+                "asset_tag": {"type": "string", "description": "the asset tag, such as EX-0101; unique"},
+                "model_id": {"type": "integer", "description": "the model ID, from list_models"},
+                "status_id": {"type": "integer", "description": "the status ID, from list_status_labels"},
+                "name": {"type": "string", "description": "a name for the asset"},
+                "serial": {"type": "string", "description": "the serial number"},
+                "purchase_date": {"type": "string", "description": "the purchase date, such as 2026-12-01"},
+                "warranty_months": {
+                  "type": "integer",
+                  "description": "the warranty in months, counted from the purchase date"
+                }
+              },
+              "required": ["model_id", "status_id"]
+            },
+            "description": "the assets to create, 1 to 100"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "created": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"asset_id": {"type": "string"}, "asset_tag": {"type": "string"}}
+            }
+          },
+          "failed": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"asset_tag": {"type": "string"}, "reason": {"type": "string"}}}
+          },
+          "count": {"type": "integer"}
+        }
+      },
+      "classes": {"asset_id": "identifier", "asset_tag": "identifier", "reason": "text", "count": "organisational"},
+      "defaults": {"assets": []},
+      "checks": [
+        {"if": "size(input.assets) < 1 || size(input.assets) > 100", "error": "'Give 1 to 100 assets at a time.'"},
+        {
+          "if": "input.assets.exists(a, !present(get(a, 'model_id')) || !present(get(a, 'status_id')))",
+          "error": "'Every asset needs a model_id (list_models gives them) and a status_id (list_status_labels gives them).'"
+        },
+        {
+          "if": "input.assets.exists(a, present(get(a, 'purchase_date')) && !text(get(a, 'purchase_date')).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))",
+          "error": "'Give purchase_date as year-month-day, such as 2026-12-01.'"
+        },
+        {
+          "if": "input.assets.exists(a, present(get(a, 'asset_tag')) && size(input.assets.filter(b, text(get(b, 'asset_tag', '')) == text(get(a, 'asset_tag')))) > 1)",
+          "error": "'The same asset tag is given twice: each asset needs its own tag.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "create",
+          "for_each": "input.assets",
+          "max_items": 100,
+          "concurrency": 2,
+          "method": "POST",
+          "path": "'/hardware'",
+          "json": "compact({'asset_tag': get(item, 'asset_tag'), 'model_id': int(get(item, 'model_id')), 'status_id': int(get(item, 'status_id')), 'name': get(item, 'name'), 'serial': get(item, 'serial'), 'purchase_date': get(item, 'purchase_date'), 'warranty_months': present(get(item, 'warranty_months')) ? dyn(int(get(item, 'warranty_months'))) : null})",
+          "ok_if": "true",
+          "optional": true,
+          "after": [
+            {
+              "if": "size(r.create) > 0 && r.create.all(x, x.status == 401 || x.status == 403)",
+              "code": "permission_denied",
+              "error": "'Snipe-IT did not let this user create assets: give it the permission to create assets under Admin → People (or its group), then try again.'"
+            }
+          ]
+        }
+      ],
+      "output": "cel.bind(done, r.create.filter(x, get(x.body, 'status') == 'success'), {'created': done.map(x, {'asset_id': text(get(x.body, 'payload.id', '')), 'asset_tag': get(x.body, 'payload.asset_tag')}), 'failed': r.create.filter(x, !(get(x.body, 'status') == 'success')).map(x, {'asset_tag': get(x.item, 'asset_tag'), 'reason': cel.bind(ms, get(x.body, 'messages'), type(ms) == map ? ms.map(k, cel.bind(v, ms[k], type(v) == list ? v.map(t, text(t)).join(' ') : text(v))).join(' ') : (type(ms) == string && ms != '' ? ms : 'status ' + string(x.status)))}) + input.assets.filter(a, !r.create.exists(x, x.item == a)).map(a, {'asset_tag': get(a, 'asset_tag'), 'reason': 'no answer from Snipe-IT'}), 'count': size(done)})",
+      "preview": {
+        "target": "size(input.assets) == 1 ? '1 asset' : string(size(input.assets)) + ' assets'",
+        "rows": "input.assets.map(a, {'field': present(get(a, 'asset_tag')) ? text(get(a, 'asset_tag')) : 'New asset', 'before': '', 'after': joinPresent([get(a, 'name'), get(a, 'serial'), present(get(a, 'model_id')) ? dyn('model ' + string(int(get(a, 'model_id')))) : null, present(get(a, 'status_id')) ? dyn('status ' + string(int(get(a, 'status_id')))) : null], ', ')})"
+      },
+      "undo": false,
+      "undo_note": "Delete the assets in Snipe-IT to undo it: open each one and click Delete."
+    },
+    "asset_moves": {
+      "title": "List devices handed out and returned",
+      "description": "Lists the assets checked out and checked in during a period, from the activity report, newest first. It reads the latest moves each way, up to max; more is true when there were more in the period.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "the first day, a date such as 2026-12-01"
+          },
+          "to": {
+            "type": "string",
+            "description": "the last day, included, a date such as 2026-12-31"
+          },
+          "max": {
+            "type": "integer",
+            "description": "the most moves to read each way; 500 when empty",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "handed_out": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "asset_id": {
+                  "type": "string"
+                },
+                "device": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "to": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "date": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "returned": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "asset_id": {
+                  "type": "string"
+                },
+                "device": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "from": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "date": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "handed_out_count": {
+            "type": "integer"
+          },
+          "returned_count": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "classes": {
+        "handed_out": "personal",
+        "returned": "personal",
+        "asset_id": "identifier",
+        "device": "personal",
+        "to": "personal",
+        "from": "personal",
+        "date": "organisational",
+        "handed_out_count": "organisational",
+        "returned_count": "organisational",
+        "more": "organisational"
+      },
+      "defaults": {
+        "max": 500
+      },
+      "require": [
+        "from",
+        "to"
+      ],
+      "checks": [
+        {
+          "if": "!text(input.from).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') || !text(input.to).matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')",
+          "error": "'Give from and to as dates, such as 2026-12-01.'"
+        }
+      ],
+      "requests": [
+        {
+          "name": "checkouts",
+          "method": "GET",
+          "path": "'/reports/activity'",
+          "query": {
+            "item_type": "'asset'",
+            "action_type": "'checkout'",
+            "limit": "int(input.max)",
+            "sort": "'created_at'",
+            "order": "'desc'"
+          }
+        },
+        {
+          "name": "checkins",
+          "method": "GET",
+          "path": "'/reports/activity'",
+          "query": {
+            "item_type": "'asset'",
+            "action_type": "'checkin from'",
+            "limit": "int(input.max)",
+            "sort": "'created_at'",
+            "order": "'desc'"
+          }
+        }
+      ],
+      "output": "cel.bind(lo, text(input.from), cel.bind(hi, text(input.to) + ' 23:59:59', cel.bind(outs, objects(get(r.checkouts.body, 'rows', [])), cel.bind(ins, objects(get(r.checkins.body, 'rows', [])), cel.bind(o, outs.filter(x, text(get(x, 'created_at.datetime', '')) >= lo && text(get(x, 'created_at.datetime', '')) <= hi), cel.bind(i, ins.filter(x, text(get(x, 'created_at.datetime', '')) >= lo && text(get(x, 'created_at.datetime', '')) <= hi), {'handed_out': o.map(x, {'asset_id': text(get(x, 'item.id', '')), 'device': get(x, 'item.name'), 'to': get(x, 'target.name'), 'date': get(x, 'created_at.datetime')}), 'returned': i.map(x, {'asset_id': text(get(x, 'item.id', '')), 'device': get(x, 'item.name'), 'from': get(x, 'target.name'), 'date': get(x, 'created_at.datetime')}), 'handed_out_count': size(o), 'returned_count': size(i), 'more': (size(outs) >= int(input.max) && text(get(outs[size(outs) - 1], 'created_at.datetime', '')) >= lo) || (size(ins) >= int(input.max) && text(get(ins[size(ins) - 1], 'created_at.datetime', '')) >= lo)}))))))"
     }
   },
   "checks": [
@@ -467,11 +1132,76 @@
   "timeout_s": "first([conn.timeout_s, 30])",
   "verify_tls": "conn.verify_tls != false",
   "ca_cert": "type(conn.ca_cert) == string ? conn.ca_cert : ''",
+  "retry": {"status": [429], "max_retries": 3, "max_wait_s": 60},
   "auth": [{"type": "header", "header": "Authorization", "value": "'Bearer ' + text(conn.api_key)"}],
   "error_message": "cel.bind(m, get(body, 'messages', get(body, 'message')), type(m) == string ? m : (m == null ? '' : toJSON(m)))",
   "test": {
     "requests": [{"name": "me", "method": "GET", "path": "'/users/me'"}],
     "output": "{'ok': true, 'username': get(r.me.body, 'username')}"
+  },
+  "index": {
+    "kinds": [
+      {
+        "kind": "device", "label": "Assets", "action": "list_assets",
+        "input": {"limit": "500"},
+        "rows": "out.assets",
+        "next": {"input": "offset", "value": "out.next_offset"},
+        "fields": {"id": "row.asset_id", "title": "text(row.name) != '' ? row.name : row.asset_tag", "state": "row.status",
+                   "created": "row.created_at", "updated": "row.updated_at",
+                   "url": "trimRight(text(conn.base_url), '/') + '/hardware/' + row.asset_id"},
+        "facts": [
+          {"label": "Model", "value": "row.model"},
+          {"label": "Status", "value": "row.status"},
+          {"label": "Serial", "value": "row.serial"},
+          {"label": "Warranty ends", "value": "row.warranty_expires"}
+        ],
+        "links": [{"label": "Assigned to", "kind": "person", "value": "row.assigned_type == 'user' ? row.assigned_username : ''"}]
+      },
+      {
+        "kind": "person", "label": "People", "action": "list_users",
+        "input": {"limit": "500"},
+        "rows": "out.users",
+        "next": {"input": "offset", "value": "out.next_offset"},
+        "fields": {"id": "row.user_id", "title": "row.name", "email": "row.email", "login": "row.username",
+                   "off": "!row.can_sign_in", "created": "row.created_at"}
+      },
+      {
+        "kind": "licence",
+        "label": "Licences",
+        "action": "list_licences",
+        "rows": "out.licences",
+        "next": {
+          "input": "offset",
+          "value": "out.next_offset"
+        },
+        "fields": {
+          "id": "row.licence_id",
+          "title": "row.licence"
+        },
+        "facts": [
+          {
+            "label": "Seats",
+            "value": "string(row.seats)"
+          },
+          {
+            "label": "Free seats",
+            "value": "string(row.free)"
+          },
+          {
+            "label": "Expires",
+            "value": "row.expires"
+          },
+          {
+            "label": "Category",
+            "value": "row.category"
+          },
+          {
+            "label": "Manufacturer",
+            "value": "row.manufacturer"
+          }
+        ]
+      }
+    ]
   },
   "tasks": [
     {
@@ -481,6 +1211,49 @@
       "actions": [
         "find_user",
         "list_user_assets"
+      ],
+      "description": "List the assets checked out to a person.",
+      "family": "devices",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Whose assets",
+          "type": "person",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "list",
+          "title": "List what they have",
+          "action": "list_user_assets",
+          "when": "input.person.found",
+          "input": {
+            "user_id": "input.person.id"
+          },
+          "show": {
+            "label": "Their assets",
+            "rows": "out.assets",
+            "columns": [
+              {
+                "label": "Asset tag",
+                "value": "row.asset_tag"
+              },
+              {
+                "label": "Name",
+                "value": "row.name"
+              },
+              {
+                "label": "Model",
+                "value": "row.model"
+              },
+              {
+                "label": "Serial",
+                "value": "row.serial"
+              }
+            ]
+          }
+        }
       ]
     },
     {
@@ -492,6 +1265,77 @@
         "list_user_assets",
         "check_in_asset",
         "set_sign_in"
+      ],
+      "description": "Check in everything checked out to someone who left, and stop them from signing in.",
+      "family": "devices",
+      "inputs": [
+        {
+          "key": "person",
+          "label": "Who left",
+          "type": "person",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "list",
+          "title": "List what they have",
+          "action": "list_user_assets",
+          "when": "input.person.found",
+          "input": {
+            "user_id": "input.person.id"
+          },
+          "show": {
+            "label": "Their assets",
+            "rows": "out.assets",
+            "columns": [
+              {
+                "label": "Asset tag",
+                "value": "row.asset_tag"
+              },
+              {
+                "label": "Name",
+                "value": "row.name"
+              },
+              {
+                "label": "Model",
+                "value": "row.model"
+              },
+              {
+                "label": "Serial",
+                "value": "row.serial"
+              }
+            ]
+          }
+        },
+        {
+          "key": "check_in",
+          "title": "Take each one back",
+          "action": "check_in_asset",
+          "when": "input.person.found && steps.list.ok",
+          "each": "steps.list.out.assets",
+          "input": {
+            "asset_tag": "item.asset_tag"
+          }
+        },
+        {
+          "key": "sign_in",
+          "title": "Stop them from signing in to Snipe-IT",
+          "action": "set_sign_in",
+          "optional": true,
+          "when": "input.person.found",
+          "input": {
+            "user_id": "input.person.id",
+            "can_sign_in": "false"
+          },
+          "undo": {
+            "action": "set_sign_in",
+            "input": {
+              "user_id": "input.user_id",
+              "can_sign_in": "true"
+            }
+          }
+        }
       ]
     },
     {
@@ -502,11 +1346,406 @@
         "find_asset",
         "find_user",
         "check_out_asset"
+      ],
+      "description": "Check out a laptop or other device to a person.",
+      "family": "devices",
+      "inputs": [
+        {
+          "key": "device",
+          "label": "Which device",
+          "type": "device",
+          "required": true
+        },
+        {
+          "key": "person",
+          "label": "Who gets it",
+          "type": "person",
+          "required": true
+        },
+        {
+          "key": "due",
+          "label": "Due back on",
+          "help": "Leave it empty if they keep it.",
+          "type": "date"
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the device",
+          "action": "list_assets",
+          "input": {
+            "query": "input.device.title",
+            "limit": "500"
+          },
+          "show": {
+            "label": "Device",
+            "rows": "out.assets.filter(a, a.asset_id == input.device.id)",
+            "columns": [
+              {
+                "label": "Asset tag",
+                "value": "row.asset_tag"
+              },
+              {
+                "label": "Name",
+                "value": "row.name"
+              },
+              {
+                "label": "Model",
+                "value": "row.model"
+              },
+              {
+                "label": "Status",
+                "value": "row.status"
+              },
+              {
+                "label": "Assigned to",
+                "value": "row.assigned_to"
+              }
+            ]
+          }
+        },
+        {
+          "key": "check_out",
+          "title": "Check it out to them",
+          "action": "check_out_asset",
+          "when": "steps.find.ok && size(steps.find.out.assets.filter(a, a.asset_id == input.device.id)) > 0",
+          "input": {
+            "asset_tag": "steps.find.out.assets.filter(a, a.asset_id == input.device.id)[0].asset_tag",
+            "user_id": "input.person.id",
+            "expected_checkin": "input.due"
+          },
+          "undo": {
+            "action": "check_in_asset",
+            "input": {
+              "asset_tag": "input.asset_tag"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "warranties_ending",
+      "title": "Check warranties that end soon",
+      "request": "In {system}, list the assets whose warranty ends before the end of next quarter, and who has each one.",
+      "actions": [
+        "warranties_ending"
+      ],
+      "description": "List the assets whose warranty ends before a day, and who has each one.",
+      "family": "devices",
+      "inputs": [
+        {
+          "key": "before",
+          "label": "Ends on or before",
+          "type": "date",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the warranties that end",
+          "action": "warranties_ending",
+          "input": {
+            "before": "input.before"
+          },
+          "show": {
+            "label": "Warranties that end",
+            "rows": "out.assets",
+            "columns": [
+              {
+                "label": "Asset tag",
+                "value": "row.asset_tag"
+              },
+              {
+                "label": "Name",
+                "value": "row.name"
+              },
+              {
+                "label": "Model",
+                "value": "row.model"
+              },
+              {
+                "label": "Assigned to",
+                "value": "row.assigned_to"
+              },
+              {
+                "label": "Warranty ends",
+                "value": "row.warranty_expires"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "stock_check",
+      "title": "Check audits and supplies",
+      "request": "In {system}, list the assets whose audit is overdue and the consumables that are running low.",
+      "actions": [
+        "audits_due",
+        "low_consumables"
+      ],
+      "description": "List the assets whose audit is due or overdue, and the supplies that are running low.",
+      "family": "devices",
+      "steps": [
+        {
+          "key": "audits",
+          "title": "Find the audits due",
+          "action": "audits_due",
+          "input": {
+            "which": "'both'"
+          },
+          "show": {
+            "label": "Audits due",
+            "rows": "out.assets",
+            "columns": [
+              {
+                "label": "Asset tag",
+                "value": "row.asset_tag"
+              },
+              {
+                "label": "Name",
+                "value": "row.name"
+              },
+              {
+                "label": "Audit",
+                "value": "row.audit"
+              },
+              {
+                "label": "Next audit",
+                "value": "row.next_audit_date"
+              },
+              {
+                "label": "Location",
+                "value": "row.location"
+              }
+            ]
+          }
+        },
+        {
+          "key": "supplies",
+          "title": "Find the supplies running low",
+          "action": "low_consumables",
+          "input": {},
+          "show": {
+            "label": "Supplies running low",
+            "rows": "out.consumables",
+            "columns": [
+              {
+                "label": "Supply",
+                "value": "row.consumable"
+              },
+              {
+                "label": "Location",
+                "value": "row.location"
+              },
+              {
+                "label": "Left",
+                "value": "row.remaining"
+              },
+              {
+                "label": "Minimum",
+                "value": "row.minimum"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "take_back",
+      "title": "Take back a device",
+      "description": "Check a laptop or other device back in, so it is free to hand out again.",
+      "family": "devices",
+      "inputs": [
+        {
+          "key": "device",
+          "label": "Which device",
+          "type": "device",
+          "required": true
+        }
+      ],
+      "steps": [
+        {
+          "key": "find",
+          "title": "Find the device",
+          "action": "list_assets",
+          "input": {
+            "query": "input.device.title",
+            "limit": "500"
+          },
+          "show": {
+            "label": "Device",
+            "rows": "out.assets.filter(a, a.asset_id == input.device.id)",
+            "columns": [
+              {
+                "label": "Asset tag",
+                "value": "row.asset_tag"
+              },
+              {
+                "label": "Name",
+                "value": "row.name"
+              },
+              {
+                "label": "Model",
+                "value": "row.model"
+              },
+              {
+                "label": "Status",
+                "value": "row.status"
+              },
+              {
+                "label": "Assigned to",
+                "value": "row.assigned_to"
+              }
+            ]
+          }
+        },
+        {
+          "key": "check_in",
+          "title": "Take it back",
+          "action": "check_in_asset",
+          "when": "steps.find.ok && size(steps.find.out.assets.filter(a, a.asset_id == input.device.id)) > 0",
+          "input": {
+            "asset_tag": "steps.find.out.assets.filter(a, a.asset_id == input.device.id)[0].asset_tag"
+          }
+        }
+      ]
+    },
+    {
+      "key": "leaving",
+      "title": "Collect their equipment",
+      "recipe": "someone_leaving",
+      "steps": [
+        {
+          "key": "list",
+          "title": "List what they have",
+          "action": "list_user_assets",
+          "when": "input.person.found",
+          "input": {
+            "user_id": "input.person.id"
+          },
+          "show": {
+            "label": "Their assets",
+            "rows": "out.assets",
+            "columns": [
+              {
+                "label": "Asset tag",
+                "value": "row.asset_tag"
+              },
+              {
+                "label": "Name",
+                "value": "row.name"
+              },
+              {
+                "label": "Model",
+                "value": "row.model"
+              },
+              {
+                "label": "Serial",
+                "value": "row.serial"
+              }
+            ]
+          }
+        },
+        {
+          "key": "check_in",
+          "title": "Take each one back",
+          "action": "check_in_asset",
+          "when": "input.person.found && steps.list.ok",
+          "each": "steps.list.out.assets",
+          "input": {
+            "asset_tag": "item.asset_tag"
+          },
+          "optional": true
+        },
+        {
+          "key": "sign_in",
+          "title": "Stop them from signing in to Snipe-IT",
+          "action": "set_sign_in",
+          "optional": true,
+          "when": "input.person.found",
+          "input": {
+            "user_id": "input.person.id",
+            "can_sign_in": "false"
+          },
+          "undo": {
+            "action": "set_sign_in",
+            "input": {
+              "user_id": "input.user_id",
+              "can_sign_in": "true"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "key": "devices",
+      "title": "Devices handed out and returned",
+      "family": "devices",
+      "recipe": "report",
+      "steps": [
+        {
+          "key": "moves",
+          "title": "Count the devices handed out and returned",
+          "action": "asset_moves",
+          "input": {
+            "from": "input.period.from",
+            "to": "input.period.to"
+          },
+          "show": {
+            "label": "Devices",
+            "rows": "[out]",
+            "columns": [
+              {
+                "label": "Handed out",
+                "value": "row.handed_out_count"
+              },
+              {
+                "label": "Returned",
+                "value": "row.returned_count"
+              }
+            ]
+          }
+        },
+        {
+          "key": "handed_out",
+          "title": "List the devices handed out",
+          "action": "asset_moves",
+          "input": {
+            "from": "input.period.from",
+            "to": "input.period.to"
+          },
+          "show": {
+            "label": "Handed out",
+            "rows": "out.handed_out",
+            "columns": [
+              {
+                "label": "Device",
+                "value": "row.device"
+              },
+              {
+                "label": "To whom",
+                "value": "row.to"
+              },
+              {
+                "label": "Date",
+                "value": "row.date"
+              }
+            ]
+          }
+        }
       ]
     }
   ],
   "translations": {
     "ro": {
+      "{count} assets in {system} are due for an audit": "{count} active din {system} trebuie inventariate",
+      "Licence seats nobody uses": "Locuri de licență pe care nu le folosește nimeni",
+      "{count} licences in {system} have seats nobody uses": "{count} licențe din {system} au locuri pe care nu le folosește nimeni",
+      "Licences running out of seats": "Licențe care rămân fără locuri",
+      "{count} licences in {system} are running out of free seats": "{count} licențe din {system} rămân fără locuri libere",
       "Find assets in Snipe-IT, check them out to people and back in, and manage people.": "Găsește active în Snipe-IT, predă-le persoanelor și primește-le înapoi și gestionează persoanele.",
       "Server address": "Adresa serverului",
       "The address of your Snipe-IT server, without anything after the host name.": "Adresa serverului tău Snipe-IT, fără nimic după numele gazdei.",
@@ -522,7 +1761,7 @@
       "Leave on. Turn off only for a test system that uses a certificate it made itself.": "Lasă pornit. Oprește doar pentru un sistem de test care folosește un certificat creat de el însuși.",
       "CA certificate": "Certificat CA",
       "A PEM certificate authority to trust, for a server whose certificate a private authority signed. Empty uses the system authorities.": "O autoritate de certificare PEM în care să ai încredere, pentru un server al cărui certificat a fost semnat de o autoritate privată. Dacă o lași goală, se folosesc autoritățile din sistem.",
-      "Sign in to Snipe-IT as an administrator and create a user for incentru under Admin → People. Give it permission to view and check out assets, and to create and edit users if incentru should do that.": "Autentifică-te în Snipe-IT ca administrator și creează un utilizator pentru incentru în Admin → People. Dă-i permisiunea de a vedea și de a preda active și, dacă incentru trebuie să facă asta, de a crea și edita utilizatori.",
+      "Sign in to Snipe-IT as an administrator and create a user for incentru under Admin → People. Give it permission to view and check out assets and to view users, and to create and edit users if incentru should do that.": "Autentifică-te în Snipe-IT ca administrator și creează un utilizator pentru incentru în Admin → People. Dă-i permisiunea de a vedea și de a preda active, de a vedea utilizatorii și, dacă incentru trebuie să facă asta, de a crea și edita utilizatori.",
       "Sign in as that user, click the name at the top right and choose Manage API Keys.": "Autentifică-te cu acel utilizator, apasă numele din dreapta sus și alege Manage API Keys.",
       "Click Create New Token, type incentru as the name and click Create.": "Apasă Create New Token, scrie incentru ca nume și apasă Create.",
       "Copy the token straight away, because Snipe-IT shows it only once. Paste it here with your server's address.": "Copiază tokenul imediat, pentru că Snipe-IT îl arată o singură dată. Lipește-l aici împreună cu adresa serverului tău.",
@@ -542,8 +1781,165 @@
       "Find an asset": "Găsește un activ",
       "Find a person": "Găsește o persoană",
       "List assets": "Listează activele",
+      "List people": "Listează persoanele",
+      "Assets": "Active",
+      "People": "Persoane",
+      "Model": "Model",
+      "Status": "Stare",
+      "Serial": "Serie",
+      "Warranty ends": "Garanția expiră",
+      "Assigned to": "Predat lui",
       "List the assets of a person": "Listează activele unei persoane",
-      "Allow or block sign-in": "Permite sau blochează autentificarea"
+      "Allow or block sign-in": "Permite sau blochează autentificarea",
+      "To find warranties, audits, licences and consumables and to create assets, also give that user permission to view licences, consumables, models and status labels and to create assets.": "Ca să găsești garanții, inventarieri, licențe și consumabile și să creezi active, dă-i acelui utilizator și permisiunea de a vedea licențele, consumabilele, modelele și etichetele de stare și de a crea active.",
+      "Check warranties that end soon": "Verifică garanțiile care se termină curând",
+      "In {system}, list the assets whose warranty ends before the end of next quarter, and who has each one.": "În {system}, listează activele a căror garanție se termină înainte de sfârșitul trimestrului următor și cine are fiecare activ.",
+      "Check audits and supplies": "Verifică inventarierile și consumabilele",
+      "In {system}, list the assets whose audit is overdue and the consumables that are running low.": "În {system}, listează activele a căror inventariere a întârziat și consumabilele pe terminate.",
+      "Find assets due for an audit": "Găsește activele de inventariat",
+      "Create assets": "Creează active",
+      "Delete the assets in Snipe-IT to undo it: open each one and click Delete.": "Șterge activele în Snipe-IT ca să anulezi: deschide-le pe fiecare și apasă Delete.",
+      "New asset": "Activ nou",
+      "List software licences": "Listează licențele software",
+      "List asset models": "Listează modelele de active",
+      "List status labels": "Listează etichetele de stare",
+      "Find consumables that are running low": "Găsește consumabilele pe terminate",
+      "Find warranties that end soon": "Găsește garanțiile care se termină curând",
+      "Asset tag": "Etichetă de inventar",
+      "Name": "Nume",
+      "List the assets checked out to a person.": "Listează echipamentele date unei persoane.",
+      "Whose assets": "Echipamentele cui",
+      "List what they have": "Listează ce are",
+      "Their assets": "Echipamentele sale",
+      "Check in everything checked out to someone who left, and stop them from signing in.": "Primește înapoi tot ce i s-a dat cuiva care a plecat și blochează-i autentificarea.",
+      "Who left": "Cine a plecat",
+      "Take each one back": "Primește înapoi fiecare echipament",
+      "Stop them from signing in to Snipe-IT": "Blochează-i autentificarea în Snipe-IT",
+      "Check out a laptop or other device to a person.": "Dă unei persoane un laptop sau alt dispozitiv.",
+      "Which device": "Ce dispozitiv",
+      "Who gets it": "Cine îl primește",
+      "Due back on": "De returnat pe",
+      "Leave it empty if they keep it.": "Lasă gol dacă îl păstrează.",
+      "Find the device": "Găsește dispozitivul",
+      "Device": "Dispozitiv",
+      "Check it out to them": "Dă-i-l",
+      "List the assets whose warranty ends before a day, and who has each one.": "Listează echipamentele a căror garanție se termină până la o anumită zi și cine are fiecare echipament.",
+      "Ends on or before": "Se termină cel târziu pe",
+      "Find the warranties that end": "Găsește garanțiile care se termină",
+      "Warranties that end": "Garanții care se termină",
+      "List the assets whose audit is due or overdue, and the supplies that are running low.": "Listează echipamentele cu inventarierea scadentă sau întârziată și consumabilele pe terminate.",
+      "Find the audits due": "Găsește inventarierile scadente",
+      "Audits due": "Inventarieri scadente",
+      "Audit": "Inventariere",
+      "Next audit": "Următoarea inventariere",
+      "Location": "Locație",
+      "Find the supplies running low": "Găsește consumabilele pe terminate",
+      "Supplies running low": "Consumabile pe terminate",
+      "Supply": "Consumabil",
+      "Left": "Rămase",
+      "Minimum": "Minim",
+      "Take back a device": "Primește înapoi un dispozitiv",
+      "Check a laptop or other device back in, so it is free to hand out again.": "Primește înapoi un laptop sau alt dispozitiv, ca să poată fi dat din nou.",
+      "Take it back": "Primește-l înapoi",
+      "Collect their equipment": "Strânge-le echipamentele",
+      "Date": "Data",
+      "To whom": "Cui",
+      "Returned": "Returnate",
+      "Handed out": "Predate",
+      "Devices": "Dispozitive",
+      "List the devices handed out": "Listează dispozitivele predate",
+      "Count the devices handed out and returned": "Numără dispozitivele predate și returnate",
+      "Devices handed out and returned": "Dispozitive predate și returnate",
+      "List devices handed out and returned": "Listează dispozitivele predate și returnate",
+      "Licences": "Licențe",
+      "Seats": "Locuri",
+      "Free seats": "Locuri libere",
+      "Expires": "Expiră",
+      "Category": "Categorie",
+      "Manufacturer": "Producător",
+      "Accounts unused for 90 days": "Conturi nefolosite de 90 de zile",
+      "{count} accounts in {system} haven't been used for 90 days": "{count} conturi din {system} nu au fost folosite de 90 de zile",
+      "Licences about to expire": "Licențe care expiră în curând",
+      "{count} software licences in {system} expire within 30 days": "{count} licențe software din {system} expiră în următoarele 30 de zile",
+      "Warranties ending within 30 days": "Garanții care se termină în 30 de zile",
+      "{count} assets in {system} have a warranty that ends within 30 days": "{count} echipamente din {system} au o garanție care se termină în următoarele 30 de zile"
     }
-  }
+  },
+  "watches": [
+    {
+      "key": "audits_due",
+      "title": "Audits due",
+      "topic": "audit_due",
+      "read": {
+        "action": "audits_due",
+        "input": {
+          "which": "'both'"
+        },
+        "items": "out.assets.map(a, {'id': a.asset_id, 'title': text(a.name) != '' ? text(a.asset_tag) + ' ' + text(a.name) : text(a.asset_tag)})"
+      },
+      "says": "{count} assets in {system} are due for an audit",
+      "fix": "stock_check"
+    },
+    {
+      "key": "unused_seats",
+      "title": "Licence seats nobody uses",
+      "topic": "unused_licences",
+      "read": {
+        "action": "list_licences",
+        "input": {},
+        "items": "out.licences.filter(l, l.free != null && l.free > 0).map(l, {'id': l.licence_id, 'title': l.licence})"
+      },
+      "says": "{count} licences in {system} have seats nobody uses"
+    },
+    {
+      "key": "seats_running_out",
+      "title": "Licences running out of seats",
+      "read": {
+        "action": "list_licences",
+        "input": {},
+        "items": "out.licences.filter(l, l.minimum != null && l.free != null && l.minimum > 0 && l.free <= l.minimum).map(l, {'id': l.licence_id, 'title': l.licence})"
+      },
+      "says": "{count} licences in {system} are running out of free seats"
+    },
+    {
+      "key": "unused_accounts",
+      "title": "Accounts unused for 90 days",
+      "topic": "unused_accounts",
+      "read": {
+        "action": "list_users",
+        "input": {
+          "limit": "500"
+        },
+        "items": "out.users.filter(u, u.can_sign_in == true && text(u.last_login) < day(now, -90) && text(u.created_at) < day(now, -90)).map(u, {'id': text(u.user_id), 'title': text(u.username) != '' ? text(u.username) : text(u.name)})"
+      },
+      "says": "{count} accounts in {system} haven't been used for 90 days"
+    },
+    {
+      "key": "licences_expiring",
+      "title": "Licences about to expire",
+      "read": {
+        "action": "list_licences",
+        "input": {
+          "expires_before": "day(now, 30)"
+        },
+        "items": "out.licences.filter(l, text(l.expires) >= day(now)).map(l, {'id': text(l.licence_id), 'title': text(l.licence)})"
+      },
+      "says": "{count} software licences in {system} expire within 30 days"
+    },
+    {
+      "key": "warranties_ending",
+      "title": "Warranties ending within 30 days",
+      "topic": "warranty_ending",
+      "read": {
+        "action": "warranties_ending",
+        "input": {
+          "before": "day(now, 30)",
+          "after": "day(now)"
+        },
+        "items": "out.assets.map(a, {'id': text(a.asset_id), 'title': (text(a.asset_tag) + ' ' + text(a.name)).trim()})"
+      },
+      "says": "{count} assets in {system} have a warranty that ends within 30 days",
+      "fix": "warranties_ending"
+    }
+  ]
 }

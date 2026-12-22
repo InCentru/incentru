@@ -4,6 +4,12 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- The WordPress and WooCommerce integrations come with incentru, so Example Org's website and
+  shop start without a download. The bundled Zendesk (1.11.0), Freshdesk (1.8.0), ServiceNow
+  (1.9.0) and Snipe-IT (1.9.0) integrations are their newest releases. Reports
+  now show tickets opened, solved and waiting with the oldest open ones for the helpdesks, devices
+  handed out and returned for Snipe-IT, sales with the best-selling products for the shop, and
+  posts and comments for WordPress.
 - Tasks started from a person's page find that person on a new computer too. Before the first
   system was added, the task engine could not read the list of people, so the check step showed
   an internal number and an error instead of the person.

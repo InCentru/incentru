@@ -445,43 +445,43 @@
   },
   {
     "key": "freshdesk",
-    "version": "1.4.0",
+    "version": "1.8.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "freshdesk",
-      "version": "1.4.0",
+      "version": "1.8.0",
       "name": "Freshdesk",
       "kind": "declarative",
       "contract": 1,
-      "language": 4,
+      "language": 7,
       "category": "helpdesk",
       "description": "Find and read Freshdesk tickets, contacts and help articles, reply to customers, update tickets in bulk and see overdue tickets and ratings.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "freshdesk/v1.4.0",
-        "commit": "245fc1731386c15d1263eaebb1405af782493192"
+        "tag": "freshdesk/v1.8.0",
+        "commit": "2dbfe802262e321b04f5772633db2bdc17ccefe0"
       },
       "bundle": {
-        "name": "freshdesk-1.4.0.tar.gz",
-        "sha256": "298f90c629b3f42087737149546a445547b121e1c691c001a34b15859a000987",
-        "size": 18085
+        "name": "freshdesk-1.8.0.tar.gz",
+        "sha256": "c40708ebf2f90490457509475ff40eca305bf34687b5006fe8e3de2c6d024b4e",
+        "size": 23285
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "5dbfbbc420be326145803f1436dbc1059d23bdac38c784b99813d63d1cfe3d97",
-          "size": 1401
+          "sha256": "b5a7adb0bd2adc6c6dde21433c0049c983d84ad41944e5d39937054493808621",
+          "size": 2697
         },
         {
           "path": "README.md",
-          "sha256": "3c6d56ebff3438b99b5d8ece2b10b4eb1bee2a70684d9336f2034d8672f29a5d",
-          "size": 5451
+          "sha256": "3346e9a9199682f012113d813b9513c4b0d4e88dfe1240d381f199807a4b8dbe",
+          "size": 6348
         },
         {
           "path": "connector.json",
-          "sha256": "3b344b26f7f9bcb7792332ae0641d9e0f4f05f5970619d861fe497fed6494abc",
-          "size": 68268
+          "sha256": "65e5576771782f44a9494e59c67af22068540dd47e0672f6d723ca817623c062",
+          "size": 95377
         },
         {
           "path": "logo.svg",
@@ -534,6 +534,21 @@
           "size": 709
         },
         {
+          "path": "tests/list_articles.json",
+          "sha256": "12711d473e1d9693a02cff969428b04e1139c115aeb57e41edb97c99ae5d2ecf",
+          "size": 1162
+        },
+        {
+          "path": "tests/list_contacts.json",
+          "sha256": "0050343364304ba32b55c0203d70f35560709bf4c7472758e7eed5da344be5ac",
+          "size": 949
+        },
+        {
+          "path": "tests/list_contacts_last_page.json",
+          "sha256": "37f85adf2612d6a4d7dd10b78685d8549ee8e981b5826ab687f61df843253c51",
+          "size": 525
+        },
+        {
           "path": "tests/list_groups.json",
           "sha256": "f46ba678a29f7112b0d51e4ce2985bba33d477b81c87a3b9afca1757d35c6991",
           "size": 562
@@ -542,6 +557,11 @@
           "path": "tests/list_tickets.json",
           "sha256": "79821a4030214a141be1b7f4fe73e1d2509941722a8b6887ac36c44855692c52",
           "size": 1178
+        },
+        {
+          "path": "tests/oldest_open_tickets.json",
+          "sha256": "f765dfe5ea6edf056c62460531ce8a8681944e01f26ff83d3115900496e9fb95",
+          "size": 1079
         },
         {
           "path": "tests/overdue_tickets.json",
@@ -584,6 +604,11 @@
           "size": 539
         },
         {
+          "path": "tests/ticket_counts.json",
+          "sha256": "11a690ff994427d6e416bf2291f344c386b7f14796918e195272398409bc561f",
+          "size": 462
+        },
+        {
           "path": "tests/update_ticket.json",
           "sha256": "7322ea2e2bad522d26de961fd2e6eaa5741381091402668e826f5a9f61307f79",
           "size": 543
@@ -599,7 +624,7 @@
           "size": 218
         }
       ],
-      "digest": "3b344b26f7f9bcb7792332ae0641d9e0f4f05f5970619d861fe497fed6494abc",
+      "digest": "65e5576771782f44a9494e59c67af22068540dd47e0672f6d723ca817623c062",
       "compatibility": {
         "system": "Freshdesk",
         "results": [
@@ -607,16 +632,16 @@
             "api": "REST v2",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-14",
-            "incentru": "v0.3.1-0.20261210204733-e7aecf3e194f"
+            "date": "2026-12-22",
+            "incentru": "v0.3.1-0.20261219003215-333a4d4dec66"
           }
         ]
       },
-      "released": "2026-12-16T19:17:12Z"
+      "released": "2026-12-22T19:27:35Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "32c8DYNMBxsNGtmmM7gANHyz8wIxJeADh+5sPfUvsGlDDlp+TSJDGwnTqbmHAeNvFqkjGDJbkDollO9pHLjVBQ=="
+      "signature": "hhkDb7Xt9ahGb9zyrS1Q01tj3l2Ne8PRtyk3kNtrWJzA1v6dn79uS+iXKO1rvAfC7MdDRPfb+PgKcvDhzSfKAQ=="
     }
   },
   {
@@ -2453,43 +2478,43 @@
   },
   {
     "key": "servicenow",
-    "version": "1.3.0",
+    "version": "1.9.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "servicenow",
-      "version": "1.3.0",
+      "version": "1.9.0",
       "name": "ServiceNow",
       "kind": "declarative",
       "contract": 1,
-      "language": 4,
+      "language": 7,
       "category": "helpdesk",
       "description": "Open and update ServiceNow incidents, update records in bulk, see breached SLAs and survey answers, query any table and manage users.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "servicenow/v1.3.0",
-        "commit": "245fc1731386c15d1263eaebb1405af782493192"
+        "tag": "servicenow/v1.9.0",
+        "commit": "2dbfe802262e321b04f5772633db2bdc17ccefe0"
       },
       "bundle": {
-        "name": "servicenow-1.3.0.tar.gz",
-        "sha256": "7e47bcc856ab7ddb2467cc0fa573296eb2c50de106fcf4b25d60d60f6d79f89c",
-        "size": 13425
+        "name": "servicenow-1.9.0.tar.gz",
+        "sha256": "769b44426d90e40304081e8a29210757a387b2b0012d6aa2084b3caecbb37ef8",
+        "size": 16929
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "35f924a72b9049f81b5b7acb5b0542590199ec1639d102d78011288f57eada10",
-          "size": 1165
+          "sha256": "b173b03a0ef314c2f85013d82b89c42f86ea6683c5290c9f2a93dde7d27e27fa",
+          "size": 2514
         },
         {
           "path": "README.md",
-          "sha256": "0364398c817b062152f0bfb5ee666cd2506d774da3e76a69729782e51c5af12f",
-          "size": 4734
+          "sha256": "6b4958effc656641c7170486906e10437cdf9e4cebd4982a9efed33121c5c1c8",
+          "size": 4991
         },
         {
           "path": "connector.json",
-          "sha256": "0c14ce6d6f5e06241d47ddb7c5112055e9d14b82e31459e3f5dd4d457ed6b4f1",
-          "size": 44646
+          "sha256": "1faff40b81d44097a6b66d572ca5fc49192544c24ab8111940e155196cf44117",
+          "size": 57027
         },
         {
           "path": "logo.svg",
@@ -2527,9 +2552,34 @@
           "size": 647
         },
         {
+          "path": "tests/index_articles.json",
+          "sha256": "bf6320f632500e995d2b0e214e45551997c881954407964b366def141e50a7a2",
+          "size": 1366
+        },
+        {
+          "path": "tests/index_incidents.json",
+          "sha256": "41bb4da4dc0fe21ba6d0ed8bb03bc8d91e8715531580940527927608465dc3b3",
+          "size": 2139
+        },
+        {
+          "path": "tests/index_users.json",
+          "sha256": "31591d73d6ec1cb6c933e479968be355930add893a756b0e441fd1f123e2678b",
+          "size": 1532
+        },
+        {
           "path": "tests/query_table.json",
           "sha256": "2d416c0e690f2944d101f3452148b3d1becb030023480a34490c64573c3aa3f0",
           "size": 830
+        },
+        {
+          "path": "tests/query_table_last_page.json",
+          "sha256": "979d80974ee84b6434a17b3b4490e424cc93067d709722e8c86ff616376ecf18",
+          "size": 1023
+        },
+        {
+          "path": "tests/query_table_short_page.json",
+          "sha256": "389d4ad4c4e3987f6788abc5953dd6821fa7a7fa1015b38a5d54c42ecd93a133",
+          "size": 1168
         },
         {
           "path": "tests/survey_results.json",
@@ -2550,6 +2600,11 @@
           "path": "tests/test.json",
           "sha256": "b1fd294562273c4398ce839240e750164241daac375ddd0d4ad67a8aac62cd0b",
           "size": 454
+        },
+        {
+          "path": "tests/ticket_counts.json",
+          "sha256": "b6f78300e08f4a077811d34b21804c755061d77ac06d1e50f9460bb6101995ff",
+          "size": 635
         },
         {
           "path": "tests/update_incident.json",
@@ -2577,7 +2632,7 @@
           "size": 331
         }
       ],
-      "digest": "0c14ce6d6f5e06241d47ddb7c5112055e9d14b82e31459e3f5dd4d457ed6b4f1",
+      "digest": "1faff40b81d44097a6b66d572ca5fc49192544c24ab8111940e155196cf44117",
       "compatibility": {
         "system": "ServiceNow",
         "results": [
@@ -2585,16 +2640,16 @@
             "api": "Table API",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-14",
-            "incentru": "v0.3.1-0.20261210204733-e7aecf3e194f"
+            "date": "2026-12-22",
+            "incentru": "v0.3.1-0.20261219003215-333a4d4dec66"
           }
         ]
       },
-      "released": "2026-12-16T19:17:13Z"
+      "released": "2026-12-22T19:27:36Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "WWjicUsbsrUX30bVtFQnT9su32NpVOZyGYIle2ZB2DvDbLAkcwGYupSC9jA9VCCnfO/gpSDGKp6K/DJhVWJPCw=="
+      "signature": "Hp/mIXrc+aXF38JDm1ZIK8jB+3ne6rDIhykYLiIV1hgaq8xxf59YQQSycUG/251GKZYMFB2lU0yoyc7vqkh4Aw=="
     }
   },
   {
@@ -2705,48 +2760,68 @@
   },
   {
     "key": "snipe_it",
-    "version": "1.2.0",
+    "version": "1.9.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "snipe_it",
-      "version": "1.2.0",
+      "version": "1.9.0",
       "name": "Snipe-IT",
       "kind": "declarative",
       "contract": 1,
-      "language": 4,
+      "language": 7,
       "category": "assets",
       "description": "Find assets in Snipe-IT, check them out to people and back in, and manage people.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "snipe_it/v1.2.0",
-        "commit": "e766d5d9ae7423cc6736d43ee682b7f178f14fb6"
+        "tag": "snipe_it/v1.9.0",
+        "commit": "2dbfe802262e321b04f5772633db2bdc17ccefe0"
       },
       "bundle": {
-        "name": "snipe_it-1.2.0.tar.gz",
-        "sha256": "b13c4f4561ad7046e1245e8c70450d01e5a8f4bb2eb080359e9c7dce3cca0a49",
-        "size": 8111
+        "name": "snipe_it-1.9.0.tar.gz",
+        "sha256": "795bf05eb0f7bc3a7fad020a7fd8c1cba0d89951c0a2258c2b3f5c76192f2e5c",
+        "size": 21235
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "5e3f5719e98c70cbeb370fa693745f82d0b4be02525841010dde05f9fc8f26a7",
-          "size": 802
+          "sha256": "b1499d4de44a81bb358d349fab41092c8588a4f58b224124603ccf02b7b9dfef",
+          "size": 2999
         },
         {
           "path": "README.md",
-          "sha256": "a4263282547243a1b72d5d911008e23fc3817fae6bdc9e9ee94729d92895d1b3",
-          "size": 3153
+          "sha256": "df0c78e2585475f5699daa7d69f4a0a798b6358a6decf00509f14e227aed31f3",
+          "size": 6502
         },
         {
           "path": "connector.json",
-          "sha256": "8867ffec20b67e66a1d849f6550337bd7d5b91ea813a7be3bb2dbfe2761fff6e",
-          "size": 26061
+          "sha256": "53ae5021b7cd753cf0bbf2b3b2dbfebc0496de77112d717e5c703a8f13113d09",
+          "size": 81965
         },
         {
           "path": "logo.svg",
           "sha256": "3d3320dcb4cf7f7b2079636cae19f3795357dd23c96f84b47412cf090f28c392",
           "size": 329
+        },
+        {
+          "path": "tests/asset_moves.json",
+          "sha256": "bb9c09d0abef0af5895eae338b1649023cb15e602a1a277f444fd2b01fd6214e",
+          "size": 2196
+        },
+        {
+          "path": "tests/asset_moves_more.json",
+          "sha256": "be906cb5d7ba59de75128a1e555d9e293e8a5fa84bd9423f39b9be61993a2972",
+          "size": 1462
+        },
+        {
+          "path": "tests/audits_due.json",
+          "sha256": "85fb28e9929ae7ef967f0f60ee960ce2379cfba8862a1fd0137c76e18626dc72",
+          "size": 2296
+        },
+        {
+          "path": "tests/audits_due_overdue.json",
+          "sha256": "0ba23c86f4574116e42a68c00d2694ca7e1522a23360a3c17d34fa208a6a397d",
+          "size": 858
         },
         {
           "path": "tests/check_in_asset.json",
@@ -2757,6 +2832,31 @@
           "path": "tests/check_out_asset.json",
           "sha256": "00de5bc63d54bf1f9a83e27c89c7b3360d871e9ffab6c5c69fc652fa37b731e8",
           "size": 1119
+        },
+        {
+          "path": "tests/create_assets.json",
+          "sha256": "a831458e1995b84ca5187c8153ddf737e60894a7ae8827afea1e368ad4e9c6f5",
+          "size": 738
+        },
+        {
+          "path": "tests/create_assets_denied.json",
+          "sha256": "841280d11d6559e1083f5f2ce53d1b2eb4bed4eec32e0f7e17cdd462ef6cf6ef",
+          "size": 436
+        },
+        {
+          "path": "tests/create_assets_no_model.json",
+          "sha256": "5ed8767e44f44334d18dc9f8e82e14481e2b49dae46131e44807ace6a5c6c2ae",
+          "size": 247
+        },
+        {
+          "path": "tests/create_assets_refused.json",
+          "sha256": "201de2ca3bbd1c88251d8a8c88ff882a1b58331cfe68ef6d91f4241f99a87c61",
+          "size": 569
+        },
+        {
+          "path": "tests/create_assets_same_tag.json",
+          "sha256": "64b58b72c163bde5691edcd64f535dac962fb3b8aad66cec9748fe3dfe2d0a22",
+          "size": 345
         },
         {
           "path": "tests/create_user.json",
@@ -2779,14 +2879,64 @@
           "size": 947
         },
         {
+          "path": "tests/index_licences.json",
+          "sha256": "94c2b9920b2502c90f52470d9751fb4c20acd133bccdde60f4cf3d4b75e8bc0a",
+          "size": 2911
+        },
+        {
+          "path": "tests/index_licences_forbidden.json",
+          "sha256": "442316d93688eb1364c1bb7cfcc9b32e32b1900ebd7582e6c422e9cf89d633fe",
+          "size": 369
+        },
+        {
           "path": "tests/list_assets.json",
-          "sha256": "4ad184e939a631fa33eb2d70ca0f669ead669081cd9a0803786a0edaf7926635",
-          "size": 1473
+          "sha256": "fc2bf5fc3bd4d3a8f7058b8101fca5c86e0b0b5ba0ce1c1a150d1d0af6c7982e",
+          "size": 2054
+        },
+        {
+          "path": "tests/list_assets_last_page.json",
+          "sha256": "a60f839b6ce248d76e1edce8d049f9dec318f8e09cae49f4412aadef2a9d2229",
+          "size": 1737
+        },
+        {
+          "path": "tests/list_licences.json",
+          "sha256": "88ea0f617823990ac395496b76cb3e948aba61794c47edbde4bedbbf300eb631",
+          "size": 3108
+        },
+        {
+          "path": "tests/list_licences_expiring.json",
+          "sha256": "e8e95835fbc11c675aa94bca7dd302cd3f42d5574b6fcadf327db2f81211516b",
+          "size": 2199
+        },
+        {
+          "path": "tests/list_models.json",
+          "sha256": "ebcfc2138922c021ab10dd33e66658b9677a03906adb1d544f41f8d7dee1e007",
+          "size": 867
+        },
+        {
+          "path": "tests/list_status_labels.json",
+          "sha256": "db70deb47ebd6422164775ab151b0be3889fbc60afb3fbbdc797e46b7ab47a11",
+          "size": 660
         },
         {
           "path": "tests/list_user_assets.json",
           "sha256": "88df51ee7516c24d7ee8025b1cfb9571ebe77cdb118d02997b0420443d2a1c47",
           "size": 1052
+        },
+        {
+          "path": "tests/list_users.json",
+          "sha256": "57621cbccd1f5c406d2de527e7466949ac721241aec2aad60b33b6cdb52900ce",
+          "size": 1486
+        },
+        {
+          "path": "tests/list_users_last_page.json",
+          "sha256": "fd6a0597d2618c578cb0d366437cba969abefcbda84bc14dae86e95535b69a18",
+          "size": 1018
+        },
+        {
+          "path": "tests/low_consumables.json",
+          "sha256": "745ab721df68ffc3f20ee5b486b32320bfc17dda830b1c9d34079bc21ae5925e",
+          "size": 1867
         },
         {
           "path": "tests/set_sign_in.json",
@@ -2797,9 +2947,24 @@
           "path": "tests/test.json",
           "sha256": "c9f0a3c10618ecba282b1e5eceed90fbfb9a2f595b2c6208e630c17e4606d61d",
           "size": 451
+        },
+        {
+          "path": "tests/warranties_ending.json",
+          "sha256": "0ac8d80f7f150344fef60b0c462b7c64d79ed215c4925a81747cbc3e72752112",
+          "size": 2579
+        },
+        {
+          "path": "tests/warranties_ending_already_ended.json",
+          "sha256": "2e49d9eb4ce8d35f5ea775b7375637d6b26a885e27469c6a843f5d6f653c33a8",
+          "size": 2374
+        },
+        {
+          "path": "tests/warranties_ending_bad_date.json",
+          "sha256": "a85c88101288bc091d207bf7a3b038912a80704d8a764578c4c3cd762ca7df68",
+          "size": 221
         }
       ],
-      "digest": "8867ffec20b67e66a1d849f6550337bd7d5b91ea813a7be3bb2dbfe2761fff6e",
+      "digest": "53ae5021b7cd753cf0bbf2b3b2dbfebc0496de77112d717e5c703a8f13113d09",
       "compatibility": {
         "system": "Snipe-IT",
         "results": [
@@ -2807,71 +2972,761 @@
             "system_version": "8.8.6",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-14",
-            "incentru": "v0.3.1-0.20261210204733-e7aecf3e194f"
+            "date": "2026-12-22",
+            "incentru": "v0.3.1-0.20261219003215-333a4d4dec66"
           },
           {
             "system_version": "8.7.2",
             "mode": "live",
             "result": "pass",
-            "date": "2026-12-14",
-            "incentru": "v0.3.1-0.20261210204733-e7aecf3e194f"
+            "date": "2026-12-22",
+            "incentru": "v0.3.1-0.20261219003215-333a4d4dec66"
           },
           {
             "api": "REST v1",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-14",
-            "incentru": "v0.3.1-0.20261210204733-e7aecf3e194f"
+            "date": "2026-12-22",
+            "incentru": "v0.3.1-0.20261219003215-333a4d4dec66"
           }
         ]
       },
-      "released": "2026-12-14T19:29:20Z"
+      "released": "2026-12-22T19:27:36Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "shMs0ME9GD3TZaUWCTFgwjUNooC3hA3+0AiE0rzpX6/x/xwZSVIU0/zbwtsDIQKKusH2p4JAvekCaGMXGt0WCg=="
+      "signature": "Eifq6HQHLzp2TuVzP6JTM3ThXLq+lzKC2SJ62xXc2C5ilpwjGrgW5esJtuuWkupOcGt7KXxpG66t+QUHCJDZAw=="
+    }
+  },
+  {
+    "key": "woocommerce",
+    "version": "1.6.0",
+    "release": {
+      "schema": "incentru-integration-release/1",
+      "key": "woocommerce",
+      "version": "1.6.0",
+      "name": "WooCommerce",
+      "kind": "declarative",
+      "contract": 1,
+      "language": 7,
+      "category": "shop",
+      "description": "Look after your WooCommerce shop's orders, shipping, customers, products, stock, coupons and reviews, refund orders and report sales.",
+      "publisher": "incentru",
+      "source": {
+        "repository": "https://github.com/InCentru/integrations",
+        "tag": "woocommerce/v1.6.0",
+        "commit": "55b9eaaa03c799fa6eeb57c4f33c8104489ce928"
+      },
+      "bundle": {
+        "name": "woocommerce-1.6.0.tar.gz",
+        "sha256": "c2b749848e1df897d2b2f9a1605618b11d7553b46cb66d431239b98c102fcda3",
+        "size": 43889
+      },
+      "files": [
+        {
+          "path": "CHANGELOG.md",
+          "sha256": "01c89fc340825f21cc3658eaf706bde7c41119bff894df5ff19ca8203e436c0b",
+          "size": 2643
+        },
+        {
+          "path": "README.md",
+          "sha256": "f062e94fffba512f3cfc61e750e63bc2306a4bb564abe6a3d9c3d69ef0f02367",
+          "size": 9156
+        },
+        {
+          "path": "connector.json",
+          "sha256": "00ea39644dcef86b19cbc4ba497b003fa6f7fce8a99dc32c916dfd6edddcee38",
+          "size": 153934
+        },
+        {
+          "path": "logo.svg",
+          "sha256": "544b2d43d449ca364849ff3c0c37c6787e13002e379d609a34ddee7d8e44dde0",
+          "size": 329
+        },
+        {
+          "path": "tests/add_order_note.json",
+          "sha256": "d9ad469319dc693cb6a07c76e9a9d442eded480ed1db2b9acab2eaac4eb485be",
+          "size": 818
+        },
+        {
+          "path": "tests/change_order_status.json",
+          "sha256": "5fb87e46087641aaaad4c18af3979fd5f91a8ba450acaf33120c73661ba040aa",
+          "size": 6257
+        },
+        {
+          "path": "tests/change_order_status_not_found.json",
+          "sha256": "5f559c99ceccefe24287b61efbf24152475425c0a3d3cb5e13ec453ef74f046b",
+          "size": 651
+        },
+        {
+          "path": "tests/count_orders.json",
+          "sha256": "0999c8829d285d6d829686dee006cb67cbae649039a5a5f82ebc3bb1675e5cd9",
+          "size": 1386
+        },
+        {
+          "path": "tests/create_coupon.json",
+          "sha256": "645658f1af5215b914d523d40767da9108a4102ebe98ec97add4ae85d474f7de",
+          "size": 1866
+        },
+        {
+          "path": "tests/create_coupon_bad_amount.json",
+          "sha256": "6a74b600d0ed7dbcdbcedb3d7afdac1276b0b52e8a892deccbb3405c4034f736",
+          "size": 378
+        },
+        {
+          "path": "tests/delete_coupon.json",
+          "sha256": "c2c605455ca1ca19a9ab6a5775633655a80a00a8e4a2e9d23b289b5e3d2a751e",
+          "size": 1516
+        },
+        {
+          "path": "tests/find_customers.json",
+          "sha256": "ffd3081576fe1f073f463692e578db65b08c1063e0115041f6a59b880c54eb87",
+          "size": 1883
+        },
+        {
+          "path": "tests/find_customers_last_page.json",
+          "sha256": "f7e57c41059dca7254259fad9a6ad6276d95ea72af177b1aec42d26501059a34",
+          "size": 962
+        },
+        {
+          "path": "tests/find_customers_next_page.json",
+          "sha256": "f5f22b06e5350b38e4900653b5d56555264303ab9cbb901ed733e6d967864a16",
+          "size": 959
+        },
+        {
+          "path": "tests/find_orders.json",
+          "sha256": "3ac600f3182cbf6ae1833bd1a00882d05a72d8b4139266ae3eef0d7ba0bd18f3",
+          "size": 6701
+        },
+        {
+          "path": "tests/find_orders_bad_date.json",
+          "sha256": "fd7a9eb95e8f00f721d77b43c53c8a82978cc11064adb264e2418dcabf1775d2",
+          "size": 360
+        },
+        {
+          "path": "tests/find_orders_last_page.json",
+          "sha256": "de6dd6e541ff23858946786263859aa5223a5723c1591b06a33a0302a612c68e",
+          "size": 1244
+        },
+        {
+          "path": "tests/find_orders_next_page.json",
+          "sha256": "1ce553d8ae7015f8de0c904e7bad167dbe395a8e43b3f561e2bae2a526fcfe3f",
+          "size": 1241
+        },
+        {
+          "path": "tests/find_orders_oldest.json",
+          "sha256": "01f0377a5941d0f0c0f288f1b1389e8ae939b9fd9b4457dea183ea0ecea598f7",
+          "size": 3624
+        },
+        {
+          "path": "tests/find_products.json",
+          "sha256": "37f970ffd4f4f328800fe4d66da073c09a552a3c45b9143f7a82d2079503df64",
+          "size": 8148
+        },
+        {
+          "path": "tests/find_products_last_page.json",
+          "sha256": "7fe59a32605b5a963ffad432bf2e1cf70753afef880a6f6d7125b4a68cc8ec49",
+          "size": 1216
+        },
+        {
+          "path": "tests/find_products_next_page.json",
+          "sha256": "a04e121077a76b8a492750fcf5ec02f163b3283dc110806028c1bd6bf04d4ae2",
+          "size": 1213
+        },
+        {
+          "path": "tests/get_coupon.json",
+          "sha256": "78db270ab39d8d138a9f97fb5b9f4d814b7fd4110012f9fa7a3d626430b238ce",
+          "size": 1820
+        },
+        {
+          "path": "tests/get_coupon_not_found.json",
+          "sha256": "5bcc7ed3832c70a02e32a26807df742481f866dafd0cd2d15270c95b05065445",
+          "size": 656
+        },
+        {
+          "path": "tests/get_customer.json",
+          "sha256": "f6e8d21b51a6a949cba33bb8d543f11a7d21c0304ef1ce52f620bc592e794713",
+          "size": 7950
+        },
+        {
+          "path": "tests/get_customer_not_found.json",
+          "sha256": "9e6e8067a5a0777accd6c4581cfd57a44ff7e33acca13990299fe1b5ec61a682",
+          "size": 655
+        },
+        {
+          "path": "tests/get_order.json",
+          "sha256": "6888b6455b8c9892127e30585be963be56e93c57ad93a624c7a5cdb953bdbbb7",
+          "size": 4828
+        },
+        {
+          "path": "tests/get_order_not_found.json",
+          "sha256": "2acda6d33635c194cb8330ea5c61a17ac118599630d06e1c28b733a408f5b888",
+          "size": 651
+        },
+        {
+          "path": "tests/get_product_not_found.json",
+          "sha256": "8de0276f4d8ad786a5fd288fbb40744b2fe23643806ac2ba8bc2a8255afee923",
+          "size": 626
+        },
+        {
+          "path": "tests/get_product_variable.json",
+          "sha256": "392d091a91e4e61792a26dc57319bc37d937d6d66abba273bb0ac2e2a64d7ba8",
+          "size": 6743
+        },
+        {
+          "path": "tests/get_product_variation.json",
+          "sha256": "61203e1dc0331129213d79ac19608948944c9ec9f7828e9dbf5820e2f6ba0e93",
+          "size": 4888
+        },
+        {
+          "path": "tests/get_review.json",
+          "sha256": "3ee71b036dce3385e15a860e230287868022b45fb00f26b33381f45853505163",
+          "size": 1284
+        },
+        {
+          "path": "tests/list_coupons.json",
+          "sha256": "34ad0126d171bf856e7661fea78797fe7b1d1d4ad1d3ea5c3dfe98dd23bdb103",
+          "size": 3630
+        },
+        {
+          "path": "tests/list_coupons_last_page.json",
+          "sha256": "a1802fcee754ce7d69cfaa918ff93ad1d43a27a1cb48c086af226bf72388a40a",
+          "size": 957
+        },
+        {
+          "path": "tests/list_coupons_next_page.json",
+          "sha256": "b41f6d199f32936aa27b49c29afa7803374809db8968217cad5eb7ba3c4febc5",
+          "size": 954
+        },
+        {
+          "path": "tests/list_reviews.json",
+          "sha256": "bae7934c2c430ae4af3b154f1079a8d13d7bac438ef960895ff6912d67b13abd",
+          "size": 2367
+        },
+        {
+          "path": "tests/low_stock.json",
+          "sha256": "6225b4f1fc9f4b913ae63d9ca154e74212eab4329ef134526805f7e2f3cf4827",
+          "size": 13885
+        },
+        {
+          "path": "tests/mark_orders_shipped.json",
+          "sha256": "ad33634be1bf56d835f83b73e1457d4024c171794dbffbdc5e113ff5dba8ac2d",
+          "size": 5986
+        },
+        {
+          "path": "tests/mark_orders_shipped_failed.json",
+          "sha256": "626e6bd07ce3e1314f3c54667ccb31b66a4752ccd0d266363bb678b0c7c0e15d",
+          "size": 4258
+        },
+        {
+          "path": "tests/orders_to_ship.json",
+          "sha256": "931a9aad2ac4f48b89c1ee1670a86224a8e066b59a9ae499c4005fe40e598c4a",
+          "size": 5663
+        },
+        {
+          "path": "tests/orders_to_ship_no_date.json",
+          "sha256": "dded1a55491ef9511ec1c588850ad0cb466dca2e9f48cb26f1d458850eb5b505",
+          "size": 3095
+        },
+        {
+          "path": "tests/read_only_key.json",
+          "sha256": "288563ceeaebfc8cb7f125809b702d17664d57faf191894ed626425cda3f8967",
+          "size": 699
+        },
+        {
+          "path": "tests/refund_order.json",
+          "sha256": "a23f4390c1d34efb834fca968e72435669ace1a2206ca4a56c6dc89a30fc7656",
+          "size": 4053
+        },
+        {
+          "path": "tests/refund_order_no_choice.json",
+          "sha256": "f9d57239e5cbe173a4d159679655002a57d7e134fec0d750288667dc796f5ac1",
+          "size": 367
+        },
+        {
+          "path": "tests/refund_order_provider_refused.json",
+          "sha256": "b3a0192075b82ca4ea1334d942b0956997d6856395ba5d1e085587de7c77a92f",
+          "size": 3605
+        },
+        {
+          "path": "tests/refund_order_record_only.json",
+          "sha256": "e2a85ba38af8057bb0ba1788210788ebd71a9dfc236b18a6f4d59c09ad3b6fb1",
+          "size": 3907
+        },
+        {
+          "path": "tests/refund_order_too_much.json",
+          "sha256": "51aecf059df8ec62746b35bf5a9da0174ffb2d43b1ed7a12313f72316787c4bb",
+          "size": 3444
+        },
+        {
+          "path": "tests/refund_order_unpaid.json",
+          "sha256": "6ecdc77bdae09e030c398cf2c43efbad7b689b1bf2c1a318d9c62a08601b20d0",
+          "size": 3262
+        },
+        {
+          "path": "tests/sales_report.json",
+          "sha256": "b1157e6e32448d97ed63175781f95c2fd5d362677112d420febdc7fcf8145cf6",
+          "size": 2524
+        },
+        {
+          "path": "tests/sales_report_bad_date.json",
+          "sha256": "9a9893b25d5ad25a73b152091d3ae25ad408498097b25a5a739deb714219ae25",
+          "size": 377
+        },
+        {
+          "path": "tests/set_review_status.json",
+          "sha256": "72fe8dc0029bb7bcbed2bcf605cfcdd4ee1f26055a3f1575c6cd7b41d10cc2b3",
+          "size": 1041
+        },
+        {
+          "path": "tests/set_stock.json",
+          "sha256": "f8e47556ff3bc86a03697c0e9f8036c1658e79ee99c055835af906a55125134a",
+          "size": 5128
+        },
+        {
+          "path": "tests/set_stock_needs_variation.json",
+          "sha256": "ae78d0b526f0c81f9ae2985bbfd2fba7b5b5e10df436c7f7264a741588712c21",
+          "size": 3027
+        },
+        {
+          "path": "tests/set_stock_variation.json",
+          "sha256": "5fa0c32b2524138c31638140cf4d9cc51ccccbbfd070de6b9496312badcc4b85",
+          "size": 6512
+        },
+        {
+          "path": "tests/test.json",
+          "sha256": "d78d08fc7111858c2abf903e0f78c03611bc62343783f510a9c3d7676dbd1035",
+          "size": 9765
+        },
+        {
+          "path": "tests/test_denied.json",
+          "sha256": "4d7829452edd73b8b4af7ba94fd67f9b05d9935e4c570a29945be613d171f518",
+          "size": 612
+        },
+        {
+          "path": "tests/test_keys_swapped.json",
+          "sha256": "0435e71f33ebd132b0a93a180f30583a65827022b2a054e6d2d0c45684a0ee4e",
+          "size": 299
+        },
+        {
+          "path": "tests/test_not_shop.json",
+          "sha256": "d09d2bb22e1e73598144c6033445bd28d5a2e290a1ded4db60b8ff8f831326c3",
+          "size": 611
+        },
+        {
+          "path": "tests/update_coupon.json",
+          "sha256": "54061004ad68c716a536d86a9db2eeaef19b68b3c8eb8c29ce6e2fe4b3200045",
+          "size": 1874
+        },
+        {
+          "path": "tests/update_coupon_nothing.json",
+          "sha256": "5770dfcb63408c7fd8d21d3fca1657a7226206ec46a97c5811b087658e6810ca",
+          "size": 350
+        },
+        {
+          "path": "tests/update_product.json",
+          "sha256": "4ec60f26f7ad3ec78853a684b7ed4ff3af5e9ec60ca5d9d592145cea4f56c18b",
+          "size": 5191
+        },
+        {
+          "path": "tests/update_product_nothing.json",
+          "sha256": "efccb951e4bf73ece7490012f3e8a5724da92e5d85754a0f39289c7636813aaf",
+          "size": 352
+        },
+        {
+          "path": "tests/update_product_sale_too_high.json",
+          "sha256": "32901cba13316e1b86da39ed202e218a71ce89d547b6a3e0bc47386a6c8325e2",
+          "size": 2726
+        }
+      ],
+      "digest": "00ea39644dcef86b19cbc4ba497b003fa6f7fce8a99dc32c916dfd6edddcee38",
+      "compatibility": {
+        "system": "WooCommerce",
+        "results": [
+          {
+            "system_version": "11.3.1",
+            "mode": "live",
+            "result": "pass",
+            "date": "2026-12-22",
+            "incentru": "v0.3.1-0.20261218221439-6aeccfef2729"
+          },
+          {
+            "system_version": "11.2.2",
+            "mode": "live",
+            "result": "pass",
+            "date": "2026-12-22",
+            "incentru": "v0.3.1-0.20261218221439-6aeccfef2729"
+          },
+          {
+            "api": "WooCommerce REST API v3",
+            "mode": "fixtures",
+            "result": "pass",
+            "date": "2026-12-22",
+            "incentru": "v0.3.1-0.20261218221439-6aeccfef2729"
+          }
+        ]
+      },
+      "released": "2026-12-22T19:12:20Z"
+    },
+    "signature": {
+      "key_id": "a66b5c4ecb72bdde",
+      "signature": "40cNJC/o1Y59gUjYRddRMUQLpe2MBVeNrQA5DOfal5ndAAUSQcaF528lyHTsX7Rt+Wmc2lj/BshXchs58vb2Ag=="
+    }
+  },
+  {
+    "key": "wordpress",
+    "version": "1.7.0",
+    "release": {
+      "schema": "incentru-integration-release/1",
+      "key": "wordpress",
+      "version": "1.7.0",
+      "name": "WordPress",
+      "kind": "declarative",
+      "contract": 1,
+      "language": 7,
+      "category": "website",
+      "description": "Manage people, posts, pages, comments, media and plugins on your WordPress site, and check its version and health.",
+      "publisher": "incentru",
+      "source": {
+        "repository": "https://github.com/InCentru/integrations",
+        "tag": "wordpress/v1.7.0",
+        "commit": "55b9eaaa03c799fa6eeb57c4f33c8104489ce928"
+      },
+      "bundle": {
+        "name": "wordpress-1.7.0.tar.gz",
+        "sha256": "008721e47c0484bed20b0a3a9b6c5f116bd6917f668781ce12061c72b603922e",
+        "size": 26969
+      },
+      "files": [
+        {
+          "path": "CHANGELOG.md",
+          "sha256": "e6d0fc0aa895b759f4b33302fea647779a7f18178718bdd0ff37a7a6bf84ea4a",
+          "size": 2734
+        },
+        {
+          "path": "README.md",
+          "sha256": "7b5392accdca62e150748ca90e78c32313c09ded2a0fb74ec62f2bf9242c3a88",
+          "size": 8132
+        },
+        {
+          "path": "connector.json",
+          "sha256": "576f528f7640a1f5c870c2f387878911f5b2eed81df27c38bd90705353d57d89",
+          "size": 111197
+        },
+        {
+          "path": "logo.svg",
+          "sha256": "0446c3cbcd58013687bb2744fa7db2309885cd664866d95601e294b76d6bd68d",
+          "size": 1045
+        },
+        {
+          "path": "tests/approve_comment.json",
+          "sha256": "647aa59a1e7431546bf67cf04fad78d127d8ae4c07a05b4e0bc5645a23b00596",
+          "size": 840
+        },
+        {
+          "path": "tests/change_role.json",
+          "sha256": "bdda2d2d1f34d2178ae448a0a9cf99d3f0237d8a1c7b646fcc232efc8ea97fbb",
+          "size": 1007
+        },
+        {
+          "path": "tests/change_role_own_account.json",
+          "sha256": "59161f5100d815e9636424a73c018f0158b959a9eb13ba8df2c2d0ee9c73c07c",
+          "size": 655
+        },
+        {
+          "path": "tests/core_version.json",
+          "sha256": "219ab99700f12da78b2cb55525db883c251389bd8d73a6e5a385dd0ae3953e0a",
+          "size": 621
+        },
+        {
+          "path": "tests/core_version_hidden.json",
+          "sha256": "52e8c1bd9031205f8c5a4950d8fb4b828c423f0f7815b119e400a5d202fa444a",
+          "size": 565
+        },
+        {
+          "path": "tests/create_draft.json",
+          "sha256": "3a1d026774fcf25a0bb8ecfa631b64634c28ec0c5b64fc5cbaedaae28b19e800",
+          "size": 1110
+        },
+        {
+          "path": "tests/create_user.json",
+          "sha256": "d0fb260cdff9435517e06e3328ae0e6af27a1b320dc167c256c91cb55d7997f3",
+          "size": 835
+        },
+        {
+          "path": "tests/delete_comment.json",
+          "sha256": "c4eb4111f1fc062c91d016b008774adaa2a747879b7b94d3a4a8a0647108cf87",
+          "size": 862
+        },
+        {
+          "path": "tests/delete_comment_permanently.json",
+          "sha256": "06f28b52aefe14011dd218f10768521b79912c4be1b8eea02f004b373873e39e",
+          "size": 966
+        },
+        {
+          "path": "tests/delete_media.json",
+          "sha256": "20ccc692426b3631b94098f62ce47d19c5c945784e6c21128e5c3e15653761bc",
+          "size": 833
+        },
+        {
+          "path": "tests/find_users.json",
+          "sha256": "8800c8ba0266e13808258c89a2fc8d69523f9bab6648fb247d9d9257c6fae934",
+          "size": 936
+        },
+        {
+          "path": "tests/find_users_last_page.json",
+          "sha256": "ea2765b15df9adcc26191f716e8baa9da378fd20b6a5b2c36967e74d134968d3",
+          "size": 770
+        },
+        {
+          "path": "tests/find_users_next_page.json",
+          "sha256": "53b1d05d4c37975161e85dfc79739555764126d9fcd18dc70ee7293182c78291",
+          "size": 767
+        },
+        {
+          "path": "tests/get_comment.json",
+          "sha256": "bb0289cd0ac378f28507360282339007762e0c3ab0ac22ce3d0d58ed7371ae6b",
+          "size": 928
+        },
+        {
+          "path": "tests/get_media.json",
+          "sha256": "8b49e35cce3fb5443f0d1bf3829817a23dbbfcb19e1643158162cb41f9ae8f9a",
+          "size": 853
+        },
+        {
+          "path": "tests/get_media_not_found.json",
+          "sha256": "f6b7c2072b367925b1d913da5b9287414c512460ea3f01e1aed7f72503ec28a2",
+          "size": 582
+        },
+        {
+          "path": "tests/get_post.json",
+          "sha256": "dd1bc6634175127e8fd19ae7d915d3f5cbf8fcb4810f8b8dd775b4e7efd0f53c",
+          "size": 1113
+        },
+        {
+          "path": "tests/get_user.json",
+          "sha256": "a6b89640cb1178b26bf6b699dbdd332f72b4dc8e9959dc1fbf3ea2ed5cf9040e",
+          "size": 735
+        },
+        {
+          "path": "tests/get_user_not_found.json",
+          "sha256": "a49ca611db80f76856f997f988f0d6a403b32f996aa4060324791766b21d8551",
+          "size": 579
+        },
+        {
+          "path": "tests/list_comments.json",
+          "sha256": "98b1a059f1a4e06e815e77191893d99dde087eca2da9a3e91716e64c5d518c57",
+          "size": 1128
+        },
+        {
+          "path": "tests/list_comments_last_page.json",
+          "sha256": "598a943a739e55e44553554339f266b859fe31e5268612fea5a65606f6808b07",
+          "size": 986
+        },
+        {
+          "path": "tests/list_comments_next_page.json",
+          "sha256": "88d6d3ac45be2bd4bf2f2934d4ed6b7f07e95ef9be2fda7ee64b185904e35387",
+          "size": 1036
+        },
+        {
+          "path": "tests/list_media.json",
+          "sha256": "c0490138c15be4fba22c5c57aab61860eca59048ce223976bd29f61ff2ca7581",
+          "size": 1530
+        },
+        {
+          "path": "tests/list_media_all.json",
+          "sha256": "d516607b6ac066fa103379e1dfd486b23a8410f57b7e052c72b5114b9f65cb6a",
+          "size": 1507
+        },
+        {
+          "path": "tests/list_media_last_page.json",
+          "sha256": "0da1d7a336302b076fea64045814a47b49196ce9bf1062c47f825653ec0982c8",
+          "size": 937
+        },
+        {
+          "path": "tests/list_media_next_page.json",
+          "sha256": "f8e25417356ebd656f6e89c734c966e813a4a0791662bae9e455610ac9a0d647",
+          "size": 1024
+        },
+        {
+          "path": "tests/list_plugins.json",
+          "sha256": "219e44b77b77a38971642fc341b1b3046acdfef166c6963ee607fb89bab153ad",
+          "size": 927
+        },
+        {
+          "path": "tests/list_posts.json",
+          "sha256": "b75231609144ff214909be1d63412586c666b77b57430f478bf4a4aebc179ed2",
+          "size": 1214
+        },
+        {
+          "path": "tests/list_posts_last_page.json",
+          "sha256": "f5557ed771b6965ef83e2777d26a15be9587352244f7835d1b02f764fa481f75",
+          "size": 1096
+        },
+        {
+          "path": "tests/list_posts_next_page.json",
+          "sha256": "e7052d241991a18a5afc02178224f3e642e0d21012a43e79564d4970f0c4ff66",
+          "size": 1202
+        },
+        {
+          "path": "tests/list_posts_pages.json",
+          "sha256": "3c27d75d66b89308195adb8f70dd52724bb58d4042638ad8a3947351c23b3681",
+          "size": 1185
+        },
+        {
+          "path": "tests/list_themes.json",
+          "sha256": "e49a3abcff9707cc3fa5888893b75cfbdade296f13953071bd62eeb86b802735",
+          "size": 929
+        },
+        {
+          "path": "tests/remove_user.json",
+          "sha256": "2b05ab93e4882092e379473558849c5ab268c6baf00897a9d083e2ae36c1ef51",
+          "size": 1109
+        },
+        {
+          "path": "tests/remove_user_no_reassign.json",
+          "sha256": "f0c1344a09497fa35e15c82f920fedd4694e3fecccdf3774326a249904568cc2",
+          "size": 294
+        },
+        {
+          "path": "tests/remove_user_own_account.json",
+          "sha256": "f87aedde1ad41b904162d2c02f54f2c9bd2e79024053c0305b6fe71f694bb329",
+          "size": 655
+        },
+        {
+          "path": "tests/reset_password.json",
+          "sha256": "3b69ea3f0a15c12e865a1ffdc11611ef95519db8528c5a2b4a4277a77d0dcb09",
+          "size": 686
+        },
+        {
+          "path": "tests/schedule_post.json",
+          "sha256": "6a638104b1bfb67a1acca69093888639d86539f6e2215f94e1df858509a3e802",
+          "size": 893
+        },
+        {
+          "path": "tests/schedule_post_bad_date.json",
+          "sha256": "24f3f24a0f564f5c5bda33792e0be33099a7e6dcac88235ad2f5c1f9c40e400d",
+          "size": 324
+        },
+        {
+          "path": "tests/set_plugin_status.json",
+          "sha256": "af43dd352d3194a1c1eb011a7e56f0a0b5a9538c3376fc13c3fd9edb703307dc",
+          "size": 708
+        },
+        {
+          "path": "tests/set_plugin_status_bad.json",
+          "sha256": "9b99137b712d909e74d851bb69b58de8207cdea1052caa4b2c3921452c31d66c",
+          "size": 328
+        },
+        {
+          "path": "tests/site_activity.json",
+          "sha256": "fd81c07356c906343dadd7d33c0c12fc9d6ade0470a32164df61e1d4e5d5bfaa",
+          "size": 792
+        },
+        {
+          "path": "tests/site_health.json",
+          "sha256": "09c71f7eb7f0fa7c560279db97b31f2d5e459a50ecbd4dd997590cd35c40b606",
+          "size": 1815
+        },
+        {
+          "path": "tests/spam_comment.json",
+          "sha256": "f9a253ceb8c306510995c5b8abe20c0a66d3e395e52597a5284890731660c2a4",
+          "size": 829
+        },
+        {
+          "path": "tests/test.json",
+          "sha256": "a2b1f44b3d569381abea623e46ec8b672b079719b8209418d563b720d415475e",
+          "size": 664
+        },
+        {
+          "path": "tests/test_not_admin.json",
+          "sha256": "49fdbc1d9571c5a20aa4dca409863e358751e30c2e61fc0b9de5c749066d94d4",
+          "size": 584
+        },
+        {
+          "path": "tests/update_post.json",
+          "sha256": "915eaf9775162e15bf6337fefddb3e1b74486f01d1888a68f8b2cd5a12b9c658",
+          "size": 1084
+        },
+        {
+          "path": "tests/update_post_nothing.json",
+          "sha256": "58ce2945f2d43a1393b8d32f8eff252543e0cfec8de59a3279582d2695813dc1",
+          "size": 294
+        }
+      ],
+      "digest": "576f528f7640a1f5c870c2f387878911f5b2eed81df27c38bd90705353d57d89",
+      "compatibility": {
+        "system": "WordPress",
+        "results": [
+          {
+            "system_version": "7.2.0",
+            "mode": "live",
+            "result": "pass",
+            "date": "2026-12-22",
+            "incentru": "v0.3.1-0.20261218221439-6aeccfef2729"
+          },
+          {
+            "system_version": "7.1.5",
+            "mode": "live",
+            "result": "pass",
+            "date": "2026-12-22",
+            "incentru": "v0.3.1-0.20261218221439-6aeccfef2729"
+          },
+          {
+            "api": "WordPress REST API v2",
+            "mode": "fixtures",
+            "result": "pass",
+            "date": "2026-12-22",
+            "incentru": "v0.3.1-0.20261218221439-6aeccfef2729"
+          }
+        ]
+      },
+      "released": "2026-12-22T19:12:20Z"
+    },
+    "signature": {
+      "key_id": "a66b5c4ecb72bdde",
+      "signature": "uoYXH2gD2NyGbaPhbh6tdtrMSomMPPhTnsDlMC2A+BGbmjjDsyKZWFuh92ItbzYLlkm1hFJTBl+eeEIsfOrdDA=="
     }
   },
   {
     "key": "zendesk",
-    "version": "1.5.0",
+    "version": "1.11.0",
     "release": {
       "schema": "incentru-integration-release/1",
       "key": "zendesk",
-      "version": "1.5.0",
+      "version": "1.11.0",
       "name": "Zendesk",
       "kind": "declarative",
       "contract": 1,
-      "language": 4,
+      "language": 7,
       "category": "helpdesk",
       "description": "Search, assign, tag, merge and close Zendesk tickets, apply macros, read ratings and help articles, and manage users.",
       "publisher": "incentru",
       "source": {
         "repository": "https://github.com/InCentru/integrations",
-        "tag": "zendesk/v1.5.0",
-        "commit": "245fc1731386c15d1263eaebb1405af782493192"
+        "tag": "zendesk/v1.11.0",
+        "commit": "2dbfe802262e321b04f5772633db2bdc17ccefe0"
       },
       "bundle": {
-        "name": "zendesk-1.5.0.tar.gz",
-        "sha256": "f836f39308e60238b097e606fe39fdd45d3ac91814ca91008cda4e74290487ac",
-        "size": 20592
+        "name": "zendesk-1.11.0.tar.gz",
+        "sha256": "ad85349283a1a905b08634ddb713d5d167df3ef0063a9c5ead6a745ee2efb480",
+        "size": 26502
       },
       "files": [
         {
           "path": "CHANGELOG.md",
-          "sha256": "03df1f835406be79b687e077bb24f52b1b8ec23192c1833fb9d4d085538cd2f1",
-          "size": 2014
+          "sha256": "403bbceb015d34de39815695c4eac734d5052f0adfe010c307dcc801a46a5f8b",
+          "size": 3615
         },
         {
           "path": "README.md",
-          "sha256": "07a5e9b4c22258c7328ea00cc02cb5d5e7cc12ed6f4c0b15e09eeb185d281e6e",
-          "size": 6689
+          "sha256": "16858dc2a867dc430caae711dd4345084d1d1a09cd558aa6dc7d4da6714ec457",
+          "size": 7573
         },
         {
           "path": "connector.json",
-          "sha256": "3aff619ea7ecf074844b549d4a91851434897f6eb9d4918b9577823b0569e21c",
-          "size": 84622
+          "sha256": "6067706bf699d75e7c13178a0f01fe8117686c142da499814abe1118f9d6d50f",
+          "size": 115490
         },
         {
           "path": "logo.svg",
@@ -2944,6 +3799,16 @@
           "size": 696
         },
         {
+          "path": "tests/list_articles_end.json",
+          "sha256": "09b7ed9a23a328d3604299ff2a26f3eba810a103d415f0dd4ea3d907220dc73e",
+          "size": 1141
+        },
+        {
+          "path": "tests/list_articles_next_page.json",
+          "sha256": "842be46b28632db53ad18870858526dad4abc867ce7d4fe80334aacb028aa078",
+          "size": 1216
+        },
+        {
           "path": "tests/list_groups.json",
           "sha256": "4ba89d258c501e0138cb13bfcb329b5c49dfea41a7e0babd3ca1d3ab7d183fc8",
           "size": 985
@@ -2952,6 +3817,31 @@
           "path": "tests/list_macros.json",
           "sha256": "decee4bef03e9d45faca1999e2035ed93b46e7afb1d535aabd500e95fcbc29a5",
           "size": 1057
+        },
+        {
+          "path": "tests/list_tickets_end.json",
+          "sha256": "ffcd081ce44032a1f90074b00887924db0a0d82a84e47ed1e87fa029636682eb",
+          "size": 1194
+        },
+        {
+          "path": "tests/list_tickets_next_page.json",
+          "sha256": "45cb4277d0a36bb7d1b955cff90556db89ff30772c1b826bb1b41313e57fb48d",
+          "size": 1188
+        },
+        {
+          "path": "tests/list_users_end.json",
+          "sha256": "0145b1eacc25abdbc9142e7ac24d4cec5b52220d159769e42eba602e7631f408",
+          "size": 1133
+        },
+        {
+          "path": "tests/list_users_next_page.json",
+          "sha256": "9e92f92121783661b5aa46c8833a0c14143580d5714c3ef751feaf7c2ee88112",
+          "size": 1151
+        },
+        {
+          "path": "tests/list_users_staff_only.json",
+          "sha256": "2d9d763aebb50c699ba194c88f48d361d0b2c6a23a90fecc9427a1b16e13c45e",
+          "size": 1244
         },
         {
           "path": "tests/list_views.json",
@@ -2994,6 +3884,11 @@
           "size": 2308
         },
         {
+          "path": "tests/search_tickets_oldest_first.json",
+          "sha256": "c5936bc657f623c51f8add44ccd780a2dd38936502392b9f80d1064df1218d91",
+          "size": 1284
+        },
+        {
           "path": "tests/suspend_user.json",
           "sha256": "94cb920623cd409d3c74e6117d4be3d5ba52596d320f5adcd77d0ef1f983f928",
           "size": 722
@@ -3024,6 +3919,11 @@
           "size": 143
         },
         {
+          "path": "tests/ticket_counts.json",
+          "sha256": "9d803539c8755bcdce2310fb58546d7b1b941ca505ccd0d3dc2fa28010f5384c",
+          "size": 703
+        },
+        {
           "path": "tests/unsuspend_user.json",
           "sha256": "18e28b50167673532fb8ae6cb5daa8ecdd72935729b5b532bc72445fb31271a9",
           "size": 726
@@ -3044,7 +3944,7 @@
           "size": 1561
         }
       ],
-      "digest": "3aff619ea7ecf074844b549d4a91851434897f6eb9d4918b9577823b0569e21c",
+      "digest": "6067706bf699d75e7c13178a0f01fe8117686c142da499814abe1118f9d6d50f",
       "compatibility": {
         "system": "Zendesk",
         "results": [
@@ -3052,16 +3952,16 @@
             "api": "v2",
             "mode": "fixtures",
             "result": "pass",
-            "date": "2026-12-14",
-            "incentru": "v0.3.1-0.20261210204733-e7aecf3e194f"
+            "date": "2026-12-22",
+            "incentru": "v0.3.1-0.20261219003215-333a4d4dec66"
           }
         ]
       },
-      "released": "2026-12-16T19:17:13Z"
+      "released": "2026-12-22T19:27:36Z"
     },
     "signature": {
       "key_id": "a66b5c4ecb72bdde",
-      "signature": "3PQRueD6wBictaNPleKAd6QR0HD7E2yeO+k9JcENvgGWvGDFsksyXb5pPYGmGpR7RRADGW8Mn4sgOFkZXPuNAA=="
+      "signature": "s7DV5/IGlGKvnxUVVXyXjXRs1UcBNoP3qy1Xr2p0qrON4eOasUv4riZc0wosAfJQVHMTVRawNtstuG6WO9aCBA=="
     }
   }
 ]

@@ -23,7 +23,7 @@ var coreModules = []string{"echo", "http", "ldap", "llm", "noop", "scim", "secre
 // The integrations bundled with incentru, as the integrations repository releases them.
 var vendoredModules = []string{"bamboohr", "confluence", "discord", "entra_id", "freshdesk", "gitea", "github", "gitlab",
 	"google_workspace", "grafana", "jira", "keycloak", "matrix", "mattermost", "microsoft_teams", "nextcloud", "ntfy", "okta",
-	"pagerduty", "redmine", "servicenow", "slack", "snipe_it", "zendesk"}
+	"pagerduty", "redmine", "servicenow", "slack", "snipe_it", "woocommerce", "wordpress", "zendesk"}
 
 // Every bundled integration is the module of a release signed with a key this build trusts, file
 // for file, and every bundled module that is not part of incentru is pinned in the lock.
