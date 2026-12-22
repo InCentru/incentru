@@ -156,7 +156,7 @@
   {#if problem}<ErrorBox text={problem} />{/if}
 
   <div class="buttons">
-    <Button kind="primary" size="large" disabled={!!busy} onclick={add}>
+    <Button kind={anyway ? "secondary" : "primary"} size="large" disabled={!!busy} onclick={add}>
       {busy === "add" ? t("Working…") : anyway ? t("Add it anyway") : oneButton && !website ? connector.sign_in || t("Add {system}", { system: title }) : t("Add {system}", { system: title })}
     </Button>
     <Button disabled={!!busy} onclick={check}>{busy === "check" ? t("Checking…") : t("Check it")}</Button>
