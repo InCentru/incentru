@@ -104,6 +104,17 @@ func addressList(v any) []string {
 	})
 }
 
+// WebsiteHost is the host, with its port if it has one, of the first address in a website
+// connection's settings, or "" when there is none that can be read.
+func WebsiteHost(conn map[string]any) string {
+	for _, a := range addressList(conn["addresses"]) {
+		if s, err := parseAddress(a); err == nil {
+			return s.URL.Host
+		}
+	}
+	return ""
+}
+
 // sites are the connection's addresses, or only the one the input names.
 func sites(conn, in map[string]any) ([]site, error) {
 	var all []site

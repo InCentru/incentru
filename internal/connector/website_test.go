@@ -60,6 +60,15 @@ func TestWebsiteAddresses(t *testing.T) {
 	if _, err := sites(map[string]any{"addresses": "example.org"}, map[string]any{"address": "other.example"}); err == nil {
 		t.Error("an address outside the connection was accepted")
 	}
+	for addresses, want := range map[string]string{
+		"https://shop.example.org:8443/en/\nexample.org": "shop.example.org:8443",
+		"https://user:pass@example.org/":                 "example.org",
+		"":                                               "",
+	} {
+		if got := WebsiteHost(map[string]any{"addresses": addresses}); got != want {
+			t.Errorf("host of %q = %q, want %q", addresses, got, want)
+		}
+	}
 	if _, err := parseAddress("ftp://example.org"); err == nil {
 		t.Error("ftp was accepted")
 	}

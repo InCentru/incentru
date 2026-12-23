@@ -32,6 +32,8 @@ export interface Connection {
   name: string;
   connector: string;
   logo?: string;
+  /** The host of a website's first address. */
+  host?: string;
 }
 
 /** Task is a request a connector offers to copy into an AI tool; {system} is the system's name. */

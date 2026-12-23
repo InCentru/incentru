@@ -112,6 +112,7 @@
     {#each list as s (s.name)}
       <Card title={s.name}>
         {#snippet dot()}<Mark url={s.logo} label={s.connector} size={48} />{/snippet}
+        {#if s.host}<p class="host">{s.host}</p>{/if}
         <p class="state"><Dot state={s.dot} />{s.state}</p>
         {#if s.line}<p class="line">{s.line}</p>{/if}
         {#if why[s.name] && s.item}
@@ -157,7 +158,7 @@
 <style>
   .list{display:flex;flex-direction:column;gap:12px}
   .state{display:flex;align-items:center;gap:8px;font-weight:500}
-  .line,.why{color:var(--text-2);font-size:15px}
+  .host,.line,.why{color:var(--text-2);font-size:15px}
   .why a{color:var(--text);text-underline-offset:3px}
   .company{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:24px;border:1px dashed var(--border-strong);border-radius:16px}
   .company div{display:flex;flex-direction:column;gap:6px;flex:1 1 360px}
