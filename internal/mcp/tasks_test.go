@@ -52,9 +52,18 @@ func TestRunTaskWaitsForApprovalThenRunsTheSameCall(t *testing.T) {
 		call(2, "tasks", `{}`),
 		call(3, "run_task", run),
 		decide(t, st, true),
-		call(4, "run_task", run))
-	if text, _ := resultText(t, got[2]); !strings.Contains(text, "recipe:someone_leaving") || !strings.Contains(text, "crm/remove") {
+		call(4, "run_task", run),
+		call(5, "tasks", `{"search":"Someone leaving"}`),
+		call(6, "tasks", `{"search":"payroll"}`))
+	if text, _ := resultText(t, got[2]); !strings.Contains(text, `{"id":"recipe:someone_leaving","title":"Someone is leaving"}`) {
 		t.Fatalf("tasks: %s", text)
+	}
+	if text, _ := resultText(t, got[5]); !strings.Contains(text, `"required":["person"]`) || !strings.Contains(text, `"systems":["crm"]`) ||
+		strings.Contains(text, "task:crm:leaving") {
+		t.Fatalf("one task: %s", text)
+	}
+	if text, _ := resultText(t, got[6]); !strings.Contains(text, "no task has these words") || !strings.Contains(text, "recipe:someone_leaving") {
+		t.Fatalf("no task found: %s", text)
 	}
 	if text, isErr := resultText(t, got[3]); !isErr || !strings.Contains(text, "Not run yet") {
 		t.Fatalf("held: %s", text)
@@ -92,6 +101,9 @@ func TestRunTaskGivesAReportPageWithStandIns(t *testing.T) {
 	}
 	if !strings.Contains(text, `"label":"Opened","value":"25","was":"25"`) {
 		t.Errorf("the count is not given: %s", text)
+	}
+	if strings.Contains(text, `"systems"`) {
+		t.Errorf("the page comes with what its steps read: %s", text)
 	}
 	if strings.Contains(text, "ann@example.com") {
 		t.Fatalf("the page names a person: %s", text)

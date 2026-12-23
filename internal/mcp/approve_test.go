@@ -139,7 +139,7 @@ func TestApproveChangesHoldsAChangeUntilApprovedThenRunsItOnce(t *testing.T) {
 		call(5, "crm__remove", removeAnn),
 		call(6, "crm__remove", removeAnn))
 	text, isErr := resultText(t, got[3])
-	if !isErr || !strings.Contains(text, "http://127.0.0.1:7/#approvals/") || !strings.Contains(text, "call crm__remove again") {
+	if !isErr || !strings.Contains(text, "http://127.0.0.1:7/#approvals/") || !strings.Contains(text, "make the same call again in this session") {
 		t.Fatalf("held answer: %s", text)
 	}
 	if strings.Contains(text, "ann@example.com") || strings.Contains(text, "[email 1]") {
@@ -158,8 +158,7 @@ func TestApproveChangesHoldsAChangeUntilApprovedThenRunsItOnce(t *testing.T) {
 	if ran != 2 {
 		t.Fatalf("%d tasks ran", ran)
 	}
-	if text, isErr := resultText(t, got[6]); !isErr || !strings.Contains(text, "Not run yet") ||
-		!strings.Contains(text, "only for this session") {
+	if text, isErr := resultText(t, got[6]); !isErr || !strings.Contains(text, "Not run yet") {
 		t.Fatalf("second run of the same change: %s", text)
 	}
 
@@ -354,8 +353,7 @@ func TestAlwaysApproveHoldsAChangeWithTheLockOff(t *testing.T) {
 			t.Fatalf("description %s", tl["description"])
 		}
 	}
-	if text, _ := resultText(t, got[3]); !strings.Contains(text, `"key":"remove","read_only":false,"always_approve":true`) ||
-		strings.Count(text, "always_approve") != 1 {
+	if text, _ := resultText(t, got[3]); !strings.Contains(text, `"always_approve":["remove"]`) {
 		t.Fatalf("connections: %s", text)
 	}
 	for _, id := range []float64{4, 5} {
@@ -363,8 +361,8 @@ func TestAlwaysApproveHoldsAChangeWithTheLockOff(t *testing.T) {
 			t.Fatalf("call %v: %s", id, text)
 		}
 	}
-	if text, isErr := resultText(t, got[6]); !isErr || !strings.Contains(text, "Not run yet: the integration marks this change "+
-		"as one that always waits until the user approves it in the app") {
+	if text, isErr := resultText(t, got[6]); !isErr || !strings.Contains(text, "Not run yet: the user must approve it in the app") ||
+		!strings.Contains(text, alwaysWaits) {
 		t.Fatalf("held answer: %s", text)
 	}
 	if text, isErr := resultText(t, got[7]); isErr {
@@ -378,12 +376,12 @@ func TestAlwaysApproveHoldsAChangeWithTheLockOff(t *testing.T) {
 	}
 }
 
-func TestAlwaysApproveWithTheLockOnSaysTheLock(t *testing.T) {
+func TestAlwaysApproveWithTheLockOnGivesNoOtherReason(t *testing.T) {
 	p := &people{always: true}
 	ran := 0
 	cfg, _, _ := holding(t, p, &ran)
 	got := stepSession(t, cfg, initialize, call(2, "crm__remove", removeBob))
-	if text, isErr := resultText(t, got[2]); !isErr || !strings.Contains(text, "on this machine every change waits") || ran != 0 {
+	if text, isErr := resultText(t, got[2]); !isErr || !strings.Contains(text, "Not run yet") || strings.Contains(text, "It waits because") || ran != 0 {
 		t.Fatalf("held answer: %s (%d ran)", text, ran)
 	}
 }

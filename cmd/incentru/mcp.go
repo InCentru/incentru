@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sync"
 
 	"github.com/InCentru/incentru/internal/activity"
@@ -38,7 +39,8 @@ import (
 // the locks `up` applies. Stdout carries the protocol only; everything else goes to stderr.
 func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer, getenv func(string) string) int {
 	l := newLocalFlags("mcp", stderr)
-	rows := l.flags.Int("rows", mcp.DefaultRows, "how many items of a list a client sees; a longer list is sent as a count, its fields and the first rows")
+	rows := l.flags.Int("rows", mcp.DefaultRows, "how many items of a list a client gets at first; a longer list is sent as a count, its fields and the first rows, and read_more gives the rest")
+	tools := l.flags.String("tools", mcp.ToolsAuto, "the tools a client gets: all (one for each action), short (general tools that run any action) or auto (short when there are many actions)")
 	positional, code, ok := l.parse(args)
 	if !ok {
 		return code
@@ -48,6 +50,9 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 	}
 	if *rows < 1 {
 		return complain(stderr, 2, "--rows must be at least 1")
+	}
+	if !slices.Contains([]string{mcp.ToolsAuto, mcp.ToolsAll, mcp.ToolsShort}, *tools) {
+		return complain(stderr, 2, "--tools is auto, all or short")
 	}
 	directory := stateDir(*l.dir, getenv)
 	store, err := local.Open(directory)
@@ -92,7 +97,7 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 	}
 	cfg := mcp.Config{
 		Load: store.Load, Registry: registry, Locks: inForce, Run: a.RunLocalDetail,
-		Masking: a.Masking(), Rows: *rows, Log: log,
+		Masking: a.Masking(), Rows: *rows, Tools: *tools, Log: log,
 		Org: workflowsClient(directory, store),
 		Open: func(blobs map[string]*agentv2.SealedData) (map[string][]byte, error) {
 			return control.Open(filepath.Join(directory, control.SocketFile), blobs)

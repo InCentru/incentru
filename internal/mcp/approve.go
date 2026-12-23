@@ -37,6 +37,9 @@ func whyText(args map[string]any) string {
 	return w
 }
 
+// alwaysWaits is why a change waits when its integration marks it always_approve.
+const alwaysWaits = "the integration marks this change as one that always waits until the user approves it in the app"
+
 // approvalWaits says how long a held change waits, for the answers the AI tool reads.
 var approvalWaits = fmt.Sprintf("%d minutes", int(approval.Expiry/time.Minute))
 
@@ -73,11 +76,12 @@ func (s *server) callHash(tool, conn, action string, filled []byte) string {
 //
 // With the lock off, the gate holds a change because the session read text from a connection
 // holding outside content, and the change then lists those reads; or because the integration
-// marks the action as one that always waits for approval (always_approve).
+// marks the action as one that always waits for approval (always_approve). otherwise is what the
+// answer says of a change held for neither the lock nor such reads.
 //
 // fill, when not nil, describes a change the gate is about to keep, for the person who decides
 // (its preview, or a task's steps); it runs only then, not for a call already waiting.
-func (s *server) hold(tool, conn, action string, input any, filled []byte, fill func(*approval.Change)) (map[string]any, string) {
+func (s *server) hold(tool, conn, action, otherwise string, input any, filled []byte, fill func(*approval.Change)) (map[string]any, string) {
 	st := s.cfg.Approvals
 	reads, readsMore := s.sessionReads()
 	why := "on this machine every change waits until the user approves it in the app"
@@ -88,8 +92,7 @@ func (s *server) hold(tool, conn, action string, input any, filled []byte, fill 
 			"conversation can write, so on this machine every change in it waits until the user approves " +
 			"it in the app"
 	default:
-		why = "the integration marks this change as one that always waits until the user approves it in " +
-			"the app"
+		why = otherwise
 	}
 	if st == nil {
 		r := textResult("Not run: "+why+", but this machine cannot keep changes for approval here, so "+
@@ -109,8 +112,8 @@ func (s *server) hold(tool, conn, action string, input any, filled []byte, fill 
 			case approval.Pending:
 				if !c.Expired(time.Now()) {
 					return s.approvalAnswer(activity.ApprovalRequested, id,
-						fmt.Sprintf("Still not run: this change waits for the user's approval in the app%s. "+
-							"Once they approve it, call %s again with exactly the same input, in this session.", s.where(id), tool)), ""
+						fmt.Sprintf("Still not run: it waits for the user's approval in the app%s. "+
+							"Once they approve, make the same call again.", s.where(id))), ""
 				}
 			case approval.Rejected:
 				delete(s.heldCalls, key)
@@ -153,12 +156,14 @@ func (s *server) hold(tool, conn, action string, input any, filled []byte, fill 
 		return r, ""
 	}
 	s.heldCalls[key] = c.ID
+	reason := ""
+	if !s.holds() { // with the lock on, every change waits, and the instructions say so
+		reason = " It waits because " + why + "."
+	}
 	r := s.approvalAnswer(activity.ApprovalRequested, c.ID, fmt.Sprintf(
-		"Not run yet: %s%s. "+
-			"Give the user the link. Once they approve it, call %s again with exactly the same input and it "+
-			"runs once; a different input needs a new approval, and so does a call after the AI tool restarts, "+
-			"because the approval holds only for this session. The request expires in %s.",
-		why, s.where(c.ID), tool, approvalWaits))
+		"Not run yet: the user must approve it in the app within %s%s.%s Give them the link. Once they approve, "+
+			"make the same call again in this session; it runs once.",
+		approvalWaits, s.where(c.ID), reason))
 	if len(c.Read) > 0 {
 		r[outsideKey] = readLines(c.Read)
 	}

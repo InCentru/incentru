@@ -8,6 +8,7 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -95,7 +96,7 @@ func script(name string) string {
 }
 
 // measure does every job every way on systems of the size given.
-func measure(ctx context.Context, bin, work, size string) ([]Result, error) {
+func measure(ctx context.Context, bin, work, size, tools string) ([]Result, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	results := map[string]Result{}
@@ -161,6 +162,7 @@ func measure(ctx context.Context, bin, work, size string) ([]Result, error) {
 				return
 			}
 			defer d.stop()
+			d.tools = tools
 			for _, f := range g {
 				if err := f(d); err != nil {
 					errs <- err
@@ -254,8 +256,8 @@ func withShell(d *Demo) *recorder {
 }
 
 // withIncentru starts a session through incentru.
-func withIncentru(d *Demo, options ...string) (*recorder, func(), error) {
-	c, err := d.connect(options...)
+func withIncentru(d *Demo) (*recorder, func(), error) {
+	c, err := d.connect()
 	if err != nil {
 		return nil, nil, err
 	}
@@ -269,6 +271,63 @@ func withIncentru(d *Demo, options ...string) (*recorder, func(), error) {
 // connections first; a model does that in the same turn as the first reads that don't depend on it.
 func (r *recorder) first(calls ...toolCall) []Piece {
 	return r.turn(append([]toolCall{{"connections", map[string]any{}}}, calls...)...)[1:]
+}
+
+// action is an action of a connection, with what the call gives it besides the connection's name.
+type action struct {
+	conn, key string
+	changes   bool
+	args      map[string]any
+}
+
+// short says whether incentru lists its general tools in place of a tool for each action.
+func (r *recorder) short() bool {
+	return slices.ContainsFunc(r.client.Tools, func(t Tool) bool { return t.Name == "read_action" })
+}
+
+// learn asks what input the actions take, as a model does before it first uses them; with a tool
+// for each action, their definitions have said it already.
+func (r *recorder) learn(actions ...action) {
+	if !r.short() {
+		return
+	}
+	var conns []string
+	keys := map[string][]string{}
+	for _, a := range actions {
+		if keys[a.conn] == nil {
+			conns = append(conns, a.conn)
+		}
+		keys[a.conn] = append(keys[a.conn], a.key)
+	}
+	var calls []toolCall
+	for _, c := range conns {
+		calls = append(calls, toolCall{"read_action_help", map[string]any{"connection": c, "actions": keys[c]}})
+	}
+	r.turn(calls...)
+}
+
+// calls are the calls that run the actions.
+func (r *recorder) calls(actions ...action) []toolCall {
+	var out []toolCall
+	for _, a := range actions {
+		args := maps.Clone(a.args)
+		if args == nil {
+			args = map[string]any{}
+		}
+		name := a.conn + "__" + a.key
+		switch {
+		case r.short():
+			args["connection"], args["action"] = a.conn, a.key
+			name = "read_action"
+			if a.changes {
+				name = "run_action"
+			}
+		case !a.changes:
+			name = "read_" + name
+		}
+		out = append(out, toolCall{name, args})
+	}
+	return out
 }
 
 // onDemand is the session s in an AI tool that gives the model only the tools' names, and their
@@ -331,8 +390,10 @@ func findIncentru(d *Demo) (Session, []Tool, error) {
 	}
 	defer done()
 	person := r.findPerson()
-	tickets := r.turn(toolCall{"read_helpdesk__request", input(map[string]any{"path": "/tickets",
-		"query": map[string]any{"requester_email": person}})})
+	list := action{conn: "helpdesk", key: "request", args: input(map[string]any{"path": "/tickets",
+		"query": map[string]any{"requester_email": person}})}
+	r.learn(list)
+	tickets := r.turn(r.calls(list)...)
 	r.checkTickets(strings.Count(tickets[0].Text, `"requester_email"`))
 	return r.Session, r.client.Tools, r.err
 }
@@ -462,60 +523,41 @@ func spamIncentru(d *Demo) (Session, []Tool, error) {
 		"--exception", "email=hints@website-admin"); err != nil {
 		return Session{}, nil, err
 	}
-	var options []string
-	if len(before) > defaultRows {
-		if err := checkListIsCut(d, len(before)); err != nil {
-			return Session{}, nil, err
-		}
-		options = []string{"--rows", "100"}
-	}
-	r, done, err := withIncentru(d, options...)
+	r, done, err := withIncentru(d)
 	if err != nil {
 		return Session{}, nil, err
 	}
 	defer done()
-	listed, err := parseUsers(r.first(listSubscribers)[0].Text)
+	r.first()
+	list := action{conn: "website-admin", key: "find_users", args: input(map[string]any{"role": "subscriber", "max": 100})}
+	list.args["fields"] = []string{"user_id", "registered", "username"}
+	remove := action{conn: "website-admin", key: "remove_user", changes: true}
+	r.learn(list, remove)
+	listed, err := parseUsers(r.turn(r.calls(list)...)[0].Text)
 	if err != nil && r.err == nil {
 		r.err = err
 	}
+	if len(listed.rows) < listed.count { // a long list comes cut, and the model asks for the rest
+		rest, err := parseRows(r.turn(toolCall{"read_more", map[string]any{"list": listed.list, "rows": 100}})[0].Text)
+		if err != nil && r.err == nil {
+			r.err = err
+		}
+		listed.rows = append(listed.rows, rest...)
+	}
+	r.check(len(listed.rows) == len(before), "the model got %d of %d sign-ups", len(listed.rows), len(before))
 	since := time.Now().UTC().AddDate(0, 0, -30).Format(time.RFC3339)
-	var removals []toolCall
+	var removals []map[string]any
 	for _, u := range listed.rows {
 		if u.Registered > since && u.Username.Looks != "word" {
-			args := input(map[string]any{"user_id": u.UserID, "delete_their_content": true})
-			args["why"] = "Spam sign-up"
-			removals = append(removals, toolCall{"website-admin__remove_user", args})
+			removals = append(removals, map[string]any{"user_id": u.UserID, "delete_their_content": true})
 		}
 	}
-	r.change(removals...)
+	remove.args = map[string]any{"inputs": removals, "why": "Spam sign-ups"}
+	r.change(r.calls(remove)...)
 	if r.err == nil {
 		r.err = checkSpam(d, before, spamMissed)
 	}
 	return r.Session, r.client.Tools, r.err
-}
-
-// defaultRows is how many items of a list incentru sends the model unless told otherwise.
-const defaultRows = 20
-
-var listSubscribers = toolCall{"read_website-admin__find_users", input(map[string]any{"role": "subscriber", "max": 100})}
-
-// checkListIsCut checks what the documentation says about long lists: with the default settings the
-// model gets the first rows only.
-func checkListIsCut(d *Demo, count int) error {
-	r, done, err := withIncentru(d)
-	if err != nil {
-		return err
-	}
-	defer done()
-	got := r.first(listSubscribers)
-	if r.err != nil {
-		return r.err
-	}
-	users, err := parseUsers(got[0].Text)
-	if err == nil && (users.count != count || len(users.rows) != defaultRows) {
-		err = fmt.Errorf("the model gets %d of %d sign-ups, want %d of %d", len(users.rows), users.count, defaultRows, count)
-	}
-	return err
 }
 
 type maskedUser struct {
@@ -528,6 +570,7 @@ type maskedUser struct {
 
 type userList struct {
 	count int
+	list  string // the id to read the rest with, when the list was cut
 	rows  []maskedUser
 }
 
@@ -545,11 +588,24 @@ func parseUsers(text string) (userList, error) {
 		return out, nil
 	}
 	var cut struct {
+		List string `json:"list"`
+	}
+	if err := json.Unmarshal(answer.Users, &cut); err != nil {
+		return out, err
+	}
+	var err error
+	out.list = cut.List
+	out.rows, err = parseRows(string(answer.Users))
+	return out, err
+}
+
+// parseRows reads the rows of a list that came cut, or of an answer of read_more.
+func parseRows(text string) ([]maskedUser, error) {
+	var cut struct {
 		Rows []maskedUser `json:"rows"`
 	}
-	err := json.Unmarshal(answer.Users, &cut)
-	out.rows = cut.Rows
-	return out, err
+	err := json.NewDecoder(strings.NewReader(text)).Decode(&cut)
+	return cut.Rows, err
 }
 
 // spamAlone runs the task "Find spam accounts" once for each word a person sees in the list.
@@ -638,7 +694,7 @@ func reportIncentru(d *Demo) (Session, []Tool, error) {
 		return Session{}, nil, err
 	}
 	defer done()
-	r.first(toolCall{"tasks", map[string]any{}})
+	r.first(toolCall{"tasks", map[string]any{"search": "weekly report"}})
 	out := r.turn(toolCall{"run_task", map[string]any{"task": "recipe:report", "inputs": map[string]any{"period": "last_7_days"}}})
 	if r.err == nil {
 		r.err = checkReport(d, out[0].Text)
@@ -716,7 +772,7 @@ func leavingIncentru(d *Demo) (Session, []Tool, error) {
 		return Session{}, nil, err
 	}
 	defer done()
-	found := r.first(toolCall{"tasks", map[string]any{}}, toolCall{"find", map[string]any{"query": leaver}})
+	found := r.first(toolCall{"tasks", map[string]any{"search": "leaving"}}, toolCall{"find", map[string]any{"query": leaver}})
 	inputs := map[string]any{"person": emailIn(found[1].Text)}
 	r.turn(toolCall{"run_task", map[string]any{"task": "recipe:someone_leaving", "inputs": inputs, "dry_run": true}})
 	r.change(toolCall{"run_task", map[string]any{"task": "recipe:someone_leaving", "inputs": inputs}})
@@ -768,9 +824,11 @@ func dailyIncentru(d *Demo) (Session, []Tool, error) {
 		return Session{}, nil, err
 	}
 	defer done()
-	out := r.first(toolCall{"read_website__status", map[string]any{}}, toolCall{"read_website__certificate", map[string]any{}},
-		toolCall{"read_shop__count_orders", map[string]any{}},
-		toolCall{"read_website-admin__find_users", input(map[string]any{"role": "administrator"})})
+	r.first()
+	checks := []action{{conn: "website", key: "status"}, {conn: "website", key: "certificate"}, {conn: "shop", key: "count_orders"},
+		{conn: "website-admin", key: "find_users", args: input(map[string]any{"role": "administrator"})}}
+	r.learn(checks...)
+	out := r.turn(r.calls(checks...)...)
 	r.check(strings.Contains(out[0].Text, `"up":true`) && strings.Contains(out[1].Text, `"days_left":`), "the website check failed")
 	n := regexp.MustCompile(`"count":(\d+),"label":"Processing"`).FindStringSubmatch(out[2].Text)
 	r.check(n != nil, "no count of orders: %s", out[2].Text)

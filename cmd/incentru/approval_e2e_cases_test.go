@@ -455,6 +455,7 @@ func TestApprovalGatesEveryChange(t *testing.T) {
 		"tasks":                         {},
 		"task_result":                   {"run": "0000000000000000"},
 		"connections":                   nil,
+		"read_more":                     {"list": "l1"},
 		"test_connection":               {"connection": demoDirectoryName},
 		"discover":                      {"connection": demoAPIName},
 		"search":                        {"connection": demoDirectoryName, "query": "mei"},
@@ -525,6 +526,49 @@ func TestApprovalGatesEveryChange(t *testing.T) {
 		if runs, _ := org.runs(); runs != 1 {
 			t.Fatalf("%d workflow runs, want 1", runs)
 		}
+		ai.close()
+	})
+
+	// The general tools and a list of inputs lead to the same gate as an action's own tool.
+	t.Run("other routes", func(t *testing.T) {
+		r := newApprovalRig(t, nil)
+		ai := r.mcp()
+		n := 0
+		for _, c := range changes {
+			conn, action, ok := strings.Cut(c.tool, "__")
+			if !ok {
+				continue
+			}
+			n++
+			general := map[string]any{"connection": conn, "action": action, "input": c.args["input"]}
+			if a := ai.call("read_action", general); a.isErr == false {
+				t.Errorf("read_action ran %s: %s", c.tool, a.text)
+			}
+			id := held(t, ai.call("run_action", general))
+			if own := held(t, ai.call(c.tool, c.args)); own != id {
+				t.Errorf("%s: run_action asked for %s and the action's own tool for %s", c.tool, id, own)
+			}
+			if several := held(t, ai.call(c.tool, map[string]any{"inputs": []any{c.args["input"]}})); several == id {
+				t.Errorf("%s: a list of inputs shares the approval of one input", c.tool)
+			}
+		}
+		if got := r.pending(); len(got) != 2*n {
+			t.Fatalf("%d changes pending, want %d", len(got), 2*n)
+		}
+		r.wantWrites(0)
+		two := map[string]any{"connection": demoDirectoryName, "action": "modify",
+			"inputs": []any{modifyInput("First")["input"], modifyInput("Second")["input"]}}
+		id := held(t, ai.call("run_action", two))
+		r.wantWrites(0)
+		r.approve(id)
+		ran(t, ai.call("run_action", two))
+		r.wantWrites(2)
+		// The person's decision, then each of the two changes.
+		if used := slices.DeleteFunc(r.activity(), func(e string) bool { return e != "modify:approved:"+id }); len(used) != 3 {
+			t.Errorf("activity %v", r.activity())
+		}
+		held(t, ai.call("run_action", two))
+		r.wantWrites(2)
 		ai.close()
 	})
 

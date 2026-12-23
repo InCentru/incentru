@@ -149,7 +149,7 @@ func (s *server) orgHold(ctx context.Context, t tool, input any, filled map[stri
 		case st.Status == orgPending:
 			return s.orgAnswer(activity.ApprovalRequested, known.id, fmt.Sprintf(
 				"Still not run: this change waits for an approver in InCentru Cloud%s. Once it is approved, "+
-					"call %s again with exactly the same input, in this session.", orgWhere(known.link), t.name)), ""
+					"make the same call again.", orgWhere(known.link))), ""
 		case st.Status == orgApproved:
 			rctx, cancel := context.WithTimeout(ctx, orgTimeout)
 			state, err := c.ClaimAIChange(rctx, known.id, key)
@@ -209,9 +209,7 @@ func (s *server) orgHold(ctx context.Context, t tool, input any, filled map[stri
 	s.orgMu.Unlock()
 	return s.orgAnswer(activity.ApprovalRequested, a.ID, fmt.Sprintf(
 		"Not run yet: this organisation needs an approver for this change. Give the user this link%s. "+
-			"Once it is approved, call %s again with exactly the same input and it runs once. A different "+
-			"input needs a new approval, and so does a call after the AI tool restarts: the approval holds "+
-			"only for this session.", orgWhere(a.Link), t.name)), ""
+			"Once it is approved, make the same call again in this session; it runs once.", orgWhere(a.Link))), ""
 }
 
 // orgOutcome tells InCentru Cloud whether the approved change of request id ran. Only whether it

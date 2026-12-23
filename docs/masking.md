@@ -9,7 +9,9 @@ every value except plain fields such as `status`, `count` and the organisational
 `division`, `organization` and `company` (and on a directory connection `ou`, `o`, `departmentNumber`
 and `employeeType`, which the LDAP connector names), `real` hides nothing. Exceptions can decide
 for one field, on one connection or everywhere. A secret-shaped field (a password, a token, an API key)
-is never sent. Long lists are sent compact: the count, the field names and the first 5 rows. When the
+is never sent. Long lists are sent compact: the count, the field names and the first rows. An AI tool can
+ask for the rest, for only some fields, or for a count by one field; each of these is taken from the masked
+answer (see [Long lists, chosen fields and counts](ai-tools.md#long-lists-chosen-fields-and-counts)). When the
 model names a placeholder in a tool call, the node puts the real value back.
 
 A value the chat already holds behind a placeholder stays behind it where values are sent as they are

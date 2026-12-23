@@ -69,7 +69,7 @@ func TestDocument(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	results, err := measure(context.Background(), bin, work, "normal")
+	results, err := measure(context.Background(), bin, work, "normal", "auto")
 	if err != nil {
 		t.Fatal(err)
 	}

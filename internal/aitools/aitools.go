@@ -110,7 +110,7 @@ const ReadPrefix = "read_"
 
 // AllowAdvice says, for any AI tool, how to let reads run without asking.
 const AllowAdvice = "To let reads run without asking, allow the incentru tools connections, test_connection, " +
-	"discover, search, show_user, workflows and run_result, and every tool whose name starts with read_. The other tools change a system: " +
+	"discover, search, find, show_user, tasks, task_result, workflows and run_result, and every tool whose name starts with read_. The other tools change a system: " +
 	"keep asking for those."
 
 // AllowRules are the permission rules that let incentru's reads run without asking, or nil when

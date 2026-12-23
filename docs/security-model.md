@@ -34,8 +34,9 @@ They receive:
   or under a `real` exception.
 - For free text at the `layout` and `masked` levels: a placeholder, the number of characters and the
   language, such as `{"text": "[text 1]", "characters": 57, "language": "en"}`.
-- Lists longer than `--rows` (default 20) in compact form: the count, the field names and the first
-  `--rows` rows, masked.
+- Lists longer than `--rows` (default 20) in compact form: the count, the field names, the first
+  `--rows` rows, masked, and an id. With the id the model can read the rest of the list, masked the same
+  way, and count its items by a field. The count is made from the masked values.
 - Links to the app, which hold a session id and a call number and nothing else.
 
 A field whose name says it holds secret material (a password, a token, a credential, an API key) is
@@ -322,8 +323,9 @@ still come back in the part `incentru` writes.
   answers the AI tool that it has not run, with a link and no values or placeholders. The app shows
   the change with the real values (placeholders only under `no_reveal`). An approval is bound to the AI
   session, the tool, the connection, the action and the input with values filled in; it is used once, and
-  a change waits 10 minutes for a decision and an approval 10 minutes to be used. Reads and dry runs run
-  at once. If approvals cannot be kept (the local key or state directory cannot be used), every change is
+  a change waits 10 minutes for a decision and an approval 10 minutes to be used. A call with a list of
+  inputs is one such change: the app shows each input's effect, the approval is bound to the whole list in
+  its order, and the list waits whatever the locks say. Reads and dry runs run at once. If approvals cannot be kept (the local key or state directory cannot be used), every change is
   refused. The app takes a decision only from a browser session signed in through a one-time link,
   on the app's own address: requests from other sites get 403 and other host names 421. The app
   and every `incentru mcp` take a file lock while they read or change the kept changes, so a change is
@@ -339,7 +341,8 @@ still come back in the part `incentru` writes.
 - **Changes the organisation approves.** When the organisation requires an approver for changes AI tools
   make, `incentru mcp` on an enrolled node sends each change (except on connections the organisation
   exempts) to InCentru Cloud with the person's API token and runs it only after an approver approves it
-  and the node claims that approval, once, for exactly that call. InCentru Cloud receives the tool,
+  and the node claims that approval, once, for exactly that call. Changes go one at a time: a list of
+  inputs is refused. InCentru Cloud receives the tool,
   connection and action names and the input: when `incentru up` runs here and holds the org key, each
   string and number in it is sealed under the org key as run data, so only a node holding the key opens
   it for an approver, while the input's keys, booleans and nulls stay clear; without the key, or under
@@ -387,7 +390,7 @@ Each claim and the test that checks it:
 - The app takes a decision only from its own signed-in page: `TestApprovalClientAPIRefusesStrangers`.
 - Every non-read tool, the change half of an HTTP connection with each changing method, `run_workflow`,
   and a real run however `dry_run` is written, are held; reads and dry runs run at once:
-  `TestApprovalGatesEveryChange`.
+  `TestApprovalGatesEveryChange`. It also takes each change through `run_action` and as a list of inputs.
 - On an enrolled node, the organisation's rule holds with the `approve_changes` lock off, and refuses
   the change when it cannot be read or InCentru Cloud cannot be asked: `TestApprovalOrgRuleCannotBeSkipped`.
 

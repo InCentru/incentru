@@ -37,20 +37,20 @@ func (s *server) taskTools() []tool {
 		return nil
 	}
 	tools := []tool{{name: toolTasks, title: "List tasks", readOnly: true,
-		description: "Lists the tasks incentru can run on this machine, such as \"Someone is leaving\": each " +
-			"with its inputs (as JSON Schema) and its steps on each system.",
-		schema: map[string]any{"type": "object", "properties": map[string]any{}}}}
+		description: "Lists the tasks incentru can run on this machine, such as \"Someone is leaving\". With " +
+			"`search`, the tasks with those words come with what they do, their systems and their inputs " +
+			"(as JSON Schema).",
+		schema: map[string]any{"type": "object", "properties": map[string]any{
+			"search": map[string]any{"type": "string"}}}}}
 	if !s.cfg.Locks.ReadOnly {
 		tools = append(tools, tool{name: toolRunTask, title: "Run a task",
-			description: "Runs a task from `tasks`: its steps run one by one on this machine, under the same " +
-				"locks and approvals as the other tools. A task that changes something: " + askFirst(s.holds(), false) + " " +
-				"dry_run true shows the changes without making them. A person or a record is given as a " +
-				"placeholder, an email, a login or an id. A report task returns a page of figures compared with " +
-				"the period before, with stand-ins.",
+			description: "Runs a task: search for it in `tasks` first, for its inputs. A task that changes " +
+				"something: " + askFirst(s.holds(), false) + " A person or a record is given as a placeholder, an " +
+				"email, a login or an id. A report task returns a page of figures.",
 			schema: map[string]any{"type": "object", "properties": map[string]any{
 				"task":    map[string]any{"type": "string", "description": "the task's id, from `tasks`"},
 				"inputs":  map[string]any{"type": "object", "description": "the task's inputs, by key"},
-				"steps":   map[string]any{"type": "object", "description": "optional steps to turn on (true) or off (false), by step id", "additionalProperties": map[string]any{"type": "boolean"}},
+				"steps":   map[string]any{"type": "object", "description": "optional steps to turn on or off, by the id dry_run gives", "additionalProperties": map[string]any{"type": "boolean"}},
 				"dry_run": map[string]any{"type": "boolean", "description": "show the changes without making them"},
 				"at":      map[string]any{"type": "string", "format": "date-time", "description": "run at this time instead of now"},
 			}, "required": []string{"task"}}})
@@ -66,7 +66,8 @@ func (s *server) taskTools() []tool {
 func (s *server) callTask(ctx context.Context, name string, args map[string]any) (any, error) {
 	switch name {
 	case toolTasks:
-		return s.listTasks(ctx)
+		search, _ := args["search"].(string)
+		return s.listTasks(ctx, search)
 	case toolRunTask:
 		return s.runTask(ctx, args)
 	}
@@ -81,13 +82,47 @@ func (s *server) callTask(ctx context.Context, name string, args map[string]any)
 	return s.runResult(r), nil
 }
 
-func (s *server) listTasks(ctx context.Context) (any, error) {
+// listTasks lists the tasks: every one by its title or, for the words in search, those that have
+// all of them (any of them, when none has all), with what each needs to run. A task's steps come
+// with a dry run of it.
+func (s *server) listTasks(ctx context.Context, search string) (any, error) {
 	defs, err := s.cfg.Tasks.List(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var out []map[string]any
+	words := strings.Fields(strings.ToLower(search))
+	var all, some []tasks.Def
 	for _, d := range defs {
+		text := strings.ToLower(d.ID + " " + d.Title + " " + d.Description)
+		n := 0
+		for _, w := range words {
+			if strings.Contains(text, w) {
+				n++
+			}
+		}
+		if n > 0 {
+			some = append(some, d)
+			if n == len(words) {
+				all = append(all, d)
+			}
+		}
+	}
+	found := all
+	if len(found) == 0 {
+		found = some
+	}
+	out := []map[string]any{}
+	if len(found) == 0 {
+		for _, d := range defs {
+			out = append(out, map[string]any{"id": d.ID, "title": d.Title})
+		}
+		res := map[string]any{"tasks": out}
+		if len(words) > 0 {
+			res["note"] = "no task has these words, so these are all the tasks"
+		}
+		return textResult(compactJSON(res), false), nil
+	}
+	for _, d := range found {
 		props := map[string]any{}
 		var required []string
 		for _, in := range d.Inputs {
@@ -96,17 +131,11 @@ func (s *server) listTasks(ctx context.Context) (any, error) {
 				required = append(required, in.Key)
 			}
 		}
-		var steps []map[string]any
-		for _, p := range d.Parts {
-			m := p.Conn.Module()
-			for _, st := range p.Task.Steps {
-				a := m.Actions[st.Action]
-				steps = append(steps, map[string]any{"id": p.Conn.Name + "/" + st.Key, "title": st.Title,
-					"connection": p.Conn.Name, "changes": a == nil || !a.ReadOnly, "optional": st.Optional || st.Off, "on": !st.Off})
-			}
+		inputs := map[string]any{"type": "object", "properties": props}
+		if len(required) > 0 {
+			inputs["required"] = required
 		}
-		t := map[string]any{"id": d.ID, "title": d.Title, "systems": d.Systems(), "changes": d.Changes(),
-			"inputs": map[string]any{"type": "object", "properties": props, "required": required}, "steps": steps}
+		t := map[string]any{"id": d.ID, "title": d.Title, "systems": d.Systems(), "changes": d.Changes(), "inputs": inputs}
 		if d.Description != "" {
 			t["description"] = d.Description
 		}
@@ -268,7 +297,7 @@ func (s *server) runTask(ctx context.Context, args map[string]any) (any, error) 
 			}
 		}
 		var answer map[string]any
-		if answer, approvalID = s.hold(toolRunTask, "", id, args, raw, fill); answer != nil {
+		if answer, approvalID = s.hold(toolRunTask, "", id, alwaysWaits, args, raw, fill); answer != nil {
 			return answer, nil
 		}
 		if !s.useApproval(s.callHash(toolRunTask, "", id, raw), approvalID) {
@@ -306,9 +335,11 @@ func (s *server) hidden(p approval.Preview) approval.Preview {
 }
 
 // planResult is a plan as a tool result for the AI tool: each step's state and the input it sends, with
-// placeholders, never what the system holds.
+// placeholders, never what the system holds. A report's page says what its steps read, so with one
+// only the steps that had a problem or were skipped are given.
 func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 	conns, _ := s.usable()
+	page := s.cfg.Tasks.Report(ctx, p)
 	var taint *readInfo
 	var systems []map[string]any
 	for _, sys := range p.Systems {
@@ -336,7 +367,7 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 					raw, _ := json.Marshal(it.Input)
 					text, rep := s.maskOutput(&conns[ci], raw, false)
 					s.taintedBy(&conns[ci], rep, &taint)
-					item["input"] = text
+					item["input"] = asJSON(text)
 				}
 				if len(it.Problems) > 0 && ci >= 0 {
 					var ps []string
@@ -350,23 +381,46 @@ func (s *server) planResult(ctx context.Context, p *tasks.Plan) map[string]any {
 					raw, _ := json.Marshal(it.Out)
 					text, rep := s.maskOutput(&conns[ci], raw, false)
 					s.taintedBy(&conns[ci], rep, &taint)
-					item["output"] = text
+					item["output"] = asJSON(text)
+				}
+				if page != nil {
+					delete(item, "output")
+					if item["problems"] == nil {
+						continue
+					}
 				}
 				items = append(items, item)
+			}
+			if page != nil && items == nil && !st.Skipped {
+				continue
 			}
 			if items != nil {
 				step["items"] = items
 			}
 			steps = append(steps, step)
 		}
+		if page != nil && steps == nil && sys.LeftOut == nil {
+			continue
+		}
 		m["steps"] = steps
 		systems = append(systems, m)
 	}
-	out := map[string]any{"task": p.Task, "summary": p.Summary(), "report": p.Report, "systems": systems}
-	if page := s.cfg.Tasks.Report(ctx, p); page != nil {
+	out := map[string]any{"task": p.Task, "summary": p.Summary(), "report": p.Report}
+	if systems != nil {
+		out["systems"] = systems
+	}
+	if page != nil {
 		out["page"] = s.pageResult(page, conns, &taint)
 	}
 	return withTaint(out, taint)
+}
+
+// asJSON is text, a masked output, as a part of a larger answer.
+func asJSON(text string) any {
+	if json.Valid([]byte(text)) {
+		return json.RawMessage(text)
+	}
+	return text
 }
 
 // pageResult is a report's page for the AI tool. Titles and labels are the modules' own texts
@@ -486,7 +540,7 @@ func (s *server) runResult(r *tasks.Run) map[string]any {
 						raw, _ := json.Marshal(it.Out)
 						text, rep := s.maskOutput(&conns[i], raw, false)
 						s.taintedBy(&conns[i], rep, &taint)
-						item["output"] = text
+						item["output"] = asJSON(text)
 					}
 				}
 				steps = append(steps, item)

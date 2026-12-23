@@ -58,7 +58,7 @@ func TestMaskedAnswersCarryAClientLink(t *testing.T) {
 		t.Fatalf("read parts %q", read)
 	}
 	change := parts(t, got[4])
-	if len(change) != 2 || !strings.Contains(change[1], "before approving it") || !strings.Contains(change[1], "/2") {
+	if len(change) != 2 || !strings.Contains(change[1], "can check this change") || !strings.Contains(change[1], "/2") {
 		t.Fatalf("dry run parts %q", change)
 	}
 	if n := len(parts(t, got[5])); n != 1 {

@@ -39,14 +39,19 @@ func main() {
 	asJSON := flag.Bool("json", false, "print every text and count as JSON")
 	top := flag.Int("top", 0, "list this many of the largest texts incentru sends")
 	texts := flag.String("texts", "", "a directory to write the texts of each kind to")
+	tools := flag.String("tools", "auto", "the tools incentru lists, as its mcp command takes it: auto, all or short")
 	flag.Parse()
-	if err := run(*bin, *size, *write, *asJSON, *top, *texts); err != nil {
+	if *write && *tools != "auto" {
+		fmt.Fprintln(os.Stderr, "ai-usage: the document's tables are with -tools auto")
+		os.Exit(2)
+	}
+	if err := run(*bin, *size, *tools, *write, *asJSON, *top, *texts); err != nil {
 		fmt.Fprintln(os.Stderr, "ai-usage:", err)
 		os.Exit(1)
 	}
 }
 
-func run(bin, size string, write, asJSON bool, top int, texts string) error {
+func run(bin, size, tools string, write, asJSON bool, top int, texts string) error {
 	work, err := os.MkdirTemp("", "ai-usage-")
 	if err != nil {
 		return err
@@ -70,7 +75,7 @@ func run(bin, size string, write, asJSON bool, top int, texts string) error {
 	results, errs := make([][]Result, len(want)), make([]error, len(want))
 	var wg sync.WaitGroup
 	for i, s := range want {
-		wg.Go(func() { results[i], errs[i] = measure(context.Background(), bin, work, s) })
+		wg.Go(func() { results[i], errs[i] = measure(context.Background(), bin, work, s, tools) })
 	}
 	wg.Wait()
 	for i, s := range want {

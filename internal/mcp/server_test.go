@@ -367,11 +367,11 @@ func TestHTTPReadsAndChangesAreSeparateTools(t *testing.T) {
 			if _, dry := props["dry_run"]; dry || fmt.Sprint(enum) != "[GET HEAD]" {
 				t.Fatalf("read schema %v", props)
 			}
-			if !strings.Contains(desc, "api__request") || !strings.Contains(desc, "About api: GET /tickets") {
+			if !strings.Contains(desc, "api__request") || !strings.Contains(desc, "Read `about` in `connections` first.") {
 				t.Fatalf("read description %q", desc)
 			}
 		case "api__request":
-			if _, dry := props["dry_run"]; !dry || !strings.Contains(desc, "read_api__request") || !strings.Contains(desc, "About api:") {
+			if _, dry := props["dry_run"]; !dry || !strings.Contains(desc, "read_api__request") || !strings.Contains(desc, "Read `about` in `connections` first.") {
 				t.Fatalf("change tool %v %q", props, desc)
 			}
 		}
@@ -391,9 +391,7 @@ func TestHTTPReadsAndChangesAreSeparateTools(t *testing.T) {
 		t.Fatalf("requests %v", hits)
 	}
 	text, _ := resultText(t, got[7])
-	if !strings.Contains(text, `"about":"GET /tickets lists the tickets."`) ||
-		!strings.Contains(text, `{"key":"request","read_only":true,"tool":"read_api__request"}`) ||
-		!strings.Contains(text, `{"key":"request","read_only":false,"tool":"api__request"}`) {
+	if !strings.Contains(text, `"about":"GET /tickets lists the tickets."`) || strings.Contains(text, "request\"") {
 		t.Fatalf("connections %s", text)
 	}
 }
@@ -412,7 +410,7 @@ func TestReadOnlyLockKeepsTheHTTPReadHalf(t *testing.T) {
 	}
 }
 
-func TestLongDescriptionsAreCut(t *testing.T) {
+func TestLongTextsAreCut(t *testing.T) {
 	s := strings.Repeat("é", 10)
 	if got := cut(s, 5, "…"); got != "éé…" {
 		t.Fatalf("cut %q", got)
@@ -426,7 +424,9 @@ func TestReadToolsAreTheOnesSetupAllows(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 	defer srv.Close()
 	f, cp := newFakeCP(t)
-	for _, cfg := range []Config{config(&people{}, locks.Locks{}), httpConfig(srv, locks.Locks{}, ""),
+	short := config(&people{}, locks.Locks{ApproveChanges: true})
+	short.Tools = ToolsShort
+	for _, cfg := range []Config{config(&people{}, locks.Locks{}), short, httpConfig(srv, locks.Locks{}, ""),
 		orgConfig(t, &people{}, locks.Locks{}, f, cp)} {
 		for name, a := range hints(t, session(t, cfg, initialize, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`)[2]) {
 			allowed := slices.Contains(aitools.ReadTools, name) || strings.HasPrefix(name, aitools.ReadPrefix)

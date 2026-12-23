@@ -21,6 +21,17 @@ import (
 // connection; its output never goes to the AI tool. The preview shows each value as hide makes
 // it; hide may be nil.
 func (s *server) preview(ctx context.Context, t tool, input map[string]any, read bool, hide func(string) string) *approval.Preview {
+	plan := s.plan(t, input, read)
+	var before map[string]any
+	failed := false
+	if plan.Read != "" {
+		before, failed = s.readBefore(ctx, t, plan.Read, plan.ReadInput)
+	}
+	return plan.Make(before, failed, time.Now(), hide)
+}
+
+// plan is how to preview the change tool t makes with input, without a read unless read is set.
+func (s *server) plan(t tool, input map[string]any, read bool) *preview.Plan {
 	title := ""
 	if m := connector.ModuleOf(t.c); m != nil {
 		if a := m.Actions[t.action.Key]; a != nil {
@@ -32,12 +43,7 @@ func (s *server) preview(ctx context.Context, t tool, input map[string]any, read
 	if !read {
 		plan.Read = ""
 	}
-	var before map[string]any
-	failed := false
-	if plan.Read != "" {
-		before, failed = s.readBefore(ctx, t, plan.Read, plan.ReadInput)
-	}
-	return plan.Make(before, failed, time.Now(), hide)
+	return plan
 }
 
 // readBefore runs the read-only action of t's connection with input and returns its output. It

@@ -20,7 +20,7 @@ the incentru app in the browser, and starts it in the background when it is not 
 | `app [--no-open] [--page <page>]` | Open incentru the way the desktop icon does. Where the incentru app is installed beside `incentru`, it opens the app's window; otherwise it starts the app, in the background at every sign-in unless turned off in Settings, and opens it in the browser. `--no-open` only starts it; `--page` opens a page, such as `settings/update` or `approvals/<id>`. See [The incentru app](client.md#its-own-window). |
 | `pause` | Pause AI access: AI tools can call no action and get a message that InCentru is paused. See [Pause AI access](client.md#pause-ai-access). |
 | `resume` | End the pause. |
-| `mcp` | Serve this node's connections to AI tools over MCP, on stdin and stdout. See [AI tools](ai-tools.md). |
+| `mcp` | Serve this node's connections to AI tools over MCP, on stdin and stdout. `--tools all` lists a tool for each action and `--tools short` a few general ones; `auto`, the default, gives the short list when there are more than 30 actions. `--rows` is how many items of a list are sent at first. See [AI tools](ai-tools.md). |
 | `setup [tool]` | List AI tools, or print (`--write`: add) the MCP configuration for one. See [AI tools](ai-tools.md). |
 | `instructions` | Print a short guide for an AI tool's rules file (`--write`: put it in the file). See [AI tools](ai-tools.md). |
 | `settings [masking\|history\|reveal\|workflows]` | Show or change this node's own settings, such as masking, how long reveals are kept and the organisation's workflows. See [Connections](connections.md#on-its-own-without-incentru-cloud), [The incentru app](client.md) and [AI tools](ai-tools.md#the-organisations-workflows). |

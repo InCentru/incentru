@@ -153,13 +153,14 @@
 
   {#if c.steps && c.steps.length}
     <section class="panel">
-      <h2>{t("Steps of the task")}</h2>
+      <h2>{c.task ? t("Steps of the task") : tn(c.steps.length, "{n} change", "{n} changes")}</h2>
       {#if c.task}<p class="quiet">{c.task}</p>{/if}
       <ol>
         {#each c.steps as p, i (i)}
           <li>
             <p><strong>{p.summary || ""}</strong></p>
             {@render changes(p)}
+            {#if p.read_failed}<p class="quiet">{t("incentru couldn’t read the current values, so only the new ones are shown.")}</p>{/if}
             {@render undoLine(p)}
           </li>
         {/each}
