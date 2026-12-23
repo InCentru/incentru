@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/InCentru/incentru/internal/i18n"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
 
@@ -263,12 +264,12 @@ func (w Website) Test(ctx context.Context, conn map[string]any) (map[string]any,
 			answered++
 		}
 		ok := st.Up
-		checks = append(checks, probe("up:"+s.Name, &ok, st.Says[0], st.Says[0], "", ""))
+		checks = append(checks, probeMsg("up:"+s.Name, &ok, st.words[0], st.words[0], i18n.Msg{}, i18n.Msg{}))
 		if s.URL.Scheme == "https" || st.Answered {
 			c := w.certificate(ctx, s)
 			if c.Found {
 				good := c.Trusted && c.NameMatches && c.DaysLeft >= 0
-				checks = append(checks, probe("certificate:"+s.Name, &good, c.Says[0], c.Says[0], "", ""))
+				checks = append(checks, probeMsg("certificate:"+s.Name, &good, c.words[0], c.words[0], i18n.Msg{}, i18n.Msg{}))
 			}
 		}
 	}

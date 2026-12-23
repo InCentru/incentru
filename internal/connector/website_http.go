@@ -8,14 +8,15 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/version"
 )
 
@@ -87,6 +88,14 @@ type siteStatus struct {
 	FinalURL      string   `json:"final_url,omitempty"`
 	HTTPSRedirect bool     `json:"https_redirect"`
 	Says          []string `json:"says"`
+	// words are Says in a form any language can be made from.
+	words []i18n.Msg
+}
+
+// say adds m to what the status says.
+func (st *siteStatus) say(m i18n.Msg) {
+	st.words = append(st.words, m)
+	st.Says = append(st.Says, m.English())
 }
 
 // status requests the site's address and, for an https site on the usual port, checks that the
@@ -96,9 +105,10 @@ func (w Website) status(ctx context.Context, s site) siteStatus {
 	start := time.Now()
 	resp, _, err := w.fetch(ctx, w.client(true), http.MethodGet, s.URL.String())
 	if err != nil {
-		st.Says = []string{s.Name + " does not answer"}
 		if isCertError(err) {
-			st.Says = []string{s.Name + " does not answer: its certificate is not trusted"}
+			st.say(i18n.F("%s does not answer: its certificate is not trusted", i18n.V(s.Name)))
+		} else {
+			st.say(i18n.F("%s does not answer", i18n.V(s.Name)))
 		}
 		return st
 	}
@@ -108,19 +118,19 @@ func (w Website) status(ctx context.Context, s site) siteStatus {
 	st.Seconds = float64(elapsed.Round(100*time.Millisecond).Milliseconds()) / 1000
 	st.FinalURL = resp.Request.URL.String()
 	st.Up = resp.StatusCode < 500
-	if st.Up {
-		st.Says = []string{fmt.Sprintf("%s answers in %s", s.Name, secondsWords(elapsed))}
-	} else {
-		st.Says = []string{fmt.Sprintf("%s answers with an error (%d)", s.Name, resp.StatusCode)}
-	}
-	if resp.StatusCode == http.StatusNotFound {
-		st.Says = []string{fmt.Sprintf("%s answers, but the page is not found (404)", s.Name)}
+	switch {
+	case resp.StatusCode == http.StatusNotFound:
+		st.say(i18n.F("%s answers, but the page is not found (404)", i18n.V(s.Name)))
+	case st.Up:
+		st.say(i18n.F("%s answers in %s", i18n.V(s.Name), secondsMsg(elapsed)))
+	default:
+		st.say(i18n.F("%s answers with an error (%s)", i18n.V(s.Name), i18n.V(strconv.Itoa(resp.StatusCode))))
 	}
 	if plainURL := httpAddress(s); plainURL != "" {
 		if r, _, err := w.fetch(ctx, w.client(true), http.MethodGet, plainURL); err == nil &&
 			r.Request.URL.Scheme == "http" {
 			st.HTTPSRedirect = false
-			st.Says = append(st.Says, plainURL+" does not move visitors to https")
+			st.say(i18n.F("%s does not move visitors to https", i18n.V(plainURL)))
 		}
 	}
 	return st
@@ -159,6 +169,14 @@ type certInfo struct {
 	NameMatches bool      `json:"covers_host"`
 	Trusted     bool      `json:"trusted"`
 	Says        []string  `json:"says"`
+	// words are Says in a form any language can be made from.
+	words []i18n.Msg
+}
+
+// say adds m to what the certificate details say.
+func (ci *certInfo) say(m i18n.Msg) {
+	ci.words = append(ci.words, m)
+	ci.Says = append(ci.Says, m.English())
 }
 
 // certificate reads the certificate the site's host shows on its https port, even an untrusted
@@ -174,7 +192,7 @@ func (w Website) certificate(ctx context.Context, s site) certInfo {
 	defer cancel()
 	raw, err := w.dialer()(dctx, "tcp", net.JoinHostPort(host, port))
 	if err != nil {
-		ci.Says = []string{host + " has no certificate: it does not answer on https"}
+		ci.say(i18n.F("%s has no certificate: it does not answer on https", i18n.V(host)))
 		return ci
 	}
 	defer raw.Close()
@@ -183,12 +201,12 @@ func (w Website) certificate(ctx context.Context, s site) certInfo {
 	}
 	tc := tls.Client(raw, &tls.Config{ServerName: host, InsecureSkipVerify: true, MinVersion: tls.VersionTLS12}) //nolint:gosec // verified below, so an untrusted certificate can still be described
 	if err := tc.HandshakeContext(dctx); err != nil {
-		ci.Says = []string{host + " has no certificate that could be read"}
+		ci.say(i18n.F("%s has no certificate that could be read", i18n.V(host)))
 		return ci
 	}
 	chain := tc.ConnectionState().PeerCertificates
 	if len(chain) == 0 {
-		ci.Says = []string{host + " has no certificate that could be read"}
+		ci.say(i18n.F("%s has no certificate that could be read", i18n.V(host)))
 		return ci
 	}
 	leaf := chain[0]
@@ -208,18 +226,17 @@ func (w Website) certificate(ctx context.Context, s site) certInfo {
 	ci.Trusted = verr == nil
 	now := w.now()
 	ci.DaysLeft = daysUntil(ci.Expires, now)
-	switch {
-	case ci.DaysLeft < 0:
-		ci.Says = []string{fmt.Sprintf("The certificate for %s ran out on %s", host, dateWords(ci.Expires, now))}
-	default:
-		ci.Says = []string{fmt.Sprintf("The certificate for %s runs out on %s (%s)", host,
-			dateWords(ci.Expires, now), daysWords(ci.DaysLeft))}
+	if ci.DaysLeft < 0 {
+		ci.say(i18n.F("The certificate for %s ran out on %s", i18n.V(host), dateMsg(ci.Expires, now)))
+	} else {
+		ci.say(i18n.F("The certificate for %s runs out on %s (%s)", i18n.V(host),
+			dateMsg(ci.Expires, now), daysMsg(ci.DaysLeft)))
 	}
 	if !ci.NameMatches {
-		ci.Says = append(ci.Says, "The certificate does not cover "+host)
+		ci.say(i18n.F("The certificate does not cover %s", i18n.V(host)))
 	}
 	if !ci.Trusted && ci.DaysLeft >= 0 {
-		ci.Says = append(ci.Says, "The certificate for "+host+" is not trusted by browsers")
+		ci.say(i18n.F("The certificate for %s is not trusted by browsers", i18n.V(host)))
 	}
 	return ci
 }

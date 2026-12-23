@@ -838,7 +838,7 @@ func (o *nodeOps) test(ctx context.Context, store *local.Store, data local.Data,
 			found = discoverEntities(v)
 		}
 	}
-	res := client.TestResult{Works: true, Counts: counts, Found: found, Checks: testChecks(out), Tested: now}
+	res := client.TestResult{Works: true, Counts: counts, Found: found, Checks: testChecks(i18n.From(ctx), out), Tested: now}
 	if m := testCompatibility(o.directory, o.getenv, c.Connector, out); m != nil {
 		res.SystemVersion = m.Version
 		if m.Release != "" {
@@ -848,18 +848,28 @@ func (o *nodeOps) test(ctx context.Context, store *local.Store, data local.Data,
 	return res, nil
 }
 
-// testChecks reads the checks a connector's test output reports.
-func testChecks(out []byte) []client.TestCheck {
+// testChecks reads the checks a connector's test output reports, their texts in language lang.
+func testChecks(lang string, out []byte) []client.TestCheck {
 	var v struct {
-		Checks []client.TestCheck `json:"checks"`
+		Checks []struct {
+			client.TestCheck
+			TitleMsg  *i18n.Msg `json:"title_msg"`
+			DetailMsg *i18n.Msg `json:"detail_msg"`
+		} `json:"checks"`
 	}
 	if json.Unmarshal(out, &v) != nil {
 		return nil
 	}
 	var checks []client.TestCheck
 	for _, c := range v.Checks {
+		if c.TitleMsg != nil {
+			c.Title = c.TitleMsg.In(lang, nil)
+		}
+		if c.DetailMsg != nil {
+			c.Detail = c.DetailMsg.In(lang, nil)
+		}
 		if c.Title != "" {
-			checks = append(checks, c)
+			checks = append(checks, c.TestCheck)
 		}
 	}
 	return checks
@@ -1283,7 +1293,7 @@ func (o *nodeOps) MaskingPreview(ctx context.Context, edit client.MaskingEdit) (
 		}
 		conn = data.Connections[i].ID
 	}
-	example := client.ExampleRecord()
+	example := client.ExampleRecord(i18n.From(ctx))
 	if edit.Record != nil {
 		example = edit.Record
 		if conn != "" {

@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- In Romanian, the checks a system's page shows after a connection test (whether a website
+  answers, when its certificate runs out, what a directory account may change, and the like) and
+  the sample text under **What your AI may see** are in Romanian.
 - For a connection from InCentru Cloud, a refresh token the provider rotated during a task is
   encrypted under the organisation's key and returned with the task's result, so InCentru Cloud
   can keep it for later runs on any node.

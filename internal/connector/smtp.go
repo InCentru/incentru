@@ -22,6 +22,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/InCentru/incentru/internal/i18n"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
 
@@ -356,16 +357,17 @@ func (s SMTP) Test(ctx context.Context, conn map[string]any) (map[string]any, er
 
 // smtpChecks reports the relay reached and, when a user name is set, the login.
 func smtpChecks(conn map[string]any) []any {
-	where := net.JoinHostPort(str(conn["host"]), strconv.Itoa(num(conn["port"], 587)))
+	host := i18n.V(net.JoinHostPort(str(conn["host"]), strconv.Itoa(num(conn["port"], 587))))
+	var where i18n.Msg
 	switch str(conn["security"]) {
 	case "", "tls", "starttls":
-		where += ", over an encrypted connection"
+		where = i18n.F("%s, over an encrypted connection", host)
 	default:
-		where += ", without encryption"
+		where = i18n.F("%s, without encryption", host)
 	}
-	checks := []any{check("reach", "Reached the mail server", where)}
+	checks := []any{checkMsg("reach", i18n.F("Reached the mail server"), where)}
 	if user := str(conn["username"]); user != "" {
-		checks = append(checks, check("sign_in", "Signed in as "+user, ""))
+		checks = append(checks, checkMsg("sign_in", i18n.F("Signed in as %s", i18n.V(user)), i18n.Msg{}))
 	}
 	return checks
 }

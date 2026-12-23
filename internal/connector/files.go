@@ -103,16 +103,19 @@ type fileAddress struct {
 }
 
 // over names how incentru reaches the files, for a sentence.
-func (a fileAddress) over() string {
+func (a fileAddress) over() string { return a.overMsg().English() }
+
+// overMsg is over in a form any language can be made from.
+func (a fileAddress) overMsg() i18n.Msg {
 	switch a.Kind {
 	case "sftp":
-		return "SFTP"
+		return i18n.V("SFTP")
 	case "webdav":
-		return "WebDAV"
+		return i18n.V("WebDAV")
 	case "s3":
-		return "S3"
+		return i18n.V("S3")
 	}
-	return "this computer"
+	return i18n.F("this computer")
 }
 
 func parseFileAddress(raw string) (fileAddress, error) {
@@ -462,28 +465,37 @@ func (f Files) findBackup(ctx context.Context, s fileStore, conn, in map[string]
 	return b, nil
 }
 
-func (b backupCheck) says() string {
+func (b backupCheck) says() string { return b.saysMsg().English() + "." }
+
+// saysMsg is says without its full stop, in a form any language can be made from.
+func (b backupCheck) saysMsg() i18n.Msg {
+	folder, age := i18n.V(b.Folder), ageMsg(b.Age)
 	switch {
 	case !b.Found:
-		return fmt.Sprintf("No backup in %s.", b.Folder)
+		return i18n.F("No backup in %s", folder)
 	case !b.Recent:
-		return fmt.Sprintf("The newest backup in %s is %s old, more than %d hours.", b.Folder, ageText(b.Age), b.Hours)
+		return i18n.F("The newest backup in %s is %s old, more than %s", folder, age,
+			i18n.P(b.Hours, "%d hour", "%d hours"))
 	case b.Smaller:
-		return fmt.Sprintf("The newest backup in %s is %s old but less than half the size of the one before (%s, before %s).",
-			b.Folder, ageText(b.Age), sizeText(b.Newest.Size), sizeText(b.Prev))
+		return i18n.F("The newest backup in %s is %s old but less than half the size of the one before (%s, before %s)",
+			folder, age, i18n.V(sizeText(b.Newest.Size)), i18n.V(sizeText(b.Prev)))
 	}
-	return fmt.Sprintf("The newest backup in %s is %s old, %s.", b.Folder, ageText(b.Age), sizeText(b.Newest.Size))
+	return i18n.F("The newest backup in %s is %s old, %s", folder, age, i18n.V(sizeText(b.Newest.Size)))
 }
 
 // ageText is a number of hours as people say it: "40 minutes", "5 hours", "3 days".
-func ageText(hours float64) string {
+func ageText(hours float64) string { return ageMsg(hours).English() }
+
+// ageMsg is ageText in a form any language can be made from.
+func ageMsg(hours float64) i18n.Msg {
 	switch {
 	case hours < 1:
-		return plural(max(int(hours*60), 0), "minute", "minutes")
+		n := max(int(hours*60), 0)
+		return i18n.P(n, "%d minute", "%d minutes")
 	case hours < 48:
-		return plural(int(hours), "hour", "hours")
+		return i18n.P(int(hours), "%d hour", "%d hours")
 	}
-	return plural(int(hours/24), "day", "days")
+	return i18n.P(int(hours/24), "%d day", "%d days")
 }
 
 func (b backupCheck) output() map[string]any {
@@ -649,17 +661,18 @@ func (f Files) Test(ctx context.Context, conn map[string]any) (map[string]any, e
 			files++
 		}
 	}
-	checks := []any{check("connected", "Connected over "+a.over(),
-		fmt.Sprintf("%s and %s in the folder", plural(files, "file", "files"), plural(folders, "folder", "folders")))}
+	checks := []any{checkMsg("connected", i18n.F("Connected over %s", a.overMsg()),
+		i18n.F("%s and %s in the folder", i18n.P(files, "%d file", "%d files"), i18n.P(folders, "%d folder", "%d folders")))}
 	if strings.TrimSpace(str(conn["backup_folder"])) != "" {
 		b, err := f.findBackup(ctx, s, conn, nil)
 		if err != nil {
 			ok := false
-			checks = append(checks, probe("backup", &ok, "", errorText(err), "", "Check the backup folder's name.", "latest_backup"))
+			checks = append(checks, probeMsg("backup", &ok, i18n.Msg{}, i18n.V(errorText(err)), i18n.Msg{},
+				i18n.V("Check the backup folder's name."), "latest_backup"))
 		} else {
 			ok := b.Found && b.Recent && !b.Smaller
-			yes := fmt.Sprintf("Newest backup %s old", ageText(b.Age))
-			checks = append(checks, probe("backup", &ok, yes, strings.TrimSuffix(b.says(), "."), "", "", "latest_backup"))
+			yes := i18n.F("Newest backup %s old", ageMsg(b.Age))
+			checks = append(checks, probeMsg("backup", &ok, yes, b.saysMsg(), i18n.Msg{}, i18n.Msg{}, "latest_backup"))
 		}
 	}
 	return withChecks(map[string]any{"ok": true}, checks, map[string]any{"files": files, "folders": folders}), nil

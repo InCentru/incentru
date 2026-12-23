@@ -2695,5 +2695,99 @@
  "{routine} found something": "{routine} a găsit ceva",
  "Open {system}": "Deschide {system}",
  "See the routine": "Vezi rutina",
- "Got it": "Am înțeles"
+ "Got it": "Am înțeles",
+ "%d files": {
+  "one": "%d fișier",
+  "few": "%d fișiere",
+  "other": "%d de fișiere"
+ },
+ "%d folders": {
+  "one": "%d dosar",
+  "few": "%d dosare",
+  "other": "%d de dosare"
+ },
+ "%d days": {
+  "one": "%d zi",
+  "few": "%d zile",
+  "other": "%d de zile"
+ },
+ "%d spreadsheets": {
+  "one": "%d foaie de calcul",
+  "few": "%d foi de calcul",
+  "other": "%d de foi de calcul"
+ },
+ "%d more places": {
+  "one": "încă %d loc",
+  "few": "încă %d locuri",
+  "other": "încă %d de locuri"
+ },
+ "%d days ago": {
+  "one": "acum %d zi",
+  "few": "acum %d zile",
+  "other": "acum %d de zile"
+ },
+ "in %d days": {
+  "one": "peste %d zi",
+  "few": "peste %d zile",
+  "other": "peste %d de zile"
+ },
+ "%d rows": {
+  "one": "%d rând",
+  "few": "%d rânduri",
+  "other": "%d de rânduri"
+ },
+ "Ada Example asked for access to the Finance reports. Call Ada on +1 555 0100. Sam Doe approved it.": "Ada Example a cerut acces la rapoartele Finance. Sună-o pe Ada la +1 555 0100. Sam Doe a aprobat cererea.",
+ "1 second": "1 secundă",
+ "%s seconds": "%s secunde",
+ "today": "azi",
+ "tomorrow": "mâine",
+ "yesterday": "ieri",
+ "%s does not answer": "%s nu răspunde",
+ "%s does not answer: its certificate is not trusted": "%s nu răspunde: certificatul său nu este de încredere",
+ "%s answers in %s": "%s răspunde în %s",
+ "%s answers with an error (%s)": "%s răspunde cu o eroare (%s)",
+ "%s answers, but the page is not found (404)": "%s răspunde, dar pagina nu este găsită (404)",
+ "%s does not move visitors to https": "%s nu trimite vizitatorii pe https",
+ "%s has no certificate: it does not answer on https": "%s nu are certificat: nu răspunde pe https",
+ "%s has no certificate that could be read": "%s nu are un certificat care să poată fi citit",
+ "The certificate for %s ran out on %s": "Certificatul pentru %s a expirat pe %s",
+ "The certificate for %s runs out on %s (%s)": "Certificatul pentru %s expiră pe %s (%s)",
+ "The certificate does not cover %s": "Certificatul nu acoperă %s",
+ "The certificate for %s is not trusted by browsers": "Certificatul pentru %s nu este de încredere pentru browsere",
+ "Reached the directory": "Directorul a fost contactat",
+ "Reached the mail server": "Serverul de e-mail a fost contactat",
+ "%s, over an encrypted connection": "%s, printr-o conexiune criptată",
+ "%s, without encryption": "%s, fără criptare",
+ "Signed in as %s": "Autentificat ca %s",
+ "Can create accounts in %s": "Poate crea conturi în %s",
+ "Can create accounts in %s and %s": "Poate crea conturi în %s și în %s",
+ "Can't create accounts": "Nu poate crea conturi",
+ "Couldn't tell whether it can create accounts": "Nu s-a putut afla dacă poate crea conturi",
+ "Can enable and disable accounts": "Poate activa și dezactiva conturi",
+ "Can't enable or disable accounts": "Nu poate activa sau dezactiva conturi",
+ "Couldn't tell whether it can enable and disable accounts": "Nu s-a putut afla dacă poate activa și dezactiva conturi",
+ "Can unlock accounts": "Poate debloca conturi",
+ "Can't unlock accounts": "Nu poate debloca conturi",
+ "Couldn't tell whether it can unlock accounts": "Nu s-a putut afla dacă poate debloca conturi",
+ "Can reset passwords": "Poate reseta parole",
+ "Can't reset passwords": "Nu poate reseta parole",
+ "Couldn't tell whether it can reset passwords": "Nu s-a putut afla dacă poate reseta parole",
+ "Can change group members": "Poate schimba membrii grupurilor",
+ "Can't change group members": "Nu poate schimba membrii grupurilor",
+ "Couldn't tell whether it can change group members": "Nu s-a putut afla dacă poate schimba membrii grupurilor",
+ "This directory doesn't say what an account may change.": "Acest director nu spune ce poate schimba un cont.",
+ "There are no accounts under %s to check against.": "Nu există conturi în %s pe care să se facă verificarea.",
+ "Connected over %s": "Conectat prin %s",
+ "%s and %s in the folder": "%s și %s în dosar",
+ "Newest backup %s old": "Cea mai nouă copie de siguranță are %s",
+ "No backup in %s": "Nicio copie de siguranță în %s",
+ "The newest backup in %s is %s old, more than %s": "Cea mai nouă copie de siguranță din %s are %s, mai mult de %s",
+ "The newest backup in %s is %s old but less than half the size of the one before (%s, before %s)": "Cea mai nouă copie de siguranță din %s are %s, dar e mai mică decât jumătate din cea dinainte (%s, înainte %s)",
+ "The newest backup in %s is %s old, %s": "Cea mai nouă copie de siguranță din %s are %s, %s",
+ "Found %s": "Găsit: %s",
+ "%s with %s": "%s cu %s",
+ "No CSV or Excel files found here": "Nu s-au găsit aici fișiere CSV sau Excel",
+ "%s can't be read": "Nu se pot citi: %s",
+ "Lists and reports are saved in %s": "Listele și rapoartele se salvează în %s",
+ "The folder for lists and reports isn't there: %s": "Dosarul pentru liste și rapoarte nu există: %s"
 }
