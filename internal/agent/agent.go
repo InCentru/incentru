@@ -117,9 +117,10 @@ type task struct {
 	leaseUntil time.Time
 	ttl        time.Duration
 	result     *agentv2.Result
-	local      bool     // run by RunLocal: secrets open with the local key, never the org key
-	seal       bool     // report run data sealed under the current org key (Task.seal_run_data or Scope.sealed)
-	keys       *keyring // the org keys taken at assign, so a key withdrawn mid-task cannot leave the result unsealable
+	local      bool           // run by RunLocal: secrets open with the local key, never the org key
+	seal       bool           // report run data sealed under the current org key (Task.seal_run_data or Scope.sealed)
+	keys       *keyring       // the org keys taken at assign, so a key withdrawn mid-task cannot leave the result unsealable
+	rotated    rotatedSecrets // the connection secrets a stream task opened and those its target replaced
 	sentAt     time.Time
 	started    time.Time
 	stop       string // why it was stopped, if it was
@@ -139,6 +140,11 @@ type Agent struct {
 	cfg        Config
 	log        *slog.Logger
 	instanceID string
+
+	// rotMu guards lastRotated: per connection and field, the latest credential this process
+	// sealed after a target replaced it, so a task that carried an older reference reports both.
+	rotMu       sync.Mutex
+	lastRotated map[string]rotatedRef
 
 	mu       sync.Mutex
 	state    identity.State
@@ -205,8 +211,9 @@ func New(cfg Config) *Agent {
 	a := &Agent{
 		cfg: cfg, log: log, instanceID: hex.EncodeToString(id), state: cfg.State,
 		tasks: map[key]*task{}, interval: defaultStatusInterval, slots: max(cfg.Slots, 1),
-		statuses: map[uint64]sentStatus{},
-		admins:   adminState{file: cfg.Admins},
+		statuses:    map[uint64]sentStatus{},
+		admins:      adminState{file: cfg.Admins},
+		lastRotated: map[string]rotatedRef{},
 	}
 	dir := cfg.FieldClassesDir
 	if dir == "" {

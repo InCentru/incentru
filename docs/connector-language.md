@@ -501,9 +501,9 @@ When the provider returns a new refresh token, incentru uses it for every later 
 connection kept on the machine (see [Connections](connections.md)), it also saves the new token
 into the connection, encrypted like the one it replaces, so a restart, another `incentru` command
 or the app goes on with it. A token changed in the connection in the meantime is not
-overwritten. A connection from InCentru Cloud keeps the new token in memory while incentru
-runs; for a provider that refuses a refresh token once it has been used, update that connection's
-token after a restart.
+overwritten. For a connection from InCentru Cloud, incentru encrypts the new token under the
+organisation's key and sends it back with the task's result; InCentru Cloud keeps it unless the
+connection's token was changed in the meantime, so later runs on any node use it.
 
 incentru sends one refresh at a time for each token endpoint and client, so two runs never send
 the same refresh token, which such a provider can take for a stolen token.
