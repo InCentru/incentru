@@ -112,8 +112,8 @@ func (r *Report) Sheet(lang string) *copies.Sheet {
 			if len(l.Rows) == 0 {
 				sec.Rows = append(sec.Rows, fill([]string{i18n.T(lang, "Nothing in this period")}, len(sec.Columns)))
 			}
-			if l.More > 0 {
-				sec.Rows = append(sec.Rows, fill([]string{i18n.N(lang, l.More, "and %d more", "and %d more", l.More)}, len(sec.Columns)))
+			if w := l.moreWords(lang); w != "" {
+				sec.Rows = append(sec.Rows, fill([]string{w}, len(sec.Columns)))
 			}
 			sh.Sections = append(sh.Sections, sec)
 		}

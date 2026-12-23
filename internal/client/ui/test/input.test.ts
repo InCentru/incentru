@@ -1,0 +1,57 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+import { flushSync, mount, unmount } from "svelte";
+import { afterEach, expect, test } from "vitest";
+import type { TaskInput } from "../src/lib/types";
+import Input from "../src/parts/Input.svelte";
+import Shown from "../src/parts/Shown.svelte";
+
+let drawn: object | undefined;
+afterEach(() => {
+  if (drawn) unmount(drawn);
+});
+
+/** draw shows an input nobody touched and keeps what it is set to. */
+function draw(input: Partial<TaskInput>) {
+  const got: unknown[] = [];
+  const props = {
+    id: "in",
+    input: { key: "k", label: "Private", type: "text", ...input } as TaskInput,
+    get value() { return got.at(-1); },
+    set value(v: unknown) { got.push(v); },
+  };
+  drawn = mount(Input, { target: document.body, props });
+  flushSync();
+  return got;
+}
+
+test("a yes or no that is on by default shows as on, and can be turned off", () => {
+  const got = draw({ type: "yes_no", default: true });
+  const sw = document.querySelector<HTMLElement>("[role=switch]")!;
+  expect(sw.getAttribute("aria-checked")).toBe("true");
+  sw.click();
+  expect(got).toEqual([false]);
+});
+
+test("a yes or no without a known default asks", () => {
+  const got = draw({ type: "yes_no" });
+  expect(document.querySelector("[role=switch]")).toBeNull();
+  const select = document.querySelector("select")!;
+  expect(select.value).toBe("");
+  for (const v of ["false", "true", ""]) {
+    select.value = v;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  expect(got).toEqual([false, true, undefined]);
+});
+
+test("a number shows its default, 0 as well", () => {
+  draw({ type: "number", default: 0 });
+  expect(document.querySelector("input")!.value).toBe("0");
+});
+
+test("a list cut at its limit says so", () => {
+  drawn = mount(Shown, { target: document.body, props: { shown: { label: "People", columns: ["Name"], rows: [["Mei Chen"], ["Jonas Berg"]], cut: true } } });
+  expect(document.body.textContent).toContain("Showing the first 2.");
+});

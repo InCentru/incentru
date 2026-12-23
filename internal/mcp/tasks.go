@@ -530,7 +530,11 @@ func (s *server) pageResult(r *tasks.Report, conns []local.Connection, taint **r
 				}
 				rows = append(rows, out)
 			}
-			lists = append(lists, map[string]any{"label": l.Label, "columns": l.Columns, "rows": rows, "more": l.More})
+			list := map[string]any{"label": l.Label, "columns": l.Columns, "rows": rows, "more": l.More}
+			if l.Cut {
+				list["note"] = "only the first rows: the system has more"
+			}
+			lists = append(lists, list)
 		}
 		v["lists"] = lists
 		sections = append(sections, v)

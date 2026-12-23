@@ -71,9 +71,22 @@ type List struct {
 	Columns []string   `json:"columns,omitempty"`
 	Rows    [][]string `json:"rows,omitempty"`
 	More    int        `json:"more,omitempty"`
+	// Cut says Rows are the first of a longer list that nobody counted; see Shown.Cut.
+	Cut bool `json:"cut,omitempty"`
 	// Fields is the field of the system each column shows, "" when it is worked out in another
 	// way. Nil means none is known.
 	Fields []string `json:"-"`
+}
+
+// moreWords says what the list leaves out, or "" when it is whole.
+func (l *List) moreWords(lang string) string {
+	switch {
+	case l.Cut:
+		return i18n.N(lang, len(l.Rows), "Showing the first %d.", "Showing the first %d.", len(l.Rows))
+	case l.More > 0:
+		return i18n.N(lang, l.More, "and %d more", "and %d more", l.More)
+	}
+	return ""
 }
 
 // ReportRows is how many rows a report's list shows.
@@ -255,7 +268,7 @@ func sections(p *Plan) []*Section {
 						sec.Figures = append(sec.Figures, &Figure{Group: sh.Label, Label: c, Value: v, key: base + "\x00" + c})
 					}
 				default:
-					l := &List{Label: sh.Label, Columns: sh.Columns, More: sh.More, Fields: sourceFields(s.Spec, st.Key)}
+					l := &List{Label: sh.Label, Columns: sh.Columns, More: sh.More, Cut: sh.Cut, Fields: sourceFields(s.Spec, st.Key)}
 					l.Rows = sh.Rows
 					if len(l.Rows) > ReportRows {
 						l.More += len(l.Rows) - ReportRows
@@ -523,8 +536,8 @@ func (r *Report) Text(lang string, module func(conn, text string) string) string
 			for _, row := range l.Rows {
 				b.WriteString("    " + strings.Join(slices.DeleteFunc(slices.Clone(row), func(c string) bool { return c == "" }), " · ") + "\n")
 			}
-			if l.More > 0 {
-				b.WriteString("    " + i18n.N(lang, l.More, "and %d more", "and %d more", l.More) + "\n")
+			if w := l.moreWords(lang); w != "" {
+				b.WriteString("    " + w + "\n")
 			}
 		}
 		if s.Note != "" {

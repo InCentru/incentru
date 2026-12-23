@@ -174,6 +174,8 @@ type TaskShown struct {
 	Columns []string   `json:"columns,omitempty"`
 	Rows    [][]string `json:"rows,omitempty"`
 	More    int        `json:"more,omitempty"`
+	// Cut says Rows are the first of a longer list that nobody counted.
+	Cut bool `json:"cut,omitempty"`
 }
 
 // TaskRun is a run of a task.

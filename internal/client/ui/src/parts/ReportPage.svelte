@@ -53,7 +53,8 @@
                 </tbody>
               </table>
             </div>
-            {#if l.more}<p class="quiet">{tn(l.more, "And {n} more.", "And {n} more.")}</p>{/if}
+            {#if l.cut}<p class="quiet">{tn(l.rows.length, "Showing the first {n}.", "Showing the first {n}.")}</p>
+            {:else if l.more}<p class="quiet">{tn(l.more, "And {n} more.", "And {n} more.")}</p>{/if}
           {:else}
             <p class="quiet">{t("Nothing in this period")}</p>
           {/if}

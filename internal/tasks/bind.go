@@ -6,6 +6,8 @@ package tasks
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -26,8 +28,12 @@ func (e *InputError) Error() string { return e.Msg.English() }
 
 // check turns the person's inputs into the values the task's steps see, before they are bound
 // to a connection: numbers, yes or no, lists, periods. People and records stay as given.
-func check(inputs []contract.TaskInput, raw map[string]any, now time.Time) (map[string]any, error) {
-	out := map[string]any{}
+//
+// left are the numbers and yes or no the person left empty that have no default. A step's
+// expressions see them as 0 and false, but nobody chose those values: they are not sent to an
+// action as if someone had (leaveOut, actionTask).
+func check(inputs []contract.TaskInput, raw map[string]any, now time.Time) (out map[string]any, left []string, err error) {
+	out = map[string]any{}
 	for _, in := range inputs {
 		v, given := raw[in.Key]
 		if !given || empty(v) {
@@ -35,10 +41,13 @@ func check(inputs []contract.TaskInput, raw map[string]any, now time.Time) (map[
 		}
 		if empty(v) {
 			if in.Required {
-				return nil, &InputError{in.Key, i18n.F("Fill in %s.", i18n.M(in.Label))}
+				return nil, nil, &InputError{in.Key, i18n.F("Fill in %s.", i18n.M(in.Label))}
 			}
 			if !contract.IsIndexKind(in.Type) {
 				out[in.Key] = zero(in.Type)
+			}
+			if in.Type == "number" || in.Type == "yes_no" {
+				left = append(left, in.Key)
 			}
 			continue
 		}
@@ -53,20 +62,27 @@ func check(inputs []contract.TaskInput, raw map[string]any, now time.Time) (map[
 			case string:
 				f, err := strconv.ParseFloat(strings.TrimSpace(strings.ReplaceAll(x, ",", ".")), 64)
 				if err != nil {
-					return nil, bad
+					return nil, nil, bad
 				}
 				out[in.Key] = f
 			default:
-				return nil, bad
+				return nil, nil, bad
 			}
 		case "yes_no":
 			switch x := v.(type) {
 			case bool:
 				out[in.Key] = x
 			case string:
-				out[in.Key] = slices.Contains([]string{"true", "yes", "on", "1"}, strings.ToLower(x))
+				switch strings.ToLower(strings.TrimSpace(x)) {
+				case "true", "yes", "on", "1":
+					out[in.Key] = true
+				case "false", "no", "off", "0":
+					out[in.Key] = false
+				default:
+					return nil, nil, bad
+				}
 			default:
-				return nil, bad
+				return nil, nil, bad
 			}
 		case "list":
 			switch x := v.(type) {
@@ -81,18 +97,18 @@ func check(inputs []contract.TaskInput, raw map[string]any, now time.Time) (map[
 				}
 				out[in.Key] = items
 			default:
-				return nil, bad
+				return nil, nil, bad
 			}
 		case "choice":
 			s := fmt.Sprint(v)
 			if !slices.ContainsFunc(in.Options, func(o contract.Option) bool { return o.Value == s }) {
-				return nil, bad
+				return nil, nil, bad
 			}
 			out[in.Key] = s
 		case "period":
 			p, ok := period(v, now)
 			if !ok {
-				return nil, bad
+				return nil, nil, bad
 			}
 			out[in.Key] = p
 		case "long_text":
@@ -119,11 +135,11 @@ func check(inputs []contract.TaskInput, raw map[string]any, now time.Time) (map[
 			case string, float64, bool:
 				out[in.Key] = fmt.Sprint(v)
 			default:
-				return nil, bad
+				return nil, nil, bad
 			}
 		}
 	}
-	return out, nil
+	return out, left, nil
 }
 
 func empty(v any) bool {
@@ -138,6 +154,32 @@ func empty(v any) bool {
 		return len(x) == 0
 	}
 	return false
+}
+
+// passedOn is the input a step's expression passes on as it is, such as input.days or
+// int(input.days), and "" for any other expression.
+func passedOn(expr string) string {
+	if m := bareInput.FindStringSubmatch(strings.TrimSpace(expr)); m != nil && (m[1] == "") == (m[3] == "") {
+		return m[2]
+	}
+	return ""
+}
+
+var bareInput = regexp.MustCompile(`^((?:int|double|dyn)\()?input\.(\w+)(\))?$`)
+
+// leaveOut is the task without the step inputs that only pass on an input left empty, so the
+// action's own default applies there.
+func leaveOut(t contract.Task, left []string) contract.Task {
+	if len(left) == 0 {
+		return t
+	}
+	t.Steps = slices.Clone(t.Steps)
+	for i, st := range t.Steps {
+		in := maps.Clone(st.Input)
+		maps.DeleteFunc(in, func(_, expr string) bool { return slices.Contains(left, passedOn(expr)) })
+		t.Steps[i].Input = in
+	}
+	return t
 }
 
 func zero(typ string) any {

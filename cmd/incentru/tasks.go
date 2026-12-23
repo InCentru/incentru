@@ -353,7 +353,9 @@ func printShown(w io.Writer, s *tasks.Shown) {
 		fmt.Fprintf(tw, "      %s\n", strings.Join(r, "\t"))
 	}
 	tw.Flush()
-	if s.More > 0 {
+	if s.Cut {
+		fmt.Fprintf(w, "      Showing the first %d.\n", len(s.Rows))
+	} else if s.More > 0 {
 		fmt.Fprintf(w, "      and %d more\n", s.More)
 	}
 }

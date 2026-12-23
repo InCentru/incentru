@@ -434,6 +434,10 @@ and `default`. `type` is one of:
 | `password` | a secret. It is never written down, so a task that asks for one runs at once and cannot be scheduled |
 | an index kind, such as `person`, `order`, `page`, `file`, `device` | a person or thing picked from the list incentru keeps ([Find people and things](find.md)) |
 
+A `number` or `yes_no` left empty, with no `default`, reads as `0` or `false` in the steps'
+expressions. Where a step only passes it on (`input.days`, `int(input.days)`), the step leaves it out
+instead, so the action's own `defaults` apply, and the form shows that default.
+
 ### Steps
 
 A step runs one action of the module. Its keys:

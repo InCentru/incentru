@@ -1938,6 +1938,11 @@
   "few": "(și încă %d constatări)",
   "other": "(și încă %d de constatări)"
  },
+ "Showing the first %d.": {
+  "one": "Se afișează doar %d rând.",
+  "few": "Se afișează primele %d rânduri.",
+  "other": "Se afișează primele %d de rânduri."
+ },
  "and %d more rows": {
   "one": "și încă %d rând",
   "few": "și încă %d rânduri",
@@ -2275,6 +2280,11 @@
  "Back to Home": "Înapoi la Acasă",
  "Tasks for {system}": "Sarcini pentru {system}",
  "Thu": "Joi",
+ "Showing the first {n}.": {
+  "one": "Se afișează doar {n} rând.",
+  "few": "Se afișează primele {n} rânduri.",
+  "other": "Se afișează primele {n} de rânduri."
+ },
  "And {n} more.": {
   "one": "Și încă {n}.",
   "few": "Și încă {n}.",

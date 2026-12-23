@@ -345,7 +345,7 @@ func (o *nodeOps) systemViews(ctx context.Context, p *tasks.Plan) []client.TaskS
 }
 
 func shownView(t texts, s *tasks.Shown) client.TaskShown {
-	v := client.TaskShown{Label: t.of(s.Label), Value: s.Value, Rows: s.Rows, More: s.More}
+	v := client.TaskShown{Label: t.of(s.Label), Value: s.Value, Rows: s.Rows, More: s.More, Cut: s.Cut}
 	for _, c := range s.Columns {
 		v.Columns = append(v.Columns, t.of(c))
 	}

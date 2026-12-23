@@ -265,6 +265,7 @@ func recipeDef(r contract.Task, cs []Conn) Def {
 			}
 		}
 	}
+	d.Inputs = withActionDefaults(d.Inputs, d.Parts)
 	return d
 }
 
@@ -277,6 +278,7 @@ func taskDef(c Conn, t contract.Task) Def {
 			d.Family = r.Family
 		}
 	}
+	d.Inputs = withActionDefaults(d.Inputs, d.Parts)
 	return d
 }
 
@@ -300,13 +302,15 @@ func actionDef(c Conn, key string) (Def, error) {
 	step := contract.Step{Key: "run", Title: title, Action: key}
 	t := contract.Task{Key: key, Title: title, Steps: []contract.Step{step}}
 	d := Def{ID: PrefixAction + c.Name + ":" + key, Title: title, Description: a.Description, Action: true,
-		Inputs: SchemaInputs(a.InputSchema), Parts: []Part{{Conn: c, Task: t}}}
+		Inputs: actionInputs(a), Parts: []Part{{Conn: c, Task: t}}}
 	return d, nil
 }
 
-// SchemaInputs are the inputs of a form for an action: one per property of its input schema.
-// The label is the property's title, else its description, else its key in words.
-func SchemaInputs(schema map[string]any) []contract.TaskInput {
+// actionInputs are the inputs of a form for an action: one per property of its input schema.
+// The label is the property's title, else its description, else its key in words. The default
+// is the schema's, else the one the action applies when the input is not sent.
+func actionInputs(a *contract.Action) []contract.TaskInput {
+	schema := a.InputSchema
 	props, _ := schema["properties"].(map[string]any)
 	var required []string
 	if r, ok := schema["required"].([]any); ok {
@@ -319,7 +323,7 @@ func SchemaInputs(schema map[string]any) []contract.TaskInput {
 	var out []contract.TaskInput
 	for _, key := range slices.Sorted(maps.Keys(props)) {
 		p, _ := props[key].(map[string]any)
-		in := contract.TaskInput{Key: key, Required: slices.Contains(required, key), Default: p["default"]}
+		in := contract.TaskInput{Key: key, Required: slices.Contains(required, key)}
 		in.Label, _ = p["title"].(string)
 		desc, _ := p["description"].(string)
 		switch {
@@ -337,6 +341,9 @@ func SchemaInputs(schema map[string]any) []contract.TaskInput {
 				in.Options = append(in.Options, contract.Option{Value: s, Label: preview.Humanize(s)})
 			}
 		}
+		if in.Default = p["default"]; in.Default == nil {
+			in.Default = formDefault(in, a.Defaults[key])
+		}
 		out = append(out, in)
 	}
 	// Required inputs first, each group in key order.
@@ -349,6 +356,66 @@ func SchemaInputs(schema map[string]any) []contract.TaskInput {
 		}
 		return 1
 	})
+	return out
+}
+
+// formDefault is an action's default as a form shows it, or nil when the input's type cannot
+// show it.
+func formDefault(in contract.TaskInput, d any) any {
+	switch x := d.(type) {
+	case bool:
+		if in.Type == "yes_no" {
+			return x
+		}
+	case float64:
+		if in.Type == "number" {
+			return x
+		}
+	case string:
+		if x != "" && (in.Type == "text" || in.Type == "choice" &&
+			slices.ContainsFunc(in.Options, func(o contract.Option) bool { return o.Value == x })) {
+			return x
+		}
+	}
+	return nil
+}
+
+// withActionDefaults fills in the default of each number and yes or no that states none: the
+// one of the action a step passes it on to, when those actions agree. A yes or no no step
+// passes on is false when left empty, as the steps' expressions see it.
+func withActionDefaults(inputs []contract.TaskInput, parts []Part) []contract.TaskInput {
+	out := slices.Clone(inputs)
+	for i, in := range out {
+		if in.Default != nil || in.Required || in.Type != "number" && in.Type != "yes_no" {
+			continue
+		}
+		var found []any
+		for _, p := range parts {
+			m := p.Conn.Module()
+			for _, st := range p.Task.Steps {
+				for k, expr := range st.Input {
+					if passedOn(expr) != in.Key {
+						continue
+					}
+					var d any
+					if a := m.Actions[st.Action]; a != nil {
+						props, _ := a.InputSchema["properties"].(map[string]any)
+						s, _ := props[k].(map[string]any)
+						if d = formDefault(in, s["default"]); d == nil {
+							d = formDefault(in, a.Defaults[k])
+						}
+					}
+					found = append(found, d)
+				}
+			}
+		}
+		switch {
+		case len(found) == 0 && in.Type == "yes_no":
+			out[i].Default = false
+		case len(found) > 0 && !slices.ContainsFunc(found, func(d any) bool { return d != found[0] }):
+			out[i].Default = found[0]
+		}
+	}
 	return out
 }
 
