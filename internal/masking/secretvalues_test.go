@@ -4,6 +4,7 @@
 package masking
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -100,5 +101,22 @@ func TestSecretCutFromFreeText(t *testing.T) {
 	got = maskOne(textSettings(Masked), "a", rec)["note"]
 	if got != Withheld {
 		t.Fatalf("standin: %v", got)
+	}
+}
+
+func TestASecretInAListOfTextsIsCutOut(t *testing.T) {
+	secret := "ghp_" + strings.Repeat("a1B2", 9)
+	for _, rule := range []string{Real, Record, Summary} {
+		model := &fakeModel{}
+		s := settings(Masked)
+		s.Text, s.Summarizer = TextSet(), model
+		s.Exceptions = []Exception{{Field: "comments", Rule: rule}}
+		got := fmt.Sprint(maskOne(s, "c", map[string]any{"comments": []any{"the key is " + secret, "thanks"}}))
+		if strings.Contains(got, secret) {
+			t.Errorf("%s: a secret is sent: %s", rule, got)
+		}
+		if read := fmt.Sprintf("%+v", *model); strings.Contains(read, secret) {
+			t.Errorf("%s: the local model reads a secret: %s", rule, read)
+		}
 	}
 }

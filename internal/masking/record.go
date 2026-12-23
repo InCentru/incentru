@@ -40,7 +40,7 @@ func hideInText(v any, record func() *recordNames, rep *Report) (any, bool) {
 			if !ok {
 				return nil, false
 			}
-			out[i] = record().hide(cleanWritten(s, rep))
+			out[i] = record().hide(cleanWritten(HideSecrets(s), rep))
 		}
 		return out, true
 	}

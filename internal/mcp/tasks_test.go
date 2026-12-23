@@ -156,3 +156,25 @@ func TestReportListsGiveCountsAsNumbers(t *testing.T) {
 		t.Errorf("the owner hides quantity, and it is sent: %v", v)
 	}
 }
+
+func TestReportListsHideEveryNameOfTheRowInItsText(t *testing.T) {
+	set := masking.Default("")
+	set.Exceptions = []masking.Exception{{Field: "subject", Rule: masking.Record}}
+	s := &server{cfg: Config{Masking: set, Rows: 1, Registry: connector.NewRegistry()}, table: masking.NewTable()}
+	var taint *readInfo
+	page := s.pageResult(&tasks.Report{Sections: []*tasks.Section{{Conn: "desk", Lists: []*tasks.List{{Label: "Tickets",
+		Columns: []string{"Subject", "Raised by", "Given to"},
+		Fields:  []string{"subject", "name", "name"},
+		Rows:    [][]string{{"Ana Pop asks Dan Ionescu for a laptop", "Ana Pop", "Dan Ionescu"}}}}}}},
+		[]local.Connection{{ID: "c1", Name: "desk"}}, &taint)
+	row := page["sections"].([]map[string]any)[0]["lists"].([]map[string]any)[0]["rows"].([]map[string]any)[0]
+	text := compactJSON(row)
+	if !strings.Contains(text, "for a laptop") || strings.Contains(text, "Ana") || strings.Contains(text, "Ionescu") {
+		t.Errorf("the text names a person of its row, or is not sent: %s", text)
+	}
+	for _, col := range []string{"raised_by", "given_to"} {
+		if v, ok := row[col].(string); !ok || len(masking.Tokens(v)) != 1 {
+			t.Errorf("%s is not one placeholder: %s", col, text)
+		}
+	}
+}

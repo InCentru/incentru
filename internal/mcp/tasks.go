@@ -443,12 +443,14 @@ func (s *server) pageResult(r *tasks.Report, conns []local.Connection, taint **r
 		}
 		mask := func(v map[string]any) map[string]any {
 			raw, _ := json.Marshal(v)
-			text, rep := s.maskOutput(conn, raw, false)
+			read, _ := decode(raw)
+			// No list is cut short: a report's own limit on rows applies already.
+			masked, rep := masking.MaskReport(read, s.table, s.masking(), conn.ID, "", 0)
 			if conn.ID != "" {
 				s.taintedBy(conn, rep, taint)
 			}
 			var out map[string]any
-			_ = json.Unmarshal([]byte(text), &out)
+			_ = json.Unmarshal([]byte(compactJSON(masked)), &out)
 			return out
 		}
 		v := map[string]any{"title": sec.Title, "family": sec.Family}
@@ -485,42 +487,43 @@ func (s *server) pageResult(r *tasks.Report, conns []local.Connection, taint **r
 				cols = []string{"name", "system", "date"}
 			}
 			// names are the fields the columns are masked as; counts, the ones whose numbers go as
-			// they are; and part, which map of the row holds each, as two columns can show fields
-			// of the same name.
-			names, counts, part := slices.Clone(cols), make([]bool, len(cols)), make([]int, len(cols))
-			parts := 1
-			used := map[string]int{}
+			// they are.
+			names, counts := slices.Clone(cols), make([]bool, len(cols))
 			for i := range cols {
 				if sec.Conn != "" && i < len(l.Fields) && l.Fields[i] != "" {
 					names[i] = l.Fields[i]
 					counts[i] = settings.Counts(names[i], conn.ID)
 				}
-				part[i] = used[names[i]]
-				used[names[i]]++
-				parts = max(parts, used[names[i]])
 			}
 			rows := []map[string]any{}
 			for _, row := range l.Rows {
 				out := map[string]any{}
-				in := make([]map[string]any, parts)
+				// The row is masked as one record, so a text in it hides the names in every other
+				// column. Columns that show fields of the same name are a list under that name.
+				record := map[string]any{}
+				at := map[int]int{}
 				for i := range min(len(cols), len(row)) {
 					v := typed(row[i])
 					if _, number := v.(float64); number && counts[i] {
 						out[cols[i]] = v
 						continue
 					}
-					if in[part[i]] == nil {
-						in[part[i]] = map[string]any{}
+					switch have := record[names[i]].(type) {
+					case nil:
+						at[i], record[names[i]] = 0, v
+					case []any:
+						at[i], record[names[i]] = len(have), append(have, v)
+					default:
+						at[i], record[names[i]] = 1, []any{have, v}
 					}
-					in[part[i]][names[i]] = v
 				}
-				for p, m := range in {
-					if m == nil {
-						continue
-					}
-					masked := mask(m)
-					for i := range min(len(cols), len(row)) {
-						if _, ok := m[names[i]]; ok && part[i] == p {
+				if len(record) > 0 {
+					masked := mask(record)
+					for i, n := range at {
+						// A field that is never sent is left out whole, not value by value.
+						if values, ok := masked[names[i]].([]any); ok && n < len(values) {
+							out[cols[i]] = values[n]
+						} else {
 							out[cols[i]] = masked[names[i]]
 						}
 					}
