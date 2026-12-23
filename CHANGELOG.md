@@ -4,6 +4,9 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- For a connection from InCentru Cloud, a refresh token the provider rotated during a task is
+  encrypted under the organisation's key and returned with the task's result, so InCentru Cloud
+  can keep it for later runs on any node.
 - The bundled Google Workspace integration is version 1.14.0. Besides people and groups, it
   manages shared drives and file shares, finds files shared outside the organisation, shows and
   changes mail forwarding, delegates and out-of-office replies, and manages rooms. The new parts

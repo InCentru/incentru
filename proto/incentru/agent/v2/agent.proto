@@ -357,6 +357,9 @@ message Result {
     Released released = 6;
     Cancelled cancelled = 7;
   }
+  // The connection secrets a target replaced while the task ran, whatever the outcome: one entry
+  // per connection and field, for its latest replacement.
+  repeated RotatedSecret rotated_secrets = 8;
 }
 
 message Succeeded {
@@ -396,6 +399,21 @@ message Released {
 message Cancelled {
   // True only when the agent is certain the task changed nothing outside the agent.
   bool no_side_effects = 1;
+}
+
+// A connection secret a target replaced while a task ran, such as a refresh token the provider
+// rotated. The target refuses the earlier value from then on.
+message RotatedSecret {
+  string connection_id = 1;
+  // The config field.
+  string field = 2;
+  // References to the values the new one replaces: the one the task's connection carried for the
+  // field and, when this agent process replaced that field's value before, the reference it
+  // reported for that replacement.
+  repeated string replaced_refs = 3;
+  // The new value as an `incentru-env:v1` reference, sealed under the agent's current org key with
+  // the secret name of the same connection and field.
+  string ref = 4;
 }
 
 enum ReleaseReason {

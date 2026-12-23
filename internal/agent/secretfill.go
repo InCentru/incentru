@@ -23,6 +23,9 @@ var errSecretUnavailable = errors.New("a secret the task needs is not available 
 type filled struct {
 	values []string
 	local  bool // a RunLocal task: secrets open with the local key only
+	// rotated, for a stream task, records the connection secrets it opened, so that one the
+	// target replaces can be reported with the result.
+	rotated *rotatedSecrets
 }
 
 func (f *filled) add(v string) {
@@ -145,6 +148,9 @@ func (a *Agent) resolveConnection(id string, config map[string]any, f *filled) e
 			a.log.Warn("refused a connection secret bound to another connection or field",
 				"connection_id", id, "field", field)
 			return errSecretUnavailable
+		}
+		if f.rotated != nil {
+			f.rotated.saw(id, field, ref, value)
 		}
 		f.add(value)
 		config[field] = value

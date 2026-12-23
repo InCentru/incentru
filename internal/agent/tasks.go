@@ -129,6 +129,7 @@ func (a *Agent) onAssign(as *agentv2.Assign) {
 		if held.seal {
 			r = sealResult(held.assign.GetTask(), held.keys.cur(), r)
 		}
+		r.RotatedSecrets = held.rotated.take()
 		a.finish(k, r)
 	}()
 }
@@ -261,6 +262,10 @@ func (a *Agent) run(ctx context.Context, t *task) *agentv2.Result {
 	a.mu.Unlock()
 
 	f := &filled{local: t.local}
+	if !t.local { // a RunLocal task saves a replaced credential in the local store instead
+		f.rotated = &t.rotated
+		ctx = a.reportRotated(ctx, &t.rotated)
+	}
 	task, err := prepare(t.assign.GetTask(), t.keys)
 	// say is what an error message may tell: no secret, and in clear none of the run's values.
 	say := func(msg string) string { return errorText(t, task, f.scrub(msg)) }

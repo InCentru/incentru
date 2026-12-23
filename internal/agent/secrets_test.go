@@ -24,7 +24,10 @@ func newAgent(t *testing.T, id string, cfg Config) (*Agent, chan *agentv2.AgentM
 		t.Fatal(err)
 	}
 	state.AgentID = id
-	cfg.State, cfg.Registry, cfg.Slots = state, connector.Builtin(), 2
+	cfg.State, cfg.Slots = state, 2
+	if cfg.Registry == nil {
+		cfg.Registry = connector.Builtin()
+	}
 	if cfg.Store == nil {
 		if cfg.Store, err = identity.Open(filepath.Join(t.TempDir(), "state")); err != nil {
 			t.Fatal(err)
