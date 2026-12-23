@@ -107,6 +107,12 @@ type Line struct {
 	// Fields counts, by field name, what the AI tool got of the values the call read: names and
 	// counts only, at most MaxFields of them.
 	Fields []FieldCount `json:"fields,omitempty"`
+	// The sizes of the session's texts since the line before, in characters: what its calls read
+	// from the systems, what the AI tool got as answers, and what it got of incentru's instructions
+	// and tool list.
+	ReadChars  int `json:"read_chars,omitempty"`
+	SentChars  int `json:"sent_chars,omitempty"`
+	StartChars int `json:"start_chars,omitempty"`
 }
 
 // MaxFields is the most fields a line counts.

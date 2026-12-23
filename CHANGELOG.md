@@ -25,6 +25,12 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   `connections` (`usual_jobs`), so they can make one call instead of several. incentru notices this
   from the names of the actions used, which stay on this computer. See
   [Jobs your AI tool repeats](docs/tasks.md#jobs-your-ai-tool-repeats).
+- **See what jobs without AI kept out of your AI tool.** If you use an AI tool, **Activity** says in one
+  line how many jobs your tasks and routines did without AI in the last 30 days, and about how many
+  tokens asking an AI tool each time would have used. It opens to say how the estimate is worked out,
+  and **Copy** gives a text with no names in it. An AI session's page says how much text its calls read
+  and how much reached the AI tool, when that is less. See
+  [What the app shows](docs/ai-usage.md#what-the-app-shows).
 - When you approve a task or a list of changes, the page says for each one when incentru couldn't read
   the current values.
 - [How much AI usage incentru adds or saves](docs/ai-usage.md) compares five jobs done by an AI tool

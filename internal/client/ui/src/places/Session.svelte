@@ -17,6 +17,8 @@
   import Markdown from "../parts/Markdown.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import SessionFields from "../parts/SessionFields.svelte";
+  import Usage from "../parts/Usage.svelte";
+  import { sessionWords } from "./usage";
 
   const [id = "", at = ""] = (app.route.arg || "").split("/");
   const mark = Number(at) || 0;
@@ -225,6 +227,7 @@
   {#if error}<ErrorBox text={error} />{/if}
 
   <SessionFields {id} />
+  {#if d.text}<Usage words={sessionWords(d.text)} />{/if}
 
   <div class={["stream", !placeholders && "no-ph"]}>
     {#each notes as n (n.text)}<p class="note">{n.text}</p>{/each}

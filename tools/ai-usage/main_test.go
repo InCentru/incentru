@@ -9,9 +9,12 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/InCentru/incentru/internal/aiusage"
 )
 
 func TestMain(m *testing.M) {
@@ -73,6 +76,9 @@ func TestDocument(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if least := leastJob(results); math.Abs(aiusage.TokensPerJob-least) > 0.05*least {
+		t.Errorf("the app counts %d tokens for a job; the smallest here takes %.0f", aiusage.TokensPerJob, least)
+	}
 	b, err := os.ReadFile(root + "/" + document)
 	if err != nil {
 		t.Fatal(err)
@@ -90,6 +96,19 @@ func TestDocument(t *testing.T) {
 			t.Errorf("%s is out of date:\n  it says %s\n  now     %s", document, want[i], got[i])
 		}
 	}
+}
+
+// leastJob is the new text, in tokens, of the smallest job that also runs without AI, done once by an
+// AI tool that calls the APIs.
+func leastJob(results []Result) float64 {
+	least := math.Inf(1)
+	for _, r := range results {
+		alone := slices.ContainsFunc(jobs, func(j job) bool { return j.key == r.Job && j.alone != nil })
+		if alone && r.Way == Direct {
+			least = min(least, r.Count.New.Tokens/float64(r.Times))
+		}
+	}
+	return least
 }
 
 var number = regexp.MustCompile(`\d[\d,]*`)

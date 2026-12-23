@@ -51,8 +51,8 @@ The state directory (`/var/lib/incentru`, or `~/.config/incentru` for a user) ho
 
 - `local.key`, the machine's local key, and `local.json`, the connections with their secrets encrypted
   under that key.
-- `reveal/<session>/`: each AI call that held a placeholder, with the real values behind it, encrypted
-  with `local.key` (files 0600, directories 0700).
+- `reveal/<session>/`: each AI call that held a placeholder, with the real values behind it and the
+  sizes of the texts read and sent, encrypted with `local.key` (files 0600, directories 0700).
 - `activity.log`: each request an AI tool made, with tool, connection, action and counts, the hosts
   its connection reaches and the connections the values it filled in came from, never a value. Its
   lines, and those of `lock-refusals.jsonl`, are numbered and each holds the SHA-256 of

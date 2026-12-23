@@ -1213,7 +1213,7 @@ func (o *nodeOps) Session(ctx context.Context, id string) (client.SessionDetail,
 		}
 		d.Lines = append(d.Lines, c)
 	}
-	d.Values = len(shown)
+	d.Values, d.Text = len(shown), sessionText(s.Lines)
 	o.recordReveal(ctx, "session", "", d.Values)
 	return d, nil
 }

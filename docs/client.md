@@ -51,7 +51,11 @@ appears, it carries its mark: the logo, a neutral glyph or its initials (see [Lo
 - **Activity** is one list of everything that happened, newest first, grouped by day. Buttons at the
   top narrow it: **Everything**, **Waiting for you** (with how many), **By you**, **By routines**,
   **By AI tools** and **Noticed in systems**. **Show older** reaches back 2, then 7, then 30 days.
-  The menu shows on Activity how many changes wait. See Activity below.
+  The menu shows on Activity how many changes wait. See Activity below. If you use an AI tool, a line
+  under **Everything** says how many jobs your tasks and routines did without AI in the last 30 days,
+  and about how many tokens asking an AI tool each time would have used. It opens to say how that is
+  worked out, with **Copy** for a text with no names in it. See
+  [What the app shows](ai-usage.md#what-the-app-shows).
 - **Settings** is one page of groups of rows, each row with its value in words (see below).
   Every screen opened from Settings has a **Settings** link at the top to come back.
 
@@ -586,6 +590,10 @@ counts what it did with each field's values (shared, hidden behind a stand-in su
 shared with the names in it hidden, summarised, or never sent) and keeps those counts with the call,
 sealed like the rest of the line. Only field names and counts are kept, never values. A value
 nested inside a field counts under that field. In a long list, only the rows the AI got count.
+
+Below it, a session whose calls read more text than reached the AI tool says how much of each, in
+characters. The line opens to say what is counted. See
+[What the app shows](ai-usage.md#what-the-app-shows).
 
 ![What the AI saw in one session, by system](images/session-review.png)
 

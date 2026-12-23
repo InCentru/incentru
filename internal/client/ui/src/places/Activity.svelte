@@ -11,11 +11,13 @@
   import { decide, type Approval, type ApprovalList } from "../lib/approvals";
   import { N_, t, tn } from "../lib/i18n";
   import { app, toast } from "../lib/store.svelte";
-  import type { Noticed, RoutineRun, TaskRun } from "../lib/types";
+  import type { AIUsage, Noticed, RoutineRun, TaskRun } from "../lib/types";
   import ApprovalCard from "../parts/ApprovalCard.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import UndoRun from "../parts/UndoRun.svelte";
+  import Usage from "../parts/Usage.svelte";
   import { CHIPS, counts, days, pick, requestWords, rows, type ActivityLog, type Chip, type Row, type SessionSummary } from "./activity";
+  import { usageText, usageWords } from "./usage";
 
   interface ChatSource {
     key: string;
@@ -65,6 +67,7 @@
   let log = $state.raw<ActivityLog>();
   let sessions = $state.raw<SessionsView>();
   let noticed = $state.raw<Noticed[]>([]);
+  let usage = $state.raw<AIUsage | null>();
   let errors = $state<string[]>([]);
   let loaded = $state(false);
   let undoing = $state("");
@@ -142,6 +145,8 @@
   onMount(() => {
     app.title = t("Activity");
     load();
+    // Asked once, as it opens every kept run. Without an answer there is no line.
+    if (!approvalsOnly()) get<AIUsage | null>("/api/ai-usage").then((v) => (usage = v), () => {});
     timer = setInterval(() => {
       if (document.visibilityState === "visible") load();
     }, 30000);
@@ -250,6 +255,8 @@
     {/each}
   </div>
 {/if}
+
+{#if usage && chip === "all"}<Usage words={usageWords(usage)} copy={usageText(usage)} />{/if}
 
 {#each errors as e (e)}<ErrorBox text={e} />{/each}
 

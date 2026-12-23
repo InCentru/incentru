@@ -2802,5 +2802,26 @@
  "Open the task": "Deschide sarcina",
  "Set up a routine": "Configurează o rutină",
  "No thanks": "Nu, mulțumesc",
- "The answer to an offer is shown, opened or no.": "Răspunsul la o propunere este shown, opened sau no."
+ "The answer to an offer is shown, opened or no.": "Răspunsul la o propunere este shown, opened sau no.",
+ "In the last {days} days, incentru did {n} jobs without AI.": {
+  "one": "În ultimele {days} de zile, incentru a făcut o treabă fără AI.",
+  "few": "În ultimele {days} de zile, incentru a făcut {n} treburi fără AI.",
+  "other": "În ultimele {days} de zile, incentru a făcut {n} de treburi fără AI."
+ },
+ "Asking an AI tool each time would have used about {tokens} tokens.": "Dacă ai fi cerut de fiecare dată unui instrument AI, s-ar fi folosit cam {tokens} de tokeni.",
+ "{n} tasks you ran.": {
+  "one": "O sarcină rulată de tine.",
+  "few": "{n} sarcini rulate de tine.",
+  "other": "{n} de sarcini rulate de tine."
+ },
+ "{n} jobs by routines, each routine counted once a day at most.": {
+  "one": "O treabă făcută de rutine, fiecare rutină numărată cel mult o dată pe zi.",
+  "few": "{n} treburi făcute de rutine, fiecare rutină numărată cel mult o dată pe zi.",
+  "other": "{n} de treburi făcute de rutine, fiecare rutină numărată cel mult o dată pe zi."
+ },
+ "This is an estimate: {n} tokens for each job, what the smallest job in incentru's benchmark took an AI tool that called the systems itself.": "Este o estimare: {n} de tokeni pentru fiecare treabă, cât a folosit la cea mai mică treabă din testul incentru un instrument AI care a apelat singur sistemele.",
+ "An AI tool that works through incentru reads more than one that calls the systems itself. That is not taken off here.": "Un instrument AI care lucrează prin incentru citește mai mult decât unul care apelează singur sistemele. Diferența nu este scăzută aici.",
+ "incentru read about {read} characters from your systems. About {sent} reached your AI.": "incentru a citit cam {read} de caractere din sistemele tale. La AI au ajuns cam {sent}.",
+ "Each text is counted once. What reached your AI includes incentru's instructions and tool list, about {start} characters.": "Fiecare text este numărat o singură dată. Ce a ajuns la AI include instrucțiunile și lista de instrumente ale incentru, cam {start} de caractere.",
+ "This is not a saving by itself: an AI tool that calls the systems itself can also ask for less.": "Asta nu este în sine o economie: și un instrument AI care apelează singur sistemele poate cere mai puțin."
 }
