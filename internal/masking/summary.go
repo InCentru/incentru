@@ -57,7 +57,7 @@ func summariseText(v any, t *Table, s Settings, conn string, record func() *reco
 			if !ok {
 				return nil, false
 			}
-			out[i] = summarise(text, t, s, conn, record)
+			out[i] = summarise(HideSecrets(text), t, s, conn, record)
 		}
 		return out, true
 	}

@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -70,6 +71,9 @@ type List struct {
 	Columns []string   `json:"columns,omitempty"`
 	Rows    [][]string `json:"rows,omitempty"`
 	More    int        `json:"more,omitempty"`
+	// Fields is the field of the system each column shows, "" when it is worked out in another
+	// way. Nil means none is known.
+	Fields []string `json:"-"`
 }
 
 // ReportRows is how many rows a report's list shows.
@@ -251,7 +255,7 @@ func sections(p *Plan) []*Section {
 						sec.Figures = append(sec.Figures, &Figure{Group: sh.Label, Label: c, Value: v, key: base + "\x00" + c})
 					}
 				default:
-					l := &List{Label: sh.Label, Columns: sh.Columns, More: sh.More}
+					l := &List{Label: sh.Label, Columns: sh.Columns, More: sh.More, Fields: sourceFields(s.Spec, st.Key)}
 					l.Rows = sh.Rows
 					if len(l.Rows) > ReportRows {
 						l.More += len(l.Rows) - ReportRows
@@ -264,6 +268,31 @@ func sections(p *Plan) []*Section {
 		out = append(out, sec)
 	}
 	return out
+}
+
+// sourceFields are the fields the columns of the step's show read, one per column.
+func sourceFields(t contract.Task, step string) []string {
+	for _, cs := range t.Steps {
+		if cs.Key == step && cs.Show != nil {
+			out := make([]string, len(cs.Show.Columns))
+			for i, c := range cs.Show.Columns {
+				out[i] = sourceField(c.Value)
+			}
+			return out
+		}
+	}
+	return nil
+}
+
+var rowField = regexp.MustCompile(`^row(?:\.[A-Za-z_]\w*)*\.([A-Za-z_]\w*)$`)
+
+// sourceField is the field an expression such as row.quantity reads, and "" for any other
+// expression.
+func sourceField(expr string) string {
+	if m := rowField.FindStringSubmatch(strings.TrimSpace(expr)); m != nil {
+		return m[1]
+	}
+	return ""
 }
 
 // oneObject says whether the step's show makes its rows from a list written out, such as [out].
@@ -547,6 +576,7 @@ func (r *Report) Clone() *Report {
 		sc.Lists = make([]*List, len(s.Lists))
 		for j, l := range s.Lists {
 			lc := *l
+			lc.Fields = slices.Clone(l.Fields)
 			lc.Rows = make([][]string, len(l.Rows))
 			for k, row := range l.Rows {
 				lc.Rows[k] = slices.Clone(row)

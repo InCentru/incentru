@@ -238,6 +238,9 @@ type Settings struct {
 	resolved    map[string]Classed
 	found       map[string]Found
 	resolvedFor string
+
+	// number is set while the value being masked is a number (see of).
+	number bool
 }
 
 // Default is what a node uses before the control plane sends anything: on, level masked.
@@ -1154,7 +1157,8 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 				}
 				continue
 			}
-			switch s.Rule(k, conn) {
+			vs := s.of(value)
+			switch vs.Rule(k, conn) {
 			case Never:
 				out[k] = s.withheld()
 				if ft := s.tally(k); ft != nil {
@@ -1162,7 +1166,7 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 				}
 				continue
 			case Record:
-				if !s.isText(k, conn) {
+				if !vs.isText(k, conn) {
 					break // record is for free text; any other value gets its placeholder
 				}
 				if masked, ok := hideInText(value, record, s.report); ok {
@@ -1173,7 +1177,7 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 					continue
 				}
 			case Summary:
-				if !s.isText(k, conn) {
+				if !vs.isText(k, conn) {
 					break // summary is for free text; any other value gets its placeholder
 				}
 				if masked, ok := summariseText(value, t, s, conn, record); ok {
@@ -1208,6 +1212,7 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 		}
 		return s.withheld()
 	}
+	s = s.of(v)
 	rule := s.Rule(field, conn)
 	switch rule {
 	case Real:

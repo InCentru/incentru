@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"regexp"
 	"slices"
 	"strconv"
@@ -424,10 +425,12 @@ func asJSON(text string) any {
 }
 
 // pageResult is a report's page for the AI tool. Titles and labels are the modules' own texts
-// and go as they are, and so do figures that are numbers; any other value and each row of a list
-// is masked for its section's connection, and the People section's names like the index's
-// people.
+// and go as they are, and so do figures that are numbers and the counts in a list. Any other value
+// of a list is masked for its section's connection, together with its row, as the field of the
+// system its column shows, or under its label when it shows no single field. The People section's
+// names are masked like the index's people.
 func (s *server) pageResult(r *tasks.Report, conns []local.Connection, taint **readInfo) map[string]any {
+	settings := s.masking()
 	sections := []map[string]any{}
 	for _, sec := range r.Sections {
 		conn := &local.Connection{}
@@ -440,12 +443,14 @@ func (s *server) pageResult(r *tasks.Report, conns []local.Connection, taint **r
 		}
 		mask := func(v map[string]any) map[string]any {
 			raw, _ := json.Marshal(v)
-			text, rep := s.maskOutput(conn, raw, false)
+			read, _ := decode(raw)
+			// No list is cut short: a report's own limit on rows applies already.
+			masked, rep := masking.MaskReport(read, s.table, s.masking(), conn.ID, "", 0)
 			if conn.ID != "" {
 				s.taintedBy(conn, rep, taint)
 			}
 			var out map[string]any
-			_ = json.Unmarshal([]byte(text), &out)
+			_ = json.Unmarshal([]byte(compactJSON(masked)), &out)
 			return out
 		}
 		v := map[string]any{"title": sec.Title, "family": sec.Family}
@@ -481,15 +486,49 @@ func (s *server) pageResult(r *tasks.Report, conns []local.Connection, taint **r
 				// The People section's columns are a person's name, the system and the date.
 				cols = []string{"name", "system", "date"}
 			}
+			// names are the fields the columns are masked as; counts, the ones whose numbers go as
+			// they are.
+			names, counts := slices.Clone(cols), make([]bool, len(cols))
+			for i := range cols {
+				if sec.Conn != "" && i < len(l.Fields) && l.Fields[i] != "" {
+					names[i] = l.Fields[i]
+					counts[i] = settings.Counts(names[i], conn.ID)
+				}
+			}
 			rows := []map[string]any{}
 			for _, row := range l.Rows {
-				m := map[string]any{}
-				for i, c := range cols {
-					if i < len(row) {
-						m[c] = typed(row[i])
+				out := map[string]any{}
+				// The row is masked as one record, so a text in it hides the names in every other
+				// column. Columns that show fields of the same name are a list under that name.
+				record := map[string]any{}
+				at := map[int]int{}
+				for i := range min(len(cols), len(row)) {
+					v := typed(row[i])
+					if _, number := v.(float64); number && counts[i] {
+						out[cols[i]] = v
+						continue
+					}
+					switch have := record[names[i]].(type) {
+					case nil:
+						at[i], record[names[i]] = 0, v
+					case []any:
+						at[i], record[names[i]] = len(have), append(have, v)
+					default:
+						at[i], record[names[i]] = 1, []any{have, v}
 					}
 				}
-				rows = append(rows, mask(m))
+				if len(record) > 0 {
+					masked := mask(record)
+					for i, n := range at {
+						// A field that is never sent is left out whole, not value by value.
+						if values, ok := masked[names[i]].([]any); ok && n < len(values) {
+							out[cols[i]] = values[n]
+						} else {
+							out[cols[i]] = masked[names[i]]
+						}
+					}
+				}
+				rows = append(rows, out)
 			}
 			lists = append(lists, map[string]any{"label": l.Label, "columns": l.Columns, "rows": rows, "more": l.More})
 		}
@@ -511,7 +550,7 @@ func fieldKey(label string) string {
 
 // typed is a shown value as a number when it is one, so masking treats it as a number.
 func typed(v string) any {
-	if f, err := strconv.ParseFloat(strings.ReplaceAll(v, ",", ""), 64); err == nil {
+	if f, err := strconv.ParseFloat(strings.ReplaceAll(v, ",", ""), 64); err == nil && !math.IsNaN(f) && !math.IsInf(f, 0) {
 		return f
 	}
 	return v

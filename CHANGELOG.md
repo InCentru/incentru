@@ -31,6 +31,10 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   and **Copy** gives a text with no names in it. An AI session's page says how much text its calls read
   and how much reached the AI tool, when that is less. See
   [What the app shows](docs/ai-usage.md#what-the-app-shows).
+- An AI tool now gets how many of each best seller were sold in the weekly report, and how many
+  comments a website got, as numbers.
+- A key or token in a list of texts, such as a ticket's comments, is now cut out when you send the texts
+  with the names in them hidden or as a summary, as it already was in a single text.
 - When you approve a task or a list of changes, the page says for each one when incentru couldn't read
   the current values.
 - [How much AI usage incentru adds or saves](docs/ai-usage.md) compares five jobs done by an AI tool

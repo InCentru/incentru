@@ -12,6 +12,7 @@ import (
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/masking"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 	"github.com/InCentru/incentru/internal/tasks"
 )
@@ -107,5 +108,73 @@ func TestRunTaskGivesAReportPageWithStandIns(t *testing.T) {
 	}
 	if strings.Contains(text, "ann@example.com") {
 		t.Fatalf("the page names a person: %s", text)
+	}
+}
+
+// shopClasses are what the shop's connector says its fields hold.
+type shopClasses map[string]masking.Classed
+
+func (c shopClasses) Classes(string) map[string]masking.Classed { return c }
+
+func TestReportListsGiveCountsAsNumbers(t *testing.T) {
+	org := masking.Classed{Class: masking.Organisational, Source: masking.SourceConnector}
+	set := masking.Default("")
+	set.Schemas = shopClasses{"product": org, "quantity": org, "number": org}
+	conns := []local.Connection{{ID: "c1", Name: "shop"}}
+	list := func() *tasks.List {
+		return &tasks.List{Label: "Best sellers",
+			Columns: []string{"Product", "Sold", "Order", "Buyer", "Seller", "Share"},
+			Fields:  []string{"product", "quantity", "number", "name", "name", ""},
+			Rows:    [][]string{{"Oak table", "1,150", "150", "Ana Pop", "Dan Ionescu", "12"}, {"Lamp", "150", "151", "Nan", "Inf", "3"}}}
+	}
+	rows := func(set masking.Settings) []map[string]any {
+		s := &server{cfg: Config{Masking: set, Rows: 20, Registry: connector.NewRegistry()}, table: masking.NewTable()}
+		s.table.Token(150.0, "user_id") // an account's id, equal to a number sold
+		var taint *readInfo
+		page := s.pageResult(&tasks.Report{Sections: []*tasks.Section{{Conn: "shop", Lists: []*tasks.List{list()}}}}, conns, &taint)
+		return page["sections"].([]map[string]any)[0]["lists"].([]map[string]any)[0]["rows"].([]map[string]any)
+	}
+	got := rows(set)
+	if got[0]["product"] != "Oak table" || got[0]["sold"] != 1150.0 || got[1]["sold"] != 150.0 {
+		t.Errorf("counts: %v", got)
+	}
+	if got[0]["order"] == 150.0 {
+		t.Errorf("an order number equal to a hidden id is sent: %v", got[0])
+	}
+	seen := map[any]bool{}
+	for _, row := range got {
+		for _, col := range []string{"buyer", "seller", "share"} {
+			v, _ := row[col].(string)
+			if len(masking.Tokens(v)) != 1 || seen[v] {
+				t.Errorf("%s is not a placeholder of its own: %v", col, row)
+			}
+			seen[v] = true
+		}
+	}
+	set.Exceptions = []masking.Exception{{Field: "quantity", Rule: masking.Standin}}
+	if v, ok := rows(set)[0]["sold"].(string); !ok || len(masking.Tokens(v)) != 1 {
+		t.Errorf("the owner hides quantity, and it is sent: %v", v)
+	}
+}
+
+func TestReportListsHideEveryNameOfTheRowInItsText(t *testing.T) {
+	set := masking.Default("")
+	set.Exceptions = []masking.Exception{{Field: "subject", Rule: masking.Record}}
+	s := &server{cfg: Config{Masking: set, Rows: 1, Registry: connector.NewRegistry()}, table: masking.NewTable()}
+	var taint *readInfo
+	page := s.pageResult(&tasks.Report{Sections: []*tasks.Section{{Conn: "desk", Lists: []*tasks.List{{Label: "Tickets",
+		Columns: []string{"Subject", "Raised by", "Given to"},
+		Fields:  []string{"subject", "name", "name"},
+		Rows:    [][]string{{"Ana Pop asks Dan Ionescu for a laptop", "Ana Pop", "Dan Ionescu"}}}}}}},
+		[]local.Connection{{ID: "c1", Name: "desk"}}, &taint)
+	row := page["sections"].([]map[string]any)[0]["lists"].([]map[string]any)[0]["rows"].([]map[string]any)[0]
+	text := compactJSON(row)
+	if !strings.Contains(text, "for a laptop") || strings.Contains(text, "Ana") || strings.Contains(text, "Ionescu") {
+		t.Errorf("the text names a person of its row, or is not sent: %s", text)
+	}
+	for _, col := range []string{"raised_by", "given_to"} {
+		if v, ok := row[col].(string); !ok || len(masking.Tokens(v)) != 1 {
+			t.Errorf("%s is not one placeholder: %s", col, text)
+		}
 	}
 }

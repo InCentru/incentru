@@ -178,7 +178,9 @@ source shown as "decided by" is the first of these that gives that class:
    `created`, `created_at`, `department`, `disabled`, `division`, `enabled`, `kind`, `locked`, `ok`,
    `organization`, `state`, `status`, `total`, `type`, `updated`, `updated_at`) are organisational;
    the common free-text fields (`body`, `comment`, `comments`, `description`, `details`, `message`,
-   `note`, `notes`, `subject`, `summary`, `text` and the help-article fields) are text.
+   `note`, `notes`, `subject`, `summary`, `text` and the help-article fields) are text. A number is
+   not text: in a field that the integration, the schema or you say identifies nobody, it is sent
+   even when the field's name is on that list, such as a website's number of `comments`.
 
 Values and the local model only ever make a field stricter. They count only when they are at least
 as strict as what the other sources give (or as personal when nothing classes the field), and they

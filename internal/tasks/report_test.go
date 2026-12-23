@@ -6,6 +6,7 @@ package tasks
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -151,5 +152,36 @@ func TestReadyMadeReportsTakeTheirSections(t *testing.T) {
 	}
 	if _, err := e.Def(context.Background(), "recipe:website_report"); err == nil {
 		t.Error("a website report with no website")
+	}
+}
+
+func TestSourceField(t *testing.T) {
+	for expr, want := range map[string]string{
+		"row.quantity":        "quantity",
+		" row.quantity ":      "quantity",
+		"row.customer.email":  "email",
+		"row":                 "",
+		"size(row.items)":     "",
+		"row.a + row.b":       "",
+		`row["quantity"]`:     "",
+		"row.items[0].name":   "",
+		"string(row.minutes)": "",
+		"out.quantity":        "",
+		"rows.quantity":       "",
+	} {
+		if got := sourceField(expr); got != want {
+			t.Errorf("%s: %q, want %q", expr, got, want)
+		}
+	}
+}
+
+func TestSourceFieldsFollowTheColumns(t *testing.T) {
+	spec := contract.Task{Steps: []contract.Step{{Key: "plain"}, {Key: "top", Show: &contract.StepShow{Rows: "out.top",
+		Columns: []contract.ShowColumn{{Label: "Product", Value: "row.product"}, {Label: "Share", Value: "row.quantity / out.total"}, {Label: "Sold", Value: "row.quantity"}}}}}}
+	if got := sourceFields(spec, "top"); !slices.Equal(got, []string{"product", "", "quantity"}) {
+		t.Errorf("fields: %q", got)
+	}
+	if got := sourceFields(spec, "plain"); got != nil {
+		t.Errorf("a step that shows nothing: %q", got)
 	}
 }
