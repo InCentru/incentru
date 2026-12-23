@@ -6,6 +6,7 @@ package connector
 import (
 	"context"
 	"crypto/x509"
+	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
@@ -15,6 +16,8 @@ import (
 	"time"
 
 	"golang.org/x/net/dns/dnsmessage"
+
+	"github.com/InCentru/incentru/internal/i18n"
 )
 
 func TestWebsiteWords(t *testing.T) {
@@ -126,6 +129,15 @@ func TestWebsiteStatusCertificateAndTest(t *testing.T) {
 	}
 	if len(res["checks"].([]any)) != 2 || res["counts"].(map[string]any)["sites"] != 1 {
 		t.Errorf("test = %v", res)
+	}
+	var cert struct {
+		Title    string   `json:"title"`
+		TitleMsg i18n.Msg `json:"title_msg"`
+	}
+	if b, _ := json.Marshal(res["checks"].([]any)[1]); json.Unmarshal(b, &cert) != nil ||
+		cert.TitleMsg.English() != cert.Title ||
+		!strings.HasPrefix(cert.TitleMsg.In("ro", nil), "Certificatul pentru 127.0.0.1 expiră pe ") {
+		t.Errorf("certificate check = %s, in Romanian %q", b, cert.TitleMsg.In("ro", nil))
 	}
 	stay.Close()
 	if _, err := w.Test(ctx, map[string]any{"addresses": stay.URL}); err == nil {
@@ -383,5 +395,25 @@ func TestWebsitePageChangesAndDown(t *testing.T) {
 	out, _ = w.Invoke(ctx, Call{Action: "watch_down", Connection: conn})
 	if out["count"] != 1 || !strings.Contains(says(out), "answers with an error (503)") {
 		t.Errorf("down = %v", out)
+	}
+}
+
+func TestWebsiteWordsInEachLanguage(t *testing.T) {
+	now := time.Date(2026, 1, 10, 12, 0, 0, 0, time.UTC)
+	march := time.Date(2026, 3, 3, 0, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		m      i18n.Msg
+		en, ro string
+	}{
+		{dateMsg(march, now), "3 March", "3 martie"},
+		{dateMsg(march.AddDate(1, 0, 0), now), "3 March 2027", "3 martie 2027"},
+		{daysMsg(76), "in 76 days", "peste 76 de zile"},
+		{daysMsg(-3), "3 days ago", "acum 3 zile"},
+		{daysMsg(1), "tomorrow", "mâine"},
+		{secondsMsg(400 * time.Millisecond), "0.4 seconds", "0.4 secunde"},
+	} {
+		if en, ro := c.m.English(), c.m.In("ro", nil); en != c.en || ro != c.ro {
+			t.Errorf("%+v: %q, %q", c.m, en, ro)
+		}
 	}
 }

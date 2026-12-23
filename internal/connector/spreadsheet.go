@@ -694,19 +694,23 @@ func (s Spreadsheet) Test(ctx context.Context, conn map[string]any) (map[string]
 	}
 	found := len(files) > 0
 	checks := []any{
-		check("found", "Found "+pl.where(), ""),
-		probe("read", &found, fmt.Sprintf("%s with %s", plural(len(files), "spreadsheet", "spreadsheets"), plural(rows, "row", "rows")),
-			"No CSV or Excel files found here", "", "Put .xlsx or .csv files in the folder, or give the path of one file."),
+		checkMsg("found", i18n.F("Found %s", i18n.V(pl.where())), i18n.Msg{}),
+		probeMsg("read", &found,
+			i18n.F("%s with %s", i18n.P(len(files), "%d spreadsheet", "%d spreadsheets"), i18n.P(rows, "%d row", "%d rows")),
+			i18n.F("No CSV or Excel files found here"), i18n.Msg{},
+			i18n.V("Put .xlsx or .csv files in the folder, or give the path of one file.")),
 	}
 	if unread > 0 {
 		no := false
-		checks = append(checks, probe("formats", &no, "", fmt.Sprintf("%s can't be read", plural(unread, "file", "files")), "",
-			"Open them and save them as .xlsx or .csv."))
+		checks = append(checks, probeMsg("formats", &no, i18n.Msg{},
+			i18n.F("%s can't be read", i18n.P(unread, "%d file", "%d files")), i18n.Msg{},
+			i18n.V("Open them and save them as .xlsx or .csv.")))
 	}
 	info, err := os.Stat(pl.Save)
 	saveOK := err == nil && info.IsDir()
-	checks = append(checks, probe("save", &saveOK, "Lists and reports are saved in "+pl.Save,
-		"The folder for lists and reports isn't there: "+pl.Save, "", "Choose a folder that exists.", "save"))
+	checks = append(checks, probeMsg("save", &saveOK, i18n.F("Lists and reports are saved in %s", i18n.V(pl.Save)),
+		i18n.F("The folder for lists and reports isn't there: %s", i18n.V(pl.Save)), i18n.Msg{},
+		i18n.V("Choose a folder that exists."), "save"))
 	return withChecks(map[string]any{"ok": true}, checks, map[string]any{"files": len(files), "sheets": sheets, "rows": rows}), nil
 }
 

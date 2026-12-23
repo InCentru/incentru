@@ -1110,8 +1110,8 @@ type TextChoice struct {
 const ExampleText = "notes"
 
 // ExampleRecord is an invented record the masking preview runs on, so that no real value is
-// ever shown.
-func ExampleRecord() map[string]any {
+// ever shown. Its free text is in language lang.
+func ExampleRecord(lang string) map[string]any {
 	return map[string]any{
 		"name":        "Ada Example",
 		"email":       "ada@example.org",
@@ -1121,8 +1121,7 @@ func ExampleRecord() map[string]any {
 		"employee_id": "E-1042",
 		"company":     "Example Org",
 		"password":    "example-password",
-		ExampleText: "Ada Example asked for access to the Finance reports. Call Ada on +1 555 0100. " +
-			"Sam Doe approved it.",
+		ExampleText:   i18n.T(lang, "Ada Example asked for access to the Finance reports. Call Ada on +1 555 0100. Sam Doe approved it."),
 	}
 }
 

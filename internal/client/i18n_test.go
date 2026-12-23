@@ -31,6 +31,7 @@ var (
 	jsPlural = regexp.MustCompile(`\btn\([^"]*?,\s*` + lit + `\s*,\s*` + lit)
 	goOne    = regexp.MustCompile(`\bi18n\.Tc?\([^",]+,\s*` + lit)
 	goPlural = regexp.MustCompile(`\bi18n\.Nc?\([^",]+,[^",]+,\s*` + lit + `\s*,\s*` + lit)
+	goPMsg   = regexp.MustCompile(`\bi18n\.P\([^",]+,\s*` + lit + `\s*,\s*` + lit)
 	goProb   = regexp.MustCompile(`\bProblemf\([^",]+,\s*` + lit)
 	goFail   = regexp.MustCompile(`\bfail(?:Detail)?\(w,\s*[^",]+,\s*` + lit)
 	goMsg    = regexp.MustCompile(`\bi18n\.F\(\s*` + lit)
@@ -86,8 +87,10 @@ func textKeys(t *testing.T) map[string]string {
 					}
 				}
 			}
-			for _, m := range goPlural.FindAllStringSubmatch(src, -1) {
-				keys[unquote(t, m[2])] = f
+			for _, re := range []*regexp.Regexp{goPlural, goPMsg} {
+				for _, m := range re.FindAllStringSubmatch(src, -1) {
+					keys[unquote(t, m[2])] = f
+				}
 			}
 		}
 	}

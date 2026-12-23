@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"github.com/go-ldap/ldap/v3"
+
+	"github.com/InCentru/incentru/internal/i18n"
 )
 
 // The checks an LDAP connection test reports after a successful bind. They only read: counts by
@@ -52,7 +54,7 @@ var (
 // ldapChecks builds the checks and counts for a bound connection.
 func ldapChecks(c ldapReader, conn map[string]any) (checks []any, counts map[string]any, capped []any) {
 	account := accountName(str(conn["bind_dn"]))
-	checks = []any{reachCheck(conn), check("sign_in", "Signed in as "+account, "")}
+	checks = []any{reachCheck(conn), checkMsg("sign_in", i18n.F("Signed in as %s", i18n.V(account)), i18n.Msg{})}
 
 	root := readEntry(c, "", "defaultNamingContext", "namingContexts", "supportedCapabilities")
 	base := str(conn["base_dn"])
@@ -84,15 +86,15 @@ func ldapChecks(c ldapReader, conn map[string]any) (checks []any, counts map[str
 	}
 
 	if !ad {
-		const why = "This directory doesn't say what an account may change."
+		why := i18n.F("This directory doesn't say what an account may change.")
+		var none i18n.Msg
 		for _, p := range []map[string]any{
-			probe("allow.create", nil, "", "", "Couldn't tell whether it can create accounts", "", "add", "clone"),
-			probe("allow.accounts", nil, "", "", "Couldn't tell whether it can enable and disable accounts", "", "enable", "disable"),
-			probe("allow.password", nil, "", "", "Couldn't tell whether it can reset passwords", "", "set_password"),
-			probe("allow.groups", nil, "", "", "Couldn't tell whether it can change group members", "", "group_add_member", "group_remove_member"),
+			probeMsg("allow.create", nil, none, none, i18n.F("Couldn't tell whether it can create accounts"), none, "add", "clone"),
+			probeMsg("allow.accounts", nil, none, none, i18n.F("Couldn't tell whether it can enable and disable accounts"), none, "enable", "disable"),
+			probeMsg("allow.password", nil, none, none, i18n.F("Couldn't tell whether it can reset passwords"), none, "set_password"),
+			probeMsg("allow.groups", nil, none, none, i18n.F("Couldn't tell whether it can change group members"), none, "group_add_member", "group_remove_member"),
 		} {
-			p["detail"] = why
-			checks = append(checks, p)
+			checks = append(checks, withDetail(p, why))
 		}
 		return checks, counts, capped
 	}
@@ -106,11 +108,11 @@ func reachCheck(conn map[string]any) map[string]any {
 	if err != nil {
 		host = address
 	}
-	enc := "without encryption"
+	enc := i18n.F("%s, without encryption", i18n.V(host))
 	if on, _ := conn["start_tls"].(bool); secure || on {
-		enc = "over an encrypted connection"
+		enc = i18n.F("%s, over an encrypted connection", i18n.V(host))
 	}
-	return check("reach", "Reached the directory", host+", "+enc)
+	return checkMsg("reach", i18n.F("Reached the directory"), enc)
 }
 
 // countEntries counts the entries under base matching filter, a page at a time, stopping at
@@ -221,19 +223,20 @@ func adProbes(c ldapReader, conn map[string]any, base, account string) []any {
 		}
 	}
 	var canCreate *bool
-	yes := ""
+	var yes i18n.Msg
 	if read {
 		canCreate = boolp(len(where) > 0)
 	}
 	if len(where) > 0 {
-		yes = "Can create accounts in " + friendlyPath(where[0])
+		yes = i18n.F("Can create accounts in %s", i18n.V(friendlyPath(where[0])))
 		if len(where) > 1 {
-			yes += fmt.Sprintf(" and %d more places", len(where)-1)
+			yes = i18n.F("Can create accounts in %s and %s", i18n.V(friendlyPath(where[0])),
+				i18n.P(len(where)-1, "%d more place", "%d more places"))
 		}
 	}
-	out = append(out, probe("allow.create", canCreate, yes, "Can't create accounts",
-		"Couldn't tell whether it can create accounts",
-		ask(manage, "the folder new people go in"), "add", "clone"))
+	out = append(out, probeMsg("allow.create", canCreate, yes, i18n.F("Can't create accounts"),
+		i18n.F("Couldn't tell whether it can create accounts"),
+		i18n.V(ask(manage, "the folder new people go in")), "add", "clone"))
 
 	// Accounts, unlock and password: a sample account other than the bound one.
 	userFilter := fmt.Sprintf("(&(objectCategory=person)(objectClass=user)(!(distinguishedName=%s)))", ldap.EscapeFilter(bindDN))
@@ -247,35 +250,35 @@ func adProbes(c ldapReader, conn map[string]any, base, account string) []any {
 			attrs = sample.GetAttributeValues("allowedAttributesEffective")
 		}
 	}
-	userProbe := func(key, attr, yes, no, unsure, right string, actions ...string) map[string]any {
+	userProbe := func(key, attr string, yes, no, unsure i18n.Msg, right string, actions ...string) map[string]any {
 		var ok *bool
 		if sample != nil {
 			ok = boolp(hasFold(attrs, attr))
 		}
-		p := probe(key, ok, yes, no, unsure, ask(right, place), actions...)
+		p := probeMsg(key, ok, yes, no, unsure, i18n.V(ask(right, place)), actions...)
 		if len(users) == 0 {
-			p["detail"] = "There are no accounts under " + friendlyPath(base) + " to check against."
+			p = withDetail(p, i18n.F("There are no accounts under %s to check against.", i18n.V(friendlyPath(base))))
 		}
 		return p
 	}
 	out = append(out,
-		userProbe("allow.accounts", "userAccountControl", "Can enable and disable accounts",
-			"Can't enable or disable accounts", "Couldn't tell whether it can enable and disable accounts",
+		userProbe("allow.accounts", "userAccountControl", i18n.F("Can enable and disable accounts"),
+			i18n.F("Can't enable or disable accounts"), i18n.F("Couldn't tell whether it can enable and disable accounts"),
 			manage, "enable", "disable"),
-		userProbe("allow.unlock", "lockoutTime", "Can unlock accounts", "Can't unlock accounts",
-			"Couldn't tell whether it can unlock accounts", manage, "unlock"))
+		userProbe("allow.unlock", "lockoutTime", i18n.F("Can unlock accounts"), i18n.F("Can't unlock accounts"),
+			i18n.F("Couldn't tell whether it can unlock accounts"), manage, "unlock"))
 
 	const reset = "Reset user passwords and force password change at next logon"
-	pw := userProbe("allow.password", "unicodePwd", "Can reset passwords", "Can't reset passwords",
-		"Couldn't tell whether it can reset passwords", reset, "set_password")
+	pw := userProbe("allow.password", "unicodePwd", i18n.F("Can reset passwords"), i18n.F("Can't reset passwords"),
+		i18n.F("Couldn't tell whether it can reset passwords"), reset, "set_password")
 	if pw["ok"] == false {
 		// No write access to the attribute: the right is usually the Reset Password extended right.
 		var ok *bool
 		if v, err := resetRight(c, conn, base, users[0]); err == nil {
 			ok = boolp(v)
 		}
-		pw = probe("allow.password", ok, "Can reset passwords", "Can't reset passwords",
-			"Couldn't tell whether it can reset passwords", ask(reset, place), "set_password")
+		pw = probeMsg("allow.password", ok, i18n.F("Can reset passwords"), i18n.F("Can't reset passwords"),
+			i18n.F("Couldn't tell whether it can reset passwords"), i18n.V(ask(reset, place)), "set_password")
 	}
 	out = append(out, pw)
 
@@ -288,9 +291,9 @@ func adProbes(c ldapReader, conn map[string]any, base, account string) []any {
 			canGroups = boolp(hasFold(e.GetAttributeValues("allowedAttributesEffective"), "member"))
 		}
 	}
-	out = append(out, probe("allow.groups", canGroups, "Can change group members", "Can't change group members",
-		"Couldn't tell whether it can change group members",
-		ask("Modify the membership of a group", groupPlace), "group_add_member", "group_remove_member"))
+	out = append(out, probeMsg("allow.groups", canGroups, i18n.F("Can change group members"), i18n.F("Can't change group members"),
+		i18n.F("Couldn't tell whether it can change group members"),
+		i18n.V(ask("Modify the membership of a group", groupPlace)), "group_add_member", "group_remove_member"))
 	return out
 }
 

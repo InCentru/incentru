@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/go-ldap/ldap/v3"
+
+	"github.com/InCentru/incentru/internal/i18n"
 )
 
 // A connection test may report checks: plain-word statements about what the connection can do,
@@ -45,6 +47,43 @@ func probe(key string, ok *bool, yes, no, unsure, fix string, actions ...string)
 		c["actions"] = as
 	}
 	return c
+}
+
+// checkMsg is check with texts any language can be made from: title and detail are in English,
+// and title_msg and detail_msg keep them translatable.
+func checkMsg(key string, title, detail i18n.Msg) map[string]any {
+	return withMsgs(check(key, title.English(), detail.English()), title, detail)
+}
+
+// probeMsg is probe with texts any language can be made from, as checkMsg.
+func probeMsg(key string, ok *bool, yes, no, unsure, fix i18n.Msg, actions ...string) map[string]any {
+	c := probe(key, ok, yes.English(), no.English(), unsure.English(), fix.English(), actions...)
+	title := unsure
+	switch {
+	case ok == nil:
+	case *ok:
+		title = yes
+	default:
+		title = no
+	}
+	return withMsgs(c, title, i18n.Msg{})
+}
+
+// withMsgs adds the translatable forms of a check's title and detail, each when it says something.
+func withMsgs(c map[string]any, title, detail i18n.Msg) map[string]any {
+	if title.English() != "" {
+		c["title_msg"] = plain(title)
+	}
+	if detail.English() != "" {
+		c["detail_msg"] = plain(detail)
+	}
+	return c
+}
+
+// withDetail sets a check's detail line, in English and in its translatable form.
+func withDetail(c map[string]any, detail i18n.Msg) map[string]any {
+	c["detail"] = detail.English()
+	return withMsgs(c, i18n.Msg{}, detail)
 }
 
 // withChecks adds checks to a test output, and counts when there are any.
