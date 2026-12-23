@@ -6,6 +6,7 @@ package repeats
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -63,7 +64,9 @@ func Find(calls []Call, defs []tasks.Def, watches []routines.WatchInfo, now time
 		}
 	}
 	best := map[string]Job{}
-	for _, same := range byShape {
+	// In a fixed order, so that the same calls always give the same jobs.
+	for _, shape := range slices.Sorted(maps.Keys(byShape)) {
+		same := byShape[shape]
 		found, ok := byTask(same, defs, now)
 		if !ok {
 			found, ok = byWatches(same, watches, now)

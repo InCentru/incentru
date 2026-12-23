@@ -140,9 +140,11 @@ function offer(a: Answers): Offer | null {
     title: tn(o.times, "Your AI did this {n} time in the last 30 days", "Your AI did this {n} times in the last 30 days"),
     lines: [
       [o.title, ...o.systems].join(" · "),
-      o.task
-        ? t("incentru can do it by itself, without using AI.")
-        : t("incentru can check this by itself, without using AI, and tell you when it finds something."),
+      !o.routine
+        ? t("A task can do this without using AI. You choose what it does, and see any change before it's made.")
+        : o.task
+          ? t("incentru can do it by itself, without using AI.")
+          : t("incentru can check this by itself, without using AI, and tell you when it finds something."),
     ],
     button: o.routine ? t("Set up a routine") : t("Open the task"),
     href: o.routine ? to("routine", "new") : to("task", o.task || ""),

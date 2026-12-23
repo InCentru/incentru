@@ -157,6 +157,24 @@ func TestARepeatedJobIsFoundOnlyWhenATaskCoversIt(t *testing.T) {
 	}
 }
 
+func TestTheSameCallsGiveTheSameJob(t *testing.T) {
+	w := newWorld(t)
+	var calls []Call
+	for _, d := range []int{9, 4, 1} {
+		calls = append(calls, w.job(day(d), subscribers)...)
+		calls = append(calls, w.job(day(d), subscribers, removed)...)
+	}
+	first := Find(calls, w.defs, nil, now)
+	if len(first) != 1 || first[0].Times != 3 {
+		t.Fatalf("got %+v", first)
+	}
+	for range 50 {
+		if got := Find(calls, w.defs, nil, now); len(got) != 1 || got[0].Extra != first[0].Extra || got[0].Calls != first[0].Calls {
+			t.Fatalf("got %+v, then %+v", first, got)
+		}
+	}
+}
+
 func TestLeavingNeedsEveryChangeItMakes(t *testing.T) {
 	leaving := contract.Task{Key: "leaving", Title: "Someone is leaving", Inputs: []contract.TaskInput{
 		{Key: "person", Type: "person", Required: true}, {Key: "successor", Type: "person"}},

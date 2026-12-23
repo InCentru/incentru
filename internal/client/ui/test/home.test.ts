@@ -77,7 +77,7 @@ test("a job AI tools did several times is offered, and does not count as somethi
   expect(v.title).toBe(plain.title);
   expect(v.offer).toMatchObject({
     title: "Your AI did this 6 times in the last 30 days",
-    lines: ["Find spam accounts · Shop", "incentru can do it by itself, without using AI."],
+    lines: ["Find spam accounts · Shop", "A task can do this without using AI. You choose what it does, and see any change before it's made."],
     button: "Open the task", href: "#task/task%3AShop%3Aspam_accounts",
   });
   const routine = { name: "Tickets past their due date", when: { schedule: { every: "weekdays", at: "09:00" } }, do: [] };
@@ -85,4 +85,7 @@ test("a job AI tools did several times is offered, and does not count as somethi
   expect(check.button).toBe("Set up a routine");
   expect(check.href).toBe("#routine/new");
   expect(check.lines[1]).toContain("tell you when it finds something");
+  const report = homeView({ ...example(), offer: { ...task, routine } }, morning).offer!;
+  expect(report).toMatchObject({ button: "Set up a routine", href: "#routine/new" });
+  expect(report.lines[1]).toBe("incentru can do it by itself, without using AI.");
 });
