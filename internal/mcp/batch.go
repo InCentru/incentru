@@ -197,10 +197,30 @@ func (s *server) invokeAll(ctx context.Context, t tool, args map[string]any, ent
 		s.log(*last)
 		res[recordedKey] = true
 	}
-	if ran > 0 && !dryRun {
+	if dryRun {
+		return withCarried(res, sumCarried(carried)), nil
+	}
+	if ran > 0 {
 		res[readKey] = read
 	}
 	return res, nil
+}
+
+// sumCarried is what several inputs carried as one call's groups: each kind from the same
+// connections once.
+func sumCarried(inputs [][]activity.Carry) []activity.Carry {
+	var out []activity.Carry
+	for _, c := range slices.Concat(inputs...) {
+		i := slices.IndexFunc(out, func(o activity.Carry) bool {
+			return o.Kind == c.Kind && o.Stopped == c.Stopped && slices.Equal(o.From, c.From)
+		})
+		if i < 0 {
+			out = append(out, c)
+		} else {
+			out[i].N += c.N
+		}
+	}
+	return out
 }
 
 // previews describes the change tool t makes with each of inputs, as preview does, reading the

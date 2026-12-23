@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
@@ -242,7 +243,11 @@ func TestSeveralChangesAreRefusedWhole(t *testing.T) {
 	many := `{"inputs":[` + strings.TrimSuffix(strings.Repeat(`{"ref":"1"},`, maxInputs+1), ",") + `]}`
 	got := session(t, cfg, initialize, call(2, "docs__remove", long), call(3, "docs__remove", many),
 		call(4, "docs__remove", `{"inputs":[]}`), call(5, "docs__remove", `{"input":{},"inputs":[{}]}`),
-		call(6, "read_docs__list", `{"inputs":[{}]}`), call(7, "docs__remove", `{"inputs":[{"ref":"1"},{"ref":"2"}],"dry_run":true}`))
+		call(6, "read_docs__list", `{"inputs":[{}]}`), call(7, "docs__remove", `{"inputs":[{"ref":"1"},{"ref":"2"}],"dry_run":true}`),
+		call(8, "docs__remove", `{"input":{"ref":"1"},"inputs":null,"dry_run":true}`))
+	if text, isErr := resultText(t, got[8]); isErr || strings.Contains(text, `"worked"`) {
+		t.Fatalf("inputs left null: %s", text)
+	}
 	if text, isErr := resultText(t, got[2]); !isErr || !strings.Contains(text, "Split them") {
 		t.Fatalf("too long: %s", text)
 	}
@@ -354,4 +359,13 @@ func outsideAndOrg(t *testing.T, ran *int) (Config, *people, *fakeApprovals) {
 	}
 	cfg.Tools = ToolsShort
 	return cfg, p, cp
+}
+
+func TestADryRunOfSeveralSumsWhatItCarried(t *testing.T) {
+	email := activity.Carry{From: []string{"crm"}, Kind: "email", N: 1}
+	id := activity.Carry{From: []string{"crm"}, Kind: "id", N: 2}
+	got := sumCarried([][]activity.Carry{{email}, nil, {id, email}})
+	if fmt.Sprint(got) != fmt.Sprint([]activity.Carry{{From: email.From, Kind: "email", N: 2}, id}) || email.N != 1 {
+		t.Fatalf("%+v", got)
+	}
 }

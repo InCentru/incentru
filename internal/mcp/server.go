@@ -623,7 +623,7 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 		s.reach(&e, t.conn, t.c, t.action.Key)
 		if t.blocked != "" {
 			out = refuse(t.blocked)
-		} else if _, several := args["inputs"]; several {
+		} else if args["inputs"] != nil {
 			out, err = s.invokeAll(ctx, t, args, e)
 		} else {
 			out, err = s.invoke(ctx, t, args)
@@ -666,7 +666,7 @@ func sentInput(t tool, args map[string]any) string {
 	var in any = args
 	if t.conn != nil {
 		in = args["input"]
-		if several, ok := args["inputs"]; ok {
+		if several := args["inputs"]; several != nil {
 			in = several
 		}
 	}
