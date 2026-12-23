@@ -23,6 +23,14 @@ test("a working system says what it holds", () => {
   expect(cards(a, () => false, now)[0]).toMatchObject({ state: "Working", line: "People: 214 and groups: 3. Listed 2 minutes ago." });
 });
 
+test("a website's card carries its host, whether it works or not", () => {
+  const a = example();
+  a.connections![0].host = "www.example.org";
+  a.connections![1].host = "shop.example.org";
+  const shown = cards(a, () => false, now);
+  expect(shown.map((c) => c.host).slice(0, 2)).toEqual(["www.example.org", "shop.example.org"]);
+});
+
 const connectors = [
   { key: "http", name: "HTTP API" },
   { key: "website", name: "Website", category: "website" },

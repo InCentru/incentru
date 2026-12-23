@@ -976,6 +976,8 @@ type ConnectionView struct {
 	Personal      bool   `json:"personal,omitempty"`
 	// Logo is where the connector's logo is served, or "" when it has none.
 	Logo string `json:"logo,omitempty"`
+	// Host is the host of a website connection's first address, or "" for other connectors.
+	Host string `json:"host,omitempty"`
 }
 
 // ImportChoice is the owner's choice for one connection.

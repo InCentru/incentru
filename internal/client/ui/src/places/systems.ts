@@ -32,6 +32,8 @@ export interface SystemFix {
 
 /** SystemCard is a system on Systems: its state in words, a line about it and its fix. */
 export interface SystemCard extends SystemRow {
+  /** The site a website system looks at. */
+  host?: string;
   state: string;
   line: string;
   fix?: SystemFix;
@@ -84,7 +86,9 @@ export function holds(list?: IndexSystem): string {
 export function cards(a: Answers, canSignIn: (connector?: Connector) => boolean, now = new Date()): SystemCard[] {
   const connectors = new Map((a.connectors || []).map((c) => [c.key, c]));
   const lists = new Map((a.index?.systems || []).map((s) => [s.system, s]));
-  return homeRows(a).map((row): SystemCard => {
+  const hosts = new Map((a.connections || []).map((c) => [c.name, c.host]));
+  return homeRows(a).map((home): SystemCard => {
+    const row = { ...home, host: hosts.get(home.name) };
     const item = said(a).get(row.name);
     const list = lists.get(row.name);
     if (row.dot === "bad" && item) {

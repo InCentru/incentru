@@ -4,6 +4,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- On **Systems**, a website's card shows which site it looks at, such as www.example.org, under
+  its name.
 - A routine that starts when something changes, such as **When an order is paid**, starts for
   every order paid outside incentru, also when incentru set another order to the same status a
   little earlier. A change incentru makes itself starts nothing, also on systems whose ids are

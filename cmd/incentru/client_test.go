@@ -69,6 +69,30 @@ func TestClientKeepsAConnectionWithASealedSecret(t *testing.T) {
 	wantProblem(t, ops.RemoveConnection(ctx, "demo"), http.StatusNotFound)
 }
 
+func TestClientShowsAWebsitesHost(t *testing.T) {
+	ops, ctx := testOps(t, nil), context.Background()
+	for name, edit := range map[string]client.ConnectionEdit{
+		"website": {Connector: "website", Set: map[string]any{"addresses": "https://www.example.org/en/\nshop.example.org"}},
+		"demo":    {Connector: "echo", Set: map[string]any{"note": "kept"}},
+	} {
+		edit.New, edit.Name = true, name
+		if _, err := ops.SaveConnection(ctx, edit); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list, err := ops.Connections(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hosts := map[string]string{}
+	for _, v := range list {
+		hosts[v.Name] = v.Host
+	}
+	if len(hosts) != 2 || hosts["website"] != "www.example.org" || hosts["demo"] != "" {
+		t.Fatalf("hosts: %v", hosts)
+	}
+}
+
 func TestClientMaskingKeepsTheFloor(t *testing.T) {
 	ops, ctx := testOps(t, map[string]string{"INCENTRU_MASKING_FLOOR": "masked"}), context.Background()
 	_, err := ops.SetMasking(ctx, client.MaskingEdit{Level: "real"})

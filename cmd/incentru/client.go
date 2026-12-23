@@ -586,6 +586,9 @@ func view(c local.Connection, ic importContext) client.ConnectionView {
 	}
 	v := client.ConnectionView{Name: c.Name, Connector: c.Connector, ID: c.ID, Config: config,
 		Created: c.Created, Updated: c.Updated}
+	if c.Connector == "website" {
+		v.Host = connector.WebsiteHost(config)
+	}
 	status, out := ic.status(c)
 	v.Import, v.ImportedAs, v.ImportProblem = status, out.Name, out.Problem
 	if c.Import != nil && status != "" && status != local.ImportUndecided {
