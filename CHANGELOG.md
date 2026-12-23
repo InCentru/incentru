@@ -31,6 +31,16 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
   and **Copy** gives a text with no names in it. An AI session's page says how much text its calls read
   and how much reached the AI tool, when that is less. See
   [What the app shows](docs/ai-usage.md#what-the-app-shows).
+- **An action's own defaults apply when you leave a field empty.** An action run as a form, with
+  `incentru tasks run` or by a routine sent 0 for an empty number and "no" for an empty yes or no: a
+  list could show 1 person of 11, and a note meant to be private could be public. An empty field is
+  now left out, and the form shows the action's default. 0 and "No" are still sent when you choose
+  them, and a yes or no without a known default asks you to choose. The same goes for a task's steps
+  that pass such a field on.
+- A list that stopped at its limit says so, such as "Showing the first 50.", in the app, on the
+  command line and in reports and routines.
+- `--input` with a yes or no takes yes, no, true, false, on, off, 1 or 0, and says so when it is
+  something else instead of taking it as no.
 - An AI tool now gets how many of each best seller were sold in the weekly report, and how many
   comments a website got, as numbers.
 - A key or token in a list of texts, such as a ticket's comments, is now cut out when you send the texts

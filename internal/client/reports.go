@@ -48,4 +48,6 @@ type ReportList struct {
 	Columns []string   `json:"columns"`
 	Rows    [][]string `json:"rows"`
 	More    int        `json:"more,omitempty"`
+	// Cut says Rows are the first of a longer list that nobody counted.
+	Cut bool `json:"cut,omitempty"`
 }

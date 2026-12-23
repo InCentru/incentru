@@ -48,7 +48,7 @@ func reportView(lang string, r *tasks.Report, module func(connector string) *con
 			sec.Figures = append(sec.Figures, fv)
 		}
 		for _, l := range s.Lists {
-			lv := client.ReportList{Label: t.of(l.Label), Columns: []string{}, Rows: l.Rows, More: l.More}
+			lv := client.ReportList{Label: t.of(l.Label), Columns: []string{}, Rows: l.Rows, More: l.More, Cut: l.Cut}
 			for _, c := range l.Columns {
 				lv.Columns = append(lv.Columns, t.of(c))
 			}

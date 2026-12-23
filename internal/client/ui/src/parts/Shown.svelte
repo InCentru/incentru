@@ -22,7 +22,8 @@
       </table>
     </div>
     {#if !shown.rows?.length}<p class="quiet">{t("Nothing found.")}</p>{/if}
-    {#if shown.more}<p class="quiet">{tn(shown.more, "And {n} more.", "And {n} more.")}</p>{/if}
+    {#if shown.cut && shown.rows?.length}<p class="quiet">{tn(shown.rows.length, "Showing the first {n}.", "Showing the first {n}.")}</p>
+    {:else if shown.more}<p class="quiet">{tn(shown.more, "And {n} more.", "And {n} more.")}</p>{/if}
   {:else}
     <p class="value">{shown.value || t("Nothing found.")}</p>
   {/if}

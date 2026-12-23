@@ -484,7 +484,7 @@ func reportOf(p *tasks.Plan) []any {
 func (e *Engine) maskReport(shown []*tasks.Shown) []*tasks.Shown {
 	var out []*tasks.Shown
 	for _, s := range shown {
-		c := &tasks.Shown{Label: s.Label, Columns: s.Columns, More: s.More}
+		c := &tasks.Shown{Label: s.Label, Columns: s.Columns, More: s.More, Cut: s.Cut}
 		vals := []any{s.Value}
 		for _, row := range s.Rows {
 			cells := make([]any, len(row))

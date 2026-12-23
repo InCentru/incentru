@@ -40,7 +40,9 @@ things](find.md)). A task opens in four steps:
 1. **Fill in the form.** Where the task needs a person or a thing, such as an order, a page or a
    file, you pick it from the list incentru keeps of your systems ([Find people and
    things](find.md)). Other inputs are text, numbers, dates, choices or a period. A password you
-   type for a task is used for that run and never written down.
+   type for a task is used for that run and never written down. The form of a single action shows
+   the action's own defaults. An input you leave empty is not sent, so the action's default
+   applies; 0 and "No" are sent when you choose them.
 2. **Choose the steps and systems.** Some steps are optional, and you can turn them on or off. If
    more than one of your systems can do a part, you choose which ones.
 3. **Read the preview.** It lists every change, with the value before and after wherever the system
@@ -50,7 +52,8 @@ things](find.md)). A task opens in four steps:
 4. **Say OK.** The task runs step by step and shows each step's result as it goes. A task that only
    reads is a report: its results show at once. A report with a period is a page of figures
    compared with the period before, which you can save as a PDF or a spreadsheet with people's
-   details replaced ([Reports](reports.md)).
+   details replaced ([Reports](reports.md)). A list that stopped at its limit says so ("Showing
+   the first 50."): give a higher limit, such as `max`, to see more.
 
 When it is done, **Make it a routine** sets incentru to do the same by itself: it turns on the
 ready-made routine that runs this task, or opens a new routine that runs it every week with the

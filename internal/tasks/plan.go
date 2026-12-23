@@ -148,7 +148,11 @@ type Shown struct {
 	Value   string     `json:"value,omitempty"`
 	Columns []string   `json:"columns,omitempty"`
 	Rows    [][]string `json:"rows,omitempty"`
-	More    int        `json:"more,omitempty"`
+	// More is how many rows were read and are not in Rows.
+	More int `json:"more,omitempty"`
+	// Cut says the system has more than was read: Rows are the first of them, and nobody
+	// counted the rest.
+	Cut bool `json:"cut,omitempty"`
 }
 
 // MaxShownRows is the most rows a shown table keeps.
@@ -234,9 +238,14 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 		return nil, err
 	}
 	now := e.cfg.Now()
-	checked, err := check(d.Inputs, req.Inputs, now)
+	checked, left, err := check(d.Inputs, req.Inputs, now)
 	if err != nil {
 		return nil, err
+	}
+	if d.Action {
+		for _, k := range left {
+			delete(checked, k)
+		}
 	}
 	var searcher *index.Searcher
 	if e.cfg.Index != nil {
@@ -279,6 +288,8 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 		task := part.Task
 		if d.Action {
 			task = actionTask(task, d.Inputs, in, part.Conn)
+		} else {
+			task = leaveOut(task, left)
 		}
 		s.Spec = task
 		e.planSystem(ctx, p, s, task, req, jobs)
@@ -316,7 +327,8 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 }
 
 // actionTask maps the inputs the person gave to the action's input: a picked thing gives the
-// value its schema's x-field names.
+// value its schema's x-field names. An input left empty is not sent, so the action's own
+// default applies.
 func actionTask(t contract.Task, inputs []contract.TaskInput, given map[string]any, c Conn) contract.Task {
 	var schema map[string]any
 	if m := c.Module(); m != nil && m.Actions[t.Steps[0].Action] != nil {
@@ -643,10 +655,16 @@ func (e *Engine) call(ctx context.Context, s *System, input map[string]any, acti
 }
 
 func (s *System) readOnly(action string) bool {
-	if m := s.conn.Module(); m != nil && m.Actions[action] != nil {
-		return m.Actions[action].ReadOnly
+	a := s.action(action)
+	return a != nil && a.ReadOnly
+}
+
+// action is what the module says about the action, or nil.
+func (s *System) action(key string) *contract.Action {
+	if m := s.conn.Module(); m != nil {
+		return m.Actions[key]
 	}
-	return false
+	return nil
 }
 
 // record writes the activity entry of a call a task made: names only.
@@ -668,7 +686,9 @@ func shown(cs contract.Step, s *System, results map[string]any, it *Item, e *Eng
 	}
 	if cs.Show == nil {
 		if s.Action {
-			return autoShow(s.Spec.Title, it.Out)
+			sh := autoShow(s.Spec.Title, it.Out)
+			sh.Cut = len(sh.Rows) > 0 && cutList(s.action(cs.Action), it.Input, it.Out, len(sh.Rows)+sh.More)
+			return sh
 		}
 		return nil
 	}
@@ -703,6 +723,7 @@ func shown(cs contract.Step, s *System, results map[string]any, it *Item, e *Eng
 		}
 		sh.Rows = append(sh.Rows, row)
 	}
+	sh.Cut = len(list) > 0 && cutList(s.action(cs.Action), it.Input, it.Out, len(list))
 	return sh
 }
 

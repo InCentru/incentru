@@ -8,30 +8,42 @@
   import Pick from "./Pick.svelte";
   import Switch from "./Switch.svelte";
 
-  /** One thing a task asks for, drawn for its type. A picked person or thing is kept as Find gave it. */
+  /**
+   * One thing a task asks for, drawn for its type. A picked person or thing is kept as Find gave it.
+   * An input nobody touched shows its default. A yes or no without a known default is a choice, so
+   * leaving it alone never looks like a no.
+   */
   let { input, value = $bindable(), id }: { input: TaskInput; value?: unknown; id: string } = $props();
 
+  const shown = $derived(value === undefined && !input.pick ? input.default : value);
+  const asks = $derived(input.type === "yes_no" && typeof input.default !== "boolean");
   const str = (v: unknown) => (v === undefined || v === null ? "" : String(v));
 </script>
 
 <div class="field">
-  {#if input.type !== "yes_no"}
+  {#if input.type !== "yes_no" || asks}
     <label for={id}>{input.label}{#if !input.required}<span class="tag">{"\u00a0· "}{t("optional")}</span>{/if}</label>
   {/if}
   {#if input.pick}
     <Pick {id} kind={input.pick} label={input.label} bind:value={value as FindItem | null} />
+  {:else if asks}
+    <select class="in" {id} value={str(shown)} onchange={(e) => (value = e.currentTarget.value === "" ? undefined : e.currentTarget.value === "true")}>
+      <option value="">{t("Choose…")}</option>
+      <option value="true">{t("Yes")}</option>
+      <option value="false">{t("No")}</option>
+    </select>
   {:else if input.type === "yes_no"}
-    <div class="switch"><Switch label={input.label} on={value === true} onchange={(on) => (value = on)} /><span>{input.label}</span></div>
+    <div class="switch"><Switch label={input.label} on={shown === true} onchange={(on) => (value = on)} /><span>{input.label}</span></div>
   {:else if input.type === "choice" || input.type === "period"}
-    <select class="in" {id} value={str(value)} onchange={(e) => (value = e.currentTarget.value)}>
-      {#if !input.required || !value}<option value="">{t("Choose…")}</option>{/if}
+    <select class="in" {id} value={str(shown)} onchange={(e) => (value = e.currentTarget.value)}>
+      {#if !input.required || !shown}<option value="">{t("Choose…")}</option>{/if}
       {#each input.options || [] as o (o.value)}<option value={o.value}>{o.label || o.value}</option>{/each}
     </select>
   {:else if input.type === "long_text" || input.type === "list"}
-    <textarea class="in" {id} value={str(value)} oninput={(e) => (value = e.currentTarget.value)}></textarea>
+    <textarea class="in" {id} value={str(shown)} oninput={(e) => (value = e.currentTarget.value)}></textarea>
     {#if input.type === "list"}<span class="help">{t("One on each line.")}</span>{/if}
   {:else}
-    <input class="in" {id} autocomplete="off" value={str(value)} oninput={(e) => (value = e.currentTarget.value)}
+    <input class="in" {id} autocomplete="off" value={str(shown)} oninput={(e) => (value = e.currentTarget.value)}
       type={input.type === "number" ? "number" : input.type === "date" ? "date" : input.type === "datetime" ? "datetime-local" : input.type === "password" ? "password" : "text"} />
   {/if}
   {#if input.help}<span class="help">{input.help}</span>{/if}

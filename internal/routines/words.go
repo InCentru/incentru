@@ -225,7 +225,9 @@ func (e *Engine) runText(lang string, run *Run, fs []found) string {
 		for _, row := range s.Rows {
 			b.WriteString(strings.Join(row, " | ") + "\n")
 		}
-		if s.More > 0 {
+		if s.Cut {
+			b.WriteString(i18n.N(lang, len(s.Rows), "Showing the first %d.", "Showing the first %d.", len(s.Rows)) + "\n")
+		} else if s.More > 0 {
 			b.WriteString(i18n.N(lang, s.More, "and %d more row", "and %d more rows", s.More) + "\n")
 		}
 	}

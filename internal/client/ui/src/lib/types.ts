@@ -308,6 +308,8 @@ export interface TaskShown {
   columns?: string[];
   rows?: string[][];
   more?: number;
+  /** Rows are the first of a longer list that nobody counted. */
+  cut?: boolean;
 }
 
 export interface TaskItemView {
@@ -399,6 +401,8 @@ export interface ReportList {
   columns: string[];
   rows: string[][];
   more?: number;
+  /** Rows are the first of a longer list that nobody counted. */
+  cut?: boolean;
 }
 
 /** TaskRun is a task that runs, ran, or waits for its time. */
