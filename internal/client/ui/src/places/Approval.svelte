@@ -160,6 +160,7 @@
           <li>
             <p><strong>{p.summary || ""}</strong></p>
             {@render changes(p)}
+            {#if p.read_failed}<p class="quiet">{t("incentru couldn’t read the current values, so only the new ones are shown.")}</p>{/if}
             {@render undoLine(p)}
           </li>
         {/each}
