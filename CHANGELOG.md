@@ -4,6 +4,12 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- A routine that starts when something changes, such as **When an order is paid**, starts for
+  every order paid outside incentru, also when incentru set another order to the same status a
+  little earlier. A change incentru makes itself starts nothing, also on systems whose ids are
+  numbers, such as a person's role changed on WordPress.
+- The morning check counts people made admins once on a system whose integration has its own
+  watch for it, such as WordPress, instead of twice in two lines.
 - In Romanian, the checks a system's page shows after a connection test (whether a website
   answers, when its certificate runs out, what a directory account may change, and the like) and
   the sample text under **What your AI may see** are in Romanian.

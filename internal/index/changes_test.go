@@ -97,6 +97,27 @@ func TestKeepMarksChangesIncentruMade(t *testing.T) {
 	}
 }
 
+func TestKeepNoticesTheSameChangeMadeOutsideIncentru(t *testing.T) {
+	s := testStore(t)
+	labels := map[string]string{"order": "Orders"}
+	prev := &Snapshot{Conn: "c1", ConnName: "Shop", Labels: labels, Records: []Record{
+		{Kind: "order", ID: "1046", Title: "Order 1046", State: "pending"},
+		{Kind: "order", ID: "1043", Title: "Order 1043", State: "on-hold"}}}
+	next := &Snapshot{Conn: "c1", ConnName: "Shop", Labels: labels, Records: []Record{
+		{Kind: "order", ID: "1046", Title: "Order 1046", State: "processing"},
+		{Kind: "order", ID: "1043", Title: "Order 1043", State: "processing"}}}
+	start := time.Now().Add(-time.Minute)
+	if err := s.NoteChange("c1", []byte(`{"order_id":1046,"status":"processing"}`)); err != nil {
+		t.Fatal(err)
+	}
+	log := []activity.Entry{{Time: time.Now(), Connection: "Shop", Action: "change_order_status", Change: true, OK: true}}
+	for _, e := range s.Keep(Diff(prev, next, true, time.Now()), "Shop", log, start) {
+		if want := e.Item.ID == "1046"; e.Own != want {
+			t.Errorf("%s %s: own %v, want %v", e.Item.ID, e.Kind, e.Own, want)
+		}
+	}
+}
+
 func TestSnapshotsAreSealed(t *testing.T) {
 	s := testStore(t)
 	prev, _ := pair()
