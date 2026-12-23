@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -14,6 +15,7 @@ import (
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
+	"github.com/InCentru/incentru/internal/masking"
 )
 
 func TestReportPageAndItsCopyWithoutNames(t *testing.T) {
@@ -103,6 +105,104 @@ func TestMonthlyReportShowsTheShopAndWordPress(t *testing.T) {
 		"website-admin\n", "Website, Posts published: ", "Website, Comments: "} {
 		if !strings.Contains(out, want) {
 			t.Errorf("want %q in\n%s", want, out)
+		}
+	}
+}
+
+func TestDemoReportSendsCountsAsNumbers(t *testing.T) {
+	env := standaloneEnv(t)
+	getenv := func(name string) string { return env[name] }
+	directory := stateDir("", getenv)
+	store, err := local.Open(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	install := func(context.Context, string) error { return errors.New("not downloaded") }
+	if _, err := startDemo(ctx, store, directory, "", getenv, demoAddresses{"127.0.0.1:0", "127.0.0.1:0", "127.0.0.1:0"}, install, func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	const report = `"method":"tools/call","params":{"name":"run_task","arguments":{"task":"recipe:report","inputs":{"period":"last_7_days"}}}`
+	day := func(ago int) string { return time.Now().AddDate(0, 0, -ago).Format("2006-01-02") }
+
+	// The accounts come first, so their ids are hidden values the counts could be equal to.
+	got := mcpCalls(t, env,
+		tool("read_"+demoWordPressName+"__find_users", map[string]any{}), report,
+		tool("read_"+demoWordPressName+"__site_activity", map[string]any{"from": day(7), "to": day(1)}))
+	hidden := func(v any) bool {
+		text, _ := v.(string)
+		return len(masking.Tokens(text)) == 1
+	}
+
+	var accounts map[string]any
+	if err := json.Unmarshal([]byte(callText(t, got[2])), &accounts); err != nil {
+		t.Fatal(err)
+	}
+	people := 0
+	var walk func(v any)
+	walk = func(v any) {
+		switch x := v.(type) {
+		case map[string]any:
+			for k, item := range x {
+				if text, ok := item.(string); ok && text != "" && (k == "name" || k == "email") {
+					people++
+					if !hidden(item) {
+						t.Errorf("an account's %s is sent: %v", k, item)
+					}
+				}
+				walk(item)
+			}
+		case []any:
+			for _, item := range x {
+				walk(item)
+			}
+		}
+	}
+	walk(accounts)
+	if people == 0 {
+		t.Errorf("no accounts in %v", accounts)
+	}
+
+	var activity map[string]any
+	if err := json.Unmarshal([]byte(callText(t, got[4])), &activity); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := activity["comments"].(float64); !ok {
+		t.Errorf("comments: %v", activity)
+	}
+
+	fresh := mcpCalls(t, env, report)
+	for session, text := range map[string]string{"after the accounts": callText(t, got[3]), "fresh": callText(t, fresh[2])} {
+		var out struct {
+			Page struct {
+				Sections []struct {
+					Family string
+					Lists  []struct{ Rows []map[string]any }
+				}
+			}
+		}
+		if err := json.Unmarshal([]byte(text), &out); err != nil {
+			t.Fatal(err)
+		}
+		sold := 0
+		for _, sec := range out.Page.Sections {
+			for _, l := range sec.Lists {
+				for _, row := range l.Rows {
+					if v, ok := row["sold"]; ok {
+						sold++
+						if _, number := v.(float64); !number {
+							t.Errorf("%s: sold is not a number: %v", session, row)
+						}
+					}
+					if v, ok := row["name"]; ok && sec.Family == "people" && !hidden(v) {
+						t.Errorf("%s: a person's name is sent: %v", session, row)
+					}
+				}
+			}
+		}
+		if sold == 0 {
+			t.Errorf("%s: no best sellers in %s", session, text)
 		}
 	}
 }

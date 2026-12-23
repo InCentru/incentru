@@ -69,10 +69,11 @@ summary. See [Routines](routines.md).
 ## From an AI tool
 
 An AI tool can run the same reports with `run_task`, such as
-`{"task": "recipe:report", "inputs": {"period": "last_month"}}`. It gets the page: the figures that
-are numbers as they are, compared with the period before, and every other value and every row of a
-list as a placeholder, the same way it gets anything else from your systems
-([Masking](masking.md)).
+`{"task": "recipe:report", "inputs": {"period": "last_month"}}`. It gets the page. Figures
+go as numbers, compared with the period before, and so do counts in a list, such as how many of a
+product were sold. Names and other values that can identify someone are placeholders, and a field
+that the system's integration says identifies nobody, such as a product, goes as it is. Your own
+masking choices apply here too ([Masking](masking.md)).
 
 On a server, the command line prints the page:
 

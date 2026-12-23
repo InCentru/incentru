@@ -4,6 +4,7 @@
 package masking
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 
@@ -176,9 +177,23 @@ func (s Settings) Explain(field, conn string) []Classed {
 	return out
 }
 
+// of returns s for masking the value v: a number is not free text because of its field's name
+// alone (see signals).
+func (s Settings) of(v any) Settings {
+	switch v.(type) {
+	case nil, string, bool, map[string]any, []any:
+		s.number = false
+	default:
+		_, s.number = scalarText(v)
+	}
+	return s
+}
+
 // signals are the classes the sources give field on conn, in the order of the sources. What the
 // values and a local model say counts only where it is as strict as the class the other sources
-// give, or as personal when none does, or stricter: they never loosen a field.
+// give, or as personal when none does, or stricter: they never loosen a field. For a number, the
+// built-in list of free-text names counts only when no schema, connector or owner classes the
+// field: "comments" can be a text or how many there are, and they know which.
 func (s Settings) signals(field, conn string) []Classed {
 	name := strings.ToLower(field)
 	var head, tail []Classed
@@ -209,7 +224,7 @@ func (s Settings) signals(field, conn string) []Classed {
 			tail = append(tail, Classed{Class: Organisational, Source: SourceBuiltIn, Why: i18n.T(i18n.English, "it is on the list of fields that identify nobody")})
 		}
 	}
-	if s.Text[name] && (!found.New || chosen) {
+	if s.Text[name] && (!found.New || chosen) && !(s.number && len(head) > 0) {
 		tail = append(tail, Classed{Class: FreeText, Source: SourceBuiltIn, Why: i18n.T(i18n.English, "it is on the list of fields that hold free text")})
 	}
 	if found.New && !chosen && len(head)+len(tail) == 0 {
@@ -298,6 +313,18 @@ func (s Settings) kindOf(field, conn string) string {
 
 // Kind is the kind of placeholder a hidden value of field gets on conn, such as "email".
 func (s Settings) Kind(field, conn string) string { return s.kindOf(field, conn) }
+
+// notCount matches the names of fields whose numbers name one thing, such as an order number.
+var notCount = regexp.MustCompile(`(?i:number|code|sku)$|I[dD]$`)
+
+// Counts reports whether a number in field on conn is a count or an amount that is sent as it is:
+// the field identifies nobody, its rule is real, and it does not hold an id, a phone number, a
+// code or the like. Such a number says nothing about an equal value that is hidden elsewhere.
+func (s Settings) Counts(field, conn string) bool {
+	s.number = true
+	return s.Class(field, conn).Class == Organisational && s.Rule(field, conn) == Real &&
+		s.kindOf(field, conn) == "value" && !notCount.MatchString(field)
+}
 
 // isText reports whether field holds free text on conn.
 func (s Settings) isText(field, conn string) bool {

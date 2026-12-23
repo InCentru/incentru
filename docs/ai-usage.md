@@ -71,8 +71,8 @@ the model reads it, because every request sends the whole conversation again.
 |  | incentru without AI | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Weekly report | AI calls the APIs | 2 | 8 | 1,417 | 1,192 | 524 | 3,133 | 1,500 | 2,700 |
 |  | AI writes a script | 2 | 1 | 1,417 | 713 | 338 | 2,468 | 1,200 | 2,200 |
-|  | AI through incentru, all tools loaded | 3 | 3 | 7,966 | 113 | 7,747 | 15,826 | 6,300 | 15,000 |
-|  | AI through incentru, tools loaded on demand | 4 | 4 | 2,363 | 213 | 9,132 | 11,708 | 4,800 | 11,000 |
+|  | AI through incentru, all tools loaded | 3 | 3 | 7,966 | 113 | 7,584 | 15,663 | 6,200 | 15,000 |
+|  | AI through incentru, tools loaded on demand | 4 | 4 | 2,363 | 213 | 8,969 | 11,545 | 4,700 | 11,000 |
 |  | incentru without AI | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Someone is leaving | AI calls the APIs | 4 | 5 | 1,417 | 1,028 | 379 | 2,824 | 1,300 | 4,200 |
 |  | AI writes a script | 2 | 1 | 1,417 | 903 | 176 | 2,496 | 1,200 | 2,300 |
@@ -106,8 +106,8 @@ the model reads it, because every request sends the whole conversation again.
 |  | incentru without AI | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Weekly report | AI calls the APIs | 2 | 8 | 1,417 | 1,192 | 610 | 3,219 | 1,500 | 2,800 |
 |  | AI writes a script | 2 | 1 | 1,417 | 713 | 380 | 2,510 | 1,200 | 2,200 |
-|  | AI through incentru, all tools loaded | 3 | 3 | 7,966 | 113 | 7,846 | 15,925 | 6,300 | 15,000 |
-|  | AI through incentru, tools loaded on demand | 4 | 4 | 2,363 | 213 | 9,231 | 11,807 | 4,800 | 11,000 |
+|  | AI through incentru, all tools loaded | 3 | 3 | 7,966 | 113 | 7,667 | 15,746 | 6,200 | 15,000 |
+|  | AI through incentru, tools loaded on demand | 4 | 4 | 2,363 | 213 | 9,052 | 11,628 | 4,700 | 11,000 |
 |  | incentru without AI | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Someone is leaving | AI calls the APIs | 4 | 5 | 1,417 | 1,028 | 379 | 2,824 | 1,300 | 4,200 |
 |  | AI writes a script | 2 | 1 | 1,417 | 903 | 176 | 2,496 | 1,200 | 2,300 |
@@ -157,8 +157,7 @@ So with an AI tool that loads tools on demand they save nothing in a short job l
   benchmark runs the task or routine and checks it. Finding a person is **not run** there: you do it
   with [Find](find.md) in the app, which has no command.
 - **The weekly reports are not quite the same.** incentru's also has how long the website was up, and
-  who joined and left. But through incentru the model gets the number sold of each best seller as a
-  placeholder, so it can give their order and not the figures. You see the figures in the app.
+  who joined and left.
 - **Example Org's answers are shorter than a real website's or shop's.** That hardly matters here, as the
   API calls choose their fields. Calls that don't would read much more on a real system.
 - **Left out, because it is the same or can't be counted**: your question, the final answer, what the

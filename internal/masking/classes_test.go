@@ -281,3 +281,71 @@ func TestDefaultRule(t *testing.T) {
 		}
 	}
 }
+
+func TestANumberIsNotFreeTextByItsNameAlone(t *testing.T) {
+	schemas := fixedSchemas{"site": {"comments": {Class: Organisational, Source: SourceConnector}}}
+	set := func(change func(*Settings)) Settings {
+		s := settings(Masked)
+		s.Text = TextSet()
+		s.Schemas = schemas
+		if change != nil {
+			change(&s)
+		}
+		return s
+	}
+	text := "Ana Pop called about her order"
+	for _, c := range []struct {
+		name, conn, field string
+		value             any
+		change            func(*Settings)
+		shown             bool
+	}{
+		{"a number the connector says identifies nobody", "site", "comments", 7.0, nil, true},
+		{"text in the same field", "site", "comments", text, nil, false},
+		{"a number written as text", "site", "comments", "7", nil, false},
+		{"a list of texts", "site", "comments", []any{text}, nil, false},
+		{"the same name on a connection that does not class it", "other", "comments", 7.0, nil, false},
+		{"a number in a field nothing classes", "site", "note", 7.0, nil, false},
+		{"the owner chose free text", "site", "comments", 7.0, func(s *Settings) {
+			s.Classes = []ClassChoice{{Field: "comments", Class: FreeText}}
+		}, false},
+		{"the owner hides the field", "site", "comments", 7.0, func(s *Settings) {
+			s.Exceptions = []Exception{{Field: "comments", Rule: Standin}}
+		}, false},
+		{"the owner never sends the field", "site", "comments", 7.0, func(s *Settings) {
+			s.Exceptions = []Exception{{Field: "comments", Rule: Never}}
+		}, false},
+		{"level layout", "site", "comments", 7.0, func(s *Settings) { s.Level = Layout }, false},
+	} {
+		got := maskOne(set(c.change), c.conn, map[string]any{c.field: c.value})[c.field]
+		if shown := fmt.Sprint(got) == fmt.Sprint(c.value); shown != c.shown {
+			t.Errorf("%s: sent %v", c.name, got)
+		}
+	}
+}
+
+func TestCounts(t *testing.T) {
+	org := Classed{Class: Organisational, Source: SourceConnector}
+	s := settings(Masked)
+	s.Schemas = fixedSchemas{"shop": {"quantity": org, "comments": org, "number": org, "order_id": org, "orderId": org,
+		"postcode": org, "sku": org, "phone": org, "customer": {Class: Personal, Source: SourceConnector}}}
+	s.Text = TextSet()
+	for field, want := range map[string]bool{"quantity": true, "comments": true, "number": false, "order_id": false, "orderId": false,
+		"postcode": false, "sku": false, "phone": false, "customer": false, "sold": false} {
+		if got := s.Counts(field, "shop"); got != want {
+			t.Errorf("%s: %v", field, got)
+		}
+	}
+	if s.Counts("quantity", "other") {
+		t.Error("a field nothing classes counts")
+	}
+	hidden := s
+	hidden.Exceptions = []Exception{{Field: "quantity", Rule: Standin}}
+	if hidden.Counts("quantity", "shop") {
+		t.Error("a field the owner hides counts")
+	}
+	s.Level = Layout
+	if s.Counts("quantity", "shop") {
+		t.Error("a field counts at level layout")
+	}
+}
