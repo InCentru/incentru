@@ -138,8 +138,9 @@ the model reads it, because every request sends the whole conversation again.
 - **"incentru without AI" is 0 because no model is called**, not because something was measured. The
   benchmark runs the task or routine and checks it. Finding a person is **not run** there: you do it
   with [Find](find.md) in the app, which has no command.
-- **The incentru report has more in it**: how long the website was up, and who joined and left. The other
-  two reports leave that out.
+- **The weekly reports are not quite the same.** incentru's also has how long the website was up, and
+  who joined and left. But through incentru the model gets the number sold of each best seller as a
+  placeholder, so it can give their order and not the figures. You see the figures in the app.
 - **Example Org's answers are shorter than a real website's or shop's.** That hardly matters here, as the
   API calls choose their fields. Calls that don't would read much more on a real system.
 - **Left out, because it is the same or can't be counted**: your question, the final answer, what the
