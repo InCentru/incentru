@@ -142,13 +142,13 @@ func (s *Site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			wpError(w, http.StatusUnauthorized, "woocommerce_rest_cannot_view", "Sorry, you cannot list resources.")
 			return
 		}
-		s.serveShop(w, r, strings.TrimPrefix(p, "/wp-json/wc/v3"))
+		withFields(w, r, func(w http.ResponseWriter) { s.serveShop(w, r, strings.TrimPrefix(p, "/wp-json/wc/v3")) })
 	case strings.HasPrefix(p, "/wp-json/wp/v2/"), strings.HasPrefix(p, "/wp-json/wp-site-health/v1/"):
 		if !s.signedIn(r, s.user, s.appPassword) {
 			wpError(w, http.StatusUnauthorized, "rest_not_logged_in", "You are not currently logged in.")
 			return
 		}
-		s.serveWordPress(w, r, strings.TrimPrefix(p, "/wp-json"))
+		withFields(w, r, func(w http.ResponseWriter) { s.serveWordPress(w, r, strings.TrimPrefix(p, "/wp-json")) })
 	case strings.HasPrefix(p, "/wp-json"):
 		wpError(w, http.StatusNotFound, "rest_no_route", "No route was found matching the URL and request method.")
 	default:

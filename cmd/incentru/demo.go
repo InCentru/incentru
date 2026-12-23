@@ -171,6 +171,13 @@ type demoSystems struct {
 // them when they can't be had.
 func startDemo(ctx context.Context, store *local.Store, directory, locksFile string, getenv func(string) string,
 	addrs demoAddresses, install demoInstall, log func(string)) (*demoSystems, error) {
+	return startDemoSize(ctx, store, directory, locksFile, getenv, addrs, false, install, log)
+}
+
+// startDemoSize is startDemo with the sample systems in their normal size or, when busy is set, with
+// hundreds of people, tickets and orders.
+func startDemoSize(ctx context.Context, store *local.Store, directory, locksFile string, getenv func(string) string,
+	addrs demoAddresses, busy bool, install demoInstall, log func(string)) (*demoSystems, error) {
 	password, key := randomSecret(), randomSecret()
 	appPassword, consumerKey, consumerSecret := wpAppPassword(), "ck_"+randomHex(20), "cs_"+randomHex(20)
 	var mu sync.Mutex
@@ -185,6 +192,11 @@ func startDemo(ctx context.Context, store *local.Store, directory, locksFile str
 	api.Log = logf
 	site := demo.NewSite(appPassword, consumerKey, consumerSecret)
 	site.Log = logf
+	if busy {
+		dir.AddBusy()
+		api.AddBusy()
+		site.AddBusy()
+	}
 
 	s := &demoSystems{directory: dir, api: api, site: site, errs: make(chan error, 3)}
 	var err error
@@ -388,6 +400,7 @@ func runDemo(ctx context.Context, args []string, stdout, stderr io.Writer, geten
 	directoryAddress := l.flags.String("directory-address", "127.0.0.1:10389", "where the sample LDAP directory listens")
 	apiAddress := l.flags.String("api-address", "127.0.0.1:10080", "where the sample helpdesk API listens")
 	siteAddress := l.flags.String("site-address", "127.0.0.1:10443", "where the sample website and shop listen (HTTPS)")
+	size := l.flags.String("size", "normal", "how much the sample systems hold: normal, or busy for hundreds of people, tickets and orders")
 	remove := l.flags.Bool("remove", false, "remove the demo connections and stop")
 	positional, code, ok := l.parse(args)
 	if !ok {
@@ -395,6 +408,9 @@ func runDemo(ctx context.Context, args []string, stdout, stderr io.Writer, geten
 	}
 	if len(positional) > 0 {
 		return complain(stderr, 2, "demo takes no arguments, only options")
+	}
+	if *size != "normal" && *size != "busy" {
+		return complain(stderr, 2, "--size is normal or busy")
 	}
 	store, data, directory, err := l.open(getenv)
 	if err != nil {
@@ -412,8 +428,8 @@ func runDemo(ctx context.Context, args []string, stdout, stderr io.Writer, geten
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	s, err := startDemo(ctx, store, directory, *l.locksFile, getenv,
-		demoAddresses{*directoryAddress, *apiAddress, *siteAddress}, marketInstall(directory, getenv), func(line string) {
+	s, err := startDemoSize(ctx, store, directory, *l.locksFile, getenv,
+		demoAddresses{*directoryAddress, *apiAddress, *siteAddress}, *size == "busy", marketInstall(directory, getenv), func(line string) {
 			fmt.Fprintf(stdout, "%s  %s\n", time.Now().Format("15:04:05"), line)
 		})
 	if err != nil {
