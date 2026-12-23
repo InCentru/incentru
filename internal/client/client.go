@@ -1015,6 +1015,9 @@ type ConnectionEdit struct {
 	// Classes, when given, replace what the system's own schema says the connection's fields
 	// hold, such as the credentials an API document names.
 	Classes *[]FieldClass `json:"classes,omitempty"`
+	// TellDown is set for a system added in the app: when it is a website, the person is told when
+	// it goes down, unless they turned that off before.
+	TellDown bool `json:"-"`
 	// OutsideContent, when given, says whether the system holds text people outside an AI
 	// session can write.
 	OutsideContent *bool `json:"outside_content,omitempty"`

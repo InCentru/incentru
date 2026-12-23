@@ -141,6 +141,8 @@ type WatchInfo struct {
 	Title  string `json:"title"`
 	Topic  string `json:"topic,omitempty"`
 	Change bool   `json:"change,omitempty"`
+	// Lasts says a routine can also tell when what it finds is over.
+	Lasts bool `json:"lasts,omitempty"`
 }
 
 // SummarySettings are the email summary's settings, and the email connections to choose from.

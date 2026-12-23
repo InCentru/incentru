@@ -28,14 +28,14 @@
     }
   },
   {
-    "key": "update_website",
-    "name": "Update the website safely",
-    "description": "On Mondays: back up the website, update it and check it still works. Waits for your OK.",
-    "needs": ["update_website"],
+    "key": "site_down",
+    "name": "Tell me when the website is down",
+    "description": "Checks your websites every 15 minutes. Tells you once when one stops working and once when it is back, with how long it was down.",
+    "needs": ["site_down"],
     "routine": {
-      "name": "Update the website safely",
-      "when": {"schedule": {"every": "week", "days": ["mon"], "at": "06:00"}},
-      "do": [{"task": {"id": "recipe:update_website"}}]
+      "name": "Tell me when the website is down",
+      "when": {"found": {"watches": ["site_down"], "every": "15m", "back": true}},
+      "do": [{"tell": {"here": true, "summary": true}}]
     }
   },
   {

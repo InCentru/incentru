@@ -31,9 +31,15 @@ export function line(task: TaskSummary): string {
   return [where, task.changes ? t("Waits for your OK") : ""].filter(Boolean).join(" · ");
 }
 
+/** nowFirst puts the tasks that give an answer at once before the reports, which need days of data. */
+export function nowFirst<T extends Pick<TaskSummary, "id" | "family" | "joins">>(tasks: T[]): T[] {
+  const report = (k: T) => k.family === "reports" || /^recipe:.*report$/.test(k.id) || /report$/.test(k.joins || "");
+  return [...tasks.filter((k) => !report(k)), ...tasks.filter(report)];
+}
+
 /** groups puts the tasks under their kind of work. With system, only the tasks that run there. */
 export function groups(tasks: TaskSummary[], system?: string | null): TaskGroup[] {
-  const shown = system ? tasks.filter((k) => (k.systems || []).includes(system)) : tasks;
+  const shown = nowFirst(system ? tasks.filter((k) => (k.systems || []).includes(system)) : tasks);
   const known = new Set(FAMILIES.map(([f]) => f));
   const out: TaskGroup[] = [...FAMILIES, ["", N_("Other")] as [string, string]].map(([key, title]) => ({
     key: key || "other",

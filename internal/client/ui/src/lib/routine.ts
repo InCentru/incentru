@@ -25,7 +25,7 @@ export interface Model {
   schedule: { every: Every; at: string; days: string[]; day: number; hours: number };
   /** A change: a watch's ref, or what changes in which systems. */
   change: { watch: string; systems: string[]; kinds: string[]; changes: string[] };
-  found: { watches: string[]; every: string };
+  found: { watches: string[]; every: string; back: boolean };
   only: Only;
   do: Do[];
   ask: boolean;
@@ -91,7 +91,7 @@ export function toModel(r: Routine): Model {
       hours: s?.hours || 4,
     },
     change: { watch: c?.watch || "", systems: c?.systems || [], kinds: c?.kinds || [], changes: c?.changes || [] },
-    found: { watches: f?.watches || [], every: f?.every || "1h" },
+    found: { watches: f?.watches || [], every: f?.every || "1h", back: !!f?.back },
     only: readIf(r.if),
     do: structuredClone(r.do || []),
     ask: r.ask_first !== false,
@@ -122,7 +122,7 @@ export function toRoutine(m: Model): Routine {
       ? { watch: m.change.watch }
       : { systems: some(m.change.systems), kinds: some(m.change.kinds), changes: some(m.change.changes) };
   } else {
-    when.found = { watches: m.found.watches, every: m.found.every || undefined };
+    when.found = { watches: m.found.watches, every: m.found.every || undefined, back: m.found.back || undefined };
   }
   // A schedule has no item for a rule to look at; a condition written by hand stays.
   const cond = m.when === "schedule" && m.only.kind === "rule" ? "" : writeIf(m.only);

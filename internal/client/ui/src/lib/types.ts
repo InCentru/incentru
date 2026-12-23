@@ -466,6 +466,8 @@ export interface WhenChange {
 export interface WhenFound {
   watches: string[];
   every?: string;
+  /** Also tells the person when what was found is over. */
+  back?: boolean;
 }
 
 export interface Do {
@@ -582,6 +584,8 @@ export interface WatchInfo {
   title: string;
   topic?: string;
   change?: boolean;
+  /** A routine can also tell when what it finds is over. */
+  lasts?: boolean;
 }
 
 /** CopySource names what a copy without names is made of. */

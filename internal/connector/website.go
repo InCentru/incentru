@@ -36,11 +36,14 @@ type Website struct {
 	Now func() time.Time
 	// Pause is the least time between two requests to the same site while looking for broken links.
 	Pause time.Duration
+	// Again is how long the "website is down" watch waits before it asks a site that seems down
+	// once more, so a short hiccup is not told as an outage.
+	Again time.Duration
 }
 
 // NewWebsite returns the website connector with the guarded dialer.
 func NewWebsite() Website {
-	return Website{Dial: GuardedDial, Pause: time.Second}
+	return Website{Dial: GuardedDial, Pause: time.Second, Again: 5 * time.Second}
 }
 
 func (Website) Manifest() Manifest { return ManifestOf(builtinModule("website")) }
@@ -205,7 +208,7 @@ func (w Website) Invoke(ctx context.Context, call Call) (map[string]any, error) 
 	case "broken_links":
 		return w.brokenLinksAction(ctx, call.Connection, in, ss), nil
 	case "watch_down":
-		return w.watchDown(ctx, ss), nil
+		return w.watchDown(ctx, ss)
 	case "uptime":
 		return w.uptimeAction(ss, in)
 	case "watch_expiring":
@@ -257,7 +260,11 @@ func (w Website) domainAction(ctx context.Context, ss []site) map[string]any {
 	return map[string]any{"domains": plain(rows), "says": plain(says)}
 }
 
-// Test checks that every address answers and reads its certificate.
+// testDomainTime is the longest a connection test waits for a domain's registry.
+const testDomainTime = 5 * time.Second
+
+// Test checks that every address answers, and reads its certificate and until when its domain is
+// registered.
 func (w Website) Test(ctx context.Context, conn map[string]any) (map[string]any, error) {
 	w, err := w.withCA(conn)
 	if err != nil {
@@ -268,6 +275,7 @@ func (w Website) Test(ctx context.Context, conn map[string]any) (map[string]any,
 		return nil, err
 	}
 	var checks []any
+	domains := map[string]bool{}
 	answered := 0
 	for _, s := range ss {
 		st := w.status(ctx, s)
@@ -281,6 +289,18 @@ func (w Website) Test(ctx context.Context, conn map[string]any) (map[string]any,
 			if c.Found {
 				good := c.Trusted && c.NameMatches && c.DaysLeft >= 0
 				checks = append(checks, probeMsg("certificate:"+s.Name, &good, c.words[0], c.words[0], i18n.Msg{}, i18n.Msg{}))
+			}
+		}
+		// The registry is only asked for a moment: a slow one, or one that gives no date, adds
+		// nothing to the test.
+		if name := registrable(s.host()); st.Answered && name != "" && !domains[name] {
+			domains[name] = true
+			dctx, cancel := context.WithTimeout(ctx, testDomainTime)
+			d := w.domain(dctx, s.host())
+			cancel()
+			if !d.Expires.IsZero() {
+				good := d.DaysLeft >= 0
+				checks = append(checks, probeMsg("domain:"+name, &good, d.words, d.words, i18n.Msg{}, i18n.Msg{}))
 			}
 		}
 	}

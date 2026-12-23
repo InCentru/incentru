@@ -426,3 +426,86 @@ func TestWebsiteWordsInEachLanguage(t *testing.T) {
 		}
 	}
 }
+
+// The website tasks a person runs in the app show what each check found, also when a site does not
+// answer, its domain is unknown or it has no broken links.
+func TestWebsiteTasksShowWhatTheyFound(t *testing.T) {
+	slow := false
+	ts := httptest.NewTLSServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		rw.Header().Set("Content-Type", "text/html")
+		switch r.URL.Path {
+		case "/":
+			fmt.Fprint(rw, `<a href="/about">About</a><a href="/missing">x</a>`)
+		case "/about":
+			fmt.Fprint(rw, `<a href="/">Home</a>`)
+		default:
+			http.NotFound(rw, r)
+		}
+	}))
+	defer ts.Close()
+	w := testWebsite(t, ts)
+	name := strings.TrimPrefix(ts.URL, "https://")
+	conn := map[string]any{"addresses": ts.URL + " https://127.0.0.1:1"}
+	expires := ts.Certificate().NotAfter.UTC().Format("2006-01-02")
+	left := fmt.Sprint(daysUntil(ts.Certificate().NotAfter, w.now()))
+	show := func(action string) (rows [][]string) {
+		t.Helper()
+		for _, task := range w.Module().Tasks {
+			for _, st := range task.Steps {
+				if st.Action != action || st.Show == nil {
+					continue
+				}
+				in := map[string]any{}
+				for k, e := range st.Input {
+					v, err := EvalTask(e, map[string]any{})
+					if err != nil {
+						t.Fatal(err)
+					}
+					in[k] = v
+				}
+				if slow {
+					w.Pause, in["max_seconds"] = 700*time.Millisecond, 1
+				}
+				out, err := w.Invoke(context.Background(), Call{Action: action, Connection: conn, Input: in})
+				if err != nil {
+					t.Fatal(err)
+				}
+				vars := map[string]any{"out": plain(out)}
+				list, err := EvalTask(st.Show.Rows, vars)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, r := range list.([]any) {
+					vars["row"] = r
+					var row []string
+					for _, c := range st.Show.Columns {
+						v, err := EvalTask(c.Value, vars)
+						if err != nil {
+							t.Fatalf("%s, %s: %v", action, c.Label, err)
+						}
+						row = append(row, fmt.Sprint(v))
+					}
+					rows = append(rows, row)
+				}
+				return rows
+			}
+		}
+		t.Fatalf("no task shows %s", action)
+		return nil
+	}
+	for action, want := range map[string]string{
+		"status":       "[[" + name + " ✓ 0.1 200] [127.0.0.1:1 ✗ – –]]",
+		"certificate":  "[[" + name + " " + expires + " " + left + " ✓] [127.0.0.1:1 – – ✗]]",
+		"domain":       "[[127.0.0.1 – – –]]",
+		"broken_links": "[[" + name + " " + ts.URL + "/missing " + ts.URL + "/ 404 3 ✓] [127.0.0.1:1 – – – 1 ✓]]",
+	} {
+		if got := fmt.Sprint(show(action)); got != want {
+			t.Errorf("%s shows\n%s, want\n%s", action, got, want)
+		}
+	}
+	slow = true
+	start := time.Now()
+	if got := fmt.Sprint(show("broken_links")); !strings.Contains(got, "✗") || time.Since(start) > 5*time.Second {
+		t.Errorf("a check cut short shows %s after %s", got, time.Since(start))
+	}
+}

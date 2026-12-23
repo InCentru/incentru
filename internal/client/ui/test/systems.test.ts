@@ -48,6 +48,13 @@ test("the picker puts Any website first, and signs in where it can", () => {
   expect(families(all).map((f) => f.key)).toEqual(["web", "mail", "help", "pay"]);
 });
 
+test("the picker starts with what most people have", () => {
+  const more = ["bamboohr", "microsoft_365", "woocommerce"].map((key) => ({ key, name: key, latest: "1.0.0" }));
+  const here = ["website", "zendesk", "google_workspace", "wordpress"].map((key) => ({ ...connectors[0], key, name: key, category: "directory" }));
+  expect(picks(here, more, [], () => false).map((p) => p.key)).toEqual(
+    [WEBSITE, "wordpress", "woocommerce", "google_workspace", "microsoft_365", "bamboohr", "zendesk"]);
+});
+
 test("the picker filters by family and by words", () => {
   const all = picks(connectors, offers, [], () => false);
   expect(pickable(all, "", "help").map((p) => p.key)).toEqual(["zendesk"]);

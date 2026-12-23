@@ -76,6 +76,9 @@ type Finding struct {
 	// Items are the titles of a few of the items found, people's details replaced.
 	Items []string `json:"items,omitempty"`
 	Fix   string   `json:"fix,omitempty"`
+	// Over says what was found is over; Minutes is about how long it lasted, as the checks saw it.
+	Over    bool `json:"over,omitempty"`
+	Minutes int  `json:"minutes,omitempty"`
 }
 
 // Run is one run of a routine. It holds sentences, counts and stand-ins: never values read
@@ -220,6 +223,8 @@ type Item struct {
 	Last *Run      `json:"last,omitempty"`
 	// Unseen is the run whose findings the person was told of here and hasn't marked as seen.
 	Unseen string `json:"unseen,omitempty"`
+	// Checked is when a routine that also tells what is over last looked and nothing was wrong.
+	Checked time.Time `json:"checked,omitzero"`
 }
 
 // List is every routine: those made in the app, then those written as files.
@@ -244,6 +249,9 @@ func (e *Engine) List() ([]Item, error) {
 		}
 		if s.Told != "" && e.st.hasRun(s.Told) {
 			it.Unseen = s.Told
+		}
+		if tellsBack(r) && len(s.Open) == 0 {
+			it.Checked = s.Checked
 		}
 		out = append(out, it)
 	}
@@ -281,6 +289,10 @@ func (e *Engine) Unseen() ([]*Run, error) {
 	if err != nil {
 		return nil, err
 	}
+	st, err := e.st.state()
+	if err != nil {
+		return nil, err
+	}
 	var out []*Run
 	for _, it := range items {
 		if it.Unseen == "" {
@@ -291,6 +303,10 @@ func (e *Engine) Unseen() ([]*Run, error) {
 			continue
 		}
 		r.Waiting = nil
+		// What is over already is not shown as if it still were so.
+		if open := st.of(it.ID).Open; len(open) > 0 {
+			r.Found = stillOpen(open)
+		}
 		out = append(out, r)
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Started.After(out[j].Started) })
@@ -430,6 +446,7 @@ func (e *Engine) SetOn(id string, on bool) error {
 
 func turnOn(s *state, now time.Time) {
 	s.Off, s.Since, s.Cursor, s.Next = false, now, now, time.Time{}
+	s.Open, s.Checked = nil, time.Time{}
 }
 
 // Runs are the kept runs of the routine with the id, or of every routine when id is empty,

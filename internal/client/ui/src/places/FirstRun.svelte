@@ -8,14 +8,21 @@
   import { onMount } from "svelte";
   import { get, post, put } from "../lib/api";
   import { t } from "../lib/i18n";
+  import { to } from "../lib/router";
   import { answers, app, ask, refreshOverview, tryCompany } from "../lib/store.svelte";
-  import type { ConnectorInfo, TestResult } from "../lib/systemtypes";
-  import type { Connection, ReadyRoutine, RoutineRun, RoutineSummary } from "../lib/types";
+  import type { ConnectionDetail, ConnectorInfo, Integrations, TestResult } from "../lib/systemtypes";
+  import type { Connection, ReadyRoutine, RoutineRun, RoutineSummary, TaskSummary } from "../lib/types";
   import Button from "../parts/Button.svelte";
   import ConnectOne from "../parts/ConnectOne.svelte";
+  import Dot from "../parts/Dot.svelte";
   import ErrorBox from "../parts/ErrorBox.svelte";
   import Logo from "../parts/Logo.svelte";
-  import { aiOptions, doneTitle, findings, KINDS, NO_AI, nextLine, OTHER, OTHER_AI, setupTool, signedLine, steps, type Tool } from "./firstrun";
+  import Mark from "../parts/Mark.svelte";
+  import SiteDown from "../parts/SiteDown.svelte";
+  import {
+    aiOptions, doneTitle, findings, foundLines, KINDS, NO_AI, nextLine, nextTasks, offered, OTHER, OTHER_AI, setupTool, signedLine, steps, toTurnOn,
+    type Offered, type Tool,
+  } from "./firstrun";
   import { WEBSITE } from "./systems";
   import { problems } from "./home";
 
@@ -27,8 +34,10 @@
     at: number;
     ai: string;
     signed: Record<string, string>;
+    /** The names of the systems added. */
+    added: string[];
   }
-  const fresh = (): Saved => ({ step: 0, picked: [], at: 0, ai: NO_AI, signed: {} });
+  const fresh = (): Saved => ({ step: 0, picked: [], at: 0, ai: NO_AI, signed: {}, added: [] });
   function load(): Saved {
     try {
       const s = JSON.parse(sessionStorage.getItem(KEY) || "null") as Saved | null;
@@ -52,6 +61,9 @@
   });
 
   let connectors = $state<ConnectorInfo[]>([]);
+  let offers = $state<Offered[]>([]);
+  // looking is set until the marketplace has answered, or can't be reached.
+  let looking = $state(true);
   let taken = $state<string[]>([]);
   let tools = $state<Tool[]>([]);
   let error = $state("");
@@ -67,16 +79,23 @@
       connectors = all || [];
       taken = (have || []).map((c) => c.name);
       tools = mcp.tools || [];
+      // The marketplace is optional: what is on this computer works without it.
+      get<Integrations>("/api/integrations")
+        .then((m) => (offers = offered(m.entries || [], connectors)), () => {})
+        .finally(() => (looking = false));
     } catch (e) {
       error = (e as Error).message;
     }
-    if (s.step === 4) void check();
+    // Opening the page again only reads: the checks were turned on when the questions ended.
+    if (s.step === 4) void look();
   });
 
-  const plan = $derived(steps(s.picked, connectors));
+  const plan = $derived(steps<ConnectorInfo | Offered>(s.picked, [...connectors, ...offers]));
   const here = $derived(plan[Math.min(s.at, plan.length - 1)]);
-  let option = $state(0);
-  const connector = $derived(here?.options[Math.min(option, here.options.length - 1)]);
+  let option = $state("");
+  const chosen = $derived(here?.options.find((o) => o.key === option) || here?.options[0]);
+  const offer = $derived(chosen && "offer" in chosen ? chosen : undefined);
+  const connector = $derived(chosen && !("offer" in chosen) ? chosen : undefined);
   const options = $derived(aiOptions(tools));
 
   function go(step: number) {
@@ -88,7 +107,7 @@
     s.picked = s.picked.includes(key) ? s.picked.filter((k) => k !== key) : [...s.picked, key];
   }
   function next() {
-    option = 0;
+    option = "";
     if (s.step === 1) {
       s.at = 0;
       go(plan.length || s.picked.includes(OTHER) ? 2 : 3);
@@ -98,7 +117,7 @@
     } else go(3);
   }
   function back() {
-    option = 0;
+    option = "";
     if (s.step === 2 && s.at > 0) s.at--;
     else if (s.step === 3 && (plan.length || s.picked.includes(OTHER))) go(2);
     else go(s.step - 1);
@@ -106,6 +125,22 @@
   function signedIn(name: string, result?: TestResult) {
     taken = [...taken, name];
     s.signed = { ...s.signed, [here.kind.key]: signedLine(name, result?.counts) };
+    s.added = [...s.added, name];
+  }
+
+  /** bring installs a system from the marketplace; its sign-in follows on the same screen. */
+  async function bring(o: Offered) {
+    busy = "bring";
+    error = "";
+    try {
+      await post("/api/integrations/install", { key: o.key, version: "" });
+      connectors = (await get<ConnectorInfo[] | null>("/api/connectors")) || [];
+      offers = offers.filter((x) => !connectors.some((c) => c.key === x.key));
+      option = o.key;
+    } catch (e) {
+      error = (e as Error).message;
+    }
+    busy = "";
   }
 
   async function madeUp() {
@@ -142,13 +177,13 @@
   async function check() {
     checking = true;
     const runs: RoutineRun[] = [];
+    void see();
     try {
       systems = (await refreshOverview()).connections;
       if (systems) {
         const ready = (await get<ReadyRoutine[] | null>("/api/routines/ready")) || [];
-        const plain = ready.filter((r) => r.available && !r.on && !r.task && !(r.inputs || []).some((i) => i.required));
         await Promise.all(
-          plain.map(async (r) => {
+          toTurnOn(ready).map(async (r) => {
             try {
               const on = await post<RoutineSummary>("/api/routines", { ready: r.key, inputs: {}, ask_first: true });
               runs.push(await post<RoutineRun>(`/api/routines/${encodeURIComponent(on.id)}/run`));
@@ -158,11 +193,35 @@
           }),
         );
       }
-      await ask("health", "/api/health").catch(() => {});
     } catch {
       /* the screen still says what it can */
     }
-    found = findings(runs, problems(answers()));
+    await look(runs);
+  }
+
+  // What the first check of each system added found, and what to do next with them.
+  let cards = $state.raw<ConnectionDetail[]>([]);
+  let todo = $state.raw<TaskSummary[]>([]);
+  const website = $derived(cards.some((c) => c.connector === WEBSITE));
+  const websites = $derived((answers().connections || []).filter((c) => c.connector === WEBSITE).length);
+
+  async function see() {
+    const [seen] = await Promise.all([
+      Promise.all(s.added.map((name) => get<ConnectionDetail>(`/api/connections/${encodeURIComponent(name)}`).catch(() => null))),
+      ask("connections", "/api/connections").catch(() => {}),
+      get<TaskSummary[] | null>("/api/tasks").then((k) => (todo = nextTasks(k || [], s.added)), () => {}),
+      refreshOverview().then((o) => (systems = o.connections), () => {}),
+    ]);
+    cards = seen.filter((d) => d !== null);
+  }
+  async function look(runs?: RoutineRun[]) {
+    checking = true;
+    const [told] = await Promise.all([
+      runs || get<RoutineRun[] | null>("/api/routine-findings").catch(() => []),
+      see(),
+      ask("health", "/api/health").catch(() => {}),
+    ]);
+    found = findings(told || [], problems(answers()));
     checking = false;
   }
 
@@ -220,9 +279,12 @@
       </section>
     {:else if s.step === 2}
       <section>
-        {#if here && connector}
+        {#if here}
           <div class="words">
-            {#if connector.key === WEBSITE}
+            {#if !connector}
+              <h1>{t("Add {system}", { system: t(here.kind.inSentence ?? here.kind.name) })}</h1>
+              {#if !chosen}<p>{looking ? t("Looking for it…") : t("This can't be added right now, because the list of systems can't be reached. You can add it later from Systems.")}</p>{/if}
+            {:else if connector.key === WEBSITE}
               <h1>{t("Add {system}", { system: t(here.kind.inSentence ?? here.kind.name) })}</h1>
               <p>{t("Only its address is needed. incentru checks it from this computer, without signing in.")}</p>
             {:else}
@@ -238,12 +300,19 @@
           {:else}
             {#if here.options.length > 1}
               <div class="which" role="group" aria-label={t("Which one?")}>
-                {#each here.options as o, i (o.key)}
-                  <button type="button" class="tile small" aria-pressed={i === option} onclick={() => (option = i)}><span class="name">{o.name || o.key}</span></button>
+                {#each here.options as o (o.key)}
+                  <button type="button" class="tile small" aria-pressed={o === chosen} onclick={() => (option = o.key)}><span class="name">{o.name || o.key}</span></button>
                 {/each}
               </div>
             {/if}
-            <div>{#key connector.key}<ConnectOne {connector} {taken} ondone={signedIn} />{/key}</div>
+            {#if connector}
+              <div>{#key connector.key}<ConnectOne {connector} {taken} ondone={signedIn} />{/key}</div>
+            {:else if offer}
+              <div class="bring">
+                <p><strong>{offer.name || offer.key}</strong>{#if offer.description}<span class="dim">{offer.description}</span>{/if}</p>
+                <Button kind="primary" size="large" disabled={!!busy} onclick={() => bring(offer)}>{busy === "bring" ? t("Working…") : t("Set up")}</Button>
+              </div>
+            {/if}
           {/if}
           {#if s.at === plan.length - 1 && s.picked.includes(OTHER)}
             <p class="dim">{t("For anything else, pick it from all the systems incentru can connect:")} <a href="#connect">{t("Add a system")}</a></p>
@@ -282,20 +351,40 @@
     {:else}
       <section>
         <div class="words">
-          <h1>{checking ? t("Running the first checks…") : doneTitle(found.length, systems)}</h1>
+          <h1>{checking ? t("Running the first checks…") : doneTitle(found.length, systems, cards.length)}</h1>
           <p>
             {systems
               ? t("It runs in the background and checks your systems every morning. It tells you on this computer when something needs you.")
               : t("Add your first system from Systems whenever you're ready.")}
           </p>
         </div>
+        {#if cards.length}
+          <ul class="added" aria-label={t("Systems you added")}>
+            {#each cards as c (c.name)}
+              <li>
+                <Mark url={c.logo} label={c.name} size={48} />
+                <div>
+                  <h2>{c.name}</h2>
+                  <ul>
+                    {#each foundLines(c) as line, i (i)}<li><Dot state={line.state} />{line.text}</li>{/each}
+                  </ul>
+                </div>
+              </li>
+            {/each}
+          </ul>
+        {/if}
         {#if !checking && found.length}
           <ul class="found">
             {#each found as line, i (i)}<li><span class="dot" aria-hidden="true"></span>{line}</li>{/each}
           </ul>
         {/if}
+        {#if website && !checking}<SiteDown several={websites > 1} />{/if}
         <div class="end">
           <Button kind="primary" size="large" href="#home" onclick={done}>{t("Open incentru")}</Button>
+          {#if cards.length && !checking}
+            {#each todo as k (k.id)}<Button size="large" href={to("task", k.id)} onclick={done}>{k.title}</Button>{/each}
+            <Button size="large" href="#connect" onclick={done}>{t("Add another system")}</Button>
+          {/if}
           {#if s.ai === OTHER_AI}<Button size="large" href="#ai-tools" onclick={done}>{t("Add incentru to your AI tool")}</Button>{/if}
         </div>
       </section>
@@ -338,6 +427,15 @@
   .dim:empty{display:none}
   .found{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
   .found li{display:flex;align-items:center;gap:14px;padding:18px 20px;background:var(--surface);border:1px solid var(--border);border-radius:14px;font-size:17px}
+  .added,.added ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+  .added{gap:12px}
+  .added > li{display:flex;gap:18px;padding:20px;background:var(--surface);border:1px solid var(--border);border-radius:14px}
+  .added > li > div{min-width:0;display:flex;flex-direction:column;gap:10px}
+  .added h2{margin:0;font-size:18px;font-weight:600;overflow-wrap:anywhere}
+  .added ul{gap:8px}
+  .added ul li{display:flex;align-items:baseline;gap:12px;font-size:16px;line-height:1.4;overflow-wrap:anywhere}
+  .bring{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:20px 24px;background:var(--surface);border:1px solid var(--border);border-radius:14px}
+  .bring p{margin:0;flex:1 1 320px;display:flex;flex-direction:column;gap:4px;font-size:17px}
   .dot{width:10px;height:10px;border-radius:50%;background:var(--warn);flex:none}
   .end{display:flex;flex-wrap:wrap;gap:12px}
   @media (max-width:640px){.page{padding:24px 16px} h1{font-size:26px} h1.big{font-size:30px}}

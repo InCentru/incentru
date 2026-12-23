@@ -223,6 +223,48 @@ func TestNoCrossOrigin(t *testing.T) {
 	}
 }
 
+func TestLinksFromOtherSitesOpenThePage(t *testing.T) {
+	h := newHarness(t)
+	bearer := "Bearer " + h.session()
+	// with is a browser opening a link on another site, with some headers changed ("" leaves one out).
+	with := func(changes ...string) map[string]string {
+		m := map[string]string{"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document"}
+		for i := 0; i < len(changes); i += 2 {
+			if m[changes[i]] = changes[i+1]; changes[i+1] == "" {
+				delete(m, changes[i])
+			}
+		}
+		return m
+	}
+	for _, c := range []struct {
+		name, method, path string
+		headers            map[string]string
+		want               int
+	}{
+		{"a link on another site", "GET", "/", with(), 200},
+		{"a link on another port of this computer", "GET", "/", with("Sec-Fetch-Site", "same-site"), 200},
+		{"a form", "POST", "/", with(), 403},
+		{"HEAD", "HEAD", "/", with(), 403},
+		{"a frame", "GET", "/", with("Sec-Fetch-Dest", "iframe"), 403},
+		{"an embed", "GET", "/", with("Sec-Fetch-Dest", "embed"), 403},
+		{"a script", "GET", "/", with("Sec-Fetch-Mode", "no-cors", "Sec-Fetch-Dest", "script"), 403},
+		{"a request without CORS", "GET", "/", with("Sec-Fetch-Mode", "no-cors"), 403},
+		{"a request with CORS", "GET", "/", with("Sec-Fetch-Mode", "cors", "Sec-Fetch-Dest", "empty"), 403},
+		{"no mode", "GET", "/", with("Sec-Fetch-Mode", ""), 403},
+		{"no destination", "GET", "/", with("Sec-Fetch-Dest", ""), 403},
+		{"the API", "GET", "/api", with(), 403},
+		{"the API with a session", "GET", "/api/overview", with("Authorization", bearer), 403},
+		{"a foreign origin", "GET", "/", with("Origin", "http://evil.example"), 403},
+		{"another host name", "GET", "/", with("Host", fmt.Sprintf("evil.example:%d", h.s.port)), 421},
+	} {
+		if w := h.do(c.method, c.path, "", c.headers); w.Code != c.want {
+			t.Errorf("%s: %d, want %d", c.name, w.Code, c.want)
+		} else if w.Code == 200 && (w.Header().Get("X-Frame-Options") != "DENY" || strings.Contains(w.Body.String(), bearer)) {
+			t.Errorf("%s: the page may be framed or holds the session", c.name)
+		}
+	}
+}
+
 func TestBodiesAreJSONAndSmall(t *testing.T) {
 	h := newHarness(t)
 	bearer := "Bearer " + h.session()

@@ -654,6 +654,12 @@ func (o *nodeOps) SaveConnection(ctx context.Context, edit client.ConnectionEdit
 	if err := store.Save(data); err != nil {
 		return client.ConnectionView{}, err
 	}
+	if edit.TellDown && i < 0 {
+		// The system is saved whatever comes of this; the switch is on its page too.
+		if err := o.tellDown(c.ID); err != nil {
+			o.log.Warn("the check that tells when the website is down could not be turned on", "error", err)
+		}
+	}
 	return view(c, ic), nil
 }
 

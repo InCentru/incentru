@@ -23,12 +23,14 @@ incentru connection add website --name example-org --set addresses=example.org
 incentru connection test example-org
 ```
 
-The test says how fast each site answers and when its certificate runs out:
+The test says how fast each site answers, when its certificate runs out and until when its domain is
+registered, when the registry says so within a few seconds:
 
 ```
 works
   ok   example.org answers in 0.4 seconds
-  ok   The certificate for example.org runs out on 3 March (in 76 days)
+  ok   The certificate for example.org runs out on 3 March 2027 (in 76 days)
+  ok   example.org is registered until 13 August 2027 (in 239 days)
 ```
 
 An address without `https://` is read as `https://`. Add `http://` in front to check a site that
@@ -38,9 +40,32 @@ If a private authority signed the site's certificate, as it often does for a sit
 company, open **Advanced** and paste that authority's certificate (PEM) into **Certificate
 authority** (`ca_cert`). incentru then trusts it for this connection.
 
+## Know when it is down
+
+A website you add in the app is watched from the start by the ready-made routine **Tell me when the
+website is down**. Its switch is on the website's page, and it is one routine for all your websites.
+Every 15 minutes, while the app or the server runs, it asks each site whether it answers. It tells you
+once when a site stops working and once when it is back:
+
+> example.org is down
+>
+> example.org is back. It was down for about 45 minutes.
+
+The time is as exact as the checks, so within 15 minutes or so. On a server, or for a website added
+from the command line, turn it on with `incentru routines on site_down`.
+
+A site counts as down when it does not answer, answers with a server error (500 and above) or shows a
+certificate that is not trusted. incentru asks once more after a few seconds before it says so. When no
+site answers at all, it first checks that this computer is online, by asking for the list at
+`https://data.iana.org/rdap/dns.json`. If that does not answer either, the check says nothing and does
+not count in the uptime. So on a network without internet, a site that gives no answer is "could not
+check", not "down"; a site that turns the connection down or gives a server error is still told.
+
 ## What it checks
 
-Your AI tool can ask for each of these, and each answers with sentences such as the ones shown.
+In the app, the website's page and **Tasks** have **Is my website up?**, **When does my certificate run
+out?** and **Find broken links**, which answer at once. Your AI tool can ask for each of these, and
+each answers with sentences such as the ones shown.
 
 | Check | What it tells you |
 | --- | --- |
@@ -48,7 +73,7 @@ Your AI tool can ask for each of these, and each answers with sentences such as 
 | Read the certificate (`certificate`) | Who issued the site's certificate, when it runs out, the names it covers, and whether browsers trust it: "The certificate for example.org runs out on 3 March (in 76 days)". |
 | Read the domain registration (`domain`) | When the domain was registered, when the registration runs out and with which registrar, asked from the domain's registry over RDAP: "example.org is registered until 3 March 2027, with Example Registrar". Some registries do not publish this; incentru then says so. |
 | Read the DNS records (`dns`) | The A, AAAA and CNAME records of the site's name, and the MX, TXT, NS and CAA records of its domain, with what changed since the DNS watch last ran. |
-| Find broken links (`broken_links`) | Reads the site's pages and checks every link on them: "Checked 48 pages of example.org: 2 broken links". Each broken link comes with the page it is on. |
+| Find broken links (`broken_links`) | Reads the site's pages and checks every link on them: "Checked 48 pages of example.org: 2 broken links". Each broken link comes with the page it is on. The task in the app reads for up to a minute and says whether that was enough for all the pages; `max_seconds` sets that limit. |
 | Tell how often a website was up (`uptime`) | For a period, the share of incentru's checks that found each site up, how many checks there were, the average time to answer and each time the site was down, with how long. |
 | Check pages for changes (`page_changes`) | For the pages you chose under **Pages to watch for changes**: whether the text a visitor sees changed since the last check. |
 
@@ -79,7 +104,7 @@ how long it took. A time the site does not answer lasts until the next check tha
 again. These counts are kept for 400 days, on this computer only.
 
 So uptime is only as good as how often incentru checks. Turn on the routine that tells you when a
-website is down, and incentru checks all day. The Website report and the website part of the
+website is down (**Tell me when the website is down**), and incentru checks all day. The Website report and the website part of the
 Monthly report show the share of checks that found the site up, how many checks there were, how
 many times it was down and its average answer time ([Reports](reports.md)).
 
@@ -106,7 +131,8 @@ readable only by the account incentru runs as. Nothing leaves your computer exce
 the websites, their name servers and their domain registries.
 
 To find a domain's registry, incentru reads IANA's list at `https://data.iana.org/rdap/dns.json`
-once a day. If you keep incentru to an [egress allowlist](locks.md), add `data.iana.org` and the
+once a day, and asks whether it is there when none of your websites answers. Testing a website asks its
+domain's registry too. If you keep incentru to an [egress allowlist](locks.md), add `data.iana.org` and the
 registries of your domains to it, or the domain check will say it could not ask. The CAA records
 are asked straight from each domain's name servers, so with an allowlist they are read only when
 those servers are on it; the other records come from your computer's usual DNS resolver.

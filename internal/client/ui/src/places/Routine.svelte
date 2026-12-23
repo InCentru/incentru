@@ -56,6 +56,14 @@
   const hasItem = $derived(model?.when === "change" || model?.when === "found");
   const changeWatches = $derived(watches.filter((w) => w.change));
   const foundWatches = $derived(watches.filter((w) => !w.change));
+  // A topic such as "site_down" stands for the checks about it on every system.
+  const topics = $derived((model?.found.watches || []).filter((r) => foundWatches.some((w) => w.topic === r && w.ref !== r)));
+  let topicsShown = $state<string[]>([]);
+  $effect(() => {
+    const more = topics.filter((r) => !topicsShown.includes(r));
+    if (more.length) topicsShown = [...topicsShown, ...more];
+  });
+  const lasts = $derived(foundWatches.some((w) => w.lasts && (model?.found.watches || []).some((r) => r === w.ref || r === w.topic)));
   const systems = $derived((answers().connections || []).map((c) => c.name));
   const watchName = (w: WatchInfo) => (w.system ? `${w.title} · ${w.system}` : w.title);
 
@@ -244,6 +252,10 @@
       {:else}
         <fieldset class="checks">
           <legend>{t("Which checks")}</legend>
+          {#each topicsShown as r (r)}
+            <label><input type="checkbox" checked={model.found.watches.includes(r)}
+              onchange={(e) => (model!.found.watches = toggle(model!.found.watches, r, e.currentTarget.checked))} />{foundWatches.find((w) => w.topic === r)?.title} · {t("all your systems")}</label>
+          {/each}
           {#each foundWatches as w (w.ref)}
             <label><input type="checkbox" checked={model.found.watches.includes(w.ref)}
               onchange={(e) => (model!.found.watches = toggle(model!.found.watches, w.ref, e.currentTarget.checked))} />{watchName(w)}</label>
@@ -254,6 +266,9 @@
         <label class="inline">{t("How often")}
           <select class="in" bind:value={model.found.every}>{#each OFTEN as [v, l] (v)}<option value={v}>{t(l)}</option>{/each}</select>
         </label>
+        {#if lasts}
+          <label class="inline"><input type="checkbox" bind:checked={model.found.back} />{t("Also tell me when it's over")}</label>
+        {/if}
       {/if}
     </section>
 

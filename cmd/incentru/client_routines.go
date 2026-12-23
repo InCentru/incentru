@@ -143,6 +143,9 @@ func routineSummary(lang string, e *routines.Engine, it routines.Item) client.Ro
 	if it.Last != nil {
 		s.LastState = it.Last.State
 	}
+	if !it.Checked.IsZero() && (it.Last == nil || it.Checked.Sub(it.Last.Started) >= time.Minute) {
+		s.Last, s.LastState = routines.CheckedWords(lang, it.Checked, time.Now()), routines.StateNothing
+	}
 	if it.When.Schedule != nil && !it.Next.IsZero() {
 		s.NextWords = routines.When(lang, it.Next, time.Now())
 	}
@@ -228,6 +231,30 @@ func (o *nodeOps) SaveRoutine(ctx context.Context, in client.RoutineSave) (clien
 		return client.RoutineSummary{}, routineProblem(err)
 	}
 	return routineSummary(i18n.From(ctx), e, it), nil
+}
+
+// siteDown is the ready-made routine that tells when a website is down.
+const siteDown = "site_down"
+
+// tellDown turns on the routine that tells when a website is down, when the connection is a
+// website and the person does not have the routine yet. One they turned off stays off.
+func (o *nodeOps) tellDown(conn string) error {
+	e, err := o.routineEngine()
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(e.Watches(), func(w routines.WatchInfo) bool { return w.Conn == conn && w.Topic == siteDown }) {
+		return nil
+	}
+	items, err := e.List()
+	if err != nil {
+		return err
+	}
+	if slices.ContainsFunc(items, func(it routines.Item) bool { return it.Ready == siteDown }) {
+		return nil
+	}
+	_, err = e.FromReady(siteDown, nil)
+	return err
 }
 
 func (o *nodeOps) SetRoutineOn(ctx context.Context, id string, on bool) (client.RoutineSummary, error) {
@@ -380,7 +407,7 @@ func (o *nodeOps) Watches(ctx context.Context) ([]client.WatchInfo, error) {
 	}
 	out := []client.WatchInfo{}
 	for _, w := range e.Watches() {
-		out = append(out, client.WatchInfo{Ref: w.Ref, System: w.System, Title: e.WatchTitle(i18n.From(ctx), w), Topic: w.Topic, Change: w.Change})
+		out = append(out, client.WatchInfo{Ref: w.Ref, System: w.System, Title: e.WatchTitle(i18n.From(ctx), w), Topic: w.Topic, Change: w.Change, Lasts: w.Lasts})
 	}
 	return out, nil
 }

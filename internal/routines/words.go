@@ -151,6 +151,22 @@ func When(lang string, t, now time.Time) string {
 	return i18n.T(lang, "%s at %s", t.Format("2006-01-02"), clock)
 }
 
+// lengthMsg says how long something lasted, in the largest unit that keeps it honest.
+func lengthMsg(minutes int) i18n.Msg {
+	switch {
+	case minutes < 90:
+		return i18n.P(max(minutes, 1), "%d minute", "%d minutes")
+	case minutes < 48*60:
+		return i18n.P((minutes+30)/60, "%d hour", "%d hours")
+	}
+	return i18n.P((minutes+12*60)/(24*60), "%d day", "%d days")
+}
+
+// CheckedWords says when a routine that also tells what is over last found nothing wrong.
+func CheckedWords(lang string, checked, now time.Time) string {
+	return i18n.T(lang, "Last checked %s: all fine", When(lang, checked, now))
+}
+
 // Says is a finding's sentence in the language.
 func (e *Engine) Says(lang string, f Finding) string { return e.says(lang, f) }
 
@@ -170,6 +186,18 @@ func (e *Engine) WatchTitle(lang string, w WatchInfo) string {
 }
 
 func (e *Engine) says(lang string, f Finding) string {
+	// One website is named, rather than counted.
+	if f.Topic == "site_down" && len(f.Items) == 1 && f.Count == 1 {
+		if f.Over {
+			return i18n.F("%s is back. It was down for about %s.", i18n.V(f.Items[0]), lengthMsg(f.Minutes)).In(lang, nil)
+		}
+		return i18n.F("%s is down", i18n.V(f.Items[0])).In(lang, nil)
+	}
+	if f.Over {
+		was := f
+		was.Over = false
+		return i18n.F("Over after about %s: %s", lengthMsg(f.Minutes), i18n.V(e.says(lang, was))).In(lang, nil)
+	}
 	text := f.Template
 	switch {
 	case f.Watch == NewAdmins:

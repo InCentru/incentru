@@ -71,5 +71,11 @@ export function readLink(hash: string): { token: string; page: string } | null {
   const m = /(?:^#|&)t=([^&]*)/.exec(hash);
   if (!m) return null;
   const page = /&page=([a-z0-9-]+(?:\/[a-z0-9_-]+)*)(?:&|$)/.exec(hash);
-  return { token: decodeURIComponent(m[1]), page: page ? "#" + page[1] : "" };
+  let token = m[1];
+  try {
+    token = decodeURIComponent(token);
+  } catch {
+    /* not written by incentru: refused like any other wrong link */
+  }
+  return { token, page: page ? "#" + page[1] : "" };
 }

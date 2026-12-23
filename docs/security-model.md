@@ -332,7 +332,11 @@ still come back in the part `incentru` writes.
   inputs is one such change: the app shows each input's effect, the approval is bound to the whole list in
   its order, and the list waits whatever the locks say. Reads and dry runs run at once. If approvals cannot be kept (the local key or state directory cannot be used), every change is
   refused. The app takes a decision only from a browser session signed in through a one-time link,
-  on the app's own address: requests from other sites get 403 and other host names 421. The app
+  on the app's own address: requests from other sites get 403 and other host names 421. The one
+  exception is a link: a browser may open the app's page in a tab from any site (a GET that the browser
+  marks as a page being opened, never one for `/api`). The page is the same for everyone and holds no
+  data; everything it shows comes from the API, which answers only the app's own page with its session.
+  Opening an address changes nothing by itself, and the page can't be put in a frame. The app
   and every `incentru mcp` take a file lock while they read or change the kept changes, so a change is
   decided once, used once, and never both approved and expired. The activity log records requested,
   approved, rejected and expired with counts and names, never values. The `approve_changes` lock does

@@ -33,8 +33,10 @@ type WatchInfo struct {
 	Title  string `json:"title"`
 	Topic  string `json:"topic,omitempty"`
 	// Change says it finds changes the index notices, so it can start a routine at once.
-	Change bool   `json:"change,omitempty"`
-	Fix    string `json:"fix,omitempty"`
+	Change bool `json:"change,omitempty"`
+	// Lasts says it finds what is so now, so a routine can also tell when that is over.
+	Lasts bool   `json:"lasts,omitempty"`
+	Fix   string `json:"fix,omitempty"`
 }
 
 // watch is a watch on one connection, or incentru's own.
@@ -62,7 +64,8 @@ func (e *Engine) Watches() []WatchInfo {
 	var out []WatchInfo
 	for _, w := range e.allWatches() {
 		out = append(out, WatchInfo{Ref: w.ref(), Conn: w.conn.ID, System: w.conn.Name, Key: w.w.Key, Title: w.w.Title,
-			Topic: w.w.Topic, Change: w.w.Index != nil && len(w.w.Index.Changes) > 0, Fix: w.w.Fix})
+			Topic: w.w.Topic, Change: w.w.Index != nil && len(w.w.Index.Changes) > 0,
+			Lasts: w.lasts(), Fix: w.w.Fix})
 	}
 	return out
 }
@@ -127,6 +130,8 @@ type found struct {
 	Finding
 	items []map[string]any
 	keys  []string
+	// lasts says the keys stay as long as what was found is so.
+	lasts bool
 }
 
 // indexView reads the index once for one tick.
@@ -338,6 +343,7 @@ func (e *Engine) readWatch(ctx context.Context, w watch, now string, by tasks.By
 
 // finish fills in a finding's words and the stand-ins of a few of its items' titles.
 func (e *Engine) finish(w watch, f found) found {
+	f.lasts = w.lasts()
 	f.Watch, f.Topic, f.Fix, f.Template = w.ref(), w.w.Topic, w.w.Fix, w.w.Says
 	f.Count = max(len(f.items), 1)
 	if len(f.items) > 0 {
@@ -367,7 +373,7 @@ func Fill(says string, count int, system string) string {
 }
 
 func titleOf(item map[string]any) string {
-	for _, k := range []string{"title", "name", "site", "url", "host", "domain", "email", "login", "id"} {
+	for _, k := range []string{"title", "name", "site", "url", "host", "domain", "email", "login", "address", "id"} {
 		if s, ok := item[k].(string); ok && s != "" {
 			return s
 		}
