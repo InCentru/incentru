@@ -208,6 +208,31 @@ tickets out for the person with `show_user`, and called `connections` before it 
 an AI tool whose own instructions are this long, the number of requests decides the total, more than
 what incentru sends.
 
+## What the app shows
+
+People who use an AI tool with incentru see two lines about this in [the app](client.md). Each opens
+to say how it was counted. When there is nothing to say, there is no line.
+
+**Jobs done without AI**, on **Activity**, for the last 30 days. It counts the tasks you ran and the
+routines' runs that worked, and gives an estimate of what asking an AI tool each time would have used:
+
+- Each job counts as 890 tokens, whatever it was. That is the new text of the smallest job above that
+  incentru also does without AI, one day of the daily check, done by an AI tool that calls the APIs
+  itself. Reading a text again and the AI tool's own instructions are left out, so the figure is low for
+  that. An AI tool that writes a script once and runs it again uses less over many days.
+- A routine counts at most once a day. Nobody would ask an AI tool every 15 minutes.
+- Left out: tasks an AI tool started, runs that failed, were stopped or were undone, routines that only
+  sent a message or stopped at their condition, and reports you open in the app.
+- The total is rounded down. The extra text of your AI sessions through incentru is not taken off it.
+
+**What a session read**, on the page of an AI session: how many characters its calls read from your
+systems, and how many reached the AI tool. Both are counted, not estimated. The second includes
+incentru's instructions and its whole tool list, and every answer. Each text counts once, also when the
+AI tool loads the tool list again for another chat. The line is there only when less reached the AI tool
+than was read, and only while the whole session is kept. **It is not a saving by itself**: an AI tool that
+calls the systems itself can also ask for less, as it does in the jobs above. In none of those five jobs
+would the line show. It takes a session that reads long lists and gets a few rows of each.
+
 ## Run it yourself
 
 From a checkout, with Go, `bash`, `curl` and `jq`:

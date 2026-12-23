@@ -214,7 +214,7 @@ func TestMorningCheckRunsOnceAndOnceLateAfterSleep(t *testing.T) {
 	w.tick()
 	w.tick()
 	runs := w.e.Runs(r.ID)
-	if len(runs) != 1 || runs[0].Late || len(runs[0].Found) != 1 || runs[0].Found[0].Count != 2 {
+	if len(runs) != 1 || runs[0].Late || len(runs[0].Found) != 1 || runs[0].Found[0].Count != 2 || !runs[0].Worked {
 		t.Fatalf("runs: %+v", runs)
 	}
 	if got := w.e.Headline(i18n.English, runs[0]); got != "2 paid orders haven't shipped in 2 days" {
@@ -382,6 +382,23 @@ func TestAFoundRoutineTellsOnlyWhatIsNew(t *testing.T) {
 	}
 }
 
+func TestARunThatOnlyTellsOrStopsAtItsConditionDidNoWork(t *testing.T) {
+	w := newWorld(t, time.Now())
+	daily := contract.When{Schedule: &contract.Schedule{Every: "day", At: "08:00"}}
+	for _, r := range []contract.Routine{
+		{Name: "Reminder", When: daily, Do: []contract.Do{{Tell: &contract.DoTell{Here: true}}}},
+		{Name: "Never", When: daily, If: "false", Do: []contract.Do{{Check: &contract.DoCheck{Watches: []string{"c1:not_shipped"}}}}},
+	} {
+		saved, err := w.e.Save(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if run, err := w.e.RunNow(context.Background(), saved.ID); err != nil || run.Worked {
+			t.Errorf("%s: %+v %v", r.Name, run, err)
+		}
+	}
+}
+
 func TestRoutinesFromFilesAndBadOnes(t *testing.T) {
 	w := newWorld(t, time.Now())
 	dir := filepath.Join(w.dir, FilesDir)
@@ -448,7 +465,7 @@ func TestAMonthlyReportIsEmailedWithStandInsAndAPDF(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if run.Page == nil || run.ReportCopy == "" {
+	if run.Page == nil || run.ReportCopy == "" || !run.Worked {
 		t.Fatalf("run: %+v", run)
 	}
 	page, _ := json.Marshal(run.Page)

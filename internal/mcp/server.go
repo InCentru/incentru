@@ -208,6 +208,8 @@ type server struct {
 	// listsMade counts all there were. They are only ever in memory.
 	lists     []*keptList
 	listsMade int
+	// sizes are the sizes of the session's texts since its last kept line.
+	sizes sizes
 }
 
 func (s *server) handle(ctx context.Context, method string, params json.RawMessage) (any, error) {
@@ -228,11 +230,13 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 		if slices.Contains(protocolVersions, p.ProtocolVersion) {
 			v = p.ProtocolVersion
 		}
+		instructions := s.instructions()
+		s.sizes.addStart(instructions)
 		return map[string]any{
 			"protocolVersion": v,
 			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
 			"serverInfo":      map[string]any{"name": "incentru", "version": version.Version},
-			"instructions":    s.instructions(),
+			"instructions":    instructions,
 		}, nil
 	case "ping":
 		return struct{}{}, nil
@@ -247,9 +251,17 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 				out = append(out, t.describe())
 			}
 		}
+		if s.cfg.Reveal != nil {
+			s.sizes.addTools(out)
+		}
 		return map[string]any{"tools": out}, nil
 	case "tools/call":
-		return s.call(ctx, params)
+		s.sizes.kept = false
+		out, err := s.call(ctx, params)
+		if !s.sizes.kept { // the next line has the answer's size
+			s.sizes.addAnswer(out, err)
+		}
+		return out, err
 	}
 	if strings.HasPrefix(method, "notifications/") {
 		return nil, nil
@@ -737,31 +749,38 @@ func (s *server) keep(t tool, e activity.Entry, args map[string]any, m map[strin
 			line.Fields = fieldCounts(read.rep)
 		}
 	}
-	n, err := s.cfg.Reveal.Add(line)
+	link := func(int) string { return "" }
+	if s.cfg.Link != nil && callErr == nil && !line.Refused && !held(m) {
+		shown, changed := len(s.table.Subset(answerTokens)), len(s.table.Subset(inputTokens))
+		link = func(n int) string { return s.linkText(n, !t.readOnly, e.DryRun, shown, changed, detail != "") }
+	}
+	// The line holds the size of its own link, whose number is not known yet: a digit or two more.
+	n, err := s.addLine(line, m, callErr, link(1))
 	if err != nil {
 		s.cfg.Log.Warn("a call could not be kept for the Client", "err", err)
 		return 0
 	}
-	if s.cfg.Link == nil || callErr != nil || line.Refused || held(m) {
-		return n
+	if text := link(n); text != "" {
+		m["content"] = append(m["content"].([]map[string]any), map[string]any{"type": "text", "text": text})
 	}
-	shown := len(s.table.Subset(answerTokens))
-	changed := len(s.table.Subset(inputTokens))
-	var text string
-	switch {
-	case !t.readOnly && changed > 0 && e.DryRun:
-		text = fmt.Sprintf("The user can check this change with the real values (%s) here: %s", values(changed), s.cfg.Link(n))
-	case !t.readOnly && changed > 0:
-		text = fmt.Sprintf("The user sees this change with the real values (%s) here: %s", values(changed), s.cfg.Link(n))
-	case shown > 0:
-		text = fmt.Sprintf("The user sees the %s here: %s", hiddenValues(shown), s.cfg.Link(n))
-	case detail != "":
-		text = fmt.Sprintf("The user can read the system's full message here: %s", s.cfg.Link(n))
-	default:
-		return n
-	}
-	m["content"] = append(m["content"].([]map[string]any), map[string]any{"type": "text", "text": text})
 	return n
+}
+
+// linkText is the part of an answer with the link to line n, where the user sees the shown values
+// of the answer or the changed ones of the input filled in, or the system's text held back
+// (detail). It is empty when there is nothing to see.
+func (s *server) linkText(n int, change, dryRun bool, shown, changed int, detail bool) string {
+	switch {
+	case change && changed > 0 && dryRun:
+		return fmt.Sprintf("The user can check this change with the real values (%s) here: %s", values(changed), s.cfg.Link(n))
+	case change && changed > 0:
+		return fmt.Sprintf("The user sees this change with the real values (%s) here: %s", values(changed), s.cfg.Link(n))
+	case shown > 0:
+		return fmt.Sprintf("The user sees the %s here: %s", hiddenValues(shown), s.cfg.Link(n))
+	case detail:
+		return fmt.Sprintf("The user can read the system's full message here: %s", s.cfg.Link(n))
+	}
+	return ""
 }
 
 func values(n int) string {
@@ -799,26 +818,29 @@ func (s *server) showUser(args map[string]any) (any, error) {
 	title = cut(strings.TrimSpace(title), maxTitle, "…")
 	tokens := masking.Tokens(text)
 	known := s.table.Subset(tokens)
-	n, err := s.cfg.Reveal.Add(reveal.Line{Kind: reveal.KindShown, AITool: aiTool(s.client),
-		Tool: toolShow, OK: true, Title: title, Output: text, Values: known})
-	if err != nil {
-		return nil, err
-	}
-	where := "in the app (`incentru` opens it)"
-	if s.cfg.Link != nil {
-		where += ": " + s.cfg.Link(n)
-	}
-	msg := "The user can read this with the real values " + where + ". Give them the link."
 	var unknown []string
 	for _, tok := range tokens {
 		if _, ok := known[tok]; !ok {
 			unknown = append(unknown, tok)
 		}
 	}
-	if len(unknown) > 0 {
-		msg += " These placeholders are not from this session and stay as they are: " + strings.Join(unknown, ", ") + "."
+	answer := func(n int) map[string]any {
+		where := "in the app (`incentru` opens it)"
+		if s.cfg.Link != nil {
+			where += ": " + s.cfg.Link(n)
+		}
+		msg := "The user can read this with the real values " + where + ". Give them the link."
+		if len(unknown) > 0 {
+			msg += " These placeholders are not from this session and stay as they are: " + strings.Join(unknown, ", ") + "."
+		}
+		return textResult(msg, false)
 	}
-	return textResult(msg, false), nil
+	n, err := s.addLine(reveal.Line{Kind: reveal.KindShown, AITool: aiTool(s.client),
+		Tool: toolShow, OK: true, Title: title, Output: text, Values: known}, answer(1), nil, "")
+	if err != nil {
+		return nil, err
+	}
+	return answer(n), nil
 }
 
 // record tells Config.Activity of a call: whether it worked and how many values its result hid.
@@ -1274,6 +1296,7 @@ func (s *server) readFrom(conn *local.Connection) readInfo {
 // run runs t and returns its result as the client may see it, the lists in it as v asks.
 func (s *server) run(ctx context.Context, conn *local.Connection, t *agentv2.Task, v view) map[string]any {
 	r, detail := s.execute(ctx, t)
+	s.sizes.addRead(t, r, detail)
 	read := s.readFrom(conn)
 	withRead := func(res map[string]any) map[string]any {
 		if !t.GetDryRun() {

@@ -138,6 +138,7 @@ func (s *server) invokeAll(ctx context.Context, t tool, args map[string]any, ent
 		task := &agentv2.Task{DryRun: dryRun, Kind: &agentv2.Task_Invoke{Invoke: &agentv2.Invoke{
 			Connector: t.conn.Connector, Action: t.action.Key, InputJson: raws[i], Connection: pc}}}
 		r, detail := s.execute(ctx, task)
+		s.sizes.addRead(task, r, detail)
 		ran++
 		done := r.GetSucceeded()
 		if done == nil {

@@ -31,6 +31,7 @@ type Ops interface {
 	TaskOps
 	RoutineOps
 	JobOps
+	UsageOps
 	CopyOps
 	Overview(ctx context.Context) (Overview, error)
 	Connectors(ctx context.Context) ([]ConnectorInfo, error)
@@ -783,6 +784,17 @@ type SessionDetail struct {
 	// Values is how many distinct values the calls show.
 	Values int            `json:"values"`
 	Lines  []RevealedCall `json:"lines"`
+	// Text is set when less text reached the AI tool than its calls read from the systems.
+	Text *SessionText `json:"text,omitempty"`
+}
+
+// SessionText is how much text a session read and sent, in characters, each text counted once. Read
+// is rounded down, Sent and Start up.
+type SessionText struct {
+	Read int `json:"read"`
+	// Sent is all that reached the AI tool, with Start: incentru's instructions and tool list.
+	Sent  int `json:"sent"`
+	Start int `json:"start"`
 }
 
 // RevealedCall is a call, or a text the AI tool asked to show, with the real values filled in.

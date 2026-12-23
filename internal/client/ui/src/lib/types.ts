@@ -649,3 +649,14 @@ export interface CopyOpened {
   unknown: string[];
   file?: CopyFile;
 }
+
+/** AIUsage is the jobs incentru did without AI, and an estimate of the tokens an AI tool would have used for them. */
+export interface AIUsage {
+  days: number;
+  /** Task runs a person started. */
+  tasks: number;
+  /** Routines' runs, each routine at most once a day. */
+  routines: number;
+  tokens: number;
+  per_job: number;
+}

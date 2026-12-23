@@ -57,6 +57,15 @@ export interface Call {
 export interface SessionDetail extends SessionSummary {
   values: number;
   lines: Call[];
+  /** Set when less text reached the AI tool than its calls read. */
+  text?: SessionText;
+}
+
+/** SessionText counts characters, each text once. sent holds start, incentru's instructions and tool list. */
+export interface SessionText {
+  read: number;
+  sent: number;
+  start: number;
 }
 
 export interface ChatSource {

@@ -101,6 +101,9 @@ type Run struct {
 	List     string `json:"list,omitempty"`
 	ListCopy string `json:"list_copy,omitempty"`
 	State    string `json:"state"`
+	// Worked says the run checked the systems or made a report, rather than only telling someone or
+	// stopping at the routine's condition. A run that started a task has TaskRun instead.
+	Worked bool `json:"worked,omitempty"`
 	// Page is the report the run made, people's details replaced; ReportCopy the copy of it, a
 	// PDF that can put the names in it back. Report is what a report without a period shows.
 	Page       *tasks.Report  `json:"page,omitempty"`

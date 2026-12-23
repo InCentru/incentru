@@ -307,6 +307,7 @@ func (e *Engine) check(ctx context.Context, refs []string, v *indexView, run *Ru
 			run.Did = append(run.Did, i18n.F("Could not check %s on %s.", i18n.M(w.w.Title), i18n.V(w.conn.Name)))
 			continue
 		}
+		run.Worked = true
 		out = append(out, fs...)
 	}
 	return out
@@ -413,7 +414,7 @@ func (e *Engine) task(ctx context.Context, r contract.Routine, run *Run, d contr
 	changes, _ := p.Changes()
 	if p.Report {
 		run.Did = append(run.Did, i18n.F("Made %s.", title))
-		run.Summary = true
+		run.Summary, run.Worked = true, true
 		vars["report"] = reportOf(p)
 		if page := e.cfg.Tasks.Report(ctx, p); page != nil {
 			e.reportPage(run, page)
