@@ -126,6 +126,11 @@ A task is a job done in your systems in a few steps ([Tasks](tasks.md)). Three t
   runs once. A task that only reads runs at once.
 - `task_result` reads a run: its steps and their outputs, masked as every read is. It only reads.
 
+When AI tools did a job action by action at least three times and a task does all of it, `connections`
+names that task in `usual_jobs`, so the AI tool can make one `run_task` call instead. It names at most
+three, only tasks that can run here from an AI tool, and none you answered **No thanks** to
+([Jobs your AI tool repeats](tasks.md#jobs-your-ai-tool-repeats)). Approvals stay the same.
+
 Every step goes through the same path as a call to one of the action tools, so the owner's locks
 apply (with the `read_only` lock, a step that changes something is blocked) and each step is in the
 activity record, with its task, run and step. When the organisation requires an approver in

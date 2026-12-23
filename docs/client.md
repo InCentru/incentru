@@ -18,6 +18,11 @@ appears, it carries its mark: the logo, a neutral glyph or its initials (see [Lo
     in your systems or on this computer, with the button that fixes it. Showing the names is
     recorded as a reveal, and under `no_reveal` no names are shown. An AI tool that isn't connected
     is never listed here: you don't need one. When nothing needs you, this part isn't there.
+  - When your AI tools did the same job several times in the last 30 days and a task covers all of
+    it, a card offers it: **Open the task**, or **Set up a routine** for a job that only reads and was
+    done every day or every week. The routine opens filled in and is off until you turn it on.
+    **No thanks** removes the offer for good. See
+    [Jobs your AI tool repeats](tasks.md#jobs-your-ai-tool-repeats).
   - **Do something**: the jobs at hand, such as finding a person, adding a system or checking that
     your systems still work, and the ready requests of your systems once you use an AI tool.
   - **Your systems**: each with its state in words and how much is in it, such as "Working ·
@@ -354,7 +359,9 @@ and how long it stays. Everything is in the state directory the page names.
 - **Activity record** and **Refused by your safety rules**: they keep the latest 2 MB each (the current
   file and one older file of 1 MB). Their entries are chained, so they can't be shortened or edited
   here; **Save a copy** downloads the record as it is kept, older entries first, which
-  `incentru activity check` can still check.
+  `incentru activity check` can still check. The size of the activity record includes the names of the
+  actions AI tools ran in the last 35 days, kept to notice
+  [jobs they repeat](tasks.md#jobs-your-ai-tool-repeats).
 - **Run history**, on a computer in an InCentru Cloud organisation: how many days and megabytes.
 - **Downloads**: updates and the marketplace's list.
 

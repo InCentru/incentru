@@ -27,6 +27,7 @@ import (
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/mcp"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/repeats"
 	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/roster"
 	"github.com/InCentru/incentru/internal/secrets"
@@ -113,6 +114,11 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 				log.Warn("the activity log cannot be written", "error", err)
 			}
 		},
+		Jobs: func(c repeats.Call) {
+			if err := repeats.Record(directory, c); err != nil {
+				log.Warn("a call cannot be kept for noticing repeated jobs", "error", err)
+			}
+		},
 	}
 	taskCfg := tasks.Config{
 		Conns:    func() ([]tasks.Conn, error) { return taskConns(store, directory, *l.locksFile, getenv) },
@@ -129,6 +135,13 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 		taskCfg.Store = tasks.NewStore(directory, env)
 	}
 	cfg.Tasks = tasks.New(taskCfg)
+	cfg.UsualJobs = func() []repeats.Job {
+		jobs, err := usualJobs(ctx, directory, cfg.Tasks)
+		if err != nil {
+			log.Warn("the repeated jobs cannot be read", "error", err)
+		}
+		return jobs
+	}
 	if id, ok := enrolledID(directory); ok {
 		// The organisation's rule for changes made by AI tools, as `incentru up` last saved it.
 		cfg.NodeID = id

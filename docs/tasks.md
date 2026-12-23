@@ -97,6 +97,23 @@ rules as any other change. One approval lists the change of every step. See
 
 ![An approval for "Someone is leaving", listing each step's change](images/approval-task.png)
 
+## Jobs your AI tool repeats
+
+When your AI tools did the same job at least three times in the last 30 days, on two different days
+or more, and a task does all of it, Home offers to do it without AI:
+
+- **Open the task** opens it as usual: you fill it in, see every change and approve it.
+- **Set up a routine** is offered instead when nothing is changed, nothing has to be filled in and the
+  job was done every day, every working day or every week. The routine opens filled in, and is off
+  until you turn it on.
+- **No thanks** removes the offer, and it does not come back.
+
+There is one offer at a time. One you don't answer goes away after a week, and the next one comes a
+week after that at the earliest. A job that no task covers completely is not offered.
+
+To notice this, incentru keeps the names of the connections and actions AI tools used in the last 35
+days, on this computer only. It never keeps what an action was given or what it answered.
+
 ## On servers
 
 ```sh

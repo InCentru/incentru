@@ -18,6 +18,13 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
     Fields that are empty are left out of lists.
   - An AI tool can ask for up to 100 changes of one kind in one call, with `inputs`. You approve them
     together, seeing each one, also when changes don't otherwise wait for you.
+- **Jobs your AI tool repeats can run without AI.** When your AI tools did the same job at least three
+  times in the last 30 days and a task does all of it, Home offers it: **Open the task**, or **Set up
+  a routine** for a job that only reads and was done at regular times. The routine is off until you
+  turn it on, and **No thanks** removes the offer for good. AI tools see the task's name in
+  `connections` (`usual_jobs`), so they can make one call instead of several. incentru notices this
+  from the names of the actions used, which stay on this computer. See
+  [Jobs your AI tool repeats](docs/tasks.md#jobs-your-ai-tool-repeats).
 - When you approve a task or a list of changes, the page says for each one when incentru couldn't read
   the current values.
 - [How much AI usage incentru adds or saves](docs/ai-usage.md) compares five jobs done by an AI tool

@@ -32,6 +32,7 @@ import (
 	"github.com/InCentru/incentru/internal/orgapi"
 	"github.com/InCentru/incentru/internal/preview"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/repeats"
 	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/roster"
 	"github.com/InCentru/incentru/internal/tasks"
@@ -101,6 +102,11 @@ type Config struct {
 	// Tasks, when set, runs the tasks of several steps the tasks, run_task and task_result tools
 	// offer, as the Client runs them.
 	Tasks *tasks.Engine
+	// Jobs, when set, is told of every action and task that ran: names only (repeats.Call).
+	// UsualJobs, when set, returns the jobs AI tools did several times that a task covers, which
+	// `connections` names.
+	Jobs      func(repeats.Call)
+	UsualJobs func() []repeats.Job
 	// Paused, when set, is asked on every tools/call; while it is true every call is answered
 	// with PausedMessage and runs nothing.
 	Paused func() bool
@@ -633,6 +639,7 @@ func (s *server) call(ctx context.Context, params json.RawMessage) (any, error) 
 	if m[recordedKey] != true {
 		s.record(e, out, err)
 	}
+	s.noteJob(ctx, t, args, m, err)
 	read, _ := m[readKey].(readInfo)
 	taints := err == nil && read.taints()
 	if err == nil && read.conn != "" {
@@ -910,7 +917,11 @@ func (s *server) listConnections(tools []tool) (any, error) {
 	for _, e := range out {
 		e.Flows = flows(data, e.Name)
 	}
-	return textResult(compactJSON(map[string]any{"connections": out}), false), nil
+	res := map[string]any{"connections": out}
+	if usual := s.usualJobs(); len(usual) > 0 {
+		res["usual_jobs"] = usual
+	}
+	return textResult(compactJSON(res), false), nil
 }
 
 // flow is a connection values may go to, and their kinds.

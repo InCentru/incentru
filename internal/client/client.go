@@ -30,6 +30,7 @@ type Ops interface {
 	IndexOps
 	TaskOps
 	RoutineOps
+	JobOps
 	CopyOps
 	Overview(ctx context.Context) (Overview, error)
 	Connectors(ctx context.Context) ([]ConnectorInfo, error)

@@ -4,6 +4,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, expect, test, vi } from "vitest";
 import App from "../src/App.svelte";
+import { takeDraft } from "../src/lib/draft";
 import { app, clearCache, finding, go } from "../src/lib/store.svelte";
 import Find from "../src/places/Find.svelte";
 import FirstRun from "../src/places/FirstRun.svelte";
@@ -53,6 +54,42 @@ test("Got it takes what a routine found off Home", async () => {
   flushSync();
   expect(asked).toContain("POST /api/routine-runs/0123456789abcdef/seen");
   expect(page.textContent).not.toContain("Morning check found something");
+});
+
+const offered = () => {
+  const a = example();
+  const routine = { name: "Weekly report", when: { schedule: { every: "week", days: ["mon"], at: "09:00" } }, do: [{ task: { id: "recipe:report" } }, { tell: { here: true } }] };
+  client({
+    "/api/overview": a.overview, "/api/connections": a.connections, "/api/health": a.health, "/api/index": a.index,
+    "/api/approvals": a.approvals, "/api/routine-findings": [],
+    "/api/ai-job-offer": { key: "recipe:report", times: 4, title: "Weekly report", systems: ["Shop"], task: "recipe:report", routine },
+  });
+  return routine;
+};
+const press = async (page: HTMLElement, label: string) => {
+  [...page.querySelectorAll("button")].find((b) => b.textContent?.trim() === label)!.click();
+  await new Promise((ok) => setTimeout(ok, 20));
+  flushSync();
+};
+
+test("No thanks takes the offer of a repeated job off Home", async () => {
+  offered();
+  const page = await show();
+  expect(page.textContent).toContain("Your AI did this 4 times in the last 30 days");
+  expect(asked.filter((x) => x === "PUT /api/ai-job-offer").length).toBe(1);
+  await press(page, "No thanks");
+  expect(asked.filter((x) => x === "PUT /api/ai-job-offer").length).toBe(2);
+  expect(page.textContent).not.toContain("Your AI did this");
+});
+
+test("a routine offered for a repeated job opens in the editor and is not saved", async () => {
+  const routine = offered();
+  const page = await show();
+  await press(page, "Set up a routine");
+  expect(location.hash).toBe("#routine/new");
+  expect(takeDraft()).toEqual(routine);
+  expect(asked.some((x) => x.includes("/api/routines"))).toBe(false);
+  location.hash = "";
 });
 
 test("Home shows each part, and one that fails keeps the others", async () => {

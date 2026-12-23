@@ -4,12 +4,13 @@
 -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { post } from "../lib/api";
+  import { post, put } from "../lib/api";
   import type { Answers } from "../lib/cache";
+  import { setDraft } from "../lib/draft";
   import { locale, t } from "../lib/i18n";
   import { to } from "../lib/router";
   import { answers, app, ask, find, keep, redraw, refreshOverview, toast, tryCompany as startCompany } from "../lib/store.svelte";
-  import type { Fix, Health, HealthItem } from "../lib/types";
+  import type { Fix, Health, HealthItem, Routine } from "../lib/types";
   import Button from "../parts/Button.svelte";
   import Card from "../parts/Card.svelte";
   import Dot from "../parts/Dot.svelte";
@@ -21,7 +22,7 @@
   import Section from "../parts/Section.svelte";
   import Tile from "../parts/Tile.svelte";
   import { onServer } from "../lib/target.svelte";
-  import { homeView } from "./home";
+  import { homeView, type Offer } from "./home";
 
   let now = $state(new Date());
   const view = $derived(homeView(answers(), now));
@@ -55,6 +56,7 @@
     load("index", "/api/index");
     load("activity", "/api/activity?days=1");
     load("findings", "/api/routine-findings");
+    load("offer", "/api/ai-job-offer");
     // Testing the systems can take seconds: the last answer stays on the screen until then.
     load("health", "/api/health");
   }
@@ -101,6 +103,33 @@
       keep({ findings: (answers().findings || []).filter((r) => r.id !== run) });
     } catch (e) {
       failed[key] = (e as Error).message;
+    }
+    busy = "";
+  }
+
+  const answerOffer = (key: string, answer: "shown" | "opened" | "no") => put("/api/ai-job-offer", { key, answer });
+  let told = "";
+  $effect(() => {
+    const key = view.offer?.from.key;
+    if (!key || key === told) return;
+    told = key;
+    // Nobody asked for the offer, so a problem with it is not worth a message.
+    answerOffer(key, "shown").catch(() => {});
+  });
+  async function openOffer(o: Offer) {
+    if (o.from.routine) setDraft($state.snapshot(o.from.routine) as Routine);
+    await answerOffer(o.from.key, "opened").catch(() => {});
+    keep({ offer: null });
+    location.hash = o.href;
+  }
+  async function noThanks(o: Offer) {
+    busy = "offer";
+    delete failed.offer;
+    try {
+      await answerOffer(o.from.key, "no");
+      keep({ offer: null });
+    } catch (e) {
+      failed.offer = (e as Error).message;
     }
     busy = "";
   }
@@ -189,6 +218,18 @@
   <SearchField onsearch={find} />
 
   {@render needs()}
+
+  {#if view.offer}
+    {@const offer = view.offer}
+    <Card title={offer.title}>
+      {#each offer.lines as line, i (i)}<p>{line}</p>{/each}
+      {#if failed.offer}<ErrorBox text={failed.offer} />{/if}
+      {#snippet buttons()}
+        <Button kind="secondary" disabled={!!busy} onclick={() => openOffer(offer)}>{offer.button}</Button>
+        <Button kind="quiet" disabled={!!busy} onclick={() => noThanks(offer)}>{t("No thanks")}</Button>
+      {/snippet}
+    </Card>
+  {/if}
 
   <Section id="do" title={t("Do something")} more={{ label: t("All tasks"), href: "#tasks" }}>
     <div class="jobs">

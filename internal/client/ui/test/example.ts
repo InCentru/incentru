@@ -27,4 +27,5 @@ export const example = (): Required<Answers> => ({
   ],
   approvals: { on: true, changes: [{ id: "abcd2345", ai_tool: "example", ai_tool_name: "Example AI", state: "pending", connection: "Staff", summary: "Turn off Priya Nair in Staff" }] },
   findings: [],
+  offer: null,
 });
