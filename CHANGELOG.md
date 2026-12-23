@@ -17,6 +17,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 - **Check your website without an AI tool.** **Is my website up?**, **When does my certificate run
   out?** and **Find broken links** are tasks you can run in the app, and come before the reports, which
   need days of checks. Testing a website also says until when its domain is registered.
+- **Routines run when none of your systems needs a sign-in**, such as with only a website. They showed as
+  on, and did nothing.
 - **A link to the app works from webmail or a chat in the browser.** It showed "Requests from other
   websites are refused." Other sites still can't read or change anything, and a link that no longer
   works doesn't sign you out.
