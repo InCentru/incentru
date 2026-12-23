@@ -754,6 +754,7 @@ func dailyScript(d *Demo) (Session, error) {
 	r.check(strings.Contains(out, " 200") && strings.Contains(out, "expire date"), "the website check failed: %s", out)
 	n := regexp.MustCompile(`not shipped: (\d+)`).FindStringSubmatch(out)
 	r.check(n != nil, "no count of orders: %s", out)
+	r.check(strings.Count(out, "administrator: ") == 1, "want one administrator: %s", out)
 	if r.err == nil {
 		count, _ := strconv.Atoi(n[1])
 		r.checkWaiting(count)

@@ -7,7 +7,8 @@ five jobs on [Example Org's sample systems](commands.md), each done in several w
   instructions incentru sends, and longer answers. When it loads tools on demand, it handles about 7
   to 11 times as many tokens of new text as one that calls the systems' APIs itself. When it loads
   every tool at the start, it is 12 times or more, and in most jobs the tool definitions are the
-  larger part.
+  larger part. Every request reads the conversation again, which widens the gap in most jobs: over all
+  requests it is about 8 to 18 times on demand, and 23 to 65 times with every tool loaded.
 - **A task or routine that incentru runs without AI uses no AI at all.** That is where incentru saves:
   the weekly report, someone leaving and the daily check need no model.
 - **A script uses none either, once it is written.** For a check repeated every day, an AI tool
@@ -77,7 +78,7 @@ the model reads it, because every request sends the whole conversation again.
 |  | AI through incentru, tools loaded on demand | 7 | 7 | 6,395 | 493 | 30,351 | 37,239 | 15,000 | 77,000 |
 |  | incentru without AI | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | A daily check, 30 days | AI calls the APIs | 60 | 90 | 42,510 | 10,770 | 5,130 | 58,410 | 27,000 | 51,000 |
-|  | AI writes a script | 2 | 1 | 1,417 | 619 | 77 | 2,113 | 980 | 1,900 |
+|  | AI writes a script | 2 | 1 | 1,417 | 499 | 106 | 2,022 | 940 | 1,800 |
 |  | AI through incentru, all tools loaded | 60 | 150 | 2,977,530 | 4,680 | 317,820 | 3,300,030 | 1,200,000 | 2,300,000 |
 |  | AI through incentru, tools loaded on demand | 90 | 180 | 191,850 | 11,310 | 423,840 | 627,000 | 250,000 | 450,000 |
 |  | incentru without AI | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -112,7 +113,7 @@ the model reads it, because every request sends the whole conversation again.
 |  | AI through incentru, tools loaded on demand | 7 | 7 | 6,395 | 493 | 30,351 | 37,239 | 15,000 | 77,000 |
 |  | incentru without AI | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | A daily check, 30 days | AI calls the APIs | 60 | 90 | 42,510 | 10,770 | 9,030 | 62,310 | 29,000 | 53,000 |
-|  | AI writes a script | 2 | 1 | 1,417 | 619 | 78 | 2,114 | 980 | 1,900 |
+|  | AI writes a script | 2 | 1 | 1,417 | 499 | 107 | 2,023 | 940 | 1,800 |
 |  | AI through incentru, all tools loaded | 60 | 150 | 2,977,530 | 4,680 | 317,940 | 3,300,150 | 1,200,000 | 2,300,000 |
 |  | AI through incentru, tools loaded on demand | 90 | 180 | 191,850 | 11,310 | 423,960 | 627,120 | 250,000 | 450,000 |
 |  | incentru without AI | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -146,6 +147,9 @@ the model reads it, because every request sends the whole conversation again.
   with every request, so a way with more requests costs a little more than shown.
 - **Reading a text again is often cheaper.** Many providers charge less for text the model has just read,
   so *Over all requests* overstates the price of long sessions, mostly in the "all tools loaded" rows.
+- **Text the model writes often costs more than text it reads**, several times more with many
+  providers. The token columns count both the same, so where a way has much under *Written*, as
+  incentru has in the busy spam job, they understate its price.
 - Other MCP servers were not measured. They send tool definitions too.
 
 ## How tokens are estimated

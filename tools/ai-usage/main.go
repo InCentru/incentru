@@ -183,7 +183,7 @@ func putTable(text, size, table string) (string, error) {
 	return before + start + table + end + after, err
 }
 
-// largest lists the largest texts incentru sends in any job, and what its tool definitions repeat.
+// largest lists the n largest texts of the sessions through incentru, each once.
 func largest(results []Result, n int) string {
 	type item struct {
 		label string
