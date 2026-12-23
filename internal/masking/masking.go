@@ -227,6 +227,10 @@ type Settings struct {
 	// LeftOut is what a field that is never sent reads; "" is Withheld.
 	LeftOut string
 
+	// OnCut, when set, is told of each list sent compact that is not itself inside a list: its
+	// items as they were read, and the field that holds it. The id it returns goes in the compact
+	// list as "list", unless it is empty.
+	OnCut func(items []any, field string) string
 	// report, when set, counts what MaskReport sends of free text.
 	report *Report
 
@@ -1074,6 +1078,21 @@ func MaskReport(v any, t *Table, s Settings, conn, field string, rows int) (any,
 	return out, rep
 }
 
+// MaskItems masks items, a part of a list MaskReport read earlier as the value of field on
+// connection conn, as MaskReport would inside that list. It sends every one of them; a list inside
+// an item is still cut to rows.
+func MaskItems(items []any, t *Table, s Settings, conn, field string, rows int) ([]any, Report) {
+	var rep Report
+	s.report, s.OnCut = &rep, nil
+	s = s.forConn(conn)
+	out := make([]any, len(items))
+	for i, item := range items {
+		out[i] = mask(item, t, s, conn, field, rows)
+	}
+	(&plainHider{t: t, rep: &rep}).walk(out)
+	return out, rep
+}
+
 // secretIn checks a string for a value shaped like a secret: ok is false when v holds one and is
 // to be left out whole; otherwise v comes back with any secret in it cut out. Only free text sent
 // as written, with its record's names hidden or summarised keeps the rest of its words.
@@ -1154,6 +1173,7 @@ func mask(v any, t *Table, s Settings, conn, field string, rows int) any {
 		if rows > 0 && len(x) > rows {
 			return compact(x, t, s, conn, field, rows)
 		}
+		s.OnCut = nil // a list inside this one's items is not kept on its own
 		out := make([]any, len(x))
 		for i, item := range x {
 			out[i] = mask(item, t, s, conn, field, rows)
@@ -1225,6 +1245,12 @@ func compact(items []any, t *Table, s Settings, conn, field string, rows int) ma
 	if objects {
 		sort.Strings(fields)
 		out["fields"] = fields
+	}
+	if s.OnCut != nil {
+		if id := s.OnCut(items, field); id != "" {
+			out["list"] = id
+		}
+		s.OnCut = nil
 	}
 	sent := make([]any, rows)
 	for i := range rows {

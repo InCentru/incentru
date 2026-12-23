@@ -50,8 +50,8 @@ const Expiry = 10 * time.Minute
 // keepDecided is how long a change stays listed after it was asked for.
 const keepDecided = 24 * time.Hour
 
-// maxInput caps the input a change keeps.
-const maxInput = 64 << 10
+// MaxInput caps the input a change keeps, in bytes.
+const MaxInput = 64 << 10
 
 // The states of a change.
 const (
@@ -237,7 +237,7 @@ func (s *Store) AddFor(c Change, wait time.Duration) (Change, error) {
 	if !ValidID(c.Session) {
 		return Change{}, errors.New("approval: the session id is not valid")
 	}
-	if len(c.Input) > maxInput {
+	if len(c.Input) > MaxInput {
 		return Change{}, errors.New("approval: the change is too long to keep")
 	}
 	unlock, err := s.lock()

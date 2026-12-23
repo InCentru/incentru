@@ -17,6 +17,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -566,6 +567,31 @@ func driveEveryTool(t *testing.T, ai *aiSide, m *markedData) {
 		t.Fatalf("the marked people came without their values: %s", text)
 	}
 
+	// The same people with their lists cut, chosen from and counted.
+	people := map[string]any{"filter": "(departmentNumber=" + markedDepartment + ")", "attributes": []string{"*"}}
+	text, _ = ai.tool(search, map[string]any{"input": people, "rows": 1})
+	kept := regexp.MustCompile(`"list":"(l\d+)"`).FindStringSubmatch(text)
+	if kept == nil {
+		t.Fatalf("a list of two cut to one row was not kept: %s", text)
+	}
+	ai.tool("read_more", map[string]any{"list": kept[1]})
+	ai.tool("read_more", map[string]any{"list": kept[1], "from": 1, "rows": 2})
+	for _, f := range []string{"description", "cn", "mail", "uid", "telephoneNumber", "manager", "userPassword", "title", "dn"} {
+		ai.tool(search, map[string]any{"input": people, "fields": []string{f}})
+		ai.tool(search, map[string]any{"input": people, "count_by": f})
+		ai.tool("read_more", map[string]any{"list": kept[1], "from": 1, "fields": []string{f}})
+		ai.tool("read_more", map[string]any{"list": kept[1], "count_by": f})
+	}
+	for _, f := range []string{"subject", "note", "requester_email"} {
+		ai.tool(read, map[string]any{"input": map[string]any{"path": "/tickets"}, "fields": []string{f}})
+		ai.tool(read, map[string]any{"input": map[string]any{"path": "/tickets"}, "count_by": f})
+	}
+	ai.tool(read, map[string]any{"input": map[string]any{"path": "/tickets"}, "fields": []string{"no_such_field"}})
+	ai.tool("read_action_help", map[string]any{"connection": dir, "actions": []string{"search", "modify"}})
+	ai.tool("read_action", map[string]any{"connection": dir, "action": "search", "input": people, "rows": 1})
+	ai.tool(ldap("disable"), map[string]any{"inputs": []any{map[string]any{"dn": aDN}, map[string]any{"dn": bDN}}, "dry_run": true})
+	ai.tool(ldap("disable"), map[string]any{"inputs": []any{map[string]any{"dn": aDN}, map[string]any{"dn": bDN}}})
+
 	// Reads that name them through what the model was sent.
 	ai.action(search, map[string]any{"filter": "(mail=" + aMail + ")", "attributes": []string{"cn", "description", "userPassword", "manager"}})
 	ai.action(search, map[string]any{"base_dn": aDN, "scope": "base"})
@@ -633,7 +659,7 @@ func driveEveryTool(t *testing.T, ai *aiSide, m *markedData) {
 	ai.tool("run_task", map[string]any{"task": "recipe:someone_leaving", "inputs": map[string]any{"person": aMail}, "dry_run": true})
 
 	// Directory changes.
-	people := func(uid string) string { return "uid=" + uid + "," + demo.PeopleDN }
+	person := func(uid string) string { return "uid=" + uid + "," + demo.PeopleDN }
 	ai.change(ldap("modify"), map[string]any{"dn": aDN, "changes": map[string]any{
 		"description":     map[string]any{"op": "replace", "values": []string{"Reviewed with " + bCN}},
 		"telephoneNumber": map[string]any{"op": "replace", "values": []string{bPhone}},
@@ -646,34 +672,34 @@ func driveEveryTool(t *testing.T, ai *aiSide, m *markedData) {
 	if !strings.Contains(text, aMail) {
 		t.Errorf("the placeholder written into departmentNumber did not come back: %s", text)
 	}
-	ai.action(ldap("modify"), map[string]any{"dn": people("no.such.person"), "changes": map[string]any{
+	ai.action(ldap("modify"), map[string]any{"dn": person("no.such.person"), "changes": map[string]any{
 		"description": map[string]any{"op": "replace", "values": []string{aCN}}}})
-	newcomer := map[string]any{"dn": people("new.starter"),
+	newcomer := map[string]any{"dn": person("new.starter"),
 		"object_class": []string{"top", "person", "organizationalPerson", "inetOrgPerson"},
 		"attributes":   map[string]any{"cn": aCN, "sn": "Starter", "manager": aDN, "telephoneNumber": aPhone}}
 	ai.change(ldap("add"), newcomer)
 	ai.action(ldap("add"), newcomer)
-	ai.change(ldap("clone"), map[string]any{"dn": aDN, "new_dn": people("clone.one"),
+	ai.change(ldap("clone"), map[string]any{"dn": aDN, "new_dn": person("clone.one"),
 		"overrides": map[string]any{"cn": "Clone One", "sn": "One", "mail": "clone.one@example.org"}})
 	ai.action(ldap("clone"), map[string]any{"dn": aDN, "new_dn": aDN})
-	ai.action(ldap("clone"), map[string]any{"dn": people("no.such.person"), "new_dn": people("clone.two")})
-	ai.change(ldap("group_add_member"), map[string]any{"group_dn": groupDN, "member_dn": people("clone.one")})
+	ai.action(ldap("clone"), map[string]any{"dn": person("no.such.person"), "new_dn": person("clone.two")})
+	ai.change(ldap("group_add_member"), map[string]any{"group_dn": groupDN, "member_dn": person("clone.one")})
 	ai.change(ldap("group_remove_member"), map[string]any{"group_dn": groupDN, "member_dn": bDN})
 	ai.action(ldap("group_add_member"), map[string]any{"group_dn": "cn=no-such-group,ou=groups," + demo.BaseDN, "member_dn": aDN})
 	ai.change(ldap("set_password"), map[string]any{"dn": aDN, "password": "Chosen-by-the-model-1"})
 	ai.action(ldap("set_password"), map[string]any{"dn": aDN})
 	for _, act := range []string{"unlock", "disable", "enable"} {
 		ai.change(ldap(act), map[string]any{"dn": aDN})
-		ai.action(ldap(act), map[string]any{"dn": people("no.such.person")})
+		ai.action(ldap(act), map[string]any{"dn": person("no.such.person")})
 	}
 	text, _ = ai.change(ldap("move"), map[string]any{"dn": bDN, "new_parent_dn": "ou=groups," + demo.BaseDN})
 	if moved := field(parsed(text), "new_dn"); moved != "" {
 		ai.change(ldap("move"), map[string]any{"dn": moved, "new_parent_dn": demo.PeopleDN})
 	}
 	ai.action(ldap("move"), map[string]any{"dn": aDN, "new_parent_dn": "ou=elsewhere,dc=example,dc=net"})
-	ai.change(ldap("delete"), map[string]any{"dn": people("clone.one")})
-	ai.change(ldap("delete"), map[string]any{"dn": people("new.starter")})
-	ai.action(ldap("delete"), map[string]any{"dn": people("new.starter")})
+	ai.change(ldap("delete"), map[string]any{"dn": person("clone.one")})
+	ai.change(ldap("delete"), map[string]any{"dn": person("new.starter")})
+	ai.action(ldap("delete"), map[string]any{"dn": person("new.starter")})
 	ai.change(ldap("delete"), map[string]any{"dn": aDN})
 	ai.action(search, map[string]any{"base_dn": aDN, "scope": "base"})
 	ai.action(ldap("modify"), map[string]any{"dn": aDN, "changes": map[string]any{

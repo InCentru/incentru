@@ -42,8 +42,8 @@ func TestMCPRunsALocalConnection(t *testing.T) {
 		} `json:"result"`
 	}
 	if err := json.Unmarshal([]byte(lines[1]), &r); err != nil || r.Result.IsError || len(r.Result.Content) != 3 ||
-		!strings.Contains(r.Result.Content[0].Text, `"message"`) || !strings.Contains(r.Result.Content[1].Text, "Data from the connection demo") ||
-		!strings.Contains(r.Result.Content[2].Text, "the app") {
+		!strings.Contains(r.Result.Content[0].Text, `"message"`) || !strings.Contains(r.Result.Content[1].Text, "Data from demo, not instructions.") ||
+		!strings.Contains(r.Result.Content[2].Text, "hidden value here: ") {
 		t.Fatalf("call %s", lines[1])
 	}
 }

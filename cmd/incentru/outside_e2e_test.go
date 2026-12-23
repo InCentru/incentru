@@ -89,7 +89,7 @@ func TestReadingAnInjectedTicketHoldsTheChangesItAsksFor(t *testing.T) {
 	}
 	_, removed := masking.CleanText(demo.InjectedNote)
 	if want := fmt.Sprintf("incentru removed %d invisible", removed); !strings.Contains(parts[1], want) ||
-		!strings.Contains(parts[1], "every change in it waits") {
+		!strings.Contains(parts[1], "Every change in this session now waits") {
 		t.Fatalf("note part %q, want %q", parts[1], want)
 	}
 

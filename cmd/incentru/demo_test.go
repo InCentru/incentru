@@ -357,12 +357,13 @@ func TestDemoRunsTheManagerPrompt(t *testing.T) {
 		}
 		desc := tl["description"].(string)
 		if tl["annotations"].(map[string]any)["readOnlyHint"] != true ||
-			!strings.Contains(desc, "GET /tickets") || !strings.Contains(desc, "requester_email") {
+			!strings.Contains(desc, "Read `about` in `connections` first") {
 			t.Fatalf("the helpdesk's read tool: %v", tl)
 		}
 	}
 	conns := callText(t, got[3])
-	if !strings.Contains(conns, "Example Org's helpdesk") || !strings.Contains(conns, "Example Org's staff directory") {
+	if !strings.Contains(conns, "GET /tickets") || !strings.Contains(conns, "requester_email") ||
+		!strings.Contains(conns, "Example Org's helpdesk") || !strings.Contains(conns, "Example Org's staff directory") {
 		t.Fatalf("connections say nothing about the systems: %s", conns)
 	}
 
@@ -429,7 +430,7 @@ func TestDemoRunsTheManagerPrompt(t *testing.T) {
 		t.Fatalf("show_user gave no link: %s", text)
 	}
 	dry := planned[float64(3+len(reads))]["result"].(map[string]any)["content"].([]any)
-	if len(dry) != 2 || !strings.Contains(dry[1].(map[string]any)["text"].(string), "before approving it") {
+	if len(dry) != 2 || !strings.Contains(dry[1].(map[string]any)["text"].(string), "can check this change") {
 		t.Fatalf("the dry run offers no check in the Client: %v", dry)
 	}
 	planText, _ := json.Marshal(planned)
