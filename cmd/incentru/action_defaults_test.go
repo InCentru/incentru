@@ -78,21 +78,17 @@ func (d *desk) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]any{"people": list, "more": n < len(people)})
 }
 
-// last is the note added last. A routine starts its change and goes on, so it may take a moment.
+// last is the note added last.
 func (d *desk) last(t *testing.T) string {
 	t.Helper()
-	for range 100 {
-		d.mu.Lock()
-		notes := d.notes
-		d.notes = nil
-		d.mu.Unlock()
-		if len(notes) > 0 {
-			return notes[len(notes)-1]
-		}
-		time.Sleep(50 * time.Millisecond)
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if len(d.notes) == 0 {
+		t.Fatal("no note was added")
 	}
-	t.Fatal("no note was added")
-	return ""
+	n := d.notes[len(d.notes)-1]
+	d.notes = nil
+	return n
 }
 
 func startDesk(t *testing.T) (map[string]string, *nodeOps, *desk) {
@@ -230,8 +226,14 @@ func TestAnActionsDefaultsApplyInARoutine(t *testing.T) {
 			"do":[{"task":{"id":"action:desk:add_note","input":`+c.input+`}}]}`), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if code, out, errOut := invoke(t, env, "routines", "run", name); code != 0 {
-			t.Fatalf("%s: %d %s%s", name, code, out, errOut)
+		code, out, errOut := invoke(t, env, "routines", "run", name, "--json")
+		var run client.RoutineRun
+		if err := json.Unmarshal([]byte(out), &run); code != 0 || err != nil || run.TaskRun == "" {
+			t.Fatalf("%s: %d %v %s%s", name, code, err, out, errOut)
+		}
+		// The routine starts its task and goes on.
+		if r := waitRun(t, ops, run.TaskRun); r.State != tasks.RunDone {
+			t.Fatalf("%s: %+v", name, r)
 		}
 		if got := d.last(t); got != c.want {
 			t.Errorf("%s sent %s, want %s", name, got, c.want)
