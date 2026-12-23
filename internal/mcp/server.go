@@ -120,12 +120,12 @@ var protocolVersions = []string{"2025-06-18", "2025-03-26", "2024-11-05"}
 // user approves each change in the app, orgHold when an approver of the organisation
 // approves it in InCentru Cloud.
 func askFirst(localHold, orgHold bool) string {
-	const how = "the first call answers with a link for the user; then make the same call again)."
+	const how = "then make the same call again)."
 	switch {
 	case localHold && orgHold:
-		return "it runs only once the user approves it in the app and then an approver in InCentru Cloud (" + how
+		return "it runs only once the user approves it in the app and then an approver in InCentru Cloud (each answers with a link; " + how
 	case orgHold:
-		return "it runs only once an approver approves it in InCentru Cloud (" + how
+		return "it runs only once an approver approves it in InCentru Cloud (the first call answers with a link; " + how
 	case localHold:
 		return "it runs only once the user approves it in the app (" + how
 	}
@@ -487,7 +487,7 @@ func changeSchema() map[string]any {
 	return map[string]any{
 		"inputs":  map[string]any{"type": "array", "maxItems": maxInputs, "items": map[string]any{"type": "object"}},
 		"dry_run": map[string]any{"type": "boolean"},
-		"why":     map[string]any{"type": "string", "maxLength": maxWhy, "description": "one sentence for who approves it"},
+		"why":     map[string]any{"type": "string", "maxLength": maxWhy},
 	}
 }
 

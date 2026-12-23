@@ -62,7 +62,7 @@ func TestRunTaskWaitsForApprovalThenRunsTheSameCall(t *testing.T) {
 		strings.Contains(text, "task:crm:leaving") {
 		t.Fatalf("one task: %s", text)
 	}
-	if text, _ := resultText(t, got[6]); !strings.Contains(text, "no task has all these words") || !strings.Contains(text, "recipe:someone_leaving") {
+	if text, _ := resultText(t, got[6]); !strings.Contains(text, "no task has these words") || !strings.Contains(text, "recipe:someone_leaving") {
 		t.Fatalf("no task found: %s", text)
 	}
 	if text, isErr := resultText(t, got[3]); !isErr || !strings.Contains(text, "Not run yet") {

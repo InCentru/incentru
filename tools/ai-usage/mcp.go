@@ -35,8 +35,8 @@ type Client struct {
 	Tools        []Tool
 }
 
-func (d *Demo) connect(options ...string) (*Client, error) {
-	c := &Client{demo: d, cmd: exec.Command(d.bin, append([]string{"mcp", "--state-dir", d.dir}, options...)...)}
+func (d *Demo) connect() (*Client, error) {
+	c := &Client{demo: d, cmd: exec.Command(d.bin, "mcp", "--state-dir", d.dir, "--tools", d.tools)}
 	c.cmd.Env = cleanEnv()
 	var err error
 	if c.in, err = c.cmd.StdinPipe(); err != nil {
@@ -138,7 +138,7 @@ func (c *Client) call(tool string, args map[string]any) (written, read Piece, er
 		texts = append(texts, part.Text)
 	}
 	kind := Placeholders
-	if tool == "connections" || tool == "tasks" {
+	if tool == "connections" || tool == "tasks" || tool == "read_action_help" {
 		kind = Guides
 	}
 	read = Piece{kind, tool, strings.Join(texts, "\n")}

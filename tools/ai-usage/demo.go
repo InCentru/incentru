@@ -22,6 +22,7 @@ import (
 // Demo is a running "incentru demo" with a state directory of its own.
 type Demo struct {
 	bin, dir string
+	tools    string // what `incentru mcp --tools` lists
 	cmd      *exec.Cmd
 	env      []string          // for commands: addresses and sign-ins, and the stand-in LDAP tools
 	addr     map[string]string // the same addresses, by variable name

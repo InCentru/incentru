@@ -177,7 +177,7 @@ func (s *server) actionHelp(tools []tool, args map[string]any) (any, error) {
 			}
 		}
 		if len(want) > 0 {
-			if does != "" {
+			if does != "" && t.half != halfChange { // its read half has said it
 				a["description"] = does
 			}
 			a["input"] = t.schema["properties"].(map[string]any)["input"]

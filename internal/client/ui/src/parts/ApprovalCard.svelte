@@ -81,7 +81,7 @@
           <div class="box"><span class="label">{r.has_before ? t("After the change") : r.field}</span><span class="value">{r.after || t("nothing")}</span></div>
         {/each}
         {#each (detail?.steps || []).slice(0, SHOWN) as s, i (i)}
-          <div class="box"><span class="label">{t("Step {n}", { n: i + 1 })}</span><span class="value">{s.summary}</span></div>
+          <div class="box"><span class="label">{detail?.task ? t("Step {n}", { n: i + 1 }) : t("Change {n}", { n: i + 1 })}</span><span class="value">{s.summary}</span></div>
         {/each}
         {#if why}<div class="box"><span class="label">{change.routine ? t("Why the routine asked") : t("Why your AI tool asked")}</span><span class="why">{why}</span></div>{/if}
       </div>

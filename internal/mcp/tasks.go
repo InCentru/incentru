@@ -83,19 +83,33 @@ func (s *server) callTask(ctx context.Context, name string, args map[string]any)
 }
 
 // listTasks lists the tasks: every one by its title or, for the words in search, those that have
-// all of them, with what each needs to run. A task's steps come with a dry run of it.
+// all of them (any of them, when none has all), with what each needs to run. A task's steps come
+// with a dry run of it.
 func (s *server) listTasks(ctx context.Context, search string) (any, error) {
 	defs, err := s.cfg.Tasks.List(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var found []tasks.Def
 	words := strings.Fields(strings.ToLower(search))
+	var all, some []tasks.Def
 	for _, d := range defs {
 		text := strings.ToLower(d.ID + " " + d.Title + " " + d.Description)
-		if len(words) > 0 && !slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(text, w) }) {
-			found = append(found, d)
+		n := 0
+		for _, w := range words {
+			if strings.Contains(text, w) {
+				n++
+			}
 		}
+		if n > 0 {
+			some = append(some, d)
+			if n == len(words) {
+				all = append(all, d)
+			}
+		}
+	}
+	found := all
+	if len(found) == 0 {
+		found = some
 	}
 	out := []map[string]any{}
 	if len(found) == 0 {
@@ -104,7 +118,7 @@ func (s *server) listTasks(ctx context.Context, search string) (any, error) {
 		}
 		res := map[string]any{"tasks": out}
 		if len(words) > 0 {
-			res["note"] = "no task has all these words, so these are all the tasks"
+			res["note"] = "no task has these words, so these are all the tasks"
 		}
 		return textResult(compactJSON(res), false), nil
 	}

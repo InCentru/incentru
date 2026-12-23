@@ -50,7 +50,8 @@ that support tool calling.
 ## Tools and masking
 
 The tools are `connections`, `test_connection`, `discover`, `search`, `find`, `show_user` (see
-[Reveals](client.md#reveals) in the app page), `tasks`, `run_task`, `task_result` (see [Tasks](#tasks)), one per action and, once set up, the
+[Reveals](client.md#reveals) in the app page), `read_more` (see
+[Long lists](#long-lists-chosen-fields-and-counts)), `tasks`, `run_task`, `task_result` (see [Tasks](#tasks)), one per action and, once set up, the
 organisation's workflow tools (see [The organisation's workflows](#the-organisations-workflows)). An
 action that only reads (`read_only` in its manifest) is `read_<connection>__<action>` and carries
 MCP's read-only hint; every other action is `<connection>__<action>` and is marked destructive, so a
@@ -63,6 +64,47 @@ DELETE. To let reads run without asking, allow `connections`, `test_connection`,
 `incentru setup <tool>` prints how, and writes the rules for Claude Code, including `show_user`.
 With the `read_only` lock on, write actions are not offered at all.
 
+### The short tool list
+
+Every tool an AI tool loads costs AI usage, whether it is used or not. When the connections have more
+than 30 actions together, incentru lists general tools in place of one tool for each action:
+
+| Tool | What it does |
+|---|---|
+| `read_action_help` | Shows what actions of a connection do and the input each takes. |
+| `read_action` | Runs an action that only reads. It refuses one that changes something. |
+| `run_action` | Runs an action that changes something. It is marked destructive. |
+
+`connections` then lists each connection's actions, under `reads` and `changes`. A call through a general
+tool is the same as a call of the action's own tool: the same locks, approvals, masking and activity log,
+and one approval for both. The actions' own names still work when they are not listed.
+
+`run_action` is there only while the `approve_changes` lock is on, because an AI tool told to always
+allow it would stop asking about every change on every system. With the lock on, each change still waits
+for you in incentru. With it off, each change keeps its own tool and only the reads are shortened.
+
+**If you block one incentru tool by name in your AI tool**, that rule does not cover the same action
+through `read_action` or `run_action`. To keep such rules, list every tool with `incentru mcp --tools all`.
+`--tools short` always gives the short list, and `--tools auto` is the default.
+
+### Long lists, chosen fields and counts
+
+A list longer than `--rows` (default 20) comes as its count, its field names, the first rows and an id.
+`read_more` gives the rest, up to 100 rows at a time. Fields that are empty are left out of a list's rows.
+Tools that read also take:
+
+- `fields`: only these fields of each item.
+- `rows`: how many items to send, up to 100.
+- `count_by`: count the items by one field, such as `locked`, instead of listing them. The count covers the
+  items the system returned: when it sends a page at a time, that page.
+
+All three work on the masked answer. Every item is masked whole first, so a name that only one field gives
+away stays hidden in the others, and a count by a hidden field shows placeholders. There is no filter,
+search or sort by value, because a filter on a hidden value would let the model guess it.
+
+incentru keeps the last 10 long lists in memory, 8 MB at most, until the AI tool's session ends. They are
+never written to disk.
+
 `find` looks for people, groups and other things (pages, orders, tickets, files...) in every
 connection at once, by any word of a name, email address, login, title or id. It searches the list
 incentru keeps on the machine (see [Find people and things](find.md)), so it answers without asking
@@ -74,8 +116,9 @@ has the same placeholders as in that connection's own tools.
 
 A task is a job done in your systems in a few steps ([Tasks](tasks.md)). Three tools offer them:
 
-- `tasks` lists the tasks that can run here, with each one's inputs as a JSON Schema and its steps.
-  It only reads.
+- `tasks` lists the tasks that can run here by title. With `search`, it gives the ones with those words
+  in full: what each does, its systems and its inputs as a JSON Schema. A `dry_run` of a task shows its
+  steps. It only reads.
 - `run_task` runs one: the task, its inputs, which optional steps are on or off, `dry_run`, and `at`
   to run it later. With `dry_run` it only previews. A task that changes something waits for the
   person's approval in the app under the same rules as any other change: one approval lists the
@@ -100,7 +143,14 @@ call after the AI tool restarts (a new `incentru mcp` session) needs a new appro
 answers that it was rejected. A change waits 10 minutes for a decision, an approval 10 minutes to be
 used. Reads and dry runs run at once. An integration can mark an action whose changes cannot be taken
 back, such as a refund, as one that always waits for approval: its changes wait like this even with
-`approve_changes` off, and the `connections` tool lists the action with `"always_approve": true`.
+`approve_changes` off, and the `connections` tool names the action under `always_approve`.
+
+**Several changes at once.** A tool that changes something takes `inputs`, a list of 1 to 100 inputs, in
+place of `input`. You approve the whole list once, and the app shows each change in it. Such a list always
+waits for you in the app, also with `approve_changes` off, and the approval holds for exactly that list.
+The changes then run one by one. One that fails does not stop the others, pausing incentru stops the
+rest, and the activity log has an entry for each. A list longer than 64 KB must be split. Where your
+organisation approves changes, they go one at a time.
 
 A tool that changes something takes an optional `why`: one sentence of up to 300 characters, with
 placeholders as the AI tool got them, saying why the change is needed. The person who approves sees it
@@ -128,7 +178,7 @@ app first, then an approver in InCentru Cloud.
 A connection can describe what its system offers, its endpoints, objects and fields, so the model does
 not have to guess them: `incentru connection set <name> --description TEXT` (or `--description-file
 PATH`, or `--openapi PATH` for a summary of an OpenAPI or Swagger document). The description goes to the
-model as written, in the connection's tools and as `about` in `connections`, so it must not hold data or
+model as written, as `about` in `connections`, so it must not hold data or
 secrets.
 
 A result that hid values carries a link to that call in the app, where the person sees it with the
@@ -137,7 +187,7 @@ placeholders. The model never gets a value. `no_reveal` switches this off.
 
 Everything runs as `connection test` does: under the owner's locks, with secrets opened by the node's
 local key only. Results are masked on the node (see [Masking](masking.md)) before the client sees them, and lists
-longer than `--rows` (default 20) are sent compact. The client passes placeholders such as `[email 1]`
+longer than `--rows` (default 20) are [sent cut](#long-lists-chosen-fields-and-counts). The client passes placeholders such as `[email 1]`
 back unchanged and the node fills in the real values, on the connection each value came from or
 on one a flow allows (see [Where a placeholder fills in](masking.md#where-a-placeholder-fills-in)); placeholders
 last for one session. A node on its own uses its own masking settings; an enrolled one uses what

@@ -4,6 +4,20 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **AI tools read much less through incentru.** Nothing about your setup changes, and every lock and
+  approval holds as before.
+  - With more than 30 actions connected, incentru lists a few general tools (`read_action_help`,
+    `read_action` and, while changes wait for your approval, `run_action`) in place of one tool for each
+    action. `incentru mcp --tools all` lists every tool, as before. If you blocked one incentru tool by
+    name in your AI tool, that rule does not cover the same action through the general tools: use
+    `--tools all` to keep it.
+  - A connection's description is given once, by `connections`, and no longer in each of its tools.
+    `connections` and `tasks` give a short list first; `tasks` with `search` gives the rest.
+  - A long list can be read to its end with `read_more`. Reads take `fields` (only these fields),
+    `rows` (how many items) and `count_by` (count by a field, such as how many accounts are locked).
+    Fields that are empty are left out of lists.
+  - An AI tool can ask for up to 100 changes of one kind in one call, with `inputs`. You approve them
+    together, seeing each one, also when changes don't otherwise wait for you.
 - [How much AI usage incentru adds or saves](docs/ai-usage.md) compares five jobs done by an AI tool
   on its own, by an AI tool through incentru, and by incentru without AI. An AI tool reads more
   through incentru than when it calls the systems itself; a task or routine that incentru runs

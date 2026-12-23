@@ -36,7 +36,7 @@ const (
 		"checks a change at once. "
 
 	aboutInputs = "To make one kind of change several times, give `inputs`, a list, in place of `input`: the " +
-		"user approves them together. "
+		"user approves them together. `why` is a sentence for the person who approves. "
 
 	// outsideChanges is for when a connection holds outside content and the lock is off.
 	outsideChanges = "Once this session reads text from a connection marked outside_content, every change " +
