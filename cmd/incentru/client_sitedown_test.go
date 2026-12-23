@@ -41,9 +41,16 @@ func TestAWebsiteAddedInTheAppIsWatched(t *testing.T) {
 	if here, _ := watched(); here {
 		t.Fatal("turned on by a system that is no website, or one added outside the app")
 	}
+	if hasLocalKey(ops.directory) {
+		t.Fatal("systems without a sign-in made a local key")
+	}
 	add("shop", "website", true)
 	if here, on := watched(); !here || !on {
 		t.Fatalf("a website added in the app: there %v, on %v", here, on)
+	}
+	// Routines run only with the local key, which a website has no other reason to make.
+	if _, keyed, err := ops.keyedRoutineEngine(); err != nil || !keyed {
+		t.Fatalf("the routine is on but cannot run: %v", err)
 	}
 	if _, err := ops.SetRoutineOn(ctx, "site-down", false); err != nil {
 		t.Fatal(err)

@@ -68,6 +68,17 @@ func hasLocalKey(directory string) bool {
 	return err == nil && store.HasKey()
 }
 
+// ensureLocalKey makes the local key when the state folder has none, as before a routine is turned
+// on: runs are kept sealed under it, and a website, which has no sign-in, does not make one.
+func ensureLocalKey(directory string) error {
+	store, err := local.Open(directory)
+	if err != nil {
+		return err
+	}
+	_, err = store.Key()
+	return err
+}
+
 // runRoutines runs the routines while the Client runs, telling the person with notify. On a
 // machine with no local key yet, it waits for one: routines run on what the key opens.
 func (o *nodeOps) runRoutines(ctx context.Context, notify func(client.Notice) error) {
@@ -207,6 +218,9 @@ func (o *nodeOps) Routine(ctx context.Context, id string) (client.RoutineDetail,
 }
 
 func (o *nodeOps) SaveRoutine(ctx context.Context, in client.RoutineSave) (client.RoutineSummary, error) {
+	if err := ensureLocalKey(o.directory); err != nil {
+		return client.RoutineSummary{}, err
+	}
 	e, err := o.routineEngine()
 	if err != nil {
 		return client.RoutineSummary{}, err
@@ -253,11 +267,19 @@ func (o *nodeOps) tellDown(conn string) error {
 	if slices.ContainsFunc(items, func(it routines.Item) bool { return it.Ready == siteDown }) {
 		return nil
 	}
+	if err := ensureLocalKey(o.directory); err != nil {
+		return err
+	}
 	_, err = e.FromReady(siteDown, nil)
 	return err
 }
 
 func (o *nodeOps) SetRoutineOn(ctx context.Context, id string, on bool) (client.RoutineSummary, error) {
+	if on {
+		if err := ensureLocalKey(o.directory); err != nil {
+			return client.RoutineSummary{}, err
+		}
+	}
 	e, err := o.routineEngine()
 	if err != nil {
 		return client.RoutineSummary{}, err
@@ -273,6 +295,9 @@ func (o *nodeOps) SetRoutineOn(ctx context.Context, id string, on bool) (client.
 }
 
 func (o *nodeOps) RunRoutine(ctx context.Context, id string) (client.RoutineRun, error) {
+	if err := ensureLocalKey(o.directory); err != nil {
+		return client.RoutineRun{}, err
+	}
 	e, err := o.routineEngine()
 	if err != nil {
 		return client.RoutineRun{}, err

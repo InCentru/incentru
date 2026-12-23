@@ -4,9 +4,11 @@
 package main
 
 import (
+	"context"
 	"log/slog"
 	"path/filepath"
 	"runtime"
+	"time"
 
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/approval"
@@ -25,6 +27,32 @@ func routineFiles(directory, locksFile string) []string {
 		out = append(out, filepath.Join(filepath.Dir(locksFile), routines.FilesDir))
 	}
 	return out
+}
+
+// serveRoutines runs the routines on a server, one incentru at a time, with te running their tasks.
+// A server has no screen to notify on. Without a local key it waits until there is one, which
+// turning a routine on makes, and then runs them with a task engine that has it too.
+func serveRoutines(ctx context.Context, directory, locksFile string, getenv func(string) string, log *slog.Logger, te *tasks.Engine) {
+	var err error
+	if !hasLocalKey(directory) {
+		for !hasLocalKey(directory) {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(10 * time.Second):
+			}
+		}
+		if te, err = newTaskEngine(directory, locksFile, getenv, log, nil); err != nil {
+			log.Warn("routines cannot run here", "error", err)
+			return
+		}
+	}
+	r, err := newRoutineEngine(directory, locksFile, getenv, log, te, nil)
+	if err != nil {
+		log.Warn("routines cannot run here", "error", err)
+		return
+	}
+	r.Loop(ctx)
 }
 
 // newRoutineEngine is the engine that runs routines on this machine, with te running their

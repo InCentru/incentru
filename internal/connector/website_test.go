@@ -448,6 +448,11 @@ func TestWebsiteTasksShowWhatTheyFound(t *testing.T) {
 	conn := map[string]any{"addresses": ts.URL + " https://127.0.0.1:1"}
 	expires := ts.Certificate().NotAfter.UTC().Format("2006-01-02")
 	left := fmt.Sprint(daysUntil(ts.Certificate().NotAfter, w.now()))
+	for _, task := range w.Module().Tasks {
+		if task.Family != "website" {
+			t.Errorf("%s is grouped under %q, not with the website's tasks", task.Key, task.Family)
+		}
+	}
 	show := func(action string) (rows [][]string) {
 		t.Helper()
 		for _, task := range w.Module().Tasks {
@@ -495,7 +500,7 @@ func TestWebsiteTasksShowWhatTheyFound(t *testing.T) {
 	}
 	for action, want := range map[string]string{
 		"status":       "[[" + name + " ✓ 0.1 200] [127.0.0.1:1 ✗ – –]]",
-		"certificate":  "[[" + name + " " + expires + " " + left + " ✓] [127.0.0.1:1 – – ✗]]",
+		"certificate":  "[[" + name + " " + expires + " " + left + " ✓] [127.0.0.1:1 – – –]]",
 		"domain":       "[[127.0.0.1 – – –]]",
 		"broken_links": "[[" + name + " " + ts.URL + "/missing " + ts.URL + "/ 404 3 ✓] [127.0.0.1:1 – – – 1 ✓]]",
 	} {

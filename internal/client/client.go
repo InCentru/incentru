@@ -1150,7 +1150,8 @@ type ActivityView struct {
 	LogPath string           `json:"log_path"`
 	Days    int              `json:"days"`
 	Entries []activity.Entry `json:"entries"`
-	// More says there were more requests than Entries holds.
+	// Entries leaves out the checks of routines that worked and changed nothing; More says there
+	// were more requests than it holds.
 	More     bool          `json:"more"`
 	Refusals []LockRefusal `json:"refusals"`
 	// Records says whether each linked record still holds together.

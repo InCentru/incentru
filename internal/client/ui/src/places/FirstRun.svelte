@@ -206,13 +206,14 @@
   const websites = $derived((answers().connections || []).filter((c) => c.connector === WEBSITE).length);
 
   async function see() {
-    const [seen] = await Promise.all([
+    const [seen, tasks] = await Promise.all([
       Promise.all(s.added.map((name) => get<ConnectionDetail>(`/api/connections/${encodeURIComponent(name)}`).catch(() => null))),
+      get<TaskSummary[] | null>("/api/tasks").catch(() => null),
       ask("connections", "/api/connections").catch(() => {}),
-      get<TaskSummary[] | null>("/api/tasks").then((k) => (todo = nextTasks(k || [], s.added)), () => {}),
       refreshOverview().then((o) => (systems = o.connections), () => {}),
     ]);
     cards = seen.filter((d) => d !== null);
+    todo = nextTasks(tasks || [], s.added, cards.filter((c) => c.connector === WEBSITE).map((c) => c.name));
   }
   async function look(runs?: RoutineRun[]) {
     checking = true;

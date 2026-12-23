@@ -115,6 +115,8 @@ test("the next steps are what answers now on the systems just added", () => {
   ];
   expect(nextTasks(tasks, ["site"]).map((x) => x.id)).toEqual(["up", "certificate"]);
   expect(nextTasks(tasks, [])).toEqual([]);
+  const site = [k("task:site:up", "site"), k("task:site:certificate", "site"), k("task:site:links", "site")];
+  expect(nextTasks(site, ["site"], ["site"]).map((x) => x.id)).toEqual(["task:site:links"]);
 });
 
 test("a check the person turned off stays off", () => {

@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/app-home.png" width="880" alt="The incentru app's Home: a search field, the everyday jobs such as Someone is leaving and Monthly report, and the systems it looks after, each with its state.">
+  <img src="docs/images/app-home.png" width="880" alt="The incentru app's Home: a search field, the everyday jobs such as Refund an order and Someone is leaving, and the systems it looks after, each with its state.">
 </p>
 
 If you look after systems for other people (accounts, a website, a shop, a helpdesk), incentru is

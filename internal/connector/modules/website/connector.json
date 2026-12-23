@@ -121,6 +121,7 @@
     {
       "key": "up",
       "title": "Is my website up?",
+      "family": "website",
       "request": "Using {system}, tell me whether my website is up and how fast it answers.",
       "actions": [
         "status"
@@ -160,6 +161,7 @@
     {
       "key": "certificate",
       "title": "When does my certificate run out?",
+      "family": "website",
       "request": "Using {system}, tell me when the certificate and the domain of my website run out.",
       "actions": [
         "certificate",
@@ -190,7 +192,7 @@
               },
               {
                 "label": "Trusted by browsers",
-                "value": "row.trusted && row.covers_host ? '✓' : '✗'"
+                "value": "!row.found ? '–' : row.trusted && row.covers_host ? '✓' : '✗'"
               }
             ]
           }
@@ -228,6 +230,7 @@
     {
       "key": "links",
       "title": "Find broken links",
+      "family": "website",
       "request": "Using {system}, find the broken links on my website and tell me which pages they are on.",
       "actions": [
         "broken_links"

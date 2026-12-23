@@ -9,7 +9,7 @@ import { N_, t, tn } from "../lib/i18n";
 import type { ConnectionDetail } from "../lib/systemtypes";
 import type { HealthItem, ReadyRoutine, RoutineRun, TaskSummary } from "../lib/types";
 import { WEBSITE, type Offer } from "./systems";
-import { nowFirst } from "./tasks";
+import { overPeriod } from "./tasks";
 
 /** Kind is a tile of "What do you look after?". */
 export interface Kind {
@@ -168,11 +168,16 @@ export function foundLines(d: Pick<ConnectionDetail, "name" | "last_test">): Fou
 
 const NEXT_TASKS = 2;
 
-/** nextTasks are a task or two that give an answer at once, on the systems just added. */
-export function nextTasks(tasks: TaskSummary[], added: string[]): TaskSummary[] {
+// What testing a website answers already, right above the next steps.
+const ANSWERED = ["up", "certificate"];
+
+/** nextTasks are a task or two that give an answer at once, on the systems just added. sites are
+ * those of them that are websites: their test told whether they are up and until when they are valid. */
+export function nextTasks(tasks: TaskSummary[], added: string[], sites: string[] = []): TaskSummary[] {
+  const answered = new Set(sites.flatMap((s) => ANSWERED.map((k) => `task:${s}:${k}`)));
   const out: TaskSummary[] = [];
-  for (const k of nowFirst(tasks)) {
-    if (k.changes || k.picks?.length || !(k.systems || []).some((s) => added.includes(s))) continue;
+  for (const k of tasks) {
+    if (k.changes || overPeriod(k) || k.picks?.length || answered.has(k.id) || !(k.systems || []).some((s) => added.includes(s))) continue;
     if (!out.some((x) => x.title === k.title)) out.push(k);
   }
   return out.slice(0, NEXT_TASKS);

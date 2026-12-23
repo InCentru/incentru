@@ -33,6 +33,10 @@ func TestClientActivityListsRequestsAndRefusals(t *testing.T) {
 	for i := 0; i < client.MaxActivity+5; i++ {
 		write(activity.Entry{Time: now.Add(-time.Duration(client.MaxActivity+5-i) * time.Millisecond), Tool: "search", OK: true})
 	}
+	// A routine's quiet checks are in the record, and take no place in the list.
+	for range 20 {
+		write(activity.Entry{Time: now, Tool: activity.RoutineTool, Action: "watch_down", OK: true})
+	}
 	if err := os.WriteFile(filepath.Join(ops.directory, activity.File), []byte(log.String()), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -52,13 +56,16 @@ func TestClientActivityListsRequestsAndRefusals(t *testing.T) {
 	if len(v.Entries) != client.MaxActivity || !v.More || v.Today.Requests < client.MaxActivity {
 		t.Fatalf("entries %d, more %v, today %+v", len(v.Entries), v.More, v.Today)
 	}
+	if v.Entries[0].Tool != "search" {
+		t.Fatalf("newest entry: %+v", v.Entries[0])
+	}
 	if !v.Entries[0].Time.After(v.Entries[1].Time) {
 		t.Fatal("not newest first")
 	}
 	if len(v.Refusals) != 2 || v.Refusals[0].What != "newer" || v.Refusals[1].What != "older" {
 		t.Fatalf("refusals: %+v", v.Refusals)
 	}
-	if len(v.Records) != 2 || !v.Records[0].Intact || v.Records[0].Entries != client.MaxActivity+7 {
+	if len(v.Records) != 2 || !v.Records[0].Intact || v.Records[0].Entries != client.MaxActivity+7+20 {
 		t.Fatalf("records: %+v", v.Records)
 	}
 	// A numbered entry after the lines without a number carries on the record.
