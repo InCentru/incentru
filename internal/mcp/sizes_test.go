@@ -5,6 +5,7 @@ package mcp
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"time"
 	"unicode/utf8"
@@ -80,7 +81,10 @@ func TestSeveralInputsCountEachRead(t *testing.T) {
 	rc, dir, env, w := revealConfig(t, &people{})
 	cfg.Reveal, cfg.Link = rc.Reveal, rc.Link
 	read, run := 0, cfg.Run
+	var mu sync.Mutex // previews read at the same time, and the test's connector is not made for that
 	cfg.Run = func(ctx context.Context, task *agentv2.Task) (*agentv2.Result, string) {
+		mu.Lock()
+		defer mu.Unlock()
 		r, detail := run(ctx, task)
 		if task.GetInvoke().GetAction() == "remove" {
 			read += utf8.RuneCount(r.GetSucceeded().GetOutputJson())
