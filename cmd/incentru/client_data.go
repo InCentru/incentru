@@ -19,6 +19,7 @@ import (
 	"github.com/InCentru/incentru/internal/integrations"
 	"github.com/InCentru/incentru/internal/local"
 	"github.com/InCentru/incentru/internal/locks"
+	"github.com/InCentru/incentru/internal/repeats"
 	"github.com/InCentru/incentru/internal/reveal"
 	"github.com/InCentru/incentru/internal/setupfile"
 	"github.com/InCentru/incentru/internal/update"
@@ -27,6 +28,7 @@ import (
 // The parts of the state directory the "Your data" page names, by top-level entry.
 var (
 	systemFiles   = []string{local.DataFile, local.KeyFile, locks.UserFile, "integrations", local.ImportsFile}
+	activityFiles = []string{activity.File, activity.File + ".1", repeats.RecordFile, repeats.OffersFile, repeats.LockFile}
 	downloadFiles = []string{update.Dir, "marketplace"}
 )
 
@@ -67,7 +69,7 @@ func (o *nodeOps) Data(ctx context.Context) (client.DataView, error) {
 			part = &v.Sessions.DataPart
 		case name == approval.Dir:
 			part = &v.Approvals.DataPart
-		case name == activity.File || name == activity.File+".1":
+		case slices.Contains(activityFiles, name):
 			part = &v.Activity.DataPart
 		case name == locks.RefusalsFile || name == locks.RefusalsFile+".1":
 			part = &v.Refusals

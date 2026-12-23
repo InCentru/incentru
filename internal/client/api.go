@@ -306,6 +306,7 @@ func (s *Server) routes() http.Handler {
 	s.indexRoutes(mux)
 	s.taskRoutes(mux)
 	s.routineRoutes(mux)
+	s.jobRoutes(mux)
 	s.copyRoutes(mux)
 	s.serverRoutes(mux)
 	mux.HandleFunc("GET /api/connections/{name}", func(w http.ResponseWriter, r *http.Request) {

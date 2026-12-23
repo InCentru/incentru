@@ -58,6 +58,11 @@ The state directory (`/var/lib/incentru`, or `~/.config/incentru` for a user) ho
   lines, and those of `lock-refusals.jsonl`, are numbered and each holds the SHA-256 of
   the line before it, so `incentru activity check` shows an entry that was changed, removed or put
   in. An enrolled node reports each record's head (an entry number and a hash) to InCentru Cloud.
+- `ai-jobs.jsonl`: which actions AI tools ran in the last 35 days, to notice a job done several times:
+  for each, the time, the session, the connection, the action, and the tasks and watches that do the
+  same. What an action was given is compared while the call is made and is not kept.
+  `ai-job-offers.json` holds which offers the app showed and the answers. Both are kept also when AI
+  sessions are not, and neither leaves the machine.
 - `index/`: the list of the people, groups and other things in each connection's system, for
   Find, a person's page and noticed changes (see [Find people and things](find.md)). Each
   system's list, the changes noticed, the "same person" answers and the notes of changes made

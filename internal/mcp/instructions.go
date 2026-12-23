@@ -50,6 +50,9 @@ const (
 
 	aboutTasks = "For a job of several steps, such as someone leaving, search `tasks` first. "
 
+	// aboutUsual is for when `connections` names usual jobs.
+	aboutUsual = "`usual_jobs` in `connections` are jobs a task does in one run_task. "
+
 	aboutWorkflows = "`workflows` lists the organisation's workflows the user may run; ask the user before " +
 		"run_workflow. Its inputs take only values the user gives, never a placeholder, and where the " +
 		"organisation encrypts them InCentru Cloud never sees them in clear. "
@@ -86,6 +89,9 @@ func (s *server) instructions() string {
 	}
 	if s.cfg.Tasks != nil {
 		text += aboutTasks
+		if len(s.usualJobs()) > 0 {
+			text += aboutUsual
+		}
 	}
 	if listed(tools, toolRunWorkflow) || listed(tools, toolWorkflows) {
 		text += aboutWorkflows

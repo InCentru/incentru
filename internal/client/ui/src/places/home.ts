@@ -6,7 +6,7 @@
 import { isOwn, type Answers } from "../lib/cache";
 import { t, tn } from "../lib/i18n";
 import { to } from "../lib/router";
-import type { HealthItem } from "../lib/types";
+import type { HealthItem, JobOffer } from "../lib/types";
 import { jobs, type Job } from "./jobs";
 import { homeRows, type SystemRow } from "./systems";
 
@@ -23,12 +23,22 @@ export interface Need {
   seen?: string;
 }
 
+/** Offer is the card about a job AI tools did several times that incentru can do without AI. */
+export interface Offer {
+  title: string;
+  lines: string[];
+  button: string;
+  /** Where the button goes; the routine in the offer waits in the editor there. */
+  href: string;
+  from: JobOffer;
+}
 
 export interface HomeView {
   title: string;
   /** Set while this computer has no system: Home then shows how to start instead. */
   empty: boolean;
   needs: Need[];
+  offer: Offer | null;
   jobs: Job[];
   systems: SystemRow[];
   today: string;
@@ -123,6 +133,25 @@ function today(a: Answers): string {
   return changes ? `${made} ${tn(changes, "{n} of them asked for a change.", "{n} of them asked for a change.")}` : made;
 }
 
+function offer(a: Answers): Offer | null {
+  const o = a.offer;
+  if (!o) return null;
+  return {
+    title: tn(o.times, "Your AI did this {n} time in the last 30 days", "Your AI did this {n} times in the last 30 days"),
+    lines: [
+      [o.title, ...o.systems].join(" · "),
+      !o.routine
+        ? t("A task can do this without using AI. You choose what it does, and see any change before it's made.")
+        : o.task
+          ? t("incentru can do it by itself, without using AI.")
+          : t("incentru can check this by itself, without using AI, and tell you when it finds something."),
+    ],
+    button: o.routine ? t("Set up a routine") : t("Open the task"),
+    href: o.routine ? to("routine", "new") : to("task", o.task || ""),
+    from: o,
+  };
+}
+
 export function homeView(a: Answers, now: Date): HomeView {
   const { count, need } = waiting(a);
   const found = problems(a);
@@ -140,6 +169,7 @@ export function homeView(a: Answers, now: Date): HomeView {
     title: greeting(now, needs.length || known ? count + told.length + found.length : null),
     empty,
     needs,
+    offer: empty ? null : offer(a),
     jobs: jobs(a),
     systems: homeRows(a),
     today: today(a),

@@ -2790,5 +2790,17 @@
  "No CSV or Excel files found here": "Nu s-au găsit aici fișiere CSV sau Excel",
  "%s can't be read": "Nu se pot citi: %s",
  "Lists and reports are saved in %s": "Listele și rapoartele se salvează în %s",
- "The folder for lists and reports isn't there: %s": "Dosarul pentru liste și rapoarte nu există: %s"
+ "The folder for lists and reports isn't there: %s": "Dosarul pentru liste și rapoarte nu există: %s",
+ "Your AI did this {n} times in the last 30 days": {
+  "one": "AI-ul tău a făcut asta o dată în ultimele 30 de zile",
+  "few": "AI-ul tău a făcut asta de {n} ori în ultimele 30 de zile",
+  "other": "AI-ul tău a făcut asta de {n} de ori în ultimele 30 de zile"
+ },
+ "A task can do this without using AI. You choose what it does, and see any change before it's made.": "O sarcină poate face asta fără să folosească AI. Tu alegi ce face și vezi orice modificare înainte să fie făcută.",
+ "incentru can do it by itself, without using AI.": "incentru o poate face singur, fără să folosească AI.",
+ "incentru can check this by itself, without using AI, and tell you when it finds something.": "incentru poate verifica singur, fără să folosească AI, și îți spune când găsește ceva.",
+ "Open the task": "Deschide sarcina",
+ "Set up a routine": "Configurează o rutină",
+ "No thanks": "Nu, mulțumesc",
+ "The answer to an offer is shown, opened or no.": "Răspunsul la o propunere este shown, opened sau no."
 }

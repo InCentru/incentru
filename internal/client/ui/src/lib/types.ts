@@ -548,6 +548,18 @@ export interface RoutineInput {
   default?: unknown;
 }
 
+/** JobOffer is a job AI tools did several times that a task or a routine does without AI. */
+export interface JobOffer {
+  key: string;
+  /** How many times it was done in the last 30 days. */
+  times: number;
+  title: string;
+  systems: string[];
+  task?: string;
+  /** A routine that does the job at its usual time, for the editor: it is off until the person turns it on. */
+  routine?: Routine;
+}
+
 export interface ReadyRoutine {
   key: string;
   name: string;

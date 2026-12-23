@@ -68,3 +68,24 @@ test("what a routine found waits on Home until it is seen", () => {
   expect(homeView({ ...example(), findings: [two] }, morning).needs[1].button)
     .toEqual({ label: "See the routine", href: "#routine/morning-check" });
 });
+
+test("a job AI tools did several times is offered, and does not count as something that needs you", () => {
+  const plain = homeView(example(), morning);
+  expect(plain.offer).toBeNull();
+  const task = { key: "task:Shop:spam_accounts", times: 6, title: "Find spam accounts", systems: ["Shop"], task: "task:Shop:spam_accounts" };
+  const v = homeView({ ...example(), offer: task }, morning);
+  expect(v.title).toBe(plain.title);
+  expect(v.offer).toMatchObject({
+    title: "Your AI did this 6 times in the last 30 days",
+    lines: ["Find spam accounts · Shop", "A task can do this without using AI. You choose what it does, and see any change before it's made."],
+    button: "Open the task", href: "#task/task%3AShop%3Aspam_accounts",
+  });
+  const routine = { name: "Tickets past their due date", when: { schedule: { every: "weekdays", at: "09:00" } }, do: [] };
+  const check = homeView({ ...example(), offer: { key: "a:b", times: 5, title: routine.name, systems: ["Helpdesk"], routine } }, morning).offer!;
+  expect(check.button).toBe("Set up a routine");
+  expect(check.href).toBe("#routine/new");
+  expect(check.lines[1]).toContain("tell you when it finds something");
+  const report = homeView({ ...example(), offer: { ...task, routine } }, morning).offer!;
+  expect(report).toMatchObject({ button: "Set up a routine", href: "#routine/new" });
+  expect(report.lines[1]).toBe("incentru can do it by itself, without using AI.");
+});
