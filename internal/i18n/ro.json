@@ -2782,7 +2782,7 @@
  "Newest backup %s old": "Cea mai nouă copie de siguranță are %s",
  "No backup in %s": "Nicio copie de siguranță în %s",
  "The newest backup in %s is %s old, more than %s": "Cea mai nouă copie de siguranță din %s are %s, mai mult de %s",
- "The newest backup in %s is %s old but less than half the size of the one before (%s, before %s)": "Cea mai nouă copie de siguranță din %s are %s, dar e mai mică decât jumătate din cea dinainte (%s, înainte %s)",
+ "The newest backup in %s is %s old but less than half the size of the one before (%s, before %s)": "Cea mai nouă copie de siguranță din %s are %s, dar e mai mică decât jumătate din cea dinainte (%s, față de %s)",
  "The newest backup in %s is %s old, %s": "Cea mai nouă copie de siguranță din %s are %s, %s",
  "Found %s": "Găsit: %s",
  "%s with %s": "%s cu %s",
