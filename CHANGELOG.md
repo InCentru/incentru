@@ -18,6 +18,8 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
     Fields that are empty are left out of lists.
   - An AI tool can ask for up to 100 changes of one kind in one call, with `inputs`. You approve them
     together, seeing each one, also when changes don't otherwise wait for you.
+- When you approve a task or a list of changes, the page says for each one when incentru couldn't read
+  the current values.
 - [How much AI usage incentru adds or saves](docs/ai-usage.md) compares five jobs done by an AI tool
   on its own, by an AI tool through incentru, and by incentru without AI. An AI tool reads more
   through incentru than when it calls the systems itself; a task or routine that incentru runs
