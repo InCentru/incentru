@@ -32,6 +32,7 @@ Let an AI tool work on your systems while it only sees placeholders.
 - [AI tools](ai-tools.md): connect any tool that speaks MCP, and approve its changes.
 - [Masking](masking.md): what becomes a placeholder, and how to change it.
 - [Locks and local policy](locks.md): what an AI tool may never do.
+- [How much AI usage incentru adds or saves](ai-usage.md): measured on five jobs.
 - [Choose what your AI sees](guides/choose-what-your-ai-sees.md): a guide with no terminal.
 
 ## Servers and Cloud

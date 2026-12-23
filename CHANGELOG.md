@@ -4,6 +4,12 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- [How much AI usage incentru adds or saves](docs/ai-usage.md) compares five jobs done by an AI tool
+  on its own, by an AI tool through incentru, and by incentru without AI. An AI tool reads more
+  through incentru than when it calls the systems itself; a task or routine that incentru runs
+  without AI uses none. `go run ./tools/ai-usage` measures it again.
+- `incentru demo --size busy` fills Example Org's sample systems with 300 people, 600 tickets, 80
+  recent sign-ups and about 40 orders a week.
 - On **Systems**, a website's card shows which site it looks at, such as www.example.org, under
   its name.
 - A routine that starts when something changes, such as **When an order is paid**, starts for
