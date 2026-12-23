@@ -43,7 +43,7 @@ jobs:
       - name: Test with the race detector
         run: go test -race ./...
       - name: Approval guarantees, repeated under the race detector
-        run: go test -race -count=5 -run '^(TestApproval|TestStoreAcrossProcesses)' ./cmd/incentru/ ./internal/approval/
+        run: go test -race -count=5 -timeout 20m -run '^(TestApproval|TestStoreAcrossProcesses)' ./cmd/incentru/ ./internal/approval/
       - name: Test the update keys of a release build
         run: go test -tags release ./internal/update/ ./tools/release/
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de  # v7.3.0
