@@ -41,6 +41,9 @@ type WatchInfo struct {
 type watch struct {
 	conn Conn
 	w    contract.Watch
+	// except are the connections a watch of incentru's own leaves to their own watch on the
+	// same topic, so a change is counted once.
+	except []string
 }
 
 func (w watch) ref() string {
@@ -74,6 +77,7 @@ func (e *Engine) conns() []Conn {
 
 func (e *Engine) allWatches() []watch {
 	var out []watch
+	var own []string
 	indexed := false
 	for _, c := range e.conns() {
 		m := c.Module()
@@ -83,10 +87,13 @@ func (e *Engine) allWatches() []watch {
 		indexed = indexed || m.Index != nil
 		for _, w := range m.Watches {
 			out = append(out, watch{conn: c, w: w})
+			if w.Topic == newAdmins.Topic {
+				own = append(own, c.ID)
+			}
 		}
 	}
 	if indexed {
-		out = append(out, watch{w: newAdmins})
+		out = append(out, watch{w: newAdmins, except: own})
 	}
 	return out
 }
@@ -197,7 +204,7 @@ func (w watch) matches(ev index.Event, item map[string]any, now string) bool {
 	if x == nil || ev.Item.Kind != x.Kind || !slices.Contains(x.Changes, ev.Kind) {
 		return false
 	}
-	if w.conn.ID != "" && ev.Conn != w.conn.ID {
+	if w.conn.ID != "" && ev.Conn != w.conn.ID || slices.Contains(w.except, ev.Conn) {
 		return false
 	}
 	return holds(x.If, map[string]any{"item": item, "now": now})

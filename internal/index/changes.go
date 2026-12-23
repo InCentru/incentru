@@ -11,9 +11,11 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -314,6 +316,13 @@ func (s *Store) NoteChange(conn string, input []byte) error {
 					hashes = append(hashes, h)
 				}
 			}
+		case float64:
+			// A whole number, such as an order's or a user's id, as the index writes it.
+			if t == math.Trunc(t) && math.Abs(t) < 1<<53 {
+				if h := hashValue(strconv.FormatInt(int64(t), 10)); !slices.Contains(hashes, h) {
+					hashes = append(hashes, h)
+				}
+			}
 		case []any:
 			for _, y := range t {
 				walk(y)
@@ -343,8 +352,10 @@ func (s *Store) owns(since time.Time) []own {
 }
 
 // Keep marks Own the events incentru made itself: those whose connection had a successful change
-// in the activity record from since on, and whose thing (its id, address, login or title), or
-// a group or value it gained or lost, is among the values of a change incentru noted then.
+// in the activity record from since on, and whose thing (its id, address, login or title) is
+// among the values of a change incentru noted then. A value the thing gained, lost or took on,
+// such as a status or a role, does not count: another thing may take on the same value from
+// outside incentru meanwhile, and that change is noticed.
 func (s *Store) Keep(events []Event, connName string, entries []activity.Entry, since time.Time) []Event {
 	changed := false
 	for _, e := range entries {
@@ -368,8 +379,7 @@ func (s *Store) Keep(events []Event, connName string, entries []activity.Entry, 
 	out := make([]Event, 0, len(events))
 	for _, e := range events {
 		mine := false
-		values := []string{e.Item.ID, e.Item.Email, e.Item.Login, e.Item.Title, e.After}
-		for _, v := range append(values, append(e.Added, e.Removed...)...) {
+		for _, v := range []string{e.Item.ID, e.Item.Email, e.Item.Login, e.Item.Title} {
 			if v != "" && hashes[hashValue(v)] {
 				mine = true
 				break

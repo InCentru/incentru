@@ -123,7 +123,12 @@ func (w *world) changes() []string {
 
 func newWorld(t *testing.T, now time.Time) *world {
 	t.Helper()
-	m, err := contract.Parse([]byte(shopModule))
+	return newWorldWith(t, now, shopModule)
+}
+
+func newWorldWith(t *testing.T, now time.Time, module string) *world {
+	t.Helper()
+	m, err := contract.Parse([]byte(module))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -520,5 +525,26 @@ func TestWhatARoutineToldOfHereStaysUntilSeen(t *testing.T) {
 	}
 	if got, err := w.e.Unseen(); err != nil || len(got) != 0 || unseen()[here.ID] != "" {
 		t.Fatalf("after seen: %+v %v", got, err)
+	}
+}
+
+func TestANewAdminIsCountedOnceWhenTheSystemHasItsOwnWatch(t *testing.T) {
+	own := `{"key":"new_admin","title":"New admins","topic":"new_admin",` +
+		`"index":{"kind":"person","changes":["admin_given"]},"says":"{count} people were made admins in {system}"},`
+	people := `{"kind":"person","label":"People","action":"list_orders","rows":"out.people","fields":{"id":"row.id","title":"row.name"}},`
+	module := strings.Replace(shopModule, `"index":{"kinds":[`, `"index":{"kinds":[`+people, 1)
+	w := newWorldWith(t, time.Now(), strings.Replace(module, `"watches":[`, `"watches":[`+own, 1))
+	ws := w.e.resolve([]string{"new_admin"})
+	for conn, want := range map[string]string{"c1": "c1:new_admin", "c2": NewAdmins} {
+		ev := index.Event{Conn: conn, Kind: index.AdminGiven, Item: index.EventItem{Kind: index.KindPerson, ID: "7"}}
+		var got []string
+		for _, x := range ws {
+			if x.matches(ev, map[string]any{"kind": index.KindPerson, "id": "7"}, "") {
+				got = append(got, x.ref())
+			}
+		}
+		if len(got) != 1 || got[0] != want {
+			t.Errorf("an admin on %s counted by %v, want only %s", conn, got, want)
+		}
 	}
 }
