@@ -454,6 +454,22 @@ type Table struct {
 	// known indexes the values the table hides, for Mask to find them in values sent as they
 	// are. Entries are only ever added, so it is made again once the table has more.
 	known *knownValues
+	// people holds the values that stand for a person (names, emails, phone numbers, ids), sorted.
+	people []string
+}
+
+// addPerson keeps v in people when tok stands for a person. A part stands for a word of one
+// record's text, not for a person.
+func (t *Table) addPerson(tok string, v any) {
+	text, ok := v.(string)
+	if !ok || !personKinds[KindOf(tok)] {
+		return
+	}
+	if _, _, part := partOf(tok); part {
+		return
+	}
+	i, _ := slices.BinarySearch(t.people, text)
+	t.people = slices.Insert(t.people, i, text)
 }
 
 // NewTable returns an empty table.
@@ -476,6 +492,7 @@ func ParseTable(raw []byte) (*Table, error) {
 	}
 	for tok, v := range m {
 		t.m[tok] = v
+		t.addPerson(tok, v)
 		if whole, n, ok := partOf(tok); ok {
 			if s, isText := v.(string); isText {
 				t.parts[whole+"\x00"+s] = tok
@@ -558,6 +575,7 @@ func (t *Table) newToken(value any, kind string) string {
 		tok = fmt.Sprintf("[%s %d]", kind, t.counts[kind])
 	}
 	t.m[tok] = value
+	t.addPerson(tok, value)
 	t.byVal[k] = tok
 	return tok
 }

@@ -4,7 +4,7 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
-- **AI tools read much less through incentru.** Nothing about your setup changes, and every lock and
+- **AI tools read much less through incentru.** Existing setups keep working, and every lock and
   approval holds as before.
   - With more than 30 actions connected, incentru lists a few general tools (`read_action_help`,
     `read_action` and, while changes wait for your approval, `run_action`) in place of one tool for each

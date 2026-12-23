@@ -86,17 +86,7 @@ func newRecordNames(record map[string]any, t *Table, s Settings, conn string) *r
 	// A person's value the chat already holds behind a placeholder (an email, a phone number, a
 	// name or an id) keeps it in the text, though this record does not hold it: the model never
 	// gets both a placeholder and its value. It is matched as a whole word.
-	var known []string
-	for tok, v := range t.m {
-		if _, _, part := partOf(tok); part {
-			continue // a part stands for a word of one record's text, not for a person
-		}
-		if text, ok := v.(string); ok && personKinds[KindOf(tok)] {
-			known = append(known, text)
-		}
-	}
-	sort.Strings(known)
-	for _, text := range known {
+	for _, text := range t.people {
 		n.add(text, candidate{value: text, known: true, rank: 4})
 	}
 	return n

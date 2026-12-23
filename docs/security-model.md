@@ -339,9 +339,10 @@ still come back in the part `incentru` writes.
   such as a refund): such a change waits for approval whatever the locks say. Like the lock,
   `always_approve` holds changes asked for through `incentru mcp`, not tasks InCentru Cloud sends.
 - **Changes the organisation approves.** When the organisation requires an approver for changes AI tools
-  make, each change is sent on its own (a list of inputs is refused): `incentru mcp` on an enrolled node sends the change (except on connections the organisation
+  make, `incentru mcp` on an enrolled node sends each change (except on connections the organisation
   exempts) to InCentru Cloud with the person's API token and runs it only after an approver approves it
-  and the node claims that approval, once, for exactly that call. InCentru Cloud receives the tool,
+  and the node claims that approval, once, for exactly that call. Changes go one at a time: a list of
+  inputs is refused. InCentru Cloud receives the tool,
   connection and action names and the input: when `incentru up` runs here and holds the org key, each
   string and number in it is sealed under the org key as run data, so only a node holding the key opens
   it for an approver, while the input's keys, booleans and nulls stay clear; without the key, or under
