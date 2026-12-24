@@ -142,7 +142,9 @@ Application Passwords.
 ### Looking at an address
 
 When a person asks what is at an address, incentru reads at most 16 pages there, at most 1 MiB of each,
-within 12 seconds. It sends no cookie, key or password, and only reads (`GET`).
+within 12 seconds. When a WordPress site is there, it then asks that site whether its sign-in button can
+work, as it does before a sign-in: the start of its API and its home page, within 5 seconds. It sends no
+cookie, key or password, and only reads (`GET`).
 
 - It asks only the address the person typed and, when its first page sends elsewhere, the address that one
   names. A page on the internet can't send it to this computer or the local network.

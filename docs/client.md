@@ -87,8 +87,8 @@ The first time you open the app, and while you have no system, it offers to set 
 Quick start (`#start/quick`) asks:
 
 1. **What do you look after?** Tiles for a website, an online shop, Google Workspace, Microsoft 365,
-   shared files, a helpdesk, laptops and devices, or something else. Pick any number. Above them, type an address to see what is there and add it at once, as
-   in **Add a system**.
+   shared files, a helpdesk, laptops and devices, or something else. Pick any number. Above them, type
+   an address to see what is there and add it at once, as in **Add a system**.
 
    ![What do you look after?](images/first-run-what.png)
 

@@ -260,9 +260,10 @@ func TestLookFollowsNoNameIntoTheLocalNetwork(t *testing.T) {
 	w := newWeb(t, map[string]http.HandlerFunc{
 		"https://example.org":        pages(map[string]string{"/": "-> https://inside.example.net/"}),
 		"https://wiki.example.org":   pages(map[string]string{"/": "-> https://inside.example.net/"}),
+		"https://blog.example.org":   pages(map[string]string{"/": "/wp-content/"}),
 		"https://inside.example.net": pages(map[string]string{"/": "/wp-content/"}),
 	})
-	at := map[string]string{"example.org": "93.184.215.14", "wiki.example.org": "10.0.0.8", "inside.example.net": "10.0.0.7"}
+	at := map[string]string{"example.org": "93.184.215.14", "blog.example.org": "93.184.215.14", "wiki.example.org": "10.0.0.8", "inside.example.net": "10.0.0.7"}
 	tr := w.Client.Transport.(*http.Transport)
 	dial := tr.DialContext
 	tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
@@ -280,6 +281,16 @@ func TestLookFollowsNoNameIntoTheLocalNetwork(t *testing.T) {
 	// A site that is on the local network itself may send to another there.
 	if got, err := Look(t.Context(), w.Client, "wiki.example.org", rules(t)); err != nil || got.Address != "https://inside.example.net" {
 		t.Fatalf("%+v %v", got, err)
+	}
+	// What is asked after the look goes nowhere else either, when the name leads elsewhere by then.
+	got, err := Look(t.Context(), w.Client, "blog.example.org", rules(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	at["blog.example.org"] = "10.0.0.7"
+	if resp, err := got.Client.Get("https://blog.example.org/wp-json/"); err == nil {
+		resp.Body.Close()
+		t.Fatal("the site led into the local network after the look")
 	}
 }
 

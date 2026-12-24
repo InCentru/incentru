@@ -32,6 +32,8 @@
 
   let found = $state<Found | null>(null);
   let problem = $state("");
+  // tries counts the looks at this address: another one starts when it changes.
+  let tries = $state(0);
   let picked = $state<string[]>([]);
   // What became of each system in this list, by key.
   let added = $state<Record<string, { name: string; result?: TestResult }>>({});
@@ -42,6 +44,7 @@
 
   $effect(() => {
     const typed = address;
+    void tries;
     let over = false;
     found = null;
     problem = "";
@@ -156,6 +159,7 @@
 <section class="found" aria-label={t("What is at this address")} aria-busy={!found && !problem}>
   {#if problem}
     <ErrorBox text={problem} />
+    <div><Button onclick={() => tries++}>{t("Try again")}</Button></div>
   {:else if !found}
     <p class="dim" role="status">{t("Looking at {address}…", { address })}</p>
   {:else}

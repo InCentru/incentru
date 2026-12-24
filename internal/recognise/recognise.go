@@ -71,6 +71,9 @@ type Found struct {
 	Moved   bool
 	// Systems are the ones recognised, a system before the parts of it.
 	Systems []System
+	// Client asks the site more. Like Look, it makes no connection to this computer or the local
+	// network when the site typed is on the internet.
+	Client *http.Client
 }
 
 // Look reads the site at typed and says which of rules hold there.
@@ -110,7 +113,7 @@ func Look(ctx context.Context, client *http.Client, typed string, rules []Rule) 
 	l := &look{r: r, origin: origin, host: at.Hostname(), homes: map[string]connector.SitePage{}, found: map[string]System{}, base: map[string]string{}}
 	l.homes[base] = l.at(home, base)
 	l.systems(ctx, base, rules)
-	return Found{Address: origin + base, Moved: !strings.EqualFold(at.Hostname(), u.Hostname()), Systems: l.list(rules)}, nil
+	return Found{Address: origin + base, Moved: !strings.EqualFold(at.Hostname(), u.Hostname()), Systems: l.list(rules), Client: &r.client}, nil
 }
 
 // address reads what the person typed. bare is true when it names no scheme.

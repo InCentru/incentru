@@ -78,6 +78,7 @@ func (o *nodeOps) Recognise(ctx context.Context, address string) (client.Recogni
 		}
 		return client.Recognised{}, err
 	}
+	defer found.Client.CloseIdleConnections()
 	_, data, err := o.open()
 	if err != nil {
 		return client.Recognised{}, err
@@ -105,7 +106,7 @@ func (o *nodeOps) Recognise(ctx context.Context, address string) (client.Recogni
 		if s.SignIn != "" {
 			s.Group = s.SignIn + " " + f.Address
 			if _, asked := problems[s.Group]; !asked {
-				problems[s.Group] = whyNoButton(ctx, web, lang, s.SignIn, f.Address)
+				problems[s.Group] = whyNoButton(ctx, found.Client, lang, s.SignIn, f.Address)
 			}
 			s.Problem = problems[s.Group]
 		}
