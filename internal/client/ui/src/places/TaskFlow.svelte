@@ -559,6 +559,10 @@
     td::before{content:attr(data-label);color:var(--text-2)}
   }
   .who th{border-top:1px solid var(--border);color:var(--text);font-weight:600}
+  @media (max-width:640px){
+    .who{padding:0}
+    .who th{display:block;border-top:0}
+  }
   .group{display:flex;flex-direction:column;gap:8px}
   .group ul{display:flex;flex-direction:column;max-height:320px;overflow-y:auto;border:1px solid var(--border);border-radius:14px}
   .group li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:4px 16px}
