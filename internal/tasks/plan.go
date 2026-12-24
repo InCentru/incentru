@@ -1037,21 +1037,26 @@ func sortedKeys(m map[string]any) []string {
 
 // Binding is what the plan changes, for binding an approval to it: each change step that is on,
 // with the input of each of its items, and whether it is worked out when it runs. A step of an
-// own task that is worked out when it runs counts with where its details come from, also when it
+// own task that waits for an earlier one counts with where its details come from, also when it
 // only reads: a later change may use what it finds. Two plans with the same binding make the same
 // changes.
 func (p *Plan) Binding() []any {
 	var out []any
 	for _, sys := range p.Systems {
-		if sys.Later && !sys.Off && sys.LeftOut == nil {
-			from := map[string]any{}
+		waits := sys.Stage != "" && !sys.Off && sys.LeftOut == nil &&
+			(sys.Later || slices.ContainsFunc(sys.Steps, func(st *Step) bool { return st.Later && st.On }))
+		if waits {
+			from, answers := map[string]any{}, map[string]any{}
 			for _, g := range sys.Given {
 				from[g.Key] = g.OwnValue
+				if g.Ask != "" {
+					answers[g.Key] = p.Inputs[g.Ask]
+				}
 			}
-			out = append(out, map[string]any{"stage": sys.name(), "of": sys.StageOf, "known": sys.Known, "from": from})
+			out = append(out, map[string]any{"stage": sys.name(), "of": sys.StageOf, "known": sys.Known, "from": from, "answers": answers})
 		}
 		for _, st := range sys.Steps {
-			if !st.Changes || !st.On || st.Skipped {
+			if !st.On || st.Skipped || !st.Changes && !(waits && st.Later) {
 				continue
 			}
 			var items []any

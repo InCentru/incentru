@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -351,6 +352,28 @@ func TestBindingCoversWhatIsWorkedOutLater(t *testing.T) {
 	}
 	if a := binding("a"); a != binding("a") || a == binding("b") || a == binding("c") {
 		t.Fatal("two plans that send different things have the same binding")
+	}
+}
+
+func TestBindingCoversAReadThatWaitsForAChange(t *testing.T) {
+	ask := `{"key":"which","label":"Which orders?","type":"text"%s}`
+	steps := `{"key":"first","system":"shop","action":"note","input":{"id":{"always":"1"}}},` +
+		`{"key":"find","system":"shop","action":"list","input":{"status":%s}},` +
+		`{"key":"tell","system":"desk","action":"send","input":{"text":{"from":{"step":"find","value":"title"}}}}`
+	always := func(status string) string { return own("", fmt.Sprintf(steps, `{"always":"`+status+`"}`)) }
+	asked := func(preset string) string {
+		return own(fmt.Sprintf(ask, `,"default":"`+preset+`"`), fmt.Sprintf(steps, `{"ask":"which"}`))
+	}
+	e, _ := ownEngine(t, nil, map[string]string{"a": always("on-hold"), "b": always("paid"), "c": asked("on-hold"), "d": asked("paid")})
+	binding := func(id string) string {
+		raw, _ := json.Marshal(planOwnTask(t, e, id, Request{}).Binding())
+		return string(raw)
+	}
+	if a := binding("a"); a != binding("a") || a == binding("b") {
+		t.Fatal("a read that waits for a change looks for something else, with the same binding")
+	}
+	if binding("c") == binding("d") {
+		t.Fatal("a read that waits for a change is asked for something else, with the same binding")
 	}
 }
 
