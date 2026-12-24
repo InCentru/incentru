@@ -9,6 +9,7 @@
   import { decide, minutesLeft, sentence, who } from "../lib/approvals";
   import type { ApprovalDetail } from "../lib/approvals";
   import { t, tn } from "../lib/i18n";
+  import { to } from "../lib/router";
   import { app, toast } from "../lib/store.svelte";
   import type { Preview } from "../lib/types";
   import { when } from "../lib/when";
@@ -16,6 +17,7 @@
   import ErrorBox from "../parts/ErrorBox.svelte";
   import Icon from "../parts/Icon.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
+  import TaskLook from "../parts/TaskLook.svelte";
 
   const id = app.route.arg || "";
   let d = $state.raw<ApprovalDetail>();
@@ -149,6 +151,20 @@
     </section>
   {:else if c.routine}
     <p class="quiet">{t("The routine {name} asked", { name: c.routine })}</p>
+  {/if}
+
+  {#if c.written}
+    <section class="panel">
+      <h2>{t("What your AI tool wrote")}</h2>
+      <p class="quiet">{t("This is the whole job: incentru runs these steps and nothing else.")}</p>
+      <TaskLook look={c.written.look} />
+      {#if !approvalsOnly()}
+        <div class="buttons">
+          {#if c.written.saved}<Button href={to("task", "own:" + c.written.saved)}>{t("Open your saved task")}</Button>
+          {:else}<Button href={to("own-task", "written:" + c.written.id)}>{t("Save it as your task")}</Button>{/if}
+        </div>
+      {/if}
+    </section>
   {/if}
 
   {#if c.steps && c.steps.length}

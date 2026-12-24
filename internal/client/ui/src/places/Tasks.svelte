@@ -4,12 +4,12 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { get, post } from "../lib/api";
+  import { api, get, post } from "../lib/api";
   import { setMade } from "../lib/draft";
   import { t } from "../lib/i18n";
   import { to } from "../lib/router";
   import { answers, app, ask, refreshOverview } from "../lib/store.svelte";
-  import type { OwnTask, RoutineSummary, TaskRun } from "../lib/types";
+  import type { OwnTask, RoutineSummary, TaskRun, WrittenTask } from "../lib/types";
   import { when } from "../lib/when";
   import Button from "../parts/Button.svelte";
   import Dot from "../parts/Dot.svelte";
@@ -18,7 +18,7 @@
   import Icon from "../parts/Icon.svelte";
   import PageHeader from "../parts/PageHeader.svelte";
   import Section from "../parts/Section.svelte";
-  import { dot, groups, over, ownId, stateWords } from "./tasks";
+  import { dot, groups, line, over, ownId, stateWords } from "./tasks";
 
   const LATELY = 5;
   const TO_PICK = 30;
@@ -29,6 +29,7 @@
     refreshOverview().catch(() => {});
     get<RoutineSummary[] | null>("/api/routines").then((r) => (app.routinesOn = (r || []).filter((x) => x.on).length), () => {});
     get<TaskRun[] | null>("/api/runs").then((r) => (runs = r || []), () => {});
+    get<WrittenTask[] | null>("/api/written-tasks").then((w) => (written = w || []), () => {});
     try {
       await ask("tasks", "/api/tasks");
     } catch (e) {
@@ -36,6 +37,18 @@
     }
     loaded = true;
   });
+
+  // The tasks an AI tool wrote, until the person saves them or says no.
+  let written = $state.raw<WrittenTask[]>([]);
+  async function dismiss(w: WrittenTask) {
+    problem = "";
+    try {
+      await api("DELETE", `/api/written-tasks/${encodeURIComponent(w.id.slice("written:".length))}`);
+      written = written.filter((x) => x.id !== w.id);
+    } catch (e) {
+      problem = (e as Error).message;
+    }
+  }
 
   // Several things done lately can become one task, in the order they were done.
   let picking = $state(false);
@@ -90,6 +103,26 @@
       <Button href={to("own-task", "new")}>{t("Make a task")}</Button>
       <Button kind="quiet" href="#open-task">{t("Open a task from a file")}</Button>
     </div>
+  {/if}
+  {#if !system && written.length}
+    <section class="group" aria-labelledby="g-written">
+      <h2 id="g-written">{t("Written by your AI tool")}</h2>
+      <p class="quiet">{t("Save one to run it again without an AI tool. The others go after 30 days.")}</p>
+      <ul class="runs">
+        {#each written as w (w.id)}
+          <li class="written">
+            <a href={to("task", w.id)}>
+              <span class="name">{w.title}</span>
+              <span class="line">{#if w.problem}<Dot state="bad" />{w.problem}{:else}{[w.ai_tool, when(w.time), line(w)].filter(Boolean).join(" · ")}{/if}</span>
+            </a>
+            <div class="buttons">
+              <Button href={to("own-task", w.id)} label={t("Save {name}", { name: w.title })}>{t("Save")}</Button>
+              <Button kind="quiet" label={t("No thanks to {name}", { name: w.title })} onclick={() => dismiss(w)}>{t("No thanks")}</Button>
+            </div>
+          </li>
+        {/each}
+      </ul>
+    </section>
   {/if}
   {#each shown as group (group.key)}
     <section class="group" aria-labelledby={"g-" + group.key}>
@@ -152,6 +185,10 @@
   .runs{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
   .runs li + li{border-top:1px solid var(--border)}
   .runs a{display:flex;flex-direction:column;gap:2px;min-height:64px;justify-content:center;padding:12px 24px;color:var(--text);text-decoration:none}
+  .written{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding-right:20px}
+  .written a{flex:1 1 280px}
+  .written .buttons{padding:0 0 12px 24px}
+  @media (min-width:640px){.written .buttons{padding:0}}
   .tick{display:flex;align-items:center;gap:16px;min-height:64px;padding:12px 24px;cursor:pointer}
   .tick:hover{background:var(--tile-over)}
   .what{display:flex;flex-direction:column;gap:2px;min-width:0}

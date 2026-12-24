@@ -30,6 +30,7 @@
         </div>
         {#if !s.known}<p class="note">{t("Its integration is not here, so this is the name the file gives.")}</p>{/if}
         {#if s.optional}<p class="note">{s.off ? t("Left out, unless you turn it on") : t("Can be left out")}</p>{/if}
+        {#if s.each?.length}<ul class="each">{#each s.each as e, i (i)}<li>{e}</li>{/each}</ul>{/if}
         {#if s.parts?.length}
           <ul class="parts">
             {#each s.parts as p, i (i)}{#each p.steps as st (st.id)}<li>{#if s.parts.length > 1}{p.system} · {/if}{st.title}{#if !st.on}<span class="note"> · {t("left out, unless you turn it on")}</span>{/if}</li>{/each}{/each}
@@ -65,6 +66,7 @@
   dt{color:var(--text-2);font-size:15px;overflow-wrap:anywhere}
   dd{margin:0;overflow-wrap:anywhere}
   .value{white-space:pre-wrap}
+  .each{display:flex;flex-direction:column;gap:2px}
   .parts{padding-left:18px;list-style:disc}
   @media (max-width:640px){dl > div{grid-template-columns:1fr}}
 </style>

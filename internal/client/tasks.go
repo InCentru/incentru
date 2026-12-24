@@ -66,6 +66,8 @@ type TaskSummary struct {
 	Own     bool   `json:"own,omitempty"`
 	File    bool   `json:"file,omitempty"`
 	Problem string `json:"problem,omitempty"`
+	// Written says an AI tool wrote the task, and nobody saved it as their own yet.
+	Written bool `json:"written,omitempty"`
 	// Alone says the task cannot be a step of a task a person makes.
 	Alone bool `json:"alone,omitempty"`
 }
@@ -122,13 +124,20 @@ type TaskForm struct {
 	Starts string `json:"starts,omitempty"`
 	// Outputs are what a single action gives, for a later step of an own task to use.
 	Outputs []TaskOutput `json:"outputs,omitempty"`
+	// Look says all a task an AI tool wrote does. It holds real values, so it is not there when
+	// none are shown.
+	Look *OwnTaskLook `json:"look,omitempty"`
 }
 
-// TaskOutput is a value an action gives. Many says there can be several.
+// TaskOutput is a value an action gives. Many says there can be several: List is where the list
+// they are in stands, and ListLabel and Field name the list and the value in it.
 type TaskOutput struct {
-	Path  string `json:"path"`
-	Label string `json:"label"`
-	Many  bool   `json:"many,omitempty"`
+	Path      string `json:"path"`
+	Label     string `json:"label"`
+	Many      bool   `json:"many,omitempty"`
+	List      string `json:"list,omitempty"`
+	ListLabel string `json:"list_label,omitempty"`
+	Field     string `json:"field,omitempty"`
 }
 
 // TaskSuggestion is a login and an address nobody has yet, "" when nothing can be suggested.

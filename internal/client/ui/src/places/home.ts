@@ -165,8 +165,16 @@ function today(a: Answers): string {
 function offer(a: Answers): Offer | null {
   const o = a.offer;
   if (!o) return null;
+  const title = tn(o.times, "Your AI did this {n} time in the last 30 days", "Your AI did this {n} times in the last 30 days");
+  const what = [o.title, ...o.systems].join(" · ");
+  if (o.written) {
+    return { title, lines: [what, t("It wrote the steps down. Save them as a task to do this without using AI.")], button: t("See and save the task"), href: to("own-task", o.written), from: o };
+  }
+  if (o.steps?.length) {
+    return { title, lines: [what, t("No task does this yet. Make one of these steps to do it without using AI, or ask your AI tool to write it with all the details.")], button: t("Make a task"), href: to("own-task", "new"), from: o };
+  }
   return {
-    title: tn(o.times, "Your AI did this {n} time in the last 30 days", "Your AI did this {n} times in the last 30 days"),
+    title,
     lines: [
       [o.title, ...o.systems].join(" · "),
       !o.routine

@@ -23,6 +23,7 @@
   import ReportPage from "../parts/ReportPage.svelte";
   import Shown from "../parts/Shown.svelte";
   import Steps from "../parts/Steps.svelte";
+  import TaskLook from "../parts/TaskLook.svelte";
   import Welcome from "../parts/Welcome.svelte";
   import { byPerson, changes, choosing, chosen, count, csv, fillIn, leftOut, needed, over, ownId, permanent, routineFrom, stages, systemKey, undoable } from "./tasks";
 
@@ -150,7 +151,7 @@
   const names = $derived([who ? t("Who") : t("Details"), t("What happens"), t("Check"), t("Done")]);
   // Making the same new person's accounts again helps nobody: only the ready-made routine, which
   // takes each new person from another system, does.
-  const repeats = $derived((!form?.suggests || !!ready) && !group.length);
+  const repeats = $derived((!form?.suggests || !!ready) && !group.length && !form?.written);
   const canGoOn = $derived(!!form && form.inputs.every((i) => !i.required || !needed(i, stepsOn) || filled(values[i.key]) || (i.key === form!.many && group.length > 0)) && (!later || !!at));
   const shownInputs = $derived((form?.inputs || []).filter((i) => !i.more && needed(i, stepsOn) && !(group.length && i.key === form?.many)));
   const moreInputs = $derived((form?.inputs || []).filter((i) => i.more && needed(i, stepsOn)));
@@ -353,7 +354,7 @@
   {:else if p.results?.length}
     <Button onclick={save}>{t("Save as a file")}</Button>
   {/if}
-  <Button onclick={routine}>{t("Make it a routine")}</Button>
+  {#if !form?.written}<Button onclick={routine}>{t("Make it a routine")}</Button>{/if}
 {/snippet}
 {#snippet replaced(p: TaskPlan)}
   {#if p.page}<p class="quiet">{t("Names and email addresses in the file are replaced. You can put them back on this computer from Copy safely.")}</p>{/if}
@@ -367,6 +368,11 @@
   <div class="top" bind:this={top}>
     <a class="back" href={back.href}><Icon name="back" size={18} />{back.label}</a>
     <PageHeader title={form.title} line={form.description || (form.changes ? t("Nothing changes until you say yes.") : "")} />
+    {#if form.written && step === 0}
+      <p class="quiet">{t("Your AI tool wrote this. Save it to keep it and run it again without an AI tool.")}</p>
+      {#if form.look}<section class="panel"><TaskLook look={form.look} /></section>{/if}
+      <div class="buttons"><Button href={to("own-task", id)}>{t("Save it as your task")}</Button></div>
+    {/if}
     {#if own && step === 0}<div class="buttons"><Button href={to("own-task", own)}>{t("Change this task")}</Button></div>{/if}
     {#if !onePage}<Steps steps={stops.map((s) => names[s])} now={stops.indexOf(step)} />{/if}
   </div>
@@ -537,7 +543,7 @@
       {#if run.passwords && run.state !== "undone"}<MadePasswords {run} />{/if}
       <RunSteps systems={run.systems} />
       {#if run.welcome}<Welcome welcome={run.welcome} id={run.id} />{/if}
-      {#each (!own && run.results) || [] as r, i (i)}<Shown shown={r} />{/each}
+      {#each (!form.own && run.results) || [] as r, i (i)}<Shown shown={r} />{/each}
       {#if undo}
         <div class="confirm" role="group" aria-label={t("Undo")}>
           <h3>{t("Undo will do this:")}</h3>
@@ -557,7 +563,8 @@
       {/if}
       <div class="buttons">
         {#if repeats && over(run) && run.state !== "undone"}<Button onclick={routine}>{t("Make it a routine")}</Button>{/if}
-        {#if !own && !group.length && !form.alone && over(run) && run.state !== "undone"}<Button disabled={busy} onclick={keep}>{t("Save as a task")}</Button>{/if}
+        {#if form.written}<Button href={to("own-task", id)}>{t("Save it as your task")}</Button>{/if}
+        {#if !form.own && !group.length && !form.alone && over(run) && run.state !== "undone"}<Button disabled={busy} onclick={keep}>{t("Save as a task")}</Button>{/if}
         {#if run.can_undo && !undo}<Button disabled={busy} onclick={askUndo}>{tn(plan?.changes || 0, "Undo the change", "Undo the {n} changes")}</Button>{/if}
         {#if run.state === "scheduled"}<Button href={to("run", run.id)}>{t("See or cancel it")}</Button>{/if}
         <Button kind="primary" size="large" href="#home">{t("Back to Home")}</Button>

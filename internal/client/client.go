@@ -635,6 +635,9 @@ type ApprovalDetail struct {
 	// like Preview.
 	Task  string             `json:"task,omitempty"`
 	Steps []approval.Preview `json:"steps,omitempty"`
+	// Written is the task it runs when an AI tool wrote that task, with all its steps in words.
+	// It holds real values, so it is not there when none are shown.
+	Written *ApprovalWritten `json:"written,omitempty"`
 	// Reason is what the person wrote when they rejected the change.
 	Reason string `json:"reason,omitempty"`
 }

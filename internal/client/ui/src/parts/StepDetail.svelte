@@ -4,13 +4,14 @@
 -->
 <script lang="ts">
   import { t } from "../lib/i18n";
-  import { newQuestion, sources, suiting, takesAll, type Model } from "../lib/owntask";
+  import { items, newQuestion, sources, suiting, takesAll, takesDate, type Model } from "../lib/owntask";
   import type { TaskInput } from "../lib/types";
   import Input from "./Input.svelte";
 
   /**
    * One detail of a step of a task a person makes, and where it comes from each time: always the
-   * same, asked for, or from what an earlier step gives.
+   * same, asked for, from what an earlier step gives, from each thing the step goes through, or a
+   * date counted from the day the task runs.
    */
   let { model = $bindable(), n, input }: { model: Model; n: number; input: TaskInput } = $props();
 
@@ -18,6 +19,7 @@
   const detail = $derived(step.details[input.key]);
   const id = $derived(`${step.key}-${input.key}`);
   const from = $derived(sources(model, n, input));
+  const each = $derived(items(model, n, input));
   const asked = $derived(suiting(model, n, input));
   const question = $derived.by(() => {
     const d = detail;
@@ -31,6 +33,8 @@
     if (kind === "always") step.details[input.key] = { kind, value: undefined };
     else if (kind === "ask") step.details[input.key] = { kind, question: asked[0]?.key || newQuestion(model, input) };
     else if (kind === "from") step.details[input.key] = { kind, step: "", value: "", all: false };
+    else if (kind === "item") step.details[input.key] = { kind, field: "" };
+    else if (kind === "date") step.details[input.key] = { kind, days: 0 };
     else delete step.details[input.key];
   }
   function take(v: string) {
@@ -47,6 +51,8 @@
     {#if input.type !== "password"}<option value="always">{t("Always this")}</option>{/if}
     <option value="ask">{t("Ask me")}</option>
     {#if from.length || detail?.kind === "from"}<option value="from">{t("From an earlier step")}</option>{/if}
+    {#if each.length || detail?.kind === "item"}<option value="item">{t("From each one")}</option>{/if}
+    {#if takesDate(input) || detail?.kind === "date"}<option value="date">{t("A date, counted from the day it runs")}</option>{/if}
   </select>
   {#if detail?.kind === "always"}
     <div class="value"><Input {input} {system} {id} bind:value={detail.value} /></div>
@@ -67,6 +73,13 @@
         <Input input={{ ...input, key: question.key, label: t("Filled in beforehand"), required: false, help: "" }} id={id + "-preset"} bind:value={question.preset} />
       {/if}
     {/if}
+  {:else if detail?.kind === "item"}
+    <select class="in" aria-label={t("Which value")} value={detail.field} onchange={(e) => (step.details[input.key] = { kind: "item", field: e.currentTarget.value })}>
+      {#if !each.some((f) => detail.kind === "item" && f.field === detail.field)}<option value={detail.field}>{detail.field || t("Choose…")}</option>{/if}
+      {#each each as f (f.field)}<option value={f.field}>{f.label}</option>{/each}
+    </select>
+  {:else if detail?.kind === "date"}
+    <label class="days"><input class="in" {id} type="number" min="0" max="3660" bind:value={detail.days} />{t("days before the day it runs")}</label>
   {:else if detail?.kind === "from"}
     <select class="in" aria-label={t("Which value")} value={source ? chosen : ""} onchange={(e) => take(e.currentTarget.value)}>
       {#if !source}<option value="">{t("Choose…")}</option>{/if}
@@ -88,6 +101,8 @@
   .label{font-size:16px;font-weight:500}
   .tag{color:var(--text-2);font-weight:400}
   .kind{max-width:320px}
+  .days{display:flex;align-items:center;gap:12px}
+  .days .in{width:110px}
   .ask{color:var(--text-2);font-size:14px}
   /* The detail's name stands above already. */
   .value{width:100%}

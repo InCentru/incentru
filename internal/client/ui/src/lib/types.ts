@@ -307,6 +307,8 @@ export interface TaskSummary {
   own?: boolean;
   file?: boolean;
   problem?: string;
+  /** An AI tool wrote it, and nobody saved it as their own yet. */
+  written?: boolean;
   /** It cannot be a step of a task a person makes. */
   alone?: boolean;
 }
@@ -393,6 +395,10 @@ export interface TaskOutput {
   path: string;
   label: string;
   many?: boolean;
+  /** Where the list it is in stands, what that list is called, and the value's name in it. */
+  list?: string;
+  list_label?: string;
+  field?: string;
 }
 
 export interface TaskForm extends TaskSummary {
@@ -405,6 +411,8 @@ export interface TaskForm extends TaskSummary {
   starts?: string;
   /** What a single action gives. */
   outputs?: TaskOutput[];
+  /** All a task an AI tool wrote does, in words. */
+  look?: OwnTaskLook;
 }
 
 /** TaskSuggestion is a login and an address nobody has yet, and where the typed ones are in use. */
@@ -529,14 +537,25 @@ export interface OwnTaskFileStep {
   optional?: boolean;
   off?: boolean;
   choices?: Record<string, boolean>;
+  /** The step runs once for each thing in a list, or for those that meet every condition. */
+  each?: { step: string; list?: string; where?: OwnTaskWhere[] };
   input?: Record<string, OwnTaskValue>;
 }
 
-/** OwnTaskValue is where a detail comes from: one of the three. */
+/** OwnTaskWhere is a condition on a field of a thing in the list. */
+export interface OwnTaskWhere {
+  field: string;
+  is: string;
+  value?: unknown;
+}
+
+/** OwnTaskValue is where a detail comes from: one of the five. */
 export interface OwnTaskValue {
   always?: unknown;
   ask?: string;
   from?: { step: string; value: string; take?: string };
+  item?: string;
+  days_ago?: number;
 }
 
 /** OwnTask is a task a person made, with the id of the form of what each step runs. */
@@ -546,6 +565,12 @@ export interface OwnTask {
   forms: string[];
   file?: boolean;
   problem?: string;
+}
+
+/** WrittenTask is a task an AI tool wrote, which the person can save as their own. */
+export interface WrittenTask extends TaskSummary {
+  ai_tool?: string;
+  time: string;
 }
 
 /** OwnTaskShared is a task ready to save as a file for somebody else. */
@@ -574,6 +599,8 @@ export interface OwnTaskLookStep {
   changes: boolean;
   optional?: boolean;
   off?: boolean;
+  /** What it goes through, one after another, then each condition. */
+  each?: string[];
   details: { label: string; kind: "always" | "ask" | "from"; says: string }[];
   parts?: TaskFormSystem[];
 }
@@ -807,6 +834,11 @@ export interface JobOffer {
   title: string;
   systems: string[];
   task?: string;
+  /** The task an AI tool wrote for it each time. */
+  written?: string;
+  /** What it did, as the ids of forms, when no task does it; and what to ask an AI tool to write one. */
+  steps?: string[];
+  request?: string;
   /** A routine that does the job at its usual time, for the editor: it is off until the person turns it on. */
   routine?: Routine;
 }

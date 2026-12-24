@@ -20,6 +20,7 @@ import (
 	"github.com/InCentru/incentru/internal/locks"
 	"github.com/InCentru/incentru/internal/masking"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+	"github.com/InCentru/incentru/internal/repeats"
 	"github.com/InCentru/incentru/internal/secrets"
 	"github.com/InCentru/incentru/internal/tasks"
 )
@@ -420,5 +421,25 @@ func TestAJobPicksByWhatTheAIToolSeesAlsoWhileItRuns(t *testing.T) {
 	}
 	if text, isErr := resultText(t, got[5]); isErr || !strings.Contains(text, "nothing to do") || len(j.changes()) != 4 {
 		t.Fatalf("by a hidden name in a plain field: %s %q", text, j.changes())
+	}
+}
+
+// A job done several times that no task does is named by its steps, where it could be written.
+func TestUsualJobsWithoutATaskAreNamedByTheirSteps(t *testing.T) {
+	cfg, _, _, _ := jobConfig(t)
+	cfg.UsualJobs = func() []repeats.Job {
+		return []repeats.Job{{Key: "steps:a", Calls: 4, Steps: []repeats.Step{{Connection: "site", Action: "list_users"}, {Connection: "shop", Action: "write_post"}}},
+			{Key: "steps:b", Calls: 4, Steps: []repeats.Step{{Connection: "gone", Action: "list_users"}, {Connection: "shop", Action: "write_post"}}}}
+	}
+	list := func() string {
+		text, _ := resultText(t, stepSession(t, cfg, initialize, call(2, "connections", `{}`))[2])
+		return text
+	}
+	if text := list(); !strings.Contains(text, `"usual_jobs":[{"steps":["site/list_users","shop/write_post"]}]`) {
+		t.Errorf("connections: %s", text)
+	}
+	cfg.Locks = locks.Locks{ReadOnly: true}
+	if text := list(); strings.Contains(text, "usual_jobs") {
+		t.Errorf("under read_only: %s", text)
 	}
 }

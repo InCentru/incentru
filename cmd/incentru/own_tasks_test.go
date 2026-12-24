@@ -10,8 +10,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/tasks"
 )
@@ -114,7 +116,7 @@ func TestATaskIsMadeSharedAndOpenedInTheApp(t *testing.T) {
 		Steps: []contract.OwnStep{
 			{Key: "a", System: "s1", Action: "echo", Input: map[string]contract.OwnValue{"message": {Always: "Write to mei.chen@example.org"}}},
 			{Key: "b", System: "s1", Action: "echo", Input: map[string]contract.OwnValue{"message": {Always: "Done"}}}}}
-	saved, err := ops.SaveOwnTask(ctx, "", made)
+	saved, err := ops.SaveOwnTask(ctx, "", "", made)
 	if err != nil || saved.Task.Systems["s1"].ID == "" || saved.Task.Systems["s1"].Integration != "echo" {
 		t.Fatalf("saved: %v %+v", err, saved)
 	}
@@ -149,7 +151,7 @@ func TestATaskIsMadeSharedAndOpenedInTheApp(t *testing.T) {
 	if list, _ := other.Tasks(ctx, ""); slices.ContainsFunc(list, func(k client.TaskSummary) bool { return k.Own }) {
 		t.Fatal("opening a file added it")
 	}
-	added, err := other.SaveOwnTask(ctx, "", look.Task)
+	added, err := other.SaveOwnTask(ctx, "", "", look.Task)
 	if err != nil || added.Task.Systems[look.Systems[0].Key].Name != "two" {
 		t.Fatalf("added: %v %+v", err, added)
 	}
@@ -158,5 +160,115 @@ func TestATaskIsMadeSharedAndOpenedInTheApp(t *testing.T) {
 	}
 	if _, err := other.OwnTask(ctx, added.ID); err == nil {
 		t.Fatal("a deleted task is still there")
+	}
+}
+
+func TestAJobAnAIToolWroteIsSavedAndRunsWithoutIt(t *testing.T) {
+	ctx := context.Background()
+	vars := standaloneEnv(t)
+	installChanged(t, vars, "example_helpdesk", func(map[string]any) {})
+	ops := testOps(t, vars)
+	if _, err := ops.SaveConnection(ctx, client.ConnectionEdit{New: true, Name: "demo", Connector: "example_helpdesk",
+		Set: map[string]any{"base_url": "https://helpdesk.example.org"}, Secrets: map[string]string{"api_token": "not-a-real-token"}}); err != nil {
+		t.Fatal(err)
+	}
+	e, err := ops.taskEngine()
+	if err != nil {
+		t.Fatal(err)
+	}
+	task, err := contract.ParseOwnTask([]byte(`{"name":"Remind","systems":{"a":{"integration":"example_helpdesk"}},
+	 "steps":[{"key":"one","system":"a","action":"list_tickets"},
+	  {"key":"two","system":"a","action":"add_comment",
+	   "each":{"step":"one","list":"tickets","where":[{"field":"assignee","is":"is_not","value":["Mei","Priya"]},{"field":"status","is":"empty"}]},
+	   "input":{"ticket_id":{"item":"id"},"body":{"always":"Any news?"}}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	conns, err := e.Conns()
+	if err != nil {
+		t.Fatal(err)
+	}
+	task.Systems["a"] = contract.OwnSystem{Integration: "example_helpdesk", ID: conns[0].ID, Name: "demo"}
+	w, err := e.Written().Save(tasks.Written{Task: task, AITool: "Example AI", Time: time.Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := tasks.PrefixWritten + w.ID
+
+	list, err := ops.WrittenTasks(ctx)
+	if err != nil || len(list) != 1 || !list[0].Written || list[0].AITool != "Example AI" || list[0].ID != id {
+		t.Fatalf("listed: %v %+v", err, list)
+	}
+	if all, _ := ops.Tasks(ctx, ""); slices.ContainsFunc(all, func(k client.TaskSummary) bool { return k.Written }) {
+		t.Error("it is among the tasks before anyone saved it")
+	}
+	if f, err := ops.TaskForm(ctx, "action:demo:list_tickets"); err != nil || !slices.Contains(f.Outputs, client.TaskOutput{Path: "tickets.id", Label: "Tickets · Id", Many: true, List: "tickets", ListLabel: "Tickets", Field: "id"}) {
+		t.Fatalf("what the list gives: %v %+v", err, f.Outputs)
+	}
+	if f, err := ops.TaskForm(ctx, id); err != nil || !f.Written || f.Problem != "" || f.Look == nil || len(f.Look.Steps[1].Each) != 3 {
+		t.Fatalf("its form: %v %+v", err, f)
+	}
+	change := approval.Change{Input: `{"task":"` + id + `"}`}
+	v := ops.approvalWritten(ctx, change)
+	if v == nil || v.ID != w.ID || v.Look.Problem != "" || len(v.Look.Steps) != 2 {
+		t.Fatalf("its approval: %+v", v)
+	}
+	want := []string{"For each one from “List tickets” in demo", "Only when Assignee is not “Mei” or “Priya”", "Only when Status is empty"}
+	if s := v.Look.Steps[1]; !slices.Equal(s.Each, want) || s.Details[1].Says != "“Id” of each one" {
+		t.Fatalf("its steps in words: %q %+v", s.Each, s.Details)
+	}
+	if ops.approvalWritten(ctx, approval.Change{Input: `{"task":"own:x"}`}) != nil {
+		t.Error("another task is taken for one an AI tool wrote")
+	}
+
+	draft, err := ops.WrittenTask(ctx, w.ID)
+	if err != nil || draft.ID != "" || len(draft.Forms) != 2 {
+		t.Fatalf("for the editor: %v %+v", err, draft)
+	}
+	saved, err := ops.SaveOwnTask(ctx, "", w.ID, draft.Task)
+	if err != nil || saved.ID == "" {
+		t.Fatalf("saved: %v", err)
+	}
+	if list, _ := ops.WrittenTasks(ctx); len(list) != 0 {
+		t.Error("a saved one is still offered")
+	}
+	if v := ops.approvalWritten(ctx, change); v == nil || v.Saved != saved.ID {
+		t.Errorf("the approval of a saved one: %+v", v)
+	}
+
+	// The same from a terminal, and one nobody wants.
+	env := map[string]string{}
+	for _, k := range []string{"INCENTRU_STATE_DIR", "HOME", "XDG_CONFIG_HOME"} {
+		if v := ops.getenv(k); v != "" {
+			env[k] = v
+		}
+	}
+	w.ID = ""
+	if w, err = e.Written().Save(w); err != nil {
+		t.Fatal(err)
+	}
+	id = tasks.PrefixWritten + w.ID
+	in := func(args ...string) []string { return append(args, "--state-dir", ops.directory) }
+	if code, out, _ := invoke(t, env, in("tasks", "written")...); code != 0 || !strings.Contains(out, id) || !strings.Contains(out, "own:"+saved.ID) {
+		t.Fatalf("tasks written: %d %s", code, out)
+	}
+	if code, out, errOut := invoke(t, env, in("tasks", "save", id, "--name", "Say more")...); code != 0 || !strings.Contains(out, "Saved as own:") {
+		t.Fatalf("tasks save: %d %s%s", code, out, errOut)
+	}
+	if code, _, errOut := invoke(t, env, in("tasks", "save", id)...); code != 1 || !strings.Contains(errOut, "saved already") {
+		t.Fatalf("saved twice: %d %s", code, errOut)
+	}
+	if code, out, _ := invoke(t, env, in("tasks", "show", "own:"+saved.ID)...); code != 0 || !strings.Contains(out, "For each one from") || !strings.Contains(out, "id of each one") {
+		t.Fatalf("tasks show: %d %s", code, out)
+	}
+	w.ID = ""
+	if w, err = e.Written().Save(w); err != nil {
+		t.Fatal(err)
+	}
+	if err := ops.DismissWrittenTask(ctx, w.ID); err != nil {
+		t.Fatal(err)
+	}
+	if list, _ := ops.WrittenTasks(ctx); len(list) != 0 {
+		t.Error("one turned down is still offered")
 	}
 }

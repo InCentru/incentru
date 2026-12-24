@@ -5,11 +5,13 @@
 // a step that cannot run here is kept as it is written.
 
 import { filled, sent } from "./picked";
-import type { FindItem, OwnTask, OwnTaskFile, OwnTaskFileStep, OwnTaskValue, TaskForm, TaskInput, TaskOutput } from "./types";
+import type { FindItem, OwnTask, OwnTaskFile, OwnTaskFileStep, OwnTaskValue, OwnTaskWhere, TaskForm, TaskInput, TaskOutput } from "./types";
 
 /** What the editor and the file hold at most. */
 export const MOST_STEPS = 12;
 export const MOST_QUESTIONS = 12;
+export const MOST_CONDITIONS = 8;
+const MOST_DAYS = 3660;
 
 /** Something the task asks for each time. */
 export interface Question {
@@ -25,7 +27,28 @@ export type Detail =
   | { kind: "always"; value: unknown }
   | { kind: "ask"; question: string }
   /** step is "" and value "" until one is chosen. */
-  | { kind: "from"; step: string; value: string; all: boolean };
+  | { kind: "from"; step: string; value: string; all: boolean }
+  /** A field of the thing the step runs for; "" until one is chosen. */
+  | { kind: "item"; field: string }
+  /** So many days before the day the task runs. */
+  | { kind: "date"; days: unknown };
+
+/** One condition on the things a step runs for. */
+export interface Condition {
+  field: string;
+  is: string;
+  /** The values it compares with, one on each line. */
+  values: string;
+  /** The value as it was written, which is kept as long as its lines are. */
+  was?: unknown;
+}
+
+/** What a step runs for, one after another; step is "" until a list is chosen. */
+export interface Each {
+  step: string;
+  list: string;
+  where: Condition[];
+}
 
 export interface Step {
   key: string;
@@ -38,6 +61,7 @@ export interface Step {
   /** The step's own optional steps, by the ids its form gives them. */
   choices: Record<string, boolean>;
   details: Record<string, Detail>;
+  each?: Each;
   /** The step as it was written. */
   base?: OwnTaskFileStep;
 }
@@ -89,6 +113,25 @@ function toValue(i: TaskInput, v: unknown): unknown {
   return v;
 }
 
+const lines = (v: unknown): string => (Array.isArray(v) ? v : v === undefined ? [] : [v]).map(String).join("\n");
+const entered = (text: string): string[] => text.split("\n").map((x) => x.trim()).filter(Boolean);
+
+/** What a condition compares with: nothing, one number, or one or more texts. */
+export const valueOf = (is: string): "none" | "number" | "days" | "texts" =>
+  is === "empty" || is === "not_empty" ? "none" : is === "more_than" || is === "less_than" ? "number" : /_than_days$/.test(is) ? "days" : "texts";
+
+const number = (v: unknown): number => (String(v ?? "").trim() ? Number(String(v).replace(",", ".")) : NaN);
+const isDays = (v: unknown): boolean => Number.isInteger(number(v)) && number(v) >= 0 && number(v) <= MOST_DAYS;
+
+function toWhere(c: Condition): OwnTaskWhere {
+  const kind = valueOf(c.is);
+  if (kind === "none") return { field: c.field, is: c.is };
+  if (c.was !== undefined && lines(c.was) === c.values) return { field: c.field, is: c.is, value: c.was };
+  if (kind !== "texts") return { field: c.field, is: c.is, value: number(c.values) };
+  const all = entered(c.values);
+  return { field: c.field, is: c.is, value: all.length === 1 ? all[0] : all };
+}
+
 /** toModel reads a task for the editor. forms are the forms of what its steps run, by id. */
 export function toModel(own: OwnTask, forms: Record<string, TaskForm | undefined>): Model {
   const t = own.task;
@@ -110,7 +153,12 @@ export function toModel(own: OwnTask, forms: Record<string, TaskForm | undefined
         const i = form?.inputs.find((x) => x.key === k);
         if (v.ask) step.details[k] = { kind: "ask", question: v.ask };
         else if (v.from) step.details[k] = { kind: "from", step: v.from.step, value: v.from.value, all: v.from.take === "all" };
+        else if (v.item) step.details[k] = { kind: "item", field: v.item };
+        else if (v.days_ago !== undefined) step.details[k] = { kind: "date", days: v.days_ago };
         else step.details[k] = { kind: "always", value: i ? toField(i, v.always) : v.always };
+      }
+      if (s.each) {
+        step.each = { step: s.each.step, list: s.each.list || "", where: (s.each.where || []).map((w) => ({ field: w.field, is: w.is, values: lines(w.value), was: w.value })) };
       }
       return step;
     }),
@@ -163,6 +211,9 @@ export function toTask(m: Model): OwnTaskFile {
           (out.choices ??= {})[slotFor(sys.system) + st.id.slice(st.id.lastIndexOf("/"))] = chosen;
         }
       }
+      if (s.each) {
+        out.each = { step: s.each.step, ...(s.each.list ? { list: s.each.list } : {}), ...(s.each.where.length ? { where: s.each.where.map(toWhere) } : {}) };
+      }
       for (const i of s.form.inputs) {
         const d = s.details[i.key];
         let v: OwnTaskValue | undefined;
@@ -172,6 +223,10 @@ export function toTask(m: Model): OwnTaskFile {
           if (i.required) must.add(d.question);
         } else if (d?.kind === "from") {
           v = { from: { step: d.step, value: d.value, ...(d.all ? { take: "all" } : {}) } };
+        } else if (d?.kind === "item") {
+          v = { item: d.field };
+        } else if (d?.kind === "date") {
+          v = { days_ago: number(d.days) };
         } else if (d) {
           const value = toValue(i, d.value);
           if (value !== undefined) v = { always: value };
@@ -226,11 +281,72 @@ export function sources(m: Model, n: number, i: TaskInput): Source[] {
   if (i.type === "period" || i.type === "password") return [];
   const here = onOne(m.steps[n]);
   return m.steps.slice(0, n).flatMap((s, at) => {
+    if (s.each) return []; // it gives one answer for each thing, and none of its own
     const there = here && onOne(s) === here;
     return (s.form?.outputs || [])
       .filter((o) => !i.pick || there || (i.pick === "person" && /mail/i.test(o.path.slice(o.path.lastIndexOf(".") + 1))))
       .map((output) => ({ step: s.key, n: at + 1, title: s.form!.title, output }));
   });
+}
+
+/** A list an earlier step gives, with the fields of the things in it. */
+export interface List {
+  step: string;
+  n: number;
+  title: string;
+  list: string;
+  label: string;
+  fields: { field: string; label: string }[];
+}
+
+const isAction = (s: Step): boolean => !!s.form?.id.startsWith("action:");
+
+/** lists are the lists of earlier steps that step n can go through. */
+export function lists(m: Model, n: number): List[] {
+  if (!m.steps[n] || !isAction(m.steps[n])) return [];
+  const out: List[] = [];
+  m.steps.slice(0, n).forEach((s, at) => {
+    if (!isAction(s) || s.each) return;
+    for (const o of s.form!.outputs || []) {
+      if (!o.field) continue;
+      let l = out.find((x) => x.step === s.key && x.list === (o.list || ""));
+      if (!l) out.push((l = { step: s.key, n: at + 1, title: s.form!.title, list: o.list || "", label: o.list_label || "", fields: [] }));
+      const inList = o.list_label && o.label.startsWith(o.list_label + " · ") ? o.label.slice(o.list_label.length + 3) : o.label;
+      l.fields.push({ field: o.field, label: inList });
+    }
+  });
+  return out;
+}
+
+/** listOf is the list step n goes through, when it is still there. */
+export const listOf = (m: Model, n: number): List | undefined => {
+  const e = m.steps[n]?.each;
+  return e && lists(m, n).find((l) => l.step === e.step && l.list === e.list);
+};
+
+/** items are the fields of each thing that a detail of step n can take. */
+export function items(m: Model, n: number, i: TaskInput): List["fields"] {
+  const l = listOf(m, n);
+  if (!l || i.type === "period" || i.type === "password") return [];
+  const there = m.steps.find((s) => s.key === l.step);
+  const same = !i.pick || (!!there && onOne(there) === onOne(m.steps[n]));
+  return l.fields.filter((f) => same || (i.pick === "person" && /mail/i.test(f.field.slice(f.field.lastIndexOf(".") + 1))));
+}
+
+/** takesDate says a detail can be a date counted from the day the task runs. */
+export const takesDate = (i: TaskInput): boolean => i.type === "date" || i.type === "datetime" || (i.type === "text" && !i.pick);
+
+/** goThrough makes step n run for each thing in a list, or once when there is none. */
+export function goThrough(m: Model, n: number, list?: List): void {
+  const s = m.steps[n];
+  if (!list) {
+    delete s.each;
+    for (const [k, d] of Object.entries(s.details)) if (d.kind === "item") delete s.details[k];
+    return;
+  }
+  const has = (field: string) => list.fields.some((f) => f.field === field);
+  s.each = { step: list.step, list: list.list, where: (s.each?.where || []).filter((w) => has(w.field)) };
+  for (const [k, d] of Object.entries(s.details)) if (d.kind === "item" && !has(d.field)) s.details[k] = { kind: "item", field: "" };
 }
 
 /** takesAll says a detail can take every value found, not only the first. */
@@ -284,14 +400,19 @@ export function addStep(m: Model, form: TaskForm): void {
 /** Something a step no longer has, because the step it came from is not before it any more. */
 export interface Lost {
   step: string;
+  /** The detail, or "" for the list the step goes through. */
   label: string;
 }
 
-/** settle clears each detail that comes from a step that is not before it, and says which. */
+/** settle clears each detail and list that comes from a step that is not before it, and says which. */
 function settle(m: Model): Lost[] {
   const lost: Lost[] = [];
   m.steps.forEach((s, n) => {
     const before = m.steps.slice(0, n).map((x) => x.key);
+    if (s.each?.step && !before.includes(s.each.step)) {
+      s.each = { ...s.each, step: "", list: "" };
+      lost.push({ step: s.form?.title || s.key, label: "" });
+    }
     for (const [k, d] of Object.entries(s.details)) {
       if (d.kind !== "from" || !d.step || before.includes(d.step)) continue;
       const i = s.form?.inputs.find((x) => x.key === k);
@@ -318,8 +439,18 @@ export function remove(m: Model, n: number): Lost[] {
 export type Missing =
   | { what: "name" | "steps" | "questions" }
   | { what: "label" }
-  | { what: "gone" | "systems"; step: number }
+  | { what: "gone" | "systems" | "each" | "where" | "item"; step: number }
   | { what: "detail"; step: number; label: string };
+
+/** whole says a condition has what it compares with. */
+function whole(c: Condition): boolean {
+  switch (valueOf(c.is)) {
+    case "none": return true;
+    case "number": return Number.isFinite(number(c.values));
+    case "days": return isDays(c.values);
+  }
+  return entered(c.values).length > 0;
+}
 
 /** missing is the first thing left to fill in, or nothing. */
 export function missing(m: Model): Missing | undefined {
@@ -329,10 +460,15 @@ export function missing(m: Model): Missing | undefined {
     const step = at + 1;
     if (!s.form) return { what: "gone", step };
     if (!Object.values(s.systems).some(Boolean)) return { what: "systems", step };
+    if (s.each) {
+      if (!s.each.step) return { what: "each", step };
+      if (s.each.where.some((w) => !w.field || !whole(w))) return { what: "where", step };
+      if (!Object.values(s.details).some((d) => d.kind === "item")) return { what: "item", step };
+    }
     for (const i of s.form.inputs) {
       const d = s.details[i.key];
-      const empty = !d || (d.kind === "always" ? !filled(d.value) : d.kind === "from" && !d.value);
-      if (empty && (d?.kind === "from" || (i.required && !filled(i.default)))) return { what: "detail", step, label: i.label };
+      const empty = !d || (d.kind === "always" ? !filled(d.value) : d.kind === "from" ? !d.value : d.kind === "item" ? !d.field : d.kind === "date" && !isDays(d.days));
+      if (empty && ((d && d.kind !== "always" && d.kind !== "ask") || (i.required && !filled(i.default)))) return { what: "detail", step, label: i.label };
     }
   }
   const asked = m.questions.filter((q) => uses(m, q.key).length);

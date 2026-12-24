@@ -3,11 +3,13 @@
 
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, expect, test, vi } from "vitest";
-import { addStep, blank, missing, move, remove, sources, suiting, toModel, toTask } from "../src/lib/owntask";
+import { addStep, blank, goThrough, items, lists, missing, move, remove, sources, suiting, toModel, toTask } from "../src/lib/owntask";
 import type { OwnTask, OwnTaskLook, TaskForm, TaskInput } from "../src/lib/types";
 import { app } from "../src/lib/store.svelte";
 import OpenTask from "../src/places/OpenTask.svelte";
 import OwnTaskPage from "../src/places/OwnTask.svelte";
+import ApprovalPage from "../src/places/Approval.svelte";
+import TasksPage from "../src/places/Tasks.svelte";
 import { choosing, chosen, groups, needed, stages } from "../src/places/tasks";
 
 const input = (key: string, more: Partial<TaskInput> = {}): TaskInput => ({ key, label: key, type: "text", required: false, ...more });
@@ -95,6 +97,52 @@ test("a step moved before the one it takes a value from has to be told again", (
   expect(move(m, 0, -1)).toEqual([]);
 });
 
+const LIST = form("action:Shop:list", "Shop", [input("since")], { title: "List orders", changes: false, outputs: [
+  { path: "total", label: "Total" },
+  { path: "orders.id", label: "Orders · Number", many: true, list: "orders", list_label: "Orders", field: "id" },
+  { path: "orders.state", label: "Orders · State", many: true, list: "orders", list_label: "Orders", field: "state" }] });
+
+test("a step for each thing in a list goes through the editor unchanged", () => {
+  const own: OwnTask = {
+    id: "a", forms: ["action:Shop:list", "action:Shop:note"],
+    task: { name: "Old orders", systems: { s: { integration: "shop", name: "Shop" } }, steps: [
+      { key: "find", system: "s", action: "list", input: { since: { days_ago: 30 } } },
+      { key: "note", system: "s", action: "note", input: { id: { item: "id" } }, each: { step: "find", list: "orders", where: [
+        { field: "state", is: "is", value: ["open", "held"] }, { field: "state", is: "not_empty" }, { field: "id", is: "more_than", value: 1.5 }, { field: "id", is: "is", value: 7 }] } },
+    ] },
+  };
+  const m = toModel(own, { ...FORMS, "action:Shop:list": LIST });
+  expect(m.steps[1].each!.where.map((w) => w.values)).toEqual(["open\nheld", "", "1.5", "7"]);
+  expect(toTask(m)).toEqual(own.task);
+  expect(missing(m)).toBeUndefined();
+  // What the person types is kept as text, or as the number the condition asks for.
+  Object.assign(m.steps[1].each!.where[0], { values: "closed\n" });
+  Object.assign(m.steps[1].each!.where[2], { values: "2,5" });
+  expect(toTask(m).steps[1].each!.where!.slice(0, 3).map((w) => w.value)).toEqual(["closed", undefined, 2.5]);
+  m.steps[1].each!.where[2].values = "many";
+  expect(missing(m)).toEqual({ what: "where", step: 2 });
+});
+
+test("a step is made to go through a list, and told again when the list moves", () => {
+  const m = blank();
+  m.name = "x";
+  addStep(m, LIST);
+  addStep(m, FORMS["action:Shop:note"]);
+  addStep(m, FORMS["action:Shop:off"]);
+  expect(lists(m, 1).map((l) => [l.step, l.label, l.fields.map((f) => f.label)])).toEqual([["s1", "Orders", ["Number", "State"]]]);
+  goThrough(m, 1, lists(m, 1)[0]);
+  expect(missing(m)).toEqual({ what: "item", step: 2 });
+  expect(items(m, 1, input("id")).map((f) => f.field)).toEqual(["id", "state"]);
+  m.steps[1].details.id = { kind: "item", field: "id" };
+  expect(missing(m)).toBeUndefined();
+  expect(lists(m, 2).map((l) => l.step)).toEqual(["s1"]); // a step that goes through a list gives none
+  expect(move(m, 0, 1)).toEqual([{ step: "Add a note", label: "" }]);
+  expect(missing(m)).toEqual({ what: "each", step: 1 });
+  goThrough(m, 0);
+  expect(m.steps[0].each).toBeUndefined();
+  expect(m.steps[0].details.id).toBeUndefined();
+});
+
 test("a person's own tasks come first, and their steps are chosen one by one", () => {
   const g = groups([{ ...FORMS["action:Shop:off"], family: "shop" }, { ...FORMS["action:Shop:list"], id: "own:a", own: true, problem: "Step 1: gone." }]);
   expect(g.map((x) => [x.key, x.tasks[0].line])).toEqual([["own", "Step 1: gone."], ["shop", "Shop · Waits for your OK"]]);
@@ -178,4 +226,38 @@ test("saving to a file shows what it holds and what became a question", async ()
   await settle();
   expect(document.body.textContent).toContain("whoever opens the file is asked for them: Who.");
   expect(button("Save the file")).toBeDefined();
+});
+
+test("a job an AI tool wrote can be saved from the list, or turned down", async () => {
+  const own: OwnTask = { id: "", forms: ["action:Shop:list"], task: { name: "Orders this week", systems: { s: { integration: "shop", name: "Shop" } }, steps: [{ key: "a", system: "s", action: "list" }] } };
+  const listed = { id: "written:w1", title: "Orders this week", systems: ["Shop"], changes: false, report: true, steps: 1, written: true, ai_tool: "Example AI", time: "2026-05-01T10:00:00Z" };
+  client({ "/api/written-tasks": [listed, { ...listed, id: "written:w2", title: "Another" }], "/api/tasks": [], "/api/written-tasks/w2": {},
+    "/api/written-tasks/w1": own, "/api/tasks/action:Shop:list": LIST, "/api/own-tasks": { ...own, id: "t9" } });
+  app.route = { name: "tasks", arg: null, hash: "#tasks" };
+  page = mount(TasksPage, { target: document.body });
+  await settle();
+  expect(document.body.textContent).toContain("Orders this week");
+  expect(document.querySelector('a[href="#own-task/written%3Aw1"]')).not.toBeNull();
+  document.querySelector<HTMLButtonElement>('button[aria-label="No thanks to Another"]')!.click();
+  await settle();
+  expect(asked.at(-1)!.path).toBe("DELETE /api/written-tasks/w2");
+  expect(document.body.textContent).not.toContain("Another");
+  unmount(page);
+  app.route = { name: "own-task", arg: "written:w1", hash: "#own-task/written%3Aw1" };
+  page = mount(OwnTaskPage, { target: document.body });
+  await settle();
+  button("Save")!.click();
+  await settle();
+  expect(asked.at(-1)).toMatchObject({ path: "POST /api/own-tasks", body: { id: "", written: "w1", task: { name: "Orders this week" } } });
+  expect(location.hash).toBe("#task/own%3At9");
+});
+
+test("the approval of a job shows all of it", async () => {
+  const each = { ...look, steps: [{ ...look.steps[0], each: ["For each one from “List orders” in North", "Only when State is “open”"] }] };
+  client({ "/api/approvals/c1": { id: "c1", state: "pending", input: "{}", input_ai: "{}", filled: 0, values_kept: true, connection: "", tool: "run_task", requested: "2026-05-01T10:00:00Z", expires: "2026-05-01T10:10:00Z", written: { id: "w1", look: each } } });
+  app.route = { name: "approvals", arg: "c1", hash: "#approvals/c1" };
+  page = mount(ApprovalPage, { target: document.body });
+  await settle();
+  expect(document.body.textContent).toContain("Only when State is “open”");
+  expect(document.querySelector('a[href="#own-task/written%3Aw1"]')).not.toBeNull();
 });

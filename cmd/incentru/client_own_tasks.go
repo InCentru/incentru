@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/approval"
 	"github.com/InCentru/incentru/internal/client"
 	"github.com/InCentru/incentru/internal/copies"
 	"github.com/InCentru/incentru/internal/i18n"
@@ -78,7 +79,7 @@ func stageForms(d tasks.Def) []string {
 	return out
 }
 
-func (o *nodeOps) SaveOwnTask(ctx context.Context, id string, t contract.OwnTask) (client.OwnTask, error) {
+func (o *nodeOps) SaveOwnTask(ctx context.Context, id, written string, t contract.OwnTask) (client.OwnTask, error) {
 	e, err := o.taskEngine()
 	if err != nil {
 		return client.OwnTask{}, err
@@ -107,10 +108,97 @@ func (o *nodeOps) SaveOwnTask(ctx context.Context, id string, t contract.OwnTask
 		}
 	}
 	t.ID = id
-	if t, err = e.Own().Save(t); err != nil {
+	if written != "" {
+		if e.Written() == nil {
+			return client.OwnTask{}, ownTaskProblem(ctx, tasks.ErrNotFound)
+		}
+		t, err = e.SaveWritten(written, t)
+	} else {
+		t, err = e.Own().Save(t)
+	}
+	if err != nil {
 		return client.OwnTask{}, ownTaskProblem(ctx, err)
 	}
 	return client.OwnTask{ID: t.ID, Task: t, Forms: stageForms(d)}, nil
+}
+
+func (o *nodeOps) WrittenTasks(ctx context.Context) ([]client.WrittenTask, error) {
+	e, err := o.taskEngine()
+	if err != nil {
+		return nil, err
+	}
+	out := []client.WrittenTask{}
+	for _, w := range e.Written().List() {
+		if w.SavedAs != "" || w.Dismissed {
+			continue
+		}
+		d, err := e.Def(ctx, tasks.PrefixWritten+w.ID)
+		if err != nil {
+			continue // it went in the meantime
+		}
+		out = append(out, client.WrittenTask{TaskSummary: taskSummary(ctx, d), AITool: w.AITool, Time: w.Time})
+	}
+	return out, nil
+}
+
+func (o *nodeOps) WrittenTask(ctx context.Context, id string) (client.OwnTask, error) {
+	e, err := o.taskEngine()
+	if err != nil {
+		return client.OwnTask{}, err
+	}
+	d, err := e.Def(ctx, tasks.PrefixWritten+id)
+	if err != nil {
+		return client.OwnTask{}, ownTaskProblem(ctx, err)
+	}
+	return client.OwnTask{Task: d.Written.Task, Forms: stageForms(d)}, nil
+}
+
+func (o *nodeOps) DismissWrittenTask(ctx context.Context, id string) error {
+	e, err := o.taskEngine()
+	if err != nil {
+		return err
+	}
+	if e.Written() == nil {
+		return ownTaskProblem(ctx, tasks.ErrNotFound)
+	}
+	return ownTaskProblem(ctx, e.Written().Change(id, func(w *tasks.Written) { w.Dismissed = true }))
+}
+
+// approvalWritten is the task an AI tool wrote that change c runs, or nil when it runs another.
+func (o *nodeOps) approvalWritten(ctx context.Context, c approval.Change) *client.ApprovalWritten {
+	var in struct {
+		Task string `json:"task"`
+	}
+	if json.Unmarshal([]byte(c.Input), &in) != nil {
+		return nil
+	}
+	id, written := strings.CutPrefix(in.Task, tasks.PrefixWritten)
+	if !written {
+		return nil
+	}
+	e, err := o.taskEngine()
+	if err != nil || e.Written() == nil {
+		return nil
+	}
+	w, err := e.Written().Get(id)
+	if err != nil {
+		return nil
+	}
+	look, err := o.lookAtWritten(ctx, e, w.Task)
+	if err != nil {
+		return nil
+	}
+	return &client.ApprovalWritten{ID: id, Look: look, Saved: w.SavedAs}
+}
+
+// lookAtWritten says all a task an AI tool wrote does, on the systems it named.
+func (o *nodeOps) lookAtWritten(ctx context.Context, e *tasks.Engine, t contract.OwnTask) (client.OwnTaskLook, error) {
+	chosen := map[string]string{}
+	for k, s := range t.Systems {
+		chosen[k] = s.Name
+	}
+	t.Systems = maps.Clone(t.Systems)
+	return o.lookAt(ctx, e, t, chosen)
 }
 
 func (o *nodeOps) DeleteOwnTask(ctx context.Context, id string) error {
@@ -363,18 +451,41 @@ func (o *nodeOps) lookAtStep(ctx context.Context, t contract.OwnTask, st contrac
 			keys = append(keys, k)
 		}
 	}
+	// The step it goes through the things of, whose words name their fields.
+	var from tasks.Def
+	if st.Each != nil {
+		for _, s := range stages {
+			if s.Key == st.Each.Step {
+				from = s.Def
+			}
+		}
+		conn := ""
+		if len(from.Parts) > 0 {
+			conn = from.Parts[0].Conn.Name
+		}
+		words := texts{lang: lang, module: from.Module()}.fn()
+		for _, m := range tasks.EachWords(*st.Each, i18n.V("“"+names[st.Each.Step]+"”"), conn, func(field string) i18n.Msg {
+			return tasks.FieldLabel(from.ActionOf(), st.Each.List, field)
+		}) {
+			v.Each = append(v.Each, m.In(lang, words))
+		}
+	}
 	for _, k := range keys {
+		if item := st.Input[k].Item; item != "" && st.Each != nil {
+			name := tasks.FieldLabel(from.ActionOf(), st.Each.List, item).In(lang, texts{lang: lang, module: from.Module()}.fn())
+			v.Details = append(v.Details, client.TaskDetail{Label: detailLabel(tx, form[k], k), Kind: "from", Says: i18n.T(lang, "“%s” of each one", name)})
+			continue
+		}
 		v.Details = append(v.Details, o.lookAtDetail(lang, tx, t, k, st.Input[k], form[k], names, stages))
 	}
 	return v
 }
 
 func (o *nodeOps) lookAtDetail(lang string, tx texts, t contract.OwnTask, key string, from contract.OwnValue, in contract.TaskInput, names map[string]string, stages []tasks.Stage) client.TaskDetail {
-	v := client.TaskDetail{Label: tx.of(in.Label), Kind: "always"}
-	if in.Label == "" {
-		v.Label = preview.Humanize(key)
-	}
+	v := client.TaskDetail{Label: detailLabel(tx, in, key), Kind: "always"}
 	switch {
+	case from.DaysAgo != nil:
+		v.Kind, v.Says = "from", daysAgoWords(lang, *from.DaysAgo)
 	case from.Ask != "":
 		v.Kind = "ask"
 		for _, x := range t.Inputs {
@@ -408,6 +519,41 @@ func (o *nodeOps) lookAtDetail(lang string, tx texts, t contract.OwnTask, key st
 			}
 		}
 	}
+	return v
+}
+
+func detailLabel(tx texts, in contract.TaskInput, key string) string {
+	if in.Label == "" {
+		return preview.Humanize(key)
+	}
+	return tx.of(in.Label)
+}
+
+// daysAgoWords says a date counted from the day the task runs.
+func daysAgoWords(lang string, n int) string {
+	if n == 0 {
+		return i18n.T(lang, "The day it runs")
+	}
+	return i18n.N(lang, n, "%d day before the day it runs", "%d days before the day it runs", n)
+}
+
+// taskOutput is a value an action gives, for the editor.
+func taskOutput(t texts, out tasks.Output) client.TaskOutput {
+	v := client.TaskOutput{Path: out.Path, Label: outputLabel(t, out), Many: out.Many}
+	if !out.Many {
+		return v
+	}
+	v.List, v.Field = out.List, out.Path
+	n := 0
+	if out.List != "" {
+		n = strings.Count(out.List, ".") + 1
+		v.Field = strings.TrimPrefix(out.Path, out.List+".")
+	}
+	if v.Field == out.List || n >= len(out.Labels) {
+		v.Many, v.List, v.Field = true, "", "" // a list of plain values has no fields to go by
+		return v
+	}
+	v.ListLabel = outputLabel(t, tasks.Output{Labels: out.Labels[:n]})
 	return v
 }
 

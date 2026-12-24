@@ -55,7 +55,7 @@ const (
 		"`write` explains how. It runs in one call, and the user can run it again without you. "
 
 	// aboutUsual is for when `connections` names usual jobs.
-	aboutUsual = "`usual_jobs` in `connections` are jobs a task does in one run_task. "
+	aboutUsual = "`usual_jobs` in `connections` are jobs one run_task does: with `task`, or as a job you write with these `steps`. "
 
 	aboutWorkflows = "`workflows` lists the organisation's workflows the user may run; ask the user before " +
 		"run_workflow. Its inputs take only values the user gives, never a placeholder, and where the " +
@@ -93,7 +93,7 @@ func (s *server) instructions() string {
 	}
 	if s.cfg.Tasks != nil {
 		text += aboutTasks
-		if !s.cfg.Locks.ReadOnly {
+		if s.cfg.Tasks.Written() != nil && !s.cfg.Locks.ReadOnly {
 			text += aboutJobs
 		}
 		if len(s.usualJobs()) > 0 {

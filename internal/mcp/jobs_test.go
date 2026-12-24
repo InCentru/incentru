@@ -122,7 +122,7 @@ func TestConnectionsNamesTheUsualJobs(t *testing.T) {
 	if !strings.Contains(list, hint) || len(list) != len(plainList)+len(hint) || !json.Valid([]byte(list)) {
 		t.Errorf("connections: %s", list)
 	}
-	if text != strings.TrimSpace(strings.Replace(plainText+" ", aboutJobs, aboutJobs+aboutUsual, 1)) {
+	if text != strings.TrimSpace(strings.Replace(plainText+" ", aboutTasks, aboutTasks+aboutUsual, 1)) {
 		t.Errorf("instructions: %s", text)
 	}
 
