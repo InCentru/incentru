@@ -79,6 +79,9 @@ func newRoutineEngine(directory, locksFile string, getenv func(string) string, l
 			inForce, _, err := nodeLocks(directory, locksFile, getenv)
 			return err != nil || inForce.ApproveChanges
 		},
+		Test: func(ctx context.Context, conn string) (routines.TestResult, error) {
+			return testForCheckUp(ctx, directory, locksFile, getenv, log, conn)
+		},
 		Notify:    notify,
 		NotifyOff: func() bool { return settings().NotifyOff },
 		Activity: func(e activity.Entry) {

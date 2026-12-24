@@ -23,6 +23,7 @@
     aiOptions, doneTitle, findings, foundLines, KINDS, NO_AI, nextLine, nextTasks, offered, OTHER, OTHER_AI, setupTool, signedLine, steps, toTurnOn,
     type Offered, type Tool,
   } from "./firstrun";
+  import { CHECK_UP, newCheckUp } from "./checkup";
   import { WEBSITE } from "./systems";
   import { problems } from "./home";
 
@@ -185,8 +186,10 @@
         await Promise.all(
           toTurnOn(ready).map(async (r) => {
             try {
+              // The check-up reads whole websites; the person opens it from the last screen.
+              const later = r.key === CHECK_UP;
               const on = await post<RoutineSummary>("/api/routines", { ready: r.key, inputs: {}, ask_first: true });
-              runs.push(await post<RoutineRun>(`/api/routines/${encodeURIComponent(on.id)}/run`));
+              if (!later) runs.push(await post<RoutineRun>(`/api/routines/${encodeURIComponent(on.id)}/run`));
             } catch {
               /* a check that can't run now runs at its time */
             }
@@ -203,6 +206,8 @@
   let cards = $state.raw<ConnectionDetail[]>([]);
   let todo = $state.raw<TaskSummary[]>([]);
   const website = $derived(cards.some((c) => c.connector === WEBSITE));
+  // The system whose check-up is offered: a website when there is one.
+  const first = $derived((cards.find((c) => c.connector === WEBSITE) || cards[0])?.name);
   const websites = $derived((answers().connections || []).filter((c) => c.connector === WEBSITE).length);
 
   async function see() {
@@ -381,7 +386,8 @@
         {/if}
         {#if website && !checking}<SiteDown several={websites > 1} />{/if}
         <div class="end">
-          <Button kind="primary" size="large" href="#home" onclick={done}>{t("Open incentru")}</Button>
+          {#if first}<Button kind="primary" size="large" href={newCheckUp(first)} onclick={done}>{t("See what to fix")}</Button>{/if}
+          <Button kind={first ? "secondary" : "primary"} size="large" href="#home" onclick={done}>{t("Open incentru")}</Button>
           {#if cards.length && !checking}
             {#each todo as k (k.id)}<Button size="large" href={to("task", k.id)} onclick={done}>{k.title}</Button>{/each}
             <Button size="large" href="#connect" onclick={done}>{t("Add another system")}</Button>

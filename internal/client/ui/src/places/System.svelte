@@ -10,7 +10,7 @@
   import { canSignIn, openWindow, signIn } from "../lib/signin";
   import { answers, app, ask, browse, keep, refreshOverview, toast } from "../lib/store.svelte";
   import type { ConnectionDetail, ConnectorInfo, TestResult as Result } from "../lib/systemtypes";
-  import type { Health, IndexView, TaskSummary } from "../lib/types";
+  import type { CheckUpSummary, Health, IndexView, TaskSummary } from "../lib/types";
   import { when } from "../lib/when";
   import ActionGroups from "../parts/ActionGroups.svelte";
   import Button from "../parts/Button.svelte";
@@ -24,6 +24,7 @@
   import Switch from "../parts/Switch.svelte";
   import SystemForm from "../parts/SystemForm.svelte";
   import TestResult from "../parts/TestResult.svelte";
+  import { newCheckUp } from "./checkup";
   import { cards, WEBSITE } from "./systems";
   import { withoutTasks } from "./actions";
   import { nowFirst } from "./tasks";
@@ -43,6 +44,7 @@
   let advice = $state<Advice[]>([]);
   let tasks = $state.raw<TaskSummary[]>([]);
   let error = $state("");
+  let checkedUp = $state.raw<CheckUpSummary>();
 
   async function load(who: string) {
     error = "";
@@ -63,6 +65,7 @@
     ask("actions", "/api/actions").catch(() => {});
     if (!answers().health) ask("health", "/api/health").catch(() => {});
     get<TaskSummary[] | null>(`/api/tasks?system=${encodeURIComponent(who)}`).then((k) => (tasks = nowFirst(k || [])), () => (tasks = []));
+    get<CheckUpSummary[] | null>("/api/check-ups").then((l) => (checkedUp = (l || []).find((c) => c.system === who)), () => {});
     get<{ items: Advice[] | null }>("/api/recommendations")
       // Advice that only leads back to this page says nothing the page doesn't already show.
       .then((r) => (advice = (r.items || []).filter((a) => a.subject === who && !a.dismissed && a.link !== to("connections", who))), () => (advice = []));
@@ -71,6 +74,7 @@
     void app.routeId;
     const who = name;
     detail = connector = null;
+    checkedUp = undefined;
     untrack(() => load(who));
   });
 
@@ -228,7 +232,11 @@
     {/if}
     {#if test && !test.works}<TestResult result={test} />{/if}
     {#if failed.check}<ErrorBox text={failed.check} />{/if}
-    <div><Button disabled={!!busy} onclick={check}>{busy === "check" ? t("Checking…") : t("Check now")}</Button></div>
+    <div class="buttons">
+      <Button disabled={!!busy} onclick={check}>{busy === "check" ? t("Checking…") : t("Check now")}</Button>
+      <Button href={newCheckUp(name)}>{t("See what to fix")}</Button>
+    </div>
+    {#if checkedUp}<p class="note">{t("Check-up")} {when(checkedUp.made)}: <a href={to("checkup", checkedUp.id)}>{checkedUp.words}</a>{#if checkedUp.change}{" · " + checkedUp.change}{/if}</p>{/if}
     {#if detail.connector === WEBSITE}
       <SiteDown several={(answers().connections || []).filter((c) => c.connector === WEBSITE).length > 1} />
     {/if}

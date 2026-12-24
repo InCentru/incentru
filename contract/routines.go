@@ -87,6 +87,15 @@ type Do struct {
 	List  *DoList  `json:"list,omitempty"`
 	// Review makes an access review and tells the person it is there.
 	Review *DoReview `json:"review,omitempty"`
+	// CheckUp checks systems for what to fix and tells the person what changed since the last
+	// time.
+	CheckUp *DoCheckUp `json:"check_up,omitempty"`
+}
+
+// DoCheckUp checks each system for what to fix.
+type DoCheckUp struct {
+	// Systems are the connections checked, by id or name; all without them.
+	Systems []string `json:"systems,omitempty"`
 }
 
 // DoReview makes an access review: who has access, for the person to say of every account
@@ -164,7 +173,8 @@ type ReadyRoutine struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	// Needs are the topics and recipes the routine needs at least one of: without any on the
-	// person's systems it cannot be turned on. "accounts" is a system whose people are listed.
+	// person's systems it cannot be turned on. "accounts" is a system whose people are listed, and
+	// "systems" any system at all.
 	Needs   []string       `json:"needs,omitempty"`
 	Inputs  []RoutineInput `json:"inputs,omitempty"`
 	Routine Routine        `json:"routine"`

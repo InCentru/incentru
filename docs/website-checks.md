@@ -10,6 +10,11 @@ and which links on it are broken.
 Run `incentru demo`, or press **Start Example Org** in the app. Then use the `website`
 connection: it checks Example Org's made-up website, including a certificate that runs out soon.
 
+## See what to fix
+
+For one page with everything to fix on a website, without adding it first, use a
+[check-up](check-up.md).
+
 ## Add a website
 
 In the incentru app, choose **Add a system**, then **Any website**, and type the address, such
@@ -74,6 +79,7 @@ each answers with sentences such as the ones shown.
 | Read the domain registration (`domain`) | When the domain was registered, when the registration runs out and with which registrar, asked from the domain's registry over RDAP: "example.org is registered until 3 March 2027, with Example Registrar". Some registries do not publish this; incentru then says so. |
 | Read the DNS records (`dns`) | The A, AAAA and CNAME records of the site's name, and the MX, TXT, NS and CAA records of its domain, with what changed since the DNS watch last ran. |
 | Find broken links (`broken_links`) | Reads the site's pages and checks every link on them: "Checked 48 pages of example.org: 2 broken links". Each broken link comes with the page it is on. The task in the app reads for up to a minute and says whether that was enough for all the pages; `max_seconds` sets that limit. |
+| Check up a website (`check_up`) | Everything at once, sorted into what to fix now, what is worth doing and what is fine. It also looks at who can send mail in the domain's name, search engines, page titles and the WordPress or PHP version. See [Check-up](check-up.md). |
 | Tell how often a website was up (`uptime`) | For a period, the share of incentru's checks that found each site up, how many checks there were, the average time to answer and each time the site was down, with how long. |
 | Check pages for changes (`page_changes`) | For the pages you chose under **Pages to watch for changes**: whether the text a visitor sees changed since the last check. |
 
@@ -117,10 +123,11 @@ When it looks for broken links, incentru:
   asks to be left alone entirely;
 - reads one page at a time, at least a second apart, or slower when `robots.txt` asks for a
   `Crawl-delay` (up to 10 seconds);
-- stays on the site's own address, and checks links to other sites with a single light request
-  each, at most 200 of them;
+- stays on the site's own address, and checks links to other sites, at most 200 of them,
+  with a single light request each, and one more when that gives an error;
 - reads 50 pages of each site unless you choose another number (up to 500), and stops after 5
-  minutes;
+  minutes; a [check-up](check-up.md) reads at most 25 pages for 45 seconds, and checks at most 30
+  links to other sites;
 - introduces itself as `incentru-website-check`, with a link to this project.
 
 ## What incentru remembers
@@ -129,6 +136,10 @@ The DNS records and broken links the watches saw, and a fingerprint of each watc
 page itself), are kept in small files in the `website` folder of incentru's state directory,
 readable only by the account incentru runs as. Nothing leaves your computer except the requests to
 the websites, their name servers and their domain registries.
+
+A check-up also asks for the DNS records that say who may send mail for the domain: its TXT record, the
+one at `_dmarc`, and the mail signatures (DKIM) under the names its mail provider uses. Its results are
+kept encrypted, apart from the files above.
 
 To find a domain's registry, incentru reads IANA's list at `https://data.iana.org/rdap/dns.json`
 once a day, and asks whether it is there when none of your websites answers. Testing a website asks its

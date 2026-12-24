@@ -18,26 +18,27 @@ import (
 	"golang.org/x/net/dns/dnsmessage"
 
 	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/when"
 )
 
 func TestWebsiteWords(t *testing.T) {
 	now := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
 	for got, want := range map[string]string{
-		secondsWords(420 * time.Millisecond):                        "0.4 seconds",
-		secondsWords(time.Second):                                   "1 second",
-		secondsWords(2500 * time.Millisecond):                       "2.5 seconds",
-		dateWords(now.AddDate(0, 0, 3), now):                        "20 December",
-		dateWords(time.Date(2027, 3, 3, 0, 0, 0, 0, time.UTC), now): "3 March 2027",
-		daysWords(0):  "today",
-		daysWords(1):  "tomorrow",
-		daysWords(76): "in 76 days",
-		daysWords(-3): "3 days ago",
+		when.Seconds(420 * time.Millisecond).English():                        "0.4 seconds",
+		when.Seconds(time.Second).English():                                   "1 second",
+		when.Seconds(2500 * time.Millisecond).English():                       "2.5 seconds",
+		when.Date(now.AddDate(0, 0, 3), now).English():                        "20 December",
+		when.Date(time.Date(2027, 3, 3, 0, 0, 0, 0, time.UTC), now).English(): "3 March 2027",
+		when.Days(0).English():                                                "today",
+		when.Days(1).English():                                                "tomorrow",
+		when.Days(76).English():                                               "in 76 days",
+		when.Days(-3).English():                                               "3 days ago",
 	} {
 		if got != want {
 			t.Errorf("got %q, want %q", got, want)
 		}
 	}
-	if n := daysUntil(time.Date(2027, 3, 3, 0, 0, 0, 0, time.UTC), now); n != 76 {
+	if n := when.DaysUntil(time.Date(2027, 3, 3, 0, 0, 0, 0, time.UTC), now); n != 76 {
 		t.Errorf("daysUntil = %d", n)
 	}
 }
@@ -414,12 +415,12 @@ func TestWebsiteWordsInEachLanguage(t *testing.T) {
 		m      i18n.Msg
 		en, ro string
 	}{
-		{dateMsg(march, now), "3 March", "3 martie"},
-		{dateMsg(march.AddDate(1, 0, 0), now), "3 March 2027", "3 martie 2027"},
-		{daysMsg(76), "in 76 days", "peste 76 de zile"},
-		{daysMsg(-3), "3 days ago", "acum 3 zile"},
-		{daysMsg(1), "tomorrow", "mâine"},
-		{secondsMsg(400 * time.Millisecond), "0.4 seconds", "0.4 secunde"},
+		{when.Date(march, now), "3 March", "3 martie"},
+		{when.Date(march.AddDate(1, 0, 0), now), "3 March 2027", "3 martie 2027"},
+		{when.Days(76), "in 76 days", "peste 76 de zile"},
+		{when.Days(-3), "3 days ago", "acum 3 zile"},
+		{when.Days(1), "tomorrow", "mâine"},
+		{when.Seconds(400 * time.Millisecond), "0.4 seconds", "0.4 secunde"},
 	} {
 		if en, ro := c.m.English(), c.m.In("ro", nil); en != c.en || ro != c.ro {
 			t.Errorf("%+v: %q, %q", c.m, en, ro)
@@ -447,7 +448,7 @@ func TestWebsiteTasksShowWhatTheyFound(t *testing.T) {
 	name := strings.TrimPrefix(ts.URL, "https://")
 	conn := map[string]any{"addresses": ts.URL + " https://127.0.0.1:1"}
 	expires := ts.Certificate().NotAfter.UTC().Format("2006-01-02")
-	left := fmt.Sprint(daysUntil(ts.Certificate().NotAfter, w.now()))
+	left := fmt.Sprint(when.DaysUntil(ts.Certificate().NotAfter, w.now()))
 	for _, task := range w.Module().Tasks {
 		if task.Family != "website" {
 			t.Errorf("%s is grouped under %q, not with the website's tasks", task.Key, task.Family)

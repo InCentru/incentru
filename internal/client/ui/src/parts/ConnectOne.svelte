@@ -8,6 +8,7 @@
   import { untrack } from "svelte";
   import { fullAddress } from "../lib/address";
   import { post } from "../lib/api";
+  import { takeAddress } from "../lib/draft";
   import { t } from "../lib/i18n";
   import { canSignIn, openWindow } from "../lib/signin";
   import { refreshOverview } from "../lib/store.svelte";
@@ -32,7 +33,7 @@
   let form = $state<SystemForm>();
   let name = $state(untrack(() => (website ? "" : freeName(key, taken))));
   let naming = $state(false);
-  let address = $state("");
+  let address = $state(untrack(() => (website ? takeAddress() : "")));
   let result = $state<Result | null>(null);
   // anyway is set once a check before adding failed: the next press adds the system as it is.
   let anyway = $state(false);

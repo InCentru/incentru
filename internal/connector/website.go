@@ -118,6 +118,24 @@ func WebsiteHost(conn map[string]any) string {
 	return ""
 }
 
+// WebsiteAddress reads the one website address in text and returns the name people know it by. It
+// must be a name with a dot, an IP address or localhost: anything else is more likely a typing
+// mistake.
+func WebsiteAddress(text string) (string, error) {
+	list := addressList(text)
+	if len(list) != 1 {
+		return "", invalidf("give one website address, such as example.org")
+	}
+	s, err := parseAddress(list[0])
+	if err != nil {
+		return "", err
+	}
+	if h := s.host(); !strings.Contains(strings.Trim(h, "."), ".") && !strings.Contains(h, ":") && h != "localhost" {
+		return "", invalidf("%q is not a website address, such as example.org", text)
+	}
+	return s.Name, nil
+}
+
 // sites are the connection's addresses, or only the one the input names.
 func sites(conn, in map[string]any) ([]site, error) {
 	var all []site
@@ -197,6 +215,8 @@ func (w Website) Invoke(ctx context.Context, call Call) (map[string]any, error) 
 		return nil, err
 	}
 	switch call.Action {
+	case "check_up":
+		return w.checkUpAction(ctx, ss)
 	case "status":
 		return w.statusAction(ctx, ss), nil
 	case "certificate":

@@ -18,6 +18,7 @@ import (
 
 	"github.com/InCentru/incentru/internal/i18n"
 	"github.com/InCentru/incentru/internal/version"
+	"github.com/InCentru/incentru/internal/when"
 )
 
 const (
@@ -92,6 +93,11 @@ type siteStatus struct {
 	err error
 	// words are Says in a form any language can be made from.
 	words []i18n.Msg
+	// final is the answer at the end of the redirects, with its body read into body.
+	final *http.Response
+	body  []byte
+	// plain says the plain http address answered, so HTTPSRedirect is known.
+	plain bool
 }
 
 // say adds m to what the status says.
@@ -105,7 +111,7 @@ func (st *siteStatus) say(m i18n.Msg) {
 func (w Website) status(ctx context.Context, s site) siteStatus {
 	st := siteStatus{Address: s.Name, HTTPSRedirect: true}
 	start := time.Now()
-	resp, _, err := w.fetch(ctx, w.client(true), http.MethodGet, s.URL.String())
+	resp, body, err := w.fetch(ctx, w.client(true), http.MethodGet, s.URL.String())
 	if err != nil {
 		st.err = err
 		if isCertError(err) {
@@ -116,7 +122,7 @@ func (w Website) status(ctx context.Context, s site) siteStatus {
 		return st
 	}
 	elapsed := time.Since(start)
-	st.Answered = true
+	st.Answered, st.final, st.body = true, resp, body
 	st.Status = resp.StatusCode
 	st.Seconds = float64(elapsed.Round(100*time.Millisecond).Milliseconds()) / 1000
 	st.FinalURL = resp.Request.URL.String()
@@ -125,15 +131,17 @@ func (w Website) status(ctx context.Context, s site) siteStatus {
 	case resp.StatusCode == http.StatusNotFound:
 		st.say(i18n.F("%s answers, but the page is not found (404)", i18n.V(s.Name)))
 	case st.Up:
-		st.say(i18n.F("%s answers in %s", i18n.V(s.Name), secondsMsg(elapsed)))
+		st.say(i18n.F("%s answers in %s", i18n.V(s.Name), when.Seconds(elapsed)))
 	default:
 		st.say(i18n.F("%s answers with an error (%s)", i18n.V(s.Name), i18n.V(strconv.Itoa(resp.StatusCode))))
 	}
 	if plainURL := httpAddress(s); plainURL != "" {
-		if r, _, err := w.fetch(ctx, w.client(true), http.MethodGet, plainURL); err == nil &&
-			r.Request.URL.Scheme == "http" {
-			st.HTTPSRedirect = false
-			st.say(i18n.F("%s does not move visitors to https", i18n.V(plainURL)))
+		if r, _, err := w.fetch(ctx, w.client(true), http.MethodGet, plainURL); err == nil {
+			st.plain = true
+			if r.Request.URL.Scheme == "http" {
+				st.HTTPSRedirect = false
+				st.say(i18n.F("%s does not move visitors to https", i18n.V(plainURL)))
+			}
 		}
 	}
 	return st
@@ -174,6 +182,8 @@ type certInfo struct {
 	Says        []string  `json:"says"`
 	// words are Says in a form any language can be made from.
 	words []i18n.Msg
+	// err is why no certificate could be read.
+	err error
 }
 
 // say adds m to what the certificate details say.
@@ -195,6 +205,7 @@ func (w Website) certificate(ctx context.Context, s site) certInfo {
 	defer cancel()
 	raw, err := w.dialer()(dctx, "tcp", net.JoinHostPort(host, port))
 	if err != nil {
+		ci.err = err
 		ci.say(i18n.F("%s has no certificate: it does not answer on https", i18n.V(host)))
 		return ci
 	}
@@ -204,6 +215,7 @@ func (w Website) certificate(ctx context.Context, s site) certInfo {
 	}
 	tc := tls.Client(raw, &tls.Config{ServerName: host, InsecureSkipVerify: true, MinVersion: tls.VersionTLS12}) //nolint:gosec // verified below, so an untrusted certificate can still be described
 	if err := tc.HandshakeContext(dctx); err != nil {
+		ci.err = err
 		ci.say(i18n.F("%s has no certificate that could be read", i18n.V(host)))
 		return ci
 	}
@@ -228,12 +240,12 @@ func (w Website) certificate(ctx context.Context, s site) certInfo {
 	_, verr := leaf.Verify(x509.VerifyOptions{Roots: w.RootCAs, Intermediates: inter, CurrentTime: w.now()})
 	ci.Trusted = verr == nil
 	now := w.now()
-	ci.DaysLeft = daysUntil(ci.Expires, now)
+	ci.DaysLeft = when.DaysUntil(ci.Expires, now)
 	if ci.DaysLeft < 0 {
-		ci.say(i18n.F("The certificate for %s ran out on %s", i18n.V(host), dateMsg(ci.Expires, now)))
+		ci.say(i18n.F("The certificate for %s ran out on %s", i18n.V(host), when.Date(ci.Expires, now)))
 	} else {
 		ci.say(i18n.F("The certificate for %s runs out on %s (%s)", i18n.V(host),
-			dateMsg(ci.Expires, now), daysMsg(ci.DaysLeft)))
+			when.Date(ci.Expires, now), when.Days(ci.DaysLeft)))
 	}
 	if !ci.NameMatches {
 		ci.say(i18n.F("The certificate does not cover %s", i18n.V(host)))

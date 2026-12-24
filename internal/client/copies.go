@@ -31,6 +31,8 @@ type CopySource struct {
 	// Review is an access review, and Access the table of who has access as the query picks it.
 	Review string             `json:"review,omitempty"`
 	Access *PeopleAccessQuery `json:"access,omitempty"`
+	// CheckUp is a check-up.
+	CheckUp string `json:"check_up,omitempty"`
 }
 
 // CopyFind is a search as the Find page makes it.
@@ -77,8 +79,8 @@ type CopyFile struct {
 type CopySave struct {
 	Source CopySource `json:"source"`
 	Format string     `json:"format"`
-	// Names keeps people's names in the file. Only Review and Access can have them, and nothing
-	// of the file is kept.
+	// Names keeps people's names in the file. Only Review, Access and CheckUp can have them, and
+	// nothing of the file is kept.
 	Names bool `json:"names,omitempty"`
 }
 

@@ -22,6 +22,7 @@
   import SaveCopy from "../parts/SaveCopy.svelte";
   import Section from "../parts/Section.svelte";
   import { matching } from "./actions";
+  import { asksCheckUp } from "./checkup";
 
   const EACH = 10; // of each kind in Everything
   const ONE = 50; // with one kind chosen
@@ -183,6 +184,11 @@
 </script>
 
 {#snippet toDo()}
+  {#if asksCheckUp(finding.text) && !finding.chip}
+    <Section id="check-up" title={t("Check-up")}>
+      <p><a href="#checkups">{t("See what to fix on a website or in a system")}</a></p>
+    </Section>
+  {/if}
   {#if todo.found.length && (!finding.chip || doing)}
     <Section id="things-to-do" title={t("Things you can do")}>
       <ActionRows items={doing ? todo.found : todo.found.slice(0, FEW)} systems />

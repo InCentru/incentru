@@ -12,7 +12,8 @@ A routine has four parts:
   check finds something it had not found before.
 - **Only if**: an optional condition, such as "the order is over €500".
 - **Do**: one thing after another. Check your systems, tell you, run a [task](tasks.md), save a
-  list with people's details replaced, or make an [access review](access.md#access-reviews).
+  list with people's details replaced, make an [access review](access.md#access-reviews), or make a
+  [check-up](check-up.md).
 - **Ask me first**: a routine that would change something waits for your OK. You can turn that
   off for a routine you trust.
 
@@ -50,6 +51,7 @@ Each turns on with one switch, and is offered when your systems can do what it n
 | Monthly report | On the 1st at 09:00: last month's report, sent by email with a PDF attached and people's details replaced. Off until you turn it on and say where it goes. |
 | Weekly helpdesk report | On Mondays at 09:00: last week's tickets, compared with the week before, sent by email with people's details replaced. Off until you turn it on and say where it goes. |
 | Access review | On the first day of January, April, July and October at 09:00: makes a list of who has access to what, and tells you it is ready. You say of every account whether it stays (see [Access reviews](access.md#access-reviews)). Off until you turn it on. |
+| Check-up | On Mondays at 08:30: checks your websites and other systems for what to fix, and tells you what was fixed and what is new. It says nothing when nothing changed (see [Check-up](check-up.md)). |
 
 What a check looks for comes from your systems' integrations: each can offer
 [watches](connector-contract.md#watches), such as "paid orders not shipped". incentru adds one of

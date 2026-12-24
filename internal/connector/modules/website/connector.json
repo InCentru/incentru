@@ -114,7 +114,27 @@
       "url": "organisational",
       "valid_from": "organisational",
       "value": "organisational",
-      "what": "organisational"
+      "what": "organisational",
+      "findings": "organisational",
+      "key": "organisational",
+      "group": "organisational",
+      "title": "organisational",
+      "means": "organisational",
+      "do": "organisational",
+      "who": "organisational",
+      "values": "organisational",
+      "skipped": "organisational",
+      "why": "organisational",
+      "complete": "organisational",
+      "spf": "organisational",
+      "dmarc": "organisational",
+      "mx": "organisational",
+      "dkim": "organisational",
+      "provider": "organisational",
+      "how": "organisational",
+      "version": "organisational",
+      "released": "organisational",
+      "ended": "organisational"
     }
   },
   "tasks": [
@@ -346,6 +366,138 @@
     }
   ],
   "actions": {
+    "check_up": {
+      "title": "Check up on a website",
+      "description": "Looks each website over and tells what to fix now, what is worth doing and what is fine: whether it answers and how fast, its certificate and https, until when its domain is registered, whether others can send mail in its name (SPF, DMARC, DKIM), whether search engines may show it, page titles and descriptions, unprotected content, broken links, and an old WordPress or PHP. Reads up to 25 pages of each site, one at a time and at least a second apart, and never a page its robots.txt keeps out. Takes about a minute.",
+      "read_only": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "title": "Website",
+            "x-help": "Leave empty to check all of them.",
+            "x-kind": "site",
+            "type": "string",
+            "description": "one of the connection's website addresses, such as example.org; empty means all of them"
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "site": {
+                  "type": "string",
+                  "description": "the website or the domain it is about"
+                },
+                "key": {
+                  "type": "string",
+                  "description": "the name of the finding, the same every time"
+                },
+                "group": {
+                  "type": "string",
+                  "enum": [
+                    "fix_now",
+                    "worth_doing",
+                    "fine"
+                  ]
+                },
+                "title": {
+                  "type": "string",
+                  "description": "what was found"
+                },
+                "means": {
+                  "type": "string",
+                  "description": "what that means for the website's owner"
+                },
+                "do": {
+                  "type": "string",
+                  "description": "what to do about it"
+                },
+                "who": {
+                  "type": "string",
+                  "description": "who can usually do it: you, website (whoever looks after the website), hosting (the hosting company) or domain (whoever looks after the domain)"
+                },
+                "count": {
+                  "type": "integer",
+                  "description": "how many pages or links it is about"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "type": "string"
+                      },
+                      "url": {
+                        "type": "string"
+                      },
+                      "found_on": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "values": {
+                  "type": "object",
+                  "description": "the details the sentences were made from"
+                }
+              }
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "description": "what could not be checked, and why",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "site": {
+                  "type": "string"
+                },
+                "why": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "checked": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "the checks that were made to their end"
+          },
+          "pages_checked": {
+            "type": "integer"
+          },
+          "complete": {
+            "type": "boolean",
+            "description": "false when the pages could not all be read in time"
+          },
+          "says": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "what was found, in plain sentences"
+          }
+        }
+      }
+    },
     "status": {
       "title": "Check that a website is up",
       "description": "Requests each website and tells whether it answers, with its status code, how long it took and the address it ends on after redirects. Also tells whether the plain http address moves visitors to https.",
@@ -1199,7 +1351,9 @@
       "Leave empty for 30.": "Lasă gol pentru 30.",
       "Finds certificates and domain registrations that run out within the days given, and certificates browsers would not accept.": "Găsește certificatele și înregistrările de domeniu care expiră în numărul de zile dat și certificatele pe care browserele nu le-ar accepta.",
       "Finds the DNS records added or removed since this watch last ran, then remembers the records for the next run. The first run only remembers them. A dry run moves the watch on too.": "Găsește înregistrările DNS adăugate sau scoase de la ultima rulare a acestei urmăriri, apoi le ține minte pentru următoarea rulare. Prima rulare doar le ține minte. Și o rulare de probă mută urmărirea mai departe.",
-      "Looks for broken links like Find broken links, and finds the ones this watch has not reported before, then remembers them for the next run. The first run only remembers them. A dry run moves the watch on too.": "Caută linkuri stricate la fel ca „Găsește linkuri stricate” și le găsește pe cele neraportate încă de această urmărire, apoi le ține minte pentru următoarea rulare. Prima rulare doar le ține minte. Și o rulare de probă mută urmărirea mai departe."
+      "Looks for broken links like Find broken links, and finds the ones this watch has not reported before, then remembers them for the next run. The first run only remembers them. A dry run moves the watch on too.": "Caută linkuri stricate la fel ca „Găsește linkuri stricate” și le găsește pe cele neraportate încă de această urmărire, apoi le ține minte pentru următoarea rulare. Prima rulare doar le ține minte. Și o rulare de probă mută urmărirea mai departe.",
+      "Check up on a website": "Verificare completă a unui site",
+      "Looks each website over and tells what to fix now, what is worth doing and what is fine: whether it answers and how fast, its certificate and https, until when its domain is registered, whether others can send mail in its name (SPF, DMARC, DKIM), whether search engines may show it, page titles and descriptions, unprotected content, broken links, and an old WordPress or PHP. Reads up to 25 pages of each site, one at a time and at least a second apart, and never a page its robots.txt keeps out. Takes about a minute.": "Verifică fiecare site și spune ce trebuie reparat acum, ce merită făcut și ce este în regulă: dacă răspunde și cât de repede, certificatul și https, până când este înregistrat domeniul, dacă alții pot trimite e-mailuri în numele lui (SPF, DMARC, DKIM), dacă motoarele de căutare îl pot afișa, titlurile și descrierile paginilor, conținutul neprotejat, linkurile stricate și un WordPress sau PHP vechi. Citește până la 25 de pagini din fiecare site, una câte una și la cel puțin o secundă distanță, și niciodată o pagină pe care robots.txt o ține deoparte. Durează cam un minut."
     }
   }
 }

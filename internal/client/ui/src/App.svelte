@@ -36,6 +36,8 @@
   import System from "./places/System.svelte";
   import Systems from "./places/Systems.svelte";
   import RoutineEditor from "./places/Routine.svelte";
+  import CheckUp from "./places/CheckUp.svelte";
+  import CheckUps from "./places/CheckUps.svelte";
   import Review from "./places/Review.svelte";
   import Reviews from "./places/Reviews.svelte";
   import Routines from "./places/Routines.svelte";
@@ -91,7 +93,7 @@
       {#if overview()?.paused && !approvalsOnly()}<PausedBar />{/if}
       {#if parts}
         <nav class="parts" bind:this={chips} aria-label={t(SCREENS[screen.place].title)}>
-          {#each parts as part (part.name)}<Chip label={chip(part.name, part.label)} href={`#${part.name}`} on={part.name === app.route.name || (part.name === "tasks" && (app.route.name === "task" || app.route.name === "run")) || (part.name === "routines" && app.route.name === "routine") || (part.name === "find" && app.route.name === "thing") || (part.name === "people" && (app.route.name === "reviews" || app.route.name === "review"))} />{/each}
+          {#each parts as part (part.name)}<Chip label={chip(part.name, part.label)} href={`#${part.name}`} on={part.name === app.route.name || (part.name === "tasks" && (app.route.name === "task" || app.route.name === "run" || app.route.name === "checkups" || app.route.name === "checkup")) || (part.name === "routines" && app.route.name === "routine") || (part.name === "find" && app.route.name === "thing") || (part.name === "people" && (app.route.name === "reviews" || app.route.name === "review"))} />{/each}
         </nav>
       {/if}
       {#if app.route.name === "home"}<Home />
@@ -103,6 +105,8 @@
       {:else if app.route.name === "thing"}<Thing />
       {:else if app.route.name === "copy"}<CopySafely />
       {:else if app.route.name === "tasks"}<Tasks />
+      {:else if app.route.name === "checkups"}<CheckUps />
+      {:else if app.route.name === "checkup"}{#key app.route.arg}<CheckUp />{/key}
       {:else if app.route.name === "task"}{#key app.route.arg}<TaskFlow />{/key}
       {:else if app.route.name === "run"}{#key app.route.arg}<Run />{/key}
       {:else if app.route.name === "routines"}<Routines />

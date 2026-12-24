@@ -57,6 +57,7 @@ Commands:
   access      Show who has access to what, and who left and still has it
   index       See and refresh the list of people and other things kept from each system
   tasks       List, run and undo tasks of a few steps, such as "Someone is leaving"
+  checkup     Check a website or a system and say what to fix: incentru checkup example.org
   routines    Checks on a schedule, and "when this happens, do that"
   update      Install the latest signed release for your user, in the state directory; --check
               only says whether one is out
@@ -186,6 +187,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		return runData(ctx, args[1:], stdout, stderr, getenv)
 	case "activity":
 		return runActivity(ctx, args[1:], stdout, stderr, getenv)
+	case "checkup":
+		return runCheckUp(ctx, args[1:], stdout, stderr, getenv)
 	case "access":
 		return runAccess(ctx, args[1:], stdout, stderr, getenv)
 	case "index":

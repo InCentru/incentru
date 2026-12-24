@@ -7,14 +7,17 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"mime"
+	"net"
 	"net/http"
 	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"golang.org/x/net/html"
@@ -44,7 +47,11 @@ type robotsRule struct {
 }
 
 // parseRobots reads the group for "incentru" when there is one, otherwise the group for "*".
-func parseRobots(body []byte) robots {
+func parseRobots(body []byte) robots { return parseRobotsFor(body, "incentru") }
+
+// parseRobotsFor reads the group for agent, in lower case, when there is one, otherwise the group
+// for "*". A group for a longer name, such as Googlebot-Image, is not googlebot's.
+func parseRobotsFor(body []byte, agent string) robots {
 	type group struct {
 		agents []string
 		r      robots
@@ -90,7 +97,7 @@ func parseRobots(body []byte) robots {
 	var star *robots
 	for _, g := range groups {
 		for _, a := range g.agents {
-			if strings.Contains(a, "incentru") {
+			if name, _, _ := strings.Cut(a, "/"); strings.TrimSpace(name) == agent || agent == "incentru" && strings.Contains(a, agent) {
 				return g.r
 			}
 			if a == "*" && star == nil {
@@ -140,10 +147,19 @@ func robotsMatch(pattern, path string) bool {
 	return err == nil && re.MatchString(path)
 }
 
+// pageLink is an address a page links to; clicked says people can click on it.
+type pageLink struct {
+	*url.URL
+	clicked bool
+}
+
+// notPages are the kinds of link element that name a server or a service, not something to open.
+var notPages = []string{"preconnect", "dns-prefetch", "search", "pingback", "edituri", "profile", "https://api.w.org/"}
+
 // pageLinks are the addresses a page links to (a, link, img and script), resolved against base.
-func pageLinks(body []byte, base *url.URL) []*url.URL {
-	var out []*url.URL
-	seen := map[string]bool{}
+func pageLinks(body []byte, base *url.URL) []pageLink {
+	var out []pageLink
+	seen := map[string]int{}
 	z := html.NewTokenizer(bytes.NewReader(body))
 	for {
 		tt := z.Next()
@@ -154,8 +170,8 @@ func pageLinks(body []byte, base *url.URL) []*url.URL {
 			continue
 		}
 		name, hasAttr := z.TagName()
-		want := ""
-		switch string(name) {
+		tag, want := string(name), ""
+		switch tag {
 		case "a", "link":
 			want = "href"
 		case "img", "script":
@@ -172,22 +188,33 @@ func pageLinks(body []byte, base *url.URL) []*url.URL {
 			}
 			continue
 		}
+		address, service := "", false
 		for want != "" && hasAttr {
 			var k, v []byte
 			k, v, hasAttr = z.TagAttr()
-			if string(k) != want {
-				continue
-			}
-			u, err := base.Parse(strings.TrimSpace(string(v)))
-			if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
-				continue
-			}
-			u.Fragment = ""
-			if !seen[u.String()] {
-				seen[u.String()] = true
-				out = append(out, u)
+			switch string(k) {
+			case want:
+				address = strings.TrimSpace(string(v))
+			case "rel":
+				service = tag == "link" && slices.ContainsFunc(strings.Fields(strings.ToLower(string(v))), func(r string) bool {
+					return slices.Contains(notPages, r)
+				})
 			}
 		}
+		if address == "" || service {
+			continue
+		}
+		u, err := base.Parse(address)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+			continue
+		}
+		u.Fragment = ""
+		if i, ok := seen[u.String()]; ok {
+			out[i].clicked = out[i].clicked || tag == "a"
+			continue
+		}
+		seen[u.String()] = len(out)
+		out = append(out, pageLink{u, tag == "a"})
 	}
 }
 
@@ -202,6 +229,15 @@ type brokenLink struct {
 	FoundOn string `json:"found_on"`
 	// Site is the website's address, as the connection names it.
 	Site string `json:"site,omitempty"`
+	// err is why the link gave no answer.
+	err error
+}
+
+// certain says the link surely leads nowhere: it answered so, its site's name does not exist, or
+// nothing answers there. No answer in time may only be a slow network.
+func (b brokenLink) certain() bool {
+	var dns *net.DNSError
+	return b.err == nil || errors.Is(b.err, syscall.ECONNREFUSED) || errors.As(b.err, &dns) && dns.IsNotFound
 }
 
 type siteLinks struct {
@@ -217,18 +253,28 @@ type siteLinks struct {
 	Says    []string `json:"says"`
 	// complete is true when the crawl read the site's address and was not stopped early.
 	complete bool
+	// robotsTxt is the site's robots.txt, when it has one.
+	robotsTxt []byte
+}
+
+// crawlLimits say how much of a site a crawl reads, and until when.
+type crawlLimits struct {
+	pages, outside int
+	deadline       time.Time
+	// visit, when set, is given each page read: its answer and its text.
+	visit func(resp *http.Response, body []byte)
 }
 
 func brokenStatus(code int) bool {
 	return code == http.StatusNotFound || code == http.StatusGone || code >= 500
 }
 
-// crawl reads up to limit pages of the site, one at a time and at least Pause apart (or the
+// crawl reads up to lim.pages pages of the site, one at a time and at least Pause apart (or the
 // robots.txt Crawl-delay), never a page robots.txt keeps out, and checks the links they hold.
 // It stops at the deadline, and a request that is cut short then says nothing about its link. Links to
-// other sites are checked with HEAD, at most maxOutsideLinks of them.
-func (w Website) crawl(ctx context.Context, s site, limit int, deadline time.Time) siteLinks {
-	ctx, cancel := context.WithDeadline(ctx, deadline)
+// other sites are checked with HEAD, at most lim.outside of them.
+func (w Website) crawl(ctx context.Context, s site, lim crawlLimits) siteLinks {
+	ctx, cancel := context.WithDeadline(ctx, lim.deadline)
 	defer cancel()
 	res := siteLinks{Address: s.Name, Broken: []brokenLink{}}
 	c := w.client(true)
@@ -237,7 +283,7 @@ func (w Website) crawl(ctx context.Context, s site, limit int, deadline time.Tim
 	root := *s.URL
 	root.Path, root.RawQuery = "/robots.txt", ""
 	if resp, body, err := w.fetch(ctx, c, http.MethodGet, root.String()); err == nil && resp.StatusCode == http.StatusOK {
-		rb = parseRobots(body)
+		rb, res.robotsTxt = parseRobots(body), body
 		if rb.delay > pause {
 			pause = rb.delay
 		}
@@ -259,10 +305,18 @@ func (w Website) crawl(ctx context.Context, s site, limit int, deadline time.Tim
 		return ctx.Err() == nil
 	}
 	foundOn := map[string]string{}
+	// The pages people can click to are read before what pages load, such as pictures and scripts.
 	queue := []*url.URL{s.URL}
+	var parts []*url.URL
 	foundOn[s.URL.String()] = s.URL.String()
 	var outside []*url.URL
-	for len(queue) > 0 && res.PagesChecked < limit {
+	for res.PagesChecked < lim.pages {
+		if len(queue) == 0 {
+			queue, parts = parts, nil
+		}
+		if len(queue) == 0 {
+			break
+		}
 		u := queue[0]
 		queue = queue[1:]
 		if !wait() {
@@ -276,7 +330,7 @@ func (w Website) crawl(ctx context.Context, s site, limit int, deadline time.Tim
 		}
 		res.PagesChecked++
 		if err != nil || brokenStatus(resp.StatusCode) {
-			b := brokenLink{URL: u.String(), FoundOn: foundOn[u.String()]}
+			b := brokenLink{URL: u.String(), FoundOn: foundOn[u.String()], err: err}
 			if err == nil {
 				b.Status = resp.StatusCode
 			}
@@ -291,24 +345,35 @@ func (w Website) crawl(ctx context.Context, s site, limit int, deadline time.Tim
 		if !isHTML(resp) || !sameSite(resp.Request.URL, s.URL) {
 			continue
 		}
+		if lim.visit != nil && resp.StatusCode < http.StatusBadRequest {
+			lim.visit(resp, body)
+		}
 		for _, l := range pageLinks(body, resp.Request.URL) {
 			key := l.String()
 			if _, ok := foundOn[key]; ok {
+				if l.clicked {
+					// A page loaded it earlier, and this one links to it.
+					if i := slices.IndexFunc(parts, func(p *url.URL) bool { return p.String() == key }); i >= 0 {
+						queue = append(queue, parts[i])
+						parts = slices.Delete(parts, i, i+1)
+					}
+				}
 				continue
 			}
 			foundOn[key] = u.String()
 			switch {
-			case !sameSite(l, s.URL):
-				outside = append(outside, l)
-			case rb.allowed(l):
-				queue = append(queue, l)
+			case !sameSite(l.URL, s.URL):
+				outside = append(outside, l.URL)
+			case !rb.allowed(l.URL):
+			case l.clicked:
+				queue = append(queue, l.URL)
+			default:
+				parts = append(parts, l.URL)
 			}
 		}
 	}
 	res.LinksChecked = res.PagesChecked
-	if len(outside) > maxOutsideLinks {
-		outside = outside[:maxOutsideLinks]
-	}
+	outside = outside[:min(len(outside), lim.outside)]
 	head := w.client(true)
 	for _, l := range outside {
 		code, err := w.linkStatus(ctx, head, l.String())
@@ -316,9 +381,14 @@ func (w Website) crawl(ctx context.Context, s site, limit int, deadline time.Tim
 			res.Stopped = true
 			break
 		}
+		var refused *EgressRefused
+		if errors.As(err, &refused) {
+			// The owner's list of allowed hosts leaves it out, which says nothing about the link.
+			continue
+		}
 		res.LinksChecked++
 		if err != nil || brokenStatus(code) {
-			res.Broken = append(res.Broken, brokenLink{URL: l.String(), Status: code, FoundOn: foundOn[l.String()]})
+			res.Broken = append(res.Broken, brokenLink{URL: l.String(), Status: code, FoundOn: foundOn[l.String()], err: err})
 		}
 	}
 	if res.Stopped {
@@ -328,10 +398,11 @@ func (w Website) crawl(ctx context.Context, s site, limit int, deadline time.Tim
 	return res
 }
 
-// linkStatus asks for a link with HEAD, or GET when the site does not take HEAD.
+// linkStatus asks for a link with HEAD, and with GET when that gives an error: some sites answer
+// HEAD with one for pages that open well.
 func (w Website) linkStatus(ctx context.Context, c *http.Client, u string) (int, error) {
 	resp, _, err := w.fetch(ctx, c, http.MethodHead, u)
-	if err == nil && resp.StatusCode != http.StatusMethodNotAllowed && resp.StatusCode != http.StatusNotImplemented {
+	if err == nil && resp.StatusCode != http.StatusMethodNotAllowed && !brokenStatus(resp.StatusCode) {
 		return resp.StatusCode, nil
 	}
 	resp, _, err = w.fetch(ctx, c, http.MethodGet, u)
@@ -367,7 +438,7 @@ func (w Website) links(ctx context.Context, conn, in map[string]any, ss []site) 
 				deadline = time.Now().Add(part)
 			}
 		}
-		r := w.crawl(ctx, s, limit, deadline)
+		r := w.crawl(ctx, s, crawlLimits{pages: limit, outside: maxOutsideLinks, deadline: deadline})
 		mem := w.recall(s.Name)
 		r.New = []string{}
 		for _, b := range r.Broken {

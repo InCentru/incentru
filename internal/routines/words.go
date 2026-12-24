@@ -213,6 +213,8 @@ func (e *Engine) says(lang string, f Finding) string {
 		text = newAdminsSays.In(lang, nil)
 	case f.Watch == ReviewReady:
 		return i18n.F("Access review: %s accounts to go through", i18n.V(fmt.Sprint(f.Count))).In(lang, nil)
+	case f.Watch == CheckUpChanged && f.Words != nil:
+		return f.System + ": " + f.Words.In(lang, nil)
 	case f.Watch == LeftAccess:
 		text = leftAccessSays.In(lang, nil)
 	case text == "":

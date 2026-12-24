@@ -362,6 +362,10 @@ type nodeOps struct {
 	listedMu sync.Mutex
 	listed   map[string]bool
 
+	// checkUps are the check-ups being made, and those that could not be made, by id.
+	checkUpsMu sync.Mutex
+	checkUps   map[string]*checkUpRun
+
 	mu    sync.Mutex
 	tests map[string]client.TestResult // each connection's last test, while the Client runs
 	// newer is the newer release the owner's last look for one found, while the Client runs.

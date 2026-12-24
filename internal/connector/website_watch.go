@@ -20,6 +20,8 @@ import (
 	"golang.org/x/net/html"
 
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
+
+	"github.com/InCentru/incentru/internal/when"
 )
 
 // visibleText is the text a visitor sees on a page: no scripts or styles, spaces collapsed.
@@ -98,11 +100,11 @@ func (w Website) pageChanges(ctx context.Context, conn, in map[string]any) (map[
 			says = append(says, u+": incentru now remembers this page and will tell you when it changes")
 		case mem.Page.Hash != hash:
 			row.Changed, row.Since = true, mem.Page.Since
-			says = append(says, fmt.Sprintf("%s changed since %s", u, dateWords(mem.Page.Since, now)))
+			says = append(says, fmt.Sprintf("%s changed since %s", u, when.Date(mem.Page.Since, now).English()))
 			mem.Page = &pageMark{Hash: hash, Since: now}
 		default:
 			row.Since = mem.Page.Since
-			says = append(says, fmt.Sprintf("%s has not changed since %s", u, dateWords(mem.Page.Since, now)))
+			says = append(says, fmt.Sprintf("%s has not changed since %s", u, when.Date(mem.Page.Since, now).English()))
 		}
 		if err := w.remember(key, mem); err != nil {
 			return nil, fmt.Errorf("cannot remember the page: %w", err)

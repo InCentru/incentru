@@ -19,7 +19,7 @@
 </script>
 
 {#if href}
-  <a class={["button", kind, size]} {href} {onclick}>{@render children()}</a>
+  <a class={["button", kind, size]} {href} aria-label={label} {onclick}>{@render children()}</a>
 {:else}
   <button class={["button", kind, size]} {type} {disabled} aria-label={label} {onclick}>{@render children()}</button>
 {/if}

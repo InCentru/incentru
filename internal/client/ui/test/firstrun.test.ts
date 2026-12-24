@@ -121,7 +121,7 @@ test("the next steps are what answers now on the systems just added", () => {
 
 test("a check the person turned off stays off", () => {
   const r = (key: string, more: Partial<ReadyRoutine> = {}): ReadyRoutine => ({ key, name: key, description: "", available: true, on: false, ...more });
-  const ready = [r("morning_check"), r("site_down", { id: "site-down" }), r("weekly", { id: "weekly", on: true }), r("absent", { available: false }),
+  const ready = [r("morning_check"), r("check_up"), r("site_down", { id: "site-down" }), r("weekly", { id: "weekly", on: true }), r("absent", { available: false }),
     r("leaving", { task: "recipe:someone_leaving" }), r("asks", { inputs: [{ key: "to", label: "To", type: "emails", required: true }] })];
-  expect(toTurnOn(ready).map((x) => x.key)).toEqual(["morning_check"]);
+  expect(toTurnOn(ready).map((x) => x.key)).toEqual(["morning_check", "check_up"]);
 });

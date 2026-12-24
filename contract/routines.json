@@ -126,5 +126,16 @@
       "when": {"schedule": {"every": "quarter", "day": 1, "at": "09:00"}},
       "do": [{"review": {}}]
     }
+  },
+  {
+    "key": "check_up",
+    "name": "Check-up",
+    "description": "Every Monday morning: checks your websites and other systems for what to fix, and tells you what was fixed and what is new. It says nothing when nothing changed.",
+    "needs": ["systems"],
+    "routine": {
+      "name": "Check-up",
+      "when": {"schedule": {"every": "week", "days": ["mon"], "at": "08:30"}},
+      "do": [{"check_up": {}}]
+    }
   }
 ]

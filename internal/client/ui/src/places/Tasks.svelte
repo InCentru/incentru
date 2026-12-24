@@ -46,6 +46,15 @@
 
 {#if error}<ErrorBox text={error} />{/if}
 
+{#if !system}
+  <ul class="tiles">
+    <li><a class="tile" href="#checkups">
+      <span class="name">{t("Check-up")}</span>
+      <span class="line">{t("See what to fix on a website or in a system")}</span>
+      <Icon name="start" size={18} />
+    </a></li>
+  </ul>
+{/if}
 {#if none}
   <Empty icon="task" title={t("Tasks will appear here")}>
     {t("Each system you add brings its own tasks, such as turning off an account or refunding an order. Each one shows what will change before it does anything.")}
