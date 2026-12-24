@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -24,16 +25,21 @@ const (
 	tableMaxCell = 2 << 10
 )
 
-// sheetTable is one sheet of a spreadsheet: its column names, from the first row that is not
-// empty, and the rows after it. FirstRow is the spreadsheet's row number of Rows[0]; Numbers holds
-// each row's own number, since empty rows are left out.
-type sheetTable struct {
+// Table is one sheet of a spreadsheet: its column names, from the first row that is not empty, and
+// the rows after it. Numbers holds each row's own number in the spreadsheet, since empty rows are
+// left out.
+type Table struct {
 	Name    string
 	Columns []string
 	Rows    [][]string
 	Numbers []int
 	// Cut is true when the sheet had more rows than are read.
 	Cut bool
+	// Raw, from ReadTables on an Excel workbook, are the rows' numbers as they are stored rather
+	// than as they are shown: a date is its serial number, in the 1904 date system when Date1904
+	// is set. A cell that holds text is "", and a row may be shorter than the one in Rows.
+	Raw      [][]string
+	Date1904 bool
 }
 
 // tableKind is the kind of spreadsheet a file name says: "csv", "xlsx", or "" for anything else.
@@ -66,21 +72,37 @@ func isSpreadsheetName(name string) bool {
 	return false
 }
 
-// readTables reads a spreadsheet's bytes as sheets. name gives the format by its extension.
-func readTables(name string, b []byte) ([]sheetTable, error) {
+// maxUnzipped is how large the workbook ReadTables takes may be once it is unpacked.
+const maxUnzipped = 256 << 20
+
+// ReadTables reads a spreadsheet's bytes as sheets, with every cell in full and the numbers of an
+// Excel workbook as they are stored too. name gives the format by its extension. Nothing is
+// written to disk.
+func ReadTables(name string, b []byte) ([]Table, error) {
+	return tablesOf(name, b, tableRead{full: true})
+}
+
+// readTables reads a spreadsheet's bytes as sheets, long cells cut. name gives the format by its
+// extension.
+func readTables(name string, b []byte) ([]Table, error) { return tablesOf(name, b, tableRead{}) }
+
+// tableRead says how a spreadsheet is read: full is as ReadTables does.
+type tableRead struct{ full bool }
+
+func tablesOf(name string, b []byte, how tableRead) ([]Table, error) {
 	if len(b) > tableMaxFile {
 		return nil, invalidf("%s is larger than %s, which is more than incentru reads", filepath.Base(name), sizeText(tableMaxFile))
 	}
 	switch tableKind(name) {
 	case "csv":
-		t, err := readCSVTable(b)
+		t, err := readCSVTable(b, how)
 		if err != nil {
 			return nil, invalidf("%s can't be read as CSV: %v", filepath.Base(name), err)
 		}
 		t.Name = strings.TrimSuffix(filepath.Base(name), filepath.Ext(name))
-		return []sheetTable{t}, nil
+		return []Table{t}, nil
 	case "xlsx":
-		ts, err := readXLSXTables(b)
+		ts, err := readXLSXTables(b, how)
 		if err != nil {
 			return nil, invalidf("%s can't be read as an Excel workbook: %v", filepath.Base(name), err)
 		}
@@ -91,12 +113,12 @@ func readTables(name string, b []byte) ([]sheetTable, error) {
 
 // readCSVTable reads CSV text: a UTF-8 byte order mark is dropped, text that is not UTF-8 is read
 // as Windows-1252, and the separator (comma, semicolon or tab) is the one the first lines use most.
-func readCSVTable(b []byte) (sheetTable, error) {
+func readCSVTable(b []byte, how tableRead) (Table, error) {
 	b = bytes.TrimPrefix(b, []byte("\ufeff"))
 	if !utf8.Valid(b) {
 		d, err := charmap.Windows1252.NewDecoder().Bytes(b)
 		if err != nil {
-			return sheetTable{}, err
+			return Table{}, err
 		}
 		b = d
 	}
@@ -104,17 +126,17 @@ func readCSVTable(b []byte) (sheetTable, error) {
 	r.Comma = sniffSeparator(b)
 	r.FieldsPerRecord = -1
 	r.LazyQuotes = true
-	var t sheetTable
+	var t Table
 	for {
 		rec, err := r.Read()
 		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {
-			return sheetTable{}, err
+			return Table{}, err
 		}
 		line, _ := r.FieldPos(0)
-		if !t.add(rec, line) {
+		if !t.add(rec, line, how) {
 			break
 		}
 	}
@@ -141,13 +163,19 @@ func sniffSeparator(b []byte) rune {
 }
 
 // readXLSXTables reads every visible sheet of a workbook, its cells as they are shown.
-func readXLSXTables(b []byte) ([]sheetTable, error) {
-	f, err := excelize.OpenReader(bytes.NewReader(b))
+func readXLSXTables(b []byte, how tableRead) ([]Table, error) {
+	var opts excelize.Options
+	if how.full {
+		// A sheet over the second limit would be unpacked to a file: with both the same, a workbook
+		// is read in memory or not at all.
+		opts.UnzipSizeLimit, opts.UnzipXMLSizeLimit = maxUnzipped, maxUnzipped
+	}
+	f, err := excelize.OpenReader(bytes.NewReader(b), opts)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	var out []sheetTable
+	var out []Table
 	for _, name := range f.GetSheetList() {
 		if visible, err := f.GetSheetVisible(name); err == nil && !visible {
 			continue
@@ -156,7 +184,7 @@ func readXLSXTables(b []byte) ([]sheetTable, error) {
 		if err != nil {
 			return nil, err
 		}
-		t := sheetTable{Name: name}
+		t := Table{Name: name}
 		n := 0
 		for rows.Next() {
 			n++
@@ -165,23 +193,71 @@ func readXLSXTables(b []byte) ([]sheetTable, error) {
 				rows.Close()
 				return nil, err
 			}
-			if !t.add(rec, n) {
+			if !t.add(rec, n, how) {
 				break
 			}
 		}
 		rows.Close()
+		if how.full {
+			if err := t.readRaw(f); err != nil {
+				return nil, err
+			}
+		}
 		out = append(out, t)
 	}
 	return out, nil
 }
 
+// readRaw fills in the table's numbers as its sheet stores them.
+func (t *Table) readRaw(f *excelize.File) error {
+	if props, err := f.GetWorkbookProps(); err == nil && props.Date1904 != nil {
+		t.Date1904 = *props.Date1904
+	}
+	rows, err := f.Rows(t.Name)
+	if err != nil {
+		return err
+	}
+	t.Raw = make([][]string, len(t.Rows))
+	n, at := 0, 0
+	for at < len(t.Rows) && rows.Next() {
+		n++
+		rec, err := rows.Columns(excelize.Options{RawCellValue: true})
+		if err != nil {
+			rows.Close()
+			return err
+		}
+		if n == t.Numbers[at] {
+			t.Raw[at] = rec
+			at++
+		}
+	}
+	rows.Close()
+	for i, rec := range t.Raw {
+		for c, raw := range rec {
+			if _, err := strconv.ParseFloat(raw, 64); err != nil {
+				rec[c] = ""
+				continue
+			}
+			if raw != cellAt(t.Rows[i], c) || !strings.Contains(raw, ".") {
+				continue
+			}
+			// "1.234" is one number as a number and, in many countries, another one as text.
+			cell, _ := excelize.CoordinatesToCellName(c+1, t.Numbers[i])
+			if kind, err := f.GetCellType(t.Name, cell); err != nil || kind != excelize.CellTypeUnset && kind != excelize.CellTypeNumber {
+				rec[c] = ""
+			}
+		}
+	}
+	return nil
+}
+
 // add takes in one row with its number. The first row that is not empty gives the columns; an
 // empty row is skipped. It returns false once the sheet holds as many rows as are read.
-func (t *sheetTable) add(rec []string, number int) bool {
+func (t *Table) add(rec []string, number int, how tableRead) bool {
 	empty := true
 	for i, c := range rec {
 		c = strings.TrimSpace(c)
-		if len(c) > tableMaxCell {
+		if len(c) > tableMaxCell && !how.full {
 			c = strings.ToValidUTF8(c[:tableMaxCell], "") + "…"
 		}
 		rec[i] = c
@@ -228,7 +304,7 @@ func columnNames(header []string) []string {
 }
 
 // record is a row as column name to cell; cells past the row's end are empty.
-func (t sheetTable) record(i int) map[string]any {
+func (t Table) record(i int) map[string]any {
 	m := make(map[string]any, len(t.Columns))
 	row := t.Rows[i]
 	for c, name := range t.Columns {
@@ -242,7 +318,7 @@ func (t sheetTable) record(i int) map[string]any {
 }
 
 // column finds a column whose folded name is one of names, or -1.
-func (t sheetTable) column(names ...string) int {
+func (t Table) column(names ...string) int {
 	for _, want := range names {
 		for i, c := range t.Columns {
 			if foldName(c) == want {
@@ -268,9 +344,25 @@ func cellAt(row []string, c int) string {
 	return row[c]
 }
 
+// WriteTable writes sheets as a spreadsheet in format, "csv" or "xlsx", as writeTable does. In a
+// workbook, text that is a number as it is written, such as 12.5 but not 007, becomes one.
+func WriteTable(format string, sheets []Table) ([]byte, error) {
+	return tableBytes(format, sheets, func(v string) any {
+		// A longer number is most likely a code or a phone number, which would be shown as 4.07E+11.
+		if n, err := strconv.ParseFloat(v, 64); err == nil && len(v) <= 11 && strconv.FormatFloat(n, 'f', -1, 64) == v {
+			return n
+		}
+		return v
+	})
+}
+
 // writeTable writes sheets as a spreadsheet in format, "csv" or "xlsx". A CSV file holds the first
 // sheet only and starts with a byte order mark, so spreadsheet programs read accents right.
-func writeTable(format string, sheets []sheetTable) ([]byte, error) {
+func writeTable(format string, sheets []Table) ([]byte, error) {
+	return tableBytes(format, sheets, func(v string) any { return v })
+}
+
+func tableBytes(format string, sheets []Table, value func(string) any) ([]byte, error) {
 	if format == "csv" {
 		var buf bytes.Buffer
 		buf.WriteString("\ufeff")
@@ -318,7 +410,7 @@ func writeTable(format string, sheets []sheetTable) ([]byte, error) {
 			at, _ := excelize.CoordinatesToCellName(1, r+2)
 			vals := make([]any, len(row))
 			for c, v := range row {
-				vals[c] = v
+				vals[c] = value(v)
 			}
 			if err := f.SetSheetRow(name, at, &vals); err != nil {
 				return nil, err
