@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "language": 8,
+  "language": 10,
   "kind": "builtin",
   "key": "ldap",
   "name": "LDAP and Active Directory",
@@ -164,28 +164,47 @@
     "search": {
       "title": "Search entries",
       "description": "Searches the directory with a filter and returns the matching entries and their attributes. Password attributes are never returned.",
+      "expert": true,
       "read_only": true,
       "input_schema": {
         "properties": {
-          "attributes": {
-            "description": "the attributes to return; all when not given",
-            "items": {"type": "string"},
-            "type": "array"
-          },
-          "base_dn": {"description": "where to search; the connection's base_dn when not given", "type": "string"},
           "filter": {
+            "title": "Filter",
             "description": "an LDAP filter, such as (&(objectClass=person)(sn=Example)), with values escaped",
             "default": "(objectClass=*)",
             "type": "string"
           },
-          "page_size": {"description": "entries per page read from the directory (default 500)", "type": "integer"},
+          "base_dn": {
+            "title": "Where to search",
+            "description": "where to search; the connection's base_dn when not given",
+            "type": "string"
+          },
           "scope": {
+            "title": "How far to search",
+            "x-help": "Most searches look at everything under it.",
+            "x-options": {"base": "Only the starting place", "level": "Directly under it", "subtree": "Everything under it"},
             "default": "subtree",
             "description": "base: the base entry only; level: the entries directly under it; subtree: everything under it",
             "enum": ["base", "level", "subtree"],
             "type": "string"
           },
-          "size_limit": {"description": "the most entries to return (default 1000)", "type": "integer"}
+          "attributes": {
+            "title": "Attributes",
+            "description": "the attributes to return; all when not given",
+            "items": {"type": "string"},
+            "type": "array"
+          },
+          "size_limit": {
+            "title": "How many at most",
+            "x-more": true,
+            "description": "the most entries to return (default 1000)",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Entries per page",
+            "description": "entries per page read from the directory (default 500)",
+            "type": "integer"
+          }
         },
         "required": ["filter"],
         "type": "object"
@@ -217,22 +236,26 @@
     "add": {
       "title": "Add an entry",
       "description": "Creates a new entry with the given object classes and attributes.",
+      "expert": true,
       "input_schema": {
         "properties": {
-          "attributes": {
-            "additionalProperties": {"anyOf": [{"type": "string"}, {"items": {"type": "string"}, "type": "array"}]},
-            "description": "the entry's attributes: attribute name to a value or a list of values, such as {\"cn\": \"Ann Example\", \"sn\": \"Example\", \"mail\": [\"ann@example.org\"]}",
-            "type": "object"
-          },
           "dn": {
+            "title": "Full name (DN)",
             "description": "the new entry's DN, such as CN=Ann Example,OU=People,DC=example,DC=org",
             "type": "string"
           },
           "object_class": {
+            "title": "Object classes",
             "description": "the entry's object classes, such as [\"top\", \"person\", \"organizationalPerson\", \"inetOrgPerson\"]",
             "items": {"type": "string"},
             "minItems": 1,
             "type": "array"
+          },
+          "attributes": {
+            "title": "Attributes",
+            "additionalProperties": {"anyOf": [{"type": "string"}, {"items": {"type": "string"}, "type": "array"}]},
+            "description": "the entry's attributes: attribute name to a value or a list of values, such as {\"cn\": \"Ann Example\", \"sn\": \"Example\", \"mail\": [\"ann@example.org\"]}",
+            "type": "object"
           }
         },
         "required": ["dn", "object_class"],
@@ -244,9 +267,16 @@
     "modify": {
       "title": "Modify an entry",
       "description": "Replaces, adds or deletes attribute values on an entry. The answer shows the values before the change.",
+      "expert": true,
       "input_schema": {
         "properties": {
+          "dn": {
+            "title": "Full name (DN)",
+            "description": "the entry to change, such as CN=Ann Example,OU=People,DC=example,DC=org",
+            "type": "string"
+          },
           "changes": {
+            "title": "Changes",
             "additionalProperties": {
               "properties": {
                 "op": {
@@ -262,10 +292,6 @@
             "description": "attribute name to the change for it, such as {\"title\": {\"op\": \"replace\", \"values\": [\"Engineer\"]}, \"mail\": {\"op\": \"add\", \"values\": [\"ann@example.org\"]}}",
             "minProperties": 1,
             "type": "object"
-          },
-          "dn": {
-            "description": "the entry to change, such as CN=Ann Example,OU=People,DC=example,DC=org",
-            "type": "string"
           }
         },
         "required": ["dn", "changes"],
@@ -287,9 +313,14 @@
     "delete": {
       "title": "Delete an entry",
       "description": "Deletes one entry.",
+      "expert": true,
       "input_schema": {
         "properties": {
-          "dn": {"description": "the entry, such as CN=Ann Example,OU=People,DC=example,DC=org", "type": "string"}
+          "dn": {
+            "title": "Full name (DN)",
+            "description": "the entry, such as CN=Ann Example,OU=People,DC=example,DC=org",
+            "type": "string"
+          }
         },
         "required": ["dn"],
         "type": "object"
@@ -300,13 +331,16 @@
     "move": {
       "title": "Move an entry",
       "description": "Moves an entry into another container, keeping its name.",
+      "expert": true,
       "input_schema": {
         "properties": {
           "dn": {
+            "title": "Full name (DN)",
             "description": "the entry to move, such as CN=Ann Example,OU=People,DC=example,DC=org",
             "type": "string"
           },
           "new_parent_dn": {
+            "title": "Move into",
             "description": "the container to move it into, such as OU=Former staff,DC=example,DC=org",
             "type": "string"
           }
@@ -325,8 +359,20 @@
       "description": "Sets the password of an account. The password is not returned.",
       "input_schema": {
         "properties": {
-          "dn": {"description": "the account, such as CN=Ann Example,OU=People,DC=example,DC=org", "type": "string"},
-          "password": {"description": "the new password", "type": "string"}
+          "dn": {
+            "title": "Person",
+            "x-help": "Search by name or email address.",
+            "x-kind": "person",
+            "x-field": "id",
+            "description": "the account, such as CN=Ann Example,OU=People,DC=example,DC=org",
+            "type": "string"
+          },
+          "password": {
+            "title": "New password",
+            "x-help": "The password they will sign in with.",
+            "description": "the new password",
+            "type": "string"
+          }
         },
         "required": ["dn", "password"],
         "type": "object"
@@ -339,7 +385,14 @@
       "description": "Clears the lockout of an Active Directory account.",
       "input_schema": {
         "properties": {
-          "dn": {"description": "the entry, such as CN=Ann Example,OU=People,DC=example,DC=org", "type": "string"}
+          "dn": {
+            "title": "Person",
+            "x-help": "Search by name or email address.",
+            "x-kind": "person",
+            "x-field": "id",
+            "description": "the entry, such as CN=Ann Example,OU=People,DC=example,DC=org",
+            "type": "string"
+          }
         },
         "required": ["dn"],
         "type": "object"
@@ -353,7 +406,14 @@
       "description": "Enables an Active Directory account.",
       "input_schema": {
         "properties": {
-          "dn": {"description": "the entry, such as CN=Ann Example,OU=People,DC=example,DC=org", "type": "string"}
+          "dn": {
+            "title": "Person",
+            "x-help": "Search by name or email address.",
+            "x-kind": "person",
+            "x-field": "id",
+            "description": "the entry, such as CN=Ann Example,OU=People,DC=example,DC=org",
+            "type": "string"
+          }
         },
         "required": ["dn"],
         "type": "object"
@@ -367,7 +427,14 @@
       "description": "Disables an Active Directory account.",
       "input_schema": {
         "properties": {
-          "dn": {"description": "the entry, such as CN=Ann Example,OU=People,DC=example,DC=org", "type": "string"}
+          "dn": {
+            "title": "Person",
+            "x-help": "Search by name or email address.",
+            "x-kind": "person",
+            "x-field": "id",
+            "description": "the entry, such as CN=Ann Example,OU=People,DC=example,DC=org",
+            "type": "string"
+          }
         },
         "required": ["dn"],
         "type": "object"
@@ -381,8 +448,22 @@
       "description": "Adds an entry to a group. Nothing changes when it is already a member.",
       "input_schema": {
         "properties": {
-          "group_dn": {"description": "the group, such as CN=Ann Example,OU=People,DC=example,DC=org", "type": "string"},
-          "member_dn": {"description": "the member, such as CN=Ann Example,OU=People,DC=example,DC=org", "type": "string"}
+          "member_dn": {
+            "title": "Person",
+            "x-help": "Search by name or email address.",
+            "x-kind": "person",
+            "x-field": "id",
+            "description": "the member, such as CN=Ann Example,OU=People,DC=example,DC=org",
+            "type": "string"
+          },
+          "group_dn": {
+            "title": "Group",
+            "x-help": "Search by the group's name.",
+            "x-kind": "group",
+            "x-field": "id",
+            "description": "the group, such as CN=Ann Example,OU=People,DC=example,DC=org",
+            "type": "string"
+          }
         },
         "required": ["group_dn", "member_dn"],
         "type": "object"
@@ -403,8 +484,22 @@
       "description": "Removes an entry from a group. Nothing changes when it is not a member.",
       "input_schema": {
         "properties": {
-          "group_dn": {"description": "the group, such as CN=Ann Example,OU=People,DC=example,DC=org", "type": "string"},
-          "member_dn": {"description": "the member, such as CN=Ann Example,OU=People,DC=example,DC=org", "type": "string"}
+          "member_dn": {
+            "title": "Person",
+            "x-help": "Search by name or email address.",
+            "x-kind": "person",
+            "x-field": "id",
+            "description": "the member, such as CN=Ann Example,OU=People,DC=example,DC=org",
+            "type": "string"
+          },
+          "group_dn": {
+            "title": "Group",
+            "x-help": "Search by the group's name.",
+            "x-kind": "group",
+            "x-field": "id",
+            "description": "the group, such as CN=Ann Example,OU=People,DC=example,DC=org",
+            "type": "string"
+          }
         },
         "required": ["group_dn", "member_dn"],
         "type": "object"
@@ -422,23 +517,44 @@
     "find_available": {
       "title": "Find an available value",
       "description": "Finds the first value of an attribute no entry has yet: the candidate, then the candidate with 2, 3 and so on added.",
+      "expert": true,
       "read_only": true,
       "input_schema": {
         "properties": {
           "attribute": {
+            "title": "Attribute",
             "description": "the attribute that must be unique, such as uid or sAMAccountName",
             "type": "string"
           },
-          "base_dn": {"description": "where to search; the connection's base_dn when not given", "type": "string"},
-          "candidate": {"description": "the value to try first; then candidate2, candidate3, and so on", "type": "string"},
-          "max_tries": {"description": "how many numbered values to try (default 100, at most 1000)", "type": "integer"},
+          "candidate": {
+            "title": "First value to try",
+            "description": "the value to try first; then candidate2, candidate3, and so on",
+            "type": "string"
+          },
+          "base_dn": {
+            "title": "Where to search",
+            "description": "where to search; the connection's base_dn when not given",
+            "type": "string"
+          },
           "scope": {
+            "title": "How far to search",
+            "x-help": "Most searches look at everything under it.",
+            "x-options": {"base": "Only the starting place", "level": "Directly under it", "subtree": "Everything under it"},
             "default": "subtree",
             "description": "base: the base entry only; level: the entries directly under it; subtree: everything under it",
             "enum": ["base", "level", "subtree"],
             "type": "string"
           },
-          "start": {"description": "the first number appended to the candidate (default 2)", "type": "integer"}
+          "start": {
+            "title": "First number",
+            "description": "the first number appended to the candidate (default 2)",
+            "type": "integer"
+          },
+          "max_tries": {
+            "title": "How many tries",
+            "description": "how many numbered values to try (default 100, at most 1000)",
+            "type": "integer"
+          }
         },
         "required": ["attribute", "candidate"],
         "type": "object"
@@ -452,23 +568,36 @@
     "clone": {
       "title": "Clone an entry",
       "description": "Creates a new entry from a copy of an existing one's attributes, with changes, and optionally adds it to the same groups.",
+      "expert": true,
       "input_schema": {
         "properties": {
           "dn": {
+            "title": "Entry to copy (DN)",
             "description": "the entry to copy, such as CN=Ann Example,OU=People,DC=example,DC=org",
             "type": "string"
           },
           "new_dn": {
+            "title": "New full name (DN)",
             "description": "the new entry's DN, such as CN=Ann Example,OU=People,DC=example,DC=org",
             "type": "string"
           },
           "overrides": {
+            "title": "Different attributes",
             "additionalProperties": {"anyOf": [{"type": "string"}, {"items": {"type": "string"}, "type": "array"}]},
             "description": "attributes to set on the copy instead of the source's values: attribute name to a value or a list of values, such as {\"givenName\": \"Ben\", \"sn\": \"Example\"}",
             "type": "object"
           },
-          "replay_memberships": {"description": "add the copy to the source's groups (default true)", "type": "boolean"},
-          "skip_attributes": {"description": "more attributes not to copy", "items": {"type": "string"}, "type": "array"}
+          "replay_memberships": {
+            "title": "Same groups",
+            "description": "add the copy to the source's groups (default true)",
+            "type": "boolean"
+          },
+          "skip_attributes": {
+            "title": "Attributes to skip",
+            "description": "more attributes not to copy",
+            "items": {"type": "string"},
+            "type": "array"
+          }
         },
         "required": ["dn", "new_dn"],
         "type": "object"
@@ -614,7 +743,69 @@
       "Modify an entry": "Modifică o intrare",
       "Move an entry": "Mută o intrare",
       "Search entries": "Caută intrări",
-      "Set a password": "Setează o parolă"
+      "Set a password": "Setează o parolă",
+      "Filter": "Filtru",
+      "an LDAP filter, such as (&(objectClass=person)(sn=Example)), with values escaped": "un filtru LDAP, cum ar fi (&(objectClass=person)(sn=Example)), cu valorile scrise corect",
+      "Where to search": "Unde se caută",
+      "where to search; the connection's base_dn when not given": "unde se caută; base_dn-ul conexiunii când nu e completat",
+      "How far to search": "Cât de departe se caută",
+      "Most searches look at everything under it.": "Cele mai multe căutări se uită la tot ce e sub el.",
+      "Only the starting place": "Doar locul de pornire",
+      "Directly under it": "Direct sub el",
+      "Everything under it": "Tot ce e sub el",
+      "Attributes": "Atribute",
+      "the attributes to return; all when not given": "atributele de arătat; toate când nu alegi",
+      "How many at most": "Cel mult câte",
+      "the most entries to return (default 1000)": "câte intrări se arată cel mult (implicit 1000)",
+      "Entries per page": "Intrări pe pagină",
+      "entries per page read from the directory (default 500)": "câte intrări se citesc o dată din director (implicit 500)",
+      "Searches the directory with a filter and returns the matching entries and their attributes. Password attributes are never returned.": "Caută în director cu un filtru și arată intrările potrivite și atributele lor. Atributele cu parole nu sunt arătate niciodată.",
+      "Full name (DN)": "Nume complet (DN)",
+      "the new entry's DN, such as CN=Ann Example,OU=People,DC=example,DC=org": "DN-ul noii intrări, de exemplu CN=Ann Example,OU=People,DC=example,DC=org",
+      "Object classes": "Clase de obiect",
+      "the entry's object classes, such as [\"top\", \"person\", \"organizationalPerson\", \"inetOrgPerson\"]": "clasele de obiect ale intrării, de exemplu [\"top\", \"person\", \"organizationalPerson\", \"inetOrgPerson\"]",
+      "the entry's attributes: attribute name to a value or a list of values, such as {\"cn\": \"Ann Example\", \"sn\": \"Example\", \"mail\": [\"ann@example.org\"]}": "atributele intrării: numele atributului și o valoare sau o listă de valori, de exemplu {\"cn\": \"Ann Example\", \"sn\": \"Example\", \"mail\": [\"ann@example.org\"]}",
+      "Creates a new entry with the given object classes and attributes.": "Creează o intrare nouă cu clasele de obiect și atributele date.",
+      "the entry to change, such as CN=Ann Example,OU=People,DC=example,DC=org": "intrarea de modificat, de exemplu CN=Ann Example,OU=People,DC=example,DC=org",
+      "Changes": "Modificări",
+      "attribute name to the change for it, such as {\"title\": {\"op\": \"replace\", \"values\": [\"Engineer\"]}, \"mail\": {\"op\": \"add\", \"values\": [\"ann@example.org\"]}}": "numele atributului și modificarea lui, de exemplu {\"title\": {\"op\": \"replace\", \"values\": [\"Engineer\"]}, \"mail\": {\"op\": \"add\", \"values\": [\"ann@example.org\"]}}",
+      "Replaces, adds or deletes attribute values on an entry. The answer shows the values before the change.": "Înlocuiește, adaugă sau șterge valori ale atributelor unei intrări. Răspunsul arată valorile dinaintea modificării.",
+      "the entry, such as CN=Ann Example,OU=People,DC=example,DC=org": "intrarea, de exemplu CN=Ann Example,OU=People,DC=example,DC=org",
+      "Deletes one entry.": "Șterge o intrare.",
+      "the entry to move, such as CN=Ann Example,OU=People,DC=example,DC=org": "intrarea de mutat, de exemplu CN=Ann Example,OU=People,DC=example,DC=org",
+      "Move into": "Mută în",
+      "the container to move it into, such as OU=Former staff,DC=example,DC=org": "locul în care se mută, de exemplu OU=Former staff,DC=example,DC=org",
+      "Moves an entry into another container, keeping its name.": "Mută o intrare în alt loc, păstrându-i numele.",
+      "Person": "Persoană",
+      "Search by name or email address.": "Caută după nume sau adresa de email.",
+      "The password they will sign in with.": "Parola cu care se va autentifica.",
+      "Sets the password of an account. The password is not returned.": "Setează parola unui cont. Parola nu este arătată.",
+      "Clears the lockout of an Active Directory account.": "Ridică blocarea unui cont din Active Directory.",
+      "Enables an Active Directory account.": "Activează un cont din Active Directory.",
+      "Disables an Active Directory account.": "Dezactivează un cont din Active Directory.",
+      "Group": "Grup",
+      "Search by the group's name.": "Caută după numele grupului.",
+      "Adds an entry to a group. Nothing changes when it is already a member.": "Adaugă o intrare într-un grup. Nu se schimbă nimic dacă este deja membră.",
+      "Removes an entry from a group. Nothing changes when it is not a member.": "Scoate o intrare dintr-un grup. Nu se schimbă nimic dacă nu este membră.",
+      "Attribute": "Atribut",
+      "the attribute that must be unique, such as uid or sAMAccountName": "atributul care trebuie să fie unic, cum ar fi uid sau sAMAccountName",
+      "First value to try": "Prima valoare încercată",
+      "the value to try first; then candidate2, candidate3, and so on": "valoarea încercată prima; apoi valoarea cu 2, cu 3 și așa mai departe",
+      "First number": "Primul număr",
+      "the first number appended to the candidate (default 2)": "primul număr adăugat la valoare (implicit 2)",
+      "How many tries": "Câte încercări",
+      "how many numbered values to try (default 100, at most 1000)": "câte valori numerotate se încearcă (implicit 100, cel mult 1000)",
+      "Finds the first value of an attribute no entry has yet: the candidate, then the candidate with 2, 3 and so on added.": "Găsește prima valoare a unui atribut pe care nu o are încă nicio intrare: valoarea dată, apoi valoarea cu 2, 3 și așa mai departe.",
+      "Entry to copy (DN)": "Intrarea de copiat (DN)",
+      "the entry to copy, such as CN=Ann Example,OU=People,DC=example,DC=org": "intrarea de copiat, de exemplu CN=Ann Example,OU=People,DC=example,DC=org",
+      "New full name (DN)": "Numele complet nou (DN)",
+      "Different attributes": "Atribute diferite",
+      "attributes to set on the copy instead of the source's values: attribute name to a value or a list of values, such as {\"givenName\": \"Ben\", \"sn\": \"Example\"}": "atributele puse pe copie în locul celor din sursă: numele atributului și o valoare sau o listă de valori, de exemplu {\"givenName\": \"Ben\", \"sn\": \"Example\"}",
+      "Same groups": "Aceleași grupuri",
+      "add the copy to the source's groups (default true)": "adaugă copia în grupurile sursei (implicit da)",
+      "Attributes to skip": "Atribute de sărit",
+      "more attributes not to copy": "alte atribute care nu se copiază",
+      "Creates a new entry from a copy of an existing one's attributes, with changes, and optionally adds it to the same groups.": "Creează o intrare nouă ca o copie a atributelor uneia existente, cu modificări, și o adaugă, dacă vrei, în aceleași grupuri."
     }
   }
 }

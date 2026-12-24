@@ -292,7 +292,7 @@ func translationProblems(m *contract.Module) []string {
 	for _, lang := range slices.Sorted(maps.Keys(m.Translations)) {
 		catalog := m.Translations[lang]
 		for _, key := range slices.Sorted(maps.Keys(catalog)) {
-			if !slices.Contains(texts, key) {
+			if !slices.Contains(texts, key) && !slices.Contains(m.AlsoShown(), key) {
 				out = append(out, fmt.Sprintf("translations %s: %q is not a text of the module", lang, key))
 			}
 		}

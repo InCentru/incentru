@@ -25,7 +25,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -37,7 +36,6 @@ import (
 	"github.com/InCentru/incentru/internal/connector"
 	"github.com/InCentru/incentru/internal/index"
 	"github.com/InCentru/incentru/internal/local"
-	"github.com/InCentru/incentru/internal/preview"
 	agentv2 "github.com/InCentru/incentru/internal/proto/agentv2"
 )
 
@@ -282,83 +280,6 @@ func taskDef(c Conn, t contract.Task) Def {
 	return d
 }
 
-// actionDef is a task of one step that runs the action, with inputs made from its schema.
-func actionDef(c Conn, key string) (Def, error) {
-	var a *contract.Action
-	if m := c.Module(); m != nil {
-		a = m.Actions[key]
-	}
-	known := slices.ContainsFunc(c.C.Manifest().Actions, func(x connector.Action) bool { return x.Key == key })
-	if !known {
-		return Def{}, fmt.Errorf("action %q of %q: %w", key, c.Name, ErrNotFound)
-	}
-	if a == nil {
-		a = &contract.Action{}
-	}
-	title := a.Title
-	if title == "" {
-		title = preview.Humanize(key)
-	}
-	step := contract.Step{Key: "run", Title: title, Action: key}
-	t := contract.Task{Key: key, Title: title, Steps: []contract.Step{step}}
-	d := Def{ID: PrefixAction + c.Name + ":" + key, Title: title, Description: a.Description, Action: true,
-		Inputs: actionInputs(a), Parts: []Part{{Conn: c, Task: t}}}
-	return d, nil
-}
-
-// actionInputs are the inputs of a form for an action: one per property of its input schema.
-// The label is the property's title, else its description, else its key in words. The default
-// is the schema's, else the one the action applies when the input is not sent.
-func actionInputs(a *contract.Action) []contract.TaskInput {
-	schema := a.InputSchema
-	props, _ := schema["properties"].(map[string]any)
-	var required []string
-	if r, ok := schema["required"].([]any); ok {
-		for _, k := range r {
-			if s, ok := k.(string); ok {
-				required = append(required, s)
-			}
-		}
-	}
-	var out []contract.TaskInput
-	for _, key := range slices.Sorted(maps.Keys(props)) {
-		p, _ := props[key].(map[string]any)
-		in := contract.TaskInput{Key: key, Required: slices.Contains(required, key)}
-		in.Label, _ = p["title"].(string)
-		desc, _ := p["description"].(string)
-		switch {
-		case in.Label == "" && desc != "":
-			in.Label = strings.ToUpper(desc[:1]) + desc[1:]
-		case in.Label == "":
-			in.Label = preview.Humanize(key)
-		default:
-			in.Help = desc
-		}
-		in.Type = schemaType(key, p)
-		if in.Type == "choice" {
-			for _, v := range p["enum"].([]any) {
-				s := fmt.Sprint(v)
-				in.Options = append(in.Options, contract.Option{Value: s, Label: preview.Humanize(s)})
-			}
-		}
-		if in.Default = p["default"]; in.Default == nil {
-			in.Default = formDefault(in, a.Defaults[key])
-		}
-		out = append(out, in)
-	}
-	// Required inputs first, each group in key order.
-	slices.SortStableFunc(out, func(a, b contract.TaskInput) int {
-		switch {
-		case a.Required == b.Required:
-			return 0
-		case a.Required:
-			return -1
-		}
-		return 1
-	})
-	return out
-}
-
 // formDefault is an action's default as a form shows it, or nil when the input's type cannot
 // show it.
 func formDefault(in contract.TaskInput, d any) any {
@@ -417,48 +338,4 @@ func withActionDefaults(inputs []contract.TaskInput, parts []Part) []contract.Ta
 		}
 	}
 	return out
-}
-
-func schemaType(key string, p map[string]any) string {
-	if k, _ := p["x-kind"].(string); contract.IsIndexKind(k) {
-		return k
-	}
-	if _, ok := p["enum"].([]any); ok {
-		return "choice"
-	}
-	typ, _ := p["type"].(string)
-	format, _ := p["format"].(string)
-	switch {
-	case format == "password" || strings.Contains(strings.ToLower(key), "password"):
-		return "password"
-	case typ == "integer" || typ == "number":
-		return "number"
-	case typ == "boolean":
-		return "yes_no"
-	case typ == "array":
-		return "list"
-	case typ == "object":
-		return "long_text"
-	case format == "date":
-		return "date"
-	case format == "date-time":
-		return "datetime"
-	}
-	return "text"
-}
-
-// pickField is the value of a picked thing an action input takes: its schema's x-field, else
-// email for a person and id for anything else.
-func pickField(schema map[string]any, key string) (kind, field string) {
-	props, _ := schema["properties"].(map[string]any)
-	p, _ := props[key].(map[string]any)
-	kind, _ = p["x-kind"].(string)
-	field, _ = p["x-field"].(string)
-	if field == "" {
-		field = "id"
-		if kind == index.KindPerson {
-			field = "email"
-		}
-	}
-	return kind, field
 }

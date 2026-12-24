@@ -150,6 +150,18 @@ type Action struct {
 	// payment or a refund. Any kind of module may set it; a declarative one needs language 3.
 	// Only for actions that change something.
 	AlwaysApprove bool `json:"always_approve,omitempty"`
+
+	// About is what the action is about, when its inputs and the index do not already say it: a
+	// kind from IndexKinds, or the label of one of the module's index lists. A person finds the
+	// action under it. Expert says the action asks for something only a specialist knows, such
+	// as a raw request or a query, so it is shown apart. Both are language 10.
+	About  string `json:"about,omitempty"`
+	Expert bool   `json:"expert,omitempty"`
+
+	// InputOrder are the keys of the inputs in the order the module's file writes them.
+	// OutputOrder are the fields of the output the same way, a nested one as "orders.id".
+	InputOrder  []string `json:"-"`
+	OutputOrder []string `json:"-"`
 }
 
 // Undo is an action's "undo" key: the key of another action of the module that undoes it (a
@@ -367,6 +379,14 @@ type NamedAction struct {
 // LanguageNeeded is the oldest language version the module's keys are in, and the first key
 // that needs it ("" when language 1 is enough).
 func (m *Module) LanguageNeeded() (int, string) {
+	for _, op := range m.Operations() {
+		switch {
+		case op.Action.About != "":
+			return FormsLanguage, "about"
+		case op.Action.Expert:
+			return FormsLanguage, "expert"
+		}
+	}
 	for _, op := range m.Operations() {
 		if len(op.Action.Undo.Input) > 0 {
 			return UndoInputLanguage, "undo input"

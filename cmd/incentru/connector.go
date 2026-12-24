@@ -25,9 +25,11 @@ import (
 const connectorUsage = `Usage: incentru connector <command>
 
 Commands:
-  check [<dir>...]  Check connector modules against the connector contract: each <dir> holds a
+  check [--strict] [<dir>...]
+                    Check connector modules against the connector contract: each <dir> holds a
                     connector.json. With no <dir>, check every connector bundled with incentru.
-                    Exits 1 when a module has an error.
+                    Exits 1 when a module has an error; with --strict, also when it has a
+                    warning.
   test [--live] [--env-file <file>] [--require-coverage] [--json] <dir>
                     Check a module and run its tests: the fixtures in tests/*.json, against a
                     local server; with --live, also the scenarios in tests/live/*.json, against
@@ -74,6 +76,8 @@ func connectorCheck(dirs []string, stdout, stderr io.Writer) int {
 		fsys fs.FS
 	}
 	var targets []target
+	strict := slices.Contains(dirs, "--strict")
+	dirs = slices.DeleteFunc(slices.Clone(dirs), func(d string) bool { return d == "--strict" })
 	if len(dirs) == 0 {
 		bundled := connector.BundledModules()
 		entries, err := fs.ReadDir(bundled, "modules")
@@ -99,7 +103,7 @@ func connectorCheck(dirs []string, stdout, stderr io.Writer) int {
 		for _, p := range problems {
 			fmt.Fprintf(stdout, "%s: %s\n", t.name, p)
 		}
-		if connector.Failed(problems) {
+		if connector.Failed(problems) || strict && len(problems) > 0 {
 			failed = true
 			continue
 		}

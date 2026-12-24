@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "language": 7,
+  "language": 10,
   "kind": "builtin",
   "key": "spreadsheet",
   "name": "Spreadsheets",
@@ -169,6 +169,7 @@
     "files": {
       "title": "List the spreadsheets",
       "description": "Lists the spreadsheets, each with its size, when it last changed, and its sheets with their columns and how many rows they hold. Reads no cells but the column names.",
+      "about": "Spreadsheet rows",
       "read_only": true,
       "input_schema": {
         "type": "object",
@@ -236,19 +237,33 @@
     "rows": {
       "title": "Read rows",
       "description": "Reads the rows of a sheet. Picks rows whose columns hold given values (exact, ignoring case), or rows with a word in any cell, and only the columns asked for.",
+      "about": "Spreadsheet rows",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "file": {
+            "title": "Spreadsheet",
+            "x-help": "Its name, such as Prices.xlsx. Leave empty when there is only one.",
             "type": "string",
             "description": "the name of a spreadsheet, such as Prices.xlsx; may be left out when there is only one"
           },
           "sheet": {
+            "title": "Sheet",
+            "x-help": "Leave empty for the first one.",
             "type": "string",
             "description": "the name of a sheet in the spreadsheet; the first one when empty"
           },
+          "search": {
+            "title": "Text to look for",
+            "x-help": "Only rows with this text in one of their cells.",
+            "type": "string",
+            "description": "text that one of the row's cells must hold"
+          },
           "columns": {
+            "title": "Columns",
+            "x-help": "The columns to show. Leave empty for all.",
+            "x-more": true,
             "type": "array",
             "items": {
               "type": "string"
@@ -256,18 +271,19 @@
             "description": "the columns to give; all when empty"
           },
           "match": {
+            "title": "Exact values",
+            "x-help": "Written as {\"Country\": \"Spain\"}: a column and the value it must hold.",
             "type": "object",
             "description": "column name to the value it must hold, such as {\"Country\": \"Spain\"}"
           },
-          "search": {
-            "type": "string",
-            "description": "text that one of the row's cells must hold"
-          },
           "offset": {
+            "title": "Rows to skip",
             "type": "integer",
             "description": "how many matching rows to skip"
           },
           "limit": {
+            "title": "How many at most",
+            "x-help": "Up to 1000. Leave empty for 100.",
             "type": "integer",
             "description": "how many rows to give, up to 1000; 100 when empty"
           }
@@ -330,6 +346,8 @@
         "type": "object",
         "properties": {
           "limit": {
+            "title": "How many at most",
+            "x-help": "Leave empty for 5000.",
             "type": "integer",
             "description": "how many rows to give in all; 5000 when empty"
           }
@@ -393,6 +411,7 @@
     "save": {
       "title": "Save a list or report",
       "description": "Saves rows as a new spreadsheet in the folder for lists and reports. A name ending in .csv makes a CSV file, anything else an Excel workbook. A file that is already there is replaced only when asked.",
+      "expert": true,
       "read_only": false,
       "input_schema": {
         "type": "object",
@@ -401,10 +420,12 @@
         ],
         "properties": {
           "name": {
+            "title": "File name",
             "type": "string",
             "description": "the new file's name, such as Customers in Spain.xlsx"
           },
           "columns": {
+            "title": "Columns",
             "type": "array",
             "items": {
               "type": "string"
@@ -412,11 +433,13 @@
             "description": "the column names"
           },
           "rows": {
+            "title": "Rows",
             "type": "array",
             "items": {},
             "description": "the rows, each a list of cells in the order of the columns, or an object of column name to cell"
           },
           "sheets": {
+            "title": "Several sheets",
             "type": "array",
             "description": "several sheets instead of columns and rows, for a workbook",
             "items": {
@@ -439,6 +462,7 @@
             }
           },
           "replace": {
+            "title": "Replace the old one",
             "type": "boolean",
             "description": "replace a file of the same name"
           }
@@ -595,7 +619,34 @@
       "Spreadsheet rows": "Rânduri de tabel",
       "Sheet": "Foaie",
       "Spreadsheets changed": "Tabele schimbate",
-      "Spreadsheets changed on {system}: {count}": "Tabele schimbate pe {system}: {count}"
+      "Spreadsheets changed on {system}: {count}": "Tabele schimbate pe {system}: {count}",
+      "Lists the spreadsheets, each with its size, when it last changed, and its sheets with their columns and how many rows they hold. Reads no cells but the column names.": "Listează foile de calcul, fiecare cu mărimea, data ultimei modificări și foile ei, cu coloanele și numărul de rânduri. Nu citește alte celule în afară de numele coloanelor.",
+      "Its name, such as Prices.xlsx. Leave empty when there is only one.": "Numele ei, de exemplu Prices.xlsx. Lasă gol când e una singură.",
+      "Leave empty for the first one.": "Lasă gol pentru prima.",
+      "Text to look for": "Text de căutat",
+      "Only rows with this text in one of their cells.": "Doar rândurile care au acest text într-una din celule.",
+      "Columns": "Coloane",
+      "The columns to show. Leave empty for all.": "Coloanele de arătat. Lasă gol pentru toate.",
+      "Exact values": "Valori exacte",
+      "Written as {\"Country\": \"Spain\"}: a column and the value it must hold.": "Scris ca {\"Country\": \"Spain\"}: o coloană și valoarea pe care trebuie să o aibă.",
+      "Rows to skip": "Rânduri de sărit",
+      "how many matching rows to skip": "câte rânduri potrivite se sar",
+      "How many at most": "Cel mult câte",
+      "Up to 1000. Leave empty for 100.": "Până la 1000. Lasă gol pentru 100.",
+      "Reads the rows of a sheet. Picks rows whose columns hold given values (exact, ignoring case), or rows with a word in any cell, and only the columns asked for.": "Citește rândurile unei foi. Alege rândurile ale căror coloane au valorile date (exact, fără a ține cont de majuscule) sau rândurile cu un cuvânt în orice celulă, și doar coloanele cerute.",
+      "Leave empty for 5000.": "Lasă gol pentru 5000.",
+      "Lists the people in sheets with an email column, or in the sheets the connection names, and the other sheets' rows by a title.": "Listează persoanele din foile cu o coloană de email sau din foile numite în conexiune, și rândurile celorlalte foi după un titlu.",
+      "File name": "Numele fișierului",
+      "the new file's name, such as Customers in Spain.xlsx": "numele noului fișier, de exemplu Customers in Spain.xlsx",
+      "the column names": "numele coloanelor",
+      "Rows": "Rânduri",
+      "the rows, each a list of cells in the order of the columns, or an object of column name to cell": "rândurile, fiecare o listă de celule în ordinea coloanelor sau un obiect cu numele coloanei și celula",
+      "Several sheets": "Mai multe foi",
+      "several sheets instead of columns and rows, for a workbook": "mai multe foi în loc de coloane și rânduri, pentru un registru",
+      "Replace the old one": "Înlocuiește-l pe cel vechi",
+      "replace a file of the same name": "înlocuiește un fișier cu același nume",
+      "Saves rows as a new spreadsheet in the folder for lists and reports. A name ending in .csv makes a CSV file, anything else an Excel workbook. A file that is already there is replaced only when asked.": "Salvează rânduri ca foaie de calcul nouă în folderul pentru liste și rapoarte. Un nume care se termină în .csv face un fișier CSV, orice altceva un registru Excel. Un fișier care există deja este înlocuit doar la cerere.",
+      "Finds the spreadsheets added or changed since the last check. The first check only notes what is there.": "Găsește foile de calcul adăugate sau modificate de la ultima verificare. Prima verificare doar notează ce există."
     }
   }
 }

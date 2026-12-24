@@ -16,6 +16,8 @@ import (
 type TaskOps interface {
 	// Tasks lists the tasks, of one system when system is not "".
 	Tasks(ctx context.Context, system string) ([]TaskSummary, error)
+	// Actions lists every action a person can run by itself, of one system when system is not "".
+	Actions(ctx context.Context, system string) ([]ActionSummary, error)
 	// TaskForm is what the person fills in and chooses before task id runs.
 	TaskForm(ctx context.Context, id string) (TaskForm, error)
 	// PreviewTask works out every change the task makes with the person's choices, and changes
@@ -53,6 +55,46 @@ type TaskSummary struct {
 	Fits []string `json:"fits,omitempty"`
 }
 
+// ActionSummary is one action of a system in the list of all it can do.
+type ActionSummary struct {
+	// ID is the action's task id, for TaskForm and PreviewTask.
+	ID          string `json:"id"`
+	Key         string `json:"key"`
+	Title       string `json:"title"`
+	Description string `json:"description,omitempty"`
+	System      string `json:"system"`
+	Connector   string `json:"connector"`
+	// About is what the action is about, or empty when nothing says.
+	About ActionAbout `json:"about"`
+	// Changes says it changes something; otherwise it only reads.
+	Changes bool `json:"changes"`
+	// Expert says it asks for something only a specialist knows, such as a query.
+	Expert bool `json:"expert,omitempty"`
+	// AlwaysApprove says every change it makes waits for the person's approval.
+	AlwaysApprove bool `json:"always_approve,omitempty"`
+	// Blocked says it changes something and this computer may only look.
+	Blocked bool `json:"blocked,omitempty"`
+	// Picks are the inputs that take a person or a thing.
+	Picks []ActionPick `json:"picks,omitempty"`
+}
+
+// ActionAbout is a kind of thing: Key tells the kinds of a system apart, Label names one, and
+// List is the label, in English, of the system's own list of them.
+type ActionAbout struct {
+	Key   string `json:"key"`
+	Kind  string `json:"kind,omitempty"`
+	Label string `json:"label"`
+	List  string `json:"list,omitempty"`
+}
+
+// ActionPick is an input of an action that takes a person or a thing of one of Kinds, from the
+// system's list List when it is set.
+type ActionPick struct {
+	Key   string   `json:"key"`
+	Kinds []string `json:"kinds"`
+	List  string   `json:"list,omitempty"`
+}
+
 // TaskForm is a task's inputs and steps.
 type TaskForm struct {
 	TaskSummary
@@ -74,6 +116,13 @@ type TaskInput struct {
 	Options  []TaskOption `json:"options,omitempty"`
 	// Pick is the kind the field picks from the index (GET /api/find?kinds=), or "".
 	Pick string `json:"pick,omitempty"`
+	// Kinds are all the kinds an action's field picks from, and List the label of the system's
+	// list to pick from. Many says it takes several.
+	Kinds []string `json:"kinds,omitempty"`
+	List  string   `json:"list,omitempty"`
+	Many  bool     `json:"many,omitempty"`
+	// More says the field belongs under "More options".
+	More bool `json:"more,omitempty"`
 }
 
 // TaskOption is one choice of a task input.
@@ -176,6 +225,10 @@ type TaskShown struct {
 	More    int        `json:"more,omitempty"`
 	// Cut says Rows are the first of a longer list that nobody counted.
 	Cut bool `json:"cut,omitempty"`
+	// Links are the rows' people and things, one per row: "person/<id>", "thing/<ref>" or "".
+	Links []string `json:"links,omitempty"`
+	// Parts are the lists a thing holds, each a table of its own.
+	Parts []TaskShown `json:"parts,omitempty"`
 }
 
 // TaskRun is a run of a task.
@@ -228,6 +281,9 @@ type TaskUndoStep struct {
 func (s *Server) taskRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/tasks", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() ([]TaskSummary, error) { return s.ops.Tasks(r.Context(), r.URL.Query().Get("system")) }))
+	})
+	mux.HandleFunc("GET /api/actions", func(w http.ResponseWriter, r *http.Request) {
+		answer(w, s, call(func() ([]ActionSummary, error) { return s.ops.Actions(r.Context(), r.URL.Query().Get("system")) }))
 	})
 	mux.HandleFunc("GET /api/tasks/{id}", func(w http.ResponseWriter, r *http.Request) {
 		answer(w, s, call(func() (TaskForm, error) { return s.ops.TaskForm(r.Context(), r.PathValue("id")) }))

@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/activity"
@@ -118,6 +120,15 @@ func (t texts) fn() func(string) string {
 	return func(s string) string { return t.module.T(t.lang, s) }
 }
 
+// upperFirst is s with a capital first letter.
+func upperFirst(s string) string {
+	r, n := utf8.DecodeRuneInString(s)
+	if n == 0 {
+		return s
+	}
+	return string(unicode.ToUpper(r)) + s[n:]
+}
+
 func taskSummary(ctx context.Context, d tasks.Def) client.TaskSummary {
 	t := texts{i18n.From(ctx), d.Module()}
 	s := client.TaskSummary{ID: d.ID, Title: t.of(d.Title), Description: t.of(d.Description), Family: d.Family,
@@ -142,17 +153,26 @@ func taskSummary(ctx context.Context, d tasks.Def) client.TaskSummary {
 func about(p *tasks.Plan) []client.TaskAbout {
 	var out []client.TaskAbout
 	for _, key := range slices.Sorted(maps.Keys(p.Kinds)) {
-		v, _ := p.Inputs[key].(map[string]any)
-		title, _ := v["title"].(string)
-		a := client.TaskAbout{Kind: p.Kinds[key], Title: title}
-		if a.Kind == "person" {
-			a.ID, _ = v["person"].(string)
-		} else {
-			a.ID, _ = v["id"].(string)
-			a.System, _ = v["system"].(string)
+		given, several := p.Inputs[key].([]any)
+		if !several {
+			given = []any{p.Inputs[key]}
 		}
-		if a.ID != "" {
-			out = append(out, a)
+		for _, g := range given {
+			v, _ := g.(map[string]any)
+			title, _ := v["title"].(string)
+			a := client.TaskAbout{Kind: p.Kinds[key], Title: title}
+			if a.Kind == "person" {
+				a.ID, _ = v["person"].(string)
+			} else {
+				if k, _ := v["kind"].(string); contract.IsIndexKind(k) {
+					a.Kind = k
+				}
+				a.ID, _ = v["id"].(string)
+				a.System, _ = v["system"].(string)
+			}
+			if a.ID != "" {
+				out = append(out, a)
+			}
 		}
 	}
 	return out
@@ -176,6 +196,83 @@ func (o *nodeOps) Tasks(ctx context.Context, system string) ([]client.TaskSummar
 	return out, nil
 }
 
+func (o *nodeOps) Actions(ctx context.Context, system string) ([]client.ActionSummary, error) {
+	e, err := o.taskEngine()
+	if err != nil {
+		return nil, err
+	}
+	list, err := e.Actions(ctx, system)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]client.ActionSummary, 0, len(list))
+	for _, a := range list {
+		t := texts{i18n.From(ctx), a.Conn.Module()}
+		v := client.ActionSummary{ID: a.ID, Key: a.Key, Title: t.of(a.Title), Description: t.of(a.Description),
+			System: a.Conn.Name, Connector: a.Conn.Connector, About: actionAbout(ctx, t, a.About), Changes: a.Changes,
+			Expert: a.Expert, AlwaysApprove: a.AlwaysApprove, Blocked: a.Blocked}
+		for _, p := range a.Picks {
+			v.Picks = append(v.Picks, client.ActionPick{Key: p.Key, Kinds: p.Kinds, List: p.List})
+		}
+		out = append(out, v)
+	}
+	return out, nil
+}
+
+// actionAbout names what an action is about in the person's language.
+func actionAbout(ctx context.Context, t texts, a tasks.About) client.ActionAbout {
+	switch {
+	case a.Kind == "":
+		return client.ActionAbout{Label: i18n.Tc(ctx, "Other")}
+	case a.Kind == "person" || a.Kind == "group":
+		return client.ActionAbout{Key: a.Kind, Kind: a.Kind, Label: kindLabel(ctx, nil, nil, a.Kind), List: a.Label}
+	case a.Label == "":
+		return client.ActionAbout{Key: a.Kind, Kind: a.Kind, Label: kindWords(ctx, a.Kind)}
+	}
+	return client.ActionAbout{Key: a.Kind + "/" + a.Label, Kind: a.Kind, Label: t.of(a.Label), List: a.Label}
+}
+
+// kindWords names the things of a kind a system keeps no list of.
+func kindWords(ctx context.Context, kind string) string {
+	switch kind {
+	case "page":
+		return i18n.Tc(ctx, "Pages")
+	case "post":
+		return i18n.Tc(ctx, "Posts")
+	case "comment":
+		return i18n.Tc(ctx, "Comments")
+	case "order":
+		return i18n.Tc(ctx, "Orders")
+	case "product":
+		return i18n.Tc(ctx, "Products")
+	case "ticket":
+		return i18n.Tc(ctx, "Tickets")
+	case "issue":
+		return i18n.Tc(ctx, "Issues")
+	case "task":
+		return i18n.Tc(ctx, "Tasks")
+	case "file":
+		return i18n.Tc(ctx, "Files")
+	case "device":
+		return i18n.Tc(ctx, "Devices")
+	case "licence":
+		return i18n.Tc(ctx, "Licences")
+	case "plugin":
+		return i18n.Tc(ctx, "Plugins")
+	case "site":
+		return i18n.Tc(ctx, "Websites")
+	case "domain":
+		return i18n.Tc(ctx, "Domains")
+	case "dns_record":
+		return i18n.Tc(ctx, "DNS records")
+	case "message":
+		return i18n.Tc(ctx, "Messages")
+	case "event":
+		return i18n.Tc(ctx, "Events")
+	}
+	return i18n.Tc(ctx, "Other")
+}
+
 func (o *nodeOps) TaskForm(ctx context.Context, id string) (client.TaskForm, error) {
 	e, err := o.taskEngine()
 	if err != nil {
@@ -190,7 +287,8 @@ func (o *nodeOps) TaskForm(ctx context.Context, id string) (client.TaskForm, err
 	f := client.TaskForm{TaskSummary: taskSummary(ctx, d), Inputs: []client.TaskInput{}, StepsBySystem: []client.TaskFormSystem{}}
 	password := false
 	for _, in := range d.Inputs {
-		v := client.TaskInput{Key: in.Key, Label: t.of(in.Label), Help: t.of(in.Help), Type: in.Type, Required: in.Required, Default: in.Default}
+		v := client.TaskInput{Key: in.Key, Label: t.of(in.Label), Help: upperFirst(t.of(in.Help)), Type: in.Type, Required: in.Required, Default: in.Default,
+			Kinds: in.Kinds, List: in.List, Many: in.Many, More: in.More}
 		if contract.IsIndexKind(in.Type) {
 			v.Pick = in.Type
 		}
@@ -345,7 +443,10 @@ func (o *nodeOps) systemViews(ctx context.Context, p *tasks.Plan) []client.TaskS
 }
 
 func shownView(t texts, s *tasks.Shown) client.TaskShown {
-	v := client.TaskShown{Label: t.of(s.Label), Value: s.Value, Rows: s.Rows, More: s.More, Cut: s.Cut}
+	v := client.TaskShown{Label: t.of(s.Label), Value: s.Value, Rows: s.Rows, More: s.More, Cut: s.Cut, Links: s.Links}
+	for _, p := range s.Parts {
+		v.Parts = append(v.Parts, shownView(t, p))
+	}
 	for _, c := range s.Columns {
 		v.Columns = append(v.Columns, t.of(c))
 	}

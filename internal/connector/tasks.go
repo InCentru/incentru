@@ -8,6 +8,8 @@ import (
 	"maps"
 	"regexp"
 	"slices"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/InCentru/incentru/contract"
 )
@@ -20,8 +22,8 @@ var readsItem = regexp.MustCompile(`(^|[^.\w'"])item\b`)
 
 // CheckTasks checks the steps of a module's tasks beyond what Parse refuses: every expression
 // compiles, every required input of a step's action (and of an action's undo that builds its
-// input) is mapped, and the x-kind and x-field of every action's input schema name a kind and a
-// value incentru knows.
+// input) is mapped, and what every action's input schema says for the form a person fills in is
+// something incentru knows. It warns about the inputs that have no title.
 func CheckTasks(m *Module) []Problem {
 	c := &checker{}
 	for _, t := range m.Tasks {
@@ -74,22 +76,128 @@ func CheckTasks(m *Module) []Problem {
 		}
 		props, _ := m.Actions[key].InputSchema["properties"].(map[string]any)
 		for _, name := range slices.Sorted(maps.Keys(props)) {
-			p, _ := props[name].(map[string]any)
+			p, ok := props[name].(map[string]any)
+			if !ok {
+				continue
+			}
 			where := fmt.Sprintf("actions.%s.input_schema.%s", key, name)
-			kind, _ := p["x-kind"].(string)
-			field, _ := p["x-field"].(string)
-			if kind != "" && !contract.IsIndexKind(kind) {
-				c.errorf(where, "x-kind %q is not a kind from the index", kind)
-			}
-			if field != "" && !slices.Contains(PickFields, field) {
-				c.errorf(where, "x-field is one of id, email and login")
-			}
-			if field != "" && kind == "" {
-				c.warnf(where, "x-field says nothing without x-kind")
+			c.formWords(where, m, p)
+		}
+		if about := m.Actions[key].About; about != "" && !contract.IsIndexKind(about) && m.Index.List(about) == nil {
+			c.errorf("actions."+key, "about is %q, which is neither a kind from the index nor the label of one of the module's lists", about)
+		}
+	}
+	c.titles(m)
+	return c.out
+}
+
+// formWords checks what an input's schema says for the form a person fills in.
+func (c *checker) formWords(where string, m *Module, p map[string]any) {
+	kinds := 0
+	kind := func(v any, inList bool) {
+		k, _ := v.(string)
+		switch {
+		case !contract.IsIndexKind(k):
+			c.errorf(where, "x-kind %q is not a kind from the index", fmt.Sprint(v))
+		case inList && k == "person":
+			c.errorf(where, "x-kind is a list of kinds of things, and person stands on its own")
+		default:
+			kinds++
+		}
+	}
+	switch v := p[contract.WordKind].(type) {
+	case nil:
+	case []any:
+		if len(v) == 0 {
+			c.errorf(where, "x-kind is an empty list")
+		}
+		for _, k := range v {
+			kind(k, true)
+		}
+	default:
+		kind(v, false)
+	}
+	if v, ok := p[contract.WordField]; ok {
+		if f, _ := v.(string); !slices.Contains(PickFields, f) {
+			c.errorf(where, "x-field is one of id, email and login")
+		}
+		if kinds == 0 {
+			c.warnf(where, "x-field says nothing without x-kind")
+		}
+	}
+	for _, w := range []string{contract.WordTitle, contract.WordHelp, contract.WordList} {
+		if v, ok := p[w]; ok {
+			if s, _ := v.(string); s == "" {
+				c.errorf(where, "%s is a text", w)
 			}
 		}
 	}
-	return c.out
+	for _, w := range []string{contract.WordMore, contract.WordLong} {
+		if v, ok := p[w]; ok {
+			if _, isBool := v.(bool); !isBool {
+				c.errorf(where, "%s is true or false", w)
+			}
+		}
+	}
+	if l, _ := p[contract.WordList].(string); l != "" {
+		switch x := m.Index.List(l); {
+		case x == nil:
+			c.errorf(where, "x-list %q is not the label of one of the module's lists", l)
+		case !slices.Contains(contract.PropertyKinds(p), x.Kind):
+			c.errorf(where, "x-list %q is a list of the kind %s, and x-kind does not name it", l, x.Kind)
+		}
+	}
+	if v, ok := p[contract.WordOptions]; ok {
+		names, isMap := v.(map[string]any)
+		if !isMap {
+			c.errorf(where, "x-options is an object of value to label")
+		}
+		enum, _ := p["enum"].([]any)
+		for _, value := range slices.Sorted(maps.Keys(names)) {
+			if s, _ := names[value].(string); s == "" {
+				c.errorf(where, "x-options: the label of %q is a text", value)
+			}
+			if !slices.ContainsFunc(enum, func(e any) bool { return fmt.Sprint(e) == value }) {
+				c.errorf(where, "x-options names %q, which is not in the enum", value)
+			}
+		}
+	}
+}
+
+// The longest an input's title should be.
+const (
+	maxTitleWords = 4
+	maxTitleChars = 40
+)
+
+// titles warns once about the inputs without a title, and about each title too long for a label.
+func (c *checker) titles(m *Module) {
+	var none []string
+	for _, key := range m.ActionKeys() {
+		if m.OnlyForWatch(key) {
+			continue
+		}
+		a := m.Actions[key]
+		for _, in := range a.InputKeys() {
+			title, _ := a.InputProperty(in)[contract.WordTitle].(string)
+			switch {
+			case title == "":
+				none = append(none, key+"."+in)
+			case len(strings.Fields(title)) > maxTitleWords || utf8.RuneCountInString(title) > maxTitleChars:
+				c.warnf(fmt.Sprintf("actions.%s.input_schema.%s", key, in),
+					"the title %q is long for a label: use at most %d words and %d characters, and x-help for the rest",
+					title, maxTitleWords, maxTitleChars)
+			}
+		}
+	}
+	const show = 20
+	if n := len(none); n > 0 {
+		rest := ""
+		if n > show {
+			none, rest = none[:show], fmt.Sprintf(" and %d more", n-show)
+		}
+		c.warnf("actions", "%d inputs have no title, the label a person sees on the form: %s%s", n, strings.Join(none, ", "), rest)
+	}
 }
 
 // stepInput reports the required inputs of an action that a step leaves unmapped, and warns

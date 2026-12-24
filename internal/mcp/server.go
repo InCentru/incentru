@@ -20,6 +20,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/InCentru/incentru/contract"
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/aitools"
 	"github.com/InCentru/incentru/internal/approval"
@@ -464,6 +465,7 @@ func actionTool(name, half, peer string, conn *local.Connection, c connector.Con
 			input["required"] = req
 		}
 	}
+	input = contract.SchemaForAI(input)
 	required := requiredKeys(input)
 	props := map[string]any{"input": input}
 	schema := map[string]any{"type": "object", "properties": props}

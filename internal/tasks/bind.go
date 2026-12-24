@@ -89,13 +89,7 @@ func check(inputs []contract.TaskInput, raw map[string]any, now time.Time) (out 
 			case []any:
 				out[in.Key] = x
 			case string:
-				var items []any
-				for _, s := range strings.FieldsFunc(x, func(r rune) bool { return r == '\n' || r == ',' }) {
-					if s = strings.TrimSpace(s); s != "" {
-						items = append(items, s)
-					}
-				}
-				out[in.Key] = items
+				out[in.Key] = splitList(x)
 			default:
 				return nil, nil, bad
 			}
@@ -118,7 +112,7 @@ func check(inputs []contract.TaskInput, raw map[string]any, now time.Time) (out 
 				continue
 			}
 			// A form for an action that takes an object sends it as JSON text.
-			if t := strings.TrimSpace(s); strings.HasPrefix(t, "{") || strings.HasPrefix(t, "[") {
+			if t := strings.TrimSpace(s); !in.Plain && (strings.HasPrefix(t, "{") || strings.HasPrefix(t, "[")) {
 				var j any
 				if json.Unmarshal([]byte(t), &j) == nil {
 					out[in.Key] = j
@@ -231,14 +225,7 @@ func bind(inputs []contract.TaskInput, checked map[string]any, c Conn, s *index.
 	for k, v := range checked {
 		out[k] = v
 	}
-	var snap *index.Snapshot
-	if s != nil {
-		for _, sn := range s.Snaps {
-			if sn.Conn == c.ID || sn.ConnName == c.Name {
-				snap = sn
-			}
-		}
-	}
+	snap := snapOf(s, c)
 	for _, in := range inputs {
 		if !contract.IsIndexKind(in.Type) {
 			continue
@@ -267,6 +254,19 @@ func bind(inputs []contract.TaskInput, checked map[string]any, c Conn, s *index.
 		delete(b, "elsewhere")
 	}
 	return out, nil
+}
+
+// snapOf is what the index knows of the connection's system, or nil.
+func snapOf(s *index.Searcher, c Conn) *index.Snapshot {
+	var snap *index.Snapshot
+	if s != nil {
+		for _, sn := range s.Snaps {
+			if sn.Conn == c.ID || sn.ConnName == c.Name {
+				snap = sn
+			}
+		}
+	}
+	return snap
 }
 
 func noPerson() map[string]any {
@@ -355,6 +355,8 @@ func bindRecord(kind string, v any, c Conn, snap *index.Snapshot) (map[string]an
 			}
 			return b, id
 		}
+	case float64:
+		id = idText(x)
 	default:
 		id = fmt.Sprint(x)
 	}
@@ -395,7 +397,7 @@ func foundGroup(b map[string]any, g index.Group) (map[string]any, string) {
 	if title == "" {
 		title = g.ID
 	}
-	b["found"], b["id"], b["title"], b["url"] = true, g.ID, title, g.URL
+	b["found"], b["id"], b["title"], b["url"], b["email"] = true, g.ID, title, g.URL, g.Email
 	return b, title
 }
 

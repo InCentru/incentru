@@ -33,7 +33,7 @@ func TestCoreModulesHaveRomanianCatalogues(t *testing.T) {
 			t.Errorf("%s has no Romanian catalogue", key)
 			continue
 		}
-		texts := m.Texts()
+		texts := append(m.Texts(), m.AlsoShown()...)
 		for _, text := range texts {
 			if catalog[text] == "" {
 				t.Errorf("%s: no Romanian translation for %q", key, text)

@@ -36,7 +36,7 @@ const Version = 1
 // LanguageVersion is the newest version of the declarative language this package reads, and
 // MinLanguage the oldest. Every version in between is read too.
 const (
-	LanguageVersion = 9
+	LanguageVersion = 10
 	MinLanguage     = 1
 )
 
@@ -502,6 +502,7 @@ func Parse(raw []byte) (*Module, error) {
 			}
 		}
 	}
+	m.readOrders(raw)
 	m.raw = slices.Clone(raw)
 	return &m, nil
 }

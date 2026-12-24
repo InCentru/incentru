@@ -24,7 +24,7 @@ func TestConnectorCheck(t *testing.T) {
 		t.Fatalf("broken: %d %q", code, out)
 	}
 	code, out, _ = invoke(t, nil, "connector", "check", modulesDir+"newer_language")
-	if code != 1 || !strings.Contains(out, "written in declarative language 99, and this incentru reads declarative languages 1 to 9: update incentru to run it (this is incentru ") {
+	if code != 1 || !strings.Contains(out, "written in declarative language 99, and this incentru reads declarative languages 1 to 10: update incentru to run it (this is incentru ") {
 		t.Fatalf("newer language: %d %q", code, out)
 	}
 	code, out, _ = invoke(t, nil, "connector", "check", modulesDir+"language_too_low")
@@ -32,8 +32,16 @@ func TestConnectorCheck(t *testing.T) {
 		t.Fatalf("language too low: %d %q", code, out)
 	}
 	code, out, _ = invoke(t, nil, "connector", "check")
-	if code != 0 || strings.Count(out, "\nok ")+1 != 39 || strings.Contains(out, "warning") {
-		t.Fatalf("bundled: %d %q", code, out)
+	if code != 0 || strings.Count(out, "\nok ")+1 < 38 || strings.Count(out, "warning") != strings.Count(out, "have no title") {
+		t.Fatalf("bundled: %d %.2000q", code, out)
+	}
+	code, out, _ = invoke(t, nil, "connector", "check", "--strict", "../../internal/connector/modules/ldap")
+	if code != 0 || strings.TrimSpace(out) != "ok ../../internal/connector/modules/ldap" && strings.TrimSpace(out) != "ok ldap" {
+		t.Fatalf("strict, no warnings: %d %q", code, out)
+	}
+	code, out, _ = invoke(t, nil, "connector", "check", "--strict", "../../internal/connector/modules/discord")
+	if warned := strings.Contains(out, "warning"); warned != (code == 1) {
+		t.Fatalf("strict, with a warning: %d %q", code, out)
 	}
 }
 

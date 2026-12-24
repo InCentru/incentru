@@ -119,6 +119,7 @@ days, on this computer only. It never keeps what an action was given or what it 
 
 ```sh
 incentru tasks list                              # the tasks you can run here
+incentru tasks list --actions --system shop      # every single action of one system
 incentru tasks show someone_leaving              # its inputs and steps
 incentru tasks run someone_leaving --input person=mei.chen@example.org
 incentru tasks run report --at 2026-05-31T18:00:00+02:00

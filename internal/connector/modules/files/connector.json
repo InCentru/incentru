@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "language": 7,
+  "language": 10,
   "kind": "builtin",
   "key": "files",
   "name": "File storage",
@@ -213,14 +213,20 @@
         "type": "object",
         "properties": {
           "folder": {
+            "title": "Folder",
+            "x-help": "A folder such as reports/2026. Leave empty for the main one.",
             "type": "string",
             "description": "a folder inside the connection's folder, such as reports/2026; the connection's folder when empty"
           },
           "recursive": {
+            "title": "Include inner folders",
+            "x-help": "Also list what is in the folders inside it.",
             "type": "boolean",
             "description": "also list what is in the folders inside it"
           },
           "limit": {
+            "title": "How many at most",
+            "x-help": "Up to 5000. Leave empty for 200.",
             "type": "integer",
             "description": "how many to give, up to 5000; 200 when empty"
           }
@@ -274,11 +280,14 @@
     "usage": {
       "title": "Count files and space",
       "description": "Counts the files and folders under a folder and the space they take. Stops counting after 100,000.",
+      "about": "file",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "folder": {
+            "title": "Folder",
+            "x-help": "A folder such as reports/2026. Leave empty for the main one.",
             "type": "string",
             "description": "a folder inside the connection's folder, such as reports/2026; the connection's folder when empty"
           }
@@ -319,15 +328,21 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "folder": {
-            "type": "string",
-            "description": "a folder inside the connection's folder, such as reports/2026; the connection's folder when empty"
-          },
           "days": {
+            "title": "Days without a change",
+            "x-help": "Leave empty for 365.",
             "type": "integer",
             "description": "how many days without a change; 365 when empty"
           },
+          "folder": {
+            "title": "Folder",
+            "x-help": "A folder such as reports/2026. Leave empty for the main one.",
+            "type": "string",
+            "description": "a folder inside the connection's folder, such as reports/2026; the connection's folder when empty"
+          },
           "limit": {
+            "title": "How many at most",
+            "x-help": "Up to 5000. Leave empty for 200.",
             "type": "integer",
             "description": "how many to give, up to 5000; 200 when empty"
           }
@@ -394,15 +409,21 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "folder": {
-            "type": "string",
-            "description": "a folder inside the connection's folder, such as reports/2026; the connection's folder when empty"
-          },
           "megabytes": {
+            "title": "Size in megabytes",
+            "x-help": "Files of this size or more. Leave empty for 100.",
             "type": "integer",
             "description": "the least size in megabytes; 100 when empty"
           },
+          "folder": {
+            "title": "Folder",
+            "x-help": "A folder such as reports/2026. Leave empty for the main one.",
+            "type": "string",
+            "description": "a folder inside the connection's folder, such as reports/2026; the connection's folder when empty"
+          },
           "limit": {
+            "title": "How many at most",
+            "x-help": "Up to 5000. Leave empty for 200.",
             "type": "integer",
             "description": "how many to give, up to 5000; 200 when empty"
           }
@@ -465,19 +486,26 @@
     "latest_backup": {
       "title": "Look at the newest backup",
       "description": "Finds the newest file in the backup folder and tells how old it is, whether that is recent enough, and whether it is less than half the size of the one before.",
+      "about": "file",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "folder": {
+            "title": "Backup folder",
+            "x-help": "Leave empty for the one in the system's settings.",
             "type": "string",
             "description": "the backup folder; the connection's when empty"
           },
           "pattern": {
+            "title": "Which files",
+            "x-help": "Which files are backups, such as *.tar.gz.",
             "type": "string",
             "description": "which files are backups, such as *.tar.gz; the connection's when empty"
           },
           "hours": {
+            "title": "Hours it may be",
+            "x-help": "How old the newest backup may be. Leave empty for the usual limit.",
             "type": "integer",
             "description": "how old the newest backup may be; the connection's, or 26, when empty"
           }
@@ -537,6 +565,7 @@
     "upload": {
       "title": "Upload a file",
       "description": "Uploads text as a new file, such as a report. A file that is already there is replaced only when asked.",
+      "about": "file",
       "read_only": false,
       "input_schema": {
         "type": "object",
@@ -545,19 +574,25 @@
           "content"
         ],
         "properties": {
-          "folder": {
-            "type": "string",
-            "description": "a folder inside the connection's folder, such as reports/2026; the connection's folder when empty"
-          },
           "name": {
+            "title": "File name",
             "type": "string",
             "description": "the file's name, such as report.txt"
           },
           "content": {
+            "title": "Text",
+            "x-long": true,
             "type": "string",
             "description": "the text the file holds"
           },
+          "folder": {
+            "title": "Folder",
+            "x-help": "A folder such as reports/2026. Leave empty for the main one.",
+            "type": "string",
+            "description": "a folder inside the connection's folder, such as reports/2026; the connection's folder when empty"
+          },
           "replace": {
+            "title": "Replace the old one",
             "type": "boolean",
             "description": "replace a file of the same name"
           }
@@ -820,7 +855,36 @@
       "Backup missing or old": "Copie de siguranță lipsă sau veche",
       "The newest backup on {system} is missing or old": "Cea mai nouă copie de siguranță de pe {system} lipsește sau e veche",
       "New files": "Fișiere noi",
-      "New files on {system}: {count}": "Fișiere noi pe {system}: {count}"
+      "New files on {system}: {count}": "Fișiere noi pe {system}: {count}",
+      "Folder": "Folder",
+      "A folder such as reports/2026. Leave empty for the main one.": "Un folder, cum ar fi reports/2026. Lasă gol pentru cel principal.",
+      "Include inner folders": "Include folderele din interior",
+      "Also list what is in the folders inside it.": "Listează și ce e în folderele din interiorul lui.",
+      "How many at most": "Cel mult câte",
+      "Up to 5000. Leave empty for 200.": "Până la 5000. Lasă gol pentru 200.",
+      "Lists the files and folders in a folder, with their sizes and when they last changed, or every file under it.": "Listează fișierele și folderele dintr-un folder, cu mărimea și data ultimei modificări, sau toate fișierele de sub el.",
+      "Counts the files and folders under a folder and the space they take. Stops counting after 100,000.": "Numără fișierele și folderele de sub un folder și spațiul pe care îl ocupă. Se oprește după 100.000.",
+      "Days without a change": "Zile fără modificări",
+      "Leave empty for 365.": "Lasă gol pentru 365.",
+      "Finds the files not changed for a number of days, oldest first.": "Găsește fișierele nemodificate de un număr de zile, de la cele mai vechi.",
+      "Size in megabytes": "Mărime în megaocteți",
+      "Files of this size or more. Leave empty for 100.": "Fișierele de această mărime sau mai mari. Lasă gol pentru 100.",
+      "Finds the files of a size or more, largest first.": "Găsește fișierele de o anumită mărime sau mai mari, de la cele mai mari.",
+      "Leave empty for the one in the system's settings.": "Lasă gol pentru cel din setările sistemului.",
+      "Which files": "Care fișiere",
+      "Which files are backups, such as *.tar.gz.": "Care fișiere sunt copii de rezervă, de exemplu *.tar.gz.",
+      "Hours it may be": "Câte ore poate avea",
+      "How old the newest backup may be. Leave empty for the usual limit.": "Cât de veche poate fi cea mai nouă copie. Lasă gol pentru limita obișnuită.",
+      "Finds the newest file in the backup folder and tells how old it is, whether that is recent enough, and whether it is less than half the size of the one before.": "Găsește cel mai nou fișier din folderul copiilor de rezervă și spune cât de vechi este, dacă e destul de recent și dacă are mai puțin de jumătate din mărimea celui dinainte.",
+      "File name": "Numele fișierului",
+      "the file's name, such as report.txt": "numele fișierului, de exemplu report.txt",
+      "Text": "Text",
+      "the text the file holds": "textul din fișier",
+      "Replace the old one": "Înlocuiește-l pe cel vechi",
+      "replace a file of the same name": "înlocuiește un fișier cu același nume",
+      "Uploads text as a new file, such as a report. A file that is already there is replaced only when asked.": "Încarcă un text ca fișier nou, cum ar fi un raport. Un fișier care există deja este înlocuit doar la cerere.",
+      "Finds whether the newest backup is missing, older than it should be, or much smaller than the one before.": "Verifică dacă cea mai nouă copie de rezervă lipsește, este mai veche decât ar trebui sau este mult mai mică decât cea dinainte.",
+      "Finds the files added since the last check. The first check only notes what is there.": "Găsește fișierele adăugate de la ultima verificare. Prima verificare doar notează ce există."
     }
   }
 }

@@ -20,6 +20,7 @@ contract](connector-contract.md) describes the rest of the file.
 | 7 | Language 6, plus [`watches`](connector-contract.md#watches): what is worth telling a person about, which routines look for. |
 | 8 | Language 7, plus the task key `fits`: the states of an account a task is for, such as an account that is turned off. See [Tasks](connector-contract.md#tasks). |
 | 9 | Language 8, plus `undo` as `{"action": …, "input": {…}}`: an undo whose input is built from what the action returned, such as the id of what it created. |
+| 10 | Language 9, plus the action keys `about` and `expert`: where a person finds the action in the app. See [Actions](connector-contract.md#actions). |
 
 incentru reads every language version it has shipped. A module that uses a language 2 key must say
 `"language": 2`; otherwise it is refused:
@@ -32,7 +33,7 @@ A module written in a newer language than the incentru that reads it is refused 
 it needs:
 
 ```text
-the module is written in declarative language 10, and this incentru reads declarative languages 1 to 9: update incentru to run it (this is incentru 0.4.0)
+the module is written in declarative language 11, and this incentru reads declarative languages 1 to 10: update incentru to run it (this is incentru 0.4.0)
 ```
 
 Write a module in the lowest language that has what it needs, so that older incentru releases can

@@ -153,6 +153,11 @@ type Shown struct {
 	// Cut says the system has more than was read: Rows are the first of them, and nobody
 	// counted the rest.
 	Cut bool `json:"cut,omitempty"`
+	// Links are the rows' people and things in the index, one per row: "person/<id>",
+	// "thing/<ref>", or "" for a row it has nothing about.
+	Links []string `json:"links,omitempty"`
+	// Parts are the lists a thing holds, each a table of its own, such as an order's items.
+	Parts []*Shown `json:"parts,omitempty"`
 }
 
 // MaxShownRows is the most rows a shown table keeps.
@@ -283,11 +288,15 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 			}
 		}
 		if s.LeftOut == nil {
-			s.Bound, s.LeftOut = bind(d.Inputs, in, part.Conn, searcher)
+			if d.Action {
+				s.Bound, s.LeftOut = bindAction(d.Inputs, in, part.Conn, actionOf(part), searcher)
+			} else {
+				s.Bound, s.LeftOut = bind(d.Inputs, in, part.Conn, searcher)
+			}
 		}
 		task := part.Task
 		if d.Action {
-			task = actionTask(task, d.Inputs, in, part.Conn)
+			task = actionTask(task, d.Inputs, in)
 		} else {
 			task = leaveOut(task, left)
 		}
@@ -326,14 +335,18 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 	return p, nil
 }
 
-// actionTask maps the inputs the person gave to the action's input: a picked thing gives the
-// value its schema's x-field names. An input left empty is not sent, so the action's own
-// default applies.
-func actionTask(t contract.Task, inputs []contract.TaskInput, given map[string]any, c Conn) contract.Task {
-	var schema map[string]any
-	if m := c.Module(); m != nil && m.Actions[t.Steps[0].Action] != nil {
-		schema = m.Actions[t.Steps[0].Action].InputSchema
+// actionOf is what the module says about the action of an action's form.
+func actionOf(p Part) *contract.Action {
+	if m := p.Conn.Module(); m != nil && m.Actions[p.Task.Steps[0].Action] != nil {
+		return m.Actions[p.Task.Steps[0].Action]
 	}
+	return &contract.Action{}
+}
+
+// actionTask maps the inputs the person gave to the action's input: a person or a thing gives
+// the value bindAction found for it. An input left empty is not sent, so the action's own
+// default applies.
+func actionTask(t contract.Task, inputs []contract.TaskInput, given map[string]any) contract.Task {
 	step := t.Steps[0]
 	step.Input = map[string]string{}
 	for _, in := range inputs {
@@ -342,8 +355,7 @@ func actionTask(t contract.Task, inputs []contract.TaskInput, given map[string]a
 			continue
 		}
 		if contract.IsIndexKind(in.Type) {
-			_, field := pickField(schema, in.Key)
-			step.Input[in.Key] = "input." + in.Key + "." + field
+			step.Input[in.Key] = "input." + in.Key + "." + sendKey
 		} else {
 			step.Input[in.Key] = "input." + in.Key
 		}
@@ -686,8 +698,20 @@ func shown(cs contract.Step, s *System, results map[string]any, it *Item, e *Eng
 	}
 	if cs.Show == nil {
 		if s.Action {
-			sh := autoShow(s.Spec.Title, it.Out)
-			sh.Cut = len(sh.Rows) > 0 && cutList(s.action(cs.Action), it.Input, it.Out, len(sh.Rows)+sh.More)
+			a := s.action(cs.Action)
+			var order []string
+			if a != nil {
+				order = a.OutputOrder
+			}
+			sh := autoShow(s.Spec.Title, it.Out, order)
+			tables := sh.Parts
+			if len(tables) == 0 {
+				tables = []*Shown{sh}
+			}
+			for _, t := range tables {
+				t.Cut = len(t.Rows) > 0 && cutList(a, it.Input, it.Out, len(t.Rows)+t.More)
+			}
+			e.link(sh, s, cs.Action, it.Out, order)
 			return sh
 		}
 		return nil
@@ -731,71 +755,6 @@ func withRow(vars map[string]any, row any) map[string]any {
 	v := withItem(vars, vars["item"])
 	v["row"] = row
 	return v
-}
-
-// autoShow shows the output of a read action that says nothing about how: its first list as a
-// table of at most 6 columns of plain values, else its keys and values.
-func autoShow(label string, out any) *Shown {
-	sh := &Shown{Label: label}
-	m, _ := out.(map[string]any)
-	var list []any
-	switch x := out.(type) {
-	case []any:
-		list = x
-	case map[string]any:
-		for _, k := range sortedKeys(x) {
-			if l, ok := x[k].([]any); ok {
-				list = l
-				break
-			}
-		}
-	}
-	if list != nil {
-		for _, r := range list {
-			if rm, ok := r.(map[string]any); ok {
-				flat := flatten(rm)
-				for _, k := range sortedKeys(flat) {
-					if len(sh.Columns) < 6 && !slices.Contains(sh.Columns, k) {
-						sh.Columns = append(sh.Columns, k)
-					}
-				}
-			}
-		}
-		if len(sh.Columns) == 0 {
-			sh.Columns = []string{"value"}
-		}
-		for i, r := range list {
-			if i >= MaxShownRows {
-				sh.More = len(list) - MaxShownRows
-				break
-			}
-			row := make([]string, len(sh.Columns))
-			rm, isMap := r.(map[string]any)
-			flat := flatten(rm)
-			for j, c := range sh.Columns {
-				if isMap {
-					row[j] = preview.Words(flat[c])
-				} else if j == 0 {
-					row[j] = preview.Words(r)
-				}
-			}
-			sh.Rows = append(sh.Rows, row)
-		}
-		labels := make([]string, len(sh.Columns))
-		for i, c := range sh.Columns {
-			labels[i] = preview.Humanize(c)
-		}
-		sh.Columns = labels
-		return sh
-	}
-	sh.Columns = []string{"", ""}
-	for _, k := range sortedKeys(m) {
-		sh.Rows = append(sh.Rows, []string{preview.Humanize(k), preview.Words(m[k])})
-	}
-	if m == nil && out != nil {
-		sh.Columns, sh.Rows, sh.Value = nil, nil, preview.Words(out)
-	}
-	return sh
 }
 
 // flatten keeps a row's plain values and lists of plain values, with those of the objects it

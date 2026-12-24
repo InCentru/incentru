@@ -112,8 +112,8 @@ An action has two halves: what people and AI tools read (`title`, `description`,
       "input_schema": {
         "type": "object",
         "properties": {
-          "status": {"type": "string", "enum": ["open", "pending", "closed"], "description": "the tickets' status"},
-          "limit": {"type": "integer", "description": "the most tickets to return"}
+          "status": {"title": "Status", "type": "string", "enum": ["open", "pending", "closed"], "description": "the tickets' status"},
+          "limit": {"title": "How many at most", "type": "integer", "description": "the most tickets to return"}
         }
       },
       "output_schema": {
@@ -136,8 +136,8 @@ An action has two halves: what people and AI tools read (`title`, `description`,
       "input_schema": {
         "type": "object",
         "properties": {
-          "ticket_id": {"type": "string", "description": "the ticket's id, as list_tickets gives it"},
-          "body": {"type": "string", "description": "the comment"}
+          "ticket_id": {"title": "Ticket", "x-help": "The ticket's number.", "type": "string", "description": "the ticket's id, as list_tickets gives it"},
+          "body": {"title": "Comment", "x-long": true, "type": "string", "description": "the comment"}
         },
         "required": ["ticket_id", "body"]
       },

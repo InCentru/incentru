@@ -187,6 +187,8 @@ runs](connector-language.md#showing-a-change-before-it-runs).
 | `input_schema` | a JSON Schema object describing the input; AI tools get it as the tool's input. Every name in `required` is described in `properties` |
 | `output_schema` | a JSON Schema object describing the output |
 | `classes` | what the output's fields hold, by lower-case name (see [Privacy](#privacy)) |
+| `about` | what the action is about: a kind from the index, such as `page`, or the label of one of the module's index lists. The app groups a system's actions by it. Give it only where the app can't tell: without it, an action is about the list it fills, else the first person or thing its form takes, else the list its key names (`create_coupon` and Coupons). Needs language 10 |
+| `expert` | the action asks for something only a specialist knows, such as a raw request, a query or a directory name. The app shows it apart, under "For experts". Needs language 10 |
 
 A declarative action adds the keys of the declarative language (`defaults`, `require`, `checks`,
 `vars`, `requests`, `output`); see [The declarative language](connector-language.md).
@@ -525,9 +527,45 @@ admin screens. Use plain words and the system's own names for things, write a ti
 person wants ("Unlock an account"), and a label as what to fill in ("Who is leaving"). Use invented
 names in examples. `translations` can carry each of these texts in other languages.
 
-An action's input-schema properties may also carry `title` (the form's label), `x-kind` (the value is
-picked from the index, for example `person`) and `x-field` (which of the picked thing's values is
-sent: `id`, `email` or `login`; `email` for people, `id` for other kinds).
+### The form of an action
+
+People run every action from a form incentru makes from its `input_schema`. The form shows the inputs
+in the order the file has them, the required ones first, so write them in the order a person fills
+them in. At most four inputs show at once unless more are required; the others, and those that say
+which part of a list to read or take an object, are under "More options".
+
+These keywords in a property are for the form only. AI tools never get them, and an older incentru
+ignores them, so they need no language version:
+
+| Keyword | What it is |
+|---|---|
+| `title` | the label: what to fill in, in at most four words and 40 characters. Without it the label is the key in words |
+| `x-help` | the help under the label, for a person. Without it, the `description`, which is written for the AI tool |
+| `x-options` | names an `enum`'s values for people, as `{"so_so": "Not sure"}`. Without it, the value in words |
+| `x-kind` | the value is picked from the index: `person` or another kind. A list of kinds, such as `["page", "post"]`, takes any of them; `person` stands on its own. With `"type": "array"` the person can pick several |
+| `x-list` | the label of the index list to pick from, for a module that has several lists of one kind |
+| `x-field` | which of the picked thing's values is sent: `id`, `email` or `login`; `email` for people, `id` for other kinds |
+| `x-more` | `true` puts the input under "More options", `false` keeps it out |
+| `x-long` | `true` gives a text a field of several lines |
+
+`"format": "date"` and `"format": "date-time"` give a calendar.
+
+```json
+"input_schema": {
+  "type": "object",
+  "properties": {
+    "order_id": {"title": "Order", "type": "integer", "x-kind": "order", "description": "the order's id"},
+    "note": {"title": "Note", "x-long": true, "type": "string", "description": "the text of the note"},
+    "to_customer": {"title": "Tell the customer", "x-help": "Also sends the note to the customer.",
+                    "type": "boolean", "description": "true emails the note to the customer"}
+  },
+  "required": ["order_id", "note"]
+}
+```
+
+What an action that reads returns is shown in the order of its `output_schema`, names first and ids
+last, so describe the fields a person wants to see first. A row links to the person or thing when the
+index has it.
 
 ## Translations
 
@@ -633,7 +671,8 @@ exits 1 on any error.
   a `store` whose tokens go into secret fields.
 - Actions: at least one; a title and a description on each; `input_schema` and `output_schema`
   are objects of type `object` whose required names are described; every output field has a class;
-  classes and kinds are known names; a secret-shaped field is classed credential.
+  classes and kinds are known names; a secret-shaped field is classed credential; the
+  [form's keywords](#the-form-of-an-action) and `about` name kinds, lists and values that exist.
 - Capabilities: known names, and exactly the ones the connector has.
 - Tasks: a request, steps or both; unique keys; known actions; a title, and a description and
   family that are within their limits; a known recipe, and a joining task with no inputs of its
@@ -659,6 +698,8 @@ exits 1 on any error.
 **Warnings**
 
 - A form with no setup steps.
+- Inputs with no `title`, and a `title` over four words or 40 characters. `--strict` makes every warning
+  fail.
 - A step that maps a key its action's input schema does not describe.
 - An `organisational` class on a name that reads like a person's detail (mail, phone, name, user,
   login).

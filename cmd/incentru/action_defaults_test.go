@@ -240,3 +240,31 @@ func TestAnActionsDefaultsApplyInARoutine(t *testing.T) {
 		}
 	}
 }
+
+func TestActionsAreListedInTheAppAndTheTerminal(t *testing.T) {
+	env, ops, _ := startDesk(t)
+	list, err := ops.Actions(context.Background(), "desk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 2 || list[0].Title != "Add a note" || !list[0].Changes || list[1].ID != "action:desk:list_people" || list[1].Changes {
+		t.Fatalf("actions: %+v", list)
+	}
+	if list[0].About.Label != "Other" {
+		t.Errorf("about: %+v", list[0].About)
+	}
+	form, err := ops.TaskForm(context.Background(), "action:desk:list_people")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if in := form.Inputs[0]; in.Label != "Max" || in.Help != "The most to list" || !in.More {
+		t.Errorf("the form: %+v", in)
+	}
+	code, out, errOut := invoke(t, env, "tasks", "list", "--actions", "--system", "desk")
+	if code != 0 || !strings.Contains(out, "action:desk:add_note") || !strings.Contains(out, "changes") {
+		t.Errorf("list --actions: %d %s%s", code, out, errOut)
+	}
+	if _, out, _ = invoke(t, env, "tasks", "list", "--actions", "--system", "other"); !strings.Contains(out, "No actions yet") {
+		t.Errorf("another system: %s", out)
+	}
+}

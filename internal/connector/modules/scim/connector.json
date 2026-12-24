@@ -76,8 +76,18 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "user_name": {"type": "string", "description": "the user name to match exactly"},
-          "email": {"type": "string", "description": "the email address to match exactly, such as ada@example.org"}
+          "user_name": {
+            "title": "User name",
+            "x-help": "The exact user name.",
+            "type": "string",
+            "description": "the user name to match exactly"
+          },
+          "email": {
+            "title": "Email address",
+            "x-help": "The exact address, such as ada@example.org.",
+            "type": "string",
+            "description": "the email address to match exactly, such as ada@example.org"
+          }
         }
       },
       "output_schema": {
@@ -134,7 +144,16 @@
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the SCIM user id, as find_user gives it"}},
+        "properties": {
+          "user_id": {
+            "title": "Person",
+            "x-help": "Search by name or email address.",
+            "x-kind": "person",
+            "x-field": "id",
+            "type": "string",
+            "description": "the SCIM user id, as find_user gives it"
+          }
+        },
         "required": ["user_id"]
       },
       "output_schema": {
@@ -171,13 +190,33 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "user_name": {"type": "string", "description": "the user name, such as ada@example.org"},
-          "given_name": {"type": "string", "description": "the first name"},
-          "family_name": {"type": "string", "description": "the last name"},
-          "display_name": {"type": "string", "description": "the name to show"},
-          "email": {"type": "string", "description": "the work email address"},
-          "external_id": {"type": "string", "description": "an id from another system"},
-          "active": {"type": "boolean", "description": "whether the user may sign in; true when empty"}
+          "user_name": {"title": "User name", "type": "string", "description": "the user name, such as ada@example.org"},
+          "given_name": {
+            "title": "First name",
+            "x-help": "As the person writes it.",
+            "type": "string",
+            "description": "the first name"
+          },
+          "family_name": {
+            "title": "Last name",
+            "x-help": "As the person writes it.",
+            "type": "string",
+            "description": "the last name"
+          },
+          "email": {"title": "Work email", "type": "string", "description": "the work email address"},
+          "display_name": {
+            "title": "Name to show",
+            "x-help": "Other people see this name.",
+            "type": "string",
+            "description": "the name to show"
+          },
+          "active": {
+            "title": "Can sign in",
+            "x-help": "Yes unless you choose no.",
+            "type": "boolean",
+            "description": "whether the user may sign in; true when empty"
+          },
+          "external_id": {"title": "Id elsewhere", "type": "string", "description": "an id from another system"}
         },
         "required": ["user_name"]
       },
@@ -211,7 +250,16 @@
       "description": "Marks a user inactive, so the user can no longer sign in.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the SCIM user id, as find_user gives it"}},
+        "properties": {
+          "user_id": {
+            "title": "Person",
+            "x-help": "Search by name or email address.",
+            "x-kind": "person",
+            "x-field": "id",
+            "type": "string",
+            "description": "the SCIM user id, as find_user gives it"
+          }
+        },
         "required": ["user_id"]
       },
       "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "active": {"type": "boolean"}}},
@@ -232,7 +280,16 @@
       "description": "Marks a user active again.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the SCIM user id, as find_user gives it"}},
+        "properties": {
+          "user_id": {
+            "title": "Person",
+            "x-help": "Search by name or email address.",
+            "x-kind": "person",
+            "x-field": "id",
+            "type": "string",
+            "description": "the SCIM user id, as find_user gives it"
+          }
+        },
         "required": ["user_id"]
       },
       "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "active": {"type": "boolean"}}},
@@ -253,7 +310,16 @@
       "description": "Deletes a user; it is not an error when the user does not exist.",
       "input_schema": {
         "type": "object",
-        "properties": {"user_id": {"type": "string", "description": "the SCIM user id, as find_user gives it"}},
+        "properties": {
+          "user_id": {
+            "title": "Person",
+            "x-help": "Search by name or email address.",
+            "x-kind": "person",
+            "x-field": "id",
+            "type": "string",
+            "description": "the SCIM user id, as find_user gives it"
+          }
+        },
         "required": ["user_id"]
       },
       "output_schema": {"type": "object", "properties": {"user_id": {"type": "string"}, "deleted": {"type": "boolean"}}},
@@ -270,10 +336,14 @@
         "type": "object",
         "properties": {
           "start_index": {
+            "title": "Start at",
+            "x-more": true,
             "type": "integer",
             "description": "the position of the first entry to return, from 1 (default 1)"
           },
           "count": {
+            "title": "How many at most",
+            "x-more": true,
             "type": "integer",
             "description": "how many entries to return at most (default 100)"
           }
@@ -367,10 +437,14 @@
         "type": "object",
         "properties": {
           "start_index": {
+            "title": "Start at",
+            "x-more": true,
             "type": "integer",
             "description": "the position of the first entry to return, from 1 (default 1)"
           },
           "count": {
+            "title": "How many at most",
+            "x-more": true,
             "type": "integer",
             "description": "how many entries to return at most (default 100)"
           }
@@ -437,7 +511,14 @@
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"name": {"type": "string", "description": "the group name, such as Example Team"}},
+        "properties": {
+          "name": {
+            "title": "Group name",
+            "x-help": "The exact name, such as Example Team.",
+            "type": "string",
+            "description": "the group name, such as Example Team"
+          }
+        },
         "required": ["name"]
       },
       "output_schema": {
@@ -472,8 +553,22 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "group_id": {"type": "string", "description": "the SCIM group id, as find_group gives it"},
-          "user_id": {"type": "string", "description": "the SCIM user id, as find_user gives it"}
+          "user_id": {
+            "title": "Person",
+            "x-help": "Search by name or email address.",
+            "x-kind": "person",
+            "x-field": "id",
+            "type": "string",
+            "description": "the SCIM user id, as find_user gives it"
+          },
+          "group_id": {
+            "title": "Group",
+            "x-help": "Search by the group's name.",
+            "x-kind": "group",
+            "x-field": "id",
+            "type": "string",
+            "description": "the SCIM group id, as find_group gives it"
+          }
         },
         "required": ["group_id", "user_id"]
       },
@@ -499,8 +594,22 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "group_id": {"type": "string", "description": "the SCIM group id, as find_group gives it"},
-          "user_id": {"type": "string", "description": "the SCIM user id, as find_user gives it"}
+          "user_id": {
+            "title": "Person",
+            "x-help": "Search by name or email address.",
+            "x-kind": "person",
+            "x-field": "id",
+            "type": "string",
+            "description": "the SCIM user id, as find_user gives it"
+          },
+          "group_id": {
+            "title": "Group",
+            "x-help": "Search by the group's name.",
+            "x-kind": "group",
+            "x-field": "id",
+            "type": "string",
+            "description": "the SCIM group id, as find_group gives it"
+          }
         },
         "required": ["group_id", "user_id"]
       },
@@ -639,7 +748,44 @@
       "List groups": "Afișează grupurile",
       "List users": "Afișează utilizatorii",
       "Get a user": "Obține un utilizator",
-      "Remove from a group": "Scoate dintr-un grup"
+      "Remove from a group": "Scoate dintr-un grup",
+      "User name": "Nume de utilizator",
+      "The exact user name.": "Numele de utilizator exact.",
+      "Email address": "Adresă de email",
+      "The exact address, such as ada@example.org.": "Adresa exactă, de exemplu ada@example.org.",
+      "Finds one user by user name or by email address.": "Găsește un utilizator după numele de utilizator sau după adresa de email.",
+      "Person": "Persoană",
+      "Search by name or email address.": "Caută după nume sau adresa de email.",
+      "Reads one user by id; found is false when there is no such user.": "Citește un utilizator după id; found este false când nu există un astfel de utilizator.",
+      "Marks a user inactive, so the user can no longer sign in.": "Marchează un utilizator ca inactiv, ca să nu se mai poată autentifica.",
+      "Marks a user active again.": "Marchează din nou un utilizator ca activ.",
+      "Deletes a user; it is not an error when the user does not exist.": "Șterge un utilizator; nu este o eroare dacă utilizatorul nu există.",
+      "the user name, such as ada@example.org": "numele de utilizator, de exemplu ada@example.org",
+      "First name": "Prenume",
+      "As the person writes it.": "Așa cum îl scrie persoana.",
+      "Last name": "Nume de familie",
+      "Work email": "Email de serviciu",
+      "the work email address": "adresa de email de serviciu",
+      "Name to show": "Numele afișat",
+      "Other people see this name.": "Ceilalți văd acest nume.",
+      "Can sign in": "Se poate autentifica",
+      "Yes unless you choose no.": "Da, dacă nu alegi nu.",
+      "Id elsewhere": "Id în alt sistem",
+      "an id from another system": "un id dintr-un alt sistem",
+      "Creates a user, active unless told otherwise.": "Creează un utilizator, activ dacă nu spui altfel.",
+      "Start at": "Începe de la",
+      "the position of the first entry to return, from 1 (default 1)": "poziția primei intrări de arătat, de la 1 (implicit 1)",
+      "How many at most": "Cel mult câte",
+      "how many entries to return at most (default 100)": "câte intrări se arată cel mult (implicit 100)",
+      "Lists the users, a page at a time, with their email addresses, groups and roles.": "Listează utilizatorii, câte o pagină, cu adresele de email, grupurile și rolurile lor.",
+      "Lists the groups, a page at a time, with the ids of their members.": "Listează grupurile, câte o pagină, cu id-urile membrilor lor.",
+      "Group name": "Numele grupului",
+      "The exact name, such as Example Team.": "Numele exact, de exemplu Example Team.",
+      "Finds one group by its exact name.": "Găsește un grup după numele lui exact.",
+      "Group": "Grup",
+      "Search by the group's name.": "Caută după numele grupului.",
+      "Adds a user to a group.": "Adaugă un utilizator într-un grup.",
+      "Removes a user from a group.": "Scoate un utilizator dintr-un grup."
     }
   }
 }

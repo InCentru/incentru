@@ -26,8 +26,8 @@ var (
 )
 
 // Texts are the module's texts a person reads in the Client, each once, in the module's order:
-// the ones its translations translate. The name (a brand), the action descriptions and the
-// schemas are not among them: the AI model reads those.
+// the ones its translations translate. The name (a brand) is not among them, and neither are the
+// texts written for AI models, though a person sees some of those too (AlsoShown).
 func (m *Module) Texts() []string {
 	var out []string
 	seen := map[string]bool{}
@@ -83,7 +83,7 @@ func (m *Module) Texts() []string {
 	}
 	for _, op := range m.Operations() {
 		add(op.Action.Title, op.Action.UndoNote)
-		add(PropertyTitles(op.Action.InputSchema)...)
+		add(op.Action.PropertyTexts()...)
 		if op.Action.Preview != nil {
 			add(previewWords(op.Action.Preview.Rows)...)
 		}
@@ -93,6 +93,25 @@ func (m *Module) Texts() []string {
 		add(w.Title, w.Says)
 	}
 	return out
+}
+
+// AlsoShown are the texts written for AI models that a person sees as well: each action's
+// description, and the description of an input that has no x-help. A translation of one is used,
+// and none has to be there.
+func (m *Module) AlsoShown() []string {
+	var out []string
+	for _, k := range m.ActionKeys() {
+		a := m.Actions[k]
+		out = append(out, a.Description)
+		for _, in := range a.InputKeys() {
+			p := a.InputProperty(in)
+			if h, _ := p[WordHelp].(string); h == "" {
+				out = append(out, PropertyHelp(p))
+			}
+		}
+	}
+	slices.Sort(out)
+	return slices.DeleteFunc(slices.Compact(out), func(s string) bool { return s == "" })
 }
 
 // previewWords are the words a preview's rows can show as written: the string literals a row's

@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "language": 4,
+  "language": 10,
   "kind": "builtin",
   "key": "sql",
   "name": "SQL database",
@@ -175,16 +175,28 @@
     "query": {
       "title": "Run a query",
       "description": "Runs one read-only statement and returns its rows.",
+      "expert": true,
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "statement": {
+            "title": "Statement",
+            "x-long": true,
             "type": "string",
             "description": "one SQL statement, with values written as :name placeholders, such as SELECT * FROM staff WHERE department = :dept"
           },
-          "params": {"type": "object", "description": "placeholder name to its value, such as {\"dept\": \"Sales\"}"},
-          "max_rows": {"type": "integer", "description": "the most rows to return (default 1000, at most 50000)"}
+          "params": {
+            "title": "Values",
+            "type": "object",
+            "description": "placeholder name to its value, such as {\"dept\": \"Sales\"}"
+          },
+          "max_rows": {
+            "title": "How many at most",
+            "x-more": true,
+            "type": "integer",
+            "description": "the most rows to return (default 1000, at most 50000)"
+          }
         },
         "required": ["statement"]
       },
@@ -211,14 +223,21 @@
     "execute": {
       "title": "Run a statement",
       "description": "Runs one statement that changes data or the schema, inside a transaction, and returns how many rows it affected.",
+      "expert": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "statement": {
+            "title": "Statement",
+            "x-long": true,
             "type": "string",
             "description": "one SQL statement, with values written as :name placeholders, such as SELECT * FROM staff WHERE department = :dept"
           },
-          "params": {"type": "object", "description": "placeholder name to its value, such as {\"dept\": \"Sales\"}"}
+          "params": {
+            "title": "Values",
+            "type": "object",
+            "description": "placeholder name to its value, such as {\"dept\": \"Sales\"}"
+          }
         },
         "required": ["statement"]
       },
@@ -228,12 +247,23 @@
     "insert_rows": {
       "title": "Insert a row",
       "description": "Inserts one row into a table.",
+      "expert": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "table": {"type": "string", "description": "the table, as table or schema.table, such as staff"},
-          "values": {"type": "object", "description": "column name to its value, such as {\"name\": \"Ada Example\"}"},
+          "table": {
+            "title": "Table",
+            "type": "string",
+            "description": "the table, as table or schema.table, such as staff"
+          },
+          "values": {
+            "title": "Column values",
+            "type": "object",
+            "description": "column name to its value, such as {\"name\": \"Ada Example\"}"
+          },
           "returning": {
+            "title": "Columns to return",
+            "x-more": true,
             "type": "array",
             "items": {"type": "string"},
             "description": "columns to return from the new row; PostgreSQL only"
@@ -257,19 +287,28 @@
     "update_rows": {
       "title": "Update rows",
       "description": "Sets columns on the rows of a table that match the conditions. Without conditions it refuses, unless all_rows is true.",
+      "expert": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "table": {"type": "string", "description": "the table, as table or schema.table, such as staff"},
+          "table": {
+            "title": "Table",
+            "type": "string",
+            "description": "the table, as table or schema.table, such as staff"
+          },
           "values": {
+            "title": "New values",
             "type": "object",
             "description": "column name to its new value, such as {\"status\": \"inactive\"}"
           },
           "where": {
+            "title": "Which rows",
+            "x-more": false,
             "type": "object",
             "description": "column name to the value it must equal, such as {\"id\": 7}; null matches an empty column"
           },
           "all_rows": {
+            "title": "Every row",
             "type": "boolean",
             "description": "set to true to apply the change to every row when where is empty"
           }
@@ -282,12 +321,22 @@
     "upsert_rows": {
       "title": "Insert or update a row",
       "description": "Inserts a row, or updates the existing one when the conflict_on columns already match a row.",
+      "expert": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "table": {"type": "string", "description": "the table, as table or schema.table, such as staff"},
-          "values": {"type": "object", "description": "column name to its value, such as {\"name\": \"Ada Example\"}"},
+          "table": {
+            "title": "Table",
+            "type": "string",
+            "description": "the table, as table or schema.table, such as staff"
+          },
+          "values": {
+            "title": "Column values",
+            "type": "object",
+            "description": "column name to its value, such as {\"name\": \"Ada Example\"}"
+          },
           "conflict_on": {
+            "title": "Same row when",
             "type": "array",
             "items": {"type": "string"},
             "description": "the column or columns that identify an existing row, such as [\"id\"]"
@@ -301,15 +350,23 @@
     "delete_rows": {
       "title": "Delete rows",
       "description": "Deletes the rows of a table that match the conditions. Without conditions it refuses, unless all_rows is true.",
+      "expert": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "table": {"type": "string", "description": "the table, as table or schema.table, such as staff"},
+          "table": {
+            "title": "Table",
+            "type": "string",
+            "description": "the table, as table or schema.table, such as staff"
+          },
           "where": {
+            "title": "Which rows",
+            "x-more": false,
             "type": "object",
             "description": "column name to the value it must equal, such as {\"id\": 7}; null matches an empty column"
           },
           "all_rows": {
+            "title": "Every row",
             "type": "boolean",
             "description": "set to true to apply the change to every row when where is empty"
           }
@@ -384,7 +441,33 @@
       "Insert a row": "Inserează un rând",
       "Run a query": "Rulează o interogare",
       "Update rows": "Actualizează rânduri",
-      "Insert or update a row": "Inserează sau actualizează un rând"
+      "Insert or update a row": "Inserează sau actualizează un rând",
+      "Statement": "Instrucțiune",
+      "one SQL statement, with values written as :name placeholders, such as SELECT * FROM staff WHERE department = :dept": "o singură instrucțiune SQL, cu valorile scrise ca :name, de exemplu SELECT * FROM staff WHERE department = :dept",
+      "Values": "Valori",
+      "placeholder name to its value, such as {\"dept\": \"Sales\"}": "numele din instrucțiune și valoarea lui, de exemplu {\"dept\": \"Sales\"}",
+      "How many at most": "Cel mult câte",
+      "the most rows to return (default 1000, at most 50000)": "câte rânduri se arată cel mult (implicit 1000, cel mult 50000)",
+      "Runs one read-only statement and returns its rows.": "Rulează o singură instrucțiune care doar citește și arată rândurile ei.",
+      "Runs one statement that changes data or the schema, inside a transaction, and returns how many rows it affected.": "Rulează o instrucțiune care modifică datele sau schema, într-o tranzacție, și arată câte rânduri a atins.",
+      "Table": "Tabel",
+      "the table, as table or schema.table, such as staff": "tabelul, ca tabel sau schemă.tabel, de exemplu staff",
+      "Column values": "Valorile coloanelor",
+      "column name to its value, such as {\"name\": \"Ada Example\"}": "numele coloanei și valoarea ei, de exemplu {\"name\": \"Ada Example\"}",
+      "Columns to return": "Coloane de arătat",
+      "columns to return from the new row; PostgreSQL only": "coloanele de arătat din rândul nou; doar pentru PostgreSQL",
+      "Inserts one row into a table.": "Inserează un rând într-un tabel.",
+      "New values": "Valori noi",
+      "column name to its new value, such as {\"status\": \"inactive\"}": "numele coloanei și valoarea ei nouă, de exemplu {\"status\": \"inactive\"}",
+      "Which rows": "Care rânduri",
+      "column name to the value it must equal, such as {\"id\": 7}; null matches an empty column": "numele coloanei și valoarea cu care trebuie să fie egală, de exemplu {\"id\": 7}; null înseamnă o coloană goală",
+      "Every row": "Toate rândurile",
+      "set to true to apply the change to every row when where is empty": "pune da ca să aplici modificarea pe toate rândurile când nu ai spus care",
+      "Sets columns on the rows of a table that match the conditions. Without conditions it refuses, unless all_rows is true.": "Schimbă coloane pe rândurile unui tabel care îndeplinesc condițiile. Fără condiții refuză, dacă all_rows nu este true.",
+      "Same row when": "Același rând când",
+      "the column or columns that identify an existing row, such as [\"id\"]": "coloana sau coloanele după care se recunoaște un rând existent, de exemplu [\"id\"]",
+      "Inserts a row, or updates the existing one when the conflict_on columns already match a row.": "Inserează un rând sau îl actualizează pe cel existent când coloanele conflict_on se potrivesc deja cu un rând.",
+      "Deletes the rows of a table that match the conditions. Without conditions it refuses, unless all_rows is true.": "Șterge rândurile unui tabel care îndeplinesc condițiile. Fără condiții refuză, dacă all_rows nu este true."
     }
   }
 }
