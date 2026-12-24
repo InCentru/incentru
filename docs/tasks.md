@@ -25,6 +25,7 @@ Before a task changes anything, its last step lists each change and waits for yo
     systems, compared with the period before. See [Reports](reports.md).
 - **A connector's own tasks**, such as "Unlock an account" for LDAP and Active Directory.
 - **Any single action** of a connection, as a form made from what the action asks for.
+- **Your own tasks**, put together from all of the above. See [Making your own](#making-your-own).
 
 A task is offered only for the systems you have added. Tasks are on the app's Tasks page, or
 from `incentru tasks list` on a server.
@@ -68,6 +69,89 @@ ready-made routine that runs this task, or opens a new routine that runs it ever
 same inputs, which you can change before saving. Every run has its own page, with each step's
 result, **Undo** for each step that can be undone, and, for a run planned for later, a button to
 cancel it.
+
+## Making your own
+
+A task of your own runs several things one after the other, on one system or on several: list what is
+running low in the shop, update the stock of the first product, then hide a page on the website. It
+works like any other task. You see every change before it happens, you can undo it, it can run
+later or as a routine, and your AI tool can run it under the same approvals.
+
+There are two ways to start:
+
+- **Make a task** on the Tasks page. Search what your systems can do and add up to 12 steps. A step is
+  a ready-made task or any single action.
+- **Save as a task**, after something you ran. Under **Done lately** on the Tasks page you can tick
+  several things you did, and they become the steps in the order you did them. incentru fills in where each
+  detail comes from as well as it can, and you check it before you save.
+
+For each detail of a step, say where it comes from:
+
+- **Always this**: the same value every time.
+- **Ask me**: a question you answer when you run the task. Two steps can share one answer, such as the
+  person both are about. Passwords are always asked for, and never kept.
+- **From an earlier step**: something an earlier step gives, such as the number of the first order it
+  found. This is offered when the earlier step is a single action whose integration says what it gives.
+  Where there can be several values, the first one is used, or all of them when the detail takes a list. An
+  id means something only in its own system, so the only thing you can pick by it in another system is a
+  person, by their email address.
+
+A step can be left out when you run the task, if you say so in the editor. What only that step asks
+for is then not asked. When a step needs something a change before it gives, the preview says where the
+detail will come from, and incentru works out the rest when the step runs. When a step fails, the steps after
+it don't run.
+
+A few things can't be steps: another task of your own, "Someone is joining", and any task that makes
+passwords itself. A step runs once, not once for each thing found, and a task of your own runs for one
+person at a time.
+
+### Giving a task to somebody else
+
+**Save to a file**, on the page where you change the task, makes a file that somebody else can open with
+incentru. You see all of it before you save it. The file names the integrations the steps use, not your
+systems. People and things you picked, and texts with a name, an email address, a phone number or a
+password in them, are left out: whoever opens the file is asked for them instead. incentru
+finds the names it knows from your systems, so read the texts yourself too.
+
+**Open a task from a file**, on the Tasks page, shows what the task does before it is added: each step
+by the name its integration gives it, whether it changes something, every value the file holds and
+everything it asks for. You choose which of your systems it runs on. Opening a file runs nothing and
+installs nothing. If you don't have a system it needs, it says which one.
+
+### Tasks in files
+
+The app keeps your tasks in the `tasks` folder of the state directory, one `.json` file each. On a server you
+can write them yourself in `tasks.d`, in the state directory or, on Linux and macOS, next to the locks
+file (such as `/etc/incentru/tasks.d`). Those show in the app, but change only in their file. The task's id is `own:`
+and the file's name without `.json`.
+
+```json
+{
+  "name": "Friday clean-up",
+  "systems": {"shop": {"integration": "woocommerce", "name": "shop"}},
+  "inputs": [{"key": "stock", "label": "How many came in?", "type": "number", "required": true}],
+  "steps": [
+    {"key": "low", "system": "shop", "action": "low_stock"},
+    {"key": "restock", "system": "shop", "task": "restock", "optional": true, "input": {
+      "product": {"from": {"step": "low", "value": "items.product_id", "take": "first"}},
+      "quantity": {"ask": "stock"}
+    }}
+  ]
+}
+```
+
+- `systems`: the systems the steps use, by a short name of your choice. `name` is the connection's
+  name; without it, incentru takes the only connection of the integration.
+- `inputs`: what the task asks for. `type` is that of the detail it fills in, as `incentru tasks show`
+  prints it.
+- `steps`: each runs an `action` or a `task` on its `system`, or a `recipe` (one of the ready-made tasks
+  for several systems) on its `systems`. `optional` lets you leave it out, `off` leaves it out unless you turn
+  it on, and `choices` turns the optional parts of a task on or off, such as `{"shop/tell": false}`.
+- `input`: for each detail, `always` (a value), `ask` (the key of an input) or `from` (an earlier
+  step, where the value stands in what it gives, and `take`: `first` or `all`).
+
+Values are only values: nothing in the file is worked out as an expression. `incentru tasks check <file>`
+says what is wrong with a file, or what it would run on.
 
 ## Someone is joining
 
@@ -174,10 +258,11 @@ incentru tasks run report --at 2026-05-31T18:00:00+02:00
 incentru tasks runs                              # recent and scheduled runs
 incentru tasks undo <run> [--step <id>]
 incentru tasks cancel <run>
+incentru tasks check friday.json                 # is this task's file right?
 ```
 
 `run` shows the changes and asks before it runs; `--yes` skips the question, `--step <id>=off` turns
-an optional step off, and `--json` prints the run as JSON. A person is given by email or login.
+an optional step off (`--step @<key>=off` a whole step of a task you made), and `--json` prints the run as JSON. A person is given by email or login.
 On a terminal, `incentru tasks run someone_joining` prints the first passwords once, when the accounts
 are ready. With `--json`, or when the output goes to a file or another program, it never prints them.
 See [Commands](commands.md).
