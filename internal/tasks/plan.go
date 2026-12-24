@@ -322,59 +322,12 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 	if len(req.Each) > 0 {
 		e.planEach(ctx, p, d, many, checked, left, jobs)
 	}
-	for _, part := range d.Parts {
-		if len(req.Each) > 0 {
-			break
-		}
-		s := &System{Conn: part.Conn.Name, ConnID: part.Conn.ID, Connector: part.Conn.Connector, Action: d.Action, conn: part.Conn}
-		p.Systems = append(p.Systems, s)
-		if on, ok := req.Systems[s.Conn]; ok && !on {
-			s.Off = true
-		}
-		in := checked
-		if prepare != nil {
-			filled, err := prepare(s.Conn, checked)
-			if err != nil {
-				m := i18n.F("%s", i18n.V(err.Error()))
-				s.LeftOut = &m
-				in = nil
-			} else {
-				in = filled
+	if len(req.Each) == 0 {
+		for _, part := range d.Parts {
+			if err := e.planPart(ctx, p, d, part, checked, left, searcher, jobs); err != nil {
+				return nil, err
 			}
 		}
-		if s.LeftOut == nil {
-			if d.Action {
-				s.Bound, s.LeftOut = bindAction(d.Inputs, in, part.Conn, actionOf(part), searcher)
-			} else {
-				s.Bound, s.LeftOut = bind(d.Inputs, in, part.Conn, searcher)
-			}
-			if d.joining() && s.LeftOut == nil {
-				if p.Person == nil {
-					conns, _ := e.conns()
-					if p.Person, err = newPerson(d.Inputs, searcher, conns, in); err != nil {
-						return nil, err
-					}
-				}
-				snap := snapOf(searcher, part.Conn)
-				joinSystem(s, p.Person, snap)
-				if c, _ := s.Bound["colleague"].(map[string]any); !empty(in["colleague"]) && c["found"] != true && snap != nil && !req.Systems[s.Conn] {
-					// The colleague does not use this system, so the new person starts without it.
-					s.Off = true
-				}
-				if part.Task.SignIn != "" {
-					v, _ := connector.EvalTask(part.Task.SignIn, map[string]any{"conn": settings(part.Conn)})
-					s.SignIn, _ = v.(string)
-				}
-			}
-		}
-		task := part.Task
-		if d.Action {
-			task = actionTask(task, d.Inputs, in)
-		} else {
-			task = leaveOut(task, left)
-		}
-		s.Spec = task
-		e.planSystem(ctx, p, s, task, req, jobs)
 	}
 	jobs.run(ctx, planTime(len(req.Each)))
 	// The person sees a password they typed as such, never its value.
@@ -406,6 +359,62 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 	e.plans[p.ID] = p
 	e.mu.Unlock()
 	return p, nil
+}
+
+// planPart works out the task's steps on one connection: it fills in and binds the inputs for it,
+// and adds the system to the plan.
+func (e *Engine) planPart(ctx context.Context, p *Plan, d Def, part Part, checked map[string]any, left []string, searcher *index.Searcher, jobs *previews) error {
+	s := &System{Conn: part.Conn.Name, ConnID: part.Conn.ID, Connector: part.Conn.Connector, Action: d.Action, conn: part.Conn}
+	p.Systems = append(p.Systems, s)
+	if on, ok := p.req.Systems[s.Conn]; ok && !on {
+		s.Off = true
+	}
+	in := checked
+	if p.prepare != nil {
+		filled, err := p.prepare(s.Conn, checked)
+		if err != nil {
+			m := i18n.F("%s", i18n.V(err.Error()))
+			s.LeftOut = &m
+			in = nil
+		} else {
+			in = filled
+		}
+	}
+	if s.LeftOut == nil {
+		if d.Action {
+			s.Bound, s.LeftOut = bindAction(d.Inputs, in, part.Conn, actionOf(part), searcher)
+		} else {
+			s.Bound, s.LeftOut = bind(d.Inputs, in, part.Conn, searcher)
+		}
+		if d.joining() && s.LeftOut == nil {
+			if p.Person == nil {
+				var err error
+				conns, _ := e.conns()
+				if p.Person, err = newPerson(d.Inputs, searcher, conns, in); err != nil {
+					return err
+				}
+			}
+			snap := snapOf(searcher, part.Conn)
+			joinSystem(s, p.Person, snap)
+			if c, _ := s.Bound["colleague"].(map[string]any); !empty(in["colleague"]) && c["found"] != true && snap != nil && !p.req.Systems[s.Conn] {
+				// The colleague does not use this system, so the new person starts without it.
+				s.Off = true
+			}
+			if part.Task.SignIn != "" {
+				v, _ := connector.EvalTask(part.Task.SignIn, map[string]any{"conn": settings(part.Conn)})
+				s.SignIn, _ = v.(string)
+			}
+		}
+	}
+	task := part.Task
+	if d.Action {
+		task = actionTask(task, d.Inputs, in)
+	} else {
+		task = leaveOut(task, left)
+	}
+	s.Spec = task
+	e.planSystem(ctx, p, s, task, p.req, jobs)
+	return nil
 }
 
 // actionOf is what the module says about the action of an action's form.
