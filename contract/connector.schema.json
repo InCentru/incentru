@@ -36,7 +36,8 @@
         6,
         7,
         8,
-        9
+        9,
+        10
       ]
     },
     "host": {
@@ -1419,7 +1420,7 @@
         },
         "input_schema": {
           "type": "object",
-          "description": "A JSON Schema object describing the action's input. A property may carry title (the form's label), x-kind (pick the value from the index: person or another index kind) and x-field (which value of the picked thing to use: id, email or login; email for people, id otherwise)."
+          "description": "A JSON Schema object describing the action's input. A form shows the properties in the order written here. For the form, a property may carry title (its label, a few words), x-help (help for people; the description otherwise), x-options (an object that names an enum's values for people), x-kind (pick the value from the index: person or another index kind, or a list of kinds other than person), x-list (the label of the index list to pick from), x-field (which value of the picked thing to use: id, email or login; email for people, id otherwise), x-more (true puts it under More options, false keeps it out) and x-long (true for a text of several lines). AI tools see none of these."
         },
         "output_schema": {
           "type": "object",
@@ -1489,6 +1490,14 @@
         "always_approve": {
           "type": "boolean",
           "description": "Every change the action makes waits for a person's approval before it runs, whatever the owner's locks say: for changes that cannot be taken back, such as a payment or a refund. Language 3 in a declarative module; not for read_only actions."
+        },
+        "about": {
+          "type": "string",
+          "description": "What the action is about, when its inputs and the index do not already say it: an index kind, or the label of one of the module's index lists. A person finds the action under it. Language 10."
+        },
+        "expert": {
+          "type": "boolean",
+          "description": "The action asks for something only a specialist knows, such as a raw request or a query, so it is shown apart from the everyday ones. Language 10."
         }
       },
       "additionalProperties": false

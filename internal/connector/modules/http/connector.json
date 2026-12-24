@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "language": 4,
+  "language": 10,
   "kind": "builtin",
   "key": "http",
   "name": "HTTP API",
@@ -126,28 +126,51 @@
     "request": {
       "title": "Send an HTTP request",
       "description": "Sends a request to a path under the connection address and returns the status, headers and body of the answer.",
+      "expert": true,
       "input_schema": {
         "properties": {
-          "body": {"description": "a raw request body, sent when json is not given", "type": "string"},
-          "fail_on_error": {
-            "description": "fail the call when the target answers 4xx or 5xx (default: return the answer)",
-            "type": "boolean"
+          "method": {
+            "title": "Method",
+            "x-options": {"POST": "POST: add", "PUT": "PUT: replace", "PATCH": "PATCH: change", "DELETE": "DELETE: remove"},
+            "description": "the request method",
+            "enum": ["POST", "PUT", "PATCH", "DELETE"],
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "description": "the path, relative to the connection's base URL, such as /tickets",
+            "type": "string"
+          },
+          "json": {
+            "title": "Body as JSON",
+            "x-more": false,
+            "description": "the request body, sent as JSON",
+            "type": ["object", "array"]
+          },
+          "query": {
+            "title": "Query parameters",
+            "additionalProperties": {"type": "string"},
+            "description": "query parameters, by name",
+            "type": "object"
+          },
+          "body": {
+            "title": "Raw body",
+            "x-more": true,
+            "x-long": true,
+            "description": "a raw request body, sent when json is not given",
+            "type": "string"
           },
           "headers": {
+            "title": "Headers",
             "additionalProperties": {"type": "string"},
             "description": "extra request headers, by name",
             "type": "object"
           },
-          "json": {"description": "the request body, sent as JSON", "type": ["object", "array"]},
-          "method": {"description": "the request method", "enum": ["POST", "PUT", "PATCH", "DELETE"], "type": "string"},
-          "path": {
-            "description": "the path, relative to the connection's base URL, such as /tickets",
-            "type": "string"
-          },
-          "query": {
-            "additionalProperties": {"type": "string"},
-            "description": "query parameters, by name",
-            "type": "object"
+          "fail_on_error": {
+            "title": "Fail on an error",
+            "x-more": true,
+            "description": "fail the call when the target answers 4xx or 5xx (default: return the answer)",
+            "type": "boolean"
           }
         },
         "required": ["method", "path"],
@@ -202,7 +225,26 @@
       "Check the address of the API: it should be the address the system's API documentation gives, for example https://api.example.org/v1.": "Verifică adresa API-ului: ar trebui să fie cea din documentația API a sistemului, de exemplu https://api.example.org/v1.",
       "See what the system can do": "Vezi ce poate face sistemul",
       "What can you find out or do in {system}? Look around and give me a short summary.": "Ce poți afla sau face în {system}? Uită-te în jur și dă-mi un rezumat scurt.",
-      "Send an HTTP request": "Trimite o cerere HTTP"
+      "Send an HTTP request": "Trimite o cerere HTTP",
+      "Method": "Metodă",
+      "the request method": "metoda cererii",
+      "POST: add": "POST: adaugă",
+      "PUT: replace": "PUT: înlocuiește",
+      "PATCH: change": "PATCH: modifică",
+      "DELETE: remove": "DELETE: șterge",
+      "Path": "Cale",
+      "the path, relative to the connection's base URL, such as /tickets": "calea, față de adresa de bază a conexiunii, de exemplu /tickets",
+      "Body as JSON": "Conținut JSON",
+      "the request body, sent as JSON": "conținutul cererii, trimis ca JSON",
+      "Query parameters": "Parametri în adresă",
+      "query parameters, by name": "parametrii din adresă, după nume",
+      "Raw body": "Conținut brut",
+      "a raw request body, sent when json is not given": "conținutul brut al cererii, trimis când nu e dat JSON",
+      "Headers": "Antete",
+      "extra request headers, by name": "antete în plus ale cererii, după nume",
+      "Fail on an error": "Eșuează la eroare",
+      "fail the call when the target answers 4xx or 5xx (default: return the answer)": "cererea eșuează când sistemul răspunde cu 4xx sau 5xx (implicit: se arată răspunsul)",
+      "Sends a request to a path under the connection address and returns the status, headers and body of the answer.": "Trimite o cerere la o cale de sub adresa conexiunii și arată starea, antetele și conținutul răspunsului."
     }
   }
 }

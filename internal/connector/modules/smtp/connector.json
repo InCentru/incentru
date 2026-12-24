@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "language": 4,
+  "language": 10,
   "kind": "builtin",
   "key": "smtp",
   "name": "SMTP mail",
@@ -97,23 +97,49 @@
     "send": {
       "title": "Send an email",
       "description": "Sends one plain-text email, or a text and HTML email, to the recipients given, with up to 5 files attached. The sender is the connection address.",
+      "about": "message",
       "input_schema": {
         "type": "object",
         "properties": {
           "to": {
+            "title": "To",
+            "x-help": "Email addresses, one on each line.",
             "type": ["string", "array"],
             "items": {"type": "string"},
             "description": "a recipient address, or a list of them, such as ada@example.org"
           },
+          "subject": {
+            "title": "Subject",
+            "x-help": "What the email is about.",
+            "x-more": false,
+            "type": "string",
+            "description": "the subject line, on one line"
+          },
+          "body": {
+            "title": "Message",
+            "x-help": "The text of the email.",
+            "x-long": true,
+            "type": "string",
+            "description": "the plain-text body"
+          },
           "cc": {
+            "title": "Copy to",
+            "x-help": "Email addresses, one on each line.",
             "type": ["string", "array"],
             "items": {"type": "string"},
             "description": "addresses to copy, as one address or a list"
           },
-          "subject": {"type": "string", "description": "the subject line, on one line"},
-          "body": {"type": "string", "description": "the plain-text body"},
-          "body_html": {"type": "string", "description": "an HTML body, sent beside the plain text when given"},
+          "body_html": {
+            "title": "Message as HTML",
+            "x-help": "Sent beside the plain text, for a formatted email.",
+            "x-more": true,
+            "x-long": true,
+            "type": "string",
+            "description": "an HTML body, sent beside the plain text when given"
+          },
           "attachments": {
+            "title": "Attachments",
+            "x-more": true,
             "type": "array",
             "maxItems": 5,
             "description": "files to attach, at most 5 and 10 MB in all",
@@ -172,7 +198,19 @@
       "Check the sender address, and that the port matches the connection protection (587 with STARTTLS, 465 with TLS from the start).": "Verifică adresa expeditorului și dacă portul se potrivește cu protecția conexiunii (587 cu STARTTLS, 465 cu TLS de la început).",
       "Send a short update": "Trimite o scurtă actualizare",
       "Using {system}, email a short update to team@example.org saying the maintenance is finished.": "Folosind {system}, trimite un email scurt la team@example.org în care spui că mentenanța s-a terminat.",
-      "Send an email": "Trimite un email"
+      "Send an email": "Trimite un email",
+      "To": "Către",
+      "Email addresses, one on each line.": "Adrese de email, câte una pe rând.",
+      "Subject": "Subiect",
+      "What the email is about.": "Despre ce e emailul.",
+      "Message": "Mesaj",
+      "The text of the email.": "Textul emailului.",
+      "Copy to": "Copie către",
+      "Message as HTML": "Mesaj ca HTML",
+      "Sent beside the plain text, for a formatted email.": "Trimis alături de textul simplu, pentru un email formatat.",
+      "Attachments": "Atașamente",
+      "files to attach, at most 5 and 10 MB in all": "fișierele de atașat, cel mult 5 și 10 MB în total",
+      "Sends one plain-text email, or a text and HTML email, to the recipients given, with up to 5 files attached. The sender is the connection address.": "Trimite un email cu text simplu, sau cu text și HTML, destinatarilor dați, cu cel mult 5 fișiere atașate. Expeditorul este adresa conexiunii."
     }
   }
 }

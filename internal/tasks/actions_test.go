@@ -1,0 +1,243 @@
+// Copyright 2026 The InCentru owners
+// SPDX-License-Identifier: Apache-2.0
+
+package tasks
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/InCentru/incentru/contract"
+	"github.com/InCentru/incentru/internal/index"
+	"github.com/InCentru/incentru/internal/local"
+)
+
+const storeModule = `{"contract":1,"key":"dir","name":"Example Shop","kind":"builtin","version":"1","language":10,
+"index":{"kinds":[
+  {"kind":"person","label":"Customers","action":"list_customers","rows":"out.customers","fields":{"id":"row.id","title":"row.name"}},
+  {"kind":"order","label":"Orders","action":"list_orders","rows":"out.orders","fields":{"id":"string(int(row.id))","title":"row.number"}},
+  {"kind":"post","label":"Posts","action":"list_orders","rows":"out.posts","fields":{"id":"row.id","title":"row.id"}},
+  {"kind":"other","label":"Coupons","action":"list_coupons","rows":"out.coupons","fields":{"id":"row.id","title":"row.code"}},
+  {"kind":"other","label":"Gift cards","action":"list_cards","rows":"out.cards","fields":{"id":"row.id","title":"row.code"}}]},
+"watches":[{"key":"late","title":"Late orders","says":"{count} late orders","read":{"action":"watch_late"}}],
+"actions":{
+  "list_customers":{"title":"List customers","read_only":true},
+  "list_orders":{"title":"List orders","read_only":true,"output_schema":{"properties":{"orders":{"type":"array","items":{"properties":{
+     "number":{},"status":{},"total":{},"id":{}}}},"count":{}}}},
+  "list_coupons":{"title":"List coupons","read_only":true},
+  "list_cards":{"title":"List gift cards","read_only":true},
+  "get_order":{"title":"Get an order","read_only":true,
+    "input_schema":{"type":"object","properties":{"order_id":{"title":"Order","type":"integer","x-kind":"order"}},"required":["order_id"]},
+    "output_schema":{"properties":{"id":{},"number":{},"customer":{"properties":{"name":{}}},"total":{},"items":{"type":"array","items":{"properties":{"name":{},"quantity":{}}}}}}},
+  "create_coupon":{"title":"Create a coupon"},
+  "message":{"title":"Message people","input_schema":{"type":"object","properties":{
+     "body":{"type":"string","x-long":true,"title":"Message","description":"the text"},
+     "to":{"type":"array","items":{"type":"string"},"x-kind":"person","title":"To"},
+     "limit":{"type":"integer"},"mood":{"type":"string","enum":["","ok","so_so"],"x-options":{"ok":"Fine"}},
+     "a1":{"type":"string"},"a2":{"type":"string","description":"the second"},"kept":{"type":"object","x-more":false},"a3":{"type":"string"}},"required":["to"]}},
+  "reopen":{"title":"Reopen","input_schema":{"type":"object","properties":{"thing":{"type":"string","x-kind":["post","order"]}},"required":["thing"]}},
+  "raw":{"title":"Send a request","expert":true},
+  "watch_late":{"title":"Watch: late","read_only":true},
+  "ping":{"title":"Ping","read_only":true}
+}}`
+
+func store(t *testing.T, outs map[string]any) (*Engine, *fake) {
+	t.Helper()
+	m, err := contract.Parse([]byte(storeModule))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &fake{outs: outs}
+	conn := Conn{Connection: local.Connection{ID: "c1", Name: "shop", Connector: "dir"}, C: fakeConn{m}}
+	snap := &index.Snapshot{Conn: "c1", ConnName: "shop", Connector: "dir",
+		Accounts: []index.Account{{ID: "u7", Name: "Mei Chen", Email: "mei@example.org"}},
+		Records: []index.Record{{Kind: "post", ID: "12", Title: "A post"}, {Kind: "order", ID: "12", Title: "#12"},
+			{Kind: "order", ID: "1000000", Title: "#1000000"}},
+		Labels: map[string]string{"order": "Orders", "post": "Posts"}}
+	s := index.NewSearcher([]*index.Snapshot{snap}, nil)
+	return New(Config{Conns: func() ([]Conn, error) { return []Conn{conn}, nil }, Run: f.run,
+		Index: func() (*index.Searcher, error) { return s, nil }}), f
+}
+
+func TestAnActionsFormIsInTheAuthorsOrder(t *testing.T) {
+	e, _ := store(t, nil)
+	d, err := e.Def(context.Background(), "action:shop:message")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var keys, more []string
+	by := map[string]contract.TaskInput{}
+	for _, in := range d.Inputs {
+		by[in.Key] = in
+		if in.More {
+			more = append(more, in.Key)
+		} else {
+			keys = append(keys, in.Key)
+		}
+	}
+	if want := []string{"to", "body", "mood", "a1", "kept"}; !slices.Equal(keys, want) {
+		t.Errorf("shown at once: %v", keys)
+	}
+	if want := []string{"limit", "a2", "a3"}; !slices.Equal(more, want) {
+		t.Errorf("more options: %v", more)
+	}
+	if in := by["a2"]; in.Label != "A2" || in.Help != "the second" {
+		t.Errorf("without a title: %+v", in)
+	}
+	if in := by["mood"]; len(in.Options) != 2 || in.Options[0].Label != "Fine" || in.Options[1].Label != "So so" {
+		t.Errorf("options: %+v", in.Options)
+	}
+	if by["body"].Type != "long_text" || !by["to"].Many || by["to"].Type != "person" {
+		t.Errorf("types: %+v %+v", by["body"], by["to"])
+	}
+}
+
+func TestAPickedOrTypedThingBecomesWhatTheActionTakes(t *testing.T) {
+	ctx := context.Background()
+	e, _ := store(t, nil)
+	person := ""
+	s, _ := e.cfg.Index()
+	person = s.People.List[0].ID
+	for name, c := range map[string]struct {
+		action, input string
+		given         any
+		want          string
+	}{
+		"picked, sent as a number":       {"get_order", "order_id", map[string]any{"id": "1000000", "system": "shop"}, "1e+06"},
+		"typed, not in the list":         {"get_order", "order_id", "4821", "4821"},
+		"a routine's number":             {"get_order", "order_id", 4821.0, "4821"},
+		"picked in another system":       {"get_order", "order_id", map[string]any{"id": "12", "system": "blog", "title": "#12"}, "left out: #12 is in another system."},
+		"typed, not a number":            {"get_order", "order_id", "abc", "left out: Order is not filled in the right way."},
+		"picked, no longer there":        {"get_order", "order_id", map[string]any{"id": "99", "system": "shop", "title": "#99"}, "left out: #99 is not in shop."},
+		"several, picked and typed":      {"message", "to", []any{map[string]any{"person": person}, "new@example.org"}, "[mei@example.org new@example.org]"},
+		"several, as text":               {"message", "to", "a@example.org, b@example.org", "[a@example.org b@example.org]"},
+		"a person who is gone":           {"message", "to", []any{map[string]any{"person": "gone"}}, "left out: That person is no longer in what incentru found in your systems. Pick them again."},
+		"a kind among several":           {"reopen", "thing", map[string]any{"id": "12", "system": "shop", "kind": "order"}, "12"},
+		"an order where a post is first": {"get_order", "order_id", map[string]any{"id": "12", "system": "shop"}, "12"},
+	} {
+		p, err := e.Plan(ctx, "action:shop:"+c.action, Request{Inputs: map[string]any{c.input: c.given}}, nil)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		got := ""
+		if left := p.Systems[0].LeftOut; left != nil {
+			got = "left out: " + left.English()
+		} else {
+			got = fmt.Sprint(p.Systems[0].Steps[0].Items[0].Input[c.input])
+		}
+		if got != c.want {
+			t.Errorf("%s: %s, want %s", name, got, c.want)
+		}
+	}
+}
+
+func TestATypedAccountIsLookedUpInItsOwnSystem(t *testing.T) {
+	shop := &index.Snapshot{Conn: "c1", ConnName: "shop", Accounts: []index.Account{
+		{ID: "9", Name: "Mei Chen", Email: "mei@example.org", Login: "mei"}, {ID: "7", Name: "Jo Park", Email: "jo@example.org", Login: "9"}}}
+	office := &index.Snapshot{Conn: "c2", ConnName: "office", Accounts: []index.Account{
+		{ID: "5", Name: "Mei Chen", Email: "mei@example.org", Emails: []string{"m.chen@example.org"}, Login: "jo"}}}
+	s := index.NewSearcher([]*index.Snapshot{shop, office}, nil)
+	c := Conn{Connection: local.Connection{ID: "c1", Name: "shop"}}
+	for typed, want := range map[string]string{
+		"5":                  "5", // Mei's id in the other system, and nobody's here
+		"jo":                 "jo",
+		"9":                  "9", // an id before a login
+		"MEI":                "9",
+		"jo@example.org":     "7",
+		"m.chen@example.org": "9",
+		"new@example.org":    "new@example.org",
+	} {
+		if got := typedPerson(typed, "id", c, s, shop); got != want {
+			t.Errorf("%s: %s, want %s", typed, got, want)
+		}
+	}
+}
+
+func TestActionsListsWhatAPersonCanDo(t *testing.T) {
+	e, _ := store(t, nil)
+	e.cfg.ReadOnly = func() bool { return true }
+	list, err := e.Actions(context.Background(), "shop")
+	if err != nil {
+		t.Fatal(err)
+	}
+	about := map[string]string{}
+	for _, a := range list {
+		about[a.Key] = a.About.Kind + "/" + a.About.Label
+		if a.Blocked != a.Changes {
+			t.Errorf("%s: changes %v, blocked %v", a.Key, a.Changes, a.Blocked)
+		}
+		if a.Expert != (a.Key == "raw") {
+			t.Errorf("%s: expert %v", a.Key, a.Expert)
+		}
+	}
+	for key, want := range map[string]string{"list_orders": "order/Orders", "get_order": "order/Orders", "create_coupon": "other/Coupons",
+		"list_cards": "other/Gift cards", "message": "person/Customers", "reopen": "post/Posts", "ping": "/"} {
+		if about[key] != want {
+			t.Errorf("%s is about %q, want %q", key, about[key], want)
+		}
+	}
+	if _, there := about["watch_late"]; there {
+		t.Error("an action only a watch reads is listed")
+	}
+	if none, _ := e.Actions(context.Background(), "blog"); len(none) != 0 {
+		t.Errorf("another system: %v", none)
+	}
+}
+
+func TestResultsAreReadable(t *testing.T) {
+	ctx := context.Background()
+	e, _ := store(t, map[string]any{
+		"list_orders": map[string]any{"count": 2.0, "orders": []any{
+			map[string]any{"id": 12.0, "number": "#12", "status": "paid", "total": "9.00"},
+			map[string]any{"id": 13.0, "number": "#13", "status": "new", "total": "4.00"}}},
+		"get_order": map[string]any{"id": 12.0, "number": "#12", "customer": map[string]any{"name": "Mei Chen"}, "total": "9.00",
+			"items": []any{map[string]any{"quantity": 1.0, "name": "Lamp"}}},
+	})
+	p, err := e.Plan(ctx, "action:shop:list_orders", Request{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sh := p.Results()[0]
+	if want := []string{"Number", "Status", "Total", "Id"}; !slices.Equal(sh.Columns, want) || len(sh.Rows) != 2 || len(sh.Parts) != 0 {
+		t.Errorf("a list: %+v", sh)
+	}
+	if len(sh.Links) != 2 || sh.Links[0] != "thing/"+index.ThingRef("c1", "order", "12") || sh.Links[1] != "" {
+		t.Errorf("links: %q", sh.Links)
+	}
+	p, err = e.Plan(ctx, "action:shop:get_order", Request{Inputs: map[string]any{"order_id": "12"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sh = p.Results()[0]
+	if got := fmt.Sprint(sh.Rows); got != "[[Number #12] [Customer name Mei Chen] [Total 9.00] [Id 12]]" {
+		t.Errorf("a thing's own fields: %s", got)
+	}
+	if len(sh.Parts) != 1 || sh.Parts[0].Label != "Items" || strings.Join(sh.Parts[0].Columns, ",") != "Name,Quantity" || len(sh.Parts[0].Links) != 0 {
+		t.Errorf("the lists it holds: %+v", sh.Parts)
+	}
+}
+
+func TestAutoShow(t *testing.T) {
+	for name, c := range map[string]struct {
+		out  any
+		want string
+	}{
+		"one thing under a key":  {map[string]any{"found": true, "user": map[string]any{"name": "Mei", "id": "1"}}, "[ ] [[Name Mei] [Id 1]]"},
+		"not found":              {map[string]any{"found": false}, "[ ] [[Found no]]"},
+		"a list and its length":  {map[string]any{"total": 40.0, "page": 1.0, "rows": []any{map[string]any{"a": "x"}}}, "[A] [[x]]"},
+		"plain values":           {map[string]any{"count": 2.0, "models": []any{"m1", "m2"}}, "[Value] [[m1] [m2]]"},
+		"a value on its own":     {"done", "[] []"},
+		"values and plain lists": {map[string]any{"name": "Team", "tags": []any{"a", "b"}}, "[ ] [[Name Team] [Tags a, b]]"},
+		"missing values":         {map[string]any{"name": "Mei", "paid": nil, "note": "", "tags": []any{}}, "[ ] [[Name Mei] [Tags nothing]]"},
+		"nothing":                {nil, "[ ] []"},
+	} {
+		sh := autoShow("L", c.out, nil)
+		if got := fmt.Sprint(sh.Columns, " ", sh.Rows); got != c.want {
+			t.Errorf("%s: %s, want %s", name, got, c.want)
+		}
+	}
+}

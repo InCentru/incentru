@@ -34,7 +34,7 @@
       "read_only": true,
       "input_schema": {
         "type": "object",
-        "properties": {"message": {"type": "string", "description": "the text to return, such as hello"}},
+        "properties": {"message": {"title": "Message", "type": "string", "description": "the text to return, such as hello"}},
         "required": ["message"]
       },
       "output_schema": {"type": "object", "properties": {"message": {"type": "string"}}},
@@ -49,7 +49,10 @@
       "echo: ": "echo: ",
       "Nothing to set up: the connector reaches no other system.": "Nu e nimic de configurat: conectorul nu accesează niciun alt sistem.",
       "Give a prefix if the answers should show which connection produced them.": "Dă un prefix dacă vrei ca răspunsurile să arate ce conexiune le-a produs.",
-      "Echo a message": "Returnează un mesaj"
+      "Echo a message": "Returnează un mesaj",
+      "Message": "Mesaj",
+      "the text to return, such as hello": "textul întors, de exemplu salut",
+      "Returns the message, with the connection prefix in front when one is set.": "Întoarce mesajul, cu prefixul conexiunii în față când e setat unul."
     }
   }
 }

@@ -28,7 +28,8 @@
     "ro": {
       "A step that does nothing and reports success, to stand in for a real one while you try out a flow.": "Un pas care nu face nimic și raportează succes, ca să țină locul unuia real cât încerci un flux.",
       "Nothing to set up: the connector has no connection settings and reaches no other system.": "Nu e nimic de configurat: conectorul nu are setări de conexiune și nu accesează niciun alt sistem.",
-      "Do nothing": "Nu face nimic"
+      "Do nothing": "Nu face nimic",
+      "Changes nothing anywhere and answers ok.": "Nu schimbă nimic nicăieri și răspunde ok."
     }
   }
 }

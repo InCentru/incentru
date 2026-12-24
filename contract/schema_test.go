@@ -29,6 +29,9 @@ func jsonName(f reflect.StructField) string {
 		return ""
 	}
 	name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+	if name == "-" {
+		return ""
+	}
 	return name
 }
 

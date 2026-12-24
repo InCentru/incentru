@@ -496,10 +496,19 @@ func reportOf(p *tasks.Plan) []any {
 	return out
 }
 
+// shownParts are what a report shows, each thing followed by the lists it holds.
+func shownParts(shown []*tasks.Shown) []*tasks.Shown {
+	var out []*tasks.Shown
+	for _, s := range shown {
+		out = append(append(out, s), s.Parts...)
+	}
+	return out
+}
+
 // maskReport is a report's tables with people's details replaced.
 func (e *Engine) maskReport(shown []*tasks.Shown) []*tasks.Shown {
 	var out []*tasks.Shown
-	for _, s := range shown {
+	for _, s := range shownParts(shown) {
 		c := &tasks.Shown{Label: s.Label, Columns: s.Columns, More: s.More, Cut: s.Cut}
 		vals := []any{s.Value}
 		for _, row := range s.Rows {

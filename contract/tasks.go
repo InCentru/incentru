@@ -7,7 +7,6 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
-	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -68,6 +67,18 @@ type TaskInput struct {
 	Required bool     `json:"required,omitempty"`
 	Default  any      `json:"default,omitempty"`
 	Options  []Option `json:"options,omitempty"`
+
+	// The rest is set only on the form of one action (Action.InputSchema).
+
+	// Kinds are the kinds to pick from when there is more than one; List is the label of the
+	// index list to pick from.
+	Kinds []string `json:"-"`
+	List  string   `json:"-"`
+	// Many says the input takes several picked things. More says it belongs under "More
+	// options". Plain says a long text is sent as it was typed, even when it reads as JSON.
+	Many  bool `json:"-"`
+	More  bool `json:"-"`
+	Plain bool `json:"-"`
 }
 
 // Step is one action a task runs. The expressions are CEL; StepScope says what they see.
@@ -430,19 +441,4 @@ func checkSteps(m Module, t Task) error {
 		earlier[s.Key] = true
 	}
 	return nil
-}
-
-// PropertyTitles are the titles of an input schema's properties, in key order: the labels a form
-// for the action shows.
-func PropertyTitles(schema map[string]any) []string {
-	props, _ := schema["properties"].(map[string]any)
-	var out []string
-	for _, k := range slices.Sorted(maps.Keys(props)) {
-		if p, ok := props[k].(map[string]any); ok {
-			if t, ok := p["title"].(string); ok && t != "" {
-				out = append(out, t)
-			}
-		}
-	}
-	return out
 }

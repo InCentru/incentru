@@ -4,6 +4,19 @@ Notable changes to `incentru`, newest first. Releases are tagged `vX.Y.Z`.
 
 ## Unreleased
 
+- **The form of an action is easier to fill in.** Every field has a short label with its help under it,
+  in the order you need them, with the less common ones under "More options". For your directory, your
+  mailbox and your website you pick the person, the group, the message or the website instead of typing
+  its technical name. An id that isn't in the list yet can still be typed.
+- **What an action finds is easier to read.** Names come first and ids last, an order shows its own
+  details and then its items, and a row about a person or a thing incentru knows links to it.
+- **See every action your systems have** with `incentru tasks list --actions`, on a server or in a
+  terminal.
+- **For connector authors:** a form's fields follow the order in `connector.json`, and `x-help`,
+  `x-options`, `x-list`, `x-more` and `x-long` say how a field looks. `about` and `expert` (language 10)
+  say where people find an action. `incentru connector check` warns about inputs without a `title`, and
+  `--strict` makes a warning fail. See [The form of an
+  action](docs/connector-contract.md#the-form-of-an-action).
 - **Be told when your website is down, and when it is back.** The new ready-made routine **Tell me when
   the website is down** checks every 15 minutes and tells you once each time, with about how long the
   site was down. It is on from the start for a website you add in the app, and its switch is on the

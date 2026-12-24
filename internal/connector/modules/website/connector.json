@@ -1,6 +1,6 @@
 {
   "contract": 1,
-  "language": 7,
+  "language": 10,
   "kind": "builtin",
   "key": "website",
   "name": "Website",
@@ -354,6 +354,9 @@
         "type": "object",
         "properties": {
           "address": {
+            "title": "Website",
+            "x-help": "Leave empty to check all of them.",
+            "x-kind": "site",
             "type": "string",
             "description": "one of the connection's website addresses, such as example.org; empty means all of them"
           }
@@ -416,17 +419,26 @@
           "to"
         ],
         "properties": {
-          "address": {
-            "type": "string",
-            "description": "one of the connection's website addresses, such as example.org; empty means all of them"
-          },
           "from": {
+            "title": "From this day",
+            "x-help": "The first day to count.",
             "type": "string",
-            "description": "the first day, such as 2026-11-01"
+            "description": "the first day",
+            "format": "date"
           },
           "to": {
+            "title": "To this day",
+            "x-help": "The last day to count.",
             "type": "string",
-            "description": "the last day, such as 2026-11-30"
+            "description": "the last day",
+            "format": "date"
+          },
+          "address": {
+            "title": "Website",
+            "x-help": "Leave empty to check all of them.",
+            "x-kind": "site",
+            "type": "string",
+            "description": "one of the connection's website addresses, such as example.org; empty means all of them"
           }
         }
       },
@@ -501,6 +513,9 @@
         "type": "object",
         "properties": {
           "address": {
+            "title": "Website",
+            "x-help": "Leave empty to check all of them.",
+            "x-kind": "site",
             "type": "string",
             "description": "one of the connection's website addresses, such as example.org; empty means all of them"
           }
@@ -572,6 +587,9 @@
         "type": "object",
         "properties": {
           "address": {
+            "title": "Website",
+            "x-help": "Leave empty to check all of them.",
+            "x-kind": "site",
             "type": "string",
             "description": "one of the connection's website addresses, such as example.org; empty means all of them"
           }
@@ -631,6 +649,9 @@
         "type": "object",
         "properties": {
           "address": {
+            "title": "Website",
+            "x-help": "Leave empty to check all of them.",
+            "x-kind": "site",
             "type": "string",
             "description": "one of the connection's website addresses, such as example.org; empty means all of them"
           }
@@ -680,14 +701,22 @@
         "type": "object",
         "properties": {
           "address": {
+            "title": "Website",
+            "x-help": "Leave empty to check all of them.",
+            "x-kind": "site",
             "type": "string",
             "description": "one of the connection's website addresses, such as example.org; empty means all of them"
           },
           "limit": {
+            "title": "Pages to read",
+            "x-help": "How many pages of each website, up to 500.",
             "type": "integer",
             "description": "how many pages of each site to read, up to 500; the connection's setting, or 50, when empty"
           },
           "max_seconds": {
+            "title": "Longest wait, seconds",
+            "x-help": "The check stops after this long. Leave empty for 5 minutes for each website.",
+            "x-more": true,
             "type": "integer",
             "description": "the longest the whole check may take, for all the sites together, in seconds; 5 minutes per site when empty"
           }
@@ -742,11 +771,14 @@
     "page_changes": {
       "title": "Check pages for changes",
       "description": "Reads each chosen page and tells whether its visible text changed since the last check, then remembers it for the next one. The first check of a page only remembers it.",
+      "about": "site",
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "pages": {
+            "title": "Pages",
+            "x-help": "The addresses of the pages. Leave empty for those in the system's settings.",
             "type": [
               "string",
               "array"
@@ -802,6 +834,9 @@
         "type": "object",
         "properties": {
           "address": {
+            "title": "Website",
+            "x-help": "Leave empty to check all of them.",
+            "x-kind": "site",
             "type": "string",
             "description": "one of the connection's website addresses, such as example.org; empty means all of them"
           }
@@ -839,13 +874,18 @@
       "input_schema": {
         "type": "object",
         "properties": {
-          "address": {
-            "type": "string",
-            "description": "one of the connection's website addresses, such as example.org; empty means all of them"
-          },
           "days": {
+            "title": "Days ahead",
+            "x-help": "Leave empty for 30.",
             "type": "integer",
             "description": "how many days ahead to look; 30 when empty"
+          },
+          "address": {
+            "title": "Website",
+            "x-help": "Leave empty to check all of them.",
+            "x-kind": "site",
+            "type": "string",
+            "description": "one of the connection's website addresses, such as example.org; empty means all of them"
           }
         }
       },
@@ -882,6 +922,9 @@
         "type": "object",
         "properties": {
           "address": {
+            "title": "Website",
+            "x-help": "Leave empty to check all of them.",
+            "x-kind": "site",
             "type": "string",
             "description": "one of the connection's website addresses, such as example.org; empty means all of them"
           }
@@ -920,10 +963,15 @@
         "type": "object",
         "properties": {
           "address": {
+            "title": "Website",
+            "x-help": "Leave empty to check all of them.",
+            "x-kind": "site",
             "type": "string",
             "description": "one of the connection's website addresses, such as example.org; empty means all of them"
           },
           "limit": {
+            "title": "Pages to read",
+            "x-help": "How many pages of each website, up to 500.",
             "type": "integer",
             "description": "how many pages of each site to read, up to 500"
           }
@@ -1127,7 +1175,31 @@
       "Broken link": "Link stricat",
       "On the page": "Pe pagina",
       "Pages read": "Pagini citite",
-      "All read in time": "Toate citite la timp"
+      "All read in time": "Toate citite la timp",
+      "Leave empty to check all of them.": "Lasă gol ca să le verifici pe toate.",
+      "Requests each website and tells whether it answers, with its status code, how long it took and the address it ends on after redirects. Also tells whether the plain http address moves visitors to https.": "Deschide fiecare site și spune dacă răspunde, cu codul de stare, cât a durat și adresa la care ajunge după redirecționări. Spune și dacă adresa http simplă îi duce pe vizitatori la https.",
+      "From this day": "Din ziua",
+      "The first day to count.": "Prima zi de numărat.",
+      "To this day": "Până în ziua",
+      "The last day to count.": "Ultima zi de numărat.",
+      "Tells, for a period, how often each website answered incentru's checks, how fast it answered on average and when it did not answer. It counts the checks incentru made itself, so turn on the routine that tells you when a website is down to have them all day.": "Spune, pentru o perioadă, cât de des a răspuns fiecare site la verificările incentru, cât de repede a răspuns în medie și când nu a răspuns. Numără verificările făcute chiar de incentru, așa că pornește rutina care îți spune când un site nu merge ca să le ai toată ziua.",
+      "Reads the TLS certificate each website shows: who issued it, when it runs out, the names it covers and whether browsers trust it.": "Citește certificatul TLS arătat de fiecare site: cine l-a emis, când expiră, numele pe care le acoperă și dacă browserele au încredere în el.",
+      "Asks the domain's registry (over RDAP) when the domain of each website was registered, when its registration runs out and with which registrar. Some registries do not publish this.": "Întreabă registrul domeniului (prin RDAP) când a fost înregistrat domeniul fiecărui site, când expiră înregistrarea și la ce registrar este. Unele registre nu publică asta.",
+      "Reads the DNS records of each website: A, AAAA and CNAME for its host; MX, TXT, NS and CAA for its domain. Tells what changed since the DNS watch last ran, without moving that watch on.": "Citește înregistrările DNS ale fiecărui site: A, AAAA și CNAME pentru gazda lui; MX, TXT, NS și CAA pentru domeniul lui. Spune ce s-a schimbat de la ultima rulare a urmăririi DNS, fără să o mute mai departe.",
+      "Pages to read": "Pagini de citit",
+      "How many pages of each website, up to 500.": "Câte pagini din fiecare site, până la 500.",
+      "Longest wait, seconds": "Așteptare maximă, secunde",
+      "The check stops after this long. Leave empty for 5 minutes for each website.": "Verificarea se oprește după acest timp. Lasă gol pentru 5 minute la fiecare site.",
+      "Reads the pages of each website, one at a time and at least a second apart, never a page its robots.txt keeps out, and checks every link on them. A link is broken when it is not found, gone, gives a server error or does not answer. Stops after 5 minutes per site, or sooner with max_seconds.": "Citește paginile fiecărui site, pe rând și la cel puțin o secundă una de alta, niciodată o pagină interzisă de robots.txt, și verifică fiecare link din ele. Un link este stricat când nu este găsit, a dispărut, dă o eroare de server sau nu răspunde. Se oprește după 5 minute pentru fiecare site sau mai devreme, cu max_seconds.",
+      "Pages": "Pagini",
+      "The addresses of the pages. Leave empty for those in the system's settings.": "Adresele paginilor. Lasă gol pentru cele din setările sistemului.",
+      "Reads each chosen page and tells whether its visible text changed since the last check, then remembers it for the next one. The first check of a page only remembers it.": "Citește fiecare pagină aleasă și spune dacă textul ei vizibil s-a schimbat de la ultima verificare, apoi îl ține minte pentru următoarea. Prima verificare a unei pagini doar o ține minte.",
+      "Finds the websites that do not answer, or answer with a server error.": "Găsește site-urile care nu răspund sau răspund cu o eroare de server.",
+      "Days ahead": "Zile înainte",
+      "Leave empty for 30.": "Lasă gol pentru 30.",
+      "Finds certificates and domain registrations that run out within the days given, and certificates browsers would not accept.": "Găsește certificatele și înregistrările de domeniu care expiră în numărul de zile dat și certificatele pe care browserele nu le-ar accepta.",
+      "Finds the DNS records added or removed since this watch last ran, then remembers the records for the next run. The first run only remembers them. A dry run moves the watch on too.": "Găsește înregistrările DNS adăugate sau scoase de la ultima rulare a acestei urmăriri, apoi le ține minte pentru următoarea rulare. Prima rulare doar le ține minte. Și o rulare de probă mută urmărirea mai departe.",
+      "Looks for broken links like Find broken links, and finds the ones this watch has not reported before, then remembers them for the next run. The first run only remembers them. A dry run moves the watch on too.": "Caută linkuri stricate la fel ca „Găsește linkuri stricate” și le găsește pe cele neraportate încă de această urmărire, apoi le ține minte pentru următoarea rulare. Prima rulare doar le ține minte. Și o rulare de probă mută urmărirea mai departe."
     }
   }
 }

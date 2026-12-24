@@ -5,18 +5,21 @@ package main
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
+	"slices"
 	"strings"
 	"text/tabwriter"
 	"time"
 
 	"github.com/InCentru/incentru/internal/activity"
 	"github.com/InCentru/incentru/internal/i18n"
+	"github.com/InCentru/incentru/internal/preview"
 	"github.com/InCentru/incentru/internal/tasks"
 )
 
@@ -28,6 +31,8 @@ same tasks are in the Client and, for AI tools, in incentru's MCP tools.
 
 Commands:
   list [--json]              the tasks you can run here
+      --actions              every single action your systems have, instead
+      --system <name>        only those of one system
   show <task>                a task's inputs and steps
   run <task> [flags]         show the changes, ask, then run them
       --input key=value      an input; repeat for each (a person by email or login)
@@ -63,6 +68,8 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 	}
 	l := newLocalFlags("tasks "+cmd, stderr)
 	asJSON := l.flags.Bool("json", false, "print JSON")
+	actions := l.flags.Bool("actions", false, "list every single action")
+	system := l.flags.String("system", "", "only the tasks or actions of this system")
 	yes := l.flags.Bool("yes", false, "run without asking")
 	at := l.flags.String("at", "", "run at this time")
 	var inputs, steps repeated
@@ -87,7 +94,10 @@ func runTasksCmd(ctx context.Context, args []string, in io.Reader, stdout, stder
 	}
 	switch cmd {
 	case "list":
-		return tasksList(ctx, e, *asJSON, stdout, stderr)
+		if *actions {
+			return actionsList(ctx, e, *system, *asJSON, stdout, stderr)
+		}
+		return tasksList(ctx, e, *system, *asJSON, stdout, stderr)
 	case "show":
 		id, ok := need("task")
 		if !ok {
@@ -180,10 +190,55 @@ func parseWhen(s string) (time.Time, error) {
 	return time.ParseInLocation("2006-01-02 15:04", s, time.Local)
 }
 
-func tasksList(ctx context.Context, e *tasks.Engine, asJSON bool, stdout, stderr io.Writer) int {
+func actionsList(ctx context.Context, e *tasks.Engine, system string, asJSON bool, stdout, stderr io.Writer) int {
+	list, err := e.Actions(ctx, system)
+	if err != nil {
+		return complain(stderr, 1, "%v", err)
+	}
+	type row struct {
+		ID          string `json:"id"`
+		Title       string `json:"title"`
+		Description string `json:"description,omitempty"`
+		System      string `json:"system"`
+		About       string `json:"about,omitempty"`
+		Changes     bool   `json:"changes"`
+		Expert      bool   `json:"expert,omitempty"`
+	}
+	out := []row{}
+	for _, a := range list {
+		about := cmp.Or(a.About.Label, preview.Humanize(a.About.Kind))
+		out = append(out, row{a.ID, a.Title, a.Description, a.Conn.Name, about, a.Changes, a.Expert})
+	}
+	if asJSON {
+		return printJSON(stdout, stderr, out)
+	}
+	if len(out) == 0 {
+		fmt.Fprintln(stdout, "No actions yet: they come with the systems you connect.")
+		return 0
+	}
+	w := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
+	fmt.Fprintln(w, "ACTION\tWHAT\tABOUT\tDOES")
+	for _, r := range out {
+		does := "looks"
+		if r.Changes {
+			does = "changes"
+		}
+		if r.Expert {
+			does += ", for experts"
+		}
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", r.ID, r.Title, r.About, does)
+	}
+	w.Flush()
+	return 0
+}
+
+func tasksList(ctx context.Context, e *tasks.Engine, system string, asJSON bool, stdout, stderr io.Writer) int {
 	defs, err := e.List(ctx)
 	if err != nil {
 		return complain(stderr, 1, "%v", err)
+	}
+	if system != "" {
+		defs = slices.DeleteFunc(defs, func(d tasks.Def) bool { return !slices.Contains(d.Systems(), system) })
 	}
 	if asJSON {
 		type row struct {
@@ -228,7 +283,7 @@ func tasksShow(ctx context.Context, e *tasks.Engine, id string, stdout, stderr i
 			if in.Required {
 				req = ", required"
 			}
-			fmt.Fprintf(stdout, "  %s\t%s (%s%s)\n", in.Key, in.Label, in.Type, req)
+			fmt.Fprintf(stdout, "  %s\t%s (%s%s)\n", in.Key, in.Label, cmp.Or(strings.Join(in.Kinds, " or "), in.Type), req)
 		}
 	}
 	fmt.Fprintln(stdout, "\nSteps:")
@@ -347,8 +402,18 @@ func printShown(w io.Writer, s *tasks.Shown) {
 		return
 	}
 	fmt.Fprintf(w, "      %s\n", s.Label)
+	defer func() {
+		for _, p := range s.Parts {
+			printShown(w, p)
+		}
+	}()
+	if len(s.Columns) == 0 {
+		return
+	}
 	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
-	fmt.Fprintf(tw, "      %s\n", strings.Join(s.Columns, "\t"))
+	if strings.Join(s.Columns, "") != "" {
+		fmt.Fprintf(tw, "      %s\n", strings.Join(s.Columns, "\t"))
+	}
 	for _, r := range s.Rows {
 		fmt.Fprintf(tw, "      %s\n", strings.Join(r, "\t"))
 	}

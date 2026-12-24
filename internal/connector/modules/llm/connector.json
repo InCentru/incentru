@@ -1,7 +1,7 @@
 {
   "contract": 1,
   "kind": "declarative",
-  "language": 4,
+  "language": 10,
   "key": "llm",
   "name": "The model",
   "version": "1.0.0",
@@ -74,28 +74,46 @@
     "chat": {
       "title": "Ask the model",
       "description": "Sends a conversation to the model and returns its reply, which may be a request to call a tool.",
+      "expert": true,
       "read_only": true,
       "input_schema": {
         "type": "object",
         "properties": {
           "messages": {
+            "title": "Conversation",
             "type": "array",
             "items": {"type": "object"},
             "description": "the conversation, each item with a role (system, user, assistant or tool) and content"
           },
-          "model": {"type": "string", "description": "the model to ask; the connection model when empty"},
+          "model": {
+            "title": "Model",
+            "type": "string",
+            "description": "the model to ask; the connection model when empty"
+          },
+          "temperature": {
+            "title": "Variation",
+            "type": "number",
+            "description": "how varied the reply is; the model default when empty"
+          },
+          "max_tokens": {
+            "title": "Longest reply, tokens",
+            "x-more": true,
+            "type": "integer",
+            "description": "the most tokens in the reply; the model default when empty"
+          },
+          "response_format": {
+            "title": "Reply format",
+            "type": "object",
+            "description": "the shape the reply must have, such as {\"type\": \"json_object\"}"
+          },
           "tools": {
+            "title": "Tools",
+            "x-more": true,
             "type": "array",
             "items": {"type": "object"},
             "description": "tools the model may ask to call, in the API function format"
           },
-          "tool_choice": {"description": "auto, none, required, or one named tool"},
-          "response_format": {
-            "type": "object",
-            "description": "the shape the reply must have, such as {\"type\": \"json_object\"}"
-          },
-          "temperature": {"type": "number", "description": "how varied the reply is; the model default when empty"},
-          "max_tokens": {"type": "integer", "description": "the most tokens in the reply; the model default when empty"}
+          "tool_choice": {"title": "Tool choice", "x-more": true, "description": "auto, none, required, or one named tool"}
         }
       },
       "output_schema": {
@@ -198,7 +216,22 @@
       "For a hosted service, create an API key limited to chat requests and listing models.": "Pentru un serviciu găzduit, creează o cheie API limitată la cereri de chat și la listarea modelelor.",
       "Give the API address, the key if there is one, and the name of the model to use.": "Dă adresa API, cheia dacă există una și numele modelului de folosit.",
       "Ask the model": "Întreabă modelul",
-      "List models": "Listează modelele"
+      "List models": "Listează modelele",
+      "Conversation": "Conversație",
+      "the conversation, each item with a role (system, user, assistant or tool) and content": "conversația, fiecare element cu un rol (system, user, assistant sau tool) și un conținut",
+      "the model to ask; the connection model when empty": "modelul întrebat; modelul conexiunii când e gol",
+      "Variation": "Variație",
+      "how varied the reply is; the model default when empty": "cât de variat e răspunsul; valoarea modelului când e gol",
+      "Longest reply, tokens": "Răspuns maxim, tokeni",
+      "the most tokens in the reply; the model default when empty": "cel mult câți tokeni are răspunsul; valoarea modelului când e gol",
+      "Reply format": "Formatul răspunsului",
+      "the shape the reply must have, such as {\"type\": \"json_object\"}": "forma pe care trebuie să o aibă răspunsul, de exemplu {\"type\": \"json_object\"}",
+      "Tools": "Unelte",
+      "tools the model may ask to call, in the API function format": "uneltele pe care modelul poate cere să le folosească, în formatul de funcții al API-ului",
+      "Tool choice": "Alegerea uneltei",
+      "auto, none, required, or one named tool": "auto, none, required sau o unealtă anume",
+      "Sends a conversation to the model and returns its reply, which may be a request to call a tool.": "Trimite o conversație modelului și arată răspunsul lui, care poate fi o cerere de a folosi o unealtă.",
+      "Lists the names of the models the service offers.": "Listează numele modelelor oferite de serviciu."
     }
   }
 }
