@@ -399,6 +399,32 @@ func TestTheFormatIsExplainedWhenAskedFor(t *testing.T) {
 	}
 }
 
+func TestAResultCanBeAFieldOfTheAnswerOrOfItsLists(t *testing.T) {
+	cfg, _, _, _ := jobConfig(t)
+	conns, err := cfg.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &server{cfg: cfg, table: masking.NewTable()}
+	const raw = `{"total":"9.50","title":"Week","top":[{"id":1,"title":"Mug"}],"users":[{"user_id":4,"username":"janedoe"}],"says":["ok"]}`
+	for _, c := range []struct {
+		fields []string
+		want   string
+	}{
+		{[]string{"total"}, `{"total":"9.50"}`},
+		{[]string{"total", "top"}, `{"top":[{"id":1,"title":"Mug"}],"total":"9.50"}`},
+		{[]string{"title", "users.username"}, `{"title":"Week","users":[{"username":"[name 1]"}]}`},
+		{[]string{"user_id"}, `{"users":[{"user_id":4}]}`},
+	} {
+		if got, _, err := s.maskResult(&conns.Connections[0], []byte(raw), c.fields); err != nil || got != c.want {
+			t.Errorf("%q: %s, %v", c.fields, got, err)
+		}
+	}
+	if _, _, err := s.maskResult(&conns.Connections[0], []byte(raw), []string{"total", "colour"}); err == nil {
+		t.Error("a field that is not there is not told")
+	}
+}
+
 // Every session reads the tools, so what they say of jobs is kept short.
 func TestJobsAddLittleToASessionThatDoesNotUseThem(t *testing.T) {
 	props := compactJSON(map[string]any{"job": jobArg, "write": writeArg})

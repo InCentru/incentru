@@ -109,7 +109,12 @@ func (s *server) gives(c tasks.Conn, a *contract.Action) map[string]any {
 	var hidden, hints []string
 	for _, o := range outs {
 		if o.Many {
-			lists[o.List] = append(lists[o.List], strings.TrimPrefix(strings.TrimPrefix(o.Path, o.List), "."))
+			if lists[o.List] == nil {
+				lists[o.List] = []string{}
+			}
+			if field := strings.TrimPrefix(strings.TrimPrefix(o.Path, o.List), "."); field != "" {
+				lists[o.List] = append(lists[o.List], field)
+			}
 		} else {
 			fields = append(fields, o.Path)
 		}
@@ -120,6 +125,13 @@ func (s *server) gives(c tasks.Conn, a *contract.Action) map[string]any {
 			hidden = append(hidden, o.Path)
 		default:
 			hidden = append(hidden, o.Path)
+		}
+	}
+	// A list whose things are not described is named, so that it can be asked for whole.
+	props, _ := a.OutputSchema["properties"].(map[string]any)
+	for k, v := range props {
+		if p, _ := v.(map[string]any); p["type"] == "array" && lists[k] == nil {
+			lists[k] = []string{}
 		}
 	}
 	out := map[string]any{}
@@ -351,6 +363,48 @@ func resultsOf(v any) (map[string][]string, error) {
 		}
 	}
 	return out, nil
+}
+
+// maskResult is what a step gave as the AI tool reads it, with only the fields it asked for: a
+// name in the answer itself, or one of the things in a list there, alone or after the list's own
+// ("total", "email", "users.email").
+func (s *server) maskResult(conn *local.Connection, raw []byte, fields []string) (string, masking.Report, error) {
+	read, err := decode(raw)
+	answer, ok := read.(map[string]any)
+	if lists := listsIn(read, nil); err == nil && ok && len(lists) > 0 && len(fields) > 0 {
+		keep, inLists, whole := map[string]bool{}, []string{}, false
+		for _, f := range fields {
+			if _, there := answer[f]; there {
+				keep[f] = true
+				whole = whole || slices.ContainsFunc(lists, func(l listAt) bool { return l.objects && l.path[0] == f })
+				continue
+			}
+			name := f
+			for _, l := range lists {
+				in, dotted := strings.CutPrefix(f, strings.Join(l.path, ".")+".")
+				if !dotted {
+					in = f
+				}
+				if slices.Contains(fieldsOf(l.items), in) {
+					name, keep[l.path[0]] = in, true
+				}
+			}
+			inLists = append(inLists, name)
+		}
+		if whole {
+			inLists = nil // one of the lists is wanted as it is, and a choice of fields is for all of them
+		}
+		// It is masked whole, as what stands beside a value can say what it is.
+		out, rep, err := s.maskLists(conn, read, view{fields: inLists})
+		if err != nil {
+			return "", rep, err
+		}
+		if m, ok := out.(map[string]any); ok {
+			maps.DeleteFunc(m, func(k string, _ any) bool { return !keep[k] })
+		}
+		return compactJSON(out), rep, nil
+	}
+	return s.maskView(conn, raw, view{fields: fields})
 }
 
 // mayUse checks, before anything is read, what the job's steps take from earlier ones: a field
@@ -645,7 +699,7 @@ func (s *server) jobResult(p *tasks.Plan, r *tasks.Run, results map[string][]str
 					out = outs[0]
 				}
 				raw := []byte(compactJSON(out))
-				text, rep, err := s.maskView(&conns[i], raw, view{fields: fields})
+				text, rep, err := s.maskResult(&conns[i], raw, fields)
 				if err != nil {
 					m["note"] = err.Error()
 					text, rep, _ = s.maskView(&conns[i], raw, view{})
