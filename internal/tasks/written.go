@@ -42,6 +42,8 @@ type Written struct {
 	Sent string `json:"sent,omitempty"`
 	// Results are the fields the AI tool gets of what each step gave, by the step's key.
 	Results map[string][]string `json:"results,omitempty"`
+	// OnlyUser says a condition compares with a value the AI tool knows only by a placeholder.
+	OnlyUser bool `json:"only_user,omitempty"`
 	// SavedAs is the id of the own task it was saved as. Dismissed says the person does not want
 	// it in their list.
 	SavedAs   string `json:"saved_as,omitempty"`

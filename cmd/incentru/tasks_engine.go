@@ -113,6 +113,7 @@ func newTaskEngine(directory, locksFile string, getenv func(string) string, log 
 		cfg.Index = func() (*index.Searcher, error) { return cache.Searcher(nil) }
 		cfg.Events = cache.Store.AllEvents
 		cfg.Store = tasks.NewStore(directory, env)
+		cfg.Written = tasks.NewWrittenStore(directory, env)
 	}
 	return tasks.New(cfg), nil
 }

@@ -36,7 +36,7 @@ func TestTheWordsOfConditionsAgree(t *testing.T) {
 		t.Error("contract and masking have other words")
 	}
 	for _, w := range slices.Concat(contract.OwnLooks, contract.OwnMailDomains) {
-		if lookSaid[w] == "" {
+		if lookWords(w).Plain() {
 			t.Errorf("%q has no words", w)
 		}
 	}

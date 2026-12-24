@@ -50,6 +50,10 @@ const (
 
 	aboutTasks = "For a job of several steps, such as someone leaving, search `tasks` first. "
 
+	// aboutJobs is for when run_task is there.
+	aboutJobs = "If no task does it and it goes through a list or will be done again, write it as a job: `tasks` with " +
+		"`write` explains how. It runs in one call, and the user can run it again without you. "
+
 	// aboutUsual is for when `connections` names usual jobs.
 	aboutUsual = "`usual_jobs` in `connections` are jobs a task does in one run_task. "
 
@@ -89,6 +93,9 @@ func (s *server) instructions() string {
 	}
 	if s.cfg.Tasks != nil {
 		text += aboutTasks
+		if !s.cfg.Locks.ReadOnly {
+			text += aboutJobs
+		}
 		if len(s.usualJobs()) > 0 {
 			text += aboutUsual
 		}

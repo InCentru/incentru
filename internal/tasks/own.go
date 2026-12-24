@@ -93,6 +93,12 @@ type ProblemError struct{ Msg i18n.Msg }
 
 func (e *ProblemError) Error() string { return e.Msg.English() }
 
+// SaysValue says a reason a plan is blocked holds a value a system gave. Any other holds only
+// names of systems, actions and details.
+func SaysValue(m i18n.Msg) bool {
+	return m.Key == "%s is not an email address, and only an address names a person in another system."
+}
+
 // Own is where the own tasks are kept, or nil.
 func (e *Engine) Own() *OwnStore { return e.cfg.Own }
 
@@ -489,7 +495,7 @@ func (e *Engine) planOwn(ctx context.Context, p *Plan, d Def, searcher *index.Se
 			s.Given = given(st, d, done)
 			if st.Each != nil {
 				src := done[st.Each.Step]
-				s.Each = &EachOf{OwnEach: *st.Each, Title: src.Spec.Title, Conn: src.Conn, BySeen: p.seen != nil}
+				s.Each = &EachOf{OwnEach: *st.Each, Title: src.Spec.Title, Conn: src.Conn}
 			}
 			p.Systems = append(p.Systems, s)
 			if err := e.planStage(ctx, p, s, st.Def, part, done, searcher, jobs); err != nil {
@@ -557,11 +563,11 @@ func (e *Engine) planStage(ctx context.Context, p *Plan, s *System, d Def, part 
 		}
 	}
 	source := func(step string) *System { return done[step] }
-	later := s.found(d.Inputs, known, part, source)
-	var rows []any
+	later := s.found(p, d.Inputs, known, part, source)
+	var rows []both
 	if s.Each != nil && s.LeftOut == nil && s.Blocked == nil {
 		var pending bool
-		rows, pending = s.rows(p.seen, p.Created, source)
+		rows, pending = s.rows(p, p.Created, source)
 		later = later || pending
 	}
 	if later && s.LeftOut == nil && s.Blocked == nil {
@@ -594,7 +600,7 @@ func (e *Engine) planStage(ctx context.Context, p *Plan, s *System, d Def, part 
 	if err != nil {
 		return err
 	}
-	if err := e.fillAll(s, d, part, e.prepared(p, s, checked, asked), left, rows, searcher); err != nil {
+	if err := e.fillAll(p, s, d, part, e.prepared(p, s, checked, asked), left, rows, searcher); err != nil {
 		return err
 	}
 	if s.Blocked != nil {
@@ -656,7 +662,7 @@ func (e *Engine) prepared(p *Plan, s *System, in map[string]any, asked map[strin
 // found adds to known what earlier steps found for the stage's details. It reports whether one
 // of them has not run yet, and leaves the stage out when nothing was found for a detail it
 // needs.
-func (s *System) found(form []contract.TaskInput, known map[string]any, part Part, source func(step string) *System) (later bool) {
+func (s *System) found(p *Plan, form []contract.TaskInput, known map[string]any, part Part, source func(step string) *System) (later bool) {
 	for _, g := range s.Given {
 		if g.From == nil {
 			continue
@@ -673,6 +679,13 @@ func (s *System) found(form []contract.TaskInput, known map[string]any, part Par
 			return false
 		}
 		v, problem := pickFound(out, *g.From, in, part, src.Conn != s.Conn)
+		if problem == nil {
+			if seen, ok := p.copyOf(src, out); !ok {
+				problem = note(i18n.F("The task changed since it was planned."))
+			} else {
+				problem = p.carried(both{out, seen}, g.From.Value, g.From.Take, src.Conn, s)
+			}
+		}
 		if problem != nil {
 			s.Blocked = problem
 			return false
@@ -799,10 +812,10 @@ func (e *Engine) fillLater(r *Run, s *System) *i18n.Msg {
 	for k, v := range s.Known {
 		known[k] = v
 	}
-	s.found(d.Inputs, known, part, r.Plan.source)
-	var rows []any
+	s.found(r.Plan, d.Inputs, known, part, r.Plan.source)
+	var rows []both
 	if s.Each != nil && s.LeftOut == nil && s.Blocked == nil {
-		rows, _ = s.rows(r.Plan.seen, e.cfg.Now(), r.Plan.source)
+		rows, _ = s.rows(r.Plan, e.cfg.Now(), r.Plan.source)
 	}
 	switch {
 	case s.Blocked != nil:
@@ -818,7 +831,7 @@ func (e *Engine) fillLater(r *Run, s *System) *i18n.Msg {
 	}
 	// The person's choices are in the planned steps, not in the task as it is now.
 	part.Task = s.Spec
-	if err := e.fillAll(s, d, part, checked, left, rows, e.searcher()); err != nil {
+	if err := e.fillAll(r.Plan, s, d, part, checked, left, rows, e.searcher()); err != nil {
 		return problemOf(err)
 	}
 	if why := s.Blocked; why != nil {

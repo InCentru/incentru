@@ -47,6 +47,8 @@ type Request struct {
 	// Seen, when set, is what whoever asks for the plan may see of what a step gives. The
 	// conditions of an own task's steps are then judged on that.
 	Seen Seen `json:"-"`
+	// Carry, when set besides Seen, decides which values of earlier steps later ones may use.
+	Carry Carry `json:"-"`
 	// By is who the reads made while planning are recorded for; empty for the Client.
 	By By `json:"-"`
 }
@@ -79,12 +81,16 @@ type Plan struct {
 	// Kinds are the index kinds of the inputs that pick a person or a thing, by key.
 	Kinds map[string]string `json:"kinds,omitempty"`
 
+	// BySeen says the plan was made with Request.Seen.
+	BySeen bool `json:"by_seen,omitempty"`
+
 	by By
 	// req and prepare are what the plan was made with, so a report can plan the period before.
 	req     Request
 	prepare Prepare
-	// seen is Request.Seen.
-	seen Seen
+	// seen and carry are those of the request.
+	seen  Seen
+	carry Carry
 	// form is the task's inputs.
 	form []contract.TaskInput
 }
@@ -328,7 +334,7 @@ func (e *Engine) Plan(ctx context.Context, id string, req Request, prepare Prepa
 	}
 	searcher := e.searcher()
 	p := &Plan{ID: newID(), Task: d.ID, Title: d.Title, Created: now, Expires: now.Add(PlanTTL), Inputs: checked, by: req.By,
-		req: req, prepare: prepare, seen: req.Seen, form: d.Inputs}
+		req: req, prepare: prepare, seen: req.Seen, carry: req.Carry, BySeen: req.Seen != nil, form: d.Inputs}
 	for _, in := range d.Inputs {
 		switch {
 		case in.Type == "password":

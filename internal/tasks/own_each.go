@@ -24,20 +24,54 @@ type EachOf struct {
 	// Title and Conn are the action the list comes from and its system.
 	Title string `json:"title"`
 	Conn  string `json:"conn"`
-	// BySeen says the conditions are judged on the copy of the list Request.Seen gives.
-	BySeen bool `json:"by_seen,omitempty"`
 }
 
 // Seen gives the copy of what an action of connection conn gave that whoever asked for the plan
 // may see. It keeps the shape of out: a value it hides is another value in the same place, or none.
 type Seen func(conn string, out any) any
 
+// Carry says whether the value real, which whoever asked for the plan sees as seen, may be sent to
+// connection to.
+type Carry func(to string, real, seen any) bool
+
+// copyOf is the copy of what the stage src gave that whoever asked for the plan may see: the output
+// itself for the person. ok is false when that is no longer known.
+func (p *Plan) copyOf(src *System, out any) (seen any, ok bool) {
+	switch {
+	case !p.BySeen:
+		return out, true
+	case p.seen == nil:
+		return nil, false
+	}
+	return p.seen(src.Conn, out), true
+}
+
+// carried says why the values at the path in x may not be sent to the system s, or nil. Only the
+// first one counts when only that one is sent.
+func (p *Plan) carried(x both, path, take, from string, s *System) *i18n.Msg {
+	if !p.BySeen || p.carry == nil {
+		return nil
+	}
+	for _, v := range bothAt(x, strings.Split(path, ".")) {
+		if empty(v.real) || !scalar(v.real) {
+			continue
+		}
+		if !p.carry(s.Conn, v.real, v.seen) {
+			return note(i18n.F("A value from %s may not be used in %s.", i18n.V(from), i18n.V(s.Conn)))
+		}
+		if take != contract.TakeAll {
+			break
+		}
+	}
+	return nil
+}
+
 // eachKey is the bound input of a step that goes through a list: what it sends for each thing.
 const eachKey = "each"
 
 // rows are the things the stage runs for. pending says the step that finds them has not run yet.
 // When there are none, or they cannot be used, the stage is left out or blocked.
-func (s *System) rows(seen Seen, now time.Time, source func(step string) *System) (rows []any, pending bool) {
+func (s *System) rows(p *Plan, now time.Time, source func(step string) *System) (rows []both, pending bool) {
 	src := source(s.Each.Step)
 	out, state := src.output()
 	switch state {
@@ -47,19 +81,15 @@ func (s *System) rows(seen Seen, now time.Time, source func(step string) *System
 		s.Blocked = note(i18n.F("%s could not be read in %s, and a later step needs it.", i18n.M(s.Each.Title), i18n.V(s.Each.Conn)))
 		return nil, false
 	}
-	shownOut := out
-	if s.Each.BySeen {
-		if seen == nil {
-			// What the conditions may be judged on is no longer known.
-			s.Blocked = note(i18n.F("The task changed since it was planned."))
-			return nil, false
-		}
-		shownOut = seen(src.Conn, out)
+	seen, ok := p.copyOf(src, out)
+	if !ok {
+		s.Blocked = note(i18n.F("The task changed since it was planned."))
+		return nil, false
 	}
-	all := listAt(out, shownOut, splitPath(s.Each.List))
+	all := listAt(out, seen, splitPath(s.Each.List))
 	for _, x := range all {
 		if !slices.ContainsFunc(s.Each.Where, func(w contract.OwnWhere) bool { return !meets(w, x, now) }) {
-			rows = append(rows, x.real)
+			rows = append(rows, x)
 		}
 	}
 	switch {
@@ -264,7 +294,7 @@ func (s *System) itemForm(form []contract.TaskInput, items bool) []contract.Task
 
 // fillEach binds the stage's details for every thing in rows. shared are the details that are the
 // same for all, checked, but for those in left.
-func (e *Engine) fillEach(s *System, d Def, part Part, shared map[string]any, left []string, rows []any, searcher *index.Searcher) error {
+func (e *Engine) fillEach(p *Plan, s *System, d Def, part Part, shared map[string]any, left []string, rows []both, searcher *index.Searcher) error {
 	s.Spec = part.Task
 	if s.LeftOut != nil {
 		return nil
@@ -284,7 +314,10 @@ func (e *Engine) fillEach(s *System, d Def, part Part, shared map[string]any, le
 				continue
 			}
 			in := form[slices.IndexFunc(form, func(in contract.TaskInput) bool { return in.Key == g.Key })]
-			v, problem := pickFound(row, contract.OwnFrom{Value: g.Item, Take: contract.TakeFirst}, in, part, s.Each.Conn != s.Conn)
+			v, problem := pickFound(row.real, contract.OwnFrom{Value: g.Item, Take: contract.TakeFirst}, in, part, s.Each.Conn != s.Conn)
+			if problem == nil {
+				problem = p.carried(row, g.Item, contract.TakeFirst, s.Each.Conn, s)
+			}
 			if problem == nil && empty(v) && in.Required {
 				problem = note(i18n.F("Something from %s has nothing for %s: add a condition that leaves it out.", i18n.M(s.Each.Title), i18n.M(in.Label)))
 			}
@@ -335,9 +368,9 @@ func (e *Engine) fillEach(s *System, d Def, part Part, shared map[string]any, le
 }
 
 // fillAll binds the details of the stage, for each thing of its list when it goes through one.
-func (e *Engine) fillAll(s *System, d Def, part Part, checked map[string]any, left []string, rows []any, searcher *index.Searcher) error {
+func (e *Engine) fillAll(p *Plan, s *System, d Def, part Part, checked map[string]any, left []string, rows []both, searcher *index.Searcher) error {
 	if s.Each != nil {
-		return e.fillEach(s, d, part, checked, left, rows, searcher)
+		return e.fillEach(p, s, d, part, checked, left, rows, searcher)
 	}
 	s.fill(d, part, checked, left, searcher)
 	return nil
@@ -454,29 +487,25 @@ func EachWords(each contract.OwnEach, title i18n.Msg, conn string, label func(fi
 	return out
 }
 
-// whereSaid is each condition in words: the field, then the value.
-var whereSaid = map[string]string{
-	contract.WhereIs:          "%s is %s",
-	contract.WhereIsNot:       "%s is not %s",
-	contract.WhereContains:    "%s contains %s",
-	contract.WhereContainsNot: "%s does not contain %s",
-	contract.WhereStartsWith:  "%s starts with %s",
-	contract.WhereEndsWith:    "%s ends with %s",
-	contract.WhereMoreThan:    "%s is more than %s",
-	contract.WhereLessThan:    "%s is less than %s",
-	contract.WhereLooks:       "%s looks like %s",
-	contract.WhereMailDomain:  "%s is an address at %s",
-}
-
-// lookSaid is each word of WhereLooks and WhereMailDomain in words.
-var lookSaid = map[string]string{
-	masking.ShapeNumber:        "a number",
-	masking.ShapeRandom:        "random letters",
-	masking.ShapeWordAndNumber: "a word and a number",
-	masking.ShapeWord:          "a word",
-	masking.DomainPublic:       "a public mail provider",
-	masking.DomainDisposable:   "a throwaway mail provider",
-	masking.DomainOwn:          "a domain of its own",
+// lookWords is a word of WhereLooks or WhereMailDomain in words.
+func lookWords(word string) i18n.Msg {
+	switch word {
+	case masking.ShapeNumber:
+		return i18n.F("a number")
+	case masking.ShapeRandom:
+		return i18n.F("random letters")
+	case masking.ShapeWordAndNumber:
+		return i18n.F("a word and a number")
+	case masking.ShapeWord:
+		return i18n.F("a word")
+	case masking.DomainPublic:
+		return i18n.F("a public mail provider")
+	case masking.DomainDisposable:
+		return i18n.F("a throwaway mail provider")
+	case masking.DomainOwn:
+		return i18n.F("a domain of its own")
+	}
+	return i18n.V(word)
 }
 
 // WhereWords says the condition in words.
@@ -501,7 +530,7 @@ func WhereWords(w contract.OwnWhere, label func(field string) i18n.Msg) i18n.Msg
 	for i, v := range w.Values() {
 		word := i18n.V("“" + preview.Words(v) + "”")
 		if s, ok := v.(string); ok && (w.Is == contract.WhereLooks || w.Is == contract.WhereMailDomain) {
-			word = i18n.F(lookSaid[s])
+			word = lookWords(s)
 		} else if _, ok := v.(string); !ok {
 			word = i18n.V(preview.Words(v))
 		}
@@ -511,7 +540,27 @@ func WhereWords(w contract.OwnWhere, label func(field string) i18n.Msg) i18n.Msg
 			values = i18n.F("%s or %s", values, word)
 		}
 	}
-	return i18n.F("Only when %s", i18n.F(whereSaid[w.Is], name, values))
+	switch w.Is {
+	case contract.WhereIsNot:
+		return i18n.F("Only when %s is not %s", name, values)
+	case contract.WhereContains:
+		return i18n.F("Only when %s contains %s", name, values)
+	case contract.WhereContainsNot:
+		return i18n.F("Only when %s does not contain %s", name, values)
+	case contract.WhereStartsWith:
+		return i18n.F("Only when %s starts with %s", name, values)
+	case contract.WhereEndsWith:
+		return i18n.F("Only when %s ends with %s", name, values)
+	case contract.WhereMoreThan:
+		return i18n.F("Only when %s is more than %s", name, values)
+	case contract.WhereLessThan:
+		return i18n.F("Only when %s is less than %s", name, values)
+	case contract.WhereLooks:
+		return i18n.F("Only when %s looks like %s", name, values)
+	case contract.WhereMailDomain:
+		return i18n.F("Only when %s is at %s", name, values)
+	}
+	return i18n.F("Only when %s is %s", name, values)
 }
 
 // FieldLabel names a field of the things in the list at list, by the action's output schema.

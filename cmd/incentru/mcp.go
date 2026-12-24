@@ -135,6 +135,11 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 		taskCfg.Events = cfg.Index.Store.AllEvents
 		taskCfg.Store = tasks.NewStore(directory, env)
 	}
+	if key, err := store.Key(); err == nil {
+		taskCfg.Written = tasks.NewWrittenStore(directory, key)
+	} else {
+		log.Debug("a job an AI tool writes cannot be kept, so none runs", "error", err)
+	}
 	cfg.Tasks = tasks.New(taskCfg)
 	cfg.UsualJobs = func() []repeats.Job {
 		jobs, err := usualJobs(ctx, directory, cfg.Tasks)
@@ -162,6 +167,10 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 				}
 			}()
 		})
+	}
+	cfg.TaskLink = func(id string) string {
+		startClient()
+		return client.AppLink(directory, client.ReadPort(directory), "task/"+id)
 	}
 	if keeper != nil {
 		cfg.Reveal = keeper

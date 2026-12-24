@@ -321,6 +321,13 @@ func (s Settings) Rule(field, conn string) string {
 	return s.forCopy(r, class)
 }
 
+// Visible says every value of field on conn is sent as it is, but for a value the chat hides
+// elsewhere. number says the field holds numbers.
+func (s Settings) Visible(field, conn string, number bool) bool {
+	s.number = number
+	return s.Rule(field, conn) == Real
+}
+
 // forCopy is rule r for a field of class under Copy.
 func (s Settings) forCopy(r string, class Class) string {
 	if !s.Copy || class == Organisational {

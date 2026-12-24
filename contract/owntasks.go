@@ -124,6 +124,15 @@ var (
 // ParseOwnTask reads an own task's file and checks it. A field it does not know is an error, so
 // that nothing in a file goes unseen.
 func ParseOwnTask(b []byte) (OwnTask, error) {
+	t, err := ReadOwnTask(b)
+	if err != nil {
+		return t, err
+	}
+	return t, CheckOwnTask(t)
+}
+
+// ReadOwnTask is ParseOwnTask without the check of what the file says.
+func ReadOwnTask(b []byte) (OwnTask, error) {
 	var t OwnTask
 	if len(b) > MaxOwnTask {
 		return t, fmt.Errorf("the file is larger than %d KB", MaxOwnTask>>10)
@@ -139,7 +148,7 @@ func ParseOwnTask(b []byte) (OwnTask, error) {
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return t, errors.New("the file has something after the task")
 	}
-	return t, CheckOwnTask(t)
+	return t, nil
 }
 
 // CheckOwnTask says what is wrong with an own task, as far as the task alone tells: whether the
