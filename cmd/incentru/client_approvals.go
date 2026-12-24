@@ -387,12 +387,12 @@ func (o *nodeOps) approvalCall(id string) (string, int) {
 	if err != nil || env == nil || keep <= 0 {
 		return "", 0
 	}
-	list, err := reveal.List(o.directory, env, keep, nil)
+	list, err := reveal.List(o.directory, env, keep, o.now)
 	if err != nil {
 		return "", 0
 	}
 	for _, s := range list {
-		full, err := reveal.Open(o.directory, s.ID, env, keep, nil)
+		full, err := reveal.Open(o.directory, s.ID, env, keep, o.now)
 		if err != nil {
 			continue
 		}

@@ -93,7 +93,7 @@ func (o *nodeOps) SessionChat(ctx context.Context, id string) (client.SessionCha
 	// The other sessions that ran while these chats did: a chat that fits one of them as well is
 	// not shown.
 	sessions := []reveal.Session{s}
-	list, err := reveal.List(o.directory, env, keep, nil)
+	list, err := reveal.List(o.directory, env, keep, o.now)
 	if err != nil {
 		return client.SessionChat{}, err
 	}
@@ -101,7 +101,7 @@ func (o *nodeOps) SessionChat(ctx context.Context, id string) (client.SessionCha
 		if other.ID == id || other.Last.Before(from.Add(-chats.Near)) || other.Started.After(to.Add(chats.Near)) {
 			continue
 		}
-		full, err := reveal.Open(o.directory, other.ID, env, keep, nil)
+		full, err := reveal.Open(o.directory, other.ID, env, keep, o.now)
 		if err != nil {
 			continue
 		}

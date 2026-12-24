@@ -275,6 +275,84 @@ func TestSessionLoginIsReusedAndRenewedAfterA401(t *testing.T) {
 	}
 }
 
+// Two connections to one server that differ only in what `top` sends of conn.who each get their own
+// session, and one the server doesn't know is refused while the others' sessions last.
+func TestSessionIsNotSharedBetweenConnections(t *testing.T) {
+	for name, top := range map[string]string{
+		"login header": `"auth":[{"type":"session","login":{"method":"GET","path":"'/login'",
+			"headers":{"Authorization":"'user_token ' + conn.who"}},"token":"resp.body.token"}],`,
+		"module header": `"headers":{"Authorization":"'user_token ' + conn.who"},
+			"auth":[{"type":"session","login":{"method":"GET","path":"'/login'"},"token":"resp.body.token","header":"X-Session"}],`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			var logins atomic.Int64
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/api/login" {
+					who := strings.TrimPrefix(r.Header.Get("Authorization"), "user_token ")
+					if who != "ann" && who != "bo" {
+						w.WriteHeader(http.StatusUnauthorized)
+						return
+					}
+					logins.Add(1)
+					writeJSON(w, map[string]any{"token": "session-of-" + who})
+					return
+				}
+				session := r.Header.Get("X-Session")
+				if session == "" {
+					session = r.Header.Get("Authorization")
+				}
+				writeJSON(w, map[string]any{"who": strings.TrimPrefix(session, "Bearer session-of-")})
+			}))
+			defer srv.Close()
+			d := lang2(t, srv, top, `{"name":"x","method":"GET","path":"'/x'"}`, "{'who': r.x.body.who}")
+			run := func(who string) (map[string]any, error) {
+				return d.Invoke(t.Context(), Call{Action: "go", Connection: map[string]any{"base": srv.URL, "who": who}})
+			}
+			for _, who := range []string{"ann", "bo", "ann", "bo"} {
+				if out, err := run(who); err != nil || out["who"] != who {
+					t.Fatalf("%s's connection worked as %v: %v", who, out["who"], err)
+				}
+			}
+			if logins.Load() != 2 {
+				t.Fatalf("logins: %d", logins.Load())
+			}
+			_, err := run("nobody")
+			if e, ok := err.(*Error); !ok || e.Code != agentv2.ErrorCode_ERROR_CODE_PERMISSION_DENIED {
+				t.Fatalf("a wrong token: %v", err)
+			}
+		})
+	}
+}
+
+func TestSignInIsNotSharedBetweenClientCertificates(t *testing.T) {
+	for name, auth := range map[string]string{
+		"session": `{"type":"session","login":{"path":"'/login'"},"token":"resp.body.access_token"}`,
+		"oauth2":  `{"type":"oauth2_client_credentials","token_url":"conn.base + '/api/login'","client_id":"'c'"}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			var logins atomic.Int64
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/api/login" {
+					logins.Add(1)
+				}
+				writeJSON(w, map[string]any{"access_token": "t"})
+			}))
+			defer srv.Close()
+			d := lang2(t, srv, `"client_cert":"conn.cert","client_key":"conn.key","auth":[`+auth+`],`,
+				`{"name":"x","method":"GET","path":"'/x'"}`, "{}")
+			for _, cert := range []string{"one", "two", "one", "two"} {
+				conn := map[string]any{"base": srv.URL, "cert": cert, "key": "key of " + cert}
+				if _, err := d.Invoke(t.Context(), Call{Action: "go", Connection: conn}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if logins.Load() != 2 {
+				t.Fatalf("logins: %d", logins.Load())
+			}
+		})
+	}
+}
+
 func TestOAuth2TokenIsRenewedOnceAfterA401(t *testing.T) {
 	var tokens atomic.Int64
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"hash"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -350,7 +351,7 @@ type cachedSession struct {
 	expires time.Time
 }
 
-var sessionCache sync.Map // sha256 of the base URL and the login request → cachedSession
+var sessionCache sync.Map // signInKey of the base URL and the login request → cachedSession
 
 // session signs in with the rule's login request, or reuses a session that has not expired, and
 // returns how to authenticate with it. fresh drops a cached session first.
@@ -366,8 +367,11 @@ func (r *declRun) session(ctx context.Context, a DeclAuth, fresh bool) (signFunc
 	if err != nil {
 		return nil, err
 	}
-	sum := sha256.Sum256([]byte(r.base.String() + "\x00" + b.method + "\x00" + b.url.String() + "\x00" + string(b.body)))
-	key := string(sum[:])
+	parts := []string{r.base.String(), b.method, b.url.String(), string(b.body)}
+	for _, k := range slices.Sorted(maps.Keys(b.headers)) {
+		parts = append(parts, k, b.headers.Get(k))
+	}
+	key := r.signInKey(parts...)
 	if fresh {
 		sessionCache.Delete(key)
 	}
